@@ -232,6 +232,54 @@ export function frontierOptions(s,actorId){
 // An experienced explorer can undertake a small independent expedition
 // using only local observations, carried supplies and the public window.
 // No remote inventory inspection, automatic companions or quest tracker.
+// A local return tree is derived from the actual authored passage actions.
+// No saved quest cursor: discovery and location are the explorer's progress.
+function interiorExpedition(s,actorId,base,region,anchor,goal){
+ const a=s.actors[actorId],h=a.living.health,p=a.agency.personality,known=k=>a.knowledge.includes(k),location=a.location,landing=base+'-landing',root=base+'-ruin',town=base+'-town',interval=a.agency.routine.interval;
+ const back=s.targets[base+'-pass-back'],window=riftWindow(s.dimensionalRifts[back.travel.rift],s.time);
+ const isRoom=loc=>loc===root||loc.startsWith(base+'-chamber-');
+ const suffix=loc=>loc===root?'ruin':loc.slice(base.length+1);
+ const exit=loc=>base+'-leave-'+(loc===town?'town':suffix(loc));
+ const enters=loc=>frontierRoutes.filter(([,t])=>t.location===loc&&isRoom(t.travel.to)&&known(t.travel.knowledge));
+ const frontierRoutes=Object.entries(s.targets).filter(([id,t])=>id.startsWith(base+'-enter-')&&t.travel&&region.locations.includes(t.travel.to));
+ const study=loc=>s.targets[base+'-survey-'+suffix(loc)]?.context;
+ // Only known room identities and known connecting passages can select
+ // unexplored work. No remote stock or creature inspection.
+ function unfinished(loc){
+  const c=study(loc);
+  if(c?.uses&&c.requiresKnowledge.every(known)&&c.successFacts.some(k=>!known(k)))return true;
+  return enters(loc).some(([,t])=>unfinished(t.travel.to));
+ }
+ function reserve(loc){
+  let mana=back.travel.cost,seconds=back.travel.seconds+interval;
+  for(let i=0;loc!==landing&&i<=MAX_CHAMBERS+1;i++){
+   const t=s.targets[exit(loc)];if(!t?.travel)return null;
+   mana+=t.travel.cost;seconds+=t.travel.seconds+interval;loc=t.travel.to;
+  }
+  return loc===landing?{mana,seconds}:null;
+ }
+ const fits=(loc,cost,seconds)=>{const z=reserve(loc);return !!z&&window.schedule==='open'&&a.mana>=z.mana+cost+2&&window.windowClosesAt-s.time>=z.seconds+seconds+2*interval;};
+ const healthy=h.hp>Math.ceil(h.maxHp/2);
+ if(location===landing){
+  if(p.ambition<85||!healthy)return [];
+  const entry=s.targets[base+'-enter-ruin'];
+  if(entry&&known(entry.travel.knowledge)&&unfinished(root)&&fits(root,entry.travel.cost+2,entry.travel.seconds+24))return goal(base+'-enter-ruin','move','growth',65);
+  return [];
+ }
+ if(!isRoom(location)&&location!==town)return [];
+ const leave=exit(location),route=s.targets[leave];
+ if(!route||prepareTravel(a,route,s).reason||a.mana<route.travel.cost)return [];
+ // Once inside, safe retreat applies even to a less ambitious explorer
+ // who entered on another goal or whose access window has since closed.
+ if(healthy&&p.ambition>=85&&isRoom(location)){
+  const survey=localSurveyOptions(s,actorId).find(x=>x.targetId===base+'-survey-'+suffix(location));
+  if(survey&&fits(location,survey.cost,survey.seconds))return goal(survey.targetId,'attempt','growth',75);
+  for(const [targetId,t] of enters(location))if(unfinished(t.travel.to)&&fits(t.travel.to,t.travel.cost+2,t.travel.seconds+24))return goal(targetId,'move','growth',70);
+  const gather=s.targets[base+'-recover-fragment'],g=gather?.goods,stock=s.goods.stocks[actorId];
+  if(g&&gather.location===location&&g.uses&&g.requiresKnowledge.every(known)&&!(stock[g.item]>0)&&(s.goods.stocks[g.vendor]?.[g.item]??0)>=g.quantity&&fits(location,g.cost,g.seconds))return goal(base+'-recover-fragment','gather','growth',70);
+ }
+ return goal(leave,'move','survival',100);
+}
 function expeditionGoals(s,actorId){
  const a=s.actors[actorId],p=a.agency.personality,h=a.living.health,stock=s.goods?.stocks?.[actorId];
  if(!stock||!a.career?.adventuring?.skills.includes('fieldcraft')||!h.hp)return [];
@@ -245,7 +293,7 @@ function expeditionGoals(s,actorId){
    if(p.ambition>=70&&p.diligence>=50&&h.hp>=Math.ceil(h.maxHp*0.8)&&!a.knowledge.includes(region.fact)&&pass?.available&&a.mana>=2*t.travel.cost+4&&pass.windowClosesAt-s.time>=Math.max(40,160+4*(a.agency.routine?.interval??0)))return goal(pass.targetId,'move','growth',45);
    continue;
   }
-  if(a.location!==landing)continue;
+  if(a.location!==landing){if(region.locations.includes(a.location)){const interior=interiorExpedition(s,actorId,base,region,anchor,goal);if(interior.length)return interior;}continue;}
   const back=base+'-pass-back',route=s.targets[back],known=a.knowledge.includes(route.travel.knowledge),pass=known&&localPassageOptions(s,actorId).find(x=>x.targetId===back),surveys=localSurveyOptions(s,actorId),interval=a.agency.routine?.interval??0;
   // Discover the exit while it is locally observable. A lost window
   // leaves the actor in the actual realm until a real route reopens.
@@ -253,6 +301,7 @@ function expeditionGoals(s,actorId){
   const surveyed=a.knowledge.includes(region.fact),gather=s.targets[base+'-gather'].goods;
   if(pass?.available&&(h.hp<=Math.ceil(h.maxHp/2)||a.mana<route.travel.cost+3||surveyed&&(stock[gather.item]??0)>=gather.quantity||pass.windowClosesAt-s.time<route.travel.seconds+interval+(surveyed?gather.seconds:6)))return goal(back,'move','survival',100);
   if(!surveyed&&surveys.some(x=>x.targetId===base+'-survey-site'))return goal(base+'-survey-site','attempt','growth',60);
+  if(surveyed&&pass?.available){const interior=interiorExpedition(s,actorId,base,region,anchor,goal);if(interior.length)return interior;}
   if(surveyed&&pass?.available&&h.hp>Math.ceil(h.maxHp/2)&&a.mana>=route.travel.cost+gather.cost&&!(stock[gather.item]>0)&&pass.windowClosesAt-s.time>=gather.seconds+interval+route.travel.seconds)return goal(base+'-gather','gather','growth',60);
   if(pass?.available)return goal(back,'move','survival',90);
   // A separately funded, known engineered return service can evacuate

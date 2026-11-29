@@ -392,3 +392,23 @@ test('branching ruins reveal only adjacent chambers, retain an independent nativ
  s=act(s,'move',base+'-leave-chamber-3').state;s=act(s,'move',base+'-leave-chamber-2').state;s=act(s,'move',base+'-leave-ruin').state;s=act(s,'attempt',base+'-survey-back').state;s=act(s,'move',base+'-pass-back').state;
  assert.equal(s.actors.a.location,'yard');assert.equal(s.goods.stocks[cache][fragment],stock-1);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+test('independent ambitious fieldworker explores an interior, retreats under closure and returns with real findings',()=>{
+ let s=setup(undefined,true,{name:'The Quiet Archive',exposure:3,chambers:[{name:'Archive gallery',parent:-1,exposure:3,dc:6}]});
+ s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ const id='archivist',fragment=base+'-fragment',cache=base+'-cache',evidence='fact-'+base+'-evidence',initial=s.goods.stocks[cache][fragment];
+ const reg=resolve(s,{requestId:'register-fieldworker',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{professions:{adventuring:{skills:['fieldcraft'],qualifications:[],levels:[{cp:0,title:'Explorer'}]}},accounts:[id],stocks:{[id]:{}},actors:{[id]:{controller:'world',location:'yard',mana:100,attribute:50,proficiency:3,knowledge:[],living:ordinaryHuman('Independent archivist'),agency:{personality:{ambition:95,diligence:80,caution:50,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}}}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.actors[id].career={adventuring:{cp:0,skills:['fieldcraft'],qualifications:[],reputation:0}};validate(s);
+ const turn=n=>{n.time=Math.max(n.time,n.actors[id].agency.routine.nextAt);const request={...q(n,'npc-turn',id),actorId:id},o=resolve(n,request,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);assert.deepEqual(resolve(o.state,request,'world').result,o.result);return o;};
+ for(const k of ['survey-out','pass-out','survey-back','survey-site','enter-ruin','survey-ruin','enter-chamber-1']){
+  const o=turn(s);assert.equal(o.result.npcAction.targetId,base+'-'+k,JSON.stringify(o.result));s=o.state;
+ }
+ const trapped=structuredClone(s);trapped.time=1001;
+ let retreat=turn(trapped);assert.equal(retreat.result.npcAction.targetId,base+'-leave-chamber-1');retreat=turn(retreat.state);assert.equal(retreat.result.npcAction.targetId,base+'-leave-ruin');
+ assert.equal(retreat.state.actors[id].location,base+'-landing');assert.equal(retreat.state.goods.stocks[cache][fragment],initial);assert.equal(retreat.state.actors[id].knowledge.includes(evidence),false);
+ const waiting=resolve(retreat.state,{...q(retreat.state,'npc-turn',id),actorId:id},'world');assert.equal(waiting.result.status,'rejected');assert.equal(waiting.state,retreat.state);
+ for(const k of ['survey-chamber-1','recover-fragment','leave-chamber-1','leave-ruin','gather','pass-back']){
+  const o=turn(s);assert.equal(o.result.npcAction.targetId,base+'-'+k,JSON.stringify(o.result));s=o.state;
+ }
+ assert.equal(s.actors[id].location,'yard');assert.ok(s.actors[id].knowledge.includes(evidence));assert.equal(s.goods.stocks[id][fragment],1);assert.equal(s.goods.stocks[cache][fragment],initial-1);assert.equal(s.goods.stocks[id][base+'-ore'],2);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
