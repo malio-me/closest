@@ -82,6 +82,15 @@ export function wildernessBatches(h){
   const sell=(item,price)=>({location:capital,progress:0,goods:{kind:'sell',cost:0,seconds:300,dc:0,uses:100,item,quantity:1,vendor:market,price}});
   b.targets[scope+'-sell-hide']=sell(drop,5);b.targets[scope+'-sell-plant']=sell(plant,2);
   b.targets['road-'+scope]=route(capital,place,3600);b.targets['road-'+scope+'-return']=route(place,capital,3600);
+  // A representative nonlethal field contract. The survey is shared;
+  // the existing forage action supplies the specimen and the guild pays
+  // only for the documented report. No new inventory or quest ledger.
+  if(region==='dravaryn'){
+   const survey=scope+'-botanical-survey',finding='fact-'+survey,report=scope+'-botanical-report',guild='guild-adventurers';
+   b.facts[finding]={...fact(scope,'A field survey records winter moss on the sheltered Whitefang trail and identifies a viable collection site.'),discovery:'resolved'};
+   b.targets[survey]={location:place,progress:0,context:{description:'Survey winter moss habitat from safe footing.',dc:1,cost:2,seconds:1800,uses:1,requiresKnowledge:[],successFacts:[info,plantFact,finding],sharedSurvey:true,siteSurvey:scope}};
+   b.targets[report]={location:capital,progress:0,profession:{kind:'work',profession:'adventuring',minimumCP:2,cost:1,seconds:600,dc:1,cp:2,uses:1,requiresSkills:['fieldcraft'],requiresQualifications:['field-license'],wage:6,fee:0,employer:guild,reputation:2,development:{skills:['fieldcraft'],challenge:40},surveyReport:{survey,sample:plant,collection:scope+'-forage'}},affiliation:{id:guild,roles:['member','leader'],standing:1}};
+  }
   b.targets['road-'+scope+'-ruin']=route(place,region+'-ruin',1800);b.targets['road-'+scope+'-ruin-return']=route(region+'-ruin',place,1800);
   person(b,{id:guideId,name:guide,location:capital,age:29,story:guide+' surveys '+name+' and trades recovered local materials.',traits:[75,84,81,65,59],job:career('surveying',['survey'],9,8),org:'guild-adventurers',share:[info,animalFact,plantFact]});
   const a=b.actors[guideId].agency;
