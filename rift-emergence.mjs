@@ -13,8 +13,9 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!
 const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
 const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied'].includes(k))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
+const validRuin=x=>rec(x)&&Object.keys(x).every(k=>['name','exposure'].includes(k))&&label(x.name)&&Number.isSafeInteger(x.exposure)&&x.exposure>=1&&x.exposure<=100;
 export function validEmergence(e){
- return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology)));
+ return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)));
 }
 // Build the same passage actions for new and existing destinations. A link
 // adds no ecology, stock, region or automatic knowledge of its destination.
@@ -63,6 +64,24 @@ function batchFor(s,origin,a){
  b.items[ore]={name:name+' Resonant Mineral',kind:'material',material:{grade,rarity,purity,condition:100,origin:landing,properties:{resonance,hardness},traits:['spatially resonant'],form:'crystal',unit:'piece',category:'mineral',source:deposit}};
  b.stocks[deposit]={[ore]:quantity};
  b.targets[base+'-gather']={location:landing,progress:0,goods:{kind:'gather',item:ore,vendor:deposit,quantity:2,price:0,cost:1,seconds:120,dc:0,uses:quantity/2,rift:out,riftAccess:'local',requiresKnowledge:[af,df]},physical:{requires:['grip'],onSuccess:{damage:8,damageKind:'environment'}}};
+ // Optional persistent archaeological interior. Discovery, entry, evidence
+ // and finite recovery use existing survey, travel and goods transactions.
+ // No new encounter engine, independent clock, or rerolled treasure.
+ if(e.ruin){
+  const ruin=base+'-ruin',cache=base+'-cache',relic=base+'-fragment',evidence=base+'-evidence',x=e.ruin;
+  const entryFact=add(ruin,'site',x.name,'A ruin entrance reachable from the frontier landing.');
+  const cacheFact=add(cache,'object',x.name+' Sealed Cache','A finite deposit of recoverable worked fragments.');
+  const evidenceFact=add(evidence,'object',x.name+' Inscription','A surviving inscription establishes that worked material was stored at this site before its present discovery.');
+  b.worldScopes[region].locations.push(ruin);
+  b.targets[base+'-survey-site'].context.successFacts.push(entryFact);
+  b.targets[base+'-enter-ruin']={location:landing,progress:0,travel:{to:ruin,cost:2,seconds:12,requires:['walk'],knowledge:entryFact}};
+  b.targets[base+'-leave-ruin']={location:ruin,progress:0,travel:{to:landing,cost:2,seconds:12,requires:['walk']}};
+  b.targets[base+'-survey-ruin']={location:ruin,progress:0,context:{description:'Examine the interior, inscription and surviving cache.',dc:10,cost:2,seconds:24,uses:1,requiresKnowledge:[entryFact],successFacts:[rg,cacheFact,evidenceFact],sharedSurvey:true,siteSurvey:region},physical:{requires:['grip'],onSuccess:{damage:x.exposure,damageKind:'environment'},onFailure:{damage:x.exposure+4,damageKind:'environment'}}};
+  b.items[relic]={name:x.name+' Worked Fragment',kind:'material',material:{grade,rarity,purity,condition:80,origin:ruin,properties:{resonance,hardness},traits:['ancient worked material'],form:'fragment',unit:'piece',category:'mineral',source:cache}};
+  const count=2+digest[12]%5;
+  b.stocks[cache]={[relic]:count};
+  b.targets[base+'-recover-fragment']={location:ruin,progress:0,goods:{kind:'gather',item:relic,vendor:cache,quantity:1,price:0,cost:1,seconds:60,dc:0,uses:count,rift:out,riftAccess:'local',requiresKnowledge:[cacheFact,evidenceFact]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil(x.exposure/2),damageKind:'environment'}}};
+ }
  if(e.ecology){
   const {producer,grazer,exposure}=e.ecology,plant=base+'-flora',animal=base+'-grazer',food=base+'-food',shelter=base+'-shelter';
   const pf=add(plant,'species',producer,'An edible native producer adapted to this realm; harvesting removes living population.');
@@ -153,11 +172,12 @@ export function frontierOptions(s,actorId){
  for(const [id,region] of Object.entries(s.worldScopes??{})){
   if(region.kind!=='region'||!id.startsWith('natural-')||!id.endsWith('-region')||!region.locations.includes(a.location)||!a.knowledge.includes(region.fact))continue;
   const base=id.slice(0,-7);
-  for(const suffix of ['gather','forage','rest','recover-mana']){
+  for(const suffix of ['gather','forage','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin']){
    const targetId=base+'-'+suffix,t=s.targets[targetId],g=t?.goods,c=t?.healthCare;
    if(!t||t.location!==a.location)continue;
    if(g&&g.uses&&g.requiresKnowledge.every(k=>a.knowledge.includes(k)))options.push({targetId,intent:'gather',item:g.item,seconds:g.seconds,cost:g.cost});
    if(c&&c.uses&&(!c.knowledge||a.knowledge.includes(c.knowledge)))options.push({targetId,intent:'rest',seconds:c.seconds,cost:c.cost});
+   if(t.travel&&(!t.travel.knowledge||a.knowledge.includes(t.travel.knowledge)))options.push({targetId,intent:'move',to:t.travel.to,seconds:t.travel.seconds,cost:t.travel.cost});
   }
  }
  return options;

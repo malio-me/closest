@@ -6,10 +6,11 @@ import {emptyWorld} from './world-registry.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional} from './dimensional.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {scopeTotals,advanceNaturalEcology,untrackedPopulation,scopeLeaves,scopeContains,worldScopeLimits,hasWorldScopeCapacity} from './world-scope.mjs';
-function setup(ecology,walkable=false){
+function setup(ecology,walkable=false,ruin){
  let s=fixture('emergence-test');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Surveyor');s.actors.a.attribute=50;
  const req={requestId:'register-source',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{source:{kind:'object',name:'Source landmark',summary:'A potential natural source.',links:[]}},facts:{'fact-source':{entityId:'source',text:'Source landmark.',kind:'fact',discovery:'resolved'}},dimensionalLaws:{da:withIntermediateDimensional(candidateDimensionalLaw())},dimensionalAnchors:{source:{law:'da',location:'yard',fact:'fact-source',emergence:{key:'violet-dawn',opensAt:12,closesAt:72,period:100,stability:{initial:80,loss:20,interval:10},profile:{stratum:'higher',category:'violet-dawn',aether:'rich',fabric:'variable'}}}},targets:{wait:{location:'yard',progress:0},wait2:{location:'yard',progress:0}},accounts:['a'],stocks:{a:{}}}};
  if(ecology)req.inputs.dimensionalAnchors.source.emergence.ecology=ecology;
+ if(ruin)req.inputs.dimensionalAnchors.source.emergence.ruin=ruin;
  if(walkable)Object.assign(req.inputs.dimensionalAnchors.source.emergence,{walkable:true,closesAt:1000,period:1200,stability:{initial:100,loss:1,interval:1000}});
  const invalid=structuredClone(req);invalid.inputs.dimensionalAnchors.source.emergence.profile.category='not valid';assert.equal(resolve(s,invalid,'gm').result.status,'rejected');
  const out=resolve(s,req,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));return out.state;
@@ -325,5 +326,24 @@ test('large persistent world grows past legacy registry limits while preserving 
  assert.equal(Object.keys(s.worldScopes).length,520);assert.equal(Object.keys(s.wildSpecies).length,131);
  assert.equal(s.dimensionalRifts[base+'-out'].opensAt,12);assert.equal(scopeContains(s,base+'-realm',base+'-landing'),true);
  assert.deepEqual(scopeTotals(s,root),{capacity:51200,population:1536,species:{'scale-species-0':1536}});
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+test('natural frontier ruin has independently discovered interior, finite archaeological materials and persistent return routes',()=>{
+ let s=setup(undefined,true,{name:'The Fallen Observatory',exposure:8});
+ s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ const ruin=base+'-ruin',cache=base+'-cache',fragment=base+'-fragment',evidence='fact-'+base+'-evidence';
+ assert.ok(s.worldScopes[base+'-region'].locations.includes(ruin));
+ assert.equal(view(s,'a','player').knowledge.includes(evidence),false);
+ s=act(s,'attempt',base+'-survey-out').state;s=act(s,'move',base+'-pass-out').state;
+ assert.equal(resolve(s,q(s,'move',base+'-enter-ruin'),'player').result.reason,'route-unknown');
+ s=act(s,'attempt',base+'-survey-site').state;
+ assert.ok(view(s,'a','player').frontierOptions.some(x=>x.targetId===base+'-enter-ruin'));
+ s=act(s,'move',base+'-enter-ruin').state;assert.equal(s.actors.a.location,ruin);
+ assert.equal(resolve(s,q(s,'gather',base+'-recover-fragment'),'player').result.reason,'goods-knowledge');
+ const hp=s.actors.a.living.health.hp;s=act(s,'attempt',base+'-survey-ruin').state;assert.equal(s.actors.a.living.health.hp,hp-8);assert.ok(s.actors.a.knowledge.includes(evidence));
+ const before=s.goods.stocks[cache][fragment];s=act(s,'gather',base+'-recover-fragment').state;assert.equal(s.goods.stocks[cache][fragment],before-1);assert.equal(s.goods.stocks.a[fragment],1);
+ s=act(s,'move',base+'-leave-ruin').state;s=act(s,'attempt',base+'-survey-back').state;s=act(s,'move',base+'-pass-back').state;
+ assert.equal(s.actors.a.location,'yard');assert.equal(s.goods.stocks[cache][fragment],before-1);
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
