@@ -1,3 +1,4 @@
+import {populationAdult} from './population.mjs';
 import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals} from './families.mjs';
 import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
@@ -215,6 +216,7 @@ export function prepareInteraction(s,a,t,q){
   if(!consent&&p.kind==='expedition-agreement'&&!q.inputs&&expeditionWithdrawalWilling(s,q.targetId))return {npcId,outcome:'withdrawn',expedition:true,decisionActor:p.leader,window:0,action:{cost:0,seconds:p.seconds,dc:0}};
   return {reason:'unsupported'};
  }
+ if(!consent&&!populationAdult(s,npcId))return {reason:'population-minor'};
  if(npc.location!==a.location)return {reason:'access'};
  if(npc.living.health.hp===0)return {reason:'patient-unresponsive'};
  const seconds=consent?p.consentSeconds:p.seconds;

@@ -148,4 +148,18 @@ test('local marriage customs and voluntary family planning connect to actual rec
  const request=gm(s,birth,'gm-populate'),born=resolve(s,request,'gm');assert.equal(born.result.status,'committed',JSON.stringify(born.result));const child=born.result.world.population[0];
  assert.deepEqual(born.state.kinship[child].parents,['a','b']);assert.equal(born.state.actors[child].living.development.constitutions[0].expression,'dormant');assert.equal(born.state.lifecycles[child].ageSeconds,0);assert.equal(born.state.economy.balances[child],0);assert.equal(born.state.populationOrigins[child].plan,plan);assert.equal(view(born.state,'a','player').familyPlans[0].status,'recorded');assert.ok(view(born.state,'a','player').relatives.some(x=>x.id===child));
  assert.deepEqual(resolve(born.state,request,'gm'),born);assert.equal(resolve(born.state,gm(born.state,birth,'gm-populate'),'gm').result.reason,'world-definition');assert.deepEqual(decode(JSON.stringify(born.state),s.campaignId),born.state);
+ // Actual parental provision after separation, no claim on the other
+ // parent's purse or the child's power, and no ordinary newborn actions.
+ const separatedBirth=talk(born.state,'leave-household',{bond:id}).state;
+ assert.equal(view(separatedBirth,'a','player').familyDependents[0].child,child);
+ assert.ok(!view(separatedBirth,'a','player').localConversation.some(x=>x.npcId===child));
+ assert.equal(resolve(separatedBirth,req(separatedBirth,'interact','greet-'+child,child),'world').result.reason,'population-minor');
+ assert.equal(act(separatedBirth,'interact','greet-'+child).result.reason,'population-minor');
+ const contribution={...req(separatedBirth,'interact','greet'),inputs:{purpose:'support-child',child,amount:1,utterance:'Set aside this coin for our child.'}};
+ const given=resolve(separatedBirth,contribution,'player');assert.equal(given.result.status,'committed',JSON.stringify(given.result));assert.equal(given.result.social.support.dependent,true);assert.equal(given.state.economy.balances.a,0);assert.equal(given.state.economy.balances[child],1);assert.equal(given.state.economy.balances.b,20);assert.deepEqual(resolve(given.state,contribution,'player'),given);
+ const ready=structuredClone(given.state);ready.actors.b.agency.routine.nextAt=ready.time;
+ const provision=resolve(ready,nextNpcTurn(ready,'world'),'world');assert.equal(provision.result.status,'committed',JSON.stringify(provision.result));assert.equal(provision.result.social.support.to,child);assert.equal(provision.state.economy.balances.b,15);assert.equal(provision.state.economy.balances[child],6);
+ const grown=structuredClone(provision.state);grown.time+=18*31536000;
+ assert.equal(view(grown,'a','player').familyDependents,undefined);assert.ok(view(grown,'a','player').localConversation.some(x=>x.npcId===child));assert.equal(talk(grown,'support-child',{child,amount:1}).result.reason,'family-dependent');
+ const independent=act(grown,'interact','greet-'+child);assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.state.economy.balances[child],6);validate(independent.state);
 });

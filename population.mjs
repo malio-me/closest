@@ -40,7 +40,7 @@ export function populationInputs(s,p){
   if(Object.hasOwn(s.actors.a?.living?.health??{},'stamina'))Object.assign(b.actors[a].living.health,{stamina:100,maxStamina:100});
   b.accounts.push(a);b.stocks[a]={};b.lifecycles[a]={ageSeconds:years*YEAR};
   if(p.birth)b.kinship[a]={houses,parents,birthOrder,legitimacy:'recognised',fact:bio};
-  else b.targets['greet-'+a]={location:p.location,progress:0,social:{npc:a,kind:'greet',seconds:60}};
+  b.targets['greet-'+a]={location:p.location,progress:0,social:{npc:a,kind:'greet',seconds:60}};
   if(p.discipline==='arcane'){if(!own(s.arcaneLaws,'foundation-arcane'))throw Error('population Arcane law unavailable');(b.arcaneEnroll??={})[a]={law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane']}};}
   if(p.discipline==='runic'){if(!own(s.runicLaws,'foundation-runic'))throw Error('population Runic law unavailable');(b.runicEnroll??={})[a]={law:'foundation-runic'};}
   if(p.discipline&&p.discipline!=='arcane'&&p.discipline!=='runic'){

@@ -104,6 +104,22 @@ const adult=(s,a)=>{
  return !!l&&body?.origin==='mortal'&&alive(s,a)&&BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt)>=BigInt(racialAdultYears(body,s))*31536000n;
 };
 const related=(s,a,b)=>ancestry(s,a,b)||ancestry(s,b,a)||(s.kinship?.[a]?.parents??[]).some(p=>(s.kinship?.[b]?.parents??[]).includes(p));
+// Parentage persists independently of the parents' current relationship.
+export function familyDependents(s,a){
+ return Object.entries(s.kinship??{}).flatMap(([child,k])=>{
+  const l=s.lifecycles?.[child],body=s.actors[child]?.living;
+  if(!k.parents.includes(a)||!s.actors[a].knowledge.includes(k.fact)||!l||!body||l.death)return [];
+  const age=BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt);
+  if(age>=BigInt(racialAdultYears(body,s))*31536000n)return [];
+  return [{child,name:body.name,fact:k.fact}];
+ });
+}
+function childSupport(s,a,child,amount){
+ if(!familyDependents(s,a).some(x=>x.child===child)||!alive(s,a)||s.actors[a].location!==s.actors[child].location)return {reason:'family-dependent'};
+ const b=s.economy?.balances,reserve=s.actors[a].agency?.livelihood?.coinReserve??0;
+ if(!uint(amount)||!amount||amount>1000||!own(b,a)||!own(b,child)||b[a]-amount<reserve||!Number.isSafeInteger(b[child]+amount))return {reason:'family-support-funds'};
+ return {from:a,to:child,amount,dependent:true};
+}
 export function householdPartners(s,a,b){return personalBonds(s,a).some(x=>x.partner===b&&x.kind==='confirmed'&&x.status==='active');}
 const activeHousehold=(s,a)=>personalBonds(s,a).some(x=>x.kind==='confirmed'&&x.status==='active');
 // A family plan permits the recording of one actual birth, not conception,
@@ -121,8 +137,13 @@ export function birthPlanAllowed(s,parents,house,plan){
 }
 export function prepareFamilyDialogue(s,q,b,disposition,seconds){
  const p=q.inputs,a=q.actorId,n=s.actors[b].agency,person=n.personality,rel=n.relationships[a]??{};
- if(!['offer-friendship','propose-household','confirm-household','cancel-household','leave-household','end-friendship','marry','plan-family','withdraw-family-plan'].includes(p.purpose))return null;
+ if(!['offer-friendship','propose-household','confirm-household','cancel-household','leave-household','end-friendship','marry','plan-family','withdraw-family-plan','support-child'].includes(p.purpose))return null;
  const reply=(outcome,text,bond)=>({outcome,dialogue:{speaker:a,npc:b,utterance:p.utterance,purpose:p.purpose,reply:text},...(bond?{bond}:{})});
+ if(p.purpose==='support-child'){
+  if(!s.kinship?.[p.child]?.parents.includes(b)||!s.actors[b].knowledge.includes(s.kinship[p.child].fact))return {reason:'family-dependent'};
+  const support=childSupport(s,a,p.child,p.amount);if(support.reason)return support;
+  return {...reply('accepted','That contribution is for our child.'),support};
+ }
  const current=personalBonds(s,a).filter(x=>x.partner===b),friend=current.find(x=>x.kind==='friendship'&&x.status==='active');
  const household=current.find(x=>x.kind==='confirmed'&&x.status==='active');
  if(['marry','plan-family','withdraw-family-plan'].includes(p.purpose)){
@@ -177,7 +198,11 @@ export function prepareFamilyDialogue(s,q,b,disposition,seconds){
 // any decision or words to a player. Existing routine still chooses the turn.
 export function prepareOwnBondExit(s,q,t){
  const p=q.inputs,a=q.actorId;
- if(!['leave-household','withdraw-family-plan'].includes(p?.purpose)||t.social?.kind!=='greet'||t.social.npc!==a||!s.actors[a].agency)return null;
+ if(!['leave-household','withdraw-family-plan','support-child'].includes(p?.purpose)||t.social?.kind!=='greet'||t.social.npc!==a||!s.actors[a].agency)return null;
+ if(p.purpose==='support-child'){
+  const support=childSupport(s,a,p.child,p.amount);if(support.reason)return support;
+  return {npcId:a,decisionActor:p.child,outcome:'accepted',support,dialogue:{speaker:a,npc:p.child,utterance:p.utterance,purpose:p.purpose},window:0,action:{cost:0,seconds:t.social.seconds,dc:0}};
+ }
  if(p.purpose==='withdraw-family-plan'){
   const plan=familyPlans(s,a).find(x=>x.id===p.plan&&x.status==='agreed');
   if(!plan)return {reason:'family-plan-unavailable'};
@@ -196,6 +221,14 @@ export function familyBondGoals(s,a){
  const n=s.actors[a]?.agency;if(!n)return [];
  const targetId=Object.keys(s.targets).find(k=>{const t=s.targets[k];return t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity;});
  if(!targetId)return [];
+ // A willing parent may establish a small initial provision once per child.
+ // Further gifts remain voluntary; no repeated compulsory upkeep tax.
+ const support=n.personality.compassion+n.personality.diligence>=130?familyDependents(s,a).flatMap(l=>{
+  if(Object.values(s.history).some(h=>h.result.social?.support?.dependent&&h.result.social.support.from===a&&h.result.social.support.to===l.child))return [];
+  const amount=Math.min(5,Math.floor(((s.economy?.balances?.[a]??0)-(n.livelihood?.coinReserve??0))/4));
+  if(childSupport(s,a,l.child,amount).reason)return [];
+  return [{id:'provide-'+l.child,source:'social-obligation',intent:'interact',targetId,inputs:{purpose:'support-child',child:l.child,amount,utterance:'I am setting aside some provision for my child.'},motive:'aid',priority:88,repeat:false,done:false}];
+ }):[];
  const withdrawal=familyPlans(s,a).flatMap(l=>{
   const other=l.parties.find(x=>x!==a),rel=n.relationships[other]??{};
   if(l.status!=='agreed'||(rel.trust??0)-(rel.resentment??0)>=30)return [];
@@ -205,13 +238,14 @@ export function familyBondGoals(s,a){
   const rel=n.relationships[l.partner]??{};
   if(l.kind!=='confirmed'||l.status!=='active'||(rel.trust??0)-(rel.resentment??0)>=-20)return [];
   return [{id:'leave-'+l.id,source:'social-obligation',intent:'interact',targetId,inputs:{purpose:'leave-household',bond:l.id,utterance:'I have decided to leave our household.'},motive:'survival',priority:95,repeat:false,done:false}];
- }),...withdrawal];
+ }),...withdrawal,...support];
 }
 // The GM sees the genealogy; an actor sees only biographical facts they know.
 // Neither projection discloses hidden constitutions through kinship.
 export function familyView(s,a){
  const bonds=personalBonds(s,a).map(x=>({...x,name:s.actors[x.partner].living.name})),plans=familyPlans(s,a);
- const social={...(bonds.length?{personalBonds:bonds}:{}),...(plans.length?{familyPlans:plans}:{})};
+ const dependents=familyDependents(s,a);
+ const social={...(bonds.length?{personalBonds:bonds}:{}),...(plans.length?{familyPlans:plans}:{}),...(dependents.length?{familyDependents:dependents}:{})};
  if(!s.kinship)return social;
  const knowledge=s.actors[a].knowledge,visible=(x)=>!!s.kinship[x]&&knowledge.includes(s.kinship[x].fact);
  const ownRecord=visible(a)?s.kinship[a]:null;

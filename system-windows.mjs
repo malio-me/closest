@@ -71,7 +71,7 @@ export function actionWindows(r){
  if(r.social?.marriage){const m=r.social.marriage;out.push(panel('marriage','Marriage vows',[row('Custom',label(m.house)),row('Ceremony fee',m.fee,'coins')]));}
  if(r.social?.familyPlan)out.push(panel('family-plan','Family agreement',[row('Decision',label(r.social.familyPlan.kind)),row('House',label(r.social.familyPlan.house))]));
  if(r.social?.bond){const b=r.social.bond;out.push(panel('family-bond','Personal bond',[row('Decision',label(b.kind)),row('Confirm by',b.until)]));}
- if(r.social?.support)out.push(panel('household-support','Voluntary household aid',[row('Amount',r.social.support.amount,'coins')]));
+ if(r.social?.support)out.push(panel('household-support',r.social.support.dependent?'Parental provision':'Voluntary household aid',[row('Amount',r.social.support.amount,'coins')]));
  if(r.social?.loan){const l=r.social.loan;out.push(panel('social-obligation','Personal agreement',[row('Decision',label(l.kind)),row('Principal',l.amount,'coins'),row('Due at',l.due),row('Late settlement',l.late===undefined?undefined:l.late?'Yes':'No')]));}
  if(r.social?.dialogue)out.push(panel('dialogue','Conversation',[],[],{dialogue:structuredClone(r.social.dialogue)}));
  else if(r.social?.topic)out.push(panel('knowledge','Information shared',[row('Fact',r.social.topic)]));
