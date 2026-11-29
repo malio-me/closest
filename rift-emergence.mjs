@@ -35,10 +35,6 @@ function batchFor(s,origin,a){
  const e=a.emergence,base='natural-'+e.key,realm=base+'-realm',world=base+'-world',region=base+'-region',landing=base+'-landing',anchor=base+'-anchor',out=base+'-out',back=base+'-back',deposit=base+'-deposit',ore=base+'-ore';
  const digest=createHash('sha256').update(JSON.stringify([s.campaignId,origin,e.key])).digest();
  const name=e.key.split('-').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');
- const quantity=8+2*(digest[0]%9),purity=60+digest[1]%31,grade=2+digest[2]%3;
- // Scarcity classification is independent of the grade draw. Aether and
- // fabric shape separate material properties without changing saved lots.
- const rarity=digest[11]<8?'rare':digest[11]<80?'uncommon':'common',resonance=20+digest[3]%31+(['rich','extreme'].includes(e.profile.aether)?10:0),hardness=15+digest[4]%26+(e.profile.fabric==='dense'?10:0);
  const b={entities:{},facts:{},targets:{},dimensionalAnchors:{},dimensionalRifts:{},worldScopes:{},biospheres:{},items:{},stocks:{}};
  const add=(id,kind,n,summary)=>{b.entities[id]={kind,name:n,summary,links:[]};b.facts['fact-'+id]={entityId:id,text:summary,kind:'fact',discovery:'resolved'};return 'fact-'+id;};
  if(e.destination){
@@ -47,6 +43,10 @@ function batchFor(s,origin,a){
   connectionBatch(origin,a,e.destination,destination,base,name,b,add);
   return {base,out,b};
  }
+ const quantity=8+2*(digest[0]%9),purity=60+digest[1]%31,grade=2+digest[2]%3;
+ // Scarcity classification is independent of the grade draw. Aether and
+ // fabric shape separate material properties without changing saved lots.
+ const rarity=digest[11]<8?'rare':digest[11]<80?'uncommon':'common',resonance=20+digest[3]%31+(['rich','extreme'].includes(e.profile.aether)?10:0),hardness=15+digest[4]%26+(e.profile.fabric==='dense'?10:0);
  const rf=add(realm,'realm',name+' Realm','A distinct persistent realm with '+e.profile.category+' conditions.');
  const wf=add(world,'world',name+' World','A world within the '+name+' Realm.');
  const rg=add(region,'region',name+' Frontier','A newly charted mineral frontier of the '+name+' World.');
