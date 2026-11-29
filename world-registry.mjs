@@ -67,7 +67,12 @@ export function applyRegistration(s,inputs){
  const add=(dest,entries,transform)=>{for(const [k,v] of Object.entries(entries??{})){if(!id(k)||own(dest,k))throw Error('duplicate or invalid identity');dest[k]=transform(v,k);}};
  const copy=v=>structuredClone(v);
  add(s.world.entities,inputs.entities,(v)=>{if(!rec(v)||own(v,'revision'))throw Error('invalid new entity');return {...copy(v),revision:s.revision};});
- add(s.world.facts,inputs.facts,(v,k)=>{if(!factId(k)||!rec(v)||own(v,'revision')||Object.values(s.actors).some(a=>a.knowledge.includes(k)))throw Error('invalid new fact');return {...copy(v),revision:s.revision};});
+ // Registration's existing actor knowledge cannot change until after all
+ // facts are added. Index it once for this batch, not once per new fact.
+ if(inputs.facts&&Object.keys(inputs.facts).length){
+  const known=new Set(Object.values(s.actors).flatMap(a=>a.knowledge));
+  add(s.world.facts,inputs.facts,(v,k)=>{if(!factId(k)||!rec(v)||own(v,'revision')||known.has(k))throw Error('invalid new fact');return {...copy(v),revision:s.revision};});
+ }
  if(own(inputs,'professions')||own(inputs,'accounts'))s.economy??={balances:{},professions:{}};
  if(inputs.professions)add(s.economy.professions,inputs.professions,copy);
  for(const k of ['mortalSpecies','mortalSubtypes'])if(own(inputs,k))add(s[k]??={},inputs[k],copy);

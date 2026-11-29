@@ -32,17 +32,26 @@ const dimensions=['trust','respect','affection','fear','resentment','loyalty','d
 const motives=['growth','survival','duty','aid','social'];
 const intents=()=>['practice','demonstrate','awaken','rest','treat','interact','request-care','move','work','qualify','apprentice','attempt','craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read','join','leave','appoint','contribute','withdraw',...politicalIntents,...estateIntents,...divineIntents,'cultivate-martial','cultivate-soul','cultivate-arcane','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood','patronage'];
 const pair=(actorId,targetId)=>JSON.stringify([actorId,targetId]);
+export function validateAgencies(s){
+ const nonNpcControllers=new Set(Object.values(s.actors).filter(a=>!Object.hasOwn(a,'agency')).map(a=>a.controller));
+ const allowedIntents=new Set(intents());
+ for(const [actorId,a] of Object.entries(s.actors))if(Object.hasOwn(a,'agency'))validateAgencyRecord(s,actorId,nonNpcControllers,allowedIntents);
+}
 export function validateAgency(s,actorId){
+ const nonNpcControllers=new Set(Object.values(s.actors).filter(a=>!Object.hasOwn(a,'agency')).map(a=>a.controller));
+ validateAgencyRecord(s,actorId,nonNpcControllers,new Set(intents()));
+}
+function validateAgencyRecord(s,actorId,nonNpcControllers,allowedIntents){
  const a=s.actors[actorId],n=a.agency;
  if(!a.living||!rec(n)||!rec(n.personality)||!traits.every(k=>bounded(n.personality[k],0,100))||!rec(n.relationships)||!Array.isArray(n.goals)||!Array.isArray(n.memory)||!Array.isArray(n.consents)||!unique(n.shareable)||!['never','trusted','open'].includes(n.carePolicy))throw Error('invalid NPC agency');
- if(Object.values(s.actors).some(b=>b.controller===a.controller&&!Object.hasOwn(b,'agency')))throw Error('NPC controller shared with non-NPC');
+ if(nonNpcControllers.has(a.controller))throw Error('NPC controller shared with non-NPC');
  for(const [other,r] of Object.entries(n.relationships))if(!id(other)||other===actorId||!Object.hasOwn(s.actors,other)||!rec(r)||!dimensions.every(k=>bounded(r[k],-100,100)))throw Error('invalid NPC relationship');
  if(Object.hasOwn(n,'politicalStrategy')&&typeof n.politicalStrategy!=='boolean')throw Error('invalid NPC political strategy');
  if(Object.hasOwn(n,'combatTactics')&&typeof n.combatTactics!=='boolean')throw Error('invalid NPC combat tactics');
  validateRoutine(n);validateMilitaryStrategy(s,actorId);validateLivelihood(s,actorId);validateStewardship(s,actorId);
  const goals=new Set();
- for(const g of n.goals){if(!rec(g)||!id(g.id)||goals.has(g.id)||!intents().includes(g.intent)||!id(g.targetId)||!Object.hasOwn(s.targets,g.targetId)||!motives.includes(g.motive)||!bounded(g.priority,0,100)||typeof g.repeat!=='boolean'||typeof g.done!=='boolean'||g.repeat&&g.done||g.requiresKnowledge!==undefined&&!label(g.requiresKnowledge))throw Error('invalid NPC goal');if(Object.hasOwn(g,'tactic')&&(n.combatTactics!==true||g.tactic!=='retreat'||g.intent!=='move'||!s.targets[g.targetId].travel||g.motive!=='survival'))throw Error('invalid NPC retreat goal');goals.add(g.id);}
- for(const e of n.memory)if(!rec(e)||!uint(e.revision)||e.revision===0||e.revision>s.revision||!uint(e.time)||e.time>s.time||!id(e.actorId)||!Object.hasOwn(s.actors,e.actorId)||!id(e.targetId)||!intents().includes(e.intent)||!label(e.outcome))throw Error('invalid NPC memory');
+ for(const g of n.goals){if(!rec(g)||!id(g.id)||goals.has(g.id)||!allowedIntents.has(g.intent)||!id(g.targetId)||!Object.hasOwn(s.targets,g.targetId)||!motives.includes(g.motive)||!bounded(g.priority,0,100)||typeof g.repeat!=='boolean'||typeof g.done!=='boolean'||g.repeat&&g.done||g.requiresKnowledge!==undefined&&!label(g.requiresKnowledge))throw Error('invalid NPC goal');if(Object.hasOwn(g,'tactic')&&(n.combatTactics!==true||g.tactic!=='retreat'||g.intent!=='move'||!s.targets[g.targetId].travel||g.motive!=='survival'))throw Error('invalid NPC retreat goal');goals.add(g.id);}
+ for(const e of n.memory)if(!rec(e)||!uint(e.revision)||e.revision===0||e.revision>s.revision||!uint(e.time)||e.time>s.time||!id(e.actorId)||!Object.hasOwn(s.actors,e.actorId)||!id(e.targetId)||!allowedIntents.has(e.intent)||!label(e.outcome))throw Error('invalid NPC memory');
  const grants=new Set();
  for(const c of n.consents){if(!rec(c)||!id(c.actorId)||c.actorId===actorId||!Object.hasOwn(s.actors,c.actorId)||!id(c.targetId)||s.targets[c.targetId]?.healthCare?.patient!==actorId||!uint(c.expiresAt)||!uint(c.revision)||c.revision===0||c.revision>s.revision||grants.has(pair(c.actorId,c.targetId)))throw Error('invalid NPC consent');grants.add(pair(c.actorId,c.targetId));}
 }

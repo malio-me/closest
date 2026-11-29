@@ -60,7 +60,10 @@ export function validateProfessions(s){
    if(!id(k)||!rec(d)||!list(d.skills)||!list(d.qualifications)||!validLevels(d)||!validTalent(d)||!validSpecialisations(s,d))throw Error('invalid profession definition');
   }
  }
- for(const a of Object.values(s.actors))for(const d of Object.values(e?.professions??{}))for(const discipline of new Set(Object.values(d.talent??{}))){const p=profileFor(a,discipline);if(p!==undefined&&!own(learningRates,p))throw Error('invalid professional potential profile');}
+ // Several professions can use the same underlying potential discipline.
+ // Validate that shared profile once per actor and discipline.
+ const disciplines=new Set(Object.values(e?.professions??{}).flatMap(d=>Object.values(d.talent??{})));
+ for(const a of Object.values(s.actors))for(const discipline of disciplines){const p=profileFor(a,discipline);if(p!==undefined&&!own(learningRates,p))throw Error('invalid professional potential profile');}
  for(const [actorId,a] of Object.entries(s.actors))if(own(a,'career')){
   if(!a.living||!rec(a.career)||!own(e?.balances,actorId))throw Error('invalid career');
   for(const [k,c] of Object.entries(a.career)){
