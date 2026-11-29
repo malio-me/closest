@@ -87,7 +87,8 @@ export function validateCreation(s,r){
  if(d.gradeCeiling!==undefined&&!creationGradeNames.includes(d.gradeCeiling))throw Error('invalid creation grade classification');
  if(d.facility!==undefined){
   const x=d.facility,kind=s.goods.items[out[0][0]].kind;
-  if(process||d.manuscript||d.equipment||d.medicine||!['building','facility','structure','infrastructure'].includes(kind)||!only(x,['access','durability'])||!['private','public'].includes(x.access)||x.durability!==undefined&&(!only(x.durability,['property','divisor','wear'])||!own(d.properties,x.durability.property)||!int(x.durability.divisor,1)||!int(x.durability.wear,1)))throw Error('invalid fixed facility design');
+  if(x?.production!==undefined&&(!only(x.production,['property','divisor'])||!own(d.properties,x.production.property)||!int(x.production.divisor,1)||!x.durability))throw Error('invalid facility production design');
+  if(process||d.manuscript||d.equipment||d.medicine||!['building','facility','structure','infrastructure'].includes(kind)||!only(x,['access','durability','production'])||!['private','public'].includes(x.access)||x.durability!==undefined&&(!only(x.durability,['property','divisor','wear'])||!own(d.properties,x.durability.property)||!int(x.durability.divisor,1)||!int(x.durability.wear,1)))throw Error('invalid fixed facility design');
  }
  if(d.manuscript!==undefined){
   const b=d.manuscript,kind=s.goods.items[out[0][0]].kind;
@@ -139,9 +140,16 @@ export function validateCreatedItem(s,k,item){
 }
 // Fixed infrastructure remains in the goods creation registry, not a
 // duplicate building ledger. Access is determined by site and stock owner.
+export function facilitiesAt(s,location){
+ return Object.entries(s.goods?.items??{}).filter(([,item])=>item.creationRecord?.facility?.location===location&&!!item.creationRecord?.facility);
+}
+export function effectiveFacilityProperty(s,key,property){
+ const raw=s.goods.items[key].creationRecord.properties[property]??0,condition=equipmentCondition(s,key);
+ return condition?Number(BigInt(raw)*BigInt(condition.remaining)/BigInt(condition.maximum)):raw;
+}
 export function localFacilities(s,a,stockOwner=a){
  const location=s.actors[a]?.location;
- return Object.entries(s.goods?.items??{}).filter(([,item])=>{
+ return facilitiesAt(s,location).filter(([,item])=>{
   const x=item.creationRecord,p=x?.facility;
   if(!p||p.location!==location)return false;
   const access=s.goods.recipes[x.design]?.creation?.facility?.access;
@@ -183,7 +191,7 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
    const value=x?x.properties[property]??0:m?Number(BigInt(m.properties[property]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n):0;
    if(value>best){best=value;chosen=key;}
   }
-  for(const [key,item] of localFacilities(s,a,stockOwner)){const raw=item.creationRecord.properties[property]??0,condition=equipmentCondition(s,key),value=condition?Number(BigInt(raw)*BigInt(condition.remaining)/BigInt(condition.maximum)):raw;if(value>best){best=value;chosen=key;}}
+  for(const [key,item] of localFacilities(s,a,stockOwner)){const value=effectiveFacilityProperty(s,key,property);if(value>best){best=value;chosen=key;}}
   if(best<minimum)return {reason:'workshop-capability'};
   tools[property]={item:chosen,value:best};
   support=Math.max(support,Number((BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)>4n?4n:(BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)));
