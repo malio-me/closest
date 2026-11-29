@@ -750,6 +750,10 @@ test('a demonstrated physical tool can be adapted into a functional original wor
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(step(o.state,'gather','getFrames'),'gather','getCrystal');
  const autonomous=structuredClone(s);
  autonomous.actors.b={...structuredClone(autonomous.actors.a),controller:'world',agency:{personality:{ambition:90,diligence:90,caution:20,compassion:30,sociability:30},relationships:{},goals:[{id:'base',targetId:'makeFrame',intent:'craft',motive:'duty',priority:90,repeat:false,done:false},{id:'production',targetId:'calibrate',intent:'craft',motive:'duty',priority:80,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
+ // The independent artisan needs an ordinary economic account, just as
+ // every other character with a career does. Transfer the opening balance
+ // and supplies in the fixture; neither actor receives additional wealth.
+ autonomous.economy.balances.b=autonomous.economy.balances.a;autonomous.economy.balances.a=0;
  autonomous.goods.stocks.b=autonomous.goods.stocks.a;autonomous.goods.stocks.a={};
  let independent=autonomous;
  for(let i=0;i<3;i++){independent.time=Math.max(independent.time,independent.actors.b.agency.routine.nextAt);const q=nextNpcTurn(independent,'world');assert.equal(q.actorId,'b');const o=resolve(independent,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);if(i===1){assert.ok(o.result.inventory.creation.design.startsWith('original-physical-'));assert.equal(o.result.inventory.creation.maker,'b');assert.deepEqual(resolve(o.state,q,'world').result,o.result);}if(i===2){assert.equal(o.result.npcAction.targetId,'calibrate');assert.ok(o.result.inventory.workshop.resonance.value>=40);}independent=o.state;}
