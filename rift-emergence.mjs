@@ -21,6 +21,9 @@ function batchFor(s,origin,a){
  const digest=createHash('sha256').update(JSON.stringify([s.campaignId,origin,e.key])).digest();
  const name=e.key.split('-').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');
  const quantity=8+2*(digest[0]%9),purity=60+digest[1]%31,grade=2+digest[2]%3;
+ // Scarcity classification is independent of the grade draw. Aether and
+ // fabric shape separate material properties without changing saved lots.
+ const rarity=digest[11]<8?'rare':digest[11]<80?'uncommon':'common',resonance=20+digest[3]%31+(['rich','extreme'].includes(e.profile.aether)?10:0),hardness=15+digest[4]%26+(e.profile.fabric==='dense'?10:0);
  const b={entities:{},facts:{},targets:{},dimensionalAnchors:{},dimensionalRifts:{},worldScopes:{},biospheres:{},items:{},stocks:{}};
  const add=(id,kind,n,summary)=>{b.entities[id]={kind,name:n,summary,links:[]};b.facts['fact-'+id]={entityId:id,text:summary,kind:'fact',discovery:'resolved'};return 'fact-'+id;};
  const rf=add(realm,'realm',name+' Realm','A distinct persistent realm with '+e.profile.category+' conditions.');
@@ -48,7 +51,7 @@ function batchFor(s,origin,a){
  // govern the route. Native manipulation remains a separate capability.
  if(e.walkable)for(const [suffix,location,to,subject,fact] of [['out',a.location,landing,out,of],['back',landing,a.location,back,bf]])b.targets[base+'-pass-'+suffix]={location,progress:0,travel:{to,cost:5,seconds:6,requires:['walk'],knowledge:fact,rift:subject}};
  for(const [suffix,location,subject] of [['origin',a.location,origin],['landing',landing,anchor]])b.targets[base+'-attune-'+suffix]={location,progress:0,dimensional:{law:a.law,kind:'attune-anchor',subject,seconds:4,dc:10}};
- b.items[ore]={name:name+' Resonant Mineral',kind:'material',material:{grade,rarity:'uncommon',purity,condition:100,origin:landing,properties:{resonance:20+digest[3]%31,hardness:15+digest[4]%26},traits:['spatially resonant'],form:'crystal',unit:'piece'}};
+ b.items[ore]={name:name+' Resonant Mineral',kind:'material',material:{grade,rarity,purity,condition:100,origin:landing,properties:{resonance,hardness},traits:['spatially resonant'],form:'crystal',unit:'piece'}};
  b.stocks[deposit]={[ore]:quantity};
  b.targets[base+'-gather']={location:landing,progress:0,goods:{kind:'gather',item:ore,vendor:deposit,quantity:2,price:0,cost:1,seconds:120,dc:0,uses:quantity/2,rift:out,riftAccess:'local',requiresKnowledge:[af,df]},physical:{requires:['grip'],onSuccess:{damage:8,damageKind:'environment'}}};
  if(e.ecology){

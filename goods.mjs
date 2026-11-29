@@ -1,4 +1,4 @@
-import {validateMaterial,validateCreation,validateCreatedItem,prepareCreation,finishCreation,resolveCreationMaterials,chooseNpcCreationMaterials} from './material-creation.mjs';
+import {validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,prepareCreation,finishCreation,resolveCreationMaterials,chooseNpcCreationMaterials} from './material-creation.mjs';
 import {validateCommissions,prepareCommission,prepareCommissionSale,applyCommissionAction,settleCommission,commissionView} from './workshop-commissions.mjs';
 import {validCertification,validateDistinctions,prepareCertification,applyCertification,distinctionView} from './artisan-distinction.mjs';
 import {hostInventoryView} from './runic-host.mjs';
@@ -58,7 +58,7 @@ export function validateGoods(s){
   if(!rec(g)||!rec(g.items)||!rec(g.recipes)||!rec(g.stocks))throw Error('invalid goods');
   for(const [k,v] of Object.entries(g.items)){if(!id(k)||!rec(v)||typeof v.name!=='string'||!v.name.trim()||!id(v.kind))throw Error('invalid item');validateMaterial(s,v);validateCreatedItem(s,k,v);validateAppraisal(s,v);}
   for(const [k,r] of Object.entries(g.recipes)){
-   if(!id(k)||!rec(r)||!quantities(g,r.inputs)||!Object.keys(r.inputs).length||!quantities(g,r.outputs)||!Object.keys(r.outputs).length||!quantities(g,r.failure)||!quantities(g,r.tools))throw Error('invalid recipe');
+   if(!id(k)||!rec(r)||!validRecipeInputs(s,r)||!quantities(g,r.outputs)||!Object.keys(r.outputs).length||!quantities(g,r.failure)||!quantities(g,r.tools))throw Error('invalid recipe');
    if(r.credential!==undefined)validateCredential(s,r.credential);
    if([...Object.keys(r.outputs),...Object.keys(r.failure)].some(k=>g.items[k].creationRecord))throw Error('crafted identity cannot be reproduced');
    validateCreation(s,r);

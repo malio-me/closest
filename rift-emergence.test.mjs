@@ -149,13 +149,13 @@ test('a naturally walkable expedition surveys, crosses, extracts, returns and cr
  const register=inputs=>{const o=resolve(s,{requestId:'define-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);};
  // Local artisan's starting experience and workshop are scenario setup;
  // no materials, traversal, discovery, native proofs or creation granted.
- register({professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},items:{example:{name:'Known crystal',kind:'material',material:{grade:2,rarity:'uncommon',purity:60,condition:100,origin:'yard',form:'crystal',unit:'piece',properties:{hardness:15,resonance:20},traits:[]}},blade:{name:'Resonant blade',kind:'weapon'}},recipes:{blade:{inputs:{example:2},outputs:{blade:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:50,properties:{hardness:['example'],resonance:['example']},alternatives:{example:{form:'crystal',minimumGrade:2,minimumPurity:60,properties:{hardness:15,resonance:20}}},equipment:{slot:'weapon',channel:'kinetic',property:'hardness',divisor:5}}}},targets:{forge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:1,seconds:60,dc:10,uses:2}}}});
+ register({professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},items:{blade:{name:'Resonant blade',kind:'weapon'}},recipes:{blade:{inputs:{example:2},outputs:{blade:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:50,properties:{hardness:['example'],resonance:['example']},alternatives:{example:{unit:'piece',form:'crystal',minimumGrade:2,minimumPurity:60,properties:{hardness:15,resonance:20}}},equipment:{slot:'weapon',channel:'kinetic',property:'hardness',divisor:5}}}},targets:{forge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:1,seconds:60,dc:10,uses:2}}}});
  s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
  s=act(act(s,'practice','wait').state,'practice','wait2').state;
  const ore=base+'-ore',deposit=base+'-deposit',out=base+'-pass-out',back=base+'-pass-back',stock=s.goods.stocks[deposit][ore];
  assert.equal(view(s,'a','player').localPassages,undefined);
  assert.equal(resolve(s,q(s,'move',out),'player').result.reason,'route-unknown');
- assert.equal(resolve(s,q(s,'craft','forge'),'player').result.reason,'materials-or-tools');
+ assert.equal(resolve(s,q(s,'craft','forge'),'player').result.reason,'material-selection');
  s=act(s,'attempt',base+'-survey-out').state;
  assert.equal(view(s,'a','player').localPassages[0].available,true);
  const closed=structuredClone(s);closed.time=998;

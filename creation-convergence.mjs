@@ -13,7 +13,7 @@ export function validConvergence(s,r){
   if(x.system==='dimensional'){const r=s.dimensionalRifts?.[x.subject],l=s.dimensionalLaws?.[r?.law];return !!l&&int(x.minimum,10,l.maxAttainment);}
   return false;
  })))return false;
- if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&s.goods.items[slot]?.material&&only(c,['design','minimumQuality'])&&s.goods.recipes[c.design]?.creation?.process&&int(c.minimumQuality,1,100))))return false;
+ if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&(s.goods.items[slot]?.material||own(d.alternatives?.[slot],'unit'))&&only(c,['design','minimumQuality'])&&s.goods.recipes[c.design]?.creation?.process&&int(c.minimumQuality,1,100))))return false;
  return true;
 }
 export function nativeCreationReady(s,a,d){

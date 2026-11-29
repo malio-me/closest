@@ -621,3 +621,33 @@ test('research and alchemical creation produce a portable medicine with actual m
  assert.equal(out.result.health.hpDelta,hp);assert.equal(out.state.actors.a.living.health.hp,20+hp);assert.equal(out.state.goods.stocks.a[item],undefined);assert.equal(out.state.targets[use].healthCare.uses,0);
  assert.deepEqual(resolve(out.state,request,'player'),out);assert.deepEqual(decode(JSON.stringify(out.state),out.state.campaignId),out.state);
 });
+
+test('a property-only design refines and uses a newly discovered lot without an exemplar and preserves measured provenance',()=>{
+ let s=processFixture();
+ const r=author(s,{recipes:{openRefine:{inputs:{feedstock:100},outputs:{refined:100},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['metallurgy'],challenge:80,process:{purity:99,recovery:100},alternatives:{feedstock:{unit:'gram',form:'ore',minimumGrade:5,minimumPurity:60,traits:['spatial-resonance']}}}},openBlade:{inputs:{core:20},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:80,properties:{hardness:['core'],spatial:['core']},alternatives:{core:{unit:'gram',form:'ingot',minimumCondition:90,properties:{hardness:100,spatial:80}}}}}},targets:{openRefine:target('craft',{recipe:'openRefine',dc:10}),openBlade:target('craft',{recipe:'openBlade',dc:10})}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);
+ assert.equal(s.goods.items.feedstock,undefined);assert.equal(s.goods.items.core,undefined);
+ reject(s,'craft','openRefine','material-selection');
+ const q1={...req(s,'craft','openRefine'),inputs:{materials:{feedstock:'raw'}}},made=resolve(s,q1,'player');
+ assert.equal(made.result.success,true,JSON.stringify(made.result));s=made.state;validate(s);
+ const x=made.result.inventory.creation,key=x.item,material=s.goods.items[key].material;
+ assert.equal(s.goods.stocks.a.raw,undefined);assert.ok(x.quantity*material.purity<=7300);assert.equal(material.origin,'Rift seam');assert.deepEqual(x.components,{raw:100});assert.deepEqual(x.selection,{feedstock:'raw'});
+ assert.deepEqual(resolve(s,q1,'player').result,made.result);
+ const bad=resolve(s,{...req(s,'craft','openBlade'),inputs:{materials:{core:'riftMetal'}}},'player');assert.equal(bad.result.reason,'material-selection');
+ const q2={...req(s,'craft','openBlade'),inputs:{materials:{core:key}}},forged=resolve(s,q2,'player');assert.equal(forged.result.success,true,JSON.stringify(forged.result));validate(forged.state);
+ assert.equal(forged.state.goods.stocks.a[key],x.quantity-20);assert.deepEqual(forged.result.inventory.creation.components,{[key]:20});
+ assert.deepEqual(resolve(forged.state,q2,'player').result,forged.result);
+ const invalid=structuredClone(s);delete invalid.goods.recipes.openBlade.creation.alternatives.core.properties.spatial;assert.throws(()=>validate(invalid),/invalid creation property sources/);
+});
+test('independent artisan can select an actual compatible lot for an exemplar-free design',()=>{
+ let s=creationFixture(70),design=s.goods.recipes.design;
+ design.inputs={riftMetal:2,conductor:1};design.creation.properties.spatial=['riftMetal','conductor'];design.creation.alternatives={conductor:{unit:'gram',properties:{spatial:90}}};
+ // Authored unit belongs to the actual materials, never to a dummy ingredient.
+ s.goods.items.riftMetal.material.unit='gram';s.goods.items.channel.material.unit='gram';
+ s=step(s,'gather','metal');
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',knowledge:['notice'],agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt:0}}};
+ s.economy.balances.b=0;s.goods.stocks.b={riftMetal:4,hammer:1};delete s.goods.stocks.a.riftMetal;delete s.goods.stocks.a.hammer;
+ s.targets.createSword.opportunity={intent:'craft',motive:'duty',priority:50,knowledge:'notice',opensAt:0,closesAt:100,uses:1};validate(s);
+ const q=nextNpcTurn(s,'world');assert.ok(q);const r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
+ assert.deepEqual(r.result.inventory.creation.selection,{conductor:'riftMetal'});assert.deepEqual(r.result.inventory.creation.components,{riftMetal:3});assert.equal(r.state.goods.stocks.b.riftMetal,1);
+});

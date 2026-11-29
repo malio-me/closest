@@ -16,17 +16,24 @@ export function validateMaterial(s,item){
  if(m===undefined)return;
  if(!only(m,['grade','rarity','purity','condition','origin','properties','traits','form','unit'])||!int(m.grade,1)||!label(m.rarity)||!int(m.purity,1,100)||!int(m.condition,1,100)||!label(m.origin)||!label(m.form)||m.unit!==undefined&&!id(m.unit)||!properties(m.properties)||!Array.isArray(m.traits)||!m.traits.every(label)||new Set(m.traits).size!==m.traits.length)throw Error('invalid material profile');
 }
-// A flexible slot is still a real measured input. The exemplar defines the unit
-// and property paths; alternatives must satisfy the authored material criteria.
+// An explicit unit defines a property-only slot independently of any item
+// identity. Legacy exemplar slots keep their existing meaning.
+const abstractSlot=(r,slot)=>own(r.creation?.alternatives?.[slot],'unit');
+export function validRecipeInputs(s,r){
+ return rec(r.inputs)&&Object.keys(r.inputs).length>0&&Object.entries(r.inputs).every(([slot,n])=>id(slot)&&int(n,1)&&(abstractSlot(r,slot)||own(s.goods.items,slot)));
+}
+function sourceProperty(s,r,slot,prop){
+ return abstractSlot(r,slot)?own(r.creation.alternatives[slot].properties,prop):own(s.goods.items[slot]?.material?.properties,prop);
+}
 function compatibleMaterial(s,r,slot,key){
  if(!own(s.goods.items,key))return false;
  const exemplar=s.goods.items[slot],item=s.goods.items[key],m=item.material,rule=r.creation.alternatives?.[slot];
  if(!rule)return slot===key;
- return !!m&&item.kind===exemplar.kind&&m.unit===exemplar.material.unit&&(rule.form===undefined||m.form===rule.form)&&(rule.minimumGrade===undefined||m.grade>=rule.minimumGrade)&&(rule.minimumPurity===undefined||m.purity>=rule.minimumPurity)&&Object.entries(rule.properties??{}).every(([p,n])=>own(m.properties,p)&&m.properties[p]>=n)&&Object.entries(r.creation.properties??{}).every(([p,slots])=>!slots.includes(slot)||own(m.properties,p));
+ return !!m&&item.kind==='material'&&m.unit===(abstractSlot(r,slot)?rule.unit:exemplar?.material?.unit)&&(rule.form===undefined||m.form===rule.form)&&(rule.minimumGrade===undefined||m.grade>=rule.minimumGrade)&&(rule.minimumPurity===undefined||m.purity>=rule.minimumPurity)&&(rule.minimumCondition===undefined||m.condition>=rule.minimumCondition)&&(rule.traits??[]).every(t=>m.traits.includes(t))&&Object.entries(rule.properties??{}).every(([p,n])=>own(m.properties,p)&&m.properties[p]>=n)&&Object.entries(r.creation.properties??{}).every(([p,slots])=>!slots.includes(slot)||own(m.properties,p));
 }
 function validAlternatives(s,r){
  const choices=r.creation.alternatives;
- return choices===undefined||rec(choices)&&Object.keys(choices).length>0&&Object.keys(choices).length<=32&&Object.entries(choices).every(([slot,v])=>own(r.inputs,slot)&&!!s.goods.items[slot].material&&s.goods.items[slot].kind==='material'&&only(v,['form','minimumGrade','minimumPurity','properties'])&&(v.form===undefined||label(v.form))&&(v.minimumGrade===undefined||int(v.minimumGrade,1))&&(v.minimumPurity===undefined||int(v.minimumPurity,1,100))&&(v.properties===undefined||properties(v.properties))&&compatibleMaterial(s,r,slot,slot));
+ return choices===undefined||rec(choices)&&Object.keys(choices).length>0&&Object.keys(choices).length<=32&&Object.entries(choices).every(([slot,v])=>own(r.inputs,slot)&&only(v,['unit','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'])&&(abstractSlot(r,slot)?id(v.unit):!!s.goods.items[slot]?.material&&s.goods.items[slot].kind==='material')&&(v.form===undefined||label(v.form))&&(v.minimumGrade===undefined||int(v.minimumGrade,1))&&(v.minimumPurity===undefined||int(v.minimumPurity,1,100))&&(v.minimumCondition===undefined||int(v.minimumCondition,1,100))&&(v.traits===undefined||Array.isArray(v.traits)&&v.traits.every(label)&&new Set(v.traits).size===v.traits.length)&&(v.properties===undefined||properties(v.properties))&&(abstractSlot(r,slot)||compatibleMaterial(s,r,slot,slot)));
 }
 // Only the selected slot identities are variable, not quantity, design, tools
 // or outputs. Aggregate same-lot allocations before any stock check.
@@ -35,9 +42,10 @@ export function resolveCreationMaterials(s,r,selection={}){
  if(!r.creation)return Object.keys(selection).length?null:{recipe:r,selection:{}};
  const actual={},inputs={},chosen={};
  for(const [slot,n] of Object.entries(r.inputs)){
+  if(abstractSlot(r,slot)&&!own(selection,slot))return null;
   const key=selection[slot]??slot;
   if(!compatibleMaterial(s,r,slot,key))return null;
-  if(key!==slot)chosen[slot]=key;
+  if(abstractSlot(r,slot)||key!==slot)chosen[slot]=key;
   actual[slot]=key;
   const total=(inputs[key]??0)+n;if(!int(total,1))return null;inputs[key]=total;
  }
@@ -55,11 +63,11 @@ export function chooseNpcCreationMaterials(s,r,stockOwner,a=stockOwner,{reserve=
  for(const [slot,n] of Object.entries(r.inputs))if(own(r.creation.alternatives,slot)){
   // A substitute with undisclosed material properties is not a known
   // compatible purchase. Actual appraisal/creation remains authoritative.
-  const fits=k=>compatibleMaterial(s,r,slot,k)&&contributorMatches(s,r.creation,slot,k,a)&&(k===slot||Object.values(s.goods.items[k].appraisal??{}).every(f=>s.actors[a].knowledge.includes(f)));
+  const fits=k=>compatibleMaterial(s,r,slot,k)&&contributorMatches(s,r.creation,slot,k,a)&&(!abstractSlot(r,slot)&&k===slot||Object.values(s.goods.items[k].appraisal??{}).every(f=>s.actors[a].knowledge.includes(f)));
   const keys=[slot,...Object.keys(stock).filter(k=>k!==slot).sort()];
   const key=keys.find(k=>(remaining[k]??0)>=n&&fits(k))??[slot,...supplies.filter(k=>k!==slot).sort()].find(k=>supplies.includes(k)&&fits(k));
   if(key===undefined)return null;
-  remaining[key]=(remaining[key]??0)-n;if(key!==slot)chosen[slot]=key;
+  remaining[key]=(remaining[key]??0)-n;if(abstractSlot(r,slot)||key!==slot)chosen[slot]=key;
  }
  return chosen;
 }
@@ -78,12 +86,12 @@ export function validateCreation(s,r){
  if(!validAlternatives(s,r))throw Error('invalid creation material alternatives');
  if(d.specialisation!==undefined&&(!id(d.specialisation)||!validCreationSpecialisation(profession,d.specialisation,d.skills)))throw Error('invalid creation specialisation');
  if(process!==undefined){
-  const inputs=Object.keys(r.inputs).map(k=>s.goods.items[k].material),template=s.goods.items[out[0][0]];
-  if(!only(process,['purity','recovery'])||!int(process.purity,1,100)||!int(process.recovery,1,100)||d.properties!==undefined||template.kind!=='material'||!template.material||inputs.some(m=>!m||!m.unit||m.unit!==template.material.unit)||Object.keys(r.failure).some(k=>s.goods.items[k].material))throw Error('invalid material process');
+  const units=Object.keys(r.inputs).map(k=>abstractSlot(r,k)?d.alternatives[k].unit:s.goods.items[k]?.material?.unit),template=s.goods.items[out[0][0]];
+  if(!only(process,['purity','recovery'])||!int(process.purity,1,100)||!int(process.recovery,1,100)||d.properties!==undefined||template.kind!=='material'||!template.material||units.some(unit=>!unit||unit!==template.material.unit)||Object.keys(r.failure).some(k=>s.goods.items[k].material))throw Error('invalid material process');
   return;
  }
  for(const [prop,sources] of Object.entries(d.properties??{})){
-  if(!id(prop)||!Array.isArray(sources)||!sources.length||new Set(sources).size!==sources.length||sources.some(k=>!own(r.inputs,k)||!own(s.goods.items[k].material?.properties,prop)))throw Error('invalid creation property sources');
+  if(!id(prop)||!Array.isArray(sources)||!sources.length||new Set(sources).size!==sources.length||sources.some(k=>!own(r.inputs,k)||!sourceProperty(s,r,k,prop)))throw Error('invalid creation property sources');
  }
 }
 export function validateCreatedItem(s,k,item){
@@ -103,6 +111,8 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
  if(!selected)return {reason:'material-selection'};
  const r=selected.recipe,d=r.creation;if(!d)return null;
  const actor=s.actors[a],career=actor.career?.[d.profession],mastery=career?.mastery??{};
+ const design=s.goods.recipes[recipe];
+ if(Object.entries(selected.selection).some(([slot,k])=>abstractSlot(design,slot)&&Object.values(s.goods.items[k].appraisal??{}).some(f=>!actor.knowledge.includes(f))))return {reason:'material-unappraised'};
  if(d.knowledge?.some(k=>!actor.knowledge.includes(k))||d.skills.some(k=>!career?.skills.includes(k)))return {reason:'professional-capability'};
  if(!Number.isSafeInteger(s.revision+1)||own(s.goods.items,`crafted-${s.revision+1}`))return {reason:'creation-identity'};
  const profession=s.economy.professions[d.profession],specialisation=d.specialisation===undefined?null:eligibleSpecialisation(actor,profession,career,d.specialisation);

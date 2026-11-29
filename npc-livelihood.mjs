@@ -65,6 +65,7 @@ function policyGoals(s,a,owner,p){
   const choice=chooseNpcCreationMaterials(s,design,owner,a,{reserve:p.stock,supplies}),r=choice===null?design:resolveCreationMaterials(s,design,choice)?.recipe??design;
   plans[id]=r;
   for(const k of new Set([...Object.keys(r.inputs),...Object.keys(r.tools)])){
+   if(r===design&&own(design.creation?.alternatives?.[k],'unit'))continue;
    const count=Math.min(Number.MAX_SAFE_INTEGER,(r.inputs[k]??0)+Math.max(wanted(k),r.tools[k]??0));
    required[k]=Math.max(required[k]??0,count);
   }
