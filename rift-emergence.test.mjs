@@ -370,3 +370,25 @@ test('an inhabited natural frontier has a persistent independent council, civili
  let late=setup(undefined,true,undefined,{name:'Hearthmere',steward:'Ilyra',population:100,productivity:15});
  late.time=2*86400-6;late=act(late,'practice','wait').state;assert.equal(late.goods.stocks[town][food],40);
 });
+
+test('branching ruins reveal only adjacent chambers, retain an independent native inhabitant, and recover a finite cache',()=>{
+ const chambers=[{name:'Western gallery',parent:-1,exposure:3,dc:6},{name:'Eastern gallery',parent:-1,exposure:5,dc:8},{name:'Buried archive',parent:1,exposure:7,dc:10}];
+ let s=setup({producer:'Cavern moss',grazer:'Cavern grazer',exposure:4,embodied:true},true,{name:'The Buried Archive',exposure:4,chambers,resident:true});
+ s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ const root=base+'-ruin',west=base+'-chamber-1',east=base+'-chamber-2',deep=base+'-chamber-3',resident=base+'-resident',cache=base+'-cache',fragment=base+'-fragment',evidence='fact-'+base+'-evidence';
+ assert.equal(s.actors[resident].location,deep);assert.equal(s.actors[resident].wildlife.instinct.refuge,east);assert.equal(s.actors[resident].controller,'world');assert.equal(s.goods.items[fragment].material.origin,deep);
+ s=act(s,'attempt',base+'-survey-out').state;s=act(s,'move',base+'-pass-out').state;s=act(s,'attempt',base+'-survey-site').state;s=act(s,'move',base+'-enter-ruin').state;
+ assert.equal(s.actors.a.location,root);assert.equal(resolve(s,q(s,'move',base+'-enter-chamber-1'),'player').result.reason,'route-unknown');
+ s=act(s,'attempt',base+'-survey-ruin').state;
+ assert.ok(s.actors.a.knowledge.includes('fact-'+west));assert.ok(s.actors.a.knowledge.includes('fact-'+east));assert.equal(s.actors.a.knowledge.includes('fact-'+deep),false);
+ s=act(s,'move',base+'-enter-chamber-1').state;let hp=s.actors.a.living.health.hp;s=act(s,'attempt',base+'-survey-chamber-1').state;assert.equal(s.actors.a.living.health.hp,hp-3);assert.ok(s.actors.a.knowledge.includes('fact-'+west+'-trace'));assert.equal(s.actors.a.knowledge.includes(evidence),false);
+ s=act(s,'move',base+'-leave-chamber-1').state;s=act(s,'move',base+'-enter-chamber-2').state;
+ assert.equal(resolve(s,q(s,'move',base+'-enter-chamber-3'),'player').result.reason,'route-unknown');
+ s=act(s,'attempt',base+'-survey-chamber-2').state;assert.ok(view(s,'a','player').frontierOptions.some(x=>x.targetId===base+'-enter-chamber-3'));
+ s=act(s,'move',base+'-enter-chamber-3').state;assert.equal(s.actors.a.location,deep);assert.ok(view(s,'a','player').frontierEncounters.some(x=>x.creature===resident&&x.strike));
+ assert.equal(resolve(s,q(s,'gather',base+'-recover-fragment'),'player').result.reason,'goods-knowledge');
+ hp=s.actors.a.living.health.hp;s=act(s,'attempt',base+'-survey-chamber-3').state;assert.equal(s.actors.a.living.health.hp,hp-7);assert.ok(s.actors.a.knowledge.includes(evidence));
+ const stock=s.goods.stocks[cache][fragment];s=act(s,'gather',base+'-recover-fragment').state;assert.equal(s.goods.stocks[cache][fragment],stock-1);
+ s=act(s,'move',base+'-leave-chamber-3').state;s=act(s,'move',base+'-leave-chamber-2').state;s=act(s,'move',base+'-leave-ruin').state;s=act(s,'attempt',base+'-survey-back').state;s=act(s,'move',base+'-pass-back').state;
+ assert.equal(s.actors.a.location,'yard');assert.equal(s.goods.stocks[cache][fragment],stock-1);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});

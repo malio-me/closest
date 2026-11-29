@@ -14,10 +14,13 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!
 const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
 const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied'].includes(k))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
-const validRuin=x=>rec(x)&&Object.keys(x).every(k=>['name','exposure'].includes(k))&&label(x.name)&&Number.isSafeInteger(x.exposure)&&x.exposure>=1&&x.exposure<=100;
+const MAX_CHAMBERS=3;
+const exposure=n=>Number.isSafeInteger(n)&&n>=1&&n<=100;
+const validRuin=x=>rec(x)&&Object.keys(x).every(k=>['name','exposure','chambers','resident'].includes(k))&&label(x.name)&&exposure(x.exposure)&&(!own(x,'chambers')||Array.isArray(x.chambers)&&x.chambers.length>=1&&x.chambers.length<=MAX_CHAMBERS&&x.chambers.every((c,i)=>rec(c)&&Object.keys(c).every(k=>['name','parent','exposure','dc'].includes(k))&&label(c.name)&&Number.isSafeInteger(c.parent)&&c.parent>=-1&&c.parent<i&&exposure(c.exposure)&&Number.isSafeInteger(c.dc)&&c.dc>=1&&c.dc<=100))&&(!own(x,'resident')||x.resident===true&&!!x.chambers?.length);
+const chamberId=(base,index)=>index<0?base+'-ruin':base+'-chamber-'+(index+1);
 const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity'].includes(k))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
- return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin))&&(!own(e,'community')||validCommunity(e.community)));
+ return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community)));
 }
 // Build the same passage actions for new and existing destinations. A link
 // adds no ecology, stock, region or automatic knowledge of its destination.
@@ -79,10 +82,25 @@ function batchFor(s,origin,a){
   b.targets[base+'-enter-ruin']={location:landing,progress:0,travel:{to:ruin,cost:2,seconds:12,requires:['walk'],knowledge:entryFact}};
   b.targets[base+'-leave-ruin']={location:ruin,progress:0,travel:{to:landing,cost:2,seconds:12,requires:['walk']}};
   b.targets[base+'-survey-ruin']={location:ruin,progress:0,context:{description:'Examine the interior, inscription and surviving cache.',dc:10,cost:2,seconds:24,uses:1,requiresKnowledge:[entryFact],successFacts:[rg,cacheFact,evidenceFact],sharedSurvey:true,siteSurvey:region},physical:{requires:['grip'],onSuccess:{damage:x.exposure,damageKind:'environment'},onFailure:{damage:x.exposure+4,damageKind:'environment'}}};
-  b.items[relic]={name:x.name+' Worked Fragment',kind:'material',material:{grade,rarity,purity,condition:80,origin:ruin,properties:{resonance,hardness},traits:['ancient worked material'],form:'fragment',unit:'piece',category:'mineral',source:cache}};
+  // A bounded tree of connected chambers. A survey reveals only its
+  // own findings and immediate passages, never the whole dungeon.
+  const chambers=x.chambers??[],last=chambers.length-1,cacheLocation=chamberId(base,last);
+  if(chambers.length)b.targets[base+'-survey-ruin'].context.successFacts=[rg];
+  for(const [i,c] of chambers.entries()){
+   const room=chamberId(base,i),parent=chamberId(base,c.parent),suffix='chamber-'+(i+1);
+   const roomFact=add(room,'site',c.name,'A distinct chamber of '+x.name+'.');
+   const finding=add(room+'-trace','object',c.name+' Traces','Surviving worked surfaces and deposits record former activity in this chamber.');
+   b.worldScopes[region].locations.push(room);
+   const parentSurvey=c.parent<0?base+'-survey-ruin':base+'-survey-chamber-'+(c.parent+1);
+   b.targets[parentSurvey].context.successFacts.push(roomFact);
+   b.targets[base+'-enter-'+suffix]={location:parent,progress:0,travel:{to:room,cost:2,seconds:12,requires:['walk'],knowledge:roomFact}};
+   b.targets[base+'-leave-'+suffix]={location:room,progress:0,travel:{to:parent,cost:2,seconds:12,requires:['walk']}};
+   b.targets[base+'-survey-'+suffix]={location:room,progress:0,context:{description:'Investigate '+c.name+'.',dc:c.dc,cost:2,seconds:24,uses:1,requiresKnowledge:[roomFact],successFacts:[rg,finding,...(i===last?[cacheFact,evidenceFact]:[])],sharedSurvey:true,siteSurvey:region},physical:{requires:['grip'],onSuccess:{damage:c.exposure,damageKind:'environment'},onFailure:{damage:c.exposure+4,damageKind:'environment'}}};
+  }
+  b.items[relic]={name:x.name+' Worked Fragment',kind:'material',material:{grade,rarity,purity,condition:80,origin:cacheLocation,properties:{resonance,hardness},traits:['ancient worked material'],form:'fragment',unit:'piece',category:'mineral',source:cache}};
   const count=2+digest[12]%5;
   b.stocks[cache]={[relic]:count};
-  b.targets[base+'-recover-fragment']={location:ruin,progress:0,goods:{kind:'gather',item:relic,vendor:cache,quantity:1,price:0,cost:1,seconds:60,dc:0,uses:count,requiresKnowledge:[cacheFact,evidenceFact]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil(x.exposure/2),damageKind:'environment'}}};
+  b.targets[base+'-recover-fragment']={location:cacheLocation,progress:0,goods:{kind:'gather',item:relic,vendor:cache,quantity:1,price:0,cost:1,seconds:60,dc:0,uses:count,requiresKnowledge:[cacheFact,evidenceFact]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil((chambers[last]?.exposure??x.exposure)/2),damageKind:'environment'}}};
  }
  // An inhabited frontier opens onto an established community, not a
  // newly spawned player-owned town. The real civilian economy, governing
@@ -130,16 +148,15 @@ function batchFor(s,origin,a){
   b.targets[base+'-rest']={location:landing,progress:0,healthCare:{kind:'rest',cost:0,seconds:1800,hp:12,uses:24,knowledge:sf}};
   b.targets[base+'-recover-mana']={location:landing,progress:0,healthCare:{kind:'rest',cost:0,seconds:1800,hp:0,uses:1,manaRecovery:{amount:25,ceiling:100}}};
   if(e.ecology.embodied){
-   const creature=base+'-resident',refuge=base+'-den',trophy=base+'-hide';
+   const creature=base+'-resident',ruinResident=e.ruin?.resident,last=e.ruin?.chambers?.length-1,range=ruinResident?chamberId(base,last):landing,refuge=ruinResident?chamberId(base,e.ruin.chambers[last].parent):base+'-den',trophy=base+'-hide';
    const cf=add(creature,'creature',grazer+' of '+name,'An independent individual of the local grazing population.');
-   add(refuge,'wilderness',name+' Grazing Refuge','A protected native feeding and resting site.');
-   b.worldScopes[region].locations.push(refuge);
-   b.actors??={};Object.assign(b.actors,{[creature]:{controller:'world',location:landing,mana:80,attribute:18,proficiency:3,knowledge:[pf,gf,cf],living:{...ordinaryHuman(grazer+' of '+name),origin:'wildlife',health:{hp:60,maxHp:60,injuries:[]}},wildlife:{species:animal,region,anatomy:['head','torso','legs','horns'],aggressive:false},agency:{personality:{ambition:15,diligence:65,caution:80,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:60,nextAt:e.opensAt}}}});
+   if(!ruinResident){add(refuge,'wilderness',name+' Grazing Refuge','A protected native feeding and resting site.');b.worldScopes[region].locations.push(refuge);}
+   b.actors??={};Object.assign(b.actors,{[creature]:{controller:'world',location:range,mana:80,attribute:18,proficiency:3,knowledge:[pf,gf,cf],living:{...ordinaryHuman(grazer+' of '+name),origin:'wildlife',health:{hp:60,maxHp:60,injuries:[]}},wildlife:{species:animal,region,anatomy:['head','torso','legs','horns'],aggressive:false},agency:{personality:{ambition:15,diligence:65,caution:80,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:60,nextAt:e.opensAt}}}});
    b.lifecycles??={};b.lifecycles[creature]={ageSeconds:3*365*86400};
-   installWildlifeInstinct(b,creature,base+'-instinct',landing,refuge,(from,to,seconds)=>({location:from,progress:0,travel:{to,cost:0,seconds,requires:['walk']}}),{mealInterval:43200,mealSize:1,feedCost:1,feedSeconds:300,retreatBelow:40,returnAbove:80,warningSeconds:60,restHp:15,restSeconds:1200,travelSeconds:90,feedDescription:'Browse available native producers in the sheltered refuge.'});
+   installWildlifeInstinct(b,creature,base+'-instinct',range,refuge,(from,to,seconds)=>({location:from,progress:0,travel:{to,cost:0,seconds,requires:['walk']}}),{mealInterval:43200,mealSize:1,feedCost:1,feedSeconds:300,retreatBelow:40,returnAbove:80,warningSeconds:60,restHp:15,restSeconds:1200,travelSeconds:90,feedDescription:'Browse available native producers in the sheltered refuge.'});
    // One actual carcass recovery, tied to the killer's resolved fatal strike.
    b.items[trophy]={name:grazer+' hide',kind:'material',material:{grade:2,rarity:'uncommon',purity:75,condition:100,origin:landing,properties:{hardness:18,resonance:25},traits:['native hide'],form:'hide'}};
-   b.targets[base+'-recover-hide']={location:landing,progress:0,goods:{kind:'gather',cost:0,seconds:60,dc:0,uses:1,item:trophy,quantity:1,carcass:{actor:creature,species:animal},requiresKnowledge:[gf]}};
+   b.targets[base+'-recover-hide']={location:range,progress:0,goods:{kind:'gather',cost:0,seconds:60,dc:0,uses:1,item:trophy,quantity:1,carcass:{actor:creature,species:animal},requiresKnowledge:[gf]}};
   }
  }
  return {base,out,b};
@@ -154,6 +171,9 @@ export function validateEmergences(s){
   if(!validEmergence(a.emergence)||(s.dimensionalLaws?.[a.law]?.maxAttainment??0)<10||keys.has(a.emergence.key))throw Error('invalid natural rift emergence');
   keys.add(a.emergence.key);
   const {out,b}=batchFor(s,origin,a),formed=own(s.dimensionalRifts,out);
+  // The combined authoring package must fit the existing atomic registration
+  // limit before a latent source can be accepted.
+  if(Object.values(b).reduce((n,v)=>n+Object.keys(v).length,0)>100)throw Error('natural frontier exceeds registration capacity');
   if(formed&&s.time<a.emergence.opensAt)throw Error('premature natural rift emergence');
   for(const [k,entries] of Object.entries(b))for(const id of k==='accounts'?entries:Object.keys(entries))if(own(existing(s,k),id)!==formed)throw Error('natural rift identity conflict');
   if(formed)for(const [id,r] of Object.entries(b.dimensionalRifts)){
@@ -199,7 +219,7 @@ export function frontierOptions(s,actorId){
  for(const [id,region] of Object.entries(s.worldScopes??{})){
   if(region.kind!=='region'||!id.startsWith('natural-')||!id.endsWith('-region')||!region.locations.includes(a.location)||!a.knowledge.includes(region.fact))continue;
   const base=id.slice(0,-7);
-  for(const suffix of ['gather','forage','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral']){
+  for(const suffix of ['gather','forage','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral',...Array.from({length:MAX_CHAMBERS},(_,i)=>['enter-chamber-'+(i+1),'leave-chamber-'+(i+1)]).flat()]){
    const targetId=base+'-'+suffix,t=s.targets[targetId],g=t?.goods,c=t?.healthCare;
    if(!t||t.location!==a.location)continue;
    if(g&&g.uses&&g.requiresKnowledge.every(k=>a.knowledge.includes(k)))options.push({targetId,intent:g.kind,item:g.item,seconds:g.seconds,cost:g.cost,...(g.price?{price:g.price}: {})});
