@@ -196,7 +196,7 @@ function wildKinFixture(){
  const s=initial(),species='species-thornstag',region='wood-region';
  const beast=name=>{const x=npc(name);x.living.origin='wildlife';x.wildlife={species,region,anatomy:['head','torso','legs','antlers'],aggressive:false,potential:'thornstag-versatile'};return x;};
  const parent=beast('Moonroot parent');parent.wildlife.heritage='moonroot-thornstag';parent.wildlife.potential='thornstag-moon';
- const ally=beast('Trusted herd member');ally.agency.relationships.parent={trust:30,resentment:0,fear:0};
+ const ally=beast('Trusted herd member');ally.agency.relationships.parent={trust:30,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
  const entities=Object.fromEntries([['wood-realm','realm'],['wood-world','world'],[region,'region'],[species,'species'],['parent-record','person'],['ally-record','person']].map(([id,kind])=>[id,{kind,name:id,summary:'Established wildlife fixture',links:[]}]));
  const facts=Object.fromEntries(Object.keys(entities).map(id=>['fact-'+id,{entityId:id,text:id,kind:'fact',discovery:'narrative'}]));
  const scope=(kind,parent,extra={})=>({kind,...(parent?{parent}:{}),fact:'fact-wood-'+kind,resistance:1,...extra});
