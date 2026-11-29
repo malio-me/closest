@@ -17,7 +17,7 @@ export function regionalMarketBatch(h){
  for(const [region,[name,partner]] of Object.entries(markets)){
   const id='market-'+region,location=region+'-capital';
   b.entities[id]=entity('market',name,'Local trading exchange with finite opening inventories and published purchase orders.',[link('entity',location),link('entity',partner)]);
-  b.accounts.push(id);b.stocks[id]={};
+  b.accounts.push(id);b.stocks[id]=region==='dravaryn'?{'tidehaven-salt':12}:{};
  }
  for(const x of marketRoutes){
   const source='market-'+x.from,dest='market-'+x.to,actor='merchant-'+x.id,info='fact-'+x.id,buy=x.id+'-buy',sell=x.id+'-sell';

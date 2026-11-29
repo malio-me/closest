@@ -628,3 +628,26 @@ test('Highmere trade charter is independently negotiated and changes actual memb
  assert.equal(player('buy',purchase).success,true);assert.equal(s.goods.stocks[market][item],stock-3);assert.equal(s.goods.stocks.a[item],3);assert.equal(s.economy.balances.a,balance-4);assert.equal(s.economy.balances[market],treasury+4);
  assert.equal(player('leave','leave-power-bridgewardens').status,'committed');assert.equal(player('buy',purchase).reason,'treaty-access');
 });
+
+import {inspectInstitutions} from './gameplay.mjs';
+test('Ironwatch relief district turns earned professional qualifications and actual scarcity into paid public service',()=>{
+ let s=start('dravaryn'),org='power-passkeepers',district='ironwatch-relief-district',service='ironwatch-sanitation',event='ironwatch-sanitation-call',salt='tidehaven-salt';
+ const act=(intent,targetId)=>{const q=req(s,intent,targetId),r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;};
+ const options=()=>inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'player','a').options;
+ assert.equal(s.worldEvents?.[event],undefined);assert.equal(options().some(x=>x.targetId===service),false);
+ assert.equal(act('join','join-'+org).status,'committed');
+ assert.equal(act('attempt',service).reason,'civilian-capability');
+ assert.equal(act('attempt','ironwatch-fund-district').reason,'civilian-capability');
+ for(let i=0;i<4;i++)assert.equal(act('apprentice',org+'-training').success,true);
+ assert.equal(act('qualify',org+'-exam').success,true);
+ assert.equal(options().some(x=>x.targetId===service),true);
+ // Six days of real travel exhaust the district's limited grain reserve.
+ assert.equal(act('move','road-dravaryn-valedorn').success,true);
+ assert.equal(act('move','road-valedorn-dravaryn').success,true);
+ assert.equal(s.worldEvents[event].status,'open');assert.equal(s.civilianSettlements[district].shortageDays,2);
+ const before=s.economy.balances.a,treasury=s.economy.balances[district],materials=s.goods.stocks[district][salt],grievances=s.civilianSettlements[district].governance.grievances;
+ const done=act('attempt',service);assert.equal(done.success,true,JSON.stringify(done));assert.equal(done.military.worker,'a');
+ assert.equal(s.economy.balances.a,before+4);assert.equal(s.economy.balances[district],treasury-4);assert.equal(s.goods.stocks[district][salt],materials-2);
+ assert.equal(s.civilianSettlements[district].governance.grievances,grievances-3);assert.equal(s.worldEvents[event].status,'resolved');
+ assert.equal(act('attempt',service).reason,'civilian-service-capability');assert.equal(options().some(x=>x.targetId===service),false);
+});

@@ -16,7 +16,7 @@ import {ARENA_FACT,addFoundationArena} from './starting-world-arenas.mjs';
 import {academyPolicies} from './starting-world-academy-prestige.mjs';
 import {academyPaths,academyNativeFoundation,addAcademyPaths} from './starting-world-academy-paths.mjs';
 import {academyExpansion,EXAM_EDITION,EXAM_FACT,EXAM_CLOSE} from './starting-world-academics.mjs';
-import {eventBatch} from './starting-world-events.mjs';
+import {eventBatch,stonepineServiceBatch} from './starting-world-events.mjs';
 import {justiceBatch} from './starting-world-justice.mjs';
 import {ancestralLegacies,addAncestralPrelude,legacyBatch} from './starting-world-ancestors.mjs';
 import {divineFoundation,attachDivineTradition,sacredCurriculum,sacredChapelDefinitions,divineJurisdictionDefinitions,divineProgressionCurricula} from './starting-world-divine.mjs';
@@ -236,6 +236,12 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
  for(const [i,b] of genesisAdvancedTraining(s).entries())s=register(s,b,'genesis-advanced-'+i);
  s=register(s,regionalMarketBatch({batch,entity,link,fact,person,career}),'regional-markets');
  const helpers={batch,entity,link,fact,person,career,institution,leaderRoles,work,relation};
+ const relief=stonepineServiceBatch(helpers);s=register(s,relief.inputs,'ironwatch-relief-district');
+ for(const actorId of relief.actors){
+  const q={requestId:'foundation-relief-notice-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[relief.info]}};
+  const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;
+  s.actors[actorId].agency.shareable.push(relief.info);s.actors[actorId].agency.civilianStewardship=[relief.settlement];
+ }
  for(const spec of regionalTradeCharters){
   const charter=regionalTradeCharterBatch(helpers,spec);s=register(s,charter.inputs,'trade-charter-'+spec.id);
   for(const actorId of charter.leaders){
@@ -380,7 +386,7 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
  }
  const inheritedTraining=inheritanceTrainingTargets(s,Object.keys(s.actors));if(Object.keys(inheritedTraining).length)s=register(s,{targets:inheritedTraining},'inherited-training');
  // Ordinary local knowledge only; no automatic access to the GM's facts.
- const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-'+region+'-public','fact-'+region+'-academy',...(creation?opening.facts:[])]}};
+ const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-'+region+'-public','fact-'+region+'-academy',...(region==='dravaryn'?[relief.info]:[]),...(creation?opening.facts:[])]}};
  const r=resolve(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
  // New campaigns always have permanent native bodily development.
  // The ordinary mortal stamina pilot remains independently opt-in;
