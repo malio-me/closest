@@ -82,7 +82,7 @@ export function actionWindows(r){
   out.push(panel('inventory-change',c?.facility?'Construction completed':c?'Creation completed':m?'Material appraised':x.reading?'Manuscript studied':'Inventory transaction',[
    row('Action',label(x.kind)),...(x.reading?[row('Manuscript',label(x.reading.item)),row('New facts',x.learned?.length??0)]:[]),row('Coins',num(x.coinDelta)&&x.coinDelta?signed(x.coinDelta):undefined),
    ...Object.entries(x.items??{}).filter(([,v])=>num(v)&&v!==0).map(([item,v])=>row(label(item),signed(v))),
-   ...(c?[row('Creation',label(c.item)),...(c.facility?[row('Site',label(c.facility.location))]:[]),row('Design',label(c.design)),row('Grade',c.grade),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
+   ...(c?[row('Creation',label(c.item)),...(c.facility?[row('Site',label(c.facility.location))]:[]),row('Design',label(c.design)),row('Grade',c.gradeName??c.grade),...(c.gradeName?[row('Numerical grade',c.grade)]:[]),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
    ...(m?[row('Material',label(x.appraisal.item)),row('Category',label(m.category)),row('Grade',m.grade),row('Rarity',label(m.rarity)),row('Purity',m.purity,'%'),row('Condition',m.condition,'%'),row('Origin',label(m.origin)),row('Source',label(m.source)),...Object.entries(m.properties??{}).map(([k,v])=>row(label(k),v))]:[])
   ],[],{tone:r.success===false?'warning':'neutral'}));
  }

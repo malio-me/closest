@@ -93,3 +93,18 @@ test('institutional alchemist manufactures disclosed medicinal supply, clinical 
  const replenished=produce(s);s=replenished.state;const second=replenished.result.inventory.creation.item;assert.notEqual(second,item);assert.equal(s.goods.stocks.guild[second],1);assert.equal(s.goods.stocks.guild.herb,undefined);assert.equal(s.goods.stocks.guild.tool,1);assert.deepEqual(s.economy.balances,{a:6,guild:6,b:4});
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+test('an institutional facility is maintained by an authorised professional using shared stock',()=>{
+ let s=commissionFixture();s.actors.b.attribute=100;
+ const g=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:0,seconds:5,dc:1,uses:5,institution:{id:'guild',wage:0},...extra},affiliation:{id:'guild',roles:['leader'],standing:0}});
+ const d={profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['metal']}};
+ const r=author(s,{items:{fixedBench:{name:'Guild workshop bench',kind:'facility'},workpiece:{name:'Finished workpiece',kind:'goods'}},recipes:{buildBench:{inputs:{metal:1},tools:{hammer:1},outputs:{fixedBench:1},failure:{scrap:1},creation:{...d,gradeCeiling:'Epic',facility:{access:'private',durability:{property:'hardness',divisor:1,wear:70}}}},useBench:{inputs:{metal:1},tools:{hammer:1},outputs:{workpiece:1},failure:{scrap:1},creation:{...d,capabilities:{hardness:50}}}},targets:{buildBench:g('craft',{recipe:'buildBench'}),useBench:g('craft',{recipe:'useBench'})}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ let x=turn(s,'craft','buildBench');assert.equal(x.result.success,true);s=x.state;const item=x.result.inventory.creation.item;
+ assert.equal(x.result.inventory.creation.gradeName,'Epic');assert.equal(s.goods.items[item].creationRecord.institution,'guild');assert.equal(s.goods.stocks.guild[item],undefined);
+ s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);x=turn(s,'craft','useBench');assert.equal(x.result.success,true);s=x.state;assert.equal(x.result.inventory.facilityWear[0].wear,70);
+ const repair=author(s,{targets:{maintainBench:g('repair',{item,repair:{profession:'smith',skill:'forging',minimumMastery:10,challenge:30,material:'metal',quantity:1,restore:70,tool:'hammer'}})}});
+ assert.equal(repair.result.status,'committed',JSON.stringify(repair.result));s=repair.state;
+ assert.equal(act(s,'repair','maintainBench').result.reason,'organisation-access');
+ const before=s.goods.stocks.guild.metal;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);x=turn(s,'repair','maintainBench');assert.equal(x.result.success,true);assert.equal(x.result.inventory.repair.restored,70);assert.equal(x.result.inventory.institution,'guild');assert.equal(x.state.goods.stocks.guild.metal,before-1);assert.deepEqual(x.state.goods.stocks.b,{});assert.deepEqual(decode(JSON.stringify(x.state),x.state.campaignId),x.state);
+});
