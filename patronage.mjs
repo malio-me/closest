@@ -129,7 +129,8 @@ export function patronageGoals(s,a){
   const p=t.patronage,d=acct(s,p?.patron);
   if(!d?.strategy||t.secret||t.location!==actor.location||!known(s,a,d.fact)||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
   const god=a===p.patron,kind=p.kind,personality=n.personality;
-  const friendly=other=>{const r=n.relationships[other];return (r?.trust??0)-(r?.resentment??0)>=20;};
+  const disposition=other=>{const r=n.relationships[other];return (r?.trust??0)-(r?.resentment??0);};
+  const friendly=other=>disposition(other)>=20;
   let priority=0,motive='duty';
   if(god&&personality.ambition+personality.diligence>=100){
    if(kind==='offer-patronage')priority=35;
@@ -139,19 +140,23 @@ export function patronageGoals(s,a){
    if(kind==='offer-world-supply'&&personality.compassion>=50){priority=42;motive='aid';}
    if(kind==='search-sea'&&personality.ambition>=65&&personality.caution<=60&&s.divinities[a].dp>=200*p.count){priority=25;motive='growth';}
    if(['offer-transition','offer-preservation'].includes(kind)&&personality.compassion>=65){priority=35;motive='aid';}
-   if(kind==='fund-shrine'||kind==='fund-investment'){
-    const z=kind==='fund-shrine'?site(s,p.site):investment(s,p.investment);
+   // Voluntary, prospective aid uses a known recipient and an actual
+   // authored opportunity. Preparation still owns all knowledge, rank,
+   // eligibility, cost and consent restrictions.
+   if(['offer-warning','offer-dream','offer-blessing'].includes(kind)&&personality.compassion>=60&&(friendly(p.recipient)||lineage(s,p.recipient,a))){priority=45;motive='aid';}
+   if(kind==='fund-shrine'||kind==='fund-investment'||kind==='fund-sanctuary'){
+    const z=kind==='fund-shrine'?site(s,p.site):kind==='fund-sanctuary'?s.patronageSanctuaries?.[p.sanctuary]:investment(s,p.investment);
     const materials=s.goods?.stocks?.[d.organisation];
     // Avoid funding projects that the mortal estate cannot currently
     // supply. No stock transfer, builder assignment or forced worship.
-    if(z?.status==='unfunded'&&Object.entries(z.materials).every(([k,v])=>(materials?.[k]??0)>=v))priority=kind==='fund-shrine'?40:z.kind==='legacy-hall'?38:30;
+    if(z?.status==='unfunded'&&Object.entries(z.materials).every(([k,v])=>(materials?.[k]??0)>=v))priority=kind==='fund-shrine'?40:kind==='fund-sanctuary'?38:z.kind==='legacy-hall'?38:30;
    }
   }else if(!god&&personality.diligence>=50){
    if(kind==='recognise-patronage'){
     const r=n.relationships[p.patron];
     if((r?.trust??0)-(r?.resentment??0)>=0&&personality.compassion>=35)priority=35;
    }
-   if(kind==='build-shrine'||kind==='build-investment')priority=45;
+   if(['build-shrine','build-investment','build-sanctuary'].includes(kind))priority=45;
    if(['recognise-territory','ratify-pantheon','accept-world-anchor','recognise-kingdom-domain','resume-kingdom-world'].includes(kind)&&friendly(p.patron))priority=40;
    if(kind==='build-kingdom-settlement')priority=45;
    if(kind==='petition-world-residence'&&friendly(p.patron)&&personality.ambition>=60){priority=35;motive='growth';}
@@ -159,9 +164,24 @@ export function patronageGoals(s,a){
    if(kind==='receive-world-supply'&&friendly(p.patron))priority=45;
    if(['accept-pantheon','accept-pantheon-aid'].includes(kind)&&friendly(p.patron))priority=40;
   }
+  // Belief and personal acceptance are independent of office or diligence.
+  // Hysteresis prevents neutral relationships from causing faith churn.
+  if(!god&&!own(s.divinities,a)){
+   if(kind==='profess-faith'&&disposition(p.patron)>=40){priority=30;motive='social';}
+   if(kind==='renounce-faith'&&disposition(p.patron)<=-30){priority=55;motive='social';}
+  }
+  if(!god){
+   if(['receive-warning','receive-dream','accept-blessing'].includes(kind)&&friendly(p.patron)){priority=65;motive='duty';}
+   if(['decline-warning','decline-dream','decline-blessing'].includes(kind)&&disposition(p.patron)<=-20){priority=65;motive='duty';}
+   if(kind==='offer-kingdom-care'&&personality.compassion>=50||kind==='deliver-kingdom-care'&&personality.compassion>=35){priority=55;motive='aid';}
+   if(kind==='accept-kingdom-care'&&friendly(s.patronageCare?.[p.service]?.provider)){priority=65;motive='survival';}
+  }
   if(!priority)continue;
   const plan=preparePatronage(s,{actorId:a,targetId,intent:patronageIntent},t);
   if(plan.reason)continue;
+  // Keep a discretionary reserve rather than consume the last DP/DEU on
+  // autonomous gifts. Explicit authored goals retain ordinary legal costs.
+  if(god&&['offer-warning','offer-dream','offer-blessing'].includes(kind)&&(s.divinities[a].dp-plan.dp<plan.dp||firm(s,a).deu-plan.deu<plan.deu))continue;
   out.push({id:targetId,targetId,intent:patronageIntent,source:'patronage-strategy',motive,priority,repeat:false,done:false});
  }
  return out;

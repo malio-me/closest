@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {registerPatronage,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,incomeRate,patronageView,preparePatronageEffect,applyPatronageEffect} from './patronage.mjs';
+import {registerPatronage,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,incomeRate,patronageView,preparePatronageEffect,applyPatronageEffect,patronageGoals} from './patronage.mjs';
 const g='god',h='rival',a='child',b='elder',o='other',DAY=86400;
 const actor=(location,knowledge=['house-fact','shrine-fact'])=>({location,knowledge,mana:100,living:{health:{hp:10,maxHp:10}}});
 const t=(kind,patron=g,location='village',extra={},seconds=3)=>({location,progress:0,patronage:{kind,patron,seconds,...extra}});
@@ -41,4 +41,23 @@ test('explicit Patronage offense requires an independently accepted mission bles
  assert.equal(prepareCombat(s,q,strike,5,{patronageEffect:effect(s)}).reason,'patronage-blessing-required');
  const dp=s.divinities.god.dp,deu=s.divineFirmaments.god.deu;accepted(s);const p=effect(s),c=prepareCombat(s,q,strike,5,{patronageEffect:p});assert.equal(c.reason,undefined);assert.equal(c.offense.system,'patronage');assert.equal(c.offense.bonus,12);
  applyPatronageEffect(s,p,null,false);assert.equal(incomingCombat(s,c,false),null);assert.equal(s.actors[o].living.health.hp,10);assert.equal(s.divinities.god.dp,dp-300);assert.equal(s.divineFirmaments.god.deu,deu-2000);assert.equal(effect(s),null);validatePatronage(s);
+});
+
+test('compassionate independent patron offers funded prospective aid and the recipient independently accepts or refuses',()=>{
+ const s=ready();s.patronages[g].strategy=true;
+ const personality={ambition:70,diligence:70,compassion:80,caution:40,sociability:40};
+ s.actors[g].agency={personality,relationships:{},goals:[]};
+ s.actors[a].agency={personality,relationships:{[g]:{trust:60,resentment:0}},goals:[]};
+ grant(s,'aegis');reply(s,'accept-blessing');reply(s,'decline-blessing');
+ const before=s.divinities[g].dp,deu=s.divineFirmaments[g].deu;
+ assert.ok(patronageGoals(s,g).some(x=>x.targetId==='grant'));
+ const poor=structuredClone(s);poor.divinities[g].dp=250;assert.equal(patronageGoals(poor,g).some(x=>x.targetId==='grant'),false);
+ act(s,s.targets.grant,g);assert.equal(s.divinities[g].dp,before-250);assert.equal(s.divineFirmaments[g].deu,deu-1500);assert.equal(effect(s),null);
+ assert.equal(patronageGoals(s,g).some(x=>x.targetId==='grant'),false);
+ assert.ok(patronageGoals(s,a).some(x=>x.targetId==='accept-blessing-grant'));
+ const hostile=structuredClone(s);hostile.actors[a].agency.relationships[g].trust=-60;
+ assert.equal(patronageGoals(hostile,a).some(x=>x.targetId==='accept-blessing-grant'),false);assert.ok(patronageGoals(hostile,a).some(x=>x.targetId==='decline-blessing-grant'));
+ act(hostile,hostile.targets['decline-blessing-grant'],a);assert.equal(effect(hostile),null);
+ act(s,s.targets['accept-blessing-grant'],a);
+ const applied=applyPatronageEffect(s,effect(s),{onFailure:{damage:30}},false);assert.equal(applied.report.absorbed,12);assert.equal(applied.plan.onFailure.damage,18);assert.equal(effect(s),null);validatePatronage(s);
 });

@@ -31,4 +31,16 @@ test('independent divine and institutional NPCs establish patronage; shared cloc
  assert.equal(s.divinities.god.dp,701);assert.equal(s.patronages.god.events,700);
  assert.deepEqual(resolve(s,work,'player'),completed);assert.equal(resolve(s,q('work','record'),'player').result.reason,'job-unavailable');
  assert.equal(worldView(s,'gm').patronageAwards.record.credits.god,200);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ // A resident can freely choose faith, remain neutral, or leave. Neither
+ // institutional recognition nor a god's strategy grants worship.
+ const follower=actor('Resident');follower.agency.relationships.god={trust:60,respect:30,affection:20,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:30};
+ commit(gm('gm-register',{actors:{follower}}));
+ const neutral=structuredClone(s);neutral.actors.follower.agency.relationships={};
+ assert.equal(resolve(neutral,q('npc-turn','follower','follower'),'world').result.status,'rejected');
+ const faithRequest=q('npc-turn','follower','follower'),faithResult=commit(resolve(s,faithRequest,'world'));assert.equal(faithResult.result.npcAction.targetId,'faith');assert.equal(s.patronageFaith.follower,'god');assert.deepEqual(resolve(s,faithRequest,'world').result,faithResult.result);
+ assert.equal(view(s,'god','world').patronage.rate.faith,2);assert.equal(s.organisations.church.members.follower,undefined);
+ assert.equal(s.divinities.god.dp,701);
+ s.actors.follower.agency.relationships.god.trust=-60;
+ const departed=commit(resolve(s,q('npc-turn','follower','follower'),'world'));assert.equal(departed.result.npcAction.targetId,'renounce');assert.equal(s.patronageFaith.follower,undefined);assert.equal(view(s,'god','world').patronage.rate.faith,1);assert.equal(s.divinities.god.dp,701);
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
