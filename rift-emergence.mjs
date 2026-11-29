@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {validRiftWindow,canCrossRift,riftWindow} from './rift-window.mjs';
 import {prepareTravel} from './travel-law.mjs';
 import {prepareGateTravel} from './dimensional-infrastructure.mjs';
-import {validRealmProfile,advanceNaturalEcology,untrackedPopulation} from './world-scope.mjs';
+import {validRealmProfile,advanceNaturalEcology,untrackedPopulation,hasWorldScopeCapacity} from './world-scope.mjs';
 import {fieldProfile} from './wildlife-field-guide.mjs';
 import {installWildlifeInstinct} from './wildlife-instinct-authoring.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -121,7 +121,7 @@ export function advanceRiftEmergence(s,register){
   const e=a.emergence;if(!e||s.time<e.opensAt||own(s.dimensionalRifts,'natural-'+e.key+'-out'))continue;
   // Respect the existing technical scope limit rather than crashing an
   // otherwise valid action. The source remains latent if capacity is full.
-  if(!e.destination&&(Object.keys(s.worldScopes??{}).length>509||e.ecology&&Object.keys(s.wildSpecies??{}).length>126))continue;
+  if(!e.destination&&!hasWorldScopeCapacity(s,3,e.ecology?2:0))continue;
   const {base,b}=batchFor(s,origin,a);register(s,b);
   // This isolated new habitat did not participate in the preceding global
   // daily update. Catch up only its own elapsed days since actual formation.

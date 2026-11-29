@@ -5,7 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional} from './dimensional.mjs';
 import {decode} from './cloud-adapter.mjs';
-import {scopeTotals,advanceNaturalEcology,untrackedPopulation} from './world-scope.mjs';
+import {scopeTotals,advanceNaturalEcology,untrackedPopulation,scopeLeaves,scopeContains,worldScopeLimits,hasWorldScopeCapacity} from './world-scope.mjs';
 function setup(ecology,walkable=false){
  let s=fixture('emergence-test');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Surveyor');s.actors.a.attribute=50;
  const req={requestId:'register-source',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{source:{kind:'object',name:'Source landmark',summary:'A potential natural source.',links:[]}},facts:{'fact-source':{entityId:'source',text:'Source landmark.',kind:'fact',discovery:'resolved'}},dimensionalLaws:{da:withIntermediateDimensional(candidateDimensionalLaw())},dimensionalAnchors:{source:{law:'da',location:'yard',fact:'fact-source',emergence:{key:'violet-dawn',opensAt:12,closesAt:72,period:100,stability:{initial:80,loss:20,interval:10},profile:{stratum:'higher',category:'violet-dawn',aether:'rich',fabric:'variable'}}}},targets:{wait:{location:'yard',progress:0},wait2:{location:'yard',progress:0}},accounts:['a'],stocks:{a:{}}}};
@@ -295,5 +295,29 @@ test('a later natural aperture reaches an existing frontier without duplicating 
  s=act(s,'attempt',second+'-survey-back').state;
  s=act(s,'move',second+'-pass-back').state;assert.equal(s.actors.a.location,'yard');
  assert.deepEqual(s.worldScopes,oldScopes);assert.deepEqual(s.goods.stocks[base+'-deposit'],oldStock);
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+test('large persistent world grows past legacy registry limits while preserving local ancestry and exact aggregates',()=>{
+ let s=setup({producer:'Violet frond',grazer:'Dawn grazer',exposure:12});
+ const inputs={entities:{},facts:{},worldScopes:{},biospheres:{},wildSpecies:{}};
+ const add=(id,kind)=>{const fact='fact-'+id;inputs.entities[id]={kind,name:id,summary:'Distant region or species in the scale fixture.',links:[]};inputs.facts[fact]={entityId:id,text:id,kind:'fact',discovery:'resolved'};return fact;};
+ const root='scale-realm';inputs.worldScopes[root]={kind:'realm',fact:add(root,'realm'),resistance:2};
+ for(let i=0;i<129;i++){const id='scale-species-'+i;inputs.wildSpecies[id]={fact:add(id,'species'),family:'scale-fauna'};}
+ for(let i=0;i<4;i++){
+  const world='scale-world-'+i;inputs.worldScopes[world]={kind:'world',parent:root,fact:add(world,'world'),resistance:2};
+  for(let j=0;j<128;j++){const id=world+'-region-'+j;inputs.worldScopes[id]={kind:'region',parent:world,fact:add(id,'region'),resistance:1,locations:[id+'-site']};inputs.biospheres[id]={capacity:100,populations:{'scale-species-0':3}};}
+ }
+ const request={requestId:'large-registration',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
+ const registered=resolve(s,request,'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ assert.equal(Object.keys(s.worldScopes).length,517);assert.equal(Object.keys(s.wildSpecies).length,129);
+ assert.equal(scopeLeaves(s,root).length,512);
+ assert.deepEqual(scopeTotals(s,root),{capacity:51200,population:1536,species:{'scale-species-0':1536}});
+ assert.equal(scopeContains(s,'scale-world-2','scale-world-2-region-0-site'),true);assert.equal(scopeContains(s,'scale-world-1','scale-world-2-region-0-site'),false);
+ assert.ok(hasWorldScopeCapacity(s,3,2));assert.equal(hasWorldScopeCapacity(s,worldScopeLimits.scopes,0),false);
+ s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ assert.equal(Object.keys(s.worldScopes).length,520);assert.equal(Object.keys(s.wildSpecies).length,131);
+ assert.equal(s.dimensionalRifts[base+'-out'].opensAt,12);assert.equal(scopeContains(s,base+'-realm',base+'-landing'),true);
+ assert.deepEqual(scopeTotals(s,root),{capacity:51200,population:1536,species:{'scale-species-0':1536}});
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
