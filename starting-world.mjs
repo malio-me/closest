@@ -97,6 +97,12 @@ function politicalBatches(r){
   const cb=person(b,{id:descendant,name:child,location:place,age:19,story:child+' is a recognised heir of '+name+' and studies lawful estate management.',traits:[82,69,49,60,72],job:career('governance',['administration'],6,3),org:house,goal:slug+'-heir-duty',share:['fact-'+house]});
   b.accounts.push(house);b.stocks[house]={};b.organisations[house]=institution({...leaderRoles(title,'House retainer'),heir:role('Heir',1)},[[leader,'leader'],[descendant,'heir']]);
   b.families[house]={law:[],organisation:house,succession:{legitimacy:['recognised'],descendantOf:leader}};
+  // Representative local customs, not a setting-wide marriage law.
+  if(['thornefield','dravenhart'].includes(slug)){
+   const fee=slug==='thornefield'?0:3;
+   b.families[house].marriage={fact:'fact-'+house,location:place,fee};
+   b.facts['fact-'+house].text+=' This house recognises mutual vows at its estate'+(fee?' with a three-coin registration fee.':', without a registration fee.');
+  }
   b.kinship[leader]={houses:[house],parents:[],birthOrder:1,legitimacy:'recognised',fact:hb};
   b.kinship[descendant]={houses:[house],parents:[leader],birthOrder:1,legitimacy:'recognised',fact:cb};
   relation(b,leader,descendant,48,45);

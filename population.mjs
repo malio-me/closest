@@ -1,3 +1,4 @@
+import {birthPlanAllowed} from './families.mjs';
 import {mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent,localMortalWeights} from './species.mjs';
 // GM-authorised population generation uses existing registration and inheritance.
 import {ordinaryHuman} from './living-actor.mjs';
@@ -13,9 +14,10 @@ export function populationInputs(s,p){
  if(!only(p,['location','count','birth','discipline','pools','race','subtype','mixedHeritage'])||p.race!==undefined&&p.race!=='random'&&!racialProfile(p.race,s)||p.race==='random'&&(p.birth!==undefined||p.subtype!==undefined||p.mixedHeritage!==undefined)||!id(p.location)||!['city','estate','settlement','village','town'].includes(s.world?.entities[p.location]?.kind)||!int(p.count,1,5)||p.discipline!==undefined&&!mortalDisciplines.includes(p.discipline)||p.pools!==undefined&&(!Array.isArray(p.pools)||!p.pools.length||p.pools.length>4||new Set(p.pools).size!==p.pools.length||p.pools.some(k=>!own(s.inheritancePools,k)))||s.time>Number.MAX_SAFE_INTEGER-3600)throw Error('invalid population introduction');
  let parents=[],houses=[],birthOrder=0,race=p.race??'human',subtype=p.subtype,mixedHeritage=p.mixedHeritage;
  if(p.birth!==undefined){
-  if(p.count!==1||!only(p.birth,['parents','house'])||!Array.isArray(p.birth.parents)||p.birth.parents.length<1||p.birth.parents.length>2||new Set(p.birth.parents).size!==p.birth.parents.length||!id(p.birth.house)||!own(s.families,p.birth.house))throw Error('invalid recorded birth');
+  if(p.count!==1||!only(p.birth,['parents','house','plan'])||!Array.isArray(p.birth.parents)||p.birth.parents.length<1||p.birth.parents.length>2||new Set(p.birth.parents).size!==p.birth.parents.length||!id(p.birth.house)||!own(s.families,p.birth.house))throw Error('invalid recorded birth');
   parents=p.birth.parents;
   if(parents.some(a=>!id(a)||!s.actors[a]?.living||s.actors[a].living.origin!=='mortal'||s.actors[a].location!==p.location||s.actors[a].living.health.hp===0||s.lifecycles?.[a]?.death||age(s,a)===null||age(s,a)<BigInt(adultFor(s.actors[a].living,s))||!own(s.kinship,a))||!parents.some(a=>s.kinship[a].houses.includes(p.birth.house)))throw Error('invalid birth parents');
+  if(!birthPlanAllowed(s,parents,p.birth.house,p.birth.plan))throw Error('birth family plan unavailable');
   const descent=mortalDescent(parents.map(a=>s.actors[a].living),s);
   ({race,subtype,mixedHeritage}=descent);
   if(p.race!==undefined&&p.race!==race||p.subtype!==undefined&&p.subtype!==subtype||Object.hasOwn(p,'mixedHeritage'))throw Error('invalid racial descent');
@@ -48,14 +50,20 @@ export function populationInputs(s,p){
   }
   const pools=p.pools??(p.discipline&&s.inheritancePools?.[nativePool(p.discipline)]?[nativePool(p.discipline)]:null);
   if(pools)(b.inheritanceGenerate??={})[a]=pools;
-  records[a]={kind:p.birth?'birth':'arrival',location:p.location,revision:s.revision,time:s.time};
+  records[a]={kind:p.birth?'birth':'arrival',location:p.location,revision:s.revision,time:s.time,...(p.birth?.plan?{plan:p.birth.plan}:{})};
  }
  return {batch:b,records};
 }
 export function validatePopulation(s){
  if(s.populationOrigins!==undefined&&!rec(s.populationOrigins))throw Error('invalid population origins');
+ const usedPlans=new Set();
  for(const [a,p] of Object.entries(s.populationOrigins??{})){
   const l=s.lifecycles?.[a],k=s.kinship?.[a];
-  if(!id(a)||!only(p,['kind','location','revision','time'])||!['birth','arrival'].includes(p.kind)||!own(s.actors,a)||!l||!own(s.world?.entities,p.location)||!int(p.revision,1,s.revision)||!int(p.time,0,s.time)||l.registeredAt!==p.time||p.kind==='birth'&&(l.ageSeconds!==0||!k?.parents.length)||p.kind==='arrival'&&l.ageSeconds<adultFor(s.actors[a].living,s))throw Error('invalid population origin');
+  if(!id(a)||!only(p,['kind','location','revision','time','plan'])||!['birth','arrival'].includes(p.kind)||!own(s.actors,a)||!l||!own(s.world?.entities,p.location)||!int(p.revision,1,s.revision)||!int(p.time,0,s.time)||l.registeredAt!==p.time||p.kind==='birth'&&(l.ageSeconds!==0||!k?.parents.length)||p.kind==='arrival'&&l.ageSeconds<adultFor(s.actors[a].living,s))throw Error('invalid population origin');
+  if(own(p,'plan')){
+   const plan=s.history?.[p.plan]?.result?.social?.familyPlan;
+   if(p.kind!=='birth'||!id(p.plan)||usedPlans.has(p.plan)||plan?.kind!=='agreed'||plan.id!==p.plan||plan.revision>=p.revision||k.parents.length!==2||!k.parents.every(x=>plan.parties.includes(x))||!k.houses.includes(plan.house))throw Error('invalid population family plan');
+   usedPlans.add(p.plan);
+  }
  }
 }

@@ -114,3 +114,32 @@ test('chosen household formation requires informed friendship, two explicit deci
  const hostile=structuredClone(gift.state);hostile.actors.b.agency.relationships.a.trust=-70;hostile.actors.b.agency.routine.nextAt=hostile.time;
  const q=nextNpcTurn(hostile,'world');assert.equal(q.actorId,'b');const exit=resolve(hostile,q,'world');assert.equal(exit.result.status,'committed',JSON.stringify(exit.result));assert.equal(exit.result.social.bond.kind,'separated');assert.equal(exit.result.social.dialogue.speaker,'b');assert.equal(exit.result.social.dialogue.reply,undefined);assert.deepEqual(exit.state.economy,hostile.economy);validate(exit.state);
 });
+
+
+test('local marriage customs and voluntary family planning connect to actual recorded hereditary birth without automatic assets',()=>{
+ let s=householdFixture();
+ s.world.entities.yard={kind:'settlement',name:'Ash village',summary:'A village',links:[],revision:s.revision};
+ s.world.facts['fact-custom']={kind:'fact',entityId:'ashhouse',text:'Local vows at the village.',discovery:'narrative',revision:s.revision};
+ s.families.ashhouse.marriage={fact:'fact-custom',location:'yard',fee:0};
+ s.actors.a.knowledge.push('fact-custom','fact-a');s.actors.b.knowledge.push('fact-custom','fact-a');
+ for(const [purpose,extra] of [['ask',{topic:'fact-b'}],['offer-friendship',{}],['propose-household',{}]]){
+  const o=talk(s,purpose,extra);assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
+ }
+ const id=view(s,'a','player').personalBonds.find(x=>x.kind==='proposed').id;
+ s=talk(s,'confirm-household',{bond:id}).state;
+ const unborn={location:'yard',count:1,birth:{parents:['a','b'],house:'ashhouse'}};
+ assert.equal(resolve(s,gm(s,unborn,'gm-populate'),'gm').result.reason,'world-definition');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-custom');
+ assert.equal(talk(unknown,'marry',{house:'ashhouse'}).result.reason,'family-custom');
+ const married=talk(s,'marry',{house:'ashhouse'});assert.equal(married.result.status,'committed',JSON.stringify(married.result));assert.equal(married.result.social.marriage.fee,0);assert.deepEqual(married.state.kinship,s.kinship);assert.deepEqual(married.state.economy,s.economy);assert.deepEqual(married.state.lifecycles,s.lifecycles);
+ s=married.state;assert.equal(view(s,'a','player').personalBonds.find(x=>x.id===id).marriage.house,'ashhouse');assert.equal(talk(s,'marry',{house:'ashhouse'}).result.reason,'family-custom');
+ const cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;assert.equal(talk(cold,'plan-family',{house:'ashhouse'}).result.social.outcome,'declined');
+ const agreed=talk(s,'plan-family',{house:'ashhouse'});assert.equal(agreed.result.status,'committed',JSON.stringify(agreed.result));const plan=agreed.result.social.familyPlan.id;s=agreed.state;
+ assert.equal(Object.keys(s.actors).length,2);assert.equal(view(s,'a','player').familyPlans[0].status,'agreed');
+ const birth={...unborn,birth:{...unborn.birth,plan}};
+ const withdrawn=talk(s,'withdraw-family-plan',{plan});assert.equal(withdrawn.result.social.familyPlan.kind,'withdrawn');assert.equal(resolve(withdrawn.state,gm(withdrawn.state,birth,'gm-populate'),'gm').result.reason,'world-definition');
+ const separated=talk(s,'leave-household',{bond:id});assert.equal(resolve(separated.state,gm(separated.state,birth,'gm-populate'),'gm').result.reason,'world-definition');
+ const request=gm(s,birth,'gm-populate'),born=resolve(s,request,'gm');assert.equal(born.result.status,'committed',JSON.stringify(born.result));const child=born.result.world.population[0];
+ assert.deepEqual(born.state.kinship[child].parents,['a','b']);assert.equal(born.state.actors[child].living.development.constitutions[0].expression,'dormant');assert.equal(born.state.lifecycles[child].ageSeconds,0);assert.equal(born.state.economy.balances[child],0);assert.equal(born.state.populationOrigins[child].plan,plan);assert.equal(view(born.state,'a','player').familyPlans[0].status,'recorded');assert.ok(view(born.state,'a','player').relatives.some(x=>x.id===child));
+ assert.deepEqual(resolve(born.state,request,'gm'),born);assert.equal(resolve(born.state,gm(born.state,birth,'gm-populate'),'gm').result.reason,'world-definition');assert.deepEqual(decode(JSON.stringify(born.state),s.campaignId),born.state);
+});

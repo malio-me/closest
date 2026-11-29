@@ -17,9 +17,10 @@ export function validateFamilies(s){
  if(f!==undefined&&!rec(f)||k!==undefined&&!rec(k))throw Error('invalid family registry');
  const organisations=new Set();
  for(const [key,v] of Object.entries(f??{})){
-  if(!id(key)||!own(s.world?.entities,key)||!only(v,['law','organisation','succession'])||!Array.isArray(v.law))throw Error('invalid family');
+  if(!id(key)||!own(s.world?.entities,key)||!only(v,['law','organisation','succession','marriage'])||!Array.isArray(v.law))throw Error('invalid family');
   const traits=new Set();for(const r of v.law){if(!only(r,['constitution','lineage','nativeLaw','parentExpression','transmission','chance'])||!label(r.constitution)||!label(r.lineage)||!label(r.nativeLaw)||!['any','expressed'].includes(r.parentExpression)||!(r.transmission==='certain'&&r.chance===undefined||r.transmission==='chance'&&uint(r.chance)&&r.chance>=1&&r.chance<=9999)||traits.has(r.constitution))throw Error('invalid hereditary law');traits.add(r.constitution);}
   if(v.organisation!==undefined){if(!own(s.organisations,v.organisation)||organisations.has(v.organisation))throw Error('invalid family institution');organisations.add(v.organisation);}
+  if(v.marriage!==undefined){const m=v.marriage;if(!only(m,['fact','location','fee'])||s.world?.facts[m.fact]?.entityId!==key||s.world.facts[m.fact].kind!=='fact'||!own(s.world.entities,m.location)||!uint(m.fee)||m.fee>1000000||m.fee>0&&(!v.organisation||!own(s.economy?.balances,v.organisation)))throw Error('invalid marriage custom');}
   if(v.succession!==undefined){const p=v.succession;if(!v.organisation||!only(p,['legitimacy','descendantOf','vacancy'])||p.legitimacy!==undefined&&!list(p.legitimacy,label)||p.descendantOf!==undefined&&!actor(s,p.descendantOf)||p.vacancy!==undefined&&(p.vacancy!=='seniority'||!actor(s,p.descendantOf)))throw Error('invalid family succession');}
  }
  for(const [a,v] of Object.entries(k??{})){
@@ -87,11 +88,14 @@ export function familyVacancyOrder(s,org,eligible){
 // committed interaction receipts. They do not alter genealogy or house law.
 function bondRecords(s){return Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.bond?[h.result.social.bond]:[]);}
 const pairMatches=(x,a,b)=>x.parties.includes(a)&&x.parties.includes(b);
+const marriageRecords=s=>Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.marriage?[h.result.social.marriage]:[]);
+const parentRecords=s=>Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.familyPlan?[h.result.social.familyPlan]:[]);
 export function personalBonds(s,a){
  const records=bondRecords(s),closed=new Set(records.filter(x=>['separated','cancelled','confirmed'].includes(x.kind)).map(x=>x.id));
  return records.filter(x=>['friendship','proposed','confirmed'].includes(x.kind)&&x.parties.includes(a)&&!records.some(y=>y.id===x.id&&y.kind==='separated')&&(x.kind!=='proposed'||!closed.has(x.id))).map(x=>{
   const partner=x.parties.find(k=>k!==a),death=s.lifecycles?.[partner]?.death||s.lifecycles?.[a]?.death;
-  return {...x,parties:[...x.parties],partner,status:death?'bereaved':x.kind==='proposed'?(s.time>x.until?'expired':'proposed'):'active'};
+  const marriage=x.kind==='confirmed'?marriageRecords(s).find(m=>m.household===x.id):null;
+  return {...x,parties:[...x.parties],partner,...(marriage?{marriage:{...marriage}}:{}),status:death?'bereaved':x.kind==='proposed'?(s.time>x.until?'expired':'proposed'):'active'};
  });
 }
 const alive=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death;
@@ -102,11 +106,47 @@ const adult=(s,a)=>{
 const related=(s,a,b)=>ancestry(s,a,b)||ancestry(s,b,a)||(s.kinship?.[a]?.parents??[]).some(p=>(s.kinship?.[b]?.parents??[]).includes(p));
 export function householdPartners(s,a,b){return personalBonds(s,a).some(x=>x.partner===b&&x.kind==='confirmed'&&x.status==='active');}
 const activeHousehold=(s,a)=>personalBonds(s,a).some(x=>x.kind==='confirmed'&&x.status==='active');
+// A family plan permits the recording of one actual birth, not conception,
+ // pregnancy simulation or an automatic newborn. The population owner still
+ // applies age, descent, genealogy, chronology and native hereditary law.
+export function familyPlans(s,a){
+ const records=parentRecords(s),revoked=new Set(records.filter(x=>x.kind==='withdrawn').map(x=>x.id)),used=new Set(Object.values(s.populationOrigins??{}).map(x=>x.plan).filter(Boolean));
+ return records.filter(x=>x.kind==='agreed'&&x.parties.includes(a)).map(x=>({...x,status:used.has(x.id)?'recorded':revoked.has(x.id)||!householdPartners(s,...x.parties)?'withdrawn':'agreed'}));
+}
+export function birthPlanAllowed(s,parents,house,plan){
+ const established=parents.length===2&&bondRecords(s).some(x=>x.kind==='confirmed'&&pairMatches(x,...parents));
+ if(plan===undefined)return !established;
+ if(parents.length!==2||!id(plan))return false;
+ return familyPlans(s,parents[0]).some(x=>x.id===plan&&x.status==='agreed'&&x.house===house&&pairMatches(x,...parents));
+}
 export function prepareFamilyDialogue(s,q,b,disposition,seconds){
  const p=q.inputs,a=q.actorId,n=s.actors[b].agency,person=n.personality,rel=n.relationships[a]??{};
- if(!['offer-friendship','propose-household','confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose))return null;
+ if(!['offer-friendship','propose-household','confirm-household','cancel-household','leave-household','end-friendship','marry','plan-family','withdraw-family-plan'].includes(p.purpose))return null;
  const reply=(outcome,text,bond)=>({outcome,dialogue:{speaker:a,npc:b,utterance:p.utterance,purpose:p.purpose,reply:text},...(bond?{bond}:{})});
  const current=personalBonds(s,a).filter(x=>x.partner===b),friend=current.find(x=>x.kind==='friendship'&&x.status==='active');
+ const household=current.find(x=>x.kind==='confirmed'&&x.status==='active');
+ if(['marry','plan-family','withdraw-family-plan'].includes(p.purpose)){
+  const plans=familyPlans(s,a).filter(x=>x.parties.includes(b)&&x.status==='agreed');
+  if(p.purpose==='withdraw-family-plan'){
+   const l=plans.find(x=>x.id===p.plan);if(!l)return {reason:'family-plan-unavailable'};
+   const {status,...record}=l;return {...reply('withdrawn','I understand. We will not proceed with that plan.'),familyPlan:{...record,kind:'withdrawn'}};
+  }
+  if(!household||!adult(s,a)||!adult(s,b)||related(s,a,b))return {reason:'household-capability'};
+  const family=s.families?.[p.house];
+  if(!family||![a,b].some(x=>houses(s,x).includes(p.house)))return {reason:'family-custom'};
+  if(p.purpose==='marry'){
+   const m=family.marriage;
+   if(!m||household.marriage||s.actors[a].location!==m.location||![a,b].every(x=>s.actors[x].knowledge.includes(m.fact)))return {reason:'family-custom'};
+   if(disposition<45+Math.floor(person.caution/5)||person.compassion+person.sociability<90)return reply('declined','I am not willing to make those vows.');
+   const payer=s.economy?.balances?.[a],recipient=s.economy?.balances?.[family.organisation];
+   if(m.fee&&(!uint(payer)||payer<m.fee||!uint(recipient)||!Number.isSafeInteger(recipient+m.fee)||family.organisation===a))return {reason:'marriage-funds'};
+   return {...reply('accepted','I freely agree to these vows.'),marriage:{household:household.id,house:p.house,parties:[a,b],revision:s.revision+1,fee:m.fee,...(m.fee?{payer:a,recipient:family.organisation}:{})}};
+  }
+  if(!s.kinship?.[a]||!s.kinship?.[b]||![a,b].every(x=>s.actors[x].knowledge.includes(s.kinship[x===a?b:a].fact)))return {reason:'family-plan-capability'};
+  if(plans.length)return {reason:'family-plan-unavailable'};
+  if(disposition<45+Math.floor(person.caution/5)||person.compassion+person.diligence<100)return reply('declined','I am not ready to make that family commitment.');
+  return {...reply('accepted','I agree to plan a family together. We can reconsider before a birth is recorded.'),familyPlan:{kind:'agreed',id:q.requestId,house:p.house,household:household.id,parties:[a,b],revision:s.revision+1}};
+ }
  const ready=()=>adult(s,a)&&adult(s,b)&&!related(s,a,b)&&!activeHousehold(s,a)&&!activeHousehold(s,b);
  const willing=()=>disposition>=45+Math.floor(person.caution/5)&&person.compassion+person.sociability>=90&&(rel.respect??0)>=10&&!!friend;
  if(p.purpose==='offer-friendship'){
@@ -157,11 +197,12 @@ export function familyBondGoals(s,a){
 // The GM sees the genealogy; an actor sees only biographical facts they know.
 // Neither projection discloses hidden constitutions through kinship.
 export function familyView(s,a){
- const bonds=personalBonds(s,a).map(x=>({...x,name:s.actors[x.partner].living.name}));
- if(!s.kinship)return bonds.length?{personalBonds:bonds}:{};
+ const bonds=personalBonds(s,a).map(x=>({...x,name:s.actors[x.partner].living.name})),plans=familyPlans(s,a);
+ const social={...(bonds.length?{personalBonds:bonds}:{}),...(plans.length?{familyPlans:plans}:{})};
+ if(!s.kinship)return social;
  const knowledge=s.actors[a].knowledge,visible=(x)=>!!s.kinship[x]&&knowledge.includes(s.kinship[x].fact);
  const ownRecord=visible(a)?s.kinship[a]:null;
  const families=ownRecord?ownRecord.houses.map(id=>({id,name:s.world.entities[id].name})):[];
  const relatives=ownRecord?Object.entries(s.kinship).filter(([x,k])=>x!==a&&visible(x)&&(k.houses.some(h=>ownRecord.houses.includes(h))||ancestry(s,a,x)||ancestry(s,x,a))).map(([id,k])=>({id,name:s.actors[id].living.name,parents:k.parents.filter(visible),birthOrder:k.birthOrder,legitimacy:k.legitimacy})):[];
- return {families,relatives,...(bonds.length?{personalBonds:bonds}:{}),...(ownRecord?{kinship:{parents:ownRecord.parents.filter(visible),birthOrder:ownRecord.birthOrder,legitimacy:ownRecord.legitimacy}}:{})};
+ return {families,relatives,...social,...(ownRecord?{kinship:{parents:ownRecord.parents.filter(visible),birthOrder:ownRecord.birthOrder,legitimacy:ownRecord.legitimacy}}:{})};
 }
