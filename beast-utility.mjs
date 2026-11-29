@@ -1,6 +1,7 @@
 // Native utility powers reuse existing action planners and the shared natural
 // recovery receipt. No timed ecology, second health owner or status engine.
 import {supernaturalUtilities} from './supernatural-creatures.mjs';
+import {combatAwareness} from './npc-combat.mjs';
 const catalog={
  ...supernaturalUtilities,
  'ashglass-hide':{species:'species-ashglass-basilisk',name:'Ashglass Hide',kind:'guard',part:'scales',cost:5,seconds:5,recovery:45,mode:'brace'},
@@ -36,6 +37,13 @@ export function validateBeastUtility(s,t){
   }else if(!only(t,[...base,'context'])||c.successFacts.length!==1||c.successFacts[0]!==p.fact||s.world?.facts[p.fact]?.discovery!=='resolved'||s.world.facts[p.fact].entityId!==s.actors[a].wildlife.region)throw Error('invalid beast utility sense');
  }
 }
+// Encounter-local presence, not the campaign's player ID or an authored
+// opponent list. Animals sharing their habitat are not automatically intruders.
+// An observed assailant remains relevant regardless of species or controller.
+function encounterVisitors(s,actorId,location){
+ const a=s.actors[actorId],attacked=new Set(a.agency.memory.filter(m=>['attacked-hit','attacked-miss'].includes(m.outcome)).map(m=>m.actorId));
+ return Object.entries(s.actors).filter(([id,b])=>id!==actorId&&b.location===location&&b.living?.health.hp>0&&!s.lifecycles?.[id]?.death&&(!b.wildlife||attacked.has(id))).map(([id])=>id);
+}
 export function prepareBeastUtility(s,q,t){
  const z=t.beastUtility;if(!z)return null;const p=utilitySpec(z.key),a=s.actors[q.actorId];
  if(!p||z.actor!==q.actorId||!matching(s,q.actorId,p))return {reason:'beast-utility-owner'};
@@ -48,12 +56,15 @@ export function prepareBeastUtility(s,q,t){
  // Autonomous retreat only when wounded in an active encounter. The return
  // becomes possible when the visitor has left. No hunger or routine patrol.
  if(p.kind==='move'){
-  const visitor=s.actors.a?.location===p.from;
-  if(z.key==='skyward-flight'&&(!visitor||BigInt(a.living.health.hp)*100n>BigInt(a.living.health.maxHp)*35n))return {reason:'beast-flight-unneeded'};
-  if(z.key==='windward-descent'&&s.actors.a?.location===p.to)return {reason:'beast-flight-unsafe'};
+  const visitors=encounterVisitors(s,q.actorId,z.key==='skyward-flight'?p.from:p.to);
+  if(z.key==='skyward-flight'&&(!visitors.length||BigInt(a.living.health.hp)*100n>BigInt(a.living.health.maxHp)*35n))return {reason:'beast-flight-unneeded'};
+  if(z.key==='windward-descent'&&visitors.length)return {reason:'beast-flight-unsafe'};
  }
  // Guarding must be relevant to an active encounter, not an idle loop.
- if(p.kind==='guard'&&!Object.values(s.targets).some(x=>x.context?.actorId===q.actorId&&x.combat?.kind==='strike'&&s.actors[x.combat.opponent]?.location===a.location&&s.actors[x.combat.opponent]?.living?.health.hp>0&&(a.wildlife.aggressive||a.agency.memory.some(m=>m.actorId===x.combat.opponent&&['attacked-hit','attacked-miss'].includes(m.outcome)))))return {reason:'beast-guard-unneeded'};
+ if(p.kind==='guard'){
+  const visitors=encounterVisitors(s,q.actorId,a.location),observed=combatAwareness(s,q.actorId).threats;
+  if(!observed.size&&!visitors.some(id=>a.wildlife.aggressive||a.agency.memory.some(m=>m.actorId===id&&['attacked-hit','attacked-miss'].includes(m.outcome))))return {reason:'beast-guard-unneeded'};
+ }
  return null;
 }
 export function utilityOutcome(p,r){if(r?.success!==true)return false;if(p.kind==='rest')return r.health?.hpDelta>0;if(p.kind==='guard')return r.combat?.kind==='guard'&&r.combat.established===true;if(p.kind==='move')return r.movement?.from===p.from&&r.movement?.to===p.to;return r.discovery?.learned?.includes(p.fact)===true;}

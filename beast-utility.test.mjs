@@ -33,3 +33,23 @@ test('griffin uses real wing-dependent movement to escape, and player cannot use
  const r=h.turn(key,'move');assert.equal(r.status,'committed',JSON.stringify(r));assert.deepEqual(r.movement,{from:'crownwind-trail',to:'crownwind-eerie'});assert.equal(r.elapsed,15);assert.equal(h.turn('crownwind-utility-windward-descent','move').status,'rejected');
  assert.equal(h.act('move','road-crownwind-return').status,'committed');const back=h.turn('crownwind-utility-windward-descent','move');assert.equal(back.status,'committed',JSON.stringify(back));assert.equal(h.state.actors[a].location,'crownwind-trail');
 });
+
+test('independent surveyor presence drives griffin flight and safe return without a player encounter',()=>{
+ const beast='wildlife-crownwind',guide='guide-crownwind',h=harness(fresh('asteria'),beast),flight='crownwind-utility-skyward-flight',descent='crownwind-utility-windward-descent';
+ const guideTurn=(route)=>{
+  const s=h.state; s.actors[guide].agency.goals=[{id:'survey-travel',intent:'move',targetId:route,motive:'growth',priority:100,repeat:false,done:false}];s.actors[guide].agency.routine.nextAt=s.time;
+  // Ordinary independent movement is exercised before passing its state to the beast harness.
+  const q={requestId:'guide-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:guide,intent:'npc-turn',targetId:guide};
+  const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,route);validate(r.state);return r.state;
+ };
+ const arrived=guideTurn('road-crownwind');assert.equal(arrived.actors.a.location,'asteria-capital');assert.equal(arrived.actors[guide].location,'crownwind-trail');
+ arrived.actors[beast].living.health.hp=30;
+ const encounter=harness(arrived,beast);const before=encounter.state.actors[beast].mana;
+ const out=encounter.turn(flight,'move');assert.equal(out.status,'committed',JSON.stringify(out));assert.equal(encounter.state.actors[beast].location,'crownwind-eerie');assert.equal(encounter.state.actors[beast].mana,before-5);
+ assert.equal(encounter.turn(descent,'move').status,'rejected');
+ // Return remains blocked after natural recovery while the guide is present.
+ encounter.state.time+=30;assert.equal(encounter.turn(descent,'move').status,'rejected');
+ const s=encounter.state;s.actors[guide].agency.goals=[{id:'survey-return',intent:'move',targetId:'road-crownwind-return',motive:'growth',priority:100,repeat:false,done:false}];s.actors[guide].agency.routine.nextAt=s.time;
+ const q={requestId:'guide-return-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:guide,intent:'npc-turn',targetId:guide},r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.actors[guide].location,'asteria-capital');
+ const returned=harness(r.state,beast);assert.equal(returned.turn(descent,'move').status,'committed');assert.equal(returned.state.actors[beast].location,'crownwind-trail');validate(returned.state);
+});
