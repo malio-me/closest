@@ -29,7 +29,7 @@ import {recoveryCatalogue} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl} from './combat.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
-import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport} from './combat-team.mjs';
+import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
 import {observeCombat} from './npc-agency.mjs';
 import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
@@ -1737,6 +1737,11 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(!s.targets[x.id])growth.targets[x.id]=x.target;
    growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
   }
+ }
+ for(const target of expeditionCoverTargets(s,q.actorId)){
+  const x=composedTarget(s,q.actorId,'expedition-cover',target);if(!x)continue;
+  if(!s.targets[x.id])growth.targets[x.id]=x.target;
+  growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:99,repeat:true,done:false});
  }
  const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...growth.choices].sort((x,y)=>goalScore(s,q.actorId,y)-goalScore(s,q.actorId,x)||(x.id<y.id?-1:x.id>y.id?1:0));
  for(const goal of goals){

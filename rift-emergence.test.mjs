@@ -213,6 +213,17 @@ test('independent fieldworker carries a real frontier sample home and receives a
  assert.equal(view(left.state,'a','player').localExpeditions[0].status,'withdrawn');assert.equal(resolve(left.state,q(left.state,'interact','agree'),'player').result.reason,'expedition-already-decided');
  const harmed=structuredClone(agreedState);harmed.actors[id].living.health.hp=10;
  const ownDecision=turn(harmed);assert.equal(ownDecision.result.npcAction.targetId,'agree');assert.equal(ownDecision.result.social.outcome,'withdrawn');assert.equal(view(ownDecision.state,'a','player').localExpeditions[0].status,'withdrawn');
+ s=structuredClone(agreedState);
+ // A real local hostile encounter, not a pre-established cover state.
+ const raider='raider',attack='raider-strike';
+ register({actors:{[raider]:{controller:'world',location:'yard',mana:100,attribute:50,proficiency:3,knowledge:[],living:ordinaryHuman('Hostile raider'),agency:{personality:{ambition:80,diligence:70,caution:30,compassion:10,sociability:10},relationships:{},goals:[{id:'raid',intent:'attempt',targetId:attack,motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}}}},targets:{[attack]:{location:'yard',progress:0,context:{actorId:raider,description:'A hostile strike.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:20,damageKind:'kinetic',fatal:false,repeatable:true}}}});
+ const raid=n=>{n.time=Math.max(n.time,n.actors[raider].agency.routine.nextAt);const request={...q(n,'npc-turn',raider),actorId:raider},o=resolve(n,request,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);assert.deepEqual(resolve(o.state,request,'world').result,o.result);return o;};
+ s=raid(s).state;
+ const mana=s.actors[id].mana;
+ const cover=turn(s);assert.equal(cover.result.combat?.kind,'team',JSON.stringify(cover.result));assert.equal(cover.result.combat.mode,'cover');assert.equal(cover.result.combat.ally,'a');assert.equal(cover.state.actors[id].mana,mana-1);
+ const protectedState=cover.state,protectedHit=raid(structuredClone(protectedState));assert.equal(protectedHit.result.combat.coordination.cover,id);assert.ok(protectedHit.result.combat.coordination.absorbed>0);assert.equal(protectedHit.state.actors[id].combatTeam,undefined);
+ const cancelOption=view(protectedState,'a','player').localExpeditions[0],cancelled=resolve(protectedState,{...q(protectedState,cancelOption.intent,cancelOption.targetId),inputs:cancelOption.inputs},'player');assert.equal(cancelled.result.social.outcome,'withdrawn');validate(cancelled.state);
+ const exposed=raid(cancelled.state);assert.equal(exposed.result.combat.coordination?.cover,undefined);
  s=agreedState;
  // No shared action/teleportation. The player surveys and crosses on
  // their own, the companion subsequently undertakes independent turns.

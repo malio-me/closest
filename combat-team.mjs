@@ -1,12 +1,45 @@
 // Group support and local positioning are separate, actor-owned contextual actions.
 import {nativeEvasion} from './native-combat-delivery.mjs';
 import {completedCombat} from './combat-routine.mjs';
+import {expeditionDecision,expeditionWithdrawalWilling} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k));
 const int=(x,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const kinds=['kinetic','magical','spiritual'],WINDOW=30;
 const live=(s,a)=>own(s.actors,a)&&!!s.actors[a].living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const local=(s,a,b)=>live(s,a)&&live(s,b)&&s.actors[a].location===s.actors[b].location;
 const other=(s,a,b)=>typeof b==='string'&&b!==a&&own(s.actors,b)&&!!s.actors[b].living;
+// Accepted fieldwork is the existing source of cooperation. Never infer
+// permanent allegiance or compel an independent companion to fight.
+function expeditionCoverActive(s,a,leader,agreement){
+ const p=s.targets[agreement]?.social;
+ return p?.kind==='expedition-agreement'&&p.npc===a&&p.leader===leader&&local(s,a,leader)&&s.targets[p.report]?.profession?.uses>0&&expeditionDecision(s,agreement)?.outcome==='accepted';
+}
+function observedChannels(s,a,leader,revision){
+ const loc=s.actors[a].location,channels=new Set();
+ for(const [id,b] of Object.entries(s.actors)){
+  if(id===a||id===leader||!local(s,a,id))continue;
+  for(const m of b.agency?.memory??[]){
+   if(m.actorId!==id||m.intent!=='attempt'||m.revision<=revision||s.time-m.time>90)continue;
+   const t=s.targets[m.targetId],c=t?.combat;
+   if(t?.location===loc&&t.context?.actorId===id&&c?.kind==='strike'&&c.opponent===leader&&kinds.includes(c.damageKind)&&['success','failure','combat-hit','combat-miss','combat-countered','combat-suppressed','combat-staggered'].includes(m.outcome))channels.add(c.damageKind);
+  }
+ }
+ return [...channels].sort();
+}
+export function expeditionCoverTargets(s,a){
+ const actor=s.actors[a],n=actor.agency;
+ if(!n||actor.wildlife||!actor.living?.health.hp||n.personality.compassion<40||active(s,a,'team'))return [];
+ const out=[];
+ for(const [agreement,t] of Object.entries(s.targets)){
+  const p=t.social;
+  if(p?.kind!=='expedition-agreement'||p.npc!==a||!expeditionCoverActive(s,a,p.leader,agreement)||expeditionWithdrawalWilling(s,agreement))continue;
+  const decision=expeditionDecision(s,agreement);
+  for(const against of observedChannels(s,a,p.leader,decision.revision)){
+   out.push({location:actor.location,progress:0,context:{actorId:a,description:'Cover a consenting expedition partner against an observed attack.',dc:1,cost:1,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'team',mode:'cover',ally:p.leader,against,agreement,requires:['movement'],repeatable:true}});
+  }
+ }
+ return out;
+}
 export function groupDefinition(s,t){
  const c=t.combat,a=t.context.actorId;
  if(c.kind==='team'){
@@ -19,7 +52,13 @@ export function groupDefinition(s,t){
    const route=s.targets[c.mission];
    if(route.travel&&!route.secret&&route.location===t.location)return {kind:'team',mode:c.mode,ally:c.ally,mission:c.mission};
   }
-  if(c.mode==='cover'&&only(c,['kind','mode','ally','against','requires'])&&other(s,a,c.ally)&&kinds.includes(c.against))return {kind:'team',mode:c.mode,ally:c.ally,against:c.against};
+  if(c.mode==='cover'&&only(c,['kind','mode','ally','against','requires','agreement','repeatable'])&&other(s,a,c.ally)&&kinds.includes(c.against)){
+   if(own(c,'agreement')||own(c,'repeatable')){
+    const p=s.targets[c.agreement]?.social;
+    if(p?.kind!=='expedition-agreement'||p.npc!==a||p.leader!==c.ally||c.repeatable!==true||t.context.cost!==1||t.context.seconds!==3||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement']))return null;
+   }
+   return {kind:'team',mode:c.mode,ally:c.ally,against:c.against,...(c.agreement?{agreement:c.agreement}:{})};
+  }
  }else if(c.kind==='position'){
   if(c.mode==='intercept'&&only(c,['kind','mode','opponent','mission','requires'])&&other(s,a,c.opponent)&&own(s.targets,c.mission)){
    const route=s.targets[c.mission];if(route.travel&&!route.secret&&route.location===t.location)return {kind:'position',mode:c.mode,opponent:c.opponent,mission:c.mission};
@@ -36,6 +75,7 @@ function active(s,a,k,seconds=0){
  if(!x||!t||!live(s,a)||x.until<=s.time||x.until-s.time<seconds||t.location!==s.actors[a].location)return null;
  const d=groupDefinition(s,t);
  if(!d||d.kind!==k||d.ally&&!local(s,a,d.ally)||d.opponent&&!local(s,a,d.opponent)||d.mode==='opening'&&s.targets[d.mission].context.uses!==1)return null;
+ if(d.agreement&&!expeditionCoverActive(s,a,d.ally,d.agreement))return null;
  if(d.mode==='soul-veiled'){
   const m=s.souls?.[a],presence=m?.manifestations?.projection;
   if(!m?.coherence||!m.integrity||!m.consciousness||presence?.location!==s.actors[a].location||presence.until<=s.time||presence.until-s.time<seconds||!nativeEvasion(s,a,'spiritual')||s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>['perception','soul-projection'].includes(k))))return null;
@@ -52,6 +92,7 @@ export function validateGroupState(s,a){
 export function prepareGroup(s,q,t,seconds){
  const d=groupDefinition(s,t),a=q.actorId,bad={reason:'combat-group-capability'};
  if(!d||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW||seconds>WINDOW||d.ally&&!local(s,a,d.ally)||d.opponent&&!local(s,a,d.opponent)||d.mode==='opening'&&s.targets[d.mission].context.uses!==1)return bad;
+ if(d.agreement&&(!expeditionCoverActive(s,a,d.ally,d.agreement)||expeditionWithdrawalWilling(s,d.agreement)||s.actors[a].agency.personality.compassion<40||!observedChannels(s,a,d.ally,expeditionDecision(s,d.agreement).revision).includes(d.against)))return bad;
  if(d.mode==='soul-veiled'){
   const m=s.souls?.[a],p=m?.manifestations?.projection;
   if(s.embodiedAscension!==true||!m?.proofs.includes('projection')||!m.open.includes('veil-1')||!p||p.location!==s.actors[a].location||p.until<=s.time+seconds||nativeEvasion(s,a,'spiritual')<2)return bad;
