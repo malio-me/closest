@@ -10,7 +10,7 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const tags=x=>Array.isArray(x)&&x.every(label)&&new Set(x).size===x.length;
 const motives=['growth','survival','duty','aid','social'];
-const intents=['practice','demonstrate','awaken','rest','treat','interact','work','qualify','apprentice','craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','join','leave','appoint','contribute','withdraw',...politicalIntents,...estateIntents,'cultivate-martial','cultivate-soul','cultivate-arcane','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood','patronage'];
+const intents=()=>['practice','demonstrate','awaken','rest','treat','interact','work','qualify','apprentice','craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','join','leave','appoint','contribute','withdraw',...politicalIntents,...estateIntents,'cultivate-martial','cultivate-soul','cultivate-arcane','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood','patronage'];
 export function validateWorldTarget(t,s){
  if(Object.hasOwn(t,'travel')){
   const r=t.travel;
@@ -18,7 +18,7 @@ export function validateWorldTarget(t,s){
  }
  if(Object.hasOwn(t,'opportunity')){
   const o=t.opportunity;
-  if(!rec(o)||!intents.includes(o.intent)||!motives.includes(o.motive)||!uint(o.priority)||o.priority>100||!label(o.knowledge)||!uint(o.opensAt)||!uint(o.closesAt)||o.closesAt<=o.opensAt||!uint(o.uses))throw Error('invalid opportunity');
+  if(!rec(o)||!intents().includes(o.intent)||!motives.includes(o.motive)||!uint(o.priority)||o.priority>100||!label(o.knowledge)||!uint(o.opensAt)||!uint(o.closesAt)||o.closesAt<=o.opensAt||!uint(o.uses))throw Error('invalid opportunity');
   const compatible=t.patronage?o.intent==='patronage':t.godhood?o.intent==='cultivate-godhood':t.mysticism?o.intent==='cultivate-mysticism':t.covenant?o.intent==='cultivate-covenant':t.transmutation?o.intent==='cultivate-transmutation':t.dimensional?o.intent==='cultivate-dimensional':t.runic?o.intent==='cultivate-runic':t.arcane?o.intent==='cultivate-arcane':t.soul?o.intent==='cultivate-soul':t.martial?o.intent==='cultivate-martial':t.estate?t.estate.kind===o.intent:t.political?t.political.kind===o.intent:t.organisation?t.organisation.kind===o.intent:t.goods?t.goods.kind===o.intent:t.profession?t.profession.kind===o.intent:o.intent==='practice'?!t.healthCare&&!t.social&&(!t.nativeChallenge||!!t.nativePractice):['demonstrate','awaken'].includes(o.intent)?t.nativeChallenge?.kind===o.intent:['rest','treat'].includes(o.intent)?t.healthCare?.kind===o.intent:!!t.social;
   if(!compatible)throw Error('opportunity action mismatch');
  }
