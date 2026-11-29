@@ -503,3 +503,44 @@ test('individual manufacture may require actual Soul Resonance Formation rather 
  const x=out.result.inventory.creation;assert.deepEqual(x.components,{stone:1});assert.ok(x.properties.resonance>0);assert.equal(out.state.goods.stocks.a.stone,undefined);assert.equal(out.state.goods.stocks.a[x.item],1);
  assert.deepEqual(resolve(out.state,request,'player').result,out.result);
 });
+
+
+test('earned Undying Soul enters a fresh incarnation through paid divine discovery and explicit gameplay continuity',async()=>{
+ const {candidateGodhoodLaw}=await import('./godhood.mjs');
+ const {inspectContinuity,selectContinuityPerspective,executeGameplay}=await import('./gameplay.mjs');
+ let s=recharge(undyingReady(),'fill',60);
+ const patron='sea-patron',elder='sea-elder',law='sea-firm',org='sea-council',region='sea-basin',body='second-life';
+ const npc=(name,divine=false)=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['fact-sea-council','fact-sea-basin','fact-sea-domain','fact-sea-well'],living:{...ordinaryHuman(name),...(divine?{origin:'divine'}:{})},agency:{personality:{ambition:60,diligence:60,caution:30,compassion:70,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
+ const entity=(name,kind)=>({kind,name,summary:name,links:[]});
+ const fact=(entityId)=>({kind:'fact',entityId,text:entityId,discovery:'narrative'});
+ const divine=(kind,extra={})=>({location:'yard',progress:0,godhood:{law,kind,seconds:3,dc:1,...extra}});
+ const pat=(kind,extra={})=>({location:'yard',progress:0,patronage:{kind,patron,seconds:3,...extra}});
+ const one=['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1'],two=['axis-domain','facet-1','channel-3','node-3'];
+ const register=inputs=>{const r=gm(s,inputs);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;};
+ register({actors:{[patron]:npc('Patron',true),[elder]:npc('Elder')},divinities:{[patron]:{origin:'traditional'}},entities:{[org]:entity('Sea council','organisation'),[region]:entity('Sea basin','site'),'sea-domain':entity('Sea domain','domain'),'sea-well':entity('Sea well','site')},facts:Object.fromEntries([org,region,'sea-domain','sea-well'].map(id=>['fact-'+id,fact(id)])),accounts:['a',org],organisations:{[org]:{roles:{leader:{title:'Elder',rank:1,permissions:['appoint']},member:{title:'Member',rank:0,permissions:[]}},entryRole:'member',open:true,members:{[elder]:{role:'leader'}},objectives:{}}},divineFirmamentLaws:{[law]:candidateGodhoodLaw()},divineFirmamentEnroll:{[patron]:{law,talent:{group:'divine',disciplines:['godhood'],profile:'F'}}},divineEssenceSources:{'sea-well':{law,location:'yard',fact:'fact-sea-well',capacity:1000000}},divineDomains:{'sea-domain':{law,location:'yard',fact:'fact-sea-domain',concept:'continuity',custodian:elder}},patronages:{[patron]:{organisation:org,location:'yard',fact:'fact-sea-council'}},seaRegions:{[region]:{location:'yard',fact:'fact-sea-basin'}},seaBodies:{[body]:{name:'Second Life',location:'yard',maxHp:100,minimumGrade:'F',minimumIntegrity:70,memoryLimit:1}},targets:{'sea-offer':pat('offer-patronage'),'sea-recognise':pat('recognise-patronage'),'sea-faith':pat('profess-faith'),'sea-feat':{location:'yard',progress:0,context:{actorId:'a',description:'Complete a finite council service.',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:['fact-sea-council'],successFacts:[]}},'sea-draw':divine('draw-essence',{subject:'sea-well',amount:100000}),'sea-spark':divine('ignite-spark'),'sea-stabilise':divine('stabilize-circulation'),'sea-petition':divine('petition-domain',{subject:'sea-domain'}),'sea-ack':divine('acknowledge-domain',{subject:'sea-domain',claimant:patron}),'sea-proof':{location:'yard',progress:0,context:{actorId:patron,description:'Demonstrate actual domain power',dc:1,cost:0,seconds:3,uses:1,requiresKnowledge:['fact-sea-domain'],successFacts:[]},godhoodUse:{law,domain:'sea-domain',mode:'domain'}},...Object.fromEntries([...one,...two].map(subject=>['sea-open-'+subject,divine('open-position',{subject})]))},patronageAchievements:{'sea-feat':{actor:'a',shares:{[patron]:500}}}});
+ const reveal=resolve(s,{requestId:'sea-know-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-sea-council']}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ const turn=(actorId,targetId,intent='cultivate-godhood')=>{s.actors[actorId].agency.goals=[{id:'sea-goal',intent,targetId,motive:'growth',priority:100,repeat:false,done:false}];const r=resolve(s,{...q(s,actorId,'npc-turn'),actorId},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;return r.result;};
+ turn(patron,'sea-offer','patronage');turn(elder,'sea-recognise','patronage');s=step(s,'sea-faith','patronage');s=step(s,'sea-feat','attempt');assert.equal(s.divinities[patron].dp,500);
+ turn(patron,'sea-draw');turn(patron,'sea-spark');for(const subject of one)turn(patron,'sea-open-'+subject);turn(patron,'sea-stabilise');turn(patron,'sea-draw');for(const subject of two)turn(patron,'sea-open-'+subject);turn(patron,'sea-petition');turn(elder,'sea-ack');turn(patron,'sea-proof','attempt');assert.equal(s.divineFirmaments[patron].proofs.length,3);
+ const preDeath=s.souls.a.su,death=act(s,'fatal','practice');assert.equal(death.result.survivingSoul.suDelta,-20);s=death.state;assert.equal(s.souls.a.su,preDeath-20);
+ const entry={region,kind:'preserved',actor:'a'};
+ assert.equal(gm(s,{seaEntries:{'retained-a':{...entry,grade:'SS'}}}).result.reason,'world-definition');
+ register({seaEntries:{'retained-a':entry},targets:{'sea-search':pat('search-sea',{region,count:1}),'sea-transition':pat('offer-transition',{region,subject:'retained-a',mission:body,mode:'reincarnation',memories:['fact-world']}),'sea-accept':pat('accept-transition',{offer:'sea-transition'}),'sea-complete':pat('complete-reincarnation',{offer:'sea-transition'})}});
+ assert.equal(s.seaEntries['retained-a'].grade,'F');
+ const inspect=()=>inspectContinuity({text:JSON.stringify(s)},s.campaignId,'player','a');
+ assert.ok(!inspect().options.some(x=>x.targetId==='sea-accept'));
+ const dp=s.divinities[patron].dp,deu=s.divineFirmaments[patron].deu;
+ turn(patron,'sea-search','patronage');assert.equal(s.divinities[patron].dp,dp-100);assert.equal(s.divineFirmaments[patron].deu,deu-100);
+ turn(patron,'sea-transition','patronage');assert.equal(s.divineFirmaments[patron].deu,deu-200);
+ assert.ok(inspect().options.some(x=>x.targetId==='sea-accept'));assert.ok(!inspect().options.some(x=>x.targetId==='sea-complete'));
+ s=step(s,'sea-accept','patronage');assert.ok(inspect().options.some(x=>x.targetId==='sea-complete'));
+ const su=s.souls.a.su,estate=s.economy.balances.a,oldDeath=structuredClone(s.lifecycles.a.death);
+ let writes=0;const provider={read:async()=>({revision:String(writes),text:JSON.stringify(s)}),replace:async(revision,before,after)=>{assert.equal(revision,String(writes));assert.equal(before,JSON.stringify(s));s=decode(after,s.campaignId);writes++;}};
+ const request=q(s,'sea-complete','patronage'),result=await executeGameplay(provider,request,'player',{worldTurns:0});
+ assert.equal(result.status,'committed');assert.deepEqual(result.continuation,{actorId:body,kind:'incarnation'});
+ assert.equal(s.souls.a.su,su-10);assert.deepEqual(s.lifecycles.a.death,oldDeath);assert.equal(s.actors.a.living.health.hp,0);assert.equal(s.economy.balances.a,estate);assert.equal(s.economy.balances[body],0);
+ assert.deepEqual(s.actors[body].knowledge,['fact-world']);assert.equal(s.souls[body],undefined);assert.equal(s.actors[body].living.development,undefined);
+ assert.equal(selectContinuityPerspective(await provider.read(),s.campaignId,'player','a',body).actorId,body);
+ assert.deepEqual(await executeGameplay(provider,request,'player',{worldTurns:0}),result);assert.equal(writes,1);
+ assert.equal(act(s,'use-disembodied','attempt').result.reason,'reincarnated');assert.equal(act(s,'sea-complete','patronage').result.reason,'reincarnated');validate(s);
+});
