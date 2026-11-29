@@ -3,7 +3,7 @@ import {canCrossRift} from './rift-window.mjs';
 import {tempoProfile} from './combat-timing.mjs';
 import {validInvestment} from './combat-investment.mjs';
 import {runicEvolutionCandidates} from './runic-evolution.mjs';
-import {validateInstincts,prepareInstinct,applyInstinct,instinctView} from './wildlife-instincts.mjs';
+import {validateInstincts,prepareInstinct,applyInstinct,instinctView,wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
 import {validateCreatureTerritories,prepareCreatureTerritory,applyCreatureTerritory,creatureTerritoryView} from './creature-territory.mjs';
 import {fieldGuideView} from './wildlife-field-guide.mjs';
 import {beastTalent} from './beast-heritage.mjs';
@@ -1860,7 +1860,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // answered using the very same species laws and action planner. Existing
  // authored encounter goals retain priority and no new target is stored until commit.
  if(a.wildlife){
-  const opponents=new Set(a.agency.memory.filter(m=>['attacked-hit','attacked-miss'].includes(m.outcome)&&s.time-m.time<=90).map(m=>m.actorId));
+  const opponents=wildlifeDefenceOpponents(s,q.actorId);
   for(const opponent of opponents)for(const target of naturalEncounterAttacks(s,q.actorId,opponent)){
    if(Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&t.location===a.location&&t.context?.actorId===q.actorId&&t.combat?.opponent===opponent&&t.combat.naturalForm===target.combat.naturalForm))continue;
    const x=composedTarget(s,q.actorId,'natural-encounter',target);if(!x)continue;
@@ -1881,7 +1881,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget,destination=targetLocation(s,t);
   // A survival goal may not invent a remote starting position to qualify.
   if(t.wildlifeInstinct&&destination!==a.location)continue;
-  if(a.wildlife&&t.combat?.kind==='strike'&&(!a.wildlife.aggressive&&!a.agency.memory.some(m=>m.actorId===t.combat.opponent&&['attacked-hit','attacked-miss'].includes(m.outcome))||s.actors[t.combat.opponent].location!==a.location))continue;
+  if(a.wildlife&&t.combat?.kind==='strike'&&(!a.wildlife.aggressive&&!a.agency.memory.some(m=>m.actorId===t.combat.opponent&&['attacked-hit','attacked-miss'].includes(m.outcome))&&!wildlifeDefenceOpponents(s,q.actorId).includes(t.combat.opponent)||s.actors[t.combat.opponent].location!==a.location))continue;
   if(strategic&&(t.warfare||t.combat?.kind==='battlefield')&&destination!==a.location)continue;
   if(t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,goal.intent)))continue;
   const remote=destination!==a.location&&!remoteSoulAction(s,{...q,intent:goal.intent},t)&&!remoteArcaneAction(s,{...q,intent:goal.intent},t);

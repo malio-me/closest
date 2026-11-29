@@ -1,3 +1,4 @@
+import {wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
 // Distinct biological morphs, not a shared cultivation ladder. Wildlife
 // retains the original species, actor, ecological reservation and history.
 import {advanceHealth} from './living-actor.mjs';
@@ -161,7 +162,7 @@ export function validateEvolution(s){
 export function naturalEncounterAttacks(s,a,opponent){
  const actor=s.actors[a],b=s.actors[opponent];
  if(!actor?.wildlife||!actor.living.health.hp||a===opponent||!b?.living?.health.hp||actor.location!==b.location)return [];
- if(!actor.agency?.memory.some(m=>m.actorId===opponent&&['attacked-hit','attacked-miss'].includes(m.outcome)&&s.time-m.time<=90))return [];
+ if(!wildlifeDefenceOpponents(s,a).includes(opponent))return [];
  return [...new Set([activeNatural(s,a),inheritedKey(actor.wildlife)].filter(Boolean))].flatMap(key=>{
   const f=naturalSpec(key,s),p=f?.ability;if(!p||!matches(s,a,f)||!naturalAllowed(s,a,key)||!actor.wildlife.anatomy.includes(p.part))return [];
   return [{location:actor.location,progress:0,context:{actorId:a,description:p.name,dc:1,cost:p.cost,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:p.damage,damageKind:p.channel,requires:[p.part],naturalForm:key,repeatable:true,fatal:false,...(p.injury?{injury:structuredClone(p.injury)}:{})}}];

@@ -189,3 +189,33 @@ test('local marriage customs and voluntary family planning connect to actual rec
  assert.equal(view(grown,'a','player').familyDependents,undefined);assert.ok(view(grown,'a','player').localConversation.some(x=>x.npcId===child));assert.equal(talk(grown,'support-child',{child,amount:1}).result.reason,'family-dependent');
  const independent=act(grown,'interact','greet-'+child);assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.state.economy.balances[child],6);validate(independent.state);
 });
+
+// Actual world registration, existing genealogy and shared combat, without
+// constructing the entire opening civilisation for a local hereditary law.
+function wildKinFixture(){
+ const s=initial(),species='species-thornstag',region='wood-region';
+ const beast=name=>{const x=npc(name);x.living.origin='wildlife';x.wildlife={species,region,anatomy:['head','torso','legs','antlers'],aggressive:false,potential:'thornstag-versatile'};return x;};
+ const parent=beast('Moonroot parent');parent.wildlife.heritage='moonroot-thornstag';parent.wildlife.potential='thornstag-moon';
+ const ally=beast('Trusted herd member');ally.agency.relationships.parent={trust:30,resentment:0,fear:0};
+ const entities=Object.fromEntries([['wood-realm','realm'],['wood-world','world'],[region,'region'],[species,'species'],['parent-record','person'],['ally-record','person']].map(([id,kind])=>[id,{kind,name:id,summary:'Established wildlife fixture',links:[]}]));
+ const facts=Object.fromEntries(Object.keys(entities).map(id=>['fact-'+id,{entityId:id,text:id,kind:'fact',discovery:'narrative'}]));
+ const scope=(kind,parent,extra={})=>({kind,...(parent?{parent}:{}),fact:'fact-wood-'+kind,resistance:1,...extra});
+ const d={entities,facts,actors:{parent,ally},lifecycles:{parent:{ageSeconds:100000000},ally:{ageSeconds:100000000}},kinship:{parent:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-parent-record'}},worldScopes:{'wood-realm':scope('realm'),'wood-world':scope('world','wood-realm'),[region]:scope('region','wood-world',{locations:['yard']})},wildSpecies:{[species]:{fact:'fact-'+species,family:'stag',fieldProfile:{niche:'grazer',social:'herd',hazards:{force:2,mobility:2,special:2,temperament:0,reach:1}}}},biospheres:{[region]:{capacity:20,populations:{[species]:5},abstract:true}},targets:{'attack-parent':{location:'yard',progress:0,context:{actorId:'a',description:'Strike the adult stag.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'parent',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}}}};
+ const r=author(s,d);assert.equal(r.result.status,'committed',JSON.stringify(r.result));return {s:r.state,beast,species,region};
+}
+test('recorded wildlife offspring inherits coherent heritage once through shared genealogy and population capacity',()=>{
+ const {s,beast,species,region}=wildKinFixture();const child=beast('Newborn stag');
+ const inputs={actors:{calf:child},entities:{calf:{kind:'person',name:'Calf',summary:'Newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:['parent'],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}};
+ s.rng=2;const request=gm(s,inputs),r=resolve(s,request,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+ assert.equal(r.state.actors.calf.wildlife.heritage,'moonroot-thornstag');assert.equal(r.state.actors.calf.wildlife.potential,'thornstag-moon');assert.equal(r.state.biologicalForms?.calf,undefined);assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(resolve(r.state,request,'gm').state,r.state);
+ const miss=structuredClone(s);miss.rng=1;const m=resolve(miss,gm(miss,inputs),'gm');assert.equal(m.result.status,'committed',JSON.stringify(m.result));assert.equal(m.state.actors.calf.wildlife.heritage,undefined);
+ const forged=structuredClone(inputs);forged.actors.calf.wildlife.heritage='moonroot-thornstag';assert.equal(author(s,forged).result.reason,'world-definition');
+ const full=structuredClone(s);full.biospheres[region].populations[species]=2;assert.equal(author(full,inputs).result.reason,'world-definition');
+});
+test('a trusted local herd member witnesses real attack and independently uses an existing natural attack',()=>{
+ const {s}=wildKinFixture();const r=act(s,'attempt','attack-parent');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;
+ assert.ok(n.actors.ally.agency.memory.some(m=>m.actorId==='a'&&m.outcome.startsWith('wildlife-witness-')));
+ const turn=resolve(n,req(n,'npc-turn','ally','ally'),'world');assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.equal(turn.result.combat.kind,'strike');assert.equal(turn.result.evolvedAbility.name,'Briar Antler');assert.equal(turn.state.actors.ally.mana,n.actors.ally.mana-5);
+ const cautious=structuredClone(n);cautious.actors.ally.living.health.hp=10;assert.equal(resolve(cautious,req(cautious,'npc-turn','ally','ally'),'world').result.reason,'no-feasible-goal');
+ const unrelated=structuredClone(s);delete unrelated.actors.ally.agency.relationships.parent;const x=act(unrelated,'attempt','attack-parent');assert.equal(x.result.status,'committed');assert.equal(x.state.actors.ally.agency.memory.length,0);
+});

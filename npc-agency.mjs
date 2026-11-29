@@ -1,3 +1,4 @@
+import {wildlifeWitnesses} from './wildlife-instincts.mjs';
 import {populationAdult} from './population.mjs';
 import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectChildSupport} from './families.mjs';
 import {careMedicine} from './physical-health.mjs';
@@ -271,7 +272,7 @@ export function applyInteraction(s,q,p){
 }
 
 // An observed assault changes the defender's own disposition, not its decisions.
-export function observeCombat(s,defender,attacker,targetId,hit,health){const n=s.actors[defender]?.agency;if(!n)return;adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss');}
+export function observeCombat(s,defender,attacker,targetId,hit,health){const n=s.actors[defender]?.agency;if(!n)return;adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss');for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
 
 // Observable service outcomes affect only the beneficiary's own relationship.
 export function completeSocialCommitment(s,q,result){

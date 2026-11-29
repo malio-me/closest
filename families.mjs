@@ -1,4 +1,5 @@
 import {racialAdultYears} from './species.mjs';
+import {heritageDefinition} from './beast-heritage.mjs';
 // Genealogy is independent of institutional membership. Only explicit hereditary
 // law definitions may transmit traits to newly introduced descendants.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -37,8 +38,33 @@ export function registerFamilies(s,inputs){
  for(const [key,v] of Object.entries(inputs.families??{})){if(!id(key)||own(f,key)||!own(inputs.entities,key))throw Error('invalid new family');f[key]=structuredClone(v);}
  for(const [a,v] of Object.entries(inputs.kinship??{})){if(!actor(s,a)||own(k,a)||!rec(v)||own(v,'revision'))throw Error('invalid new kinship');k[a]={...structuredClone(v),revision:s.revision};}
  validateFamilies(s);
+ // A newly embodied wildlife birth uses this genealogy and the existing
+ // encounter population. It cannot inherit an already acquired form.
+ for(const a of Object.keys(inputs.kinship??{}))if(own(inputs.actors,a)&&s.actors[a].wildlife&&k[a].parents.length)transmitWildlifeBirth(s,a,k[a],inputs);
  // Parent-first ordering also permits several new generations in one atomic batch.
  transmitNewDescendants(s,Object.keys(inputs.kinship??{}).filter(a=>own(inputs.actors,a)));
+}
+// Same campaign RNG and rejection sampling as mortal hereditary transmission.
+function hereditaryRoll(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294960000);return x%10000;}
+function transmitWildlifeBirth(s,a,k,inputs){
+ const child=s.actors[a],w=child.wildlife,b=s.biospheres?.[w.region];
+ if(k.houses.length||k.parents.length>2||inputs.lifecycles?.[a]?.ageSeconds!==0||own(w,'heritage')||child.living.origin!=='wildlife'||!b||!b.populations?.[w.species])throw Error('invalid wildlife birth');
+ const parents=k.parents.map(id=>({id,actor:s.actors[id],life:s.lifecycles?.[id]}));
+ if(parents.some(({id,actor,life})=>own(inputs.actors,id)||!life||life.death||life.ageSeconds+s.time-life.registeredAt<=0||!actor.living.health.hp||actor.living.origin!=='wildlife'||actor.wildlife?.species!==w.species||actor.wildlife.region!==w.region||actor.location!==child.location))throw Error('invalid wildlife birth parents');
+ // Non-biological manifestations are not given ordinary reproductive laws.
+ if(['undead','elemental','spirit-beast'].includes(s.wildSpecies?.[w.species]?.family))throw Error('wildlife birth requires a biological species');
+ const candidates=[...new Set(parents.map(({actor})=>actor.wildlife.heritage).filter(Boolean))].sort();
+ if(candidates.length){
+  // Provisional family-level 50% chance, once even for two matching parents.
+  const roll=hereditaryRoll(s);
+  if(roll<5000){
+   const key=candidates[Math.floor(roll*candidates.length/5000)],h=heritageDefinition(key);
+   if(!h||h.species!==w.species||!w.anatomy.includes(h.ability.part))throw Error('incompatible wildlife birth heritage');
+   w.heritage=key;w.potential=h.aptitude;
+  }
+ }
+ // The final existing scope validator enforces available aggregate population.
+ // No separate wildlife ledger and no free increment for embodied births.
 }
 // Shared hereditary resolution; the fresh-campaign constructor also uses this
 // before exposing the initial player. No runtime request can invoke it directly.
@@ -55,7 +81,7 @@ export function transmitNewDescendants(s,actors){
    if(c){const grant={id:r.constitution,nativeLaw:r.nativeLaw,origin:'inherited',lineage:r.lineage,expression:'dormant'};const candidate={grant,chance:r.transmission==='certain'?10000:r.chance};if(grants.has(grant.id)&&JSON.stringify(grants.get(grant.id))!==JSON.stringify(candidate))throw Error('conflicting hereditary laws');grants.set(grant.id,candidate);}
   }
   if(l.development?.constitutions.some(c=>governed.has(c.id)))throw Error('governed trait must be transmitted by law');
-  for(const [,{grant:c,chance}] of [...grants].sort(([a],[b])=>a<b?-1:a>b?1:0)){if(chance<10000){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294960000);if(x%10000>=chance)continue;}const d=l.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};if(!d.ancestry.lineages.includes(c.lineage))d.ancestry.lineages.push(c.lineage);d.constitutions.push(c);}
+  for(const [,{grant:c,chance}] of [...grants].sort(([a],[b])=>a<b?-1:a>b?1:0)){if(chance<10000&&hereditaryRoll(s)>=chance)continue;const d=l.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};if(!d.ancestry.lineages.includes(c.lineage))d.ancestry.lineages.push(c.lineage);d.constitutions.push(c);}
   pending.delete(a);advanced=true;
  }if(!advanced)throw Error('cyclic genealogy');}
 }

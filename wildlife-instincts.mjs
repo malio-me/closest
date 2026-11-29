@@ -40,7 +40,7 @@ export function prepareInstinct(s,q,t){
  const z=t.wildlifeInstinct,a=q.actorId,x=s.actors[a],p=x.wildlife?.instinct;
  if(z&&(!p||z.actor!==a||!live(s,a)))return {reason:'wildlife-owner'};
  if(!p)return null;
- if(t.combat?.kind==='strike'&&p.warningSeconds&&!provoked(s,a,t.combat.opponent)){
+ if(t.combat?.kind==='strike'&&p.warningSeconds&&!provoked(s,a,t.combat.opponent)&&!wildlifeDefenceOpponents(s,a).includes(t.combat.opponent)){
   const at=recentArrival(s,t.combat.opponent,t.location);
   if(t.location!==p.range||at<0||s.time-at<p.warningSeconds)return {reason:'wildlife-warning-period'};
  }
@@ -65,4 +65,34 @@ export function applyInstinct(s,q,t,result){
 export function instinctView(s,a){
  const w=s.actors[a]?.wildlife,p=w?.instinct;if(!p)return {};
  return {wildlifeSurvival:{hungry:hungry(s,a,p),lastMealAt:w.meal?.at??0,inRefuge:s.actors[a].location===p.refuge,retreatBelow:p.retreatBelow,returnAbove:p.returnAbove}};
+}
+
+// Local kin or trusted social animals can witness attacks on one another.
+// Membership is not inferred merely from a species label. No distant warning.
+function bondedWildlife(s,a,b){
+ const x=s.actors[a],y=s.actors[b],w=x?.wildlife;
+ if(!w||!y?.wildlife||a===b||w.species!==y.wildlife.species||w.region!==y.wildlife.region||x.location!==y.location)return false;
+ const social=s.wildSpecies?.[w.species]?.fieldProfile?.social;
+ if(!['pack','herd','colony'].includes(social))return false;
+ const ap=s.kinship?.[a]?.parents??[],bp=s.kinship?.[b]?.parents??[];
+ return ap.includes(b)||bp.includes(a)||ap.some(p=>bp.includes(p))||(x.agency?.relationships[b]?.trust??0)>=20;
+}
+export function wildlifeWitnesses(s,defender,attacker){
+ if(!s.actors[defender]?.wildlife)return [];
+ return Object.keys(s.actors).filter(a=>a!==attacker&&live(s,a)&&bondedWildlife(s,a,defender)&&!s.actors[a].living.health.injuries.some(i=>i.blocks?.includes('perception')));
+}
+export function wildlifeDefenceOpponents(s,a){
+ const x=s.actors[a];if(!x?.wildlife||!live(s,a))return [];
+ const h=x.living.health,help=h.hp>=Math.ceil(h.maxHp/2)&&x.agency.personality.compassion>=30;
+ const opponents=new Set();
+ for(const m of x.agency.memory){
+  if(s.time-m.time>90||!live(s,m.actorId)||s.actors[m.actorId].location!==x.location||m.actorId===a)continue;
+  if(['attacked-hit','attacked-miss'].includes(m.outcome)){opponents.add(m.actorId);continue;}
+  if(!help||!['wildlife-witness-hit','wildlife-witness-miss'].includes(m.outcome))continue;
+  const t=s.targets[m.targetId],c=t?.combat;
+  if(t?.location!==x.location||t.context?.actorId!==m.actorId||!c)continue;
+  const victims=c.kind==='area'?c.opponents??[]:[c.opponent];
+  if(victims.some(b=>live(s,b)&&bondedWildlife(s,a,b)))opponents.add(m.actorId);
+ }
+ return [...opponents];
 }
