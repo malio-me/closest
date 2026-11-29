@@ -410,3 +410,36 @@ test('live local spiritual obligations favour small affordable recovery without 
  s.actors.a.location='yard';s.time=3590;b.mana=0;assert.equal(pactRecoveryPriority(s,'b',g('pause')),0);
  assert.equal(s.covenantPacts.pact.state.renewal.accepted,false);
 });
+
+
+function loanFixture(){
+ const s=setup();s.economy={balances:{a:10,b:30}};s.actors.a.attribute=50;
+ s.actors.b.agency.personality.compassion=60;
+ return s;
+}
+const dialogue=(s,inputs)=>resolve(s,{...q(s,'interact','greet'),inputs},'player');
+const terms={purpose:'request-loan',amount:8,days:2,utterance:'Could you lend me eight coins until the day after tomorrow?'};
+test('negotiated personal assistance preserves finite accounts, exact terms, consent and private obligations',()=>{
+ const s=loanFixture(),cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;
+ const refused=dialogue(cold,terms);assert.equal(refused.result.social.outcome,'declined');assert.deepEqual(refused.state.economy,cold.economy);assert.equal(view(refused.state,'a','player').socialObligations,undefined);
+ const excessive=dialogue(s,{...terms,amount:31});assert.equal(excessive.result.social.outcome,'declined');assert.deepEqual(excessive.state.economy,s.economy);
+ const request={...q(s,'interact','greet'),inputs:terms},issued=resolve(s,request,'player');
+ assert.equal(issued.result.status,'committed',JSON.stringify(issued.result));assert.equal(issued.result.social.outcome,'accepted');const l=issued.result.social.loan;
+ assert.equal(l.amount,8);assert.equal(l.due,issued.state.time+172800);assert.deepEqual(issued.state.economy.balances,{a:18,b:22});
+ assert.deepEqual(resolve(issued.state,request,'player'),issued);assert.equal(dialogue(issued.state,terms).result.social.outcome,'declined');
+ assert.equal(view(issued.state,'a','player').socialObligations[0].status,'outstanding');
+ const pay={purpose:'repay-loan',loan:l.id,utterance:'Here is what I owe you.'};
+ const insufficient=structuredClone(issued.state);insufficient.economy.balances.a=7;assert.equal(dialogue(insufficient,pay).result.reason,'loan-funds');
+ const remote=structuredClone(issued.state);remote.actors.b.location='elsewhere';assert.equal(dialogue(remote,pay).result.reason,'access');
+ const late=structuredClone(issued.state);late.time=l.due+1;assert.equal(view(late,'a','player').socialObligations[0].status,'overdue');
+ const repaid=dialogue(late,pay);assert.equal(repaid.result.social.loan.late,true);assert.deepEqual(repaid.state.economy.balances,{a:10,b:30});assert.equal(repaid.state.actors.b.agency.relationships.a.trust,47);assert.equal(repaid.state.actors.b.agency.relationships.a.resentment,2);assert.equal(view(repaid.state,'a','player').socialObligations,undefined);assert.equal(dialogue(repaid.state,pay).result.reason,'loan-unavailable');
+ const prompt=dialogue(issued.state,pay);assert.equal(prompt.result.social.loan.late,false);assert.equal(prompt.state.actors.b.agency.relationships.a.trust,52);
+ assert.deepEqual(decode(JSON.stringify(prompt.state),s.campaignId),prompt.state);
+});
+test('independent borrowers settle actual obligations through existing autonomous turns without touching institutional funds',()=>{
+ let s=loanFixture();s.actors.c={...structuredClone(s.actors.b),living:ordinaryHuman('Artisan'),agency:{...structuredClone(s.actors.b.agency),relationships:{},goals:[{...goal('borrow','interact','greet','duty',{priority:100}),inputs:terms}],personality:{ambition:0,diligence:90,caution:80,compassion:50,sociability:50}}};
+ s.actors.b.agency.relationships.c=relation(50);s.actors.b.agency.goals=[];
+ s.economy.balances.c=2;
+ const first=act(s,'npc-turn','c','c','world');assert.equal(first.result.status,'committed',JSON.stringify(first.result));assert.equal(first.result.social.loan.amount,8);s=first.state;assert.equal(s.economy.balances.c,10);assert.equal(s.economy.balances.b,22);assert.equal(s.economy.balances.a,10);
+ const second=act(s,'npc-turn','c','c','world');assert.equal(second.result.status,'committed',JSON.stringify(second.result));assert.equal(second.result.social.loan.kind,'repaid');assert.equal(second.state.economy.balances.c,2);assert.equal(second.state.economy.balances.b,30);assert.deepEqual(resolve(second.state,q(s,'npc-turn','c','c'),'world'),second);validate(second.state);
+});
