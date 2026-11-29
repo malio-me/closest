@@ -56,7 +56,11 @@ function batchFor(s,origin,a){
   const pf=add(plant,'species',producer,'An edible native producer adapted to this realm; harvesting removes living population.');
   const gf=add(animal,'species',grazer,'A native grazer dependent on the local producer population.');
   const sf=add(shelter,'site',name+' Sheltered Refuge','A sheltered local resting site, away from direct frontier exposure.');
-  b.wildSpecies={[plant]:{fact:pf,family:'frontier-producer',fieldProfile:fieldProfile('producer','colony',0,0,1,0,0)},[animal]:{fact:gf,family:'frontier-grazer',fieldProfile:fieldProfile('grazer','herd',2,3,1,1,1)}};
+  // Adaptation uses the already stable frontier digest and its actual
+  // environment, not a fresh roll when an individual is encountered.
+  const resonant=['rich','extreme'].includes(e.profile.aether)&&digest[7]%3!==0;
+  const naturalAbility={name:resonant?grazer+' Resonant Horn Pulse':grazer+' Horn Ram',damage:14+digest[8]%7,channel:resonant?'magical':'kinetic',cost:3+digest[9]%3,recovery:25+digest[10]%11,part:'horns'};
+  b.wildSpecies={[plant]:{fact:pf,family:'frontier-producer',fieldProfile:fieldProfile('producer','colony',0,0,1,0,0)},[animal]:{fact:gf,family:'frontier-grazer',fieldProfile:fieldProfile('grazer','herd',2,3,resonant?2:1,1,1),naturalAbility}};
   // Real cohort ecology: producer and grazer compete for finite capacity;
   // shortage and starvation use the existing daily pressure law.
   b.biospheres[region]={capacity:100,populations:{[plant]:40+digest[5]%11,[animal]:8+digest[6]%5},reproduction:{[plant]:3,[animal]:1},diet:{[animal]:{prey:plant,daily:2}},pressure:{cohorts:{[animal]:4},starveAfter:3,loss:2,migration:[]}};

@@ -102,6 +102,8 @@ test('embodied frontier grazer is reserved once, independently feeds and defends
  s=act(act(s,'practice','wait').state,'practice','wait2').state;
  const creature=base+'-resident',region=base+'-region',species=base+'-grazer',plant=base+'-flora',landing=base+'-landing';
  const initial=s.biospheres[region].populations[species];
+ const ability=s.wildSpecies[species].naturalAbility;assert.ok(ability);assert.equal(ability.part,'horns');assert.equal(view(s,creature,'world').beastPower.ability.name,ability.name);
+ const broken=structuredClone(s);broken.wildSpecies[species].naturalAbility.part='wings';assert.throws(()=>validate(broken),/invalid individual wildlife/);
  assert.equal(untrackedPopulation(s,region,species),initial-1);assert.equal(s.actors[creature].location,landing);
  assert.equal(view(s,'a','player').frontierEncounters,undefined);
  // Local visitor fixture; no traversal, health or cultivation proof seeded.
@@ -111,9 +113,10 @@ test('embodied frontier grazer is reserved once, independently feeds and defends
  const request=()=>({...q(s,'npc-turn',creature),actorId:creature});
  const idle=resolve(s,request(),'world');assert.equal(idle.result.status,'rejected');assert.equal(idle.state,s);
  const attack=act(s,'attempt',strike);s=attack.state;assert.equal(attack.result.success,true);
- const before=s.actors.a.living.health.hp;
+ const before=s.actors.a.living.health.hp,mana=s.actors[creature].mana;
  const response=resolve(s,request(),'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));s=response.state;
  assert.equal(response.result.npcAction.intent,'attempt');assert.equal(response.result.combat.kind,'strike');assert.ok(s.actors.a.living.health.hp<before||response.result.success===false);
+ assert.equal(response.result.evolvedAbility?.name,ability.name);assert.equal(s.actors[creature].mana,mana-ability.cost);assert.equal(response.result.evolvedAbility.readyAt,s.time+ability.recovery);assert.equal(s.targets[response.result.npcAction.targetId].combat.naturalForm,species);validate(s);
  assert.equal(s.biospheres[region].populations[species],initial);
  // Shared survival law consumes food only through an actual feeding turn.
  s.time=43200;const stock=s.biospheres[region].populations[plant];
@@ -216,8 +219,8 @@ test('independent fieldworker carries a real frontier sample home and receives a
  s=structuredClone(agreedState);
  // A real local hostile encounter, not a pre-established cover state.
  const raider='raider',attack='raider-strike';
- register({actors:{[raider]:{controller:'world',location:'yard',mana:100,attribute:50,proficiency:3,knowledge:[],living:ordinaryHuman('Hostile raider'),agency:{personality:{ambition:80,diligence:70,caution:30,compassion:10,sociability:10},relationships:{},goals:[{id:'raid',intent:'attempt',targetId:attack,motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}}}},targets:{[attack]:{location:'yard',progress:0,context:{actorId:raider,description:'A hostile strike.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:20,damageKind:'kinetic',fatal:false,repeatable:true}}}});
- const raid=n=>{n.time=Math.max(n.time,n.actors[raider].agency.routine.nextAt);const request={...q(n,'npc-turn',raider),actorId:raider},o=resolve(n,request,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);assert.deepEqual(resolve(o.state,request,'world').result,o.result);return o;};
+ register({actors:{[raider]:{controller:'world',location:'yard',mana:100,attribute:50,proficiency:3,knowledge:[],living:ordinaryHuman('Hostile raider'),agency:{personality:{ambition:10,diligence:70,caution:30,compassion:10,sociability:10},relationships:{},goals:[{id:'raid',intent:'attempt',targetId:attack,motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}}}},targets:{[attack]:{location:'yard',progress:0,context:{actorId:raider,description:'A hostile strike.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:20,damageKind:'kinetic',fatal:false,repeatable:true}}}});
+ const raid=n=>{n.time=Math.max(n.time,n.actors[raider].agency.routine.nextAt);const request={...q(n,'npc-turn',raider),actorId:raider},o=resolve(n,request,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.npcAction.targetId,attack,JSON.stringify(o.result));assert.equal(o.result.combat?.kind,'strike');assert.equal(o.result.success,true);validate(o.state);assert.deepEqual(resolve(o.state,request,'world').result,o.result);return o;};
  s=raid(s).state;
  const mana=s.actors[id].mana;
  const cover=turn(s);assert.equal(cover.result.combat?.kind,'team',JSON.stringify(cover.result));assert.equal(cover.result.combat.mode,'cover');assert.equal(cover.result.combat.ally,'a');assert.equal(cover.state.actors[id].mana,mana-1);
