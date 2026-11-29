@@ -42,3 +42,19 @@ test('mixed heritage expresses one real anatomical capability without stacking p
  assert.deepEqual(naturalCapabilities(mortalBody('Third','halfling','marsh-halfling')),['compact-frame','swim-current']);
  assert.deepEqual(mortalDescent([l,mortalBody('Other','goblin')]),{race:'goblin',mixedHeritage:secondary});
 });
+
+
+import {localNaturalRoutes} from './travel-law.mjs';
+test('known local cultural routes use actual anatomy rather than race labels, and preserve ordinary travel',()=>{
+ const s=fixture('local-cultural-passage'),a=s.actors.a;
+ a.living=mortalBody('Iri','human');s.targets.shortcut={location:'yard',progress:0,travel:{to:'cellar',cost:0,seconds:30,requires:['walk'],knowledge:'passage-map',natural:['swim-current']}};
+ s.targets.road={location:'yard',progress:0,travel:{to:'cellar',cost:0,seconds:90,requires:['walk']}};
+ assert.deepEqual(localNaturalRoutes(s,'a'),[]);
+ a.knowledge.push('passage-map');assert.equal(localNaturalRoutes(s,'a')[0].reason,'racial-capability');
+ const move=(targetId)=>resolve(s,{requestId:targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'move',targetId},'player');
+ assert.equal(move('road').result.status,'committed');
+ a.living=mortalBody('Iri','human',undefined,{race:'beastfolk',subtype:'river-beastfolk',expression:'swim-current'});
+ assert.equal(localNaturalRoutes(s,'a')[0].available,true);assert.equal(localNaturalRoutes(s,'a',()=>false)[0].available,false);
+ const result=move('shortcut');assert.equal(result.result.status,'committed');assert.equal(result.state.time,30);assert.equal(result.state.actors.a.location,'cellar');
+ a.living.health.injuries.push({id:'injury',site:'leg',description:'Impaired swimming',blocks:['swim-current']});assert.equal(localNaturalRoutes(s,'a')[0].reason,'racial-capability');
+});

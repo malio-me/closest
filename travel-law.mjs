@@ -21,3 +21,16 @@ export function prepareTravel(a,t,s){
  if(a.living?.health.hp===0||r.requires?.length&&(!a.living||a.living.health.injuries.some(i=>i.blocks?.some(k=>r.requires.includes(k)))))return {reason:'physical-capability'};
  return {to:r.to,action:{cost:r.cost,seconds:r.seconds,dc:0}};
 }
+
+
+// Known alternative physical passages use the ordinary movement planner.
+// Do not disclose secret routes, unfamiliar maps or another actor's body.
+export function localNaturalRoutes(s,actorId,ready=()=>true){
+ const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
+ return Object.entries(s.targets).flatMap(([targetId,t])=>{
+  const p=t.travel;if(!p?.natural?.length||t.location!==a.location||t.secret||t.opportunity||!p.knowledge||!a.knowledge.includes(p.knowledge))return [];
+  const plan=prepareTravel(a,t,s),reason=plan.reason??(a.mana<p.cost?'mana':null);
+  const available=!reason&&ready({actorId,targetId,intent:'move'});
+  return [{targetId,to:p.to,seconds:p.seconds,cost:p.cost,natural:[...p.natural],available,...(!available?{reason:reason??'unavailable'}:{})}];
+ });
+}

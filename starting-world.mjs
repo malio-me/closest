@@ -185,6 +185,13 @@ function communityBatch(c){
  b.facts[info]=fact(c.id,c.summary);
  const bio=person(b,{id,...c.resident,location,story:c.resident.story+' A resident of '+c.name+'.',job:career(c.profession,[c.skill],4,2),org,share:[info,'fact-'+org,'fact-'+c.region+'-public']});
  b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:1}};
+ if(c.routeLore){
+  const lore=c.routeLore,topic='fact-'+c.id+'-passage',destination=c.region+'-ruin',out=c.id+'-passage',back=out+'-return';
+  b.facts[topic]=fact(c.id,lore.description);
+  b.actors[id].knowledge.push(topic);b.actors[id].agency.shareable.push(topic);
+  b.targets['ask-'+c.id+'-passage']={location,progress:0,social:{npc:id,kind:'request-knowledge',topic,seconds:120}};
+  for(const [key,from,to] of [[out,location,destination],[back,destination,location]])b.targets[key]={...route(from,to,lore.seconds),travel:{...route(from,to,lore.seconds).travel,natural:[...lore.natural],knowledge:topic}};
+ }
  for(const [key,intent,priority,repeat] of [['assignment','work',99,true],['exam','qualify',90,false],['training','apprentice',75,true]])b.actors[id].agency.goals.push({id:key,intent,targetId:org+'-'+key,motive:'growth',priority,repeat,done:false,requiresKnowledge:'fact-'+org,...(repeat?{cooldown:3600}:{})});
  return b;
 }
