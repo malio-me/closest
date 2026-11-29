@@ -6,9 +6,12 @@ import {canCrossRift} from './rift-window.mjs';
 export function validNaturalPassage(s,t){
  const p=t.travel,r=s?.dimensionalRifts?.[p?.rift];if(!r)return false;
  const x=s.dimensionalAnchors[r.from],y=s.dimensionalAnchors[r.to];if(!x||!y)return false;
- const e=x.emergence?.walkable?x.emergence:y.emergence?.walkable?y.emergence:null;if(!e)return false;
- const base='natural-'+e.key,out=p.rift===base+'-out',back=p.rift===base+'-back';
- return (out||back)&&(out?x:y).emergence===e&&(out?r.to:r.from)===base+'-anchor'&&t.location===x.location&&p.to===y.location&&p.knowledge===r.fact&&p.cost===r.mana&&p.seconds===6&&JSON.stringify(p.requires)===JSON.stringify(r.requires)&&!p.natural&&!t.dimensionalGateAccess;
+ // Identify the source by its exact directed rift identity, even if both
+ // endpoints independently have natural emergence policies.
+ const out=x.emergence?.walkable&&p.rift==='natural-'+x.emergence.key+'-out',back=y.emergence?.walkable&&p.rift==='natural-'+y.emergence.key+'-back';
+ if(!out&&!back)return false;
+ const e=(out?x:y).emergence,destination=e.destination??('natural-'+e.key+'-anchor');
+ return (out?r.to:r.from)===destination&&t.location===x.location&&p.to===y.location&&p.knowledge===r.fact&&p.cost===r.mana&&p.seconds===6&&JSON.stringify(p.requires)===JSON.stringify(r.requires)&&!p.natural&&!t.dimensionalGateAccess;
 }
 export function prepareTravel(a,t,s){
  const r=t.travel;if(!r)return {reason:'unsupported'};
