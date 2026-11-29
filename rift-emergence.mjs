@@ -51,7 +51,7 @@ function batchFor(s,origin,a){
  // govern the route. Native manipulation remains a separate capability.
  if(e.walkable)for(const [suffix,location,to,subject,fact] of [['out',a.location,landing,out,of],['back',landing,a.location,back,bf]])b.targets[base+'-pass-'+suffix]={location,progress:0,travel:{to,cost:5,seconds:6,requires:['walk'],knowledge:fact,rift:subject}};
  for(const [suffix,location,subject] of [['origin',a.location,origin],['landing',landing,anchor]])b.targets[base+'-attune-'+suffix]={location,progress:0,dimensional:{law:a.law,kind:'attune-anchor',subject,seconds:4,dc:10}};
- b.items[ore]={name:name+' Resonant Mineral',kind:'material',material:{grade,rarity,purity,condition:100,origin:landing,properties:{resonance,hardness},traits:['spatially resonant'],form:'crystal',unit:'piece'}};
+ b.items[ore]={name:name+' Resonant Mineral',kind:'material',material:{grade,rarity,purity,condition:100,origin:landing,properties:{resonance,hardness},traits:['spatially resonant'],form:'crystal',unit:'piece',category:'mineral',source:deposit}};
  b.stocks[deposit]={[ore]:quantity};
  b.targets[base+'-gather']={location:landing,progress:0,goods:{kind:'gather',item:ore,vendor:deposit,quantity:2,price:0,cost:1,seconds:120,dc:0,uses:quantity/2,rift:out,riftAccess:'local',requiresKnowledge:[af,df]},physical:{requires:['grip'],onSuccess:{damage:8,damageKind:'environment'}}};
  if(e.ecology){

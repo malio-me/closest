@@ -31,7 +31,7 @@ export function marketPrice(s,p,estimate='local'){
 }
 // Knowledge is owned by the actor, never by an inventory copy. Optional
 // appraisal seals expose selected intrinsic fields only after the matching fact.
-const fields=['grade','rarity','purity','condition','origin','traits','properties'];
+const fields=['grade','rarity','purity','condition','origin','traits','properties','category','source'];
 function validateAppraisal(s,item){
  const seals=item.appraisal;
  if(seals===undefined)return;
@@ -41,7 +41,7 @@ function visibleMaterial(item,knowledge){
  const m=structuredClone(item.material),seals=item.appraisal??{};
  for(const [field,fact] of Object.entries(seals))if(!knowledge.includes(fact)){
   if(field.startsWith('property-')){if(m.properties)delete m.properties[field.slice(9)];}
-  else delete m[field];
+  else {delete m[field];if(field==='origin')delete m.source;}
  }
  return m;
 }
@@ -162,6 +162,8 @@ export function prepareGoods(s,a,t,q){
   const policy=a.agency&&(institution?s.organisations[owner]?.livelihood:a.agency.livelihood),reserve=policy?.opportunities[q.targetId]?policy.stock:{};
   const selection=q.inputs?.materials??(a.agency?chooseNpcCreationMaterials(s,recipe,owner,q.actorId,{reserve}):{});
   if(selection===null)return {reason:'materials-or-tools'};
+  // Check sealed knowledge before allowing compatibility to reveal properties.
+  if(Object.entries(selection).some(([slot,key])=>own(recipe.creation?.alternatives?.[slot],'unit')&&count(m,key)>0&&Object.values(g.items[key]?.appraisal??{}).some(f=>!a.knowledge.includes(f))))return {reason:'material-unappraised'};
   const selected=resolveCreationMaterials(s,recipe,selection);
   if(!selected)return {reason:'material-selection'};
   if(Object.entries(selected.recipe.inputs).some(([k,n])=>count(g.stocks[owner],k)-n<(reserve[k]??0)))return {reason:'materials-or-tools'};

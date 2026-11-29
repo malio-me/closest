@@ -651,3 +651,25 @@ test('independent artisan can select an actual compatible lot for an exemplar-fr
  const q=nextNpcTurn(s,'world');assert.ok(q);const r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
  assert.deepEqual(r.result.inventory.creation.selection,{conductor:'riftMetal'});assert.deepEqual(r.result.inventory.creation.components,{riftMetal:3});assert.equal(r.state.goods.stocks.b.riftMetal,1);
 });
+
+test('material classification and sealed appraisal govern an open design without disclosing compatibility prematurely',()=>{
+ let s=appraisalFixture();
+ const definitions=author(s,{facts:{'fact-metal-class':{entityId:'deposit',text:'The sample is a metallic mineral.',kind:'fact',discovery:'resolved'}},recipes:{classified:{inputs:{core:2},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:50,properties:{spatial:['core']},alternatives:{core:{unit:'gram',category:'metallic-mineral',properties:{spatial:100}}}}}},targets:{classified:target('craft',{recipe:'classified',dc:10})}});
+ assert.equal(definitions.result.status,'committed',JSON.stringify(definitions.result));s=definitions.state;
+ s.goods.items.riftMetal.material.category='metallic-mineral';s.goods.items.riftMetal.material.unit='gram';
+ s.goods.items.riftMetal.appraisal.category='fact-metal-class';
+ const assay=author(s,{targets:{classify:target('appraise',{item:'riftMetal',dc:10,appraisal:{profession:'smith',skill:'metallurgy',minimumMastery:30,challenge:50,fact:'fact-metal-class'}})}});
+ assert.equal(assay.result.status,'committed',JSON.stringify(assay.result));s=assay.state;validate(s);
+ const sample=n=>view(n,'a','player').inventory.find(x=>x.item==='riftMetal').material;
+ assert.equal(sample(s).category,undefined);
+ const craft=n=>({...req(n,'craft','classified'),inputs:{materials:{core:'riftMetal'}}});
+ assert.equal(resolve(s,craft(s),'player').result.reason,'material-unappraised');
+ const wrong=structuredClone(s);wrong.goods.items.riftMetal.material.category='organic';validate(wrong);
+ assert.equal(resolve(wrong,craft(wrong),'player').result.reason,'material-unappraised');
+ for(const targetId of ['assay','traceOrigin','classify']){const r=act(s,'appraise',targetId);assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);}
+ assert.equal(sample(s).category,'metallic-mineral');
+ const incompatible=structuredClone(s);incompatible.goods.items.riftMetal.material.category='organic';assert.equal(resolve(incompatible,craft(incompatible),'player').result.reason,'material-selection');
+ const q=craft(s),r=resolve(s,q,'player');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
+ assert.deepEqual(r.result.inventory.creation.components,{riftMetal:2});assert.equal(r.state.goods.stocks.a.riftMetal,undefined);assert.deepEqual(resolve(r.state,q,'player').result,r.result);
+ const bad=structuredClone(r.state);bad.goods.items[r.result.inventory.creation.item].creationRecord.grade++;assert.throws(()=>validate(bad),/crafted item provenance/);
+});

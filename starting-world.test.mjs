@@ -17,7 +17,7 @@ function start(region='valedorn',detailedWildlife=false){
 const req=(s,intent,targetId)=>({requestId:'test-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
 test('fresh canonical foundation instantiates five kingdoms, fifteen dynasties, five academies and eight guilds as actual shared engine entities',()=>{
  const s=start();validate(s);assert.equal(s.embodiedAscension,true);assert.equal(s.actors.a.living.health.stamina,undefined);assert.equal(Object.keys(s.actors).length,161+mortalCommunities.length);assert.equal(Object.keys(s.families).length,15);assert.equal(Object.keys(s.organisations).length,61);
- assert.equal(Object.keys(s.lifecycles).length,159);assert.equal(Object.keys(s.backgrounds).length,134);
+ assert.equal(Object.keys(s.lifecycles).length,159+mortalCommunities.length);assert.equal(Object.keys(s.backgrounds).length,134+mortalCommunities.length);
  for(const r of regions){assert.equal(s.organisations[r.id].members[r.id+'-ruler'].role,'leader');assert.equal(s.kinship[r.id+'-heir'].parents[0],r.id+'-ruler');assert.equal(s.organisations[r.id+'-academy'].members[r.id+'-student-1'].role,'member');assert.equal(s.actors[r.id+'-professor'].career.scholarship.skills.includes('instruction'),true);}
  for(const [slug] of guilds)assert.ok(s.organisations['guild-'+slug]);
  assert.equal(view(s,'a','player').publishedRegisters,undefined);assert.equal(worldView(s,'player','a').actors,undefined);
@@ -672,7 +672,7 @@ test('registered mortal peoples and subtypes persist and participate in ordinary
  const duplicate=resolve(s,gm(s,'gm-register',{mortalSpecies:{[race]:definition}},'duplicate-people'),'gm');assert.equal(duplicate.result.status,'rejected');
  const bad=resolve(s,gm(s,'gm-register',{mortalSubtypes:{'invalid-winged':{race,name:'Unimplemented wings',functions:['flight']}}},'invalid-anatomy'),'gm');assert.equal(bad.result.status,'rejected');
  const request=gm(s,'gm-populate',{location:loc,count:1,race,subtype},'introduce-stonekin'),arrival=resolve(s,request,'gm');assert.equal(arrival.result.status,'committed',JSON.stringify(arrival.result));const actor=arrival.result.world.population[0];s=arrival.state;validate(s);
- const v=view(s,actor,'gm');assert.equal(v.living.race.name,definition.name);assert.equal(v.living.health.maxHp,135);assert.deepEqual(v.living.race.naturalCapabilities,['climb-rock','swim-current']);assert.ok(s.lifecycles[actor].ageSeconds>=22*YEAR);assert.ok(s.actors[actor].knowledge.includes(fact));
+ const v=view(s,actor,'world');assert.equal(v.living.race.name,definition.name);assert.equal(v.living.health.maxHp,135);assert.deepEqual(v.living.race.naturalCapabilities,['climb-rock','swim-current']);assert.ok(s.lifecycles[actor].ageSeconds>=22*YEAR);assert.ok(s.actors[actor].knowledge.includes(fact));
  const random=gm(s,'gm-populate',{location:loc,count:3,race:'random'},'local-weighted-residents'),x=resolve(s,random,'gm'),y=resolve(structuredClone(s),random,'gm');
  assert.equal(x.result.status,'committed',JSON.stringify(x.result));assert.deepEqual(x.state,y.state);validate(x.state);
  assert.ok(x.result.world.population.some(a=>x.state.actors[a].living.race===race));assert.deepEqual(resolve(x.state,random,'gm').result,x.result);

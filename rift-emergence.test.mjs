@@ -149,7 +149,7 @@ test('a naturally walkable expedition surveys, crosses, extracts, returns and cr
  const register=inputs=>{const o=resolve(s,{requestId:'define-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);};
  // Local artisan's starting experience and workshop are scenario setup;
  // no materials, traversal, discovery, native proofs or creation granted.
- register({professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},items:{blade:{name:'Resonant blade',kind:'weapon'}},recipes:{blade:{inputs:{example:2},outputs:{blade:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:50,properties:{hardness:['example'],resonance:['example']},alternatives:{example:{unit:'piece',form:'crystal',minimumGrade:2,minimumPurity:60,properties:{hardness:15,resonance:20}}},equipment:{slot:'weapon',channel:'kinetic',property:'hardness',divisor:5}}}},targets:{forge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:1,seconds:60,dc:10,uses:2}}}});
+ register({professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},items:{blade:{name:'Resonant blade',kind:'weapon'}},recipes:{blade:{inputs:{example:2},outputs:{blade:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:50,properties:{hardness:['example'],resonance:['example']},alternatives:{example:{unit:'piece',category:'mineral',form:'crystal',minimumGrade:2,minimumPurity:60,properties:{hardness:15,resonance:20}}},equipment:{slot:'weapon',channel:'kinetic',property:'hardness',divisor:5}}}},targets:{forge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:1,seconds:60,dc:10,uses:2}}}});
  s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
  s=act(act(s,'practice','wait').state,'practice','wait2').state;
  const ore=base+'-ore',deposit=base+'-deposit',out=base+'-pass-out',back=base+'-pass-back',stock=s.goods.stocks[deposit][ore];
@@ -170,7 +170,7 @@ test('a naturally walkable expedition surveys, crosses, extracts, returns and cr
  s=act(s,'attempt',base+'-survey-site').state;s=act(s,'attempt',base+'-survey-back').state;
  s=act(s,'gather',base+'-gather').state;
  assert.equal(s.goods.stocks[deposit][ore],stock-2);assert.equal(s.goods.stocks.a[ore],2);
- assert.equal(s.goods.items[ore].material.origin,base+'-landing');
+ assert.equal(s.goods.items[ore].material.origin,base+'-landing');assert.equal(s.goods.items[ore].material.source,deposit);assert.equal(s.goods.items[ore].material.category,'mineral');
  s=act(s,'move',back).state;assert.equal(s.actors.a.location,'yard');assert.equal(s.dimensional?.a,undefined);
  const input={...q(s,'craft','forge'),inputs:{materials:{example:ore}}};
  let state=s,writes=0;const provider={read:async()=>({revision:String(writes),text:JSON.stringify(state)}),replace:async(rev,before,after)=>{assert.equal(rev,String(writes));assert.equal(before,JSON.stringify(state));state=decode(after,state.campaignId);writes++;}};

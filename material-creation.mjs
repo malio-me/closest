@@ -14,7 +14,7 @@ const properties=x=>rec(x)&&Object.entries(x).every(([k,v])=>id(k)&&int(v));
 export function validateMaterial(s,item){
  const m=item.material;
  if(m===undefined)return;
- if(!only(m,['grade','rarity','purity','condition','origin','properties','traits','form','unit'])||!int(m.grade,1)||!label(m.rarity)||!int(m.purity,1,100)||!int(m.condition,1,100)||!label(m.origin)||!label(m.form)||m.unit!==undefined&&!id(m.unit)||!properties(m.properties)||!Array.isArray(m.traits)||!m.traits.every(label)||new Set(m.traits).size!==m.traits.length)throw Error('invalid material profile');
+ if(!only(m,['grade','rarity','purity','condition','origin','properties','traits','form','unit','category','source'])||m.category!==undefined&&!id(m.category)||m.source!==undefined&&(!id(m.source)||!own(s.world?.entities,m.source)||!own(s.world?.entities,m.origin)||item.creationRecord!==undefined)||!int(m.grade,1)||!label(m.rarity)||!int(m.purity,1,100)||!int(m.condition,1,100)||!label(m.origin)||!label(m.form)||m.unit!==undefined&&!id(m.unit)||!properties(m.properties)||!Array.isArray(m.traits)||!m.traits.every(label)||new Set(m.traits).size!==m.traits.length)throw Error('invalid material profile');
 }
 // An explicit unit defines a property-only slot independently of any item
 // identity. Legacy exemplar slots keep their existing meaning.
@@ -29,11 +29,11 @@ function compatibleMaterial(s,r,slot,key){
  if(!own(s.goods.items,key))return false;
  const exemplar=s.goods.items[slot],item=s.goods.items[key],m=item.material,rule=r.creation.alternatives?.[slot];
  if(!rule)return slot===key;
- return !!m&&item.kind==='material'&&m.unit===(abstractSlot(r,slot)?rule.unit:exemplar?.material?.unit)&&(rule.form===undefined||m.form===rule.form)&&(rule.minimumGrade===undefined||m.grade>=rule.minimumGrade)&&(rule.minimumPurity===undefined||m.purity>=rule.minimumPurity)&&(rule.minimumCondition===undefined||m.condition>=rule.minimumCondition)&&(rule.traits??[]).every(t=>m.traits.includes(t))&&Object.entries(rule.properties??{}).every(([p,n])=>own(m.properties,p)&&m.properties[p]>=n)&&Object.entries(r.creation.properties??{}).every(([p,slots])=>!slots.includes(slot)||own(m.properties,p));
+ return !!m&&item.kind==='material'&&m.unit===(abstractSlot(r,slot)?rule.unit:exemplar?.material?.unit)&&(rule.category===undefined||m.category===rule.category)&&(rule.form===undefined||m.form===rule.form)&&(rule.minimumGrade===undefined||m.grade>=rule.minimumGrade)&&(rule.minimumPurity===undefined||m.purity>=rule.minimumPurity)&&(rule.minimumCondition===undefined||m.condition>=rule.minimumCondition)&&(rule.traits??[]).every(t=>m.traits.includes(t))&&Object.entries(rule.properties??{}).every(([p,n])=>own(m.properties,p)&&m.properties[p]>=n)&&Object.entries(r.creation.properties??{}).every(([p,slots])=>!slots.includes(slot)||own(m.properties,p));
 }
 function validAlternatives(s,r){
  const choices=r.creation.alternatives;
- return choices===undefined||rec(choices)&&Object.keys(choices).length>0&&Object.keys(choices).length<=32&&Object.entries(choices).every(([slot,v])=>own(r.inputs,slot)&&only(v,['unit','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'])&&(abstractSlot(r,slot)?id(v.unit):!!s.goods.items[slot]?.material&&s.goods.items[slot].kind==='material')&&(v.form===undefined||label(v.form))&&(v.minimumGrade===undefined||int(v.minimumGrade,1))&&(v.minimumPurity===undefined||int(v.minimumPurity,1,100))&&(v.minimumCondition===undefined||int(v.minimumCondition,1,100))&&(v.traits===undefined||Array.isArray(v.traits)&&v.traits.every(label)&&new Set(v.traits).size===v.traits.length)&&(v.properties===undefined||properties(v.properties))&&(abstractSlot(r,slot)||compatibleMaterial(s,r,slot,slot)));
+ return choices===undefined||rec(choices)&&Object.keys(choices).length>0&&Object.keys(choices).length<=32&&Object.entries(choices).every(([slot,v])=>own(r.inputs,slot)&&only(v,['unit','form','category','minimumGrade','minimumPurity','minimumCondition','traits','properties'])&&(abstractSlot(r,slot)?id(v.unit):!!s.goods.items[slot]?.material&&s.goods.items[slot].kind==='material')&&(v.category===undefined||id(v.category))&&(v.form===undefined||label(v.form))&&(v.minimumGrade===undefined||int(v.minimumGrade,1))&&(v.minimumPurity===undefined||int(v.minimumPurity,1,100))&&(v.minimumCondition===undefined||int(v.minimumCondition,1,100))&&(v.traits===undefined||Array.isArray(v.traits)&&v.traits.every(label)&&new Set(v.traits).size===v.traits.length)&&(v.properties===undefined||properties(v.properties))&&(abstractSlot(r,slot)||compatibleMaterial(s,r,slot,slot)));
 }
 // Only the selected slot identities are variable, not quantity, design, tools
 // or outputs. Aggregate same-lot allocations before any stock check.
@@ -104,7 +104,7 @@ export function validateCreatedItem(s,k,item){
  if(d.process){
   const expected=processedProfile(s,r,x.quality);
   if(!expected.quantity||x.quantity!==expected.quantity||JSON.stringify(item.material)!==JSON.stringify(expected.material)||JSON.stringify(x.properties)!==JSON.stringify(expected.material.properties)||x.grade!==expected.material.grade)throw Error('invalid processed material provenance');
- }else if(x.quantity!==undefined||item.material!==undefined||Object.keys(x.properties).length!==Object.keys(d.properties).length||Object.keys(x.properties).some(p=>!own(d.properties,p))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined)&&JSON.stringify(x.properties)!==JSON.stringify(derivedProperties(s,r,x.quality))||(d.equipment!==undefined||d.medicine!==undefined)&&x.grade!==Math.max(1,Number(BigInt(Math.max(1,...Object.keys(r.inputs).map(k=>s.goods.items[k].material?.grade??1)))*BigInt(x.quality)/100n)))throw Error('invalid crafted item provenance');
+ }else if(x.quantity!==undefined||item.material!==undefined||Object.keys(x.properties).length!==Object.keys(d.properties).length||Object.keys(x.properties).some(p=>!own(d.properties,p))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined)&&JSON.stringify(x.properties)!==JSON.stringify(derivedProperties(s,r,x.quality))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined)&&x.grade!==Math.max(1,Number(BigInt(Math.max(1,...Object.keys(r.inputs).map(k=>s.goods.items[k].material?.grade??1)))*BigInt(x.quality)/100n)))throw Error('invalid crafted item provenance');
  let count=0n;for(const stock of Object.values(s.goods.stocks)){count+=BigInt(stock[k]??0);if(count>BigInt(x.quantity??1))throw Error('duplicate crafted item');}
 }
 export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreationMaterials(s,s.goods.recipes[recipe])){
@@ -162,7 +162,7 @@ function processedProfile(s,r,quality){
  const traits=inputs[0].m.traits.filter(t=>inputs.every(x=>x.m.traits.includes(t)));
  const grade=Number(inputs.reduce((n,x)=>n+x.n*BigInt(x.m.purity)*BigInt(x.m.grade),0n)/pure);
  const condition=Math.min(...inputs.map(x=>x.m.condition));
- return {quantity,material:{grade,rarity:template.rarity,purity,condition,origin:[...new Set(inputs.map(x=>x.m.origin))].join(' + '),form:template.form,unit:template.unit,properties:props,traits}};
+ return {quantity,material:{grade,rarity:template.rarity,purity,condition,origin:[...new Set(inputs.map(x=>x.m.origin))].join(' + '),form:template.form,unit:template.unit,properties:props,traits,...(template.category?{category:template.category}:{})}};
 }
 function derivedProperties(s,r,quality){
  const derived={};
