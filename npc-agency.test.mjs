@@ -413,7 +413,7 @@ test('live local spiritual obligations favour small affordable recovery without 
 
 
 function loanFixture(){
- const s=setup();s.economy={balances:{a:10,b:30}};s.actors.a.attribute=50;
+ const s=setup();s.economy={balances:{a:10,b:30},professions:{}};s.actors.a.attribute=50;
  s.actors.b.agency.personality.compassion=60;
  return s;
 }
@@ -442,4 +442,17 @@ test('independent borrowers settle actual obligations through existing autonomou
  s.economy.balances.c=2;
  const first=act(s,'npc-turn','c','c','world');assert.equal(first.result.status,'committed',JSON.stringify(first.result));assert.equal(first.result.social.loan.amount,8);s=first.state;assert.equal(s.economy.balances.c,10);assert.equal(s.economy.balances.b,22);assert.equal(s.economy.balances.a,10);
  const second=act(s,'npc-turn','c','c','world');assert.equal(second.result.status,'committed',JSON.stringify(second.result));assert.equal(second.result.social.loan.kind,'repaid');assert.equal(second.state.economy.balances.c,2);assert.equal(second.state.economy.balances.b,30);assert.deepEqual(resolve(second.state,q(s,'npc-turn','c','c'),'world'),second);validate(second.state);
+});
+
+test('personal credit protects lender livelihood reserves and enables real trade followed by earned repayment',()=>{
+ let s=livelihoodFixture();s.actors.a.attribute=100;s.actors.b.agency.personality.compassion=80;
+ s.actors.b.agency.relationships.a=relation(60);s.economy.balances.a=0;s.economy.balances.b=12;s.goods.stocks.a={};
+ s.targets.buyFiber={location:'yard',progress:0,goods:{kind:'buy',vendor:'mill',item:'fiber',quantity:2,price:6,cost:1,seconds:2,dc:0,uses:1}};
+ const denied=dialogue(s,terms);assert.equal(denied.result.social.outcome,'declined');assert.equal(denied.state.economy.balances.b,12);
+ const loan=dialogue(s,{...terms,amount:6,utterance:'May I borrow six coins to buy materials?'});assert.equal(loan.result.status,'committed',JSON.stringify(loan.result));assert.equal(loan.result.social.outcome,'accepted');s=loan.state;
+ const l=loan.result.social.loan;assert.equal(s.economy.balances.b,6);assert.equal(s.economy.balances.a,6);
+ const bought=act(s,'buy','buyFiber');assert.equal(bought.result.status,'committed',JSON.stringify(bought.result));s=bought.state;assert.equal(s.economy.balances.a,0);assert.equal(s.goods.stocks.a.fiber,2);
+ const pay={purpose:'repay-loan',loan:l.id,utterance:'I have your money.'};assert.equal(dialogue(s,pay).result.reason,'loan-funds');
+ for(let i=0;i<2;i++){const worked=act(s,'work','wage');assert.equal(worked.result.status,'committed',JSON.stringify(worked.result));assert.equal(worked.result.success,true);s=worked.state;}
+ assert.equal(s.economy.balances.a,10);const paid=dialogue(s,pay);assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.a,4);assert.equal(paid.state.economy.balances.b,12);assert.equal(paid.state.economy.balances.mill,26);assert.equal(paid.state.goods.stocks.a.fiber,2);validate(paid.state);
 });
