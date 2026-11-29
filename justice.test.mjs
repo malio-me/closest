@@ -128,3 +128,30 @@ test('shared contextual registration accepts statutory review procedures while r
  }
  const bogus=s.targets['grant-relief'];s.justiceActions['grant-relief'].kind='offense';assert.throws(()=>validateContext(s,bogus),/shared justice/);
 });
+
+
+test('optional overdue collection requires real judgment, local independent authority and protected funds; appeals reset grace',()=>{
+ const s=setup();
+ s.justiceLaws.law.enforcement={graceSeconds:60,reserveCoins:3};s.justiceLaws.law.review={jurisdiction:'crown',fine:3};
+ s.actors.reviewer=actor();s.organisations.crown={roles:{sovereign:{permissions:['appoint']}},members:{reviewer:{role:'sovereign'}}};
+ for(const a of Object.values(s.actors))a.location='port';
+ for(const [target,kind] of [['collect','collect-fine'],['petition','petition-relief'],['grant','grant-relief']]){
+  s.targets[target]={location:'port',progress:0,context:{sharedJustice:true,description:kind,seconds:1,uses:1,requiresKnowledge:['law-fact'],successFacts:[]}};s.justiceActions[target]={law:'law',kind};
+ }
+ const request=(who,targetId)=>({...q(who,targetId),inputs:{justiceCase:'sale'}});
+ const run=(who,targetId)=>{const req=request(who,targetId);assert.equal(prepareJustice(s,req),null);s.revision++;s.time++;const result={success:true,revision:s.revision};result.justice=applyJustice(s,req,result);s.history[req.requestId]={result};validateJustice(s);return result.justice;};
+ // Existing private procedures do not require an input case key.
+ s.targets.adjudicate.context.seconds=1;
+ act(s,'seller','sale',{success:true,inventory:{kind:'sell'}});act(s,'inspector','investigate');const assessed=act(s,'judge','adjudicate');
+ assert.equal(assessed.dueAt,s.time+60);assert.equal(prepareJustice(s,request('inspector','collect')).reason,'justice-capability');
+ s.time=assessed.dueAt;assert.equal(justiceView(s,'seller').justiceCases[0].overdue,true);
+ assert.equal(prepareJustice(s,request('judge','collect')).reason,'justice-capability');assert.equal(prepareJustice(s,request('outsider','collect')).reason,'justice-capability');
+ s.actors.seller.location='away';assert.equal(prepareJustice(s,request('inspector','collect')).reason,'justice-capability');s.actors.seller.location='port';
+ s.economy.balances.seller=8;assert.equal(prepareJustice(s,request('inspector','collect')).reason,'justice-funds');
+ s.economy.balances.seller=10;s.actors.seller.agency={livelihood:{coinReserve:5}};assert.equal(prepareJustice(s,request('inspector','collect')).reason,'justice-funds');
+ run('seller','petition');assert.equal(prepareJustice(s,request('inspector','collect')).reason,'justice-capability');
+ const relief=run('reviewer','grant');assert.equal(relief.fine,3);assert.equal(relief.dueAt,s.time+60);assert.equal(prepareJustice(s,request('inspector','collect')).reason,'justice-capability');
+ s.time=relief.dueAt;const collected=run('inspector','collect');assert.equal(collected.status,'paid');assert.equal(collected.collectedFrom,'seller');assert.equal(s.economy.balances.seller,7);assert.equal(s.economy.balances.court,23);
+ assert.equal(prepareJustice(s,request('inspector','collect')).reason,'justice-capability');assert.equal(prepareJustice(s,q('seller','pay')).reason,'justice-capability');validateJustice(JSON.parse(JSON.stringify(s)));
+ const invalid=structuredClone(s);invalid.justiceCases.sale.collection.actor='outsider';assert.throws(()=>validateJustice(invalid),/collection receipt/);
+});

@@ -47,7 +47,7 @@ export function statusWindows(v){
  if(v.inventory?.length)out.push(panel('inventory','Inventory',v.inventory.map(x=>row(x.name,x.quantity))));
  if(v.portableItems?.length)out.push(panel('portable-items','Carried item actions',v.portableItems.map(x=>row(x.name,label(x.intent)+(x.injury?' · '+x.injury:x.hp?' · '+x.hp+' HP':'')))));
  if(v.worldEvents?.length)out.push(panel('events','Known world events',v.worldEvents.flatMap(x=>[row(x.name,x.status),...(x.service?[row('Requested service',label(x.service)),row('Service wage',x.wage,'coins')]:[]),...(x.recovery?[row('Requested recovery',label(x.recovery)),row('Condition at opening',x.opening),row('Current condition',x.current)]:[])])));
- if(v.justiceCases?.length||v.justiceOptions?.length)out.push(panel('justice','Judicial record',[...(v.justiceCases??[]).map(x=>row(label(x.law),x.status)),...(v.justiceOptions??[]).map(x=>row(x.description,x.seconds+'s'))],[],{options:(v.justiceOptions??[]).map(x=>({targetId:x.targetId,intent:x.intent,inputs:x.inputs}))}));
+ if(v.justiceCases?.length||v.justiceOptions?.length)out.push(panel('justice','Judicial record',[...(v.justiceCases??[]).flatMap(x=>[row(label(x.law),x.overdue?'Overdue':x.status),...(x.dueAt!==undefined&&x.status==='assessed'?[row('Payment deadline',x.dueAt)]:[])]),...(v.justiceOptions??[]).map(x=>row(x.description,x.seconds+'s'))],[],{options:(v.justiceOptions??[]).map(x=>({targetId:x.targetId,intent:x.intent,inputs:x.inputs}))}));
  return {revision:v.revision,time:v.time,...(v.date?{date:structuredClone(v.date)}:{}),windows:out};
 }
 export function actionWindows(r){
@@ -106,7 +106,7 @@ export function actionWindows(r){
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
  if(r.institution){const x=r.institution;out.push(panel('institution-update','Institutional record',[row('Institution',label(x.id)),row('Action',label(x.kind)),row('Role',label(x.role)),row('Coins',x.coinDelta?signed(x.coinDelta):undefined),row('Appointed role',label(x.appointedRole))]));}
  if(r.political){const x=r.political;out.push(panel('political-update','Political record',[row('Institution',label(x.org)),row('Decision',label(x.kind)),row('Treaty',label(x.treaty)),row('Status',label(x.status)),row('Successor',label(x.successor)),row('Declined by',label(x.declined))]));}
- if(r.justice)out.push(panel('justice','Judicial update',[row('Status',r.justice.status),row('Fine',r.justice.fine,'coins')]));
+ if(r.justice)out.push(panel('justice','Judicial update',[row('Status',r.justice.status),row('Fine',r.justice.fine,'coins'),...(r.justice.kind==='collect-fine'?[row('Collected from',label(r.justice.collectedFrom))]:[]),...(r.justice.dueAt!==undefined&&r.justice.status==='assessed'?[row('Payment deadline',r.justice.dueAt)]:[])]));
  for(const x of r.worldEvents??[])out.push(panel('event','World event',[row('Event',label(x.id)),row('Status',x.status)]));
  // The receipt's elapsed value is its own clock increment. The host
  // presents the whole committed exchange, including the earlier action.
