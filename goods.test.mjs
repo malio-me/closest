@@ -5,7 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
-import {inspectWorkshop,executeGameplay} from './gameplay.mjs';
+import {inspectWorkshop,executeGameplay,inspectManuscriptDesign} from './gameplay.mjs';
 const req=(s,intent,targetId,actorId='a')=>({requestId:`${actorId}-${s.revision}-${intent}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId});
 const act=(s,intent,target,actor='a',principal='player')=>resolve(s,req(s,intent,target,actor),principal);
 const author=(s,inputs)=>resolve(s,{requestId:`gm-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
@@ -702,16 +702,33 @@ test('workshop inspection exposes known local designs and appraised stock, then 
 
 test('graded manuscripts transfer earned facts to a new owner through ordinary paid-time study without granting mastery',()=>{
  let s=prepared();
- const inputs={entities:{archive:{kind:'site',name:'Archive',summary:'Recovered agricultural records.',links:[]}},facts:{'fact-language':{entityId:'archive',kind:'fact',discovery:'narrative',text:'The archive language.'},'fact-irrigation':{entityId:'archive',kind:'fact',discovery:'resolved',text:'A demonstrated irrigation principle.'}},professions:{scribal:{skills:['writing'],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},items:{paper:{name:'Paper',kind:'material',material:{grade:1,rarity:'common',purity:100,condition:100,origin:'Workshop',form:'sheet',properties:{},traits:[]}},manual:{name:'Irrigation manual',kind:'book'}},stocks:{archive:{paper:2}},recipes:{write:{inputs:{paper:1},outputs:{manual:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'scribal',skills:['writing'],challenge:10,properties:{},manuscript:{facts:['fact-irrigation'],requiresKnowledge:['fact-language'],subjectGrade:6,seconds:60}}}},targets:{paper:target('gather',{item:'paper',vendor:'archive',quantity:1,price:0}),write:target('craft',{recipe:'write',dc:1})}};
+ const inputs={entities:{archive:{kind:'site',name:'Archive',summary:'Recovered agricultural records.',links:[]}},facts:{'fact-language':{entityId:'archive',kind:'fact',discovery:'narrative',text:'The archive language.'},'fact-irrigation':{entityId:'archive',kind:'fact',discovery:'resolved',text:'A demonstrated irrigation principle.'},'fact-drainage':{entityId:'archive',kind:'fact',discovery:'resolved',text:'A demonstrated drainage principle.'}},professions:{scribal:{skills:['writing'],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},items:{paper:{name:'Paper',kind:'material',material:{grade:1,rarity:'common',purity:100,condition:100,origin:'Workshop',form:'sheet',properties:{},traits:[]}},manual:{name:'Irrigation manual',kind:'book'}},stocks:{archive:{paper:2}},recipes:{write:{inputs:{paper:1},outputs:{manual:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'scribal',skills:['writing'],challenge:10,properties:{},manuscript:{facts:['fact-irrigation'],requiresKnowledge:['fact-language'],subjectGrade:6,seconds:60}}}},targets:{paper:target('gather',{item:'paper',vendor:'archive',quantity:1,price:0}),write:target('craft',{recipe:'write',dc:1})}};
  let o=author(s,inputs);assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
  s.actors.a.career={scribal:{cp:0,skills:['writing'],qualifications:[],reputation:0,mastery:{writing:90}}};
  s=step(s,'gather','paper');reject(s,'craft','write','manuscript-knowledge');
  // Earn the content through a real contextual investigation, not GM reveal.
- o=author(s,{targets:{study:{location:'yard',progress:0,context:{actorId:'a',description:'Interpret the irrigation evidence.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[],successFacts:['fact-language','fact-irrigation']}}}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(o.state,'attempt','study');
+ o=author(s,{targets:{study:{location:'yard',progress:0,context:{actorId:'a',description:'Interpret the irrigation evidence.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[],successFacts:['fact-language','fact-irrigation','fact-drainage']}}}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(o.state,'attempt','study');
  o=act(s,'craft','write');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);s=o.state;
  const book=o.result.inventory.creation.item,record=s.goods.items[book].creationRecord;
  assert.equal(record.grade,Math.max(1,Math.floor(6*record.quality/100)));assert.ok(record.grade>1);assert.equal(s.goods.stocks.a.paper,undefined);
  reject(s,'read','read-'+book,'already-read');
+ // Compile newly earned content into an original physical written work.
+ const design={workshop:'write',name:'Irrigation and Drainage',facts:['fact-irrigation','fact-drainage']},inspect=x=>inspectManuscriptDesign({text:JSON.stringify(s)},s.campaignId,'player','a',x);
+ assert.equal(inspect(design).reason,'materials-or-tools');
+ s=step(s,'gather','paper');
+ assert.equal(inspect({...design,facts:['fact-irrigation']}).ready,false);
+ assert.equal(inspect({...design,facts:['fact-irrigation','fact-unknown']}).ready,false);
+ const plan=inspect(design);assert.equal(plan.ready,true,JSON.stringify(plan));assert.equal(plan.subjectGrade,6);
+ const beforeDesign=structuredClone(s),prototype={...req(s,'craft',plan.targetId),inputs:plan.inputs};
+ assert.equal(s.goods.recipes[plan.designId],undefined);
+ const rejected=resolve(s,{...prototype,targetId:'write'},'player');assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,s);
+ o=resolve(s,prototype,'player');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);s=o.state;
+ const original=o.result.inventory.creation.item;assert.equal(s.goods.items[original].name,design.name);assert.equal(s.goods.items[original].creationRecord.design,plan.designId);
+ assert.deepEqual(s.goods.recipes[plan.designId].creation.manuscript.facts,['fact-drainage','fact-irrigation']);assert.equal(s.targets.write.goods.uses,beforeDesign.targets.write.goods.uses-1);assert.equal(s.goods.stocks.a.paper,undefined);
+ assert.equal(s.time,beforeDesign.time+plan.seconds);assert.deepEqual(resolve(s,prototype,'player').result,o.result);
+ reject(s,'craft',plan.targetId,'manuscript-design-capability');
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+
  s.actors.b={...structuredClone(s.actors.a),controller:'reader',knowledge:[],location:'field'};delete s.actors.b.career;s.goods.stocks.b={};
  const request=()=>req(s,'read','read-'+book,'b');
  assert.equal(resolve(s,request(),'reader').result.reason,'manuscript-stock');
