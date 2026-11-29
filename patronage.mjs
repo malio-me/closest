@@ -13,6 +13,17 @@ const officer=(s,a,o,p)=>{const org=s.organisations?.[o],r=org?.roles?.[org.memb
 const descendant=(s,a,m)=>{const pending=[...(s.kinship?.[a]?.parents??[])],seen=new Set();while(pending.length){const x=pending.pop();if(x===m)return true;if(!seen.has(x)){seen.add(x);pending.push(...(s.kinship?.[x]?.parents??[]));}}return false;};
 const lineage=(s,a,p)=>!!acct(s,p)?.family&&live(s,a)&&!own(s.divinities,a)&&s.kinship?.[a]?.houses.includes(acct(s,p).family)&&descendant(s,a,s.divinities[p].mortal);
 const believer=(s,a,p)=>live(s,a)&&!own(s.divinities,a)&&s.patronageFaith?.[a]===p;
+// The hall is an actual educational institution, not a passive talent grant.
+// The profession owner supplies the lesson, finite places, fee, wage and proof.
+export function validLegacyHallTraining(s,t){
+ const p=t.profession,z=s.patronageInvestments?.[p?.legacyHall],d=acct(s,z?.patron);
+ return !!z&&z.kind==='legacy-hall'&&!!d?.refinement&&p.employer===d.organisation&&['apprentice','qualify'].includes(p.kind)&&s.mysticismSites?.[z.site]?.location===t.location;
+}
+export function legacyHallAccess(s,a,t){
+ if(!validLegacyHallTraining(s,t))return false;
+ const z=s.patronageInvestments[t.profession.legacyHall],g=z.patron,d=acct(s,g),v=s.mysticismSites[z.site];
+ return z.status==='built'&&active(s,g)&&site(s,z.site)?.status==='built'&&live(s,a)&&s.actors[a].location===v.location&&known(s,a,v.fact)&&known(s,a,d.fact)&&own(s.organisations[d.organisation]?.members,a)&&(lineage(s,a,g)||believer(s,a,g))&&Object.keys(s.actors).some(teacher=>teacher!==a&&teacher!==g&&s.actors[teacher].location===v.location&&known(s,teacher,v.fact)&&officer(s,teacher,d.organisation,'treasury'));
+}
 export const patronageIntent='patronage';
 export const patronageKinds=['offer-patronage','recognise-patronage','end-patronage','profess-faith','renounce-faith','fund-shrine','build-shrine','offer-warning','receive-warning','decline-warning','revoke-warning','offer-dream','receive-dream','decline-dream','revoke-dream',...['offer-blessing','accept-blessing','decline-blessing','revoke-blessing'],'fund-investment','build-investment',...kingdomKinds,...seaKinds,...divinePoliticsKinds,...divineWorldKinds];
 export function incomeRate(s,p){if(!active(s,p))return {lineage:0,territory:0,faith:0,total:0};const n=Object.keys(s.actors).filter(a=>lineage(s,a,p)).length,f=Object.keys(s.patronageFaith??{}).filter(a=>believer(s,a,p)).length,m=firm(s,p),t=territoryIncome(s,p)??new Set([m?.domain,m?.satellite].filter(k=>s.divineDomains?.[k]?.location).map(k=>s.divineDomains[k].location)).size;const investments=legacyInvestmentIncome(s,p,lineage,believer,officer);return {lineage:n,territory:t,faith:f,...(acct(s,p).refinement?{investments}:{}),total:n+10*t+f+investments.total};}
@@ -163,7 +174,11 @@ export function patronageGoals(s,a){
    if(kind==='accept-world-residence'&&personality.compassion>=50&&friendly(s.targets[p.offer]?.patronage?.resident)){priority=42;motive='aid';}
    if(kind==='receive-world-supply'&&friendly(p.patron))priority=45;
    if(['accept-pantheon','accept-pantheon-aid'].includes(kind)&&friendly(p.patron))priority=40;
+   if(['decline-pantheon','decline-pantheon-aid','reject-territory'].includes(kind)&&disposition(p.patron)<=-20)priority=50;
   }
+  // A member can independently leave a hostile divine council. The
+  // political owner still checks membership and authority and revokes offers.
+  if(god&&kind==='leave-pantheon'){const c=s.divinePantheons?.[p.pantheon];if(c&&disposition(c.founder)<=-30)priority=55;}
   // Belief and personal acceptance are independent of office or diligence.
   // Hysteresis prevents neutral relationships from causing faith churn.
   if(!god&&!own(s.divinities,a)){
