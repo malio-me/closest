@@ -88,13 +88,23 @@ export function familyVacancyOrder(s,org,eligible){
 // committed interaction receipts. They do not alter genealogy or house law.
 function bondRecords(s){return Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.bond?[h.result.social.bond]:[]);}
 const pairMatches=(x,a,b)=>x.parties.includes(a)&&x.parties.includes(b);
-const marriageRecords=s=>Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.marriage?[h.result.social.marriage]:[]);
 const parentRecords=s=>Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.familyPlan?[h.result.social.familyPlan]:[]);
 export function personalBonds(s,a){
- const records=bondRecords(s),closed=new Set(records.filter(x=>['separated','cancelled','confirmed'].includes(x.kind)).map(x=>x.id));
- return records.filter(x=>['friendship','proposed','confirmed'].includes(x.kind)&&x.parties.includes(a)&&!records.some(y=>y.id===x.id&&y.kind==='separated')&&(x.kind!=='proposed'||!closed.has(x.id))).map(x=>{
+ // Index only for this query. Preserve journal ordering and the first
+ // recorded marriage; never persist a second authoritative relationship state.
+ const records=[],closed=new Set(),separated=new Set(),marriages=new Map();
+ for(const h of Object.values(s.history??{})){
+  if(h.result.success!==true)continue;
+  const x=h.result.social?.bond,m=h.result.social?.marriage;
+  if(m&&!marriages.has(m.household))marriages.set(m.household,m);
+  if(!x)continue;
+  if(['separated','cancelled','confirmed'].includes(x.kind))closed.add(x.id);
+  if(x.kind==='separated')separated.add(x.id);
+  if(['friendship','proposed','confirmed'].includes(x.kind)&&x.parties.includes(a))records.push(x);
+ }
+ return records.filter(x=>!separated.has(x.id)&&(x.kind!=='proposed'||!closed.has(x.id))).map(x=>{
   const partner=x.parties.find(k=>k!==a),death=s.lifecycles?.[partner]?.death||s.lifecycles?.[a]?.death;
-  const marriage=x.kind==='confirmed'?marriageRecords(s).find(m=>m.household===x.id):null;
+  const marriage=x.kind==='confirmed'?marriages.get(x.id):null;
   return {...x,parties:[...x.parties],partner,...(marriage?{marriage:{...marriage}}:{}),status:death?'bereaved':x.kind==='proposed'?(s.time>x.until?'expired':'proposed'):'active'};
  });
 }
