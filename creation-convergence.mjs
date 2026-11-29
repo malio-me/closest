@@ -11,6 +11,10 @@ export function validConvergence(s,r){
   if(x.system==='arcane')return own(s.arcaneSpells,x.subject)&&int(x.minimum,0,s.arcaneLaws[s.arcaneSpells[x.subject].law].circleCosts.length-1);
   if(x.system==='runic')return own(s.runicPatterns,x.subject)&&int(x.minimum,0,s.runicLaws[s.runicPatterns[x.subject].law].maxOrder);
   if(x.system==='dimensional'){const r=s.dimensionalRifts?.[x.subject],l=s.dimensionalLaws?.[r?.law];return !!l&&int(x.minimum,10,l.maxAttainment);}
+  // These are native qualification gates, not another shared rank ladder.
+  // Soul resonance and cellular control have different earned evidence.
+  if(x.system==='soul'){const l=s.soulLaws?.[x.subject];return !!l&&int(x.minimum,4,l.stageCosts.length);}
+  if(x.system==='transmutation'){const l=s.transmutationLaws?.[x.subject];return !!l&&int(x.minimum,3,l.maxStage);}
   return false;
  })))return false;
  if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&(s.goods.items[slot]?.material||own(d.alternatives?.[slot],'unit'))&&only(c,['design','minimumQuality'])&&s.goods.recipes[c.design]?.creation?.process&&int(c.minimumQuality,1,100))))return false;
@@ -23,6 +27,15 @@ export function nativeCreationReady(s,a,d){
    return !!m&&m.law===p.law&&m.circle>=x.minimum&&m.stability>0&&m.spells[x.subject]?.proven===true;
   }
   if(x.system==='dimensional'){const m=s.dimensional?.[a],r=s.dimensionalRifts[x.subject];return !!m&&m.law===r.law&&m.proofs.length>=x.minimum&&m.integrity>0&&m.riftHistory?.includes(x.subject)&&s.actors[a].knowledge.includes(r.fact);}
+  if(x.system==='soul'){
+   const m=s.souls?.[a],l=s.soulLaws?.[x.subject];
+   return !!l&&!!m&&m.law===x.subject&&m.proofs.length>=x.minimum&&m.proofs.includes('resonate')&&m.resonance===l.resonance&&m.coherence>0&&m.integrity>0&&m.consciousness>0;
+  }
+  if(x.system==='transmutation'){
+   const m=s.transmutation?.[a],l=s.transmutationLaws?.[x.subject];
+   return !!l&&!!m&&m.law===x.subject&&m.proofs.length>=x.minimum&&m.proofs.includes('cellular')&&m.open.includes('genesis-core')&&m.strain<l.strain;
+  }
+  if(x.system!=='runic')return false;
   const m=s.runic?.[a],p=s.runicPatterns[x.subject],l=s.runicLaws[p.law];
   return !!m&&m.law===p.law&&m.order>=x.minimum&&m.patterns[x.subject]===l.mastery&&Object.entries(s.runicArtifacts??{}).some(([site,v])=>(v.creator??v.owner)===a&&v.proven&&s.runicSites[site].pattern===x.subject);
  });

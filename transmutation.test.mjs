@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateTransmutationLaw,genesisStages,genesisAxes,registerTransmutation,validateTransmutation,validateTransmutationTarget,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
 import {validateGoods} from './goods.mjs';
+import {validConvergence,nativeCreationReady} from './creation-convergence.mjs';
 function setup(profile='F'){
  const s={time:0,rng:1234,actors:{a:{location:'garden',mana:10000,knowledge:[],living:{health:{hp:60,maxHp:100,injuries:[{id:'wound-heart',site:'heart',description:'Damaged heart',blocks:['exertion']},{id:'wound-arm',site:'arm',description:'Cut'}]}}}},targets:{},goods:{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},recipes:{},stocks:{a:{fruit:1000,biomass:100}}}};
  registerTransmutation(s,{transmutationLaws:{lt:candidateTransmutationLaw('fruit','biomass')},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile}}}});validateTransmutation(s);validateGoods(s);return s;
@@ -112,4 +113,17 @@ test('original Genesis cellular coupling requires attained anatomy, actual nutri
  refill();s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
  const priorMethods=Object.keys(s.world.entities).filter(k=>k.startsWith('original-genesis-')),npc=resolve(s,request('npc-turn','b',undefined,'b'),'world');assert.equal(npc.result.status,'committed',JSON.stringify(npc.result));assert.equal(npc.result.success,true);
  const newMethod=Object.keys(npc.state.world.entities).find(k=>k.startsWith('original-genesis-')&&!priorMethods.includes(k));assert.ok(newMethod);assert.ok(npc.state.actors.b.knowledge.includes('fact-'+newMethod+'-proven'));assert.equal(npc.state.transmutation.b.proofs.length,3);assert.equal(npc.result.transmutation.gcuDelta,-7);assert.equal(npc.result.transmutation.metabolicDelta,-2);validate(npc.state);
+});
+
+test('biological manufacturing eligibility follows earned cellular control and the existing Genesis strain law',()=>{
+ let s=setup();const d={native:[{system:'transmutation',subject:'lt',minimum:3}]},r={creation:d};
+ assert.equal(validConvergence(s,r),true);assert.equal(nativeCreationReady(s,'a',d),false);
+ assert.equal(validConvergence(s,{creation:{native:[{system:'transmutation',subject:'lt',minimum:2}]}}),false);
+ assert.equal(validConvergence(s,{creation:{native:[{system:'transmutation',subject:'lt',minimum:6}]}}),false);
+ reach(s,2);assert.equal(nativeCreationReady(s,'a',d),false);
+ // Complete cellular control through the same native action sequence.
+ s=reach(setup(),3);assert.equal(v(s).stage.number,3);
+ assert.equal(nativeCreationReady(s,'a',d),true);validateTransmutation(s);
+ const exhausted=structuredClone(s);exhausted.transmutation.a.strain=l(s).strain;validateTransmutation(exhausted);assert.equal(nativeCreationReady(exhausted,'a',d),false);
+ assert.equal(nativeCreationReady(s,'a',{native:[{system:'transmutation',subject:'other',minimum:3}]}),false);
 });

@@ -489,3 +489,17 @@ test('earned Soul perception distinguishes spiritual preparation from visual cov
   assert.deepEqual(decode(JSON.stringify(after),after.campaignId),after);
  }
 });
+
+test('individual manufacture may require actual Soul Resonance Formation rather than a talented but untrained artisan',()=>{
+ let s=setup('F'),material={name:'Echo stone',kind:'material',material:{grade:3,rarity:'uncommon',purity:90,condition:100,origin:'Echo',form:'stone',unit:'piece',properties:{resonance:80},traits:[]}};
+ const design={inputs:{stone:1},outputs:{focus:1},tools:{},failure:{},creation:{profession:'lapidary',skills:['cutting'],challenge:30,properties:{resonance:['stone']},native:[{system:'soul',subject:'sc',minimum:4}]}};
+ const r=gm(s,{entities:{'echo-quarry':{kind:'site',name:'Echo Quarry',summary:'A small finite test seam.',links:[]}},professions:{lapidary:{skills:['cutting'],qualifications:[],levels:[{cp:0,title:'Lapidary'}]}},accounts:['a'],items:{stone:material,focus:{name:'Resonance instrument',kind:'tool'}},stocks:{a:{},'echo-quarry':{stone:2}},recipes:{focus:design},targets:{sample:{location:'yard',progress:0,goods:{kind:'gather',item:'stone',vendor:'echo-quarry',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:2}},make:{location:'yard',progress:0,goods:{kind:'craft',recipe:'focus',cost:1,seconds:30,dc:1,uses:2}}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ s.actors.a.career={lapidary:{cp:0,skills:['cutting'],qualifications:[],reputation:0,mastery:{cutting:70}}};validate(s);
+ s=step(s,'sample','gather');reject(s,'make','creation-native-capability','craft');
+ s=resonance(s);assert.equal(rank(s),4);
+ const bad=structuredClone(s);bad.souls.a.coherence=0;reject(bad,'make','creation-native-capability','craft');
+ const request=q(s,'make','craft'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);
+ const x=out.result.inventory.creation;assert.deepEqual(x.components,{stone:1});assert.ok(x.properties.resonance>0);assert.equal(out.state.goods.stocks.a.stone,undefined);assert.equal(out.state.goods.stocks.a[x.item],1);
+ assert.deepEqual(resolve(out.state,request,'player').result,out.result);
+});
