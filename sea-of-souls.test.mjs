@@ -39,3 +39,20 @@ test('an independent compassionate patron may search and offer continuity withou
  act(s,'accept',response('accept-transition'),a);assert.equal(s.seaTransitions.proposal.status,'accepted');
  assert.equal(s.actors['new-god'],undefined);validatePatronage(JSON.parse(JSON.stringify(s)));
 });
+
+test('accepted Sea sponsorship becomes an independent ascension choice only while actual consent and continuity remain valid',async()=>{
+ const {seaContinuityGoals}=await import('./patronage.mjs');
+ const {prepareAscension,applyAscension}=await import('./divine-identity.mjs');
+ const s=discovered();Object.assign(s.targets.ascend.ascension,{name:'Ascended Soul',realm:'heaven',maxHp:10,seconds:3,cost:0});
+ s.actors[a].controller='world';s.actors[a].agency={personality:{ambition:80,diligence:70,caution:30},relationships:{[g]:{trust:50,resentment:0}},goals:[],carePolicy:'open',routine:{interval:5,nextAt:0}};
+ act(s,'proposal',proposal());s.targets.accept=response('accept-transition');s.targets.decline=response('decline-transition');
+ assert.ok(seaContinuityGoals(s,a).some(x=>x.targetId==='accept'));assert.equal(seaContinuityGoals(s,a).some(x=>x.intent==='ascend'),false);
+ act(s,'accept',s.targets.accept,a);
+ const goal=seaContinuityGoals(s,a).find(x=>x.intent==='ascend');assert.equal(goal.targetId,'ascend');
+ const hostile=structuredClone(s);hostile.actors[a].agency.relationships[g].resentment=100;assert.equal(seaContinuityGoals(hostile,a).some(x=>x.intent==='ascend'),false);assert.ok(seaContinuityGoals(hostile,a).some(x=>x.targetId==='decline'));
+ const expired=structuredClone(s);expired.time=expired.seaTransitions.proposal.until-1;assert.equal(seaContinuityGoals(expired,a).some(x=>x.intent==='ascend'),false);
+ const lost=structuredClone(s);delete lost.souls[a].apex;assert.equal(seaContinuityGoals(lost,a).some(x=>x.intent==='ascend'),false);
+ const q={actorId:a,intent:'ascend',targetId:goal.targetId},prepared=prepareAscension(s,q,s.targets.ascend);assert.equal(prepared.reason,undefined);
+ const before=structuredClone(s);s.time+=prepared.action.seconds;s.revision++;advancePatronage(before,s);
+ const result=applyAscension(s,q,prepared);completeSeaAscension(s,q);assert.equal(result.divineId,'new-god');assert.equal(s.seaTransitions.proposal.status,'fulfilled');assert.equal(s.actors['new-god'].controller,'world');assert.equal(s.actors['new-god'].agency.routine.interval,5);assert.equal(s.actors['new-god'].agency.routine.nextAt,s.time);assert.deepEqual(s.actors['new-god'].knowledge,[]);assert.equal(retained(s,a),false);assert.equal(seaContinuityGoals(s,a).some(x=>x.intent==='ascend'),false);validatePatronage(s);
+});

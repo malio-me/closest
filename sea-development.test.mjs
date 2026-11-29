@@ -40,3 +40,11 @@ test('independent Sea candidate selects earned awakening and trusted mentorship 
  const distrust=structuredClone(s);distrust.actors[who].agency.relationships.god.resentment=80;assert.equal(seaContinuityGoals(distrust,who).some(x=>x.targetId==='receive'),false);
  act(s,'receive',s.targets.receive,who);assert.ok(s.actors[who].knowledge.includes('council-fact'));assert.equal(seaContinuityGoals(s,who).some(x=>x.targetId==='receive'),false);validatePatronage(s);
 });
+
+test('stable spirit independently offers peer teaching and distrustful student can refuse without receiving knowledge',()=>{
+ const s=spirit();s.actors.student=structuredClone(s.actors.other);s.spirits.student={nature:'sea'};s.souls.student=soulState();registerPatronage(s,{seaCandidates:{'echo-1':{actor:'student'}}});
+ s.actors.other.knowledge.push('council-fact');s.actors.other.agency={personality:{ambition:70,diligence:70,compassion:80,caution:30},relationships:{},goals:[]};s.actors.student.agency={personality:{ambition:70,diligence:70,compassion:40,caution:30},relationships:{other:{trust:0,resentment:40}},goals:[]};
+ act(s,'awaken',candidateAction('awaken-sea-candidate'),'other');s.souls.other.proofs.push('second','third');act(s,'stable',candidateAction('stabilize-sea-candidate'),'other');act(s,'end',target('end-patronage'));
+ s.targets.peer=target('offer-sea-mentorship',{subject:'echo-1',teacher:'echo-2',fact:'council-fact'});s.targets.refuse=target('decline-sea-mentorship',{offer:'peer'});
+ assert.ok(seaContinuityGoals(s,'other').some(x=>x.targetId==='peer'));act(s,'peer',s.targets.peer,'other');assert.ok(seaContinuityGoals(s,'student').some(x=>x.targetId==='refuse'));act(s,'refuse',s.targets.refuse,'student');assert.equal(s.actors.student.knowledge.includes('council-fact'),false);assert.equal(s.seaMentorships.peer.status,'declined');validatePatronage(s);
+});

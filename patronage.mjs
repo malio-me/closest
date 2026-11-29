@@ -1,8 +1,9 @@
 import {legacyInvestmentIncome,legacyHallPrice} from './patronage-refinement.mjs';
+import {prepareAscension} from './divine-identity.mjs';
 // DP accounting is attached to existing divine identities; never an alternative DEU balance.
 import {divineWorldKinds,registerDivineWorlds,validateDivineWorlds,divineWorldSpending,validDivineWorldTarget,prepareDivineWorld,applyDivineWorld,endDivineWorldOffers,divineWorldView} from './divine-worlds.mjs';
 import {divinePoliticsKinds,registerDivinePolitics,validateDivinePolitics,territoryIncome,validDivinePoliticsTarget,prepareDivinePolitics,applyDivinePolitics,endDivinePoliticalOffers,divinePoliticsView} from './divine-politics.mjs';
-import {seaKinds,registerSea,validateSea,seaSpending,validSeaTarget,prepareSea,applySea,seaView,endSeaOffers,seaSoulAction} from './sea-of-souls.mjs';
+import {seaKinds,registerSea,validateSea,seaSpending,validSeaTarget,prepareSea,applySea,seaView,endSeaOffers,seaSoulAction,retained} from './sea-of-souls.mjs';
 import {kingdomKinds,registerKingdomServices,validateKingdomServices,kingdomSpending,validKingdomTarget,prepareKingdomAction,applyKingdomAction,kingdomServiceView,endKingdomServices} from './patronage-kingdom.mjs';
 import {hasCredential} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -109,17 +110,27 @@ export function awardPatronage(s,q,result){const p=s.patronageAchievements?.[q.t
 // strategy flag. No decision on behalf of a player or another soul.
 export function seaContinuityGoals(s,a){
  const actor=s.actors[a],n=actor?.agency;if(!n)return [];
- const p=n.personality,goals=[];
+ const p=n.personality,goals=[],disposition=other=>{const r=n.relationships[other];return (r?.trust??0)-(r?.resentment??0);};
+ // Accepted Sea sponsorship enables the candidate to choose its existing
+ // ascension action; no new transition type or transfer of authority.
+ for(const [id,x] of Object.entries(s.seaTransitions??{})){
+  const offer=s.targets[id]?.patronage,targetId=offer?.mission,t=s.targets[targetId],z=s.seaEntries?.[offer?.subject];
+  if(x.status!=='accepted'||offer?.mode!=='ascension'||z?.actor!==a||!t?.ascension||t.secret||actor.location!==t.location||!active(s,offer.patron)||!retained(s,a,t.ascension.seconds)||x.until<s.time+t.ascension.seconds||x.until<=s.time||p.ambition<65||p.caution>60||disposition(offer.patron)<20||n.goals.some(g=>!g.done&&g.targetId===targetId)||prepareAscension(s,{actorId:a,intent:'ascend'},t).reason)continue;
+  goals.push({id:targetId,targetId,intent:'ascend',source:'sea-continuity',motive:'survival',priority:85,repeat:false,done:false});
+ }
  for(const [targetId,t] of Object.entries(s.targets)){
   const k=t.patronage?.kind,q={actorId:a,targetId,intent:patronageIntent};
   if(!k||t.secret||t.location!==actor.location||n.goals.some(g=>!g.done&&g.targetId===targetId)||!seaSoulAction(s,q,t))continue;
   let priority=0,motive='growth';
   if(['awaken-sea-candidate','stabilize-sea-candidate'].includes(k)&&p.ambition+p.diligence>=100)priority=45;
-  if(k==='receive-sea-mentorship'){
-   const offer=s.targets[t.patronage.offer]?.patronage,teacher=offer?.teacher?s.seaCandidates?.[offer.teacher]?.actor:offer?.patron,r=n.relationships[teacher];
-   if(p.diligence>=50&&(r?.trust??0)-(r?.resentment??0)>=10)priority=50;
+  if(k==='offer-sea-mentorship'&&t.patronage.teacher&&p.compassion>=60&&p.diligence>=50){priority=45;motive='aid';}
+  if(['receive-sea-mentorship','decline-sea-mentorship'].includes(k)){
+   const offer=s.targets[t.patronage.offer]?.patronage,teacher=offer?.teacher?s.seaCandidates?.[offer.teacher]?.actor:offer?.patron;
+   if(k==='receive-sea-mentorship'&&p.diligence>=50&&disposition(teacher)>=10)priority=50;
+   if(k==='decline-sea-mentorship'&&disposition(teacher)<=-20)priority=55;
   }
-  if(k==='accept-preservation'&&p.caution>=50){priority=90;motive='survival';}
+  if(k==='decline-preservation'&&disposition(t.patronage.patron)<=-30){priority=95;motive='survival';}
+  if(k==='accept-preservation'&&p.caution>=50&&disposition(t.patronage.patron)>-30){priority=90;motive='survival';}
   if(k==='renew-preservation'&&p.caution>=50&&s.seaPreservations?.[a]?.until-s.time<=300){priority=95;motive='survival';}
   if(k==='accept-transition'){
    const r=n.relationships[t.patronage.patron];
@@ -127,7 +138,8 @@ export function seaContinuityGoals(s,a){
   }
   // The candidate's own prior acceptance is checked by the native
   // planner. No automatic ascension or forced new incarnation.
-  if(k==='complete-reincarnation'&&p.ambition>=65&&p.caution<=60){priority=85;motive='survival';}
+  if(k==='decline-transition'&&disposition(t.patronage.patron)<=-30){priority=95;motive='survival';}
+  if(k==='complete-reincarnation'&&p.ambition>=65&&p.caution<=60&&disposition(t.patronage.patron)>=20){priority=85;motive='survival';}
   if(!priority||preparePatronage(s,q,t).reason)continue;
   goals.push({id:targetId,targetId,intent:patronageIntent,source:'sea-continuity',motive,priority,repeat:false,done:false});
  }
@@ -150,6 +162,7 @@ export function patronageGoals(s,a){
    if(kind==='offer-pantheon-aid'&&friendly(p.recipient)&&personality.compassion>=60){priority=40;motive='aid';}
    if(kind==='offer-world-supply'&&personality.compassion>=50){priority=42;motive='aid';}
    if(kind==='search-sea'&&personality.ambition>=65&&personality.caution<=60&&s.divinities[a].dp>=200*p.count){priority=25;motive='growth';}
+   if(kind==='offer-sea-mentorship'&&!p.teacher&&personality.compassion>=60&&firm(s,a)?.deu>=500){priority=35;motive='aid';}
    if(['offer-transition','offer-preservation'].includes(kind)&&personality.compassion>=65){priority=35;motive='aid';}
    // Voluntary, prospective aid uses a known recipient and an actual
    // authored opportunity. Preparation still owns all knowledge, rank,

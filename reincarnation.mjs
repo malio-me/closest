@@ -12,6 +12,6 @@ export function validateReincarnations(s){if(own(s,'seaBodies')&&!rec(s.seaBodie
  for(const [a,v] of Object.entries(s.reincarnations??{}))if(link(s,v.body)&&link(s,v.body).revision<=v.revision)throw Error('invalid reincarnation chronology');}
 export function applyReincarnation(s,z,p,offer){const a=z.actor,b=body(s,p.mission),old=s.actors[a];source(s,a).su-=10;
  const next={controller:old.controller,location:b.location,mana:0,attribute:10,proficiency:0,knowledge:[...p.memories],living:{name:b.name,origin:'mortal',health:{hp:b.maxHp,maxHp:b.maxHp,injuries:[]}}};
- if(old.agency)next.agency={personality:{...old.agency.personality},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:old.agency.carePolicy};
+ if(old.agency)next.agency={personality:{...old.agency.personality},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:old.agency.carePolicy,...(old.agency.routine?{routine:{interval:old.agency.routine.interval,nextAt:s.time}}:{})};
  s.actors[p.mission]=next;(s.lifecycles??={})[p.mission]={ageSeconds:0,registeredAt:s.time};(s.reincarnations??={})[a]={body:p.mission,offer,revision:s.revision,memories:[...p.memories]};return {incarnation:p.mission,memories:[...p.memories],suSpent:10};}
 export function reincarnationView(s,a){const v=link(s,a),previous=Object.entries(s.reincarnations??{}).find(([,x])=>x.body===a);return {...(v?{reincarnation:{body:v.body,revision:v.revision}}:{}),...(previous?{previousIncarnation:{actor:previous[0],revision:previous[1].revision,memories:[...previous[1].memories]}}:{})};}
