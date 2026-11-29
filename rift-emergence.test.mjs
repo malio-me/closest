@@ -6,11 +6,12 @@ import {emptyWorld} from './world-registry.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional} from './dimensional.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {scopeTotals,advanceNaturalEcology,untrackedPopulation,scopeLeaves,scopeContains,worldScopeLimits,hasWorldScopeCapacity} from './world-scope.mjs';
-function setup(ecology,walkable=false,ruin){
+function setup(ecology,walkable=false,ruin,community){
  let s=fixture('emergence-test');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Surveyor');s.actors.a.attribute=50;
  const req={requestId:'register-source',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{source:{kind:'object',name:'Source landmark',summary:'A potential natural source.',links:[]}},facts:{'fact-source':{entityId:'source',text:'Source landmark.',kind:'fact',discovery:'resolved'}},dimensionalLaws:{da:withIntermediateDimensional(candidateDimensionalLaw())},dimensionalAnchors:{source:{law:'da',location:'yard',fact:'fact-source',emergence:{key:'violet-dawn',opensAt:12,closesAt:72,period:100,stability:{initial:80,loss:20,interval:10},profile:{stratum:'higher',category:'violet-dawn',aether:'rich',fabric:'variable'}}}},targets:{wait:{location:'yard',progress:0},wait2:{location:'yard',progress:0}},accounts:['a'],stocks:{a:{}}}};
  if(ecology)req.inputs.dimensionalAnchors.source.emergence.ecology=ecology;
  if(ruin)req.inputs.dimensionalAnchors.source.emergence.ruin=ruin;
+ if(community)req.inputs.dimensionalAnchors.source.emergence.community=community;
  if(walkable)Object.assign(req.inputs.dimensionalAnchors.source.emergence,{walkable:true,closesAt:1000,period:1200,stability:{initial:100,loss:1,interval:1000}});
  const invalid=structuredClone(req);invalid.inputs.dimensionalAnchors.source.emergence.profile.category='not valid';assert.equal(resolve(s,invalid,'gm').result.status,'rejected');
  const out=resolve(s,req,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));return out.state;
@@ -346,4 +347,26 @@ test('natural frontier ruin has independently discovered interior, finite archae
  s=act(s,'move',base+'-leave-ruin').state;s=act(s,'attempt',base+'-survey-back').state;s=act(s,'move',base+'-pass-back').state;
  assert.equal(s.actors.a.location,'yard');assert.equal(s.goods.stocks[cache][fragment],before-1);
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+test('an inhabited natural frontier has a persistent independent council, civilian population and conserved market trade',()=>{
+ let s=setup(undefined,true,undefined,{name:'Hearthmere',steward:'Ilyra',population:100,productivity:15});
+ s.economy.balances.a=10;
+ s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ const town=base+'-town',council=base+'-council',resident=base+'-steward',food=base+'-grain',ore=base+'-ore';
+ assert.equal(s.civilianSettlements[town].resident,100);assert.equal(s.actors[resident].controller,'world');assert.equal(s.organisations[council].members[resident].role,'steward');assert.equal(s.economy.balances[council],0);
+ assert.equal(view(s,'a','player').civilianSettlements.some(x=>x.id===town),false);
+ s=act(s,'attempt',base+'-survey-out').state;s=act(s,'move',base+'-pass-out').state;s=act(s,'attempt',base+'-survey-site').state;s=act(s,'gather',base+'-gather').state;s=act(s,'move',base+'-enter-town').state;
+ assert.equal(resolve(s,q(s,'buy',base+'-buy-grain'),'player').result.reason,'goods-knowledge');
+ s=act(s,'attempt',base+'-survey-town').state;
+ const stock=s.goods.stocks[council][food],civilian=s.goods.stocks[town][food];
+ assert.ok(view(s,'a','player').frontierOptions.some(x=>x.intent==='buy'&&x.item===food));
+ assert.equal(resolve(s,q(s,'sell',base+'-sell-mineral'),'player').result.reason,'funds');
+ s=act(s,'buy',base+'-buy-grain').state;assert.equal(s.goods.stocks[council][food],stock-1);assert.equal(s.economy.balances[council],2);assert.equal(s.economy.balances.a,8);
+ s=act(s,'sell',base+'-sell-mineral').state;assert.equal(s.goods.stocks[council][ore],1);assert.equal(s.economy.balances.a,10);assert.equal(s.goods.stocks[town][food],civilian);
+ s=act(s,'move',base+'-leave-town').state;s=act(s,'attempt',base+'-survey-back').state;s=act(s,'move',base+'-pass-back').state;
+ assert.equal(s.actors.a.location,'yard');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ // Late formation catches up only the settlement's own elapsed days.
+ let late=setup(undefined,true,undefined,{name:'Hearthmere',steward:'Ilyra',population:100,productivity:15});
+ late.time=2*86400-6;late=act(late,'practice','wait').state;assert.equal(late.goods.stocks[town][food],40);
 });

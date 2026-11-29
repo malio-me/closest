@@ -6,6 +6,7 @@ import {validRealmProfile,advanceNaturalEcology,untrackedPopulation,hasWorldScop
 import {fieldProfile} from './wildlife-field-guide.mjs';
 import {installWildlifeInstinct} from './wildlife-instinct-authoring.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {advanceCivilians} from './civilian-economy.mjs';
 // A natural source is an optional law on an existing anchor. Its directed
 // connections may reach a generated frontier or an already existing anchor.
 // The existing registration transaction materialises them at the due time.
@@ -14,8 +15,9 @@ const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
 const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied'].includes(k))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
 const validRuin=x=>rec(x)&&Object.keys(x).every(k=>['name','exposure'].includes(k))&&label(x.name)&&Number.isSafeInteger(x.exposure)&&x.exposure>=1&&x.exposure<=100;
+const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity'].includes(k))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
- return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)));
+ return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin))&&(!own(e,'community')||validCommunity(e.community)));
 }
 // Build the same passage actions for new and existing destinations. A link
 // adds no ecology, stock, region or automatic knowledge of its destination.
@@ -82,6 +84,30 @@ function batchFor(s,origin,a){
   b.stocks[cache]={[relic]:count};
   b.targets[base+'-recover-fragment']={location:ruin,progress:0,goods:{kind:'gather',item:relic,vendor:cache,quantity:1,price:0,cost:1,seconds:60,dc:0,uses:count,requiresKnowledge:[cacheFact,evidenceFact]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil(x.exposure/2),damageKind:'environment'}}};
  }
+ // An inhabited frontier opens onto an established community, not a
+ // newly spawned player-owned town. The real civilian economy, governing
+ // institution, independent resident and market share normal world owners.
+ if(e.community){
+  const x=e.community,town=base+'-town',council=base+'-council',steward=base+'-steward',food=base+'-grain';
+  const townFact=add(town,'settlement',x.name,'An inhabited settlement reachable from the frontier landing.');
+  const councilFact=add(council,'organisation',x.name+' Council','The local governing institution maintains a finite market supply.');
+  const stewardFact=add(steward,'person',x.steward,'A resident steward of the local council.');
+  b.worldScopes[region].locations.push(town);
+  b.targets[base+'-survey-site'].context.successFacts.push(townFact);
+  b.targets[base+'-enter-town']={location:landing,progress:0,travel:{to:town,cost:2,seconds:20,requires:['walk'],knowledge:townFact}};
+  b.targets[base+'-leave-town']={location:town,progress:0,travel:{to:landing,cost:2,seconds:20,requires:['walk']}};
+  b.targets[base+'-survey-town']={location:town,progress:0,context:{description:'Learn about the settlement, governing council and local steward.',dc:5,cost:0,seconds:12,uses:1,requiresKnowledge:[townFact],successFacts:[rg,councilFact,stewardFact],sharedSurvey:true,siteSurvey:region}};
+  b.actors??={};b.actors[steward]={controller:'world',location:town,mana:100,attribute:30,proficiency:3,knowledge:[rg,townFact,councilFact,stewardFact],living:ordinaryHuman(x.steward),agency:{personality:{ambition:35+digest[13]%31,diligence:65,caution:60,compassion:55,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:e.opensAt}}};
+  b.lifecycles??={};b.lifecycles[steward]={ageSeconds:30*365*86400};
+  b.accounts=[council,steward];
+  b.organisations={[council]:{entryRole:'resident',open:false,entryFact:councilFact,roles:{resident:{title:'Resident',rank:0,permissions:[]},steward:{title:'Steward',rank:1,permissions:['appoint','treasury']}},members:{[steward]:{role:'steward'}},objectives:{}}};
+  b.items[food]={name:x.name+' grain',kind:'food'};
+  const need=Math.ceil(x.population/10),marketStock=6+digest[14]%7;
+  b.stocks[town]={[food]:need*3};b.stocks[council]={[food]:marketStock};b.stocks[steward]={};
+  b.civilianSettlements={[town]:{name:x.name,location:town,founder:council,food,population:x.population,storage:need*30,productivity:x.productivity,governance:true}};
+  b.targets[base+'-buy-grain']={location:town,progress:0,goods:{kind:'buy',item:food,vendor:council,quantity:1,price:2,cost:0,seconds:5,dc:0,uses:marketStock,requiresKnowledge:[councilFact]}};
+  b.targets[base+'-sell-mineral']={location:town,progress:0,goods:{kind:'sell',item:ore,vendor:council,quantity:1,price:2,cost:0,seconds:5,dc:0,uses:quantity,requiresKnowledge:[councilFact,df]}};
+ }
  if(e.ecology){
   const {producer,grazer,exposure}=e.ecology,plant=base+'-flora',animal=base+'-grazer',food=base+'-food',shelter=base+'-shelter';
   const pf=add(plant,'species',producer,'An edible native producer adapted to this realm; harvesting removes living population.');
@@ -108,8 +134,8 @@ function batchFor(s,origin,a){
    const cf=add(creature,'creature',grazer+' of '+name,'An independent individual of the local grazing population.');
    add(refuge,'wilderness',name+' Grazing Refuge','A protected native feeding and resting site.');
    b.worldScopes[region].locations.push(refuge);
-   b.actors={[creature]:{controller:'world',location:landing,mana:80,attribute:18,proficiency:3,knowledge:[pf,gf,cf],living:{...ordinaryHuman(grazer+' of '+name),origin:'wildlife',health:{hp:60,maxHp:60,injuries:[]}},wildlife:{species:animal,region,anatomy:['head','torso','legs','horns'],aggressive:false},agency:{personality:{ambition:15,diligence:65,caution:80,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:60,nextAt:e.opensAt}}}};
-   b.lifecycles={[creature]:{ageSeconds:3*365*86400}};
+   b.actors??={};Object.assign(b.actors,{[creature]:{controller:'world',location:landing,mana:80,attribute:18,proficiency:3,knowledge:[pf,gf,cf],living:{...ordinaryHuman(grazer+' of '+name),origin:'wildlife',health:{hp:60,maxHp:60,injuries:[]}},wildlife:{species:animal,region,anatomy:['head','torso','legs','horns'],aggressive:false},agency:{personality:{ambition:15,diligence:65,caution:80,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:60,nextAt:e.opensAt}}}});
+   b.lifecycles??={};b.lifecycles[creature]={ageSeconds:3*365*86400};
    installWildlifeInstinct(b,creature,base+'-instinct',landing,refuge,(from,to,seconds)=>({location:from,progress:0,travel:{to,cost:0,seconds,requires:['walk']}}),{mealInterval:43200,mealSize:1,feedCost:1,feedSeconds:300,retreatBelow:40,returnAbove:80,warningSeconds:60,restHp:15,restSeconds:1200,travelSeconds:90,feedDescription:'Browse available native producers in the sheltered refuge.'});
    // One actual carcass recovery, tied to the killer's resolved fatal strike.
    b.items[trophy]={name:grazer+' hide',kind:'material',material:{grade:2,rarity:'uncommon',purity:75,condition:100,origin:landing,properties:{hardness:18,resonance:25},traits:['native hide'],form:'hide'}};
@@ -118,7 +144,7 @@ function batchFor(s,origin,a){
  }
  return {base,out,b};
 }
-const existing=(s,k)=>k==='entities'||k==='facts'?s.world?.[k]:k==='items'||k==='stocks'?s.goods?.[k]:s[k];
+const existing=(s,k)=>k==='entities'||k==='facts'?s.world?.[k]:k==='items'||k==='stocks'?s.goods?.[k]:k==='accounts'?s.economy?.balances:s[k];
 // Reserve generated identities while a source is latent. Existing output
 // is never replaced: stocks, progress, facts and ecological history persist.
 export function validateEmergences(s){
@@ -129,7 +155,7 @@ export function validateEmergences(s){
   keys.add(a.emergence.key);
   const {out,b}=batchFor(s,origin,a),formed=own(s.dimensionalRifts,out);
   if(formed&&s.time<a.emergence.opensAt)throw Error('premature natural rift emergence');
-  for(const [k,entries] of Object.entries(b))for(const id of Object.keys(entries))if(own(existing(s,k),id)!==formed)throw Error('natural rift identity conflict');
+  for(const [k,entries] of Object.entries(b))for(const id of k==='accounts'?entries:Object.keys(entries))if(own(existing(s,k),id)!==formed)throw Error('natural rift identity conflict');
   if(formed)for(const [id,r] of Object.entries(b.dimensionalRifts)){
    const actual=s.dimensionalRifts[id];if(actual.law!==r.law||actual.from!==r.from||actual.to!==r.to||actual.fact!==r.fact||actual.opensAt!==r.opensAt)throw Error('invalid natural rift provenance');
   }
@@ -145,6 +171,7 @@ export function advanceRiftEmergence(s,register){
   // This isolated new habitat did not participate in the preceding global
   // daily update. Catch up only its own elapsed days since actual formation.
   if(!e.destination&&e.ecology)advanceNaturalEcology(s,e.opensAt,new Set([base+'-region']));
+  if(e.community)advanceCivilians({...s,time:e.opensAt},s,new Set([base+'-town']));
  }
 }
 export function localSurveyOptions(s,actorId){
@@ -172,10 +199,10 @@ export function frontierOptions(s,actorId){
  for(const [id,region] of Object.entries(s.worldScopes??{})){
   if(region.kind!=='region'||!id.startsWith('natural-')||!id.endsWith('-region')||!region.locations.includes(a.location)||!a.knowledge.includes(region.fact))continue;
   const base=id.slice(0,-7);
-  for(const suffix of ['gather','forage','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin']){
+  for(const suffix of ['gather','forage','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral']){
    const targetId=base+'-'+suffix,t=s.targets[targetId],g=t?.goods,c=t?.healthCare;
    if(!t||t.location!==a.location)continue;
-   if(g&&g.uses&&g.requiresKnowledge.every(k=>a.knowledge.includes(k)))options.push({targetId,intent:'gather',item:g.item,seconds:g.seconds,cost:g.cost});
+   if(g&&g.uses&&g.requiresKnowledge.every(k=>a.knowledge.includes(k)))options.push({targetId,intent:g.kind,item:g.item,seconds:g.seconds,cost:g.cost,...(g.price?{price:g.price}: {})});
    if(c&&c.uses&&(!c.knowledge||a.knowledge.includes(c.knowledge)))options.push({targetId,intent:'rest',seconds:c.seconds,cost:c.cost});
    if(t.travel&&(!t.travel.knowledge||a.knowledge.includes(t.travel.knowledge)))options.push({targetId,intent:'move',to:t.travel.to,seconds:t.travel.seconds,cost:t.travel.cost});
   }

@@ -77,10 +77,11 @@ export function dailyCivilian(c,s){
  const base=Math.floor(c.resident*c.productivity*c.infrastructure/10000),bonus=productionSupport(s,c);
  return {need:Math.ceil((c.resident+c.displaced)/10),production:base+Math.floor(base*bonus/100)};
 }
-export function advanceCivilians(s,n){
+export function advanceCivilians(s,n,onlySettlements){
  const days=Math.floor(n.time/DAY)-Math.floor(s.time/DAY);
  if(!days)return;
  for(const [k,c] of Object.entries(n.civilianSettlements??{})){
+  if(onlySettlements&&!onlySettlements.has(k))continue;
   const {need,production}=dailyCivilian(c,s),stock=n.goods.stocks[k],food=BigInt(stock[c.food]??0),delta=BigInt(production-need),span=BigInt(days);
   let remaining,shortage=0;
   if(delta>=0n){const next=food+delta*span;remaining=Number(next>BigInt(c.storage)?BigInt(c.storage):next);}
