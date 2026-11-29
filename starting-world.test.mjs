@@ -460,6 +460,29 @@ test('recognised ancestral legacy derives income from its actual living descenda
  // The new Rank IV path must also pay for all five actual dependent positions.
  native('draw');for(const id of ['axis-anchoring','channel-4','node-4','interface-1','anchor-1'])native('open-'+id);
  native('anchor');assert.equal(s.divineFirmaments[g].proofs.length,4);assert.equal(s.divineFirmaments[g].anchor.domain,slug+'-legacy-domain');validate(s);
+ // Both houses have the same reusable rank-V/VI curriculum, while the
+ // distinct finite sources, potential and ancestral accounts stay separate.
+ for(const name of Object.keys(ancestralLegacies)){
+  const prefix=name+'-legacy-';assert.equal(s.targets[prefix+'reservoir'].godhood.subject,prefix+'domain');
+  assert.equal(s.targets[prefix+'prove-authority'].context.actorId,name+'-patron');
+  assert.ok(name===slug||s.actors[name+'-patron'].agency.goals.some(x=>x.targetId===prefix+'withdraw'));
+ }
+ const m=()=>s.divineFirmaments[g],well=slug+'-legacy-source',hall=slug+'-legacy-hall';
+ const draw=()=>{const before=s.divineEssenceSources[well].remaining,reserve=m().deu,r=native('draw');assert.equal(r.success,true);assert.ok(m().deu>reserve);assert.equal(before-s.divineEssenceSources[well].remaining,m().deu-reserve);};
+ const fill=n=>{for(let i=0;m().deu<n&&i<20;i++)draw();assert.ok(m().deu>=n);};
+ const dpBefore=s.divinities[g].dp;
+ for(const id of ['axis-perception','facet-2','channel-5','node-5','interface-2','essence-2','channel-6','node-6']){fill(20000);native('open-'+id);}
+ fill(60000);native('reservoir');assert.equal(m().reservoir.balance,0);assert.equal(m().proofs.length,4);
+ const stored=m().deu;native('deposit');assert.equal(m().deu,stored-20000);assert.equal(m().reservoir.balance,20000);assert.equal(m().proofs.length,4);
+ native('withdraw');assert.equal(m().deu,stored);assert.equal(m().reservoir.balance,0);assert.equal(m().proofs.length,5);assert.equal(s.divinities[g].dp,dpBefore);
+ // Earn the missing investment budget from the existing lineage and
+ // staffed shrine, then pay DP and DEU independently for the hall.
+ clock(s,s.time+Math.ceil(3000/incomeRate(s,g).total)*86400);
+ fill(8000);const dpHall=s.divinities[g].dp,deuHall=m().deu;
+ turn(g,slug+'-legacy-fund-hall','patronage');assert.equal(s.divinities[g].dp,dpHall-3000);assert.equal(m().deu,deuHall-8000);
+ turn(head,slug+'-legacy-build-hall','patronage');assert.equal(s.patronageInvestments[hall].status,'built');assert.equal(s.goods.stocks[house][material],undefined);assert.ok(incomeRate(s,g).investments.hall>0);
+ for(const id of ['axis-jurisdiction','axis-connection','facet-3','channel-7','node-7','interface-3','anchor-2','legacy-1']){fill(80000);native('open-'+id);}
+ fill(25000);const authority=turn(g,slug+'-legacy-prove-authority','attempt');assert.equal(authority.success,true);assert.equal(m().proofs.length,6);assert.equal(m().authority.mission,slug+'-legacy-prove-authority');assert.ok(s.divineEssenceSources[well].remaining<1000000);validate(s);
 });
 
 test('a clandestine sale moves real stock and funds, then independent officials investigate, adjudicate and settle once',()=>{
