@@ -699,3 +699,29 @@ test('workshop inspection exposes known local designs and appraised stock, then 
  const panel=done.action.windows.find(x=>x.kind==='inventory-change');assert.equal(panel.title,'Creation completed');assert.ok(panel.rows.some(x=>x.label==='Workmanship'&&x.value===made.quality));assert.ok(panel.rows.some(x=>x.label==='hardness'&&x.value===made.properties.hardness));
  assert.deepEqual(await executeGameplay(provider,request,'player',{worldTurns:0}),done);assert.equal(writes,1);
 });
+
+test('graded manuscripts transfer earned facts to a new owner through ordinary paid-time study without granting mastery',()=>{
+ let s=prepared();
+ const inputs={entities:{archive:{kind:'site',name:'Archive',summary:'Recovered agricultural records.',links:[]}},facts:{'fact-language':{entityId:'archive',kind:'fact',discovery:'narrative',text:'The archive language.'},'fact-irrigation':{entityId:'archive',kind:'fact',discovery:'resolved',text:'A demonstrated irrigation principle.'}},professions:{scribal:{skills:['writing'],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},items:{paper:{name:'Paper',kind:'material',material:{grade:1,rarity:'common',purity:100,condition:100,origin:'Workshop',form:'sheet',properties:{},traits:[]}},manual:{name:'Irrigation manual',kind:'book'}},stocks:{archive:{paper:2}},recipes:{write:{inputs:{paper:1},outputs:{manual:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'scribal',skills:['writing'],challenge:10,properties:{},manuscript:{facts:['fact-irrigation'],requiresKnowledge:['fact-language'],subjectGrade:6,seconds:60}}}},targets:{paper:target('gather',{item:'paper',vendor:'archive',quantity:1,price:0}),write:target('craft',{recipe:'write',dc:1})}};
+ let o=author(s,inputs);assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
+ s.actors.a.career={scribal:{cp:0,skills:['writing'],qualifications:[],reputation:0,mastery:{writing:90}}};
+ s=step(s,'gather','paper');reject(s,'craft','write','manuscript-knowledge');
+ // Earn the content through a real contextual investigation, not GM reveal.
+ o=author(s,{targets:{study:{location:'yard',progress:0,context:{actorId:'a',description:'Interpret the irrigation evidence.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[],successFacts:['fact-language','fact-irrigation']}}}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(o.state,'attempt','study');
+ o=act(s,'craft','write');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);s=o.state;
+ const book=o.result.inventory.creation.item,record=s.goods.items[book].creationRecord;
+ assert.equal(record.grade,Math.max(1,Math.floor(6*record.quality/100)));assert.ok(record.grade>1);assert.equal(s.goods.stocks.a.paper,undefined);
+ reject(s,'read','read-'+book,'already-read');
+ s.actors.b={...structuredClone(s.actors.a),controller:'reader',knowledge:[],location:'field'};delete s.actors.b.career;s.goods.stocks.b={};
+ const request=()=>req(s,'read','read-'+book,'b');
+ assert.equal(resolve(s,request(),'reader').result.reason,'manuscript-stock');
+ o=author(s,{targets:{sellBook:target('sell',{item:book,vendor:'shop',quantity:1,price:3}),buyBook:target('buy',{item:book,vendor:'shop',quantity:1,price:4})}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(o.state,'sell','sellBook');
+ s.actors.b.location='yard';s.economy.balances.b=10;
+ o=act(s,'buy','buyBook','b','reader');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;s.actors.b.location='field';
+ assert.equal(resolve(s,request(),'reader').result.reason,'manuscript-comprehension');
+ o=resolve(s,{requestId:'reader-language',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-language']}},'gm');assert.equal(o.result.status,'committed');s=o.state;
+ const q=request(),before=s.time;assert.ok(view(s,'b','reader').portableItems.some(x=>x.intent==='read'&&x.item===book));
+ o=resolve(s,q,'reader');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.equal(o.state.time,before+60);assert.deepEqual(o.result.inventory.learned,['fact-irrigation']);assert.equal(o.state.goods.stocks.b[book],1);assert.equal(o.state.actors.b.career,undefined);assert.deepEqual(resolve(o.state,q,'reader').result,o.result);
+ s=o.state;assert.equal(resolve(s,request(),'reader').result.reason,'already-read');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ const forged=structuredClone(s);forged.goods.items[book].creationRecord.grade++;assert.throws(()=>validate(forged),/crafted item provenance/);
+});

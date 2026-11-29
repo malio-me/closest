@@ -10,7 +10,7 @@ const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const positive=x=>uint(x)&&x>0;
-const kinds=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify'];
+const kinds=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'];
 const count=(m,k)=>own(m,k)?m[k]:0;
 const empty=()=>({items:{},recipes:{},stocks:{}});
 function quantities(g,m){return rec(m)&&Object.entries(m).every(([k,v])=>own(g.items,k)&&positive(v));}
@@ -50,7 +50,7 @@ function appraisalDefinition(s,p){
  return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool');
 }
 import {installHuntEquipmentTargets} from './hunt-crafting.mjs';
-import {installCraftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
+import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,craftedManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
 import {validateHuntContract,prepareHuntContract} from './adventurer-contracts.mjs';
 export function validateGoods(s){
  const g=s.goods;
@@ -93,7 +93,15 @@ export function validateGoods(s){
   else if(p.kind==='certify'){if(!validCertification(s,p))throw Error('invalid certification target');}
   else if(p.kind==='repair'){if(!validRepair(s,p))throw Error('invalid repair target');}
   else if(['equip','unequip'].includes(p.kind)){if(!validEquipmentTarget(s,p))throw Error('invalid equipment target');}
-  else if(p.kind==='appraise'){if(!positive(p.dc)||p.institution!==undefined||!appraisalDefinition(s,p)||['quantity','vendor','price','recipe'].some(k=>own(p,k)))throw Error('invalid appraisal target');}
+  else if(p.kind==='read'){if(t.portableItem!==true||p.institution!==undefined||!validManuscriptRead(s,p))throw Error('invalid manuscript target');}
+  else if(p.kind==='read'){
+  const b=craftedManuscript(s,p.item);
+  if(!count(m,p.item))return {reason:'manuscript-stock'};
+  if(b.requiresKnowledge.some(k=>!a.knowledge.includes(k)))return {reason:'manuscript-comprehension'};
+  const learned=b.facts.filter(k=>!a.knowledge.includes(k));if(!learned.length)return {reason:'already-read'};
+  return {action,success:{},failure:{},reading:{item:p.item,learned}};
+ }
+ if(p.kind==='appraise'){if(!positive(p.dc)||p.institution!==undefined||!appraisalDefinition(s,p)||['quantity','vendor','price','recipe'].some(k=>own(p,k)))throw Error('invalid appraisal target');}
   else if(!own(g?.items,p.item)||!positive(p.quantity)||!own(g?.stocks,p.vendor)||own(s.dimensionalPockets,p.vendor)||own(s.genesisSites,p.vendor)||own(s.actors,p.vendor)||p.dc!==0||!uint(p.price)||p.kind==='gather'&&p.price!==0||p.kind!=='gather'&&(!positive(p.price)||!own(s.economy?.balances,p.vendor)))throw Error('invalid trade target');
  }
  validateCommissions(s);validateDistinctions(s);
@@ -202,7 +210,8 @@ export function applyTrade(s,owner,plan){
 }
 export function applyGoods(s,q,plan,success,resolution={}){
  const p=s.targets[q.targetId].goods,owner=plan.owner??q.actorId,m=s.goods.stocks[owner],delta=success?plan.success:plan.failure;
- if(success&&plan.vendor)applyTrade(s,owner,plan);else change(m,delta);p.uses--;
+ if(success&&plan.vendor)applyTrade(s,owner,plan);else change(m,delta);if(!plan.reading)p.uses--;
+ if(plan.reading){const learned=success?plan.reading.learned:[];s.actors[q.actorId].knowledge.push(...learned);return {kind:p.kind,items:{},coinDelta:0,reading:{item:p.item},learned};}
  if(plan.carcass)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{carcass:plan.carcass}:{})};
  if(plan.harvest){const h=plan.harvest,b=s.biospheres[h.region];if(success&&!b.abstract){const remaining=b.populations[h.species]-h.individuals;if(remaining)b.populations[h.species]=remaining;else delete b.populations[h.species];}return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{harvest:{...h,...(b.abstract?{abstract:true}:{})}}:{})};}
  if(plan.commissionAction)return {kind:p.kind,items:{},coinDelta:0,...(success?{commission:applyCommissionAction(s,plan.commissionAction)}:{})};
@@ -211,7 +220,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  if(plan.equipment)return {kind:p.kind,items:{},coinDelta:0,...(success?{equipment:applyEquipment(s,q.actorId,plan.equipment)}:{})};
  if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession]);return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge)}};}
  const made=success&&plan.creation?finishCreation(s,q.actorId,plan.creation,resolution.total,resolution.dc,resolution.modifier):null;
- if(made?.key){installHuntEquipmentTargets(s,q,made,s.targets[q.targetId].location);installCraftedMedicine(s,made.key,s.targets[q.targetId].location);}
+ if(made?.key){installHuntEquipmentTargets(s,q,made,s.targets[q.targetId].location);installCraftedMedicine(s,made.key,s.targets[q.targetId].location);installCraftedManuscript(s,made.key,s.targets[q.targetId].location);}
  const wage=success?(plan.wage??0):0;if(wage){s.economy.balances[owner]-=wage;s.economy.balances[q.actorId]+=wage;}
  const commission=made?.key&&plan.commissionSale?settleCommission(s,q,plan.commissionSale,made,owner):null;
  if(made?.key&&commission?.status!=='complete')m[made.key]=made.quantity;

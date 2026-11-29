@@ -28,7 +28,7 @@ const unique=xs=>Array.isArray(xs)&&xs.every(label)&&new Set(xs).size===xs.lengt
 const traits=['ambition','diligence','caution','compassion','sociability'];
 const dimensions=['trust','respect','affection','fear','resentment','loyalty','dependence','compatibility'];
 const motives=['growth','survival','duty','aid','social'];
-const intents=['practice','demonstrate','awaken','rest','treat','interact','request-care','move','work','qualify','apprentice','attempt','craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','join','leave','appoint','contribute','withdraw',...politicalIntents,...estateIntents,...divineIntents,'cultivate-martial','cultivate-soul','cultivate-arcane','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood','patronage'];
+const intents=['practice','demonstrate','awaken','rest','treat','interact','request-care','move','work','qualify','apprentice','attempt','craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read','join','leave','appoint','contribute','withdraw',...politicalIntents,...estateIntents,...divineIntents,'cultivate-martial','cultivate-soul','cultivate-arcane','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood','patronage'];
 const pair=(actorId,targetId)=>JSON.stringify([actorId,targetId]);
 export function validateAgency(s,actorId){
  const a=s.actors[actorId],n=a.agency;

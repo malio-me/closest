@@ -37,11 +37,26 @@ export function installCraftedMedicine(s,key,location){
  if(own(s.targets,id))throw Error('duplicate crafted medicine action');
  s.targets[id]={location,progress:0,portableItem:true,healthCare:{kind:'treat',hp:m.hp,cost:0,seconds:m.seconds,uses:1,medicine:{item:key,amount:1}}};
 }
+export function craftedManuscript(s,key){
+ const item=s.goods?.items[key],x=item?.creationRecord;
+ return x&&['book','manuscript','manual'].includes(item.kind)?s.goods.recipes[x.design]?.creation?.manuscript:null;
+}
+export function installCraftedManuscript(s,key,location){
+ const b=craftedManuscript(s,key);if(!b)return;
+ const id='read-'+key;
+ if(own(s.targets,id))throw Error('duplicate crafted manuscript action');
+ s.targets[id]={location,progress:0,portableItem:true,goods:{kind:'read',item:key,cost:0,seconds:b.seconds,dc:0,uses:1}};
+}
+export function validManuscriptRead(s,p){
+ const b=craftedManuscript(s,p.item);
+ return !!b&&only(p,['kind','item','cost','seconds','dc','uses'])&&p.kind==='read'&&p.cost===0&&p.dc===0&&p.seconds===b.seconds&&p.uses===1;
+}
 export function validateFieldItem(s,t){
  if(!own(t,'portableItem'))return;
  if(t.portableItem!==true||!only(t,['location','progress','goods','healthCare','portableItem'])||!!t.goods===!!t.healthCare)throw Error('invalid portable item action');
  if(t.goods){
-  const p=t.goods,record=s.goods?.items[p.item]?.creationRecord;
+  const p=t.goods;if(p.kind==='read'){if(!validManuscriptRead(s,p))throw Error('invalid portable manuscript action');return;}
+  const record=s.goods?.items[p.item]?.creationRecord;
   if(!record||!s.goods.recipes[record.design]?.creation?.equipment||!['equip','unequip','repair'].includes(p.kind)||!only(p,['kind','item','cost','seconds','dc','uses','repair'])||p.kind==='repair'&&(!p.repair||p.repair.tool!=='hunt-smith-tools')||p.kind!=='repair'&&(p.repair!==undefined||p.dc!==0||p.cost!==0))throw Error('invalid portable equipment action');
  }else{
   const c=t.healthCare,m=own(fieldMedicines,c.medicine?.item)?fieldMedicines[c.medicine.item]:craftedMedicine(s,c.medicine?.item);
@@ -54,6 +69,7 @@ export function fieldItemView(s,a){
  for(const [target,t] of Object.entries(s.targets)){
   if(!t.portableItem)continue;
   const item=t.goods?.item??t.healthCare?.medicine?.item;if(!(stock[item]>0)||!(t.goods?.uses??t.healthCare?.uses))continue;
+  if(t.goods?.kind==='read'){const b=craftedManuscript(s,item),known=s.actors[a].knowledge;if(b.facts.every(k=>known.includes(k)))continue;}
   options.push({target,item,name:s.goods.items[item].name,intent:t.goods?.kind??'treat',...(t.healthCare?{hp:t.healthCare.hp,...(t.healthCare.remedy?{injury:fieldMedicines[item].site}: {})}:{})});
  }
  return options.length?{portableItems:options}:{};
