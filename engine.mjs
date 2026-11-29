@@ -1902,6 +1902,35 @@ export function continuityOptions(s,a,principal){
  for(const [id,r] of Object.entries(s.reincarnations??{})){if(id===a)add(r.body,'incarnation');if(r.body===a)add(id,'previous-incarnation');}
  return {actorId:a,options,links};
 }
+// Explicit workshop inspection for the natural gameplay host. No new action
+// type, material resolver, roll, discovery or reservation is introduced.
+export function inspectWorkshop(s,actorId,principal,targetId,materials){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const a=s.actors[actorId],g=s.goods,inventory=goodsView(s,actorId).inventory??[],stock=g?.stocks[actorId]??{},known=ids=>(ids??[]).every(k=>a.knowledge.includes(k));
+ const options=[];
+ for(const [id,t] of Object.entries(s.targets)){
+  const p=t.goods;
+  if(!p||!['craft','appraise'].includes(p.kind)||p.institution||t.secret||t.location!==a.location||!p.uses||!known(p.requiresKnowledge)||!known(t.context?.requiresKnowledge)||t.context?.actorId&&t.context.actorId!==actorId||t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,p.kind))||t.affiliation&&prepareAffiliation(s,t,actorId)?.reason)continue;
+  if(p.kind==='appraise'){
+   if(!stock[p.item]||a.knowledge.includes(p.appraisal.fact))continue;
+   options.push({targetId:id,intent:p.kind,name:g.items[p.item].name});
+  }else{
+   const r=g.recipes[p.recipe];if(!known(r.creation?.knowledge))continue;
+   options.push({targetId:id,intent:p.kind,name:Object.keys(r.outputs).map(k=>g.items[k].name).join(' / ')});
+  }
+ }
+ const header={revision:s.revision,time:s.time};
+ if(targetId===undefined)return {...header,options};
+ const option=options.find(x=>x.targetId===targetId);
+ if(!option)return {...header,ready:false,reason:'workshop-access'};
+ const p=s.targets[targetId].goods,r=g.recipes[p.recipe];
+ if(materials!==undefined&&(p.kind!=='craft'||!record(materials)||!Object.keys(materials).length||Object.keys(materials).length>32||Object.entries(materials).some(([k,v])=>!validId(k)||!validId(v)||!Object.hasOwn(stock,v)||!stock[v])))return {...header,ready:false,reason:'material-selection'};
+ const inputs=materials===undefined?{}:{inputs:{materials:structuredClone(materials)}};
+ const q={actorId,targetId,intent:option.intent,...inputs};
+ const plan=planAction(s,q,principal);
+ const design=r?{slots:Object.entries(r.inputs).map(([slot,quantity])=>({slot,quantity,...(r.creation?.alternatives?.[slot]?{requirements:structuredClone(r.creation.alternatives[slot])}:{name:g.items[slot]?.name})})),tools:Object.entries(r.tools).map(([item,quantity])=>({item,name:g.items[item].name,quantity})),...(r.creation?{profession:r.creation.profession,skills:[...r.creation.skills]}:{})}:undefined;
+ return {...header,...option,...inputs,...(design?{design,materials:inventory.filter(x=>x.material).map(({item,name,quantity,material})=>({item,name,quantity,material}))}:{}),ready:!plan.reason,...(plan.reason?{reason:plan.reason}:{seconds:plan.action.seconds,mana:plan.action.cost})};
+}
 export function inspectCivicOrders(s,actorId,principal){
  validate(s);if(!authorized(s,principal,actorId))throw Error('unauthorized');
  const plan=(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal);

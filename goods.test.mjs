@@ -5,6 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
+import {inspectWorkshop,executeGameplay} from './gameplay.mjs';
 const req=(s,intent,targetId,actorId='a')=>({requestId:`${actorId}-${s.revision}-${intent}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId});
 const act=(s,intent,target,actor='a',principal='player')=>resolve(s,req(s,intent,target,actor),principal);
 const author=(s,inputs)=>resolve(s,{requestId:`gm-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
@@ -672,4 +673,29 @@ test('material classification and sealed appraisal govern an open design without
  const q=craft(s),r=resolve(s,q,'player');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
  assert.deepEqual(r.result.inventory.creation.components,{riftMetal:2});assert.equal(r.state.goods.stocks.a.riftMetal,undefined);assert.deepEqual(resolve(r.state,q,'player').result,r.result);
  const bad=structuredClone(r.state);bad.goods.items[r.result.inventory.creation.item].creationRecord.grade++;assert.throws(()=>validate(bad),/crafted item provenance/);
+});
+
+test('workshop inspection exposes known local designs and appraised stock, then commits the chosen creation once through gameplay',async()=>{
+ let s=creationFixture(70);
+ const design=structuredClone(s.goods.recipes.design);
+ s.goods.items.riftMetal.material.unit='gram';s.goods.items.channel.material.unit='gram';
+ design.inputs={core:2,channel:1};design.creation.properties={hardness:['core'],spatial:['core','channel']};
+ design.creation.alternatives={core:{unit:'gram',properties:{hardness:100,spatial:80}}};
+ const r=author(s,{recipes:{openDesign:design},targets:{openWorkshop:target('craft',{recipe:'openDesign',dc:10}),concealedWorkshop:{...target('craft',{recipe:'openDesign',dc:10}),secret:'undisclosed workshop'}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);
+ let state=s,revision=0,writes=0;
+ const provider={read:async()=>({revision:String(revision),text:JSON.stringify(state)}),replace:async(v,b,n)=>{assert.equal(v,String(revision));assert.equal(b,JSON.stringify(state));state=JSON.parse(n);validate(state);revision++;writes++;}};
+ const snap=await provider.read(),inspect=(targetId,materials)=>inspectWorkshop(snap,s.campaignId,'player','a',targetId,materials);
+ const options=inspect().options;assert.ok(options.some(x=>x.targetId==='openWorkshop'));assert.ok(!options.some(x=>x.targetId==='concealedWorkshop'));assert.equal(inspect('concealedWorkshop').reason,'workshop-access');
+ assert.throws(()=>inspectWorkshop(snap,s.campaignId,'other','a'),/unauthorized/);
+ const empty=inspect('openWorkshop');assert.equal(empty.ready,false);assert.equal(empty.reason,'material-selection');assert.equal(empty.design.slots[0].requirements.unit,'gram');
+ assert.equal(inspect('openWorkshop',{core:'nonexistent'}).reason,'material-selection');
+ const plan=inspect('openWorkshop',{core:'riftMetal'});assert.equal(plan.ready,true,JSON.stringify(plan));assert.equal(plan.seconds,5);assert.ok(plan.materials.some(x=>x.item==='riftMetal'&&x.material.properties.hardness===160));
+ assert.deepEqual(await provider.read(),snap);
+ const request={...req(s,plan.intent,plan.targetId),inputs:plan.inputs},done=await executeGameplay(provider,request,'player',{worldTurns:0});
+ assert.equal(done.status,'committed');assert.equal(done.success,true);assert.equal(writes,1);
+ const made=state.history[request.requestId].result.inventory.creation;
+ assert.deepEqual(made.components,{riftMetal:2,channel:1});assert.equal(state.goods.stocks.a[made.item],1);
+ const panel=done.action.windows.find(x=>x.kind==='inventory-change');assert.equal(panel.title,'Creation completed');assert.ok(panel.rows.some(x=>x.label==='Workmanship'&&x.value===made.quality));assert.ok(panel.rows.some(x=>x.label==='hardness'&&x.value===made.properties.hardness));
+ assert.deepEqual(await executeGameplay(provider,request,'player',{worldTurns:0}),done);assert.equal(writes,1);
 });
