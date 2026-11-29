@@ -136,6 +136,23 @@ test('local marriage customs and voluntary family planning connect to actual rec
  const registered=talk(paid,'marry',{house:'ashhouse'});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));assert.equal(registered.state.economy.balances.a,2);assert.equal(registered.state.economy.balances.ashhouse,3);assert.deepEqual(registered.state.organisations,paid.organisations);
  const married=talk(s,'marry',{house:'ashhouse'});assert.equal(married.result.status,'committed',JSON.stringify(married.result));assert.equal(married.result.social.marriage.fee,0);assert.deepEqual(married.state.kinship,s.kinship);assert.deepEqual(married.state.economy,s.economy);assert.deepEqual(married.state.lifecycles,s.lifecycles);
  s=married.state;assert.equal(view(s,'a','player').personalBonds.find(x=>x.id===id).marriage.house,'ashhouse');assert.equal(talk(s,'marry',{house:'ashhouse'}).result.reason,'family-custom');
+ // A separate optional dynastic treaty uses actual marriage, genealogy
+ // and existing bilateral institutional authority, not automatic alliance.
+ const court=structuredClone(s),institution=structuredClone(dynasty().organisations.ashhouse);
+ court.world.entities.otherhouse={kind:'house',name:'Other House',summary:'Independent house',links:[],revision:court.revision};
+ court.organisations={ashhouse:institution,otherhouse:{...structuredClone(institution),members:{a:{role:'leader',joinedAt:1,standing:0}}}};
+ court.families.ashhouse.organisation='ashhouse';court.families.otherhouse={law:[],organisation:'otherhouse'};court.kinship.a.houses=['otherhouse'];court.economy.balances.ashhouse=0;court.economy.balances.otherhouse=0;
+ const proposal={location:'yard',progress:0,political:{org:'otherhouse',kind:'propose-treaty',other:'ashhouse',type:'alliance',terms:'Mutual training access',treaty:'dynastic-accord',dynasticPartner:'b',cost:0,seconds:2,uses:1}};
+ const response=kind=>({location:'yard',progress:0,political:{org:'ashhouse',kind,treaty:'dynastic-accord',cost:0,seconds:2,uses:1}});
+ const targets={dynasticOffer:proposal,dynasticRatify:response('ratify-treaty'),dynasticRefuse:response('reject-treaty'),dynasticEnd:response('end-treaty'),dynasticTraining:{location:'yard',progress:0,treatyAccess:{org:'otherhouse',treaty:'dynastic-accord'}}};
+ const registeredTargets=author(court,{targets});assert.equal(registeredTargets.result.status,'committed',JSON.stringify(registeredTargets.result));const before=registeredTargets.state;
+ assert.equal(act(before,'practice','dynasticTraining').result.reason,'treaty-access');
+ const ended=talk(before,'leave-household',{bond:id}).state;assert.equal(act(ended,'propose-treaty','dynasticOffer').result.reason,'dynastic-basis');
+ const offeredTreaty=act(before,'propose-treaty','dynasticOffer');assert.equal(offeredTreaty.result.status,'committed',JSON.stringify(offeredTreaty.result));assert.equal(offeredTreaty.state.politics.treaties['dynastic-accord'].household,id);assert.equal(act(offeredTreaty.state,'practice','dynasticTraining').result.reason,'treaty-access');
+ const refusedTreaty=turn(structuredClone(offeredTreaty.state),'b','reject-treaty','dynasticRefuse');assert.equal(refusedTreaty.result.status,'committed');assert.equal(refusedTreaty.state.politics.treaties['dynastic-accord'].status,'rejected');
+ const broken=talk(offeredTreaty.state,'leave-household',{bond:id}).state;assert.equal(turn(broken,'b','ratify-treaty','dynasticRatify').result.reason,'no-feasible-goal');
+ const ratified=turn(structuredClone(offeredTreaty.state),'b','ratify-treaty','dynasticRatify');assert.equal(ratified.result.status,'committed',JSON.stringify(ratified.result));assert.equal(act(ratified.state,'practice','dynasticTraining').result.status,'committed');
+ const postMarriage=talk(ratified.state,'leave-household',{bond:id}).state;assert.equal(postMarriage.politics.treaties['dynastic-accord'].status,'active');assert.equal(turn(postMarriage,'b','end-treaty','dynasticEnd').state.politics.treaties['dynastic-accord'].status,'ended');
  const cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;assert.equal(talk(cold,'plan-family',{house:'ashhouse'}).result.social.outcome,'declined');
  const agreed=talk(s,'plan-family',{house:'ashhouse'});assert.equal(agreed.result.status,'committed',JSON.stringify(agreed.result));const plan=agreed.result.social.familyPlan.id;s=agreed.state;
  assert.equal(Object.keys(s.actors).length,2);assert.equal(view(s,'a','player').familyPlans[0].status,'agreed');
