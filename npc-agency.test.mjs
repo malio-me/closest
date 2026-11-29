@@ -459,15 +459,15 @@ test('personal credit protects lender livelihood reserves and enables real trade
 
 
 function promiseFixture(){
- const s=guildFixture();s.actors.a.attribute=100;s.actors.a.knowledge.push('guild-charter');
- s.actors.b.knowledge.push('guild-charter');s.actors.c.knowledge.push('guild-charter');
+ const s=guildFixture();s.actors.a.attribute=100;s.actors.a.knowledge.push('fact-guild-charter');
+ s.actors.b.knowledge.push('fact-guild-charter');s.actors.c.knowledge.push('fact-guild-charter');
  s.actors.b.agency.relationships.a=relation(60);s.actors.b.agency.relationships.c=relation(60);
- s.world.facts['guild-charter']={kind:'fact',entityId:'guild',text:'The guild commissions local weaving.',discovery:'narrative',revision:s.revision};
+ s.world.facts['fact-guild-charter']={kind:'fact',entityId:'guild',text:'The guild commissions local weaving.',discovery:'narrative',revision:s.revision};
  s.economy.balances.a=0;s.goods.stocks.a={};s.goods.stocks.guild.fiber=4;
  s.organisations.guild.members.a={role:'member',joinedAt:s.revision,standing:1};
  return s;
 }
-const service={purpose:'promise-service',target:'weave',fact:'guild-charter',days:2,utterance:'I will weave the guild a batch of cloth by the day after tomorrow.'};
+const service={purpose:'promise-service',target:'weave',fact:'fact-guild-charter',days:2,utterance:'I will weave the guild a batch of cloth by the day after tomorrow.'};
 test('a voluntary service promise is fulfilled only by actual authorised institutional production',()=>{
  const s=promiseFixture(),unknown=structuredClone(s);unknown.actors.a.knowledge=[];assert.equal(dialogue(unknown,service).result.reason,'promise-capability');
  const hostile=structuredClone(s);hostile.actors.b.agency.relationships.a.trust=-50;assert.equal(dialogue(hostile,service).result.social.outcome,'declined');
