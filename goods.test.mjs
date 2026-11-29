@@ -5,7 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
-import {inspectWorkshop,executeGameplay,inspectManuscriptDesign} from './gameplay.mjs';
+import {inspectWorkshop,executeGameplay,inspectManuscriptDesign,inspectPhysicalDesign} from './gameplay.mjs';
 const req=(s,intent,targetId,actorId='a')=>({requestId:`${actorId}-${s.revision}-${intent}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId});
 const act=(s,intent,target,actor='a',principal='player')=>resolve(s,req(s,intent,target,actor),principal);
 const author=(s,inputs)=>resolve(s,{requestId:`gm-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
@@ -741,4 +741,23 @@ test('graded manuscripts transfer earned facts to a new owner through ordinary p
  o=resolve(s,q,'reader');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.equal(o.state.time,before+60);assert.deepEqual(o.result.inventory.learned,['fact-irrigation']);assert.equal(o.state.goods.stocks.b[book],1);assert.equal(o.state.actors.b.career,undefined);assert.deepEqual(resolve(o.state,q,'reader').result,o.result);
  s=o.state;assert.equal(resolve(s,request(),'reader').result.reason,'already-read');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
  const forged=structuredClone(s);forged.goods.items[book].creationRecord.grade++;assert.throws(()=>validate(forged),/crafted item provenance/);
+});
+
+test('a demonstrated physical tool can be adapted into a functional original workshop instrument',()=>{
+ let s=creationFixture(95);s.actors.a.attribute=100;
+ const material=(name,properties)=>({name,kind:'material',material:{grade:4,rarity:'uncommon',purity:100,condition:100,origin:'Test seam',form:'refined',properties,traits:[]}});
+ const o=author(s,{entities:{inventionStock:{kind:'site',name:'Workshop supply',summary:'Finite material lots.',links:[]}},items:{frame:material('Frame alloy',{hardness:100}),lensMaterial:material('Resonance crystal',{resonance:120}),instrument:{name:'Frame instrument',kind:'tool'},calibrated:{name:'Calibrated instrument',kind:'tool'}},stocks:{inventionStock:{frame:3,lensMaterial:1}},recipes:{frameDesign:{inputs:{frame:1},tools:{hammer:1},outputs:{instrument:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['frame']}}},calibratedDesign:{inputs:{frame:1},tools:{hammer:1},outputs:{calibrated:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['frame']},capabilities:{resonance:40}}}},targets:{getFrames:target('gather',{vendor:'inventionStock',item:'frame',quantity:3,price:0}),getCrystal:target('gather',{vendor:'inventionStock',item:'lensMaterial',quantity:1,price:0}),makeFrame:target('craft',{recipe:'frameDesign',dc:10}),calibrate:target('craft',{recipe:'calibratedDesign',dc:10})}});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(step(o.state,'gather','getFrames'),'gather','getCrystal');
+ const design={workshop:'makeFrame',name:'Resonant measuring instrument',material:'lensMaterial',property:'resonance',quantity:1};
+ const inspect=x=>inspectPhysicalDesign({text:JSON.stringify(s)},s.campaignId,'player','a',x);
+ assert.equal(inspect(design).ready,false);reject(s,'craft','calibrate','workshop-capability');
+ s=step(s,'craft','makeFrame');
+ assert.equal(inspect({...design,property:'imaginary'}).ready,false);
+ assert.equal(inspect({...design,quantity:2}).reason,'materials-or-tools');
+ const plan=inspect(design);assert.equal(plan.ready,true,JSON.stringify(plan));const before=structuredClone(s),q={...req(s,'craft',plan.targetId),inputs:plan.inputs};
+ const made=resolve(s,q,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.equal(made.result.success,true);s=made.state;
+ const x=made.result.inventory.creation;assert.equal(x.properties.resonance,Math.floor(120*x.quality/100));assert.equal(x.properties.hardness,Math.floor(100*x.quality/100));assert.equal(s.goods.stocks.a.lensMaterial,undefined);assert.equal(s.goods.stocks.a.frame,1);assert.equal(s.targets.makeFrame.goods.uses,before.targets.makeFrame.goods.uses-1);
+ assert.deepEqual(resolve(s,q,'player').result,made.result);reject(s,'craft',plan.targetId,'physical-design-capability');
+ const use=act(s,'craft','calibrate');assert.equal(use.result.success,true);assert.equal(use.result.inventory.workshop.resonance.item,x.item);assert.equal(use.state.goods.stocks.a[x.item],1);
+ assert.deepEqual(decode(JSON.stringify(use.state),use.state.campaignId),use.state);
 });

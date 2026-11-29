@@ -227,6 +227,25 @@ function validManuscriptDesign(x){
 function validDesignMaterials(x){
  return record(x)&&Object.keys(x).length>0&&Object.keys(x).length<=32&&Object.entries(x).every(([k,v])=>validId(k)&&validId(v));
 }
+// Both written and physical inventions use the same persistent workshop
+// registration and paid prototype route. No standalone invention ledger.
+function registerOriginalWorkshop(s,a,workshop,id,name,recipe,seconds){
+ const actor=s.actors[a],source=s.targets[workshop],p=source.goods,manual='fact-'+id,targetId=id+'-write',n=structuredClone(s),template=s.goods.items[Object.keys(s.goods.recipes[p.recipe].outputs)[0]];
+ if(!Object.hasOwn(n.goods.recipes,id)){
+  const target={...structuredClone(source),progress:0,goods:{...p,recipe:id,seconds,uses:1}};
+  recipe.outputs={[id]:1};recipe.creation.knowledge=[...new Set([...(recipe.creation.knowledge??[]),manual])];
+  try{
+   applyRegistration(n,{entities:{[id]:{kind:'manual',name,summary:'Original workshop design by '+actor.living.name+'.',links:[{kind:'actor',id:a},{kind:'target',id:workshop}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original workshop design: '+name+'.'}},items:{[id]:{name,kind:template.kind}},recipes:{[id]:recipe},targets:{[targetId]:target}});
+   applyReveal(n,{actorId:a,facts:[manual]});
+  }catch{return null;}
+ }else{
+  if(!actor.knowledge.includes(manual)||!n.targets[targetId]||n.targets[targetId].goods.recipe!==id)return null;
+  n.targets[targetId].goods.uses=1;
+ }
+ n.targets[workshop].goods.uses--;
+ try{validate(n);}catch{return null;}
+ return {id,targetId,state:n};
+}
 function originalManuscriptPlan(s,a,x){
  if(!validManuscriptDesign(x)||!s.world)return null;
  const actor=s.actors[a],source=s.targets[x.workshop],p=source?.goods,r=s.goods?.recipes[p?.recipe],d=r?.creation,b=d?.manuscript;
@@ -235,30 +254,43 @@ function originalManuscriptPlan(s,a,x){
  if([...facts,...b.requiresKnowledge,...(d.knowledge??[]),...(p.requiresKnowledge??[]),...b.facts].some(k=>!known(k))||facts.some(k=>!Object.hasOwn(s.world.facts,k)||b.requiresKnowledge.includes(k)))return null;
  // A different title alone is not an original compilation.
  if(JSON.stringify(facts)===JSON.stringify([...b.facts].sort()))return null;
- const id='original-manuscript-'+hash([a,x.workshop,name,facts]).slice(0,32),manual='fact-'+id,targetId=id+'-write';
- const n=structuredClone(s);
+ const id='original-manuscript-'+hash([a,x.workshop,name,facts]).slice(0,32);
  // An advanced subject grade can be preserved only when all of its
  // classified content is included; extra unclassified facts never raise it.
  const subjectGrade=b.facts.every(k=>facts.includes(k))?b.subjectGrade:1;
  const scale=Math.max(1,Math.ceil(facts.length/b.facts.length)),seconds=p.seconds*scale,reading=b.seconds*scale;
  if(!Number.isSafeInteger(seconds)||reading>86400)return null;
- if(!Object.hasOwn(n.goods.recipes,id)){
-  const recipe=structuredClone(r);recipe.outputs={[id]:1};recipe.creation={...recipe.creation,knowledge:[...new Set([...(d.knowledge??[]),manual])],manuscript:{...b,facts,subjectGrade,seconds:reading}};
-  const target={...structuredClone(source),progress:0,goods:{...p,recipe:id,seconds,uses:1}};
-  try{
-   applyRegistration(n,{entities:{[id]:{kind:'manual',name,summary:'Original written design by '+actor.living.name+'.',links:[{kind:'actor',id:a},{kind:'target',id:x.workshop}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original compilation design: '+name+'.'}},items:{[id]:{name,kind:s.goods.items[Object.keys(r.outputs)[0]].kind}},recipes:{[id]:recipe},targets:{[targetId]:target}});
-   applyReveal(n,{actorId:a,facts:[manual]});
-  }catch{return null;}
- }else{
-  if(!known(manual)||!n.targets[targetId]||n.targets[targetId].goods.recipe!==id)return null;
-  n.targets[targetId].goods.uses=1;
- }
- // Spend the original workshop opportunity once per attempted prototype
- // or copy, including failure, only on the eventual committed state.
- n.targets[x.workshop].goods.uses--;
- try{validate(n);}catch{return null;}
- return {id,targetId,state:n};
+ const recipe=structuredClone(r);recipe.creation.manuscript={...b,facts,subjectGrade,seconds:reading};
+ return registerOriginalWorkshop(s,a,x.workshop,id,name,recipe,seconds);
 }
+function validPhysicalDesign(x){
+ return record(x)&&Object.keys(x).length===5&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.material)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1;
+}
+function originalPhysicalPlan(s,a,x){
+ if(!validPhysicalDesign(x)||!s.world)return null;
+ const actor=s.actors[a],source=s.targets[x.workshop],p=source?.goods,r=s.goods?.recipes[p?.recipe],d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
+ // Initial physical adaptations preserve all established components,
+ // functionality, prerequisites and tools. Only a real new material
+ // property is added; never accept a player-authored magnitude/effect.
+ if(!actor?.living?.health.hp||!d||!['tool','weapon','armor','armour'].includes(kind)||d.process||d.manuscript||d.alternatives||d.native||d.contributors||d.distinction||d.insight||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ const known=k=>actor.knowledge.includes(k),item=s.goods.items[x.material],m=item?.material;
+ if([...(d.knowledge??[]),...(p.requiresKnowledge??[])].some(k=>!known(k))||!m||item.kind!=='material'||Object.hasOwn(d.properties,x.property)||!Object.hasOwn(m.properties,x.property)||m.properties[x.property]<=0||Object.values(item.appraisal??{}).some(k=>!known(k)))return null;
+ if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===p.recipe))return null;
+ const quantity=(r.inputs[x.material]??0)+x.quantity;
+ if(!Number.isSafeInteger(quantity))return null;
+ const recipe=structuredClone(r);recipe.inputs[x.material]=quantity;recipe.creation.properties[x.property]=[x.material];
+ recipe.creation.challenge=Math.min(100,d.challenge+10);
+ const seconds=p.seconds*2;if(!Number.isSafeInteger(seconds))return null;
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity]).slice(0,32);
+ return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds);
+}
+export function inspectOriginalPhysical(s,actorId,principal,design){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalPhysicalPlan(s,actorId,design);if(!x)return {ready:false,reason:'physical-design-capability'};
+ const inputs={physicalDesign:structuredClone(design)},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost};
+}
+
 export function inspectOriginalManuscript(s,actorId,principal,design,materials){
  validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
  if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
@@ -1105,7 +1137,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if (!record(q) || typeof q.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(q.requestId) || ['__proto__','constructor','prototype'].includes(q.requestId)) return reject('request');
  if(['gm-register','gm-reveal','gm-populate','gm-expand','persona-reflect'].includes(q.intent))return resolveGM(s,q,principal,reject);
  if(Object.keys(q).some(k=>!["requestId","campaignId","expectedRevision","actorId","intent","targetId","rulesVersion","inputs"].includes(k))) return reject("request");
- if(!uint(q.expectedRevision)||!validId(q.actorId)||!validId(q.targetId)||!validId(q.intent)||q.inputs!=null&&!(q.intent==='cultivate-arcane'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validOriginalFormula(q.inputs.formula))&&!(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validTechniqueDesign(q.inputs.techniqueDesign))&&!(q.intent==='cultivate-runic'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validRunicDesign(q.inputs.runicDesign))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validComposition(q.inputs.composition))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validSoulMethod(q.inputs.soulMethod)||validSoulStudy(q.inputs.soulStudy)||validSpatialMethod(q.inputs.spatialMethod)||validSpatialStudy(q.inputs.spatialStudy)||validGenesisMethod(q.inputs.genesisMethod)||validGenesisStudy(q.inputs.genesisStudy)||validMysticMethod(q.inputs.mysticMethod)||validMysticStudy(q.inputs.mysticStudy)||validDivineMethod(q.inputs.divineMethod)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validFormulaShare(q.inputs.formulaShare))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validId(q.inputs.spellApplication)||validId(q.inputs.runicApplication)||validId(q.inputs.techniqueApplication)||validId(q.inputs.soulMethodApplication)||validId(q.inputs.spatialMethodApplication)||validId(q.inputs.genesisMethodApplication)||validId(q.inputs.mysticMethodApplication)||validId(q.inputs.divineMethodApplication)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase))&&!(q.intent==='interact'&&validDialogue(q.inputs))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['manuscriptDesign','materials'].includes(k))&&validManuscriptDesign(q.inputs.manuscriptDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&record(q.inputs.materials)&&Object.keys(q.inputs.materials).length>0&&Object.keys(q.inputs.materials).length<=32&&Object.entries(q.inputs.materials).every(([k,v])=>validId(k)&&validId(v)))) return reject('request');
+ if(!uint(q.expectedRevision)||!validId(q.actorId)||!validId(q.targetId)||!validId(q.intent)||q.inputs!=null&&!(q.intent==='cultivate-arcane'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validOriginalFormula(q.inputs.formula))&&!(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validTechniqueDesign(q.inputs.techniqueDesign))&&!(q.intent==='cultivate-runic'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validRunicDesign(q.inputs.runicDesign))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validComposition(q.inputs.composition))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validSoulMethod(q.inputs.soulMethod)||validSoulStudy(q.inputs.soulStudy)||validSpatialMethod(q.inputs.spatialMethod)||validSpatialStudy(q.inputs.spatialStudy)||validGenesisMethod(q.inputs.genesisMethod)||validGenesisStudy(q.inputs.genesisStudy)||validMysticMethod(q.inputs.mysticMethod)||validMysticStudy(q.inputs.mysticStudy)||validDivineMethod(q.inputs.divineMethod)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validFormulaShare(q.inputs.formulaShare))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validId(q.inputs.spellApplication)||validId(q.inputs.runicApplication)||validId(q.inputs.techniqueApplication)||validId(q.inputs.soulMethodApplication)||validId(q.inputs.spatialMethodApplication)||validId(q.inputs.genesisMethodApplication)||validId(q.inputs.mysticMethodApplication)||validId(q.inputs.divineMethodApplication)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase))&&!(q.intent==='interact'&&validDialogue(q.inputs))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validPhysicalDesign(q.inputs.physicalDesign))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['manuscriptDesign','materials'].includes(k))&&validManuscriptDesign(q.inputs.manuscriptDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&record(q.inputs.materials)&&Object.keys(q.inputs.materials).length>0&&Object.keys(q.inputs.materials).length<=32&&Object.entries(q.inputs.materials).every(([k,v])=>validId(k)&&validId(v)))) return reject('request');
  if(q.campaignId!==s.campaignId || q.rulesVersion!==s.rulesVersion) return reject('scope');
  if(!authorized(s,principal,q.actorId)) return reject('unauthorized');
  const fingerprint=hash([principal,q.campaignId,q.expectedRevision,q.actorId,q.intent,q.targetId,q.rulesVersion,q.inputs??null]);
@@ -1136,6 +1168,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
   }else if(q.targetId.startsWith('composed-combat-'))return reject('composition-capability');
   if(q.inputs?.formulaShare){const x=formulaSharePlan(s,q.actorId,q.inputs.formulaShare);if(!x||x.id!==q.targetId)return reject('formula-share-capability');formulaShare=x;contextualTarget=x.target;}
   else if(q.targetId.startsWith('formula-share-'))return reject('formula-share-capability');
+  if(q.inputs?.physicalDesign){const x=originalPhysicalPlan(s,q.actorId,q.inputs.physicalDesign);if(!x||x.targetId!==q.targetId)return reject('physical-design-capability');creationState=x.state;}
+  else if(q.targetId.startsWith('original-physical-'))return reject('physical-design-capability');
   if(q.inputs?.manuscriptDesign){const x=originalManuscriptPlan(s,q.actorId,q.inputs.manuscriptDesign);if(!x||x.targetId!==q.targetId)return reject('manuscript-design-capability');creationState=x.state;}
   else if(q.targetId.startsWith('original-manuscript-'))return reject('manuscript-design-capability');
   if(q.inputs?.formula){const x=originalFormulaPlan(s,q.actorId,q.inputs.formula);if(!x||x.targetId!==q.targetId)return reject('formula-capability');creationState=x.state;}
@@ -1961,7 +1995,7 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
  const options=[];
  for(const [id,t] of Object.entries(s.targets)){
   const p=t.goods;
-  if(id.startsWith('original-manuscript-')||!p||!['craft','appraise'].includes(p.kind)||p.institution||t.secret||t.location!==a.location||!p.uses||!known(p.requiresKnowledge)||!known(t.context?.requiresKnowledge)||t.context?.actorId&&t.context.actorId!==actorId||t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,p.kind))||t.affiliation&&prepareAffiliation(s,t,actorId)?.reason)continue;
+  if((id.startsWith('original-manuscript-')||id.startsWith('original-physical-'))||!p||!['craft','appraise'].includes(p.kind)||p.institution||t.secret||t.location!==a.location||!p.uses||!known(p.requiresKnowledge)||!known(t.context?.requiresKnowledge)||t.context?.actorId&&t.context.actorId!==actorId||t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,p.kind))||t.affiliation&&prepareAffiliation(s,t,actorId)?.reason)continue;
   if(p.kind==='appraise'){
    if(!stock[p.item]||a.knowledge.includes(p.appraisal.fact))continue;
    options.push({targetId:id,intent:p.kind,name:g.items[p.item].name});
