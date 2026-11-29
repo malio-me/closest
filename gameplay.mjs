@@ -14,6 +14,8 @@ function projection(s,actorId,principal){
  return {revision:s.revision,time:s.time,status:statusWindows(v),facts:world.facts,conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[]};
 }
 export function inspectCivic(snapshot,campaignId,principal,actorId){return inspectCivicOrders(decode(snapshot.text,campaignId),actorId,principal);}
+// Same read-only local record for civic and institutional responsibilities.
+export const inspectInstitutions=inspectCivic;
 export function inspectContinuity(snapshot,campaignId,principal,actorId){
  const s=decode(snapshot.text,campaignId);return {revision:s.revision,time:s.time,...continuityOptions(s,actorId,principal)};
 }

@@ -76,7 +76,7 @@ import {divineIntents,validateDivinities,prepareAscension,applyAscension,divineV
 import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,recordDeath,lifecycleView,estateGoals} from './lifecycle.mjs';
 import {validateFamilies,prepareKinship,familyView} from './families.mjs';
 import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView} from './politics.mjs';
-import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView} from './organisations.mjs';
+import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView,institutionalOptions} from './organisations.mjs';
 import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,scopeContains,realmAtlasView,riftAtlasView} from './world-scope.mjs';
 import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
 import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
@@ -1886,7 +1886,8 @@ export function continuityOptions(s,a,principal){
 }
 export function inspectCivicOrders(s,actorId,principal){
  validate(s);if(!authorized(s,principal,actorId))throw Error('unauthorized');
- return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason)};
+ const plan=(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal);
+ return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!plan(targetId,'attempt').reason),institutionalOptions:institutionalOptions(s,actorId,plan)};
 }
 export function view(s,actorId,principal) {
  validate(s);

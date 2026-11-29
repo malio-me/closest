@@ -116,3 +116,41 @@ export function organisationView(s,actorId){
  if(!s.organisations)return {};
  return {memberships:Object.entries(s.organisations).filter(([,o])=>member(o,actorId)).map(([id,o])=>({id,name:s.world.entities[id].name,role:o.members[actorId].role,title:role(o,actorId).title,standing:o.members[actorId].standing}))};
 }
+
+// An explicit local institutional record. Disclosed opportunities, current
+// memberships and known institutional facts establish visibility; the ordinary
+// planner decides feasibility. This catalogue grants no permission or outcome.
+export function institutionalOptions(s,actorId,plan){
+ const a=s.actors[actorId],knowledge=new Set(a.knowledge),known=new Set();
+ for(const k of knowledge){const f=s.world?.facts[k];if(f?.kind==='fact')known.add(f.entityId);}
+ const belongs=id=>own(s.organisations?.[id]?.members,actorId);
+ const out=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(t.location!==a.location||own(t,'secret'))continue;
+  const p=t.political,o=t.organisation,f=t.profession,g=t.goods,access=t.treatyAccess;
+  const disclosed=t.opportunity&&knowledge.has(t.opportunity.knowledge);
+  let org,intent,details={};
+  if(p){
+   org=p.org;intent=p.kind;
+   const treaty=s.politics?.treaties[p.treaty],nomination=s.politics?.nominations[org];
+   const knownDecision=treaty&&[treaty.from,treaty.to].some(belongs)&&['ratify-treaty','reject-treaty','end-treaty'].includes(intent)||nomination?.incoming===actorId&&['accept-succession','reject-succession'].includes(intent);
+   if(!disclosed&&!knownDecision)continue;
+   details={...(p.other?{counterparty:p.other}:{}),...(p.terms?{terms:p.terms}:{}),...(treaty?{terms:treaty.terms,treaty:treaty.status}:{}),...(p.incoming?{incoming:p.incoming}:{}),...(nomination?.incoming===actorId&&knownDecision?{outgoing:nomination.outgoing}:{})};
+  }else if(o){
+   org=o.id;intent=o.kind;if(!belongs(org)&&!known.has(org)&&!disclosed)continue;
+   // A particular appointment is not inferred from ordinary membership.
+   if(intent==='appoint'&&!disclosed)continue;
+   details={...(o.amount?{amount:o.amount}:{}),...(o.subject?{subject:o.subject,role:o.role}:{})};
+  }else if(f&&t.affiliation){
+   org=t.affiliation.id;intent=f.kind;if(!belongs(org)&&!disclosed)continue;
+   details={profession:f.profession,wage:f.wage,fee:f.fee,...(f.skill?{skill:f.skill}:{}),...(f.qualification?{qualification:f.qualification}:{})};
+  }else if(g&&access&&['buy','sell'].includes(g.kind)){
+   org=access.org;intent=g.kind;
+   if(!belongs(org)||!g.requiresKnowledge?.length||!g.requiresKnowledge.every(k=>knowledge.has(k)))continue;
+   details={item:g.item,quantity:g.quantity,price:g.price};
+  }else continue;
+  const ready=plan(targetId,intent);if(ready.reason)continue;
+  out.push({targetId,intent,organisation:org,name:s.world.entities[org].name,seconds:ready.action.seconds,mana:ready.action.cost,...details,...(ready.organisation?.admission?{tuition:ready.organisation.admission.tuition}:{})});
+ }
+ return out;
+}

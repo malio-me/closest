@@ -140,7 +140,7 @@ test('a nominated successor independently accepts or explicitly declines without
  }
 });
 
-import {inspectCivic,prepareGameplay,reconcileGameplay} from './gameplay.mjs';
+import {inspectCivic,inspectInstitutions,prepareGameplay,reconcileGameplay} from './gameplay.mjs';
 test('shared civic orders follow the actual officeholder, transfer treasury funds and remain executable through the gameplay host',()=>{
  let s=joined();s.actors.a.knowledge.push('notice');s.economy.balances.east=100;
  s.goods={items:{food:{name:'Grain',kind:'food'}},recipes:{},stocks:{east:{food:100},west:{}}};
@@ -159,4 +159,24 @@ test('shared civic orders follow the actual officeholder, transfer treasury fund
  assert.equal(turn(n,'b','attempt','fund').result.reason,'no-feasible-goal');
  n=step(n,'attempt','levy');assert.equal(n.economy.balances.town,58);assert.equal(n.economy.balances.east,42);assert.equal(n.civilianSettlements.town.governance.grievances,1);
  assert.equal(act(n,'attempt','levy').result.reason,'civilian-fiscal-capability');validate(n);
+});
+
+test('local institutional record discovers disclosed decisions and executes them through the existing gameplay transaction',()=>{
+ let s=setup();
+ const snapshot=n=>({revision:'record-'+n.revision,text:JSON.stringify(n)}),options=n=>inspectInstitutions(snapshot(n),n.campaignId,'player','a').institutionalOptions;
+ assert.deepEqual(options(s),[]);
+ const registered=author(s,{facts:{'fact-east-charter':{entityId:'east',kind:'fact',discovery:'narrative',text:'Eastern Guild charter and admissions.'}}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const r=resolve(s,{requestId:'learn-charter',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-east-charter']}},'gm');
+ assert.equal(r.result.status,'committed');s=r.state;
+ const before=snapshot(s),join=options(s).find(x=>x.targetId==='join');assert.equal(join.intent,'join');assert.equal(join.name,'Eastern Guild');assert.deepEqual(snapshot(s),before);
+ assert.throws(()=>inspectInstitutions(before,s.campaignId,'other','a'),/unauthorized/);
+ const j=req(s,join.intent,join.targetId),p=prepareGameplay(before,j,'player',{worldTurns:0});assert.equal(p.kind,'write');s=decode(p.after,s.campaignId);
+ const joinedReceipt=reconcileGameplay(snapshot(s),j,'player');assert.ok(joinedReceipt.action.windows.some(x=>x.kind==='institution-update'));
+ assert.equal(options(s).some(x=>x.targetId==='offer'),false);
+ s=npcStep(s,'b','nominate-successor','nominate');const accept=options(s).find(x=>x.targetId==='accept');assert.equal(accept.intent,'accept-succession');assert.equal(accept.outgoing,'b');
+ const q=req(s,accept.intent,accept.targetId),plan=prepareGameplay(snapshot(s),q,'player',{worldTurns:0});assert.equal(plan.kind,'write');s=decode(plan.after,s.campaignId);
+ assert.equal(s.organisations.east.members.a.role,'leader');assert.equal(options(s).some(x=>x.targetId==='accept'),false);
+ assert.ok(reconcileGameplay(snapshot(s),q,'player').action.windows.some(x=>x.kind==='political-update'));
+ assert.equal(prepareGameplay(snapshot(s),q,'player',{worldTurns:0}).kind,'result');validate(s);
 });
