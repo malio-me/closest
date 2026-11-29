@@ -8,7 +8,7 @@ import {mortalBody,racialProfile} from './species.mjs';
 import {fixture,resolve,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {regions,guilds,registerDefinitions,YEAR,WORLD_EDITION} from './starting-world-data.mjs';
+import {regions,guilds,registerDefinitions,YEAR,WORLD_EDITION,mortalCommunities} from './starting-world-data.mjs';
 import {CIRCLE_CONTEST_FACT,regionalCircleContest} from './starting-world-circle-contests.mjs';
 import {circleData} from './starting-world-circles.mjs';
 import {regionalSponsorships} from './starting-world-sponsorships.mjs';
@@ -49,11 +49,11 @@ const route=(from,to,seconds)=>({location:from,progress:0,travel:{to,cost:0,seco
 const career=(profession,skills,reputation,cp)=>({profession,skills,reputation,cp});
 const prof=(skills,first,next)=>({skills,qualifications:[],levels:[{cp:0,title:first},{cp:20,title:next,recognition:{mastery:{[skills[0]]:65}}}]});
 function batch(){return {entities:{},facts:{},actors:{},targets:{},accounts:[],stocks:{},organisations:{},families:{},kinship:{},lifecycles:{},backgrounds:{}};}
-function person(b,{id,name,location,age,story,traits,job,org,group,profile,goal,share=[]}){
+function person(b,{id,name,location,age,story,traits,job,org,group,profile,goal,share=[],race,subtype}){
  const bio='fact-'+id+'-biography',personId='person-'+id;
  b.entities[personId]=entity('person',name,story,[link('actor',id),link('entity',location),...(org&&org!==location?[link('entity',org)]:[])]);
  b.facts[bio]=fact(personId,story);
- const living=ordinaryHuman(name);
+ const living=race?mortalBody(name,race,subtype):ordinaryHuman(name);
  if(group)living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group,disciplines:[group],profile}]};
  b.actors[id]={controller:'world',location,mana:100,attribute:job?26:18,proficiency:job?3:1,knowledge:[bio,...share],living,agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map((k,i)=>[k,traits[i]])),relationships:{},goals:goal?[{id:'daily-duty',intent:'work',targetId:goal,motive:'duty',priority:65,repeat:true,done:false,cooldown:86400}]:[],memory:[],consents:[],shareable:[bio,...share],carePolicy:'trusted',routine:{interval:3600,nextAt:3600}}};
  b.accounts.push(id);b.stocks[id]={};b.lifecycles[id]={ageSeconds:age*YEAR};
@@ -170,6 +170,18 @@ function guildBatch(g){
  b.targets['join-'+id]={location:loc,progress:0,organisation:{id,kind:'join',seconds:1200,cost:0,uses:100}};
  return b;
 }
+// Opening residents are genuine actors with existing ordinary careers and
+// historically established unprivileged membership. They compete for the
+// same training and assignments as all other members.
+function communityBatch(c){
+ const b=batch(),location=c.region+'-capital',org='power-'+c.institution,id='resident-'+c.id,info='fact-'+c.id;
+ b.entities[c.id]=entity('community',c.name,c.summary,[link('entity',location),link('actor',id),link('entity',org)]);
+ b.facts[info]=fact(c.id,c.summary);
+ const bio=person(b,{id,...c.resident,location,story:c.resident.story+' A resident of '+c.name+'.',job:career(c.profession,[c.skill],4,2),org,share:[info,'fact-'+org,'fact-'+c.region+'-public']});
+ b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:1}};
+ for(const [key,intent,priority,repeat] of [['assignment','work',99,true],['exam','qualify',90,false],['training','apprentice',75,true]])b.actors[id].agency.goals.push({id:key,intent,targetId:org+'-'+key,motive:'growth',priority,repeat,done:false,requiresKnowledge:'fact-'+org,...(repeat?{cooldown:3600}:{})});
+ return b;
+}
 function register(s,inputs,tag){
  const q={requestId:'foundation-'+tag,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
  const r=resolve(s,q,'gm');if(r.result.status!=='committed')throw Error('Foundation '+tag+': '+JSON.stringify(r.result));return r.state;
@@ -219,6 +231,7 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
  for(const [key,priority,repeat] of [['awaken',92,false],['facet-1',89,false],['facet-2',88,false],['study-perception',85,true],['perceive',84,false],['meditate',80,true]])s.actors[soulStudent].agency.goals.push({id:'soul-'+key,intent:'cultivate-soul',targetId:'elaris-soul-'+key,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
  s=register(s,adventurerFoundation({batch,entity,link}),'adventurer-fieldwork');
  for(const p of regionalPowers)s=register(s,buildRegionalPower(p,{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}),'power-'+p[0]);
+ for(const c of mortalCommunities)s=register(s,communityBatch(c),'community-'+c.id);
  for(const r of regions)s=register(s,regionalCircleContest(r),r.id+'-circle-contest');
  for(const r of regions){const grants=regionalSponsorships(r),id=r.id,academy=id+'-academy',house='house-'+r.houses[0][0],source=s.targets[id+'-arcane-alternate-essence'];grants.targets[id+'-patron-training']={...structuredClone(source),arcane:{...source.arcane,effort:4},sponsorshipAccess:{academy,sponsor:house}};s=register(s,grants,id+'-sponsorships');}
  const roads={targets:{}};
@@ -386,7 +399,7 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
  }
  const inheritedTraining=inheritanceTrainingTargets(s,Object.keys(s.actors));if(Object.keys(inheritedTraining).length)s=register(s,{targets:inheritedTraining},'inherited-training');
  // Ordinary local knowledge only; no automatic access to the GM's facts.
- const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set(['fact-'+region+'-public','fact-'+region+'-academy',...(region==='dravaryn'?[relief.info]:[]),...(creation?opening.facts:[])])]}};
+ const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set(['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...(region==='dravaryn'?[relief.info]:[]),...(creation?opening.facts:[])])]}};
  const r=resolve(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
  // New campaigns always have permanent native bodily development.
  // The ordinary mortal stamina pilot remains independently opt-in;

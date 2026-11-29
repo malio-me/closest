@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import {scopeLeaves} from './world-scope.mjs';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {regions,guilds,YEAR} from './starting-world-data.mjs';
+import {regions,guilds,YEAR,mortalCommunities} from './starting-world-data.mjs';
 import {resolve,validate,view,nextNpcTurn,worldView} from './engine.mjs';
 // Build each canonical configuration once per test file. The cache is
 // test-only and never handed to an action or an assertion that mutates it.
@@ -16,7 +16,7 @@ function start(region='valedorn',detailedWildlife=false){
 }
 const req=(s,intent,targetId)=>({requestId:'test-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
 test('fresh canonical foundation instantiates five kingdoms, fifteen dynasties, five academies and eight guilds as actual shared engine entities',()=>{
- const s=start();validate(s);assert.equal(s.embodiedAscension,true);assert.equal(s.actors.a.living.health.stamina,undefined);assert.equal(Object.keys(s.actors).length,161);assert.equal(Object.keys(s.families).length,15);assert.equal(Object.keys(s.organisations).length,61);
+ const s=start();validate(s);assert.equal(s.embodiedAscension,true);assert.equal(s.actors.a.living.health.stamina,undefined);assert.equal(Object.keys(s.actors).length,161+mortalCommunities.length);assert.equal(Object.keys(s.families).length,15);assert.equal(Object.keys(s.organisations).length,61);
  assert.equal(Object.keys(s.lifecycles).length,159);assert.equal(Object.keys(s.backgrounds).length,134);
  for(const r of regions){assert.equal(s.organisations[r.id].members[r.id+'-ruler'].role,'leader');assert.equal(s.kinship[r.id+'-heir'].parents[0],r.id+'-ruler');assert.equal(s.organisations[r.id+'-academy'].members[r.id+'-student-1'].role,'member');assert.equal(s.actors[r.id+'-professor'].career.scholarship.skills.includes('instruction'),true);}
  for(const [slug] of guilds)assert.ok(s.organisations['guild-'+slug]);
@@ -677,4 +677,23 @@ test('registered mortal peoples and subtypes persist and participate in ordinary
  assert.equal(x.result.status,'committed',JSON.stringify(x.result));assert.deepEqual(x.state,y.state);validate(x.state);
  assert.ok(x.result.world.population.some(a=>x.state.actors[a].living.race===race));assert.deepEqual(resolve(x.state,random,'gm').result,x.result);
  const other=resolve(s,gm(s,'gm-populate',{location:'lythria-capital',count:3,race:'random'},'distant-residents'),'gm');assert.equal(other.result.status,'committed');assert.ok(other.result.world.population.every(a=>other.state.actors[a].living.race!==race));validate(other.state);
+});
+
+test('mixed mortal communities are actual independent residents with shared institutions and locally known cultural facts',()=>{
+ let s=start('dravaryn');const people=mortalCommunities.map(c=>'resident-'+c.id);
+ assert.equal(new Set(people.map(id=>s.actors[id].living.race)).size,7);
+ for(const c of mortalCommunities){
+  const id='resident-'+c.id,a=s.actors[id],org='power-'+c.institution;
+  assert.equal(a.location,c.region+'-capital');assert.equal(s.world.entities[c.id].kind,'community');assert.ok(a.knowledge.includes('fact-'+c.id));
+  assert.equal(s.organisations[org].members[id].role,'member');assert.ok(a.career[c.profession].skills.includes(c.skill));assert.equal(a.career[c.profession].qualifications.length,0);
+  assert.equal(a.living.development,undefined);
+ }
+ const c=mortalCommunities.find(c=>c.region==='dravaryn'),id='resident-'+c.id,org='power-'+c.institution,info='fact-'+c.id;
+ assert.ok(s.actors.a.knowledge.includes(info));assert.ok(!s.actors.a.knowledge.includes('fact-tidehaven-lanternquay'));
+ assert.ok(view(s,'a','player').localConversation.some(x=>x.npcId===id));assert.equal(s.actors[id].living.race,'orc');
+ const before=s.actors[id].career[c.profession].cp;
+ clock(s,Math.max(s.time,s.actors[id].agency.routine.nextAt));
+ const q={...req(s,'npc-turn',id),actorId:id},r=resolve(s,q,'world');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,org+'-training');assert.equal(r.result.success,true);assert.equal(r.state.actors[id].career[c.profession].cp,before+1);validate(r.state);
+ assert.deepEqual(resolve(r.state,q,'world').result,r.result);
 });
