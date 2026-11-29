@@ -111,7 +111,7 @@ const activeHousehold=(s,a)=>personalBonds(s,a).some(x=>x.kind==='confirmed'&&x.
  // applies age, descent, genealogy, chronology and native hereditary law.
 export function familyPlans(s,a){
  const records=parentRecords(s),revoked=new Set(records.filter(x=>x.kind==='withdrawn').map(x=>x.id)),used=new Set(Object.values(s.populationOrigins??{}).map(x=>x.plan).filter(Boolean));
- return records.filter(x=>x.kind==='agreed'&&x.parties.includes(a)).map(x=>({...x,status:used.has(x.id)?'recorded':revoked.has(x.id)||!householdPartners(s,...x.parties)?'withdrawn':'agreed'}));
+ return records.filter(x=>x.kind==='agreed'&&x.parties.includes(a)).map(x=>({...x,status:used.has(x.id)?'recorded':revoked.has(x.id)||!personalBonds(s,x.parties[0]).some(b=>b.id===x.household&&b.kind==='confirmed'&&b.status==='active'&&b.partner===x.parties[1])?'withdrawn':'agreed'}));
 }
 export function birthPlanAllowed(s,parents,house,plan){
  const established=parents.length===2&&bondRecords(s).some(x=>x.kind==='confirmed'&&pairMatches(x,...parents));
@@ -177,7 +177,15 @@ export function prepareFamilyDialogue(s,q,b,disposition,seconds){
 // any decision or words to a player. Existing routine still chooses the turn.
 export function prepareOwnBondExit(s,q,t){
  const p=q.inputs,a=q.actorId;
- if(p?.purpose!=='leave-household'||t.social?.kind!=='greet'||t.social.npc!==a||!s.actors[a].agency)return null;
+ if(!['leave-household','withdraw-family-plan'].includes(p?.purpose)||t.social?.kind!=='greet'||t.social.npc!==a||!s.actors[a].agency)return null;
+ if(p.purpose==='withdraw-family-plan'){
+  const plan=familyPlans(s,a).find(x=>x.id===p.plan&&x.status==='agreed');
+  if(!plan)return {reason:'family-plan-unavailable'};
+  const partner=plan.parties.find(x=>x!==a),rel=s.actors[a].agency.relationships[partner]??{};
+  if((rel.trust??0)-(rel.resentment??0)>=30)return {reason:'bond-willingness'};
+  const {status,...record}=plan;
+  return {npcId:a,decisionActor:partner,outcome:'withdrawn',familyPlan:{...record,kind:'withdrawn'},dialogue:{speaker:a,npc:partner,utterance:p.utterance,purpose:p.purpose},window:0,action:{cost:0,seconds:t.social.seconds,dc:0}};
+ }
  const l=personalBonds(s,a).find(x=>x.id===p.bond&&x.kind==='confirmed'&&x.status==='active');
  if(!l)return {reason:'bond-unavailable'};
  const n=s.actors[a].agency,rel=n.relationships[l.partner]??{};
@@ -188,11 +196,16 @@ export function familyBondGoals(s,a){
  const n=s.actors[a]?.agency;if(!n)return [];
  const targetId=Object.keys(s.targets).find(k=>{const t=s.targets[k];return t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity;});
  if(!targetId)return [];
- return personalBonds(s,a).flatMap(l=>{
+ const withdrawal=familyPlans(s,a).flatMap(l=>{
+  const other=l.parties.find(x=>x!==a),rel=n.relationships[other]??{};
+  if(l.status!=='agreed'||(rel.trust??0)-(rel.resentment??0)>=30)return [];
+  return [{id:'withdraw-plan-'+l.id,source:'social-obligation',intent:'interact',targetId,inputs:{purpose:'withdraw-family-plan',plan:l.id,utterance:'I have reconsidered our family plans.'},motive:'survival',priority:94,repeat:false,done:false}];
+ });
+ return [...personalBonds(s,a).flatMap(l=>{
   const rel=n.relationships[l.partner]??{};
   if(l.kind!=='confirmed'||l.status!=='active'||(rel.trust??0)-(rel.resentment??0)>=-20)return [];
   return [{id:'leave-'+l.id,source:'social-obligation',intent:'interact',targetId,inputs:{purpose:'leave-household',bond:l.id,utterance:'I have decided to leave our household.'},motive:'survival',priority:95,repeat:false,done:false}];
- });
+ }),...withdrawal];
 }
 // The GM sees the genealogy; an actor sees only biographical facts they know.
 // Neither projection discloses hidden constitutions through kinship.
