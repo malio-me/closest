@@ -355,7 +355,7 @@ test('an inhabited natural frontier has a persistent independent council, civili
  s=act(act(s,'practice','wait').state,'practice','wait2').state;
  const town=base+'-town',council=base+'-council',resident=base+'-steward',food=base+'-grain',ore=base+'-ore';
  assert.equal(s.civilianSettlements[town].resident,100);assert.equal(s.actors[resident].controller,'world');assert.equal(s.organisations[council].members[resident].role,'steward');assert.equal(s.economy.balances[council],0);
- assert.equal(view(s,'a','player').civilianSettlements.some(x=>x.id===town),false);
+ assert.equal((view(s,'a','player').civilianSettlements??[]).some(x=>x.id===town),false);
  s=act(s,'attempt',base+'-survey-out').state;s=act(s,'move',base+'-pass-out').state;s=act(s,'attempt',base+'-survey-site').state;s=act(s,'gather',base+'-gather').state;s=act(s,'move',base+'-enter-town').state;
  assert.equal(resolve(s,q(s,'buy',base+'-buy-grain'),'player').result.reason,'goods-knowledge');
  s=act(s,'attempt',base+'-survey-town').state;
