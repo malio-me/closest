@@ -220,11 +220,26 @@ test('independent fieldworker carries a real frontier sample home and receives a
  // A real local hostile encounter, not a pre-established cover state.
  const raider='raider',attack='raider-strike';
  register({actors:{[raider]:{controller:'world',location:'yard',mana:100,attribute:50,proficiency:3,knowledge:[],living:ordinaryHuman('Hostile raider'),agency:{personality:{ambition:10,diligence:70,caution:30,compassion:10,sociability:10},relationships:{},goals:[{id:'raid',intent:'attempt',targetId:attack,motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}}}},targets:{[attack]:{location:'yard',progress:0,context:{actorId:raider,description:'A hostile strike.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:20,damageKind:'kinetic',fatal:false,repeatable:true}}}});
- const raid=n=>{n.time=Math.max(n.time,n.actors[raider].agency.routine.nextAt);const request={...q(n,'npc-turn',raider),actorId:raider},o=resolve(n,request,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.npcAction.targetId,attack,JSON.stringify(o.result));assert.equal(o.result.combat?.kind,'strike');assert.equal(o.result.success,true);validate(o.state);assert.deepEqual(resolve(o.state,request,'world').result,o.result);return o;};
+ const raid=n=>{n.time=Math.max(n.time,n.actors[raider].agency.routine.nextAt);const request={...q(n,'npc-turn',raider),actorId:raider},o=resolve(n,request,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.npcAction.targetId,attack,JSON.stringify(o.result));assert.equal(o.result.combat?.kind,'strike');assert.equal(o.result.combat.hit,o.result.success);validate(o.state);assert.deepEqual(resolve(o.state,request,'world').result,o.result);return o;};
  s=raid(s).state;
  const mana=s.actors[id].mana;
  const cover=turn(s);assert.equal(cover.result.combat?.kind,'team',JSON.stringify(cover.result));assert.equal(cover.result.combat.mode,'cover');assert.equal(cover.result.combat.ally,'a');assert.equal(cover.state.actors[id].mana,mana-1);
- const protectedState=cover.state,protectedHit=raid(structuredClone(protectedState));assert.equal(protectedHit.result.combat.coordination.cover,id);assert.ok(protectedHit.result.combat.coordination.absorbed>0);assert.equal(protectedHit.state.actors[id].combatTeam,undefined);
+ const protectedState=cover.state;
+ // An actual hostile attempt can miss. Cover is consumed by an incoming
+ // attempt in either case, but damage can only be absorbed on a hit.
+ // Let the independently willing companion renew cover after each miss.
+ // Never reroll the same action, alter the seed, or force a successful roll.
+ let protectedTrial=structuredClone(protectedState),landed=false;
+ for(let i=0;i<8&&!landed;i++){
+  const hp=protectedTrial.actors.a.living.health.hp,hit=raid(protectedTrial),combat=hit.result.combat;
+  assert.equal(combat.coordination.cover,id);assert.equal(hit.state.actors[id].combatTeam,undefined);
+  if(combat.hit){assert.ok(combat.coordination.absorbed>0);assert.equal(hp-hit.state.actors.a.living.health.hp,combat.damage);landed=true;}
+  else{
+   assert.equal(combat.coordination.absorbed,0);assert.equal(hit.state.actors.a.living.health.hp,hp);
+   const renewed=turn(hit.state);assert.equal(renewed.result.combat?.mode,'cover',JSON.stringify(renewed.result));protectedTrial=renewed.state;
+  }
+ }
+ assert.ok(landed,'a renewed protection must absorb damage from a real landed strike');
  const cancelOption=view(protectedState,'a','player').localExpeditions[0],cancelled=resolve(protectedState,{...q(protectedState,cancelOption.intent,cancelOption.targetId),inputs:cancelOption.inputs},'player');assert.equal(cancelled.result.social.outcome,'withdrawn');validate(cancelled.state);
  const exposed=raid(cancelled.state);assert.equal(exposed.result.combat.coordination?.cover,undefined);
  s=agreedState;

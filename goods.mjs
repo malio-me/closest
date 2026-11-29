@@ -166,8 +166,11 @@ export function prepareGoods(s,a,t,q){
   if(Object.entries(selection).some(([slot,key])=>own(recipe.creation?.alternatives?.[slot],'unit')&&count(m,key)>0&&Object.values(g.items[key]?.appraisal??{}).some(f=>!a.knowledge.includes(f))))return {reason:'material-unappraised'};
   const selected=resolveCreationMaterials(s,recipe,selection);
   if(!selected)return {reason:'material-selection'};
-  if(Object.entries(selected.recipe.inputs).some(([k,n])=>count(g.stocks[owner],k)-n<(reserve[k]??0)))return {reason:'materials-or-tools'};
+  // The shared batch planner checks professional credentials before stock.
+  // Livelihood reserves are an additional restriction, not a replacement
+  // for the ordinary recipe's capability and inventory gates.
   const batch=prepareRecipeBatch(s,q.actorId,p.recipe,1,owner,true,selected.recipe.inputs);if(batch.reason)return batch;
+  if(Object.entries(selected.recipe.inputs).some(([k,n])=>count(g.stocks[owner],k)-n<(reserve[k]??0)))return {reason:'materials-or-tools'};
   const creation=prepareCreation(s,q.actorId,p.recipe,owner,selected);if(creation?.reason)return creation;
   const wage=institution?.wage??0,b=s.economy?.balances;if(wage&&(!own(b,q.actorId)||b[owner]<wage||b[q.actorId]>Number.MAX_SAFE_INTEGER-wage))return {reason:'funds'};
   return {action,...batch,...(creation?{creation}:{}),...(institution?{owner,wage}:{}),...(sale?{commissionSale:sale}:{})};
