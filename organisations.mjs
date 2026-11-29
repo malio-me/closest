@@ -133,9 +133,9 @@ export function institutionalOptions(s,actorId,plan){
   if(p){
    org=p.org;intent=p.kind;
    const treaty=s.politics?.treaties[p.treaty],nomination=s.politics?.nominations[org];
-   const knownDecision=treaty&&[treaty.from,treaty.to].some(belongs)&&['ratify-treaty','reject-treaty','end-treaty'].includes(intent)||nomination?.incoming===actorId&&['accept-succession','reject-succession'].includes(intent);
+   const knownDecision=p.vacancy!==undefined&&belongs(org)&&knowledge.has(p.knowledge)||treaty&&[treaty.from,treaty.to].some(belongs)&&['ratify-treaty','reject-treaty','end-treaty'].includes(intent)||nomination?.incoming===actorId&&['accept-succession','reject-succession'].includes(intent);
    if(!disclosed&&!knownDecision)continue;
-   details={...(p.other?{counterparty:p.other}:{}),...(p.terms?{terms:p.terms}:{}),...(treaty?{terms:treaty.terms,treaty:treaty.status}:{}),...(p.incoming?{incoming:p.incoming}:{}),...(nomination?.incoming===actorId&&knownDecision?{outgoing:nomination.outgoing}:{})};
+   details={...(p.other?{counterparty:p.other}:{}),...(p.terms?{terms:p.terms}:{}),...(treaty?{terms:treaty.terms,treaty:treaty.status}:{}),...(p.incoming?{incoming:p.incoming}:{}),...(p.vacancy!==undefined?{predecessor:p.vacancy}:{}),...(nomination?.incoming===actorId&&knownDecision?{outgoing:nomination.outgoing}:{})};
   }else if(o){
    org=o.id;intent=o.kind;if(!belongs(org)&&!known.has(org)&&!disclosed)continue;
    // A particular appointment is not inferred from ordinary membership.

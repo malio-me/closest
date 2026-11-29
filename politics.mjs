@@ -1,5 +1,6 @@
 import {deceased} from './lifecycle.mjs';
-import {familyEligible} from './families.mjs';
+import {familyEligible,familyVacancyOrder} from './families.mjs';
+import {populationAdult} from './population.mjs';
 // Political actions use existing institutional authority, actor decisions and chronology.
 import {hasCredential} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -37,6 +38,7 @@ export function validatePolitics(s){
    else if(['declare-rivalry','end-rivalry'].includes(p.kind)){fields=['other'];if(!org(s,p.other)||p.org===p.other)throw Error('invalid rivalry target');}
    else if(p.kind==='set-objective'){fields=['objective','description','required'];if(!id(p.objective)||!text(p.description)||!positive(p.required))throw Error('invalid objective proposal');}
    else if(p.kind==='nominate-successor'){fields=['incoming','fallback'];if(!own(s.actors,p.incoming)||!own(s.organisations[p.org].roles,p.fallback))throw Error('invalid succession target');}
+   else if(p.kind==='accept-succession'&&own(p,'vacancy')){fields=['vacancy','knowledge'];if(!own(s.actors,p.vacancy)||!own(s.lifecycles,p.vacancy)||s.world?.facts[p.knowledge]?.entityId!==p.org||s.world.facts[p.knowledge].kind!=='fact'||!Object.values(s.families??{}).some(f=>f.organisation===p.org&&f.succession?.vacancy==='seniority'))throw Error('invalid hereditary vacancy');}
    if(!only(p,['org','kind','seconds','cost','uses',...fields]))throw Error('unexpected political fields');
   }
   if(own(t,'treatyAccess')){const a=t.treatyAccess;if(!only(a,['treaty','org'])||!id(a.treaty)||!org(s,a.org))throw Error('invalid treaty access');}
@@ -49,12 +51,20 @@ export function prepareTreatyAccess(s,t,a){
  return null;
 }
 function successionValid(s,o,n){const lead=role(o,n.outgoing),old=role(o,n.incoming),fallback=o.roles[n.fallback];return lead&&old&&o.members[n.outgoing].role===n.leadRole&&o.members[n.incoming].role===n.oldRole&&authority(o,n.outgoing)&&lead.rank>old.rank&&lead.rank>fallback.rank&&credential(s,n.incoming,lead)&&credential(s,n.outgoing,fallback);}
+function vacancySuccessor(s,p){
+ const o=s.organisations[p.org],prior=p.vacancy,lead=role(o,prior),n=s.politics?.nominations[p.org];
+ if(!lead||!authority(o,prior)||!deceased(s,prior)||lead.rank<=o.roles[o.entryRole].rank||n&&!deceased(s,n.incoming)&&successionValid(s,o,n)&&familyEligible(s,p.org,n.incoming))return null;
+ const live=a=>s.actors[a]?.living?.health.hp>0&&!deceased(s,a);
+ if(Object.keys(o.members).some(a=>live(a)&&authority(o,a)&&role(o,a).rank>=lead.rank))return null;
+ return familyVacancyOrder(s,p.org,Object.keys(o.members).filter(a=>live(a)&&populationAdult(s,a)&&role(o,a).rank<lead.rank&&credential(s,a,lead)));
+}
 export function preparePolitics(s,a,t,q){
  const p=t.political;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
  const o=s.organisations[p.org],d=s.politics??empty(),actor=q.actorId,r=own(d.treaties,p.treaty)?d.treaties[p.treaty]:null,n=d.nominations[p.org];
  if(!a.living||!p.uses)return {reason:'political-unavailable'};
  if(p.kind==='accept-succession'){
-  if(!n||n.incoming!==actor||!successionValid(s,o,n)||!familyEligible(s,p.org,actor))return {reason:'succession-unavailable'};
+  if(p.vacancy!==undefined){if(!a.knowledge.includes(p.knowledge)||vacancySuccessor(s,p)!==actor)return {reason:'succession-unavailable'};}
+  else if(!n||n.incoming!==actor||!successionValid(s,o,n)||!familyEligible(s,p.org,actor))return {reason:'succession-unavailable'};
  }else if(p.kind==='reject-succession'){
   if(!n||n.incoming!==actor)return {reason:'succession-unavailable'};
  }else if(!authority(o,actor))return {reason:'organisation-authority'};
@@ -89,7 +99,7 @@ export function applyPolitics(s,q,{p}){
  else if(p.kind==='end-rivalry')d.rivalries=d.rivalries.filter(v=>v.from!==p.org||v.to!==p.other);
  else if(p.kind==='set-objective'){o.objectives[p.objective]={description:p.description,required:p.required,progress:0};result.objective=p.objective;}
  else if(p.kind==='nominate-successor'){d.nominations[p.org]={outgoing:actor,incoming:p.incoming,leadRole:o.members[actor].role,oldRole:o.members[p.incoming].role,fallback:p.fallback,revision:s.revision};result.incoming=p.incoming;}
- else if(p.kind==='accept-succession'){const n=d.nominations[p.org];o.members[n.outgoing].role=n.fallback;o.members[actor].role=n.leadRole;delete d.nominations[p.org];result.successor=actor;}
+ else if(p.kind==='accept-succession'){const n=p.vacancy!==undefined?{outgoing:p.vacancy,leadRole:o.members[p.vacancy].role,fallback:o.entryRole}:d.nominations[p.org];o.members[n.outgoing].role=n.fallback;o.members[actor].role=n.leadRole;delete d.nominations[p.org];result.successor=actor;if(p.vacancy!==undefined)result.predecessor=p.vacancy;}
  else if(p.kind==='reject-succession'){result.declined=actor;delete d.nominations[p.org];}
  else delete d.nominations[p.org];
  if(p.treaty){result.treaty=p.treaty;result.status=d.treaties[p.treaty].status;}if(p.other)result.other=p.other;
@@ -113,6 +123,7 @@ export function politicalOpportunityAllowed(s,a,t){
   return (p.kind==='ratify-treaty')===willing;
  }
  if(['accept-succession','reject-succession'].includes(p.kind)){
+  if(p.vacancy!==undefined)return a.knowledge.includes(p.knowledge)&&vacancySuccessor(s,p)===actor&&traits.ambition+traits.diligence>=traits.caution+40;
   const nomination=s.politics?.nominations[p.org];
   if(nomination?.incoming!==actor)return false;
   const willing=traits.ambition+(n.relationships[nomination.outgoing]?.loyalty??0)+disposition(nomination.outgoing)>=traits.caution+20;

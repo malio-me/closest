@@ -19,7 +19,7 @@ export function validateFamilies(s){
   if(!id(key)||!own(s.world?.entities,key)||!only(v,['law','organisation','succession'])||!Array.isArray(v.law))throw Error('invalid family');
   const traits=new Set();for(const r of v.law){if(!only(r,['constitution','lineage','nativeLaw','parentExpression','transmission','chance'])||!label(r.constitution)||!label(r.lineage)||!label(r.nativeLaw)||!['any','expressed'].includes(r.parentExpression)||!(r.transmission==='certain'&&r.chance===undefined||r.transmission==='chance'&&uint(r.chance)&&r.chance>=1&&r.chance<=9999)||traits.has(r.constitution))throw Error('invalid hereditary law');traits.add(r.constitution);}
   if(v.organisation!==undefined){if(!own(s.organisations,v.organisation)||organisations.has(v.organisation))throw Error('invalid family institution');organisations.add(v.organisation);}
-  if(v.succession!==undefined){const p=v.succession;if(!v.organisation||!only(p,['legitimacy','descendantOf'])||p.legitimacy!==undefined&&!list(p.legitimacy,label)||p.descendantOf!==undefined&&!actor(s,p.descendantOf))throw Error('invalid family succession');}
+  if(v.succession!==undefined){const p=v.succession;if(!v.organisation||!only(p,['legitimacy','descendantOf','vacancy'])||p.legitimacy!==undefined&&!list(p.legitimacy,label)||p.descendantOf!==undefined&&!actor(s,p.descendantOf)||p.vacancy!==undefined&&(p.vacancy!=='seniority'||!actor(s,p.descendantOf)))throw Error('invalid family succession');}
  }
  for(const [a,v] of Object.entries(k??{})){
   if(!actor(s,a)||!only(v,['houses','parents','birthOrder','legitimacy','fact','revision'])||!list(v.houses,h=>own(f,h))||!list(v.parents,p=>actor(s,p)&&p!==a&&own(k,p))||!uint(v.birthOrder)||v.birthOrder===0||!label(v.legitimacy)||!known(s,v.fact)||s.world.facts[v.fact].kind!=='fact'||!uint(v.revision)||v.revision>s.revision)throw Error('invalid kinship');
@@ -63,6 +63,24 @@ export function familyEligible(s,org,a){
  if(!entry)return true;
  const [family,f]=entry,k=s.kinship?.[a],p=f.succession;
  return !!k&&k.houses.includes(family)&&(!p.legitimacy||p.legitimacy.includes(k.legitimacy))&&(!p.descendantOf||ancestry(s,a,p.descendantOf));
+}
+// Seniority is a particular authored house law, not a universal rule.
+ // Prefer the closest generation to the named ancestor, then birth order.
+ // Ties remain disputed rather than silently selecting by actor ID.
+export function familyVacancyOrder(s,org,eligible){
+ const entry=Object.entries(s.families??{}).find(([,f])=>f.organisation===org&&f.succession?.vacancy==='seniority');
+ if(!entry)return null;
+ const ancestor=entry[1].succession.descendantOf;
+ function distance(a){
+  let generation=0,front=[a],seen=new Set();
+  while(front.length){if(front.includes(ancestor))return generation;
+   const next=[];for(const k of front)if(!seen.has(k)){seen.add(k);next.push(...(s.kinship?.[k]?.parents??[]));}front=next;generation++;
+  }
+  return Infinity;
+ }
+ const candidates=eligible.filter(a=>familyEligible(s,org,a)).map(a=>({a,generation:distance(a),birthOrder:s.kinship[a].birthOrder})).sort((a,b)=>a.generation-b.generation||a.birthOrder-b.birthOrder);
+ const [first,second]=candidates;
+ return first&&(!second||first.generation!==second.generation||first.birthOrder!==second.birthOrder)?first.a:null;
 }
 // The GM sees the genealogy; an actor sees only biographical facts they know.
 // Neither projection discloses hidden constitutions through kinship.
