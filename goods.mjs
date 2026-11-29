@@ -94,14 +94,7 @@ export function validateGoods(s){
   else if(p.kind==='repair'){if(!validRepair(s,p))throw Error('invalid repair target');}
   else if(['equip','unequip'].includes(p.kind)){if(!validEquipmentTarget(s,p))throw Error('invalid equipment target');}
   else if(p.kind==='read'){if(t.portableItem!==true||p.institution!==undefined||!validManuscriptRead(s,p))throw Error('invalid manuscript target');}
-  else if(p.kind==='read'){
-  const b=craftedManuscript(s,p.item);
-  if(!count(m,p.item))return {reason:'manuscript-stock'};
-  if(b.requiresKnowledge.some(k=>!a.knowledge.includes(k)))return {reason:'manuscript-comprehension'};
-  const learned=b.facts.filter(k=>!a.knowledge.includes(k));if(!learned.length)return {reason:'already-read'};
-  return {action,success:{},failure:{},reading:{item:p.item,learned}};
- }
- if(p.kind==='appraise'){if(!positive(p.dc)||p.institution!==undefined||!appraisalDefinition(s,p)||['quantity','vendor','price','recipe'].some(k=>own(p,k)))throw Error('invalid appraisal target');}
+  else if(p.kind==='appraise'){if(!positive(p.dc)||p.institution!==undefined||!appraisalDefinition(s,p)||['quantity','vendor','price','recipe'].some(k=>own(p,k)))throw Error('invalid appraisal target');}
   else if(!own(g?.items,p.item)||!positive(p.quantity)||!own(g?.stocks,p.vendor)||own(s.dimensionalPockets,p.vendor)||own(s.genesisSites,p.vendor)||own(s.actors,p.vendor)||p.dc!==0||!uint(p.price)||p.kind==='gather'&&p.price!==0||p.kind!=='gather'&&(!positive(p.price)||!own(s.economy?.balances,p.vendor)))throw Error('invalid trade target');
  }
  validateCommissions(s);validateDistinctions(s);
@@ -157,6 +150,13 @@ export function prepareGoods(s,a,t,q){
  if(p.kind==='certify'){const plan=prepareCertification(s,q.actorId,t);return plan.reason?plan:{action,success:{},failure:{},...plan};}
  if(p.kind==='repair'){const plan=prepareRepair(s,q.actorId,p);return plan.reason?plan:{action,...plan};}
  if(['equip','unequip'].includes(p.kind)){const plan=prepareEquipment(s,q.actorId,p);return plan.reason?plan:{action,success:{},failure:{},...plan};}
+ if(p.kind==='read'){
+  const b=craftedManuscript(s,p.item);
+  if(!count(m,p.item))return {reason:'manuscript-stock'};
+  if(b.requiresKnowledge.some(k=>!a.knowledge.includes(k)))return {reason:'manuscript-comprehension'};
+  const learned=b.facts.filter(k=>!a.knowledge.includes(k));if(!learned.length)return {reason:'already-read'};
+  return {action,success:{},failure:{},reading:{item:p.item,learned}};
+ }
  if(p.kind==='appraise'){
   const x=p.appraisal,c=a.career?.[x.profession],mastery=c?.mastery?.[x.skill]??10;
   if(a.knowledge.includes(x.fact))return {reason:'already-appraised'};
