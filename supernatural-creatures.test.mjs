@@ -11,3 +11,28 @@ test('supernatural bodies resist or amplify the actual incoming damage channel',
 test('mimic identity remains unknown until inspection, then its damage resistance is applied by real combat',()=>{const h=harness(fresh(),'mimic-gilded');h.state.actors.a.attribute=100;assert.equal(h.act('attempt','notice-gilded').status,'committed');assert.ok(!h.state.actors.a.knowledge.includes('fact-species-gilded-mimic'));assert.equal(h.act('move','road-gilded').status,'committed');assert.equal(h.act('attempt','gilded-strike').reason,'capability');assert.equal(h.act('attempt','inspect-gilded-coffer').status,'committed');assert.ok(h.state.actors.a.knowledge.includes('fact-species-gilded-mimic'));const r=h.act('attempt','gilded-strike');assert.equal(r.combat.damage,15);assert.equal(r.combat.evolvedProtection.absorbed,3);});
 test('elemental earns core refinement and retains its elemental damage response',()=>{const a='elemental-cinderwake',h=harness(fresh('dravaryn'),a);h.state.actors[a].attribute=40;assert.equal(h.turn('cinderwake-evolve').status,'rejected');for(const cap of ['stable-heat-core','mantle-compression'])assert.equal(h.turn('cinderwake-biology-'+cap,'demonstrate').success,true);assert.equal(h.turn('cinderwake-evolve').evolution.form,'furnace-heart');assert.equal(h.state.actors[a].living.health.maxHp,140);assert.equal(evolvedProtection(h.state,a,{onSuccess:{damage:40,damageKind:'magical'}},true).plan.onSuccess.damage,52);});
 test('spirit projection is a non-hostile independent actor, not automatic player access to the spirit realm',()=>{const a='spirit-veilshade',h=harness(fresh('elaris'),a);assert.equal(h.act('attempt','notice-veilshade').status,'committed');assert.equal(h.act('move','road-veilshade').status,'committed');assert.equal(h.turn('veilshade-ability-innate-veilshade-spirit-beast-a').status,'rejected');assert.equal(h.act('interact','greet-'+a).status,'committed');assert.equal(h.state.actors[a].wildlife.aggressive,false);});
+
+
+import {territoryConsent,applyCreatureTerritory,prepareCreatureTerritory,validateCreatureTerritories,creatureTerritoryView} from './creature-territory.mjs';
+test('peaceful guardian grants personal time-bounded non-extractive survey access, not a universal travel right',()=>{
+ const guardian={location:'clearing',knowledge:['permission'],living:{name:'Guardian',health:{hp:100}},wildlife:{species:'treant',region:'grove',aggressive:false},agency:{shareable:['permission'],relationships:{},personality:{caution:80},memory:[]}};
+ const visitor=()=>({location:'clearing',knowledge:['warning','permission'],living:{health:{hp:100}}});
+ const s={time:100,revision:1,history:{},actors:{g:guardian,a:visitor(),b:visitor()},wildSpecies:{treant:{family:'treant'}},worldScopes:{grove:{kind:'region',locations:['clearing']}},world:{facts:{warning:{},permission:{},finding:{discovery:'resolved'}}},targets:{request:{location:'clearing',social:{npc:'g',kind:'request-knowledge',topic:'permission',seconds:60}},survey:{location:'clearing',context:{sharedSurvey:true,siteSurvey:'grove',requiresKnowledge:['warning','permission'],successFacts:['finding'],seconds:600}}},creatureTerritories:{g:{location:'clearing',warning:'warning',permission:'permission',request:'request',peaceful:true,survey:'survey',grace:300,duration:7200}}};
+ validateCreatureTerritories(s);
+ const q={actorId:'a',targetId:'request',requestId:'grant'};
+ assert.equal(territoryConsent(s,q,'g').allowed,false);
+ guardian.agency.memory.push({actorId:'a',outcome:'welcomed',revision:1});
+ assert.equal(territoryConsent(s,q,'g').allowed,true);
+ const result={success:true,revision:++s.revision,social:{npcId:'g',outcome:'shared',topic:'permission'}};
+ applyCreatureTerritory(s,q,result);s.history.grant={result};validateCreatureTerritories(s);
+ const survey=(actorId)=>prepareCreatureTerritory(s,{actorId,targetId:'survey'},s.targets.survey);
+ assert.equal(survey('a'),null);assert.equal(survey('b').reason,'creature-permission');
+ assert.equal(creatureTerritoryView(s,'a').creatureTerritories[0].survey,'survey');
+ assert.equal(creatureTerritoryView(s,'b').creatureTerritories[0].survey,undefined);
+ assert.equal(prepareCreatureTerritory(s,{actorId:'g',targetId:'strike'},{location:'clearing',combat:{kind:'strike',opponent:'b'}}).reason,'creature-nonhostile');
+ s.time=result.creaturePassage.until-599;assert.equal(survey('a').reason,'creature-permission');
+ s.time=200;guardian.agency.memory.push({actorId:'a',outcome:'attacked-hit',revision:++s.revision});
+ assert.equal(survey('a').reason,'creature-permission');assert.equal(territoryConsent(s,q,'g').allowed,false);
+ assert.equal(creatureTerritoryView(s,'a').creatureTerritories[0].safeConduct,false);
+ assert.equal(prepareCreatureTerritory(s,{actorId:'g',targetId:'strike'},{location:'clearing',combat:{kind:'strike',opponent:'a'}}),null);
+});

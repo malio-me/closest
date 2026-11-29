@@ -1,3 +1,4 @@
+import {territorySurveyAllowed} from './creature-territory.mjs';
 import {createHash} from 'node:crypto';
 import {validRiftWindow,canCrossRift,riftWindow} from './rift-window.mjs';
 import {prepareTravel} from './travel-law.mjs';
@@ -196,7 +197,7 @@ export function advanceRiftEmergence(s,register){
 }
 export function localSurveyOptions(s,actorId){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
- return Object.entries(s.targets).filter(([,t])=>{const c=t.context;return c?.sharedSurvey===true&&t.location===a.location&&c.uses&&c.successFacts.some(k=>!a.knowledge.includes(k))&&c.requiresKnowledge.every(k=>a.knowledge.includes(k))&&a.mana>=c.cost&&(!c.riftSurvey||canCrossRift(s.dimensionalRifts[c.riftSurvey],s.time,c.seconds));}).map(([targetId,t])=>({targetId,description:t.context.description,seconds:t.context.seconds,cost:t.context.cost}));
+ return Object.entries(s.targets).filter(([targetId,t])=>{const c=t.context;return c?.sharedSurvey===true&&territorySurveyAllowed(s,actorId,targetId,c.seconds)&&t.location===a.location&&c.uses&&c.successFacts.some(k=>!a.knowledge.includes(k))&&c.requiresKnowledge.every(k=>a.knowledge.includes(k))&&a.mana>=c.cost&&(!c.riftSurvey||canCrossRift(s.dimensionalRifts[c.riftSurvey],s.time,c.seconds));}).map(([targetId,t])=>({targetId,description:t.context.description,seconds:t.context.seconds,cost:t.context.cost}));
 }
 export function surveyGoals(s,actorId){
  const a=s.actors[actorId],p=a.agency.personality;

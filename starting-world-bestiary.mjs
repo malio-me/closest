@@ -35,6 +35,17 @@ export function greatBestiary(h,encounters=bestiaryEncounters){
    const secret=x.privateFact?'fact-'+key+'-memory':'fact-ithral-grove-memory';b.facts[secret]=fact(place,x.privateFact??'Ithral remembers the old grove sanctuary and knows that its living roots are not ordinary timber.');
    a.knowledge.push(secret);a.agency.shareable.push(secret);
    b.targets[x.privateFact?'ask-'+key+'-memory':'ask-ithral-grove-memory']={location:place,progress:0,social:{npc:actor,kind:'request-knowledge',topic:secret,seconds:120}};
+   // A negotiated, non-extractive survey is distinct from asking for lore.
+   // These guardians remain nonaggressive unless actually attacked.
+   if(['treant','spirit-beast'].includes(x.family)){
+    const permission='fact-'+key+'-survey-conduct',request='request-'+key+'-survey-conduct',survey=key+'-sanctuary-survey',finding='fact-'+survey;
+    b.facts[permission]=fact(place,x.individual+' may personally grant temporary permission for a non-extractive survey of this sanctuary. Knowing the rule does not grant access.');
+    b.facts[finding]={...fact(place,x.family==='treant'?'The sanctuary’s living roots form a continuous network around the clearing. A respectful survey records the surface growth without removing heartwood.':'The crossing’s veil fluctuates along a narrow seam. Its surface can be studied without crossing or extracting spiritual essence.'),discovery:'resolved'};
+    a.knowledge.push(permission);a.agency.shareable.push(permission);
+    b.targets[request]={location:place,progress:0,social:{npc:actor,kind:'request-knowledge',topic:permission,seconds:60}};
+    b.targets[survey]={location:place,progress:0,context:{description:'Conduct a non-extractive survey with the guardian’s personal permission.',dc:1,cost:2,seconds:600,uses:1,requiresKnowledge:[warning,permission],successFacts:[info,finding],sharedSurvey:true,siteSurvey:region}};
+    b.creatureTerritories={[actor]:{location:place,warning,permission,request,peaceful:true,survey,grace:300,duration:7200}};
+   }
   }
   b.targets['notice-'+key]={location:capital,progress:0,context:{actorId:'a',description:'Read the local adventurers’ encounter notice.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[],successFacts:x.disguised?[info,warning]:[info,spFact,warning]}};
   if(x.disguised)b.targets['inspect-'+key+'-coffer']={location:place,progress:0,context:{actorId:'a',description:'Examine the coffer for living seams without touching it.',dc:1,cost:1,seconds:15,uses:1,requiresKnowledge:[warning],successFacts:[spFact]}};
