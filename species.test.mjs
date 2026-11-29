@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mortalBody,racialProfile,racialProtection,racialAdultYears} from './species.mjs';
+import {mortalBody,racialProfile,racialProtection,racialAdultYears,naturalCapabilities,mortalDescent} from './species.mjs';
 import {validateLiving,livingView} from './living-actor.mjs';
 import {fixture,resolve,validate} from './engine.mjs';
 test('all eight mortal profiles own a distinct bounded physiology without personality or talent assignments',()=>{
@@ -24,4 +24,21 @@ test('natural traversal uses the same knowledge, injury and route planner requir
  const injured=structuredClone(s);injured.actors.a.living.health.injuries.push({id:'eye-injury',site:'eye',description:'Obstructed vision',blocks:['low-light-vision']});assert.equal(resolve(injured,q,'player').result.reason,'racial-capability');
  const r=resolve(s,q,'player');assert.equal(r.result.status,'committed');assert.equal(r.state.actors.a.location,'cellar');assert.equal(r.state.time,20);validate(r.state);
  const bad=structuredClone(s);bad.targets.passage.travel.natural=['flight'];assert.throws(()=>validate(bad),/travel route/);
+});
+
+test('mixed heritage expresses one real anatomical capability without stacking passive physiology or changing native potential',()=>{
+ const secondary={race:'beastfolk',subtype:'river-beastfolk',expression:'swim-current'},l=mortalBody('Ari','goblin',undefined,secondary);
+ validateLiving(l);assert.deepEqual(naturalCapabilities(l),['compact-frame','low-light-vision','swim-current']);assert.equal(l.health.maxHp,80);assert.equal(racialAdultYears(l),14);
+ assert.equal(livingView(l).race.mixedHeritage.name,'Beastfolk');assert.equal(livingView(l).race.environmentResistance,10);assert.equal(l.development,undefined);
+ assert.throws(()=>mortalBody('Ari','goblin',undefined,{...secondary,expression:'climb-rock'}),/mixed heritage/);
+ assert.throws(()=>mortalBody('Ari','goblin',undefined,{race:'goblin'}),/mixed heritage/);
+ assert.throws(()=>validateLiving({...l,origin:'spirit'}),/racial identity/);
+ const s=fixture('mixed-route');s.actors.a.living=l;s.targets.passage={location:'yard',progress:0,travel:{to:'cellar',cost:0,seconds:20,knowledge:'passage-map',requires:['walk'],natural:['compact-frame','swim-current']}};
+ const q={requestId:'mixed-pass',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'move',targetId:'passage'};
+ s.actors.a.knowledge.push('passage-map');
+ const injured=structuredClone(s);injured.actors.a.living.health.injuries.push({id:'blocked-swim',site:'leg',description:'Swimming impeded',blocks:['swim-current']});assert.equal(resolve(injured,q,'player').result.reason,'racial-capability');
+ const r=resolve(s,q,'player');assert.equal(r.result.status,'committed');assert.equal(r.state.time,20);assert.deepEqual(resolve(r.state,q,'player').result,r.result);validate(r.state);
+ const d=mortalDescent([mortalBody('First','halfling'),mortalBody('Second','dwarf','highland-dwarf')]);assert.deepEqual(d,{race:'halfling',mixedHeritage:{race:'dwarf',subtype:'highland-dwarf',expression:'low-light-vision'}});
+ assert.deepEqual(naturalCapabilities(mortalBody('Third','halfling','marsh-halfling')),['compact-frame','swim-current']);
+ assert.deepEqual(mortalDescent([l,mortalBody('Other','goblin')]),{race:'goblin',mixedHeritage:secondary});
 });

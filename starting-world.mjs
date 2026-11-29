@@ -179,7 +179,7 @@ function register(s,inputs,tag){
 export function createStartingWorld({campaignId,playerName,region='valedorn',playerAge=18,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false}={}){
  if(typeof campaignId!=='string'||typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(creation?.race??'human')?.startingAgeLimit??150)||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
  validateCreation(creation,region,playerAge,regions);
- let s=fixture(campaignId);s.rng=seed;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
+ let s=fixture(campaignId);s.rng=seed;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
  const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR};
  base.professions={governance:prof(['administration','diplomacy'],'Court assistant','Senior administrator'),scholarship:prof(['research','instruction'],'Scholar','Senior scholar'),'guild-service':prof(['administration','assessment'],'Guild assistant','Senior guild officer')};
  Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession()},huntCraftProfessions());
@@ -386,7 +386,7 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
  }
  const inheritedTraining=inheritanceTrainingTargets(s,Object.keys(s.actors));if(Object.keys(inheritedTraining).length)s=register(s,{targets:inheritedTraining},'inherited-training');
  // Ordinary local knowledge only; no automatic access to the GM's facts.
- const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-'+region+'-public','fact-'+region+'-academy',...(region==='dravaryn'?[relief.info]:[]),...(creation?opening.facts:[])]}};
+ const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set(['fact-'+region+'-public','fact-'+region+'-academy',...(region==='dravaryn'?[relief.info]:[]),...(creation?opening.facts:[])])]}};
  const r=resolve(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
  // New campaigns always have permanent native bodily development.
  // The ordinary mortal stamina pilot remains independently opt-in;

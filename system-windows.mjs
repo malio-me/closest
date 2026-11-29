@@ -20,7 +20,7 @@ const systems=[
 ];
 export function statusWindows(v){
  const out=[],h=v.living?.health;
- if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Subtype',v.living.race?.subtypeName),row('Location',label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP')]));
+ if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',label(v.living.race?.mixedHeritage?.expression)),row('Location',label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP')]));
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Circulating reinforcement',[row('Technique',label(x.technique)),row('Force bonus',x.addedForce),row('Movement bonus',x.addedSpeed),row('Until',x.until)]));}
  for(const [key,title,field,rankLabel,meters,rows] of systems){
   const x=v[key];if(!rec(x))continue;

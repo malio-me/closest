@@ -651,3 +651,13 @@ test('Ironwatch relief district turns earned professional qualifications and act
  assert.equal(s.civilianSettlements[district].governance.grievances,grievances-3);assert.equal(s.worldEvents[event].status,'resolved');
  assert.equal(act('attempt',service).reason,'civilian-service-capability');assert.equal(options().some(x=>x.targetId===service),false);
 });
+
+test('cultural upbringing is independent of primary and secondary race and preserves ordinary knowledge boundaries',()=>{
+ const s=createStartingWorld({campaignId:'mixed-origin',playerName:'Iri',region:'dravaryn',playerAge:25,creation:{origin:'commoner',race:'halfling',subtype:'marsh-halfling',mixedHeritage:{race:'dwarf',subtype:'highland-dwarf',expression:'climb-rock'},upbringing:'lythria'}});
+ validate(s);const v=view(s,'a','player');assert.equal(v.living.race.name,'Halfling');assert.equal(v.living.race.mixedHeritage.name,'Dwarf');
+ assert.deepEqual(v.living.race.naturalCapabilities,['compact-frame','swim-current','climb-rock']);
+ assert.ok(s.actors.a.knowledge.includes('fact-lythria-public'));assert.ok(s.actors.a.knowledge.includes('fact-dravaryn-public'));assert.ok(!s.actors.a.knowledge.includes('fact-lythria-academy'));
+ assert.match(s.world.facts['fact-player-origin'].text,/Raised among the communities of Lythria/);assert.equal(s.actors.a.career,undefined);
+ const q={requestId:'mixed-resident',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-populate',inputs:{location:'dravaryn-capital',count:1,race:'human',mixedHeritage:{race:'elf',expression:'low-light-vision'}}};
+ const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const id=r.result.world.population[0];assert.equal(r.state.actors[id].living.health.maxHp,100);assert.equal(r.state.actors[id].living.mixedHeritage.race,'elf');validate(r.state);assert.deepEqual(resolve(r.state,q,'gm').result,r.result);
+});

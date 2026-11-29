@@ -1,4 +1,4 @@
-import {mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype} from './species.mjs';
+import {mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent} from './species.mjs';
 // GM-authorised population generation uses existing registration and inheritance.
 import {ordinaryHuman} from './living-actor.mjs';
 import {mortalDisciplines,nativePool} from './world-inheritance.mjs';
@@ -10,17 +10,18 @@ function draw(s,n){const limit=Math.floor(4294967296/n)*n;let x;do{x=s.rng=(Math
 const age=(s,a)=>{const l=s.lifecycles?.[a];return l?BigInt(l.ageSeconds)+BigInt((l.death?.time??s.time)-l.registeredAt):null;};
 export function populationAdult(s,a){return !s.populationOrigins?.[a]||age(s,a)>=BigInt(adultFor(s.actors[a].living));}
 export function populationInputs(s,p){
- if(!only(p,['location','count','birth','discipline','pools','race','subtype'])||p.race!==undefined&&!racialProfile(p.race)||!id(p.location)||!['city','estate','settlement','village','town'].includes(s.world?.entities[p.location]?.kind)||!int(p.count,1,5)||p.discipline!==undefined&&!mortalDisciplines.includes(p.discipline)||p.pools!==undefined&&(!Array.isArray(p.pools)||!p.pools.length||p.pools.length>4||new Set(p.pools).size!==p.pools.length||p.pools.some(k=>!own(s.inheritancePools,k)))||s.time>Number.MAX_SAFE_INTEGER-3600)throw Error('invalid population introduction');
- let parents=[],houses=[],birthOrder=0,race=p.race??'human',subtype=p.subtype;
+ if(!only(p,['location','count','birth','discipline','pools','race','subtype','mixedHeritage'])||p.race!==undefined&&!racialProfile(p.race)||!id(p.location)||!['city','estate','settlement','village','town'].includes(s.world?.entities[p.location]?.kind)||!int(p.count,1,5)||p.discipline!==undefined&&!mortalDisciplines.includes(p.discipline)||p.pools!==undefined&&(!Array.isArray(p.pools)||!p.pools.length||p.pools.length>4||new Set(p.pools).size!==p.pools.length||p.pools.some(k=>!own(s.inheritancePools,k)))||s.time>Number.MAX_SAFE_INTEGER-3600)throw Error('invalid population introduction');
+ let parents=[],houses=[],birthOrder=0,race=p.race??'human',subtype=p.subtype,mixedHeritage=p.mixedHeritage;
  if(p.birth!==undefined){
   if(p.count!==1||!only(p.birth,['parents','house'])||!Array.isArray(p.birth.parents)||p.birth.parents.length<1||p.birth.parents.length>2||new Set(p.birth.parents).size!==p.birth.parents.length||!id(p.birth.house)||!own(s.families,p.birth.house))throw Error('invalid recorded birth');
   parents=p.birth.parents;
   if(parents.some(a=>!id(a)||!s.actors[a]?.living||s.actors[a].living.origin!=='mortal'||s.actors[a].location!==p.location||s.actors[a].living.health.hp===0||s.lifecycles?.[a]?.death||age(s,a)===null||age(s,a)<BigInt(adultFor(s.actors[a].living))||!own(s.kinship,a))||!parents.some(a=>s.kinship[a].houses.includes(p.birth.house)))throw Error('invalid birth parents');
-  race=raceOf(s.actors[parents[0]].living);if(!race||parents.some(a=>raceOf(s.actors[a].living)!==race)||p.race!==undefined&&p.race!==race)throw Error('mixed ancestry requires a defined transmission law');
-  const inherited=s.actors[parents[0]].living.subtype;subtype=parents.every(a=>s.actors[a].living.subtype===inherited)?inherited:undefined;if(p.subtype!==undefined&&p.subtype!==subtype)throw Error('invalid subtype descent');
+  const descent=mortalDescent(parents.map(a=>s.actors[a].living));
+  ({race,subtype,mixedHeritage}=descent);
+  if(p.race!==undefined&&p.race!==race||p.subtype!==undefined&&p.subtype!==subtype||Object.hasOwn(p,'mixedHeritage'))throw Error('invalid racial descent');
   houses=[p.birth.house];birthOrder=1+Math.max(0,...Object.values(s.kinship).filter(k=>k.parents.some(a=>parents.includes(a))).map(k=>k.birthOrder));
  }
- if(subtype!==undefined&&!validSubtype(race,subtype))throw Error('invalid racial subtype');
+ if(subtype!==undefined&&!validSubtype(race,subtype)||mixedHeritage!==undefined&&!validMixedHeritage(race,subtype,mixedHeritage))throw Error('invalid racial subtype or mixed heritage');
  const b={entities:{},facts:{},actors:{},targets:{},accounts:[],stocks:{},lifecycles:{},kinship:{}},records={};
  for(let i=0;i<p.count;i++){
   const a='resident-'+s.revision+'-'+(i+1),entity='person-'+a,bio='fact-'+a+'-biography';
@@ -29,7 +30,7 @@ export function populationInputs(s,p){
   const name=names[draw(s,names.length)]+' '+surname,years=p.birth?0:adultFor({race})/YEAR+draw(s,Math.max(1,Math.min(53,racialProfile(race).typicalLifespan-racialAdultYears({race})))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.';
   b.entities[entity]={kind:'person',name,summary:story,links:[{kind:'actor',id:a},{kind:'entity',id:p.location}]};
   b.facts[bio]={entityId:entity,text:story,kind:'fact',discovery:'narrative'};
-  b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+draw(s,41),attribute:p.birth?10:10+draw(s,13),proficiency:0,knowledge:[bio],living:race==='human'&&p.race===undefined?ordinaryHuman(name):mortalBody(name,race,subtype),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+draw(s,61)])),relationships:{},goals:[],memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
+  b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+draw(s,41),attribute:p.birth?10:10+draw(s,13),proficiency:0,knowledge:[bio],living:race==='human'&&p.race===undefined&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+draw(s,61)])),relationships:{},goals:[],memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
   // Preserve the fresh-campaign endurance choice for subsequent residents
   // and recorded births; no retrofit to existing actors.
   if(Object.hasOwn(s.actors.a?.living?.health??{},'stamina'))Object.assign(b.actors[a].living.health,{stamina:100,maxStamina:100});
