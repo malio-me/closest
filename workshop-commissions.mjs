@@ -13,7 +13,7 @@ export function validateCommissions(s){
   const p=t.goods;if(!p)continue;
   if(p.kind==='commission'){
    const c=p.commission,w=s.targets[c?.work],g=w?.goods,r=s.goods?.recipes[g?.recipe];
-   if(!only(c,['work','price','minimumQuality'])||c.minimumQuality!==undefined&&(!positive(c.minimumQuality)||c.minimumQuality>100)||typeof c.work!=='string'||!positive(c.price)||g?.kind!=='craft'||g.order!==id||!g.institution||w.location!==t.location||!r?.creation||r.creation.process||p.dc!==0||p.uses>1||t.affiliation||['institution','item','vendor','recipe','quantity','price','order'].some(k=>own(p,k)))invalid();
+   if(!only(c,['work','price','minimumQuality'])||c.minimumQuality!==undefined&&(!positive(c.minimumQuality)||c.minimumQuality>100)||typeof c.work!=='string'||!positive(c.price)||g?.kind!=='craft'||g.order!==id||!g.institution||w.location!==t.location||!r?.creation||r.creation.process||r.creation.facility||p.dc!==0||p.uses>1||t.affiliation||['institution','item','vendor','recipe','quantity','price','order'].some(k=>own(p,k)))invalid();
   }else if(own(p,'commission'))invalid();
   if(p.kind==='cancel-commission'||own(p,'order')){
    const d=definition(s,p.order);

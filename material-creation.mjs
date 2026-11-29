@@ -74,7 +74,11 @@ export function chooseNpcCreationMaterials(s,r,stockOwner,a=stockOwner,{reserve=
 export function validateCreation(s,r){
  const d=r.creation;if(d===undefined)return;
  const profession=s.economy?.professions[d?.profession],out=Object.entries(r.outputs),process=d?.process;
- if(!only(d,['profession','skills','properties','knowledge','challenge','process','insight','capabilities','specialisation','alternatives','equipment','medicine','native','contributors','distinction','recognition','manuscript'])||!profession||!Array.isArray(d.skills)||!d.skills.length||new Set(d.skills).size!==d.skills.length||!d.skills.every(k=>profession.skills.includes(k))||!int(d.challenge,1,100)||d.knowledge!==undefined&&(!Array.isArray(d.knowledge)||!d.knowledge.every(k=>id(k)&&own(s.world?.facts,k)))||d.capabilities!==undefined&&(!properties(d.capabilities)||Object.values(d.capabilities).some(v=>v<1))||d.insight!==undefined&&(!label(d.insight)||s.world?.facts[d.insight]?.discovery!=='resolved'||s.world.facts[d.insight].kind!=='fact')||out.length!==1||(!process&&(!rec(d.properties)||!d.manuscript&&!Object.keys(d.properties).length||out[0][1]!==1))||s.goods.items[out[0][0]].creationRecord||Object.keys(r.failure).some(k=>s.goods.items[k].creationRecord))throw Error('invalid creation design');
+ if(!only(d,['profession','skills','properties','knowledge','challenge','process','insight','capabilities','specialisation','alternatives','equipment','medicine','native','contributors','distinction','recognition','manuscript','facility'])||!profession||!Array.isArray(d.skills)||!d.skills.length||new Set(d.skills).size!==d.skills.length||!d.skills.every(k=>profession.skills.includes(k))||!int(d.challenge,1,100)||d.knowledge!==undefined&&(!Array.isArray(d.knowledge)||!d.knowledge.every(k=>id(k)&&own(s.world?.facts,k)))||d.capabilities!==undefined&&(!properties(d.capabilities)||Object.values(d.capabilities).some(v=>v<1))||d.insight!==undefined&&(!label(d.insight)||s.world?.facts[d.insight]?.discovery!=='resolved'||s.world.facts[d.insight].kind!=='fact')||out.length!==1||(!process&&(!rec(d.properties)||!d.manuscript&&!Object.keys(d.properties).length||out[0][1]!==1))||s.goods.items[out[0][0]].creationRecord||Object.keys(r.failure).some(k=>s.goods.items[k].creationRecord))throw Error('invalid creation design');
+ if(d.facility!==undefined){
+  const x=d.facility,kind=s.goods.items[out[0][0]].kind;
+  if(process||d.manuscript||d.equipment||d.medicine||!['building','facility','structure','infrastructure'].includes(kind)||!only(x,['access'])||!['private','public'].includes(x.access))throw Error('invalid fixed facility design');
+ }
  if(d.manuscript!==undefined){
   const b=d.manuscript,kind=s.goods.items[out[0][0]].kind;
   // Content is existing world knowledge, not a player-supplied truth or a
@@ -108,16 +112,36 @@ function finishedGrade(s,r,quality){
 }
 export function validateCreatedItem(s,k,item){
  const x=item.creationRecord;if(x===undefined)return;
- if(!only(x,['design','maker','revision','quality','properties','components','grade','quantity','selection','contributors','institution'])||x.institution!==undefined&&!own(s.organisations,x.institution)||!own(s.actors,x.maker)||!own(s.goods.recipes,x.design)||!int(x.revision,1,s.revision)||k!==`crafted-${x.revision}`||!int(x.quality,1,100)||!int(x.grade,1)||!properties(x.properties)||!rec(x.components))throw Error('invalid crafted item');
+ if(!only(x,['design','maker','revision','quality','properties','components','grade','quantity','selection','contributors','institution','facility'])||x.institution!==undefined&&!own(s.organisations,x.institution)||!own(s.actors,x.maker)||!own(s.goods.recipes,x.design)||!int(x.revision,1,s.revision)||k!==`crafted-${x.revision}`||!int(x.quality,1,100)||!int(x.grade,1)||!properties(x.properties)||!rec(x.components))throw Error('invalid crafted item');
  const design=s.goods.recipes[x.design],selected=resolveCreationMaterials(s,design,x.selection??{});
  if(!selected||x.selection!==undefined&&(!Object.keys(selected.selection).length||JSON.stringify(x.selection)!==JSON.stringify(selected.selection)))throw Error('invalid crafted material selection');
  const r=selected.recipe,d=r.creation;
  if(!d||!validContributorRecord(s,design,x)||JSON.stringify(x.components)!==JSON.stringify(r.inputs)||item.kind!==s.goods.items[Object.keys(r.outputs)[0]].kind||Object.keys(r.inputs).some(key=>s.goods.items[key].creationRecord?.revision>=x.revision))throw Error('invalid crafted item provenance');
+ if(d.facility){
+  const p=x.facility,t=s.targets[p?.target];
+  if(!only(p,['target','location'])||!id(p.location)||t?.location!==p.location||t.goods?.kind!=='craft'||t.goods.recipe!==x.design||(t.goods.institution?.id??null)!==(x.institution??null))throw Error('invalid fixed facility provenance');
+ }else if(x.facility!==undefined)throw Error('invalid fixed facility provenance');
  if(d.process){
   const expected=processedProfile(s,r,x.quality);
   if(!expected.quantity||x.quantity!==expected.quantity||JSON.stringify(item.material)!==JSON.stringify(expected.material)||JSON.stringify(x.properties)!==JSON.stringify(expected.material.properties)||x.grade!==expected.material.grade)throw Error('invalid processed material provenance');
- }else if(x.quantity!==undefined||item.material!==undefined||Object.keys(x.properties).length!==Object.keys(d.properties).length||Object.keys(x.properties).some(p=>!own(d.properties,p))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined||d.manuscript!==undefined)&&JSON.stringify(x.properties)!==JSON.stringify(derivedProperties(s,r,x.quality))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined||d.manuscript!==undefined)&&x.grade!==finishedGrade(s,r,x.quality))throw Error('invalid crafted item provenance');
- let count=0n;for(const stock of Object.values(s.goods.stocks)){count+=BigInt(stock[k]??0);if(count>BigInt(x.quantity??1))throw Error('duplicate crafted item');}
+ }else if(x.quantity!==undefined||item.material!==undefined||Object.keys(x.properties).length!==Object.keys(d.properties).length||Object.keys(x.properties).some(p=>!own(d.properties,p))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined||d.manuscript!==undefined||d.facility!==undefined)&&JSON.stringify(x.properties)!==JSON.stringify(derivedProperties(s,r,x.quality))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined||d.manuscript!==undefined||d.facility!==undefined)&&x.grade!==finishedGrade(s,r,x.quality))throw Error('invalid crafted item provenance');
+ let count=0n;for(const stock of Object.values(s.goods.stocks)){count+=BigInt(stock[k]??0);if(count>BigInt(d.facility?0:x.quantity??1))throw Error('duplicate crafted item');}
+}
+// Fixed infrastructure remains in the goods creation registry, not a
+// duplicate building ledger. Access is determined by site and stock owner.
+export function localFacilities(s,a,stockOwner=a){
+ const location=s.actors[a]?.location;
+ return Object.entries(s.goods?.items??{}).filter(([,item])=>{
+  const x=item.creationRecord,p=x?.facility;
+  if(!p||p.location!==location)return false;
+  const access=s.goods.recipes[x.design]?.creation?.facility?.access;
+  return access==='public'||(x.institution??x.maker)===stockOwner;
+ });
+}
+export function facilityView(s,a){
+ const owners=[a,...Object.entries(s.organisations??{}).filter(([,o])=>own(o.members,a)).map(([id])=>id)],seen=new Map();
+ for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:x.institution??x.maker,access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,quality:x.quality,properties:{...x.properties}});}
+ return seen.size?{facilities:[...seen.values()]}:{};
 }
 export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreationMaterials(s,s.goods.recipes[recipe])){
  if(!selected)return {reason:'material-selection'};
@@ -149,6 +173,7 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
    const value=x?x.properties[property]??0:m?Number(BigInt(m.properties[property]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n):0;
    if(value>best){best=value;chosen=key;}
   }
+  for(const [key,item] of localFacilities(s,a,stockOwner)){const value=item.creationRecord.properties[property]??0;if(value>best){best=value;chosen=key;}}
   if(best<minimum)return {reason:'workshop-capability'};
   tools[property]={item:chosen,value:best};
   support=Math.max(support,Number((BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)>4n?4n:(BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)));
@@ -196,7 +221,7 @@ export function finishCreation(s,a,plan,total,dc,modifier){
  // A high-grade constituent or subject does not guarantee a high-grade result.
  const grade=processed?processed.material.grade:finishedGrade(s,r,quality);
  const key=`crafted-${s.revision}`;
- const creationRecord={design:plan.recipe,maker:a,revision:s.revision,quality,properties:derived,components:{...r.inputs},grade,...(plan.institution?{institution:plan.institution}:{}),...(processed?{quantity:processed.quantity}:{}),...(Object.keys(selected.selection).length?{selection:{...selected.selection}}:{}),...(Object.keys(plan.contributors??{}).length?{contributors:structuredClone(plan.contributors)}:{})};
+ const creationRecord={design:plan.recipe,maker:a,revision:s.revision,quality,properties:derived,components:{...r.inputs},grade,...(plan.facility?{facility:{...plan.facility}}:{}),...(plan.institution?{institution:plan.institution}:{}),...(processed?{quantity:processed.quantity}:{}),...(Object.keys(selected.selection).length?{selection:{...selected.selection}}:{}),...(Object.keys(plan.contributors??{}).length?{contributors:structuredClone(plan.contributors)}:{})};
  s.goods.items[key]={name:template.name,kind:template.kind,creationRecord,...(processed?{material:processed.material}:{})};
  const career=s.actors[a].career[d.profession],growth=advanceMastery(career,d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession]);
  const learned=d.insight&&!s.actors[a].knowledge.includes(d.insight)?[d.insight]:[];

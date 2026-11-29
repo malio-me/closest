@@ -272,7 +272,7 @@ function originalPhysicalPlan(s,a,x){
  // Initial physical adaptations preserve all established components,
  // functionality, prerequisites and tools. Only a real new material
  // property is added; never accept a player-authored magnitude/effect.
- if(!actor?.living?.health.hp||!d||!['tool','weapon','armor','armour'].includes(kind)||d.process||d.manuscript||d.alternatives||d.native||d.contributors||d.distinction||d.insight||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour'].includes(kind)||d.facility)||d.process||d.manuscript||d.alternatives||d.native||d.contributors||d.distinction||d.insight||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  const known=k=>actor.knowledge.includes(k),item=s.goods.items[x.material],m=item?.material;
  if([...(d.knowledge??[]),...(p.requiresKnowledge??[])].some(k=>!known(k))||!m||item.kind!=='material'||Object.hasOwn(d.properties,x.property)||!Object.hasOwn(m.properties,x.property)||m.properties[x.property]<=0||Object.values(item.appraisal??{}).some(k=>!known(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===p.recipe))return null;
