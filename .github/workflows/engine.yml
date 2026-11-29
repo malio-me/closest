@@ -13,7 +13,9 @@ jobs:
     # Let running routine checks finish; GitHub may coalesce queued runs.
     # Explicit native milestones are protected separately below.
     concurrency:
-      group: engine-routine-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+      # Rotate the existing queue once so the blocked pre-guard run can finish
+      # independently. Subsequent routine checks still serialise/coalesce.
+      group: engine-routine-v2-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
