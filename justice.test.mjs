@@ -110,3 +110,21 @@ test('statutory mitigation is a one-time voluntary petition with independent rev
   const forged=structuredClone(s);forged.justiceCases.sale.reviewer='judge';assert.throws(()=>validateJustice(forged),/review/);
  }
 });
+
+
+import {validateContext} from './world-registry.mjs';
+test('shared contextual registration accepts statutory review procedures while retaining every contextual gate',()=>{
+ const s=setup();
+ s.world.facts['fact-law']={entityId:'court',kind:'fact'};
+ s.justiceLaws.law.fact='fact-law';
+ s.organisations.crown={roles:{},members:{}};
+ s.justiceLaws.law.review={jurisdiction:'crown',fine:3};
+ for(const kind of ['investigate','adjudicate','pay','petition-relief','grant-relief','deny-relief']){
+  const target={location:'port',progress:0,context:{sharedJustice:true,description:kind,dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:['fact-law'],successFacts:[]}};
+  s.targets[kind]=target;s.justiceActions[kind]={law:'law',kind};
+  assert.doesNotThrow(()=>validateContext(s,target));
+  target.context.actorId='seller';assert.throws(()=>validateContext(s,target),/contextual attempt|shared justice/);delete target.context.actorId;
+  s.justiceActions[kind].offense='sale';assert.throws(()=>validateContext(s,target),/shared justice/);delete s.justiceActions[kind].offense;
+ }
+ const bogus=s.targets['grant-relief'];s.justiceActions['grant-relief'].kind='offense';assert.throws(()=>validateContext(s,bogus),/shared justice/);
+});

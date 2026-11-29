@@ -8,10 +8,16 @@ import {resolve,validate,view,nextNpcTurn,worldView} from './engine.mjs';
 // test-only and never handed to an action or an assertion that mutates it.
 // Tests of fresh creation/determinism deliberately call buildOpening again.
 const buildOpening=(region='valedorn',detailedWildlife=false)=>createStartingWorld({campaignId:'foundation-test',playerName:'Mira',region,detailedWildlife});
-const openingFixtures=new Map();
+const openingFixtures=new Map(),openingFailures=new Map();
 function start(region='valedorn',detailedWildlife=false){
  const key=JSON.stringify([region,detailedWildlife]);
- if(!openingFixtures.has(key))openingFixtures.set(key,buildOpening(region,detailedWildlife));
+ // A deterministic failed fixture must still fail every dependent test,
+ // but must not regenerate the same broken world dozens of times.
+ if(openingFailures.has(key))throw openingFailures.get(key);
+ if(!openingFixtures.has(key)){
+  try{openingFixtures.set(key,buildOpening(region,detailedWildlife));}
+  catch(error){openingFailures.set(key,error);throw error;}
+ }
  return structuredClone(openingFixtures.get(key));
 }
 const req=(s,intent,targetId)=>({requestId:'test-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});

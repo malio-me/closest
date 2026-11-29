@@ -5,6 +5,7 @@ const officer=(s,a,o,permission)=>live(s,a)&&s.organisations[o]?.roles[s.organis
 // Optional statutory mitigation: a separate competent authority reviews a
 // petition without erasing the established offense or altering its receipt.
 const reviewKinds=['petition-relief','grant-relief','deny-relief'];
+export const sharedJusticeKinds=Object.freeze(['investigate','adjudicate','pay',...reviewKinds]);
 const reviewOfficer=(s,a,l)=>!!l.review&&officer(s,a,l.review.jurisdiction,'appoint');
 const fineDue=(l,c)=>c.relief===true?l.review.fine:l.fine;
 export function registerJustice(s,inputs){
@@ -14,7 +15,7 @@ export function validateJustice(s){
  for(const k of ['justiceLaws','justiceActions','justiceCases'])if(own(s,k)&&!rec(s[k]))throw Error('invalid justice registry');
  for(const [i,l] of Object.entries(s.justiceLaws??{}))if(!id(i)||!only(l,['jurisdiction','location','fact','fine','review'])||!own(s.organisations,l.jurisdiction)||!own(s.economy?.balances,l.jurisdiction)||!id(l.location)||s.world?.facts[l.fact]?.entityId!==l.jurisdiction||!int(l.fine,1,1000000)||own(l,'review')&&(!only(l.review,['jurisdiction','fine'])||!own(s.organisations,l.review.jurisdiction)||l.review.jurisdiction===l.jurisdiction||!int(l.review.fine,1,l.fine-1)))throw Error('invalid justice law');
  for(const [i,a] of Object.entries(s.justiceActions??{})){
-  const t=s.targets[i],l=s.justiceLaws?.[a?.law];if(!t||!l||t.location!==l.location||!only(a,['law','kind','offense','lead'])||!['offense','investigate','adjudicate','pay',...reviewKinds].includes(a.kind)||reviewKinds.includes(a.kind)&&(!l.review||!t.context?.sharedJustice))throw Error('invalid justice action');
+  const t=s.targets[i],l=s.justiceLaws?.[a?.law];if(!t||!l||t.location!==l.location||!only(a,['law','kind','offense','lead'])||!(a.kind==='offense'||sharedJusticeKinds.includes(a.kind))||reviewKinds.includes(a.kind)&&(!l.review||!t.context?.sharedJustice))throw Error('invalid justice action');
   if(a.kind==='offense'){if(!['buy','sell'].includes(t.goods?.kind)||own(a,'offense')||t.goods.uses>1||t.goods.institution||t.goods.price<=0||own(a,'lead')&&(!id(a.lead)||s.world?.facts[a.lead]?.entityId!==l.jurisdiction))throw Error('invalid justice offense');}
   else if(!t.context||own(a,'lead')||!t.context.requiresKnowledge.includes(l.fact)||(t.context.sharedJustice===true?own(a,'offense')||t.context.uses!==1: s.justiceActions[a.offense]?.kind!=='offense'||s.justiceActions[a.offense]?.law!==a.law))throw Error('invalid justice procedure');
  }

@@ -28,7 +28,7 @@ import {registerCircleContests} from './academy-circle-contests.mjs';
 import {registerSponsorships} from './academy-sponsorship.mjs';
 import {registerArenaMatches} from './academy-arena.mjs';
 import {registerEvents} from './world-events.mjs';
-import {registerJustice} from './justice.mjs';
+import {registerJustice,sharedJusticeKinds} from './justice.mjs';
 import {registerGoods,applyRecipeBatch} from './goods.mjs';
 // GM authors world definitions; only the shared resolver commits consequential actions.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
@@ -109,7 +109,7 @@ export function validateContext(s,t){
   const x=c.research,stockMap=m=>rec(m)&&Object.keys(m).length<=16&&Object.entries(m).every(([k,n])=>own(s.goods?.items,k)&&Number.isSafeInteger(n)&&n>0);
   if(!only(x,['tools','samples'])||!stockMap(x.tools)||!stockMap(x.samples)||c.uses!==1||!c.successFacts.length||!c.requiresKnowledge.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k))||own(c,'sharedSurvey')||own(c,'sharedJustice')||own(c,'siteSurvey')||own(c,'riftSurvey')||!only(t,['location','progress','context','physical']))throw Error('invalid contextual research');
  }
- if(own(c,'sharedJustice')&&(c.sharedJustice!==true||own(c,'actorId')||c.uses!==1||c.successFacts.length||!only(t,['location','progress','context'])||own(c,'sharedSurvey')||own(c,'siteSurvey')||own(c,'riftSurvey')||!Object.entries(s.justiceActions??{}).some(([k,p])=>s.targets[k]===t&&['investigate','adjudicate','pay'].includes(p.kind)&&!own(p,'offense'))))throw Error('invalid shared justice procedure');
+ if(own(c,'sharedJustice')&&(c.sharedJustice!==true||own(c,'actorId')||c.uses!==1||c.successFacts.length||!only(t,['location','progress','context'])||own(c,'sharedSurvey')||own(c,'siteSurvey')||own(c,'riftSurvey')||!Object.entries(s.justiceActions??{}).some(([k,p])=>s.targets[k]===t&&sharedJusticeKinds.includes(p.kind)&&!own(p,'offense'))))throw Error('invalid shared justice procedure');
  if(own(c,'sharedSurvey')&&(c.sharedSurvey!==true||own(c,'actorId')||c.uses!==1||(!own(c,'riftSurvey')===!own(c,'siteSurvey'))||!only(t,['location','progress','context','physical'])||!c.successFacts.length))throw Error('invalid shared survey');
  if(own(c,'siteSurvey')){const region=s.worldScopes?.[c.siteSurvey];if(c.sharedSurvey!==true||region?.kind!=='region'||!region.locations.includes(t.location)||!c.successFacts.includes(region.fact))throw Error('invalid site survey');}
  // A survey must be tied to an actual directed aperture at its origin and

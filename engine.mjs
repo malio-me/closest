@@ -1148,6 +1148,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  let goal,planned,traveling=false,contextualTarget,creationState,formulaShare;
  if(q.intent==='npc-turn'){
   if(!npc||q.targetId!==q.actorId)return reject('unsupported');
+  if(!populationAdult(s,q.actorId))return reject('population-minor');
   if(!due(s.actors[q.actorId],s.time))return reject('routine-not-due');
   const selected=selectedReaction??selectNpc(s,q,principal);
   if(!selected)return reject('no-feasible-goal');

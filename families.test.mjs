@@ -170,7 +170,8 @@ test('local marriage customs and voluntary family planning connect to actual rec
  const separatedBirth=talk(born.state,'leave-household',{bond:id}).state;
  assert.equal(view(separatedBirth,'a','player').familyDependents[0].child,child);
  assert.ok(!view(separatedBirth,'a','player').localConversation.some(x=>x.npcId===child));
- assert.equal(resolve(separatedBirth,req(separatedBirth,'interact','greet-'+child,child),'world').result.reason,'population-minor');
+ assert.equal(resolve(separatedBirth,req(separatedBirth,'interact','greet-'+child,child),'world').result.reason,'npc-autonomous');
+ assert.equal(resolve(separatedBirth,req(separatedBirth,'npc-turn',child,child),'world').result.reason,'population-minor');
  assert.equal(act(separatedBirth,'interact','greet-'+child).result.reason,'population-minor');
  // The same provision is available when the other parent is absent.
  const sole=structuredClone(separatedBirth);sole.actors.b.location='away';
