@@ -102,9 +102,15 @@ test('an institutional facility is maintained by an authorised professional usin
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
  let x=turn(s,'craft','buildBench');assert.equal(x.result.success,true);s=x.state;const item=x.result.inventory.creation.item;
  assert.equal(x.result.inventory.creation.gradeName,'Epic');assert.equal(s.goods.items[item].creationRecord.institution,'guild');assert.equal(s.goods.stocks.guild[item],undefined);
- s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);x=turn(s,'craft','useBench');assert.equal(x.result.success,true);s=x.state;assert.equal(x.result.inventory.facilityWear[0].wear,70);
+ // The same independent enterprise policy now recognises its permanent
+ // construction and produces workpieces instead of another bench.
+ s.actors.b.agency.goals=[];s.organisations.guild.livelihood={coinReserve:0,stock:{fixedBench:1,workpiece:1,metal:1},opportunities:{buildBench:'notice',useBench:'notice'}};validate(s);
+ const autonomous=(n,expected)=>{n.time=Math.max(n.time,n.actors.b.agency.routine.nextAt);const q=nextNpcTurn(n,'world');assert.ok(q);const o=resolve(n,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.equal(o.result.npcAction.targetId,expected);assert.deepEqual(resolve(o.state,q,'world').result,o.result);return o;};
+ x=autonomous(s,'useBench');s=x.state;assert.equal(x.result.inventory.facilityWear[0].wear,70);
+ s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);assert.equal(nextNpcTurn(s,'world'),null);
  const repair=author(s,{targets:{maintainBench:g('repair',{item,repair:{profession:'smith',skill:'forging',minimumMastery:10,challenge:30,material:'metal',quantity:1,restore:70,tool:'hammer'}})}});
  assert.equal(repair.result.status,'committed',JSON.stringify(repair.result));s=repair.state;
  assert.equal(act(s,'repair','maintainBench').result.reason,'organisation-access');
- const before=s.goods.stocks.guild.metal;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);x=turn(s,'repair','maintainBench');assert.equal(x.result.success,true);assert.equal(x.result.inventory.repair.restored,70);assert.equal(x.result.inventory.institution,'guild');assert.equal(x.state.goods.stocks.guild.metal,before-1);assert.deepEqual(x.state.goods.stocks.b,{});assert.deepEqual(decode(JSON.stringify(x.state),x.state.campaignId),x.state);
+ s.organisations.guild.livelihood.opportunities.maintainBench='notice';validate(s);
+ const before=s.goods.stocks.guild.metal;x=autonomous(s,'maintainBench');assert.equal(x.result.success,true);assert.equal(x.result.inventory.repair.restored,70);assert.equal(x.result.inventory.institution,'guild');assert.equal(x.state.goods.stocks.guild.metal,before-1);assert.deepEqual(x.state.goods.stocks.b,{});assert.deepEqual(decode(JSON.stringify(x.state),x.state.campaignId),x.state);
 });

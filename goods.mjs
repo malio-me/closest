@@ -148,7 +148,7 @@ export function prepareGoods(s,a,t,q){
  const m=g.stocks[owner],action={cost:p.cost,seconds:p.seconds,dc:p.dc};
  if(['commission','cancel-commission'].includes(p.kind)){const plan=prepareCommission(s,q,t);return plan.reason?plan:{action,success:{},failure:{},...plan};}
  if(p.kind==='certify'){const plan=prepareCertification(s,q.actorId,t);return plan.reason?plan:{action,success:{},failure:{},...plan};}
- if(p.kind==='repair'){const plan=prepareRepair(s,q.actorId,p);return plan.reason?plan:{action,...plan,...(institution?{owner}:{})};}
+ if(p.kind==='repair'){const policy=a.agency&&(institution?s.organisations[owner]?.livelihood:a.agency.livelihood),reserve=policy?.opportunities[q.targetId]?policy.stock:{};if(count(m,p.repair.material)-p.repair.quantity<(reserve[p.repair.material]??0))return {reason:'materials-or-tools'};const plan=prepareRepair(s,q.actorId,p);return plan.reason?plan:{action,...plan,...(institution?{owner}:{})};}
  if(['equip','unequip'].includes(p.kind)){const plan=prepareEquipment(s,q.actorId,p);return plan.reason?plan:{action,success:{},failure:{},...plan};}
  if(p.kind==='read'){
   const b=craftedManuscript(s,p.item);
