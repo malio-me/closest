@@ -6,7 +6,7 @@ import {validateInstincts,prepareInstinct,applyInstinct,instinctView} from './wi
 import {validateCreatureTerritories,prepareCreatureTerritory,applyCreatureTerritory,creatureTerritoryView} from './creature-territory.mjs';
 import {fieldGuideView} from './wildlife-field-guide.mjs';
 import {beastTalent} from './beast-heritage.mjs';
-import {validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection} from './biological-evolution.mjs';
+import {validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection,naturalEncounterAttacks} from './biological-evolution.mjs';
 import {racialProtection} from './species.mjs';
 import {validateAcademicAssessments,assessmentView} from './academy-assessments.mjs';
 import {validateCircleContests,prepareCirclePrize,applyCirclePrize,recordCircleFinish,circleContestView} from './academy-circle-contests.mjs';
@@ -1724,12 +1724,24 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   }
  }
  let best=null,bestScore=-Infinity;
- const consider=candidate=>{if(!eligible(candidate))return;const score=goalScore(s,q.actorId,candidate.goal)+(tactical?tacticalAdjustment(s,q.actorId,candidate.goal,candidate.planned,awareness):0)+strategicAdjustment(s,q.actorId,candidate.goal,candidate.planned);if(score>bestScore){bestScore=score;best=candidate;}};
+ const consider=candidate=>{if(!eligible(candidate))return;const score=goalScore(s,q.actorId,candidate.goal)+(tactical?tacticalAdjustment(candidate.contextualTarget?{...s,targets:{...s.targets,[candidate.goal.targetId]:candidate.contextualTarget}}:s,q.actorId,candidate.goal,candidate.planned,awareness):0)+strategicAdjustment(s,q.actorId,candidate.goal,candidate.planned);if(score>bestScore){bestScore=score;best=candidate;}};
  const growth=tactical||strategic?{choices:[],targets:{}}:npcDevelopmentChoices(s,q.actorId,principal);
+ // Local observed assailants without an authored natural attack can be
+ // answered using the very same species laws and action planner. Existing
+ // authored encounter goals retain priority and no new target is stored until commit.
+ if(a.wildlife){
+  const opponents=new Set(a.agency.memory.filter(m=>['attacked-hit','attacked-miss'].includes(m.outcome)&&s.time-m.time<=90).map(m=>m.actorId));
+  for(const opponent of opponents)for(const target of naturalEncounterAttacks(s,q.actorId,opponent)){
+   if(Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&t.location===a.location&&t.context?.actorId===q.actorId&&t.combat?.opponent===opponent&&t.combat.naturalForm===target.combat.naturalForm))continue;
+   const x=composedTarget(s,q.actorId,'natural-encounter',target);if(!x)continue;
+   if(!s.targets[x.id])growth.targets[x.id]=x.target;
+   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
+  }
+ }
  const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...growth.choices].sort((x,y)=>goalScore(s,q.actorId,y)-goalScore(s,q.actorId,x)||(x.id<y.id?-1:x.id>y.id?1:0));
  for(const goal of goals){
   if(!runicRoutineRelevant(s,goal))continue;
-  if(tactical&&!tacticalAllowed(s,q.actorId,goal,awareness))continue;
+  if(tactical&&!tacticalAllowed(growth.targets[goal.targetId]?{...s,targets:{...s.targets,[goal.targetId]:growth.targets[goal.targetId]}}:s,q.actorId,goal,awareness))continue;
   const invention=growth.invention?.targetId===goal.targetId?growth.invention:null;
   const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget,destination=targetLocation(s,t);
   // A survival goal may not invent a remote starting position to qualify.

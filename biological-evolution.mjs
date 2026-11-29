@@ -149,6 +149,17 @@ export function validateEvolution(s){
  if(own(s,'evolvedAbilities')&&!rec(s.evolvedAbilities))throw Error('invalid evolved abilities');
  for(const [a,x] of Object.entries(s.evolvedAbilities??{})){const receipt=s.history?.[x?.receipt]?.result,key=receipt?.evolvedAbility?.form,f=naturalSpec(key),u=utilitySpec(key),recovery=u?.recovery??f?.ability.recovery;if(u?!utilityReceipt(s,a,key,receipt):!f||!naturalAllowed(s,a,key)||receipt?.combat?.kind!=='strike')throw Error('invalid evolved ability receipt');if(!only(x,['receipt','at','readyAt'])||!id(x.receipt)||!Number.isSafeInteger(x.at)||x.at<0||x.at>s.time||x.readyAt!==x.at+recovery||!Number.isSafeInteger(x.readyAt)||receipt?.evolvedAbility?.actor!==a||receipt.evolvedAbility.readyAt!==x.readyAt||receipt.evolvedAbility.form!==key )throw Error('invalid evolved ability receipt');}
 }
+// A natural attack derives from the creature's actual current form or
+// inherited ability. No opponent-specific curriculum or player-provided damage.
+export function naturalEncounterAttacks(s,a,opponent){
+ const actor=s.actors[a],b=s.actors[opponent];
+ if(!actor?.wildlife||!actor.living.health.hp||a===opponent||!b?.living?.health.hp||actor.location!==b.location)return [];
+ if(!actor.agency?.memory.some(m=>m.actorId===opponent&&['attacked-hit','attacked-miss'].includes(m.outcome)&&s.time-m.time<=90))return [];
+ return [...new Set([activeNatural(s,a),inheritedKey(actor.wildlife)].filter(Boolean))].flatMap(key=>{
+  const f=naturalSpec(key),p=f?.ability;if(!p||!matches(s,a,f)||!naturalAllowed(s,a,key)||!actor.wildlife.anatomy.includes(p.part))return [];
+  return [{location:actor.location,progress:0,context:{actorId:a,description:p.name,dc:1,cost:p.cost,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:p.damage,damageKind:p.channel,requires:[p.part],naturalForm:key,repeatable:true,fatal:false,...(p.injury?{injury:structuredClone(p.injury)}:{})}}];
+ });
+}
 export function prepareEvolution(s,q,t){
  const utility=prepareBeastUtility(s,q,t);if(utility?.reason)return utility;
  if(own(t.combat,'naturalForm')){const key=t.combat.naturalForm,f=naturalSpec(key),a=s.actors[q.actorId];if(t.context.actorId!==q.actorId||!naturalAllowed(s,q.actorId,key)||!matches(s,q.actorId,f))return {reason:'biological-capability'};if((s.evolvedAbilities?.[q.actorId]?.readyAt??0)>s.time)return {reason:'natural-recovery'};if(s.time>Number.MAX_SAFE_INTEGER-t.context.seconds-f.ability.recovery)return {reason:'overflow'};}

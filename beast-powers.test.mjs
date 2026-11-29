@@ -40,3 +40,17 @@ test('griffin solar branch has a different native protection and ability rather 
  const storm=biologicalForm('stormcrest-griffin'),solar=biologicalForm('sunmane-griffin'),dawn=biologicalForm('dawnward-griffin');
  assert.equal(storm.environment,25);assert.equal(solar.resistance,25);assert.equal(dawn.parent,'sunmane-griffin');assert.equal(dawn.ability.channel,'kinetic');assert.notEqual(storm.ability.part,solar.ability.part);
 });
+
+test('a griffin answers an independent local assailant with its own natural ability without a preauthored opponent target',()=>{
+ let s=fixture(),beast='wildlife-crownwind',guide='guide-crownwind',place='crownwind-trail';
+ const author=resolve(s,{requestId:'guide-defence',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:{'guide-defence':{location:place,progress:0,context:{actorId:guide,description:'The surveyor strikes in self defence.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:['fact-species-crownwind-griffin'],successFacts:[]},combat:{kind:'strike',opponent:beast,damage:18,damageKind:'kinetic',repeatable:true,fatal:false}}}}},'gm');
+ assert.equal(author.result.status,'committed',JSON.stringify(author.result));s=author.state;
+ const turn=(id,goal)=>{if(goal)s.actors[id].agency.goals=[{id:'encounter-test',intent:goal.intent,targetId:goal.targetId,motive:'survival',priority:100,repeat:false,done:false}];s.actors[id].agency.routine.nextAt=s.time;const q={requestId:'encounter-'+s.revision+'-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);return r.result;};
+ turn(guide,{intent:'move',targetId:'road-crownwind'});assert.equal(s.actors.a.location,'asteria-capital');
+ assert.equal(Object.values(s.targets).some(t=>t.context?.actorId===beast&&t.combat?.opponent===guide),false);
+ turn(guide,{intent:'attempt',targetId:'guide-defence'});
+ const before=s.actors[beast].mana,ability=innateBeastAbility(s.actors[beast].wildlife.species);
+ s.actors[beast].agency.goals=[];const r=turn(beast);
+ assert.ok(r.npcAction.targetId.startsWith('composed-combat-'));assert.equal(s.targets[r.npcAction.targetId].combat.opponent,guide);assert.equal(r.evolvedAbility.name,ability.name);
+ assert.equal(s.actors[beast].mana,before-ability.cost);assert.equal(r.evolvedAbility.readyAt,s.time+ability.recovery);assert.equal(s.targets[r.npcAction.targetId].combat.fatal,false);
+});
