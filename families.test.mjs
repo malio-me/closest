@@ -78,3 +78,39 @@ test('hereditary vacancy permits informed voluntary succession after unexpected 
  // choose the vacant office through normal independent political goals.
  const independent=structuredClone(s);independent.kinship.a.legitimacy='disputed';const npcRequest=nextNpcTurn(independent,'world');assert.equal(npcRequest.actorId,'c');const accepted=resolve(independent,npcRequest,'world');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.political.successor,'c');assert.equal(accepted.state.organisations.ashhouse.members.c.role,'leader');validate(accepted.state);
 });
+
+
+function householdFixture(){
+ const d=definition();d.kinship.a.parents=[];d.kinship.a.houses=[];
+ d.lifecycles={a:{ageSeconds:25*31536000},b:{ageSeconds:30*31536000}};
+ d.accounts=['a','b'];d.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:2}};
+ d.actors.b.agency.personality={ambition:20,diligence:80,caution:20,compassion:80,sociability:70};
+ d.actors.b.agency.relationships.a={trust:80,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
+ d.actors.b.agency.shareable=['fact-b'];d.actors.b.knowledge=['fact-b'];
+ let s=setup(d);s.economy.balances.b=20;s.economy.balances.a=1;return s;
+}
+const talk=(s,purpose,extra={})=>resolve(s,{...req(s,'interact','greet'),inputs:{purpose,utterance:'Let us discuss this.',...extra}},'player');
+test('chosen household formation requires informed friendship, two explicit decisions, adult lifecycle and no blood or estate transfer',()=>{
+ let s=householdFixture();assert.equal(talk(s,'offer-friendship').result.social.outcome,'declined');
+ assert.equal(talk(s,'propose-household').result.social.outcome,'declined');
+ let learned=talk(s,'ask',{topic:'fact-b'});assert.equal(learned.result.social.outcome,'shared');s=learned.state;
+ const friend=talk(s,'offer-friendship');assert.equal(friend.result.status,'committed',JSON.stringify(friend.result));assert.equal(friend.result.social.bond.kind,'friendship');s=friend.state;
+ const under=structuredClone(s);under.lifecycles.a.ageSeconds=10*31536000;assert.equal(talk(under,'propose-household').result.reason,'household-capability');
+ const kin=structuredClone(s);kin.kinship.a.parents=['b'];assert.equal(talk(kin,'propose-household').result.reason,'household-capability');
+ const offered=talk(s,'propose-household');assert.equal(offered.result.social.bond.kind,'proposed');const bond=offered.result.social.bond.id;s=offered.state;
+ assert.equal(view(s,'a','player').personalBonds.find(x=>x.id===bond).status,'proposed');
+ assert.equal(talk(s,'request-household-aid',{amount:5}).result.reason,'household-capability');
+ const cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;assert.equal(talk(cold,'confirm-household',{bond}).result.social.bond.kind,'cancelled');
+ const expired=structuredClone(s);expired.time=offered.result.social.bond.until+1;assert.equal(talk(expired,'confirm-household',{bond}).result.reason,'bond-unavailable');
+ const request={...req(s,'interact','greet'),inputs:{purpose:'confirm-household',bond,utterance:'I agree to form our household.'}};
+ const formed=resolve(s,request,'player');assert.equal(formed.result.status,'committed',JSON.stringify(formed.result));assert.equal(formed.result.social.bond.kind,'confirmed');
+ assert.deepEqual(formed.state.kinship,s.kinship);assert.deepEqual(formed.state.families,s.families);assert.deepEqual(formed.state.economy,s.economy);assert.deepEqual(formed.state.actors.a.living,s.actors.a.living);
+ assert.deepEqual(resolve(formed.state,request,'player'),formed);s=decode(JSON.stringify(formed.state),s.campaignId);
+ assert.equal(view(s,'a','player').personalBonds.find(x=>x.id===bond).status,'active');
+ const gift=talk(s,'request-household-aid',{amount:5});assert.equal(gift.result.social.support.amount,5);assert.equal(gift.state.economy.balances.a,6);assert.equal(gift.state.economy.balances.b,15);assert.equal(view(gift.state,'a','player').socialObligations,undefined);
+ const poor=talk(gift.state,'request-household-aid',{amount:16});assert.equal(poor.result.social.outcome,'declined');assert.deepEqual(poor.state.economy,gift.state.economy);
+ const separated=talk(gift.state,'leave-household',{bond});assert.equal(separated.result.social.bond.kind,'separated');assert.equal(talk(separated.state,'request-household-aid',{amount:1}).result.reason,'household-capability');
+ assert.equal(talk(separated.state,'leave-household',{bond}).result.reason,'bond-unavailable');
+ const hostile=structuredClone(gift.state);hostile.actors.b.agency.relationships.a.trust=-70;hostile.actors.b.agency.routine.nextAt=hostile.time;
+ const q=nextNpcTurn(hostile,'world');assert.equal(q.actorId,'b');const exit=resolve(hostile,q,'world');assert.equal(exit.result.status,'committed',JSON.stringify(exit.result));assert.equal(exit.result.social.bond.kind,'separated');assert.equal(exit.result.social.dialogue.speaker,'b');assert.equal(exit.result.social.dialogue.reply,undefined);assert.deepEqual(exit.state.economy,hostile.economy);validate(exit.state);
+});

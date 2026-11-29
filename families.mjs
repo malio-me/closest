@@ -1,3 +1,4 @@
+import {racialAdultYears} from './species.mjs';
 // Genealogy is independent of institutional membership. Only explicit hereditary
 // law definitions may transmit traits to newly introduced descendants.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -82,13 +83,85 @@ export function familyVacancyOrder(s,org,eligible){
  const [first,second]=candidates;
  return first&&(!second||first.generation!==second.generation||first.birthOrder!==second.birthOrder)?first.a:null;
 }
+// Voluntary household and friendship bonds are established by the existing
+// committed interaction receipts. They do not alter genealogy or house law.
+function bondRecords(s){return Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.bond?[h.result.social.bond]:[]);}
+const pairMatches=(x,a,b)=>x.parties.includes(a)&&x.parties.includes(b);
+export function personalBonds(s,a){
+ const records=bondRecords(s),closed=new Set(records.filter(x=>['separated','cancelled','confirmed'].includes(x.kind)).map(x=>x.id));
+ return records.filter(x=>['friendship','proposed','confirmed'].includes(x.kind)&&x.parties.includes(a)&&!records.some(y=>y.id===x.id&&y.kind==='separated')&&(x.kind!=='proposed'||!closed.has(x.id))).map(x=>{
+  const partner=x.parties.find(k=>k!==a),death=s.lifecycles?.[partner]?.death||s.lifecycles?.[a]?.death;
+  return {...x,parties:[...x.parties],partner,status:death?'bereaved':x.kind==='proposed'?(s.time>x.until?'expired':'proposed'):'active'};
+ });
+}
+const alive=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death;
+const adult=(s,a)=>{
+ const l=s.lifecycles?.[a],body=s.actors[a]?.living;
+ return !!l&&body?.origin==='mortal'&&alive(s,a)&&BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt)>=BigInt(racialAdultYears(body,s))*31536000n;
+};
+const related=(s,a,b)=>ancestry(s,a,b)||ancestry(s,b,a)||(s.kinship?.[a]?.parents??[]).some(p=>(s.kinship?.[b]?.parents??[]).includes(p));
+export function householdPartners(s,a,b){return personalBonds(s,a).some(x=>x.partner===b&&x.kind==='confirmed'&&x.status==='active');}
+const activeHousehold=(s,a)=>personalBonds(s,a).some(x=>x.kind==='confirmed'&&x.status==='active');
+export function prepareFamilyDialogue(s,q,b,disposition,seconds){
+ const p=q.inputs,a=q.actorId,n=s.actors[b].agency,person=n.personality,rel=n.relationships[a]??{};
+ if(!['offer-friendship','propose-household','confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose))return null;
+ const reply=(outcome,text,bond)=>({outcome,dialogue:{speaker:a,npc:b,utterance:p.utterance,purpose:p.purpose,reply:text},...(bond?{bond}:{})});
+ const current=personalBonds(s,a).filter(x=>x.partner===b),friend=current.find(x=>x.kind==='friendship'&&x.status==='active');
+ const ready=()=>adult(s,a)&&adult(s,b)&&!related(s,a,b)&&!activeHousehold(s,a)&&!activeHousehold(s,b);
+ const willing=()=>disposition>=45+Math.floor(person.caution/5)&&person.compassion+person.sociability>=90&&(rel.respect??0)>=10&&!!friend;
+ if(p.purpose==='offer-friendship'){
+  if(friend)return {reason:'bond-unavailable'};
+  // A genuine prior interaction, not a repeated greeting counter.
+  const familiar=n.memory.some(m=>m.actorId===a&&['shared','treated','fulfilled-promise','repaid'].includes(m.outcome));
+  if(!familiar||disposition<20+Math.floor(person.caution/4))return reply('declined','I am not ready to call us friends.');
+  return reply('accepted','I would be glad to count you as a friend.',{kind:'friendship',id:q.requestId,parties:[a,b],revision:s.revision+1});
+ }
+ if(p.purpose==='end-friendship'||p.purpose==='leave-household'||p.purpose==='cancel-household'){
+  const kind=p.purpose==='end-friendship'?'friendship':p.purpose==='leave-household'?'confirmed':'proposed',l=current.find(x=>x.id===p.bond&&x.kind===kind&&['active','proposed'].includes(x.status));
+  if(!l)return {reason:'bond-unavailable'};
+  return reply('withdrawn',kind==='proposed'?'I understand. We will leave it there.':'I understand your decision.',{kind:kind==='proposed'?'cancelled':'separated',id:l.id,parties:[...l.parties],revision:s.revision+1});
+ }
+ if(!ready())return {reason:'household-capability'};
+ if(p.purpose==='propose-household'){
+  if(current.some(x=>x.kind==='proposed'&&x.status==='proposed'))return {reason:'bond-unavailable'};
+  if(!willing())return reply('declined','I am not ready to form a household together.');
+  const until=s.time+seconds+7*86400;if(!Number.isSafeInteger(until))return {reason:'overflow'};
+  return reply('offered','I am willing to consider a shared household. We should both confirm our decision.',{kind:'proposed',id:q.requestId,parties:[a,b],proposer:a,until,revision:s.revision+1});
+ }
+ const proposal=current.find(x=>x.kind==='proposed'&&x.id===p.bond&&x.proposer===a&&x.status==='proposed'&&s.time+seconds<=x.until);
+ if(!proposal)return {reason:'bond-unavailable'};
+ if(!willing())return reply('declined','I have reconsidered. I cannot agree to a household.',{kind:'cancelled',id:proposal.id,parties:[a,b],revision:s.revision+1});
+ return reply('accepted','I agree. We can build a household together.',{kind:'confirmed',id:proposal.id,parties:[a,b],revision:s.revision+1});
+}
+// Independent NPCs can end their own existing bond without attributing
+// any decision or words to a player. Existing routine still chooses the turn.
+export function prepareOwnBondExit(s,q,t){
+ const p=q.inputs,a=q.actorId;
+ if(p?.purpose!=='leave-household'||t.social?.kind!=='greet'||t.social.npc!==a||!s.actors[a].agency)return null;
+ const l=personalBonds(s,a).find(x=>x.id===p.bond&&x.kind==='confirmed'&&x.status==='active');
+ if(!l)return {reason:'bond-unavailable'};
+ const n=s.actors[a].agency,rel=n.relationships[l.partner]??{};
+ if((rel.trust??0)-(rel.resentment??0)>=-20)return {reason:'bond-willingness'};
+ return {npcId:a,decisionActor:l.partner,outcome:'withdrawn',bond:{kind:'separated',id:l.id,parties:[...l.parties],revision:s.revision+1},dialogue:{speaker:a,npc:l.partner,utterance:p.utterance,purpose:p.purpose},window:0,action:{cost:0,seconds:t.social.seconds,dc:0}};
+}
+export function familyBondGoals(s,a){
+ const n=s.actors[a]?.agency;if(!n)return [];
+ const targetId=Object.keys(s.targets).find(k=>{const t=s.targets[k];return t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity;});
+ if(!targetId)return [];
+ return personalBonds(s,a).flatMap(l=>{
+  const rel=n.relationships[l.partner]??{};
+  if(l.kind!=='confirmed'||l.status!=='active'||(rel.trust??0)-(rel.resentment??0)>=-20)return [];
+  return [{id:'leave-'+l.id,source:'social-obligation',intent:'interact',targetId,inputs:{purpose:'leave-household',bond:l.id,utterance:'I have decided to leave our household.'},motive:'survival',priority:95,repeat:false,done:false}];
+ });
+}
 // The GM sees the genealogy; an actor sees only biographical facts they know.
 // Neither projection discloses hidden constitutions through kinship.
 export function familyView(s,a){
- if(!s.kinship)return {};
+ const bonds=personalBonds(s,a).map(x=>({...x,name:s.actors[x.partner].living.name}));
+ if(!s.kinship)return bonds.length?{personalBonds:bonds}:{};
  const knowledge=s.actors[a].knowledge,visible=(x)=>!!s.kinship[x]&&knowledge.includes(s.kinship[x].fact);
  const ownRecord=visible(a)?s.kinship[a]:null;
  const families=ownRecord?ownRecord.houses.map(id=>({id,name:s.world.entities[id].name})):[];
  const relatives=ownRecord?Object.entries(s.kinship).filter(([x,k])=>x!==a&&visible(x)&&(k.houses.some(h=>ownRecord.houses.includes(h))||ancestry(s,a,x)||ancestry(s,x,a))).map(([id,k])=>({id,name:s.actors[id].living.name,parents:k.parents.filter(visible),birthOrder:k.birthOrder,legitimacy:k.legitimacy})):[];
- return {families,relatives,...(ownRecord?{kinship:{parents:ownRecord.parents.filter(visible),birthOrder:ownRecord.birthOrder,legitimacy:ownRecord.legitimacy}}:{})};
+ return {families,relatives,...(bonds.length?{personalBonds:bonds}:{}),...(ownRecord?{kinship:{parents:ownRecord.parents.filter(visible),birthOrder:ownRecord.birthOrder,legitimacy:ownRecord.legitimacy}}:{})};
 }

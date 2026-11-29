@@ -1,3 +1,4 @@
+import {householdPartners} from './families.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
 import {localExpeditionOptions} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -5,14 +6,16 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
- const fields=p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
+ const fields=p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
  if(!Object.keys(p).every(k=>['utterance','purpose',...fields].includes(k)))return false;
+ if(p.purpose==='request-household-aid')return bounded(p.amount,1,1000);
+ if(['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose))return id(p.bond);
  if(p.purpose==='request-loan')return bounded(p.amount,1,1000)&&bounded(p.days,1,30);
  if(p.purpose==='repay-loan')return id(p.loan);
  if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30);
  if(['withdraw-promise','release-promise'].includes(p.purpose))return id(p.promise);
  if(p.purpose==='ask')return id(p.topic);
- return ['converse','thank','apologise','withdraw-expedition'].includes(p.purpose);
+ return ['converse','thank','apologise','withdraw-expedition','offer-friendship','propose-household'].includes(p.purpose);
 }
 // The already committed conversation receipts are the obligation record.
 // No separately mutable debt balance, currency or scheduler is introduced.
@@ -27,10 +30,15 @@ function canTransfer(s,from,to,amount,reserve=0){
 }
 export function prepareLoanDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,n=s.actors[npcId].agency,person=n.personality;
- if(!['request-loan','repay-loan'].includes(p.purpose))return null;
+ if(!['request-loan','repay-loan','request-household-aid'].includes(p.purpose))return null;
  if(!account(s,a)||!account(s,npcId))return {reason:'loan-account'};
  const outstanding=loans(s,a);
  const dialogue=(outcome,reply,loan,delta)=>({outcome,dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply},...(loan?{loan}:{}),...(delta?{delta}:{})});
+ if(p.purpose==='request-household-aid'){
+  if(!householdPartners(s,a,npcId))return {reason:'household-capability'};
+  if(disposition<35||person.compassion<50||!canTransfer(s,npcId,a,p.amount,n.livelihood?.coinReserve??0))return dialogue('declined','I cannot spare that amount.');
+  return {...dialogue('accepted','I can spare that. You need not repay me.'),support:{from:npcId,to:a,amount:p.amount}};
+ }
  if(p.purpose==='request-loan'){
   const due=s.time+seconds+p.days*86400;
   if(!Number.isSafeInteger(due))return {reason:'overflow'};
@@ -48,6 +56,7 @@ export function prepareLoanDialogue(s,q,npcId,disposition,seconds){
  const previous=Object.values(s.history).some(h=>{const x=h.result.social?.loan;return x?.kind==='repaid'&&x.borrower===a&&x.lender===npcId&&!x.late;});
  return dialogue('repaid',late?'The debt is settled, though you missed our agreed day.':'Thank you. Our agreement is settled.',{kind:'repaid',id:l.id,borrower:a,lender:npcId,amount:l.amount,due:l.due,late},late?{trust:-3,resentment:2}:previous?undefined:{trust:2,respect:2});
 }
+export function applyHouseholdSupport(s,x){if(x){s.economy.balances[x.from]-=x.amount;s.economy.balances[x.to]+=x.amount;}}
 export function applyLoanDialogue(s,l){
  if(!l)return;
  const from=l.kind==='issued'?l.lender:l.borrower,to=l.kind==='issued'?l.borrower:l.lender;

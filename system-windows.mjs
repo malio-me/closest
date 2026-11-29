@@ -68,6 +68,8 @@ export function actionWindows(r){
  if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral'}));
  if(r.social?.expedition)out.push(panel('expedition-decision','Expedition agreement',[row('Companion',label(r.social.npcId)),row('Decision',label(r.social.outcome))]));
  if(r.commitment||r.social?.commitment){const c=r.commitment??r.social.commitment;out.push(panel('service-promise','Service commitment',[row('Status',label(c.kind)),row('Service',label(c.target)),row('Due at',c.due),row('Late fulfilment',c.late===undefined?undefined:c.late?'Yes':'No')]));}
+ if(r.social?.bond){const b=r.social.bond;out.push(panel('family-bond','Personal bond',[row('Decision',label(b.kind)),row('Confirm by',b.until)]));}
+ if(r.social?.support)out.push(panel('household-support','Voluntary household aid',[row('Amount',r.social.support.amount,'coins')]));
  if(r.social?.loan){const l=r.social.loan;out.push(panel('social-obligation','Personal agreement',[row('Decision',label(l.kind)),row('Principal',l.amount,'coins'),row('Due at',l.due),row('Late settlement',l.late===undefined?undefined:l.late?'Yes':'No')]));}
  if(r.social?.dialogue)out.push(panel('dialogue','Conversation',[],[],{dialogue:structuredClone(r.social.dialogue)}));
  else if(r.social?.topic)out.push(panel('knowledge','Information shared',[row('Fact',r.social.topic)]));
