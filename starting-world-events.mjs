@@ -19,19 +19,20 @@ export function stonepineServiceBatch(h){
  const quote=(item,quantity,price)=>({location,progress:0,goods:{kind:'buy',item,quantity,price,vendor:market,cost:0,seconds:300,dc:0,uses:24,requiresKnowledge:[info]}});
  const inputs={
   entities:{[settlement]:entity('settlement','Ironwatch Relief District','A small shelter district entrusted to the Stonepine Relief Fellowship, dependent on local production and incoming provisions.',[link('entity',location),link('entity',org),link('entity',market)])},
-  facts:{[info]:fact(settlement,'The Fellowship administers a shelter district. Its members can qualify in civil service to earn four coins for daily sanitation work using two units of salt. Authorised stewards may fund the district, purchase supplies and grain, or collect a limited levy only when reserves permit. A public sanitation call opens when recorded grievances reach six.')},
+  facts:{[info]:fact(settlement,'The Fellowship administers a shelter district. Its members can qualify in civil service to earn four coins for daily sanitation work using two units of salt. Authorised stewards may fund the district, purchase supplies and grain, or collect a limited levy only when reserves permit. A public sanitation call opens when recorded grievances reach six. A separate return-and-resettlement call opens if at least ten residents are displaced; an authorised steward may resettle five residents when shelter, stability and food permit.')},
   accounts:[settlement],stocks:{[settlement]:{[food]:20,[material]:4}},
   civilianSettlements:{[settlement]:{name:'Ironwatch Relief District',location,founder:org,food,population:100,storage:200,productivity:5,governance:true,fiscal:{reserveCoins:20,levyPercent:10,dailyCap:5}}},
   targets:{
    [service]:order('civic-service',{service:'sanitation',credential:{profession:'civil-service',qualification:'civil-service-competency'},item:material,amount:2,wage:4},'Perform the shelter district sanitation duties.',1800),
    [purchase]:quote(material,2,3),
    [provisions]:quote(food,2,7),
+   'ironwatch-resettle':order('resettle',{count:5},'Arrange the safe return of five displaced residents.',1800),
    'ironwatch-fund-district':order('fund-settlement',{amount:30},'Fund the district treasury.'),
    'ironwatch-district-levy':order('collect-levy',{amount:2},'Collect a limited district levy.'),
    'ironwatch-buy-provisions':order('purchase-provisions',{purchase:provisions},'Purchase locally available imported grain for the district.'),
    'ironwatch-buy-sanitation-supplies':order('purchase-service-supplies',{purchase,serviceOrder:service},'Purchase sanitation materials for the district.')
   },
-  worldEventLaws:{[event]:{name:'Ironwatch Shelter Sanitation Call',location,fact:info,settlement,threshold:6,duration:3*86400,response:service}}
+  worldEventLaws:{[event]:{name:'Ironwatch Shelter Sanitation Call',location,fact:info,settlement,threshold:6,duration:3*86400,response:service},'ironwatch-return-call':{name:'Ironwatch Return and Resettlement Call',location,fact:info,settlement,condition:'displacement',threshold:10,duration:7*86400,response:'ironwatch-resettle'}}
  };
  return {inputs,info,settlement,actors:[org+'-leader',org+'-worker']};
 }

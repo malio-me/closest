@@ -83,3 +83,31 @@ test('a civic call expiring does not prohibit the underlying ordinary service',(
  s.time=121;s.revision++;advanceEvents(s,q('a','other'),{success:true});validateEvents(s);
  assert.equal(s.worldEvents.health.status,'expired');assert.equal(prepareEvent(s,{...q('a','clinic'),intent:'attempt'}),null);assert.equal(eventGoals(s,s.actors.a).length,0);
 });
+
+
+import {civilianPressure,prepareCivilian,applyCivilian} from './civilian-economy.mjs';
+test('resolved military pressure opens distinct material reconstruction and displacement calls, settled only by actual authorised recovery',()=>{
+ const s=setup();s.actors.a.location='port';s.actors.a.living=ordinaryHuman('Steward');s.actors.b.location='port';s.actors.b.living=ordinaryHuman('Visitor');
+ s.organisations={council:{roles:{leader:{permissions:['treasury']}},members:{a:{role:'leader'}}}};
+ s.goods.items.grain.kind='food';s.goods.items.timber={kind:'material'};
+ s.goods.stocks.town={grain:20};s.goods.stocks.council={timber:10};
+ s.civilianSettlements={town:{location:'port',founder:'council',food:'grain',population:100,resident:100,displaced:0,allocated:0,infrastructure:100,stability:80,governance:{confidence:{council:60},grievances:0,serviceDays:{}}}};
+ s.militaryFronts={front:{location:'port'}};
+ const action=(kind,extra)=>({location:'port',progress:0,militaryRoutine:true,context:{description:kind,seconds:60,uses:1,requiresKnowledge:['notice']},warfare:{kind,settlement:'town',org:'council',...extra}});
+ s.targets.rebuild=action('rebuild',{item:'timber',amount:10});s.targets.return=action('resettle',{count:5});
+ registerEvents(s,{worldEventLaws:{recovery:{name:'Rebuild shelter',location:'port',fact:'notice',settlement:'town',condition:'infrastructure',threshold:80,duration:300,response:'rebuild'},return:{name:'Return of residents',location:'port',fact:'notice',settlement:'town',condition:'displacement',threshold:10,duration:300,response:'return'}}});
+ validateEvents(s);assert.deepEqual(advanceEvents(s,q('a','other'),{success:true}),[]);
+ s.revision++;s.time=1;const pressure=civilianPressure(s,'front',20);assert.equal(pressure.infrastructureLoss,20);assert.equal(pressure.displaced,10);
+ assert.deepEqual(advanceEvents(s,q('a','other'),{success:true}),[{id:'recovery',status:'open'},{id:'return',status:'open'}]);
+ validateEvents(s);assert.equal(s.worldEvents.recovery.openingInfrastructure,80);assert.equal(s.worldEvents.return.openingDisplaced,10);
+ assert.equal(eventView(s,'b').worldEvents,undefined);assert.equal(eventView(s,'a').worldEvents.find(x=>x.id==='return').current,10);
+ assert.equal(prepareCivilian(s,{actorId:'b'},s.targets.rebuild).reason,'civilian-capability');
+ s.goods.stocks.council.timber=0;assert.equal(prepareCivilian(s,{actorId:'a'},s.targets.rebuild).reason,'civilian-capability');s.goods.stocks.council.timber=10;
+ s.revision++;s.time+=60;assert.deepEqual(advanceEvents(s,{...q('a','rebuild'),intent:'attempt'},{success:true,military:{kind:'rebuild',settlement:'town',rebuilt:0}}),[]);
+ const doOrder=(targetId,requestId)=>{const request={actorId:'a',targetId,intent:'attempt',requestId},prepared=prepareCivilian(s,request,s.targets[targetId]);assert.equal(prepared.reason,undefined);s.revision++;s.time+=60;const result={success:true,revision:s.revision,military:applyCivilian(s,prepared)};result.worldEvents=advanceEvents(s,request,result);s.history[requestId]={result};validateEvents(s);return result;};
+ assert.equal(doOrder('rebuild','repair').worldEvents[0].status,'resolved');assert.equal(s.goods.stocks.council.timber,undefined);assert.equal(s.civilianSettlements.town.infrastructure,90);
+ assert.equal(doOrder('return','resettle').worldEvents[0].status,'resolved');assert.equal(s.goods.stocks.town.grain,19);assert.equal(s.civilianSettlements.town.resident,95);assert.equal(s.civilianSettlements.town.displaced,5);
+ const restored=JSON.parse(JSON.stringify(s));validateEvents(restored);
+ assert.deepEqual(advanceEvents(restored,q('a','other'),{success:true}),[]);
+ restored.worldEvents.recovery.openingInfrastructure=81;assert.throws(()=>validateEvents(restored),/invalid world event/);
+});
