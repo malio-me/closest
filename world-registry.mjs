@@ -132,7 +132,7 @@ export function applyContext(s,q,plan,success){
  const a=s.actors[q.actorId],learned=success?plan.successFacts.filter(k=>!a.knowledge.includes(k)):[];
  a.knowledge.push(...learned);
  const samples=plan.samples&&Object.keys(plan.samples).length?applyRecipeBatch(s,q.actorId,{success:plan.samples,failure:plan.samples},success):null;
- return {learned,...(samples?{samples}:{})};
+ return {learned,...(samples?{samples}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
 }
 // Local known methods only: outcome facts remain private until resolved.
 export function researchOptions(s,actorId){

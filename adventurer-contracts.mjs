@@ -50,12 +50,19 @@ export function validateSurveyReport(s,t){
   if(!a||a.kind!=='expedition-agreement'||a.report!==report||a.npc!==r.companion||!s.actors[a.leader]?.living||a.leader===a.npc||!Object.hasOwn(s.economy.balances,r.companion)||!Number.isSafeInteger(r.wageShare)||r.wageShare<=0||r.wageShare>=p.wage||!Number.isSafeInteger(r.feeShare)||r.feeShare<0||r.feeShare>p.fee)throw Error('invalid cooperative survey terms');
  }
 }
-// The existing companion's decision memory is authoritative. No parallel
-// party membership, contract balance or shared inventory is created.
+// The existing action journal records explicit agreement identity and
+// survey contribution. Retain the original memory evidence for old saves;
+// no parallel party membership, contract balance or shared inventory.
 export function expeditionDecision(s,agreementId){
  const p=s.targets[agreementId]?.social;
  if(p?.kind!=='expedition-agreement')return;
- return s.actors[p.npc].agency.memory.filter(e=>e.actorId===p.leader&&e.targetId===agreementId&&e.intent==='interact').at(-1);
+ const legacy=s.actors[p.npc].agency.memory.filter(e=>e.actorId===p.leader&&e.targetId===agreementId&&e.intent==='interact').at(-1);
+ let latest=legacy;
+ for(const h of Object.values(s.history??{})){
+  const r=h.result,x=r?.social?.expeditionRecord;
+  if(r?.success===true&&x?.agreement===agreementId&&x.leader===p.leader&&x.companion===p.npc&&['accepted','declined','withdrawn'].includes(r.social.outcome)&&(!latest||r.revision>=latest.revision))latest={revision:r.revision,time:x.time,actorId:p.leader,targetId:agreementId,intent:'interact',outcome:r.social.outcome};
+ }
+ return latest;
 }
 export function expeditionWithdrawalWilling(s,agreementId){
  const p=s.targets[agreementId]?.social;
@@ -63,17 +70,37 @@ export function expeditionWithdrawalWilling(s,agreementId){
  const a=s.actors[p.npc],leader=s.actors[p.leader],r=a.agency.relationships[p.leader],h=a.living.health;
  return a.location===leader.location&&h.hp>0&&leader.living.health.hp>0&&(h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20);
 }
-export function expeditionGoals(s,actorId){
- return Object.entries(s.targets).filter(([id,t])=>t.social?.kind==='expedition-agreement'&&t.social.npc===actorId&&expeditionWithdrawalWilling(s,id)).map(([targetId])=>({id:targetId,source:'expedition',targetId,intent:'interact',motive:'survival',priority:100,repeat:false,done:false}));
+const activePerson=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+function willingFieldwork(s,a,leader){
+ const x=s.actors[a],n=x.agency,r=n.relationships[leader],h=x.living.health;
+ return activePerson(s,a)&&h.hp*2>=h.maxHp&&(r?.trust??0)-(r?.resentment??0)>=-20&&n.personality.ambition+n.personality.diligence>=100&&x.career?.adventuring?.skills.includes('fieldcraft');
+}
+// Accepted terms create a candidate for independent fieldwork, not an
+// obligation to travel, fight or spend resources regardless of danger.
+export function expeditionGoals(s,actorId,allowSurvey=true){
+ const a=s.actors[actorId];if(!a?.agency)return [];
+ const goals=[];
+ for(const [agreementId,t] of Object.entries(s.targets)){
+  const p=t.social;if(p?.kind!=='expedition-agreement'||p.npc!==actorId)continue;
+  if(expeditionWithdrawalWilling(s,agreementId)){
+   goals.push({id:agreementId,source:'expedition',targetId:agreementId,intent:'interact',motive:'survival',priority:100,repeat:false,done:false});continue;
+  }
+  const job=s.targets[p.report],r=job?.profession?.surveyReport,targetId=r?.survey,survey=s.targets[targetId],c=survey?.context;
+  if(!allowSurvey||!job?.profession.uses||expeditionDecision(s,agreementId)?.outcome!=='accepted'||!willingFieldwork(s,actorId,p.leader)||!c?.sharedSurvey||survey.secret||survey.opportunity||!c.requiresKnowledge.every(k=>a.knowledge.includes(k))||c.successFacts.every(k=>a.knowledge.includes(k)))continue;
+  goals.push({id:'fieldwork-'+agreementId,source:'expedition',targetId,intent:'attempt',motive:'duty',priority:83,repeat:false,done:false});
+ }
+ return goals;
 }
 export function localExpeditionOptions(s,actorId){
  const a=s.actors[actorId],out=[];
  if(!a.living?.health.hp)return out;
  for(const [targetId,t] of Object.entries(s.targets)){
-  const p=t.social;if(p?.kind!=='expedition-agreement'||p.leader!==actorId||t.secret||t.opportunity)continue;
-  const b=s.actors[p.npc],job=s.targets[p.report],r=job.profession.surveyReport,decision=expeditionDecision(s,targetId);
-  if(b.location!==a.location||!b.living.health.hp||!job.profession.uses||(!decision&&a.location!==job.location))continue;
-  out.push({targetId,companion:p.npc,name:b.living.name,status:decision?.outcome??'available',wageShare:r.wageShare,feeShare:r.feeShare,...(!decision?{intent:'interact'}:decision.outcome==='accepted'?{intent:'interact',inputs:{purpose:'withdraw-expedition',utterance:'I withdraw from our expedition agreement.'}}:{})});
+  const p=t.social;if(p?.kind!=='expedition-agreement'||![p.leader,p.npc].includes(actorId)||t.secret||t.opportunity)continue;
+  const leader=p.leader===actorId,other=leader?p.npc:p.leader,b=s.actors[other],job=s.targets[p.report],r=job.profession.surveyReport,decision=expeditionDecision(s,targetId);
+  const completed=Object.values(s.history??{}).find(h=>h.result?.success===true&&h.result.occupation?.surveyReport?.agreement===targetId&&h.result.occupation.surveyReport.leader===p.leader&&h.result.occupation.surveyReport.companion===p.npc);
+  if(completed){const receipt=completed.result.occupation;out.push({targetId,companion:p.npc,name:b.living.name,role:leader?'leader':'companion',status:'completed',wageShare:r.wageShare,feeShare:r.feeShare,personalCoinDelta:leader?receipt.coinDelta:receipt.companionCoinDelta});continue;}
+  if(b.location!==a.location||!activePerson(s,other)||!job.profession.uses||(!decision&&(!leader||a.location!==job.location)))continue;
+  out.push({targetId,companion:p.npc,name:b.living.name,role:leader?'leader':'companion',status:decision?.outcome??'available',wageShare:r.wageShare,feeShare:r.feeShare,...(leader&&a.location===job.location?(!decision?{intent:'interact'}:decision.outcome==='accepted'?{intent:'interact',inputs:{purpose:'withdraw-expedition',utterance:'I withdraw from our expedition agreement.'}}:{}):{})});
  }
  return out;
 }
@@ -84,11 +111,12 @@ export function prepareSurveyReport(s,q,t){
  if(r.companion){
   const b=s.actors[r.companion],agreement=s.targets[r.agreement].social;
   const acceptance=expeditionDecision(s,r.agreement);
-  const contribution=b.agency.memory.some(e=>e.actorId===r.companion&&e.targetId===r.survey&&e.intent==='attempt'&&e.outcome==='success'&&e.revision>(acceptance?.revision??Number.MAX_SAFE_INTEGER));
-  if(agreement.leader!==q.actorId||acceptance?.outcome!=='accepted'||!contribution||!b.living.health.hp||b.location!==t.location||!survey.context.successFacts.every(k=>b.knowledge.includes(k)))return {reason:'expedition-agreement'};
+  const after=acceptance?.revision??Number.MAX_SAFE_INTEGER;
+  const contribution=Object.values(s.history??{}).some(h=>{const x=h.result;return x?.success===true&&x.revision>after&&x.discovery?.survey?.actor===r.companion&&x.discovery.survey.target===r.survey;})||b.agency.memory.some(e=>e.actorId===r.companion&&e.targetId===r.survey&&e.intent==='attempt'&&e.outcome==='success'&&e.revision>after);
+  if(agreement.leader!==q.actorId||acceptance?.outcome!=='accepted'||!contribution||!activePerson(s,r.companion)||b.location!==t.location||!survey.context.successFacts.every(k=>b.knowledge.includes(k)))return {reason:'expedition-agreement'};
   if(s.economy.balances[r.companion]<r.feeShare)return {reason:'funds'};
   if(s.economy.balances[r.companion]-r.feeShare>Number.MAX_SAFE_INTEGER-r.wageShare)return {reason:'overflow'};
-  return {survey:r.survey,sample:r.sample,companion:r.companion,wageShare:r.wageShare,feeShare:r.feeShare};
+  return {survey:r.survey,sample:r.sample,companion:r.companion,wageShare:r.wageShare,feeShare:r.feeShare,agreement:r.agreement,leader:q.actorId,...(r.collection?{collection:r.collection}:{})};
  }
  return {survey:r.survey,sample:r.sample,...(r.collection?{collection:r.collection}:{})};
 }
