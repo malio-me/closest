@@ -340,7 +340,7 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
   }
   s=register(s,v.b,'legacy-native-'+slug);
   s.goods.stocks[v.house][v.material]=10;
-  for(const [actorId,goals] of Object.entries(v.goals))for(const [id,intent,priority,repeat=false] of goals)s.actors[actorId].agency.goals.push({id:'legacy-'+slug+'-'+id,intent,targetId:slug+'-legacy-'+id,motive:'growth',priority:Math.min(priority,100),repeat,done:false,...(repeat?{cooldown:30}:{})});
+  for(const [actorId,goals] of Object.entries(v.goals))for(const [id,intent,priority,repeat=false,targetId=slug+'-legacy-'+id] of goals)s.actors[actorId].agency.goals.push({id:'legacy-'+slug+'-'+id,intent,targetId,motive:'growth',priority:Math.min(priority,100),repeat,done:false,...(repeat?{cooldown:30}:{})});
  }
  const justice=justiceBatch(helpers);s=register(s,justice.b,'justice-lythria');s.goods.stocks[justice.worker][justice.item]=1;
  {const q={requestId:'foundation-customs-law-worker',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:justice.worker,facts:[justice.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}

@@ -40,22 +40,23 @@ export function legacyBatch(slug,s,h){
  pat('offer','offer-patronage',realm);pat('recognise','recognise-patronage',location);pat('faith','profess-faith',location);pat('fund','fund-shrine',realm,{site});pat('build','build-shrine',location,{site},60);pat('fund-hall','fund-investment',realm,{investment:hall});pat('build-hall','build-investment',location,{investment:hall},120);
  const divine=(id,kind,extra={})=>b.targets[slug+'-legacy-'+id]={location:realm,progress:0,godhood:{law,kind,seconds:30,dc:1,...extra}};
  divine('draw','draw-essence',{subject:source,amount:100000});divine('assess','assess');divine('anchor','anchor-existence',{subject:domain});divine('ignite','ignite-spark');divine('stabilise','stabilize-circulation');divine('petition','petition-domain',{subject:domain});divine('acknowledge','acknowledge-domain',{subject:domain,claimant:g});
- // Ranks V–VI use the existing native anatomy and proof law, making
+ // Ranks V–VII use the existing native anatomy and proof law, making
  // the legacy hall's actual rank-V investment requirement reachable.
- const positions=['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1','axis-domain','facet-1','channel-3','node-3','axis-anchoring','channel-4','node-4','interface-1','anchor-1',...Object.keys(middlePositions).filter(k=>middlePositions[k][0]<=5)];
+ const positions=['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1','axis-domain','facet-1','channel-3','node-3','axis-anchoring','channel-4','node-4','interface-1','anchor-1',...Object.keys(middlePositions).filter(k=>middlePositions[k][0]<=6)];
  for(const subject of positions)divine('open-'+subject,'open-position',{subject});
  b.targets[slug+'-legacy-prove-domain']={location:realm,progress:0,context:{actorId:g,description:'Demonstrate a bounded native ancestral domain capability.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[domainFact],successFacts:[]},godhoodUse:{law,domain,mode:'domain'}};
  divine('reservoir','form-reservoir',{subject:domain});
  divine('deposit','deposit-domain',{subject:domain,amount:20000});
  divine('withdraw','withdraw-domain',{subject:domain,amount:20000});
+ divine('manifest','manifest-authority',{subject:domain});
  b.targets[slug+'-legacy-prove-authority']={location:realm,progress:0,context:{actorId:g,description:'Demonstrate actual authority in the earned ancestral jurisdiction.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[domainFact],successFacts:[]},godhoodUse:{law,domain,mode:'authority'}};
  const feat=slug+'-legacy-service';
  b.targets[feat]={location,progress:0,context:{actorId:heir,description:'Demonstrate a new family stewardship achievement.',dc:1,cost:2,seconds:3600,uses:1,requiresKnowledge:[charter],successFacts:[]}};
  b.patronageAchievements={[feat]:{actor:heir,shares:{[g]:500}}};
  // These are authored initial knowledge records for actual independent actors;
  // no private memories or arbitrary powers are copied from the deceased.
- return {b,knowledge:{[g]:[sourceFact,domainFact,siteFact],[z.custodian]:[domainFact],[head]:[siteFact],[heir]:[siteFact]},material,house,goals:{
- [g]:[['offer','patronage',100],['fund','patronage',99],['fund-hall','patronage',98],['prove-domain','attempt',97],['anchor','cultivate-godhood',97],['petition','cultivate-godhood',96,true],['ignite','cultivate-godhood',95],['stabilise','cultivate-godhood',94],['reservoir','cultivate-godhood',93],['deposit','cultivate-godhood',93],['withdraw','cultivate-godhood',93],['prove-authority','attempt',93],...positions.map((p,i)=>['open-'+p,'cultivate-godhood',90-i]),['draw','cultivate-godhood',50,true],['assess','cultivate-godhood',49]],
+ return {b,knowledge:{[g]:[sourceFact,domainFact,siteFact,'fact-essence-heavens-deep'],[z.custodian]:[domainFact],[head]:[siteFact],[heir]:[siteFact]},material,house,goals:{
+ [g]:[['offer','patronage',100],['fund','patronage',99],['fund-hall','patronage',98],['prove-domain','attempt',97],['anchor','cultivate-godhood',97],['petition','cultivate-godhood',96,true],['ignite','cultivate-godhood',95],['stabilise','cultivate-godhood',94],['reservoir','cultivate-godhood',93],['deposit','cultivate-godhood',93],['withdraw','cultivate-godhood',93],['prove-authority','attempt',93],['manifest','cultivate-godhood',93],...positions.map((p,i)=>['open-'+p,'cultivate-godhood',90-i]),['draw','cultivate-godhood',50,true],['assess','cultivate-godhood',49],['deep-draw','cultivate-godhood',40,true,'draw-essence-heavens-deep']],
  [z.custodian]:[['acknowledge','cultivate-godhood',101,true]],[head]:[['recognise','patronage',100],['build','patronage',99],['build-hall','patronage',98]],[heir]:[['faith','patronage',100],['service','attempt',99]]
  }};
 }

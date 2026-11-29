@@ -37,3 +37,26 @@ test('independent fortification changes opposition DC and is consumed even on fa
 test('persisted proof, reservoir, and delegation state are validated',()=>{const s=rivals(),x=s.targets.contest=op('oppose-manifestation','hearth',{rival:c});act(s,x);validateGodhood(JSON.parse(JSON.stringify(s)));m(s).opposition.mission='unknown';assert.throws(()=>validateGodhood(s),/Firmament actor/);m(s).opposition.mission='contest';m(s).reservoir.balance=200001;assert.throws(()=>validateGodhood(s),/Firmament actor/);});
 test('source revocation ends one grant without destroying the manifestation; spent contextual targets cannot be reoffered',()=>{const {s,x}=delegated();act(s,acceptGrant,'other');const revoke=op('revoke-delegation','hearth',{mission:'delegated-other'}),n=m(s).manifestation.remaining;assert.ok(plan(s,revoke,'other').reason);act(s,revoke);assert.equal(m(s).delegation.status,'revoked');assert.equal(m(s).manifestation.remaining,n);assert.ok(plan(s,x,'other').reason);x.context.uses=0;assert.ok(plan(s,op('offer-delegation','hearth',{mission:'delegated-other'})).reason);});
 test('delegation cannot use a different registered mission, spend nonexistent source DEU or outlive consent',()=>{const {s,x}=delegated();act(s,acceptGrant,'other');const alt=s.targets.alternate=structuredClone(x);assert.ok(plan(s,alt,'other').reason);const n=m(s).deu;m(s).deu=4999;assert.ok(plan(s,x,'other').reason);m(s).deu=n;s.time=m(s).delegation.until;assert.ok(plan(s,x,'other').reason);assert.equal(godhoodView(s,'other').divineDelegations,undefined);assert.equal(m(s).deu,n);});
+
+
+import {legacyBatch,ancestralLegacies} from './starting-world-ancestors.mjs';
+test('ancestral opportunities reuse native manifestation requirements and the existing shared deep well',()=>{
+ for(const slug of Object.keys(ancestralLegacies)){
+  const god=slug+'-patron',prefix=slug+'-legacy-',domain=prefix+'domain';
+  const state={actors:{[slug+'-head']:{location:'capital'}}};
+  const helpers={batch:()=>({entities:{},facts:{},targets:{}}),entity:(kind,name,summary,links)=>({kind,name,summary,links}),fact:(entityId,text)=>({entityId,text,kind:'fact'}),link:(kind,id)=>({kind,id})};
+  const v=legacyBatch(slug,state,helpers),targets=v.b.targets;
+  assert.ok(v.knowledge[god].includes('fact-essence-heavens-deep'));
+  assert.ok(v.goals[god].some(x=>x[0]==='deep-draw'&&x[3]===true&&x[4]==='draw-essence-heavens-deep'));
+  assert.deepEqual(Object.keys(v.b.divineEssenceSources),[prefix+'source']);
+  for(const [key,def] of Object.entries(middlePositions).filter(([,def])=>def[0]<=6)){
+   assert.equal(targets[prefix+'open-'+key].godhood.subject,key);
+   assert.ok(v.goals[god].some(x=>x[0]==='open-'+key));
+  }
+  const manifestation=targets[prefix+'manifest'];assert.equal(manifestation.godhood.kind,'manifest-authority');assert.equal(manifestation.godhood.subject,domain);
+  assert.ok(v.goals[god].some(x=>x[0]==='manifest'&&x[1]==='cultivate-godhood'&&!x[3]));
+  // The ordinary owner is still authoritative: no ancestral-specific
+  // proof, cost, rank exception or automatic replenishment is supplied.
+  assert.equal(manifestation.godhood.amount,undefined);
+ }
+});
