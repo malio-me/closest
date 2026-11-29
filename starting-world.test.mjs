@@ -611,3 +611,20 @@ test('dragon warnings allow departure or diplomacy, while uninvited lingering an
  clock(s,r.naturalAttack.readyAt);assert.equal(prepareCreatureTerritory(s,qBreath,s.targets[breath]),null);
  const fake=structuredClone(s);delete fake.history[fake.creatureBreaths[a].receipt];assert.throws(()=>validate(fake),/breath receipt/);
 });
+
+test('Highmere trade charter is independently negotiated and changes actual member access to the existing market',()=>{
+ let s=start();const id='highmere-warden-provision',from='power-graincompact-leader',to='power-bridgewardens-leader',purchase=id+'-purchase',market='market-valedorn',item='highmere-grain';
+ const player=(intent,targetId)=>{const q=req(s,intent,targetId),o=resolve(s,q,'player');if(o.result.status==='committed'){s=o.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,o.result);}return o.result;};
+ const turn=who=>{clock(s,Math.max(s.time,s.actors[who].agency.routine.nextAt));const q={...req(s,'npc-turn',who),actorId:who},o=resolve(s,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,o.result);return o.result;};
+ assert.equal(s.politics?.treaties[id],undefined);assert.equal(player('buy',purchase).reason,'treaty-access');
+ assert.equal(player('join','join-power-bridgewardens').status,'committed');
+ assert.equal(turn(from).political.status,'offered');assert.equal(player('buy',purchase).reason,'treaty-access');
+ const offered=structuredClone(s);
+ s.actors[to].agency.relationships[from]={trust:-80,respect:-50,resentment:80,affection:0,fear:0,loyalty:0,dependence:0,compatibility:0};
+ assert.equal(turn(to).political.status,'rejected');assert.equal(player('buy',purchase).reason,'treaty-access');
+ s=offered;assert.equal(turn(to).political.status,'active');assert.equal(player('buy',purchase).reason,'goods-knowledge');
+ const reveal=resolve(s,{requestId:'learn-charter-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-'+id]}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const stock=s.goods.stocks[market][item],balance=s.economy.balances.a,treasury=s.economy.balances[market];
+ assert.equal(player('buy',purchase).success,true);assert.equal(s.goods.stocks[market][item],stock-3);assert.equal(s.goods.stocks.a[item],3);assert.equal(s.economy.balances.a,balance-4);assert.equal(s.economy.balances[market],treasury+4);
+ assert.equal(player('leave','leave-power-bridgewardens').status,'committed');assert.equal(player('buy',purchase).reason,'treaty-access');
+});

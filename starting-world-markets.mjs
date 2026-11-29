@@ -32,3 +32,23 @@ export function regionalMarketBatch(h){
  }
  return b;
 }
+
+// Ordinary bilateral trade charters link existing institutions to existing
+// exchange inventories. A posted proposal is not an active treaty or grant.
+export const regionalTradeCharters=[
+ {id:'highmere-warden-provision',region:'valedorn',from:'power-graincompact',to:'power-bridgewardens',market:'market-valedorn',item:'highmere-grain',quantity:3,price:4,uses:8}
+];
+export function regionalTradeCharterBatch(h,spec){
+ const {fact}=h,{id,region,from,to,market,item,quantity,price,uses}=spec,location=region+'-capital',info='fact-'+id;
+ const proposal=from+'-leader',counterpart=to+'-leader';
+ const terms='Members of the receiving institution may purchase '+quantity+' units of '+item+' for '+price+' coins from the existing exchange, subject to actual stock and funds.';
+ const action=(org,kind,extra={},priority=95)=>({location,progress:0,political:{org,kind,seconds:300,cost:0,uses:1,treaty:id,...extra},opportunity:{intent:kind,motive:'duty',priority,knowledge:info,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
+ return {info,leaders:[proposal,counterpart],inputs:{facts:{[info]:fact(from,'A proposed bilateral provisioning charter. '+terms+' Both institutions must independently agree before access is available.')},targets:{
+  [id+'-propose']:action(from,'propose-treaty',{other:to,type:'trade',terms}),
+  [id+'-ratify']:action(to,'ratify-treaty'),
+  [id+'-refuse']:action(to,'reject-treaty'),
+  [id+'-end']:{location,progress:0,political:{org:from,kind:'end-treaty',treaty:id,cost:0,seconds:300,uses:1}},
+  [id+'-purchase']:{location,progress:0,treatyAccess:{treaty:id,org:to},goods:{kind:'buy',cost:0,seconds:300,dc:0,uses,item,quantity,vendor:market,price,requiresKnowledge:[info]}},
+  [id+'-read']:{location,progress:0,social:{npc:proposal,kind:'request-knowledge',topic:info,seconds:60}}
+ }}};
+}

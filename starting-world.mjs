@@ -23,7 +23,7 @@ import {divineFoundation,attachDivineTradition,sacredCurriculum,sacredChapelDefi
 import {archaeologyBatches} from './starting-world-archaeology.mjs';
 import {wildernessBatches} from './starting-world-wilderness.mjs';
 import {faiths,independentOrders,faithProfessions,faithFoundation,buildFaith,buildIndependentOrder,clandestineBatches} from './starting-world-faiths.mjs';
-import {regionalMarketBatch} from './starting-world-markets.mjs';
+import {regionalMarketBatch,regionalTradeCharters,regionalTradeCharterBatch} from './starting-world-markets.mjs';
 import {regionalPowers,regionalPowerProfessions,buildRegionalPower} from './starting-world-powers.mjs';
 import {martialProductionFoundation,martialTrainingBatches} from './world-martial-law.mjs';
 import {spatialLifeFoundation,spatialTraining,spatialAdvancedTraining,spatialRiftFoundation,spatialPlayerPocket,genesisTraining,genesisAdvancedTraining,genesisPartnerTraining,playerGenesisGarden,genesisConservationGrounds} from './world-native-spatial-life.mjs';
@@ -236,6 +236,14 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
  for(const [i,b] of genesisAdvancedTraining(s).entries())s=register(s,b,'genesis-advanced-'+i);
  s=register(s,regionalMarketBatch({batch,entity,link,fact,person,career}),'regional-markets');
  const helpers={batch,entity,link,fact,person,career,institution,leaderRoles,work,relation};
+ for(const spec of regionalTradeCharters){
+  const charter=regionalTradeCharterBatch(helpers,spec);s=register(s,charter.inputs,'trade-charter-'+spec.id);
+  for(const actorId of charter.leaders){
+   const q={requestId:'foundation-charter-'+spec.id+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[charter.info]}};
+   const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;
+   s.actors[actorId].agency.politicalStrategy=true;s.actors[actorId].agency.shareable.push(charter.info);
+  }
+ }
  s=register(s,glassreachCivilization({...helpers,route}),'glassreach-civilization');
  const industry=glassreachIndustry(helpers);s=register(s,industry.batch,'glassreach-industry');
  for(const [actorId,goals] of Object.entries(industry.goals))s.actors[actorId].agency.goals.push(...goals);
