@@ -6,15 +6,30 @@ import {validRealmProfile,advanceNaturalEcology,untrackedPopulation} from './wor
 import {fieldProfile} from './wildlife-field-guide.mjs';
 import {installWildlifeInstinct} from './wildlife-instinct-authoring.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-// A natural source is an optional law on an existing anchor. Its one
-// persistent destination and two directed connections are materialised
-// by the existing world registration transaction when the clock reaches it.
+// A natural source is an optional law on an existing anchor. Its directed
+// connections may reach a generated frontier or an already existing anchor.
+// The existing registration transaction materialises them at the due time.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
 const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied'].includes(k))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
 export function validEmergence(e){
- return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology));
+ return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology)));
+}
+// Build the same passage actions for new and existing destinations. A link
+// adds no ecology, stock, region or automatic knowledge of its destination.
+function connectionBatch(origin,a,anchor,destination,base,name,b,add){
+ const e=a.emergence,out=base+'-out',back=base+'-back',landing=destination.location;
+ const of=add(out,'rift',name+' Outward Aperture','A natural directed connection from a surveyed local source.');
+ const bf=add(back,'rift',name+' Return Aperture',e.destination?'A distinct return connection at the destination.':'A distinct return connection at the frontier landing.');
+ const schedule={opensAt:e.opensAt,closesAt:e.closesAt,...(e.period!==undefined?{period:e.period}:{}),...(e.stability?{stability:structuredClone(e.stability)}:{})};
+ for(const [id,from,to,fact] of [[out,origin,anchor,of],[back,anchor,origin,bf]])b.dimensionalRifts[id]={law:a.law,from,to,fact,...schedule,requires:['walk'],mana:5};
+ const survey=(id,location,description,facts,subject)=>{b.targets[id]={location,progress:0,context:{description,dc:8,cost:1,seconds:6,uses:1,requiresKnowledge:[],successFacts:[...new Set(facts)],sharedSurvey:true,riftSurvey:subject},physical:{requires:['grip'],onSuccess:{damage:6,damageKind:'environment'},onFailure:{damage:10,damageKind:'environment'}}};};
+ survey(base+'-survey-out',a.location,'Survey the local natural aperture and its distant landmark.',[of,a.fact,destination.fact],out);
+ survey(base+'-survey-back',landing,'Survey the local return aperture.',[bf,destination.fact,a.fact],back);
+ for(const [suffix,location,subject] of [['out',a.location,out],['back',landing,back]])b.targets[base+'-cross-'+suffix]={location,progress:0,dimensional:{law:a.law,kind:'cross-rift',subject,seconds:6,dc:10}};
+ if(e.walkable)for(const [suffix,location,to,subject,fact] of [['out',a.location,landing,out,of],['back',landing,a.location,back,bf]])b.targets[base+'-pass-'+suffix]={location,progress:0,travel:{to,cost:5,seconds:6,requires:['walk'],knowledge:fact,rift:subject}};
+ for(const [suffix,location,subject] of [['origin',a.location,origin],['landing',landing,anchor]])b.targets[base+'-attune-'+suffix]={location,progress:0,dimensional:{law:a.law,kind:'attune-anchor',subject,seconds:4,dc:10}};
 }
 function batchFor(s,origin,a){
  const e=a.emergence,base='natural-'+e.key,realm=base+'-realm',world=base+'-world',region=base+'-region',landing=base+'-landing',anchor=base+'-anchor',out=base+'-out',back=base+'-back',deposit=base+'-deposit',ore=base+'-ore';
@@ -26,31 +41,25 @@ function batchFor(s,origin,a){
  const rarity=digest[11]<8?'rare':digest[11]<80?'uncommon':'common',resonance=20+digest[3]%31+(['rich','extreme'].includes(e.profile.aether)?10:0),hardness=15+digest[4]%26+(e.profile.fabric==='dense'?10:0);
  const b={entities:{},facts:{},targets:{},dimensionalAnchors:{},dimensionalRifts:{},worldScopes:{},biospheres:{},items:{},stocks:{}};
  const add=(id,kind,n,summary)=>{b.entities[id]={kind,name:n,summary,links:[]};b.facts['fact-'+id]={entityId:id,text:summary,kind:'fact',discovery:'resolved'};return 'fact-'+id;};
+ if(e.destination){
+  const destination=s.dimensionalAnchors?.[e.destination];
+  if(!destination||destination.law!==a.law||e.destination===origin||destination.location===a.location)throw Error('invalid natural rift destination');
+  connectionBatch(origin,a,e.destination,destination,base,name,b,add);
+  return {base,out,b};
+ }
  const rf=add(realm,'realm',name+' Realm','A distinct persistent realm with '+e.profile.category+' conditions.');
  const wf=add(world,'world',name+' World','A world within the '+name+' Realm.');
  const rg=add(region,'region',name+' Frontier','A newly charted mineral frontier of the '+name+' World.');
  add(landing,'wilderness',name+' Landing','The local arrival site of a natural spatial connection.');
  const af=add(anchor,'object',name+' Landmark','A local landmark that may be personally attuned.');
- const of=add(out,'rift',name+' Outward Aperture','A natural directed connection from a surveyed local source.');
- const bf=add(back,'rift',name+' Return Aperture','A distinct return connection at the frontier landing.');
  const df=add(deposit,'object',name+' Mineral Deposit','A finite mineral deposit at the frontier landing.');
  b.worldScopes[realm]={kind:'realm',fact:rf,resistance:3,realmProfile:structuredClone(e.profile)};
  b.worldScopes[world]={kind:'world',parent:realm,fact:wf,resistance:3};
  b.worldScopes[region]={kind:'region',parent:world,fact:rg,resistance:2,locations:[landing]};
  b.biospheres[region]={capacity:100,populations:{},abstract:true};
  b.dimensionalAnchors[anchor]={law:a.law,location:landing,fact:af};
- const schedule={opensAt:e.opensAt,closesAt:e.closesAt,...(e.period!==undefined?{period:e.period}:{}),...(e.stability?{stability:structuredClone(e.stability)}:{})};
- for(const [id,from,to,fact] of [[out,origin,anchor,of],[back,anchor,origin,bf]])b.dimensionalRifts[id]={law:a.law,from,to,fact,...schedule,requires:['walk'],mana:5};
- const survey=(id,location,description,facts,gate)=>{b.targets[id]={location,progress:0,context:{description,dc:8,cost:1,seconds:6,uses:1,requiresKnowledge:[],successFacts:[...new Set(facts)],sharedSurvey:true,...gate},physical:{requires:['grip'],onSuccess:{damage:6,damageKind:'environment'},onFailure:{damage:10,damageKind:'environment'}}};};
- survey(base+'-survey-out',a.location,'Survey the local natural aperture and its distant landmark.',[of,a.fact,af],{riftSurvey:out});
- survey(base+'-survey-back',landing,'Survey the local return aperture.',[bf,af,a.fact],{riftSurvey:back});
- survey(base+'-survey-site',landing,'Survey the local frontier, realm and mineral deposit.',[rf,wf,rg,'fact-'+landing,af,df],{siteSurvey:region});
- for(const [suffix,location,subject] of [['out',a.location,out],['back',landing,back]])b.targets[base+'-cross-'+suffix]={location,progress:0,dimensional:{law:a.law,kind:'cross-rift',subject,seconds:6,dc:10}};
- // Some naturally coherent apertures permit bodily passage without
- // operating a lattice. The exact same directed connection and schedule
- // govern the route. Native manipulation remains a separate capability.
- if(e.walkable)for(const [suffix,location,to,subject,fact] of [['out',a.location,landing,out,of],['back',landing,a.location,back,bf]])b.targets[base+'-pass-'+suffix]={location,progress:0,travel:{to,cost:5,seconds:6,requires:['walk'],knowledge:fact,rift:subject}};
- for(const [suffix,location,subject] of [['origin',a.location,origin],['landing',landing,anchor]])b.targets[base+'-attune-'+suffix]={location,progress:0,dimensional:{law:a.law,kind:'attune-anchor',subject,seconds:4,dc:10}};
+ connectionBatch(origin,a,anchor,b.dimensionalAnchors[anchor],base,name,b,add);
+ b.targets[base+'-survey-site']={location:landing,progress:0,context:{description:'Survey the local frontier, realm and mineral deposit.',dc:8,cost:1,seconds:6,uses:1,requiresKnowledge:[],successFacts:[rf,wf,rg,'fact-'+landing,af,df],sharedSurvey:true,siteSurvey:region},physical:{requires:['grip'],onSuccess:{damage:6,damageKind:'environment'},onFailure:{damage:10,damageKind:'environment'}}};
  b.items[ore]={name:name+' Resonant Mineral',kind:'material',material:{grade,rarity,purity,condition:100,origin:landing,properties:{resonance,hardness},traits:['spatially resonant'],form:'crystal',unit:'piece',category:'mineral',source:deposit}};
  b.stocks[deposit]={[ore]:quantity};
  b.targets[base+'-gather']={location:landing,progress:0,goods:{kind:'gather',item:ore,vendor:deposit,quantity:2,price:0,cost:1,seconds:120,dc:0,uses:quantity/2,rift:out,riftAccess:'local',requiresKnowledge:[af,df]},physical:{requires:['grip'],onSuccess:{damage:8,damageKind:'environment'}}};
@@ -112,11 +121,11 @@ export function advanceRiftEmergence(s,register){
   const e=a.emergence;if(!e||s.time<e.opensAt||own(s.dimensionalRifts,'natural-'+e.key+'-out'))continue;
   // Respect the existing technical scope limit rather than crashing an
   // otherwise valid action. The source remains latent if capacity is full.
-  if(Object.keys(s.worldScopes??{}).length>509||e.ecology&&Object.keys(s.wildSpecies??{}).length>126)continue;
+  if(!e.destination&&(Object.keys(s.worldScopes??{}).length>509||e.ecology&&Object.keys(s.wildSpecies??{}).length>126))continue;
   const {base,b}=batchFor(s,origin,a);register(s,b);
   // This isolated new habitat did not participate in the preceding global
   // daily update. Catch up only its own elapsed days since actual formation.
-  if(e.ecology)advanceNaturalEcology(s,e.opensAt,new Set([base+'-region']));
+  if(!e.destination&&e.ecology)advanceNaturalEcology(s,e.opensAt,new Set([base+'-region']));
  }
 }
 export function localSurveyOptions(s,actorId){

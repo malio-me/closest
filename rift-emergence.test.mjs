@@ -271,3 +271,29 @@ test('independent fieldworker carries a real frontier sample home and receives a
  assert.equal(s.economy.balances[id],8);assert.equal(s.economy.balances.patron,12);assert.equal(s.goods.stocks[id][ore],2);assert.equal(s.targets.report.profession.uses,0);assert.equal(s.dimensional?.[id],undefined);
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+test('a later natural aperture reaches an existing frontier without duplicating its realm, resources or ecology',()=>{
+ let s=setup(undefined,true);s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ const oldScopes=structuredClone(s.worldScopes),oldStock=structuredClone(s.goods.stocks[base+'-deposit']),oldBios=structuredClone(s.biospheres);
+ const second='natural-echo-door',dest=base+'-anchor';
+ const source={law:'da',location:'yard',fact:'fact-second-source',emergence:{key:'echo-door',destination:dest,opensAt:s.time+6,closesAt:s.time+106,period:200,walkable:true}};
+ const request={requestId:'second-source',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{'second-source':{kind:'object',name:'Second landmark',summary:'Another natural source.',links:[]}},facts:{'fact-second-source':{entityId:'second-source',text:'Second landmark.',kind:'fact',discovery:'resolved'}},dimensionalAnchors:{'second-source':source}}};
+ const invalid=structuredClone(request);invalid.inputs.dimensionalAnchors['second-source'].emergence.destination='missing-anchor';
+ assert.equal(resolve(s,invalid,'gm').result.status,'rejected');
+ const duplicate=structuredClone(request);duplicate.inputs.dimensionalAnchors['second-source'].emergence.profile={stratum:'higher',category:'other',aether:'rich',fabric:'stable'};
+ assert.equal(resolve(s,duplicate,'gm').result.status,'rejected');
+ const r=resolve(s,request,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ assert.equal(s.dimensionalRifts[second+'-out'],undefined);
+ s=act(s,'practice','wait').state;
+ assert.equal(s.dimensionalRifts[second+'-out'].to,dest);assert.equal(s.dimensionalRifts[second+'-back'].from,dest);
+ assert.equal(s.dimensionalRifts[second+'-out'].opensAt,18);
+ assert.deepEqual(s.worldScopes,oldScopes);assert.deepEqual(s.biospheres,oldBios);assert.deepEqual(s.goods.stocks[base+'-deposit'],oldStock);
+ assert.equal(s.world.entities[second+'-realm'],undefined);assert.equal(view(s,'a','player').knownRifts,undefined);
+ s=act(s,'attempt',second+'-survey-out').state;
+ assert.equal(view(s,'a','player').knownRealms.length,0);
+ s=act(s,'move',second+'-pass-out').state;assert.equal(s.actors.a.location,base+'-landing');
+ s=act(s,'attempt',second+'-survey-back').state;
+ s=act(s,'move',second+'-pass-back').state;assert.equal(s.actors.a.location,'yard');
+ assert.deepEqual(s.worldScopes,oldScopes);assert.deepEqual(s.goods.stocks[base+'-deposit'],oldStock);
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
