@@ -544,3 +544,15 @@ test('earned Undying Soul enters a fresh incarnation through paid divine discove
  assert.deepEqual(await executeGameplay(provider,request,'player',{worldTurns:0}),result);assert.equal(writes,1);
  assert.equal(act(s,'use-disembodied','attempt').result.reason,'reincarnated');assert.equal(act(s,'sea-complete','patronage').result.reason,'reincarnated');validate(s);
 });
+
+
+import {prepareAcademyAdmission,validateAcademy} from './academy-admission.mjs';
+test('soul academy admission uses native transformation evidence and functional integrity',()=>{
+ let s=setup();s=step(s,'awaken');
+ const o={entryRole:'student',members:{},academy:{audit:{faculty:80,training:80,resources:80,opportunities:80,studentSupport:80},capacity:1,tuition:2,paths:[{kind:'soul',law:'sc',minimum:1}]}};
+ s.world.entities.academy={kind:'academy',name:'Soul Academy'};s.organisations={academy:o};s.economy={balances:{a:5,academy:0},professions:{}};
+ validateAcademy(s,'academy',o);assert.deepEqual(prepareAcademyAdmission(s,'a','academy'),{path:'soul',tuition:2});
+ o.academy.paths[0].minimum=2;assert.equal(prepareAcademyAdmission(s,'a','academy').reason,'academy-admission-capability');o.academy.paths[0].minimum=1;
+ const impaired=structuredClone(s);impaired.souls.a.coherence=0;assert.equal(prepareAcademyAdmission(impaired,'a','academy').reason,'academy-admission-capability');
+ const invalid=structuredClone(o);invalid.academy.paths[0].minimum=19;assert.throws(()=>validateAcademy(s,'academy',invalid),/soul path/);
+});

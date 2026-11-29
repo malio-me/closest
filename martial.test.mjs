@@ -158,3 +158,25 @@ test('an independent Martial practitioner invents, studies and proves a personal
  assert.equal(s.martial.a.depth.techniques[id].proven,true);assert.equal(s.martial.a.depth.techniques[id].practice,s.martialTechniques[id].benchmark);
  assert.ok(s.actors.a.knowledge.includes(s.martialTechniques[id].knowledge));assert.equal(s.martial.a.depth.techniques.wave.proven,true);assert.ok(s.time>start);
 });
+
+
+import {prepareAcademyAdmission,validateAcademy} from './academy-admission.mjs';
+import {validateSponsoredTraining,prepareSponsoredTraining} from './academy-sponsorship.mjs';
+test('martial academy admission recognizes earned tissue proofs without confusing training, potential or awakening',()=>{
+ let s=setup('SS');
+ s.world.entities.academy={kind:'academy',name:'Martial Academy'};
+ s.economy={balances:{a:10,academy:0},professions:{}};
+ const o={entryRole:'student',members:{},academy:{audit:{faculty:80,training:90,resources:70,opportunities:80,studentSupport:60},capacity:1,tuition:3,paths:[{kind:'martial',law:'human',proofs:['flesh'],awake:false}]}};
+ s.organisations={academy:o};
+ validateAcademy(s,'academy',o);assert.equal(prepareAcademyAdmission(s,'a','academy').reason,'academy-admission-capability');
+ // Train through the existing native resolver, then use the admission owner.
+ delete s.organisations;delete s.economy;delete s.world.entities.academy;
+ s=step(s,'train-flesh');s=step(s,'prove-flesh');
+ s.world.entities.academy={kind:'academy',name:'Martial Academy'};s.organisations={academy:o};s.economy={balances:{a:10,academy:0},professions:{}};
+ assert.deepEqual(prepareAcademyAdmission(s,'a','academy'),{path:'martial',tuition:3});
+ o.academy.paths[0].awake=true;assert.equal(prepareAcademyAdmission(s,'a','academy').reason,'academy-admission-capability');o.academy.paths[0].awake=false;
+ s.economy.balances.a=2;assert.equal(prepareAcademyAdmission(s,'a','academy').reason,'funds');s.economy.balances.a=10;
+ const t={location:'academy',affiliation:{id:'academy'},martial:{law:'human',kind:'condition'},sponsorshipAccess:{academy:'academy',sponsor:'academy'}};
+ s.targets.sponsored=t;validateSponsoredTraining(s);assert.equal(prepareSponsoredTraining(s,'a',t,1).reason,'sponsorship-access');
+ const invalid=structuredClone(o);invalid.academy.paths[0].proofs=['unknown'];assert.throws(()=>validateAcademy(s,'academy',invalid),/martial path/);
+});

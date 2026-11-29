@@ -70,7 +70,7 @@ export function applySponsorship(s,q,p,success){
  return {...p,amount,status:status(s,x),sponsor:x.sponsor,student:x.student};
 }
 export function validateSponsoredTraining(s){
- for(const t of Object.values(s.targets)){const x=t.sponsorshipAccess;if(x===undefined)continue;if(!only(x,['academy','sponsor'])||!s.organisations?.[x.academy]?.academy||!s.organisations?.[x.sponsor]||t.location!==x.academy||t.affiliation?.id!==x.academy||!t.arcane&&!t.runic)throw Error('invalid sponsored training');}
+ for(const t of Object.values(s.targets)){const x=t.sponsorshipAccess;if(x===undefined)continue;if(!only(x,['academy','sponsor'])||!s.organisations?.[x.academy]?.academy||!s.organisations?.[x.sponsor]||t.location!==x.academy||t.affiliation?.id!==x.academy||!t.arcane&&!t.runic&&!t.martial&&!t.soul&&t.profession?.kind!=='apprentice')throw Error('invalid sponsored training');}
 }
 export function prepareSponsoredTraining(s,a,t,seconds){
  const x=t.sponsorshipAccess;if(!x)return null;
