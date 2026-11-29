@@ -308,8 +308,14 @@ test('large persistent world grows past legacy registry limits while preserving 
   const world='scale-world-'+i;inputs.worldScopes[world]={kind:'world',parent:root,fact:add(world,'world'),resistance:2};
   for(let j=0;j<128;j++){const id=world+'-region-'+j;inputs.worldScopes[id]={kind:'region',parent:world,fact:add(id,'region'),resistance:1,locations:[id+'-site']};inputs.biospheres[id]={capacity:100,populations:{'scale-species-0':3}};}
  }
- const request={requestId:'large-registration',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
- const registered=resolve(s,request,'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ // Preserve the existing 100-entry transaction bound.
+ const register=ids=>{const batch={};for(const [map,entries] of Object.entries(inputs)){const selected=Object.fromEntries(Object.entries(entries).filter(([id])=>ids.includes(map==='facts'?id.slice(5):id)));if(Object.keys(selected).length)batch[map]=selected;}
+  const request={requestId:'large-registration-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:batch};
+  const registered=resolve(s,request,'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;};
+ register([root,...Object.keys(inputs.worldScopes).filter(id=>inputs.worldScopes[id].kind==='world')]);
+ const species=Object.keys(inputs.wildSpecies),regions=Object.keys(inputs.biospheres);
+ for(let i=0;i<species.length;i+=25)register(species.slice(i,i+25));
+ for(let i=0;i<regions.length;i+=25)register(regions.slice(i,i+25));
  assert.equal(Object.keys(s.worldScopes).length,517);assert.equal(Object.keys(s.wildSpecies).length,129);
  assert.equal(scopeLeaves(s,root).length,512);
  assert.deepEqual(scopeTotals(s,root),{capacity:51200,population:1536,species:{'scale-species-0':1536}});
