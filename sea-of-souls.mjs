@@ -15,6 +15,12 @@ const offer=(s,k)=>s.targets[k]?.patronage;
 const waiting=(s,k,n=0)=>{const x=s.seaTransitions?.[k];return !!x&&['offered','accepted'].includes(x.status)&&x.until>s.time&&x.until-s.time>=n;};
 function compatible(s,z,p){if(p.mode==='reincarnation')return compatibleBody(s,z,p);const a=z.actor,t=s.targets[p.mission];return ['preserved','departed'].includes(z.kind)&&p.mode==='ascension'&&t?.ascension?.mortal===a&&t.ascension.mode==='postmortem'&&t.location===actor(s,a)?.location;}
 const eligibleTransition=(s,z,p,n=0)=>retained(s,z.actor,n)&&(p.mode==='reincarnation'?incarnationEligible(s,z,p):!prepareAscension(s,{actorId:z.actor,intent:'ascend'},s.targets[p.mission]).reason);
+// The Sea owner already depends on native ascension. Keep the shared
+// eligibility check here, rather than add a second dependency to patronage.
+export function acceptedSeaAscension(s,a,id){
+ const x=s.seaTransitions?.[id],p=offer(s,id),z=entry(s,p?.subject),t=s.targets[p?.mission];
+ return x?.status==='accepted'&&p?.mode==='ascension'&&z?.actor===a&&!!t?.ascension&&actor(s,a)?.location===t.location&&active(s,p.patron)&&waiting(s,id,t.ascension.seconds)&&eligibleTransition(s,z,p,t.ascension.seconds);
+}
 export function registerSea(s,inputs){registerSeaBodies(s,inputs);for(const [key,fields] of [['seaRegions',['location','fact']],['seaEntries',['region','kind','grade','actor','amount']]])for(const [k,v] of Object.entries(inputs[key]??{})){const d=s[key]??={};if(!id(k)||own(d,k)||!only(v,fields))throw Error('invalid Sea registration');d[k]={...structuredClone(v),...(key==='seaEntries'&&v.kind==='unformed'?{remaining:v.amount}:{})};}registerSeaDevelopment(s,inputs);}
 export function validateSea(s){validateReincarnations(s);validateSeaDevelopment(s);for(const k of ['seaRegions','seaEntries','seaSearches','seaTransitions','seaMaterialMoves'])if(own(s,k)&&!rec(s[k]))throw Error('invalid Sea registry');
  for(const [k,z] of Object.entries(s.seaRegions??{}))if(!id(k)||!only(z,['location','fact'])||!id(z.location)||s.world?.facts?.[z.fact]?.kind!=='fact'||s.world.facts[z.fact].entityId!==k)throw Error('invalid Sea region');

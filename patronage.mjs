@@ -1,9 +1,8 @@
 import {legacyInvestmentIncome,legacyHallPrice} from './patronage-refinement.mjs';
-import {prepareAscension} from './divine-identity.mjs';
 // DP accounting is attached to existing divine identities; never an alternative DEU balance.
 import {divineWorldKinds,registerDivineWorlds,validateDivineWorlds,divineWorldSpending,validDivineWorldTarget,prepareDivineWorld,applyDivineWorld,endDivineWorldOffers,divineWorldView} from './divine-worlds.mjs';
 import {divinePoliticsKinds,registerDivinePolitics,validateDivinePolitics,territoryIncome,validDivinePoliticsTarget,prepareDivinePolitics,applyDivinePolitics,endDivinePoliticalOffers,divinePoliticsView} from './divine-politics.mjs';
-import {seaKinds,registerSea,validateSea,seaSpending,validSeaTarget,prepareSea,applySea,seaView,endSeaOffers,seaSoulAction,retained} from './sea-of-souls.mjs';
+import {seaKinds,registerSea,validateSea,seaSpending,validSeaTarget,prepareSea,applySea,seaView,endSeaOffers,seaSoulAction,acceptedSeaAscension} from './sea-of-souls.mjs';
 import {kingdomKinds,registerKingdomServices,validateKingdomServices,kingdomSpending,validKingdomTarget,prepareKingdomAction,applyKingdomAction,kingdomServiceView,endKingdomServices} from './patronage-kingdom.mjs';
 import {hasCredential} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -113,9 +112,9 @@ export function seaContinuityGoals(s,a){
  const p=n.personality,goals=[],disposition=other=>{const r=n.relationships[other];return (r?.trust??0)-(r?.resentment??0);};
  // Accepted Sea sponsorship enables the candidate to choose its existing
  // ascension action; no new transition type or transfer of authority.
- for(const [id,x] of Object.entries(s.seaTransitions??{})){
-  const offer=s.targets[id]?.patronage,targetId=offer?.mission,t=s.targets[targetId],z=s.seaEntries?.[offer?.subject];
-  if(x.status!=='accepted'||offer?.mode!=='ascension'||z?.actor!==a||!t?.ascension||t.secret||actor.location!==t.location||!active(s,offer.patron)||!retained(s,a,t.ascension.seconds)||x.until<s.time+t.ascension.seconds||x.until<=s.time||p.ambition<65||p.caution>60||disposition(offer.patron)<20||n.goals.some(g=>!g.done&&g.targetId===targetId)||prepareAscension(s,{actorId:a,intent:'ascend'},t).reason)continue;
+ for(const id of Object.keys(s.seaTransitions??{})){
+  const offer=s.targets[id]?.patronage,targetId=offer?.mission,t=s.targets[targetId];
+  if(!acceptedSeaAscension(s,a,id)||t.secret||p.ambition<65||p.caution>60||disposition(offer.patron)<20||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
   goals.push({id:targetId,targetId,intent:'ascend',source:'sea-continuity',motive:'survival',priority:85,repeat:false,done:false});
  }
  for(const [targetId,t] of Object.entries(s.targets)){
