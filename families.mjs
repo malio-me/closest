@@ -144,7 +144,7 @@ const related=(s,a,b)=>ancestry(s,a,b)||ancestry(s,b,a)||(s.kinship?.[a]?.parent
 export function familyDependents(s,a){
  return Object.entries(s.kinship??{}).flatMap(([child,k])=>{
   const l=s.lifecycles?.[child],body=s.actors[child]?.living;
-  if(!k.parents.includes(a)||!s.actors[a].knowledge.includes(k.fact)||!l||!body||l.death)return [];
+  if(!k.parents.includes(a)||!s.actors[a].knowledge.includes(k.fact)||!l||body?.origin!=='mortal'||l.death)return [];
   const age=BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt);
   if(age>=BigInt(racialAdultYears(body,s))*31536000n)return [];
   const targetId=Object.keys(s.targets).find(id=>{const t=s.targets[id];return t.social?.kind==='greet'&&t.social.npc===child&&!t.secret&&!t.opportunity&&t.location===s.actors[child].location;});

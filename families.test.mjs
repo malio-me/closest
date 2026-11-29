@@ -180,7 +180,14 @@ test('local marriage customs and voluntary family planning connect to actual rec
  const directGift=resolve(sole,direct,'player');assert.equal(directGift.result.status,'committed',JSON.stringify(directGift.result));assert.equal(directGift.result.social.support.to,child);assert.equal(directGift.result.social.dialogue,undefined);
  assert.deepEqual(directGift.state.actors[child].agency,sole.actors[child].agency);assert.equal(directGift.state.economy.balances[child],1);assert.equal(directGift.state.economy.balances.a,0);assert.equal(directGift.state.economy.balances.b,20);assert.deepEqual(resolve(directGift.state,direct,'player'),directGift);
  const unknownChild=structuredClone(sole);unknownChild.actors.a.knowledge=unknownChild.actors.a.knowledge.filter(k=>k!==unknownChild.kinship[child].fact);assert.equal(resolve(unknownChild,direct,'player').result.reason,'family-dependent');
- const unrelated=structuredClone(sole);unrelated.kinship[child].parents=['b'];assert.equal(resolve(unrelated,direct,'player').result.reason,'family-dependent');
+ const forgedParentage=structuredClone(sole);forgedParentage.kinship[child].parents=['b'];assert.throws(()=>resolve(forgedParentage,direct,'player'),/invalid population family plan/);
+ // A genuinely unrelated dependent is created through the existing owner,
+ // rather than corrupting the provenance of the earlier agreed birth.
+ const otherBirth={location:'yard',count:1,birth:{parents:['b'],house:'ashhouse'}};
+ const unrelated=resolve(separatedBirth,gm(separatedBirth,otherBirth,'gm-populate'),'gm');assert.equal(unrelated.result.status,'committed',JSON.stringify(unrelated.result));
+ const other=unrelated.result.world.population[0],knownOther=reveal(unrelated.state,['fact-'+other+'-biography']);assert.equal(knownOther.result.status,'committed');
+ const gift={...req(knownOther.state,'interact','greet-'+other),inputs:{purpose:'support-child',child:other,amount:1,utterance:'I want to give this child a coin.'}};
+ assert.equal(resolve(knownOther.state,gift,'player').result.reason,'family-dependent');
  const contribution={...req(separatedBirth,'interact','greet'),inputs:{purpose:'support-child',child,amount:1,utterance:'Set aside this coin for our child.'}};
  const given=resolve(separatedBirth,contribution,'player');assert.equal(given.result.status,'committed',JSON.stringify(given.result));assert.equal(given.result.social.support.dependent,true);assert.equal(given.state.economy.balances.a,0);assert.equal(given.state.economy.balances[child],1);assert.equal(given.state.economy.balances.b,20);assert.deepEqual(resolve(given.state,contribution,'player'),given);
  const ready=structuredClone(given.state);ready.actors.b.agency.routine.nextAt=ready.time;
