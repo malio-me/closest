@@ -63,3 +63,31 @@ test('voluntary divine world stewardship proposes real local construction, resid
  response(s,'receive-world-supply',o,'aid-world');assert.equal(s.divineFirmaments[g].network.balance,before-50000);assert.equal(s.economy.balances.council,coins-2);assert.equal(s.dimensionalGates['in-gate'].supply.remaining,uses-1);
  assert.equal(patronageGoals(s,o).some(x=>x.targetId==='take-world'),false);validate(JSON.parse(JSON.stringify(s)));
 });
+
+test('independent residence refusal and voluntary exit use existing world decisions and actual consent',()=>{
+ const s=consecrated();s.patronages[g].strategy=true;s.patronages[g].fact='unrelated-patron-fact';
+ const agency=()=>({personality:{ambition:75,diligence:70,compassion:70,caution:30},relationships:{},goals:[]});
+ for(const who of [o,b,a])s.actors[who].agency=agency();
+ s.actors[o].agency.relationships[b]={trust:0,resentment:60};
+ s.actors[a].agency.relationships[g]={trust:0,resentment:60};
+ act(s,'petition-world-residence',b,inside,{world:key,resident:b},3,'petition-other');
+ make(s,'accept-world-residence',o,inside,{offer:'petition-other'},3,'accept-other');
+ make(s,'decline-world-residence',o,inside,{offer:'petition-other'},3,'decline-other');
+ assert.ok(patronageGoals(s,o).some(x=>x.targetId==='decline-other'));
+ assert.ok(!patronageGoals(s,o).some(x=>x.targetId==='accept-other'));
+ act(s,'decline-world-residence',o,inside,{offer:'petition-other'},3,'decline-other');
+ assert.equal(z(s).residents[b],undefined);assert.equal(s.divineResidenceOffers['petition-other'].status,'declined');
+ make(s,'leave-world-residence',a,inside,{world:key,resident:a},3,'leave');
+ assert.ok(patronageGoals(s,a).some(x=>x.targetId==='leave'));
+ assert.ok(!patronageGoals(s,b).some(x=>x.targetId==='leave'));
+ act(s,'leave-world-residence',a,inside,{world:key,resident:a},3,'leave');
+ assert.equal(z(s).residents[a],undefined);assert.equal(s.actors[a].location,inside);
+ assert.ok(!patronageGoals(s,a).some(x=>x.targetId==='leave'));
+ fresh(s);s.actors[o].agency.relationships[g]={trust:0,resentment:60};
+ supply(s,'aid-world');make(s,'decline-world-supply',o,inside,{offer:'aid-world'},3,'decline-supply');
+ assert.ok(patronageGoals(s,o).some(x=>x.targetId==='decline-supply'));
+ const reserve=s.divineFirmaments[g].network.balance,stock=s.divineEssenceSources.spring.remaining,coins=s.economy.balances.council;
+ act(s,'decline-world-supply',o,inside,{offer:'aid-world'},3,'decline-supply');
+ assert.equal(s.divineFirmaments[g].network.balance,reserve);assert.equal(s.divineEssenceSources.spring.remaining,stock);assert.equal(s.economy.balances.council,coins);
+ validate(JSON.parse(JSON.stringify(s)));
+});

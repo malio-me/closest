@@ -149,8 +149,14 @@ export function patronageGoals(s,a){
  const out=[];
  for(const [targetId,t] of Object.entries(s.targets)){
   const p=t.patronage,d=acct(s,p?.patron);
-  if(!d?.strategy||t.secret||t.location!==actor.location||!known(s,a,d.fact)||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
+  if(!d||t.secret||t.location!==actor.location||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
   const god=a===p.patron,kind=p.kind,personality=n.personality;
+  // A deity's own opt-in strategy governs personal political replies even
+  // when the sender has not opted into automated stewardship. The owner
+  // checks actual council/world knowledge rather than unrelated patron facts.
+  const political=divinePoliticsKinds.includes(kind)||divineWorldKinds.includes(kind);
+  const personalReply=['accept-pantheon','decline-pantheon','accept-pantheon-aid','decline-pantheon-aid'].includes(kind);
+  if(!d.strategy&&!(personalReply&&acct(s,a)?.strategy)||!political&&!known(s,a,d.fact))continue;
   const disposition=other=>{const r=n.relationships[other];return (r?.trust??0)-(r?.resentment??0);};
   const friendly=other=>disposition(other)>=20;
   let priority=0,motive='duty';
@@ -186,8 +192,18 @@ export function patronageGoals(s,a){
    if(kind==='accept-world-residence'&&personality.compassion>=50&&friendly(s.targets[p.offer]?.patronage?.resident)){priority=42;motive='aid';}
    if(kind==='receive-world-supply'&&friendly(p.patron))priority=45;
    if(['accept-pantheon','accept-pantheon-aid'].includes(kind)&&friendly(p.patron))priority=40;
-   if(['decline-pantheon','decline-pantheon-aid','reject-territory'].includes(kind)&&disposition(p.patron)<=-20)priority=50;
+   if(['decline-pantheon','decline-pantheon-aid','reject-territory','decline-world-anchor','reject-kingdom-domain','decline-world-supply'].includes(kind)&&disposition(p.patron)<=-20)priority=50;
+   if(kind==='decline-world-residence'&&disposition(s.targets[p.offer]?.patronage?.resident)<=-20)priority=50;
+   if(kind==='dissolve-pantheon'&&s.divinePantheons?.[p.pantheon]?.status==='offered'&&disposition(p.patron)<=-30)priority=55;
+   if(kind==='end-patronage'&&d.status==='offered'&&disposition(p.patron)<=-30)priority=55;
   }
+  // Personal decisions do not depend on holding office or being diligent.
+  // Actual authority, consent, locality and deadlines are checked below.
+  if(!god&&personalReply&&acct(s,a)?.strategy){
+   if(['accept-pantheon','accept-pantheon-aid'].includes(kind)&&friendly(p.patron))priority=40;
+   if(['decline-pantheon','decline-pantheon-aid'].includes(kind)&&disposition(p.patron)<=-20)priority=55;
+  }
+  if(!god&&['withdraw-world-residence','leave-world-residence'].includes(kind)&&disposition(p.patron)<=-30){priority=60;motive='social';}
   // A member can independently leave a hostile divine council. The
   // political owner still checks membership and authority and revokes offers.
   if(god&&kind==='leave-pantheon'){const c=s.divinePantheons?.[p.pantheon];if(c&&disposition(c.founder)<=-30)priority=55;}
