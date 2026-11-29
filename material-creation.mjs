@@ -1,7 +1,7 @@
 import {advanceMastery,eligibleSpecialisation,validCreationSpecialisation,validRecognition,meetsRecognition} from './professions.mjs';
 import {validConvergence,nativeCreationReady,contributorMatches,creationContributors,validContributorRecord} from './creation-convergence.mjs';
 import {validDistinction} from './artisan-distinction.mjs';
-import {validEquipmentDesign} from './crafted-equipment.mjs';
+import {validEquipmentDesign,equipmentCondition} from './crafted-equipment.mjs';
 // Sparse material properties and component-driven personal creations.
 // The goods ledger remains the sole owner of physical items.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -77,7 +77,7 @@ export function validateCreation(s,r){
  if(!only(d,['profession','skills','properties','knowledge','challenge','process','insight','capabilities','specialisation','alternatives','equipment','medicine','native','contributors','distinction','recognition','manuscript','facility'])||!profession||!Array.isArray(d.skills)||!d.skills.length||new Set(d.skills).size!==d.skills.length||!d.skills.every(k=>profession.skills.includes(k))||!int(d.challenge,1,100)||d.knowledge!==undefined&&(!Array.isArray(d.knowledge)||!d.knowledge.every(k=>id(k)&&own(s.world?.facts,k)))||d.capabilities!==undefined&&(!properties(d.capabilities)||Object.values(d.capabilities).some(v=>v<1))||d.insight!==undefined&&(!label(d.insight)||s.world?.facts[d.insight]?.discovery!=='resolved'||s.world.facts[d.insight].kind!=='fact')||out.length!==1||(!process&&(!rec(d.properties)||!d.manuscript&&!Object.keys(d.properties).length||out[0][1]!==1))||s.goods.items[out[0][0]].creationRecord||Object.keys(r.failure).some(k=>s.goods.items[k].creationRecord))throw Error('invalid creation design');
  if(d.facility!==undefined){
   const x=d.facility,kind=s.goods.items[out[0][0]].kind;
-  if(process||d.manuscript||d.equipment||d.medicine||!['building','facility','structure','infrastructure'].includes(kind)||!only(x,['access'])||!['private','public'].includes(x.access))throw Error('invalid fixed facility design');
+  if(process||d.manuscript||d.equipment||d.medicine||!['building','facility','structure','infrastructure'].includes(kind)||!only(x,['access','durability'])||!['private','public'].includes(x.access)||x.durability!==undefined&&(!only(x.durability,['property','divisor','wear'])||!own(d.properties,x.durability.property)||!int(x.durability.divisor,1)||!int(x.durability.wear,1)))throw Error('invalid fixed facility design');
  }
  if(d.manuscript!==undefined){
   const b=d.manuscript,kind=s.goods.items[out[0][0]].kind;
@@ -140,7 +140,7 @@ export function localFacilities(s,a,stockOwner=a){
 }
 export function facilityView(s,a){
  const owners=[a,...Object.entries(s.organisations??{}).filter(([,o])=>own(o.members,a)).map(([id])=>id)],seen=new Map();
- for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:x.institution??x.maker,access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,quality:x.quality,properties:{...x.properties}});}
+ for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:x.institution??x.maker,access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,quality:x.quality,properties:{...x.properties},...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{})});}
  return seen.size?{facilities:[...seen.values()]}:{};
 }
 export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreationMaterials(s,s.goods.recipes[recipe])){
@@ -173,7 +173,7 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
    const value=x?x.properties[property]??0:m?Number(BigInt(m.properties[property]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n):0;
    if(value>best){best=value;chosen=key;}
   }
-  for(const [key,item] of localFacilities(s,a,stockOwner)){const value=item.creationRecord.properties[property]??0;if(value>best){best=value;chosen=key;}}
+  for(const [key,item] of localFacilities(s,a,stockOwner)){const raw=item.creationRecord.properties[property]??0,condition=equipmentCondition(s,key),value=condition?Number(BigInt(raw)*BigInt(condition.remaining)/BigInt(condition.maximum)):raw;if(value>best){best=value;chosen=key;}}
   if(best<minimum)return {reason:'workshop-capability'};
   tools[property]={item:chosen,value:best};
   support=Math.max(support,Number((BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)>4n?4n:(BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)));

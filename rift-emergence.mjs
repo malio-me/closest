@@ -80,7 +80,7 @@ function batchFor(s,origin,a){
   b.items[relic]={name:x.name+' Worked Fragment',kind:'material',material:{grade,rarity,purity,condition:80,origin:ruin,properties:{resonance,hardness},traits:['ancient worked material'],form:'fragment',unit:'piece',category:'mineral',source:cache}};
   const count=2+digest[12]%5;
   b.stocks[cache]={[relic]:count};
-  b.targets[base+'-recover-fragment']={location:ruin,progress:0,goods:{kind:'gather',item:relic,vendor:cache,quantity:1,price:0,cost:1,seconds:60,dc:0,uses:count,rift:out,riftAccess:'local',requiresKnowledge:[cacheFact,evidenceFact]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil(x.exposure/2),damageKind:'environment'}}};
+  b.targets[base+'-recover-fragment']={location:ruin,progress:0,goods:{kind:'gather',item:relic,vendor:cache,quantity:1,price:0,cost:1,seconds:60,dc:0,uses:count,requiresKnowledge:[cacheFact,evidenceFact]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil(x.exposure/2),damageKind:'environment'}}};
  }
  if(e.ecology){
   const {producer,grazer,exposure}=e.ecology,plant=base+'-flora',animal=base+'-grazer',food=base+'-food',shelter=base+'-shelter';
