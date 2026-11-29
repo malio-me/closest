@@ -87,7 +87,8 @@ export function justiceGoals(s,who){
   const c=s.justiceCases[x.inputs.justiceCase],l=s.justiceLaws[s.justiceActions[x.inputs.justiceCase].law],balance=s.economy.balances[c.suspect]??0;
   if(x.kind==='pay')return p.caution+p.diligence>=100;
   if(x.kind==='petition-relief')return balance<l.fine&&p.caution+p.diligence>=100;
-  if(['grant-relief','deny-relief'].includes(x.kind)){const grant=p.compassion>=p.caution&&balance<l.fine;return p.diligence>=60&&(x.kind==='grant-relief')===grant;}
+  if(['grant-relief','deny-relief'].includes(x.kind)){// The reviewer knows the submitted petition, not the private wallet.
+   const grant=p.compassion>=p.caution;return p.diligence>=60&&(x.kind==='grant-relief')===grant;}
   return p.diligence>=60;
  }).map(x=>({id:x.targetId+'-'+x.inputs.justiceCase,source:'justice',targetId:x.targetId,inputs:x.inputs,intent:x.intent,motive:['pay','petition-relief'].includes(x.kind)?'growth':'duty',priority:['pay','petition-relief'].includes(x.kind)?100:95,repeat:true,done:false}));
 }

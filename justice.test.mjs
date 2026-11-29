@@ -98,6 +98,7 @@ test('statutory mitigation is a one-time voluntary petition with independent rev
   assert.equal(prepareJustice(s,request('seller','pay')).reason,'justice-capability');
   s.actors.reviewer.agency.personality.compassion=grant?80:10;
   assert.deepEqual(justiceGoals(s,'reviewer').map(g=>g.targetId),[grant?'grant':'deny']);
+  const wealth=structuredClone(s);wealth.economy.balances.seller=100;assert.deepEqual(justiceGoals(wealth,'reviewer').map(g=>g.targetId),[grant?'grant':'deny']);
   const ruling=run(s,'reviewer',grant?'grant':'deny');assert.equal(ruling.fine,grant?3:6);
   assert.equal(s.justiceCases.sale.relief,grant);assert.equal(s.justiceCases.sale.receipt,'sale');
   assert.equal(prepareJustice(s,request('seller','petition')).reason,'justice-capability');
