@@ -114,3 +114,25 @@ test('an institutional facility is maintained by an authorised professional usin
  s.organisations.guild.livelihood.opportunities.maintainBench='notice';validate(s);
  const before=s.goods.stocks.guild.metal;x=autonomous(s,'maintainBench');assert.equal(x.result.success,true);assert.equal(x.result.inventory.repair.restored,70);assert.equal(x.result.inventory.institution,'guild');assert.equal(x.state.goods.stocks.guild.metal,before-1);assert.deepEqual(x.state.goods.stocks.b,{});assert.deepEqual(decode(JSON.stringify(x.state),x.state.campaignId),x.state);
 });
+
+test('ordinary crafted products reach buyers through design-based market offers and independent workshops replenish sold stock',()=>{
+ let s=commissionFixture();s.actors.b.attribute=100;s.actors.b.agency.goals=[];
+ const offer=(minimumQuality)=>({location:'yard',progress:0,goods:{kind:'buy',item:'sword',vendor:'guild',quantity:1,price:5,cost:0,seconds:3,dc:0,uses:3,creationSupply:{design:'blade',minimumQuality},market:{stockTarget:1,minPercent:100,maxPercent:200}}});
+ const registered=author(s,{targets:{makeStock:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:1,seconds:10,dc:8,uses:3,institution:{id:'guild',wage:2}},affiliation:{id:'guild',roles:['leader'],standing:0}},shopBlade:offer(50),masterwork:offer(100)}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ s.organisations.guild.livelihood={coinReserve:1,stock:{sword:1},opportunities:{makeStock:'notice'}};validate(s);
+ reject(s,'buy','shopBlade','stock');
+ const produce=n=>{n.time=Math.max(n.time,n.actors.b.agency.routine.nextAt);const q=nextNpcTurn(n,'world');assert.ok(q);const o=resolve(n,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.equal(o.result.npcAction.targetId,'makeStock');validate(o.state);return o;};
+ let made=produce(s);s=made.state;const first=made.result.inventory.creation.item;
+ assert.ok(made.result.inventory.creation.quality>=50);assert.ok(made.result.inventory.creation.quality<100);reject(s,'buy','masterwork','stock');
+ s.time=s.actors.b.agency.routine.nextAt;assert.equal(nextNpcTurn(s,'world'),null);
+ const purchase=act(s,'buy','shopBlade');assert.equal(purchase.result.status,'committed',JSON.stringify(purchase.result));s=purchase.state;
+ assert.equal(purchase.result.inventory.coinDelta,-5);assert.equal(s.goods.stocks.a[first],1);assert.equal(s.goods.stocks.a.sword,undefined);assert.equal(s.goods.stocks.guild[first],undefined);
+ assert.deepEqual(s.economy.balances,{a:5,guild:6,b:2});
+ made=produce(s);s=made.state;const second=made.result.inventory.creation.item;
+ assert.notEqual(second,first);assert.equal(s.goods.stocks.guild[second],1);assert.equal(s.goods.stocks.guild.metal,undefined);
+ const q=req(s,'buy','shopBlade'),last=resolve(s,q,'player');assert.equal(last.result.status,'committed',JSON.stringify(last.result));s=last.state;
+ assert.equal(s.goods.stocks.a[second],1);assert.equal(s.goods.stocks.a[first],1);assert.deepEqual(s.economy.balances,{a:0,guild:9,b:4});
+ assert.deepEqual(resolve(s,q,'player').result,last.result);
+ s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);assert.equal(nextNpcTurn(s,'world'),null);reject(s,'buy','shopBlade','stock');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
