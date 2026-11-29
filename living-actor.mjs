@@ -10,9 +10,9 @@ export function ordinaryHuman(name){
  if(!label(name))throw Error('invalid name');
  return {name,origin:'mortal',health:{hp:100,maxHp:100,injuries:[]}};
 }
-export function validateLiving(l){
+export function validateLiving(l,s){
  if(!record(l)||!label(l.name)||!label(l.origin)||!record(l.health))throw Error('invalid living actor');
- validateRace(l);
+ validateRace(l,s);
  if(Object.hasOwn(l,"development"))validateDevelopment(l.development);
  if(Object.hasOwn(l,"competence"))validateCompetence(l);
  if(Object.hasOwn(l,"evidence"))validateEvidence(l);
@@ -24,11 +24,11 @@ export function validateLiving(l){
  for(const i of h.injuries){if(!record(i)||!label(i.id)||!label(i.site)||!label(i.description)||ids.has(i.id))throw Error('invalid injury');validateInjuryEffects(i);ids.add(i.id);}
 }
 // Pure owner operation for future authorized advancement; no action or migration here.
-export function advanceHealth(l,maxHp){
- validateLiving(l);if(!uint(maxHp)||maxHp<l.health.maxHp)throw Error('invalid advancement');
+export function advanceHealth(l,maxHp,s){
+ validateLiving(l,s);if(!uint(maxHp)||maxHp<l.health.maxHp)throw Error('invalid advancement');
  const n=structuredClone(l);n.health.hp=maxHp-(l.health.maxHp-l.health.hp);n.health.maxHp=maxHp;return n;
 }
-export function livingView(l){validateLiving(l);return {name:l.name,origin:l.origin,...(Object.hasOwn(l,'race')?raceView(l):{}),health:{hp:l.health.hp,maxHp:l.health.maxHp,...(Object.hasOwn(l.health,'stamina')?{stamina:l.health.stamina,maxStamina:l.health.maxStamina}:{}),injuries:l.health.injuries.map(({id,site,description,blocks})=>({id,site,description,...(blocks?{blocks:[...blocks]}:{})}))},...(l.competence?{competence:l.competence.map(({discipline,capability,cp})=>({discipline,capability,cp}))}:{}),...(l.evidence?{evidence:l.evidence.map(({kind,law,discipline,capability,targetId,revision,constitution,historicalFact})=>({kind,law,discipline,capability,targetId,revision,...(historicalFact?{historicalFact}:{}),...(kind==='awaken'?{constitution}:{})}))}:{})};}
+export function livingView(l,s){validateLiving(l,s);return {name:l.name,origin:l.origin,...(Object.hasOwn(l,'race')?raceView(l,s):{}),health:{hp:l.health.hp,maxHp:l.health.maxHp,...(Object.hasOwn(l.health,'stamina')?{stamina:l.health.stamina,maxStamina:l.health.maxStamina}:{}),injuries:l.health.injuries.map(({id,site,description,blocks})=>({id,site,description,...(blocks?{blocks:[...blocks]}:{})}))},...(l.competence?{competence:l.competence.map(({discipline,capability,cp})=>({discipline,capability,cp}))}:{}),...(l.evidence?{evidence:l.evidence.map(({kind,law,discipline,capability,targetId,revision,constitution,historicalFact})=>({kind,law,discipline,capability,targetId,revision,...(historicalFact?{historicalFact}:{}),...(kind==='awaken'?{constitution}:{})}))}:{})};}
 
 // Optional private developmental record. Native disciplines own expression and effects.
 function uniqueLabels(xs){return Array.isArray(xs)&&xs.every(label)&&new Set(xs).size===xs.length;}

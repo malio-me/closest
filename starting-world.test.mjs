@@ -661,3 +661,20 @@ test('cultural upbringing is independent of primary and secondary race and prese
  const q={requestId:'mixed-resident',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-populate',inputs:{location:'dravaryn-capital',count:1,race:'human',mixedHeritage:{race:'elf',expression:'low-light-vision'}}};
  const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const id=r.result.world.population[0];assert.equal(r.state.actors[id].living.health.maxHp,100);assert.equal(r.state.actors[id].living.mixedHeritage.race,'elf');validate(r.state);assert.deepEqual(resolve(r.state,q,'gm').result,r.result);
 });
+
+test('registered mortal peoples and subtypes persist and participate in ordinary population generation and physiology without source catalogue edits',()=>{
+ let s=start('dravaryn'),race='species-test-stonekin',subtype='test-stonekin-river',fact='fact-'+race,loc='dravaryn-capital';
+ const gm=(n,intent,inputs,key)=>({requestId:key,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent,inputs});
+ const definition={name:'Stonekin (fixture people)',adultYears:22,typicalLifespan:140,startingAgeLimit:200,baseHP:135,kinetic:20,environment:10,functions:['climb-rock'],nativeWorld:'elyndra-world',fact,settlements:{[loc]:10000}};
+ const inputs={entities:{[race]:{kind:'species',name:definition.name,summary:'Disposable test of newly established mortal people.',links:[]}},facts:{[fact]:{entityId:race,text:'Stonekin communities are established in Ironwatch.',kind:'fact',discovery:'narrative'}},mortalSpecies:{[race]:definition},mortalSubtypes:{[subtype]:{race,name:'River Stonekin',functions:['swim-current']}}};
+ const q=gm(s,'gm-register',inputs,'register-new-people'),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);
+ assert.deepEqual(resolve(s,q,'gm').result,r.result);
+ const duplicate=resolve(s,gm(s,'gm-register',{mortalSpecies:{[race]:definition}},'duplicate-people'),'gm');assert.equal(duplicate.result.status,'rejected');
+ const bad=resolve(s,gm(s,'gm-register',{mortalSubtypes:{'invalid-winged':{race,name:'Unimplemented wings',functions:['flight']}}},'invalid-anatomy'),'gm');assert.equal(bad.result.status,'rejected');
+ const request=gm(s,'gm-populate',{location:loc,count:1,race,subtype},'introduce-stonekin'),arrival=resolve(s,request,'gm');assert.equal(arrival.result.status,'committed',JSON.stringify(arrival.result));const actor=arrival.result.world.population[0];s=arrival.state;validate(s);
+ const v=view(s,actor,'gm');assert.equal(v.living.race.name,definition.name);assert.equal(v.living.health.maxHp,135);assert.deepEqual(v.living.race.naturalCapabilities,['climb-rock','swim-current']);assert.ok(s.lifecycles[actor].ageSeconds>=22*YEAR);assert.ok(s.actors[actor].knowledge.includes(fact));
+ const random=gm(s,'gm-populate',{location:loc,count:3,race:'random'},'local-weighted-residents'),x=resolve(s,random,'gm'),y=resolve(structuredClone(s),random,'gm');
+ assert.equal(x.result.status,'committed',JSON.stringify(x.result));assert.deepEqual(x.state,y.state);validate(x.state);
+ assert.ok(x.result.world.population.some(a=>x.state.actors[a].living.race===race));assert.deepEqual(resolve(x.state,random,'gm').result,x.result);
+ const other=resolve(s,gm(s,'gm-populate',{location:'lythria-capital',count:3,race:'random'},'distant-residents'),'gm');assert.equal(other.result.status,'committed');assert.ok(other.result.world.population.every(a=>other.state.actors[a].living.race!==race));validate(other.state);
+});

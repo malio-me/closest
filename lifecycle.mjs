@@ -70,7 +70,7 @@ export function estateGoals(s,a){
 export function lifecycleView(s,a){
  const l=s.lifecycles?.[a];if(!l)return {};
  const age=BigInt(l.ageSeconds)+BigInt((l.death?.time??s.time)-l.registeredAt);
- const vitality=embodiedVitality(s,a),race=racialProfile(raceOf(s.actors[a].living));
+ const vitality=embodiedVitality(s,a),race=racialProfile(raceOf(s.actors[a].living),s);
  const longevity=race&&vitality.longevityFactor>1?{typicalLifespanYears:race.typicalLifespan*vitality.longevityFactor,scope:'attained-biological-expectancy'}:null;
  return {lifecycle:{...(longevity?{longevity}:{}),...(vitality.recoveryPerHour?{restRecoveryPerHour:vitality.recoveryPerHour}:{}),ageSeconds:age<=BigInt(Number.MAX_SAFE_INTEGER)?Number(age):age.toString(),status:l.death?'deceased':s.actors[a].living.health.hp===0?'incapacitated':'living',...(l.death?{death:{...l.death}}:{}),...(l.will?{will:{...l.will}}:{}),...(l.settlement?{settlement:{...l.settlement}}:{})}};
 }

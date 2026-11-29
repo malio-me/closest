@@ -14,7 +14,7 @@ export function prepareTravel(a,t,s){
  const r=t.travel;if(!r)return {reason:'unsupported'};
  if(r.knowledge&&!a.knowledge.includes(r.knowledge))return {reason:'route-unknown'};
  if(r.rift!==undefined&&(!validNaturalPassage(s,t)||!canCrossRift(s.dimensionalRifts[r.rift],s.time,r.seconds)))return {reason:'rift-closed'};
- if(r.natural?.length&&!naturalAccess(a.living,r.natural))return {reason:'racial-capability'};
+ if(r.natural?.length&&!naturalAccess(a.living,r.natural,s))return {reason:'racial-capability'};
  if(a.living?.health.hp===0||r.requires?.length&&(!a.living||a.living.health.injuries.some(i=>i.blocks?.some(k=>r.requires.includes(k)))))return {reason:'physical-capability'};
  return {to:r.to,action:{cost:r.cost,seconds:r.seconds,dc:0}};
 }
