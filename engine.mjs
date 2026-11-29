@@ -1698,6 +1698,47 @@ function knownPersonalMethods(s,a){
   return s[owner]?.[a]?[{id,owner,share:{[key]:id},plan,input,context}]:[];
  });
 }
+// Ordinary invention competes with existing goals and native development.
+// Only demonstrated work, known local production needs and held materials
+// can support an automatic candidate. The shared craft planner decides.
+function npcWorkshopInvention(s,a,principal){
+ const actor=s.actors[a],traits=actor.agency.personality,stock=s.goods?.stocks[a],reserve=actor.agency.livelihood?.stock??{};
+ if(traits.ambition<70||traits.diligence<60||!stock||!actor.career||!s.world)return null;
+ const known=k=>actor.knowledge.includes(k),recipes=s.goods.recipes,items=s.goods.items;
+ const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
+ if(!proofs.size)return null;
+ const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
+ const preserves=r=>Object.entries(r.inputs).every(([k,n])=>(stock[k]??0)-n>=(reserve[k]??0));
+ const feasible=(x,inputs)=>{if(!x||proofs.has(x.id)||!preserves(x.state.goods.recipes[x.id]))return null;return planAction(x.state,{actorId:a,targetId:x.targetId,intent:'craft',inputs},principal).reason?null:{...x,inputs};};
+ const needs=new Map();
+ for(const [id,t] of local){
+  const d=recipes[t.goods.recipe]?.creation;
+  if(!d?.capabilities||!d.skills.every(k=>actor.career[d.profession]?.skills.includes(k)))continue;
+  if(planAction(s,{actorId:a,targetId:id,intent:'craft'},principal).reason!=='workshop-capability')continue;
+  for(const [property,value] of Object.entries(d.capabilities))needs.set(property,Math.min(value,needs.get(property)??value));
+ }
+ for(const [workshop,t] of local){
+  const recipe=recipes[t.goods.recipe],d=recipe?.creation,kind=items[Object.keys(recipe?.outputs??{})[0]]?.kind;
+  if(!d||!proofs.has(t.goods.recipe)||!preserves(recipe))continue;
+  if(kind==='tool'||d.facility)for(const [property,minimum] of needs){
+   if(Object.hasOwn(d.properties??{},property))continue;
+   for(const [material,quantity] of Object.entries(stock)){
+    const item=items[material],m=item?.material;
+    if(!m||quantity-(reserve[material]??0)-(recipe.inputs[material]??0)<1||Object.values(item.appraisal??{}).some(k=>!known(k))||!Number.isSafeInteger(m.properties[property])||BigInt(m.properties[property])*BigInt(m.purity)*BigInt(m.condition)<BigInt(minimum)*10000n)continue;
+    const design={workshop,name:(items[Object.keys(recipe.outputs)[0]].name+' · '+property).slice(0,80),material,property,quantity:1};
+    const plan=feasible(originalPhysicalPlan(s,a,design),{physicalDesign:design});if(plan)return plan;
+   }
+  }
+  const b=d.manuscript;if(!b||b.facts.length>=32||!b.facts.every(known))continue;
+  const subjects=new Set(b.facts.map(k=>s.world.facts[k]?.entityId));
+  for(const fact of actor.knowledge){
+   if(b.facts.includes(fact)||b.requiresKnowledge.includes(fact)||!subjects.has(s.world.facts[fact]?.entityId))continue;
+   const design={workshop,name:(items[Object.keys(recipe.outputs)[0]].name+' · collected findings').slice(0,80),facts:[...b.facts,fact]};
+   const plan=feasible(originalManuscriptPlan(s,a,design),{manuscriptDesign:design});if(plan)return plan;
+  }
+ }
+ return null;
+}
 function npcDevelopmentChoices(s,actorId,principal){
  const a=s.actors[actorId],n=a.agency,choices=[],targets={},shares={},applications={};
  if(!a.living?.health.hp)return {choices,targets,shares};
@@ -1771,8 +1812,8 @@ function npcDevelopmentChoices(s,actorId,principal){
   if(kind==='harmonize-resonance'&&s.dimensional[actorId].strain<8)continue;
   add(key,t,undefined,'survival',55);
  }
- const arcaneInvention=npcOriginalFormula(s,actorId),runicInvention=arcaneInvention?null:npcOriginalRunic(s,actorId),martialInvention=arcaneInvention||runicInvention?null:npcOriginalMartial(s,actorId),invention=arcaneInvention??runicInvention??martialInvention??npcOriginalSoul(s,actorId,principal)??npcOriginalSpatial(s,actorId,principal)??npcOriginalGenesis(s,actorId,principal)??npcOriginalMystic(s,actorId,principal);
- if(invention)choices.push({id:invention.targetId,source:'native-development',targetId:invention.targetId,intent:arcaneInvention?'cultivate-arcane':runicInvention?'cultivate-runic':martialInvention?'cultivate-martial':'attempt',motive:'growth',priority:25,repeat:false,done:false});
+ const arcaneInvention=npcOriginalFormula(s,actorId),runicInvention=arcaneInvention?null:npcOriginalRunic(s,actorId),martialInvention=arcaneInvention||runicInvention?null:npcOriginalMartial(s,actorId),invention=arcaneInvention??runicInvention??martialInvention??npcOriginalSoul(s,actorId,principal)??npcOriginalSpatial(s,actorId,principal)??npcOriginalGenesis(s,actorId,principal)??npcOriginalMystic(s,actorId,principal)??npcWorkshopInvention(s,actorId,principal);
+ if(invention)choices.push({id:invention.targetId,source:'native-development',targetId:invention.targetId,intent:arcaneInvention?'cultivate-arcane':runicInvention?'cultivate-runic':martialInvention?'cultivate-martial':invention.inputs?'craft':'attempt',motive:'growth',priority:25,repeat:false,done:false});
  if(!invention&&s.souls?.[actorId]&&Object.values(s.targets).some(t=>ordinarySoulObservation(t)&&t.context.actorId===actorId&&t.location===a.location&&t.progress>0&&t.context.uses===0)&&s.souls[actorId].proofs.length>=3){
   for(const [id,t] of Object.entries(s.targets))if(plainTraining(t,'soul')&&t.soul.law===s.souls[actorId].law&&t.soul.kind==='meditate')add('soul',t,id,'growth',20);
  }
@@ -1855,7 +1896,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const hypothetical=remote?{...s,actors:{...s.actors,[q.actorId]:{...a,location:destination}}}:s;
   const planning=invention?.state??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
   const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
-  let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
+  let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
   if(intent==='treat'&&planned.reason==='patient-consent-required'){
    intent='request-care';selected={...selected,intent};planned=planAction(hypothetical,selected,principal);
   }

@@ -167,7 +167,7 @@ export function prepareGoods(s,a,t,q){
  if(p.kind==='craft'){
   const sale=prepareCommissionSale(s,q,t);if(sale?.reason)return sale;
   const recipe=g.recipes[p.recipe];
-  const policy=a.agency&&(institution?s.organisations[owner]?.livelihood:a.agency.livelihood),reserve=policy?.opportunities[q.targetId]?policy.stock:{};
+  const policy=a.agency&&(institution?s.organisations[owner]?.livelihood:a.agency.livelihood),reserve=policy&&(policy.opportunities[q.targetId]||q.targetId.startsWith('original-physical-')||q.targetId.startsWith('original-manuscript-'))?policy.stock:{};
   const selection=q.inputs?.materials??(a.agency?chooseNpcCreationMaterials(s,recipe,owner,q.actorId,{reserve}):{});
   if(selection===null)return {reason:'materials-or-tools'};
   // Check sealed knowledge before allowing compatibility to reveal properties.
