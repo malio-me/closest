@@ -207,6 +207,13 @@ test('independent fieldworker carries a real frontier sample home and receives a
  const rejected=structuredClone(s);rejected.actors[id].agency.relationships.a.trust=-20;
  const refusal=act(rejected,'interact','agree');assert.equal(refusal.result.social.outcome,'declined');assert.equal(refusal.state.actors[id].location,'yard');
  const agreed=act(s,'interact','agree');assert.equal(agreed.result.social.outcome,'accepted');s=agreed.state;
+ // Voluntary withdrawal is an actual ordinary action, not an inferred loss of consent.
+ const agreedState=structuredClone(s),local=view(s,'a','player').localExpeditions[0];assert.equal(local.status,'accepted');
+ const leave={...q(s,local.intent,local.targetId),inputs:local.inputs},left=resolve(s,leave,'player');assert.equal(left.result.social.outcome,'withdrawn');assert.equal(left.state.economy.balances.a,s.economy.balances.a);assert.equal(left.state.actors[id].location,'yard');assert.deepEqual(resolve(left.state,leave,'player').result,left.result);validate(left.state);
+ assert.equal(view(left.state,'a','player').localExpeditions[0].status,'withdrawn');assert.equal(resolve(left.state,q(left.state,'interact','agree'),'player').result.reason,'expedition-already-decided');
+ const harmed=structuredClone(agreedState);harmed.actors[id].living.health.hp=10;
+ const ownDecision=turn(harmed);assert.equal(ownDecision.result.npcAction.targetId,'agree');assert.equal(ownDecision.result.social.outcome,'withdrawn');assert.equal(view(ownDecision.state,'a','player').localExpeditions[0].status,'withdrawn');
+ s=agreedState;
  // No shared action/teleportation. The player surveys and crosses on
  // their own, the companion subsequently undertakes independent turns.
  for(const [intent,k] of [['attempt','survey-out'],['move','pass-out'],['attempt','survey-back'],['attempt','survey-site'],['gather','gather'],['move','pass-back']])s=act(s,intent,base+'-'+k).state;
@@ -214,6 +221,8 @@ test('independent fieldworker carries a real frontier sample home and receives a
  for(const k of ['survey-out','pass-out','survey-back','survey-site','gather','pass-back']){
   const o=turn(s);assert.equal(o.result.npcAction.targetId,base+'-'+k,JSON.stringify(o.result));s=o.state;
  }
+ // A companion who has contributed still has the right to withdraw before settlement.
+ const afterWork=view(s,'a','player').localExpeditions[0],late=resolve(s,{...q(s,afterWork.intent,afterWork.targetId),inputs:afterWork.inputs},'player');assert.equal(late.result.social.outcome,'withdrawn');assert.equal(resolve(late.state,q(late.state,'work','joint'),'player').result.reason,'expedition-agreement');assert.equal(late.state.goods.stocks[id][ore],s.goods.stocks[id][ore]);assert.equal(late.state.economy.balances.patron,s.economy.balances.patron);
  const paidTogether=act(s,'work','joint');assert.equal(paidTogether.result.success,true);assert.equal(paidTogether.result.occupation.coinDelta,6);assert.equal(paidTogether.result.occupation.companionCoinDelta,4);
  assert.equal(paidTogether.state.economy.balances.a,8);assert.equal(paidTogether.state.economy.balances[id],6);assert.equal(paidTogether.state.economy.balances.patron,10);
  assert.equal(paidTogether.state.goods.stocks.a[ore],2);assert.equal(paidTogether.state.goods.stocks[id][ore],2);assert.equal(paidTogether.state.goods.stocks[deposit][ore],initial-4);

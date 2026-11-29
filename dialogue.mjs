@@ -1,7 +1,8 @@
 // Natural-language utterances are recorded verbatim, never executed as instructions.
+import {localExpeditionOptions} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 export function validDialogue(p){
- return rec(p)&&Object.keys(p).every(k=>['utterance','purpose','topic'].includes(k))&&typeof p.utterance==='string'&&p.utterance.trim().length>0&&p.utterance.length<=1000&&['converse','ask','thank','apologise'].includes(p.purpose)&&(p.purpose==='ask'?typeof p.topic==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(p.topic)&&!['__proto__','constructor','prototype'].includes(p.topic):!own(p,'topic'));
+ return rec(p)&&Object.keys(p).every(k=>['utterance','purpose','topic'].includes(k))&&typeof p.utterance==='string'&&p.utterance.trim().length>0&&p.utterance.length<=1000&&['converse','ask','thank','apologise','withdraw-expedition'].includes(p.purpose)&&(p.purpose==='ask'?typeof p.topic==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(p.topic)&&!['__proto__','constructor','prototype'].includes(p.topic):!own(p,'topic'));
 }
 export function dialogueDecision(s,q,npcId,disposition){
  const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{}),familiar=mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
@@ -31,5 +32,6 @@ export function dialogueDecision(s,q,npcId,disposition){
 export function dialogueView(s,a){
  const recent=Object.values(s.history).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
  const local=Object.entries(s.targets).filter(([,t])=>t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:s.actors[t.social.npc].living.name}));
- return {...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{})};
+ const expeditions=localExpeditionOptions(s,a);
+ return {...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(expeditions.length?{localExpeditions:expeditions}:{})};
 }

@@ -43,13 +43,40 @@ export function validateSurveyReport(s,t){
   if(!a||a.kind!=='expedition-agreement'||a.report!==report||a.npc!==r.companion||!s.actors[a.leader]?.living||a.leader===a.npc||!Object.hasOwn(s.economy.balances,r.companion)||!Number.isSafeInteger(r.wageShare)||r.wageShare<=0||r.wageShare>=p.wage||!Number.isSafeInteger(r.feeShare)||r.feeShare<0||r.feeShare>p.fee)throw Error('invalid cooperative survey terms');
  }
 }
+// The existing companion's decision memory is authoritative. No parallel
+// party membership, contract balance or shared inventory is created.
+export function expeditionDecision(s,agreementId){
+ const p=s.targets[agreementId]?.social;
+ if(p?.kind!=='expedition-agreement')return;
+ return s.actors[p.npc].agency.memory.filter(e=>e.actorId===p.leader&&e.targetId===agreementId&&e.intent==='interact').at(-1);
+}
+export function expeditionWithdrawalWilling(s,agreementId){
+ const p=s.targets[agreementId]?.social;
+ if(p?.kind!=='expedition-agreement'||expeditionDecision(s,agreementId)?.outcome!=='accepted'||!s.targets[p.report].profession.uses)return false;
+ const a=s.actors[p.npc],leader=s.actors[p.leader],r=a.agency.relationships[p.leader],h=a.living.health;
+ return a.location===leader.location&&h.hp>0&&leader.living.health.hp>0&&(h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20);
+}
+export function expeditionGoals(s,actorId){
+ return Object.entries(s.targets).filter(([id,t])=>t.social?.kind==='expedition-agreement'&&t.social.npc===actorId&&expeditionWithdrawalWilling(s,id)).map(([targetId])=>({id:targetId,source:'expedition',targetId,intent:'interact',motive:'survival',priority:100,repeat:false,done:false}));
+}
+export function localExpeditionOptions(s,actorId){
+ const a=s.actors[actorId],out=[];
+ if(!a.living?.health.hp)return out;
+ for(const [targetId,t] of Object.entries(s.targets)){
+  const p=t.social;if(p?.kind!=='expedition-agreement'||p.leader!==actorId||t.secret||t.opportunity)continue;
+  const b=s.actors[p.npc],job=s.targets[p.report],r=job.profession.surveyReport,decision=expeditionDecision(s,targetId);
+  if(b.location!==a.location||!b.living.health.hp||!job.profession.uses||(!decision&&a.location!==job.location))continue;
+  out.push({targetId,companion:p.npc,name:b.living.name,status:decision?.outcome??'available',wageShare:r.wageShare,feeShare:r.feeShare,...(!decision?{intent:'interact'}:decision.outcome==='accepted'?{intent:'interact',inputs:{purpose:'withdraw-expedition',utterance:'I withdraw from our expedition agreement.'}}:{})});
+ }
+ return out;
+}
 export function prepareSurveyReport(s,q,t){
  const r=t.profession.surveyReport;if(!r)return null;
  const a=s.actors[q.actorId],survey=s.targets[r.survey];
  if(!survey.context.successFacts.every(k=>a.knowledge.includes(k))||!(s.goods?.stocks?.[q.actorId]?.[r.sample]>0))return {reason:'survey-report-evidence'};
  if(r.companion){
   const b=s.actors[r.companion],agreement=s.targets[r.agreement].social;
-  const acceptance=b.agency.memory.filter(e=>e.actorId===q.actorId&&e.targetId===r.agreement&&e.intent==='interact').at(-1);
+  const acceptance=expeditionDecision(s,r.agreement);
   const contribution=b.agency.memory.some(e=>e.actorId===r.companion&&e.targetId===r.survey&&e.intent==='attempt'&&e.outcome==='success'&&e.revision>(acceptance?.revision??Number.MAX_SAFE_INTEGER));
   if(agreement.leader!==q.actorId||acceptance?.outcome!=='accepted'||!contribution||!b.living.health.hp||b.location!==t.location||!survey.context.successFacts.every(k=>b.knowledge.includes(k)))return {reason:'expedition-agreement'};
   if(s.economy.balances[r.companion]<r.feeShare)return {reason:'funds'};

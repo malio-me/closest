@@ -42,6 +42,7 @@ export function statusWindows(v){
  if(v.genesisRestoration?.length)out.push(panel('genesis-restoration','Genesis restoration',v.genesisRestoration.map(x=>row(x.organ?label(x.organ)+' · '+x.injuryId:'Tissue reconstruction',x.ready?x.gcu+' GCU · '+x.metabolic+' metabolic · '+x.substrate+' substrate':'Requirements not met')),[],{options:v.genesisRestoration.filter(x=>x.ready).map(x=>({targetId:x.targetId,intent:x.intent}))}));
  const nativeCombat=(v.combatOptions??[]).filter(x=>x.system&&x.ready);
  if(nativeCombat.length)out.push(panel('native-combat','Ready native combat applications',nativeCombat.map(x=>row(x.description,[x.delivery?x.delivery.amount+' '+label(x.delivery.kind):null,x.seconds+'s',...(x.expenditure??[]).map(e=>e.amount+' '+label(e.resource))].filter(Boolean).join(' · '))),[],{options:nativeCombat.map(x=>({targetId:x.targetId,intent:'attempt',system:x.system,...(x.delivery?{delivery:x.delivery}:{}),...(x.funding?{funding:x.funding}:{}),...(x.renewalRequired?{renewalRequired:x.renewalRequired}:{})}))}));
+ if(v.localExpeditions?.length)out.push(panel('expeditions','Local expedition agreements',v.localExpeditions.flatMap(x=>[row(x.name,label(x.status)),row('Companion wage share',x.wageShare,'coins'),row('Companion expense share',x.feeShare,'coins')]),[],{options:v.localExpeditions.filter(x=>x.intent).map(x=>({targetId:x.targetId,intent:x.intent,...(x.inputs?{inputs:x.inputs}:{})}))}));
  if(v.career?.length)out.push(panel('career','Professions',v.career.map(x=>row(x.title,x.cp,'CP'))));
  if(v.inventory?.length)out.push(panel('inventory','Inventory',v.inventory.map(x=>row(x.name,x.quantity))));
  if(v.portableItems?.length)out.push(panel('portable-items','Carried item actions',v.portableItems.map(x=>row(x.name,label(x.intent)+(x.injury?' · '+x.injury:x.hp?' · '+x.hp+' HP':'')))));
@@ -65,6 +66,7 @@ export function actionWindows(r){
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));
  if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral'}));
+ if(r.social?.expedition)out.push(panel('expedition-decision','Expedition agreement',[row('Companion',label(r.social.npcId)),row('Decision',label(r.social.outcome))]));
  if(r.social?.dialogue)out.push(panel('dialogue','Conversation',[],[],{dialogue:structuredClone(r.social.dialogue)}));
  else if(r.social?.topic)out.push(panel('knowledge','Information shared',[row('Fact',r.social.topic)]));
  if(r.health?.medicineConsumed)out.push(panel('field-medicine','Medicine used',[row('Item',label(r.health.medicineConsumed.item)),row('HP recovered',r.health.hpDelta),row('Injury treated',r.health.treatedInjury)]));

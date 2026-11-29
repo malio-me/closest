@@ -2,6 +2,7 @@ import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
 import {dialogueDecision} from './dialogue.mjs';
+import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
 import {divineIntents} from './divine-identity.mjs';
@@ -173,10 +174,10 @@ function nativeGoalRelevant(s,a,g){
 }
 export function rankedGoals(s,actorId,awareness){
  const a=s.actors[actorId],n=a.agency;
- return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...justiceGoals(s,actorId),...surveyGoals(s,actorId),...frontierProvisionGoals(s,actorId),...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...livelihoodGoals(s,actorId),...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
+ return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...justiceGoals(s,actorId),...expeditionGoals(s,actorId),...surveyGoals(s,actorId),...frontierProvisionGoals(s,actorId),...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...livelihoodGoals(s,actorId),...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
 }
 export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false){
- const a=s.actors[actorId],n=a.agency,g=['opportunity','military','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','event','native-development','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
+ const a=s.actors[actorId],n=a.agency,g=['opportunity','military','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','event','native-development','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
  if(!traveling&&achieved(result)&&!g.repeat)g.done=true;
  advanceRoutine(a,g,s.time,traveling);
  remember(s,n,actorId,targetId,intent,(n.combatTactics&&!traveling?tacticalOutcome(result):null)??result.social?.outcome??(result.success?'success':'failure'));
@@ -202,13 +203,25 @@ export function prepareInteraction(s,a,t,q){
  if(consent&&p.knowledge&&!a.knowledge.includes(p.knowledge))return {reason:'care-unknown'};
  if(consent&&p.credential&&!hasCredential(a,p.credential))return {reason:'professional-capability'};
  const npcId=consent?p.patient:p.npc,npc=s.actors[npcId];
- if(!npc?.agency||npcId===q.actorId)return {reason:'unsupported'};
+ if(!npc?.agency)return {reason:'unsupported'};
+ // A companion may independently end their own accepted commitment when
+ // speaking to the present leader; this never moves either actor or takes funds.
+ if(npcId===q.actorId){
+  if(!consent&&p.kind==='expedition-agreement'&&!q.inputs&&expeditionWithdrawalWilling(s,q.targetId))return {npcId,outcome:'withdrawn',expedition:true,decisionActor:p.leader,window:0,action:{cost:0,seconds:p.seconds,dc:0}};
+  return {reason:'unsupported'};
+ }
  if(npc.location!==a.location)return {reason:'access'};
  if(npc.living.health.hp===0)return {reason:'patient-unresponsive'};
  const seconds=consent?p.consentSeconds:p.seconds;
  if(consent&&(!p.uses||s.time>Number.MAX_SAFE_INTEGER-seconds-p.consentWindow))return {reason:!p.uses?'supplies':'overflow'};
  const n=npc.agency,r=relation(n,q.actorId),disposition=r.trust-r.resentment;
- if(q.inputs){if(consent||p.kind!=='greet')return {reason:'unsupported'};const d=dialogueDecision(s,q,npcId,disposition);return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};}
+ if(q.inputs){
+  if(!consent&&p.kind==='expedition-agreement'&&q.inputs.purpose==='withdraw-expedition'){
+   if(q.actorId!==p.leader||!s.targets[p.report].profession.uses||expeditionDecision(s,q.targetId)?.outcome!=='accepted')return {reason:'expedition-agreement'};
+   return {npcId,outcome:'withdrawn',expedition:true,window:0,action:{cost:0,seconds,dc:0}};
+  }
+  if(consent||p.kind!=='greet'||q.inputs.purpose==='withdraw-expedition')return {reason:'unsupported'};const d=dialogueDecision(s,q,npcId,disposition);return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
+ }
  let outcome,topic;
  if(consent)outcome=willingCare(npc,q.actorId)?'accepted':'declined';
  else if(p.kind==='expedition-agreement'){
@@ -216,14 +229,14 @@ export function prepareInteraction(s,a,t,q){
   if(q.actorId!==p.leader||a.location!==job.location||!job.profession.uses)return {reason:'expedition-agreement'};
   // Terms are known when offered; the companion decides independently.
   // A refusal does not create an obligation or move either participant.
-  const prior=n.memory.filter(e=>e.actorId===q.actorId&&e.targetId===r.agreement&&e.intent==='interact').at(-1);
+  const prior=expeditionDecision(s,r.agreement);
   if(prior)return {reason:'expedition-already-decided'};
   outcome=disposition>=25+Math.floor(n.personality.caution/4)&&n.personality.ambition+n.personality.diligence>=110&&npc.career?.adventuring?.skills.includes('fieldcraft')&&npc.living.health.hp>=Math.ceil(npc.living.health.maxHp/2)&&s.economy.balances[p.npc]>=r.feeShare?'accepted':'declined';
  }
  else if(p.kind==='greet')outcome=disposition+n.personality.sociability>=25?'welcomed':'reserved';
  else if(territoryConsent(s,q,npcId)){outcome=territoryConsent(s,q,npcId).allowed?'shared':'declined';if(outcome==='shared')topic=p.topic;}
  else {outcome=n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&disposition>=20+Math.floor(n.personality.caution/4)?'shared':'declined';if(outcome==='shared')topic=p.topic;}
- return {npcId,outcome,topic,window:consent?p.consentWindow:0,action:{cost:0,seconds,dc:0}};
+ return {npcId,outcome,topic,...(!consent&&p.kind==='expedition-agreement'?{expedition:true}:{}),window:consent?p.consentWindow:0,action:{cost:0,seconds,dc:0}};
 }
 export function applyInteraction(s,q,p){
  const n=s.actors[p.npcId].agency;
@@ -233,8 +246,8 @@ export function applyInteraction(s,q,p){
  }else if(p.outcome==='welcomed'&&!n.memory.some(e=>e.actorId===q.actorId&&e.intent==='interact'&&e.outcome==='welcomed'))adjust(n,q.actorId,{trust:1});
  else if(p.outcome==='shared'&&!s.actors[q.actorId].knowledge.includes(p.topic))s.actors[q.actorId].knowledge.push(p.topic);
  if(p.delta)adjust(n,q.actorId,p.delta);
- remember(s,n,q.actorId,q.targetId,q.intent,p.outcome);
- return {npcId:p.npcId,outcome:p.outcome,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{})};
+ remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
+ return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{})};
 }
 
 // An observed assault changes the defender's own disposition, not its decisions.
