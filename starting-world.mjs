@@ -343,7 +343,7 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
   for(const [actorId,goals] of Object.entries(v.goals))for(const [id,intent,priority,repeat=false,targetId=slug+'-legacy-'+id] of goals)s.actors[actorId].agency.goals.push({id:'legacy-'+slug+'-'+id,intent,targetId,motive:'growth',priority:Math.min(priority,100),repeat,done:false,...(repeat?{cooldown:30}:{})});
  }
  const justice=justiceBatch(helpers);s=register(s,justice.b,'justice-lythria');s.goods.stocks[justice.worker][justice.item]=1;
- {const q={requestId:'foundation-customs-law-worker',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:justice.worker,facts:[justice.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}
+ for(const actorId of [justice.worker,'lythria-ruler']){const q={requestId:'foundation-customs-law-'+(actorId===justice.worker?'worker':'reviewer'),campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[justice.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}
  s.actors[justice.worker].agency.goals.push(...justice.goals);
  const event=eventBatch(helpers);s=register(s,event.b,'events-highmere');
  {const q={requestId:'foundation-highmere-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:event.npc,facts:[event.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}

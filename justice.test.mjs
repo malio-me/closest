@@ -70,3 +70,42 @@ test('voluntary fine settlement competes with personal development but remains d
  a.agency.personality.caution=63;s.economy.balances.seller=5;assert.deepEqual(justiceGoals(s,'seller'),[]);
  assert.equal(s.justiceCases.sale.status,'assessed');assert.equal(s.economy.balances.court,20);
 });
+
+
+test('statutory mitigation is a one-time voluntary petition with independent review and exact reduced or original settlement',()=>{
+ const setupReview=()=>{
+  const s=sold();act(s,'inspector','investigate');act(s,'judge','adjudicate');
+  s.actors.reviewer=actor();s.actors.reviewer.location=s.actors.seller.location='port';
+  s.actors.reviewer.agency={personality:{diligence:80,compassion:80,caution:60}};
+  s.actors.seller.agency={personality:{diligence:80,caution:70}};
+  s.organisations.crown={roles:{sovereign:{permissions:['appoint']}},members:{reviewer:{role:'sovereign'}}};
+  s.justiceLaws.law.review={jurisdiction:'crown',fine:3};
+  for(const [key,kind] of [['petition','petition-relief'],['grant','grant-relief'],['deny','deny-relief'],['pay','pay']]){
+   s.targets[key]={location:'port',progress:0,context:{sharedJustice:true,uses:1,requiresKnowledge:['law-fact'],description:kind,seconds:1}};
+   s.justiceActions[key]={law:'law',kind};
+  }
+  s.economy.balances.seller=4;validateJustice(s);return s;
+ };
+ const request=(who,targetId)=>({...q(who,targetId),inputs:{justiceCase:'sale'}});
+ const run=(s,who,targetId)=>{const r=request(who,targetId);assert.equal(prepareJustice(s,r),null);s.revision++;s.time++;const result=applyJustice(s,r,{success:true});validateJustice(s);return result;};
+ for(const grant of [true,false]){
+  const s=setupReview();assert.equal(justiceView(s,'reviewer').justiceCases,undefined);
+  assert.ok(justiceGoals(s,'seller').some(g=>g.targetId==='petition'));assert.ok(!justiceGoals(s,'seller').some(g=>g.targetId==='pay'));
+  assert.equal(prepareJustice(s,request('reviewer','grant')).reason,'justice-capability');
+  run(s,'seller','petition');assert.equal(s.justiceCases.sale.status,'appealed');assert.equal(s.economy.balances.court,20);
+  assert.equal(justiceView(s,'reviewer').justiceCases[0].status,'appealed');assert.equal(justiceView(s,'outsider').justiceCases,undefined);
+  assert.equal(prepareJustice(s,request('judge','grant')).reason,'justice-capability');
+  assert.equal(prepareJustice(s,request('seller','pay')).reason,'justice-capability');
+  s.actors.reviewer.agency.personality.compassion=grant?80:10;
+  assert.deepEqual(justiceGoals(s,'reviewer').map(g=>g.targetId),[grant?'grant':'deny']);
+  const ruling=run(s,'reviewer',grant?'grant':'deny');assert.equal(ruling.fine,grant?3:6);
+  assert.equal(s.justiceCases.sale.relief,grant);assert.equal(s.justiceCases.sale.receipt,'sale');
+  assert.equal(prepareJustice(s,request('seller','petition')).reason,'justice-capability');
+  assert.equal(prepareJustice(s,request('reviewer','deny')).reason,'justice-capability');
+  if(!grant){assert.equal(prepareJustice(s,request('seller','pay')).reason,'justice-funds');s.economy.balances.seller=6;}
+  run(s,'seller','pay');assert.equal(s.economy.balances.court,grant?23:26);assert.equal(s.economy.balances.seller,grant?1:0);
+  assert.equal(prepareJustice(s,request('seller','pay')).reason,'justice-capability');
+  assert.equal(justiceView(s,'seller').justiceCases[0].fine,grant?3:6);
+  const forged=structuredClone(s);forged.justiceCases.sale.reviewer='judge';assert.throws(()=>validateJustice(forged),/review/);
+ }
+});
