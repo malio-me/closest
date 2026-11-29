@@ -111,7 +111,8 @@ export function familyDependents(s,a){
   if(!k.parents.includes(a)||!s.actors[a].knowledge.includes(k.fact)||!l||!body||l.death)return [];
   const age=BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt);
   if(age>=BigInt(racialAdultYears(body,s))*31536000n)return [];
-  return [{child,name:body.name,fact:k.fact}];
+  const targetId=Object.keys(s.targets).find(id=>{const t=s.targets[id];return t.social?.kind==='greet'&&t.social.npc===child&&!t.secret&&!t.opportunity&&t.location===s.actors[child].location;});
+  return [{child,name:body.name,fact:k.fact,...(targetId&&s.actors[a].location===s.actors[child].location?{supportTarget:targetId}:{})}];
  });
 }
 function childSupport(s,a,child,amount){
@@ -119,6 +120,14 @@ function childSupport(s,a,child,amount){
  const b=s.economy?.balances,reserve=s.actors[a].agency?.livelihood?.coinReserve??0;
  if(!uint(amount)||!amount||amount>1000||!own(b,a)||!own(b,child)||b[a]-amount<reserve||!Number.isSafeInteger(b[child]+amount))return {reason:'family-support-funds'};
  return {from:a,to:child,amount,dependent:true};
+}
+// Direct provision is a unilateral gift of the parent's own money,
+ // not a negotiation with a minor or permission from the other parent.
+export function prepareDirectChildSupport(s,q,t){
+ const p=q.inputs,a=q.actorId;
+ if(p?.purpose!=='support-child'||t.social?.kind!=='greet'||t.social.npc!==p.child)return null;
+ const support=childSupport(s,a,p.child,p.amount);if(support.reason)return support;
+ return {npcId:p.child,outcome:'accepted',support,directProvision:true,window:0,action:{cost:0,seconds:t.social.seconds,dc:0}};
 }
 export function householdPartners(s,a,b){return personalBonds(s,a).some(x=>x.partner===b&&x.kind==='confirmed'&&x.status==='active');}
 const activeHousehold=(s,a)=>personalBonds(s,a).some(x=>x.kind==='confirmed'&&x.status==='active');

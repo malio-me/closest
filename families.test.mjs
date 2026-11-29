@@ -172,6 +172,14 @@ test('local marriage customs and voluntary family planning connect to actual rec
  assert.ok(!view(separatedBirth,'a','player').localConversation.some(x=>x.npcId===child));
  assert.equal(resolve(separatedBirth,req(separatedBirth,'interact','greet-'+child,child),'world').result.reason,'population-minor');
  assert.equal(act(separatedBirth,'interact','greet-'+child).result.reason,'population-minor');
+ // The same provision is available when the other parent is absent.
+ const sole=structuredClone(separatedBirth);sole.actors.b.location='away';
+ const targetId=view(sole,'a','player').familyDependents[0].supportTarget;assert.equal(targetId,'greet-'+child);
+ const direct={...req(sole,'interact',targetId),inputs:{purpose:'support-child',child,amount:1,utterance:'I set this aside for my child.'}};
+ const directGift=resolve(sole,direct,'player');assert.equal(directGift.result.status,'committed',JSON.stringify(directGift.result));assert.equal(directGift.result.social.support.to,child);assert.equal(directGift.result.social.dialogue,undefined);
+ assert.deepEqual(directGift.state.actors[child].agency,sole.actors[child].agency);assert.equal(directGift.state.economy.balances[child],1);assert.equal(directGift.state.economy.balances.a,0);assert.equal(directGift.state.economy.balances.b,20);assert.deepEqual(resolve(directGift.state,direct,'player'),directGift);
+ const unknownChild=structuredClone(sole);unknownChild.actors.a.knowledge=unknownChild.actors.a.knowledge.filter(k=>k!==unknownChild.kinship[child].fact);assert.equal(resolve(unknownChild,direct,'player').result.reason,'family-dependent');
+ const unrelated=structuredClone(sole);unrelated.kinship[child].parents=['b'];assert.equal(resolve(unrelated,direct,'player').result.reason,'family-dependent');
  const contribution={...req(separatedBirth,'interact','greet'),inputs:{purpose:'support-child',child,amount:1,utterance:'Set aside this coin for our child.'}};
  const given=resolve(separatedBirth,contribution,'player');assert.equal(given.result.status,'committed',JSON.stringify(given.result));assert.equal(given.result.social.support.dependent,true);assert.equal(given.state.economy.balances.a,0);assert.equal(given.state.economy.balances[child],1);assert.equal(given.state.economy.balances.b,20);assert.deepEqual(resolve(given.state,contribution,'player'),given);
  const ready=structuredClone(given.state);ready.actors.b.agency.routine.nextAt=ready.time;

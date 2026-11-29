@@ -1,5 +1,5 @@
 import {populationAdult} from './population.mjs';
-import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals} from './families.mjs';
+import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectChildSupport} from './families.mjs';
 import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
@@ -208,6 +208,7 @@ export function prepareInteraction(s,a,t,q){
  if(consent&&p.knowledge&&!a.knowledge.includes(p.knowledge))return {reason:'care-unknown'};
  if(consent&&p.credential&&!hasCredential(a,p.credential))return {reason:'professional-capability'};
  const npcId=consent?p.patient:p.npc,npc=s.actors[npcId];
+ if(!consent){const provision=prepareDirectChildSupport(s,q,t);if(provision)return provision;}
  if(!npc?.agency)return {reason:'unsupported'};
  // A companion may independently end their own accepted commitment when
  // speaking to the present leader; this never moves either actor or takes funds.
@@ -256,7 +257,7 @@ export function applyInteraction(s,q,p){
  if(p.support)applyHouseholdSupport(s,p.support);
  if(p.marriage?.fee){s.economy.balances[p.marriage.payer]-=p.marriage.fee;s.economy.balances[p.marriage.recipient]+=p.marriage.fee;}
  if(p.delta)adjust(n,q.actorId,p.delta);
- remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
+ if(!p.directProvision)remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
  return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{})};
 }
 
