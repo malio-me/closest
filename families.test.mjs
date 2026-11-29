@@ -56,6 +56,22 @@ test('hereditary vacancy permits informed voluntary succession after unexpected 
  assert.equal(turn(structuredClone(s),'c','accept-succession','claim').result.reason,'no-feasible-goal');
  const tied=structuredClone(s);tied.kinship.c.birthOrder=1;assert.equal(act(tied,'accept-succession','claim').result.reason,'succession-unavailable');
  const nomination=structuredClone(s);nomination.politics={treaties:{},rivalries:[],nominations:{ashhouse:{outgoing:'b',incoming:'c',leadRole:'leader',oldRole:'member',fallback:'member',revision:1}}};assert.equal(act(nomination,'accept-succession','claim').result.reason,'succession-unavailable');
+ // The senior heir may explicitly decline the vacant office; nobody
+ // receives it until the next eligible relative independently accepts.
+ const refusalTarget={...structuredClone(s.targets.claim),political:{...s.targets.claim.political,kind:'reject-succession'}};
+ delete refusalTarget.opportunity;
+ const registered=author(s,{targets:{declineVacancy:refusalTarget}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ let pending=registered.state;assert.equal(turn(structuredClone(pending),'c','reject-succession','declineVacancy').result.reason,'no-feasible-goal');
+ const unknown=structuredClone(pending);unknown.actors.a.knowledge=[];assert.equal(act(unknown,'reject-succession','declineVacancy').result.reason,'succession-unavailable');
+ const decline=req(pending,'reject-succession','declineVacancy'),declined=resolve(pending,decline,'player');assert.equal(declined.result.status,'committed',JSON.stringify(declined.result));assert.equal(declined.result.political.declined,'a');assert.equal(declined.result.political.predecessor,'b');
+ assert.deepEqual(declined.state.organisations,pending.organisations);assert.deepEqual(declined.state.economy,pending.economy);
+ assert.equal(act(declined.state,'accept-succession','claim').result.reason,'succession-unavailable');assert.equal(act(declined.state,'reject-succession','declineVacancy').result.reason,'succession-unavailable');
+ assert.deepEqual(resolve(declined.state,decline,'player'),declined);
+ pending=decode(JSON.stringify(declined.state),s.campaignId);const younger=nextNpcTurn(pending,'world');assert.equal(younger.actorId,'c');const successor=resolve(pending,younger,'world');assert.equal(successor.result.status,'committed',JSON.stringify(successor.result));assert.equal(successor.result.political.successor,'c');assert.equal(successor.state.organisations.ashhouse.members.c.role,'leader');validate(successor.state);
+ // An unwilling younger heir may also refuse, leaving the office vacant.
+ const unwilling=structuredClone(pending);unwilling.actors.c.agency.personality.ambition=0;unwilling.actors.c.agency.personality.diligence=0;unwilling.actors.c.agency.personality.caution=100;
+ unwilling.targets.declineVacancy.opportunity={...unwilling.targets.claim.opportunity,intent:'reject-succession'};
+ const no=resolve(unwilling,nextNpcTurn(unwilling,'world'),'world');assert.equal(no.result.status,'committed',JSON.stringify(no.result));assert.equal(no.result.political.declined,'c');assert.equal(no.state.organisations.ashhouse.members.b.role,'leader');assert.equal(nextNpcTurn(no.state,'world'),null);validate(no.state);
  const request=req(s,'accept-succession','claim'),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.political.predecessor,'b');assert.equal(r.state.organisations.ashhouse.members.a.role,'leader');assert.equal(r.state.organisations.ashhouse.members.b.role,'member');assert.equal(r.state.organisations.ashhouse.members.c.role,'member');assert.deepEqual(r.state.lifecycles.b,s.lifecycles.b);assert.deepEqual(r.state.economy,s.economy);assert.deepEqual(r.state.actors.a.living,s.actors.a.living);
  assert.deepEqual(resolve(r.state,request,'player'),r);assert.equal(act(r.state,'set-objective','objective').result.status,'committed');assert.deepEqual(decode(JSON.stringify(r.state),r.state.campaignId),r.state);
  // Separate branch: an ineligible elder leaves the younger member able to

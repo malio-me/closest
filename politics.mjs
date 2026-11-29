@@ -38,7 +38,7 @@ export function validatePolitics(s){
    else if(['declare-rivalry','end-rivalry'].includes(p.kind)){fields=['other'];if(!org(s,p.other)||p.org===p.other)throw Error('invalid rivalry target');}
    else if(p.kind==='set-objective'){fields=['objective','description','required'];if(!id(p.objective)||!text(p.description)||!positive(p.required))throw Error('invalid objective proposal');}
    else if(p.kind==='nominate-successor'){fields=['incoming','fallback'];if(!own(s.actors,p.incoming)||!own(s.organisations[p.org].roles,p.fallback))throw Error('invalid succession target');}
-   else if(p.kind==='accept-succession'&&own(p,'vacancy')){fields=['vacancy','knowledge'];if(!own(s.actors,p.vacancy)||!own(s.lifecycles,p.vacancy)||s.world?.facts[p.knowledge]?.entityId!==p.org||s.world.facts[p.knowledge].kind!=='fact'||!Object.values(s.families??{}).some(f=>f.organisation===p.org&&f.succession?.vacancy==='seniority'))throw Error('invalid hereditary vacancy');}
+   else if(['accept-succession','reject-succession'].includes(p.kind)&&own(p,'vacancy')){fields=['vacancy','knowledge'];if(!own(s.actors,p.vacancy)||!own(s.lifecycles,p.vacancy)||s.world?.facts[p.knowledge]?.entityId!==p.org||s.world.facts[p.knowledge].kind!=='fact'||!Object.values(s.families??{}).some(f=>f.organisation===p.org&&f.succession?.vacancy==='seniority'))throw Error('invalid hereditary vacancy');}
    if(!only(p,['org','kind','seconds','cost','uses',...fields]))throw Error('unexpected political fields');
   }
   if(own(t,'treatyAccess')){const a=t.treatyAccess;if(!only(a,['treaty','org'])||!id(a.treaty)||!org(s,a.org))throw Error('invalid treaty access');}
@@ -56,7 +56,13 @@ function vacancySuccessor(s,p){
  if(!lead||!authority(o,prior)||!deceased(s,prior)||lead.rank<=o.roles[o.entryRole].rank||n&&!deceased(s,n.incoming)&&successionValid(s,o,n)&&familyEligible(s,p.org,n.incoming))return null;
  const live=a=>s.actors[a]?.living?.health.hp>0&&!deceased(s,a);
  if(Object.keys(o.members).some(a=>live(a)&&authority(o,a)&&role(o,a).rank>=lead.rank))return null;
- return familyVacancyOrder(s,p.org,Object.keys(o.members).filter(a=>live(a)&&populationAdult(s,a)&&role(o,a).rank<lead.rank&&credential(s,a,lead)));
+ // A refusal is scoped to this institution and this deceased predecessor.
+ // The committed political receipt is already durable; no second ledger.
+ const declined=new Set(Object.values(s.history??{}).flatMap(h=>{
+  const r=h.result,x=r?.political;
+  return r?.status==='committed'&&r.success===true&&r.revision>s.lifecycles[prior].death.revision&&x?.kind==='reject-succession'&&x.org===p.org&&x.predecessor===prior?[x.declined]:[];
+ }));
+ return familyVacancyOrder(s,p.org,Object.keys(o.members).filter(a=>!declined.has(a)&&live(a)&&populationAdult(s,a)&&role(o,a).rank<lead.rank&&credential(s,a,lead)));
 }
 export function preparePolitics(s,a,t,q){
  const p=t.political;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
@@ -66,7 +72,8 @@ export function preparePolitics(s,a,t,q){
   if(p.vacancy!==undefined){if(!a.knowledge.includes(p.knowledge)||vacancySuccessor(s,p)!==actor)return {reason:'succession-unavailable'};}
   else if(!n||n.incoming!==actor||!successionValid(s,o,n)||!familyEligible(s,p.org,actor))return {reason:'succession-unavailable'};
  }else if(p.kind==='reject-succession'){
-  if(!n||n.incoming!==actor)return {reason:'succession-unavailable'};
+  if(p.vacancy!==undefined){if(!a.knowledge.includes(p.knowledge)||vacancySuccessor(s,p)!==actor)return {reason:'succession-unavailable'};}
+  else if(!n||n.incoming!==actor)return {reason:'succession-unavailable'};
  }else if(!authority(o,actor))return {reason:'organisation-authority'};
  const rival=(x,y)=>d.rivalries.some(v=>parties(v,x,y));
  const active=(x,y)=>Object.values(d.treaties).some(v=>v.status==='active'&&parties(v,x,y));
@@ -89,7 +96,9 @@ export function preparePolitics(s,a,t,q){
 }
 export function applyPolitics(s,q,{p}){
  const d=s.politics??=empty(),o=s.organisations[p.org],actor=q.actorId;
- s.targets[q.targetId].political.uses--;
+ // The shared hereditary response remains available to the next heir.
+ // Eligibility and the durable refusal receipt prevent repeated rejection.
+ if(!(p.kind==='reject-succession'&&p.vacancy!==undefined))s.targets[q.targetId].political.uses--;
  const result={kind:p.kind,org:p.org};
  if(p.kind==='propose-treaty')d.treaties[p.treaty]={from:p.org,to:p.other,kind:p.type,terms:p.terms,proposedBy:actor,status:'offered',revision:s.revision,changed:s.revision};
  else if(['ratify-treaty','reject-treaty','end-treaty'].includes(p.kind)){
@@ -100,7 +109,7 @@ export function applyPolitics(s,q,{p}){
  else if(p.kind==='set-objective'){o.objectives[p.objective]={description:p.description,required:p.required,progress:0};result.objective=p.objective;}
  else if(p.kind==='nominate-successor'){d.nominations[p.org]={outgoing:actor,incoming:p.incoming,leadRole:o.members[actor].role,oldRole:o.members[p.incoming].role,fallback:p.fallback,revision:s.revision};result.incoming=p.incoming;}
  else if(p.kind==='accept-succession'){const n=p.vacancy!==undefined?{outgoing:p.vacancy,leadRole:o.members[p.vacancy].role,fallback:o.entryRole}:d.nominations[p.org];o.members[n.outgoing].role=n.fallback;o.members[actor].role=n.leadRole;delete d.nominations[p.org];result.successor=actor;if(p.vacancy!==undefined)result.predecessor=p.vacancy;}
- else if(p.kind==='reject-succession'){result.declined=actor;delete d.nominations[p.org];}
+ else if(p.kind==='reject-succession'){result.declined=actor;if(p.vacancy!==undefined)result.predecessor=p.vacancy;else delete d.nominations[p.org];}
  else delete d.nominations[p.org];
  if(p.treaty){result.treaty=p.treaty;result.status=d.treaties[p.treaty].status;}if(p.other)result.other=p.other;
  return result;
@@ -123,7 +132,7 @@ export function politicalOpportunityAllowed(s,a,t){
   return (p.kind==='ratify-treaty')===willing;
  }
  if(['accept-succession','reject-succession'].includes(p.kind)){
-  if(p.vacancy!==undefined)return a.knowledge.includes(p.knowledge)&&vacancySuccessor(s,p)===actor&&traits.ambition+traits.diligence>=traits.caution+40;
+  if(p.vacancy!==undefined){const willing=traits.ambition+traits.diligence>=traits.caution+40;return a.knowledge.includes(p.knowledge)&&vacancySuccessor(s,p)===actor&&(p.kind==='accept-succession')===willing;}
   const nomination=s.politics?.nominations[p.org];
   if(nomination?.incoming!==actor)return false;
   const willing=traits.ambition+(n.relationships[nomination.outgoing]?.loyalty??0)+disposition(nomination.outgoing)>=traits.caution+20;
