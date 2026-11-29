@@ -11,7 +11,7 @@ import {divineIntents} from './divine-identity.mjs';
 import {estateIntents} from './lifecycle.mjs';
 import {politicalIntents} from './politics.mjs';
 import {justiceGoals} from './justice.mjs';
-import {hasCredential} from './professions.mjs';
+import {hasCredential,prepareMentorshipDialogue,mentorshipGoals} from './professions.mjs';
 import {validateStewardship,civilianGoals} from './civilian-economy.mjs';
 import {validateLivelihood,livelihoodGoals} from './npc-livelihood.mjs';
 import {eventGoals} from './world-events.mjs';
@@ -179,7 +179,7 @@ export function rankedGoals(s,actorId,awareness){
  // The expedition owner has already assessed the return budget. Do not
  // re-offer generic surveys that contradict its decision to withdraw.
  const surveys=frontier.some(g=>g.intent==='move'&&g.motive==='survival')?[]:surveyGoals(s,actorId);
- return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...justiceGoals(s,actorId),...obligationGoals(s,actorId),...familyBondGoals(s,actorId),...expeditionGoals(s,actorId),...surveys,...frontier,...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...livelihoodGoals(s,actorId),...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
+ return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...justiceGoals(s,actorId),...obligationGoals(s,actorId),...familyBondGoals(s,actorId),...mentorshipGoals(s,actorId),...expeditionGoals(s,actorId),...surveys,...frontier,...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...livelihoodGoals(s,actorId),...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
 }
 export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false){
  const a=s.actors[actorId],n=a.agency,g=['opportunity','military','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','event','native-development','research','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition','social-obligation'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
@@ -227,7 +227,7 @@ export function prepareInteraction(s,a,t,q){
    if(q.actorId!==p.leader||!s.targets[p.report].profession.uses||expeditionDecision(s,q.targetId)?.outcome!=='accepted')return {reason:'expedition-agreement'};
    return {npcId,outcome:'withdrawn',expedition:true,window:0,action:{cost:0,seconds,dc:0}};
   }
-  if(consent||p.kind!=='greet'||q.inputs.purpose==='withdraw-expedition')return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
+  if(consent||p.kind!=='greet'||q.inputs.purpose==='withdraw-expedition')return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??prepareMentorshipDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
  }
  let outcome,topic;
  if(consent)outcome=willingCare(npc,q.actorId)?'accepted':'declined';
@@ -257,7 +257,7 @@ export function applyInteraction(s,q,p){
  if(p.marriage?.fee){s.economy.balances[p.marriage.payer]-=p.marriage.fee;s.economy.balances[p.marriage.recipient]+=p.marriage.fee;}
  if(p.delta)adjust(n,q.actorId,p.delta);
  remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
- return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{})};
+ return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{})};
 }
 
 // An observed assault changes the defender's own disposition, not its decisions.

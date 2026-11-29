@@ -69,6 +69,7 @@ export function actionWindows(r){
  if(r.social?.expedition)out.push(panel('expedition-decision','Expedition agreement',[row('Companion',label(r.social.npcId)),row('Decision',label(r.social.outcome))]));
  if(r.commitment||r.social?.commitment){const c=r.commitment??r.social.commitment;out.push(panel('service-promise','Service commitment',[row('Status',label(c.kind)),row('Service',label(c.target)),row('Due at',c.due),row('Late fulfilment',c.late===undefined?undefined:c.late?'Yes':'No')]));}
  if(r.social?.marriage){const m=r.social.marriage;out.push(panel('marriage','Marriage vows',[row('Custom',label(m.house)),row('Ceremony fee',m.fee,'coins')]));}
+ if(r.social?.mentorship){const m=r.social.mentorship;out.push(panel('mentorship','Mentorship agreement',[row('Decision',label(m.kind)),row('Lesson',label(m.target)),row('Available until',m.until)]));}
  if(r.social?.familyPlan)out.push(panel('family-plan','Family agreement',[row('Decision',label(r.social.familyPlan.kind)),row('House',label(r.social.familyPlan.house))]));
  if(r.social?.bond){const b=r.social.bond;out.push(panel('family-bond','Personal bond',[row('Decision',label(b.kind)),row('Confirm by',b.until)]));}
  if(r.social?.support)out.push(panel('household-support',r.social.support.dependent?'Parental provision':'Voluntary household aid',[row('Amount',r.social.support.amount,'coins')]));

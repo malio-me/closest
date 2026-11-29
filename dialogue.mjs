@@ -7,8 +7,10 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
- const fields=p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
+ const fields=p.purpose==='request-mentorship'?['target']:p.purpose==='withdraw-mentorship'?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
  if(!Object.keys(p).every(k=>['utterance','purpose',...fields].includes(k)))return false;
+ if(p.purpose==='request-mentorship')return id(p.target);
+ if(p.purpose==='withdraw-mentorship')return id(p.agreement);
  if(p.purpose==='support-child')return id(p.child)&&bounded(p.amount,1,1000);
  if(['marry','plan-family'].includes(p.purpose))return id(p.house);
  if(p.purpose==='withdraw-family-plan')return id(p.plan);
