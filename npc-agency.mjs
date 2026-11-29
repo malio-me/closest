@@ -1,7 +1,7 @@
 import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
-import {dialogueDecision,prepareLoanDialogue,applyLoanDialogue,obligationGoals} from './dialogue.mjs';
+import {dialogueDecision,prepareLoanDialogue,applyLoanDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
 import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
@@ -223,7 +223,7 @@ export function prepareInteraction(s,a,t,q){
    if(q.actorId!==p.leader||!s.targets[p.report].profession.uses||expeditionDecision(s,q.targetId)?.outcome!=='accepted')return {reason:'expedition-agreement'};
    return {npcId,outcome:'withdrawn',expedition:true,window:0,action:{cost:0,seconds,dc:0}};
   }
-  if(consent||p.kind!=='greet'||q.inputs.purpose==='withdraw-expedition')return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
+  if(consent||p.kind!=='greet'||q.inputs.purpose==='withdraw-expedition')return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
  }
  let outcome,topic;
  if(consent)outcome=willingCare(npc,q.actorId)?'accepted':'declined';
@@ -251,8 +251,16 @@ export function applyInteraction(s,q,p){
  if(p.loan)applyLoanDialogue(s,p.loan);
  if(p.delta)adjust(n,q.actorId,p.delta);
  remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
- return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{})};
+ return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{})};
 }
 
 // An observed assault changes the defender's own disposition, not its decisions.
 export function observeCombat(s,defender,attacker,targetId,hit,health){const n=s.actors[defender]?.agency;if(!n)return;adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss');}
+
+// Observable service outcomes affect only the beneficiary's own relationship.
+export function completeSocialCommitment(s,q,result){
+ const x=fulfilledService(s,q,result);if(!x)return null;
+ const n=s.actors[x.record.beneficiary]?.agency;
+ if(n){if(x.delta)adjust(n,q.actorId,x.delta);remember(s,n,q.actorId,q.targetId,q.intent,x.record.late?'late-promise':'fulfilled-promise');}
+ return x.record;
+}

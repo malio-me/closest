@@ -90,7 +90,7 @@ import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {validDialogue,dialogueView} from './dialogue.mjs';
-import {validateAgency,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction} from './npc-agency.mjs';
+import {validateAgency,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
 import {combatAwareness,tacticalAllowed,tacticalAdjustment} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth} from './physical-health.mjs';
@@ -1359,6 +1359,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  applyCreatureTerritory(n,q,result);applyEvolvedAbility(n,q,t,result);applyInstinct(n,q,t,result);
  const evolved=applyEvolution(n,q,t,success);if(evolved)result.evolution=evolved;
  const justiceResult=applyJustice(n,q,result);if(justiceResult)result.justice=justiceResult;
+ const commitment=completeSocialCommitment(n,q,result);if(commitment)result.commitment=commitment;
  awardPatronage(n,q,result);
  advanceNaturalEcology(n,s.time);
  advanceRiftEmergence(n,applyRegistration);

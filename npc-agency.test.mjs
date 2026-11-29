@@ -456,3 +456,35 @@ test('personal credit protects lender livelihood reserves and enables real trade
  for(let i=0;i<2;i++){const worked=act(s,'work','wage');assert.equal(worked.result.status,'committed',JSON.stringify(worked.result));assert.equal(worked.result.success,true);s=worked.state;}
  assert.equal(s.economy.balances.a,10);const paid=dialogue(s,pay);assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.a,4);assert.equal(paid.state.economy.balances.b,12);assert.equal(paid.state.economy.balances.mill,26);assert.equal(paid.state.goods.stocks.a.fiber,2);validate(paid.state);
 });
+
+
+function promiseFixture(){
+ const s=guildFixture();s.actors.a.attribute=100;s.actors.a.knowledge.push('guild-charter');
+ s.actors.b.knowledge.push('guild-charter');s.actors.c.knowledge.push('guild-charter');
+ s.actors.b.agency.relationships.a=relation(60);s.actors.b.agency.relationships.c=relation(60);
+ s.world.facts['guild-charter']={kind:'fact',entityId:'guild',text:'The guild commissions local weaving.',discovery:'narrative',revision:s.revision};
+ s.economy.balances.a=0;s.goods.stocks.a={};s.goods.stocks.guild.fiber=4;
+ s.organisations.guild.members.a={role:'member',joinedAt:s.revision,standing:1};
+ return s;
+}
+const service={purpose:'promise-service',target:'weave',fact:'guild-charter',days:2,utterance:'I will weave the guild a batch of cloth by the day after tomorrow.'};
+test('a voluntary service promise is fulfilled only by actual authorised institutional production',()=>{
+ const s=promiseFixture(),unknown=structuredClone(s);unknown.actors.a.knowledge=[];assert.equal(dialogue(unknown,service).result.reason,'promise-capability');
+ const hostile=structuredClone(s);hostile.actors.b.agency.relationships.a.trust=-50;assert.equal(dialogue(hostile,service).result.social.outcome,'declined');
+ const offered=dialogue(s,service);assert.equal(offered.result.status,'committed',JSON.stringify(offered.result));assert.equal(offered.result.social.outcome,'accepted');const l=offered.result.social.commitment;
+ assert.deepEqual(offered.state.economy,s.economy);assert.deepEqual(offered.state.goods,s.goods);assert.equal(view(offered.state,'a','player').socialObligations[0].status,'outstanding');
+ assert.equal(dialogue(offered.state,service).result.social.outcome,'declined');
+ const outsider=structuredClone(offered.state);delete outsider.organisations.guild.members.a;assert.equal(act(outsider,'craft','weave').result.reason,'organisation-access');
+ const noStock=structuredClone(offered.state);delete noStock.goods.stocks.guild.fiber;assert.equal(act(noStock,'craft','weave').result.status,'rejected');assert.equal(view(noStock,'a','player').socialObligations[0].id,l.id);
+ const request=q(offered.state,'craft','weave'),done=resolve(offered.state,request,'player');assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);assert.equal(done.result.commitment.kind,'fulfilled');assert.equal(done.result.commitment.id,l.id);
+ assert.equal(done.state.goods.stocks.guild.cloth,2);assert.equal(done.state.goods.stocks.guild.fiber,2);assert.equal(done.state.economy.balances.guild,17);assert.equal(done.state.economy.balances.a,3);assert.equal(done.state.actors.b.agency.relationships.a.trust,62);assert.equal(view(done.state,'a','player').socialObligations,undefined);assert.deepEqual(resolve(done.state,request,'player'),done);
+ const late=structuredClone(offered.state);late.time=l.due+1;const overdue=act(late,'craft','weave');assert.equal(overdue.result.commitment.late,true);assert.equal(overdue.state.actors.b.agency.relationships.a.trust,58);
+ const withdrawn=dialogue(offered.state,{purpose:'withdraw-promise',promise:l.id,utterance:'I cannot complete the work.'});assert.equal(withdrawn.result.social.commitment.kind,'withdrawn');assert.equal(withdrawn.state.actors.b.agency.relationships.a.trust,58);assert.equal(act(withdrawn.state,'craft','weave').result.commitment,undefined);
+ validate(done.state);
+});
+test('an independent guild worker accepts a request and carries out the existing professional commitment',()=>{
+ let s=promiseFixture();s.organisations.guild.members.a.role='master';s.actors.b.agency.goals=[];s.actors.b.agency.personality={ambition:0,diligence:90,caution:70,compassion:80,sociability:60};
+ const requested=dialogue(s,{...service,purpose:'request-service',utterance:'Will you weave the guild a batch of cloth?'});assert.equal(requested.result.status,'committed',JSON.stringify(requested.result));assert.equal(requested.result.social.outcome,'accepted');const l=requested.result.social.commitment;assert.equal(l.promisor,'b');assert.equal(l.beneficiary,'a');s=requested.state;
+ const released=dialogue(s,{purpose:'release-promise',promise:l.id,utterance:'We no longer need the cloth.'});assert.equal(released.result.social.commitment.kind,'released');assert.equal(view(released.state,'a','player').socialObligations,undefined);
+ const next=turn(s);assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.equal(next.result.npcAction.targetId,'weave');assert.equal(next.result.commitment.id,l.id);assert.equal(next.state.goods.stocks.guild.cloth,2);assert.equal(next.state.economy.balances.b,3);assert.equal(view(next.state,'a','player').socialObligations,undefined);validate(next.state);
+});

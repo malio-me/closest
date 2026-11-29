@@ -5,10 +5,12 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
- const fields=p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:p.purpose==='ask'?['topic']:[];
+ const fields=p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
  if(!Object.keys(p).every(k=>['utterance','purpose',...fields].includes(k)))return false;
  if(p.purpose==='request-loan')return bounded(p.amount,1,1000)&&bounded(p.days,1,30);
  if(p.purpose==='repay-loan')return id(p.loan);
+ if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30);
+ if(['withdraw-promise','release-promise'].includes(p.purpose))return id(p.promise);
  if(p.purpose==='ask')return id(p.topic);
  return ['converse','thank','apologise','withdraw-expedition'].includes(p.purpose);
 }
@@ -51,13 +53,68 @@ export function applyLoanDialogue(s,l){
  const from=l.kind==='issued'?l.lender:l.borrower,to=l.kind==='issued'?l.borrower:l.lender;
  s.economy.balances[from]-=l.amount;s.economy.balances[to]+=l.amount;
 }
+// A service promise commits a person to an existing disclosed opportunity.
+// It is neither an authorisation nor a substitute for the actual work.
+function promises(s,a){
+ const receipts=Object.values(s.history).flatMap(h=>h.result.success===true?[h.result.commitment??h.result.social?.commitment].filter(Boolean):[]);
+ const ended=new Set(receipts.filter(x=>x.kind!=='promised').map(x=>x.id));
+ return receipts.filter(x=>x.kind==='promised'&&(x.promisor===a||x.beneficiary===a)&&!ended.has(x.id)).map(x=>({...x,status:s.time>x.due?'overdue':'outstanding'}));
+}
+const living=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death;
+function serviceTerms(s,p,promisor,beneficiary){
+ const t=s.targets[p.target],fact=s.world?.facts[p.fact];
+ if(!t||t.secret||t.location!==s.actors[promisor].location||!fact||fact.kind!=='fact'||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(p.fact)))return null;
+ if(t.opportunity&&(!t.opportunity.uses||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(t.opportunity.knowledge))))return null;
+ if(t.healthCare?.kind==='treat'&&t.healthCare.patient===beneficiary&&t.healthCare.knowledge===p.fact&&t.healthCare.uses)return {intent:'treat'};
+ const work=t.profession?.kind==='work'&&t.profession.uses?t.profession:null;
+ const goods=['craft','repair','gather'].includes(t.goods?.kind)&&t.goods.uses&&t.goods.institution?t.goods:null;
+ const org=work?.employer??goods?.institution.id,o=s.organisations?.[org],role=o?.roles[o.members[beneficiary]?.role];
+ if(!org||fact.entityId!==org||!role?.permissions.includes('appoint'))return null;
+ return {intent:work?'work':goods.kind,organisation:org};
+}
+export function prepareServiceDialogue(s,q,npcId,disposition,seconds){
+ const p=q.inputs,a=q.actorId,n=s.actors[npcId].agency,person=n.personality;
+ if(!['promise-service','request-service','withdraw-promise','release-promise'].includes(p.purpose))return null;
+ const reply=(outcome,text,commitment,delta)=>({outcome,dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply:text},...(commitment?{commitment}:{}),...(delta?{delta}:{})});
+ const open=promises(s,a);
+ if(['withdraw-promise','release-promise'].includes(p.purpose)){
+  const withdrawing=p.purpose==='withdraw-promise',l=open.find(x=>x.id===p.promise&&(withdrawing?x.promisor===a&&x.beneficiary===npcId:x.beneficiary===a&&x.promisor===npcId));
+  if(!l)return {reason:'promise-unavailable'};
+  const {status,...record}=l;
+  return reply(withdrawing?'withdrawn':'released',withdrawing?'I understand. I will make other arrangements.':'Then I am released from that commitment.',{...record,kind:withdrawing?'withdrawn':'released'},withdrawing?{trust:-2,resentment:1}:undefined);
+ }
+ const requesting=p.purpose==='request-service',promisor=requesting?npcId:a,beneficiary=requesting?a:npcId;
+ const terms=serviceTerms(s,p,promisor,beneficiary);
+ if(!terms||!living(s,promisor)||!living(s,beneficiary))return {reason:'promise-capability'};
+ if(open.some(x=>x.promisor===promisor&&x.target===p.target))return reply('declined','There is already a commitment for that work.');
+ if(disposition<15+Math.floor(person.caution/4)||requesting&&person.compassion+person.diligence<80)return reply('declined','I cannot agree to that commitment.');
+ const due=s.time+seconds+p.days*86400;
+ if(!Number.isSafeInteger(due))return {reason:'overflow'};
+ return reply('accepted',requesting?'I will undertake the agreed work.':'I accept your offer of assistance.',{kind:'promised',id:q.requestId,promisor,beneficiary,target:p.target,fact:p.fact,due,...terms});
+}
+// Fulfilment consumes exactly one matching successful action, never merely
+// a claim in speech. The existing native action owner has already resolved it.
+export function fulfilledService(s,q,result){
+ if(!result.success)return null;
+ const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent);
+ if(!l)return null;
+ if(l.intent==='work'&&!result.occupation||l.intent==='treat'&&result.health?.patientId!==l.beneficiary||['craft','repair','gather'].includes(l.intent)&&result.inventory?.institution!==l.organisation)return null;
+ const {status,...record}=l;
+ const late=s.time>l.due;
+ const prior=Object.values(s.history).some(h=>{const x=h.result.commitment;return x?.kind==='fulfilled'&&x.promisor===l.promisor&&x.beneficiary===l.beneficiary&&x.target===l.target&&!x.late;});
+ return {record:{...record,kind:'fulfilled',late},delta:late?{trust:-2,resentment:1}:prior?null:{trust:2,respect:1}};
+}
 export function obligationGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n||n.personality.caution+n.personality.diligence<100)return [];
- return loans(s,a).flatMap(l=>{
+ const service=promises(s,a).flatMap(l=>{
+  if(l.promisor!==a||!living(s,l.beneficiary)||!actor.knowledge.includes(l.fact)||s.targets[l.target]?.location!==actor.location)return [];
+  return [{id:'service-'+l.id,source:'social-obligation',targetId:l.target,intent:l.intent,motive:'duty',priority:90,repeat:false,done:false}];
+ });
+ return [...service,...loans(s,a).flatMap(l=>{
   if(l.borrower!==a||s.actors[l.lender]?.location!==actor.location||!canTransfer(s,a,l.lender,l.amount,n.livelihood?.coinReserve??0))return [];
   const targetId=Object.keys(s.targets).find(k=>{const t=s.targets[k];return t.social?.kind==='greet'&&t.social.npc===l.lender&&!t.secret&&!t.opportunity;});
   return targetId?[{id:'repay-'+l.id,source:'social-obligation',targetId,intent:'interact',inputs:{purpose:'repay-loan',loan:l.id,utterance:'I have come to settle our agreement.'},motive:'duty',priority:90,repeat:false,done:false}]:[];
- });
+ })];
 }
 export function dialogueDecision(s,q,npcId,disposition){
  const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{}),familiar=mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
@@ -87,6 +144,6 @@ export function dialogueDecision(s,q,npcId,disposition){
 export function dialogueView(s,a){
  const recent=Object.values(s.history).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
  const local=Object.entries(s.targets).filter(([,t])=>t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:s.actors[t.social.npc].living.name}));
- const expeditions=localExpeditionOptions(s,a),obligations=loans(s,a);
+ const expeditions=localExpeditionOptions(s,a),obligations=[...loans(s,a),...promises(s,a)];
  return {...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }
