@@ -655,7 +655,7 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  }
  assert.equal(n.actors.a.living.health.hp,scarce.actors.a.living.health.hp-ex.reaction.damage);
  assert.equal(n.actors.b.living.health.hp,scarce.actors.b.living.health.hp-out.result.combat.damage);
- assert.deepEqual(resolveEncounter(n,req,'player'),out);validate(n);
+ assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:out.result});validate(n);
  const disparity=act(s,'mortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.state.actors.c.living.health.hp,0);
  // Multiple full-reserve exchanges must each be decided independently.
  const initialHp=s.actors.a.living.health.hp,initialMana=s.actors.a.mana,start=s.time;

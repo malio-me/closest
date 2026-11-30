@@ -579,6 +579,6 @@ test('earned Soul Dominions independently exchange local manifestations with sca
  assert.equal(r.result.soulUse.suDelta,-3);
  for(const id of ['a','b']){assert.ok(n.souls[id].su>=0&&n.souls[id].su<=6);assert.equal((6-n.souls[id].su)%2,0);assert.equal(n.souls[id].proofs.length,12);}
  assert.equal(n.actors.a.living.health.hp,s.actors.a.living.health.hp-x.reaction.damage);assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp-r.result.combat.damage);
- assert.deepEqual(resolveEncounter(n,req,'player'),r);validate(n);
+ assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:r.result});validate(n);
  ctx.diagnostic('Soul Dominion common contact '+JSON.stringify({elapsed:n.time-s.time,su:{a:n.souls.a.su,b:n.souls.b.su},damage:{a:x.reaction.damage,b:r.result.combat.damage},coherence:{a:n.souls.a.coherence,b:n.souls.b.coherence}}));
 });

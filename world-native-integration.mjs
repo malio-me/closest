@@ -15,6 +15,8 @@ export function advancedArcaneSpells(){
  const components2=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge','integrate','motion','unfold','confluence','dominion'];
  const names=['Aligned Lance','Twin-Essence Lance','Persistent Circuit','Harmonized Circuit','Convergent Circuit','Integrated Circuit','Tri-Essence Circuit','Sovereign Release','Convergent Release','Sovereign Domain'];
  for(let i=6;i<=15;i++)spells['academy-circuit-'+i]={law:'foundation-arcane',name:names[i-6],components:components2.slice(0,i+1),seconds:5,...(i===8?{sustained:true}:{})};
+ const apex=[...components2,'sovereignty','astral','realm','axiom','unity'];
+ for(let i=16;i<=20;i++)spells['academy-circuit-'+i]={law:'foundation-arcane',name:['World Circuit','Astral Circuit','Realm Circuit','Personal Law Circuit','Unified Circuit'][i-16],components:apex.slice(0,i+1),seconds:5};
  return spells;
 }
 // Asteria's advanced laboratory is a real local curriculum, not a new
@@ -39,6 +41,41 @@ export function arcaneHigherCurriculum(s){
  }
  const entries=Object.entries(targets),batches=[];
  for(let i=0;i<entries.length;i+=50)batches.push({targets:Object.fromEntries(entries.slice(i,i+50))});
+ return batches;
+}
+// Apex study must occur in an actual realm. The academy provides a known
+// threshold only after a genuine Domain application, not a rank award.
+// The second realm is a separate observation target; astral use stays pure
+// inquiry with no travel, goods, combat or affiliation side effects.
+export function arcaneApexCurriculum(){
+ const academy='asteria-academy',location='arcane-world-observatory',remote='arcane-distant-echo',law='foundation-arcane',localFact='fact-'+location,remoteFact='fact-'+remote,echoFact='fact-arcane-observed-echo';
+ const affiliation={id:academy,roles:['member','leader','assistant'],standing:1};
+ const entity=(name,summary)=>({kind:'realm',name,summary,links:[{kind:'entity',id:academy}]}),fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'resolved'});
+ const targets={},b={entities:{[location]:entity('World Observatory','A bounded independent realm used for advanced Arcane study.'),[remote]:entity('Distant Echo','A distinct realm whose observable thermal pattern can be traced from the World Observatory.')},facts:{[localFact]:fact(location,'The academy threshold leads to the World Observatory.'),[remoteFact]:fact(remote,'The Distant Echo is a separate known realm available for astral inquiry.'),[echoFact]:fact(remote,'A thermal pattern in the Distant Echo was actually observed through astral magic.')},targets};
+ const ctx=(description,requiresKnowledge=[],successFacts=[],seconds=5)=>({actorId:'a',description,dc:8,cost:0,seconds,uses:1,requiresKnowledge,successFacts});
+ const add=(id,kind,extra={},seconds=30)=>{targets['observatory-arcane-'+id]={location,progress:0,arcane:{law,kind,seconds,dc:8,...extra}};};
+ targets['asteria-arcane-observatory-discovery']={location:academy,progress:0,affiliation,context:ctx('Demonstrate the Domain circuit to locate the known observatory threshold.'),arcaneUse:{spell:'academy-circuit-15',application:'heat',manifestation:'domain'}};
+ targets['asteria-arcane-observatory-discovery'].context.successFacts=[localFact];
+ targets['road-arcane-observatory']={location:academy,progress:0,travel:{to:location,cost:0,seconds:60,requires:['walk'],knowledge:localFact}};
+ targets['road-arcane-observatory-return']={location,progress:0,travel:{to:academy,cost:0,seconds:60,requires:['walk']}};
+ targets['observatory-survey-echo']={location,progress:0,context:ctx('Survey the established distant realm reference.',[localFact],[remoteFact])};
+ add('circulate','circulate',{effort:100},30);add('stabilize','stabilize',{effort:20},30);
+ add('domain','raise-domain',{subject:'academy-circuit-15'},3);
+ add('world','raise-world',{subject:'academy-circuit-16'},3);
+ add('trace','trace-astral',{subject:remoteFact},3);
+ add('bond','bind-realm',{subject:'academy-circuit-18'},3);
+ add('personal','forge-personal-law',{subject:'academy-circuit-19',application:'heat'},3);
+ add('unity','unify-law',{subject:'academy-circuit-20'},3);
+ for(let i=16;i<=20;i++){
+  const spell='academy-circuit-'+i,subject=['sovereignty','astral','realm','axiom','unity'][i-16];
+  add('principle-'+subject,'study-principle',{subject,effort:6});
+  for(const g of ['channel','node','junction','affinity','formation'])add('open-'+g+'-'+i,'open-structure',{subject:g+'-'+i});
+  for(const k of ['weave','practice','prove','refine'])add('circuit-'+i+'-'+k,k+'-spell',{subject:spell,...(k==='practice'?{effort:6}:{})});
+  add('integrate-'+i,'integrate-circuit',{subject:spell},3);add('circle-'+i,'advance-circle',{subject:i},3);
+  if([16,17,19,20].includes(i))targets['observatory-arcane-application-'+i]={location:i===17?remote:location,progress:0,context:ctx('Demonstrate a paid '+(i===17?'astral inquiry':i>=19?'Personal Law application':'World manifestation')+'.',i===17?[remoteFact]:[localFact],i===17?[echoFact]:[]),arcaneUse:{spell,application:'heat',manifestation:i===17?'astral':i>=19?'personal':'world'}};
+ }
+ const entries=Object.entries(targets),batches=[{...b,targets:Object.fromEntries(entries.slice(0,45))}];
+ for(let i=45;i<entries.length;i+=45)batches.push({targets:Object.fromEntries(entries.slice(i,i+45))});
  return batches;
 }
 export function nativeAcademyExtension(region){

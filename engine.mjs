@@ -134,7 +134,7 @@ export function fixture(id='disposable') {
 const conventionalTraining={
  martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','express-gift','study-technique','prove-technique']),
  soul:new Set(['awaken','assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence']),
- arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell']),
+ arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier']),
  runic:new Set(['assess-runic','study-glyph','evolve-runic-trait']),
  dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance']),
  transmutation:new Set(['assess','open-position','study','nourish','generate-charge','convert-vital','regulate','renew-tissue']),

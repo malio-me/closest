@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
 const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'native-world-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
 function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 test('normal fresh world activates prior Arcane and Runic refinement, without granting attained power',()=>{
  const s=fresh('arcane');validate(s);
  assert.equal(s.arcaneLaws['foundation-arcane'].refinementLaw.version,1);assert.equal(s.runicLaws['foundation-runic'].refinementLaw.version,1);
- assert.equal(s.arcane.a.circle,-1);assert.equal(s.runicLaws['foundation-runic'].materials['continental-inscription-plate'].durability,60);
+ assert.equal(s.arcane.a.circle,-1);assert.equal(s.arcaneSpells['academy-circuit-20'].components.length,21);assert.equal(s.targets['observatory-arcane-circle-20'].arcane.kind,'advance-circle');assert.equal(s.world.entities['arcane-world-observatory'].kind,'realm');assert.equal(s.world.entities['arcane-distant-echo'].kind,'realm');assert.equal(s.targets['observatory-arcane-application-17'].location,'arcane-distant-echo');assert.ok(!s.actors.a.knowledge.includes('fact-arcane-world-observatory'));assert.equal(s.runicLaws['foundation-runic'].materials['continental-inscription-plate'].durability,60);
  assert.equal(s.targets['asteria-arcane-barrier'].arcane.kind,'form-mana-barrier');
  assert.equal(s.actors.a.living.development.potential.some(x=>x.disciplines.includes('arcane')),true);
  assert.equal(s.souls['elaris-student-1'].proofs.length,0);
@@ -212,3 +212,39 @@ test('Soul apex world curriculum registers every conventional structure, distinc
  assert.deepEqual(s.souls.a.proofs,[]);assert.equal(s.souls.a.apex,undefined);
 });
 
+
+// Extend the established world trajectory through actual Circle XV gates
+// and the first realm-bound apex proof. No bestowed native rank or proof.
+test('normal Arcane progression reaches Sovereign Magus through the actual academy and observatory',()=>{
+ const h=earnArcaneV(),m=()=>h.state.arcane.a,l=h.state.arcaneLaws['foundation-arcane'];
+ const step=(k)=>h.step('cultivate-arcane','asteria-arcane-'+k);
+ const refill=()=>{while(view(h.state,'a','player').arcane.mana<view(h.state,'a','player').arcane.capacity)step('deep-circulate');};
+ const principles=['align','light','persist','harmonize','converge','integrate','motion','unfold','confluence','dominion'];
+ for(let i=6;i<=15;i++){
+  refill();const subject=principles[i-6],spell='academy-circuit-'+i;
+  while((m().study[subject]??0)<l.principles[subject].study)step('principle-'+subject);
+  step('circuit-'+i+'-weave');while(m().spells[spell].practice<l.mastery)step('circuit-'+i+'-practice');step('circuit-'+i+'-prove');
+  for(const family of ['channel','node','junction','affinity','formation'])step('open-'+family+'-'+i);
+  if(i>=9)step('circuit-'+i+'-refine');
+  if(i>=11)step('integrate-'+i);
+  if(i===6||i===10||i===14)step('attune-field');
+  if(i===8)step('sustain-8');
+  if(i>=13)step('manifest-'+i);
+  if([8,10,11,12,13,14,15].includes(i))h.step('attempt','asteria-arcane-application-'+i);
+  step('circle-'+i);assert.equal(m().circle,i);
+ }
+ refill();if(!view(h.state,'a','player').arcane.advanced.domain.active)step('manifest-15');
+ h.step('attempt','asteria-arcane-observatory-discovery');
+ h.step('move','road-arcane-observatory');
+ const apex=k=>h.step('cultivate-arcane','observatory-arcane-'+k);
+ const spell='academy-circuit-16';
+ assert.equal(h.act('cultivate-arcane','observatory-arcane-circle-16').status,'rejected');
+ while((m().study.sovereignty??0)<l.principles.sovereignty.study)apex('principle-sovereignty');
+ apex('circuit-16-weave');while(m().spells[spell].practice<l.mastery)apex('circuit-16-practice');apex('circuit-16-prove');
+ for(const family of ['channel','node','junction','affinity','formation'])apex('open-'+family+'-16');
+ apex('circuit-16-refine');apex('integrate-16');apex('domain');apex('world');
+ assert.ok(nativeProgressionOptions(h.state,'a','player').every(x=>x.targetId!=='observatory-arcane-circle-16'));
+ h.step('attempt','observatory-arcane-application-16');
+ assert.ok(nativeProgressionOptions(h.state,'a','player').some(x=>x.targetId==='observatory-arcane-circle-16'));
+ apex('circle-16');assert.equal(m().circle,16);assert.equal(m().apex.world.location,'arcane-world-observatory');
+});
