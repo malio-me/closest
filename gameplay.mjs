@@ -13,7 +13,7 @@ function projection(s,actorId,principal){
  const v=view(s,actorId,principal),world=worldView(s,principal,actorId);
  return {revision:s.revision,time:s.time,status:statusWindows(v),facts:world.facts,conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{})};
 }
-export function inspectPhysicalDesign(snapshot,campaignId,principal,actorId,design){return physicalOptions(decode(snapshot.text,campaignId),actorId,principal,design);}
+export function inspectPhysicalDesign(snapshot,campaignId,principal,actorId,design,materials){return physicalOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
 export function inspectManuscriptDesign(snapshot,campaignId,principal,actorId,design,materials){return manuscriptOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
 export function inspectWorkshop(snapshot,campaignId,principal,actorId,targetId,materials){return workshopOptions(decode(snapshot.text,campaignId),actorId,principal,targetId,materials);}
 export function inspectCivic(snapshot,campaignId,principal,actorId){return inspectCivicOrders(decode(snapshot.text,campaignId),actorId,principal);}
