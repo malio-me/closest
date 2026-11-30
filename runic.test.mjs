@@ -449,3 +449,29 @@ test('earned Runic structural brace pays actual core and wear for a bounded kine
 test('expressed glyph heritage improves real study independently of aptitude without granting inscription proof',()=>{const k='runic-heritage-glyph-comprehension-divine';let s=identitySetup(k,'F');const glyph='thermal-warm',before=s.actors.a.mana;const latent=step(s,'study-'+glyph);assert.equal(rv(latent).study[glyph],1);s=step(s,'express');const learned=step(s,'study-'+glyph);assert.equal(rv(learned).study[glyph],s.runicLaws.ra.glyphs[glyph].study);assert.equal(rv(learned).order.number,0);assert.deepEqual(rv(learned).patterns,{});assert.ok(learned.actors.a.mana<before);validate(learned);});
 
 test('congenital Living Codex accelerates ordinary eligible glyph study without expression or inscription proof',()=>{for(const [id,expected] of [[undefined,1],['living-codex-of-creation',2]]){let s=identitySetup(id);s.embodiedAscension=true;const before=s.actors.a.mana;s=step(s,'study-thermal-warm');assert.equal(rv(s).study['thermal-warm'],Math.min(expected===1?1:4,s.runicLaws.ra.glyphs['thermal-warm'].study));assert.equal(rv(s).order.number,0);assert.deepEqual(rv(s).patterns,{});assert.deepEqual(rv(s).constitutions,[]);assert.ok(s.actors.a.mana<before);validate(s);}});
+
+test('congenital Living Codex reads complete eligible glyph relationships in one known-manual action',()=>{
+ for(const trait of ['living-codex-of-creation',undefined]){
+  let s=through(1,identitySetup(trait));s.embodiedAscension=true;
+  const p={law:'ra',name:'New lamp diagram',glyphs:['light-illuminate','thermal-cool'],material:'plate',manual:'fact-codex'};
+  const r=gm(s,{entities:{codex:entity('Diagram')},facts:{'fact-codex':{entityId:'codex',text:'Known lamp design',kind:'fact',discovery:'narrative'}},runicPatterns:{lamp:p},targets:{readCodex:t('study-codex','lamp'),draftCodex:t('draft-pattern','lamp')}});
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;reject(s,'readCodex');
+  const reveal=resolve(s,{requestId:'known-codex',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-codex']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+  if(!trait){reject(s,'readCodex');continue;}
+  const mana=s.actors.a.mana;s=step(s,'readCodex');assert.equal(s.actors.a.mana,mana-3);for(const k of p.glyphs)assert.equal(rv(s).study[k],s.runicLaws.ra.glyphs[k].study);
+  assert.equal(rv(s).patterns.lamp,undefined);assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);s=step(s,'draftCodex');assert.equal(rv(s).patterns.lamp.practice,0);validate(s);
+ }
+});
+test('Origin Material Vessel can inscribe otherwise incompatible native substrates before expression with actual material limits',()=>{
+ for(const trait of ['origin-material-vessel',undefined]){
+  let s=identitySetup(trait);s.embodiedAscension=true;s=study(s,'thermal-warm');
+  const p={law:'ra',name:'Adapted wood inscription',glyphs:['thermal-warm'],material:'wood',adapted:true};
+  const r=gm(s,{entities:{adapted:entity('Adapted blank')},runicPatterns:{adapted:p},runicSites:{adapted:{location:'yard',pattern:'adapted'}},targets:{draftNatural:t('draft-pattern','adapted'),practiceNatural:t('practice-pattern','adapted'),buildNatural:t('inscribe','adapted'),useNatural:context('adapted','warm')}});
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+  if(!trait){reject(s,'draftNatural');continue;}
+  s=step(s,'draftNatural');reject(s,'buildNatural');while(s.runic.a.patterns.adapted<s.runicLaws.ra.mastery)s=step(s,'practiceNatural');const stock=s.goods.stocks.a.wood;s=step(s,'buildNatural');assert.equal(s.goods.stocks.a.wood,stock-1);assert.equal(s.runicArtifacts.adapted.proven,false);s=step(s,'useNatural','attempt');assert.equal(s.runicArtifacts.adapted.integrity,2);assert.equal(s.runicArtifacts.adapted.proven,true);assert.equal(rv(s).order.number,0);assert.deepEqual(rv(s).constitutions,[]);validate(s);
+ }
+});
+test('Heavens Inscription Hand realizes a learned design in one successful practice and reduces inscription loss, but still pays materials and must demonstrate use',()=>{
+ let s=identitySetup('heavens-inscription-hand');s.embodiedAscension=true;s=study(s,'thermal-warm');s=step(s,'draft-1');reject(s,'inscribe-1');s=step(s,'practice-1');assert.equal(s.runic.a.patterns['pattern-1'],s.runicLaws.ra.mastery);const stock=s.goods.stocks.a.plate,mana=s.actors.a.mana;s=step(s,'inscribe-1');assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.actors.a.mana,mana-2);assert.equal(s.runicArtifacts['site-1'].proven,false);reject(s,'order-1');s=step(s,'use-1','attempt');s=step(s,'order-1');assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);validate(s);
+});
