@@ -505,3 +505,18 @@ test('general travelling agreement uses independent consent, witnessed paid move
  const together=follow.state,leave={...q(together,'interact','greet'),inputs:{purpose:'leave-party',agreement,utterance:'We part ways here.'}};
  const ended=resolve(together,leave,'player');assert.equal(ended.result.social.party.kind,'left');assert.equal(view(ended.state,'a','player').party,undefined);assert.deepEqual(resolve(ended.state,leave,'player'),ended);
 });
+
+test('accepted general companion independently establishes paid cover after witnessing a real strike',()=>{
+ const s=setup();s.actors.b.agency.goals=[];s.actors.b.living.health.hp=100;s.actors.b.agency.personality.compassion=80;
+ s.actors.c=structuredClone(s.actors.b);s.actors.c.living.name='Assailant';s.actors.c.attribute=100;s.actors.c.agency.relationships={};s.actors.c.agency.goals=[goal('attack','attempt','attack-leader','survival',{priority:100,repeat:true})];
+ s.targets['attack-leader']={location:'yard',progress:0,context:{actorId:'c',description:'A direct assault.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:24,damageKind:'kinetic',repeatable:true,fatal:false}};
+ const accepted=resolve(s,{...q(s,'interact','greet'),inputs:{purpose:'invite-party',utterance:'Will you accompany me?'}},'player');assert.equal(accepted.result.social.party.kind,'accepted');
+ const n=accepted.state,attack=state=>act(state,'npc-turn','c','c','world');
+ assert.equal(turn(n).result.reason,'no-feasible-goal');
+ const strike=attack(n);assert.equal(strike.result.status,'committed',JSON.stringify(strike.result));assert.ok(strike.state.actors.b.agency.memory.some(m=>m.outcome.startsWith('party-witness-')));
+ const cover=turn(strike.state);assert.equal(cover.result.status,'committed',JSON.stringify(cover.result));assert.equal(cover.result.combat.mode,'cover');assert.equal(cover.state.actors.b.mana,strike.state.actors.b.mana-1);
+ const next=attack(cover.state);assert.equal(next.result.combat.coordination.cover,'b');assert.ok(next.result.combat.coordination.absorbed>0);assert.equal(next.state.actors.b.combatTeam,undefined);
+ const leave=resolve(cover.state,{...q(cover.state,'interact','greet'),inputs:{purpose:'leave-party',agreement:accepted.result.social.party.id,utterance:'We are no longer travelling together.'}},'player');
+ assert.equal(leave.result.social.party.kind,'left');assert.equal(view(leave.state,'b','world').combatTeam,undefined);
+ const unprotected=attack(leave.state);assert.equal(unprotected.result.combat.coordination?.cover,undefined);
+});

@@ -165,13 +165,13 @@ export function partyEntry(s,id){
  return r?.success===true&&p?.kind==='accepted'&&p.id===id&&p.revision===r.revision?p:undefined;
 }
 export function partyAgreements(s,a){
- const active=new Map();
+ const active=[],ended=new Set();
  for(const [id,h] of Object.entries(s.history??{})){
   const p=h.result?.social?.party;if(h.result?.success!==true||!p||![p.leader,p.companion].includes(a))continue;
-  if(p.kind==='accepted'&&p.id===id)active.set(p.id,p);
-  else if(p.kind==='left'&&active.get(p.id)?.leader===p.leader&&active.get(p.id)?.companion===p.companion)active.delete(p.id);
+  if(p.kind==='accepted'&&p.id===id&&p.revision===h.result.revision)active.push(p);
+  else if(p.kind==='left'){const entry=partyEntry(s,p.id);if(entry?.leader===p.leader&&entry.companion===p.companion&&h.result.revision>entry.revision&&[p.leader,p.companion].includes(p.by))ended.add(p.id);}
  }
- return [...active.values()].filter(p=>activePerson(s,p.leader)&&activePerson(s,p.companion));
+ return active.filter(p=>!ended.has(p.id)&&activePerson(s,p.leader)&&activePerson(s,p.companion));
 }
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
