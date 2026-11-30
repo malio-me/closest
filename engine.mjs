@@ -29,7 +29,7 @@ import {inheritanceTrainingView,personalGiftCandidates} from './inheritance-trai
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
 import {recoveryCatalogue} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
-import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl} from './combat.mjs';
+import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl,applyMartialTerrain} from './combat.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
@@ -1698,7 +1698,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const godhoodResult=godhood?applyGodhood(n,q,godhood,success):null;
  const patronageResult=patronage?applyPatronage(n,q,patronage,success):null;
  const arcaneCultivation=arcane?applyArcane(n,q,arcane,success):null;
- if(arcaneCultivation?.terrainEffect){const effect=arcaneCultivation.terrainEffect;effect.civilian=[];for(const x of effect.changes)if(x.change<0)for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}}
+ const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];for(const x of effect.changes)if(x.change<0)for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}};
+ terrainConsequences(arcaneCultivation?.terrainEffect);
  const runicCultivation=runic?applyRunic(n,q,runic,success):null;
  const runeUse=runicUse?applyRunicUse(n,runicUse,success):null;
  const spellUse=arcaneUse?applyArcaneUse(n,q,arcaneUse,success):null;
@@ -1706,6 +1707,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const soulUse=soulAccess?applySoulAccess(n,q,soulAccess):null;
  const cultivation=martial?applyMartial(n,q,martial,success):null;
  const techniqueUse=technique?applyTechniqueUse(n,q,technique):null;
+ if(success&&technique?.geography&&!technique.geography.guard){techniqueUse.terrainEffect=applyMartialTerrain(n,q.actorId,technique.geography);terrainConsequences(techniqueUse.terrainEffect);}
  // Legacy campaign pilot follows its original cultivation-only growth
  // path. New campaigns compare actual before/after proofs after all
  // application, protection and other native effects have resolved.
@@ -1972,7 +1974,7 @@ function planAction(s,q,principal,remaining){
  if(support?.techniqueCost!==undefined)technique.cost=support.techniqueCost;
  const grand=prepareRunicFormationAccess(s,q,t,action.seconds);if(grand?.reason)return fail(grand.reason);
  if(combat?.weapon?.activation){const cost=action.cost+combat.weapon.activation.mana;if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
- const exertion=preparePhysicalExertion(a,t,combat,action);if(exertion.reason)return fail(exertion.reason);
+ const exertion=preparePhysicalExertion(a,t,combat,action,technique);if(exertion.reason)return fail(exertion.reason);
  if(exertion.mana!==action.cost)action={...action,cost:exertion.mana};
  if(!calendarAllows(s,t,action.seconds))return fail('calendar-closed');
  if(a.mana<action.cost) return fail('resource');

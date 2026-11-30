@@ -132,8 +132,9 @@ export function applyCare(s,targetId,p){
 
 // Physical endurance belongs to living health. Existing snapshots without
 // stamina retain their previous costs. No implied conversion of native units.
-export function preparePhysicalExertion(a,t,combat,action){
+export function preparePhysicalExertion(a,t,combat,action,technique){
  const h=a.living?.health,c=t.combat;
+ if(technique?.geography)return h?.stamina>=technique.geography.stamina?{cost:technique.geography.stamina,mana:action.cost}:{reason:'stamina'};
  if(t.physical?.feat)return h?.stamina>=t.physical.feat.stamina?{cost:t.physical.feat.stamina,mana:t.martial?action.cost:0}:{reason:'stamina'};
  if(!h||!Object.hasOwn(h,'stamina')||!combat||!c)return {cost:0,mana:action.cost};
  if(c.kind==='control'&&['release','surrender'].includes(c.mode))return {cost:0,mana:0};

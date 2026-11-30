@@ -1,3 +1,4 @@
+import {scopeContains,changeTerrain} from './world-scope.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {architectureCondition,combatNativeFunctionBlocked} from './native-trauma.mjs';
 import {staminaRecovery} from './physical-health.mjs';
@@ -304,7 +305,13 @@ export function validateCombat(s){
  }
 }
 function effect(c){return {damage:c.damage,damageKind:c.damageKind,...(own(c,'fatal')?{fatal:c.fatal}:{}),...(own(c,'injury')?{injury:c.injury}:{})};}
-export function activeCombatGuard(s,a,seconds=0){const g=s.actors[a]?.combatGuard;return live(s,a)&&g&&s.targets[g.targetId]?.location===s.actors[a].location&&g.until>s.time&&g.until-s.time>=seconds?g:null;}
+const activeAnyGuard=(s,a,seconds=0)=>{const g=s.actors[a]?.combatGuard;return live(s,a)&&g&&s.targets[g.targetId]?.location===s.actors[a].location&&g.until>s.time&&g.until-s.time>=seconds?g:null;};
+export function activeCombatGuard(s,a,seconds=0,scope=null){const g=activeAnyGuard(s,a,seconds);return g&&(s.targets[g.targetId].martialUse?.scope??null)===scope?g:null;}
+// A geographically scoped counter is a separately paid ordinary combat
+// guard. It intercepts one actual regional impact, never a personal attack.
+export function applyMartialTerrain(s,a,p){const changes=[],defences=[];for(const region of p.regions){let output=p.output;for(const owner of Object.keys(s.actors).sort()){if(owner===a||!output||!scopeContains(s,region,s.actors[owner].location))continue;const guard=activeCombatGuard(s,owner,0,region);if(!guard?.counter||guard.counter.system!=='martial'||guard.counter.against!=='kinetic')continue;const absorbed=Math.min(output,guard.counter.capacity);output-=absorbed;delete s.actors[owner].combatGuard;defences.push({region,owner,absorbed});}
+ const amount=Math.min(100,Math.floor(output/(100+20*s.worldScopes[region].resistance))),change=changeTerrain(s,region,-amount);if(change?.change)changes.push(change);}
+ return {kind:'martial-terrain-impact',scope:p.scope,changes,defences};}
 export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)return null;const a=q.actorId,bad={reason:'combat-capability'};
  if(q.intent!=='attempt'||t.context.actorId!==a||!live(s,a)||s.actors[a].location!==t.location||s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>c.requires?.includes(k))))return bad;
  // Functional native wounds can disable a specific delivery apparatus;
@@ -334,7 +341,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(c.kind==='battlefield'){const field=prepareBattlefield(s,q,t,seconds,plans);return field.reason?field:{...field,precision:deliveryPrecision(s,a,t,field.power.system,plans)};}
  if(['team','position'].includes(c.kind))return prepareGroup(s,q,t,seconds);
  if(c.kind==='guard'){
-  if(activeCombatGuard(s,a)||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW)return bad;
+  if(activeAnyGuard(s,a)||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW)return bad;
   if(c.mode!=='counter')return {kind:'guard',mode:c.mode};
   const counter=prepareCounter(s,a,t,plans);return counter.reason?counter:{kind:'guard',mode:c.mode,counter};
  }
@@ -393,4 +400,4 @@ export function applyCombatGuard(s,q,p,success){if(!success)return {kind:'guard'
 export function incomingCombat(s,p,success){const b=s.actors[p.opponent];if(p.guard)delete b.combatGuard;consumeGroup(s,p.group);if(!success)return null;
  const raw=p.physical.onSuccess,absorbed=p.guard==='brace'?Math.floor(raw.damage/3):counterAbsorption(p.counter,raw.damage,raw.damageKind);const cover=coverAbsorption(p.group,raw.damage-absorbed);const armor=armorDelivery(s,p.opponent,raw.damageKind,raw.damage-absorbed-cover),damage=raw.damage-absorbed-cover-(armor?.absorbed??0);return {...p.physical,onSuccess:{...raw,damage,...(!damage?{injury:undefined,fatal:false}:{})},...(cover?{groupAbsorbed:cover}:{}),...(armor?{armor:{item:armor.item,absorbed:armor.absorbed,...(armor.wear?{integrity:spendEquipmentWear(s,armor)}:{})}}:{})};
 }
-export function combatView(s,a){const g=activeCombatGuard(s,a);const hold=activeControl(s,a),surrender=activeSurrender(s,a),reinforcement=activeReinforcement(s,a);return {...(reinforcement?{combatReinforcement:reinforcement}:{}),...(surrender?{combatSurrender:{recipient:surrender.recipient,until:surrender.until}}:{}),...(hold?{combatHold:{role:hold.role,opponent:hold.role==='held'?hold.holder:hold.victim,until:hold.until,...(hold.phase?{phase:hold.phase}:{})}}:{}),...recoveryView(s,a),...groupView(s,a),...(position(s,a)?{combatCoordinates:{...position(s,a)}}:{}),...(g?{combatGuard:{mode:g.mode,until:g.until,...(g.counter?{counter:{...g.counter}}:{})}}:{})};}
+export function combatView(s,a){const g=activeAnyGuard(s,a);const hold=activeControl(s,a),surrender=activeSurrender(s,a),reinforcement=activeReinforcement(s,a);return {...(reinforcement?{combatReinforcement:reinforcement}:{}),...(surrender?{combatSurrender:{recipient:surrender.recipient,until:surrender.until}}:{}),...(hold?{combatHold:{role:hold.role,opponent:hold.role==='held'?hold.holder:hold.victim,until:hold.until,...(hold.phase?{phase:hold.phase}:{})}}:{}),...recoveryView(s,a),...groupView(s,a),...(position(s,a)?{combatCoordinates:{...position(s,a)}}:{}),...(g?{combatGuard:{mode:g.mode,until:g.until,...(s.targets[g.targetId].martialUse?.scope?{scope:s.targets[g.targetId].martialUse.scope}:{}),...(g.counter?{counter:{...g.counter}}:{})}}:{})};}
