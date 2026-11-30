@@ -452,7 +452,7 @@ function validReproduction(x){return record(x)&&Object.keys(x).length===2&&valid
 function reproductionPlan(s,a,x,preview=false){
  if(!validReproduction(x)||!/^original-(physical|manuscript)-[a-f0-9]{32}$/.test(x.design))return null;
  const actor=s.actors[a],manual='fact-'+x.design,entity=s.world?.entities[x.design],recipe=s.goods?.recipes[x.design],original=s.targets[x.design+'-write'],origin=s.targets[entity?.links?.find(l=>l.kind==='target')?.id],source=s.targets[x.workshop],p=source?.goods;
- if(!actor?.living?.health.hp||!actor.knowledge.includes(manual)||entity?.kind!=='manual'||s.world.facts[manual]?.entityId!==x.design||!recipe?.creation?.knowledge?.includes(manual)||original?.goods?.recipe!==x.design||!origin?.goods||!p||p.kind!=='craft'||!p.uses||p.recipe!==origin.goods.recipe||source.location!==actor.location||x.workshop.startsWith('original-')||x.workshop.startsWith('reproduce-')||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ if(!actor?.living?.health.hp||!actor.knowledge.includes(manual)||entity?.kind!=='manual'||s.world.facts[manual]?.entityId!==x.design||!recipe?.creation?.knowledge?.includes(manual)||original?.goods?.recipe!==x.design||!origin?.goods||!p||p.kind!=='craft'||!p.uses||p.recipe!==origin.goods.recipe||source.secret||source.location!==actor.location||[...(p.requiresKnowledge??[]),...(original.goods.requiresKnowledge??[]),...(recipe.creation.knowledge??[])].some(k=>!actor.knowledge.includes(k))||x.workshop.startsWith('original-')||x.workshop.startsWith('reproduce-')||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.design===x.design))return null;
  // Do not replace a physical restriction with a less demanding workshop.
  if(JSON.stringify(original.physical??null)!==JSON.stringify(source.physical??null))return null;
@@ -2707,6 +2707,12 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
  const reproduction=reproductions.find(x=>x.targetId===targetId),copy=reproduction&&reproductionPlan(s,actorId,reproduction.inputs.reproduceDesign);if(reproduction&&!copy)return {...header,ready:false,reason:'design-reproduction'};
  const planning=copy?.state??s,p=planning.targets[targetId].goods,r=g.recipes[p.recipe];
  if(materials!==undefined&&(p.kind!=='craft'||!record(materials)||!Object.keys(materials).length||Object.keys(materials).length>32||Object.entries(materials).some(([k,v])=>!validId(k)||!validId(v)||!Object.hasOwn(stock,v)||!stock[v])))return {...header,ready:false,reason:'material-selection'};
+ // A learned original design can be reproduced with local compatible lots.
+ // Preserve explicit selections and complete missing abstract slots only.
+ if(reproduction&&Object.entries(r.creation?.alternatives??{}).some(([slot,rule])=>Object.hasOwn(rule,'unit')&&!Object.hasOwn(materials??{},slot))){
+  const selected=chooseNpcCreationMaterials(planning,r,actorId,actorId,{fixed:materials??{}});
+  if(selected!==null)materials={...(materials??{}),...selected};
+ }
  const data={...reproduction?.inputs,...(materials===undefined?{}:{materials:structuredClone(materials)})},inputs=Object.keys(data).length?{inputs:data}:{};
  const q={actorId,targetId,intent:option.intent,...inputs};
  const plan=planAction(planning,q,principal);
