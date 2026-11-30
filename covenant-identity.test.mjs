@@ -140,3 +140,18 @@ test('congenital Throne permits remote network operation only with every current
 test('congenital Worldbound Soul resists sovereign interference while preserving actual native advancement',()=>{
  const s=heritage(setup(),worldbound);s.embodiedAscension=true;bindingReady(s);assert.equal(covenantAuthorityResistance(s,a),9);assert.equal(v(s).grade.number,3);assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
 });
+
+
+test('congenital Elemental Bloodline projects through a refined pact early with independently granted permission and no conventional proof',()=>{
+ const s=heritage(universe(),element);s.embodiedAscension=true;readyVII(s);assert.equal(v(s).grade.number,6);
+ s.actors.spirit.location='hill';const permit=auth('projection','project-spirit','hill'),target=s.targets.projection;
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;
+ assert.equal(plan(ordinary,permit,b).reason,'covenant-capability');
+ assert.equal(getPlan(s,target,a,'projection').reason,'covenant-capability');
+ const peer=m(s,b).cru;act(s,permit,b);assert.ok(m(s,b).cru<peer);
+ s.actors.spirit.location='far';assert.equal(getPlan(s,target,a,'projection').reason,'covenant-capability');s.actors.spirit.location='hill';
+ const pp=getPlan(s,target,a,'projection');assert.equal(pp.cru,8);assert.equal(pp.proof,null);const reserve=m(s).cru,other=m(s,b).cru;
+ act(s,target,a,false);assert.equal(m(s).cru,reserve-8);assert.equal(m(s,b).cru,other);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(s.covenantPacts.pact2.state.projected,undefined);
+ refill(s);s.actors.spirit.location='grove';refill(s,b);s.actors.spirit.location='hill';s.targets.projection=structuredClone(projection);act(s,permit,b);act(s,s.targets.projection);
+ assert.equal(v(s).grade.number,6);assert.equal(s.covenantPacts.pact2.state.projected,undefined);assert.equal(m(s).projection,undefined);assert.equal(s.actors.spirit.location,'hill');validateCovenant(s);
+});

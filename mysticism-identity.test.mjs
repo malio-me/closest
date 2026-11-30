@@ -97,3 +97,14 @@ test('congenital Seraphic and Sanctuary architectures increase finite approved g
 test('congenital Concord Throne pays half personal concord price without waiving independent partner approval or cost',()=>{
  const s=grant(peer(sixteen()),throne);s.embodiedAscension=true;const x=concord(s);assert.ok(plan(s,x).reason);act(s,respond(),b);const n=m(s).charge;act(s,x);assert.equal(m(s).charge,n-8);assert.equal(s.mysticism.b.charge,6);assert.equal(grade(s),17);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
 });
+
+
+test('congenital Sanctuary Crown establishes an early finite approved field without Legate or Sanctification proof',()=>{
+ const s=grant(manifest(),crown);s.embodiedAscension=true;const x=t('sanctify');assert.equal(grade(s),6);charge(s);
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(plan(ordinary,petition('sanctification')).reason,'mysticism-capability');
+ assert.equal(plan(s,x).reason,'mysticism-capability');act(s,petition('sanctification'));assert.equal(plan(s,x).reason,'mysticism-capability');act(s,answer(),g);
+ const before=m(s).charge,uses=m(s).manifestation.remaining;act(s,x);
+ assert.equal(m(s).charge,before-12);assert.equal(m(s).manifestation.remaining,uses-1);assert.equal(grade(s),6);assert.ok(m(s).sanctification.remaining>4);assert.equal(m(s).legate,undefined);
+ const field=mission(s,'early-field','sanctified'),remaining=m(s).sanctification.remaining;act(s,field,a,false);assert.equal(m(s).sanctification.remaining,remaining-1);
+ act(s,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(m(s).sanctification.remaining,0);assert.equal(plan(s,field).reason,'mysticism-capability');validateMysticism(s);
+});

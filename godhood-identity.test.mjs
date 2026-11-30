@@ -109,3 +109,13 @@ test('congenital Unbroken Origin triples existing paid continuity recovery witho
 test('congenital Celestial Dynasty enlarges existing network storage and conserves actual delegated charge',()=>{
  const s=grant(twelve(),blood);s.embodiedAscension=true;act(s,at('deposit-network',{amount:2000000}));const {x}=guest(s),n=m(s).network.balance;act(s,x,'other');assert.equal(m(s).network.balance,n-12500);assert.equal(s.divineFirmaments.other,undefined);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
 });
+
+
+test('Unbroken Divine Origin binds a finite early continuity reserve without granting apex attainment',()=>{
+ const s=grant(seventh(),unbroken);s.embodiedAscension=true;fill(s);const x=op('bind-continuity'),ordinary=structuredClone(s);delete ordinary.embodiedAscension;
+ assert.equal(plan(ordinary,x).reason,'divine-capability');const before=m(s).deu;act(s,x);assert.equal(m(s).deu,before-20000000);assert.deepEqual(m(s).continuity,{balance:0,restored:false});
+ assert.equal(plan(s,op('restore-continuity')).reason,'divine-capability');act(s,op('deposit-continuity','hearth',{amount:20000000}));assert.equal(m(s).deu,before-40000000);
+ s.actors.god.living.health.maxHp=200;s.actors.god.living.health.hp=50;const recovery=op('restore-continuity');act(s,recovery,a,false);assert.equal(m(s).continuity.balance,10000000);assert.equal(s.actors.god.living.health.hp,50);
+ assert.equal(act(s,recovery).hpRestored,120);assert.equal(s.actors.god.living.health.hp,170);assert.equal(m(s).continuity.balance,0);assert.equal(m(s).continuity.restored,false);assert.equal(r(s),7);
+ assert.equal(plan(s,recovery).reason,'divine-capability');s.actors.god.living.health.hp=0;assert.ok(plan(s,recovery).reason);validateGodhood(s);
+});
