@@ -768,6 +768,31 @@ test('independent artisan preserves specialised material for the restrictive slo
  assert.deepEqual(resolve(r.state,q,'world').result,r.result);
 });
 
+test('independent artisan backtracks overlapping whole-lot allocations without consuming retained tools or hidden materials',()=>{
+ let s=creationFixture(70),design=s.goods.recipes.design;
+ design.inputs={general:1,fineA:1,fineB:1};
+ design.creation.properties={spatial:['general','fineA','fineB']};
+ design.creation.alternatives={general:{unit:'gram',traits:['frame'],properties:{spatial:90}},fineA:{unit:'gram',traits:['precision'],properties:{spatial:90}},fineB:{unit:'gram',traits:['precision'],properties:{spatial:90}}};
+ s.goods.items.riftMetal.material.unit='gram';s.goods.items.riftMetal.material.traits=['frame'];
+ s.goods.items.channel.material.unit='gram';s.goods.items.channel.material.traits=['frame','precision'];
+ s.goods.items.zPrecision={...structuredClone(s.goods.items.channel),name:'Precision alloy'};
+ s.goods.items.zPrecision.material.traits=['precision'];
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',knowledge:['notice'],agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt:0}}};
+ s.economy.balances.b=0;s.goods.stocks.b={riftMetal:1,channel:1,zPrecision:1,hammer:1};
+ delete s.goods.stocks.a.riftMetal;delete s.goods.stocks.a.channel;delete s.goods.stocks.a.hammer;
+ s.targets.createSword.opportunity={intent:'craft',motive:'duty',priority:50,knowledge:'notice',opensAt:0,closesAt:100,uses:1};
+ validate(s);
+ const impossible=structuredClone(s);delete impossible.goods.stocks.b.riftMetal;
+ assert.equal(nextNpcTurn(impossible,'world'),null);
+ const before=JSON.stringify(s),q=nextNpcTurn(s,'world');assert.ok(q);assert.equal(JSON.stringify(s),before);
+ const r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
+ assert.deepEqual(r.result.inventory.creation.selection,{general:'riftMetal',fineA:'channel',fineB:'zPrecision'});
+ assert.deepEqual(r.result.inventory.creation.components,{riftMetal:1,channel:1,zPrecision:1});
+ for(const id of ['riftMetal','channel','zPrecision'])assert.equal(r.state.goods.stocks.b[id],undefined);
+ assert.equal(r.state.goods.stocks.b.hammer,1);
+ assert.deepEqual(resolve(r.state,q,'world'),r);
+});
+
 test('material classification and sealed appraisal govern an open design without disclosing compatibility prematurely',()=>{
  let s=appraisalFixture();
  const definitions=author(s,{facts:{'fact-metal-class':{entityId:'deposit',text:'The sample is a metallic mineral.',kind:'fact',discovery:'resolved'}},recipes:{classified:{inputs:{core:2},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:50,properties:{spatial:['core']},alternatives:{core:{unit:'gram',category:'metallic-mineral',properties:{spatial:100}}}}}},targets:{classified:target('craft',{recipe:'classified',dc:10})}});
