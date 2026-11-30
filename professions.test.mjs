@@ -126,3 +126,18 @@ test('voluntary mentorship gates actual apprenticeship without awarding unearned
  const req=q(s,'apprentice','learn'),learned=resolve(s,req,'player');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.equal(learned.result.success,true);assert.equal(learned.result.occupation.mentorship,agreement);assert.equal(learned.state.actors.a.career.smith.mastery.temper,13);assert.equal(learned.state.economy.balances.a,7);assert.equal(learned.state.economy.balances.guild,103);assert.deepEqual(learned.state.actors.a.career.smith.qualifications,[]);assert.equal(view(learned.state,'a','player').mentorships[0].status,'completed');reject(learned.state,'apprentice','learn','mentorship-consent');assert.deepEqual(resolve(learned.state,req,'player'),learned);
  const examined=act(learned.state,'qualify','exam');assert.equal(examined.result.status,'committed');assert.equal(examined.result.occupation.qualification,'license');const worked=act(examined.state,'work','job');assert.equal(worked.result.occupation.coinDelta,8);assert.equal(worked.state.economy.balances.a,13);validate(worked.state);
 });
+
+test('ordinary successful professional learning establishes one persistent private potential per shared family',()=>{
+ let s=setup();s.economy.professions.smith.skills.push('casting');s.economy.professions.smith.talent={temper:'metalwork',casting:'metalwork'};
+ Object.assign(s.targets.learn.profession,{cp:0,development:{skills:['temper'],challenge:90}});
+ s.targets.castLesson=structuredClone(s.targets.learn);Object.assign(s.targets.castLesson.profession,{skill:'casting',development:{skills:['casting'],challenge:90}});
+ s.targets.badLesson=structuredClone(s.targets.learn);s.targets.badLesson.profession.dc=1000;
+ const before=structuredClone(s);reject(s,'apprentice','badLesson','capability');assert.deepEqual(s,before);
+ const req=q(s,'apprentice','learn'),r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;
+ const groups=s.actors.a.living.development.potential;assert.equal(groups.length,1);assert.deepEqual(groups[0].disciplines,['metalwork']);
+ const rate={F:1,E:2,D:3,C:4,B:6,A:9,S:13,SS:18}[groups[0].profile];assert.equal(s.actors.a.career.smith.mastery.temper,10+rate);
+ assert.deepEqual(resolve(s,req,'player'),r);assert.equal(view(s,'a','player').career[0].potential,undefined);
+ const next=act(s,'apprentice','castLesson');assert.equal(next.result.success,true);assert.deepEqual(next.state.actors.a.living.development.potential,groups);assert.equal(next.state.actors.a.career.smith.mastery.casting,10+rate);validate(next.state);
+ const failed=structuredClone(before);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.learn.profession.dc=20;failed.rng=0;
+ const miss=act(failed,'apprentice','learn');assert.equal(miss.result.status,'committed');assert.equal(miss.result.success,false);assert.equal(miss.state.actors.a.living.development,undefined);
+});

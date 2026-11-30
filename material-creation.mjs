@@ -241,7 +241,7 @@ export function finishCreation(s,a,plan,total,dc,modifier,nativeWork){
  const key=`crafted-${s.revision}`;
  const creationRecord={design:plan.recipe,maker:a,revision:s.revision,quality,properties:derived,components:{...r.inputs},grade,...(plan.facility?{facility:{...plan.facility}}:{}),...(plan.institution?{institution:plan.institution}:{}),...(processed?{quantity:processed.quantity}:{}),...(Object.keys(selected.selection).length?{selection:{...selected.selection}}:{}),...(Object.keys(plan.contributors??{}).length?{contributors:structuredClone(plan.contributors)}:{}),...(nativeWork?{nativeWork:structuredClone(nativeWork)}:{})};
  s.goods.items[key]={name:template.name,kind:template.kind,creationRecord,...(processed?{material:processed.material}:{})};
- const career=s.actors[a].career[d.profession],growth=advanceMastery(career,d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession]);
+ const career=s.actors[a].career[d.profession],growth=advanceMastery(career,d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s);
  const learned=d.insight&&!s.actors[a].knowledge.includes(d.insight)?[d.insight]:[];
  s.actors[a].knowledge.push(...learned);
  return {key,record:creationRecord,growth,quantity:processed?.quantity??1,learned};

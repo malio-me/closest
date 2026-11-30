@@ -658,9 +658,12 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:out.result});validate(n);
  const disparity=act(s,'mortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.state.actors.c.living.health.hp,0);
  // Multiple full-reserve exchanges must each be decided independently.
+ // A real one-second observation allows the NPC's routine to become due.
+ for(let i=1;i<=2;i++)s.targets['pause-'+i]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent for a moment',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
  const initialHp=s.actors.a.living.health.hp,initialMana=s.actors.a.mana,start=s.time;
  for(let i=0;i<3;i++){
   const r=resolveEncounter(s,q(s,'clash','attempt'),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));assert.equal(r.state.time,s.time+5);assert.ok(r.state.actors.a.living.health.hp>0&&r.state.actors.b.living.health.hp>0);s=r.state;validate(s);
+  if(i<2)s=step(s,'pause-'+(i+1),'attempt');
  }
  ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
 });

@@ -18,6 +18,20 @@ const meetsMastery=(c,m)=>Object.entries(m??{}).every(([k,v])=>masteryValue(c,k)
 const learningRates=Object.freeze({F:1,E:2,D:3,C:4,B:6,A:9,S:13,SS:18});
 function profileFor(a,discipline){return a?.living?.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile;}
 function learningRate(a,d,k){const p=profileFor(a,d?.talent?.[k]);return own(learningRates,p)?learningRates[p]:3;}
+// Draw latent professional aptitude once, using the existing native
+// eight-grade distribution, only on committed demonstrated learning.
+const talentWeights=[400,250,150,100,60,30,9,1];
+function establishProfessionalPotential(s,a,d,k){
+ const discipline=d?.talent?.[k];
+ if(!s||!discipline||profileFor(a,discipline)!==undefined)return;
+ const dev=a.living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};
+ let group=discipline,i=0;
+ while(dev.potential.some(g=>g.group===group))group='professional-'+discipline+'-'+(++i);
+ let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967000);
+ let n=x%1000,profile;
+ for(const [i,k] of Object.keys(learningRates).entries()){if(n<talentWeights[i]){profile=k;break;}n-=talentWeights[i];}
+ dev.potential.push({group,disciplines:[discipline],profile});
+}
 function validTalent(d){
  return d.talent===undefined||rec(d.talent)&&Object.keys(d.talent).length>0&&Object.entries(d.talent).every(([k,v])=>d.skills.includes(k)&&id(v));
 }
@@ -41,11 +55,12 @@ function validLevels(d){
 }
 // One demonstrated-competence record for practical work, teaching and manufacture.
 // Authored challenge measures difficulty rather than time served; mastered tasks plateau.
-export function advanceMastery(c,skills,challenge,actor,definition){
+export function advanceMastery(c,skills,challenge,actor,definition,state){
  const growth={};
  for(const k of skills){
   if(!c.skills.includes(k))throw Error('unknown professional skill');
-  const before=masteryValue(c,k),after=before+Math.max(0,Math.min(learningRate(actor,definition,k),challenge-before));
+  const before=masteryValue(c,k);if(challenge>before)establishProfessionalPotential(state,actor,definition,k);
+  const after=before+Math.max(0,Math.min(learningRate(actor,definition,k),challenge-before));
   if(after>before){(c.mastery??={})[k]=after;growth[k]={before,after};}
  }
  return growth;
@@ -175,7 +190,7 @@ export function applyProfession(s,q,plan,success){
  s.targets[q.targetId].profession.uses--;
  const career=a.career??={},c=career[p.profession]??=empty();
  if(success){c.cp+=p.cp;if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
- const growth=success&&p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession]):null;
+ const growth=success&&p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s):null;
  const assessment=applyAssessment(s,q,plan.assessment,success);
  return {...(plan.mentorship?{mentorship:plan.mentorship}:{}),...(p.legacyHall?{legacyHall:p.legacyHall}:{}),...(success&&plan.hunt?{huntReport:plan.hunt.target}:{}),...(success&&plan.survey?{surveyReport:plan.survey}:{}),...(assessment?{assessment}:{}),...(growth?{mastery:growth}:{}),profession:p.profession,cpDelta:success?p.cp:0,coinDelta:wage-fee,...(share?{companionCoinDelta:partnerWage-partnerFee}:{}),...(success&&p.qualification?{qualification:p.qualification}:{}),...(success&&p.skill?{skill:p.skill}:{}),reputation:c.reputation};
 }

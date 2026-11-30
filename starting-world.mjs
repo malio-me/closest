@@ -211,7 +211,11 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR};
  base.professions={governance:prof(['administration','diplomacy'],'Court assistant','Senior administrator'),scholarship:prof(['research','instruction'],'Scholar','Senior scholar'),'guild-service':prof(['administration','assessment'],'Guild assistant','Senior guild officer')};
  Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession()},huntCraftProfessions());
- base.professions.scholarship.qualifications.push('concord-742-research');base.professions.scholarship.talent={research:'academic'};
+ base.professions.scholarship.qualifications.push('concord-742-research');base.professions.scholarship.talent={research:'academic',instruction:'instruction'};
+ base.professions.governance.talent={administration:'administration',diplomacy:'diplomacy'};
+ base.professions['guild-service'].talent={administration:'administration',assessment:'academic'};
+ base.professions.smithing.talent={forging:'metalwork',enchantment:'inscription'};
+ base.professions.alchemy.talent={preparation:'biological-craft'};
  base.entities['continental-registers']=entity('archive','Continental Register Office','Published historical assessment records from participating scholarly institutions.');
  for(const r of registerDefinitions)base.facts[r.fact]=fact('continental-registers',r.title+'. '+r.basis+' '+r.entries.map((e,i)=>(i+1)+'. '+e.name+(e.score!==undefined?' ('+e.score+'/100)':'')).join('; '));
  base.facts[CIRCLE_CONTEST_FACT]=fact('continental-registers','Opening season student circle project competition: the first circle to complete twelve verified project contributions during the season earns a 25-coin academy grant payable to its treasury.');
