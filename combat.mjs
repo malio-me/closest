@@ -7,7 +7,7 @@ import {evolvedAttack} from './biological-evolution.mjs';
 // Actor-targeted combat uses the engine's contextual action, roll and health owners.
 import {validatePhysical,preparePhysical} from './physical-health.mjs';
 import {offensiveSystem,nativeOffense,nativeBodilyForce} from './combat-offense.mjs';
-import {counterDefinition,prepareCounter,validCounter,counterAbsorption} from './combat-defense.mjs';
+import {counterDefinition,prepareCounter,validCounter,counterAbsorption,martialWardForce} from './combat-defense.mjs';
 import {tempoProfile,activeRecovery,validateRecovery,prepareTempo,exposedDefence,recoveryView} from './combat-timing.mjs';
 import {groupDefinition,validateGroupState,prepareGroup,prepareGroupStrike,consumeGroup,coverAbsorption,groupView,clearGroupMovement} from './combat-team.mjs';
 import {validBattlefield,prepareBattlefield} from './military-native.mjs';
@@ -273,7 +273,7 @@ export function validateCombat(s){
   if(c.kind==='guard'){
    if(!modes.includes(c.mode)||t.context.seconds>WINDOW)throw Error('invalid combat guard');
    if(c.mode==='counter'){
-    if(!only(c,['kind','mode','requires','against','scaling','repeatable','investment','embodiedWard'])||own(c,'embodiedWard')&&(c.embodiedWard!==true||c.scaling!=='native'||!['runic','mysticism','godhood'].includes(counterDefinition(t)?.system)||own(c,'investment'))||!counterDefinition(t)||!int(t.context.cost)||c.scaling==='patronage'&&native.some(k=>own(t,k)))throw Error('invalid combat counter');
+    if(!only(c,['kind','mode','requires','against','scaling','repeatable','investment','embodiedWard'])||own(c,'embodiedWard')&&(c.embodiedWard!==true||c.scaling!=='native'||!['martial','runic','mysticism','godhood'].includes(counterDefinition(t)?.system)||own(c,'investment'))||!counterDefinition(t)||!int(t.context.cost)||c.scaling==='patronage'&&native.some(k=>own(t,k)))throw Error('invalid combat counter');
    }else if(!only(c,['kind','mode','requires','repeatable'])||native.some(k=>own(t,k))||!int(t.context.cost,1))throw Error('invalid combat guard');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
@@ -344,7 +344,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(c.kind==='guard'){
   if(activeAnyGuard(s,a)||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW)return bad;
   if(c.mode!=='counter')return {kind:'guard',mode:c.mode};
-  const counter=prepareCounter(s,a,t,plans);return counter.reason?counter:{kind:'guard',mode:c.mode,counter};
+  const counter=prepareCounter(s,a,t,plans);if(counter.reason)return counter;const bodilyForce=counter.system==='martial'&&c.embodiedWard?martialWardForce(s,a,t,plans):0;return {kind:'guard',mode:c.mode,counter,...(bodilyForce>1?{bodilyForce}:{})};
  }
  const tempo=prepareTempo(s,q,t,plans.preparationSeconds??seconds);if(tempo?.reason)return tempo;
  if(c.kind==='area'){

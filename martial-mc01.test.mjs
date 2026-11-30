@@ -378,3 +378,36 @@ test('Primordial Physique delivers a funded direct fortress breach and a peer ca
  const heldAttack=act(held.state,'fractureEarth','attempt');assert.equal(heldAttack.result.status,'committed',JSON.stringify(heldAttack.result));assert.equal(heldAttack.result.success,true);
  assert.equal(heldAttack.state.worldScopes.regionGeo.terrainIntegrity,undefined);assert.equal(heldAttack.state.biospheres.regionGeo.capacity,100);assert.deepEqual(heldAttack.result.techniqueUse.terrainEffect.inhabitants,[]);assert.equal(heldAttack.state.civilianSettlements.town.infrastructure,100);assert.equal(heldAttack.state.actors.b.combatGuard,undefined);assert.equal(heldAttack.result.techniqueUse.terrainEffect.defences[0].owner,'b');validate(heldAttack.state);
 });
+
+
+test('earned Primordial Physique and Absolute Magus exchange funded native attacks and a separately paid cross-channel interception',async ctx=>{
+ const {apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ const {withArcaneRefinement}=await import('./arcane-refinement.mjs');
+ let mage=renewWorld(apexReady(20));mage=arcStep(arcStep(mage,'unity'),'circle-20');mage.arcaneLaws.ac=withArcaneRefinement(mage.arcaneLaws.ac);mage=arcFill(mage);
+ let s=worldReady();s.embodiedAscension=true;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s=step(s,'fill');s=learn(s,'primordial');for(const k of meridians)s.martial.a.depth.refined[k]=2;s=step(s,'primordial');s=step(s,'fill');
+ // Join the two independently advanced disposable participants, retaining
+ // their earned structures, definitions, knowledge and resources. No rank
+ // is inferred from the other discipline; copied timestamps cannot be future.
+ const entities={},facts={};for(const [k,v] of Object.entries(mage.world.entities))if(!s.world.entities[k]){const {revision,...rest}=v;entities[k]=rest;}
+ for(const [k,v] of Object.entries(mage.world.facts))if(!s.world.facts[k]){const {revision,...rest}=v;facts[k]=rest;}
+ const reg=gm(s,{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.time=Math.max(s.time,mage.time);
+ s.actors.b={...structuredClone(mage.actors.a),controller:'defender',attribute:1000};s.arcane={b:structuredClone(mage.arcane.a)};
+ s.actors.a.attribute=1000;s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
+ const ctxFor=actorId=>({actorId,description:'Deliberate native exchange',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]});
+ const martialUse={law:'mc',technique:'primordial',application:'primordial'};
+ const target=(actorId,combat,use)=>({location:'yard',progress:0,context:ctxFor(actorId),combat,...use});
+ s.targets.bodyStrike=target('a',{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',scaling:'native',repeatable:true},{martialUse});
+ s.targets.mageStrike=target('b',{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true},{arcaneUse:{spell:'spell-20',application:'heat'}});
+ s.targets.intercept=target('a',{kind:'guard',mode:'counter',against:'magical',scaling:'native',embodiedWard:true,repeatable:true},{martialUse});
+ validate(s);assert.equal(view(s,'a','player').martial.realm.number,24);assert.equal(view(s,'b','defender').arcane.circle.number,20);
+ const mageStrike=state=>resolve(state,{...q(state,'mageStrike','attempt'),actorId:'b'},'defender');
+ const raw=mageStrike(s);assert.equal(raw.result.status,'committed',JSON.stringify(raw.result));assert.equal(raw.result.success,true);assert.ok(raw.result.combat.damage>0);
+ const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(act(empty,'intercept','attempt').result.reason,'vital-force');
+ const tired=structuredClone(s);tired.actors.a.living.health.stamina=0;assert.equal(act(tired,'intercept','attempt').result.reason,'stamina');
+ const ward=act(s,'intercept','attempt');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.equal(ward.result.success,true);assert.equal(ward.state.martial.a.vital,s.martial.a.vital-3);assert.ok(ward.result.staminaDelta<0);
+ const guarded=mageStrike(ward.state);assert.equal(guarded.result.status,'committed',JSON.stringify(guarded.result));assert.ok(guarded.result.combat.damage<raw.result.combat.damage);assert.ok(guarded.result.combat.counter.absorbed>0);assert.equal(guarded.state.actors.a.combatGuard,undefined);assert.equal(guarded.result.manaDelta,raw.result.manaDelta);validate(guarded.state);
+ let encounter=structuredClone(s),damage={a:0,b:0};
+ for(let i=0;i<4;i++){const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',req={...q(encounter,actorId==='a'?'bodyStrike':'mageStrike','attempt'),actorId},out=resolve(encounter,req,encounter.actors[actorId].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);damage[opponent]+=out.result.combat.damage;assert.equal(out.state.actors[opponent].living.health.hp,encounter.actors[opponent].living.health.hp-out.result.combat.damage);assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);assert.deepEqual(resolve(out.state,req,encounter.actors[actorId].controller),out);encounter=out.state;validate(encounter);}
+ assert.ok(damage.a>0&&damage.b>0);assert.equal(encounter.time-s.time,20);assert.equal(encounter.martial.a.vital,s.martial.a.vital-6);assert.ok(encounter.actors.a.living.health.stamina<s.actors.a.living.health.stamina);assert.ok(encounter.actors.b.mana<s.actors.b.mana);
+ ctx.diagnostic('Cross-native apex contact '+JSON.stringify({damage,rawMagical:raw.result.combat.damage,intercepted:guarded.result.combat.counter.absorbed,remaining:{martial:encounter.actors.a.living.health.hp,arcane:encounter.actors.b.living.health.hp}}));
+});
