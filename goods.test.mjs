@@ -418,7 +418,8 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const cost=-both.result.spellUse.manaDelta;assert.ok(cost>0);assert.equal(both.result.manaDelta,-(2+3+cost));assert.equal(both.state.runicArtifacts.refinedRune.integrity,s.runicArtifacts.refinedRune.integrity-1);
  const madeBoth=both.result.inventory.creation;assert.equal(madeBoth.nativeWork.length,2);assert.equal(madeBoth.nativeWork[0].spell,'flame');assert.equal(madeBoth.nativeWork[1].site,'refinedRune');assert.equal(both.state.goods.stocks.a[lot],s.goods.stocks.a[lot]-5);
  const short=structuredClone(s);short.actors.a.mana=2+3+cost-1;reject(short,'craft','bothForge','resource');
- const failed=structuredClone(s);failed.rng=1;failed.targets.bothForge.goods.dc=both.result.total-both.result.roll+20;
+ const failed=structuredClone(s);failed.rng=1;// SS Arcane aptitude adds 12; the simple warmth glyph has no modifier.
+ const actor=failed.actors.a;failed.targets.bothForge.goods.dc=Math.floor((actor.attribute-10)/2)+actor.proficiency+12+Math.floor((actor.career.smith.mastery.forging-40)/10)+20;
  const miss=act(failed,'craft','bothForge');assert.equal(miss.result.status,'committed',JSON.stringify(miss.result));assert.equal(miss.result.success,false);assert.equal(miss.result.inventory.creation,undefined);assert.equal(miss.result.manaDelta,both.result.manaDelta);assert.equal(miss.state.runicArtifacts.refinedRune.integrity,failed.runicArtifacts.refinedRune.integrity-1);assert.equal(miss.state.goods.stocks.a[lot],failed.goods.stocks.a[lot]-5);
  assert.deepEqual(resolve(both.state,request,'player').result,both.result);validate(both.state);assert.deepEqual(decode(JSON.stringify(both.state),s.campaignId),both.state);
  const forgedBoth=structuredClone(both.state);forgedBoth.goods.items[madeBoth.item].creationRecord.nativeWork.pop();assert.throws(()=>validate(forgedBoth),/crafted item provenance/);
