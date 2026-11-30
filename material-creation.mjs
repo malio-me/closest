@@ -69,17 +69,34 @@ export function chooseNpcCreationMaterials(s,r,stockOwner,a=stockOwner,{reserve=
   const offered=[slot,...supplies.filter(k=>k!==slot).sort()].filter(k=>supplies.includes(k)&&fits(k));
   return {slot,n,keys,offered};
  });
- while(slots.length){
+ // A greedy assignment can strand a later slot even when the whole
+ // design is affordable. Search alternate whole-lot assignments before
+ // considering procurement. Keep a bounded deterministic search; no stock
+ // is changed until the authoritative craft transaction commits.
+ let visited=0;
+ function allocate(pending,allowSupply){
+  if(!pending.length)return true;
+  if(++visited>20000)return false;
   const available=x=>x.keys.filter(k=>(remaining[k]??0)>=x.n);
-  slots.sort((a,b)=>{
-   const ac=available(a).length,bc=available(b).length;
-   // Slots needing procurement are handled after currently fundable slots.
-   return (ac||Infinity)-(bc||Infinity)||b.n-a.n;
-  });
-  const {slot,n,keys,offered}=slots.shift();
-  const key=keys.find(k=>(remaining[k]??0)>=n)??offered[0];
-  if(key===undefined)return null;
-  remaining[key]=(remaining[key]??0)-n;if(abstractSlot(r,slot)||key!==slot)chosen[slot]=key;
+  const ranked=pending.map(x=>({x,keys:available(x)})).sort((a,b)=>
+   (allowSupply?(a.keys.length||Infinity)-(b.keys.length||Infinity):a.keys.length-b.keys.length)||b.x.n-a.x.n);
+  const {x,keys}=ranked[0],{slot,n,offered}=x;
+  const rest=pending.filter(v=>v!==x);
+  const candidates=allowSupply?[...keys,...offered.filter(k=>!keys.includes(k))]:keys;
+  for(const key of candidates){
+   const prior=remaining[key]??0;
+   remaining[key]=prior-n;
+   if(abstractSlot(r,slot)||key!==slot)chosen[slot]=key;
+   if(allocate(rest,allowSupply))return true;
+   remaining[key]=prior;delete chosen[slot];
+   if(visited>20000)break;
+  }
+  return false;
+ }
+ if(!allocate(slots,false)){
+  if(!supplies.length)return null;
+  visited=0;
+  if(!allocate(slots,true))return null;
  }
  return chosen;
 }
