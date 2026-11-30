@@ -15,7 +15,7 @@ export function validConvergence(s,r){
   }
   if(x.system==='arcane'){
    const p=s.arcaneSpells?.[x.subject],l=s.arcaneLaws?.[p?.law];
-   return !!l&&int(x.minimum,0,l.circleCosts.length-1)&&(!own(x,'application')||x.application==='heat'&&!p.sustained&&p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes('heat')));
+   return !!l&&int(x.minimum,0,l.circleCosts.length-1)&&(!own(x,'application')||typeof x.application==='string'&&!p.sustained&&p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes(x.application)));
   }
   if(x.system==='runic'){
    const p=s.runicPatterns?.[x.subject],l=s.runicLaws?.[p?.law];
@@ -76,7 +76,7 @@ export function validContributorRecord(s,r,x){
  return Object.keys(expected).length?JSON.stringify(expected)===JSON.stringify(x.contributors):x.contributors===undefined;
 }
 
-// A qualified heat-based manufacturing design can require a real cast as
+// A qualified manufacturing design can require a real compatible cast as
 // part of the same crafting attempt. The existing Arcane owner supplies
 // refined costs, capability, modifier and stability; no manufacturing mana pool.
 export function prepareCreationArcane(s,q,t,creation,prepareArcaneUse){
