@@ -155,7 +155,7 @@ test('earned spatial boundary peers commit direct folds together without borrowi
  const left=earned(),right=earned();
  const s={...fixture('spatial-reciprocal'),...left,revision:0,history:{}};
  s.world={gm:'gm',entities:Object.fromEntries(Object.keys(left.world.entities).map(k=>[k,{kind:'object',name:k,summary:'Known local landmark',links:[],revision:0}])),facts:Object.fromEntries(Object.entries(left.world.facts).map(([k,v])=>[k,{...v,text:k,discovery:'narrative',revision:0}]))};
- const make=(actor,name,controller,x)=>({...structuredClone(actor),controller,attribute:100,proficiency:2,living:{...ordinaryHuman(name),...actor.living},combatCoordinates:{location:'east',x,y:0}});
+ const make=(actor,name,controller,x)=>({...structuredClone(actor),controller,attribute:100,proficiency:2,living:{...ordinaryHuman(name),...actor.living,health:{...ordinaryHuman(name).health,...actor.living.health}},combatCoordinates:{location:'east',x,y:0}});
  s.actors={a:make(left.actors.a,'Spatial practitioner','player',0),b:make(right.actors.a,'Independent peer','world',1)};
  s.dimensional={a:left.dimensional.a,b:right.dimensional.a};
  s.actors.b.agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};

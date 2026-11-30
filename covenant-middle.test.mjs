@@ -187,6 +187,26 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  const options=inspectFormulaOffers(state,'other-a','learner');assert.equal(options.length,1);run('other-a',options[0].targetId);
  assert.ok(state.actors['other-a'].knowledge.includes(manual));assert.ok(!state.actors['other-a'].knowledge.includes(proof));
  assert.equal(covenantMethodProven(state,'other-a',original.methodId),false);
+ // On a disposable branch of the same earned state, let an independent
+ // practitioner choose the adaptation and a separately motivated spirit
+ // choose whether to issue its exact grant. The ordinary scheduler owns
+ // both choices; the human-controlled trajectory below is unchanged.
+ let autonomous=structuredClone(state);
+ const agency=(ambition,diligence,goals=[])=>({personality:{ambition,diligence,caution:20,compassion:20,sociability:20},relationships:{},goals,memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}});
+ autonomous.actors['other-a'].controller='world';autonomous.actors['other-a'].agency=agency(90,80);
+ autonomous.actors['other-spirit'].controller='world';autonomous.actors['other-spirit'].agency=agency(20,60,[{id:'consider-consent',intent:'cultivate-covenant',targetId:'other-authorize',motive:'aid',priority:100,repeat:true,done:false}]);
+ const turn=who=>{
+  const q={requestId:'autonomous-'+autonomous.revision,campaignId:autonomous.campaignId,rulesVersion:autonomous.rulesVersion,expectedRevision:autonomous.revision,actorId:who,targetId:who,intent:'npc-turn'};
+  const out=resolve(autonomous,q,'world');assert.equal(out.result.status,'committed',JSON.stringify({who,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));autonomous=out.state;validate(autonomous);assert.deepEqual(resolve(autonomous,q,'world'),out);return out.result;
+ };
+ const draft=turn('other-a');assert.ok(draft.npcAction.targetId.endsWith('-draft'),JSON.stringify(draft));
+ const child=draft.npcAction.targetId.slice(0,-6),childProof=child+'-prove';
+ assert.ok(autonomous.world.entities[child].links.some(x=>x.kind==='entity'&&x.id===original.methodId));
+ assert.equal(covenantMethodProven(autonomous,'other-a',child),false);assert.equal(autonomous.covenantPacts['other-pact2'].state.permission,undefined);
+ const grant=turn('other-spirit');assert.equal(grant.npcAction.targetId,childProof+'-authorize');
+ assert.equal(autonomous.covenantPacts['other-pact2'].state.permission.target,childProof);
+ const proofTurn=turn('other-a');assert.equal(proofTurn.npcAction.targetId,childProof);
+ assert.equal(covenantMethodProven(autonomous,'other-a',child),true);assert.equal(autonomous.covenantPacts['other-pact2'].state.permission,undefined);
  const learner=adapt();assert.ok(learner.ready,JSON.stringify(learner));assert.notEqual(learner.methodId,original.methodId);
  run('other-a',learner.targetId,learner.intent,learner.inputs);
  assert.ok(state.world.entities[learner.methodId].links.some(x=>x.kind==='entity'&&x.id===original.methodId));
