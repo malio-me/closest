@@ -58,7 +58,7 @@ test('G03 local Arcane journey: unawakened to proven spell, known practical appl
  const query=(intent,extra={})=>read({...scope,intent,...extra});
  const act=(targetId,intent='cultivate-arcane',inputs)=>{const v=query('gameplay-view'),action={...scope,requestId:'journey-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId,intent,...(inputs?{inputs}:{})},envelope={...scope,intent:'gameplay-turn',action,worldTurns:0},result=read(envelope);assert.equal(result.status,'committed',JSON.stringify(result));assert.equal(result.success,true);return {result,envelope};};
  assert.equal(state().arcane.a.circle,-1);assert.equal(state().actors.a.mana,100);
- assert.deepEqual(query('gameplay-spell-applications').options,[]);
+ assert.deepEqual(query('gameplay-spell-applications').options,[]);assert.deepEqual(query('gameplay-native-applications').options,[]);
  assert.equal(query('gameplay-spell-application',{targetId:'cast',spell:'spell-1'}).ready,false);
  act('ignite');assert.equal(state().arcane.a.circle,0);
  // Trusted GM supplies only the existing narrative manual and observed
@@ -71,10 +71,11 @@ test('G03 local Arcane journey: unawakened to proven spell, known practical appl
  act('practice-1');act('prove-1');assert.equal(state().arcane.a.spells['spell-1'].proven,true);
  record=query('gameplay-record',{records:['arcane-spells']}).status.windows[0];assert.equal(record.rows.find(x=>x.label==='Flame 1').value,'Proven');
  const before=readFileSync(path,'utf8'),list=query('gameplay-spell-applications'),option=list.options.find(x=>x.targetId==='cast');assert.ok(option);assert.equal(option.manaCost,6);
+ const native=query('gameplay-native-applications').options.find(x=>x.discipline==='arcane'&&x.targetId==='cast');assert.ok(native);assert.deepEqual(native.inputs,option.inputs);assert.equal(native.manaCost,option.manaCost);assert.deepEqual(query('gameplay-native-application',{discipline:'arcane',targetId:'cast',methodId:'spell-1'}),query('gameplay-spell-application',{targetId:'cast',spell:'spell-1'}));assert.deepEqual(query('gameplay-native-design',{discipline:'arcane',design:{}}),query('gameplay-formula',{formula:{}}));assert.notEqual(call({...scope,intent:'gameplay-native-applications'},'other').status,0);assert.notEqual(call({...scope,intent:'gameplay-native-design',discipline:'constructor',design:{}}).status,0);
  const inspected=query('gameplay-spell-application',{targetId:'cast',spell:'spell-1'});assert.equal(inspected.ready,true);assert.deepEqual(inspected.inputs,option.inputs);assert.equal(readFileSync(path,'utf8'),before);
  assert.notEqual(call({...scope,intent:'gameplay-spell-applications'},'other').status,0);
  const mana=state().actors.a.mana,used=act(option.targetId,option.intent,option.inputs),after=readFileSync(path,'utf8');assert.equal(state().actors.a.mana,mana-option.manaCost);assert.ok(state().actors.a.knowledge.includes('fact-opened'));assert.ok(used.result.action.windows.some(x=>x.kind==='spell-application'));
- assert.deepEqual(read(used.envelope),used.result);assert.equal(readFileSync(path,'utf8'),after);assert.deepEqual(query('gameplay-spell-applications').options,[]);
+ assert.deepEqual(read(used.envelope),used.result);assert.equal(readFileSync(path,'utf8'),after);assert.deepEqual(query('gameplay-spell-applications').options,[]);assert.deepEqual(query('gameplay-native-applications').options,[]);
  for(const part of ['channel','node','junction','affinity','formation'])act(part+'-1');act('circle-1');assert.equal(state().arcane.a.circle,1);
  assert.ok(state().actors.a.mana>=0);assert.ok(state().time>0);
  }finally{rmSync(d,{recursive:true,force:true});}

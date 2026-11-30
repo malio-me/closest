@@ -244,7 +244,7 @@ test('Runic enrollment honours an existing coherent hybrid group and does not re
 });
 
 test('an independent Runic design is drafted, practised, built from stock, charged and demonstrated',async()=>{
- const {inspectRunicDesign,inspectInscriptionApplication}=await import('./gameplay.mjs');
+ const {inspectRunicDesign,inspectInscriptionApplication,inspectNativeUses}=await import('./gameplay.mjs');
  let s=through(5),inspect=x=>inspectRunicDesign({text:JSON.stringify(s)},s.campaignId,'player','a',x);
  const design={name:'Reinforced thermal circuit',glyphs:['thermal-warm','reinforcement-1'],material:'plate',core:'crystal'};
  assert.equal(inspect({...design,glyphs:['reinforcement-1','thermal-warm']}).ready,false);
@@ -270,13 +270,16 @@ test('an independent Runic design is drafted, practised, built from stock, charg
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const application=(target,siteId=site)=>inspectInscriptionApplication({text:JSON.stringify(s)},s.campaignId,'player','a',target,siteId);
  assert.equal(application('mechanism').ready,false);
+ const local=()=>inspectNativeUses({text:JSON.stringify(s)},s.campaignId,'player','a').options;
+ assert.ok(!local().some(x=>x.targetId==='mechanism'&&x.inputs.runicApplication===site));
  s=step(s,id+'-charge');assert.equal(application('lamp').ready,false);assert.equal(application('mechanism','unknown').ready,false);
  const original=structuredClone(s.targets.mechanism),oldSite=structuredClone(s.runicArtifacts['site-4']),app=application('mechanism');assert.ok(app.ready);
+ const beforeOptions=JSON.stringify(s),discovered=local().find(x=>x.discipline==='runic'&&x.targetId==='mechanism'&&x.inputs.runicApplication===site);assert.ok(discovered);assert.equal(discovered.chargeCost,app.chargeCost);assert.equal(discovered.integrityCost,app.integrityCost);assert.deepEqual(discovered.inputs,app.inputs);assert.equal(JSON.stringify(s),beforeOptions);
  const req2={...q(s,app.targetId,app.intent),inputs:app.inputs},result=resolve(s,req2,'player');
  assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
  assert.equal(result.result.runeUse.site,site);assert.equal(result.result.runeUse.chargeDelta,-app.chargeCost);assert.equal(result.result.runeUse.integrityDelta,-app.integrityCost);
  assert.deepEqual(result.state.runicArtifacts['site-4'],oldSite);assert.equal(result.state.targets.mechanism.runicUse.site,original.runicUse.site);assert.equal(result.state.targets.mechanism.context.uses,0);
- assert.ok(result.state.actors.a.knowledge.includes('fact-opened'));assert.deepEqual(resolve(result.state,req2,'player'),result);validate(result.state);
+ assert.ok(result.state.actors.a.knowledge.includes('fact-opened'));assert.deepEqual(resolve(result.state,req2,'player'),result);validate(result.state);s=result.state;assert.ok(!local().some(x=>x.targetId==='mechanism'));
 });
 
 test('an interrupted direct charged Runic application pays actual core and wear without delivering its effect',async()=>{

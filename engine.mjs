@@ -854,6 +854,39 @@ export function inspectRunicApplication(s,actorId,principal,targetId,siteId){
  const inputs={runicApplication:siteId},p=planRunicApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear};
 }
+// A practitioner can discover personally mastered local alternatives without
+// knowing a hidden target or guessing an internal method identifier. Every
+// candidate still goes through the specific native planner and native costs.
+export function inspectNativeApplications(s,actorId,principal){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const actor=s.actors[actorId],known=new Set(actor.knowledge),options=[];
+ const manuals=prefix=>actor.knowledge.filter(k=>k.startsWith('fact-original-'+prefix+'-')&&k.endsWith('-proven')).map(k=>k.slice(5,-7));
+ const definitions=[
+  ['arcane','arcaneUse','spellApplication',Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>id),planSpellApplication,id=>s.arcaneSpells[id].name,p=>({manaCost:p.action.cost})],
+  ['martial','martialUse','techniqueApplication',Object.entries(s.martial?.[actorId]?.depth?.techniques??{}).filter(([,v])=>v.proven).map(([id])=>id),planTechniqueApplication,id=>s.martialTechniques[id].name,p=>({manaCost:p.action.cost,vitalCost:p.technique.cost})],
+  ['runic','runicUse','runicApplication',Object.entries(s.runicArtifacts??{}).filter(([,v])=>v.proven&&v.owner===actorId).map(([id])=>id),planRunicApplication,id=>s.runicPatterns[s.runicSites[id].pattern].name,p=>({manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear})],
+  ['soul','soulAccess','soulMethodApplication',manuals('soul'),planSoulMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({suCost:p.soulAccess.su})],
+  ['dimensional','dimensionalUse','spatialMethodApplication',manuals('spatial'),planSpatialMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({sruCost:p.dimensional.sru,strain:p.dimensional.strain})],
+  ['transmutation','transmutationUse','genesisMethodApplication',manuals('genesis'),planGenesisMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain})],
+  ['mysticism','mysticismUse','mysticMethodApplication',manuals('mystic'),planMysticMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({chargeCost:p.mysticism.charge})],
+  ['godhood','godhoodUse','divineMethodApplication',manuals('divine'),planDivineMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({deuCost:p.godhood.deu})]
+ ];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(Object.hasOwn(t,'secret')||t.location!==actor.location||t.context?.actorId!==actorId||!t.context.uses||t.context.requiresKnowledge.some(k=>!known.has(k)))continue;
+  // Exclude undisclosed, unmarked opportunities. A plain context with no
+  // prerequisite is discoverable only if it actually has a local observation.
+  if(!t.context.requiresKnowledge.length&&!t.context.successFacts.length)continue;
+  for(const [discipline,key,input,ids,plan,name,cost] of definitions){
+   if(!t[key])continue;
+   for(const id of ids){
+    const inputs={[input]:id},p=plan(s,{actorId,targetId,intent:'attempt',inputs},principal);
+    if(p.reason)continue;
+    options.push({discipline,targetId,intent:'attempt',inputs,name:name(id)??id,description:t.context.description,seconds:p.action.seconds,...cost(p)});
+   }
+  }
+ }
+ return {revision:s.revision,time:s.time,options};
+}
 function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'control'))return Object.keys(x).length===1&&record(x.control)&&Object.keys(x.control).length===2&&validId(x.control.opponent)&&['grapple','escape','release','disarm','maintain','pin','capture','surrender'].includes(x.control.mode);
  if(record(x)&&Object.hasOwn(x,'weapon'))return Object.keys(x).length===1&&record(x.weapon)&&Object.keys(x.weapon).every(k=>['opponent','tempo','powered'].includes(k))&&validId(x.weapon.opponent)&&['quick','committed','heavy'].includes(x.weapon.tempo)&&(!Object.hasOwn(x.weapon,'powered')||x.weapon.powered===true);

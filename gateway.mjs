@@ -2,6 +2,7 @@
 import {readFileSync, realpathSync, lstatSync, existsSync, mkdtempSync, openSync, writeFileSync, closeSync, fsyncSync, linkSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {transact,view,validate,nextNpcTurn,worldView} from './engine.mjs';
+import * as nativeGameplay from './gameplay.mjs';
 import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
 const [root,principal]=process.argv.slice(2);
 const q=JSON.parse(readFileSync(0,'utf8'));
@@ -47,6 +48,16 @@ else if(q.intent==='gameplay-composition')result=inspectComposition(snapshot,q.c
 else if(q.intent==='gameplay-formula')result=inspectFormula(snapshot,q.campaignId,principal,q.actorId,q.formula);
 else if(q.intent==='gameplay-spell-application')result=inspectApplication(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.spell);
 else if(q.intent==='gameplay-spell-applications')result=inspectApplications(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-native-applications')result=nativeGameplay.inspectNativeUses(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-native-design'||q.intent==='gameplay-native-study'||q.intent==='gameplay-native-application'){
+ const designs={arcane:nativeGameplay.inspectFormula,martial:nativeGameplay.inspectTechniqueDesign,runic:nativeGameplay.inspectRunicDesign,soul:nativeGameplay.inspectSoulDesign,dimensional:nativeGameplay.inspectSpatialDesign,transmutation:nativeGameplay.inspectGenesisDesign,mysticism:nativeGameplay.inspectMysticDesign,godhood:nativeGameplay.inspectDivineDesign};
+ const studies={soul:nativeGameplay.inspectSoulLearning,dimensional:nativeGameplay.inspectSpatialLearning,transmutation:nativeGameplay.inspectGenesisLearning,mysticism:nativeGameplay.inspectMysticLearning};
+ const applications={arcane:nativeGameplay.inspectApplication,martial:nativeGameplay.inspectMartialApplication,runic:nativeGameplay.inspectInscriptionApplication,soul:nativeGameplay.inspectSoulApplication,dimensional:nativeGameplay.inspectSpatialApplication,transmutation:nativeGameplay.inspectGenesisApplication,mysticism:nativeGameplay.inspectMysticApplication,godhood:nativeGameplay.inspectDivineApplication};
+ const map=q.intent==='gameplay-native-design'?designs:q.intent==='gameplay-native-study'?studies:applications;
+ if(!Object.hasOwn(map,q.discipline))throw Error('unsupported native inspection');
+ const args=q.intent==='gameplay-native-design'?[q.design]:q.intent==='gameplay-native-study'?[q.study]:[q.targetId,q.methodId];
+ result=map[q.discipline](snapshot,q.campaignId,principal,q.actorId,...args);
+}
 else if(q.intent==='gameplay-progression')result=inspectProgression(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-institutions')result=inspectInstitutions(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-workshop')result=inspectWorkshop(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.materials);
