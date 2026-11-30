@@ -1084,7 +1084,7 @@ function validComposition(x){
  // Ordinary bodily defence does not need a learned supernatural template.
  if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
- if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique'].includes(k))&&(!Object.hasOwn(x.movement,'technique')||validId(x.movement.technique))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
+ if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique','spell'].includes(k))&&['technique','spell'].filter(k=>Object.hasOwn(x.movement,k)).length<=1&&['technique','spell'].every(k=>!Object.hasOwn(x.movement,k)||validId(x.movement[k]))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
  return record(x)&&Object.keys(x).every(k=>['template','opponent','tempo','investment','spell','technique','inscription'].includes(k))&&['spell','technique','inscription'].filter(k=>Object.hasOwn(x,k)).length<=1&&['spell','technique','inscription'].every(k=>!Object.hasOwn(x,k)||validId(x[k]))&&validId(x.template)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&
   (Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);
 }
@@ -1151,7 +1151,7 @@ function composeCombat(s,a,x,awareness){
   const h=actor.living?.health,pos=actor.combatCoordinates,{template,to}=x.movement,t=s.targets[template],c=t?.combat,ctx=t?.context;
   if(!h?.hp||!Object.hasOwn(h,'stamina')||pos?.location!==actor.location||template.startsWith('composed-combat-')||t?.secret||t?.location!==actor.location||ctx?.actorId!==a||c?.kind!=='reposition'||!c.repeatable||ctx.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||ctx.successFacts.length||!Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k)))return null;
   const native=exchangeNative.filter(k=>Object.hasOwn(t,k));
-  if(native.length&&(native.length!==1||!c.reinforcement||x.movement.technique))return null;
+  if(native.length&&(native.length!==1||!c.reinforcement||x.movement.technique||x.movement.spell))return null;
   const dx=c.to.x-c.from.x,dy=c.to.y-c.from.y,length=Math.hypot(dx,dy);
   const onSegment=p=>{
    const px=p.x-c.from.x,py=p.y-c.from.y,dot=px*dx+py*dy;
@@ -1170,7 +1170,17 @@ function composeCombat(s,a,x,awareness){
    if(!use||exchangeNative.some(k=>Object.hasOwn(t,k)))return null;
    target.martialUse=use;target.combat.reinforcement=true;
   }
-  return composedTarget(s,a,template,target);
+  if(x.movement.spell){
+   const id=x.movement.spell,m=s.arcane?.[a],p=s.arcaneSpells?.[id],law=s.arcaneLaws?.[m?.law];
+   if(native.length||!m?.spells?.[id]?.proven||!p||p.law!==m.law||!law||!p.components.some(k=>law.principles[k]?.kind==='essence'&&law.principles[k].applications.includes('bodily-enchantment'))||p.manual&&!actor.knowledge.includes(p.manual))return null;
+   target.arcaneUse={spell:id,application:'bodily-enchantment'};target.combat.reinforcement=true;
+   // Arcane owns the activation expenditure. Preserve the route's
+   // geometrical travel time and the spell's minimum casting duration.
+   target.context.cost=0;target.context.seconds=Math.max(target.context.seconds,p.seconds);
+  }
+  const composed=composedTarget(s,a,template,target);
+  if(composed&&native.length)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateDimensional(proposal);validateTransmutation(proposal);validateArcane(proposal);validateMartial(proposal);}catch{return null;}
+  return composed;
  }
  if(x.template.startsWith('composed-combat-'))return null;
  const t=s.targets[x.template],p=t?.combat,context=t?.context;
