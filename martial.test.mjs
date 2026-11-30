@@ -209,3 +209,39 @@ test('local native entry earns Martial, Soul and Dimensional access through exis
  assert.equal(s.actors.a.living.development.potential.filter(g=>g.disciplines.some(k=>['martial','soul','dimensional'].includes(k))).length,3);
  assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.source==='local-enrollment'));validate(s);
 });
+
+import {candidateTransmutationLaw} from './transmutation.mjs';
+import {candidateCovenantLaw} from './covenant.mjs';
+import {candidateMysticismLaw} from './mysticism.mjs';
+test('native Genesis perception, Covenant contact and sacred petition use distinct first proofs and independent responses',()=>{
+ let s=fixture('native-contact-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Seeker');s.actors.a.attribute=50;
+ const lawC='foundation-covenant',lawM='foundation-mysticism',lawG='foundation-transmutation';
+ const goal=(id,intent,targetId)=>({id,intent,targetId,motive:'social',priority:80,repeat:true,done:false});
+ const person=(name,location,knowledge,goals,divine=false)=>({controller:'world',location,mana:100,attribute:50,proficiency:2,knowledge,living:{...ordinaryHuman(name),...(divine?{origin:'divine'}:{})},agency:{personality:{ambition:50,diligence:50,caution:20,compassion:50,sociability:50},relationships:{},goals,memory:[],consents:[],shareable:knowledge,carePolicy:'open'}});
+ const cv=(kind,subject,extra={})=>({location:'yard',progress:0,covenant:{law:lawC,kind,subject,seconds:8,dc:1,...extra}});
+ const my=(kind,extra={},location='yard')=>({location,progress:0,mysticism:{law:lawM,kind,site:'shrine',seconds:8,dc:1,...extra}});
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ const targets={
+  see:cv('perceive-spirit','spirit'),
+  song:cv('offer-communion','b',{fact:'fact-song'}),
+  petition:my('petition',{purpose:'communion'}),
+  answer:my('answer',{subject:'b'},'firmament'),
+  commune:my('commune'),
+  genesis:{location:'yard',progress:0,context:{actorId:'a',description:'Observe living cells',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:lawG,application:'perceive'}}
+ };
+ const r=author(s,{actors:{spirit:person('Spirit','yard',['fact-spirit','fact-song'],[goal('share','cultivate-covenant','song')]),god:person('Patron','firmament',['fact-shrine'],[goal('answer','cultivate-mysticism','answer')],true),b:person('Other student','yard',[],[])},divinities:{god:{origin:'traditional'}},entities:{spirit:{kind:'spirit',name:'Spirit',summary:'Local independent spirit',links:[{kind:'actor',id:'spirit'}]},shrine:{kind:'site',name:'Shrine',summary:'Known sacred site',links:[{kind:'actor',id:'god'}]}},facts:{'fact-spirit':fact('spirit','A local spirit.'),'fact-song':fact('spirit','A shareable observance.'),'fact-shrine':fact('shrine','A patron accepts petitions here.')},items:{fruit:{name:'Fruit',kind:'food'},substrate:{name:'Substrate',kind:'material'}},transmutationLaws:{[lawG]:candidateTransmutationLaw('fruit','substrate')},covenantLaws:{[lawC]:candidateCovenantLaw()},mysticismLaws:{[lawM]:candidateMysticismLaw()},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},mysticismSites:{shrine:{law:lawM,patron:'god',location:'yard',fact:'fact-shrine'}},covenantEnroll:{spirit:{law:lawC,talent:{group:'spirit',disciplines:['covenant'],profile:'F'}},b:{law:lawC,talent:{group:'covenant',disciplines:['covenant'],profile:'F'}}},mysticismEnroll:{b:{law:lawM,talent:{group:'sacred',disciplines:['mysticism'],profile:'F'}}},targets});
+ assert.equal(r.result.status,'committed',r.result.detail);s=r.state;
+ const before=structuredClone(s),options=nativeProgressionOptions(s,'a','player');
+ assert.deepEqual(s,before);assert.ok(options.some(x=>x.targetId==='genesis'&&x.intent==='attempt'));assert.ok(options.some(x=>x.targetId==='see'&&x.subject===undefined));assert.ok(!options.some(x=>x.targetId==='petition'));
+ const rejected=act(s,'petition','cultivate-mysticism');assert.equal(rejected.result.status,'rejected');assert.deepEqual(rejected.state,s);
+ let a=act(s,'genesis','attempt');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.deepEqual(s.transmutation.a.proofs,['perception']);
+ a=act(s,'see','cultivate-covenant');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.deepEqual(s.covenant.a.proofs,['perception']);assert.equal(s.spiritMessages?.a,undefined);
+ assert.ok(s.actors.spirit.agency.goals.some(g=>s.targets[g.targetId].covenant?.subject==='a'));
+ const reveal=resolve(s,{requestId:'reveal-site',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-shrine']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ assert.ok(nativeProgressionOptions(s,'a','player').some(x=>x.targetId==='petition'));
+ a=act(s,'petition','cultivate-mysticism');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.equal(s.mysticismRequests.a.status,'pending');assert.deepEqual(s.mysticism.a.proofs,[]);
+ assert.equal(act(s,'commune','cultivate-mysticism').result.status,'rejected');
+ const response=resolve(s,q(s,'god','npc-turn','god'),'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));s=response.state;assert.equal(s.mysticismRequests.a.status,'approved');
+ a=act(s,'commune','cultivate-mysticism');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.equal(s.mysticism.a.proofs.length,1);
+ assert.equal(s.actors.a.living.development.potential.length,3);validate(s);
+});

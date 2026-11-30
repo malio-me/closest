@@ -138,8 +138,8 @@ const conventionalTraining={
  runic:new Set(['assess-runic','study-glyph','evolve-runic-trait']),
  dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance']),
  transmutation:new Set(['assess','open-position','study','nourish','generate-charge','regulate','renew-tissue']),
- covenant:new Set(['assess','open-position','study','resonate','regulate']),
- mysticism:new Set(['assess','prepare-rite']),
+ covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate']),
+ mysticism:new Set(['petition','commune','consecrate','assess','prepare-rite']),
  godhood:new Set(['assess','draw-essence','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation'])
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
@@ -154,9 +154,36 @@ function academicTraining(s,a,t,key){
 // First native study is an explicit action, not a new rank or a background
 // edit. The ordinary native registration owner assigns any missing aptitude
 // exactly once, on the committed copy, with the same action RNG and proof law.
+// Genesis perception is already an actor-bound ordinary contextual proof.
+function genesisIntroduction(t,a){
+ return t?.transmutationUse?.application==='perceive'&&t.context?.actorId===a&&
+ Object.keys(t).every(k=>['location','progress','context','transmutationUse'].includes(k))&&
+ Object.keys(t.transmutationUse).every(k=>['law','application'].includes(k));
+}
+// A response opportunity can be offered only by a spirit/patron already
+// authored to consider that kind of response. No approval is made here.
+// Reuse its actual goal priority, motive and native action, not a new policy.
+function nativeResponseOpportunities(s,a,t,key){
+ const p=t[key],peer=key==='covenant'?p.subject:s.mysticismSites?.[p.site]?.patron;
+ const agency=s.actors[peer]?.agency;
+ if(!agency)return;
+ const targets={},goals=[];
+ for(const g of agency.goals){
+  const source=s.targets[g.targetId],x=source?.[key];
+  if(!x||x.law!==p.law||x.subject===a||source.secret||source.opportunity)continue;
+  if(key==='covenant'?(x.kind!=='offer-communion'||source.location!==t.location):(!['answer','decline'].includes(x.kind)||x.site!==p.site))continue;
+  if(Object.values(s.targets).some(y=>y[key]?.kind===x.kind&&y[key]?.subject===a&&y[key]?.law===x.law&&(key==='covenant'?y[key]?.fact===x.fact&&y.location===source.location:y[key]?.site===x.site)))continue;
+  const id='native-response-'+hash([peer,a,key,x.kind,x.site??x.fact,source.location]).slice(0,32);
+  if(s.targets[id]||targets[id])continue;
+  targets[id]={location:source.location,progress:0,[key]:{...x,subject:a}};
+  goals.push({id,targetId:id,intent:g.intent,motive:g.motive,priority:g.priority,repeat:g.repeat,done:false,...(g.cooldown!==undefined?{cooldown:g.cooldown}:{}),...(g.requiresKnowledge!==undefined?{requiresKnowledge:g.requiresKnowledge}:{})});
+ }
+ if(goals.length){applyRegistration(s,{targets});agency.goals.push(...goals);}
+}
 function nativeStudyEnrollment(s,a,t,key){
- if(!t?.[key]||s[trainingOwners[key]]?.[a]||t[key].law!=='foundation-'+key)return null;
- const actor=s.actors[a],p=t[key];
+ const genesis=key==='transmutation'&&genesisIntroduction(t,a),p=genesis?t.transmutationUse:t?.[key];
+ if(!p||s[trainingOwners[key]]?.[a]||p.law!=='foundation-'+key)return null;
+ const actor=s.actors[a];
  if(actor?.living?.origin!=='mortal'||!actor.living.health.hp||!populationAdult(s,a)||actor.location!==t.location)return null;
  const academic=academicTraining(s,a,t,key);
  if(academic){
@@ -165,11 +192,11 @@ function nativeStudyEnrollment(s,a,t,key){
   if(key==='arcane'?p.kind!=='ignite':p.kind!=='study-glyph'||s.runicLaws?.[p.law]?.glyphs[p.subject]?.minimum!==0)return null;
  }else{
   // Existing plain local introductions grant neither teacher access nor hidden discovery.
-  if(!plainTraining(t,key)||!(key==='martial'?p.kind==='condition':(key==='soul'||key==='dimensional')&&p.kind==='awaken'))return null;
+  if(!genesis&&(!plainTraining(t,key)||!(key==='martial'?p.kind==='condition':key==='soul'||key==='dimensional'?p.kind==='awaken':key==='covenant'?p.kind==='perceive-spirit':key==='mysticism'&&p.kind==='petition'&&p.purpose==='communion')))return null;
  }
  const n=structuredClone(s),enroll={law:p.law};
  if(key!=='runic'&&!actor.living.development?.potential.some(x=>x.disciplines.includes(key)))enroll.talent={group:key,disciplines:[key]};
- try{applyRegistration(n,{[key+'Enroll']:{[a]:enroll}});validate(n);return {state:n,receipt:{discipline:key,...(academic?{academy:t.affiliation.id}:{location:t.location})},source:academic?'academic-enrollment':'local-enrollment'};}catch{return null;}
+ try{applyRegistration(n,{[key+'Enroll']:{[a]:enroll}});if(key==='covenant'||key==='mysticism')nativeResponseOpportunities(n,a,t,key);validate(n);return {state:n,receipt:{discipline:key,...(academic?{academy:t.affiliation.id}:{location:t.location})},source:academic?'academic-enrollment':'local-enrollment'};}catch{return null;}
 }
 function contextualTraining(s,actorId){
  const actor=s.actors[actorId],result={};
@@ -239,9 +266,17 @@ export function nativeProgressionOptions(s,actorId,principal){
   const state=enrollment?.state??(source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s);
   const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
   if(plan.reason)return;
-  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(enrollment?{discipline:key}:{})});
+  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!(key==='covenant'&&p.kind==='perceive-spirit')?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(enrollment?{discipline:key}:{})});
  };
- for(const [id,t] of Object.entries(s.targets))for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
+ for(const [id,t] of Object.entries(s.targets)){
+  for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
+  if(!s.transmutation?.[actorId]&&t.location===actor.location&&genesisIntroduction(t,actorId)){
+   const enrollment=nativeStudyEnrollment(s,actorId,t,'transmutation');
+   if(!enrollment)continue;
+   const plan=planAction(enrollment.state,{actorId,targetId:id,intent:'attempt'},principal);
+   if(!plan.reason)options.push({targetId:id,intent:'attempt',kind:'perceive',discipline:'transmutation',source:enrollment.source,seconds:plan.action.seconds,manaCost:plan.action.cost});
+  }
+ }
  for(const [id,{key,target}] of Object.entries(generated))inspect(id,key,target,'contextual');
  for(const x of inheritanceTrainingView(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal)))options.push({targetId:x.targetId,intent:x.intent,kind:x.kind,label:x.label,source:'inheritance'});
  return options;
@@ -1307,9 +1342,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
   if(q.inputs?.divineMethod){const x=originalDivineMethodPlan(s,q.actorId,q.inputs.divineMethod);if(!x||x.targetId!==q.targetId)return reject('divine-method-capability');creationState=x.state;}
   else if(q.targetId.startsWith('original-divine-'))return reject('divine-method-capability');
   if(q.inputs?.runicDesign){const x=originalRunicPlan(s,q.actorId,q.inputs.runicDesign);if(!x||x.targetId!==q.targetId)return reject('pattern-design-capability');creationState=x.state;}
-  if(!creationState&&!contextualTarget&&q.inputs==null&&['cultivate-arcane','cultivate-runic','cultivate-martial','cultivate-soul','cultivate-dimensional'].includes(q.intent)){
-   const key=q.intent.slice(10),target=s.targets[q.targetId];
-   if(target?.[key]&&!s[trainingOwners[key]]?.[q.actorId]){
+  if(!creationState&&!contextualTarget&&q.inputs==null){
+   const target=s.targets[q.targetId],key=q.intent==='attempt'&&genesisIntroduction(target,q.actorId)?'transmutation':q.intent.startsWith('cultivate-')?q.intent.slice(10):null;
+   if(['arcane','runic','martial','soul','dimensional','transmutation','covenant','mysticism'].includes(key)&&!s[trainingOwners[key]]?.[q.actorId]){
     const candidate=nativeStudyEnrollment(s,q.actorId,target,key);
     if(candidate){creationState=candidate.state;nativeEnrollment=candidate.receipt;}
    }
