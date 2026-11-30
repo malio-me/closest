@@ -848,7 +848,7 @@ export function inspectDivineMethod(s,actorId,principal,design){
 }
 function divineMethodProven(s,a,id){
  const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'],shaping=method?.godhoodUse?.shaping;
- return Number.isSafeInteger(shaping)&&method.context?.actorId===a&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.successFacts.includes(proof)&&t.godhoodUse?.law===method.godhoodUse.law&&t.godhoodUse.domain===method.godhoodUse.domain&&t.godhoodUse.mode==='anchor'&&t.godhoodUse.shaping===shaping);
+ return Number.isSafeInteger(shaping)&&method.context?.actorId===a&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.uses===0&&t.context.successFacts.includes(proof)&&t.godhoodUse?.law===method.godhoodUse.law&&t.godhoodUse.domain===method.godhoodUse.domain&&t.godhoodUse.mode==='anchor'&&t.godhoodUse.shaping===shaping);
 }
 function planDivineMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.divineMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'divine-method-capability'};
