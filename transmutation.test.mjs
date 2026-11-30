@@ -75,6 +75,18 @@ test('original Genesis cellular coupling requires attained anatomy, actual nutri
  for(let i=1;i<=4;i++){open('cellular-channel-'+i);open('cellular-node-'+i);}refill();action('cellularStudy');
  const design={name:'Metabolic Cellular Coupling',template:'cellular',node:'cellular-node-1',channel:'metabolic-channel-1'},snap=()=>({text:JSON.stringify(s)}),inspect=x=>inspectGenesisDesign(snap(),s.campaignId,'player','a',x);
  assert.equal(inspect(design).ready,false);refill();action('cellular','attempt');assert.equal(m(s).proofs.length,3);refill();
+ // Reuse the earned opening for a real independent manufacturing attempt.
+ {
+  const b=structuredClone(s),register={requestId:'genesis-workshop',campaignId:b.campaignId,expectedRevision:b.revision,rulesVersion:b.rulesVersion,intent:'gm-register',inputs:{professions:{artisan:{skills:['working'],qualifications:[],levels:[{cp:0,title:'Artisan'}]}},accounts:['a'],items:{organic:{name:'Prepared plant fibre',kind:'material',material:{grade:2,rarity:'common',purity:90,condition:100,origin:'Garden',form:'fibre',properties:{flexibility:80},traits:[]}},tool:{name:'Fine fibre tool',kind:'tool'}},entities:{gardenStock:{kind:'site',name:'Garden supply',summary:'Finite plant material',links:[]}},stocks:{gardenStock:{organic:2}},recipes:{tool:{inputs:{organic:1},outputs:{tool:1},tools:{},failure:{},creation:{profession:'artisan',skills:['working'],properties:{flexibility:['organic']},challenge:30,native:[{system:'transmutation',subject:'lt',minimum:3,application:'cellular-control'}]}}},targets:{takeFibre:{location:'garden',progress:0,goods:{kind:'gather',vendor:'gardenStock',item:'organic',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:2}},makeTool:{location:'garden',progress:0,goods:{kind:'craft',recipe:'tool',cost:2,seconds:10,dc:1,uses:2}}}}};
+  const registered=resolve(b,register,'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));let n=registered.state;n.actors.a.career={artisan:{cp:0,skills:['working'],qualifications:[],reputation:0,mastery:{working:70}}};
+  const take=resolve(n,{...request('gather','takeFibre'),requestId:'genesis-fibre',expectedRevision:n.revision},'player');assert.equal(take.result.success,true,JSON.stringify(take.result));n=take.state;
+  const craft={...request('craft','makeTool'),requestId:'genesis-make-tool',expectedRevision:n.revision};
+  const empty=structuredClone(n);empty.transmutation.a.gcu=0;assert.equal(resolve(empty,craft,'player').result.reason,'genesis-charge');
+  const out=resolve(n,craft,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));const x=out.result.inventory.creation;
+  assert.equal(out.result.manaDelta,-2);assert.equal(out.result.elapsed,10);assert.equal(out.result.transmutation.gcuDelta,-5);assert.equal(out.result.transmutation.metabolicDelta,-1);assert.equal(out.result.transmutation.strainDelta,2);assert.equal(out.state.transmutation.a.proofs.length,3);
+  assert.deepEqual(x.nativeWork,{receipt:craft.requestId,application:'cellular-control',gcu:5,metabolic:1,strain:2});assert.equal(out.state.goods.stocks.a.organic,undefined);assert.deepEqual(resolve(out.state,craft,'player').result,out.result);validate(out.state);
+ }
+
  // Isolate a real earned stage-III opening without spending the main
  // invention trajectory's resources or granting another native proof.
  {
