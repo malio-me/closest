@@ -497,3 +497,20 @@ test('congenital First Architect Sigil raises a scoped early authority field wit
  const charge=s.runicArtifacts.triple.charge; s=step(s,'authority');assert.equal(s.runicArtifacts.triple.apex.authority.until,s.time+360);
  const a=act(s,'authorityUse','attempt');assert.equal(a.result.success,true,JSON.stringify(a.result));assert.equal(a.state.runicArtifacts.triple.charge,charge-13);assert.equal(a.state.runicArtifacts.triple.apex.authorityUsed,undefined);assert.equal(rv(a.state).order.number,10);assert.deepEqual(rv(a.state).constitutions,[]);validate(a.state);
 });
+
+
+test('Heavens Inscription Hand enables early paid calibration of a proven artifact without advancing Order',async()=>{
+ const {withRunicRefinement,calibratedMetrics}=await import('./runic-refinement.mjs');
+ function initial(trait){
+  let s=setup(2,{trait,focus:'glyph-comprehension'});s.embodiedAscension=true;s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);validate(s);
+  s=study(s,'thermal-warm');s=step(s,'draft-1');while(s.runic.a.patterns['pattern-1']<s.runicLaws.ra.mastery)s=step(s,'practice-1');
+  s=step(s,'inscribe-1');const r=gm(s,{targets:{calibrate:t('calibrate-artifact','site-1')}});assert.equal(r.result.status,'committed',r.result.detail);return r.state;
+ }
+ let s=initial('heavens-inscription-hand');reject(s,'calibrate');s=step(s,'use-1','attempt');reject(s,'calibrate');s=step(s,'order-1');
+ let ordinary=initial(undefined);ordinary=step(step(ordinary,'use-1','attempt'),'order-1');reject(ordinary,'calibrate');
+ const before=s.actors.a.mana,stock=s.goods.stocks.a.plate,req=q(s,'calibrate'),r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;
+ assert.equal(s.actors.a.mana,before-4);assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.runicArtifacts['site-1'].calibration.level,1);assert.deepEqual(resolve(s,req,'player'),r);validate(s);
+ s=step(s,'calibrate');assert.equal(s.actors.a.mana,before-12);assert.equal(s.goods.stocks.a.plate,stock-2);assert.equal(s.runicArtifacts['site-1'].calibration.level,2);reject(s,'calibrate');
+ const d={mu:20,wear:10};assert.deepEqual(calibratedMetrics(s.runicLaws.ra,s.runicArtifacts['site-1'],d),{mu:18,wear:9});assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);
+ const forged=structuredClone(ordinary);forged.runicArtifacts['site-1'].calibration={level:2,energy:0,wear:0};assert.throws(()=>validate(forged),/invalid runic artifact/);
+});

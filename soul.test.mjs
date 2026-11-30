@@ -763,5 +763,5 @@ test('congenital Myriad Incarnation maintains a funded timed distant presence wi
  assert.equal(out.state.actors.a.location,'astral');assert.equal(sv(out.state).su,before-5);assert.equal(rank(out.state),7);assert.equal(Object.keys(out.state.actors).length,1);assert.equal(view(out.state,'a','player').inheritances,undefined);
  assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
  const expired=structuredClone(s);expired.time=expired.souls.a.origins[k].until;reject(expired,'use-'+k,'access','attempt');
- const ordinary=structuredClone(s);ordinary.embodiedAscension=false;ordinary.actors.a.living.development.constitutions[0].expression='expressed';reject(ordinary,'use-'+k,'access','attempt');
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;ordinary.actors.a.living.development.constitutions[0].expression='expressed';reject(ordinary,'use-'+k,'access','attempt');
 });
