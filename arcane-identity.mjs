@@ -26,6 +26,30 @@ export function arcaneFamily(l,p){const k=p.kind;if(['ignite','advance-circle','
 export const identityGrade=(s,a,l,p)=>l.identity?find(s,a,arcaneFamily(l,p)).profile:undefined;
 export const identitySpecialty=(s,a,l,p)=>expressed(s,a,l).reduce((n,[,t])=>n+(t.specialties[arcaneFamily(l,p)]??0),0);
 export const identityCapacity=(s,a,l)=>expressed(s,a,l).reduce((n,[k,t])=>n+t.capacity+lesserCapacity(s,a,l,k),0);
+// The original Supreme concepts require distinct functional architecture, not
+// a second mana pool. Native anatomy and actual earned evolution shape the
+// congenital advantage; legacy non-embodied laws retain prior behaviour.
+const congenital=(s,a,l,id,g)=>s.embodiedAscension===true&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'arcane-v1',id);
+const development=(s,a,l,id,m)=> (trait(s,a,id)?.expression==='expressed'?1:0)+(m.architecture?.[id]??0);
+export function supremeManaCapacity(s,a,l,m,base){
+ if(m.circle<0||!congenital(s,a,l,'infinite-astral-mana-heart','heart'))return base;
+ return base*(4+development(s,a,l,'infinite-astral-mana-heart',m)+Math.floor(m.circle/4));
+}
+export function supremeArcaneLimits(s,a,l,m){
+ if(m.circle<0)return {control:0,throughput:0};
+ const circuit=congenital(s,a,l,'heavens-perfect-circuit','circuit');
+ const factor=circuit?2+development(s,a,l,'heavens-perfect-circuit',m):1;
+ return {control:l.control[m.circle]*factor,throughput:l.throughput[m.circle]*factor};
+}
+export function supremeSpellMinimum(s,a,l,m,p,minimum){
+ if(!congenital(s,a,l,'myriad-element-origin','elements'))return minimum;
+ const components=p.components.map(k=>l.principles[k]),essences=components.filter(x=>x.kind==='essence').length;
+ if(essences<2)return minimum;
+ // Innate affinity can integrate diverse eligible essences long before the
+ // conventional composite-circle milestone. It cannot learn inaccessible
+ // principles, sustain an unearned manifestation, or confer Circle evidence.
+ return Math.max(...components.map(x=>x.minimum),essences===3?3:0,p.sustained?7:0);
+}
 export function identityLearning(s,a,l,p,learning){
  const k=p.kind,essence=k==='study-principle'&&l.principles[p.subject].kind==='essence';
  const expressedGain=k==='circulate'&&gift(s,a,l,'heart')?12:essence&&gift(s,a,l,'elements')?8:0;
@@ -40,9 +64,15 @@ export function identityLearning(s,a,l,p,learning){
 }
 export const identityKinds=['awaken-arcane-trait','absorb-mana','evolve-arcane-trait','renew-manifestation','transmit-circuit','study-constellation','read-formula',...lesserKinds];
 export function validateIdentityTarget(s,l,p){if(evolutionKinds.includes(p.kind)){validateEvolutionTarget(s,l,p);return;}if(own(p,'step')||own(p,'source'))throw Error('invalid arcane identity target');if(!l.identity||own(p,'effort')||own(p,'application')||(p.kind==='awaken-arcane-trait'?!own(l.identity.traits,p.subject)||own(p,'stock'):own(p,'subject')||!int(p.stock,0,1000000)))throw Error('invalid arcane identity target');}
-export function prepareIdentity(s,a,l,m,p,cap){if(evolutionKinds.includes(p.kind))return prepareEvolution(s,a,l,m,p,cap);const bad={reason:'arcane-capability'};if(p.kind==='awaken-arcane-trait'){const c=trait(s,a,p.subject),t=l.identity?.traits[p.subject];return c?.expression==='dormant'&&t&&m.circle>=t.minimum?{cost:4,gain:0}:bad;}const repair=evolved(s,a,l,'world-devouring-mana-core')?Math.min(8,l.stability-m.stability,Math.floor(p.stock/2)):0;if(!gift(s,a,l,'core')||!p.stock||s.actors[a].mana>=cap&&!repair)return bad;return {cost:0,gain:Math.min(60-repair*2,p.stock-repair*2,cap-s.actors[a].mana)+repair*2};}
+export function prepareIdentity(s,a,l,m,p,cap){if(evolutionKinds.includes(p.kind))return prepareEvolution(s,a,l,m,p,cap);const bad={reason:'arcane-capability'};if(p.kind==='awaken-arcane-trait'){const c=trait(s,a,p.subject),t=l.identity?.traits[p.subject];return c?.expression==='dormant'&&t&&m.circle>=t.minimum?{cost:4,gain:0}:bad;}const repair=evolved(s,a,l,'world-devouring-mana-core')?Math.min(8,l.stability-m.stability,Math.floor(p.stock/2)):0;const nativeCore=congenital(s,a,l,'world-devouring-mana-core','core')&&m.circle>=0;
+ if(!gift(s,a,l,'core')&&!nativeCore||!p.stock||s.actors[a].mana>=cap&&!repair)return bad;
+ const limit=nativeCore?Math.max(60,Math.floor(cap/2)):60;
+ return {cost:0,gain:Math.min(limit-repair*2,p.stock-repair*2,cap-s.actors[a].mana)+repair*2};}
 export function applyIdentity(s,q,p,gain){const a=q.actorId,m=s.arcane[a],l=s.arcaneLaws[m.law];if(evolutionKinds.includes(p.kind)){applyEvolution(s,a,l,m,p,gain);return;}if(p.kind==='awaken-arcane-trait')trait(s,q.actorId,p.subject).expression='expressed';else {const repair=evolved(s,a,l,'world-devouring-mana-core')?Math.min(8,l.stability-m.stability,Math.floor(gain/2)):0;m.stability+=repair;s.actors[a].mana+=gain-repair*2;s.targets[q.targetId].arcane.stock-=gain;}}
-export function identityUse(s,a,l,p,t,use){const n=p.components.filter(k=>l.principles[k].kind==='essence').length;const reduction=(gift(s,a,l,'circuit')?3:0)+(n>1&&gift(s,a,l,'elements')?2:0);const insight=gift(s,a,l,'eyes')&&t.context.requiresKnowledge.length?4:0;const attuned=s.arcane[a].attunedEssence,lesser=evolved(s,a,l,lesserIds.circuit)&&attuned&&n===1&&p.components.includes(attuned)&&!p.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation?1:0;const origin=t.arcaneUse.origin===true;if(origin&&!originCast(s,a,l,p,t))return {reason:'arcane-capability'};return {...use,cost:Math.max(1,use.cost-reduction-lesser)+(origin?8:0),modifier:use.modifier+insight,...(origin?{origin:true}:{})};}
+export function identityUse(s,a,l,p,t,use){const n=p.components.filter(k=>l.principles[k].kind==='essence').length;const circuit=congenital(s,a,l,'heavens-perfect-circuit','circuit'),m=s.arcane[a];
+ const ordinary=!p.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&!t.arcaneUse.origin;
+ const discount=circuit&&ordinary?Math.floor(use.cost*(50+5*development(s,a,l,'heavens-perfect-circuit',m))/100):0;
+ const reduction=Math.max(gift(s,a,l,'circuit')?3:0,discount)+(n>1&&gift(s,a,l,'elements')?2:0);const insight=gift(s,a,l,'eyes')&&t.context.requiresKnowledge.length?4:0;const attuned=s.arcane[a].attunedEssence,lesser=evolved(s,a,l,lesserIds.circuit)&&attuned&&n===1&&p.components.includes(attuned)&&!p.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation?1:0;const origin=t.arcaneUse.origin===true;if(origin&&!originCast(s,a,l,p,t))return {reason:'arcane-capability'};return {...use,cost:Math.max(1,use.cost-reduction-lesser)+(origin?8:0),modifier:use.modifier+insight,...(origin?{origin:true}:{})};}
 export function identityView(s,a,l,m){return l.identity?{constitutions:expressed(s,a,l).map(([id,t])=>({id,...(t.gift?{gift:t.gift}:{}),...(t.architecture?{architecture:{stage:m.architecture?.[id]??0,formed:t.architecture.stages.slice(0,m.architecture?.[id]??0).map(x=>x.name),next:t.architecture.stages[m.architecture?.[id]??0]?.name??null}}:{})})),...(m.attunedEssence?{attunedEssence:m.attunedEssence}:{}),...(m.assessed?{aptitudes:Object.fromEntries(arcaneAptitudes.map(k=>[k,find(s,a,k).profile]))}:{})}:{};}
 
 // Permanent Supreme structures are opt-in and require paid native anatomy, not elapsed time.
