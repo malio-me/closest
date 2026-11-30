@@ -135,7 +135,7 @@ test('Primordial Space severs multiple known attuned connections in an actual re
 
 test('earned spatial dominion spends finite local ward uses to preserve geographical integrity without changing native reserves',async()=>{
  const {protectTerrainDominion}=await import('./dimensional-advanced.mjs');
- const {registerWorldScopes,damageHabitatCapacity}=await import('./world-scope.mjs');
+ const {registerWorldScopes,damageHabitatCapacity,changeTerrain}=await import('./world-scope.mjs');
  const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));renewDominion(s);
  for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region'],['remote-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
  registerWorldScopes(s,{worldScopes:{'realm-scope':{kind:'realm',fact:'fact-realm-scope',resistance:0},'world-scope':{kind:'world',parent:'realm-scope',fact:'fact-world-scope',resistance:0},'region-scope':{kind:'region',parent:'world-scope',fact:'fact-region-scope',resistance:0,locations:['yard']},'remote-scope':{kind:'region',parent:'world-scope',fact:'fact-remote-scope',resistance:0,locations:['east']}},biospheres:{'region-scope':{capacity:100,populations:{}},'remote-scope':{capacity:100,populations:{}}}});
@@ -143,6 +143,7 @@ test('earned spatial dominion spends finite local ward uses to preserve geograph
  assert.equal(protectTerrainDominion(s,'a','region-scope',100).amount,100);
  assert.equal(protectTerrainDominion(s,'b','remote-scope',100).amount,100);
  assert.equal(m(s).sanctuary.remaining,uses);
+ const damaged=structuredClone(s);damaged.worldScopes['region-scope'].terrainIntegrity=5;const pressure=protectTerrainDominion(damaged,'b','region-scope',200);assert.ok(pressure.amount>=100);assert.equal(pressure.amount+pressure.defences[0].terrainPrevented,200);assert.equal(changeTerrain(damaged,'region-scope',-pressure.amount).after,0);assert.equal(damaged.dimensional.a.sanctuary.remaining,uses-1);
  const guard=protectTerrainDominion(s,'b','region-scope',100);
  assert.equal(guard.defences.length,1);assert.ok(guard.defences[0].terrainPrevented>0);assert.equal(guard.amount+guard.defences[0].terrainPrevented,100);assert.equal(m(s).sanctuary.remaining,uses-1);assert.equal(m(s).sru,reserve);
  const expired=structuredClone(s);expired.time=m(s).sanctuary.until;assert.equal(protectTerrainDominion(expired,'b','region-scope',100).amount,100);

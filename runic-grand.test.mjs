@@ -1,3 +1,4 @@
+import {changeTerrain} from './world-scope.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {withGrandFormations,withFormationWarfare,validateGrandTarget,validFormationArtifact,validateGrandAccess,applyGrandAccess,formationOccupant} from './runic-grand.mjs';
@@ -36,6 +37,7 @@ test('independently fortified territorial Runic ward spends real node charge and
  assert.equal(protectRunicTerrain(s,'a','region',100).amount,100);assert.equal(protectRunicTerrain(s,'c','remote',100).amount,100);assert.deepEqual(s.runicArtifacts,before);
  const empty=structuredClone(s);empty.runicArtifacts.n2.charge=0;assert.equal(protectRunicTerrain(empty,'c','region',100).amount,100);assert.equal(empty.runicArtifacts.anchor.formation.guard,true);
  const suppressed=structuredClone(s);suppressed.runicArtifacts.anchor.formation.suppressedUntil=s.time+10;assert.equal(protectRunicTerrain(suppressed,'c','region',100).amount,100);
+ const damaged=structuredClone(s);damaged.worldScopes.region.terrainIntegrity=5;const overwhelmed=protectRunicTerrain(damaged,'c','region',100);assert.equal(overwhelmed.amount,94);assert.equal(overwhelmed.defences[0].terrainPrevented,6);const {before:prior,after}=changeTerrain(damaged,'region',-overwhelmed.amount);assert.equal(prior,5);assert.equal(after,0);
  const report=protectRunicTerrain(s,'c','region',100);assert.equal(report.amount,94);assert.equal(report.defences[0].terrainPrevented,6);assert.equal(s.runicArtifacts.anchor.formation.guard,undefined);
  for(const key of ['anchor','n1','n2']){assert.equal(s.runicArtifacts[key].charge,before[key].charge-16);assert.equal(s.runicArtifacts[key].integrity,before[key].integrity-2);}
  assert.deepEqual(s.runicArtifacts.n3,before.n3);assert.equal(protectRunicTerrain(s,'c','region',100).amount,100);

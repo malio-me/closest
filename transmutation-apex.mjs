@@ -53,7 +53,12 @@ export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  const units=primordial?32:24,item=consume(l.substrate,units);
  return !item?{reason:'substrate'}:spend(primordial?72:60,12,18,extra(primordial?44:32,{consume:item,scopeEffect:{kind:k,scope:p.subject,species:p.species,affected:maximum-tot.population},...(primordial?{claim:p.subject,displace:c.conflicts.filter(j=>scopeLeaves(s,j).every(k=>leaves.includes(k)))}:{}),proof:r===n-1?(primordial?'primordial':'genesis'):null}));}
  if(k==='unmake-biosphere'){
- if(r<16||r<level[x.kind]||x.kind==='region'||!claim(s,a,p.subject)||!tot.population)return bad;
+ if(r<16||r<level[x.kind]||x.kind==='region'||!claim(s,a,p.subject))return bad;
+ // Embodied unmaking targets actual habitat and living bodies, not merely
+ // the wildlife census. A barren city or surviving people on a previously
+ // unmade world remain valid targets; legacy ecology-only rules stay intact.
+ const inhabited=s.embodiedAscension===true&&(tot.capacity>0||Object.entries(s.actors).some(([id,actor])=>id!==a&&!actor.wildlife&&live(s,id)&&!s.reincarnations?.[id]&&scopeContains(s,p.subject,actor.location)));
+ if(!tot.population&&!inhabited)return bad;
  const ward=sanctuaryResistance(s,a,p.subject,p.seconds);
  // A completed same-discipline sanctuary can preserve its own region
  // against an otherwise successful mass release. The paid finite ward

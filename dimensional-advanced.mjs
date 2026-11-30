@@ -88,8 +88,10 @@ export function applySanctuaryWard(s,p,physical,success){
 // Existing prepaid spatial dominion holds local geometry together. Capacity
 // is expressed in terrain integrity points, not a cross-system damage rank.
 // One contact consumes one use; the actual lattice and integrity constrain it.
+// Intercept the incoming pressure, not the remaining HP of the landscape.
+// Clamping to damaged terrain before absorption creates fictitious protection.
 export function protectTerrainDominion(s,attacker,region,amount){
- const defences=[];let remaining=Math.min(amount,terrainCondition(s,region));
+ const defences=[];let remaining=terrainCondition(s,region)>0?amount:0;
  if(s.embodiedAscension!==true||remaining<=0)return {amount:remaining,defences};
  for(const [owner,m] of Object.entries(s.dimensional??{}).sort(([a],[b])=>a.localeCompare(b))){
   const b=m.sanctuary,l=s.dimensionalLaws[m.law],loc=s.actors[owner]?.location;

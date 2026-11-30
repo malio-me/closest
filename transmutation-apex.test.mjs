@@ -118,6 +118,12 @@ test('earned Genesis world unmaking resolves actual registered inhabitants and p
  s.targets={unmake:t('unmake-biosphere',{subject:'world-one',seconds:12})};
  validate(s);
  const req={requestId:'actual-unmaking',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'cultivate-transmutation',actorId:'a',targetId:'unmake'};
+ // No wildlife does not mean no life. Test both intact empty habitats and
+ // already collapsed habitats containing independently living inhabitants.
+ for(const collapsed of [false,true]){
+  const barren=structuredClone(s);for(const k of ['r1','r2']){const b=barren.biospheres[k];b.populations={};if(collapsed){b.habitatMaximum=b.capacity;b.capacity=0;}}
+  validate(barren);const result=resolve(barren,req,'player');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);assert.equal(result.result.transmutation.scopeEffect.affected,0);assert.equal(result.result.transmutation.gcuDelta,-64);assert.equal(result.state.biospheres.r1.capacity,0);assert.equal(result.state.biospheres.r2.capacity,0);assert.equal(result.state.actors.c.living.health.hp,0);assert.equal(result.state.actors.d.living.health.hp,0);assert.equal(result.state.actors.e.living.health.hp,100);assert.deepEqual(result.state.biospheres.r3,barren.biospheres.r3);assert.deepEqual(resolve(result.state,req,'player'),result);validate(result.state);
+ }
  const out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);const effect=out.result.transmutation.scopeEffect;
  assert.equal(out.state.actors.c.living.health.hp,0);assert.equal(out.state.lifecycles.c.death.targetId,'unmake');assert.equal(out.state.actors.d.living.health.hp,0);assert.equal(out.state.lifecycles.d.death.targetId,'unmake');assert.equal(out.state.actors.e.living.health.hp,100);
  assert.equal(effect.inhabitants.find(x=>x.actor==='c').death.targetId,'unmake');assert.equal(effect.inhabitants.find(x=>x.region==='r2').deceased,1);assert.ok(!effect.inhabitants.some(x=>x.actor==='d'));assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
