@@ -1261,7 +1261,8 @@ function independentContact(s,plan,incoming){
  // practitioner's own SRU, strain and failure wear. Personal boundaries
  // can spend only uncommitted resonance; shared sanctuaries stay excluded.
  const directSpatial=!!(s.dimensional?.[a]&&t.dimensionalUse&&['weave','fold'].includes(t.dimensionalUse.application)&&c.damageKind==='magical'&&!c.weapon&&plan.dimensional?.sru>0&&!plan.dimensional.proof&&!plan.dimensional.authorityUsed&&!plan.dimensional.travel&&!t.dimensionalUse.authority);
- if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic&&!directSpatial||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
+ const directGenesis=!!(s.transmutation?.[a]&&t.transmutationUse?.application==='metamorphic'&&c.damageKind==='kinetic'&&c.reinforcement===true&&!c.weapon&&plan.transmutation?.metamorph&&!plan.transmutation.proof&&!plan.transmutation.consume&&!plan.transmutation.vital&&!plan.transmutation.sanctuaryWards?.length);
+ if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic&&!directSpatial&&!directGenesis||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
  // distinct participants. Neither consumes another actor's resource.
  // Direct personal Arcane casts have no shared grant or donor. Their mana
@@ -1274,9 +1275,10 @@ function independentContact(s,plan,incoming){
   !plan.arcaneUse?.origin&&!plan.arcaneUse?.field&&!plan.arcaneUse?.manifestation&&!plan.arcaneUse?.sustained&&m.stability>=2);
  const traits=x.living.development?.constitutions??[];
  const personalArcaneTraits=directArcane&&traits.every(k=>k.nativeLaw==='arcane-v1'&&['infinite-astral-mana-heart','heavens-perfect-circuit'].includes(k.id));
- if(x.wildlife||traits.length&&!personalArcaneTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
- if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||['transmutation','covenant','mysticism','divineFirmaments','lifecycles','patronages'].some(k=>s[k]?.[a]))return false;
- if((m||z||v||directRunic||directSpatial)&&(c.injury||incoming.t.combat.injury))return false;
+ const personalGenesisTraits=directGenesis&&traits.every(k=>k.nativeLaw==='transmutation-v1'&&k.origin==='acquired'&&k.id==='genesis-imprint-'+s.transmutation[a].refinement);
+ if(x.wildlife||traits.length&&!personalArcaneTraits&&!personalGenesisTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
+ if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||s.transmutation?.[a]&&!directGenesis||['covenant','mysticism','divineFirmaments','lifecycles','patronages'].some(k=>s[k]?.[a]))return false;
+ if((m||z||v||directRunic||directSpatial||directGenesis)&&(c.injury||incoming.t.combat.injury))return false;
  if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
  // Direct cast reserves MU; an early unrefined passive Arcane enrollee
  // has no funded barrier and no competing Arcane state to settle.
@@ -1383,7 +1385,7 @@ function earlyReaction(s,q,p){
  // Reserve the player's exact already feasible spell expenditure while
  // resolving the first journal entry. No deduction yet: the original
  // resolver pays that cost once, after the shared contact instant.
- const selected=simultaneous?{...chosen,planned:{...chosen.planned,combat:{...chosen.planned.combat,committedContactMana:p.action.cost,committedContactSU:p.soulAccess?.su??0,...(chosen.planned.combat.ward&&p.dimensional?{ward:{...chosen.planned.combat.ward,committedSru:p.dimensional.sru,committedStrain:p.dimensional.strain}}:{})}}}:chosen;
+ const selected=simultaneous?{...chosen,planned:{...chosen.planned,combat:{...chosen.planned.combat,committedContactMana:p.action.cost,committedContactSU:p.soulAccess?.su??0,...(chosen.planned.combat.ward&&p.dimensional?{ward:{...chosen.planned.combat.ward,committedSru:p.dimensional.sru,committedStrain:p.dimensional.strain}}:{}),...(chosen.planned.combat.biological&&p.transmutation?{biological:{...chosen.planned.combat.biological,committedGcu:p.transmutation.gcu,committedMetabolic:p.transmutation.metabolic,committedStrain:p.transmutation.strain}}:{})}}}:chosen;
  const out=resolveAction(s,turn,'world',false,selected);
  if(out.state===s||out.result.status!=='committed')return null;
  const c=out.result.combat,before=s.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;

@@ -230,3 +230,37 @@ test('independently earned High Sage and Genesis regulation exchange native atta
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.interrupted,'incapacitated');assert.equal(out.result.roll,null);assert.equal(out.result.combat.damage,0);assert.equal(out.state.actors.d.living.health.hp,0);assert.ok(out.result.manaDelta<0);const replay=resolveEncounter(out.state,req,'mage');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);assert.equal(replay.worldTurnsUsed??0,0);validate(out.state);
  ctx.diagnostic('High Sage vs Genesis regulation '+JSON.stringify({exchanges,adaptations,damage,elapsed:s.time-start,hp:{sage:s.actors.d.living.health.hp,genesis:s.actors.a.living.health.hp},remainingForm:s.transmutation.a.form.remaining,remainingAdaptation:s.transmutation.a.adaptation.uses,interruption:out.result.combat.interrupted}));
 });
+
+test('earned Genesis peers settle simultaneous metamorphic strikes and reactive adaptation without spending committed reserve',()=>{
+ let s=earnedCombatOpening('kinetic');
+ for(const id of ['a','c']){
+  s=committed(s,id,'activate-'+id,'cultivate-transmutation').state;
+  s=committed(s,id,'adapt-'+id,'cultivate-transmutation').state;
+  s.actors[id].attribute=100;s.actors[id].combatCoordinates={location:'garden',x:id==='a'?0:1,y:0};
+ }
+ s.actors.c.controller='world';s.actors.c.agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ // Observe actual earlier contact before an equal-time response.
+ s=committed(s,'a','plain-a').state;
+ s.actors.c.agency.goals=[{id:'reply',intent:'attempt',targetId:'powered-c',motive:'survival',priority:100,repeat:true,done:false}];
+ for(const mode of ['funded','charge-limited','metabolic-limited','strain-limited']){
+  const n=structuredClone(s),plans={};
+  for(const id of ['a','c']){
+   const native=n.transmutation[id],law=n.transmutationLaws[native.law],p=prepareTransmutation(n,{actorId:id},n.targets['powered-'+id]);assert.equal(p.reason,undefined);
+   plans[id]=p;native.gcu=p.gcu+(mode==='charge-limited'?0:2);native.metabolic=p.metabolic+(mode==='metabolic-limited'?0:1);
+   if(mode==='strain-limited')native.strain=law.strain-p.strain;
+   assert.ok(prepareBiologicalProtection(n,id,{location:'garden'},2)?.adapt);
+  }
+  validate(n);const req=combatReq(n,'a','powered-a'),out=resolveEncounter(n,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
+  const after=out.state;validate(after);assert.equal(after.time,n.time+2);assert.equal(after.revision,n.revision+2);
+  for(const id of ['a','c']){
+   const p=plans[id],before=n.transmutation[id],next=after.transmutation[id],hit=id==='a'?out.result.combat.exchange.reaction.hit:out.result.combat.hit;
+   const defensive=before.adaptation.uses-next.adaptation.uses;
+   assert.ok(defensive===0||defensive===1);if(mode!=='funded'||!hit)assert.equal(defensive,0,mode+' '+id);
+   assert.equal(next.gcu,before.gcu-p.gcu-2*defensive);assert.equal(next.metabolic,before.metabolic-p.metabolic-defensive);assert.equal(next.strain,before.strain+p.strain+defensive);
+   assert.equal(next.form.remaining,before.form.remaining-1);assert.deepEqual(next.proofs,before.proofs);
+  }
+  if(mode==='funded')assert.ok(['a','c'].some(id=>after.transmutation[id].adaptation.uses<n.transmutation[id].adaptation.uses));
+  assert.deepEqual(resolveEncounter(after,req,'player'),{state:after,result:out.result});
+ }
+});
