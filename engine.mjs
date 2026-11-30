@@ -308,14 +308,15 @@ export function inspectOriginalManuscript(s,actorId,principal,design,materials){
 // The inventor's registered manual and successful prototype are authoritative;
 // the recipient does not need to invent it again or know a hidden design.
 function validReproduction(x){return record(x)&&Object.keys(x).length===2&&validId(x.design)&&validId(x.workshop);}
-function reproductionPlan(s,a,x){
+function reproductionPlan(s,a,x,preview=false){
  if(!validReproduction(x)||!/^original-(physical|manuscript)-[a-f0-9]{32}$/.test(x.design))return null;
  const actor=s.actors[a],manual='fact-'+x.design,entity=s.world?.entities[x.design],recipe=s.goods?.recipes[x.design],original=s.targets[x.design+'-write'],origin=s.targets[entity?.links?.find(l=>l.kind==='target')?.id],source=s.targets[x.workshop],p=source?.goods;
  if(!actor?.living?.health.hp||!actor.knowledge.includes(manual)||entity?.kind!=='manual'||s.world.facts[manual]?.entityId!==x.design||!recipe?.creation?.knowledge?.includes(manual)||original?.goods?.recipe!==x.design||!origin?.goods||!p||p.kind!=='craft'||!p.uses||p.recipe!==origin.goods.recipe||source.location!==actor.location||x.workshop.startsWith('original-')||x.workshop.startsWith('reproduce-')||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.design===x.design))return null;
  // Do not replace a physical restriction with a less demanding workshop.
  if(JSON.stringify(original.physical??null)!==JSON.stringify(source.physical??null))return null;
- const targetId='reproduce-'+hash([x.design,x.workshop]).slice(0,32),n=structuredClone(s),target={...structuredClone(source),progress:0,goods:{...p,recipe:x.design,uses:1,seconds:Math.max(p.seconds,original.goods.seconds),dc:Math.max(p.dc,original.goods.dc),cost:Math.max(p.cost,original.goods.cost),requiresKnowledge:[...new Set([...(p.requiresKnowledge??[]),...(original.goods.requiresKnowledge??[])])]}};
+ const targetId='reproduce-'+hash([x.design,x.workshop]).slice(0,32);if(preview)return {id:x.design,targetId};
+ const n=structuredClone(s),target={...structuredClone(source),progress:0,goods:{...p,recipe:x.design,uses:1,seconds:Math.max(p.seconds,original.goods.seconds),dc:Math.max(p.dc,original.goods.dc),cost:Math.max(p.cost,original.goods.cost),requiresKnowledge:[...new Set([manual,...(p.requiresKnowledge??[]),...(original.goods.requiresKnowledge??[])])]}};
  if(n.targets[targetId]){
   if(n.targets[targetId].goods.recipe!==x.design||n.targets[targetId].location!==source.location)return null;
   target.progress=n.targets[targetId].progress;n.targets[targetId]=target;
@@ -330,7 +331,7 @@ function localReproductions(s,a){
   const design=k.slice(5),entity=s.world?.entities[design],source=s.targets[entity?.links?.find(l=>l.kind==='target')?.id],recipe=source?.goods?.recipe;
   if(!recipe)return [];
   return Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.goods?.recipe===recipe&&t.location===s.actors[a].location&&t.goods.uses).flatMap(([workshop])=>{
-   const x={design,workshop},p=reproductionPlan(s,a,x);return p?[{...p,inputs:{reproduceDesign:x}}]:[];
+   const x={design,workshop},p=reproductionPlan(s,a,x,true);return p?[{...p,inputs:{reproduceDesign:x}}]:[];
   });
  });
 }
@@ -1764,7 +1765,7 @@ function npcWorkshopInvention(s,a,principal){
  }
  for(const p of localReproductions(s,a)){
   const d=recipes[p.id].creation;if(!Object.entries(d.properties??{}).some(([property])=>needs.has(property)))continue;
-  const plan=feasible(p,p.inputs);if(plan)return plan;
+  const plan=feasible(reproductionPlan(s,a,p.inputs.reproduceDesign),p.inputs);if(plan)return plan;
  }
  if(!proofs.size)return null;
  for(const [workshop,t] of local){
@@ -2100,7 +2101,8 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
  if(targetId===undefined)return {...header,options};
  const option=options.find(x=>x.targetId===targetId);
  if(!option)return {...header,ready:false,reason:'workshop-access'};
- const reproduction=reproductions.find(x=>x.targetId===targetId),planning=reproduction?.state??s,p=planning.targets[targetId].goods,r=g.recipes[p.recipe];
+ const reproduction=reproductions.find(x=>x.targetId===targetId),copy=reproduction&&reproductionPlan(s,actorId,reproduction.inputs.reproduceDesign);if(reproduction&&!copy)return {...header,ready:false,reason:'design-reproduction'};
+ const planning=copy?.state??s,p=planning.targets[targetId].goods,r=g.recipes[p.recipe];
  if(materials!==undefined&&(p.kind!=='craft'||!record(materials)||!Object.keys(materials).length||Object.keys(materials).length>32||Object.entries(materials).some(([k,v])=>!validId(k)||!validId(v)||!Object.hasOwn(stock,v)||!stock[v])))return {...header,ready:false,reason:'material-selection'};
  const data={...reproduction?.inputs,...(materials===undefined?{}:{materials:structuredClone(materials)})},inputs=Object.keys(data).length?{inputs:data}:{};
  const q={actorId,targetId,intent:option.intent,...inputs};
