@@ -2179,10 +2179,18 @@ function npcDevelopmentChoices(s,actorId,principal){
   if(!planAction(s,{actorId,targetId:id,intent:'attempt'},principal).reason)choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:40,repeat:false,done:false});
  }
  const methods=knownPersonalMethods(s,actorId).filter(x=>x.plan);
+ // Ordinary proven techniques are useful independently of whether the
+ // practitioner invented them. The same application planners used by the
+ // player validate the local context, actual proof, resource and access.
+ const direct=[
+  ...Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>({id,input:'spellApplication',plan:planSpellApplication,context:t=>!!t.arcaneUse})),
+  ...Object.entries(s.martial?.[actorId]?.depth?.techniques??{}).filter(([,v])=>v.proven).map(([id])=>({id,input:'techniqueApplication',plan:planTechniqueApplication,context:t=>!!t.martialUse})),
+  ...Object.entries(s.runicArtifacts??{}).filter(([,v])=>v.proven&&v.owner===actorId).map(([id])=>({id,input:'runicApplication',plan:planRunicApplication,context:t=>!!t.runicUse}))
+ ];
  for(const [id,t] of Object.entries(s.targets)){
   if(t.secret||t.location!==a.location||t.context?.actorId!==actorId||!t.context.uses||!t.context.successFacts.some(k=>!a.knowledge.includes(k))||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k)))continue;
   if(n.goals.some(g=>!g.done&&g.targetId===id))continue;
-  for(const method of methods){
+  for(const method of [...methods,...direct]){
    if(!method.context(t))continue;
    const inputs={[method.input]:method.id},p=method.plan(s,{actorId,targetId:id,intent:'attempt',inputs},principal);
    if(p.reason)continue;
