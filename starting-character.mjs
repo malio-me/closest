@@ -64,9 +64,9 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
  }
  const secondary=creation?.mixedHeritage&&racialProfile(creation.mixedHeritage.race);
  const possibleParent=playerAge+profile.adultYears+3<=profile.typicalLifespan&&(!creation?.mixedHeritage||!!secondary&&playerAge+secondary.adultYears+3<=secondary.typicalLifespan);
- if(creation?.family==='random')creation.family=creation.origin!=='noble-descendant'&&possibleParent&&drawPopulation(rng,3)!==0?'local':'none';
+ if(creation?.family==='random')creation.family=creation.parentNames!==undefined?'local':creation.origin!=='noble-descendant'&&possibleParent&&drawPopulation(rng,3)!==0?'local':'none';
  if(creation?.possessions==='random')creation.possessions=choose(['none','provisions']);
- if(creation?.family==='local'&&creation.parentNames===undefined)creation.parentNames=Array.from({length:creation.mixedHeritage?2:1},()=>populationName(rng));
+ if(creation?.family==='local'&&creation.parentNames===undefined){const count=creation.mixedHeritage?2:randomAll?1+drawPopulation(rng,2):1;creation.parentNames=Array.from({length:count},()=>populationName(rng));}
  const openingStats=randomAll?{attribute:10+drawPopulation(rng,7),coins:6+drawPopulation(rng,19)}:undefined;
  return {playerName,region,playerAge,seed:rng.rng,creation,openingStats};
 }
@@ -79,7 +79,7 @@ export function validateCreation(creation,region,age,regions){
  if(creation.family!==undefined&&!['none','local'].includes(creation.family)||creation.possessions!==undefined&&!['none','provisions'].includes(creation.possessions))throw Error('invalid starting household or possessions');
  if(creation.family==='local'){
   const primary=racialProfile(creation.race??'human'),secondary=creation.mixedHeritage&&racialProfile(creation.mixedHeritage.race);
-  if(creation.origin==='noble-descendant'||[primary,...(secondary?[secondary]:[])].some(p=>age+p.adultYears+3>p.typicalLifespan)||!Array.isArray(creation.parentNames)||creation.parentNames.length!==(secondary?2:1)||creation.parentNames.some(n=>typeof n!=='string'||!n.trim()))throw Error('invalid living parent history');
+  if(creation.origin==='noble-descendant'||[primary,...(secondary?[secondary]:[])].some(p=>age+p.adultYears+3>p.typicalLifespan)||!Array.isArray(creation.parentNames)||(secondary?creation.parentNames.length!==2:![1,2].includes(creation.parentNames.length))||creation.parentNames.some(n=>typeof n!=='string'||!n.trim()))throw Error('invalid living parent history');
  }else if(own(creation,'parentNames'))throw Error('parent names require family');
  if(creation.gender!==undefined&&(typeof creation.gender!=='string'||!creation.gender.trim()||creation.gender.length>80))throw Error('invalid gender');
  if(creation.origin==='experienced-worker'){
@@ -97,7 +97,7 @@ export function initializeCharacter(s,creation,region,age,register){
  const batch={entities:{[person]:entity},facts:{[bio]:{entityId:person,text:description,kind:'fact',discovery:'narrative'}}};
  const historyFacts=[];
  if(creation.family==='local'){
-  const family='family-player',home=region+'-capital',familyFact='fact-player-family',parents=[],profiles=[{race:creation.race??'human',subtype:creation.subtype},...(creation.mixedHeritage?[creation.mixedHeritage]:[])];
+  const family='family-player',home=region+'-capital',familyFact='fact-player-family',parents=[],primary={race:creation.race??'human',subtype:creation.subtype},profiles=[primary,...(creation.mixedHeritage?[creation.mixedHeritage]:creation.parentNames.length===2?[primary]:[])];
   batch.entities[family]={kind:'family',name:a.living.name.split(' ').at(-1)+' family',summary:'An ordinary local family, with no hereditary office.',links:[{kind:'entity',id:home}]};
   batch.families={[family]:{law:[]}};batch.kinship={};batch.actors={};batch.targets={};batch.lifecycles={};batch.accounts=[];batch.stocks={};
   for(const [i,p] of profiles.entries()){
@@ -123,12 +123,12 @@ export function initializeCharacter(s,creation,region,age,register){
  if(creation.persona!==undefined)batch.personas={a:{profile:creation.persona,historyFacts:[bio]}};
  if(discipline==='arcane')batch.arcaneEnroll={a:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane']}}};
  for(const system of ['dimensional','transmutation','covenant'])if(discipline===system)batch[system+'Enroll']={a:{law:'foundation-'+system,talent:{group:system,disciplines:[system]}}};
- if(discipline==='covenant')batch.targets={'root-offer-player-song':{location:'elaris-capital',progress:0,covenant:{law:'foundation-covenant',kind:'offer-communion',seconds:30,dc:1,subject:'a',fact:'fact-root-echo-observance'}}};
+ if(discipline==='covenant')batch.targets={...batch.targets,'root-offer-player-song':{location:'elaris-capital',progress:0,covenant:{law:'foundation-covenant',kind:'offer-communion',seconds:30,dc:1,subject:'a',fact:'fact-root-echo-observance'}}};
  if(discipline==='martial')batch.martialEnroll={a:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial']}}};
  if(discipline==='soul')batch.soulEnroll={a:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul']}}};
  if(discipline==='mysticism'){
   batch.mysticismEnroll={a:{law:'foundation-mysticism',talent:{group:'sacred',disciplines:['mysticism']}}};
-  batch.targets={};for(const [slug,region] of [['hearth','valedorn'],['stars','asteria'],['tides','lythria']])for(const [suffix,site] of [['','sacred-site-'+slug],['-field','wild-'+region+'-sacred-site']])batch.targets[slug+'-answer-player'+suffix]={location:'divine-heavens',progress:0,mysticism:{law:'foundation-mysticism',kind:'answer',seconds:30,dc:1,site,subject:'a'}};
+  batch.targets??={};for(const [slug,region] of [['hearth','valedorn'],['stars','asteria'],['tides','lythria']])for(const [suffix,site] of [['','sacred-site-'+slug],['-field','wild-'+region+'-sacred-site']])batch.targets[slug+'-answer-player'+suffix]={location:'divine-heavens',progress:0,mysticism:{law:'foundation-mysticism',kind:'answer',seconds:30,dc:1,site,subject:'a'}};
  }
  if(discipline==='runic')batch.runicEnroll={a:{law:'foundation-runic'}};
  s=register(s,batch,'player-origin');

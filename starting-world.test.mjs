@@ -769,3 +769,14 @@ test('random identity respects explicit profession, experience and region constr
  const s=createStartingWorld(chosen);assert.equal(s.actors.a.location,'asteria-capital');assert.ok(s.lifecycles.a.ageSeconds>=34*YEAR);assert.equal(s.actors.a.career['workshop-service'].cp,12);validate(s);
  assert.throws(()=>createStartingWorld({...chosen,playerAge:18}),/compatible starting ancestry|experienced/);
 });
+
+
+test('two named ordinary parents coexist with native covenant enrollment and retain actual independent dialogue',()=>{
+ const options={campaignId:'named-covenant-family',playerName:'Aren Reed',region:'elaris',playerAge:24,creation:{origin:'commoner',race:'human',family:'local',parentNames:['Mara Reed','Ilan Reed'],discipline:'covenant'}};
+ const s=createStartingWorld(options);validate(s);const parents=s.kinship.a.parents;assert.equal(parents.length,2);assert.deepEqual(parents.map(id=>s.actors[id].living.name),options.creation.parentNames);assert.ok(parents.every(id=>s.actors[id].living.race==='human'&&s.actors[id].controller==='world'));assert.ok(s.targets['root-offer-player-song']);assert.ok(s.covenant.a);assert.equal(view(s,'a','player').relatives.length,2);
+ let n=s;for(const id of parents){assert.ok(n.targets['greet-'+id]);const r=resolve(n,req(n,'interact','greet-'+id),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));n=r.state;}validate(n);
+ assert.throws(()=>createStartingWorld({...options,creation:{...options.creation,parentNames:['One','Two','Three']}}),/living parent history/);
+});
+test('local household conversation survives Mysticism enrollment',()=>{
+ const s=createStartingWorld({campaignId:'named-sacred-family',playerName:'Rin',region:'valedorn',playerAge:24,creation:{origin:'commoner',family:'local',parentNames:['Mara'],discipline:'mysticism'}});validate(s);const parent=s.kinship.a.parents[0];assert.equal(s.actors[parent].living.name,'Mara');assert.ok(s.targets['hearth-answer-player']);assert.ok(s.targets['greet-'+parent]);const r=resolve(s,req(s,'interact','greet-'+parent),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));validate(r.state);
+});
