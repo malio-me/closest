@@ -356,14 +356,16 @@ function validPhysicalNative(n){
 }
 function physicalNative(x){return x.native===undefined?[]:Array.isArray(x.native)?x.native:[x.native];}
 function validPhysicalDesign(x){
- if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components'].includes(k)))return false;
+ if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components','substitutions'].includes(k)))return false;
  const single=['material','property','quantity','interchangeable'].some(k=>Object.hasOwn(x,k));
  if(Object.hasOwn(x,'components')){
   if(single||!Array.isArray(x.components)||!x.components.length||x.components.length>8||!x.components.every(validPhysicalComponent)||new Set(x.components.map(c=>c.property)).size!==x.components.length)return false;
  }else if(single&&!validPhysicalComponent({material:x.material,property:x.property,quantity:x.quantity,...(Object.hasOwn(x,'interchangeable')?{interchangeable:x.interchangeable}:{})}))return false;
  const native=physicalNative(x);
  if(Object.hasOwn(x,'native')&&(!native.length||native.length>8||!native.every(validPhysicalNative)||new Set(native.map(n=>n.system)).size!==native.length))return false;
- if(!physicalComponents(x).length&&!native.length)return false;
+ const substitutions=x.substitutions??[];
+ if(Object.hasOwn(x,'substitutions')&&(!Array.isArray(substitutions)||!substitutions.length||substitutions.length>8||!substitutions.every(v=>record(v)&&Object.keys(v).length===2&&validId(v.slot)&&record(v.requirements)&&Object.keys(v.requirements).every(k=>['unit','category','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'].includes(k))&&validId(v.requirements.unit)&&record(v.requirements.properties))||new Set(substitutions.map(v=>v.slot)).size!==substitutions.length))return false;
+ if(!physicalComponents(x).length&&!native.length&&!substitutions.length)return false;
  return (!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80;
 }
 function originalPhysicalPlan(s,a,x){
@@ -383,6 +385,16 @@ function originalPhysicalPlan(s,a,x){
  if([...(d.knowledge??[]),...(p.requiresKnowledge??[])].some(k=>!known(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===(parent?.id??p.recipe)))return null;
  const recipe=structuredClone(r);
+ for(const {slot,requirements} of x.substitutions??[]){
+  // Refactor an existing fixed material into a property-defined slot.
+  // Preserve quantity, unit, material class, form and every functional
+  // dependency; never relax a named contributor or an existing rule.
+  const item=s.goods.items[slot],m=item?.material;
+  if(!Object.hasOwn(r.inputs,slot)||Object.hasOwn(d.alternatives??{},slot)||Object.hasOwn(d.contributors??{},slot)||!m||item.kind!=='material'||!m.unit||requirements.unit!==m.unit||requirements.form!==m.form||m.category&&requirements.category!==m.category||Object.values(item.appraisal??{}).some(k=>!known(k)))return null;
+  const properties=Object.entries(d.properties??{}).filter(([,slots])=>slots.includes(slot)).map(([property])=>property);
+  if(!properties.length||properties.some(k=>!Number.isSafeInteger(requirements.properties[k])||requirements.properties[k]<1))return null;
+  recipe.creation.alternatives={...(recipe.creation.alternatives??{}),[slot]:structuredClone(requirements)};
+ }
  for(const component of physicalComponents(x)){
   if(Object.hasOwn(component,'slot')){
    const {slot,property,quantity,requirements}=component;
@@ -414,11 +426,11 @@ function originalPhysicalPlan(s,a,x){
   recipe.creation.native=[...(d.native??[]),...structuredClone(native)];
   if(!validConvergence(s,recipe)||!nativeCreationReady(s,a,recipe.creation))return null;
  }
- const complexity=Math.max(1,physicalComponents(x).length,native.length);
+ const complexity=Math.max(1,physicalComponents(x).length+(x.substitutions?.length??0),native.length);
  recipe.creation.challenge=Math.min(100,d.challenge+10*complexity);
  const seconds=Math.max(p.seconds,parent?.target.goods.seconds??0)*(1+complexity);if(!Number.isSafeInteger(seconds))return null;
  const nativeIdentity=native.map(n=>[n.system,n.subject,n.minimum,n.application]);
- const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[])]).slice(0,32);
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[])]).slice(0,32);
  return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds,parent);
 }
 export function inspectOriginalPhysical(s,actorId,principal,design,materials){
