@@ -2,12 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 const a='a',b='spirit';
-function setup(){
+function setup(profile='F',focus='perception'){
  const actor=(knowledge)=>({location:'grove',mana:100000,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});
  const s={time:0,rng:1234,actors:{a:actor(['fact-pact','fact-pact2']),spirit:actor(['fact-spirit','fact-song','fact-private','fact-pact','fact-pact2'])},targets:{},world:{entities:{spirit:{kind:'spirit',links:[{kind:'actor',id:b}]},pact:{kind:'covenant'},pact2:{kind:'covenant'}},facts:{'fact-spirit':{entityId:'spirit',kind:'fact'},'fact-song':{entityId:'spirit',kind:'fact'},'fact-private':{entityId:'spirit',kind:'fact'},'fact-pact':{entityId:'pact',kind:'fact'},'fact-pact2':{entityId:'pact2',kind:'fact'}}}};
  s.actors.spirit.agency={shareable:['fact-song','fact-spirit']};
  const pact={law:'cv',initiator:a,spirit:b,fact:'fact-pact',duration:3600,terms:{initiator:3,spirit:4}};
- registerCovenant(s,{covenantLaws:{cv:withCovenantIdentity(withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))))},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile:'F'},focus:'perception'},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'}}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
+ registerCovenant(s,{covenantLaws:{cv:withCovenantIdentity(withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))))},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile},focus},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'}}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
 }
 const t=(kind,extra={})=>({location:'grove',progress:0,covenant:{law:'cv',kind,seconds:8,dc:1,...extra}});
 const p=(kind,subject='pact')=>t(kind,{subject});
@@ -112,4 +112,13 @@ test('attained Covenant projection consumes renewed spirit permission even on a 
  assert.equal(s.covenantPacts.pact2.state.permission,undefined);
  s.targets.strike={...strike,context:{...strike.context,uses:1}};
  assert.ok(getPlan(s,s.targets.strike,a,'strike').reason);assert.equal(s.actors.opponent.living.health.hp,100);
+});
+
+test('Covenant learning uses relevant communication aptitude without borrowing spirit capability',()=>{
+ for(const [focus,gain] of [['communication',6],['flexibility',4],['perception',3]]){
+  const s=perception(setup('C',focus));refill(s);const before=m(s).cru,peer=m(s,b).cru,clock=s.time;
+  act(s,t('study',{subject:'communication',effort:1}));
+  assert.equal(m(s).study.communication,Math.min(s.covenantLaws.cv.study,gain));assert.equal(m(s).cru,before-1);assert.equal(m(s,b).cru,peer);assert.equal(s.time,clock+8);
+  assert.equal(v(s).grade.number,1);assert.equal(v(s).aptitudes,undefined);
+ }
 });

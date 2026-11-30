@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateTransmutationLaw,genesisStages,genesisAxes,registerTransmutation,validateTransmutation,validateTransmutationTarget,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
 import {validateGoods} from './goods.mjs';
-function setup(profile='F'){
+function setup(profile='F',focus='perception'){
  const s={time:0,rng:1234,actors:{a:{location:'garden',mana:100000,knowledge:[],living:{health:{hp:60,maxHp:100,injuries:[{id:'wound-heart',site:'heart',description:'Damaged heart',blocks:['exertion']},{id:'wound-arm',site:'arm',description:'Cut'}]}}}},targets:{},goods:{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},recipes:{},stocks:{a:{fruit:10000,biomass:1000}}}};
- registerTransmutation(s,{transmutationLaws:{lt:withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass')))))},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile},focus:'perception'}}});validateTransmutation(s);validateGoods(s);return s;
+ registerTransmutation(s,{transmutationLaws:{lt:withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass')))))},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile},focus}}});validateTransmutation(s);validateGoods(s);return s;
 }
 const t=(kind,extra={})=>({location:'garden',progress:0,transmutation:{law:'lt',kind,seconds:8,dc:1,...extra}});
 const use=application=>({location:'garden',progress:0,context:{actorId:'a',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:'lt',application}});
@@ -132,4 +132,13 @@ test('attained Genesis architecture delivers a finite paid metamorphic attack an
  assert.equal(n.proofs.length,13);assert.equal(s.actors.b.living.health.hp,100);
  refill(s);if(n.form.until-s.time<4||!n.form.remaining)act(s,t('activate-metamorphosis',{subject:'resilience'}));
  assert.ok(measure().precision>=strained.precision);assert.equal(n.proofs.length,13);
+});
+
+test('Genesis study follows the relevant correlated regulation aptitude, not broad grade alone',()=>{
+ for(const [focus,gain] of [['regulation',6],['perception',4],['architecture',3]]){
+  const s=reach(setup('C',focus),1);refill(s);const before=m(s).gcu,clock=s.time;
+  act(s,t('study',{subject:'vital',effort:1}));
+  assert.equal(m(s).study.vital,Math.min(l(s).study,gain));assert.equal(m(s).gcu,before-1);assert.equal(s.time,clock+8);
+  assert.equal(plan(s,t('attune')).reason,'genesis-capability');assert.equal(v(s).aptitudes,undefined);
+ }
 });

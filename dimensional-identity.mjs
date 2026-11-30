@@ -60,7 +60,7 @@ export function dimensionalIdentityEffects(s,a,l,m,k,p){
  const f=family(k,p),base=grades.indexOf(profile(s,a,'dimensional')),apt=grades.indexOf(profile(s,a,key(f))),mods=[0,0,1,2,3,5,8,12];
  const strength=expressed(s,a,l).reduce((n,[id,t])=>n+(t.family===f&&t.strength?t.strength+(m.architecture?.[id]?.length??0)*2:0),0);
  const g=gift(s,a,l,m,f);
- return {modifier:mods[apt]-mods[base]+Math.min(6,Math.ceil(strength/2))+(g&&!(p?.authority&&f==='authority')?2*g:0),learning:k==='study'?(apt-base)+Math.min(3,Math.floor(strength/3))+2*g:0,recovery:k==='recover'||k==='stabilize'?g:0,
+ return {modifier:mods[apt]-mods[base]+Math.min(6,Math.ceil(strength/2))+(g&&!(p?.authority&&f==='authority')?2*g:0),studyProfile:k==='study'?grades[apt]:undefined,learning:k==='study'?Math.min(3,Math.floor(strength/3))+2*g:0,recovery:k==='recover'||k==='stabilize'?g:0,
  sru:g&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor','form-inner-world','genesis-space'].includes(k)?g+(g===3?2:0):0,
  strain:g>=2&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor'].includes(k)?g-1:0,
  wear:g>=2&&['traverse','navigate','cross-rift','realmwalk','cross-world-corridor','form-inner-world','genesis-space'].includes(k)?g-1:0,

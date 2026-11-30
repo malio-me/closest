@@ -56,7 +56,7 @@ export function genesisIdentityEffects(s,a,l,m,k,p){
  if(!l.identity)return {modifier:0,learning:0,gcu:0,strain:0,material:0,heal:0};
  const f=family(k,p),b=grades.indexOf(profile(s,a,'transmutation')),apt=grades.indexOf(profile(s,a,key(f))),mods=[0,0,1,2,3,5,8,12],n=strength(s,a,l,m,f),g=genesisGift(s,a,l,m,f),origin=genesisGift(s,a,l,m,'architecture'),eye=genesisGift(s,a,l,m,'perception'),heart=genesisGift(s,a,l,m,'regeneration'),adaptive=genesisGift(s,a,l,m,'adaptation');
  const architecture=['open-position','align-genesis-pair','integrate-systems','refine-constitution','grow-architecture','form-biosphere','unify-primordial'].includes(k),renew=['reconstruct-tissue','restore-organ','restore-genesis-core','renew-tissue'].includes(k);
- return {modifier:mods[apt]-mods[b]+Math.min(6,Math.ceil(n/2))+2*g+(k==='study'?eye:0),learning:k==='study'?apt-b+Math.min(3,Math.floor(n/3))+2*eye:0,
+ return {modifier:mods[apt]-mods[b]+Math.min(6,Math.ceil(n/2))+2*g+(k==='study'?eye:0),studyProfile:k==='study'?grades[apt]:undefined,learning:k==='study'?Math.min(3,Math.floor(n/3))+2*eye:0,
  gcu:architecture?origin:renew?heart:0,strain:architecture?Math.max(0,origin-1):renew?Math.max(0,heart-1):f==='adaptation'?Math.max(0,adaptive-1):0,material:renew?Math.max(0,heart-1):architecture&&['grow-architecture','form-biosphere','unify-primordial'].includes(k)?origin:0,heal:renew?3*heart:0};
 }
 export function genesisAdaptationBonus(s,a,l,m){return l.identity?4*genesisGift(s,a,l,m,'adaptation'):0;}

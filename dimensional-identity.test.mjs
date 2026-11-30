@@ -2,10 +2,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional,attainments,latticeCounts,registerDimensional,validateDimensional,validateDimensionalTarget,prepareDimensional,applyDimensional,dimensionalView} from './dimensional.mjs';
 import {prepareTravel} from './travel-law.mjs';
-function setup(profile='F'){
+function setup(profile='F',focus='perception'){
  const actor={location:'yard',mana:50000,knowledge:['fact-west','fact-east','fact-road'],living:{health:{hp:100,injuries:[]}}};
  const s={time:0,rng:123456789,actors:{a:actor},targets:{road:{location:'yard',progress:0,travel:{to:'east',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}},back:{location:'east',progress:0,travel:{to:'yard',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}}},world:{entities:{west:{},east:{},road:{}},facts:{'fact-west':{entityId:'west',kind:'fact'},'fact-east':{entityId:'east',kind:'fact'},'fact-road':{entityId:'road',kind:'fact'}}}};
- registerDimensional(s,{dimensionalLaws:{da:withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw()))))},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'},east:{law:'da',location:'east',fact:'fact-east'}},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile},focus:'perception'}}});
+ registerDimensional(s,{dimensionalLaws:{da:withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw()))))},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'},east:{law:'da',location:'east',fact:'fact-east'}},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile},focus}}});
  validateDimensional(s);return s;
 }
 const t=(kind,extra={},location='yard')=>({location,progress:0,dimensional:{law:'da',kind,seconds:2,dc:1,...extra}});
@@ -132,4 +132,13 @@ test('attained spatial folding loses delivery and precision with lattice injury 
  assert.equal(s.actors.a.mana,mana-impaired.native.action.cost);
  refill(s);const restored=compare();assert.equal(restored.power.bonus,healthy.power.bonus);assert.equal(restored.precision,healthy.precision);
  assert.equal(m(s).proofs.length,5);
+});
+
+test('correlated spatial comprehension uses the actual family learning curve',()=>{
+ for(const [focus,gain] of [['perception',6],['resonance',4],['authority',3]]){
+  const s=reach(setup('C',focus),1),target=t('study',{subject:'orientation',effort:1});
+  const before=m(s).sru,clock=s.time;act(s,target);
+  assert.equal(m(s).study.orientation,Math.min(l(s).study,gain));assert.equal(m(s).sru,before-1);assert.equal(s.time,clock+2);
+  assert.equal(plan(s,use('orient')).reason,'dimensional-capability');assert.equal(v(s).aptitudes,undefined);
+ }
 });
