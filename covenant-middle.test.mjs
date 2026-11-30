@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {covenantMethodProven} from './covenant-middle.mjs';
 import assert from 'node:assert/strict';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 const a='a',b='spirit';
@@ -96,13 +97,13 @@ test('earned cooperative invention requires independent paid permission for each
  validateCovenantTarget(s,s.targets[first]);validateCovenantTarget(s,s.targets.reuse);
  assert.equal(getPlan(s,s.targets[first],a,first).reason,'covenant-capability');assert.equal(plan(s,auth(first),b).reason,'covenant-capability');
  // The ordinary drafting owner learns the manual; a draft is not proof.
- s.actors.a.knowledge.push(manual);assert.equal(plan(s,auth('reuse'),b).reason,'covenant-capability');
+ s.actors.a.knowledge.push(manual);assert.equal(covenantMethodProven(s,a,id),false);assert.equal(plan(s,auth('reuse'),b).reason,'covenant-capability');
  const spirit=m(s,b).cru,own=m(s).cru;act(s,auth(first),b);assert.equal(m(s,b).cru,spirit-8);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');assert.equal(getPlan(s,s.targets[first],a,first).modifier,10);
  act(s,s.targets[first],a,false);assert.equal(m(s).cru,own-14);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(plan(s,auth('reuse'),b).reason,'covenant-capability');
  refill(s);refill(s,b);act(s,auth(first),b);act(s,s.targets[first]);
  // The existing ordinary context resolver records success/progress and
  // grants its declared discovery fact after the native transaction.
- s.targets[first].progress=1;s.targets[first].context.uses=0;s.actors.a.knowledge.push(proof);refill(s);refill(s,b);
+ s.targets[first].progress=1;s.targets[first].context.uses=0;s.actors.a.knowledge.push(proof);assert.equal(covenantMethodProven(s,a,id),true);s.actors.spirit.knowledge.push(manual);assert.equal(covenantMethodProven(s,b,id),false);refill(s);refill(s,b);
  assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');act(s,auth('reuse'),b);act(s,amend('revoke-technique'),b);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');refill(s,b);act(s,auth('reuse'),b);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').modifier,10);act(s,s.targets.reuse);
  // A new application uses the original finite opportunity, even when it
  // is exercised by the newly concentrated method.

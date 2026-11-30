@@ -64,13 +64,20 @@ export function validCooperativeMethod(s,t){
  const p=t.covenantUse,id=p?.method,root=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven';
  return p?.mode==='cooperative'&&typeof id==='string'&&/^original-covenant-[a-f0-9]{32}$/.test(id)&&int(p.focus,1,3)&&s.world?.entities[id]?.kind==='manual'&&s.world.facts[manual]?.entityId===id&&s.world.facts[proof]?.entityId===id&&root?.covenantUse?.method===id&&root.covenantUse.focus===p.focus&&root.covenantUse.law===p.law&&root.covenantUse.pact===p.pact&&root.context?.actorId===t.context?.actorId&&root.context?.successFacts.includes(proof)&&root.context.requiresKnowledge.includes(manual)&&t.context.requiresKnowledge.includes(manual)&& (t.context.successFacts.includes(proof)||t.context.requiresKnowledge.includes(proof))&&validCooperativeSource(s,t);
 }
+// Manuscript knowledge is distinct from the author's earned demonstration.
+// The same proof predicate gates native reuse and voluntary transmission.
+export function covenantMethodProven(s,a,id){
+ if(typeof id!=='string'||!/^original-covenant-[a-f0-9]{32}$/.test(id))return false;
+ const root=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven';
+ return !!(root?.context?.actorId===a&&validCooperativeMethod(s,root)&&known(s,a,manual)&&known(s,a,proof)&&Object.entries(s.targets).some(([key,x])=>key.startsWith(id+'-')&&x.context?.actorId===a&&x.covenantUse?.method===id&&validCooperativeMethod(s,x)&&x.context.successFacts.includes(proof)&&x.progress>0&&x.context.uses===0));
+}
 function methodFocus(s,t,m){
  const p=t.covenantUse;if(!own(p,'method')&&!own(p,'focus'))return 0;
  if(!validCooperativeMethod(s,t)||rank(m)<7)return null;
  const a=t.context.actorId,manual='fact-'+p.method,proof=manual+'-proven';
  if(!known(s,a,manual))return null;
  if(own(p,'source')&&(!s.targets[p.source]?.context.uses||!Object.entries(s.targets).some(([id,x])=>x===t&&s.targets[id+'-prepare']?.progress>0)))return null;
- if(!t.context.successFacts.includes(proof)&&(!known(s,a,proof)||!Object.entries(s.targets).some(([id,x])=>id.startsWith(p.method+'-')&&x.context?.actorId===a&&x.covenantUse?.method===p.method&&x.context.successFacts.includes(proof)&&x.progress>0&&x.context.uses===0)))return null;
+ if(!t.context.successFacts.includes(proof)&&!covenantMethodProven(s,a,p.method))return null;
  return p.focus;
 }
 export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){

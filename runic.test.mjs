@@ -309,7 +309,8 @@ test('two independently constructed and charged Runic inscriptions resolve equal
   targets['peer-build-'+i]=t('inscribe',id);targets['peer-use-'+i]=context(id,'warm',{actorId:'b'});
  }
  targets['peer-charge']=t('charge-core','peer-site-4',{amount:20});
- const registered=gm(s,{actors:{b:peer},runicEnroll:{b:{law:'ra'}},stocks:{b:{plate:4,crystal:1}},entities,runicSites:sites,targets});
+ s.actors.b=peer; // Disposable second controlled actor, as in middleSetup.
+ const registered=gm(s,{runicEnroll:{b:{law:'ra'}},stocks:{b:{plate:4,crystal:1}},entities,runicSites:sites,targets});
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  for(let i=1;i<=4;i++){
   for(const k of s.runicPatterns['pattern-'+i].glyphs)while((s.runic.b.study[k]??0)<s.runicLaws.ra.glyphs[k].study)s=buyer(s,'study-'+k);
