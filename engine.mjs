@@ -1252,7 +1252,11 @@ function independentContact(s,plan,incoming){
  // artifact charge/wear (or mana), never a donor, formation or delegated
  // source. The existing preparableStrike gate owns the physical access.
  const directRunic=!!(t.runicUse&&c.damageKind==='magical'&&!c.weapon&&plan.runicUse&&!plan.runicUse.apex&&!plan.runicUse.donor&&s.runicArtifacts?.[plan.runicUse.site]?.owner===a);
- if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic||p.ward||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
+ // A previously attained local spatial weave/fold settles only the
+ // practitioner's own SRU, strain and failure wear. A funded incoming
+ // boundary or sanctuary is excluded by the existing joint-contact gate.
+ const directSpatial=!!(s.dimensional?.[a]&&t.dimensionalUse&&['weave','fold'].includes(t.dimensionalUse.application)&&c.damageKind==='magical'&&!c.weapon&&plan.dimensional?.sru>0&&!plan.dimensional.proof&&!plan.dimensional.authorityUsed&&!plan.dimensional.travel&&!t.dimensionalUse.authority);
+ if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic&&!directSpatial||p.ward||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
  // distinct participants. Neither consumes another actor's resource.
  // Direct personal Arcane casts have no shared grant or donor. Their mana
@@ -1266,8 +1270,8 @@ function independentContact(s,plan,incoming){
  const traits=x.living.development?.constitutions??[];
  const personalArcaneTraits=directArcane&&traits.every(k=>k.nativeLaw==='arcane-v1'&&['infinite-astral-mana-heart','heavens-perfect-circuit'].includes(k.id));
  if(x.wildlife||traits.length&&!personalArcaneTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
- if(s.runic?.[a]&&!directRunic||['dimensional','transmutation','covenant','mysticism','divineFirmaments','lifecycles','patronages'].some(k=>s[k]?.[a]))return false;
- if((m||z||v||directRunic)&&(c.injury||incoming.t.combat.injury))return false;
+ if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||['transmutation','covenant','mysticism','divineFirmaments','lifecycles','patronages'].some(k=>s[k]?.[a]))return false;
+ if((m||z||v||directRunic||directSpatial)&&(c.injury||incoming.t.combat.injury))return false;
  if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
  // Direct cast reserves MU; an early unrefined passive Arcane enrollee
  // has no funded barrier and no competing Arcane state to settle.
