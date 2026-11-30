@@ -779,3 +779,24 @@ test('congenital Myriad Incarnation maintains a funded timed distant presence wi
  const expired=structuredClone(s);expired.time=expired.souls.a.origins[k].until;reject(expired,'use-'+k,'access','attempt');
  const ordinary=structuredClone(s);delete ordinary.embodiedAscension;ordinary.actors.a.living.development.constitutions[0].expression='expressed';reject(ordinary,'use-'+k,'access','attempt');
 });
+
+
+test('earned World Soul releases conserved spiritual pressure across known inhabited leaves, with actual native ward expenditure',()=>{
+ let s=worldReady();s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;s=step(s,'fill');s.targets.ward=t('raise-soul-ward',{su:10,seconds:2});s=step(s,'ward');s=step(s,'fill');
+ const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Charted geography',kind:'fact',discovery:'narrative'});
+ const release=t('release-world-soul',{subject:'world1',seconds:12,su:30}),realm=t('release-world-soul',{subject:'yard',seconds:12,su:30});
+ const reg=gm(s,{entities:{world1:entity('world','World'),near:entity('region','Near'),far:entity('region','Far'),hidden:entity('region','Hidden')},facts:{'fact-world1':fact('world1'),'fact-near':fact('near'),'fact-far':fact('far'),'fact-hidden':fact('hidden')},worldScopes:{yard:{kind:'realm',fact:'fact-world',resistance:0},world1:{kind:'world',parent:'yard',fact:'fact-world1',resistance:0},near:{kind:'region',parent:'world1',fact:'fact-near',resistance:0,locations:['yard']},far:{kind:'region',parent:'world1',fact:'fact-far',resistance:0,locations:['east']},hidden:{kind:'region',parent:'world1',fact:'fact-hidden',resistance:0,locations:['elsewhere']}},biospheres:{near:{capacity:100,populations:{}},far:{capacity:100,populations:{}},hidden:{capacity:100,populations:{}}},targets:{release,realmRelease:realm}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.actors.a.knowledge.push('fact-world1','fact-near','fact-far');s.actors.a.attribute=1000;
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='World Soul defender';s.souls.b=structuredClone(s.souls.a);s.lifecycles.b=structuredClone(s.lifecycles.a);
+ const mortal=(name,location)=>({controller:'resident',location,attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman(name)});
+ s.actors.c=mortal('Local resident','yard');s.actors.d=mortal('Remote resident','east');s.actors.e=mortal('Hidden resident','elsewhere');validate(s);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;reject(legacy,'release');reject(s,'realmRelease');
+ const empty=structuredClone(s);empty.souls.a.su=59;reject(empty,'release','soul-units');
+ const failed=structuredClone(s);failed.actors.a.attribute=1;failed.actors.a.proficiency=0;failed.targets.release.soul.dc=20;failed.rng=0;const failure=act(failed,'release');assert.equal(failure.result.status,'committed',JSON.stringify(failure.result));assert.equal(failure.result.success,false);assert.equal(failure.state.souls.a.su,failed.souls.a.su-60);assert.equal(failure.result.soulCultivation.spiritualEffect,undefined);assert.deepEqual(failure.state.actors.c,failed.actors.c);
+ const req=q(s,'release'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);const effect=out.result.soulCultivation.spiritualEffect;
+ assert.deepEqual(effect.contacts.map(x=>x.region),['far','near']);assert.equal(out.state.souls.a.su,s.souls.a.su-60);assert.equal(out.state.souls.a.proofs.length,16);assert.deepEqual(out.state.biospheres,s.biospheres);
+ const local=effect.inhabitants.filter(x=>x.actor);assert.equal(local.length,2);assert.equal(local.reduce((n,x)=>n+x.output,0),effect.contacts.find(x=>x.region==='near').damage);
+ assert.ok(out.state.actors.c.living.health.hp<s.actors.c.living.health.hp);assert.ok(out.state.actors.d.living.health.hp<s.actors.d.living.health.hp);assert.deepEqual(out.state.actors.e,s.actors.e);
+ assert.ok(!effect.inhabitants.some(x=>x.actor==='d'));assert.equal(effect.inhabitants.find(x=>x.region==='far').exposed,1);assert.ok(out.state.souls.b.su<s.souls.b.su);assert.ok(out.state.actors.b.living.health.hp>0);assert.equal(out.state.lifecycles.b.death,undefined);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});

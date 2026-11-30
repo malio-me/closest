@@ -6,7 +6,7 @@ import {offensiveSystem} from './combat-offense.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),max=BigInt(Number.MAX_SAFE_INTEGER);
 const directRunic=t=>!['network','array','construct','relay','authority'].some(k=>own(t.runicUse,k));
 const directArcane=(s,t)=>!s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&!t.arcaneUse.origin;
-const directSoul=t=>!t.soulAccess.trait&&['projection','incarnation','split','domain','world'].includes(t.soulAccess.form);
+const directSoul=t=>!t.soulAccess.trait&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess.form);
 const directDivine=t=>['domain','anchor','authority','manifestation','personal-law'].includes(t.godhoodUse.mode);
 const sacredFields={manifestation:['manifestation'],sanctified:['sanctification'],domain:['domain'],incarnation:['incarnation','domain'],sanctum:['domain']};
 export function validInvestment(s,t){

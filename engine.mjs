@@ -29,7 +29,8 @@ import {inheritanceTrainingView,personalGiftCandidates} from './inheritance-trai
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
 import {recoveryCatalogue} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
-import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl,applyMartialTerrain} from './combat.mjs';
+import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard} from './combat.mjs';
+import {counterAbsorption} from './combat-defense.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
@@ -1698,29 +1699,40 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const godhoodResult=godhood?applyGodhood(n,q,godhood,success):null;
  const patronageResult=patronage?applyPatronage(n,q,patronage,success):null;
  const arcaneCultivation=arcane?applyArcane(n,q,arcane,success):null;
- const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];effect.habitat=[];effect.inhabitants=[];
-  for(const x of effect.changes)if(x.change<0){const habitat=damageHabitatCapacity(n,x.region,-x.change);if(habitat)effect.habitat.push(habitat);for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}}
-  // One actual residual exposure per named inhabitant; the caster directs
-  // their own application and is not a second target. Other inhabitants
-  // retain their independent location, resources and native defences.
-  for(const contact of effect.contacts??[]){const change=effect.changes.find(x=>x.region===contact.region),remote={region:contact.region,exposed:0,incapacitated:0,deceased:0};
-   for(const [id,actor] of Object.entries(n.actors).sort(([a],[b])=>a.localeCompare(b))){
-    if(id===q.actorId||!actor.living?.health.hp||deceased(n,id)||n.reincarnations?.[id]||!scopeContains(n,contact.region,actor.location)||!contact.damage)continue;
-    const scene={location:actor.location,combatImpact:true},physical={onSuccess:{damage:contact.damage,damageKind:contact.damageKind,fatal:change.after===0&&Object.hasOwn(n.lifecycles??{},id)}};
+ const scopeRecipients=new Set();
+ // Shared regional contact path: terrain carries residual local hazards;
+ // a spiritual release divides the funded output of each leaf among its
+ // actual inhabitants, rather than multiplying power by their headcount.
+ const scopeExposure=(effect,terrain=false)=>{if(!effect)return;effect.inhabitants=[];
+  for(const contact of effect.contacts??[]){
+   const change=terrain?effect.changes.find(x=>x.region===contact.region):null,remote={region:contact.region,exposed:0,incapacitated:0,deceased:0};
+   const residents=Object.entries(n.actors).filter(([id,actor])=>id!==q.actorId&&actor.living?.health.hp&&!deceased(n,id)&&!n.reincarnations?.[id]&&scopeContains(n,contact.region,actor.location)).sort(([a],[b])=>a.localeCompare(b));
+   const share=terrain?contact.damage:Math.floor(contact.damage/Math.max(1,residents.length)),remainder=terrain?0:contact.damage%Math.max(1,residents.length);
+   for(const [index,[id,actor]] of residents.entries()){
+    const damage=share+(index<remainder?1:0);if(!damage)continue;
+    const guard=activeCombatGuard(n,id),absorbed=counterAbsorption(guard?.counter,damage,contact.damageKind);
+    if(absorbed>0)delete actor.combatGuard;
+    const scene={location:actor.location,combatImpact:true},physical={onSuccess:{damage:damage-absorbed,damageKind:contact.damageKind,fatal:!!change&&change.after===0&&Object.hasOwn(n.lifecycles??{},id)}};
     const dimensionalWard=prepareDimensionalWard(n,id,scene,0),biologicalProtection=prepareBiologicalProtection(n,id,scene,0);
     const health=resolveIncomingDamage(n,id,scene,physical,true,{dimensionalWard,biologicalProtection,targetId:q.targetId}).health;
+    scopeRecipients.add(id);
     const death=recordDeath(n,id,q.targetId,health);if(death){removeWildDeath(n,id);const soul=retainSoul(n,id,death);retainCovenantSpirit(n,id,death,soul);delete actor.combatGuard;delete actor.combatRecovery;}
-    if(actor.location===n.actors[q.actorId].location)effect.inhabitants.push({actor:id,region:contact.region,damage:Math.max(0,-health.hpDelta),health,...(death?{death}:{} )});
+    if(actor.location===n.actors[q.actorId].location)effect.inhabitants.push({actor:id,region:contact.region,output:damage,...(absorbed?{counter:{system:guard.counter.system,absorbed}}:{}),damage:Math.max(0,-health.hpDelta),health,...(death?{death}:{})});
     else {remote.exposed++;if(health.incapacitated)remote.incapacitated++;if(death)remote.deceased++;}
    }
    if(remote.exposed)effect.inhabitants.push(remote);
   }
+ };
+ const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];effect.habitat=[];
+  for(const x of effect.changes)if(x.change<0){const habitat=damageHabitatCapacity(n,x.region,-x.change);if(habitat)effect.habitat.push(habitat);for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}}
+  scopeExposure(effect,true);
  };
  terrainConsequences(arcaneCultivation?.terrainEffect);
  const runicCultivation=runic?applyRunic(n,q,runic,success):null;
  const runeUse=runicUse?applyRunicUse(n,runicUse,success):null;
  const spellUse=arcaneUse?applyArcaneUse(n,q,arcaneUse,success):null;
  const soulCultivation=soul?applySoul(n,q,soul,success):null;
+ scopeExposure(soulCultivation?.spiritualEffect);
  const soulUse=soulAccess?applySoulAccess(n,q,soulAccess):null;
  const cultivation=martial?applyMartial(n,q,martial,success):null;
  const techniqueUse=technique?applyTechniqueUse(n,q,technique):null;
@@ -1804,7 +1816,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if(s.embodiedAscension){
   // Only the active practitioner and actual recipients of this action's
   // impacts can acquire native protection/application proofs here.
-  const affected=new Set([q.actorId,...(combat?.kind==='strike'?[combat.opponent]:combat?.kind==='area'?combat.impacts.map(p=>p.opponent):[])]);
+  const affected=new Set([q.actorId,...scopeRecipients,...(combat?.kind==='strike'?[combat.opponent]:combat?.kind==='area'?combat.impacts.map(p=>p.opponent):[])]);
   for(const id of affected){
    if(!s.actors[id]?.living?.health||!n.actors[id]?.living?.health?.hp)continue;
    const stamina=growEndurance(s,n,id),hp=growEmbodiedHealth(s,n,id);
