@@ -15,10 +15,27 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!
 const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
 const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied'].includes(k))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
-const MAX_CHAMBERS=3;
+// Technical upper bound only; the combined existing registration budget
+// also constrains each actual generated package.
+const MAX_CHAMBERS=8;
 const exposure=n=>Number.isSafeInteger(n)&&n>=1&&n<=100;
-const validRuin=x=>rec(x)&&Object.keys(x).every(k=>['name','exposure','chambers','resident'].includes(k))&&label(x.name)&&exposure(x.exposure)&&(!own(x,'chambers')||Array.isArray(x.chambers)&&x.chambers.length>=1&&x.chambers.length<=MAX_CHAMBERS&&x.chambers.every((c,i)=>rec(c)&&Object.keys(c).every(k=>['name','parent','exposure','dc'].includes(k))&&label(c.name)&&Number.isSafeInteger(c.parent)&&c.parent>=-1&&c.parent<i&&exposure(c.exposure)&&Number.isSafeInteger(c.dc)&&c.dc>=1&&c.dc<=100))&&(!own(x,'resident')||x.resident===true&&!!x.chambers?.length);
+const validRuin=x=>rec(x)&&Object.keys(x).every(k=>['name','exposure','chambers','generatedChambers','resident'].includes(k))&&label(x.name)&&exposure(x.exposure)&&(!own(x,'chambers')||Array.isArray(x.chambers)&&x.chambers.length>=1&&x.chambers.length<=MAX_CHAMBERS&&x.chambers.every((c,i)=>rec(c)&&Object.keys(c).every(k=>['name','parent','exposure','dc'].includes(k))&&label(c.name)&&Number.isSafeInteger(c.parent)&&c.parent>=-1&&c.parent<i&&exposure(c.exposure)&&Number.isSafeInteger(c.dc)&&c.dc>=1&&c.dc<=100))&&(!own(x,'generatedChambers')||!own(x,'chambers')&&Number.isSafeInteger(x.generatedChambers)&&x.generatedChambers>=1&&x.generatedChambers<=MAX_CHAMBERS)&&(!own(x,'resident')||x.resident===true&&!!(x.chambers?.length||x.generatedChambers));
 const chamberId=(base,index)=>index<0?base+'-ruin':base+'-chamber-'+(index+1);
+// Stable, connected, acyclic room layout from the existing frontier digest.
+// The campaign RNG is untouched; authored layouts retain their exact form.
+function ruinChambers(x,digest,profile){
+ if(!x)return [];
+ if(x.chambers)return x.chambers;
+ const rooms=[],depths=[],forms=['Gallery','Vault','Passage','Hall','Archive','Chamber'];
+ for(let i=0;i<(x.generatedChambers??0);i++){
+  const byte=digest[16+i],other=digest[24+i];
+  const parent=i===0?-1:byte%3===0?byte%(i+1)-1:i-1;
+  const depth=parent<0?1:depths[parent]+1;depths.push(depth);
+  const hazard=Math.max(1,Math.min(100,x.exposure+other%5-2+(profile.fabric==='variable'?1:0)));
+  rooms.push({name:forms[byte%forms.length]+' '+(i+1),parent,exposure:hazard,dc:Math.min(100,5+depth*2+other%4)});
+ }
+ return rooms;
+}
 const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity'].includes(k))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
  return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community)));
@@ -40,7 +57,7 @@ function connectionBatch(origin,a,anchor,destination,base,name,b,add){
 }
 function batchFor(s,origin,a){
  const e=a.emergence,base='natural-'+e.key,realm=base+'-realm',world=base+'-world',region=base+'-region',landing=base+'-landing',anchor=base+'-anchor',out=base+'-out',back=base+'-back',deposit=base+'-deposit',ore=base+'-ore';
- const digest=createHash('sha256').update(JSON.stringify([s.campaignId,origin,e.key])).digest();
+ const digest=createHash('sha256').update(JSON.stringify([s.campaignId,origin,e.key])).digest(),layout=ruinChambers(e.ruin,digest,e.profile);
  const name=e.key.split('-').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');
  const b={entities:{},facts:{},targets:{},dimensionalAnchors:{},dimensionalRifts:{},worldScopes:{},biospheres:{},items:{},stocks:{}};
  const add=(id,kind,n,summary)=>{b.entities[id]={kind,name:n,summary,links:[]};b.facts['fact-'+id]={entityId:id,text:summary,kind:'fact',discovery:'resolved'};return 'fact-'+id;};
@@ -85,7 +102,7 @@ function batchFor(s,origin,a){
   b.targets[base+'-survey-ruin']={location:ruin,progress:0,context:{description:'Examine the interior, inscription and surviving cache.',dc:10,cost:2,seconds:24,uses:1,requiresKnowledge:[entryFact],successFacts:[rg,cacheFact,evidenceFact],sharedSurvey:true,siteSurvey:region},physical:{requires:['grip'],onSuccess:{damage:x.exposure,damageKind:'environment'},onFailure:{damage:x.exposure+4,damageKind:'environment'}}};
   // A bounded tree of connected chambers. A survey reveals only its
   // own findings and immediate passages, never the whole dungeon.
-  const chambers=x.chambers??[],last=chambers.length-1,cacheLocation=chamberId(base,last);
+  const chambers=layout,last=chambers.length-1,cacheLocation=chamberId(base,last);
   if(chambers.length)b.targets[base+'-survey-ruin'].context.successFacts=[rg];
   for(const [i,c] of chambers.entries()){
    const room=chamberId(base,i),parent=chamberId(base,c.parent),suffix='chamber-'+(i+1);
@@ -149,7 +166,7 @@ function batchFor(s,origin,a){
   b.targets[base+'-rest']={location:landing,progress:0,healthCare:{kind:'rest',cost:0,seconds:1800,hp:12,uses:24,knowledge:sf}};
   b.targets[base+'-recover-mana']={location:landing,progress:0,healthCare:{kind:'rest',cost:0,seconds:1800,hp:0,uses:1,manaRecovery:{amount:25,ceiling:100}}};
   if(e.ecology.embodied){
-   const creature=base+'-resident',ruinResident=e.ruin?.resident,last=e.ruin?.chambers?.length-1,range=ruinResident?chamberId(base,last):landing,refuge=ruinResident?chamberId(base,e.ruin.chambers[last].parent):base+'-den',trophy=base+'-hide';
+   const creature=base+'-resident',ruinResident=e.ruin?.resident,last=layout.length-1,range=ruinResident?chamberId(base,last):landing,refuge=ruinResident?chamberId(base,layout[last].parent):base+'-den',trophy=base+'-hide';
    const cf=add(creature,'creature',grazer+' of '+name,'An independent individual of the local grazing population.');
    if(!ruinResident){add(refuge,'wilderness',name+' Grazing Refuge','A protected native feeding and resting site.');b.worldScopes[region].locations.push(refuge);}
    b.actors??={};Object.assign(b.actors,{[creature]:{controller:'world',location:range,mana:80,attribute:18,proficiency:3,knowledge:[pf,gf,cf],living:{...ordinaryHuman(grazer+' of '+name),origin:'wildlife',health:{hp:60,maxHp:60,injuries:[]}},wildlife:{species:animal,region,anatomy:['head','torso','legs','horns'],aggressive:false},agency:{personality:{ambition:15,diligence:65,caution:80,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:60,nextAt:e.opensAt}}}});

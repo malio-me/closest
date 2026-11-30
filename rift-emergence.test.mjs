@@ -412,3 +412,27 @@ test('independent ambitious fieldworker explores an interior, retreats under clo
  }
  assert.equal(s.actors[id].location,'yard');assert.ok(s.actors[id].knowledge.includes(evidence));assert.equal(s.goods.stocks[id][fragment],1);assert.equal(s.goods.stocks[cache][fragment],initial-1);assert.equal(s.goods.stocks[id][base+'-ore'],2);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+test('larger generated ruins use stable connected chambers, adjacent discovery and finite recovery without new RNG',()=>{
+ let s=setup(undefined,true,{name:'The Layered Ruin',exposure:2,generatedChambers:6});
+ s=act(s,'practice','wait').state;const before=structuredClone(s),formed=act(s,'practice','wait2');s=formed.state;
+ assert.deepEqual(resolve(before,q(before,'practice','wait2'),'player'),formed);
+ const room=i=>base+'-chamber-'+i,root=base+'-ruin';
+ const rooms=s.worldScopes[base+'-region'].locations.filter(x=>x.startsWith(base+'-chamber-'));assert.equal(rooms.length,6);
+ const lineage=[];let loc=room(6);
+ while(loc!==root){const index=Number(loc.slice(loc.lastIndexOf('-')+1));lineage.unshift(index);const target=s.targets[base+'-leave-chamber-'+index];assert.ok(target.travel.to===root||Number(target.travel.to.slice(target.travel.to.lastIndexOf('-')+1))<index);loc=target.travel.to;}
+ assert.equal(s.actors.a.knowledge.includes('fact-'+room(6)),false);
+ s=act(s,'attempt',base+'-survey-out').state;s=act(s,'move',base+'-pass-out').state;s=act(s,'attempt',base+'-survey-site').state;s=act(s,'move',base+'-enter-ruin').state;
+ const evidence='fact-'+base+'-evidence';assert.equal(s.actors.a.knowledge.includes(evidence),false);
+ let survey=base+'-survey-ruin';
+ for(const index of lineage){
+  const enter=base+'-enter-chamber-'+index;assert.equal(resolve(s,q(s,'move',enter),'player').result.reason,'route-unknown');
+  s=act(s,'attempt',survey).state;assert.ok(view(s,'a','player').frontierOptions.some(x=>x.targetId===enter));s=act(s,'move',enter).state;survey=base+'-survey-chamber-'+index;
+ }
+ assert.equal(s.actors.a.location,room(6));assert.equal(s.actors.a.knowledge.includes(evidence),false);
+ s=act(s,'attempt',survey).state;assert.ok(s.actors.a.knowledge.includes(evidence));
+ const cache=base+'-cache',fragment=base+'-fragment',stock=s.goods.stocks[cache][fragment];s=act(s,'gather',base+'-recover-fragment').state;assert.equal(s.goods.stocks[cache][fragment],stock-1);
+ for(const index of [...lineage].reverse())s=act(s,'move',base+'-leave-chamber-'+index).state;
+ s=act(s,'move',base+'-leave-ruin').state;s=act(s,'attempt',base+'-survey-back').state;s=act(s,'move',base+'-pass-back').state;
+ assert.equal(s.actors.a.location,'yard');assert.equal(s.goods.stocks[cache][fragment],stock-1);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
