@@ -508,6 +508,7 @@ test('general travelling agreement uses independent consent, witnessed paid move
 
 test('accepted general companion independently establishes paid cover after witnessing a real strike',()=>{
  const s=setup();s.actors.b.agency.goals=[];s.actors.b.living.health.hp=100;s.actors.b.agency.personality.compassion=80;
+ s.world={gm:'gm',entities:{},facts:{}};
  s.actors.c=structuredClone(s.actors.b);s.actors.c.living.name='Assailant';s.actors.c.attribute=100;s.actors.c.agency.relationships={};s.actors.c.agency.goals=[goal('attack','attempt','attack-leader','survival',{priority:100,repeat:true})];
  s.targets['attack-leader']={location:'yard',progress:0,context:{actorId:'c',description:'A direct assault.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:24,damageKind:'kinetic',repeatable:true,fatal:false}};
  const accepted=resolve(s,{...q(s,'interact','greet'),inputs:{purpose:'invite-party',utterance:'Will you accompany me?'}},'player');assert.equal(accepted.result.social.party.kind,'accepted');
