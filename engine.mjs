@@ -2180,7 +2180,7 @@ function npcApplicationAlternative(s,actorId,targetId,principal,methods){
    if(!ordinary.reason)continue;
   }
   const inputs={[method.input]:method.id},planned=method.plan(s,{actorId,targetId,intent:'attempt',inputs},principal);
-  if(!planned.reason)return {inputs,planned};
+  if(!planned.reason)return {inputs,planned,fallbackOnly:!!method.fallbackOnly};
  }
  return null;
 }
@@ -2230,7 +2230,10 @@ function npcDevelopmentChoices(s,actorId,principal){
   if(t.secret||t.location!==a.location||t.context?.actorId!==actorId||!t.context.uses||!t.context.successFacts.some(k=>!a.knowledge.includes(k))||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k)))continue;
   if(n.goals.some(g=>!g.done&&g.targetId===id))continue;
   const application=npcApplicationAlternative(s,actorId,id,principal,methods);
-  if(application){applications[id]=application;choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:40,repeat:false,done:false});}
+  // An opportunistic ordinary substitution is less urgent than an
+  // already motivated invention (25) or unfinished native study (35).
+  // Established duties retain their own authored priority in selectNpc.
+  if(application){applications[id]=application;choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:application.fallbackOnly?20:40,repeat:false,done:false});}
  }
  const add=(key,t,id='native-training-'+hash([key,t]).slice(0,32),motive='growth',priority=35)=>{
   if(n.goals.some(g=>!g.done&&g.targetId===id))return;
