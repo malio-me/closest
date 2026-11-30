@@ -158,3 +158,20 @@ test('congenital Adaptive Bloodline responds to genuine environmental harm befor
  const s=heritage(setup(),'primordial-adaptive-bloodline');s.embodiedAscension=true;ready4(ready3(ready2(s)));refill(s);
  const before=m(s).gcu,met=m(s).metabolic;const y=hazard(s,'environment',20);assert.equal(y.result.report.absorbed,9);assert.equal(m(s).gcu,before-3);assert.equal(m(s).metabolic,met-2);assert.equal(v(s).stage.number,3);assert.equal(m(s).adaptationProof,undefined);assert.equal(m(s).adaptation,undefined);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
 });
+
+
+test('congenital Adaptive Bloodline can pay for distinct physical and magical responses without conventional proof',()=>{
+ function make(trait){const s=trait?heritage(setup(),trait):setup();s.embodiedAscension=true;reach(s,3);refill(s);return s;}
+ for(const channel of ['kinetic','magical']){
+  const ordinary=make(),s=make('primordial-adaptive-bloodline'),n=m(s),before=n.gcu,met=n.metabolic,strain=n.strain;
+  const plain=hazard(ordinary,channel,20);assert.equal(plain.health.hpDelta,-20);
+  const actual=hazard(s,channel,20);assert.equal(actual.result.report.absorbed,9);assert.equal(actual.result.report.natural,true);assert.equal(actual.health.hpDelta,-11);
+  assert.equal(n.gcu,before-3);assert.equal(n.metabolic,met-2);assert.equal(n.strain,strain+1);assert.equal(n.proofs.length,3);assert.equal(n.adaptationProof,undefined);assert.equal(n.adaptation,undefined);
+  const injured=make('primordial-adaptive-bloodline');injured.actors.a.living.health.injuries.push({id:'blocked-organ',site:channel==='kinetic'?'muscle':'brain',description:'Damaged organ'});
+  assert.equal(hazard(injured,channel,20).health.hpDelta,-20);
+  const empty=make('primordial-adaptive-bloodline');m(empty).gcu=0;assert.equal(hazard(empty,channel,20).health.hpDelta,-20);
+  const reserved=make('primordial-adaptive-bloodline'),target={location:'garden',physical:{onSuccess:{damage:20,damageKind:channel}}},p=prepareBiologicalProtection(reserved,'a',target,2),physical=preparePhysical(reserved.actors.a,target,reserved.time,'hazard');
+  assert.equal(applyBiologicalProtection(reserved,'a',{...p,committedGcu:m(reserved).gcu},physical,true).report,undefined);
+ }
+ const spiritual=make('primordial-adaptive-bloodline');assert.equal(hazard(spiritual,'spiritual',20).health.hpDelta,-20);
+});

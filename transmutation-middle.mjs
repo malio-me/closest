@@ -87,10 +87,13 @@ export function applyBiologicalProtection(s,a,p,physical,success){if(!p||!physic
  absorb+=refined?refined.absorbed:Math.min(e.damage-absorb,base);m.gcu-=cost.gcu;m.metabolic-=cost.metabolic;m.strain+=cost.strain;m.adaptation.uses--;adapted=true;
  if(m.proofs.length===7&&intermediateReady(l,m,8)&&m.study.adaptation===l.study){m.proofs.push('adaptation');m.adaptationProof=p.adapt;}
  }
- // A congenital response to real environmental contact spends its own
- // resources, without recording the conventional integrated adaptation proof.
+ // A congenital response to actual contact spends existing native resources,
+ // without recording conventional integrated adaptation proof. Kinetic and
+ // magical responses require the corresponding functional ordinary organs;
+ // environmental adaptation retains its original cellular response.
  let naturalReport;
- if(!adapted&&p.natural&&e.damageKind==='environment'&&h.hp>0&&!s.lifecycles?.[a]?.death&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')&&m.proofs.length>=3&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
+ const channel=e.damageKind,congenitalChannel=channel==='environment'||(['kinetic','magical'].includes(channel)&&modes[channel].every(k=>!h.injuries.some(i=>i.site===k)));
+ if(!adapted&&p.natural&&congenitalChannel&&h.hp>0&&!s.lifecycles?.[a]?.death&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')&&m.proofs.length>=3&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
   const n=Math.min(Math.floor((e.damage-absorb)/2),8+Math.floor(m.proofs.length/3),available.gcu*4,available.metabolic*8);
   if(n>0){const gcu=Math.max(2,Math.ceil(n/4)),metabolic=Math.ceil(n/8);m.gcu-=gcu;m.metabolic-=metabolic;m.strain++;absorb+=n;naturalReport={natural:true,gcuDelta:-gcu,metabolicDelta:-metabolic,strainDelta:1};}
  }

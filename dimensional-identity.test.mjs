@@ -177,3 +177,23 @@ test('congenital Absolute Boundary Body reinforces an actual paid ward and First
  const other=heritage(apex(),'first-space-sigil');reachAdv(other,13);refill(other);if(m(other).authority.until<=other.time)act(other,sovereign(other,'west'));
  const normal=plan(other,channel(other));other.embodiedAscension=true;const native=plan(other,channel(other));assert.equal(native.modifier,normal.modifier+11);assert.equal(native.sru,normal.sru);assert.equal(native.strain,normal.strain);act(other,channel(other));assert.equal(v(other).attainment.number,13);assert.deepEqual(v(other).constitutions,[]);validateDimensional(other);
 });
+
+
+test('Absolute Boundary Body raises a real early anchored ward without awarding conventional boundary proof',()=>{
+ const s=heritage(setup(),'absolute-boundary-body'),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;
+ reach(s,3);reach(ordinary,3);refill(s);refill(ordinary);
+ const x=localRaise(s,'west');assert.equal(plan(ordinary,x).reason,'dimensional-capability');
+ assert.equal(plan(s,localRaise(s,'east')).reason,'dimensional-capability');
+ const p=plan(s,x),before=m(s).sru,clock=s.time;assert.equal(p.reason,undefined);assert.equal(p.proof,null);
+ act(s,x);assert.equal(m(s).sru,before-p.sru);assert.equal(s.time,clock+p.action.seconds);assert.equal(m(s).proofs.length,3);
+ assert.equal(m(s).boundary.anchor,'west');assert.equal(plan(s,x).reason,'dimensional-capability');
+ const physical={onSuccess:{damage:20,damageKind:'magical'}},target={location:'yard',physical},ward=prepareDimensionalWard(s,'a',target,2);
+ assert.ok(ward);const reserve=m(s).sru,stress=m(s).strain;
+ const blocked=applyDimensionalWard(s,'a',ward,physical,true);assert.ok(blocked.report.absorbed>0);assert.ok(blocked.plan.onSuccess.damage<20);
+ assert.equal(m(s).sru,reserve+blocked.report.sruDelta);assert.equal(m(s).strain,stress+2);assert.equal(m(s).proofs.length,3);
+ assert.deepEqual(applyDimensionalWard(s,'a',ward,{onSuccess:{damage:20,damageKind:'spiritual'}},true),{plan:{onSuccess:{damage:20,damageKind:'spiritual'}}});
+ validateDimensional(s);m(s).sru=0;assert.equal(prepareDimensionalWard(s,'a',target,2),null);refill(s);
+ act(s,here(s,'release-boundary',{subject:'west'}));assert.equal(m(s).boundary,undefined);
+ // Conventional boundary evidence still has to be earned through the ordinary route.
+ const later=heritage(extended(),'absolute-boundary-body');later.embodiedAscension=true;boundaryReady(later);act(later,raise(later));assert.equal(m(later).proofs.length,7);assert.equal(m(later).proofs.at(-1),'boundary');
+});
