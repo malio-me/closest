@@ -75,11 +75,11 @@ test('distinct inherited Supreme bodies supply natural physical functions before
  }
  const q=gm(s,'gm-register',{actors,lifecycles}),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;validate(n);
  const titan='innate-0',eyes='innate-1',phoenix='innate-2';
- assert.equal(embodiedCapability(n,titan).loadKg,250);assert.equal(embodiedCapability(n,titan).force,3);assert.equal(embodiedCapability(n,titan).resistance,12);
+ assert.equal(embodiedCapability(n,titan).loadKg,1000);assert.equal(embodiedCapability(n,titan).force,8);assert.equal(embodiedCapability(n,titan).resistance,40);
  assert.equal(embodiedCapability(n,eyes).perception,4);assert.equal(embodiedCapability(n,eyes).reflexes,2);assert.equal(embodiedCapability(n,eyes).force,1);
- assert.equal(embodiedVitality(n,phoenix).recoveryPerHour,6);assert.equal(embodiedVitality(n,phoenix).longevityFactor,1);
+ assert.equal(embodiedVitality(n,phoenix).recoveryPerHour,25);assert.equal(embodiedVitality(n,phoenix).longevityFactor,1);
  assert.equal(embodiedVitality(n,titan).recoveryPerHour,0);
- const lift={physical:{feat:{loadKg:200,stamina:10}}};
+ const lift={physical:{feat:{loadKg:1000,stamina:10}}};
  assert.equal(prepareEmbodiedFeat(n,{actorId:titan},lift).reason,undefined);
  assert.equal(prepareEmbodiedFeat(n,{actorId:eyes},lift).reason,'embodied-capability');
  const damaged=structuredClone(n);damaged.actors[titan].living.health.injuries=[{id:'broken',site:'hand',description:'Broken hand',blocks:['grip']}];

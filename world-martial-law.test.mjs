@@ -49,3 +49,38 @@ test('all conventional positions and later realm actions are reachable through r
  assert.equal(s.targets['mc-advance-worldborne'].location,'martial-stillstone-realm');assert.equal(s.targets['road-stillstone'].martialAccess.realm,22);assert.equal(s.martial.a.mc01.core,false);
  assert.ok(s.actors.a.living.development.constitutions.every(c=>c.expression==='dormant'));validate(s);
 });
+
+import {prepareMartial} from './martial.mjs';
+function inheritedFixture(id){
+ const s=fresh(),d=s.actors.a.living.development;
+ if(!d.ancestry.lineages.includes(id))d.ancestry.lineages.push(id);
+ if(!d.constitutions.some(c=>c.id===id))d.constitutions.push({id,nativeLaw:'martial-v1',origin:'inherited',lineage:id,expression:'dormant'});
+ validate(s);return s;
+}
+function awakenFixture(s){
+ const h=harness(s),l=h.state.martialLaws[martialWorldLaw];
+ for(const tissue of ['flesh','tendon','bone','marrow','organ']){
+  while(h.state.martial.a.training[tissue]<l.benchmarks[tissue])h.step('mc-condition-'+tissue);
+  h.step('mc-prove-'+tissue);
+ }
+ h.step('mc-awaken');return h;
+}
+test('Nine Heavenly Dantian creates threefold real reserve immediately upon earned awakening without filling it',()=>{
+ const ordinary=awakenFixture(fresh()),born=awakenFixture(inheritedFixture('nine-heavenly-dantian'));
+ const a=view(ordinary.state,'a','player').martial,b=view(born.state,'a','player').martial;
+ assert.equal(b.capacity,a.capacity*3);assert.equal(b.vital,0);assert.equal(b.realm.number,6);assert.equal(born.state.martial.a.gifts,undefined);
+ assert.equal(view(born.state,'a','player').inheritances,undefined);
+ const original=born.state.martial.a.vital;born.step('mc-circulate');assert.ok(born.state.martial.a.vital>original);assert.ok(born.state.martial.a.vital<=b.capacity);validate(born.state);
+});
+test('Thousandfold Heavenly Meridian supports parallel conventional openings before expression while retaining dependencies and individual costs',()=>{
+ const h=awakenFixture(inheritedFixture('thousandfold-heavenly-meridian')),ordinary=awakenFixture(fresh());
+ const s=h.state,n=ordinary.state,actorId='a',q={actorId},p={...structuredClone(s.targets['mc-circulate']),martial:{...structuredClone(s.targets['mc-circulate'].martial),effort:1}};
+ const base=prepareMartial(n,q,p),innate=prepareMartial(s,q,p);assert.equal(innate.gain,base.gain*3);assert.deepEqual(innate.action,base.action);
+ h.step('mc-circulate');while(h.state.martial.a.vital<24)h.step('mc-circulate');
+ const target={location:h.state.targets['mc-open-meridian-primary-1'].location,progress:0,martial:{law:martialWorldLaw,kind:'open-linked-pathways',seconds:12,cost:0,dc:1,vitalCost:2,pathways:Array.from({length:12},(_,i)=>'meridian-primary-'+(i+1))}};
+ const rejected=prepareMartial(n,q,target);assert.ok(rejected.reason);
+ const missing=structuredClone(target);missing.martial.pathways.reverse();assert.equal(prepareMartial(h.state,q,missing).reason,'martial-capability');
+ const plan=prepareMartial(h.state,q,target);assert.equal(plan.p.vitalCost,24);assert.equal(plan.opened.length,12);assert.deepEqual(h.state.martial.a.open,[]);
+ const before=h.state,registered=resolve(before,{requestId:'register-thousandfold',campaignId:before.campaignId,expectedRevision:before.revision,rulesVersion:before.rulesVersion,intent:'gm-register',inputs:{targets:{'thousandfold-open':target}}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ const next=harness(registered.state),v=next.state.martial.a.vital;next.step('thousandfold-open');assert.equal(next.state.martial.a.vital,v-24);assert.equal(view(next.state,'a','player').martial.anatomy.meridians,12);assert.equal(view(next.state,'a','player').martial.realm.number,6);assert.equal(view(next.state,'a','player').inheritances,undefined);validate(next.state);
+});

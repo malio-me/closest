@@ -149,10 +149,16 @@ export function embodiedCapability(s,a){
   Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
   const blocked=(...functions)=>h.injuries.some(i=>i.blocks?.some(k=>functions.includes(k)));
   if(bornMartial(s,a,'world-bearing-titan-body')){
-   // A naturally stronger frame, distinct from its later paid titan-load gift.
-   // Attained cultivation may exceed this floor, but never multiplies it.
-   best.resistance=12;best.system='martial';
-   if(!blocked('grip','movement','exertion')){best.force=3;best.loadKg=250;}
+   // The Titan frame grows with its own actual martial embodiment, not
+   // another discipline's rank. Active load gifts remain separate.
+   const depth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
+   const scale=2**depth,condition=architectureCondition(s,a,'martial');
+   const functional=n=>Math.floor(n*condition/100);
+   best.resistance=functional(40*scale);best.system='martial';
+   if(!blocked('grip','movement','exertion')){
+    best.force=Math.max(1,functional(8*scale));
+    best.loadKg=Math.max(50,functional(1000*scale));
+   }
   }
   if(bornMartial(s,a,'eyes-of-martial-origin')&&!blocked('sight','vision','perception')){
    best.perception=4;
@@ -196,7 +202,9 @@ export function embodiedVitality(s,a){
  // The Phoenix constitution has natural recuperation even while latent.
  // The existing rest owner applies HP recovery; no automatic injury repair,
  // passive combat regeneration or creation of Vital Force.
- let recoveryPerHour=bornMartial(s,a,'eternal-phoenix-marrow')?6:0,longevityFactor=1;
+ const phoenix=bornMartial(s,a,'eternal-phoenix-marrow');
+ const martialDepth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
+ let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);

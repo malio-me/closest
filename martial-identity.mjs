@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 import {architectureLawActive} from './martial-architecture.mjs';
 import {supremeKind,validSupremeGift,validSupremeState,prepareSupreme,applySupreme,supremeView} from './martial-supreme.mjs';
 // MC-01 aptitude families, functional anatomy and distinct constitution gifts.
@@ -16,6 +17,21 @@ const base=(s,a)=>grades.indexOf(potential(s,a).find(g=>g.disciplines.includes('
 const expressed=(s,a,k)=>s.actors[a].living.development?.constitutions.some(c=>c.id===k&&c.nativeLaw==='martial-v1'&&c.expression==='expressed');
 // All native applications share the same expressed-constitution benefits.
 export const martialTraitBonuses=(s,a,law,p)=>Object.entries(law.traits??{}).filter(([k])=>expressed(s,a,k)).reduce((b,[,v])=>({learning:b.learning+(v.learning??0)+(v.specialties?.[p?.kind]?.learning??0),control:b.control+(v.control??0)+(v.specialties?.[p?.kind]?.control??0),reserve:b.reserve+(v.reserve??0)}),{learning:0,control:0,reserve:0});
+// Congenital chambers and parallel meridians modify the existing native
+// reserve/flow rather than create a second resource or count as rank proof.
+export function innateMartialGift(s,a,l,id){
+ return s.embodiedAscension===true&&!!l.mc01&&!!l.traits[id]&&bornSupreme(s,a,'martial-v1',id);
+}
+export function supremeMartialReserve(s,a,l,m,base){
+ if(!innateMartialGift(s,a,l,'nine-heavenly-dantian'))return base;
+ const formed=m.gifts?.['nine-heavenly-dantian']?.formed??0;
+ return base*(3+formed);
+}
+export function supremeMartialFlow(s,a,l,m){
+ if(!innateMartialGift(s,a,l,'thousandfold-heavenly-meridian'))return {batch:0,factor:1};
+ const stage=m.architecture?.['thousandfold-heavenly-meridian']??0;
+ return {batch:16,factor:3+stage};
+}
 export function validateIdentityLaw(l){
  if(l.aptitudes!==undefined&&(l.aptitudes!==true||!l.mc01))throw Error('invalid martial aptitude law');
  if(l.anatomyFunctions!==undefined&&(!l.mc01||!rec(l.anatomyFunctions)||Object.keys(l.anatomyFunctions).length>100))throw Error('invalid functional anatomy');
