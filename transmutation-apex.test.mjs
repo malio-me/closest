@@ -99,3 +99,26 @@ test('embodied world and realm unmaking collapses actual habitat; paid Genesis r
  refill(s);const realm=act(s,destroy).scopeEffect;assert.equal(realm.habitatCapacityAfter,0);assert.equal(scopeTotals(s,'realm').population,0);assert.equal(scopeHabitatMaximum(s,'realm'),3000000000000);assert.equal(v(s).stage.number,17);validateWorldScopes(s);
  const malformed=structuredClone(s);malformed.biospheres.r1.habitatMaximum=0;assert.throws(()=>validateWorldScopes(malformed),/invalid biosphere/);
 });
+
+
+test('earned Genesis world unmaking resolves actual registered inhabitants and preserves other worlds in the campaign action owner',async()=>{
+ const {fixture,resolve,validate}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {emptyWorld}=await import('./world-registry.mjs');
+ const earned=prepareXVII(cosmic());act(earned,unify);refill(earned);
+ // Transfer the actually earned module anatomy into an isolated disposable
+ // engine fixture, not a saved campaign or a newly invented advancement.
+ const s={...fixture(),...earned,embodiedAscension:true,revision:1,history:{},world:{...emptyWorld('gm'),entities:{},facts:{}}};
+ for(const [id,x] of Object.entries(earned.world.entities))s.world.entities[id]={name:id,summary:id,links:[],...x,revision:1};
+ for(const [id,x] of Object.entries(earned.world.facts))s.world.facts[id]={text:id,discovery:'narrative',...x,revision:1};
+ for(const [id,x] of Object.entries(s.actors)){x.controller=id==='a'?'player':'resident';x.attribute=id==='a'?1000:10;x.proficiency=0;x.living={...ordinaryHuman(id),...x.living};}
+ const resident=(name,location)=>({controller:'resident',location,attribute:10,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman(name)});
+ s.actors.c=resident('Local resident','garden');s.actors.d=resident('Coastal resident','coast');s.actors.e=resident('Other world resident','far');
+ s.lifecycles={c:{ageSeconds:1000000,registeredAt:s.time},d:{ageSeconds:1000000,registeredAt:s.time}};
+ s.targets={unmake:t('unmake-biosphere',{subject:'world-one',seconds:12})};
+ validate(s);
+ const req={requestId:'actual-unmaking',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'cultivate-transmutation',actorId:'a',targetId:'unmake'};
+ const out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);const effect=out.result.transmutation.scopeEffect;
+ assert.equal(out.state.actors.c.living.health.hp,0);assert.equal(out.state.lifecycles.c.death.targetId,'unmake');assert.equal(out.state.actors.d.living.health.hp,0);assert.equal(out.state.lifecycles.d.death.targetId,'unmake');assert.equal(out.state.actors.e.living.health.hp,100);
+ assert.equal(effect.inhabitants.find(x=>x.actor==='c').death.targetId,'unmake');assert.equal(effect.inhabitants.find(x=>x.region==='r2').deceased,1);assert.ok(!effect.inhabitants.some(x=>x.actor==='d'));assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});

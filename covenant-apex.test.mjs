@@ -106,3 +106,18 @@ test('autonomous scope consent considers upcoming proofs without repeatedly over
  open(s,'sovereignty');learn(s,'realm-manifestation');
  assert.equal(sovereignConsentRelevant(s,permitA('realm')),true);
 });
+
+
+test('earned Covenant sovereignty defends the owner through paid personal resonance without spending another spirit or committed action',async()=>{
+ const {protectCovenantExposure}=await import('./covenant-apex.mjs');
+ const s=full(universe());s.embodiedAscension=true;const hit={onSuccess:{damage:100,damageKind:'spiritual'}},scene={location:'grove',combatImpact:true};
+ const before=m(s).cru,stress=m(s).strain,peers=structuredClone([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts,s.covenantSovereignPermissions]);
+ assert.equal(protectCovenantExposure(s,b,scene,hit,true).report,undefined);
+ const reserved={...scene,committedContactCRU:before-3,committedContactCovenantStrain:s.covenantLaws.cv.maxStrain-stress-1};
+ const out=protectCovenantExposure(s,a,reserved,hit,true);assert.equal(out.report.absorbed,6);assert.equal(out.report.cruSpent,3);assert.equal(out.plan.onSuccess.damage,94);assert.equal(m(s).cru,before-3);assert.equal(m(s).strain,stress+1);
+ assert.deepEqual([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts,s.covenantSovereignPermissions],peers);
+ const empty=structuredClone(s);empty.covenant.a.cru=0;assert.equal(protectCovenantExposure(empty,a,scene,hit,true).report,undefined);
+ const separated=structuredClone(s);separated.actors.fire.location='hill';assert.equal(protectCovenantExposure(separated,a,scene,hit,true).report,undefined);
+ const silent=structuredClone(s);silent.covenantFields.r1.mode='silent';assert.equal(protectCovenantExposure(silent,a,scene,hit,true).report,undefined);
+ assert.equal(protectCovenantExposure(s,a,scene,{onSuccess:{damage:100,damageKind:'magical'}},true).report,undefined);validateCovenant(s);
+});

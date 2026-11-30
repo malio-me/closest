@@ -80,7 +80,7 @@ export function apexView(s,a,m){const offers=Object.entries(s.mysticism??{}).fla
 // No new permission, charge source, healing or progression is inferred.
 export function protectSacredExposure(s,a,t,physical,success){
  const key=success?'onSuccess':'onFailure',e=physical?.[key],m=mFor(s,a),l=s.mysticismLaws?.[m?.law],d=m?.domain,loc=actor(s,a)?.location;
- if(s.embodiedAscension!==true||!t.combatImpact||!e?.damage||!['magical','spiritual','environment'].includes(e.damageKind)||!l?.advanced||grade(m)<10||!live(s,a)||!live(s,m.patron)||!active(d,s))return {plan:physical};
+ if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||!e?.damage||!['magical','spiritual','environment'].includes(e.damageKind)||!l?.advanced||grade(m)<10||!live(s,a)||!live(s,m.patron)||!active(d,s)||d.remaining<=(t.committedContactSacredUses??0))return {plan:physical};
  const localSite=siteFor(s,d.site),z=m.sanctum,linked=grade(m)>=16&&z&&!z.revoked&&z.domainUntil===d.until&&z.site===d.site&&siteFor(s,z.destination)?.location===loc&&known(s,a,z.destination);
  if(!(localSite?.location===loc&&known(s,a,d.site)||linked))return {plan:physical};
  const capacity=l.advanced.heal*(1+Math.floor((grade(m)-10)/2)),absorbed=Math.min(e.damage,capacity);

@@ -74,7 +74,7 @@ test('patron-approved World Sanctum defends its owner at the linked shrine using
  const {protectSacredExposure}=await import('./mysticism-apex.mjs');
  const s=sixteen();s.embodiedAscension=true;s.actors.a.location='hill';s.actors.b.location='hill';
  const scene={location:'hill',combatImpact:true},hit={onSuccess:{damage:100,damageKind:'environment'}},remaining=m(s).domain.remaining,charge=m(s).charge;
- assert.equal(protectSacredExposure(s,b,scene,hit,true).report,undefined);assert.equal(m(s).domain.remaining,remaining);
+ assert.equal(protectSacredExposure(s,b,scene,hit,true).report,undefined);assert.equal(protectSacredExposure(s,a,{...scene,committedContactSacredUses:remaining},hit,true).report,undefined);assert.equal(m(s).domain.remaining,remaining);
  const out=protectSacredExposure(s,a,scene,hit,true);assert.equal(out.report.absorbed,80);assert.equal(out.report.site,'other-shrine');assert.equal(out.plan.onSuccess.damage,20);assert.equal(m(s).domain.remaining,remaining-1);assert.equal(m(s).charge,charge);assert.equal(grade(s),16);
  const remote=structuredClone(s);remote.actors.a.location='elsewhere';assert.equal(protectSacredExposure(remote,a,scene,hit,true).report,undefined);
  const revoked=structuredClone(s);revoked.mysticism.a.sanctum.revoked=true;assert.equal(protectSacredExposure(revoked,a,scene,hit,true).report,undefined);
