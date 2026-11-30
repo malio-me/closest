@@ -326,7 +326,7 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',reach:2,repeatable:true}};
  const opening=act(s,'probe','attempt');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));s=opening.state;
- const attack=(actorId,opponent,site)=>({...context(site,'warm',{actorId,seconds:5}),combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2}});
+ const attack=(actorId,opponent,site)=>({...context(site,'warm',{actorId,seconds:2}),combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2}});
  s.targets.strike=attack('a','b','site-4');s.targets.reply=attack('b','a','peer-site-4');
  s.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
  validate(s);
@@ -336,7 +336,7 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  const req=q(s,'strike','attempt'),before=s.time,out=resolveEncounter(scarce,req,'player'),n=out.state;
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(n);
  assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));assert.equal(out.result.combat.exchange.reaction.kind,'strike');
- assert.equal(n.time,before+5);assert.equal(n.revision,s.revision+2);
+ assert.equal(n.time,before+2);assert.equal(n.revision,s.revision+2);
  for(const id of ['site-4','peer-site-4']){
   assert.equal(n.runicArtifacts[id].charge,0);
   assert.equal(n.runicArtifacts[id].integrity,s.runicArtifacts[id].integrity-2);
