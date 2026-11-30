@@ -53,10 +53,17 @@ jobs:
           // changes to the shared engine that otherwise fan out to all tests.
           // Unknown names or an untrusted diff fall back to the full suite.
           const explicit=requested.length>0&&requested.every(f=>tests.includes(f));
+          // Explicitly narrow the expensive foundation file to the named G03
+          // journeys only. Other selected files still execute in full.
+          // Full regression always ignores this optional routine selector.
+          const worldDirective=message.match(/^Focused-world:[ \t]*(.*)$/m);
           const nativeRequested=message.includes('[native regression]');
           const nativeLong='world-native-spatial-life.test.mjs';
           const routine=process.env.EVENT==='pull_request'&&process.env.ACTION==='synchronize'&&!message.includes('[full regression]');
           if(routine&&directive&&!explicit)throw Error('Invalid Focused-tests directive; name existing test files');
+          const worldFile='starting-world.test.mjs';
+          if(routine&&worldDirective&&(!explicit||!requested.includes(worldFile)||worldDirective[1].trim()!=='G03'))throw Error('Focused-world: G03 requires explicit starting-world.test.mjs coverage');
+          const narrowWorld=routine&&!!worldDirective;
           let full=!routine;
           let changed=[];
           if(!full){
@@ -121,7 +128,16 @@ jobs:
           }
           console.log((full?(splitNative?'FULL (split native milestone)':'FULL'):'FOCUSED')+' regression: '+selected.length+' / '+tests.length+' test files');
           console.log(selected.join('\n'));
-          run('--test',...selected);
+          if(!full&&narrowWorld){
+            if(!selected.includes(worldFile))throw Error('Missing selected foundation file');
+            const names=[...readFileSync(worldFile,'utf8').matchAll(/^test\('G03 ([^']+)'/gm)];
+            if(!names.length)throw Error('No G03 foundation journeys found');
+            console.log('Foundation journey selection: '+names.length+' named G03 tests; other foundation tests retained for full regression');
+            for(const m of names)console.log('G03 '+m[1]);
+            const other=selected.filter(f=>f!==worldFile);
+            if(other.length)run('--test',...other);
+            run('--test','--test-name-pattern=^G03 ',worldFile);
+          }else run('--test',...selected);
           NODE
   native-milestone:
     # A commit-message marker explicitly requests this existing long suite.
