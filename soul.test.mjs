@@ -681,3 +681,53 @@ test('Unbroken Origin innately withstands identity overflow without immunity to 
  let s=identitySetup(['unbroken-origin']);s.embodiedAscension=true;s=perception(s);s.souls.a.coherence=2;s.souls.a.su=0;const hp=s.actors.a.living.health.hp,r=act(s,'spirit','practice');
  assert.equal(r.result.health.soulDamage.coherenceDelta,-2);assert.equal(r.result.health.soulDamage.identityResisted,3);assert.equal(r.result.health.soulDamage.identityProtectionCost,0);assert.equal(r.state.souls.a.integrity,97);assert.equal(r.state.actors.a.living.health.hp,hp-8);assert.equal(r.state.souls.a.su,0);assert.equal(view(r.state,'a','player').inheritances,undefined);validate(r.state);
 });
+
+test('congenital Eternal Archive consults actually known evidence without redundant engraving',()=>{
+ let s=supremeSetup(['eternal-archive']);s.embodiedAscension=true;s=perception(s);
+ reject(s,'archive','soul-capability','attempt');s=observeEcho(s);const before=sv(s),r=act(s,'archive','attempt');
+ assert.equal(r.result.success,true);assert.equal(r.result.soulUse.suDelta,-3);assert.deepEqual(r.result.discovery.learned,['fact-origin']);
+ assert.equal(sv(r.state).su,before.su-3);assert.equal(sv(r.state).archives,undefined);assert.equal(rank(r.state),2);
+ validate(r.state);
+});
+test('congenital Eternal Eyes can fund actual observed spiritual inquiry from coherence when SU is exhausted',()=>{
+ let s=supremeSetup(['eternal-eyes']);s.embodiedAscension=true;s=observeEcho(perception(s));s.souls.a.su=0;
+ const before=sv(s),r=act(s,'eternal-eyes','attempt');
+ assert.equal(r.result.success,true);assert.equal(r.result.soulUse.suDelta,0);assert.equal(r.result.soulUse.coherenceDelta,-15);
+ assert.equal(sv(r.state).coherence,before.coherence-15);assert.deepEqual(r.result.discovery.learned,['fact-origin']);
+ const exhausted=structuredClone(s);exhausted.souls.a.coherence=15;reject(exhausted,'eternal-eyes','soul-units','attempt');validate(r.state);
+});
+test('congenital Sovereign Resonance Heart protects coherence even without SU but not bodily HP',()=>{
+ let s=supremeSetup(['sovereign-resonance-heart']);s.embodiedAscension=true;s=fill(step(s,'awaken'));s.souls.a.su=0;
+ const hp=s.actors.a.living.health.hp,c=sv(s).coherence,r=act(s,'spirit','practice');
+ assert.equal(r.result.health.soulDamage.heartResisted,4);assert.equal(r.result.health.soulDamage.heartCost,0);
+ assert.equal(sv(r.state).coherence,c-4);assert.equal(r.state.actors.a.living.health.hp,hp-8);assert.equal(rank(r.state),1);validate(r.state);
+});
+test('World Tree Origin repairs coherence and identity from finite gathered essence before expression',()=>{
+ let s=originSetup('world-tree-origin');s.embodiedAscension=true;s=step(s,'awaken');
+ s.souls.a.coherence=80;s.souls.a.integrity=70;s.souls.a.consciousness=60;
+ const e=sv(s).essence,hp=s.actors.a.living.health.hp;s=step(s,'source');
+ assert.equal(sv(s).coherence,92);assert.equal(sv(s).integrity,82);assert.equal(sv(s).consciousness,72);
+ assert.equal(sv(s).essence,e+8);assert.equal(s.targets.source.soul.stock,0);assert.equal(s.actors.a.living.health.hp,hp);
+ assert.equal(sv(s).origins,undefined);assert.equal(rank(s),1);reject(s,'source');validate(s);
+});
+test('congenital Soul Beyond the Cycle anchors actual death without preparatory ritual or resurrection',()=>{
+ let s=originSetup('beyond-cycle');s.embodiedAscension=true;s=resonance(s);s=step(fill(s),'gather');s=open(s,'node',3);s=fill(step(s,'condense'));s=originKnow(s);
+ assert.equal(sv(s).origins,undefined);const v=sv(s).su,r=act(s,'fatal','practice');
+ assert.equal(r.result.survivingSoul.constitution,'beyond-cycle');assert.equal(r.state.actors.a.living.health.hp,0);assert.equal(sv(r.state).su,v-15);
+ assert.equal(rank(r.state),5);reject(r.state,'fill','deceased');
+ const a=act(r.state,'use-beyond-cycle','attempt');assert.equal(a.result.success,true);assert.deepEqual(a.state.lifecycles.a.death,r.state.lifecycles.a.death);assert.equal(a.state.actors.a.living.health.hp,0);
+ const poor=structuredClone(s);poor.souls.a.su=14;assert.equal(act(poor,'fatal','practice').result.survivingSoul,undefined);validate(a.state);
+});
+test('congenital Dream Sovereign retains two paid interpretations of known evidence before expression',()=>{
+ let s=originSetup('dream-sovereign');s.embodiedAscension=true;s=originKnow(step(perception(s),'gather'));
+ s=fill(s);s=step(s,'prepare-dream-sovereign');assert.equal(sv(s).origins['dream-sovereign'].remaining,2);
+ const r=act(s,'use-dream-sovereign','attempt');assert.equal(r.result.success,true);assert.equal(sv(r.state).origins['dream-sovereign'].remaining,1);
+ assert.equal(r.result.soulUse.suDelta,-4);assert.equal(rank(r.state),2);validate(r.state);
+});
+test('congenital First Spirit field applies to ordinary paid spiritual inquiry before constitutional evolution',()=>{
+ let s=originSetup('first-spirit-sovereign');s.embodiedAscension=true;s=originKnow(step(fill(resonance(s)),'gather'));s=fill(s);s=step(s,'prepare-first-spirit-sovereign');
+ const v=sv(s).su,base=Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency;
+ s.targets.analyse.context.dc=base+12;const r=act(s,'analyse','attempt');
+ assert.equal(r.result.total,r.result.roll+base+4+2);assert.equal(r.result.soulUse.suDelta,-3);assert.equal(sv(r.state).su,v-3);
+ assert.equal(rank(r.state),4);assert.equal(sv(r.state).authority,0);validate(r.state);
+});
