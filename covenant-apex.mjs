@@ -65,3 +65,20 @@ export function applyApexCovenant(s,a,m,p){
 }
 export function apexCovenantView(s,a,l,m){const loc=s.actors[a].location,region=regionAt(s,loc),field=covenantField(s,loc);
  return {...(field?{localResonance:{region,mode:field.mode,...(known(s,a,s.worldScopes[region].fact)?{source:field.scope}: {})}}:{}),...(l?.maxGrade===15?{sovereignFields:Object.entries(s.covenantFields??{}).filter(([,x])=>x.owner===a).map(([region,x])=>({region,...x})),sovereignPermissions:Object.entries(s.covenantSovereignPermissions??{}).filter(([k])=>{const n=network(s,k);return n.owner===a||n.pacts.some(j=>pact(s,j).spirit===a);}).map(([network,permissions])=>({network,permissions:structuredClone(permissions)}))}:{})};}
+
+// Autonomous spirits consider currently meaningful scope proposals. This is
+// an agency decision filter, not a new restriction on the native permission law.
+export function sovereignConsentRelevant(s,authorization){
+ const p=authorization?.covenant;
+ if(p?.kind!=='authorize-sovereignty')return true;
+ const n=network(s,p.network),t=effectTarget(s,p.target,p.network),m=s.covenant?.[n?.owner],l=m&&s.covenantLaws[m.law],scope=t?.covenant.subject,x=s.worldScopes?.[scope],g=x&&level[x.kind];
+ if(!n||!m||!l||!g||m.integration!==p.network||!known(s,n.owner,x.fact))return false;
+ const r=rank(s,n.owner),silent=t.covenant.kind==='unmake-resonance',leaves=scopeLeaves(s,scope);
+ if(r<g-1||r===g-1&&(!apexCovenantReady(l,m,g)||m.study[apexPrinciples[g-13]]!==l.study)||silent&&r<g||!leaves.length)return false;
+ if(x.kind==='world'&&(!m.sovereignScope||!inScope(s,scope,m.sovereignScope))||x.kind==='realm'&&(!m.worldManifestation||!inScope(s,scope,m.worldManifestation)||Object.keys(s.worldScopes).filter(k=>s.worldScopes[k].parent===scope&&scopeLeaves(s,k).length).length<2))return false;
+ // A previously established lower scope is not an automatic request to
+ // overwrite a broader field. Reconsider only a genuine upcoming proof,
+ // a lost/silent field, or an explicitly proposed silent manifestation.
+ if(!silent&&r>=g&&leaves.every(k=>s.covenantFields?.[k]?.owner===n.owner&&s.covenantFields[k].mode==='resonant'))return false;
+ return !silent||leaves.some(k=>s.covenantFields?.[k]?.mode!=='silent');
+}

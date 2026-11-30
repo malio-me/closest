@@ -2,7 +2,7 @@ import {refinedDivineCapacity,refinedDraw,refinedAuthorityCost,validGodhoodRefin
 export {withGodhoodRefinement} from './godhood-refinement.mjs';
 import {validGodhoodIdentityLaw,validGodhoodIdentity,enrollGodhoodIdentity,godhoodCapacity,divineOpeningCost,divineDrawFactor,godhoodIdentityModifier,identityKinds,validIdentityTarget,prepareIdentity,applyIdentity,identityView} from './godhood-identity.mjs';
 export {withGodhoodIdentity,godhoodHeritage} from './godhood-identity.mjs';
-import {apexPositions,validApexLaw,validApexActor,apexKinds,validApexTarget,prepareApex,applyApex,apexView,incomingAccords} from './godhood-apex.mjs';
+import {apexGroups,apexPositions,validApexLaw,validApexActor,apexKinds,validApexTarget,prepareApex,applyApex,apexView,incomingAccords} from './godhood-apex.mjs';
 export {withApexGodhood} from './godhood-apex.mjs';
 import {advancedPositions,validAdvancedLaw,validAdvancedActor,advancedKinds,advancedModes,validAdvancedTarget,validAdvancedUse,prepareAdvanced,applyAdvanced,advancedView,incomingAdvanced,domainOccupied} from './godhood-advanced.mjs';
 export {withAdvancedGodhood} from './godhood-advanced.mjs';
@@ -67,7 +67,7 @@ export function validateGodhoodTarget(s,t){if(own(t,'godhood')){const p=t.godhoo
  else if(['petition-domain','anchor-existence'].includes(p.kind)){const d=domain(s,p.subject);ok=fields(['subject'])&&d?.law===p.law&&d.location===t.location;}
  else if(['acknowledge-domain','decline-domain'].includes(p.kind)){const d=domain(s,p.subject);ok=fields(['subject','claimant'])&&d?.law===p.law&&d.location===t.location&&mFor(s,p.claimant)?.law===p.law&&p.claimant!==d.custodian;}
  else ok=fields([]);if(!ok)throw Error('invalid Godhood action');}
- if(own(t,'godhoodUse')){const p=t.godhoodUse,d=domain(s,p?.domain);if(!only(t,['location','progress','context','secret','godhoodUse','combat'])||d?.law!==p.law||!t.context||t.location!==d.location||!(['domain','anchor'].includes(p.mode)&&only(p,['law','domain','mode'])||validMiddleUse(s,s.divineFirmamentLaws[p.law],t,p)||validAdvancedUse(s,s.divineFirmamentLaws[p.law],t,p))||!own(s.divineFirmamentLaws,p.law))throw Error('invalid Godhood use');}}
+ if(own(t,'godhoodUse')){const p=t.godhoodUse,d=domain(s,p?.domain);if(!only(t,['location','progress','context','secret','godhoodUse','combat'])||d?.law!==p.law||!t.context||t.location!==d.location||!(['domain','anchor'].includes(p.mode)&&only(p,['law','domain','mode','shaping'])&&(!own(p,'shaping')||p.mode==='anchor'&&int(p.shaping,1,3)&&only(t,['location','progress','context','godhoodUse']))||validMiddleUse(s,s.divineFirmamentLaws[p.law],t,p)||validAdvancedUse(s,s.divineFirmamentLaws[p.law],t,p))||!own(s.divineFirmamentLaws,p.law))throw Error('invalid Godhood use');}}
 const occupied=domainOccupied;
 export function prepareGodhood(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUse;if(!p)return null;const m=mFor(s,a),l=lawFor(s,a),bad={reason:'divine-capability'};if(!live(s,a)||s.actors[a].location!==t.location)return bad;const k=p.kind??'use-'+p.mode,action=t.godhoodUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc},plan={kind:k,p,action,deu:0,modifier:m?profiles[potential(s,a)][1]+godhoodIdentityModifier(s,a,m,l,k,p):0};
  const pay=(n,extra={})=>{const cost=refinedAuthorityCost(s,a,l,m,k,n);return m.deu<cost?{reason:'divine-essence'}:{...plan,deu:cost,...extra};},certain=extra=>({...plan,...extra,action:{...action,dc:0}}),r=m?rank(m):0;
@@ -86,7 +86,7 @@ export function prepareGodhood(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUs
  if(k==='petition-domain'){const d=domain(s,p.subject),c=m.claim;return r===2&&required(2).every(x=>m.open.includes(x))&&d?.law===m.law&&d.custodian!==a&&live(s,d.custodian)&&known(s,a,d.fact)&&!occupied(s,p.subject,a)&&(!c||c.until<=s.time||c.status==='declined')&&s.time<=MAX-action.seconds-l.claimSeconds?pay(100):bad;}
  if(k==='use-domain'){const d=domain(s,p.domain),c=m.claim;return t.context.actorId===a&&d?.law===m.law&&known(s,a,d.fact)&&!occupied(s,p.domain,a)&&(r===2&&c?.domain===p.domain&&c.status==='acknowledged'&&c.until-s.time>=action.seconds&&live(s,d.custodian)||r>=3&&holds(s,a,p.domain))?pay(1000,{modifier:plan.modifier+4}):bad;}
  if(k==='anchor-existence')return r===3&&holds(s,a,p.subject)&&required(3).every(x=>m.open.includes(x))?pay(20000):bad;
- if(k==='use-anchor')return r>=4&&t.context.actorId===a&&holds(s,a,p.domain)&&m.anchor?.domain===p.domain&&m.anchor.location===t.location?pay(2000,{modifier:plan.modifier+6}):bad;
+ if(k==='use-anchor'){const shaping=p.shaping??0;return r>=4&&t.context.actorId===a&&holds(s,a,p.domain)&&m.anchor?.domain===p.domain&&m.anchor.location===t.location&&(!shaping||m.open.includes('interface-1')&&m.open.includes('anchor-1'))?pay(2000+1000*shaping,{modifier:plan.modifier+6+2*shaping}):bad;}
  return bad;
 }
 export function applyGodhood(s,q,plan,success){const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),{kind,p}=plan;if(plan.deu)m.deu-=plan.deu;
@@ -99,3 +99,33 @@ export function applyGodhood(s,q,plan,success){const a=q.actorId,m=mFor(s,a),l=l
  return {kind,success,deuSpent:plan.deu,...(m?{rank:rank(m),deu:m.deu}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...(success&&plan.gain?{deuGained:plan.gain}:{})};
 }
 export function godhoodView(s,a){const m=mFor(s,a),l=lawFor(s,a),incoming=Object.entries(s.divineFirmaments??{}).flatMap(([claimant,x])=>x.claim?.status==='pending'&&x.claim.until>s.time&&domain(s,x.claim.domain)?.custodian===a?[{claimant,...x.claim}]:[]);return {...incomingDelegations(s,a),...incomingAdvanced(s,a),...incomingAccords(s,a),...(m?{godhood:{rank:{number:rank(m),name:divineRanks[rank(m)-1]??'Unawakened Firmament',total:16,implementedThrough:l.maxRank},essence:{current:m.deu,capacity:cap(s,a,m)},firmament:{opened:m.open.length,total:1179,groups:Object.fromEntries(Object.keys(firmamentCounts).map(k=>[k,{opened:m.open.filter(x=>catalogue[x]?.group===k).length,total:firmamentCounts[k]}]))},...(m.assessed?{potential:potential(s,a)}:{}),...(m.claim?{claim:{...m.claim}}:{}),...(m.domain?{domain:m.domain}:{}),...(m.anchor?{anchor:{...m.anchor}}:{}),...middleView(s,a,m),...advancedView(s,a,m),...apexView(s,a,m),...identityView(s,a,m,l),...divineRefinementView(s,a,l,m)}}:{}),...(incoming.length?{divineDomainPetitions:incoming}:{})};}
+
+// Pure contextual training discovery. No new progression owner or action
+// resolution: the same native planner checks rank, prerequisites and costs.
+// A host can register only the selected definition via ordinary gm-register.
+export function firmamentTrainingOptions(s,actorId){
+ const m=mFor(s,actorId),a=s.actors[actorId],l=lawFor(s,actorId);
+ if(!m||!l||!live(s,actorId))return [];
+ const r=rank(m),result=[],open=new Set(m.open);
+ const consider=(p)=>{
+  const target={location:a.location,progress:0,godhood:{law:m.law,seconds:30,dc:1,...p}};
+  validateGodhoodTarget(s,target);
+  const plan=prepareGodhood(s,{actorId},target);
+  if(plan&&!plan.reason)result.push({target,intent:godhoodIntent,deuCost:plan.deu,gain:plan.gain??0,...(plan.positions?{positions:[...plan.positions]}:{})});
+ };
+ for(const [key,v] of Object.entries(early))if(v[0]===r&&r<l.maxRank&&!open.has(key)&&v[2].every(k=>open.has(k))&&!own(apexPositions,key))consider({kind:'open-position',subject:key});
+ if(l.apex&&r>=12&&r<16){
+  for(const group of apexGroups){
+   const pending=Object.entries(apexPositions).filter(([key,v])=>key.startsWith(group+'-')&&v[0]===r&&!open.has(key));
+   // Only one useful batch per group; choose the largest affordable valid
+   // prefix, with native dependencies checked by prepareGodhood.
+   for(let count=Math.min(pending.length,l.apex.batchMax);count>0;count--){
+    const before=result.length;consider({kind:'open-constellation',subject:group,amount:count,seconds:Math.max(30,2*count)});
+    if(result.length>before)break;
+   }
+  }
+  if(r===15&&!open.has('sovereignty')&&apexPositions.sovereignty[2].every(k=>open.has(k)))consider({kind:'open-position',subject:'sovereignty'});
+ }
+ for(const [key,z] of Object.entries(s.divineEssenceSources??{}))if(z.law===m.law&&z.location===a.location&&known(s,actorId,z.fact)&&z.remaining>0)consider({kind:'draw-essence',subject:key,amount:l.sourceDrawMax});
+ return result;
+}

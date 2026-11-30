@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,validate,view} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -637,4 +637,472 @@ test('combat expenditure accounts for donor wear and one-use sacred and divine a
  assert.deepEqual(sacred.map(x=>[x.resource,x.amount]),[['mana',2],['sacred-charge',18],['sacred-domain-uses',2],['sacred-request',1],['concord-consent',1]]);
  const delegated=combatExpenditure({action:{cost:2},godhood:{kind:'use-delegated',source:'patron',sourceDeu:5000}});
  assert.deepEqual(delegated,[{resource:'mana',amount:2,owner:'actor'},{resource:'DEU',amount:5000,owner:'patron'},{resource:'divine-manifestation-uses',amount:1,owner:'patron'},{resource:'divine-grant',amount:1,owner:'patron'}]);
+});
+
+test('A04: equal and unequal opponents exchange actual paid attacks until their current funding is exhausted',ctx=>{
+ function encounter(stronger,seed=undefined){
+  let s=setup();if(seed!==undefined)s.rng=seed;
+  s.actors.a.attribute=stronger?80:20;s.actors.b.attribute=20;
+  for(const id of ['a','b']){s.actors[id].mana=12;s.actors[id].proficiency=0;}
+  strike(s,'a-attack',{damage:12,repeatable:true});
+  target(s,'b-attack','b',{kind:'strike',opponent:'a',damage:12,damageKind:'kinetic',repeatable:true});
+  const initial=s.time,exchanges=[];
+  const ready=(id)=>view(s,id,s.actors[id].controller).combatOptions.find(x=>x.targetId===id+'-attack');
+  for(let round=0;round<4;round++)for(const id of ['a','b']){
+   const other=id==='a'?'b':'a',option=ready(id),before=s.actors[other].living.health.hp;
+   assert.equal(option.ready,true);assert.equal(option.funding.uses,4-round);
+   const r=act(s,id+'-attack',id);s=commit(r);
+   assert.equal(r.result.manaDelta,-3);assert.equal(r.result.elapsed,5);
+   assert.equal(s.actors[other].living.health.hp,before-r.result.combat.damage);
+   exchanges.push({actor:id,hit:r.result.success,damage:r.result.combat.damage,mana:s.actors[id].mana,hp:s.actors[other].living.health.hp,elapsed:r.result.elapsed});
+  }
+  for(const id of ['a','b']){
+   assert.equal(s.actors[id].mana,0);assert.equal(ready(id).ready,false);
+   const r=act(s,id+'-attack',id);assert.equal(r.result.reason,'resource');assert.equal(r.state,s);
+  }
+  assert.equal(s.time-initial,40);assert.equal(s.revision,8);
+  return {stronger,exchanges,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},elapsed:s.time-initial};
+ }
+ const equal=encounter(false),unequal=encounter(true);
+ assert.ok(unequal.exchanges.filter(x=>x.actor==='a').every(x=>x.hit));
+ assert.ok(unequal.exchanges.filter(x=>x.actor==='b').every(x=>!x.hit));
+ assert.equal(unequal.hp.a,100);assert.equal(unequal.hp.b,52);
+ assert.ok(equal.hp.b>=unequal.hp.b);
+ const matches=Array.from({length:8},(_,i)=>encounter(false,i+1)),disparities=Array.from({length:8},(_,i)=>encounter(true,i+1));
+ const summary=xs=>({encounters:xs.length,aHits:xs.reduce((n,x)=>n+x.exchanges.filter(y=>y.actor==='a'&&y.hit).length,0),bHits:xs.reduce((n,x)=>n+x.exchanges.filter(y=>y.actor==='b'&&y.hit).length,0),elapsed:xs.reduce((n,x)=>n+x.elapsed,0)});
+ const matched=summary(matches),disparate=summary(disparities);assert.ok(matched.aHits>0&&matched.bHits>0);assert.equal(disparate.aHits,32);assert.equal(disparate.bHits,0);
+ ctx.diagnostic('Actual paid comparative combat '+JSON.stringify({equal,unequal,matched,disparate}));
+});
+
+test('physical endurance spends stamina rather than mana, while paid misses and rest resolve once',()=>{
+ let s=setup();s.actors.a.mana=0;s.actors.a.living.health.stamina=10;s.actors.a.living.health.maxStamina=100;
+ strike(s,'physical',{damage:12,repeatable:true});
+ const ready=()=>view(s,'a','player').combatOptions.find(x=>x.targetId==='physical');
+ assert.equal(ready().funding.uses,2);assert.deepEqual(ready().funding.limitedBy,[{resource:'stamina'}]);
+ const request=req(s,'physical'),r=resolve(s,request,'player');s=commit(r);assert.equal(r.result.staminaDelta,-5);assert.equal(r.result.manaDelta,0);assert.equal(s.actors.a.living.health.stamina,5);
+ assert.deepEqual(resolve(s,request,'player'),r);s.actors.b.attribute=200;
+ const miss=act(s,'physical');s=commit(miss);assert.equal(miss.result.success,false);assert.equal(miss.result.staminaDelta,-5);assert.equal(s.actors.a.living.health.stamina,0);
+ assert.equal(act(s,'physical').result.reason,'stamina');assert.equal(ready().ready,false);
+ s.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ s.actors.a.mana=100;const rest=act(s,'rest','a','rest');s=commit(rest);assert.equal(rest.result.staminaDelta,25);assert.equal(rest.result.health.hpDelta,0);assert.equal(s.actors.a.mana,100);assert.equal(s.targets.rest.healthCare.uses,1);assert.equal(ready().funding.uses,5);
+ const bad=structuredClone(s);bad.actors.a.living.health.stamina=101;assert.throws(()=>validate(bad),/invalid stamina/);
+});
+
+test('combat breathing uses existing recovery action, spends time and never restores health or mana',()=>{
+ let s=setup();Object.assign(s.actors.a.living.health,{hp:60,stamina:0,maxStamina:100});s.actors.a.mana=0;
+ target(s,'breath','a',{kind:'recover',repeatable:true});Object.assign(s.targets.breath.context,{seconds:10,cost:0});
+ strike(s,'physical',{damage:12,repeatable:true});assert.equal(act(s,'physical').result.reason,'stamina');
+ const ready=view(s,'a','player').combatOptions.find(x=>x.targetId==='breath');assert.equal(ready.staminaGain,5);
+ const request=req(s,'breath'),r=resolve(s,request,'player');s=commit(r);assert.equal(r.result.staminaDelta,5);assert.equal(r.result.elapsed,10);assert.equal(s.actors.a.living.health.hp,60);assert.equal(s.actors.a.mana,0);
+ assert.deepEqual(resolve(s,request,'player'),r);
+ const attack=act(s,'physical');s=commit(attack);assert.equal(s.actors.a.living.health.stamina,0);assert.equal(s.time,15);
+});
+
+test('sustained physical exchanges spend and recover only actual stamina and permit a cautious exhausted NPC to withdraw',ctx=>{
+ let s=setup();s.actors.a.attribute=200;s.actors.b.attribute=80;
+ for(const id of ['a','b']){Object.assign(s.actors[id].living.health,{stamina:10,maxStamina:100});s.actors[id].mana=0;}
+ strike(s,'jab',{damage:5,repeatable:true});
+ target(s,'return','b',{kind:'strike',opponent:'a',damage:5,damageKind:'kinetic',repeatable:true});
+ for(const id of ['a','b']){target(s,'breathe-'+id,id,{kind:'recover',repeatable:true});Object.assign(s.targets['breathe-'+id].context,{cost:0,seconds:10});}
+ const exchanges=[];
+ for(let round=0;round<4;round++){
+  for(const [id,key] of [['a','jab'],['b','return']]){
+   if(s.actors[id].living.health.stamina<5){const b=act(s,'breathe-'+id,id);s=commit(b);assert.equal(b.result.staminaDelta,5);exchanges.push({actor:id,action:'breath',elapsed:b.result.elapsed});}
+   const attack=act(s,key,id);s=commit(attack);assert.equal(attack.result.staminaDelta,-5);assert.equal(attack.result.manaDelta,0);exchanges.push({actor:id,action:'strike',damage:attack.result.combat.damage,elapsed:attack.result.elapsed});
+  }
+ }
+ assert.equal(s.time,80);assert.ok(['a','b'].every(id=>s.actors[id].living.health.stamina===0&&s.actors[id].mana===0));
+ // An independent cautious combatant may choose a known withdrawal route;
+ // remove the fixture's optional breathing target before installing agency.
+ // Keep historical targets: disable breathing by moving its location.
+ s.targets['breathe-b'].location='shelter';
+ s.actors.b.agency={combatTactics:true,personality:{ambition:10,diligence:20,caution:90,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted'};
+ // A new witnessed assault supplies real threat evidence after agency begins.
+ s.targets.escape={location:'yard',progress:0,travel:{to:'shelter',cost:0,seconds:2,knowledge:'escape-route'}};s.actors.b.knowledge.push('escape-route');
+ s=commit(act(s,'breathe-a'));s=commit(act(s,'jab'));
+ const withdrawal=act(s,'b','b','npc-turn');s=commit(withdrawal);assert.equal(withdrawal.result.npcAction.targetId,'escape');assert.equal(s.actors.b.location,'shelter');
+ ctx.diagnostic('Actual sustained physical exchanges '+JSON.stringify({exchanges,finalHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},elapsed:s.time}));
+});
+
+test('contextual combat composition preserves known targets, paid effort, native timing and replay',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=setup();s.actors.a.attribute=200;Object.assign(s.actors.a.living.health,{stamina:20,maxStamina:100});s.actors.a.mana=0;
+ s.actors.c={...structuredClone(s.actors.b),living:ordinaryHuman('Second opponent')};
+ strike(s,'practice-strike',{damage:12,repeatable:true});strike(s,'known-encounter',{opponent:'c',damage:5,repeatable:true});
+ const inspect=x=>inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',x),x={template:'practice-strike',opponent:'c',tempo:'heavy',investment:1};
+ const before=JSON.stringify(s),p=inspect(x);assert.equal(p.ready,true);assert.equal(p.seconds,8);assert.ok(p.expenditure.some(z=>z.resource==='stamina'&&z.amount===8));assert.equal(JSON.stringify(s),before);
+ assert.equal(inspect({...x,investment:4}).ready,false);assert.equal(inspect({...x,opponent:'hidden'}).ready,false);
+ const request={...req(s,p.targetId),inputs:p.inputs};
+ const tampered=resolve(s,{...request,inputs:{composition:{...x,tempo:'quick'}}},'player');assert.equal(tampered.result.status,'rejected');assert.equal(tampered.state,s);
+ const result=resolve(s,request,'player');s=commit(result);assert.equal(result.result.staminaDelta,-8);assert.equal(result.result.manaDelta,0);assert.equal(result.result.combat.opponent,'c');assert.equal(s.actors.c.living.health.hp,88);assert.equal(s.actors.b.living.health.hp,100);assert.equal(result.result.elapsed,8);
+ assert.deepEqual(resolve(s,request,'player'),result);assert.equal(inspect(x).ready,false);
+});
+
+test('earned Arcane application composes a paid strike without gaining a new spell or granting a rank',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=setup();s.actors.b.attribute=220;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
+ train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ for(let i=0;s.actors.b.mana<arcaneView(s,'b').arcane.capacity&&i<100;i++)train('circulate',{effort:100});
+ target(s,'native-lance','b',{kind:'strike',opponent:'a',damage:3,damageKind:'magical',scaling:'native',repeatable:true},{arcaneUse:{spell:'flame',application:'heat'}});
+ s.targets['native-lance'].context.cost=0;Object.assign(s.actors.b.living.health,{stamina:10,maxStamina:100});
+ // A legitimately disclosed local opponent does not require another
+ // separately authored spell attack; an undisclosed actor still does.
+ s.actors.c={...structuredClone(s.actors.a),living:ordinaryHuman('Third actor')};
+ const x={template:'native-lance',opponent:'c',tempo:'heavy',investment:1};
+ const inspect=(state,composition=x)=>inspectComposition({text:JSON.stringify(state)},state.campaignId,'defender','b',composition);
+ assert.equal(inspect(s).ready,false);
+ s.world.entities.encounter={kind:'person',name:'Third actor',summary:'A disclosed local person.',links:[{kind:'actor',id:'c'}],revision:s.revision};
+ s.world.facts['fact-encounter']={entityId:'encounter',text:'The practitioner recognizes the local person.',kind:'fact',discovery:'narrative',revision:s.revision};
+ s.actors.b.knowledge.push('fact-encounter');
+ const remote=structuredClone(s);remote.actors.c.location='elsewhere';assert.equal(inspect(remote).ready,false);
+ const fatal=structuredClone(s);fatal.lifecycles={a:{ageSeconds:0,registeredAt:0}};fatal.targets['native-lance'].combat.fatal=true;assert.equal(inspect(fatal).ready,false);
+ const injured=structuredClone(s);injured.targets['native-lance'].combat.injury={site:'arm',description:'Bruised arm',blocks:['grip']};assert.equal(inspect(injured).ready,false);
+ const p=inspect(s);
+ assert.equal(p.ready,true);assert.equal(p.seconds,8);const cost=p.expenditure.find(e=>e.resource==='mana').amount,rank=s.arcane.b.circle,mana=s.actors.b.mana;
+ const q={...req(s,p.targetId,'b'),inputs:p.inputs},out=resolve(s,q,'defender');s=commit(out);
+ assert.equal(out.result.manaDelta,-cost);assert.equal(s.actors.b.mana,mana-cost);assert.equal(s.actors.b.living.health.stamina,10);assert.equal(s.arcane.b.circle,rank);assert.ok(out.result.combat.damage>0);assert.equal(out.result.combat.opponent,'c');assert.equal(s.actors.a.living.health.hp,100);assert.ok(s.actors.c.living.health.hp<100);assert.equal(s.targets['native-lance'].combat.opponent,'a');assert.deepEqual(resolve(s,q,'defender'),out);
+ assert.ok(!view(s,'b','defender').combatOptions.some(o=>o.targetId===p.targetId));
+});
+test('a stamina-enabled character can catch their breath without a bespoke local recovery definition',async()=>{
+ const {inspectCombat}=await import('./gameplay.mjs');
+ let s=setup();Object.assign(s.actors.a.living.health,{hp:70,stamina:0,maxStamina:160});s.actors.a.mana=0;
+ const before=JSON.stringify(s),p=inspectCombat({text:before},s.campaignId,'player','a').options.find(x=>x.kind==='recover');
+ assert.ok(p?.ready);assert.equal(p.staminaGain,8);assert.equal(JSON.stringify(s),before);
+ const q=req(s,p.targetId),out=resolve(s,q,'player');s=commit(out);
+ assert.equal(out.result.staminaDelta,8);assert.equal(out.result.elapsed,10);assert.equal(s.actors.a.mana,0);assert.equal(s.actors.a.living.health.hp,70);
+ assert.deepEqual(resolve(s,q,'player'),out);assert.ok(s.targets[p.targetId]);
+});
+
+test('ordinary contextual defences cost bodily stamina and affect the next real impact without an authored technique',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ const start=()=>{const s=setup();s.actors.a.attribute=80;Object.assign(s.actors.b.living.health,{stamina:20,maxStamina:100});s.actors.b.mana=0;strike(s,'incoming',{damage:30,repeatable:true});return s;};
+ let s=start();
+ const inspect=(x,state=s)=>inspectComposition({text:JSON.stringify(state)},state.campaignId,'defender','b',x);
+ const before=JSON.stringify(s),brace=inspect({stance:'brace'});
+ assert.ok(brace.ready);assert.equal(brace.seconds,2);assert.deepEqual(brace.expenditure,[{resource:'stamina',amount:5,owner:'actor'}]);assert.equal(JSON.stringify(s),before);
+ assert.equal(inspect({stance:'counter'}).ready,false);assert.equal(inspect({stance:'brace',investment:4}).ready,false);
+ const noStamina=start();delete noStamina.actors.b.living.health.stamina;delete noStamina.actors.b.living.health.maxStamina;
+ assert.equal(inspect({stance:'brace'},noStamina).ready,false);
+ const wounded=start();wounded.actors.b.living.health.injuries.push({id:'leg-wound',site:'leg',description:'Injured leg',blocks:['movement']});
+ assert.equal(inspect({stance:'evade'},wounded).ready,false);
+ const exhausted=start();exhausted.actors.b.living.health.stamina=4;assert.equal(inspect({stance:'brace'},exhausted).ready,false);
+ const request={...req(s,brace.targetId,'b'),inputs:brace.inputs};
+ assert.equal(resolve(s,{...request,inputs:{composition:{stance:'evade'}}},'defender').result.status,'rejected');
+ const guarded=resolve(s,request,'defender');s=commit(guarded);
+ assert.equal(guarded.result.combat.established,true);assert.equal(guarded.result.staminaDelta,-5);assert.equal(guarded.result.manaDelta,0);
+ assert.equal(s.time,2);assert.equal(s.actors.b.living.health.stamina,15);assert.equal(inspect({stance:'brace'}).ready,false);
+ assert.deepEqual(resolve(s,request,'defender'),{state:s,result:guarded.result});
+ const hit=act(s,'incoming');s=commit(hit);assert.equal(hit.result.combat.damage,20);assert.equal(s.actors.b.living.health.hp,80);assert.equal(s.actors.b.combatGuard,undefined);
+ const evade=inspect({stance:'evade'});assert.ok(evade.ready);const evaded=resolve(s,{...req(s,evade.targetId,'b'),inputs:evade.inputs},'defender');s=commit(evaded);
+ assert.equal(evaded.result.combat.established,true);assert.equal(s.actors.b.combatGuard.mode,'evade');assert.equal(s.actors.b.living.health.stamina,10);assert.equal(s.actors.b.mana,0);
+ assert.equal(s.time,9);
+});
+
+test('contextual movement traverses portions of a known local corridor with actual time, stamina, position and contact',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=setup();s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:2,y:0};
+ Object.assign(s.actors.b.living.health,{stamina:20,maxStamina:100});s.actors.b.mana=0;
+ strike(s,'incoming',{damage:30,reach:2,repeatable:true});
+ target(s,'corridor','b',{kind:'reposition',from:{x:2,y:0},to:{x:10,y:0},repeatable:true});
+ // Contextual knowledge must refer to an actual registered world fact.
+ s.world.entities['yard-corridor']={kind:'place',name:'Yard corridor',summary:'An open directed local passage.',links:[],revision:s.revision};
+ s.world.facts['fact-open-corridor']={entityId:'yard-corridor',text:'The corridor leads east through the yard.',kind:'fact',discovery:'narrative',revision:s.revision};
+ Object.assign(s.targets.corridor.context,{seconds:8,cost:4,requiresKnowledge:['fact-open-corridor']});s.actors.b.knowledge.push('fact-open-corridor');
+ const inspect=(to,state=s)=>inspectComposition({text:JSON.stringify(state)},state.campaignId,'defender','b',{movement:{template:'corridor',to}});
+ const before=JSON.stringify(s),first=inspect({x:6,y:0});assert.ok(first.ready);assert.equal(first.seconds,4);assert.deepEqual(first.expenditure,[{resource:'stamina',amount:2,owner:'actor'}]);assert.equal(JSON.stringify(s),before);
+ assert.equal(inspect({x:6,y:1}).ready,false);assert.equal(inspect({x:11,y:0}).ready,false);assert.equal(inspect({x:1,y:0}).ready,false);
+ const unknown=structuredClone(s);unknown.actors.b.knowledge=[];assert.equal(inspect({x:6,y:0},unknown).ready,false);
+ const hurt=structuredClone(s);hurt.actors.b.living.health.injuries.push({id:'leg-wound',site:'leg',description:'Injured leg',blocks:['movement']});assert.equal(inspect({x:6,y:0},hurt).ready,false);
+ const exhausted=structuredClone(s);exhausted.actors.b.living.health.stamina=1;assert.equal(inspect({x:6,y:0},exhausted).ready,false);
+ const req1={...req(s,first.targetId,'b'),inputs:first.inputs};
+ const moved=resolve(s,req1,'defender');s=commit(moved);assert.equal(moved.result.combat.moved,true);assert.equal(moved.result.elapsed,4);assert.equal(moved.result.staminaDelta,-2);assert.equal(moved.result.manaDelta,0);
+ assert.deepEqual(s.actors.b.combatCoordinates,{location:'yard',x:6,y:0});assert.equal(s.actors.b.living.health.stamina,18);
+ assert.deepEqual(resolve(s,req1,'defender'),{state:s,result:moved.result});
+ assert.equal(act(s,'incoming').result.reason,'combat-out-of-reach');
+ assert.equal(inspect({x:4,y:0}).ready,false);assert.equal(inspect({x:6,y:0}).ready,false);
+ const second=inspect({x:10,y:0});assert.ok(second.ready);assert.equal(second.seconds,4);
+ const last=resolve(s,{...req(s,second.targetId,'b'),inputs:second.inputs},'defender');s=commit(last);
+ assert.deepEqual(s.actors.b.combatCoordinates,{location:'yard',x:10,y:0});assert.equal(s.time,8);assert.equal(s.actors.b.living.health.stamina,16);assert.equal(s.actors.b.mana,0);
+ assert.equal(s.targets.corridor.progress,0);assert.equal(s.targets.corridor.context.uses,1);
+});
+
+test('an ambitious independent ordinary defender can retaliate against an observed attacker without an authored response',()=>{
+ let s=setup();Object.assign(s.actors.b.living.health,{stamina:30,maxStamina:100});s.actors.b.attribute=80;s.actors.b.mana=0;s.actors.a.attribute=14;
+ s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',combatTactics:true,routine:{interval:1,nextAt:0}};
+ strike(s,'incoming',{damage:5,repeatable:true});const attack=act(s,'incoming');s=commit(attack);
+ // A paid miss also supplies legitimate observation of the assailant.
+ assert.ok(s.actors.b.agency.memory.some(e=>e.actorId==='a'&&['attacked-hit','attacked-miss'].includes(e.outcome)));
+ const q=req(s,'b','b','npc-turn'),out=resolve(s,q,'world');s=commit(out);
+ assert.equal(out.result.combat.kind,'strike');assert.equal(out.result.combat.opponent,'a');assert.ok(out.result.staminaDelta<0);assert.equal(s.actors.b.mana,0);
+ assert.equal(s.targets[out.result.npcAction.targetId].combat.fatal,undefined);assert.deepEqual(resolve(s,q,'world'),{state:s,result:out.result});
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ // NPC turns have a real routine interval. A separate owned local action
+ // advances the shared clock without clearing the quick strike's recovery.
+ for(const id of ['watch-assailant','watch-again'])s.targets[id]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
+ assert.equal(resolve(s,req(s,'b','b','npc-turn'),'world').result.reason,'routine-not-due');
+ s=commit(act(s,'watch-assailant'));
+ assert.ok(s.actors.b.combatRecovery.until>s.time);
+ // A strike must not leave an ordinary NPC permanently unable to act.
+ const breathRequest=req(s,'b','b','npc-turn'),before=s.actors.b.living.health.stamina,time=s.time;
+ const breath=resolve(s,breathRequest,'world');s=commit(breath);
+ assert.equal(breath.result.combat.kind,'recover');assert.ok(s.actors.b.living.health.stamina>before);assert.equal(s.time,time+10);assert.equal(s.actors.b.mana,0);
+ assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,breathRequest,'world'),{state:s,result:breath.result});
+ s=commit(act(s,'watch-again'));
+ const next=resolve(s,req(s,'b','b','npc-turn'),'world');s=commit(next);assert.equal(next.result.combat.kind,'strike');
+});
+
+test('ordinary tactical fallback reevaluates persisted guard when an observed assailant closes distance; cautious actors still defend',()=>{
+ const opening=caution=>{
+  let s=setup();Object.assign(s.actors.b.living.health,{stamina:60,maxStamina:100});s.actors.b.attribute=80;s.actors.b.mana=0;s.actors.a.attribute=14;
+  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:3,y:0};
+  s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:100-caution,diligence:80,caution,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',combatTactics:true,routine:{interval:1,nextAt:0}};
+  strike(s,'incoming',{damage:5,reach:3,repeatable:true});
+  target(s,'approach','a',{kind:'reposition',from:{x:0,y:0},to:{x:2,y:0},repeatable:true});
+  s=commit(act(s,'incoming'));
+  const first=resolve(s,req(s,'b','b','npc-turn'),'world');s=commit(first);assert.equal(first.result.combat.kind,'guard');
+  const firstId=first.result.npcAction.targetId;assert.ok(firstId.startsWith('composed-combat-'));
+  s=commit(act(s,'approach'));assert.equal(s.actors.a.combatCoordinates.x,2);
+  // A subsequent assault consumes the existing guard and renews observation.
+  s=commit(act(s,'incoming'));
+  return {s,firstId};
+ };
+ for(const caution of [0,90]){
+  let {s,firstId}=opening(caution);
+  const q=req(s,'b','b','npc-turn'),out=resolve(s,q,'world');s=commit(out);
+  assert.equal(out.result.combat.kind,caution?'guard':'strike');assert.ok(s.targets[firstId]);assert.equal(s.actors.b.mana,0);assert.deepEqual(resolve(s,q,'world'),{state:s,result:out.result});
+ }
+});
+
+
+test('independent NPC can redirect its own repeatable attack against a witnessed assailant without a bespoke target',()=>{
+ let s=setup();s.actors.b.attribute=80;s.actors.a.attribute=14;
+ s.actors.c={...structuredClone(s.actors.a),controller:'other',living:ordinaryHuman('Other person')};
+ s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',combatTactics:true,routine:{interval:1,nextAt:0}};
+ // Legacy actor without stamina still has the existing paid contextual
+ // template law, but cannot originate a new bodily unarmed composition.
+ target(s,'learned-strike','b',{kind:'strike',opponent:'c',damage:12,damageKind:'kinetic',repeatable:true});
+ strike(s,'incoming',{damage:5,repeatable:true});s=commit(act(s,'incoming'));
+ const q=req(s,'b','b','npc-turn'),mana=s.actors.b.mana,out=resolve(s,q,'world');s=commit(out);
+ assert.equal(out.result.combat.kind,'strike');assert.equal(out.result.combat.opponent,'a');assert.equal(out.result.manaDelta,-3);assert.equal(s.actors.b.mana,mana-3);
+ assert.equal(s.targets['learned-strike'].combat.opponent,'c');assert.equal(s.actors.c.living.health.hp,100);assert.equal(s.targets[out.result.npcAction.targetId].combat.fatal,undefined);
+ assert.deepEqual(resolve(s,q,'world'),{state:s,result:out.result});assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('contextual grapple, restraint, escape and voluntary release use shared body, clock and receipts',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=14;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});s.actors[id].mana=0;}
+ for(const id of ['a','b']){
+  s.world.entities['person-'+id]={kind:'person',name:s.actors[id].living.name,summary:'Local person',links:[{kind:'actor',id}],revision:0};
+  s.world.facts['fact-person-'+id]={entityId:'person-'+id,text:'Recognised person',kind:'fact',discovery:'narrative',revision:0};
+ }
+ s.actors.a.knowledge.push('fact-person-b');s.actors.b.knowledge.push('fact-person-a');
+ const inspect=(state,actor,mode,opponent)=>inspectComposition({text:JSON.stringify(state)},state.campaignId,state.actors[actor].controller,actor,{control:{mode,opponent}});
+ const action=(state,actor,mode,opponent)=>{const p=inspect(state,actor,mode,opponent);assert.ok(p.ready,JSON.stringify(p));const q={...req(state,p.targetId,actor),inputs:p.inputs};return {q,out:resolve(state,q,state.actors[actor].controller)};};
+ const distant=structuredClone(s);distant.actors.b.combatCoordinates.x=3;assert.equal(inspect(distant,'a','grapple','b').ready,false);
+ const injured=structuredClone(s);injured.actors.a.living.health.injuries.push({id:'hurt',site:'arm',description:'Grip blocked',blocks:['grip']});assert.equal(inspect(injured,'a','grapple','b').ready,false);
+ const {q,out}=action(s,'a','grapple','b');s=commit(out);assert.equal(out.result.success,true);assert.equal(s.time,5);assert.equal(s.actors.a.living.health.stamina,35);assert.equal(s.actors.b.living.health.hp,100);
+ assert.equal(view(s,'b','defender').combatHold.role,'held');assert.equal(view(s,'a','player').combatHold.role,'holder');assert.equal(s.actors.b.combatHold.until,17);
+ assert.deepEqual(resolve(s,q,'player'),{state:s,result:out.result});assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ const forged=structuredClone(s);forged.actors.b.combatHold.until++;assert.throws(()=>validate(forged),/hold evidence/);
+ s.targets.exit={location:'yard',progress:0,travel:{to:'elsewhere',cost:0,seconds:2,knowledge:'exit-route'}};s.actors.b.knowledge.push('exit-route');
+ assert.equal(act(s,'exit','b','move').result.reason,'combat-held');
+ assert.equal(inspect(s,'b','grapple','a').ready,false);
+ // Equalise actual ability after the hold for the deterministic escape
+ // fixture; no auto-escape, and a weaker impossible contest is rejected.
+ assert.equal(inspect(s,'b','escape','a').ready,false);
+ const release=action(s,'a','release','b');s=commit(release.out);assert.equal(release.out.result.success,true);assert.equal(release.out.result.roll,null);assert.equal(s.actors.b.combatHold,undefined);assert.equal(s.actors.a.living.health.stamina,35);
+ s.actors.a.attribute=14;s.actors.b.attribute=80;
+ const second=action(s,'b','grapple','a');s=commit(second.out);assert.equal(second.out.result.success,true);
+ // A separate comparable hold can be escaped using an actual uncertain roll.
+ const equal=structuredClone(s);equal.actors.a.attribute=80;equal.actors.b.attribute=80;
+ let escaped;for(let seed=1;seed<100&&!escaped;seed++){const x=structuredClone(equal);x.rng=seed;const z=action(x,'a','escape','b');if(z.out.result.success)escaped=z;}
+ assert.ok(escaped);const freed=commit(escaped.out);assert.equal(freed.actors.a.combatHold,undefined);assert.equal(escaped.out.result.staminaDelta,-5);
+});
+
+
+test('sustained holds advance through paid pin and capture, allow surrender, and expire without permanent custody',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=14;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});s.actors[id].mana=0;}
+ for(const id of ['a','b']){
+  s.world.entities['person-'+id]={kind:'person',name:s.actors[id].living.name,summary:'Local person',links:[{kind:'actor',id}],revision:0};
+  s.world.facts['fact-person-'+id]={entityId:'person-'+id,text:'Recognised person',kind:'fact',discovery:'narrative',revision:0};
+ }
+ s.actors.a.knowledge.push('fact-person-b');s.actors.b.knowledge.push('fact-person-a');
+ const inspect=(state,actor,mode,opponent)=>inspectComposition({text:JSON.stringify(state)},state.campaignId,state.actors[actor].controller,actor,{control:{mode,opponent}});
+ const apply=(state,actor,mode,opponent)=>{const p=inspect(state,actor,mode,opponent);assert.ok(p.ready,JSON.stringify(p));const q={...req(state,p.targetId,actor),inputs:p.inputs},out=resolve(state,q,state.actors[actor].controller);assert.equal(out.result.success,true,JSON.stringify(out.result));return {state:commit(out),q,out};};
+ assert.equal(inspect(s,'a','capture','b').ready,false);
+ let x=apply(s,'a','grapple','b');s=x.state;
+ assert.equal(inspect(s,'a','capture','b').ready,false);
+ x=apply(s,'a','maintain','b');s=x.state;assert.equal(s.actors.b.combatHold.until,22);assert.equal(s.actors.a.living.health.stamina,40);
+ x=apply(s,'a','pin','b');s=x.state;assert.equal(view(s,'b','defender').combatHold.phase,'pinned');
+ x=apply(s,'a','capture','b');s=x.state;assert.equal(view(s,'b','defender').combatHold.phase,'captured');assert.equal(s.actors.b.combatHold.until,50);assert.equal(s.actors.a.living.health.stamina,30);
+ assert.deepEqual(resolve(s,x.q,'player'),{state:s,result:x.out.result});assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ const expired=structuredClone(s);expired.time=50;assert.equal(view(expired,'b','defender').combatHold,undefined);assert.equal(inspect(expired,'a','maintain','b').ready,false);
+ x=apply(s,'a','release','b');s=x.state;assert.equal(s.actors.b.combatHold,undefined);
+ x=apply(s,'b','surrender','a');s=x.state;assert.equal(x.out.result.roll,null);assert.equal(s.actors.b.combatHold,undefined);assert.equal(view(s,'b','defender').combatSurrender.recipient,'a');
+ x=apply(s,'a','capture','b');s=x.state;assert.equal(x.out.result.combat.acceptedSurrender,true);assert.equal(x.out.result.roll,null);assert.equal(s.actors.b.combatSurrender,undefined);
+ assert.equal(s.actors.b.living.health.hp,100);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('restrained independent NPC pays for its own contested escape and cannot be ordered to surrender',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=80;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});s.actors[id].mana=0;}
+ s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:80,diligence:80,caution:20,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ target(s,'known-encounter','a',{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true});
+ const p=inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',{control:{mode:'grapple',opponent:'b'}});assert.ok(p.ready);
+ let caught;for(let seed=1;seed<100&&!caught;seed++){const x=structuredClone(s);x.rng=seed;const q={...req(x,p.targetId),inputs:p.inputs},out=resolve(x,q,'player');if(out.result.success)caught=out;}
+ assert.ok(caught);s=commit(caught);
+ const q=req(s,'b','b','npc-turn'),out=resolve(s,q,'world');s=commit(out);
+ assert.equal(out.result.combat.mode,'escape');assert.equal(out.result.staminaDelta,-5);assert.equal(out.result.elapsed,3);assert.equal(s.actors.b.living.health.stamina,45);assert.equal(!!s.actors.b.combatHold,!out.result.success);
+ assert.deepEqual(resolve(s,q,'world'),{state:s,result:out.result});
+});
+
+
+test('earned local Arcane perception permits paid first-contact defence without disclosing private sensory state',()=>{
+ let s=setup();s.embodiedAscension=true;s.actors.a.attribute=220;s.actors.b.attribute=220;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spells={};
+ for(let i=1;i<=4;i++)spells['sense-spell-'+i]={law:'ac',name:'Flame formation '+i,components:['flame','lance','focus','extend','shape'].slice(0,i+1),seconds:2};
+ const enrollment={law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:spells,arcaneEnroll:{a:structuredClone(enrollment),b:structuredClone(enrollment)}});
+ function train(a,kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train',a,'cultivate-arcane'));}
+ function fill(a){let n=0;while(s.actors[a].mana<arcaneView(s,a).arcane.capacity){assert.ok(++n<1000);train(a,'circulate',{effort:100});}}
+ for(const [a,limit] of [['a',2],['b',4]]){
+  train(a,'ignite');
+  for(let i=1;i<=limit;i++){
+   fill(a);const subject='sense-spell-'+i;
+   for(const k of spells[subject].components)if(!s.arcane[a].study[k])train(a,'study-principle',{subject:k,effort:100});
+   for(const kind of ['weave-spell','practice-spell','prove-spell'])train(a,kind,{subject,...(kind==='practice-spell'?{effort:100}:{})});
+   for(const family of ['channel','node','junction','affinity','formation'])train(a,'open-structure',{subject:family+'-'+i});
+   train(a,'advance-circle',{subject:i});
+  }fill(a);
+ }
+ delete s.targets.train;
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:2,y:0};
+ s.world.entities['known-caster']={kind:'person',name:'Known caster',summary:'A recognized local person.',links:[{kind:'actor',id:'a'}],revision:s.revision};
+ s.world.facts['fact-caster']={entityId:'known-caster',text:'The local caster is recognized.',kind:'fact',discovery:'narrative',revision:s.revision};
+ s.actors.b.knowledge.push('fact-caster');
+ s.actors.b.controller='world';
+ s.actors.b.agency={combatTactics:true,personality:{ambition:0,diligence:20,caution:100,compassion:20,sociability:10},relationships:{},goals:[{id:'defend',intent:'attempt',targetId:'brace',motive:'survival',priority:90,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ target(s,'brace','b',{kind:'guard',mode:'brace',repeatable:true});s.targets.brace.context.seconds=1;
+ strike(s,'native-cast',{damage:3,damageKind:'magical',scaling:'native',repeatable:true,reach:30});
+ Object.assign(s.targets['native-cast'],{arcaneUse:{spell:'sense-spell-1',application:'heat'}});
+ Object.assign(s.targets['native-cast'].context,{cost:0,seconds:5});
+ // Negative cases use disposable copies of this genuinely earned opening.
+ for(const mode of ['undisclosed','distant','disabled','injured','sheltered','flanked']){
+  let n=structuredClone(s);
+  if(mode==='undisclosed')n.actors.b.knowledge=n.actors.b.knowledge.filter(k=>k!=='fact-caster');
+  if(mode==='distant')n.actors.b.combatCoordinates.x=29;
+  if(mode==='disabled')delete n.embodiedAscension;
+  if(mode==='injured')n.actors.b.living.health.injuries.push({id:'eye-wound',site:'eye',description:'Obstructed sight',blocks:['sight']});
+  if(['sheltered','flanked'].includes(mode)){
+   target(n,'conceal','a',mode==='sheltered'?{kind:'position',mode:'sheltered'}:{kind:'position',mode:'flanking',opponent:'b'});
+   const conceal=act(n,'conceal');n=commit(conceal);assert.equal(conceal.result.combat.established,true);
+  }
+  const out=resolveEncounter(n,req(n,'native-cast'),'player');commit(out);assert.equal(out.result.combat.exchange,undefined,mode);
+ }
+ // A flanking relation to a third person does not conceal this caster from b.
+ const flank=structuredClone(s);
+ flank.actors.c={...structuredClone(flank.actors.a),controller:'third',living:ordinaryHuman('Third person')};
+ target(flank,'other-flank','a',{kind:'position',mode:'flanking',opponent:'c'});
+ const positioned=act(flank,'other-flank');assert.equal(positioned.result.combat.established,true);
+ const flanked=commit(positioned),other=resolveEncounter(flanked,req(flanked,'native-cast'),'player');commit(other);assert.equal(other.result.combat.exchange?.reaction.kind,'guard');
+ // The same earned opening supports both ordinary and fast sensory cues.
+ for(const seconds of [5,2]){
+  const n=structuredClone(s);n.targets['native-cast'].context.seconds=seconds;
+  const before=n.actors.b.living.health.stamina,mana=n.actors.b.mana,q=req(n,'native-cast'),out=resolveEncounter(n,q,'player'),after=commit(out);
+  const exchange=out.result.combat.exchange;assert.ok(exchange,JSON.stringify(out.result));assert.equal(exchange.reaction.kind,'guard');
+  assert.equal(exchange.reaction.actorId,'b');assert.equal(exchange.reaction.awareness,undefined);
+  assert.ok(exchange.reaction.at<exchange.scheduledAt);assert.equal(after.actors.b.living.health.stamina,before-5);assert.equal(after.actors.b.mana,mana);
+  assert.equal(after.time,n.time+seconds);
+  const replay=resolveEncounter(after,q,'player');assert.deepEqual(replay,{state:after,result:out.result});
+  assert.deepEqual(decode(JSON.stringify(after),after.campaignId),after);
+ }
+ // A previously observed threat permits equal-time direct casts where
+ // neither participant owns a funded barrier or stateful interception.
+ for(const mode of ['simultaneous','structural-interruption','funded-tie']){
+  let n=structuredClone(s);n.actors.b.attribute=400;
+  strike(n,'probe',{damage:1,damageKind:'magical'});n.targets.probe.context.seconds=1;
+  n=commit(act(n,'probe'));
+  target(n,'reply','b',{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,...(mode==='structural-interruption'?{injury:{site:'mana-circuit',description:'Disrupted casting circuit',blocks:['arcane-casting']}}:{})},{arcaneUse:{spell:'sense-spell-1',application:'heat'}});
+  Object.assign(n.targets.reply.context,{cost:0,seconds:mode==='structural-interruption'?2:5});
+  if(mode==='structural-interruption'){
+   // Isolate the functional wound from native output large enough to
+   // incapacitate the specimen: use a modest ordinary magical contact.
+   delete n.targets.reply.arcaneUse;delete n.targets.reply.combat.scaling;
+   n.targets.reply.combat.damage=12;n.targets.reply.context.cost=3;
+  }
+  n.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
+  delete n.targets.brace;
+  if(mode==='funded-tie'){
+   n.targets.barrier={location:'yard',progress:0,arcane:{law:'ac',kind:'form-mana-barrier',seconds:2,dc:1}};
+   n=commit(act(n,'barrier','a','cultivate-arcane'));
+   // Five MU for the proven discounted formula, two left for defence.
+   n.actors.a.mana=7;
+  }
+  const request=req(n,'native-cast'),out=resolveEncounter(n,request,'player'),after=commit(out),exchange=out.result.combat.exchange;
+  assert.equal(exchange?.reaction.kind,'strike',JSON.stringify(out.result));assert.equal(after.time,n.time+(mode==='structural-interruption'?2:5));
+  assert.ok(after.actors.b.mana<n.actors.b.mana||after.actors.b.living.health.stamina<n.actors.b.living.health.stamina);assert.ok(after.actors.a.mana<n.actors.a.mana);
+  if(mode!=='structural-interruption'){assert.equal(exchange.simultaneous,true);assert.equal(out.result.combat.interrupted,undefined);assert.equal(exchange.reaction.at,exchange.scheduledAt);}
+  else{assert.equal(out.result.combat.interrupted,'combat-native-function-blocked');assert.equal(out.result.combat.damage,0);assert.ok(after.actors.a.living.health.injuries.some(i=>i.blocks?.includes('arcane-casting')));assert.ok(after.actors.a.living.health.hp>0);}
+  if(mode==='funded-tie'){
+   assert.equal(exchange.reaction.hit,true);assert.equal(exchange.reaction.ownManaDelta,-2);
+   assert.equal(out.result.spellUse.manaDelta,-5);assert.equal(after.actors.a.mana,0);
+   assert.equal(after.arcane.a.barrier.remaining,n.arcane.a.barrier.remaining-1);
+  }
+  assert.deepEqual(resolveEncounter(after,request,'player'),{state:after,result:out.result});
+ }
+});
+
+
+test('an earlier autonomous grapple interrupts a committed strike using the existing hold receipt and expenditure',()=>{
+ let s=setup();s.actors.a.attribute=30;s.actors.b.attribute=100;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});}
+ s.actors.b.controller='world';
+ target(s,'grasp','b',{kind:'control',mode:'grapple',opponent:'a',requires:['grip','movement'],repeatable:true});
+ Object.assign(s.targets.grasp.context,{cost:1,seconds:5});
+ s.actors.b.agency={personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[{id:'grasp',intent:'attempt',targetId:'grasp',motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ strike(s,'probe',{damage:1,repeatable:true});s.targets.probe.context.seconds=1;
+ s=commit(act(s,'probe'));strike(s,'slow-strike',{damage:15,repeatable:true});s.targets['slow-strike'].context.seconds=8;
+ const request=req(s,'slow-strike'),out=resolveEncounter(s,request,'player'),after=commit(out);
+ assert.equal(out.result.combat.exchange?.reaction.kind,'control',JSON.stringify(out.result));
+ assert.equal(out.result.combat.exchange.reaction.mode,'grapple');assert.equal(out.result.combat.exchange.reaction.established,true);
+ assert.equal(out.result.combat.interrupted,'combat-held');assert.equal(after.time,s.time+5);
+ assert.equal(after.actors.a.combatHold.holder,'b');assert.equal(after.actors.b.living.health.stamina,s.actors.b.living.health.stamina-5);
+ assert.deepEqual(resolveEncounter(after,request,'player'),{state:after,result:out.result});
+ assert.deepEqual(decode(JSON.stringify(after),after.campaignId),after);
+});
+
+
+test('a restrained autonomous opponent may complete a paid escape before an attempted pin',()=>{
+ let s=setup();s.actors.a.attribute=100;s.actors.b.attribute=20;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});}
+ for(const mode of ['grapple','pin']){
+  target(s,mode,'a',{kind:'control',mode,opponent:'b',requires:['grip','movement'],repeatable:true});
+  s.targets[mode].context.cost=1;
+ }
+ s.actors.b.controller='world';
+ s.actors.b.agency={personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ s=commit(act(s,'grapple'));assert.equal(s.actors.b.combatHold.holder,'a');
+ s.actors.a.attribute=80;s.actors.b.attribute=80;
+ let escaped,failed;
+ for(let seed=1;seed<100&&(!escaped||!failed);seed++){
+  const n=structuredClone(s);n.rng=seed;
+  const request=req(n,'pin'),out=resolveEncounter(n,request,'player'),after=commit(out),reaction=out.result.combat.exchange?.reaction;
+  assert.equal(reaction?.mode,'escape',JSON.stringify(out.result));assert.equal(after.actors.b.living.health.stamina,45);assert.equal(after.actors.a.living.health.stamina,40);
+  if(reaction.established){
+   assert.equal(out.result.combat.interrupted,'combat-hold-unavailable');assert.equal(out.result.combat.established,false);assert.equal(after.time,n.time+3);assert.equal(after.actors.b.combatHold,undefined);escaped=out;
+  }else{
+   assert.equal(out.result.combat.interrupted,undefined);assert.equal(after.time,n.time+5);assert.equal(after.actors.b.combatHold.phase??'grappled',out.result.success?'pinned':'grappled');failed=out;
+  }
+  assert.deepEqual(resolveEncounter(after,request,'player'),{state:after,result:out.result});
+ }
+ assert.ok(escaped&&failed);
 });

@@ -1,5 +1,6 @@
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,nextNpcTurn,worldView} from './engine.mjs';
+import {statusWindows,actionWindows} from './system-windows.mjs';
+import {resolve,nextNpcTurn,worldView,view} from './engine.mjs';
 // Stateless transport boundary. Only the trusted orchestrator supplies snapshots.
 export function prepare(snapshot,q,principal){
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
@@ -20,3 +21,12 @@ export function reconcile(snapshot,q,principal){
 export function schedule(snapshot,campaignId,principal){return nextNpcTurn(decode(snapshot.text,campaignId),principal);}
 
 export function inspectWorld(snapshot,campaignId,principal,actorId){return worldView(decode(snapshot.text,campaignId),principal,actorId);}
+
+// Read-only player-facing projections. Action presentation requires exact
+// committed request replay; current status is separately revision-labelled.
+export function inspectWindows(snapshot,campaignId,principal,actorId){
+ const s=decode(snapshot.text,campaignId);return statusWindows(view(s,actorId,principal));
+}
+export function reconcileWindows(snapshot,q,principal){
+ const result=reconcile(snapshot,q,principal);return actionWindows(result);
+}

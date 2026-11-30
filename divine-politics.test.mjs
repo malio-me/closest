@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {registerPatronage,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,incomeRate,patronageView} from './patronage.mjs';
+import {registerPatronage,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,incomeRate,patronageView,patronageGoals} from './patronage.mjs';
 const g='god',h='rival',a='child',b='elder',o='other',DAY=86400;
 const actor=(location,knowledge=['house-fact','shrine-fact'])=>({location,knowledge,mana:100,living:{health:{hp:10,maxHp:10}}});
 const t=(kind,patron=g,location='village',extra={},seconds=3)=>({location,progress:0,patronage:{kind,patron,seconds,...extra}});
@@ -39,3 +39,24 @@ const allyTerms={recipientPantheon:'guild',treaty:'union'};
 test('cross-pantheon aid requires exact active existing institutional alliance, not a proposed treaty or truce',()=>{const s=allied(),extra={pantheon:'church',recipient:h,amount:50000,...allyTerms};assert.ok(check(s,'offer-pantheon-aid',g,'hill',extra,g,'aid').reason);s.politics.treaties.union.status='active';s.politics.treaties.union.kind='truce';assert.ok(check(s,'offer-pantheon-aid',g,'hill',extra,g,'aid').reason);s.politics.treaties.union.kind='alliance';aid(s,allyTerms);s.politics.treaties.union.status='ended';assert.ok(check(s,'accept-pantheon-aid',g,'hill',{offer:'aid'},h).reason);s.politics.treaties.union.status='active';reply(s,'accept-pantheon-aid',h,'aid');assert.equal(s.divineFirmaments.rival.deu,60000);});
 test('ending recognition releases territory, revokes aid and does not force faith or generic organisation membership',()=>{const s=joined(chartered(councilReady(regions())));terr(s,'offer-territory');terr(s,'recognise-territory',b);aid(s);s.actors.god.location='heaven';act(s,end,g);assert.equal(s.divineTerritories.uplands.status,'released');assert.equal(s.divineAidOffers.aid.status,'revoked');assert.equal(incomeRate(s,g).total,0);assert.equal(s.divineFirmaments.god.network.balance,200000);assert.ok(s.divinePantheons.church.members[h]);assert.equal(s.patronageFaith,undefined);});
 test('political registry rejects forged memberships and seeded claims; private views exclude outsiders',()=>{const s=joined();aid(s);assert.equal(patronageView(s,o).divineAidOffers,undefined);assert.equal(patronageView(s,o).divinePantheons,undefined);assert.equal(patronageView(s,h).divineAidOffers[0].amount,50000);assert.throws(()=>registerPatronage(s,{divinePantheons:{new:{founder:g,location:'hill',fact:'house-fact',status:'active'}}}),/registration/);s.divinePantheons.church.members.other={revision:s.revision};assert.throws(()=>validatePatronage(s),/membership/);});
+
+test('independent divine political replies use their own strategy and council knowledge, not the sender strategy',()=>{
+ const s=chartered();s.patronages[h].strategy=true;
+ const agency={personality:{ambition:65,diligence:20,compassion:60,caution:50},relationships:{god:{trust:60,resentment:0}},goals:[]};
+ s.actors[h].agency=agency;
+ // The sender has not opted in; the recipient has.
+ invite(s);political(s,'join','accept-pantheon',g,'hill',{offer:'invite'});political(s,'refuse','decline-pantheon',g,'hill',{offer:'invite'});
+ assert.ok(patronageGoals(s,h).some(x=>x.targetId==='join'));
+ assert.ok(!patronageGoals(s,h).some(x=>x.targetId==='refuse'));
+ const hostile=structuredClone(s);hostile.actors[h].agency.relationships[g].resentment=90;
+ assert.ok(!patronageGoals(hostile,h).some(x=>x.targetId==='join'));
+ assert.ok(patronageGoals(hostile,h).some(x=>x.targetId==='refuse'));
+ act(hostile,hostile.targets.refuse,h);assert.equal(hostile.divineInvitations.invite.status,'declined');assert.ok(!hostile.divinePantheons.church.members[h]);
+ act(s,s.targets.join,h);assert.ok(s.divinePantheons.church.members[h]);assert.ok(!patronageGoals(s,h).some(x=>x.targetId==='join'));
+ aid(s);political(s,'take','accept-pantheon-aid',g,'hill',{offer:'aid'});political(s,'no-aid','decline-pantheon-aid',g,'hill',{offer:'aid'});
+ assert.ok(patronageGoals(s,h).some(x=>x.targetId==='take'));
+ s.actors[h].agency.relationships[g].resentment=90;
+ assert.ok(patronageGoals(s,h).some(x=>x.targetId==='no-aid'));
+ const reserve=s.divineFirmaments[g].network.balance;act(s,s.targets['no-aid'],h);assert.equal(s.divineFirmaments[g].network.balance,reserve);
+ validatePatronage(JSON.parse(JSON.stringify(s)));
+});

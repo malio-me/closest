@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {sacredRestorationActions} from './starting-world-divine.mjs';
 import assert from 'node:assert/strict';
 import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,mysticismTotal,registerMysticism,validateMysticism,validateMysticismTarget,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 const a='a',g='god',b='b',site='shrine';
@@ -53,3 +54,17 @@ test('sanctum revocation ends link but preserves source domain and earned stage'
 test('invalid linked proof and overlap rejected; exhausted source ends link',()=>{const s=sixteen();m(s).sanctification={site:'other-shrine',until:s.time+50,remaining:1};assert.throws(()=>validateMysticism(s),/overlapping Mysticism sanctum/);m(s).sanctification.remaining=0;m(s).domain.remaining=0;assert.equal(mysticismView(s,a).mysticism.sanctum.active,false);m(s).sanctum.mission='missing';assert.throws(()=>validateMysticism(s),/invalid Mysticism actor/);});
 test('eligible second practitioner at linked shrine consumes same domain pool; neither travel nor personal reserve is created',()=>{const s=sixteen();s.actors.b.knowledge.push('shrine-fact','other-shrine-fact');registerMysticism(s,{mysticismEnroll:{b:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile:'F'}}}});act(s,petition('communion'),b);act(s,t('answer',{subject:b},'heaven'),g);act(s,t('commune'),b);act(s,t('consecrate'),b);const x=sanctumUse(s,b);assert.ok(plan(s,x,b).reason);s.actors.b.location='hill';const n=m(s).domain.remaining;act(s,x,b);assert.equal(m(s).domain.remaining,n-1);assert.equal(s.mysticism.b.domain,undefined);assert.equal(s.mysticism.b.proofs.length,2);});
 test('linked sanctum cannot survive domain expiry or reactivate on a different generation',()=>{const s=sixteen(),x=sanctumUse(s);s.actors.a.location='hill';s.time=m(s).domain.until;assert.ok(plan(s,x).reason);m(s).domain.until+=100;assert.ok(plan(s,x).reason);assert.equal(mysticismView(s,a).mysticism.sanctum.active,false);});
+
+test('contextual restoration binds the existing injury and never grants consent',()=>{
+ const s=twelfth();s.actors.b.living.health.injuries=[{id:'actual-scar'}];
+ const {mission,inputs}=sacredRestorationActions(s,{site,practitioner:a,patient:b,injury:'actual-scar'});
+ assert.throws(()=>sacredRestorationActions(s,{site,practitioner:a,patient:b,injury:'imaginary-scar'}),/no eligible/);
+ Object.assign(s.targets,inputs.targets);for(const x of Object.values(inputs.targets))validateMysticismTarget(s,x);
+ assert.ok(plan(s,s.targets[mission]).reason);
+ fill(s);act(s,s.targets[mission+'-petition']);act(s,s.targets[mission+'-answer'],g);
+ act(s,s.targets[mission+'-offer']);assert.ok(plan(s,s.targets[mission]).reason);
+ act(s,s.targets[mission+'-accept'],b);
+ assert.equal(act(s,s.targets[mission]).treatedInjury,'actual-scar');
+ assert.equal(grade(s),13);assert.deepEqual(s.actors.b.living.health.injuries,[]);
+ assert.ok(plan(s,s.targets[mission]).reason);
+});

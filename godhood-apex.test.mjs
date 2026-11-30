@@ -1,4 +1,6 @@
 import {test} from 'node:test';
+import {divineTrainingAction,divineCooperationActions} from './starting-world-divine.mjs';
+import {firmamentTrainingOptions} from './godhood.mjs';
 import assert from 'node:assert/strict';
 import {candidateGodhoodLaw,withMiddleGodhood,withAdvancedGodhood,withApexGodhood,divineRanks,divineReferenceDEU,firmamentCounts,firmamentPositions,registerGodhood,validateGodhood,validateGodhoodTarget,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 const a='god',b='custodian',c='rival';
@@ -66,3 +68,29 @@ test('accord revocation, recipient decline, expiry and loss of capacity prevent 
 test('sovereignty nucleus requires all positions and integrated resources from both domains',()=>{const s=fundedFinal(),x=final(s);assert.equal(m(s).open.length,1179);const n=m(s).deu,one=stock(s),two=s.divineEssenceSources['hill-spring'].remaining,primary=m(s).reservoir.balance,network=m(s).network.balance;act(s,x,a,false);assert.equal(r(s),15);assert.equal(m(s).deu,n-52000000);assert.equal(stock(s),one);assert.equal(s.divineEssenceSources['hill-spring'].remaining,two);assert.equal(m(s).reservoir.balance,primary-100000);assert.equal(m(s).network.balance,network-1000000);assert.ok(plan(s,x).reason);});
 test('successful sovereignty integrates actual finite sources across locations without duplicating resources or identities',()=>{const s=fundedFinal(),x=final(s),n=m(s).deu,one=stock(s),two=s.divineEssenceSources['hill-spring'].remaining;act(s,x);assert.equal(r(s),16);assert.equal(m(s).deu,n-52000000);assert.equal(stock(s),one+1000000);assert.equal(s.divineEssenceSources['hill-spring'].remaining,two+1000000);assert.equal(godhoodView(s,a).godhood.essence.capacity,7500000000000);assert.equal(m(s).open.length,1179);assert.equal(Object.keys(s.actors).length,4);assert.equal(s.divinities.god.dp,75);validateGodhood(JSON.parse(JSON.stringify(s)));m(s).open.splice(m(s).open.indexOf('anchor-216'),1);assert.throws(()=>validateGodhood(s),/Firmament actor/);});
 test('sovereignty refuses nonowned sources, full capacity, missing knowledge or absent reserves',()=>{const s=fundedFinal(),x=final(s);const z=s.divineEssenceSources['hill-spring'];const n=z.remaining;z.remaining=z.capacity;assert.ok(plan(s,x).reason);z.remaining=n;s.actors.god.knowledge=s.actors.god.knowledge.filter(k=>k!=='spring-fact');assert.ok(plan(s,x).reason);s.actors.god.knowledge.push('spring-fact');m(s).network.balance=0;assert.ok(plan(s,x).reason);assert.throws(()=>validateGodhoodTarget(s,at('integrate-sovereignty',{primary:'spring',satellite:'spring',amount:1000000})),/target/);});
+
+test('contextual Firmament discovery offers affordable lawful positions and preserves the source state',()=>{
+ const s=setup(),before=JSON.stringify(s);assert.equal(firmamentTrainingOptions(s,a).some(x=>x.target.godhood.kind==='open-position'),false);assert.equal(JSON.stringify(s),before);
+ const draw=divineTrainingAction(s,{actorId:a,kind:'draw-essence',subject:'spring'});Object.assign(s.targets,draw.inputs.targets);const n=stock(s);act(s,s.targets[draw.targetId]);assert.ok(stock(s)<n);
+ assert.throws(()=>divineTrainingAction(s,{actorId:a,kind:'open-position',subject:'sovereignty'}),/no feasible/);
+ act(s,t('ignite-spark'));const option=divineTrainingAction(s,{actorId:a,kind:'open-position',subject:'axis-identity'});Object.assign(s.targets,option.inputs.targets);act(s,s.targets[option.targetId]);assert.ok(m(s).open.includes('axis-identity'));
+ assert.throws(()=>divineTrainingAction(s,{actorId:a,kind:'open-position',subject:'axis-identity'}),/no feasible/);
+});
+test('contextual delegation retains independent acceptance and actual source expenditure',()=>{
+ const s=seventh();s.actors.other.knowledge.push('domain-fact');
+ const {id,inputs}=divineCooperationActions(s,{source:a,recipient:'other',domain:'hearth',mode:'delegated'});Object.assign(s.targets,inputs.targets);
+ assert.ok(plan(s,s.targets[id+'-use'],'other').reason);
+ act(s,s.targets[id+'-offer']);assert.ok(plan(s,s.targets[id+'-use'],'other').reason);
+ act(s,s.targets[id+'-accept'],'other');const before=m(s).deu,uses=m(s).manifestation.remaining;
+ act(s,s.targets[id+'-use'],'other');assert.equal(m(s).deu,before-5000);assert.equal(m(s).manifestation.remaining,uses-1);assert.ok(plan(s,s.targets[id+'-use'],'other').reason);
+});
+
+test('contextual constellation discovery uses native dependencies and affordable batch sizes',()=>{
+ const s=twelve(),before=JSON.stringify(s),options=firmamentTrainingOptions(s,a);
+ assert.equal(JSON.stringify(s),before);
+ const x=options.find(o=>o.target.godhood.kind==='open-constellation'&&o.target.godhood.subject==='facet');
+ assert.ok(x);assert.ok(x.positions.length>0&&x.positions.length<=64);
+ assert.equal(options.some(o=>o.target.godhood.kind==='open-constellation'&&o.target.godhood.subject==='channel'),false);
+ const selected=divineTrainingAction(s,{actorId:a,kind:'open-constellation',subject:'facet',amount:x.positions.length});Object.assign(s.targets,selected.inputs.targets);
+ const balance=m(s).deu;act(s,s.targets[selected.targetId]);assert.equal(m(s).deu,balance-x.deuCost);assert.ok(x.positions.every(k=>m(s).open.includes(k)));validateGodhood(s);
+});

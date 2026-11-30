@@ -91,9 +91,9 @@ test('a finite rift deposit requires earned native traversal, matching endpoint 
  const invalid=structuredClone(s);invalid.targets.seam.location='east';assert.throws(()=>validateGoods(invalid),/invalid rift resource target/);
 });
 
-import {validConvergence,nativeCreationReady} from './creation-convergence.mjs';
+import {validConvergence,nativeCreationReady,prepareCreationPrecision} from './creation-convergence.mjs';
 test('Rift-experienced manufacturing requires actual traversal and learned native fact, not enrollment or generic rank',()=>{
- const s=advanced(),creation={native:[{system:'dimensional',subject:'rift',minimum:10}]},recipe={creation};
+ const s=advanced(),creation={native:[{system:'dimensional',subject:'rift',minimum:10,application:'weave'}]},recipe={creation};
  assert.equal(validConvergence(s,recipe),true);assert.equal(nativeCreationReady(s,'a',creation),false);
  reachMid(s,10);assert.equal(nativeCreationReady(s,'a',creation),true);
  assert.equal(nativeCreationReady(s,'b',creation),false);
@@ -101,4 +101,11 @@ test('Rift-experienced manufacturing requires actual traversal and learned nativ
  const damaged=structuredClone(s);damaged.dimensional.a.integrity=0;assert.equal(nativeCreationReady(damaged,'a',creation),false);
  assert.equal(nativeCreationReady(s,'a',{native:[{...creation.native[0],minimum:11}]}),false);
  assert.equal(validConvergence(s,{creation:{native:[{system:'dimensional',subject:'rift',minimum:9}]}}),false);
+ // Arrival does not attune the destination. Earn the local anchor before weaving.
+ refill(s);act(s,here(s,'attune-anchor',{subject:'far'}));refill(s);s.goods??={items:{},recipes:{},stocks:{}};s.goods.recipes??={};s.goods.recipes.spatial=recipe;
+ const target={location:s.actors.a.location,goods:{seconds:10,cost:2,dc:1}},craft={actorId:'a',intent:'craft'};
+ const before=structuredClone(s),prepared=prepareCreationPrecision(s,craft,target,{recipe:'spatial'},{prepareDimensional});assert.equal(prepared.reason,undefined,JSON.stringify(prepared));assert.deepEqual(s,before);
+ const receipt=applyDimensional(s,craft,prepared.dimensional,true);assert.equal(receipt.kind,'weave');assert.ok(receipt.sruDelta<0);assert.equal(m(s).proofs.length,10);assert.equal(s.actors.a.location,before.actors.a.location);validateDimensional(s);
+ const depleted=structuredClone(before);depleted.dimensional.a.sru=0;assert.equal(prepareCreationPrecision(depleted,craft,target,{recipe:'spatial'},{prepareDimensional}).reason,'spatial-resonance');
+ const unanchored=structuredClone(before);unanchored.dimensional.a.anchors=[];assert.equal(prepareCreationPrecision(unanchored,craft,target,{recipe:'spatial'},{prepareDimensional}).reason,'creation-spatial-workshop');
 });

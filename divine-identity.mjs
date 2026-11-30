@@ -20,7 +20,8 @@ export function validateDivinities(s){
  }
  for(const t of Object.values(s.targets))if(own(t,'ascension')){
   const p=t.ascension;
-  if(!only(p,['mortal','divineId','mode','name','realm','maxHp','seconds','cost','proof'])||!actor(s,p.mortal)||!own(s.lifecycles,p.mortal)||own(s.divinities,p.mortal)||!id(p.divineId)||p.divineId===p.mortal||own(s.actors,p.divineId)&&s.divinities?.[p.divineId]?.mortal!==p.mortal||!['living','postmortem'].includes(p.mode)||!label(p.name)||!id(p.realm)||p.realm===t.location||!uint(p.maxHp)||!p.maxHp||!uint(p.seconds)||!p.seconds||!uint(p.cost)||p.mode==='postmortem'&&p.cost!==0||!only(p.proof,['law','discipline','capability'])||!Object.values(p.proof).every(label)||!['law','discipline','capability'].every(k=>label(p.proof[k]))||['physical','travel','social','healthCare','nativePractice','nativeChallenge','profession','context','goods','organisation','political','estate','affiliation','opportunity'].some(k=>own(t,k)))throw Error('invalid ascension target');
+  if(!only(p,['mortal','divineId','mode','name','realm','maxHp','seconds','cost','proof','legacy'])||!actor(s,p.mortal)||!own(s.lifecycles,p.mortal)||own(s.divinities,p.mortal)||!id(p.divineId)||p.divineId===p.mortal||own(s.actors,p.divineId)&&s.divinities?.[p.divineId]?.mortal!==p.mortal||!['living','postmortem'].includes(p.mode)||!label(p.name)||!id(p.realm)||p.realm===t.location||!uint(p.maxHp)||!p.maxHp||!uint(p.seconds)||!p.seconds||!uint(p.cost)||p.mode==='postmortem'&&p.cost!==0||!only(p.proof,['law','discipline','capability'])||!Object.values(p.proof).every(label)||!['law','discipline','capability'].every(k=>label(p.proof[k]))||['physical','travel','social','healthCare','nativePractice','nativeChallenge','profession','context','goods','organisation','political','estate','affiliation','opportunity'].some(k=>own(t,k)))throw Error('invalid ascension target');
+  if(p.legacy!==undefined){const z=p.legacy;if(p.mode!=='postmortem'||!only(z,['organisation','location','fact','family','refinement'])||own(z,'refinement')&&z.refinement!==true||!id(z.location)||s.families?.[z.family]?.organisation!==z.organisation||!s.kinship?.[p.mortal]?.houses.includes(z.family)||!own(s.organisations,z.organisation)||s.world?.facts[z.fact]?.entityId!==z.organisation||s.world.facts[z.fact].kind!=='fact')throw Error('invalid ascension legacy');}
  }
 }
 export function registerDivinities(s,inputs){
@@ -37,11 +38,12 @@ export function prepareAscension(s,q,t){
  if(own(s.seaBodies,p.divineId))return {reason:'incarnation-body-reserved'};
  if(own(s.reincarnations,q.actorId)||linked(s,q.actorId)||own(s.actors,p.divineId))return {reason:'already-ascended'};
  if(deceased(s,q.actorId)!==(p.mode==='postmortem'))return {reason:'ascension-state'};
+ if(p.legacy&&!a.knowledge.includes(p.legacy.fact))return {reason:'ascension-legacy-knowledge'};
  if(!a.living.evidence?.some(e=>e.kind==='demonstrate'&&e.law===p.proof.law&&e.discipline===p.proof.discipline&&e.capability===p.proof.capability))return {reason:'ascension-capability'};
  return {p,action:{cost:p.cost,seconds:p.seconds,dc:0}};
 }
 export function applyAscension(s,q,{p}){
- const a=s.actors[q.actorId],b={controller:a.controller,location:p.realm,mana:0,attribute:10,proficiency:0,knowledge:[],living:{name:p.name,origin:'divine',health:{hp:p.maxHp,maxHp:p.maxHp,injuries:[]}}};
+ const a=s.actors[q.actorId],b={controller:a.controller,location:p.realm,mana:0,attribute:10,proficiency:0,knowledge:p.legacy?[p.legacy.fact]:[],living:{name:p.name,origin:'divine',health:{hp:p.maxHp,maxHp:p.maxHp,injuries:[]}}};
  if(a.agency)b.agency={personality:{...a.agency.personality},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:a.agency.carePolicy,...(a.agency.routine?{routine:{interval:a.agency.routine.interval,nextAt:s.time}}:{})};
  s.actors[p.divineId]=b;
  (s.divinities??={})[p.divineId]={origin:p.mode,mortal:q.actorId,revision:s.revision,targetId:q.targetId,dp:0};

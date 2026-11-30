@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {registerPatronage,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,incomeRate,patronageView} from './patronage.mjs';
+import {registerPatronage,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,incomeRate,patronageView,patronageGoals} from './patronage.mjs';
+import {prepareProfession,applyProfession,validateProfessions} from './professions.mjs';
 const g='god',h='rival',a='child',b='elder',o='other',DAY=86400;
 const actor=(location,knowledge=['house-fact','shrine-fact'])=>({location,knowledge,mana:100,living:{health:{hp:10,maxHp:10}}});
 const t=(kind,patron=g,location='village',extra={},seconds=3)=>({location,progress:0,patronage:{kind,patron,seconds,...extra}});
@@ -30,4 +31,54 @@ test('same-location duplicate shrines cannot multiply per-person income, and kno
  act(s,funding,g);act(s,building,b);act(s,invest(s,'secondhall'),g);act(s,invest(s,'secondhall','build-investment'),b);act(s,invest(s,'secondarray'),g);act(s,invest(s,'secondarray','build-investment'),b);
  assert.deepEqual(incomeRate(s,g).investments,{shrine:1,array:2,hall:2,total:5});
  s.actors.child.knowledge=s.actors.child.knowledge.filter(k=>k!=='shrine-fact'&&k!=='second-fact');assert.equal(incomeRate(s,g).investments.total,0);assert.equal(incomeRate(s,g).total,22);
+});
+
+
+test('optional ancestral strategy invests in living generations, with real mortal construction and bounded returns',()=>{
+ const s=ready();s.patronages.god.strategy=true;
+ const agency=(ambition,diligence,compassion)=>({personality:{ambition,diligence,compassion},relationships:{},goals:[]});
+ s.actors.god.agency=agency(80,70,50);s.actors.elder.agency=agency(40,70,50);
+ s.actors.grandchild=actor('village');s.kinship.grandchild={houses:['house'],parents:['child']};s.organisations.church.members.grandchild={role:'member'};
+ s.actors.namesake=actor('village');s.kinship.namesake={houses:['house'],parents:[]};s.organisations.church.members.namesake={role:'member'};
+ const fundHall=invest(s,'hall'),buildHall=invest(s,'hall','build-investment');
+ const old=incomeRate(s,g);assert.equal(old.lineage,2);assert.equal(old.investments.hall,0);
+ assert.equal(patronageGoals(s,g).find(x=>x.targetId==='fund-investment-hall')?.intent,'patronage');
+ assert.equal(patronageGoals(s,b).some(x=>x.targetId==='build-investment-hall'),false);
+ const dp=s.divinities.god.dp,deu=s.divineFirmaments.god.deu;
+ act(s,fundHall,g);assert.equal(s.divinities.god.dp,dp-3000);assert.equal(s.divineFirmaments.god.deu,deu-8000);assert.equal(incomeRate(s,g).investments.hall,0);
+ assert.ok(patronageGoals(s,b).some(x=>x.targetId==='build-investment-hall'));
+ const stock=s.goods.stocks.church.stone;act(s,buildHall,b);assert.equal(s.goods.stocks.church.stone,stock-6);assert.equal(incomeRate(s,g).investments.hall,4);
+ assert.equal(patronageGoals(s,b).some(x=>x.targetId==='build-investment-hall'),false);
+ assert.equal(s.patronageFaith.grandchild,undefined);assert.equal(s.patronageFaith.namesake,undefined);
+ const after=s.divinities.god.dp,rate=incomeRate(s,g).total;tick(s,DAY);assert.equal(s.divinities.god.dp,after+rate);
+ s.actors.grandchild.location='hill';assert.equal(incomeRate(s,g).lineage,2);assert.equal(incomeRate(s,g).investments.hall,2);
+ s.lifecycles={grandchild:{death:{}}};assert.equal(incomeRate(s,g).lineage,1);
+ validatePatronage(JSON.parse(JSON.stringify(s)));
+});
+
+test('a funded and staffed ancestral hall opens real paid training to descendants and voluntary faithful members',()=>{
+ const s=ready(),grandchild='grandchild',namesake='namesake';
+ for(const who of [grandchild,namesake]){s.actors[who]=actor('village');s.organisations.church.members[who]={role:'member'};}
+ s.kinship[grandchild]={houses:['house'],parents:[a]};s.kinship[namesake]={houses:['house'],parents:[]};
+ s.economy={balances:{church:10,[grandchild]:0,[namesake]:0},professions:{scribe:{skills:['copying'],qualifications:[],levels:[{cp:0,title:'Learner'},{cp:2,title:'Scribe'}]}}};
+ const lesson=s.targets.lesson={location:'village',progress:0,profession:{kind:'apprentice',profession:'scribe',minimumCP:0,cost:1,seconds:60,dc:1,cp:2,uses:1,requiresSkills:[],requiresQualifications:[],skill:'copying',wage:2,fee:0,employer:'church',reputation:1,legacyHall:'hall'}};
+ const q={actorId:grandchild,targetId:'lesson',intent:'apprentice'},plan=who=>prepareProfession(s,s.actors[who],lesson,{...q,actorId:who});
+ // Professional achievement credit belongs to demonstrated work/qualification,
+ // not attendance at apprenticeship. Use a separate qualifying work below.
+ validateProfessions(s);assert.equal(plan(grandchild).reason,'legacy-hall-access');
+ act(s,invest(s,'hall'),g);assert.equal(plan(grandchild).reason,'legacy-hall-access');
+ act(s,invest(s,'hall','build-investment'),b);assert.equal(plan(namesake).reason,'legacy-hall-access');
+ s.actors.elder.location='hill';assert.equal(plan(grandchild).reason,'legacy-hall-access');s.actors.elder.location='village';
+ const copy=structuredClone(s);copy.patronageFaith[namesake]=g;assert.equal(prepareProfession(copy,copy.actors[namesake],copy.targets.lesson,{...q,actorId:namesake}).reason,undefined);
+ const forged=structuredClone(s);forged.targets.lesson.profession.legacyHall='array';assert.throws(()=>validateProfessions(forged),/legacy hall training/);
+ const z=plan(grandchild);assert.equal(z.reason,undefined);assert.equal(s.actors[grandchild].career,undefined);
+ const before=structuredClone(s);s.time+=z.action.seconds;s.revision++;s.actors[grandchild].mana-=z.action.cost;advancePatronage(before,s);
+ const result=applyProfession(s,q,z,true);assert.equal(result.legacyHall,'hall');assert.equal(result.skill,'copying');assert.equal(s.actors[grandchild].career.scribe.cp,2);assert.equal(s.economy.balances[grandchild],2);assert.equal(s.economy.balances.church,8);
+ assert.equal(s.patronageFaith[grandchild],undefined);assert.equal(plan(grandchild).reason,'job-unavailable');
+ const work=s.targets.copy={location:'village',progress:0,profession:{...lesson.profession,kind:'work',uses:1,requiresSkills:['copying'],cp:2,wage:3}};delete work.profession.legacyHall;delete work.profession.skill;
+ registerPatronage(s,{patronageAchievements:{copy:{actor:grandchild,shares:{god:200}}}});validateProfessions(s);validatePatronage(s);
+ const job={actorId:grandchild,targetId:'copy',intent:'work'},prepared=prepareProfession(s,s.actors[grandchild],work,job);assert.equal(prepared.reason,undefined);
+ const old=structuredClone(s),dp=s.divinities.god.dp;s.time+=prepared.action.seconds;s.revision++;s.actors[grandchild].mana-=prepared.action.cost;advancePatronage(old,s);
+ const receipt=applyProfession(s,job,prepared,true);assert.equal(receipt.coinDelta,3);assert.deepEqual(awardPatronage(s,job,{success:true,occupation:receipt}),{god:200});assert.equal(s.divinities.god.dp,dp+200);assert.equal(awardPatronage(s,job,{success:true,occupation:receipt}),undefined);assert.equal(s.economy.balances.church,5);assert.equal(s.economy.balances[grandchild],5);
+ validateProfessions(JSON.parse(JSON.stringify(s)));validatePatronage(JSON.parse(JSON.stringify(s)));
 });

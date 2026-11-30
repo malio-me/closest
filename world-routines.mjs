@@ -1,6 +1,7 @@
+import {validNaturalRequirement} from './species.mjs';
 import {prepareGateTravel} from './dimensional-infrastructure.mjs';
 import {estateIntents} from './lifecycle.mjs';
-import {politicalIntents} from './politics.mjs';
+import {politicalIntents,politicalOpportunityAllowed} from './politics.mjs';
 // Trusted world definitions. Movement, opportunity consumption and routine time
 // are consequences of the existing transaction, not a second simulation.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -9,15 +10,15 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const tags=x=>Array.isArray(x)&&x.every(label)&&new Set(x).size===x.length;
 const motives=['growth','survival','duty','aid','social'];
-const intents=['practice','demonstrate','awaken','rest','treat','interact','work','qualify','apprentice','craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','join','leave','appoint','contribute','withdraw',...politicalIntents,...estateIntents,'cultivate-martial','cultivate-soul','cultivate-arcane','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood','patronage'];
-export function validateWorldTarget(t){
+const intents=()=>['practice','demonstrate','awaken','rest','treat','interact','work','qualify','apprentice','craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','join','leave','appoint','contribute','withdraw',...politicalIntents,...estateIntents,'cultivate-martial','cultivate-soul','cultivate-arcane','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood','patronage'];
+export function validateWorldTarget(t,s){
  if(Object.hasOwn(t,'travel')){
   const r=t.travel;
-  if(!rec(r)||!id(r.to)||r.to===t.location||!uint(r.cost)||!uint(r.seconds)||!r.seconds||r.concealed!==undefined&&typeof r.concealed!=='boolean'||r.knowledge!==undefined&&!label(r.knowledge)||r.requires!==undefined&&!tags(r.requires)||['physical','healthCare','nativePractice','nativeChallenge','social','opportunity','profession','goods','organisation','political'].some(k=>Object.hasOwn(t,k)))throw Error('invalid travel route');
+  if(!rec(r)||!id(r.to)||r.to===t.location||!uint(r.cost)||!uint(r.seconds)||!r.seconds||r.concealed!==undefined&&typeof r.concealed!=='boolean'||r.knowledge!==undefined&&!label(r.knowledge)||r.rift!==undefined&&(!id(r.rift)||!validNaturalPassage(s,t))||r.requires!==undefined&&!tags(r.requires)||r.natural!==undefined&&(!tags(r.natural)||!r.natural.length||!r.natural.every(validNaturalRequirement))||['physical','healthCare','nativePractice','nativeChallenge','social','opportunity','profession','goods','organisation','political'].some(k=>Object.hasOwn(t,k)))throw Error('invalid travel route');
  }
  if(Object.hasOwn(t,'opportunity')){
   const o=t.opportunity;
-  if(!rec(o)||!intents.includes(o.intent)||!motives.includes(o.motive)||!uint(o.priority)||o.priority>100||!label(o.knowledge)||!uint(o.opensAt)||!uint(o.closesAt)||o.closesAt<=o.opensAt||!uint(o.uses))throw Error('invalid opportunity');
+  if(!rec(o)||!intents().includes(o.intent)||!motives.includes(o.motive)||!uint(o.priority)||o.priority>100||!label(o.knowledge)||!uint(o.opensAt)||!uint(o.closesAt)||o.closesAt<=o.opensAt||!uint(o.uses))throw Error('invalid opportunity');
   const compatible=t.patronage?o.intent==='patronage':t.godhood?o.intent==='cultivate-godhood':t.mysticism?o.intent==='cultivate-mysticism':t.covenant?o.intent==='cultivate-covenant':t.transmutation?o.intent==='cultivate-transmutation':t.dimensional?o.intent==='cultivate-dimensional':t.runic?o.intent==='cultivate-runic':t.arcane?o.intent==='cultivate-arcane':t.soul?o.intent==='cultivate-soul':t.martial?o.intent==='cultivate-martial':t.estate?t.estate.kind===o.intent:t.political?t.political.kind===o.intent:t.organisation?t.organisation.kind===o.intent:t.goods?t.goods.kind===o.intent:t.profession?t.profession.kind===o.intent:o.intent==='practice'?!t.healthCare&&!t.social&&(!t.nativeChallenge||!!t.nativePractice):['demonstrate','awaken'].includes(o.intent)?t.nativeChallenge?.kind===o.intent:['rest','treat'].includes(o.intent)?t.healthCare?.kind===o.intent:!!t.social;
   if(!compatible)throw Error('opportunity action mismatch');
  }
@@ -29,14 +30,14 @@ export function validateRoutine(n){
 export function targetLocation(s,t){return t.social?s.actors[t.social.npc].location:t.location;}
 export function opportunityIntent(t,intent){return t.opportunity.intent===intent||t.opportunity.intent==='treat'&&intent==='request-care';}
 export function opportunityAvailable(s,a,t){const o=t.opportunity;return !!o&&o.uses>0&&s.time>=o.opensAt&&s.time<o.closesAt&&a.knowledge.includes(o.knowledge);}
-export function opportunityGoals(s,a){return Object.entries(s.targets).filter(([id,t])=>opportunityAvailable(s,a,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
-import {prepareTravel} from './travel-law.mjs';
+export function opportunityGoals(s,a){return Object.entries(s.targets).filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
+import {prepareTravel,validNaturalPassage} from './travel-law.mjs';
 export {prepareTravel};
 // Reverse shortest-time distances over known, presently affordable routes.
 // Every executed leg is independently checked again; no speculative movement.
 export function routeToward(s,a,destination){
  if(a.location===destination)return [];
- const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a);const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&t.travel.cost<=a.mana&&!prepareTravel(a,t).reason&&(!t.dimensionalGateAccess||actorId&&a.location===t.location&&!prepareGateTravel(s,actorId,t)?.reason));
+ const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a);const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(!t.beastUtility||t.beastUtility.actor===actorId)&&(!t.wildlifeInstinct||t.wildlifeInstinct.actor===actorId)&&t.travel.cost<=a.mana&&!prepareTravel(a,t,s).reason&&(!t.dimensionalGateAccess||actorId&&a.location===t.location&&!prepareGateTravel(s,actorId,t)?.reason));
  const dist=new Map([[destination,0]]);
  for(let i=0;i<routes.length;i++){
   let changed=false;

@@ -60,10 +60,18 @@ export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
 export function applyApexTransmutation(s,a,m,p){
  if(p.release)delete s.lifeDominions[p.release];
  if(p.claim){const d=s.lifeDominions??={};const affected=new Set(scopeLeaves(s,p.claim));for(const k of p.displace??[])if(scopeLeaves(s,k).every(x=>affected.has(x)))delete d[k];d[p.claim]={owner:a};}
- const e=p.scopeEffect;if(e)for(const j of scopeLeaves(s,e.scope)){const b=s.biospheres[j],v=b.populations;
+ const e=p.scopeEffect;
+ // Record actual affected leaf populations, not an inflated combat HP
+ // proxy. Ancestor totals remain derived from the authoritative ecology.
+ if(e){const leaves=scopeLeaves(s,e.scope),before=scopeTotals(s,e.scope);
+ for(const j of leaves){const b=s.biospheres[j],v=b.populations;
  if(e.kind==='reconstruct-species'){if(v[e.from]){v[e.to]=(v[e.to]??0)+v[e.from];delete v[e.from];}}
  else if(e.kind==='unmake-biosphere')b.populations={};
  else {const gap=b.capacity-Object.values(v).reduce((n,x)=>n+x,0);if(gap)v[e.species]=(v[e.species]??0)+gap;}}
+ const after=scopeTotals(s,e.scope);
+ Object.assign(e,{regions:leaves,populationBefore:before.population,populationAfter:after.population});
+ if(e.kind==='unmake-biosphere')e.affected=before.population-after.population;
+ }
  if(p.proof==='species')m.speciesProof=e.scope;
  if(p.proof==='dominion')m.dominionProof=p.claim;
  if(p.proof==='genesis')m.genesisProof=e.scope;

@@ -75,8 +75,11 @@ export function prepareBiologicalProtection(s,a,t,seconds){const m=s.transmutati
  const b=biologicalEffects(s,a,m);return adapt||b.kinetic||b.resilience?{adapt,kinetic:b.kinetic,resilience:b.resilience}:null;
 }
 export function applyBiologicalProtection(s,a,p,physical,success){if(!p||!physical)return {plan:physical};const k=success?'onSuccess':'onFailure',e=physical[k],m=s.transmutation[a],l=s.transmutationLaws[m.law];if(!e?.damage)return {plan:physical};
- let absorb=e.damageKind==='kinetic'?Math.min(e.damage,p.kinetic+p.resilience):0,adapted=false,cost={gcu:2,metabolic:1,strain:1};
- if(p.adapt===e.damageKind&&e.damage>absorb&&m.adaptation?.uses>0&&m.adaptation.mode===p.adapt&&m.gcu>=2&&m.metabolic>=1&&m.strain<l.strain){
+ // Prepared protection is an upper bound, not a promise that damaged
+ // organs or an expired adaptation are still functional at contact.
+ const current=biologicalEffects(s,a,m),h=s.actors[a].living.health;
+ let absorb=e.damageKind==='kinetic'?Math.min(e.damage,Math.min(p.kinetic,current.kinetic)+Math.min(p.resilience,current.resilience)):0,adapted=false,cost={gcu:2,metabolic:1,strain:1};
+ if(p.adapt===e.damageKind&&e.damage>absorb&&m.adaptation?.uses>0&&m.adaptation.mode===p.adapt&&m.adaptation.until>=s.time&&h.hp>0&&!s.lifecycles?.[a]?.death&&modes[p.adapt].every(k=>!h.injuries.some(i=>i.site===k))&&m.gcu>=2&&m.metabolic>=1&&m.strain<l.strain){
  const base=8+genesisAdaptationBonus(s,a,l,m),refined=refinedAdaptation(s,a,l,m,e.damage-absorb,base);
  if(refined&&(!refined.absorbed||m.adaptation.until<s.time||s.lifecycles?.[a]?.death||s.actors[a].living.health.hp<=0))return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb}},report:{absorbed:absorb}}:{plan:physical};
  if(refined)cost=refined;

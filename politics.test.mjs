@@ -5,6 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {dailyCivilian,civilianPressure} from './civilian-economy.mjs';
 const npc=name=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['notice'],living:ordinaryHuman(name),agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}});
 const entity=name=>({kind:'guild',name,summary:'An independent institution',links:[]});
 const institution=founder=>({entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Master',rank:2,permissions:['appoint','treasury']}},members:{[founder]:{role:'leader'}},objectives:{}});
@@ -110,4 +111,98 @@ test('civilian economy and linked military reserves conserve population across w
  assert.equal(s.civilianSettlements.town.resident,900);assert.equal(s.civilianSettlements.town.allocated,100);s=npcStep(s,'b','attempt','relief');assert.equal(s.goods.stocks.town.food,100);assert.equal(s.goods.stocks.east.food,150);s=step(s,'attempt','day');assert.equal(s.goods.stocks.town.food,100);
  s=npcStep(s,'b','declare-rivalry','rival');s=npcStep(s,'b','attempt','declare');s=npcStep(s,'b','propose-treaty','peace');s=npcStep(s,'c','ratify-treaty','ratifyPeace');s=npcStep(s,'b','attempt','repatriate');assert.equal(s.civilianSettlements.town.resident,1000);assert.equal(s.militaryUnits.guard.reserve,0);assert.equal(s.militaryUnits.guard.released,100);validate(s);
  const next=author(s,{militaryCampaigns:{later:{sides:['east','west'],name:'Later campaign'}},militaryFronts:{laterFront:{campaign:'later',location:'yard',terrain:'plain',owner:'east',supersedes:'front'}}});assert.equal(next.result.status,'committed',JSON.stringify(next.result));s=next.state;assert.equal(s.militaryFronts.laterFront.supersedes,'front');assert.equal(s.militaryFronts.front.owner,'east');assert.equal(view(s,'b','world').civilianSettlements[0].resident,1000);validate(s);
+});
+
+// A known proposal is not automatic consent, even when both choices are posted.
+const disclosed=(intent)=>({intent,motive:'duty',priority:50,knowledge:'notice',opensAt:0,closesAt:1000,uses:1});
+const relationship=(trust,respect,resentment,loyalty=0)=>({trust,respect,resentment,loyalty,affection:0,fear:0,dependence:0,compatibility:0});
+test('independent leadership evaluates disclosed diplomacy and retains separate treaty settlement',()=>{
+ const offered=npcStep(joined(),'b','propose-treaty','offer');
+ for(const [hostile,expected] of [[false,'active'],[true,'rejected']]){
+  let s=structuredClone(offered);const c=s.actors.c;c.agency.politicalStrategy=true;c.agency.relationships.b=hostile?relationship(-60,-20,50):relationship(40,20,0);
+  s.targets.ratify.opportunity=disclosed('ratify-treaty');s.targets.refuse.opportunity=disclosed('reject-treaty');
+  const unknown=structuredClone(s);unknown.actors.c.knowledge=[];
+  assert.equal(resolve(unknown,req(unknown,'npc-turn','c','c'),'world').result.reason,'no-feasible-goal');
+  validate(s);const q=req(s,'npc-turn','c','c'),o=resolve(s,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));
+  assert.equal(o.state.politics.treaties.accord.status,expected);assert.equal(o.state.time,s.time+3);assert.equal(o.state.actors.c.mana,s.actors.c.mana-1);
+  assert.deepEqual(resolve(o.state,q,'world'),{state:o.state,result:o.result});
+  assert.equal(act(o.state,'practice','training').result.status,hostile?'rejected':'committed');validate(o.state);
+ }
+});
+test('a nominated successor independently accepts or explicitly declines without changing offices on refusal',()=>{
+ let s=setup();s.organisations.east.members.c={role:'member',joinedAt:1,standing:0};
+ const r=author(s,{targets:{peerNomination:target('east','nominate-successor',{incoming:'c',fallback:'member'}),peerAccept:{...target('east','accept-succession'),opportunity:disclosed('accept-succession')},peerDecline:{...target('east','reject-succession'),opportunity:disclosed('reject-succession')}}});assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+ s=npcStep(r.state,'b','nominate-successor','peerNomination');assert.equal(act(s,'reject-succession','peerDecline').result.reason,'succession-unavailable');
+ for(const willing of [true,false]){
+  const n=structuredClone(s),c=n.actors.c;c.agency.politicalStrategy=true;c.agency.relationships.b=willing?relationship(40,20,0,20):relationship(-60,-20,50,-20);
+  const q=req(n,'npc-turn','c','c'),out=resolve(n,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  assert.equal(out.result.political.kind,willing?'accept-succession':'reject-succession');assert.equal(out.state.organisations.east.members.c.role,willing?'leader':'member');assert.equal(out.state.organisations.east.members.b.role,willing?'member':'leader');assert.deepEqual(out.state.politics.nominations,{});
+  assert.equal(out.state.time,n.time+3);assert.deepEqual(resolve(out.state,q,'world'),{state:out.state,result:out.result});validate(out.state);
+ }
+});
+
+import {inspectCivic,inspectInstitutions,prepareGameplay,reconcileGameplay} from './gameplay.mjs';
+test('shared civic orders follow the actual officeholder, transfer treasury funds and remain executable through the gameplay host',()=>{
+ let s=joined();s.actors.a.knowledge.push('notice');s.economy.balances.east=100;
+ s.goods={items:{food:{name:'Grain',kind:'food'}},recipes:{},stocks:{east:{food:100},west:{}}};
+ const order=(kind,amount)=>({location:'yard',progress:0,context:{description:'Local '+kind,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},militaryRoutine:true,warfare:{kind,settlement:'town',org:'east',amount}});
+ const registered=author(s,{entities:{town:entity('Town')},accounts:['town'],stocks:{town:{food:400}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'east',food:'food',population:1000,storage:1000,productivity:10,governance:true,fiscal:{reserveCoins:20,levyPercent:25,dailyCap:20}}},targets:{fund:order('fund-settlement',30),levy:order('collect-levy',2)}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const snap=n=>({revision:'one',text:JSON.stringify(n)}),inspect=n=>inspectCivic(snap(n),n.campaignId,'player','a');
+ assert.equal(inspect(s).options.length,0);assert.equal(act(s,'attempt','fund').result.reason,'civilian-capability');
+ s=npcStep(s,'b','attempt','fund');assert.equal(s.economy.balances.town,30);assert.equal(s.economy.balances.east,70);
+ s=npcStep(s,'b','nominate-successor','nominate');s=step(s,'accept-succession','accept');
+ assert.equal(inspect(s).options.some(x=>x.targetId==='fund'),true);
+ const q=req(s,'attempt','fund'),plan=prepareGameplay(snap(s),q,'player',{worldTurns:0});assert.equal(plan.kind,'write',JSON.stringify(plan));
+ let n=decode(plan.after,s.campaignId);assert.equal(n.economy.balances.town,60);assert.equal(n.economy.balances.east,40);assert.equal(n.targets.fund.context.uses,1);
+ const confirmed=reconcileGameplay({text:plan.after},q,'player');assert.equal(confirmed.action.windows.some(x=>x.kind==='civic-update'),true);
+ assert.equal(prepareGameplay({revision:'two',text:plan.after},q,'player',{worldTurns:0}).kind,'result');
+ assert.equal(turn(n,'b','attempt','fund').result.reason,'no-feasible-goal');
+ n=step(n,'attempt','levy');assert.equal(n.economy.balances.town,58);assert.equal(n.economy.balances.east,42);assert.equal(n.civilianSettlements.town.governance.grievances,1);
+ assert.equal(act(n,'attempt','levy').result.reason,'civilian-fiscal-capability');validate(n);
+});
+
+test('local institutional record discovers disclosed decisions and executes them through the existing gameplay transaction',()=>{
+ let s=setup();
+ const snapshot=n=>({revision:'record-'+n.revision,text:JSON.stringify(n)}),options=n=>inspectInstitutions(snapshot(n),n.campaignId,'player','a').institutionalOptions;
+ assert.deepEqual(options(s),[]);
+ const registered=author(s,{facts:{'fact-east-charter':{entityId:'east',kind:'fact',discovery:'narrative',text:'Eastern Guild charter and admissions.'}}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const r=resolve(s,{requestId:'learn-charter',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-east-charter']}},'gm');
+ assert.equal(r.result.status,'committed');s=r.state;
+ const before=snapshot(s),join=options(s).find(x=>x.targetId==='join');assert.equal(join.intent,'join');assert.equal(join.name,'Eastern Guild');assert.deepEqual(snapshot(s),before);
+ assert.throws(()=>inspectInstitutions(before,s.campaignId,'other','a'),/unauthorized/);
+ const j=req(s,join.intent,join.targetId),p=prepareGameplay(before,j,'player',{worldTurns:0});assert.equal(p.kind,'write');s=decode(p.after,s.campaignId);
+ const joinedReceipt=reconcileGameplay(snapshot(s),j,'player');assert.ok(joinedReceipt.action.windows.some(x=>x.kind==='institution-update'));
+ assert.equal(options(s).some(x=>x.targetId==='offer'),false);
+ s=npcStep(s,'b','nominate-successor','nominate');const accept=options(s).find(x=>x.targetId==='accept');assert.equal(accept.intent,'accept-succession');assert.equal(accept.outgoing,'b');
+ const q=req(s,accept.intent,accept.targetId),plan=prepareGameplay(snapshot(s),q,'player',{worldTurns:0});assert.equal(plan.kind,'write');s=decode(plan.after,s.campaignId);
+ assert.equal(s.organisations.east.members.a.role,'leader');assert.equal(options(s).some(x=>x.targetId==='accept'),false);
+ assert.ok(reconcileGameplay(snapshot(s),q,'player').action.windows.some(x=>x.kind==='political-update'));
+ assert.equal(prepareGameplay(snapshot(s),q,'player',{worldTurns:0}).kind,'result');validate(s);
+});
+
+test('constructed settlement facilities improve real food production, suffer civilian pressure and recover through paid institutional maintenance',()=>{
+ let s=setup();s.actors.b.attribute=100;
+ const material={grade:4,rarity:'common',purity:100,condition:100,origin:'Local quarry',form:'blocks',properties:{hardness:100,irrigation:100},traits:[]};
+ const work=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:0,seconds:5,dc:1,uses:5,institution:{id:'east',wage:0},...extra},affiliation:{id:'east',roles:['leader'],standing:0}});
+ // Establish the opening institutional supply in the fixture, not as an
+ // illegal grant to an existing institution through GM registration.
+ s.goods={items:{food:{name:'Grain',kind:'food'},stone:{name:'Masonry',kind:'material',material},hammer:{name:'Hammer',kind:'tool'},scrap:{name:'Waste',kind:'material'},aqueduct:{name:'Aqueduct',kind:'infrastructure'}},recipes:{},stocks:{east:{stone:4,hammer:1}}};
+ const out=author(s,{entities:{town:entity('Town')},accounts:['b'],stocks:{town:{food:100},b:{}},professions:{builder:{skills:['masonry'],qualifications:[],levels:[{cp:0,title:'Builder'}]}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'east',food:'food',population:1000,storage:1000,productivity:10}},militaryCampaigns:{war:{name:'Border dispute',sides:['east','west']}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'east'}},recipes:{waterworks:{inputs:{stone:2},tools:{hammer:1},outputs:{aqueduct:1},failure:{scrap:1},creation:{profession:'builder',skills:['masonry'],challenge:30,properties:{hardness:['stone'],irrigation:['stone']},facility:{access:'private',durability:{property:'hardness',divisor:1,wear:1},production:{property:'irrigation',divisor:2}}}}},targets:{constructWaterworks:work('craft',{recipe:'waterworks'}),day:{location:'yard',progress:0,context:{actorId:'a',description:'A day passes',dc:1,cost:0,seconds:86400,uses:1,requiresKnowledge:[],successFacts:[]}},dayAfterRepair:{location:'yard',progress:0,context:{actorId:'a',description:'A further day passes',dc:1,cost:0,seconds:86400,uses:1,requiresKnowledge:[],successFacts:[]}}}});
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;s.actors.b.career={builder:{cp:0,skills:['masonry'],qualifications:[],reputation:0,mastery:{masonry:95}}};
+ assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,100);
+ const built=turn(s,'b','craft','constructWaterworks');assert.equal(built.result.status,'committed',JSON.stringify(built.result));assert.equal(built.result.success,true);s=built.state;
+ const x=built.result.inventory.creation,item=x.item,bonus=Math.floor(x.properties.irrigation/2);
+ assert.ok(bonus>0);assert.equal(view(s,'b','world').civilianSettlements[0].facilityProductionBonus,bonus);assert.equal(s.goods.stocks.east.stone,2);
+ s=step(s,'attempt','day');assert.equal(s.goods.stocks.town.food,100+bonus);
+ // Exercise the actual existing pressure owner rather than inventing a
+ // second damage model or faking the result of a military battle.
+ const pressure=civilianPressure(s,'front',50);assert.equal(pressure.infrastructureLoss,50);assert.equal(pressure.facilityDamage[0].item,item);assert.equal(pressure.facilityDamage[0].wear,Math.ceil(x.properties.hardness/2));validate(s);
+ const damaged=view(s,'b','world').civilianSettlements[0];assert.ok(damaged.facilityProductionBonus<bonus);assert.ok(damaged.production<100+bonus);
+ const r=author(s,{targets:{maintainWaterworks:work('repair',{item,repair:{profession:'builder',skill:'masonry',minimumMastery:10,challenge:30,material:'stone',quantity:1,restore:100,tool:'hammer'}})}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const fixed=turn(s,'b','repair','maintainWaterworks');assert.equal(fixed.result.success,true);s=fixed.state;
+ const restored=view(s,'b','world').civilianSettlements[0];assert.equal(restored.facilityProductionBonus,bonus);assert.ok(restored.production>damaged.production);assert.equal(s.goods.stocks.east.stone,1);assert.equal(s.goods.items[item].creationRecord.grade,x.grade);
+ const stock=s.goods.stocks.town.food;s=step(s,'attempt','dayAfterRepair');assert.equal(s.goods.stocks.town.food,Math.max(0,stock+restored.production-restored.need));assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

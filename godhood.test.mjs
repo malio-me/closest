@@ -30,11 +30,24 @@ test('grouped potential private until assessment; higher talent improves bounded
 test('malformed save and seeded world stock reject; historical architecture persists through serialization',()=>{const s=established();validateGodhood(JSON.parse(JSON.stringify(s)));assert.throws(()=>registerGodhood(s,{divineEssenceSources:{other:{law:'firm',location:'realm',fact:'spring-fact',capacity:10,remaining:10}}}),/registration/);m(s).open.splice(m(s).open.indexOf('channel-1'),1);assert.throws(()=>validateGodhood(s),/Firmament actor/);});
 test('base shared potential can be reused without conflicting roll or duplicate enrollment',()=>{const s=setup();s.actors.god2=structuredClone(s.actors.god);s.actors.god2.living.development.potential=[{group:'shared',disciplines:['godhood','soul'],profile:'A'}];s.divinities.god2={dp:0};registerGodhood(s,{divineFirmamentEnroll:{god2:{law:'firm'}}});assert.equal(s.actors.god2.living.development.potential.length,1);assert.throws(()=>registerGodhood(s,{divineFirmamentEnroll:{god2:{law:'firm'}}}),/enrollment/);validateGodhood(s);});
 
-import {validateCombat,prepareCombat,incomingCombat} from './combat.mjs';
+import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat} from './combat.mjs';
 import {applyPhysical} from './physical-health.mjs';
 test('local Godhood offense draws actual DEU from held domain authority rather than an invented resource',()=>{
  const s=lesser();s.revision=0;s.actors.other.attribute=10;s.actors.other.proficiency=0;const strike={...use(),combat:{kind:'strike',opponent:'other',damage:10,damageKind:'magical',scaling:'native'}};s.targets.strike=strike;validateCombat(s);validateGodhoodTarget(s,strike);
  const p=plan(s,strike),q={actorId:a,targetId:'strike',intent:'attempt'},c0=prepareCombat(s,q,strike,5,{godhood:p});assert.equal(c0.reason,undefined);assert.equal(c0.offense.system,'godhood');assert.ok(c0.offense.potentialDamage>10);
  const before=m(s).deu;act(s,strike);applyPhysical(s.actors.other,incomingCombat(s,c0,true),true);assert.equal(m(s).deu,before-1000);assert.equal(s.actors.other.living.health.hp,100-c0.offense.potentialDamage);
  const empty=structuredClone(s);m(empty).deu=0;assert.equal(plan(empty,strike).reason,'divine-essence');
+});
+
+
+test('earned divine anchor funds bounded embodied kinetic ward with DEU and no patronage spending',()=>{
+ const s=established();s.embodiedAscension=true;s.revision=0;s.actors.god.attribute=10;s.actors.god.proficiency=0;s.actors.other.attribute=10;s.actors.other.proficiency=0;
+ const x={...use(a,'anchor'),combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',embodiedWard:true}};s.targets.ward=x;validateCombat(s);validateGodhoodTarget(s,x);
+ const req={actorId:a,targetId:'ward',intent:'attempt',requestId:'ward-receipt'},native=plan(s,x),p=prepareCombat(s,req,x,5,{godhood:native});assert.equal(p.reason,undefined);
+ const ordinary=prepareCombat(s,req,{...x,combat:{...x.combat,embodiedWard:false}},5,{godhood:native});assert.ok(p.counter.capacity>ordinary.counter.capacity);
+ const prior=m(s).deu,dp=s.divinities.god.dp;act(s,x);s.revision++;applyCombatGuard(s,req,p,true);assert.equal(m(s).deu,prior-2000);
+ const strike={location:'realm',progress:0,context:{actorId:'other',description:'Local kinetic impact',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:a,damage:100,damageKind:'kinetic'}};
+ const impact=prepareCombat(s,{actorId:'other',targetId:'hit',intent:'attempt'},strike,1);assert.equal(impact.counter.capacity,p.counter.capacity);
+ const health=applyPhysical(s.actors.god,incomingCombat(s,impact,true),true);assert.ok(health.hpDelta>-100);assert.equal(s.actors.god.combatGuard,undefined);assert.equal(m(s).deu,prior-2000);assert.equal(s.divinities.god.dp,dp);
+ const empty=structuredClone(s);m(empty).deu=0;assert.equal(plan(empty,x).reason,'divine-essence');
 });

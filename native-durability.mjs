@@ -65,8 +65,9 @@ function genesisStructure(s,a,kind){
 function intrinsicProfiles(s,a){
  const best=(a,b)=>b.resistance>a.resistance?b:a;
  const profile=(system,resistance)=>({system,resistance:Math.floor(resistance*architectureCondition(s,a,system)/100)});
+ const body=embodiedCapability(s,a);
  return {
-  kinetic:best(profile('martial',martialStructure(s,a)),profile('transmutation',genesisStructure(s,a,'kinetic'))),
+  kinetic:best(best(profile('martial',martialStructure(s,a)),profile('transmutation',genesisStructure(s,a,'kinetic'))),{system:body.system,resistance:body.resistance}),
   magical:best(profile('arcane',arcaneStructure(s,a)),profile('transmutation',genesisStructure(s,a,'magical'))),
   spiritual:profile('soul',soulStructure(s,a))
  };
@@ -100,4 +101,105 @@ export function fundedInterception(damage,percent,funded,advanced){
  }
  const absorption=d*fraction/100n,limit=advanced?d:d-1n;
  return Number([absorption,f,limit].reduce((a,b)=>a<b?a:b));
+}
+
+// Provisional embodied capability of attained native architectures. A
+// drained reserve does not erase anatomy; damaged architecture can still
+// impair the current expression. This is not a common power rank.
+// New campaigns use the permanent embodied rule independently of the
+// optional ordinary endurance pilot. Unmarked historical campaigns retain
+// their established stamina-enabled semantics until explicitly migrated.
+export function embodiedEnabled(s,a){
+ const x=s.actors[a];return !!x?.living?.health&&(Object.hasOwn(x.living.health,'stamina')||s.embodiedAscension===true);
+}
+export function embodiedDevelopment(s,a){
+ const m=s.martial?.[a],arc=s.arcane?.[a],soul=s.souls?.[a],runic=s.runic?.[a],sp=s.dimensional?.[a],g=s.transmutation?.[a],co=s.covenant?.[a],my=s.mysticism?.[a],div=s.divineFirmaments?.[a];
+ const realm=m?.mc01?mcRealm(m):0;
+ const gates=(n,thresholds)=>thresholds.filter(x=>n>=x).length;
+ const proof=x=>x?.proofs?.length??0;
+ // The individual milestones have different weights and thresholds;
+ // they describe embodied change, not equivalence of native ranks.
+ const depths=[
+  ['martial',gates(realm,[6,9,10,13,15,16,17,18,19,20,21,22,23,24])],
+  ['arcane',gates(arc?.circle??0,[3,5,8,10,13,15,16,17,18,19,20])],
+  ['soul',gates(proof(soul),[5,9,12,14,15,16,17,18])],
+  ['runic',gates(runic?.order??0,[5,8,12,14,15,16])],
+  ['dimensional',gates(proof(sp),[4,7,10,13,15,16,17,18,19])],
+  ['transmutation',gates(proof(g),[3,6,9,11,13,14,15,16,17])+(['bone','muscle'].every(k=>g?.integrated?.includes(k))?1:0)],
+  ['covenant',gates(proof(co),[4,7,10,12,14,15])],
+  ['mysticism',gates(proof(my),[4,8,12,14,16,18])],
+  ['godhood',gates(proof(div),[1,3,5,7,9,11,12,13,14,15,16])]
+ ];
+ return depths;
+}
+export function embodiedCapability(s,a){
+ const h=s.actors[a]?.living?.health;
+ if(!h?.hp||!embodiedEnabled(s,a))return {force:1,resistance:0,agility:0,endurance:0,system:null};
+ let best={force:1,resistance:0,agility:0,endurance:0,system:null};
+ // Distinct bodily expressions, not another rank or resource. Preserve
+ // the calibrated force/resistance curves; separate sensory and movement
+ // contributions are strongest-per-property, never multiplied together.
+ const differentiated=s.embodiedAscension===true;
+ if(differentiated)Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
+ for(const [system,depth] of embodiedDevelopment(s,a)){
+  if(!depth)continue;
+  const scale=2**depth,condition=architectureCondition(s,a,system);
+  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*depth*condition/100),endurance=10*(scale-1);
+  // Hybrid paths do not multiply each other's bodily force. Take the
+  // strongest available contribution separately for each bodily property.
+  best={...best,force:Math.max(best.force,force),resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
+  if(differentiated){
+   const extraSpeed=['martial','dimensional'].includes(system)?depth:0;
+   const extraReflex=['martial','soul'].includes(system)?depth:0;
+   const extraSense=['arcane','soul','dimensional','covenant','mysticism','godhood'].includes(system)?depth:0;
+   const functional=n=>Math.floor(n*condition/100);
+   best.speed=Math.max(best.speed,1+agility+functional(extraSpeed));
+   best.acceleration=Math.max(best.acceleration,1+functional(depth+(['martial','dimensional','transmutation'].includes(system)?depth:0)));
+   best.reflexes=Math.max(best.reflexes,agility+functional(extraReflex));
+   best.perception=Math.max(best.perception,functional(depth+extraSense));
+   // Candidate short-duration load capacity, not strike damage or a
+   // universal power rank. Native structural specialization changes the
+   // supported load independently of the already calibrated attack curve.
+   const loadUnit=system==='martial'?75:['runic','transmutation'].includes(system)?60:50;
+   best.loadKg=Math.max(best.loadKg,50+functional(loadUnit*(scale-1)));
+  }
+ }
+ return best;
+}
+
+// Permanent living recovery and longevity are independent of active wards,
+// native reserves and the optional mortal stamina reservoir. Only the new
+// campaign rule uses these candidate rates; no rewrite of historical saves.
+// Longevity is an expected biological span, not a death deadline.
+export function embodiedVitality(s,a){
+ const actor=s.actors[a],h=actor?.living?.health;
+ if(s.embodiedAscension!==true||!h||!h.hp)return {recoveryPerHour:0,longevityFactor:1};
+ let recoveryPerHour=0,longevityFactor=1;
+ for(const [system,depth] of embodiedDevelopment(s,a)){
+  if(!depth)continue;
+  let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);
+  let longevity=2**depth;
+  if(['soul','transmutation','godhood'].includes(system))longevity*=1+Math.floor(depth/3);
+  if(system==='martial'){
+   const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
+   // Only completed regenerative architecture confers this added resting
+   // recovery. The native paid exact-wound reconstruction remains distinct.
+   const earned=expressed(s,a,'martial-v1').some(x=>{
+    const repair=l?.traits?.[x.id]?.architecture?.repair;
+    return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
+   });
+   if(earned)rate+=6;
+  }
+  if(system==='transmutation'){
+   const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
+   if(l?.identity&&genesisGift(s,a,l,m,'regeneration')===3)rate+=6;
+   if(['heart','lung'].every(k=>m.integrated?.includes(k)&&!h.injuries.some(i=>i.site===k)))rate+=2;
+  }
+  recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
+  longevityFactor=Math.max(longevityFactor,longevity);
+ }
+ // A functional wound can impair rest, but does not retroactively erase
+ // earned anatomical advancement or decrease the recorded lifespan.
+ if(h.injuries.some(i=>i.blocks?.includes('recovery')))recoveryPerHour=0;
+ return {recoveryPerHour,longevityFactor};
 }

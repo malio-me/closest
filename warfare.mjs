@@ -7,7 +7,7 @@ import {recurringOrders,validateMilitaryIntel,prepareRecon,applyRecon} from './m
 import {oppositionDC,impactBudget,moraleImpact,formationChannel} from './military-balance.mjs';
 import {validateNativeField,nativeFormationBonus,consumeNativeSupport,clearNativeField,protectFormationImpact} from './military-native.mjs';
 import {settlementKinds,captiveCount,validSettlement,validateSettlement,activeSurrender,prepareSettlement,applySettlement,recordOccupation,validateOccupation,prisonerView} from './military-settlement.mjs';
-import {registerCivilians,allocateRecruits,validateCivilians,civilianKinds,validCivilianOrder,prepareCivilian,applyCivilian,civilianPressure,civilianView} from './civilian-economy.mjs';
+import {registerCivilians,allocateRecruits,validateCivilians,civilianKinds,validCivilianOrder,prepareCivilian,applyCivilian,civilianPressure,civilianView,sharedCivicOrder} from './civilian-economy.mjs';
 import {newFront,validateTerritorialContinuity,ownerAt,isCurrentFront} from './military-territory.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -61,7 +61,7 @@ export function validateWarfare(s){
  for(const t of Object.values(s.targets)){
   if(!own(t,'warfare'))continue;
   const p=t.warfare,c=t.context;
-  if(!only(t,['location','progress','context','warfare','militaryRoutine'])||!c||!int(c.seconds,1)||!int(c.cost)||!int(c.dc,1)||!Array.isArray(c.successFacts)||c.successFacts.length||!own(s.actors,c.actorId)||!rec(p)||(!civilianKinds.includes(p.kind)&&!own(wars,p.campaign)))throw Error('invalid military action');
+  if(!only(t,['location','progress','context','warfare','militaryRoutine'])||!c||!int(c.seconds,1)||!int(c.cost)||!int(c.dc,1)||!Array.isArray(c.successFacts)||c.successFacts.length||(!own(s.actors,c.actorId)&&!sharedCivicOrder(t))||!rec(p)||(!civilianKinds.includes(p.kind)&&!own(wars,p.campaign)))throw Error('invalid military action');
   if(own(t,'militaryRoutine')&&(t.militaryRoutine!==true||!recurringOrders.includes(p.kind)||c.uses!==1))throw Error('invalid recurring military order');
   if(p.kind==='declare'){
    if(!only(p,['kind','campaign','org'])||!wars[p.campaign].sides.includes(p.org))throw Error('invalid military declaration');continue;
@@ -88,7 +88,7 @@ export function prepareWarfare(s,q,t){
  const p=t.warfare;if(!p)return null;
  s=projectedMilitary(s,t.context.seconds);
  const a=q.actorId,w=s.militaryCampaigns?.[p.campaign],u=s.militaryUnits?.[p.unit],bad={reason:'military-authority'};
- if(q.intent!=='attempt'||!live(s,a)||t.context.actorId!==a)return bad;
+ if(q.intent!=='attempt'||!live(s,a)||(!sharedCivicOrder(t)&&t.context.actorId!==a))return bad;
  if(p.kind==='declare'){
   if(!command(s,p.org,a))return bad;
   if(w.status!=='planned'||!rivalry(s,w)||truce(s,w))return {reason:'military-diplomacy'};

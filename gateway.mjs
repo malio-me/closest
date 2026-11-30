@@ -1,13 +1,54 @@
 // Trusted local CLI; never expose directly as a public endpoint.
-import {readFileSync, realpathSync, lstatSync} from 'node:fs';
+import {readFileSync, realpathSync, lstatSync, existsSync, mkdtempSync, openSync, writeFileSync, closeSync, fsyncSync, linkSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {transact,view,validate,nextNpcTurn,worldView} from './engine.mjs';
+import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
 const [root,principal]=process.argv.slice(2);
 const q=JSON.parse(readFileSync(0,'utf8'));
 if(!root||!principal||!q||typeof q.campaignId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(q.campaignId)) throw Error('invalid gateway scope');
-const path=join(realpathSync(root),q.campaignId+'.json');
+const directory=realpathSync(root),path=join(directory,q.campaignId+'.json');
+// Explicit genesis only. Publish the complete new file without replacing
+// an existing campaign, including a competing creator's file.
+if(q.intent==='gameplay-create'){
+ if(principal!=='gm'||!q.creationOptions||typeof q.creationOptions!=='object'||Array.isArray(q.creationOptions)||Object.hasOwn(q.creationOptions,'campaignId'))throw Error('invalid campaign creation scope');
+ if(existsSync(path))throw Error('campaign already exists');
+ const {createStartingWorld}=await import('./starting-world.mjs');
+ const initial=createStartingWorld({...q.creationOptions,campaignId:q.campaignId});
+ const result=inspectGameplay({text:JSON.stringify(initial)},q.campaignId,'player','a');
+ const temporary=mkdtempSync(join(directory,'.elyndra-new-'));
+ try{
+  const candidate=join(temporary,'campaign.json'),f=openSync(candidate,'wx',0o600);
+  try{writeFileSync(f,JSON.stringify(initial));fsyncSync(f);}finally{closeSync(f);}
+  linkSync(candidate,path);
+  const dir=openSync(directory,'r');try{fsyncSync(dir);}finally{closeSync(dir);}
+ }finally{rmSync(temporary,{recursive:true,force:true});}
+ console.log(JSON.stringify(result));
+ process.exit(0);
+}
 if(!lstatSync(path).isFile()) throw Error('not a regular save');
 const s=JSON.parse(readFileSync(path,'utf8'));validate(s);
 if(s.campaignId!==q.campaignId) throw Error('campaign mismatch');
-const result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transact(path,q,principal);
+const snapshot={revision:String(s.revision),text:JSON.stringify(s)};
+let result;
+if(q.intent==='gameplay-turn'){
+ const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
+ result=transact(path,action,principal,{gameplay:true,worldTurns:q.worldTurns??1});
+}else if(q.intent==='gameplay-say')result=transact(path,dialogueRequest(q),principal,{gameplay:true,worldTurns:q.worldTurns??1});
+else if(q.intent==='gameplay-reconcile'){
+ const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
+ result=reconcileGameplay(snapshot,action,principal);
+}else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-perspective')result=selectContinuityPerspective(snapshot,q.campaignId,principal,q.actorId,q.destination);
+else if(q.intent==='gameplay-view')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-record')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId,{records:q.records,scene:q.scene??'ordinary'});
+else if(q.intent==='gameplay-options')result=inspectLocalGameplay(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-combat')result=inspectCombat(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-composition')result=inspectComposition(snapshot,q.campaignId,principal,q.actorId,q.composition);
+else if(q.intent==='gameplay-formula')result=inspectFormula(snapshot,q.campaignId,principal,q.actorId,q.formula);
+else if(q.intent==='gameplay-spell-application')result=inspectApplication(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.spell);
+else if(q.intent==='gameplay-spell-applications')result=inspectApplications(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-progression')result=inspectProgression(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-institutions')result=inspectInstitutions(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-workshop')result=inspectWorkshop(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.materials);
+else result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transact(path,q,principal);
 console.log(JSON.stringify(result));

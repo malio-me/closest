@@ -1,23 +1,45 @@
+import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision} from './creation-convergence.mjs';
+import {localNaturalRoutes} from './travel-law.mjs';
+import {canCrossRift} from './rift-window.mjs';
+import {tempoProfile} from './combat-timing.mjs';
+import {validInvestment} from './combat-investment.mjs';
+import {runicEvolutionCandidates} from './runic-evolution.mjs';
+import {validateInstincts,prepareInstinct,applyInstinct,instinctView,wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
+import {validateCreatureTerritories,prepareCreatureTerritory,applyCreatureTerritory,creatureTerritoryView} from './creature-territory.mjs';
+import {fieldGuideView} from './wildlife-field-guide.mjs';
+import {beastTalent} from './beast-heritage.mjs';
+import {validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection,naturalEncounterAttacks} from './biological-evolution.mjs';
+import {racialProtection,validateMortalSpecies} from './species.mjs';
+import {validateAcademicAssessments,assessmentView} from './academy-assessments.mjs';
+import {validateCircleContests,prepareCirclePrize,applyCirclePrize,recordCircleFinish,circleContestView} from './academy-circle-contests.mjs';
+import {circleView} from './academy-circles.mjs';
+import {validateSponsoredTraining,prepareSponsoredTraining,validateSponsorships,prepareSponsorship,applySponsorship,sponsorshipView} from './academy-sponsorship.mjs';
+import {validateArenaMatches,prepareArena,applyArena,arenaView} from './academy-arena.mjs';
+import {publishedRegisters} from './starting-world-registers.mjs';
 import {applyArchitectureTrauma,architectureWoundView} from './native-trauma.mjs';
 import {strategicAdjustment} from './military-strategy.mjs';
 import {applyBattlefield} from './military-native.mjs';
 import {advanceMilitary} from './military-logistics.mjs';
 import {validateWarfare,prepareWarfare,applyWarfare,settleMilitaryTruces,warfareView} from './warfare.mjs';
-import {applyIntrinsicDurability,intrinsicDurability} from './native-durability.mjs';
+import {civicOptions,civilianView} from './civilian-economy.mjs';
+import {applyIntrinsicDurability,intrinsicDurability,embodiedCapability} from './native-durability.mjs';
+import {nativeEvasion} from './native-combat-delivery.mjs';
+import {spiritualConcealment} from './combat-team.mjs';
+import {inheritanceTrainingView,personalGiftCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
 import {recoveryCatalogue} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
-import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView} from './combat.mjs';
+import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl} from './combat.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
-import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport} from './combat-team.mjs';
+import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
-import {observeCombat} from './npc-agency.mjs';
-import {godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
+import {observeCombat,observePartyDeparture} from './npc-agency.mjs';
+import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 import {covenantIntent,validateCovenant,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 import {prepareBiologicalProtection,applyBiologicalProtection} from './transmutation-middle.mjs';
-import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
+import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTransmutation,transmutationView,genesisRestorationOptions} from './transmutation.mjs';
 import {prepareGateTravel,applyGateTravel,gateView} from './dimensional-infrastructure.mjs';
 import {spatialTravelAllowed} from './dimensional-apex.mjs';
 import {prepareDimensionalWard,applyDimensionalWard} from './dimensional-middle.mjs';
@@ -26,11 +48,11 @@ import {prepareNativeSupport,supportReport} from './runic-cross-support.mjs';
 import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
 import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
-import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery} from './runic.mjs';
+import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
-import {arcaneIntent,validateArcane,prepareArcane,applyArcane,prepareArcaneUse,applyArcaneUse,arcaneView} from './arcane.mjs';
+import {arcaneIntent,validateArcane,prepareArcane,applyArcane,prepareArcaneUse,applyArcaneUse,arcaneView,originalFormula} from './arcane.mjs';
 import {expressionRetainedAction} from './soul-expressions.mjs';
 import {cycleRenewalAllowed} from './soul-origin.mjs';
 import {engraveDiscovery} from './soul-architecture.mjs';
@@ -51,21 +73,30 @@ import {martialCapacity,martialIntent,validateMartial,prepareMartial,applyMartia
 import {validateImmersion,calendarAllows,reflect,immersionView} from './immersion.mjs';
 import {validateBackgrounds,backgroundView} from './character-history.mjs';
 import {seaSoulAction,completeSeaAscension} from './sea-of-souls.mjs';
-import {patronageIntent,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,patronageView,preparePatronageEffect,applyPatronageEffect} from './patronage.mjs';
+import {registerPatronage,patronageIntent,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,patronageView,patronageGoals,seaContinuityGoals,preparePatronageEffect,applyPatronageEffect} from './patronage.mjs';
 import {divineIntents,validateDivinities,prepareAscension,applyAscension,divineView} from './divine-identity.mjs';
-import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,recordDeath,lifecycleView} from './lifecycle.mjs';
+import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,recordDeath,lifecycleView,estateGoals} from './lifecycle.mjs';
 import {validateFamilies,prepareKinship,familyView} from './families.mjs';
 import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView} from './politics.mjs';
-import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView} from './organisations.mjs';
+import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView,institutionalOptions} from './organisations.mjs';
+import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,scopeContains,realmAtlasView,riftAtlasView} from './world-scope.mjs';
+import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
+import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
+import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
+import {validateEvents,prepareEvent,advanceEvents,eventView} from './world-events.mjs';
+import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions} from './justice.mjs';
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
+import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation} from './crafted-equipment.mjs';
 import {reconcileRunicHosts} from './runic-host.mjs';
-import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext} from './world-registry.mjs';
+import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
-import {validateAgency,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction} from './npc-agency.mjs';
+import {validDialogue,dialogueView} from './dialogue.mjs';
+import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
 import {combatAwareness,tacticalAllowed,tacticalAdjustment} from './npc-combat.mjs';
-import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare} from './physical-health.mjs';
+import {validateFieldItem,portableFieldAction,fieldItemView} from './field-items.mjs';
+import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {validateNativeTarget,prepareNative,applyNative} from './native-development.mjs';
 import {validateLiving,livingView} from './living-actor.mjs';
@@ -79,13 +110,15 @@ const uint = x => Number.isSafeInteger(x) && x>=0;
 const actions = Object.freeze({practice:{cost:10,seconds:6,dc:12}});
 export function validate(s) {
  if(!s || s.schema!==2 || s.rulesVersion!=='b02b' || !validId(s.campaignId) || !uint(s.revision) || !uint(s.time) || !uint(s.rng) || s.rng>4294967295 || !record(s.actors) || !record(s.targets) || !record(s.history)) throw Error('invalid save');
+ if(Object.hasOwn(s,'embodiedAscension')&&s.embodiedAscension!==true)throw Error('invalid embodied rule');
  for(const [id,a] of Object.entries(s.actors)) if(!record(a)||!validId(id)||!validId(a.controller)||!validId(a.location)||!uint(a.mana)||!uint(a.attribute)||!uint(a.proficiency)||!Array.isArray(a.knowledge)||!a.knowledge.every(x=>typeof x==='string')) throw Error('invalid actor');
- for(const a of Object.values(s.actors)) if(Object.hasOwn(a,"living")){validateLiving(a.living);if(a.living.evidence?.some(e=>e.revision>s.revision))throw Error('future developmental evidence');}
+ validateMortalSpecies(s);
+ for(const a of Object.values(s.actors)) if(Object.hasOwn(a,"living")){validateLiving(a.living,s);if(a.living.evidence?.some(e=>e.revision>s.revision))throw Error('future developmental evidence');}
  for(const [id,t] of Object.entries(s.targets)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
- for(const t of Object.values(s.targets)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t);}
- validateProfessions(s);validateGoods(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateWarfare(s);
+ for(const t of Object.values(s.targets)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);}
+ validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
  for(const t of Object.values(s.targets))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
- for(const [id,a] of Object.entries(s.actors))if(Object.hasOwn(a,"agency"))validateAgency(s,id);
+ validateAgencies(s);
  for(const t of Object.values(s.targets))if(Object.hasOwn(t,"social"))validateSocial(s,t);
  validateRegistry(s);
  for(const [id,h] of Object.entries(s.history)) if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
@@ -94,13 +127,1071 @@ const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export function fixture(id='disposable') {
  return {schema:2,rulesVersion:'b02b',campaignId:id,revision:0,time:0,rng:123456789,actors:{a:{controller:'player',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:[]}},targets:{stone:{location:'yard',progress:0,secret:'hidden'}},history:{}};
 }
-export function resolve(s,q,principal) {
+// Only conventional self-training may be made available contextually.
+// A registered local training opportunity establishes a suitable place.
+// Do not copy finite essence sources, named opponents, gifts, consent,
+// secret techniques, or world-specific advancement proofs between places.
+const conventionalTraining={
+ martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','express-gift','study-technique','prove-technique']),
+ soul:new Set(['awaken','assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence']),
+ arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell']),
+ runic:new Set(['assess-runic','study-glyph','evolve-runic-trait']),
+ dimensional:new Set(['assess','open-position','study','recover','stabilize','harmonize-resonance']),
+ transmutation:new Set(['assess','open-position','study','nourish','generate-charge','regulate','renew-tissue']),
+ covenant:new Set(['assess','open-position','study','resonate','regulate']),
+ mysticism:new Set(['assess','prepare-rite']),
+ godhood:new Set(['assess','draw-essence','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation'])
+};
+const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
+const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
+function contextualTraining(s,actorId){
+ const actor=s.actors[actorId],result={};
+ if(!actor?.living?.health.hp)return result;
+ const add=(key,target)=>{
+  const id='native-training-'+hash([key,target]).slice(0,32);
+  if(!Object.hasOwn(s.targets,id))result[id]={key,target};
+ };
+ for(const key of ['martial','soul']){
+  const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
+  // Native world laws alone use the established regional curricula.
+  if(m.law!=='foundation-'+key)continue;
+  const local=Object.values(s.targets).filter(t=>plainTraining(t,key)&&t[key].law===m.law&&t.location===actor.location);
+  const recovery=key==='martial'?'circulate':'meditate';
+  if(!local.some(t=>t[key].kind===recovery))continue;
+  const portable=key==='martial'?new Set(['open-pathway','open-gate','refine-pathway']):new Set(['open-structure']);
+  const known=new Set(local.map(t=>JSON.stringify(t[key])));
+  for(const t of Object.values(s.targets)){
+   if(!plainTraining(t,key)||t[key].law!==m.law||!portable.has(t[key].kind)||known.has(JSON.stringify(t[key])))continue;
+   // Conventional anatomy only. Inherited routes retain their own disclosure.
+   const p=t[key];
+   if(key==='martial'&&(!/^(meridian|gate)-[a-z]+-[0-9]+$/.test(p.subject)||s.martialLaws[m.law].pathways[p.subject]?.trait))continue;
+   if(key==='soul'&&!/^(facet|channel|node|anchor|veil)-[0-9]+$/.test(p.subject))continue;
+   const target={location:actor.location,progress:0,[key]:structuredClone(p)};
+   add(key,target);known.add(JSON.stringify(p));
+  }
+ }
+ // A known original formula is portable personal knowledge. Reuse the
+ // native training definitions at the practitioner's current location.
+ const m=s.arcane?.[actorId];
+ if(m)for(const [spellId,spell] of Object.entries(s.arcaneSpells??{})){
+  if(!spellId.startsWith('original-spell-')||spell.law!==m.law||!actor.knowledge.includes(spell.manual))continue;
+  for(const kind of ['weave','practice','prove']){
+   const source=s.targets[spellId+'-'+kind];
+   if(!source||Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,'arcane')&&t.arcane.kind===kind+'-spell'&&t.arcane.subject===spellId))continue;
+   add('arcane',{location:actor.location,progress:0,arcane:structuredClone(source.arcane)});
+  }
+ }
+ // Personal manuals are portable knowledge, not a portable instructor.
+ const martial=s.martial?.[actorId];
+ if(martial)for(const [id,tech] of Object.entries(s.martialTechniques??{})){
+  if(!id.startsWith('original-technique-')||tech.law!==martial.law||!actor.knowledge.includes(tech.knowledge))continue;
+  for(const kind of ['study','prove']){
+   const source=s.targets[id+'-'+kind];
+   if(!source||Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,'martial')&&t.martial.kind===kind+'-technique'&&t.martial.subject===id))continue;
+   add('martial',{location:actor.location,progress:0,martial:structuredClone(source.martial)});
+  }
+ }
+ for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
+ for(const x of runicEvolutionCandidates(s,actorId))add('runic',x);
+ for(const {key,target} of personalGiftCandidates(s,actorId))add(key,target);
+ return result;
+}
+// A read-only, actor-authorized view of presently feasible self-training.
+// Use the exact same planner as execution. No hidden traits, approvals,
+// other actors' plans, raw definitions or speculative rolls are returned.
+export function nativeProgressionOptions(s,actorId,principal){
+ validate(s);if(!authorized(s,principal,actorId))throw Error('unauthorized');
+ if(s.actors[actorId].agency)return [];
+ const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
+ const inspect=(id,key,t,source)=>{
+  const m=s[trainingOwners[key]]?.[actorId];if(!m||t[key].law!==m.law||t.location!==actor.location||!plainTraining(t,key))return;
+  const p=t[key];
+  if(key==='runic'&&p.kind==='evolve-runic-trait'&&!runicProofs.some(x=>x.runic.subject===p.subject&&x.runic.other===p.other&&x.runic.amount===p.amount))return;
+  if(key==='martial'&&p.subject&&s.martialLaws[m.law].pathways[p.subject]?.trait)return;
+  const state=source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s;
+  const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
+  if(plan.reason)return;
+  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source});
+ };
+ for(const [id,t] of Object.entries(s.targets))for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
+ for(const [id,{key,target}] of Object.entries(generated))inspect(id,key,target,'contextual');
+ for(const x of inheritanceTrainingView(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal)))options.push({targetId:x.targetId,intent:x.intent,kind:x.kind,label:x.label,source:'inheritance'});
+ return options;
+}
+
+// Original formulae and reusable contextual combat applications keep
+// native grammar, proven capabilities and ordinary action ownership.
+// Original manuscripts compile genuinely known facts using an available
+// ordinary writing method. A prototype is an ordinary paid craft, not
+// a free registration of an item or an assertion of new world truth.
+function validManuscriptDesign(x){
+ return record(x)&&Object.keys(x).length===3&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.facts)&&x.facts.length>=1&&x.facts.length<=32&&x.facts.every(validId)&&new Set(x.facts).size===x.facts.length;
+}
+function validDesignMaterials(x){
+ return record(x)&&Object.keys(x).length>0&&Object.keys(x).length<=32&&Object.entries(x).every(([k,v])=>validId(k)&&validId(v));
+}
+// Both written and physical inventions use the same persistent workshop
+// registration and paid prototype route. No standalone invention ledger.
+function registerOriginalWorkshop(s,a,workshop,id,name,recipe,seconds){
+ const actor=s.actors[a],source=s.targets[workshop],p=source.goods,manual='fact-'+id,targetId=id+'-write',n=structuredClone(s),template=s.goods.items[Object.keys(s.goods.recipes[p.recipe].outputs)[0]];
+ if(!Object.hasOwn(n.goods.recipes,id)){
+  const target={...structuredClone(source),progress:0,goods:{...p,recipe:id,seconds,uses:1}};
+  recipe.outputs={[id]:1};recipe.creation.knowledge=[...new Set([...(recipe.creation.knowledge??[]),manual])];
+  try{
+   applyRegistration(n,{entities:{[id]:{kind:'manual',name,summary:'Original workshop design by '+actor.living.name+'.',links:[{kind:'actor',id:a},{kind:'target',id:workshop}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original workshop design: '+name+'.'}},items:{[id]:{name,kind:template.kind}},recipes:{[id]:recipe},targets:{[targetId]:target}});
+   applyReveal(n,{actorId:a,facts:[manual]});
+  }catch{return null;}
+ }else{
+  if(!actor.knowledge.includes(manual)||!n.targets[targetId]||n.targets[targetId].goods.recipe!==id)return null;
+  n.targets[targetId].goods.uses=1;
+ }
+ n.targets[workshop].goods.uses--;
+ try{validate(n);}catch{return null;}
+ return {id,targetId,state:n};
+}
+function originalManuscriptPlan(s,a,x){
+ if(!validManuscriptDesign(x)||!s.world)return null;
+ const actor=s.actors[a],source=s.targets[x.workshop],p=source?.goods,r=s.goods?.recipes[p?.recipe],d=r?.creation,b=d?.manuscript;
+ if(!actor?.living?.health.hp||!b||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-manuscript-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))||d.native||d.contributors||d.distinction||d.insight)return null;
+ const known=k=>actor.knowledge.includes(k),facts=[...x.facts].sort(),name=x.name.trim();
+ if([...facts,...b.requiresKnowledge,...(d.knowledge??[]),...(p.requiresKnowledge??[]),...b.facts].some(k=>!known(k))||facts.some(k=>!Object.hasOwn(s.world.facts,k)||b.requiresKnowledge.includes(k)))return null;
+ // A different title alone is not an original compilation.
+ if(JSON.stringify(facts)===JSON.stringify([...b.facts].sort()))return null;
+ const id='original-manuscript-'+hash([a,x.workshop,name,facts]).slice(0,32);
+ // An advanced subject grade can be preserved only when all of its
+ // classified content is included; extra unclassified facts never raise it.
+ const subjectGrade=b.facts.every(k=>facts.includes(k))?b.subjectGrade:1;
+ const scale=Math.max(1,Math.ceil(facts.length/b.facts.length)),seconds=p.seconds*scale,reading=b.seconds*scale;
+ if(!Number.isSafeInteger(seconds)||reading>86400)return null;
+ const recipe=structuredClone(r);recipe.creation.manuscript={...b,facts,subjectGrade,seconds:reading};
+ return registerOriginalWorkshop(s,a,x.workshop,id,name,recipe,seconds);
+}
+function validPhysicalDesign(x){
+ return record(x)&&Object.keys(x).length===5&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.material)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1;
+}
+function originalPhysicalPlan(s,a,x){
+ if(!validPhysicalDesign(x)||!s.world)return null;
+ const actor=s.actors[a],source=s.targets[x.workshop],p=source?.goods,r=s.goods?.recipes[p?.recipe],d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
+ // Initial physical adaptations preserve all established components,
+ // functionality, prerequisites and tools. Only a real new material
+ // property is added; never accept a player-authored magnitude/effect.
+ if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour'].includes(kind)||d.facility)||d.process||d.manuscript||d.distinction||d.insight||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ const known=k=>actor.knowledge.includes(k),item=s.goods.items[x.material],m=item?.material;
+ if([...(d.knowledge??[]),...(p.requiresKnowledge??[])].some(k=>!known(k))||!m||item.kind!=='material'||Object.hasOwn(d.properties,x.property)||!Object.hasOwn(m.properties,x.property)||m.properties[x.property]<=0||Object.values(item.appraisal??{}).some(k=>!known(k)))return null;
+ if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===p.recipe))return null;
+ // Do not change an existing flexible slot's prescribed quantity when adding a fixed component.
+ if(Object.hasOwn(d.alternatives??{},x.material))return null;
+ const quantity=(r.inputs[x.material]??0)+x.quantity;
+ if(!Number.isSafeInteger(quantity))return null;
+ const recipe=structuredClone(r);recipe.inputs[x.material]=quantity;recipe.creation.properties[x.property]=[x.material];
+ recipe.creation.challenge=Math.min(100,d.challenge+10);
+ const seconds=p.seconds*2;if(!Number.isSafeInteger(seconds))return null;
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity]).slice(0,32);
+ return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds);
+}
+export function inspectOriginalPhysical(s,actorId,principal,design,materials){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
+ const x=originalPhysicalPlan(s,actorId,design);if(!x)return {ready:false,reason:'physical-design-capability'};
+ const inputs={physicalDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost};
+}
+
+export function inspectOriginalManuscript(s,actorId,principal,design,materials){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
+ const x=originalManuscriptPlan(s,actorId,design);if(!x)return {ready:false,reason:'manuscript-design-capability'};
+ const inputs={manuscriptDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,subjectGrade:x.state.goods.recipes[x.id].creation.manuscript.subjectGrade};
+}
+// Reproduction is a paid ordinary craft at a compatible local workshop.
+// The inventor's registered manual and successful prototype are authoritative;
+// the recipient does not need to invent it again or know a hidden design.
+function validReproduction(x){return record(x)&&Object.keys(x).length===2&&validId(x.design)&&validId(x.workshop);}
+function reproductionPlan(s,a,x,preview=false){
+ if(!validReproduction(x)||!/^original-(physical|manuscript)-[a-f0-9]{32}$/.test(x.design))return null;
+ const actor=s.actors[a],manual='fact-'+x.design,entity=s.world?.entities[x.design],recipe=s.goods?.recipes[x.design],original=s.targets[x.design+'-write'],origin=s.targets[entity?.links?.find(l=>l.kind==='target')?.id],source=s.targets[x.workshop],p=source?.goods;
+ if(!actor?.living?.health.hp||!actor.knowledge.includes(manual)||entity?.kind!=='manual'||s.world.facts[manual]?.entityId!==x.design||!recipe?.creation?.knowledge?.includes(manual)||original?.goods?.recipe!==x.design||!origin?.goods||!p||p.kind!=='craft'||!p.uses||p.recipe!==origin.goods.recipe||source.location!==actor.location||x.workshop.startsWith('original-')||x.workshop.startsWith('reproduce-')||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ if(!Object.values(s.goods.items).some(i=>i.creationRecord?.design===x.design))return null;
+ // Do not replace a physical restriction with a less demanding workshop.
+ if(JSON.stringify(original.physical??null)!==JSON.stringify(source.physical??null))return null;
+ const targetId='reproduce-'+hash([x.design,x.workshop]).slice(0,32);if(preview)return {id:x.design,targetId};
+ const n=structuredClone(s),target={...structuredClone(source),progress:0,goods:{...p,recipe:x.design,uses:1,seconds:Math.max(p.seconds,original.goods.seconds),dc:Math.max(p.dc,original.goods.dc),cost:Math.max(p.cost,original.goods.cost),requiresKnowledge:[...new Set([manual,...(p.requiresKnowledge??[]),...(original.goods.requiresKnowledge??[])])]}};
+ if(n.targets[targetId]){
+  if(n.targets[targetId].goods.recipe!==x.design||n.targets[targetId].location!==source.location)return null;
+  target.progress=n.targets[targetId].progress;n.targets[targetId]=target;
+ }else try{applyRegistration(n,{targets:{[targetId]:target}});}catch{return null;}
+ n.targets[x.workshop].goods.uses--;
+ try{validate(n);}catch{return null;}
+ return {id:x.design,targetId,state:n};
+}
+function localReproductions(s,a){
+ const known=s.actors[a].knowledge.filter(k=>/^fact-original-(physical|manuscript)-[a-f0-9]{32}$/.test(k));
+ return known.flatMap(k=>{
+  const design=k.slice(5),entity=s.world?.entities[design],source=s.targets[entity?.links?.find(l=>l.kind==='target')?.id],recipe=source?.goods?.recipe;
+  if(!recipe)return [];
+  return Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.goods?.recipe===recipe&&t.location===s.actors[a].location&&t.goods.uses).flatMap(([workshop])=>{
+   const x={design,workshop},p=reproductionPlan(s,a,x,true);return p?[{...p,inputs:{reproduceDesign:x}}]:[];
+  });
+ });
+}
+function validOriginalFormula(x){return record(x)&&Object.keys(x).length===2&&typeof x.name==='string'&&x.name.length<=80&&Array.isArray(x.components)&&x.components.length>=2&&x.components.length<=24&&x.components.every(validId);}
+function originalFormulaPlan(s,actorId,x){
+ if(!validOriginalFormula(x)||!s.world||!s.actors[actorId]?.living?.health.hp)return null;
+ const formula=originalFormula(s,actorId,x.name,x.components);if(!formula)return null;
+ const id='original-spell-'+hash([actorId,formula.law,formula.name,formula.components]).slice(0,32),manual='fact-'+id,targetId=id+'-weave';
+ if(s.arcaneSpells?.[id]){
+  if(!s.actors[actorId].knowledge.includes(manual)||!s.targets[targetId])return null;
+  return {id,targetId,state:s};
+ }
+ // A new name alone is not new magic. Independent rediscovery of an
+ // unknown formulation remains possible; already known grammar does not.
+ const m=s.arcane[actorId],known=s.actors[actorId].knowledge;
+ if(Object.entries(s.arcaneSpells??{}).some(([k,p])=>p.law===formula.law&&(m.spells[k]||p.manual&&known.includes(p.manual))&&JSON.stringify([...p.components].sort())===JSON.stringify(formula.components)))return null;
+ const n=structuredClone(s),targets={};formula.manual=manual;
+ for(const kind of ['weave','practice','prove'])targets[id+'-'+kind]={location:s.actors[actorId].location,progress:0,arcane:{law:formula.law,kind:kind+'-spell',subject:id,seconds:Math.max(formula.seconds,8),dc:8,...(kind==='practice'?{effort:6}:{})}};
+ try{applyRegistration(n,{entities:{[id]:{kind:'manual',name:formula.name,summary:'Original Arcane formula devised by '+s.actors[actorId].living.name+'.',links:[{kind:'actor',id:actorId}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original formula '+formula.name+': '+formula.components.join(', ')+'.'}},arcaneSpells:{[id]:formula},targets});applyReveal(n,{actorId,facts:[manual]});validateArcane(n);validateRegistry(n);}catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectOriginalFormula(s,actorId,principal,formula){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalFormulaPlan(s,actorId,formula);if(!x)return {ready:false,reason:'formula-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'cultivate-arcane'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,spellId:x.id,targetId:x.targetId,intent:'cultivate-arcane',inputs:{formula:structuredClone(formula)},seconds:p.action.seconds,manaCost:p.action.cost};
+}
+// Personal Martial adaptations use the same technique definition and
+// native study/proof owner. Extend a genuinely known routing through one's
+// own completely refined additional pathways; no user-authored damage,
+// arbitrary modifier, free mastery or reserved advancement technique.
+function validTechniqueDesign(x){
+ if(!record(x)||typeof x.name!=='string'||!x.name.trim()||x.name.length>80||!validId(x.application))return false;
+ const routing=Object.hasOwn(x,'pathways'),p=routing?x.pathways:x.additionalPathways;
+ return (routing?Object.keys(x).length===3&&['reinforcement','projection','focus'].includes(x.application):Object.keys(x).length===4&&validId(x.template))&&Array.isArray(p)&&p.length>=1&&p.length<=4&&p.every(validId)&&new Set(p).size===p.length;
+}
+function originalTechniquePlan(s,a,x){
+ if(!validTechniqueDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
+ const actor=s.actors[a],m=s.martial?.[a],l=s.martialLaws?.[m?.law],source=s.martialTechniques?.[x.template];
+ if(!l?.depth||!m.awake||!m.depth)return null;
+ const independent=Object.hasOwn(x,'pathways'),routed=independent?x.pathways:x.additionalPathways;
+ if(routed.some(k=>!m.open.includes(k)||!Object.hasOwn(l.depth.refinement,k)||m.depth.refined[k]!==l.depth.refinement[k]))return null;
+ let technique,pathways;
+ if(independent){
+  // Foundational techniques arise from integrated anatomy and intended
+  // application, not obligatory possession of someone else's technique.
+  // These conservative candidate costs use the same native mastery law.
+  if(x.application==='projection'&&!m.depth.sea)return null;
+  pathways=[...routed].sort();
+  technique={law:m.law,name:x.name.trim(),pathways,sea:x.application==='projection',benchmark:2+2*pathways.length,vitalCost:2+pathways.length,modifier:1+pathways.length,applications:[x.application]};
+ }else{
+  if(!m.depth.techniques[x.template]?.proven||source?.law!==m.law||!source.applications.includes(x.application)||source.knowledge&&!actor.knowledge.includes(source.knowledge))return null;
+  if([...Object.values(l.mc01?.embodiment??{}),...Object.values(l.mc01?.apex??{})].some(z=>z.technique===x.template)||routed.some(k=>source.pathways.includes(k)))return null;
+  pathways=[...source.pathways,...routed].sort();
+  const extra=routed.length;
+  technique={law:m.law,name:x.name.trim(),pathways,sea:source.sea,benchmark:source.benchmark+2*extra,vitalCost:source.vitalCost+extra,modifier:Math.min(100,source.modifier+extra),applications:[x.application]};
+ }
+ const id='original-technique-'+hash([a,technique.law,technique.name,pathways,x.application]).slice(0,32),manual='fact-'+id,targetId=id+'-study';
+ if(s.martialTechniques?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]?{id,targetId,state:s}:null;
+ if(Object.entries(s.martialTechniques??{}).some(([k,p])=>p.law===m.law&&(m.depth.techniques[k]||p.knowledge&&actor.knowledge.includes(p.knowledge))&&p.applications.includes(x.application)&&JSON.stringify([...p.pathways].sort())===JSON.stringify(pathways)))return null;
+ const n=structuredClone(s),targets={};technique.knowledge=manual;
+ for(const kind of ['study','prove'])targets[id+'-'+kind]={location:actor.location,progress:0,martial:{law:m.law,kind:kind+'-technique',subject:id,seconds:8,cost:0,dc:8,vitalCost:technique.vitalCost,...(kind==='study'?{effort:2}:{})}};
+ try{
+  applyRegistration(n,{entities:{[id]:{kind:'manual',name:technique.name,summary:'Personal Martial routing developed by '+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Personal technique '+technique.name+': '+pathways.join(', ')+'; '+x.application+'.'}},martialTechniques:{[id]:technique},targets});
+  applyReveal(n,{actorId:a,facts:[manual]});validateMartial(n);validateRegistry(n);
+ }catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectOriginalTechnique(s,actorId,principal,design){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalTechniquePlan(s,actorId,design);if(!x)return {ready:false,reason:'technique-design-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'cultivate-martial'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,techniqueId:x.id,targetId:x.targetId,intent:'cultivate-martial',inputs:{techniqueDesign:structuredClone(design)},seconds:p.action.seconds,vitalCost:p.martial.p.vitalCost};
+}
+// A Soul practitioner can devise a focused perception method from an
+// observation they actually resolved. The method routes two additional
+// opened facets for finer control, paying extra SU through the Soul owner.
+function validSoulMethod(x){return record(x)&&Object.keys(x).length===3&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Array.isArray(x.facets)&&x.facets.length===2&&new Set(x.facets).size===2&&x.facets.every(k=>typeof k==='string'&&/^facet-(?:[3-9]|1[012])$/.test(k));}
+function ordinarySoulObservation(t){return !!t?.context&&!!t.soulAccess&&Object.keys(t).every(k=>['location','progress','context','soulAccess'].includes(k))&&Object.keys(t.soulAccess).every(k=>['law','minimum','su'].includes(k))&&t.context.requiresKnowledge.length>0&&t.context.successFacts.length>0;}
+function originalSoulMethodPlan(s,a,x){
+ if(!validSoulMethod(x)||!s.world)return null;
+ const actor=s.actors[a],m=s.souls?.[a],source=s.targets[x.template];
+ if(!actor?.living?.health.hp||!m||m.proofs.length<3||!ordinarySoulObservation(source)||source.context.actorId!==a||source.location!==actor.location||source.soulAccess.law!==m.law||source.progress<1||source.context.uses!==0||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k))||x.facets.some(k=>!m.open.includes(k)))return null;
+ const focus=[...x.facets].sort(),id='original-soul-'+hash([a,m.law,x.name.trim(),focus]).slice(0,32),manual='fact-'+id,proof='fact-'+id+'-proven',first=id+'-prove';
+ if(actor.knowledge.includes(proof))return null;
+ const existing=s.targets[first];
+ if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-soul-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.soulAccess?.law===m.law&&JSON.stringify(t.soulAccess.focus)===JSON.stringify(focus)))return null;
+ const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
+ if(s.targets[targetId])return {id,targetId,state:s};
+ const target=existing?{...structuredClone(existing),progress:0,context:{...existing.context,uses:1}}:{location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through a focused spiritual observation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},soulAccess:{...source.soulAccess,minimum:Math.max(3,source.soulAccess.minimum),focus}};
+ const n=structuredClone(s);
+ try{
+  if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal Soul perception method devised by '+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,text:'Focus spiritual perception through '+focus.join(' and ')+'.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The focused perception method has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
+  else applyRegistration(n,{targets:{[targetId]:target}});
+  validateSoul(n);validateRegistry(n);
+ }catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectSoulMethod(s,actorId,principal,design){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalSoulMethodPlan(s,actorId,design);if(!x)return {ready:false,reason:'soul-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{soulMethod:structuredClone(design)},seconds:p.action.seconds,suCost:p.soulAccess.su};
+}
+// A received manual describes the method; only a successful personal
+// demonstration establishes capability. A fact alone is not a proof.
+function soulMethodProven(s,a,id){
+ const actor=s.actors[a],proof='fact-'+id+'-proven';
+ return !!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.soulAccess?.focus&&t.progress>0&&t.context.successFacts.includes(proof));
+}
+function validSoulStudy(x){return record(x)&&Object.keys(x).length===2&&validId(x.method)&&x.method.startsWith('original-soul-')&&validId(x.template);}
+function soulStudyPlan(s,a,x){
+ if(!validSoulStudy(x))return null;
+ const actor=s.actors[a],m=s.souls?.[a],source=s.targets[x.template],id=x.method,method=s.targets[id+'-prove'],manual='fact-'+id,proof='fact-'+id+'-proven';
+ if(!actor?.living?.health.hp||!m||!method?.soulAccess?.focus||!soulMethodProven(s,method.context.actorId,id)||!actor.knowledge.includes(manual)||soulMethodProven(s,a,id)||!ordinarySoulObservation(source)||source.context.actorId!==a||source.location!==actor.location||source.soulAccess.law!==m.law||method.soulAccess.law!==m.law||source.progress<1||source.context.uses!==0||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k))||m.proofs.length<method.soulAccess.minimum||method.soulAccess.focus.some(k=>!m.open.includes(k)))return null;
+ const targetId=id+'-learn-'+hash([a,s.revision]).slice(0,20);
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Personally demonstrate the received Soul method',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},soulAccess:{...source.soulAccess,minimum:Math.max(source.soulAccess.minimum,method.soulAccess.minimum),focus:[...method.soulAccess.focus]}};
+ const n=structuredClone(s);
+ try{applyRegistration(n,{targets:{[targetId]:target}});validateSoul(n);validateRegistry(n);}catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectSoulStudy(s,actorId,principal,study){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=soulStudyPlan(s,actorId,study);if(!x)return {ready:false,reason:'soul-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{soulStudy:structuredClone(study)},seconds:p.action.seconds,suCost:p.soulAccess.su};
+}
+function planSoulMethodApplication(s,q,principal){
+ const a=q.actorId,id=q.inputs?.soulMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'soul-method-capability'};
+ if(!validId(id)||!id.startsWith('original-soul-')||!actor?.living?.health.hp||!ordinarySoulObservation(t)||t.context.actorId!==a||t.location!==actor.location||!method?.soulAccess?.focus||method.soulAccess.law!==t.soulAccess.law||!soulMethodProven(s,a,id))return bad;
+ const target={...t,soulAccess:{...t.soulAccess,minimum:Math.max(t.soulAccess.minimum,method.soulAccess.minimum),focus:[...method.soulAccess.focus]}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ try{validateSoul(planning);}catch{return bad;}
+ const p=planAction(planning,q,principal);if(p.reason)return p;
+ return p.utility||p.support||p.grand||p.patronageEffect||p.sponsorship||p.circlePrize||p.arena?bad:p;
+}
+export function inspectSoulMethodApplication(s,actorId,principal,targetId,methodId){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'soul-method-capability'};
+ const inputs={soulMethodApplication:methodId},p=planSoulMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,suCost:p.soulAccess.su};
+}
+// Personal spatial routing is an adaptation of an already mastered
+// anchored application. The native lattice and anchor own feasibility.
+function validSpatialMethod(x){return record(x)&&Object.keys(x).length===3&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Array.isArray(x.junctions)&&x.junctions.length===2&&new Set(x.junctions).size===2&&x.junctions.every(k=>typeof k==='string'&&/^junction-[0-9]+$/.test(k));}
+function ordinarySpatialApplication(t){return !!t?.context&&!!t.dimensionalUse&&Object.keys(t).every(k=>['location','progress','context','dimensionalUse'].includes(k))&&Object.keys(t.dimensionalUse).every(k=>['law','application','anchor'].includes(k))&&['weave','fold'].includes(t.dimensionalUse.application);}
+function originalSpatialMethodPlan(s,a,x){
+ if(!validSpatialMethod(x)||!s.world)return null;
+ const actor=s.actors[a],m=s.dimensional?.[a],source=s.targets[x.template];
+ if(!actor?.living?.health.hp||!m||!ordinarySpatialApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.dimensionalUse.law!==m.law||!m.proofs.includes(source.dimensionalUse.application)||x.junctions.some(k=>!m.open.includes(k))||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
+ const routing=[...x.junctions].sort(),application=source.dimensionalUse.application,id='original-spatial-'+hash([a,m.law,application,x.name.trim(),routing]).slice(0,32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
+ if(actor.knowledge.includes(proof))return null;
+ const existing=s.targets[first];
+ if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-spatial-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.dimensionalUse?.law===m.law&&t.dimensionalUse.application===application&&JSON.stringify(t.dimensionalUse.routing)===JSON.stringify(routing)))return null;
+ const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
+ if(s.targets[targetId])return {id,targetId,state:s};
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through an attuned spatial anchor',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},dimensionalUse:{...source.dimensionalUse,routing}};
+ const n=structuredClone(s);
+ try{
+  if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal spatial routing devised by '+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,text:'Route '+application+' through '+routing.join(' and ')+'.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The spatial routing method has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
+  else applyRegistration(n,{targets:{[targetId]:target}});
+  validateDimensional(n);validateRegistry(n);
+ }catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectSpatialMethod(s,actorId,principal,design){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalSpatialMethodPlan(s,actorId,design);if(!x)return {ready:false,reason:'spatial-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{spatialMethod:structuredClone(design)},seconds:p.action.seconds,sruCost:p.dimensional.sru,strain:p.dimensional.strain};
+}
+function spatialMethodProven(s,a,id){
+ const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'];
+ return !!method?.dimensionalUse?.routing&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.successFacts.includes(proof)&&t.dimensionalUse?.law===method.dimensionalUse.law&&t.dimensionalUse.application===method.dimensionalUse.application&&JSON.stringify(t.dimensionalUse.routing)===JSON.stringify(method.dimensionalUse.routing));
+}
+function validSpatialStudy(x){return record(x)&&Object.keys(x).length===2&&validId(x.method)&&x.method.startsWith('original-spatial-')&&validId(x.template);}
+function spatialStudyPlan(s,a,x){
+ if(!validSpatialStudy(x))return null;
+ const actor=s.actors[a],m=s.dimensional?.[a],source=s.targets[x.template],id=x.method,method=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven';
+ if(!actor?.living?.health.hp||!m||!method?.dimensionalUse?.routing||!spatialMethodProven(s,method.context.actorId,id)||!actor.knowledge.includes(manual)||spatialMethodProven(s,a,id)||!ordinarySpatialApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.dimensionalUse.law!==m.law||method.dimensionalUse.law!==m.law||source.dimensionalUse.application!==method.dimensionalUse.application||!m.proofs.includes(source.dimensionalUse.application)||method.dimensionalUse.routing.some(k=>!m.open.includes(k))||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
+ const targetId=id+'-learn-'+hash([a,s.revision]).slice(0,20);
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Personally demonstrate the received spatial routing',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},dimensionalUse:{...source.dimensionalUse,routing:[...method.dimensionalUse.routing]}};
+ const n=structuredClone(s);
+ try{applyRegistration(n,{targets:{[targetId]:target}});validateDimensional(n);validateRegistry(n);}catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectSpatialStudy(s,actorId,principal,study){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=spatialStudyPlan(s,actorId,study);if(!x)return {ready:false,reason:'spatial-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{spatialStudy:structuredClone(study)},seconds:p.action.seconds,sruCost:p.dimensional.sru,strain:p.dimensional.strain};
+}
+function planSpatialMethodApplication(s,q,principal){
+ const a=q.actorId,id=q.inputs?.spatialMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'spatial-method-capability'};
+ if(!validId(id)||!id.startsWith('original-spatial-')||!actor?.living?.health.hp||!ordinarySpatialApplication(t)||t.context.actorId!==a||t.location!==actor.location||!method?.dimensionalUse?.routing||method.dimensionalUse.law!==t.dimensionalUse.law||method.dimensionalUse.application!==t.dimensionalUse.application||!spatialMethodProven(s,a,id))return bad;
+ const target={...t,dimensionalUse:{...t.dimensionalUse,routing:[...method.dimensionalUse.routing]}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ try{validateDimensional(planning);}catch{return bad;}
+ const p=planAction(planning,q,principal);if(p.reason)return p;
+ return p.utility||p.support||p.grand||p.patronageEffect||p.sponsorship||p.circlePrize||p.arena?bad:p;
+}
+export function inspectSpatialMethodApplication(s,actorId,principal,targetId,methodId){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'spatial-method-capability'};
+ const inputs={spatialMethodApplication:methodId},p=planSpatialMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,sruCost:p.dimensional.sru,strain:p.dimensional.strain};
+}
+// Genesis methods couple independently opened biological structures rather
+// than borrowing a spell grammar or spatial lattice.
+function validGenesisMethod(x){return record(x)&&Object.keys(x).length===4&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&typeof x.node==='string'&&/^cellular-node-[0-9]+$/.test(x.node)&&typeof x.channel==='string'&&/^metabolic-channel-[0-9]+$/.test(x.channel);}
+function ordinaryGenesisApplication(t){return !!t?.context&&t.transmutationUse?.application==='cellular'&&Object.keys(t).every(k=>['location','progress','context','transmutationUse'].includes(k))&&Object.keys(t.transmutationUse).every(k=>['law','application'].includes(k));}
+function originalGenesisMethodPlan(s,a,x){
+ if(!validGenesisMethod(x)||!s.world)return null;
+ const actor=s.actors[a],m=s.transmutation?.[a],source=s.targets[x.template];
+ if(!actor?.living?.health.hp||!m||!ordinaryGenesisApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.transmutationUse.law!==m.law||!m.proofs.includes('cellular')||![x.node,x.channel].every(k=>m.open.includes(k))||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
+ const coupling={node:x.node,channel:x.channel},id='original-genesis-'+hash([a,m.law,x.name.trim(),coupling]).slice(0,32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
+ if(actor.knowledge.includes(proof))return null;
+ const existing=s.targets[first];
+ if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-genesis-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.transmutationUse?.law===m.law&&t.transmutationUse.coupling?.node===x.node&&t.transmutationUse.coupling?.channel===x.channel))return null;
+ const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
+ if(s.targets[targetId])return {id,targetId,state:s};
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through controlled cellular manipulation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},transmutationUse:{...source.transmutationUse,coupling}};
+ const n=structuredClone(s);
+ try{
+  if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal cellular method devised by '+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,text:'Couple '+x.node+' with '+x.channel+'.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The cellular coupling has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
+  else applyRegistration(n,{targets:{[targetId]:target}});
+  validateTransmutation(n);validateRegistry(n);
+ }catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectGenesisMethod(s,actorId,principal,design){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalGenesisMethodPlan(s,actorId,design);if(!x)return {ready:false,reason:'genesis-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{genesisMethod:structuredClone(design)},seconds:p.action.seconds,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain};
+}
+function genesisMethodProven(s,a,id){
+ const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'],coupling=method?.transmutationUse?.coupling;
+ return !!coupling&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.successFacts.includes(proof)&&t.transmutationUse?.law===method.transmutationUse.law&&t.transmutationUse.application==='cellular'&&t.transmutationUse.coupling?.node===coupling.node&&t.transmutationUse.coupling?.channel===coupling.channel);
+}
+function validGenesisStudy(x){return record(x)&&Object.keys(x).length===2&&validId(x.method)&&x.method.startsWith('original-genesis-')&&validId(x.template);}
+function genesisStudyPlan(s,a,x){
+ if(!validGenesisStudy(x))return null;
+ const actor=s.actors[a],m=s.transmutation?.[a],source=s.targets[x.template],id=x.method,method=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven',coupling=method?.transmutationUse?.coupling;
+ if(!actor?.living?.health.hp||!m||!coupling||!genesisMethodProven(s,method.context.actorId,id)||!actor.knowledge.includes(manual)||genesisMethodProven(s,a,id)||!ordinaryGenesisApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.transmutationUse.law!==m.law||method.transmutationUse.law!==m.law||!m.proofs.includes('cellular')||![coupling.node,coupling.channel].every(k=>m.open.includes(k))||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
+ const targetId=id+'-learn-'+hash([a,s.revision]).slice(0,20);
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Personally demonstrate the received cellular coupling',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},transmutationUse:{...source.transmutationUse,coupling:{...coupling}}};
+ const n=structuredClone(s);
+ try{applyRegistration(n,{targets:{[targetId]:target}});validateTransmutation(n);validateRegistry(n);}catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectGenesisStudy(s,actorId,principal,study){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=genesisStudyPlan(s,actorId,study);if(!x)return {ready:false,reason:'genesis-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{genesisStudy:structuredClone(study)},seconds:p.action.seconds,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain};
+}
+function planGenesisMethodApplication(s,q,principal){
+ const a=q.actorId,id=q.inputs?.genesisMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'genesis-method-capability'};
+ if(!validId(id)||!id.startsWith('original-genesis-')||!actor?.living?.health.hp||!ordinaryGenesisApplication(t)||t.context.actorId!==a||t.location!==actor.location||!method?.transmutationUse?.coupling||method.transmutationUse.law!==t.transmutationUse.law||!genesisMethodProven(s,a,id))return bad;
+ const target={...t,transmutationUse:{...t.transmutationUse,coupling:{...method.transmutationUse.coupling}}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ try{validateTransmutation(planning);}catch{return bad;}
+ const p=planAction(planning,q,principal);if(p.reason)return p;
+ return p.utility||p.support||p.grand||p.patronageEffect||p.sponsorship||p.circlePrize||p.arena?bad:p;
+}
+export function inspectGenesisMethodApplication(s,actorId,principal,targetId,methodId){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'genesis-method-capability'};
+ const inputs={genesisMethodApplication:methodId},p=planGenesisMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain};
+}
+// A personal sacred manifestation shapes already granted authority. It never
+// manufactures a new patron grant, advances Consecration, or targets another actor.
+function validMysticMethod(x){return record(x)&&Object.keys(x).length===3&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Number.isSafeInteger(x.focus)&&x.focus>=1&&x.focus<=3;}
+function ordinaryMysticApplication(t){return !!t?.context&&t.mysticismUse?.mode==='manifestation'&&Object.keys(t).every(k=>['location','progress','context','mysticismUse'].includes(k))&&Object.keys(t.mysticismUse).every(k=>['law','site','mode'].includes(k));}
+function originalMysticMethodPlan(s,a,x){
+ if(!validMysticMethod(x)||!s.world)return null;
+ const actor=s.actors[a],m=s.mysticism?.[a],source=s.targets[x.template];
+ if(!actor?.living?.health.hp||!m||!ordinaryMysticApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.mysticismUse.law!==m.law||!m.proofs.includes('Divine Manifestation')||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
+ const id='original-mystic-'+hash([a,m.law,source.mysticismUse.site,x.name.trim(),x.focus]).slice(0,32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
+ if(actor.knowledge.includes(proof))return null;
+ const existing=s.targets[first];
+ if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-mystic-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.mysticismUse?.law===m.law&&t.mysticismUse.site===source.mysticismUse.site&&t.mysticismUse.focus===x.focus))return null;
+ const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
+ if(s.targets[targetId])return {id,targetId,state:s};
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' by concentrating an active sacred manifestation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},mysticismUse:{...source.mysticismUse,focus:x.focus}};
+ const n=structuredClone(s);
+ try{
+  if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal sacred manifestation devised by '+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,text:'Concentrate '+x.focus+' units of sacred charge into an independently granted manifestation.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The personal sacred manifestation has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
+  else applyRegistration(n,{targets:{[targetId]:target}});
+  validateMysticism(n);validateRegistry(n);
+ }catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectMysticMethod(s,actorId,principal,design){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalMysticMethodPlan(s,actorId,design);if(!x)return {ready:false,reason:'mystic-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{mysticMethod:structuredClone(design)},seconds:p.action.seconds,chargeCost:p.mysticism.charge};
+}
+function mysticMethodProven(s,a,id){
+ const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'],focus=method?.mysticismUse?.focus;
+ return Number.isSafeInteger(focus)&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.successFacts.includes(proof)&&t.mysticismUse?.law===method.mysticismUse.law&&t.mysticismUse.site===method.mysticismUse.site&&t.mysticismUse.mode==='manifestation'&&t.mysticismUse.focus===focus);
+}
+function validMysticStudy(x){return record(x)&&Object.keys(x).length===2&&validId(x.method)&&x.method.startsWith('original-mystic-')&&validId(x.template);}
+function mysticStudyPlan(s,a,x){
+ if(!validMysticStudy(x))return null;
+ const actor=s.actors[a],m=s.mysticism?.[a],source=s.targets[x.template],id=x.method,method=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven',focus=method?.mysticismUse?.focus;
+ if(!actor?.living?.health.hp||!m||!Number.isSafeInteger(focus)||!mysticMethodProven(s,method.context.actorId,id)||!actor.knowledge.includes(manual)||mysticMethodProven(s,a,id)||!ordinaryMysticApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.mysticismUse.law!==m.law||method.mysticismUse.law!==m.law||source.mysticismUse.site!==method.mysticismUse.site||!m.proofs.includes('Divine Manifestation')||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
+ const targetId=id+'-learn-'+hash([a,s.revision]).slice(0,20);
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Personally demonstrate the received sacred concentration',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},mysticismUse:{...source.mysticismUse,focus}};
+ const n=structuredClone(s);
+ try{applyRegistration(n,{targets:{[targetId]:target}});validateMysticism(n);validateRegistry(n);}catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectMysticStudy(s,actorId,principal,study){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=mysticStudyPlan(s,actorId,study);if(!x)return {ready:false,reason:'mystic-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{mysticStudy:structuredClone(study)},seconds:p.action.seconds,chargeCost:p.mysticism.charge};
+}
+function planMysticMethodApplication(s,q,principal){
+ const a=q.actorId,id=q.inputs?.mysticMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'mystic-method-capability'};
+ if(!validId(id)||!id.startsWith('original-mystic-')||!actor?.living?.health.hp||!ordinaryMysticApplication(t)||t.context.actorId!==a||t.location!==actor.location||!method?.mysticismUse?.focus||method.mysticismUse.law!==t.mysticismUse.law||method.mysticismUse.site!==t.mysticismUse.site||!mysticMethodProven(s,a,id))return bad;
+ const target={...t,mysticismUse:{...t.mysticismUse,focus:method.mysticismUse.focus}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ try{validateMysticism(planning);}catch{return bad;}
+ const p=planAction(planning,q,principal);if(p.reason)return p;
+ return p.utility||p.support||p.grand||p.patronageEffect||p.sponsorship||p.circlePrize||p.arena?bad:p;
+}
+export function inspectMysticMethodApplication(s,actorId,principal,targetId,methodId){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'mystic-method-capability'};
+ const inputs={mysticMethodApplication:methodId},p=planMysticMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,chargeCost:p.mysticism.charge};
+}
+// Original divine expressions are bound to the god's own earned existence anchor.
+function validDivineMethod(x){return record(x)&&Object.keys(x).length===3&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Number.isSafeInteger(x.shaping)&&x.shaping>=1&&x.shaping<=3;}
+function ordinaryDivineApplication(t){return !!t?.context&&t.godhoodUse?.mode==='anchor'&&Object.keys(t).every(k=>['location','progress','context','godhoodUse'].includes(k))&&Object.keys(t.godhoodUse).every(k=>['law','domain','mode'].includes(k));}
+function originalDivineMethodPlan(s,a,x){
+ if(!validDivineMethod(x)||!s.world)return null;
+ const actor=s.actors[a],m=s.divineFirmaments?.[a],source=s.targets[x.template];
+ if(!actor?.living?.health.hp||!m||!ordinaryDivineApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.godhoodUse.law!==m.law||!m.proofs.includes('Established Divinity')||m.domain!==source.godhoodUse.domain||m.anchor?.domain!==m.domain||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
+ const id='original-divine-'+hash([a,m.law,source.godhoodUse.domain,x.name.trim(),x.shaping]).slice(0,32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
+ if(actor.knowledge.includes(proof))return null;
+ const existing=s.targets[first];
+ if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-divine-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.godhoodUse?.law===m.law&&t.godhoodUse.domain===source.godhoodUse.domain&&t.godhoodUse.shaping===x.shaping))return null;
+ const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
+ if(s.targets[targetId])return {id,targetId,state:s};
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through an attained existence anchor',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},godhoodUse:{...source.godhoodUse,shaping:x.shaping}};
+ const n=structuredClone(s);
+ try{
+  if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal anchored divine expression devised by '+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,text:'Shape an owned existence anchor with investment '+x.shaping+'; extra divine essence is required.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The personal anchored divine expression has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
+  else applyRegistration(n,{targets:{[targetId]:target}});
+  validateGodhood(n);validateRegistry(n);
+ }catch{return null;}
+ return {id,targetId,state:n};
+}
+export function inspectDivineMethod(s,actorId,principal,design){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalDivineMethodPlan(s,actorId,design);if(!x)return {ready:false,reason:'divine-method-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{divineMethod:structuredClone(design)},seconds:p.action.seconds,deuCost:p.godhood.deu};
+}
+function divineMethodProven(s,a,id){
+ const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'],shaping=method?.godhoodUse?.shaping;
+ return Number.isSafeInteger(shaping)&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.successFacts.includes(proof)&&t.godhoodUse?.law===method.godhoodUse.law&&t.godhoodUse.domain===method.godhoodUse.domain&&t.godhoodUse.mode==='anchor'&&t.godhoodUse.shaping===shaping);
+}
+function planDivineMethodApplication(s,q,principal){
+ const a=q.actorId,id=q.inputs?.divineMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'divine-method-capability'};
+ if(!validId(id)||!id.startsWith('original-divine-')||!actor?.living?.health.hp||!ordinaryDivineApplication(t)||t.context.actorId!==a||t.location!==actor.location||!method?.godhoodUse?.shaping||method.godhoodUse.law!==t.godhoodUse.law||method.godhoodUse.domain!==t.godhoodUse.domain||!divineMethodProven(s,a,id))return bad;
+ const target={...t,godhoodUse:{...t.godhoodUse,shaping:method.godhoodUse.shaping}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ try{validateGodhood(planning);}catch{return bad;}
+ const p=planAction(planning,q,principal);if(p.reason)return p;
+ return p.utility||p.support||p.grand||p.patronageEffect||p.sponsorship||p.circlePrize||p.arena?bad:p;
+}
+export function inspectDivineMethodApplication(s,actorId,principal,targetId,methodId){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'divine-method-capability'};
+ const inputs={divineMethodApplication:methodId},p=planDivineMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,deuCost:p.godhood.deu};
+}
+// A new inscription design is an actual native pattern and local workpiece.
+// Draft, practice, material expenditure, charge and proof remain ordinary
+// Runic actions. No fabricated artifact or new invention resource.
+function validRunicDesign(x){
+ return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'core')||validId(x.core));
+}
+function originalRunicPlan(s,a,x){
+ if(!validRunicDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
+ const actor=s.actors[a],m=s.runic?.[a],design=originalRunicPattern(s,a,x);if(!design)return null;
+ const {pattern,applications,charge}=design;
+ if(s.goods?.items[pattern.material]?.kind!=='material'||pattern.core&&!['core','material'].includes(s.goods?.items[pattern.core]?.kind))return null;
+ const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
+ if(s.runicPatterns?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]?{id,site,targetId,state:s}:null;
+ if(Object.entries(s.runicPatterns??{}).some(([k,p])=>p.law===m.law&&(Object.hasOwn(m.patterns,k)||p.manual&&actor.knowledge.includes(p.manual))&&p.material===pattern.material&&p.core===pattern.core&&JSON.stringify([...p.glyphs].sort())===JSON.stringify([...pattern.glyphs].sort())))return null;
+ const n=structuredClone(s),targets={},location=actor.location;
+ pattern.manual=manual;
+ const native=(kind,subject,extra={})=>({location,progress:0,runic:{law:m.law,kind,subject,seconds:8,dc:8,...extra}});
+ targets[targetId]=native('draft-pattern',id);targets[id+'-practice']=native('practice-pattern',id);
+ targets[id+'-inscribe']=native('inscribe',site);
+ if(charge)targets[id+'-charge']=native('charge-core',site,{amount:charge});
+ // Each actual root application is separately demonstrated on the local
+ // workpiece, not a claim of new remote targets or unlimited utility.
+ for(let i=0;i<applications.length;i++)targets[id+'-use-'+i]={location,progress:0,context:{actorId:a,description:'Demonstrate '+applications[i]+' using '+pattern.name,dc:8,cost:0,seconds:2,uses:1,requiresKnowledge:[manual],successFacts:[]},runicUse:{site,application:applications[i]}};
+ try{
+  applyRegistration(n,{entities:{[id]:{kind:'manual',name:pattern.name,summary:'Original Runic design by '+actor.living.name+'.',links:[{kind:'actor',id:a}]},[site]:{kind:'object',name:pattern.name+' workpiece',summary:'Local inscription workpiece; not yet constructed.',links:[]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original pattern '+pattern.name+': '+pattern.glyphs.join(', ')+'.'}},runicPatterns:{[id]:pattern},runicSites:{[site]:{location,pattern:id}},targets});
+  applyReveal(n,{actorId:a,facts:[manual]});validateRunic(n);validateRegistry(n);
+ }catch{return null;}
+ return {id,site,targetId,state:n};
+}
+export function inspectOriginalRunic(s,actorId,principal,design){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=originalRunicPlan(s,actorId,design);if(!x)return {ready:false,reason:'pattern-design-capability'};
+ const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'cultivate-runic'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,patternId:x.id,siteId:x.site,targetId:x.targetId,intent:'cultivate-runic',inputs:{runicDesign:structuredClone(design)},seconds:p.action.seconds,manaCost:p.action.cost};
+}
+// A manuscript offer and its independent reading are ordinary contextual
+// actions. Neither knowledge nor a woven/proven circuit is transferred on
+// the teacher's action. Only a proven, known original may be offered.
+function validFormulaShare(x){return record(x)&&Object.keys(x).length===2&&validId(x.recipient)&&(validId(x.spell)||validId(x.pattern)||validId(x.technique)||validId(x.method));}
+function formulaSharePlan(s,a,x){
+ if(!validFormulaShare(x)||x.recipient===a)return null;
+ const mystic=Object.hasOwn(x,'method')&&x.method.startsWith('original-mystic-'),genesis=Object.hasOwn(x,'method')&&x.method.startsWith('original-genesis-'),spatial=Object.hasOwn(x,'method')&&x.method.startsWith('original-spatial-'),soul=Object.hasOwn(x,'method')&&!spatial&&!genesis&&!mystic,martial=Object.hasOwn(x,'technique'),runic=Object.hasOwn(x,'pattern'),subject=soul||spatial||genesis||mystic?x.method:martial?x.technique:runic?x.pattern:x.spell;
+ if(!subject.startsWith(mystic?'original-mystic-':genesis?'original-genesis-':spatial?'original-spatial-':soul?'original-soul-':martial?'original-technique-':runic?'original-pattern-':'original-spell-'))return null;
+ const teacher=s.actors[a],learner=s.actors[x.recipient],spell=soul||spatial||genesis||mystic?s.world?.entities[subject]:martial?s.martialTechniques?.[subject]:runic?s.runicPatterns?.[subject]:s.arcaneSpells?.[subject],manual=soul||spatial||genesis||mystic?'fact-'+subject:martial?spell?.knowledge:spell?.manual;
+ const proven=mystic?mysticMethodProven(s,a,subject):genesis?genesisMethodProven(s,a,subject):spatial?spatialMethodProven(s,a,subject):soul?!!s.targets[subject+'-prove']&&soulMethodProven(s,a,subject):martial?s.martial?.[a]?.depth?.techniques[subject]?.proven:runic?Object.entries(s.runicArtifacts??{}).some(([site,v])=>s.runicSites[site]?.pattern===subject&&(v.creator??v.owner)===a&&v.proven):s.arcane?.[a]?.spells?.[subject]?.proven;
+ if(!teacher?.living?.health.hp||!learner?.living?.health.hp||teacher.location!==learner.location||!manual||!teacher.knowledge.includes(manual)||!proven||learner.knowledge.includes(manual))return null;
+ // Require an already disclosed local actor, rather than probing hidden IDs.
+ const disclosed=teacher.controller===learner.controller&&!teacher.agency&&!learner.agency||Object.values(s.targets).some(t=>t.location===teacher.location&&!t.secret&&(t.social?.npc===x.recipient||t.context?.actorId===a&&t.combat?.opponent===x.recipient&&t.context.requiresKnowledge.every(k=>teacher.knowledge.includes(k))))||teacher.knowledge.some(k=>s.world?.entities[s.world.facts[k]?.entityId]?.links.some(z=>z.kind==='actor'&&z.id===x.recipient));
+ if(!disclosed)return null;
+ const key=hash([a,x.recipient,subject,teacher.location]).slice(0,32),readId='formula-read-'+key,id='formula-share-'+key;
+ if(s.targets[readId]||s.targets[id])return null;
+ const context=(actorId,description,seconds,requiresKnowledge,successFacts)=>({actorId,description,dc:1,cost:0,seconds,uses:1,requiresKnowledge,successFacts});
+ return {id,readId,target:{location:teacher.location,progress:0,context:context(a,'Prepare a manuscript of '+spell.name,20,[manual],[])},readTarget:{location:teacher.location,progress:0,context:context(x.recipient,mystic?'Study the offered sacred concentration':genesis?'Study the offered cellular coupling':spatial?'Study the offered spatial routing':soul?'Study the offered Soul method':martial?'Study the offered Martial manual':runic?'Study the offered inscription design':'Study the offered formula manuscript',12,[],[manual])}};
+}
+export function inspectFormulaShare(s,actorId,principal,share){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=formulaSharePlan(s,actorId,share);if(!x)return {ready:false,reason:'formula-share-capability'};
+ const planning={...s,targets:{...s.targets,[x.id]:x.target}},p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{formulaShare:structuredClone(share)},seconds:p.action.seconds};
+}
+export function inspectFormulaOffers(s,actorId,principal){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const actor=s.actors[actorId],options=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(!targetId.startsWith('formula-read-')||t.context?.actorId!==actorId||t.location!==actor.location||!t.context.uses||t.context.successFacts.every(k=>actor.knowledge.includes(k)))continue;
+  const p=planAction(s,{actorId,targetId,intent:'attempt'},principal);
+  if(!p.reason)options.push({targetId,intent:'attempt',description:t.context.description,seconds:p.action.seconds});
+ }
+ return options;
+}
+// Use a different personally mastered formula for an established local
+// noncombat application. The original target owns the difficulty, effects
+// and finite use; no duplicate quest, permission or learned fact is minted.
+function planSpellApplication(s,q,principal){
+ const a=q.actorId,spell=q.inputs?.spellApplication,actor=s.actors[a],t=s.targets[q.targetId],m=s.arcane?.[a],p=s.arcaneSpells?.[spell],bad={reason:'spell-application-capability'};
+ if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!Object.keys(t).every(k=>['location','progress','context','arcaneUse'].includes(k))||!Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))||p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ const target={...t,context:{...t.context,seconds:Math.max(t.context.seconds,p.seconds)},arcaneUse:{...t.arcaneUse,spell}};
+ const planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ try{validateArcane(planning);}catch{return bad;}
+ const planned=planAction(planning,q,principal);
+ if(planned.reason)return planned;
+ // Public utility, granted authority and grand formations can have
+ // permissions tied to the original application. Leave those native routes
+ // unchanged rather than accidentally replacing a promised performance.
+ return planned.utility||planned.support||planned.grand||planned.patronageEffect||planned.sponsorship||planned.circlePrize||planned.arena?bad:planned;
+}
+export function inspectSpellApplication(s,actorId,principal,targetId,spell){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(!validId(targetId)||!validId(spell))return {ready:false,reason:'spell-application-capability'};
+ const inputs={spellApplication:spell},p=planSpellApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost};
+}
+// Discover ordinary local applications only when the actor has the contextual
+// knowledge and the chosen spell is personally proven. Reuse the exact same
+// planner as explicit application inspection and resolution.
+export function inspectSpellApplications(s,actorId,principal){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const actor=s.actors[actorId],options=[];
+ const spells=Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>id);
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(t.secret||!t.arcaneUse||t.context?.actorId!==actorId||t.location!==actor.location||!t.context.requiresKnowledge.length||!t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k)))continue;
+  for(const spell of spells){
+   const inputs={spellApplication:spell},p=planSpellApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+   if(p.reason)continue;
+   options.push({targetId,intent:'attempt',inputs,description:t.context.description,spell:s.arcaneSpells[spell].name,application:t.arcaneUse.application,seconds:p.action.seconds,manaCost:p.action.cost});
+  }
+ }
+ return {revision:s.revision,time:s.time,options};
+}
+// A personally proven technique can perform a compatible known ordinary
+// application without duplicating its registered mission or success fact.
+function planTechniqueApplication(s,q,principal){
+ const a=q.actorId,id=q.inputs?.techniqueApplication,actor=s.actors[a],t=s.targets[q.targetId],m=s.martial?.[a],tech=s.martialTechniques?.[id],bad={reason:'technique-application-capability'};
+ if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.martialUse||!Object.keys(t).every(k=>['location','progress','context','martialUse'].includes(k))||!m?.depth?.techniques[id]?.proven||tech?.law!==m.law||tech.law!==t.martialUse.law||!tech.applications.includes(t.martialUse.application)||tech.knowledge&&!actor.knowledge.includes(tech.knowledge)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ const target={...t,martialUse:{...t.martialUse,technique:id}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ try{validateMartial(planning);}catch{return bad;}
+ const planned=planAction(planning,q,principal);
+ if(planned.reason)return planned;
+ return planned.utility||planned.support||planned.grand||planned.patronageEffect||planned.sponsorship||planned.circlePrize||planned.arena?bad:planned;
+}
+export function inspectTechniqueApplication(s,actorId,principal,targetId,techniqueId){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(!validId(targetId)||!validId(techniqueId))return {ready:false,reason:'technique-application-capability'};
+ const inputs={techniqueApplication:techniqueId},p=planTechniqueApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,vitalCost:p.technique.cost};
+}
+// A proven, actually held inscription may substitute for the original
+// direct application, not for its mission, site access, or required facts.
+function planRunicApplication(s,q,principal){
+ const a=q.actorId,id=q.inputs?.runicApplication,actor=s.actors[a],t=s.targets[q.targetId],site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],bad={reason:'runic-application-capability'};
+ if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))||!Object.keys(t.runicUse).every(k=>['site','application'].includes(k))||!site||site.host||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ const target={...t,runicUse:{...t.runicUse,site:id}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ try{validateRunic(planning);}catch{return bad;}
+ const planned=planAction(planning,q,principal);
+ if(planned.reason)return planned;
+ return planned.utility||planned.support||planned.grand||planned.patronageEffect||planned.sponsorship||planned.circlePrize||planned.arena?bad:planned;
+}
+export function inspectRunicApplication(s,actorId,principal,targetId,siteId){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ if(!validId(targetId)||!validId(siteId))return {ready:false,reason:'runic-application-capability'};
+ const inputs={runicApplication:siteId},p=planRunicApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear};
+}
+function validComposition(x){
+ if(record(x)&&Object.hasOwn(x,'control'))return Object.keys(x).length===1&&record(x.control)&&Object.keys(x.control).length===2&&validId(x.control.opponent)&&['grapple','escape','release','disarm','maintain','pin','capture','surrender'].includes(x.control.mode);
+ if(record(x)&&Object.hasOwn(x,'weapon'))return Object.keys(x).length===1&&record(x.weapon)&&Object.keys(x.weapon).every(k=>['opponent','tempo','powered'].includes(k))&&validId(x.weapon.opponent)&&['quick','committed','heavy'].includes(x.weapon.tempo)&&(!Object.hasOwn(x.weapon,'powered')||x.weapon.powered===true);
+ if(record(x)&&Object.hasOwn(x,'unarmed'))return Object.keys(x).length===1&&record(x.unarmed)&&Object.keys(x.unarmed).every(k=>['opponent','tempo','forceCap','technique'].includes(k))&&(!Object.hasOwn(x.unarmed,'technique')||validId(x.unarmed.technique)&&!Object.hasOwn(x.unarmed,'forceCap'))&&validId(x.unarmed.opponent)&&['quick','committed','heavy'].includes(x.unarmed.tempo)&&(!Object.hasOwn(x.unarmed,'forceCap')||Number.isSafeInteger(x.unarmed.forceCap)&&x.unarmed.forceCap>=1);
+ // Ordinary bodily defence does not need a learned supernatural template.
+ if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
+ if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
+ if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique'].includes(k))&&(!Object.hasOwn(x.movement,'technique')||validId(x.movement.technique))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
+ return record(x)&&Object.keys(x).every(k=>['template','opponent','tempo','investment','spell','technique'].includes(k))&&(!Object.hasOwn(x,'spell')||validId(x.spell))&&(!Object.hasOwn(x,'technique')||validId(x.technique)&&!Object.hasOwn(x,'spell'))&&validId(x.template)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&
+  (Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);
+}
+// Shared local disclosure, not an enumeration of private actor identities.
+function knownCombatActor(s,a,opponent){
+ return s.actors[a].knowledge.some(k=>s.world?.entities[s.world.facts[k]?.entityId]?.links.some(z=>z.kind==='actor'&&z.id===opponent));
+}
+function disclosedCombatOpponent(s,a,opponent,awareness){
+ const actor=s.actors[a],b=s.actors[opponent];
+ if(a===opponent||!b?.living?.health.hp||b.location!==actor.location)return false;
+ return knownCombatActor(s,a,opponent)||
+  Object.values(s.targets).some(t=>t.location===actor.location&&!t.secret&&(t.social?.npc===opponent||t.context?.actorId===a&&t.combat?.opponent===opponent&&!t.combat.fatal&&t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))))||
+  actor.agency?.combatTactics===true&&(awareness??combatAwareness(s,a)).threats.has(opponent);
+}
+function knownMartialReinforcement(s,a,id){
+ const m=s.martial?.[a],method=s.martialTechniques?.[id];
+ return m?.depth?.techniques[id]?.proven&&method?.law===m.law&&method.applications.includes('reinforcement')&&(!method.knowledge||s.actors[a].knowledge.includes(method.knowledge))?{law:m.law,technique:id,application:'reinforcement'}:null;
+}
+function composeCombat(s,a,x,awareness){
+ if(!validComposition(x))return null;
+ const actor=s.actors[a];
+ if(x.control){
+  const {opponent,mode}=x.control,hold=activeControl(s,a);
+  if(!actor.living?.health.hp||!Object.hasOwn(actor.living.health,'stamina')||!s.actors[opponent]?.living?.health.hp||opponent===a||s.actors[opponent].location!==actor.location)return null;
+  if(mode==='escape'||mode==='release'){if(!hold||(mode==='escape'?hold.role!=='held'||hold.holder!==opponent:hold.role!=='holder'||hold.victim!==opponent))return null;}
+  else if(!disclosedCombatOpponent(s,a,opponent,awareness)&&!(hold?.role==='holder'&&hold.victim===opponent)&&!(mode==='surrender'&&hold?.role==='held'&&hold.holder===opponent)&&!(mode==='capture'&&activeSurrender(s,opponent)?.recipient===a))return null;
+  const p=controlProfile(mode),target={location:actor.location,progress:0,context:{actorId:a,description:'Physical '+mode,dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode,opponent,requires:p.requires,repeatable:true}};
+  return composedTarget(s,a,'ordinary-control',target);
+ }
+ if(x.unarmed||x.weapon){
+  const armed=!!x.weapon,{opponent,tempo,forceCap,powered,technique}=x.weapon??x.unarmed,b=s.actors[opponent],h=actor.living?.health;
+  if(!h?.hp||!Object.hasOwn(h,'stamina')||a===opponent||!b?.living?.health.hp||b.location!==actor.location||actor.wildlife)return null;
+  // Same local disclosure boundary as other contextual interactions.
+  // An independently observed attacker also becomes an eligible opponent
+  // for tactical NPCs. Never search private targets to disclose an actor.
+  if(!disclosedCombatOpponent(s,a,opponent,awareness))return null;
+  // Candidate ordinary impact values; attained force, actual opposing
+  // protection and the shared exertion/tempo law determine delivered harm.
+  const damage={quick:6,committed:12,heavy:18}[tempo];
+  const target={location:actor.location,progress:0,context:{actorId:a,description:(armed?'Equipped weapon ':'Unarmed ')+tempo+' strike',dc:1,cost:1,seconds:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',requires:['grip','movement'],tempo,repeatable:true,...(armed?{weapon:true,...(powered?{weaponPower:true}:{})}:{}),...(forceCap!==undefined?{forceCap}:{})}};
+  if(technique){
+   const use=knownMartialReinforcement(s,a,technique);if(!use)return null;
+   target.context.description=s.martialTechniques[technique].name+' · '+tempo+' strike';
+   target.martialUse=use;
+   target.combat.reinforcement=true;
+  }
+  return composedTarget(s,a,technique?'personal-reinforcement':armed?'ordinary-weapon':'ordinary-unarmed',target);
+ }
+ if(x.reinforce){
+  const use=knownMartialReinforcement(s,a,x.reinforce);if(!use)return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:'Sustain '+s.martialTechniques[x.reinforce].name,dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:use,combat:{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true}};
+  return composedTarget(s,a,'personal-sustained-reinforcement',target);
+ }
+ if(x.stance){
+  // The stamina-enabled bodily pilot owns the cost; no free legacy mana
+  // conversion, special technique, coordinate write, or granted permission.
+  if(!actor.living?.health.hp||!Object.hasOwn(actor.living.health,'stamina'))return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:x.stance==='brace'?'Brace for impact':'Ready an evasive stance',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'guard',mode:x.stance,requires:['movement'],repeatable:true}};
+  return composedTarget(s,a,'ordinary-stance',target);
+ }
+ if(x.movement){
+  // Compose a portion of a known, registered local movement corridor.
+  // This is not permission to invent a passage through unknown terrain.
+  const h=actor.living?.health,pos=actor.combatCoordinates,{template,to}=x.movement,t=s.targets[template],c=t?.combat,ctx=t?.context;
+  if(!h?.hp||!Object.hasOwn(h,'stamina')||pos?.location!==actor.location||template.startsWith('composed-combat-')||t?.secret||t?.location!==actor.location||ctx?.actorId!==a||c?.kind!=='reposition'||!c.repeatable||ctx.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||ctx.successFacts.length)return null;
+  const dx=c.to.x-c.from.x,dy=c.to.y-c.from.y,length=Math.hypot(dx,dy);
+  const onSegment=p=>{
+   const px=p.x-c.from.x,py=p.y-c.from.y,dot=px*dx+py*dy;
+   return px*dy===py*dx&&dot>=0&&dot<=dx*dx+dy*dy;
+  };
+  // Preserve the authored direction; a return route must be known too.
+  const forward=(to.x-pos.x)*dx+(to.y-pos.y)*dy;
+  if(!onSegment(pos)||!onSegment(to)||forward<=0)return null;
+  const ratio=Math.hypot(to.x-pos.x,to.y-pos.y)/length;
+  const target={location:actor.location,progress:0,context:{...ctx,description:'Move along known local route',seconds:Math.max(1,Math.ceil(ctx.seconds*ratio)),cost:Math.max(1,Math.ceil(ctx.cost*ratio)),uses:1},combat:{kind:'reposition',from:{x:pos.x,y:pos.y},to:{...to},requires:[...new Set([...(c.requires??[]),'movement'])],repeatable:true}};
+  if(x.movement.technique){
+   const use=knownMartialReinforcement(s,a,x.movement.technique);
+   if(!use||exchangeNative.some(k=>Object.hasOwn(t,k)))return null;
+   target.martialUse=use;target.combat.reinforcement=true;
+  }
+  return composedTarget(s,a,template,target);
+ }
+ if(x.template.startsWith('composed-combat-'))return null;
+ const t=s.targets[x.template],p=t?.combat,context=t?.context;
+ const known=t=>t?.location===actor.location&&!t.secret&&t.context?.actorId===a&&t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k));
+ if(!actor.living?.health.hp||!known(t)||p?.repeatable!==true||context.successFacts.length)return null;
+ const guard=!Object.hasOwn(x,'opponent');
+ if(guard){
+  // A known native counter establishes how a formula may intercept an
+  // actual channel. A new spell must pass that same native application.
+  if(p.kind!=='guard'||p.mode!=='counter'||p.scaling!=='native')return null;
+ }else{
+  const b=s.actors[x.opponent];
+  if(p.kind!=='strike'||!b?.living?.health.hp||b.location!==actor.location||x.opponent===a)return null;
+ }
+ if(t.beastUtility||p.hunterKit||p.naturalForm||p.scaling==='patronage'||t.covenantUse||t.mysticismUse||t.godhoodUse||t.arcaneUse?.origin||t.soulAccess?.trait||t.dimensionalUse?.authority||t.runicUse&&['network','array','construct','relay','authority'].some(k=>Object.hasOwn(t.runicUse,k)))return null;
+ // A target must already be locally disclosed by a known encounter; never
+ // enumerate hidden actors or grant lethal authority against another foe.
+ if(!guard&&x.opponent!==p.opponent&&(p.fatal||p.injury||!disclosedCombatOpponent(s,a,x.opponent,awareness)))return null;
+ const target=structuredClone(t);target.progress=0;target.context.uses=1;
+ if(!guard)target.context.seconds=Math.max(context.seconds,tempoProfile(x.tempo).seconds);
+ if(x.spell){const m=s.arcane?.[a],spell=s.arcaneSpells?.[x.spell];if(!t.arcaneUse||Object.keys(t.arcaneUse).some(k=>!['spell','application'].includes(k))||!m?.spells?.[x.spell]?.proven||spell?.law!==m.law)return null;target.arcaneUse.spell=x.spell;target.context.seconds=Math.max(target.context.seconds,spell.seconds);}
+ if(x.technique){
+  const m=s.martial?.[a],tech=s.martialTechniques?.[x.technique];
+  if(!target.martialUse||!m?.depth?.techniques[x.technique]?.proven||tech?.law!==m.law||!tech.applications.includes(target.martialUse.application))return null;
+  target.martialUse.technique=x.technique;
+ }
+ if(!guard){target.combat.opponent=x.opponent;target.combat.tempo=x.tempo;}
+ if(x.investment===1)delete target.combat.investment;else target.combat.investment=x.investment;
+ if(!validInvestment(s,target))return null;
+ return composedTarget(s,a,x.template,target);
+}
+function composedTarget(s,a,template,target){
+ const id='composed-combat-'+hash([a,template,target]).slice(0,32);
+ if(s.targets[id]){
+  const original=structuredClone(s.targets[id]);original.progress=0;
+  if(hash(original)!==hash(target))return null;
+  return {id,target:s.targets[id]};
+ }
+ return {id,target};
+}
+// A brief recovery action is an ordinary physical capability, not a
+// site-specific technique. No additional HP, mana or native reserve recovery.
+function contextualBreathing(s,a){
+ const actor=s.actors[a],h=actor.living?.health;
+ if(!h?.hp||!Object.hasOwn(h,'stamina')||h.stamina>=h.maxStamina&&!activeRecovery(s,a))return null;
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Catch your breath',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+ const id='combat-breath-'+hash([a,target]).slice(0,32);
+ return {id,target:s.targets[id]??target};
+}
+export function inspectCombatComposition(s,actorId,principal,composition){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const x=composeCombat(s,actorId,composition);if(!x)return {ready:false,reason:'composition-capability'};
+ const planning={...s,targets:{...s.targets,[x.id]:x.target}};
+ // Check existing combat registration and the actual execution planner.
+ try{validateCombat(planning);validateArcane(planning);validateMartial(planning);}catch{return {ready:false,reason:'composition-capability'};}
+ const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{})};
+}
+
+// The gameplay host may allow one already-aware opponent to finish an
+// independently selected, shorter local action during preparation.
+// Both actions still enter the same resolver and shared clock.
+export function resolve(s,q,principal){return resolveAction(s,q,principal,false);}
+export function resolveEncounter(s,q,principal){return resolveAction(s,q,principal,true);}
+// Repeatable local applications already validated by the native owners.
+// The earlier action completes normally, including its own finite costs.
+// Preparation interruption currently supports mundane strikes and direct
+// Arcane casting, whose failure expenditure is already defined.
+const exchangeNative=['martialUse','martialIntentUse','arcaneUse','runicUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse','godhoodUse'];
+function localExchange(p){
+ const t=p.t,c=t.combat;
+ return c?.repeatable===true&&(['strike','guard','reposition','reinforce'].includes(c.kind)||c.kind==='control'&&['grapple','disarm','escape','maintain','pin','capture'].includes(c.mode))&&Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k))&&
+  !p.arena&&!p.sponsorship&&!p.circlePrize&&!p.patronageEffect&&!p.utility&&!p.grand&&!p.support&&!p.travel;
+}
+function preparableStrike(s,p){
+ const t=p.t,c=t.combat;
+ if(!localExchange(p)||c.kind!=='strike'||c.naturalForm||c.hunterKit)return false;
+ // A readied ordinary or direct Arcane weapon is a real planned delivery.
+ // Its preparation cost includes activation mana; contact alone starts
+ // the item cooldown and spends wear. No activation on interruption.
+ if(c.weapon){
+  if(!p.combat.weapon||c.reinforcement)return false;
+  if(!exchangeNative.some(k=>Object.hasOwn(t,k)))return !c.scaling&&c.damageKind==='kinetic';
+  if(!t.arcaneUse)return false;
+ }
+ if(!exchangeNative.some(k=>Object.hasOwn(t,k)))return !c.scaling&&c.damageKind==='kinetic';
+ if(c.reinforcement===true&&t.martialUse)return c.damageKind==='kinetic'&&!!p.technique;
+ if(c.reinforcement===true&&t.transmutationUse)return c.damageKind==='kinetic'&&p.transmutation?.metamorph&&!p.transmutation.proof&&!p.transmutation.consume&&!p.transmutation.vital;
+ // These funded bodily applications already have interruption settlement
+ // through their native owners. No first proofs or delegated permissions.
+ if(c.reinforcement===true&&t.arcaneUse)return c.damageKind==='kinetic'&&p.arcaneUse?.sustained&&t.arcaneUse.application==='bodily-enchantment';
+ if(c.reinforcement===true&&t.soulAccess)return c.damageKind==='kinetic'&&t.soulAccess.form==='incarnation'&&!!p.soulAccess&&!p.soulAccess.consume;
+ if(c.reinforcement===true&&t.covenantUse)return c.damageKind==='kinetic'&&p.covenant?.consumePermission&&!p.covenant.proof&&!p.covenant.networkUse;
+ if(c.scaling!=='native')return false;
+ if(t.arcaneUse)return c.damageKind==='magical'&&Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained;
+ if(t.martialUse||t.martialIntentUse)return c.damageKind==='kinetic'&&!!p.technique;
+ if(t.soulAccess)return c.damageKind==='spiritual'&&!!p.soulAccess&&!p.soulAccess.consume;
+ if(t.dimensionalUse)return c.damageKind==='magical'&&!!p.dimensional&&!p.dimensional.proof&&!p.dimensional.authorityUsed&&!p.dimensional.travel;
+ if(t.runicUse){
+  const u=p.runicUse,v=u&&s.runicArtifacts?.[u.site],site=u&&s.runicSites?.[u.site];
+  return c.damageKind==='magical'&&!!v&&v.owner===t.context.actorId&&v.proven&&!!site&&!site.host&&(site.portable||site.location===t.location)&&!u.apex&&!u.donor&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k));
+ }
+ if(t.transmutationUse)return c.damageKind==='kinetic'&&p.transmutation?.metamorph&&!p.transmutation.proof&&!p.transmutation.consume&&!p.transmutation.vital;
+ // Single-pact consent is bound to this exact registered application.
+ // Network authorizations, first advancement proofs and delegated sources
+ // are deliberately excluded until their shared permissions can be settled.
+ if(t.covenantUse)return !!p.covenant?.consumePermission&&!p.covenant.proof&&!p.covenant.networkUse;
+ if(t.mysticismUse)return p.mysticism?.kind==='use-manifestation'&&!p.mysticism.source&&!!s.mysticism?.[t.context.actorId]?.manifestation;
+ if(t.godhoodUse)return ['domain','anchor'].includes(t.godhoodUse.mode)&&(s.divineFirmaments?.[t.context.actorId]?.proofs.length??0)>=3&&!!p.godhood?.deu&&!p.godhood.source;
+ return false;
+}
+// Equal-time reciprocal contact is already feasible at commitment.
+// Allow ordinary strikes and direct Arcane casts without stateful protection.
+// Direct refined Arcane pairs can also reserve their already committed
+// casting cost against their own mana barrier. Other protection owners
+// still require separate joint expenditure arbitration.
+// Contact eligibility follows independent actor-owned settlement, not a
+// matrix of attacker/defender discipline combinations. Retain exclusions
+// for currently unarbitrated shared or state-changing native effects.
+function independentContact(s,plan,incoming){
+ const t=plan.t,c=t.combat,p=plan.combat,a=t.context.actorId,x=s.actors[a],m=s.arcane?.[a],z=s.souls?.[a],v=s.martial?.[a];
+ const projection=t.soulAccess?.form==='projection'&&c.damageKind==='spiritual'&&plan.soulAccess?.su>0&&!plan.soulAccess.coherence&&!plan.soulAccess.consume;
+ if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection||p.ward||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
+ // Ordinary prepaid brace/evade and positional adjustments belong to
+ // distinct participants. Neither consumes another actor's resource.
+ if(x.wildlife||x.living.development?.constitutions?.length||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
+ if(['runic','dimensional','transmutation','covenant','mysticism','divineFirmaments','lifecycles','patronages'].some(k=>s[k]?.[a]))return false;
+ if((m||z||v)&&(c.injury||incoming.t.combat.injury))return false;
+ if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
+ // Direct cast reserves MU; an early unrefined passive Arcane enrollee
+ // has no funded barrier and no competing Arcane state to settle.
+ if(m&&!(t.arcaneUse&&m.circle<8&&m.stability>=2&&!m.middle?.field&&!m.middle?.sustained||!m.barrier&&m.circle<3&&!s.arcaneLaws[m.law]?.refinementLaw&&(t.arcaneUse||incoming.t.arcaneUse)))return false;
+ if(z&&!(projection&&z.proofs.length===9&&!z.resonanceWard&&!z.architecture&&!z.origins&&z.coherence>0&&z.integrity>0&&z.consciousness>0))return false;
+ return true;
+}
+function simultaneousStrikes(s,p,other){
+ if(!independentContact(s,p,other)||!independentContact(s,other,p))return false;
+ const items=[p,other].flatMap(x=>Object.values(s.goods?.equipment?.[x.t.context.actorId]??{}));
+ return new Set(items).size===items.length;
+}
+// First-contact cues are local observations, not knowledge of a target
+// definition, incoming damage, reserves or an undisclosed assailant.
+// Reuse the actual sensory/architecture condition and existing reaction window.
+function preparationCue(s,q,p,b){
+ const a=q.actorId,x=s.actors[a],y=s.actors[b],t=p.t,c=t.combat;
+ if(t.secret||p.action.seconds<=1||!knownCombatActor(s,b,a))return null;
+ const position=combatView(s,a).combatPosition;
+ // A flanking position is an established relation to one opponent, not
+ // an invisibility effect against every other nearby observer.
+ const concealed=position?.mode==='sheltered'||position?.mode==='flanking'&&position.opponent===b;
+ // Ordinary cover obstructs sight, not a Soul practitioner's local spiritual
+ // perception. A native projection is still a specific prepared channel;
+ // do not extend this to remote, secret or unrelated spiritual effects.
+ const spiritualProjection=c.damageKind==='spiritual'&&t.soulAccess?.form==='projection';
+ if(concealed&&!spiritualProjection)return null;
+ const from=x.combatCoordinates,to=y.combatCoordinates;
+ if(from.location!==to.location)return null;
+ const distance=Math.hypot(from.x-to.x,from.y-to.y);
+ const blocked=y.living.health.injuries.some(i=>i.blocks?.some(k=>['sight','vision','perception'].includes(k)));
+ // An enhanced bodily strike still has a recognizable physical motion.
+ const body=embodiedCapability(s,b),fast=p.action.seconds===2;
+ const impairedReflex=y.living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)));
+ // A two-second preparation requires earned intact reflexes to notice
+ // ordinary motion quickly enough; normal actors keep their old window.
+ if(c.damageKind==='kinetic'&&(!c.scaling&&!exchangeNative.some(k=>Object.hasOwn(t,k))||c.reinforcement===true)&&!blocked&&distance<=2+(body.perception??0)&&(!fast||s.embodiedAscension===true&&!impairedReflex&&(body.reflexes??0)>=2))return 'visible-preparation';
+ // Only direct already-preparable applications, not generic magic detection.
+ // Eyes/formed circuits and spiritual perception use their own native laws.
+ // The existing channel-specific evasion score bounds the candidate sensing
+ // range; neither a full reserve nor an unrelated cultivation path suffices.
+ if(s.embodiedAscension!==true)return null;
+ let score=0;
+ if(c.damageKind==='magical'&&t.arcaneUse&&!blocked&&s.arcane?.[b]?.circle>=1)
+  score=nativeEvasion(s,b,'magical');
+ if(spiritualProjection){
+  const soul=s.souls?.[b],law=s.soulLaws?.[soul?.law];
+  if(law?.refinementLaw&&soul.proofs.includes('perceive')&&soul.perception===law.perception&&!y.living.health.injuries.some(i=>i.blocks?.includes('perception')))
+   score=Math.max(0,nativeEvasion(s,b,'spiritual')-spiritualConcealment(s,a));
+ }
+ // Strong native sensory control can identify a short manifestation;
+ // the existing scheduler still requires a separately feasible earlier
+ // action, and the first encounter never receives an equal-time strike.
+ return score>=(fast?4:2)&&distance<=2+score?'native-preparation':null;
+}
+function earlyReaction(s,q,p){
+ // A held person has direct knowledge of their own restraint. They may
+ // independently finish a feasible escape before its planned renewal or
+ // escalation; voluntary surrender acceptance is not a contested hold.
+ const restraint=p.combat?.kind==='control'&&['maintain','pin','capture'].includes(p.combat.mode)&&!p.combat.acceptedSurrender;
+ if(q.intent!=='attempt'||q.inputs!=null&&!q.inputs.composition||!(restraint||preparableStrike(s,p))||s.revision>Number.MAX_SAFE_INTEGER-2)return null;
+ const b=p.combat.opponent,foe=s.actors[b];
+ if(!s.actors[q.actorId].combatCoordinates||!foe?.combatCoordinates||foe.controller!=='world'||!foe.agency?.combatTactics||!foe.agency.routine||!due(foe,s.time))return null;
+ const awareness=combatAwareness(s,b),first=!awareness.threats.has(q.actorId);
+ const held=restraint&&activeControl(s,b);
+ if(restraint&&!(held?.role==='held'&&held.holder===q.actorId))return null;
+ const cue=restraint?null:preparationCue(s,q,p,b);
+ if(!restraint&&first&&!cue)return null;
+ if(cue){
+  // Ephemeral observation for this deliberation only. No fabricated attack
+  // receipt, relationship change, or durable memory before actual contact.
+  awareness.threats.set(q.actorId,{actorId:q.actorId,kind:p.t.combat.damageKind,time:s.time,hit:false,preparing:true});
+ }
+ const requestId='reaction-'+hash([q.requestId,s.revision,b]).slice(0,32);
+ if(Object.hasOwn(s.history,requestId)||requestId===q.requestId)return null;
+ const turn={requestId,campaignId:s.campaignId,expectedRevision:s.revision,actorId:b,intent:'npc-turn',targetId:b,rulesVersion:s.rulesVersion};
+ // Rank only actions that can genuinely complete in the available
+ // reaction window. A preferred but too-slow action must not suppress a
+ // feasible defence; the NPC still chooses using its normal motives.
+ const chosen=selectNpc(s,turn,'world',candidate=>{
+  if(candidate.traveling||candidate.creationState||!localExchange(candidate.planned))return false;
+  const x=candidate.planned;
+  if(restraint)return x.combat?.kind==='control'&&x.combat.mode==='escape'&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds;
+  // An ordinary contextual strike is the same paid kinetic contact as a
+  // registered strike. Allow its first use in the reaction window as well
+  // as later uses; keep all native preparation and simultaneous gates.
+  if(candidate.contextualTarget&&!candidate.q.targetId.startsWith('composed-combat-'))return false;
+  if(candidate.q.targetId.startsWith('composed-combat-')&&!['guard','reposition','control'].includes(x.combat.kind)&&!preparableStrike(s,x))return false;
+  if(x.action.seconds>p.action.seconds||['strike','control'].includes(x.combat.kind)&&x.combat.opponent!==q.actorId)return false;
+  // A newly recognized channel is actual knowledge, unlike the private
+  // incoming definition. Do not commit a mismatched typed counter against
+  // that cue merely because its authored priority exceeds other responses.
+  if(cue&&x.combat.kind==='guard'&&x.combat.mode==='counter'&&x.combat.counter?.against!==p.t.combat.damageKind)return false;
+  // Disarm responds to a real readied weapon, not a guessed hidden item.
+  if(x.combat.kind==='control'&&x.combat.mode==='disarm'&&!p.t.combat.weapon)return false;
+  if(x.combat.kind==='control'&&!['grapple','disarm'].includes(x.combat.mode))return false;
+  return x.action.seconds<p.action.seconds||!first&&simultaneousStrikes(s,p,x);
+ },awareness);
+ if(!chosen)return null;
+ const simultaneous=chosen.planned.action.seconds===p.action.seconds;
+ // Commit exactly the independently ranked feasible response. Re-selecting
+ // an unrestricted routine here would execute a different, slower action.
+ // Reserve the player's exact already feasible spell expenditure while
+ // resolving the first journal entry. No deduction yet: the original
+ // resolver pays that cost once, after the shared contact instant.
+ const selected=simultaneous&&(p.t.arcaneUse||p.t.soulAccess)?{...chosen,planned:{...chosen.planned,combat:{...chosen.planned.combat,committedContactMana:p.action.cost,committedContactSU:p.soulAccess?.su??0}}}:chosen;
+ const out=resolveAction(s,turn,'world',false,selected);
+ if(out.state===s||out.result.status!=='committed')return null;
+ const c=out.result.combat,before=s.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;
+ const staminaDelta=(after.living.health.stamina??0)-(before.living.health.stamina??0);
+ // Only the player's actual resource changes and visible response are
+ // projected, not the opponent's reserve, roll or undisclosed capability.
+ return {state:out.state,simultaneous,report:{actorId:b,kind:c.kind,at:out.state.time,...(cue==='visible-preparation'?{awareness:cue}:{}),...(manaDelta?{ownManaDelta:manaDelta}:{}),...(staminaDelta?{ownStaminaDelta:staminaDelta}:{}),...((after&&out.state.souls?.[q.actorId]?.su)!==s.souls?.[q.actorId]?.su?{ownSoulDelta:out.state.souls[q.actorId].su-s.souls[q.actorId].su}:{}),...(c.kind==='strike'?{hit:c.hit,damage:c.damage,...(c.armor?{ownArmor:c.armor}:{})}:['guard','control'].includes(c.kind)?{mode:c.mode,established:c.established,...(c.disarmed?{disarmed:c.disarmed}:{})}:c.kind==='reinforce'?{established:c.established,...(c.established?{until:c.until}:{})}:{moved:c.moved,...(c.moved?{to:c.to}:{})})}};
+}
+function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  validate(s);
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  if (!record(q) || typeof q.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(q.requestId) || ['__proto__','constructor','prototype'].includes(q.requestId)) return reject('request');
- if(['gm-register','gm-reveal','persona-reflect'].includes(q.intent))return resolveGM(s,q,principal,reject);
+ if(['gm-register','gm-reveal','gm-populate','gm-expand','persona-reflect'].includes(q.intent))return resolveGM(s,q,principal,reject);
  if(Object.keys(q).some(k=>!["requestId","campaignId","expectedRevision","actorId","intent","targetId","rulesVersion","inputs"].includes(k))) return reject("request");
- if(!uint(q.expectedRevision)||!validId(q.actorId)||!validId(q.targetId)||!validId(q.intent)||q.inputs!=null&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&record(q.inputs.materials)&&Object.keys(q.inputs.materials).length>0&&Object.keys(q.inputs.materials).length<=32&&Object.entries(q.inputs.materials).every(([k,v])=>validId(k)&&validId(v)))) return reject('request');
+ if(!uint(q.expectedRevision)||!validId(q.actorId)||!validId(q.targetId)||!validId(q.intent)||q.inputs!=null&&!(q.intent==='cultivate-arcane'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validOriginalFormula(q.inputs.formula))&&!(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validTechniqueDesign(q.inputs.techniqueDesign))&&!(q.intent==='cultivate-runic'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validRunicDesign(q.inputs.runicDesign))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validComposition(q.inputs.composition))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validSoulMethod(q.inputs.soulMethod)||validSoulStudy(q.inputs.soulStudy)||validSpatialMethod(q.inputs.spatialMethod)||validSpatialStudy(q.inputs.spatialStudy)||validGenesisMethod(q.inputs.genesisMethod)||validGenesisStudy(q.inputs.genesisStudy)||validMysticMethod(q.inputs.mysticMethod)||validMysticStudy(q.inputs.mysticStudy)||validDivineMethod(q.inputs.divineMethod)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validFormulaShare(q.inputs.formulaShare))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validId(q.inputs.spellApplication)||validId(q.inputs.runicApplication)||validId(q.inputs.techniqueApplication)||validId(q.inputs.soulMethodApplication)||validId(q.inputs.spatialMethodApplication)||validId(q.inputs.genesisMethodApplication)||validId(q.inputs.mysticMethodApplication)||validId(q.inputs.divineMethodApplication)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase))&&!(q.intent==='interact'&&validDialogue(q.inputs))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['reproduceDesign','materials'].includes(k))&&validReproduction(q.inputs.reproduceDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['physicalDesign','materials'].includes(k))&&validPhysicalDesign(q.inputs.physicalDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['manuscriptDesign','materials'].includes(k))&&validManuscriptDesign(q.inputs.manuscriptDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&record(q.inputs.materials)&&Object.keys(q.inputs.materials).length>0&&Object.keys(q.inputs.materials).length<=32&&Object.entries(q.inputs.materials).every(([k,v])=>validId(k)&&validId(v)))) return reject('request');
  if(q.campaignId!==s.campaignId || q.rulesVersion!==s.rulesVersion) return reject('scope');
  if(!authorized(s,principal,q.actorId)) return reject('unauthorized');
  const fingerprint=hash([principal,q.campaignId,q.expectedRevision,q.actorId,q.intent,q.targetId,q.rulesVersion,q.inputs??null]);
@@ -108,31 +1199,118 @@ export function resolve(s,q,principal) {
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
  if(q.expectedRevision!==s.revision) return reject('revision');
  const npc=s.actors[q.actorId].agency;
- let goal,planned,traveling=false;
+ let goal,planned,traveling=false,contextualTarget,creationState,formulaShare;
  if(q.intent==='npc-turn'){
   if(!npc||q.targetId!==q.actorId)return reject('unsupported');
+  if(!populationAdult(s,q.actorId))return reject('population-minor');
   if(!due(s.actors[q.actorId],s.time))return reject('routine-not-due');
-  const selected=selectNpc(s,q,principal);
+  const selected=selectedReaction??selectNpc(s,q,principal);
   if(!selected)return reject('no-feasible-goal');
-  ({goal,planned,traveling,q}=selected);
+  ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare}=selected);
  }else{
   if(npc)return reject('npc-autonomous');
-  planned=planAction(s,q,principal);if(planned.reason)return reject(planned.reason);
+  if(!Object.hasOwn(s.targets,q.targetId)&&q.targetId.startsWith('native-training-')){
+   const option=contextualTraining(s,q.actorId)[q.targetId];
+   if(!option||q.intent!=='cultivate-'+option.key||q.inputs!=null)return reject('unsupported');
+   contextualTarget=option.target;
+  }
+  if(q.targetId.startsWith('combat-breath-')&&!Object.hasOwn(s.targets,q.targetId)){
+   const x=contextualBreathing(s,q.actorId);if(!x||x.id!==q.targetId||q.intent!=='attempt'||q.inputs!=null)return reject('unsupported');contextualTarget=x.target;
+  }
+  if(q.inputs?.composition){
+   const x=composeCombat(s,q.actorId,q.inputs.composition);if(!x||x.id!==q.targetId)return reject('composition-capability');
+   if(!s.targets[x.id]){contextualTarget=x.target;try{const proposal={...s,targets:{...s.targets,[x.id]:x.target}};validateCombat(proposal);validateArcane(proposal);validateMartial(proposal);}catch{return reject('composition-capability');}}
+  }else if(q.targetId.startsWith('composed-combat-'))return reject('composition-capability');
+  if(q.inputs?.formulaShare){const x=formulaSharePlan(s,q.actorId,q.inputs.formulaShare);if(!x||x.id!==q.targetId)return reject('formula-share-capability');formulaShare=x;contextualTarget=x.target;}
+  else if(q.targetId.startsWith('formula-share-'))return reject('formula-share-capability');
+  if(q.inputs?.reproduceDesign){const x=reproductionPlan(s,q.actorId,q.inputs.reproduceDesign);if(!x||x.targetId!==q.targetId)return reject('design-reproduction');creationState=x.state;}
+  else if(q.targetId.startsWith('reproduce-'))return reject('design-reproduction');
+  if(q.inputs?.physicalDesign){const x=originalPhysicalPlan(s,q.actorId,q.inputs.physicalDesign);if(!x||x.targetId!==q.targetId)return reject('physical-design-capability');creationState=x.state;}
+  else if(q.targetId.startsWith('original-physical-'))return reject('physical-design-capability');
+  if(q.inputs?.manuscriptDesign){const x=originalManuscriptPlan(s,q.actorId,q.inputs.manuscriptDesign);if(!x||x.targetId!==q.targetId)return reject('manuscript-design-capability');creationState=x.state;}
+  else if(q.targetId.startsWith('original-manuscript-'))return reject('manuscript-design-capability');
+  if(q.inputs?.formula){const x=originalFormulaPlan(s,q.actorId,q.inputs.formula);if(!x||x.targetId!==q.targetId)return reject('formula-capability');creationState=x.state;}
+  if(q.inputs?.techniqueDesign){const x=originalTechniquePlan(s,q.actorId,q.inputs.techniqueDesign);if(!x||x.targetId!==q.targetId)return reject('technique-design-capability');creationState=x.state;}
+  if(q.inputs?.soulMethod){const x=originalSoulMethodPlan(s,q.actorId,q.inputs.soulMethod);if(!x||x.targetId!==q.targetId)return reject('soul-method-capability');creationState=x.state;}
+  else if(q.inputs?.soulStudy){const x=soulStudyPlan(s,q.actorId,q.inputs.soulStudy);if(!x||x.targetId!==q.targetId)return reject('soul-method-capability');creationState=x.state;}
+  else if(q.targetId.startsWith('original-soul-'))return reject('soul-method-capability');
+  if(q.inputs?.spatialMethod){const x=originalSpatialMethodPlan(s,q.actorId,q.inputs.spatialMethod);if(!x||x.targetId!==q.targetId)return reject('spatial-method-capability');creationState=x.state;}
+  else if(q.inputs?.spatialStudy){const x=spatialStudyPlan(s,q.actorId,q.inputs.spatialStudy);if(!x||x.targetId!==q.targetId)return reject('spatial-method-capability');creationState=x.state;}
+  else if(q.targetId.startsWith('original-spatial-'))return reject('spatial-method-capability');
+  if(q.inputs?.genesisMethod){const x=originalGenesisMethodPlan(s,q.actorId,q.inputs.genesisMethod);if(!x||x.targetId!==q.targetId)return reject('genesis-method-capability');creationState=x.state;}
+  else if(q.inputs?.genesisStudy){const x=genesisStudyPlan(s,q.actorId,q.inputs.genesisStudy);if(!x||x.targetId!==q.targetId)return reject('genesis-method-capability');creationState=x.state;}
+  else if(q.targetId.startsWith('original-genesis-'))return reject('genesis-method-capability');
+  if(q.inputs?.mysticMethod){const x=originalMysticMethodPlan(s,q.actorId,q.inputs.mysticMethod);if(!x||x.targetId!==q.targetId)return reject('mystic-method-capability');creationState=x.state;}
+  else if(q.inputs?.mysticStudy){const x=mysticStudyPlan(s,q.actorId,q.inputs.mysticStudy);if(!x||x.targetId!==q.targetId)return reject('mystic-method-capability');creationState=x.state;}
+  else if(q.targetId.startsWith('original-mystic-'))return reject('mystic-method-capability');
+  if(q.inputs?.divineMethod){const x=originalDivineMethodPlan(s,q.actorId,q.inputs.divineMethod);if(!x||x.targetId!==q.targetId)return reject('divine-method-capability');creationState=x.state;}
+  else if(q.targetId.startsWith('original-divine-'))return reject('divine-method-capability');
+  if(q.inputs?.runicDesign){const x=originalRunicPlan(s,q.actorId,q.inputs.runicDesign);if(!x||x.targetId!==q.targetId)return reject('pattern-design-capability');creationState=x.state;}
+  const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s);
+  planned=q.inputs?.spellApplication?planSpellApplication(s,q,principal):q.inputs?.runicApplication?planRunicApplication(s,q,principal):q.inputs?.techniqueApplication?planTechniqueApplication(s,q,principal):q.inputs?.soulMethodApplication?planSoulMethodApplication(s,q,principal):q.inputs?.spatialMethodApplication?planSpatialMethodApplication(s,q,principal):q.inputs?.genesisMethodApplication?planGenesisMethodApplication(s,q,principal):q.inputs?.mysticMethodApplication?planMysticMethodApplication(s,q,principal):q.inputs?.divineMethodApplication?planDivineMethodApplication(s,q,principal):planAction(planning,q,principal);if(planned.reason)return reject(planned.reason);
  }
- const {a,t,action,care,physical,native,social,travel,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception}=planned;
- const n=structuredClone(s);
+ let exchange,interrupted;
+ if(allowReaction&&!npc&&!creationState&&(!contextualTarget||q.inputs?.composition)){
+  const reaction=earlyReaction(s,q,planned);
+  if(reaction){
+   const startedAt=s.time,scheduledAt=startedAt+planned.action.seconds;
+   s=reaction.state;
+   exchange={startedAt,scheduledAt,reaction:reaction.report,...(reaction.simultaneous?{simultaneous:true}:{})};
+   const remaining=scheduledAt-s.time,contactState=contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s;
+   // A simultaneous contact is already committed from the initial feasible
+   // plan. Earlier journal order must not turn its wound into an earlier
+   // interruption. Ordinary actions cannot drain each other's reserves.
+   if(reaction.simultaneous){
+    planned={...planned,a:s.actors[q.actorId],action:{...planned.action,seconds:0},combat:{...planned.combat,physical:{...planned.combat.physical,id:'wound-'+(s.revision+1)+'-'+q.targetId}}};
+   }else{
+   const rechecked=planAction(contactState,q,principal,remaining);
+   if(rechecked.reason){
+    // Committed preparation uses each native owner's existing failure
+    // expenditure, bounded by reserves/condition after the earlier impact.
+    // No release, success proof, stale permission or second roll.
+    interrupted=rechecked.reason;
+    const id=q.actorId,a=s.actors[id],cost=Math.min(a.mana,planned.action.cost),stamina=Math.min(a.living.health.stamina??0,planned.exertion.cost);
+    const arcaneUse=planned.arcaneUse&&s.arcane?.[id]?{...planned.arcaneUse,cost}:null;
+    const technique=planned.technique&&s.martial?.[id]?{...planned.technique,cost:Math.min(planned.technique.cost,s.martial[id].vital)}:null;
+    const soul=s.souls?.[id],soulAccess=planned.soulAccess&&soul?{...planned.soulAccess,su:Math.min(planned.soulAccess.su,soul.su),coherence:Math.min(planned.soulAccess.coherence,soul.coherence)}:null;
+    const spatial=s.dimensional?.[id],law=spatial&&s.dimensionalLaws[spatial.law],dimensional=planned.dimensional&&law?{...planned.dimensional,sru:Math.min(planned.dimensional.sru,spatial.sru),strain:Math.min(planned.dimensional.strain,Math.max(0,law.strain-spatial.strain))}:null;
+    const artifact=planned.runicUse&&s.runicArtifacts?.[planned.runicUse.site];
+    const runicUse=artifact&&artifact.owner===id?{...planned.runicUse,cost,charge:Math.min(artifact.charge,planned.runicUse.charge),wear:Math.min(artifact.integrity,planned.runicUse.wear)}:null;
+    const genesis=s.transmutation?.[id],genesisLaw=genesis&&s.transmutationLaws[genesis.law];
+    const transmutation=planned.transmutation&&genesisLaw?{...planned.transmutation,gcu:Math.min(genesis.gcu,planned.transmutation.gcu),metabolic:Math.min(genesis.metabolic,planned.transmutation.metabolic),strain:Math.min(planned.transmutation.strain,Math.max(0,genesisLaw.strain-genesis.strain)),metamorph:!!genesis.form?.remaining}:null;
+    // Interruption never resurrects a revoked grant or spends a different
+    // spirit's permission. Personal committed resonance remains payable.
+    const cv=s.covenant?.[id],cvLaw=cv&&s.covenantLaws[cv.law],cp=planned.covenant;
+    const pact=cp&&s.covenantPacts?.[cp.pactId],permission=pact?.state?.permission;
+    const consent=permission?.target===q.targetId&&permission.mode===planned.t.covenantUse?.mode&&permission.until>=s.time&&pact.state.until>=s.time&&s.actors[pact.spirit]?.living?.health.hp>0&&s.actors[pact.spirit].location===permission.source;
+    const covenant=cp&&cvLaw?{...cp,cru:Math.min(cv.cru,cp.cru),strain:Math.min(cp.strain,Math.max(0,cvLaw.maxStrain-cv.strain)),consumePermission:!!consent}:null;
+    const sacred=s.mysticism?.[id],mp=planned.mysticism,uses=mp?.combatUses??1;
+    const mysticism=mp&&sacred?.manifestation?.site===mp.p.site&&sacred.manifestation.remaining>=uses?{...mp,charge:Math.min(mp.charge,sacred.charge)}:null;
+    const divine=s.divineFirmaments?.[id],godhood=planned.godhood&&divine?{...planned.godhood,deu:Math.min(divine.deu,planned.godhood.deu)}:null;
+    planned={...planned,a,arcaneUse,technique,soulAccess,dimensional,runicUse,transmutation,covenant,mysticism,godhood,action:{...planned.action,cost,seconds:0},exertion:{...planned.exertion,cost:stamina,mana:cost},certain:false};
+   }else planned=rechecked;
+   }
+  }
+ }
+ const {a,t,action,care,physical,native,social,travel,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception,arena,sponsorship,circlePrize,exertion}=planned;
+ const n=structuredClone(creationState??s);
+ // A voluntary surrender is revocable by the actor's next consequential
+ // non-surrender action, not an irrevocable promise or automatic consent.
+ if(combat?.mode!=='surrender'&&!socialIntent&&q.intent!=='rest')delete n.actors[q.actorId].combatSurrender;
+ if(contextualTarget)n.targets[q.targetId]=structuredClone(contextualTarget);
  let roll=null,total=null;
- if(!certain){
+ if(!certain&&!interrupted){
   // Rejection sampling avoids modulo bias over the uint32 generator output.
   let x; do { n.rng=(Math.imul(n.rng,1664525)+1013904223)>>>0; x=n.rng; } while(x>=4294967280);
   roll=x%20+1;total=roll+modifier;
  }
- const success=certain||total>=action.dc;
- n.actors[q.actorId].mana-=action.cost; n.time+=action.seconds; n.revision++; advancePatronage(s,n); advanceMilitary(s,n);
+ const success=!interrupted&&(Boolean(certain)||total>=action.dc);
+ n.actors[q.actorId].mana-=action.cost;if(exertion.cost)n.actors[q.actorId].living.health.stamina-=exertion.cost; n.time+=action.seconds; n.revision++; advancePatronage(s,n); advanceMilitary(s,n);
  if(success){n.targets[q.targetId].progress++; if(!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction&&!contextIntent&&!n.actors[q.actorId].knowledge.includes('practice-success')) n.actors[q.actorId].knowledge.push('practice-success');}
  const development=success&&native?(challengeIntent?applyChallenge(n.actors[q.actorId],native,q.targetId,n.revision):applyNative(n.actors[q.actorId],native)):null;
  const dimensionalResult=dimensional?applyDimensional(n,q,dimensional,success):null;
  const transmutationResult=transmutation?applyTransmutation(n,q,transmutation,success):null;
+ if(transmutationResult?.scopeEffect)reconcileWildScope(n,transmutationResult.scopeEffect,q.targetId);
  const covenantResult=covenant?applyCovenant(n,q,covenant,success):null;
  const mysticismResult=mysticism?applyMysticism(n,q,mysticism,success):null;
  const godhoodResult=godhood?applyGodhood(n,q,godhood,success):null;
@@ -145,12 +1323,25 @@ export function resolve(s,q,principal) {
  const soulUse=soulAccess?applySoulAccess(n,q,soulAccess):null;
  const cultivation=martial?applyMartial(n,q,martial,success):null;
  const techniqueUse=technique?applyTechniqueUse(n,q,technique):null;
+ // Legacy campaign pilot follows its original cultivation-only growth
+ // path. New campaigns compare actual before/after proofs after all
+ // application, protection and other native effects have resolved.
+ const bodilyAttainment=success&&(martial||transmutation||arcane||soul||runic||dimensional||covenant||mysticism||godhood);
+ let maxStaminaDelta=!s.embodiedAscension&&bodilyAttainment?growEndurance(s,n,q.actorId):0;
+ let maxHpDelta=!s.embodiedAscension&&bodilyAttainment?growEmbodiedHealth(s,n,q.actorId):0;
  const {health,formationEffect,divineProtection}=resolveIncomingDamage(n,q.actorId,t,physical,success,{grand,dimensionalWard,biologicalProtection,patronageEffect,care,targetId:q.targetId});
  let combatResult;
- if(combat?.kind==='guard')combatResult=applyCombatGuard(n,q,combat,success);
+ if(interrupted)combatResult=combat.kind==='control'?{...applyControl(n,q,combat,false),interrupted}:{kind:'strike',opponent:combat.opponent,hit:false,damage:0,interrupted};
+ else if(combat?.kind==='control'){
+  combatResult=applyControl(n,q,combat,success);
+  if(['grapple','disarm','maintain','pin','capture'].includes(combat.mode)&&!combat.acceptedSurrender)observeCombat(n,combat.opponent,q.actorId,q.targetId,success,null);
+ }
+ else if(combat?.kind==='reinforce')combatResult=applySustainedReinforcement(n,q,combat,success);
+ else if(combat?.kind==='guard')combatResult=applyCombatGuard(n,q,combat,success);
  else if(combat&&['team','position'].includes(combat.kind))combatResult=applyGroup(n,q,combat,success);
  else if(combat?.kind==='track')combatResult=applyTracking(s,n,q,combat,success);
- else if(combat?.kind==='recover'){const pending=activeRecovery(n,q.actorId);if(!pending)delete n.actors[q.actorId].combatRecovery;combatResult={kind:'recover',remaining:pending?pending.until-n.time:0};}
+ else if(combat?.kind==='reposition')combatResult=applyReposition(n,q,combat,success);
+ else if(combat?.kind==='recover'){const pending=activeRecovery(n,q.actorId);if(!pending)delete n.actors[q.actorId].combatRecovery;if(combat.staminaGain)n.actors[q.actorId].living.health.stamina+=combat.staminaGain;combatResult={kind:'recover',remaining:pending?pending.until-n.time:0,...(combat.staminaGain?{staminaGain:combat.staminaGain}:{})};}
  else if(combat?.kind==='battlefield')combatResult=applyBattlefield(n,q,combat,success);
  else if(combat?.kind==='strike'){
   const {report,harm}=resolveCombatImpact(n,q,t,combat,success);
@@ -168,44 +1359,78 @@ export function resolve(s,q,principal) {
   }
   combatResult={kind:'area',targetId:q.targetId,tempo:combat.tempo.tempo,offense:combat.offense,impacts,recovery};
  }
- if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned)};
+ if(exchange)combatResult.exchange={...exchange,endedAt:n.time};
+ if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned).filter(x=>!interrupted||x.resource!=='equipment-integrity')};
  const interaction=social?applyInteraction(n,q,social):null;
  const movement=travel&&(!(dimensional?.travel||covenant?.travel)||success)?{from:a.location,to:travel.to}:null;
  const withdrawal=movement&&moveIntent?screen:null;
  const departure=movement&&moveIntent?{actorId:q.actorId,targetId:q.targetId,time:n.time,screened:!!withdrawal}:null;
- if(movement){if(moveIntent)observeDeparture(s,n,q.actorId,q.targetId,withdrawal);n.actors[q.actorId].location=movement.to;delete n.actors[q.actorId].combatGuard;clearGroupMovement(n,q.actorId);if(moveIntent)observePursuitArrival(s,n,q.actorId,q.targetId);}
+ if(movement){if(moveIntent){observeDeparture(s,n,q.actorId,q.targetId,withdrawal);observePartyDeparture(s,n,q.actorId,q.targetId);}n.actors[q.actorId].location=movement.to;delete n.actors[q.actorId].combatCoordinates;delete n.actors[q.actorId].combatGuard;clearGroupMovement(n,q.actorId);if(moveIntent)observePursuitArrival(s,n,q.actorId,q.targetId);}
 
  const transit=movement&&gateTravel?applyGateTravel(n,q.actorId,gateTravel):null;
  const occupation=profession?applyProfession(n,q,profession,success):null;
  const discovery=context?applyContext(n,q,context,success):null;
+ // Publication is earned by the writing action; the recipient still needs
+ // their own local reading action and all ordinary Arcane training gates.
+ if(formulaShare&&success)applyRegistration(n,{targets:{[formulaShare.readId]:formulaShare.readTarget}});
+ const arenaResult=applyArena(n,q,arena,combatResult,success);
+ const sponsorshipResult=applySponsorship(n,q,sponsorship,success);
  const formulaInsight=applyExperiment(n,q,arcaneExperiment,success);
  const glyphInsight=applyRunicTrial(n,q,runicTrial,success);
  if(soulUse&&discovery?.learned.length){const imprint=engraveDiscovery(n,q.actorId,discovery.learned);if(imprint){soulUse.imprint=imprint;soulUse.suDelta+=imprint.suDelta;}}
  const publicService=utility?applyUtilityAccess(n,q,utility):null;
  if(publicService&&support)publicService.nativeSupport=supportReport(support);
- const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier}):null;
+ const creationApplications=goods?.creation?n.goods.recipes[goods.creation.recipe]?.creation?.native?.filter(x=>x.application)??[]:[];
+ if(creationApplications.some(x=>x.system==='runic')&&runeUse)runeUse.manaDelta=runicUse.cost?-runicUse.cost:0;
+ const works=creationApplications.map(x=>x.system==='soul'&&soulUse?{receipt:q.requestId,application:x.application,su:-soulUse.suDelta}:x.system==='dimensional'&&dimensionalResult?{receipt:q.requestId,application:x.application,sru:-dimensionalResult.sruDelta,strain:dimensionalResult.strainDelta}:x.system==='transmutation'&&transmutationResult?{receipt:q.requestId,application:x.application,gcu:-transmutationResult.gcuDelta,metabolic:-transmutationResult.metabolicDelta,strain:transmutationResult.strainDelta}:x.system==='arcane'&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:x.application,mana:-spellUse.manaDelta}:x.system==='runic'&&runeUse?{receipt:q.requestId,site:runeUse.site,application:x.application,mana:runicUse.cost,charge:Math.abs(runeUse.chargeDelta),wear:Math.abs(runeUse.integrityDelta)}:undefined);
+ const nativeWork=works.length===1?works[0]:works.length?works:undefined;
+ const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork}):null;
+ const partyReward=success?settlePartyProceeds(s,n,q,t,occupation,inventory):null,partyExpense=success?recordPartyExpense(s,q,t,inventory):null;
  const institution=organisation?applyOrganisation(n,q,organisation):null;
  const political=politics?applyPolitics(n,q,politics):null;
  const military=warfare?applyWarfare(n,q,warfare,success):null;
  const endedWars=political?settleMilitaryTruces(n):[];if(endedWars.length)political.endedWars=endedWars;
  const legacy=estate?applyEstate(n,q,estate):null;
  const divine=ascension?applyAscension(n,q,ascension):null;
- if(divine)completeSeaAscension(n,q);
- const death=recordDeath(n,q.actorId,q.targetId,health);
+ if(divine){completeSeaAscension(n,q);if(ascension.p.legacy)registerPatronage(n,{patronages:{[divine.divineId]:ascension.p.legacy}});}
+ const death=recordDeath(n,q.actorId,q.targetId,health);if(death)removeWildDeath(n,q.actorId);
  const martialConditioning=applyMartialFeat(n,q,martialFeat,success);
  const martialMastery=applyMasteryTrial(n,q,martialTrial,success);
  const spiritualInsight=applySoulInsight(n,q,soulInsight,success);
  const survivingSoul=retainSoul(n,q.actorId,death);
  const survivingSpirit=retainCovenantSpirit(n,q.actorId,death,survivingSoul);
- const result={status:'committed',revision:n.revision,roll,total,dc:action.dc,success,manaDelta:n.actors[q.actorId].mana-a.mana,elapsed:action.seconds,observedProgress:success?1:0,...(certain?{resolution:'certain'}:{}),...(development?{development}:{}),...(health?{health}:{}),...(combatResult?{combat:combatResult}:{}),...(interaction?{social:interaction}:{}),...(movement?{movement}:{}),...(departure?{departure}:{}),...(movement&&interception?{interception}:{}),...(withdrawal?{withdrawal:{provider:withdrawal.provider}}:{}),...(transit?{transit}:{}),...(occupation?{occupation}:{}),...(discovery?{discovery}:{}),...(inventory?{inventory}:{}),...(publicService?{publicService}:{}),...(formationEffect?.report?{formation:formationEffect.report}:{}),...(institution?{institution}:{}),...(political?{political}:{}),...(military?{military}:{}),...(legacy?{legacy}:{}),...(death?{death}:{}),...(survivingSoul?{survivingSoul}:{}),...(survivingSpirit?{survivingSpirit}:{}),...(divine?{divine}:{}),...(cultivation?{cultivation}:{}),...(martialConditioning?{martialConditioning}:{}),...(martialMastery?{martialMastery}:{}),...(arcaneCultivation?{arcaneCultivation}:{}),...(spellUse?{spellUse}:{}),...(formulaInsight?{formulaInsight}:{}),...(runicCultivation?{runicCultivation}:{}),...(dimensionalResult?{dimensional:dimensionalResult}:{}),...(transmutationResult?{transmutation:transmutationResult}:{}),...(covenantResult?{covenant:covenantResult}:{}),...(mysticismResult?{mysticism:mysticismResult}:{}),...(godhoodResult?{godhood:godhoodResult}:{}),...(patronageResult?{patronage:patronageResult}:{}),...(divineProtection.report?{patronageEffect:divineProtection.report}:{}),...(runeUse?{runeUse}:{}),...(glyphInsight?{glyphInsight}:{}),...(soulCultivation?{soulCultivation}:{}),...(spiritualInsight?{spiritualInsight}:{}),...(soulUse?{soulUse}:{}),...(techniqueUse?{techniqueUse}:{}),...(goal?{npcAction:{intent:q.intent,targetId:q.targetId}}:{})};
+ if(s.embodiedAscension){
+  // Only the active practitioner and actual recipients of this action's
+  // impacts can acquire native protection/application proofs here.
+  const affected=new Set([q.actorId,...(combat?.kind==='strike'?[combat.opponent]:combat?.kind==='area'?combat.impacts.map(p=>p.opponent):[])]);
+  for(const id of affected){
+   if(!s.actors[id]?.living?.health||!n.actors[id]?.living?.health?.hp)continue;
+   const stamina=growEndurance(s,n,id),hp=growEmbodiedHealth(s,n,id);
+   if(id===q.actorId){maxStaminaDelta=stamina;maxHpDelta=hp;}
+   else if(stamina||hp){
+    const report=combatResult?.kind==='area'?combatResult.impacts.find(x=>x.opponent===id):combatResult;
+    if(report)report.embodiedGrowth={...(stamina?{maxStaminaDelta:stamina}:{}),...(hp?{maxHpDelta:hp}:{})};
+   }
+  }
+ }
+ const result={status:'committed',revision:n.revision,roll,total,dc:action.dc,success,manaDelta:n.actors[q.actorId].mana-a.mana,...(maxStaminaDelta?{maxStaminaDelta}:{}),...(maxHpDelta?{maxHpDelta}:{}),...(exertion.cost||care?.staminaGain||combat?.staminaGain?{staminaDelta:n.actors[q.actorId].living.health.stamina-a.living.health.stamina}:{}),elapsed:action.seconds,observedProgress:success?1:0,...(certain?{resolution:'certain'}:{}),...(development?{development}:{}),...(health?{health}:{}),...(physical?.feat?{embodiedFeat:{...physical.feat,success}}:{}),...(combatResult?{combat:combatResult}:{}),...(arenaResult?{arena:arenaResult}:{}),...(sponsorshipResult?{sponsorship:sponsorshipResult}:{}),...(interaction?{social:interaction}:{}),...(movement?{movement}:{}),...(departure?{departure}:{}),...(movement&&interception?{interception}:{}),...(withdrawal?{withdrawal:{provider:withdrawal.provider}}:{}),...(transit?{transit}:{}),...(occupation?{occupation}:{}),...(discovery?{discovery}:{}),...(formulaShare&&success?{formulaShare:{offered:true}}:{}),...(inventory?{inventory}:{}),...(partyReward?{partyReward}:{}),...(partyExpense?{partyExpense}:{}),...(publicService?{publicService}:{}),...(formationEffect?.report?{formation:formationEffect.report}:{}),...(institution?{institution}:{}),...(political?{political}:{}),...(military?{military}:{}),...(legacy?{legacy}:{}),...(death?{death}:{}),...(survivingSoul?{survivingSoul}:{}),...(survivingSpirit?{survivingSpirit}:{}),...(divine?{divine}:{}),...(cultivation?{cultivation}:{}),...(martialConditioning?{martialConditioning}:{}),...(martialMastery?{martialMastery}:{}),...(arcaneCultivation?{arcaneCultivation}:{}),...(spellUse?{spellUse}:{}),...(formulaInsight?{formulaInsight}:{}),...(runicCultivation?{runicCultivation}:{}),...(dimensionalResult?{dimensional:dimensionalResult}:{}),...(transmutationResult?{transmutation:transmutationResult}:{}),...(covenantResult?{covenant:covenantResult}:{}),...(mysticismResult?{mysticism:mysticismResult}:{}),...(godhoodResult?{godhood:godhoodResult}:{}),...(patronageResult?{patronage:patronageResult}:{}),...(divineProtection.report?{patronageEffect:divineProtection.report}:{}),...(runeUse?{runeUse}:{}),...(glyphInsight?{glyphInsight}:{}),...(soulCultivation?{soulCultivation}:{}),...(spiritualInsight?{spiritualInsight}:{}),...(soulUse?{soulUse}:{}),...(techniqueUse?{techniqueUse}:{}),...(goal?{npcAction:{intent:q.intent,targetId:q.targetId}}:{})};
  if(affiliation&&q.intent!=='request-care'&&achieved(result))result.affiliation=applyAffiliation(n,q.actorId,affiliation);
+ const circleContest=applyCirclePrize(n,q,circlePrize,success)??recordCircleFinish(n,q,result);if(circleContest)result.circleContest=circleContest;
  if(t.opportunity&&q.intent===t.opportunity.intent&&achieved(result))n.targets[q.targetId].opportunity.uses--;
  if(goal)finishGoal(n,q.actorId,goal,q.targetId,q.intent,result,traveling);
+ applyCreatureTerritory(n,q,result);applyEvolvedAbility(n,q,t,result);applyInstinct(n,q,t,result);
+ const evolved=applyEvolution(n,q,t,success);if(evolved)result.evolution=evolved;
+ const justiceResult=applyJustice(n,q,result);if(justiceResult)result.justice=justiceResult;
+ const commitment=completeSocialCommitment(n,q,result);if(commitment)result.commitment=commitment;
  awardPatronage(n,q,result);
+ advanceNaturalEcology(n,s.time);
+ advanceRiftEmergence(n,applyRegistration);
+ advanceFrontierEncounters(n,q.actorId,applyRegistration);
  const machinery=advanceRunicMachinery(n,s.time,q.actorId);if(machinery.length)result.machinery=machinery;
- reconcileEquipment(n);reconcileRunicHosts(n);
+ reconcileEquipment(n);reconcileRunicHosts(n);reconcileControl(n);
+ const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
  n.history[q.requestId]={fingerprint,result};
- return {state:n,result};
+ return {state:n,result,...(exchange?{worldTurnsUsed:1}:{})};
 }
 // Trusted authoring uses the same revision, journal and persistence boundary.
 function resolveGM(s,q,principal,reject){
@@ -221,21 +1446,39 @@ function resolveGM(s,q,principal,reject){
  if(s.revision===Number.MAX_SAFE_INTEGER)return reject('overflow');
  try{
   const n=structuredClone(s);n.revision++;
-  const world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?applyRegistration(n,q.inputs):applyReveal(n,q.inputs);
+  let world;
+  if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
+  else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
+  else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?applyRegistration(n,q.inputs):applyReveal(n,q.inputs);
   const result={status:'committed',revision:n.revision,elapsed:0,world};
   n.history[q.requestId]={fingerprint,result};validate(n);return {state:n,result};
  }catch(e){return {state:s,result:{status:'rejected',reason:'world-definition',detail:e.message}};}
 }
 export function worldView(s,principal,actorId){validate(s);return registryView(s,principal,actorId);}
 // A pure feasibility planner shared by player actions and independent NPC selection.
-function planAction(s,q,principal){
+function planAction(s,q,principal,remaining){
  const fail=reason=>({reason});
- const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify'].includes(q.intent),organisationIntent=['join','leave','appoint','contribute','withdraw'].includes(q.intent),politicsIntent=politicalIntents.includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
+ const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=['join','leave','appoint','contribute','withdraw'].includes(q.intent),politicsIntent=politicalIntents.includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||!Object.hasOwn(s.targets,q.targetId)||(!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
+ const hold=activeControl(s,q.actorId);
+ // Both participants are physically occupied. A held person retains
+ // speech, ordinary recovery and explicit escape; no movement or equipping
+ // via another action owner while contact persists.
+ if(hold&&!socialIntent&&q.intent!=='rest'&&!(contextIntent&&['control','recover'].includes(t.combat?.kind)))return fail('combat-held');
+ // The original full preparation was already feasible. Timed native
+ // manifestations must cover the remaining interval, not a second full
+ // preparation starting after the opponent's completed action.
+ const nativeTarget=remaining===undefined?t:{...t,context:{...t.context,seconds:remaining}};
+ if(!populationAdult(s,q.actorId))return fail('population-minor');
+ const instinct=prepareInstinct(s,q,t);if(instinct?.reason)return fail(instinct.reason);
+ const territory=prepareCreatureTerritory(s,q,t);if(territory?.reason)return fail(territory.reason);
+ const evolution=prepareEvolution(s,q,t);if(evolution?.reason)return fail(evolution.reason);
+ const justice=prepareJustice(s,q);if(justice?.reason)return fail(justice.reason);
+ const event=prepareEvent(s,q);if(event?.reason)return fail(event.reason);
  if(s.reincarnations?.[q.actorId])return fail('reincarnated');
  const remoteSoul=remoteSoulAction(s,q,t),disembodied=disembodiedAction(s,q,t)||cycleRenewalAllowed(s,q,t)||expressionRetainedAction(s,q,t)||disembodiedCovenantAction(s,q,t)||seaSoulAction(s,q,t);
- if(a.location!==targetLocation(s,t)&&!remoteSoul&&!remoteArcaneAction(s,q,t)) return fail('access');
+ if(a.location!==targetLocation(s,t)&&!portableFieldAction(t)&&!remoteSoul&&!remoteArcaneAction(s,q,t)) return fail('access');
  if(deceased(s,q.actorId)&&!ascensionIntent&&!disembodied)return fail('deceased');
  if(a.living?.health.hp===0&&!(ascensionIntent&&deceased(s,q.actorId))&&!disembodied)return fail('incapacitated');
  if(!!t.ascension!==ascensionIntent)return fail('unsupported');
@@ -250,24 +1493,24 @@ function planAction(s,q,principal){
  if(!!t.patronage!==patronageAction)return fail('unsupported');
  const patronage=patronageAction?preparePatronage(s,q,t):null;if(patronage?.reason)return fail(patronage.reason);
  if(!!t.godhood!==godhoodAction)return fail('unsupported');
- const godhood=prepareGodhood(s,q,t);if(godhood?.reason)return fail(godhood.reason);
+ const godhood=prepareGodhood(s,q,nativeTarget);if(godhood?.reason)return fail(godhood.reason);
  if(!!t.mysticism!==mysticismAction)return fail('unsupported');
- const mysticism=prepareMysticism(s,q,t);if(mysticism?.reason)return fail(mysticism.reason);
+ const mysticism=prepareMysticism(s,q,nativeTarget);if(mysticism?.reason)return fail(mysticism.reason);
  if(!!t.covenant!==covenantAction)return fail('unsupported');
- const covenant=prepareCovenant(s,q,t);if(covenant?.reason)return fail(covenant.reason);
+ const covenant=prepareCovenant(s,q,nativeTarget);if(covenant?.reason)return fail(covenant.reason);
  if(!!t.transmutation!==transmutationAction)return fail('unsupported');
- const transmutation=prepareTransmutation(s,q,t);if(transmutation?.reason)return fail(transmutation.reason);
- const dimensional=prepareDimensional(s,q,t);if(dimensional?.reason)return fail(dimensional.reason);
+ let transmutation=prepareTransmutation(s,q,nativeTarget);if(transmutation?.reason)return fail(transmutation.reason);
+ let dimensional=prepareDimensional(s,q,nativeTarget);if(dimensional?.reason)return fail(dimensional.reason);
  const runic=runicAction?prepareRunic(s,q,t):null;if(runic?.reason)return fail(runic.reason);
- const runicUse=prepareRunicUse(s,q,t);if(runicUse?.reason)return fail(runicUse.reason);
+ let runicUse=prepareRunicUse(s,q,t);if(runicUse?.reason)return fail(runicUse.reason);
  const arcane=arcaneAction?prepareArcane(s,q,t):null;if(arcane?.reason)return fail(arcane.reason);
- const arcaneUse=prepareArcaneUse(s,q,t);if(arcaneUse?.reason)return fail(arcaneUse.reason);
+ let arcaneUse=prepareArcaneUse(s,q,nativeTarget);if(arcaneUse?.reason)return fail(arcaneUse.reason);
  const arcaneExperiment=prepareArcaneExperiment(s,q,t);if(arcaneExperiment?.reason)return fail(arcaneExperiment.reason);
  const runicTrial=prepareRunicTrial(s,q,t);if(runicTrial?.reason)return fail(runicTrial.reason);
  const soul=soulAction?prepareSoul(s,q,t):null;if(soul?.reason)return fail(soul.reason);
- const soulAccess=prepareSoulAccess(s,q,t);if(soulAccess?.reason)return fail(soulAccess.reason);
+ let soulAccess=prepareSoulAccess(s,q,nativeTarget);if(soulAccess?.reason)return fail(soulAccess.reason);
  const martial=martialAction?prepareMartial(s,q,t):null;if(martial?.reason)return fail(martial.reason);
- const technique=prepareTechniqueUse(s,q,t)??prepareHighUse(s,q,t)??prepareSupremeUse(s,q,t);if(technique?.reason)return fail(technique.reason);
+ const technique=prepareTechniqueUse(s,q,nativeTarget)??prepareHighUse(s,q,nativeTarget)??prepareSupremeUse(s,q,nativeTarget);if(technique?.reason)return fail(technique.reason);
  const soulInsight=prepareAppliedSoulInsight(s,q,t);if(soulInsight?.reason)return fail(soulInsight.reason);
  const martialTrial=prepareMartialTrial(s,q,t);if(martialTrial?.reason)return fail(martialTrial.reason);
  const martialFeat=prepareMartialConditioning(s,q,t);if(martialFeat?.reason)return fail(martialFeat.reason);
@@ -282,8 +1525,11 @@ function planAction(s,q,principal){
  if(!!t.goods!==goodsIntent)return fail('unsupported');
  const goods=goodsIntent?prepareGoods(s,a,t,q):null;
  if(goods?.reason)return fail(goods.reason);
+ const creationArcane=goods?.creation?prepareCreationArcane(s,q,t,goods.creation,prepareArcaneUse):null;if(creationArcane?.reason)return fail(creationArcane.reason);if(creationArcane)arcaneUse=creationArcane;
+ const creationRunic=goods?.creation?prepareCreationRunic(s,q,t,goods.creation,prepareRunicUse):null;if(creationRunic?.reason)return fail(creationRunic.reason);if(creationRunic)runicUse=creationRunic;
+ const precision=goods?.creation?prepareCreationPrecision(s,q,t,goods.creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation}):null;if(precision?.reason)return fail(precision.reason);if(precision?.soulAccess)soulAccess=precision.soulAccess;if(precision?.dimensional)dimensional=precision.dimensional;if(precision?.transmutation)transmutation=precision.transmutation;
  if(!!t.context!==contextIntent)return fail('unsupported');
- const context=contextIntent?prepareContext(a,t,q):null;
+ const context=contextIntent?prepareContext(a,t,q,s):null;
  if(context?.reason)return fail(context.reason);
  const warfare=prepareWarfare(s,q,t);if(warfare?.reason)return fail(warfare.reason);
  if(!!t.profession!==professionIntent)return fail('unsupported');
@@ -292,11 +1538,14 @@ function planAction(s,q,principal){
  if(t.travel&&!moveIntent||moveIntent&&!t.travel)return fail('unsupported');
  if(t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,q.intent)))return fail('opportunity-unavailable');
  const gateTravel=moveIntent?prepareGateTravel(s,q.actorId,t):null;if(gateTravel?.reason)return fail(gateTravel.reason);
- let travel=moveIntent?prepareTravel(a,t):warfare?.travel??covenant?.travel??dimensional?.travel??runic?.travel??null;
+ let travel=moveIntent?prepareTravel(a,t,s):warfare?.travel??covenant?.travel??dimensional?.travel??runic?.travel??null;
  if(travel?.reason)return fail(travel.reason);
+ if(travel&&a.wildlife&&!scopeContains(s,a.wildlife.region,travel.to))return fail('wildlife-region');
  const screen=moveIntent?withdrawalSupport(s,q.actorId,q.targetId,travel.action.seconds):null;
  const interception=moveIntent&&!screen?interceptionSupport(s,q.actorId,q.targetId,travel.action.seconds):null;
  if(interception){if(travel.action.seconds>Number.MAX_SAFE_INTEGER-interception.delay)return fail('overflow');travel={...travel,action:{...travel.action,seconds:travel.action.seconds+interception.delay}};}
+ if(moveIntent&&t.travel.rift&&!canCrossRift(s.dimensionalRifts[t.travel.rift],s.time,travel.action.seconds))return fail('rift-closed');
+ if(gateTravel&&prepareGateTravel(s,q.actorId,t,travel.action.seconds)?.reason)return fail('dimensional-gate-access');
  if(travel&&!spatialTravelAllowed(s,q.actorId,a.location,travel.to,dimensional))return fail('dimensional-access');
  if(!socialIntent&&t.social||!careIntent&&!socialIntent&&(t.healthCare||!challengeIntent&&t.nativeChallenge&&!t.nativePractice))return fail('unsupported');
  const care=careIntent?prepareCare(s,a,t,q,principal):null;
@@ -305,17 +1554,27 @@ function planAction(s,q,principal){
  if(social?.reason)return fail(social.reason);
  const physical=careIntent||socialIntent||moveIntent?null:preparePhysical(a,t,s.revision,q.targetId);
  if(physical?.reason)return fail(physical.reason);
+ const embodiedFeat=prepareEmbodiedFeat(s,q,t,martial);if(embodiedFeat?.reason)return fail(embodiedFeat.reason);
+ if(embodiedFeat&&physical)physical.feat=embodiedFeat;
  const native=careIntent||socialIntent||moveIntent?null:challengeIntent?prepareChallenge(a,t,q.intent):prepareNative(a,t,q.targetId);
  if(native?.reason)return fail(native.reason);
- let action=patronage?patronage.action:godhood?godhood.action:mysticism?mysticism.action:covenant?covenant.action:transmutation?transmutation.action:dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
+ let action=patronage?patronage.action:godhood?godhood.action:mysticism?mysticism.action:covenant?covenant.action:transmutation&&!precision?.transmutation?transmutation.action:dimensional&&!precision?.dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
  if(warfare)action={...action,dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
  const investment=prepareInvestment(s,q,t,nativePlans);if(investment.reason)return fail(investment.reason);nativePlans.investment=investment.factor;
- if(runicUse)action={...action,cost:runicUse.cost};
- if(arcaneUse)action={...action,cost:arcaneUse.cost};
+ if(runicUse){const cost=runicUse.cost+(creationRunic?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
+ if(arcaneUse){const cost=arcaneUse.cost+(creationArcane?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
+ const preparationSeconds=remaining===undefined?action.seconds:t.context.seconds;
+ if(remaining!==undefined)action={...action,seconds:remaining};
  const patronageEffect=preparePatronageEffect(s,q,t,action.seconds);
- const combat=prepareCombat(s,q,t,action.seconds,{...nativePlans,patronageEffect});if(combat?.reason)return fail(combat.reason);
+ const combat=prepareCombat(s,q,t,action.seconds,{...nativePlans,patronageEffect,...(remaining!==undefined?{preparationSeconds}:{})});if(combat?.reason)return fail(combat.reason);
+ if(combat?.kind==='reposition')action={...action,seconds:combat.seconds,dc:0};
+ const arena=prepareArena(s,q,t,combat,action.seconds);if(arena?.reason)return fail(arena.reason);
+ const sponsoredTraining=prepareSponsoredTraining(s,q.actorId,t,action.seconds);if(sponsoredTraining?.reason)return fail(sponsoredTraining.reason);
+ const sponsorship=prepareSponsorship(s,q,action.seconds);if(sponsorship?.reason)return fail(sponsorship.reason);
+ const circlePrize=prepareCirclePrize(s,q);if(circlePrize?.reason)return fail(circlePrize.reason);
  if(combat?.kind==='recover')action={...action,dc:0};
+ if(combat?.kind==='control')action={...action,dc:combat.dc};
  if(combat?.kind==='battlefield'||combat?.mode==='intercept')action={...action,dc:Math.max(action.dc,combat.dc)};
  if(['strike','area'].includes(combat?.kind)){
   const impacts=combat.kind==='area'?combat.impacts:[combat];
@@ -330,24 +1589,366 @@ function planAction(s,q,principal){
  if(support?.techniqueCost!==undefined)technique.cost=support.techniqueCost;
  const grand=prepareRunicFormationAccess(s,q,t,action.seconds);if(grand?.reason)return fail(grand.reason);
  if(combat?.weapon?.activation){const cost=action.cost+combat.weapon.activation.mana;if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
+ const exertion=preparePhysicalExertion(a,t,combat,action);if(exertion.reason)return fail(exertion.reason);
+ if(exertion.mana!==action.cost)action={...action,cost:exertion.mana};
  if(!calendarAllows(s,t,action.seconds))return fail('calendar-closed');
  if(a.mana<action.cost) return fail('resource');
  if(t.opportunity&&action.seconds>t.opportunity.closesAt-s.time)return fail('opportunity-unavailable');
  if(s.revision===Number.MAX_SAFE_INTEGER || s.time>Number.MAX_SAFE_INTEGER-action.seconds || t.progress===Number.MAX_SAFE_INTEGER || a.proficiency>Number.MAX_SAFE_INTEGER-Math.floor(a.attribute/2)-20) return fail("overflow");
- const modifier=warfare&&!warfare.certain?warfare.modifier:Math.floor((a.attribute-10)/2)+a.proficiency+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+(goods?.creation?.adjustment??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
+ const modifier=warfare&&!warfare.certain?warfare.modifier:Math.floor((a.attribute-10)/2)+a.proficiency+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+beastTalent(s,q.actorId,t)+(goods?.creation?.adjustment??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
  if(!Number.isSafeInteger(modifier+20))return fail('overflow');
  if((challengeIntent||professionIntent||contextIntent||goodsIntent||martialAction||soulAction||arcaneAction||runicAction||dimensionalAction||transmutationAction||covenantAction||mysticismAction||godhoodAction)&&action.dc!==0&&!warfare&&modifier+20<((['strike','area','battlefield'].includes(combat?.kind)||combat?.mode==='intercept')?t.context.dc:action.dc))return fail('capability');
- const certain=combat?.kind!=='area'&&(warfare?.certain||combat?.kind==='recover'||patronageAction&&action.dc===0||ascensionIntent||estateIntent||politicsIntent||organisationIntent||(runicAction||dimensionalAction||transmutationAction||covenantAction||mysticismAction||godhoodAction)&&action.dc===0||goodsIntent&&action.dc===0||moveIntent||socialIntent||careIntent||(challengeIntent||professionIntent||contextIntent||goodsIntent||martialAction||soulAction||arcaneAction||runicAction||dimensionalAction||transmutationAction||covenantAction||mysticismAction||godhoodAction||patronageAction)&&modifier+1>=action.dc);
- return {a,t,action,care,physical,native,social,travel,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception};
+ const certain=combat?.kind!=='area'&&(t.context?.publicNotice===true||Boolean(circlePrize)||sponsorship||combat?.kind==='reposition'||arena&&arena.kind!=='strike'||warfare?.certain||combat?.kind==='recover'||patronageAction&&action.dc===0||ascensionIntent||estateIntent||politicsIntent||organisationIntent||(runicAction||dimensionalAction||transmutationAction||covenantAction||mysticismAction||godhoodAction)&&action.dc===0||goodsIntent&&action.dc===0||moveIntent||socialIntent||careIntent||(challengeIntent||professionIntent||contextIntent||goodsIntent||martialAction||soulAction||arcaneAction||runicAction||dimensionalAction||transmutationAction||covenantAction||mysticismAction||godhoodAction||patronageAction)&&modifier+1>=action.dc);
+ return {a,t,action,care,physical,native,social,travel,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception,arena,sponsorship,circlePrize,exertion};
 }
 // Shared selection for explicit turns and the trusted scheduling query.
-function selectNpc(s,q,principal){
- const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy,awareness=tactical?combatAwareness(s,q.actorId):null;
+// Contextual growth is an ordinary local NPC goal, not a separate scheduler.
+// Only motivated practitioners consider it; no extra turn or automatic gift.
+// One plausible self-directed experiment competes with existing NPC goals.
+// Recombine actually mastered grammar and a studied modifier, without
+// peeking at another practitioner's secret formulas or granting mastery.
+function npcOriginalFormula(s,a){
+ const actor=s.actors[a],m=s.arcane?.[a],law=s.arcaneLaws?.[m?.law],traits=actor.agency.personality;
+ if(!law||traits.ambition<70||traits.diligence<60)return null;
+ const known=actor.knowledge;
+ if(Object.entries(s.arcaneSpells??{}).some(([id,p])=>id.startsWith('original-spell-')&&p.law===m.law&&known.includes(p.manual)&&!m.spells[id]?.proven))return null;
+ const modifiers=Object.keys(law.principles).filter(k=>law.principles[k].kind==='modifier'&&m.study[k]===law.principles[k].study).sort();
+ for(const id of Object.keys(m.spells).sort()){
+  const p=s.arcaneSpells[id];if(!m.spells[id].proven)continue;
+  for(const k of modifiers){
+   if(p.components.includes(k))continue;
+   const components=[...p.components,k],name=('Personal '+components.join(' ')).slice(0,80);
+   const plan=originalFormulaPlan(s,a,{name,components});
+   if(plan&&plan.state!==s)return plan;
+  }
+ }
+ return null;
+}
+// Original Runic invention competes with normal autonomous development.
+// Start from a personally demonstrated pattern and studied modifier;
+// existing grammar, materials and native planning remain authoritative.
+function npcOriginalRunic(s,a){
+ const m=s.runic?.[a],l=s.runicLaws?.[m?.law],actor=s.actors[a];
+ if(!l||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ const ownPattern=id=>s.world?.entities[id]?.links.some(x=>x.kind==='actor'&&x.id===a);
+ const demonstrated=id=>Object.entries(s.runicArtifacts??{}).some(([site,v])=>s.runicSites[site]?.pattern===id&&(v.creator??v.owner)===a&&v.proven);
+ if(Object.keys(s.runicPatterns??{}).some(id=>id.startsWith('original-pattern-')&&ownPattern(id)&&!demonstrated(id)))return null;
+ for(const id of Object.keys(m.patterns).sort()){
+  if(!demonstrated(id))continue;
+  const p=s.runicPatterns[id];
+  for(const k of Object.keys(l.glyphs).sort()){
+   if(l.glyphs[k].kind!=='modifier'||m.study[k]!==l.glyphs[k].study||p.glyphs.includes(k))continue;
+   const design={name:('Personal '+[...p.glyphs,k].join(' ')).slice(0,80),glyphs:[...p.glyphs,k],material:p.material,...(p.core?{core:p.core}:{})};
+   const x=originalRunicPlan(s,a,design);
+   if(x&&x.state!==s)return x;
+  }
+ }
+ return null;
+}
+function npcOriginalMartial(s,a){
+ const m=s.martial?.[a],l=s.martialLaws?.[m?.law],actor=s.actors[a];
+ if(!l?.depth||!m.depth||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ if(Object.entries(s.martialTechniques??{}).some(([id,t])=>id.startsWith('original-technique-')&&t.law===m.law&&s.world?.entities[id]?.links.some(x=>x.kind==='actor'&&x.id===a)&&!m.depth.techniques[id]?.proven))return null;
+ for(const id of Object.keys(m.depth.techniques).sort()){
+  if(!m.depth.techniques[id].proven)continue;
+  const source=s.martialTechniques[id];
+  for(const k of Object.keys(m.depth.refined).sort()){
+   if(source.pathways.includes(k)||m.depth.refined[k]!==l.depth.refinement[k])continue;
+   for(const application of source.applications){
+    const design={name:('Personal '+source.name+' '+k).slice(0,80),template:id,application,additionalPathways:[k]};
+    const x=originalTechniquePlan(s,a,design);
+    if(x&&x.state!==s)return x;
+   }
+  }
+ }
+ // An inventor without a predecessor may explore one refined route.
+ if(!Object.values(m.depth.techniques).some(t=>t.proven))for(const k of Object.keys(m.depth.refined).sort()){
+  const x=originalTechniquePlan(s,a,{name:('Personal circulation '+k).slice(0,80),application:'reinforcement',pathways:[k]});
+  if(x&&x.state!==s)return x;
+ }
+ return null;
+}
+function npcOriginalSoul(s,a,principal){
+ const m=s.souls?.[a],actor=s.actors[a];
+ if(!m||m.proofs.length<3||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ const sources=Object.entries(s.targets).filter(([,t])=>ordinarySoulObservation(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
+ if(!sources.length)return null;
+ const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
+ const known=Object.keys(s.targets).filter(k=>k.startsWith('original-soul-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!soulMethodProven(s,a,id));
+ for(const id of known)for(const [template] of sources){
+  const x=soulStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
+  const first=s.targets[id+'-prove'];
+  if(first.context.actorId===a){
+   const x=originalSoulMethodPlan(s,a,{name:s.world.entities[id].name,template,facets:first.soulAccess.focus});if(feasible(x))return x;
+  }
+ }
+ // Do not abandon an unfinished known method to mint more designs.
+ if(known.length)return null;
+ const facets=m.open.filter(k=>/^facet-(?:[3-9]|1[012])$/.test(k)).sort();
+ for(const [template] of sources)for(let i=0;i<facets.length;i++)for(let j=i+1;j<facets.length;j++){
+  const pair=[facets[i],facets[j]],x=originalSoulMethodPlan(s,a,{name:'Personal perception '+pair.join(' '),template,facets:pair});if(feasible(x))return x;
+ }
+ return null;
+}
+function npcOriginalSpatial(s,a,principal){
+ const m=s.dimensional?.[a],actor=s.actors[a];
+ if(!m||m.proofs.length<4||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ const sources=Object.entries(s.targets).filter(([,t])=>ordinarySpatialApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0&&m.proofs.includes(t.dimensionalUse.application));
+ if(!sources.length)return null;
+ const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
+ const known=Object.keys(s.targets).filter(k=>k.startsWith('original-spatial-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!spatialMethodProven(s,a,id));
+ for(const id of known)for(const [template] of sources){
+  const x=spatialStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
+  const first=s.targets[id+'-prove'];
+  if(first.context.actorId===a&&s.targets[template].dimensionalUse.application===first.dimensionalUse.application){
+   const x=originalSpatialMethodPlan(s,a,{name:s.world.entities[id].name,template,junctions:first.dimensionalUse.routing});if(feasible(x))return x;
+  }
+ }
+ if(known.length)return null;
+ const junctions=m.open.filter(k=>/^junction-[0-9]+$/.test(k)).sort();
+ for(const [template] of sources)for(let i=1;i<Math.min(junctions.length,9);i++){
+  const pair=[junctions[0],junctions[i]],x=originalSpatialMethodPlan(s,a,{name:'Personal routing '+pair.join(' '),template,junctions:pair});if(feasible(x))return x;
+ }
+ return null;
+}
+function npcOriginalGenesis(s,a,principal){
+ const m=s.transmutation?.[a],actor=s.actors[a];
+ if(!m?.proofs.includes('cellular')||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ const sources=Object.entries(s.targets).filter(([,t])=>ordinaryGenesisApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
+ if(!sources.length)return null;
+ const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
+ const known=Object.keys(s.targets).filter(k=>k.startsWith('original-genesis-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!genesisMethodProven(s,a,id));
+ for(const id of known)for(const [template] of sources){
+  const x=genesisStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
+  const first=s.targets[id+'-prove'];
+  if(first.context.actorId===a){
+   const x=originalGenesisMethodPlan(s,a,{name:s.world.entities[id].name,template,...first.transmutationUse.coupling});if(feasible(x))return x;
+  }
+ }
+ if(known.length)return null;
+ const nodes=m.open.filter(k=>/^cellular-node-[0-9]+$/.test(k)).sort().slice(0,4),channels=m.open.filter(k=>/^metabolic-channel-[0-9]+$/.test(k)).sort().slice(0,2);
+ for(const [template] of sources)for(const node of nodes)for(const channel of channels){
+  const x=originalGenesisMethodPlan(s,a,{name:'Personal cellular coupling '+node+' '+channel,template,node,channel});if(feasible(x))return x;
+ }
+ return null;
+}
+function npcOriginalMystic(s,a,principal){
+ const m=s.mysticism?.[a],actor=s.actors[a];
+ if(!m?.proofs.includes('Divine Manifestation')||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ const sources=Object.entries(s.targets).filter(([,t])=>ordinaryMysticApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
+ if(!sources.length)return null;
+ const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
+ const known=Object.keys(s.targets).filter(k=>k.startsWith('original-mystic-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!mysticMethodProven(s,a,id));
+ for(const id of known)for(const [template,source] of sources){
+  const first=s.targets[id+'-prove'];
+  if(first.mysticismUse.site!==source.mysticismUse.site||first.mysticismUse.law!==source.mysticismUse.law)continue;
+  const x=mysticStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
+  if(first.context.actorId===a){
+   const retry=originalMysticMethodPlan(s,a,{name:s.world.entities[id].name,template,focus:first.mysticismUse.focus});if(feasible(retry))return retry;
+  }
+ }
+ if(known.length)return null;
+ for(const [template,source] of sources)for(let focus=1;focus<=3;focus++){
+  if(Object.entries(s.targets).some(([id,t])=>id.startsWith('original-mystic-')&&id.endsWith('-prove')&&t.mysticismUse?.site===source.mysticismUse.site&&t.mysticismUse.law===m.law&&t.mysticismUse.focus===focus&&mysticMethodProven(s,a,id.slice(0,-6))))continue;
+  const x=originalMysticMethodPlan(s,a,{name:'Personal sacred concentration '+focus,template,focus});if(feasible(x))return x;
+ }
+ return null;
+}
+// Discover personal manuscripts from this actor's actual knowledge. Each
+// native proof and application planner remains authoritative.
+function knownPersonalMethods(s,a){
+ const types=[['original-technique-','martial','technique'],['original-spell-','arcane','spell'],['original-pattern-','runic','pattern'],['original-soul-','souls','method',planSoulMethodApplication,'soulMethodApplication',ordinarySoulObservation],['original-spatial-','dimensional','method',planSpatialMethodApplication,'spatialMethodApplication',ordinarySpatialApplication],['original-genesis-','transmutation','method',planGenesisMethodApplication,'genesisMethodApplication',ordinaryGenesisApplication],['original-mystic-','mysticism','method',planMysticMethodApplication,'mysticMethodApplication',ordinaryMysticApplication]];
+ return s.actors[a].knowledge.filter(k=>k.startsWith('fact-original-')&&s.world?.entities[k.slice(5)]?.kind==='manual').flatMap(k=>{
+  const id=k.slice(5),type=types.find(([prefix])=>id.startsWith(prefix));if(!type)return [];
+  const [,owner,key,plan,input,context]=type;
+  return s[owner]?.[a]?[{id,owner,share:{[key]:id},plan,input,context}]:[];
+ });
+}
+// Ordinary invention competes with existing goals and native development.
+// Only demonstrated work, known local production needs and held materials
+// can support an automatic candidate. The shared craft planner decides.
+function npcWorkshopInvention(s,a,principal){
+ const actor=s.actors[a],traits=actor.agency.personality,stock=s.goods?.stocks[a],reserve=actor.agency.livelihood?.stock??{};
+ if(traits.ambition<70||traits.diligence<60||!stock||!actor.career||!s.world)return null;
+ const known=k=>actor.knowledge.includes(k),recipes=s.goods.recipes,items=s.goods.items;
+ const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
+ const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
+ const preserves=r=>{const selection=chooseNpcCreationMaterials(s,r,a,a,{reserve});const selected=selection&&resolveCreationMaterials(s,r,selection);return !!selected&&Object.entries(selected.recipe.inputs).every(([k,n])=>(stock[k]??0)-n>=(reserve[k]??0));};
+ const feasible=(x,inputs)=>{if(!x||proofs.has(x.id)||!preserves(x.state.goods.recipes[x.id]))return null;return planAction(x.state,{actorId:a,targetId:x.targetId,intent:'craft',inputs},principal).reason?null:{...x,inputs};};
+ const needs=new Map();
+ for(const [id,t] of local){
+  const d=recipes[t.goods.recipe]?.creation;
+  if(!d?.capabilities||!d.skills.every(k=>actor.career[d.profession]?.skills.includes(k)))continue;
+  if(planAction(s,{actorId:a,targetId:id,intent:'craft'},principal).reason!=='workshop-capability')continue;
+  for(const [property,value] of Object.entries(d.capabilities))needs.set(property,Math.min(value,needs.get(property)??value));
+ }
+ for(const p of localReproductions(s,a)){
+  const d=recipes[p.id].creation;if(!Object.entries(d.properties??{}).some(([property])=>needs.has(property)))continue;
+  const plan=feasible(reproductionPlan(s,a,p.inputs.reproduceDesign),p.inputs);if(plan)return plan;
+ }
+ if(!proofs.size)return null;
+ for(const [workshop,t] of local){
+  const recipe=recipes[t.goods.recipe],d=recipe?.creation,kind=items[Object.keys(recipe?.outputs??{})[0]]?.kind;
+  if(!d||!proofs.has(t.goods.recipe)||!preserves(recipe))continue;
+  if(kind==='tool'||d.facility)for(const [property,minimum] of needs){
+   if(Object.hasOwn(d.properties??{},property))continue;
+   for(const [material,quantity] of Object.entries(stock)){
+    const item=items[material],m=item?.material;
+    if(!m||quantity-(reserve[material]??0)-(recipe.inputs[material]??0)<1||Object.values(item.appraisal??{}).some(k=>!known(k))||!Number.isSafeInteger(m.properties[property])||BigInt(m.properties[property])*BigInt(m.purity)*BigInt(m.condition)<BigInt(minimum)*10000n)continue;
+    const design={workshop,name:(items[Object.keys(recipe.outputs)[0]].name+' · '+property).slice(0,80),material,property,quantity:1};
+    const plan=feasible(originalPhysicalPlan(s,a,design),{physicalDesign:design});if(plan)return plan;
+   }
+  }
+  const b=d.manuscript;if(!b||b.facts.length>=32||!b.facts.every(known))continue;
+  const subjects=new Set(b.facts.map(k=>s.world.facts[k]?.entityId));
+  for(const fact of actor.knowledge){
+   if(b.facts.includes(fact)||b.requiresKnowledge.includes(fact)||!subjects.has(s.world.facts[fact]?.entityId))continue;
+   const design={workshop,name:(items[Object.keys(recipe.outputs)[0]].name+' · collected findings').slice(0,80),facts:[...b.facts,fact]};
+   const plan=feasible(originalManuscriptPlan(s,a,design),{manuscriptDesign:design});if(plan)return plan;
+  }
+ }
+ return null;
+}
+function npcDevelopmentChoices(s,actorId,principal){
+ const a=s.actors[actorId],n=a.agency,choices=[],targets={},shares={},applications={};
+ if(!a.living?.health.hp)return {choices,targets,shares};
+ if(n.personality.ambition>=65&&n.personality.diligence>=60)for(const option of researchOptions(s,actorId))if(!n.goals.some(g=>!g.done&&g.targetId===option.targetId))choices.push({id:option.targetId,source:'research',targetId:option.targetId,intent:'attempt',motive:'growth',priority:30,repeat:false,done:false});
+ // Teaching is a voluntary ordinary aid goal, not a forced transfer.
+ // Limit to one locally known trusted compatible recipient per decision.
+ if(n.personality.compassion>=65){
+  const methods=knownPersonalMethods(s,actorId);
+  offer: for(const [recipient,relation] of Object.entries(n.relationships).sort(([a],[b])=>a<b?-1:a>b?1:0)){
+   if(relation.trust<40||relation.resentment>20||s.actors[recipient]?.location!==a.location)continue;
+   for(const method of methods){
+    const compatible=s[method.owner]?.[recipient]?.law===s[method.owner]?.[actorId]?.law;
+    if(!compatible)continue;
+    const share=formulaSharePlan(s,actorId,{...method.share,recipient});if(!share)continue;
+    targets[share.id]=share.target;shares[share.id]=share;
+    choices.push({id:share.id,source:'native-development',targetId:share.id,intent:'attempt',motive:'aid',priority:70,repeat:false,done:false});
+    break offer;
+   }
+  }
+ }
+ if(n.personality.ambition+n.personality.diligence<120)return {choices,targets,shares,applications};
+ // Actual useful tasks compete with invention. Select only a known local
+ // unfinished observation with a genuine new finding; never fabricate a
+ // context, reward, resource or result to exercise a personal method.
+ const methods=knownPersonalMethods(s,actorId).filter(x=>x.plan);
+ for(const [id,t] of Object.entries(s.targets)){
+  if(t.secret||t.location!==a.location||t.context?.actorId!==actorId||!t.context.uses||!t.context.successFacts.some(k=>!a.knowledge.includes(k))||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k)))continue;
+  if(n.goals.some(g=>!g.done&&g.targetId===id))continue;
+  for(const method of methods){
+   if(!method.context(t))continue;
+   const inputs={[method.input]:method.id},p=method.plan(s,{actorId,targetId:id,intent:'attempt',inputs},principal);
+   if(p.reason)continue;
+   applications[id]={inputs,planned:p};choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:40,repeat:false,done:false});break;
+  }
+ }
+ const add=(key,t,id='native-training-'+hash([key,t]).slice(0,32),motive='growth',priority=35)=>{
+  if(n.goals.some(g=>!g.done&&g.targetId===id))return;
+  const actual=s.targets[id]??t;
+  if(actual.location!==a.location)return;
+  if(!s.targets[id])targets[id]=t;
+  choices.push({id,source:'native-development',targetId:id,intent:'cultivate-'+key,motive,priority,repeat:false,done:false});
+ };
+ for(const x of inheritanceTrainingView(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal)))add(x.system,s.targets[x.targetId],x.targetId,'growth',45);
+ for(const [id,t] of Object.entries(s.targets)){
+  if(id.startsWith('formula-read-')&&t.context?.actorId===actorId&&t.context.uses&&t.location===a.location&&t.context.successFacts.some(k=>!a.knowledge.includes(k)&&(k.startsWith('fact-original-mystic-')?!!s.mysticism?.[actorId]:k.startsWith('fact-original-genesis-')?!!s.transmutation?.[actorId]:k.startsWith('fact-original-spatial-')?!!s.dimensional?.[actorId]:k.startsWith('fact-original-soul-')?!!s.souls?.[actorId]:k.startsWith('fact-original-technique-')?!!s.martial?.[actorId]:k.startsWith('fact-original-pattern-')?!!s.runic?.[actorId]:!!s.arcane?.[actorId]))&&!n.goals.some(g=>!g.done&&g.targetId===id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
+  if(t.arcane?.subject?.startsWith?.('original-spell-')&&plainTraining(t,'arcane')&&a.knowledge.includes(s.arcaneSpells?.[t.arcane.subject]?.manual))add('arcane',t,id);
+  if(t.martial?.subject?.startsWith?.('original-technique-')&&plainTraining(t,'martial')&&a.knowledge.includes(s.martialTechniques?.[t.martial.subject]?.knowledge))add('martial',t,id);
+  const runic=t.runic,patternId=runic&&(['draft-pattern','practice-pattern'].includes(runic.kind)?runic.subject:s.runicSites?.[runic.subject]?.pattern);
+  if(patternId?.startsWith('original-pattern-')&&a.knowledge.includes(s.runicPatterns?.[patternId]?.manual)){
+   const creator=s.world?.entities[patternId]?.links.some(x=>x.kind==='actor'&&x.id===actorId);
+   if(['draft-pattern','practice-pattern'].includes(runic.kind)||creator&&['inscribe','charge-core'].includes(runic.kind)&&runic.subject===patternId+'-site'&&!s.runicArtifacts?.[runic.subject]?.proven)add('runic',t,id);
+  }
+  if(id.startsWith('original-pattern-')&&t.runicUse?.site&&t.context?.actorId===actorId&&t.location===a.location&&t.context.uses&&s.runicArtifacts?.[t.runicUse.site]?.owner===actorId&&!s.runicArtifacts[t.runicUse.site].proven&&!n.goals.some(g=>!g.done&&g.targetId===id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
+ }
+ for(const [id,x] of Object.entries(contextualTraining(s,actorId)))if(x.key==='arcane'&&x.target.arcane.subject?.startsWith?.('original-spell-')||x.key==='martial'&&x.target.martial.subject?.startsWith?.('original-technique-'))add(x.key,x.target,id);
+ // Replenish only when a known unfinished original technique needs the
+ // reserve. Ordinary circulation remains a real competing action.
+ const martial=s.martial?.[actorId];
+ if(martial&&Object.entries(s.martialTechniques??{}).some(([id,t])=>id.startsWith('original-technique-')&&t.law===martial.law&&a.knowledge.includes(t.knowledge)&&!martial.depth?.techniques[id]?.proven&&martial.vital<t.vitalCost)){
+  for(const [id,t] of Object.entries(s.targets))if(plainTraining(t,'martial')&&t.martial.law===martial.law&&t.martial.kind==='circulate')add('martial',t,id,'growth',35);
+ }
+ for(const t of runicEvolutionCandidates(s,actorId))add('runic',t);
+ for(const {key,target:t} of personalGiftCandidates(s,actorId)){
+  const kind=t[key].kind;
+  if(kind==='express-gift'){
+   const g=s.martialLaws[s.martial[actorId].law].traits[t.martial.subject].gift;
+   if(g.kind!=='renewal'||a.living.health.hp===a.living.health.maxHp)continue;
+  }
+  // No pre-emptive activation of offensive/timed martial gifts in peaceful
+  // routines; emergency recovery competes with other survival needs.
+  if(kind==='harmonize-resonance'&&s.dimensional[actorId].strain<8)continue;
+  add(key,t,undefined,'survival',55);
+ }
+ const arcaneInvention=npcOriginalFormula(s,actorId),runicInvention=arcaneInvention?null:npcOriginalRunic(s,actorId),martialInvention=arcaneInvention||runicInvention?null:npcOriginalMartial(s,actorId),invention=arcaneInvention??runicInvention??martialInvention??npcOriginalSoul(s,actorId,principal)??npcOriginalSpatial(s,actorId,principal)??npcOriginalGenesis(s,actorId,principal)??npcOriginalMystic(s,actorId,principal)??npcWorkshopInvention(s,actorId,principal);
+ if(invention)choices.push({id:invention.targetId,source:'native-development',targetId:invention.targetId,intent:arcaneInvention?'cultivate-arcane':runicInvention?'cultivate-runic':martialInvention?'cultivate-martial':invention.inputs?'craft':'attempt',motive:'growth',priority:25,repeat:false,done:false});
+ if(!invention&&s.souls?.[actorId]&&Object.values(s.targets).some(t=>ordinarySoulObservation(t)&&t.context.actorId===actorId&&t.location===a.location&&t.progress>0&&t.context.uses===0)&&s.souls[actorId].proofs.length>=3){
+  for(const [id,t] of Object.entries(s.targets))if(plainTraining(t,'soul')&&t.soul.law===s.souls[actorId].law&&t.soul.kind==='meditate')add('soul',t,id,'growth',20);
+ }
+ if(!invention&&s.dimensional?.[actorId]?.proofs.length>=4&&Object.values(s.targets).some(t=>ordinarySpatialApplication(t)&&t.context.actorId===actorId&&t.location===a.location&&t.progress>0&&t.context.uses===0)){
+  for(const [id,t] of Object.entries(s.targets))if(plainTraining(t,'dimensional')&&t.dimensional.law===s.dimensional[actorId].law&&['recover','stabilize'].includes(t.dimensional.kind))add('dimensional',t,id,'growth',20);
+ }
+ const genesis=s.transmutation?.[actorId];
+ if(!invention&&genesis?.proofs.includes('cellular')&&Object.values(s.targets).some(t=>ordinaryGenesisApplication(t)&&t.context.actorId===actorId&&t.location===a.location&&t.progress>0&&t.context.uses===0)){
+  // Only offer actual paid recovery when the personal method cannot
+  // currently be funded. No automatic nutrition or material acquisition.
+  for(const [id,t] of Object.entries(s.targets)){
+   if(!plainTraining(t,'transmutation')||t.transmutation.law!==genesis.law)continue;
+   const k=t.transmutation.kind;
+   if(k==='nourish'&&genesis.metabolic<4||k==='generate-charge'&&genesis.gcu<7||k==='regulate'&&genesis.strain>=s.transmutationLaws[genesis.law].strain-1)add('transmutation',t,id,'growth',20);
+  }
+ }
+ return {choices,targets,invention,shares,applications};
+}
+function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
+ const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy,awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
+ // A restrained NPC chooses its own physical escape through the same
+ // planner, not through player commands or automatic success.
+ const held=activeControl(s,q.actorId);
+ if(held){
+  const modes=held.role==='held'?['escape',...(a.agency.personality.caution>=60&&a.agency.personality.caution>a.agency.personality.ambition?['surrender']:[])]:a.agency.personality.compassion>=a.agency.personality.ambition?['release']:['capture','pin','disarm','maintain'];
+  const options=modes.map(mode=>({control:{mode,opponent:held.role==='held'?held.holder:held.victim}}));
+  for(const option of options){
+   if(held.role==='holder'&&option.control.mode==='release'&&a.agency.personality.compassion<a.agency.personality.ambition)continue;
+   const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
+   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
+   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+   const candidate={goal,planned,traveling:false,q:selected,contextualTarget};
+   if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false)&&eligible(candidate))return candidate;
+  }
+ }
  let best=null,bestScore=-Infinity;
- const consider=candidate=>{const score=goalScore(s,q.actorId,candidate.goal)+(tactical?tacticalAdjustment(s,q.actorId,candidate.goal,candidate.planned,awareness):0)+strategicAdjustment(s,q.actorId,candidate.goal,candidate.planned);if(score>bestScore){bestScore=score;best=candidate;}};
- for(const goal of rankedGoals(s,q.actorId)){
-  if(tactical&&!tacticalAllowed(s,q.actorId,goal,awareness))continue;
-  const t=s.targets[goal.targetId],destination=targetLocation(s,t);
+ const consider=candidate=>{if(!eligible(candidate))return;const score=goalScore(s,q.actorId,candidate.goal)+(tactical?tacticalAdjustment(candidate.contextualTarget?{...s,targets:{...s.targets,[candidate.goal.targetId]:candidate.contextualTarget}}:s,q.actorId,candidate.goal,candidate.planned,awareness):0)+strategicAdjustment(s,q.actorId,candidate.goal,candidate.planned);if(score>bestScore){bestScore=score;best=candidate;}};
+ const growth=tactical||strategic?{choices:[],targets:{}}:npcDevelopmentChoices(s,q.actorId,principal);
+ // Local observed assailants without an authored natural attack can be
+ // answered using the very same species laws and action planner. Existing
+ // authored encounter goals retain priority and no new target is stored until commit.
+ if(a.wildlife){
+  const opponents=wildlifeDefenceOpponents(s,q.actorId);
+  for(const opponent of opponents)for(const target of naturalEncounterAttacks(s,q.actorId,opponent)){
+   if(Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&t.location===a.location&&t.context?.actorId===q.actorId&&t.combat?.opponent===opponent&&t.combat.naturalForm===target.combat.naturalForm))continue;
+   const x=composedTarget(s,q.actorId,'natural-encounter',target);if(!x)continue;
+   if(!s.targets[x.id])growth.targets[x.id]=x.target;
+   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
+  }
+ }
+ for(const target of expeditionCoverTargets(s,q.actorId)){
+  const x=composedTarget(s,q.actorId,'expedition-cover',target);if(!x)continue;
+  if(!s.targets[x.id])growth.targets[x.id]=x.target;
+  growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:99,repeat:true,done:false});
+ }
+ const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...growth.choices].sort((x,y)=>goalScore(s,q.actorId,y)-goalScore(s,q.actorId,x)||(x.id<y.id?-1:x.id>y.id?1:0));
+ for(const goal of goals){
+  if(!runicRoutineRelevant(s,goal))continue;
+  if(tactical&&!tacticalAllowed(growth.targets[goal.targetId]?{...s,targets:{...s.targets,[goal.targetId]:growth.targets[goal.targetId]}}:s,q.actorId,goal,awareness))continue;
+  const invention=growth.invention?.targetId===goal.targetId?growth.invention:null;
+  const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget,destination=targetLocation(s,t);
+  // A survival goal may not invent a remote starting position to qualify.
+  if(t.wildlifeInstinct&&destination!==a.location)continue;
+  if(a.wildlife&&t.combat?.kind==='strike'&&(!a.wildlife.aggressive&&!a.agency.memory.some(m=>m.actorId===t.combat.opponent&&['attacked-hit','attacked-miss'].includes(m.outcome))&&!wildlifeDefenceOpponents(s,q.actorId).includes(t.combat.opponent)||s.actors[t.combat.opponent].location!==a.location))continue;
   if(strategic&&(t.warfare||t.combat?.kind==='battlefield')&&destination!==a.location)continue;
   if(t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,goal.intent)))continue;
   const remote=destination!==a.location&&!remoteSoulAction(s,{...q,intent:goal.intent},t)&&!remoteArcaneAction(s,{...q,intent:goal.intent},t);
@@ -357,22 +1958,79 @@ function selectNpc(s,q,principal){
    for(const targetId of routeToward(s,a,destination)){
     const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
     if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=t.goods.cost){
-     const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic)return candidate;consider(candidate);break;
+     const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;
     }
    }
    continue;
   }
   const hypothetical=remote?{...s,actors:{...s.actors,[q.actorId]:{...a,location:destination}}}:s;
-  let intent=goal.intent,selected={...q,intent,targetId:goal.targetId},planned=planAction(hypothetical,selected,principal);
+  const planning=invention?.state??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
+  const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
+  let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
   if(intent==='treat'&&planned.reason==='patient-consent-required'){
    intent='request-care';selected={...selected,intent};planned=planAction(hypothetical,selected,principal);
   }
   if(planned.reason)continue;
   if(goal.source==='military'&&strategicAdjustment(s,q.actorId,goal,planned)<=0)continue;
-  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected};if(!tactical&&!strategic)return candidate;consider(candidate);}continue;}
+  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:invention?.state,formulaShare:growth.shares?.[goal.targetId]};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
   for(const targetId of routeToward(s,a,destination)){
    const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
-   if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic)return candidate;consider(candidate);break;}
+   if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
+  }
+ }
+ // Ordinary contextual fallback: a living combatant need not have an
+ // authored guard at every location, or a new route for every intermediate
+ // position. Preserve the existing ranked authored choices when feasible.
+ if(!best&&tactical&&!a.wildlife&&(awareness.threats.size||activeRecovery(s,q.actorId)||Object.keys(s.actors).some(id=>activeSurrender(s,id)?.recipient===q.actorId))){
+  const h=a.living?.health,threat=awareness.threats.size>0;
+  const options=threat?[{stance:'brace'},{stance:'evade'}]:[];
+  // A contextual strike establishes the same recovery as an authored one.
+  // Let a living combatant catch its breath without a bespoke recovery site.
+  if(activeRecovery(s,q.actorId)||threat&&Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4))options.push({breathing:true});
+  if(threat&&a.agency.personality.caution>=70&&h.hp<=Math.floor(h.maxHp/4))for(const opponent of awareness.threats.keys())options.push({control:{mode:'surrender',opponent}});
+  // Only the recipient of a live surrender may accept it, and never
+  // through a hidden private identity or a transfer of equipment ownership.
+  for(const opponent of Object.keys(s.actors))if(activeSurrender(s,opponent)?.recipient===q.actorId)options.push({control:{mode:'capture',opponent}});
+  // Only observed assailants, and only when the actor's own preferences
+  // justify retaliation. Existing authored actions retain priority.
+  if(a.agency.personality.ambition>a.agency.personality.caution)for(const opponent of awareness.threats.keys())options.push({unarmed:{opponent,tempo:'quick'}},{unarmed:{opponent,tempo:'committed'}});
+
+  // Reuse an actually known repeatable attack against a different observed
+  // assailant. Do not copy target-bound injury, fatality or native permission;
+  // composeCombat and the actual planner retain those gates.
+  let retargets=0;
+  for(const [template,t] of Object.entries(s.targets)){
+   if(!threat||template.startsWith('composed-combat-')||t.location!==a.location||t.secret||t.context?.actorId!==q.actorId||!t.combat?.repeatable)continue;
+   if(t.combat.kind==='strike'&&!t.combat.fatal&&!t.combat.injury&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))){
+    for(const opponent of awareness.threats.keys()){
+     if(opponent===t.combat.opponent||retargets>=16)continue;
+     const candidate={template,opponent,tempo:t.combat.tempo??'committed',investment:1};
+     if(composeCombat(s,q.actorId,candidate,awareness)){options.push(candidate);retargets++;}
+    }
+   }
+   if(t.combat.kind!=='reposition')continue;
+   const pos=a.combatCoordinates;if(!pos)continue;
+   const end=t.combat.to,mid={x:(pos.x+end.x)/2,y:(pos.y+end.y)/2};
+   options.push({movement:{template,to:end}});
+   if(Number.isSafeInteger(mid.x)&&Number.isSafeInteger(mid.y))options.push({movement:{template,to:mid}});
+  }
+  for(const option of options){
+   const x=option.breathing?contextualBreathing(s,q.actorId):composeCombat(s,q.actorId,option,awareness);if(!x)continue;
+   const contextualTarget=s.targets[x.id]?undefined:x.target;
+   const planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
+   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+   if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
+   const candidate={goal,planned,traveling:false,q:selected,contextualTarget};
+   if(!eligible(candidate))continue;
+   // Ordinary fallback retaliation expresses the same personality-driven
+   // preference that made it a candidate. A quick strike otherwise loses
+   // to kinetic brace even for a maximally ambitious, uninjured defender.
+   // Use own disposition and actual injury only; no hidden enemy strength.
+   const hurt=Math.floor(100*(h.maxHp-h.hp)/h.maxHp);
+   const retaliation=option.unarmed?Math.floor(Math.max(0,a.agency.personality.ambition-a.agency.personality.caution-hurt)/3):0;
+   const score=goalScore(s,q.actorId,goal)+tacticalAdjustment(planning,q.actorId,goal,planned,awareness)+strategicAdjustment(planning,q.actorId,goal,planned)+retaliation;
+   if(score>bestScore){bestScore=score;best=candidate;}
   }
  }
  return best;
@@ -381,7 +2039,7 @@ function selectNpc(s,q,principal){
 // No clock jump, mutation, hidden RNG use or authority over player actors.
 export function nextNpcTurn(s,principal){
  validate(s);
- const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&due(s.actors[id],s.time)).sort((a,b)=>s.actors[a].agency.routine.nextAt-s.actors[b].agency.routine.nextAt||(a<b?-1:a>b?1:0));
+ const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)).sort((a,b)=>s.actors[a].agency.routine.nextAt-s.actors[b].agency.routine.nextAt||(a<b?-1:a>b?1:0));
  for(const actorId of ids){
   let requestId=`routine-${s.revision}`,i=0;
   while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
@@ -391,18 +2049,18 @@ export function nextNpcTurn(s,principal){
  return null;
 }
 // Linux local-filesystem lock: kernel releases it when the worker exits.
-export function transact(path,q,principal) {
+export function transact(path,q,principal,options) {
  const worker=new URL('./transaction-worker.mjs',import.meta.url);
- const r=spawnSync('flock',['-n','-E','75',path+'.guard',process.execPath,worker.pathname,path],{input:JSON.stringify({q,principal}),encoding:'utf8'});
+ const r=spawnSync('flock',['-n','-E','75',path+'.guard',process.execPath,worker.pathname,path],{input:JSON.stringify({q,principal,options}),encoding:'utf8',maxBuffer:16*1024*1024});
  if(r.status===75)throw Object.assign(Error('transaction busy'),{code:'EEXIST'});
  if(r.error) throw r.error;
  if(r.status!==0) throw Object.assign(Error(r.stderr||'transaction interrupted'),{code:'TRANSACTION_FAILED'});
  return JSON.parse(r.stdout);
 }
-export function lockedTransaction(path,q,principal,checkpoint=()=>{}) {
+export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolve) {
  const tmp=path+'.tmp';
  {
-  const s=JSON.parse(readFileSync(path,'utf8')),out=resolve(s,q,principal);
+  const s=JSON.parse(readFileSync(path,'utf8')),out=operation(s,q,principal);
   if(out.state!==s){
    const f=openSync(tmp,'w',0o600);
    try{writeFileSync(f,JSON.stringify(out.state));fsyncSync(f);}finally{closeSync(f);}
@@ -417,27 +2075,126 @@ export function lockedTransaction(path,q,principal,checkpoint=()=>{}) {
 function authorized(s,principal,actorId) {
  return validId(principal) && Object.hasOwn(s.actors,actorId) && s.actors[actorId].controller===principal;
 }
+// Public, local ordinary opportunities for the narrator. The same planner
+// checks all costs, access, stock, credentials and knowledge; no roll or
+// reservations. Specialised actions retain their existing inspectors.
+export function inspectLocalActions(s,actorId,principal){
+ validate(s);
+ if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const a=s.actors[actorId],options=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(Object.hasOwn(t,'secret')||t.location!==a.location||t.combat||t.opportunity&&!a.knowledge.includes(t.opportunity.knowledge))continue;
+  // Local observations with an ordinary personal context are discoverable
+  // without announcing their success facts or revealing native applications.
+  const observation=t.context?.actorId===actorId&&Object.keys(t).every(k=>['location','progress','context','physical'].includes(k))&&Object.keys(t.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'].includes(k))&&t.context.successFacts.length>0&&t.context.successFacts.some(k=>!a.knowledge.includes(k));
+  if(t.context&&!t.context.publicNotice&&!observation)continue;
+  let intent,name;
+  if(t.context?.publicNotice||observation){intent='attempt';name=t.context.description;}
+  else if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
+  else if(t.profession){intent=t.profession.kind;name=t.profession.profession+' — '+intent;}
+  else if(t.goods&&(['buy','sell'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=s.goods?.items?.[t.goods.item]?.name;}
+  else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
+  else continue;
+  const plan=planAction(s,{actorId,targetId,intent},principal);
+  if(plan.reason)continue;
+  options.push({targetId,intent,name,seconds:plan.action.seconds,mana:plan.action.cost,
+   ...(observation?{kind:'observation',...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
+   ...(t.travel?{destination:t.travel.to}:{}),
+   ...(t.goods?{quantity:t.goods.quantity,price:t.goods.price}:{}),
+   ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),
+  });
+ }
+ return {revision:s.revision,time:s.time,options};
+}
+// Explicit read-only discovery of genuinely feasible personal
+// continuation actions. Never enumerate another soul's offers or
+// display undiscovered secret opportunities.
+export function continuityOptions(s,a,principal){
+ validate(s);
+ if(!authorized(s,principal,a)||s.actors[a].agency)throw Error('unauthorized');
+ const actor=s.actors[a],options=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(t.secret)continue;
+  const p=t.estate,q={actorId:a,targetId,intent:t.ascension?.mortal===a?'ascend':'patronage'};
+  if(p?.owner===a&&p.kind==='bequeath')q.intent='bequeath';
+  else if(p?.beneficiary===a&&p.kind==='inherit'&&p.knowledge&&actor.knowledge.includes(p.knowledge))q.intent='inherit';
+  else if(q.intent!=='ascend'&&!seaSoulAction(s,q,t))continue;
+  const plan=planAction(s,q,principal);
+  if(plan.reason)continue;
+  options.push({targetId,intent:q.intent,kind:t.patronage?.kind??t.estate?.kind??t.ascension?.mode,seconds:plan.action.seconds,cost:plan.action.cost});
+ }
+ const links=[];
+ const add=(id,kind)=>{if(authorized(s,principal,id)&&!s.actors[id].agency&&!links.some(x=>x.actorId===id))links.push({actorId:id,kind});};
+ for(const [id,d] of Object.entries(s.divinities??{})){if(d.mortal===a)add(id,'divine');if(id===a&&d.mortal)add(d.mortal,'mortal');}
+ for(const [id,r] of Object.entries(s.reincarnations??{})){if(id===a)add(r.body,'incarnation');if(r.body===a)add(id,'previous-incarnation');}
+ return {actorId:a,options,links};
+}
+// Explicit workshop inspection for the natural gameplay host. No new action
+// type, material resolver, roll, discovery or reservation is introduced.
+export function inspectWorkshop(s,actorId,principal,targetId,materials){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const a=s.actors[actorId],g=s.goods,inventory=goodsView(s,actorId).inventory??[],stock=g?.stocks[actorId]??{},known=ids=>(ids??[]).every(k=>a.knowledge.includes(k));
+ const options=[],reproductions=localReproductions(s,actorId);
+ for(const [id,t] of Object.entries(s.targets)){
+  const p=t.goods;
+  if((id.startsWith('original-manuscript-')||id.startsWith('original-physical-')||id.startsWith('reproduce-'))||!p||!['craft','appraise'].includes(p.kind)||p.institution||t.secret||t.location!==a.location||!p.uses||!known(p.requiresKnowledge)||!known(t.context?.requiresKnowledge)||t.context?.actorId&&t.context.actorId!==actorId||t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,p.kind))||t.affiliation&&prepareAffiliation(s,t,actorId)?.reason)continue;
+  if(p.kind==='appraise'){
+   if(!stock[p.item]||a.knowledge.includes(p.appraisal.fact))continue;
+   options.push({targetId:id,intent:p.kind,name:g.items[p.item].name});
+  }else{
+   const r=g.recipes[p.recipe];if(!known(r.creation?.knowledge))continue;
+   options.push({targetId:id,intent:p.kind,name:Object.keys(r.outputs).map(k=>g.items[k].name).join(' / ')});
+  }
+ }
+ for(const x of reproductions)options.push({targetId:x.targetId,intent:'craft',name:g.items[x.id].name,inputs:x.inputs});
+ const header={revision:s.revision,time:s.time};
+ if(targetId===undefined)return {...header,options};
+ const option=options.find(x=>x.targetId===targetId);
+ if(!option)return {...header,ready:false,reason:'workshop-access'};
+ const reproduction=reproductions.find(x=>x.targetId===targetId),copy=reproduction&&reproductionPlan(s,actorId,reproduction.inputs.reproduceDesign);if(reproduction&&!copy)return {...header,ready:false,reason:'design-reproduction'};
+ const planning=copy?.state??s,p=planning.targets[targetId].goods,r=g.recipes[p.recipe];
+ if(materials!==undefined&&(p.kind!=='craft'||!record(materials)||!Object.keys(materials).length||Object.keys(materials).length>32||Object.entries(materials).some(([k,v])=>!validId(k)||!validId(v)||!Object.hasOwn(stock,v)||!stock[v])))return {...header,ready:false,reason:'material-selection'};
+ const data={...reproduction?.inputs,...(materials===undefined?{}:{materials:structuredClone(materials)})},inputs=Object.keys(data).length?{inputs:data}:{};
+ const q={actorId,targetId,intent:option.intent,...inputs};
+ const plan=planAction(planning,q,principal);
+ const design=r?{slots:Object.entries(r.inputs).map(([slot,quantity])=>({slot,quantity,...(r.creation?.alternatives?.[slot]?{requirements:structuredClone(r.creation.alternatives[slot])}:{name:g.items[slot]?.name})})),tools:Object.entries(r.tools).map(([item,quantity])=>({item,name:g.items[item].name,quantity})),...(r.creation?{profession:r.creation.profession,skills:[...r.creation.skills]}:{})}:undefined;
+ return {...header,...option,...inputs,...(design?{design,materials:inventory.filter(x=>x.material).map(({item,name,quantity,material})=>({item,name,quantity,material}))}:{}),ready:!plan.reason,...(plan.reason?{reason:plan.reason}:{seconds:plan.action.seconds,mana:plan.action.cost})};
+}
+export function inspectCivicOrders(s,actorId,principal){
+ validate(s);if(!authorized(s,principal,actorId))throw Error('unauthorized');
+ const plan=(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal);
+ return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!plan(targetId,'attempt').reason),institutionalOptions:institutionalOptions(s,actorId,plan)};
+}
+function nonemptyView(key,rows){return rows.length?{[key]:rows}:{};}
 export function view(s,actorId,principal) {
  validate(s);
  if(!authorized(s,principal,actorId)) throw Error('unauthorized');
  const a=s.actors[actorId];
- const options=combatCatalogue(s,actorId,targetId=>planAction(s,{actorId,targetId,intent:'attempt'},principal));
+ const breath=!a.agency?contextualBreathing(s,actorId):null;
+ const combatState=breath&&!s.targets[breath.id]?{...s,targets:{...s.targets,[breath.id]:breath.target}}:s;
+ const options=combatCatalogue(combatState,actorId,targetId=>planAction(combatState,{actorId,targetId,intent:'attempt'},principal));
  const recoveryOptions=recoveryCatalogue(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal));
- const durability=intrinsicDurability(s,actorId);
- return {revision:s.revision,time:s.time,...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living),location:a.location,...careerView(s,actorId),...goodsView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...gateView(s,actorId),...transmutationView(s,actorId),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...combatView(s,actorId),...(architectureWoundView(s,actorId).length?{architectureWounds:architectureWoundView(s,actorId)}:{})}:{})};
+ const genesisRestoration=genesisRestorationOptions(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal));
+ const durability=intrinsicDurability(s,actorId),body=embodiedCapability(s,actorId);
+ const inheritanceTraining=inheritanceTrainingView(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal));
+ return {revision:s.revision,time:s.time,...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...gateView(s,actorId),...transmutationView(s,actorId),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',researchOptions(s,actorId)),...nonemptyView('localSurveys',localSurveyOptions(s,actorId)),...nonemptyView('localPassages',localPassageOptions(s,actorId)),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontierOptions(s,actorId)),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...combatView(s,actorId),...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
 }
 
+import {spendHunterCounter,settlePartyProceeds,recordPartyExpense} from './adventurer-contracts.mjs';
 function resolveCombatImpact(n,q,t,p,success){
+ const kit=spendHunterCounter(n,q.actorId,p.kit);
  const b=p.opponent,weaponWear=spendEquipmentWear(n,p.weapon),activation=spendEquipmentActivation(n,p.weapon),hit=incomingCombat(n,p,success);let harm=null,death=null;
- if(hit){const scene={location:t.location,combatImpact:true,...(p.breach?{tacticalBreach:p.breach}:{})};harm=resolveIncomingDamage(n,b,scene,hit,true,{dimensionalWard:p.ward,biologicalProtection:p.biological,targetId:q.targetId}).health;
-  death=recordDeath(n,b,q.targetId,harm);const soul=retainSoul(n,b,death);retainCovenantSpirit(n,b,death,soul);
+ if(hit){const scene={location:t.location,combatImpact:true,...(p.committedContactMana?{committedContactMana:p.committedContactMana}:{}),...(p.committedContactSU?{committedContactSU:p.committedContactSU}:{}),...(p.breach?{tacticalBreach:p.breach}:{})};harm=resolveIncomingDamage(n,b,scene,hit,true,{dimensionalWard:p.ward,biologicalProtection:p.biological,targetId:q.targetId}).health;
+  death=recordDeath(n,b,q.targetId,harm);if(death)removeWildDeath(n,b);const soul=retainSoul(n,b,death);retainCovenantSpirit(n,b,death,soul);
  }
  observeCombat(n,b,q.actorId,q.targetId,success,harm);
- return {harm,report:{kind:'strike',opponent:b,hit:success,guard:p.guard,damage:Math.max(0,-(harm?.hpDelta??0)),...(p.weapon?{weapon:{item:p.weapon.item,bonus:p.weapon.bonus,precision:p.weapon.precision,...(weaponWear?{integrity:weaponWear}:{}),...(activation?{activation}:{})}}:{}),...(hit?.armor?{armor:hit.armor}:{}),...(p.opening?{opening:true}:{}),...(p.authorityContest?{authorityContest:p.authorityContest}:{}),...(p.domainContest?{domainContest:p.domainContest}:{}),...(p.authorityPressure?{authorityPressure:p.authorityPressure}:{}),...(p.authoritySupport?{authoritySupport:p.authoritySupport}:{}),...(p.counter?{counter:{system:p.counter.system,absorbed:hit?p.physical.onSuccess.damage-hit.onSuccess.damage-(hit.groupAbsorbed??0)-(hit.armor?.absorbed??0):0}}:{}),...(p.group?{coordination:{...p.group,absorbed:hit?.groupAbsorbed??0}}:{}),...(harm?.combatMitigation?{impact:{output:p.physical.onSuccess.damage,guardAndCover:p.physical.onSuccess.damage-hit.onSuccess.damage-(hit.armor?.absorbed??0),...(hit.armor?{equipmentAbsorbed:hit.armor.absorbed}:{}),nativeAbsorbed:harm.combatMitigation.absorbed,delivered:harm.combatMitigation.delivered,excess:Math.max(0,harm.combatMitigation.delivered+harm.hpDelta)}}:{}),...(harm?.intrinsicProtection?{intrinsicProtection:harm.intrinsicProtection}:{}),...(harm?.architectureTrauma?{architectureTrauma:{system:harm.architectureTrauma.system,injury:true}}:{}),...(harm?.incapacitated?{incapacitated:true}:{}),...(harm?.injuryId?{injury:true}:{}),...(death?{fatal:true}:{})}};
+ return {harm,report:{kind:'strike',opponent:b,hit:success,...(p.controlledForce?{controlledForce:{...p.controlledForce,output:p.bodilyOutput}}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(p.contact?{contact:p.contact}:{}),...(kit?{hunterKit:kit}:{}),guard:p.guard,damage:Math.max(0,-(harm?.hpDelta??0)),...(p.weapon?{weapon:{item:p.weapon.item,bonus:p.weapon.bonus,precision:p.weapon.precision,...(weaponWear?{integrity:weaponWear}:{}),...(activation?{activation}:{})}}:{}),...(hit?.armor?{armor:hit.armor}:{}),...(p.opening?{opening:true}:{}),...(p.authorityContest?{authorityContest:p.authorityContest}:{}),...(p.domainContest?{domainContest:p.domainContest}:{}),...(p.authorityPressure?{authorityPressure:p.authorityPressure}:{}),...(p.authoritySupport?{authoritySupport:p.authoritySupport}:{}),...(p.counter?{counter:{system:p.counter.system,absorbed:hit?p.physical.onSuccess.damage-hit.onSuccess.damage-(hit.groupAbsorbed??0)-(hit.armor?.absorbed??0):0}}:{}),...(p.group?{coordination:{...p.group,absorbed:hit?.groupAbsorbed??0}}:{}),...(harm?.combatMitigation?{impact:{output:p.physical.onSuccess.damage,guardAndCover:p.physical.onSuccess.damage-hit.onSuccess.damage-(hit.armor?.absorbed??0),...(hit.armor?{equipmentAbsorbed:hit.armor.absorbed}:{}),nativeAbsorbed:harm.combatMitigation.absorbed,delivered:harm.combatMitigation.delivered,excess:Math.max(0,harm.combatMitigation.delivered+harm.hpDelta)}}:{}),...(harm?.intrinsicProtection?{intrinsicProtection:harm.intrinsicProtection}:{}),...(harm?.biologicalProtection?{biologicalProtection:{absorbed:harm.biologicalProtection.absorbed,...(harm.biologicalProtection.adaptation?{adaptation:harm.biologicalProtection.adaptation}:{})}}:{}),...(harm?.evolvedProtection?{evolvedProtection:harm.evolvedProtection}:{}),...(harm?.architectureTrauma?{architectureTrauma:{system:harm.architectureTrauma.system,injury:true}}:{}),...(harm?.incapacitated?{incapacitated:true}:{}),...(harm?.injuryId?{injury:true}:{}),...(death?{fatal:true}:{})}};
 }
 // Shared incoming-damage resolution; actor-targeted strikes and ordinary hazards use identical health and native defense owners.
 function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWard,biologicalProtection,patronageEffect,care,targetId}={}){
- const body=physical?bodyProtection(n,actorId,t,physical,success):null;
+ const racial=racialProtection(n.actors[actorId].living,physical,success,n);
+ const evolved=evolvedProtection(n,actorId,racial.plan,success);
+ const body=physical?bodyProtection(n,actorId,t,evolved.plan,success):null;
  const apex=physical?apexProtection(n,actorId,t,body.plan,success):null;
  const heritage=physical?heritageProtection(n,actorId,t,apex.plan,success):null;
  const shielding=physical?shieldPhysical(n,actorId,t,heritage.plan,success):null;
@@ -458,6 +2215,8 @@ function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWa
  const health=care?applyCare(n,targetId,care):physical?applyPhysical(n.actors[actorId],effectivePhysical,success):null;
  const soulDamage=soulAfter(n,actorId,t,effectivePhysical,success,health);if(soulDamage)health.soulDamage=soulDamage;
  const trauma=applyArchitectureTrauma(n,actorId,t,effectivePhysical,success,health);if(trauma)health.architectureTrauma=trauma;
+ if(health&&evolved.report)health.evolvedProtection=evolved.report;
+ if(health&&racial.report)health.racialProtection=racial.report;
  if(health&&intrinsic.report)health.intrinsicProtection=intrinsic.report;
  if(health&&t.combatImpact){const incoming=physical?.[key]?.damage??0,delivered=effectivePhysical?.[key]?.damage??0;health.combatMitigation={absorbed:Math.max(0,incoming-delivered),delivered};}
  if(health&&spiritualWard.report)health.spiritualWard=spiritualWard.report;

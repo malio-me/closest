@@ -4,6 +4,7 @@ import {prepareSanctuaryWard,applySanctuaryWard} from './dimensional-advanced.mj
 import {refinedBoundary,resolveRefinedBoundary} from './dimensional-refinement.mjs';
 // DA-01 intermediate structures: anchored wards, shared-ledger pockets, directed spatial journeys.
 import {prepareTravel} from './travel-law.mjs';
+import {validRiftWindow,canCrossRift,riftStress} from './rift-window.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
 const MAX=Number.MAX_SAFE_INTEGER;
@@ -29,7 +30,7 @@ export function validateIntermediateRegistry(s){
  }
  for(const [k,r] of Object.entries(s.dimensionalRifts??{})){
   const x=anchor(s,r?.from,r?.law),y=anchor(s,r?.to,r?.law),f=s.world?.facts[r?.fact];
-  if(!id(k)||!only(r,['law','from','to','fact','opensAt','closesAt','requires','mana'])||s.dimensionalLaws?.[r.law]?.maxAttainment<10||!x||!y||x.location===y.location||!own(s.world?.entities,k)||!f||f.entityId!==k||f.kind!=='fact'||!int(r.opensAt,0,MAX)||!int(r.closesAt,r.opensAt+1,MAX)||!Array.isArray(r.requires)||!r.requires.every(id)||new Set(r.requires).size!==r.requires.length||!int(r.mana,0,1000))throw Error('invalid dimensional rift');
+  if(!id(k)||!only(r,['law','from','to','fact','opensAt','closesAt','period','stability','requires','mana'])||!((s.dimensionalLaws?.[r.law]?.maxAttainment??0)>=10)||!x||!y||x.location===y.location||!own(s.world?.entities,k)||!f||f.entityId!==k||f.kind!=='fact'||!validRiftWindow(r)||!Array.isArray(r.requires)||!r.requires.every(id)||new Set(r.requires).size!==r.requires.length||!int(r.mana,0,1000))throw Error('invalid dimensional rift');
  }
 }
 export function validIntermediateActor(s,a,l,m){
@@ -79,9 +80,10 @@ export function prepareIntermediate(s,q,t,l,m,plan,spend,ready,loadCapacity){con
  }
  if(k==='cross-rift'){
   const d=s.dimensionalRifts?.[p.subject],from=d&&known(s,a,d.from,m),to=d&&known(s,a,d.to,m);
-  if(!gate(10)||!d||d.law!==m.law||!from||!to||!local(s,a,d.from,m,loc)||!s.actors[a].knowledge.includes(d.fact)||s.time<d.opensAt||s.time>=d.closesAt||p.seconds>d.closesAt-s.time||!load(8))return bad;
+  if(!gate(10)||!d||d.law!==m.law||!from||!to||!local(s,a,d.from,m,loc)||!s.actors[a].knowledge.includes(d.fact)||!canCrossRift(d,s.time,p.seconds)||!load(8))return bad;
   const leg=prepareTravel(s.actors[a],{travel:{to:to.location,cost:d.mana,seconds:p.seconds,requires:d.requires,knowledge:d.fact}});if(leg.reason)return leg;
-  return spend(20,8,{proof:r===9?'rift':null,wear:3,travel:{to:leg.to},rift:p.subject,action:{...plan.action,cost:leg.action.cost}});
+  const stress=riftStress(d,s.time,p.seconds);if(!load(8+stress))return bad;
+  return spend(20,8+stress,{proof:r===9?'rift':null,wear:3,travel:{to:leg.to},rift:p.subject,action:{...plan.action,cost:leg.action.cost}});
  }
  return bad;
 }

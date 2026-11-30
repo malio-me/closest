@@ -44,3 +44,23 @@ export function applyEvolution(s,q,plan,success){const a=q.actorId,p=plan.p,k=p.
  return {kind:k,success,order:m.order,consumed:plan.consume,...(plan.core?{core:plan.core.site,chargeDelta:-plan.core.charge,integrityDelta:-1}:{}),...(plan.wear?{sites:plan.wear,chargeTransferred:success?p.amount:0}:{})};}
 export function architectureView(m,id,t){const d=t.architecture;if(!d)return {};const stage=m.architecture?.[id]?.length??0;return {architecture:{stage,formed:d.stages.slice(0,stage).map(x=>x.name),next:d.stages[stage]?.name??null}};}
 export function foundryView(s,a,m){if(!m.foundry)return {};const f=m.foundry,v=s.runicArtifacts[f.site];return {foundry:{...f,active:f.until>s.time&&s.runicSites[f.site].location===s.actors[a].location&&v.integrity>0}};}
+
+// Contextual candidates use only an expressed architecture and the next
+// exact native proof. No artefact, mastery or evolution is created here.
+// A fixed local workpiece must still be owned by its original creator;
+// portable objects are considered only through their original authored rites.
+export function runicEvolutionCandidates(s,a){
+ const m=s.runic?.[a],l=s.runicLaws?.[m?.law],actor=s.actors[a];
+ if(!l?.identity?.foundry||!actor?.living?.health.hp)return [];
+ const options=[];
+ for(const c of actor.living.development.constitutions){
+  if(c.nativeLaw!=='runic-v1'||c.expression!=='expressed')continue;
+  const stage=(m.architecture?.[c.id]?.length??0)+1,d=l.identity.traits[c.id]?.architecture?.stages[stage-1];
+  if(!d||m.order<d.minimum)continue;
+  for(const [site,v] of Object.entries(s.runicArtifacts??{})){
+   if(v.owner!==a||v.creator!==a||!local(s,a,site,m.law,actor.location)||!v.integrity||!earned(s,a,l,site,d.proof))continue;
+   options.push({location:actor.location,progress:0,runic:{law:m.law,kind:'evolve-runic-trait',subject:c.id,amount:stage,other:site,seconds:60,dc:8}});
+  }
+ }
+ return options;
+}

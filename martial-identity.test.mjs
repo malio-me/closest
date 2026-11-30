@@ -61,3 +61,38 @@ test('Myriad Weapon Sovereign transfers practice only from compatible proven tec
 test('Adaptive War Body requires surviving real exposure before resisting the same hazard class',()=>{let s=activate(supremeReady(),'adaptive');const h=s.actors.a.living.health.hp;let r=act(s,'hazard','practice');assert.equal(r.result.health.hp,h-8);assert.equal(r.state.martial.a.gifts.adaptive.adapted,'environment');r=act(r.state,'spirit','practice');assert.equal(r.result.health.hp,h-16);r=act(r.state,'hazard','practice');assert.equal(r.result.health.hp,h-18);assert.equal(r.result.health.supremeProtection[0].absorbed,6);validate(r.state);});
 test('all six gifts reject ordinary practitioners; malformed configuration and fabricated state reject',()=>{let s=supremeReady(false);for(const k of Object.keys(supreme))reject(s,k);s=supremeReady();const l=structuredClone(s.martialLaws.mc);l.traits.void.gift.capacity=0;assert.equal(gm(s,{martialLaws:{bad:l}}).result.reason,'world-definition');s=activate(s,'adaptive');s.martial.a.gifts.adaptive.adapted='kinetic';assert.throws(()=>validate(s),/constitution gift state/);});
 test('activation failure spends force; adaptation reaction persists exactly once through bridge',()=>{let s=supremeReady();s=step(s,'awaken-adaptive');let n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets.adaptive.martial.dc=20;let r=act(n,'adaptive');assert.equal(r.result.success,false);assert.equal(r.state.martial.a.vital,n.martial.a.vital-3);assert.equal(r.state.martial.a.gifts,undefined);s=step(s,'adaptive');const request=q(s,'hazard','practice'),p=prepare({revision:'one',text:JSON.stringify(s)},request,'player');assert.equal(p.kind,'write');n=decode(p.after,'disposable');r=resolve(s,request,'player');assert.deepEqual(reconcile({text:p.after},request,'player'),r.result);assert.equal(n.martial.a.gifts.adaptive.adapted,'environment');assert.deepEqual(resolve(n,request,'player'),{state:n,result:r.result});});
+
+test('ordinary, talented and exceptional Martial practitioners earn the same awakening through different actual training effort',ctx=>{
+ const results=[];
+ for(const profile of ['F','B','SS']){
+  let s=setup('vital-regulation',false,profile),actions=0;
+  for(const tissue of tissues){
+   for(let i=0;s.martial.a.training[tissue]<12&&i<20;i++){s=step(s,'train-'+tissue);actions++;}
+   assert.ok(s.martial.a.training[tissue]>=12);s=step(s,'prove-'+tissue);
+  }
+  s=step(s,'awake');const rank=mv(s).realm.number;
+  const before=s.martial.a.vital;s=step(s,'fill');
+  results.push({profile,actions,rank,recovery:s.martial.a.vital-before});
+ }
+ assert.ok(results[0].actions>results[1].actions);assert.ok(results[1].actions>results[2].actions);
+ assert.ok(results.every(x=>x.rank===6));assert.ok(results[0].recovery<results[1].recovery&&results[1].recovery<results[2].recovery);
+ ctx.diagnostic('Actual comparative Martial aptitude '+JSON.stringify(results));
+});
+
+test('earned physical conditioning increases endurance capacity without refilling spent stamina or granting talent a rank',()=>{
+ for(const profile of ['F','SS']){
+  let s=setup('vital-regulation',false,profile);
+  Object.assign(s.actors.a.living.health,{stamina:40,maxStamina:100});
+  for(const tissue of tissues){
+   for(let i=0;s.martial.a.training[tissue]<12&&i<20;i++)s=step(s,'train-'+tissue);
+   const q0=q(s,'prove-'+tissue),r0=resolve(s,q0,'player');
+   assert.equal(r0.result.status,'committed');assert.equal(r0.result.maxStaminaDelta,10);
+   assert.equal(r0.state.actors.a.living.health.stamina,40);
+   assert.deepEqual(resolve(r0.state,q0,'player'),r0);s=r0.state;
+  }
+  s=step(s,'awake');assert.equal(s.actors.a.living.health.maxStamina,160);
+  assert.equal(s.actors.a.living.health.stamina,40);
+  s.targets.breathe={location:'yard',progress:0,context:{actorId:'a',description:'Recover physical endurance',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+  const result=act(s,'breathe','attempt');assert.equal(result.result.status,'committed');assert.equal(result.result.staminaDelta,8);assert.equal(result.state.actors.a.living.health.stamina,48);validate(result.state);
+ }
+});

@@ -131,3 +131,85 @@ test('witnessed natural Rift permits directed institutional gate after closure, 
 test('gate view exposes only known local or managed services; capacity exhaustion disables travel',()=>{const s=openGate();assert.equal(gateView(s,'b').dimensionalTransit[0].available,true);s.actors.b.knowledge=[];assert.equal(gateView(s,'b').dimensionalTransit,undefined);s.actors.b.knowledge=['fact-gate'];supply(s).remaining=0;assert.equal(gateView(s,'b').dimensionalTransit[0].available,false);assert.equal(ride(s).reason,'dimensional-gate-access');});
 test('fully evolved resonance harmonization restores bounded reserves and relieves strain through real mana',()=>{const k='origin-resonance-vessel',s=heritage(apex(),k);reachMid(s,10);fully(s,k);m(s).sru=0;m(s).strain=20;const x=here(s,'harmonize-resonance',{subject:k,amount:3,seconds:6});const before=s.actors.a.mana;act(s,x,false);assert.equal(m(s).sru,0);assert.equal(m(s).strain,20);assert.equal(s.actors.a.mana,before-12);act(s,x);assert.equal(m(s).sru,18);assert.equal(m(s).strain,8);m(s).integrity=0;assert.equal(plan(s,x).reason,'dimensional-capability');});
 test('fully evolved authority renewal requires demonstrated current authority and preserves bounded deadline',()=>{const k='first-space-sigil',s=heritage(apex(),k);reachApex(s,19);fully(s,k);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);if(m(s).authority)act(s,here(s,'release-spatial-authority',{subject:'west'}));act(s,sovereign(s,'west'));const x=here(s,'renew-spatial-authority',{subject:'west',seconds:4});assert.equal(plan(s,x).reason,'dimensional-capability');act(s,channel(s));s.time+=30;refill(s);const before=m(s).authority.until,p=plan(s,x);assert.equal(p.sru,12);act(s,x);assert.ok(m(s).authority.until>before);assert.ok(m(s).authority.until<=s.time+120);assert.equal(m(s).authority.used,true);});
+
+// Use the existing earned XII trajectory and commissioned warehouse
+// fixture, not fabricated native reserves, to exercise the new support.
+test('material-funded rift bracing sustains an independent institutional aperture after natural collapse',()=>{
+ const s=warehouses(readyGate()),g=s.dimensionalGates.gate;
+ delete g.route;g.rift='rift';g.to='far';s.targets.portal.travel.to='far-realm';s.runicSites.destination.location='far-realm';
+ g.brace={site:'source',item:'ore',amount:2,duration:900};validateDimensional(s);
+ const natural=structuredClone(s.dimensionalRifts.rift);
+ const brace=(amount=3)=>here(s,'brace-transit-gate',{subject:'gate',seconds:12,amount});
+ const malformed=structuredClone(s);malformed.dimensionalGates.gate.brace.duration=3601;assert.throws(()=>validateDimensionalGates(malformed),/invalid gate brace/);
+ const remote=structuredClone(s);remote.dimensionalGates.gate.brace.site='destination';assert.throws(()=>validateDimensionalGates(remote),/invalid gate brace/);
+ const foreign=structuredClone(s);foreign.runicArtifacts.source.enterprise.organisation='other';assert.equal(plan(foreign,brace()).reason,'dimensional-gate-access');
+ const empty=structuredClone(s);empty.goods.stocks.source.ore=1;assert.equal(plan(empty,brace()).reason,'stock');
+ const worker=structuredClone(s);worker.organisations.guild.members.a.role='worker';assert.equal(plan(worker,brace()).reason,'dimensional-gate-access');
+ const reserve=m(s).sru;act(s,brace(),false);assert.ok(m(s).sru<reserve);assert.equal(s.goods.stocks.source.ore,20);assert.equal(supply(s),undefined);
+ refill(s);const result=act(s,brace());assert.equal(supply(s).remaining,3);assert.equal(supply(s).until,s.time+900);assert.equal(supply(s).braced,true);assert.equal(s.goods.stocks.source.ore,18);
+ assert.deepEqual(result.gateBrace,{gate:'gate',site:'source',item:'ore',amount:2,until:supply(s).until,remaining:3});
+ assert.deepEqual(s.dimensionalRifts.rift,natural);
+ const deadline=supply(s).until;s.time+=150;assert.equal(ride(s).to,'far-realm');assert.equal(gateView(s,'b').dimensionalTransit[0].stabilisation.funded,true);
+ // Freight and ordinary public passage share the same finite capacity.
+ refill(s);act(s,freight(s));assert.equal(s.goods.stocks.source.ore,13);assert.equal(s.goods.stocks.destination.ore,6);assert.equal(supply(s).remaining,2);
+ const passenger=ride(s);assert.equal(passenger.reason,undefined);assert.equal(applyGateTravel(s,'b',passenger).coinDelta,-3);assert.equal(supply(s).remaining,1);assert.equal(s.economy.balances.guild,103);
+ refill(s);act(s,gate(s,'replenish-transit-gate',2));assert.equal(supply(s).remaining,3);assert.equal(supply(s).until,deadline);assert.equal(s.goods.stocks.source.ore,13);
+ // Renewal requires further substrate, and old capacity expires if it
+ // cannot survive the complete preparation interval.
+ s.time=deadline-2;refill(s);act(s,brace(2));assert.equal(supply(s).remaining,2);assert.equal(supply(s).until,s.time+900);assert.equal(s.goods.stocks.source.ore,11);
+ assert.deepEqual(s.dimensionalRifts.rift,natural);
+ s.time=supply(s).until-3;assert.equal(ride(s).reason,'dimensional-gate-access');assert.equal(supply(s).remaining,2);
+ act(s,gate(s,'close-transit-gate'));assert.equal(supply(s),undefined);assert.equal(ride(s).reason,'dimensional-gate-access');validateDimensional(s);
+ assert.deepEqual(s.dimensionalRifts.rift,natural);assert.deepEqual(JSON.parse(JSON.stringify(s)),s);
+});
+test('gate admission requires the entire actual delayed journey, not just its nominal travel time',()=>{
+ const s=openGate(),t=s.targets.portal;s.time=supply(s).until-t.travel.seconds;
+ assert.equal(ride(s).reason,undefined);
+ assert.equal(prepareGateTravel(s,'b',t,t.travel.seconds+1).reason,'dimensional-gate-access');
+ assert.equal(gateView(s,'b').dimensionalTransit[0].available,true);
+ s.time++;assert.equal(gateView(s,'b').dimensionalTransit[0].available,false);
+ assert.equal(ride(s).reason,'dimensional-gate-access');
+});
+test('free transit yields canonical zero in the shared fare receipt',()=>{
+ const s=openGate();s.dimensionalGates.gate.price=0;const before=structuredClone(s.economy.balances);const result=applyGateTravel(s,'b',ride(s));assert.equal(result.coinDelta,0);assert.deepEqual(JSON.parse(JSON.stringify(result)),result);assert.deepEqual(s.economy.balances,before);
+});
+
+import {candidateRunicLaw,prepareRunic,applyRunic} from './runic.mjs';
+import {withRunicIndustry} from './runic-industry.mjs';
+import {withRunicEnterprise,validateEnterpriseTarget} from './runic-enterprise.mjs';
+test('earned gate freight becomes commissioned Runic production and real institutional sale',()=>{
+ const s=readyGate(),g=s.dimensionalGates.gate;delete g.route;g.rift='rift';g.to='far';s.targets.portal.travel.to='far-realm';
+ const l=withRunicEnterprise(withRunicIndustry(candidateRunicLaw(2)));l.materials={plate:{tolerance:20,durability:20,families:['thermal','light']}};l.cores={crystal:{capacity:50,throughput:20}};
+ s.runicLaws={ra:l};s.runicPatterns={pattern:{law:'ra',glyphs:['thermal-warm','thermal-cool','light-illuminate','capacity-1'],material:'plate',core:'crystal'}};
+ s.runicSites={source:{location:'yard',pattern:'pattern'},destination:{location:'far-realm',pattern:'pattern'}};
+ // Isolated commissioned construct fixture, as in the enterprise suite;
+ // acceptance, procurement, freight, manufacturing and sale are real actions.
+ const maker={location:'yard',mana:100,knowledge:[],living:{health:{hp:100,injuries:[]}}};
+ s.actors.maker=maker;s.actors.b.location='far-realm';s.actors.b.mana=100;
+ s.runic={maker:{law:'ra',order:13,patterns:{pattern:4},study:{}}};
+ const artifact=()=>({creator:'maker',owner:'maker',proven:true,integrity:20,charge:50,apex:{construct:true},production:{recipe:'fit',application:'warm',maxBatch:2}});
+ s.runicArtifacts={source:artifact(),destination:artifact()};
+ Object.assign(s.goods.items,{plate:{kind:'material'},crystal:{kind:'material'},fitting:{kind:'material'},slag:{kind:'material'}});
+ s.goods.recipes.fit={inputs:{ore:2},outputs:{fitting:1},failure:{slag:1},tools:{}};
+ Object.assign(s.goods.stocks,{source:{},destination:{},vendor:{ore:8},buyer:{},b:{}});
+ s.world.entities.vendor={links:[{kind:'entity',id:'yard'}]};s.world.entities.buyer={links:[{kind:'entity',id:'far-realm'}]};
+ Object.assign(s.economy.balances,{vendor:20,buyer:50});s.organisations.guild.members.b={role:'worker'};
+ const run=(actor,site,kind,extra={},success=true)=>{const t={location:s.runicSites[site].location,progress:0,runic:{law:'ra',kind,subject:site,seconds:4,dc:1,...extra}};validateEnterpriseTarget(s,l,t);const p=prepareRunic(s,{actorId:actor},t);assert.equal(p.reason,undefined,JSON.stringify(p));s.actors[actor].mana-=p.action.cost;s.time+=p.action.seconds;return applyRunic(s,{actorId:actor},p,success);};
+ const terms={organisation:'guild',role:'worker',wage:2};
+ run('maker','source','offer-enterprise',terms);run('a','source','accept-enterprise',terms);
+ // Local commissioning parties at their real site; low-level fixture
+ // positions the maker, while the spatial owner actually realmwalks.
+ s.actors.maker.location='far-realm';run('maker','destination','offer-enterprise',terms);
+ refill(s);act(s,realm(s,'west'));run('a','destination','accept-enterprise',terms);refill(s);act(s,realm(s,'far'));
+ run('a','source','enterprise-buy',{item:'ore',amount:6,other:'vendor',price:12});assert.equal(s.goods.stocks.vendor.ore,2);
+ g.brace={site:'source',item:'ore',amount:2,duration:900};refill(s);act(s,here(s,'brace-transit-gate',{subject:'gate',amount:3,seconds:12}));
+ assert.equal(s.goods.stocks.source.ore,4);
+ refill(s);act(s,here(s,'gate-freight',{subject:'gate',fromSite:'source',toSite:'destination',item:'ore',amount:4,seconds:4}));
+ assert.equal(s.goods.stocks.source.ore,undefined);assert.equal(s.goods.stocks.destination.ore,4);assert.equal(supply(s).remaining,2);
+ const production=run('b','destination','enterprise-produce',{other:'fit',application:'warm',amount:2});
+ assert.equal(production.success,true);assert.equal(s.goods.stocks.destination.ore,undefined);assert.equal(s.goods.stocks.destination.fitting,2);assert.equal(production.coinDelta,4);
+ refill(s);act(s,realm(s,'west'));run('a','destination','enterprise-sell',{item:'fitting',amount:2,other:'buyer',price:20});
+ assert.equal(s.goods.stocks.buyer.fitting,2);assert.equal(s.goods.stocks.destination.fitting,undefined);
+ assert.equal(s.economy.balances.guild,104);assert.equal(s.economy.balances.vendor,32);assert.equal(s.economy.balances.buyer,30);assert.equal(s.economy.balances.b,24);
+ assert.deepEqual(JSON.parse(JSON.stringify(s)),s);
+});

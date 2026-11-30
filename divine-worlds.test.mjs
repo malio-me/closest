@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {patronageGoals} from './patronage.mjs';
 import {registerDivineWorlds,validateDivineWorlds,divineWorldSpending,validDivineWorldTarget,prepareDivineWorld,applyDivineWorld,endDivineWorldOffers,divineWorldView} from './divine-worlds.mjs';
 import {prepareGateTravel,applyGateTravel,validateDimensionalGates,validateGateAccess} from './dimensional-infrastructure.mjs';
 import {validateWorldScopes,scopeTotals} from './world-scope.mjs';
@@ -34,3 +35,59 @@ test('delivery rechecks stock, source capacity, actual gate supply and deity loc
 test('suspension revokes pending offers, keeps existing actors and world, and cannot trap residents or restart consent',()=>{const s=consecrated();supply(s);act(s,'suspend-kingdom-world',o);assert.equal(z(s).status,'suspended');assert.equal(s.divineWorldSupplies.supply.status,'revoked');assert.equal(s.actors[a].location,inside);travel(s,a,'out-gate');assert.equal(divineWorldView(s,g).divineWorlds[0].residentCount,0);fresh(s);act(s,'resume-kingdom-world',o);assert.equal(z(s).status,'world');assert.ok(plan(s,'receive-world-supply',o,inside,{offer:'supply'}).reason);endDivineWorldOffers(s,g);assert.equal(z(s).status,'suspended');assert.equal(s.biospheres.lower.populations.wolf,25);});
 test('world registry rejects reserved private dimensions, duplicate regions and seeded progression',()=>{const s=setup();assert.throws(()=>registerDivineWorlds(s,{divineWorlds:{fake:{...z(s),status:'world'}}}),/registration/);s.dimensionalWorldSeeds={private:{entry:inside,region:'private-region'}};assert.throws(()=>validateDivineWorlds(s),/world/);delete s.dimensionalWorldSeeds;const {status,built,residents,...def}=z(s);registerDivineWorlds(s,{divineWorlds:{duplicate:def}});assert.throws(()=>validateDivineWorlds(s),/world/);});
 test('pending residence can be withdrawn and accepted residency renounced outside the settlement without forced return',()=>{const s=built();travel(s,a,'in-gate');act(s,'petition-world-residence',a,inside,{world:key,resident:a},3,'petition');travel(s,a,'out-gate');act(s,'withdraw-world-residence',a,outside,{offer:'petition'});assert.equal(s.divineResidenceOffers.petition.status,'withdrawn');travel(s,a,'in-gate');act(s,'petition-world-residence',a,inside,{world:key,resident:a},3,'petition2');act(s,'accept-world-residence',o,inside,{offer:'petition2'});travel(s,a,'out-gate');act(s,'leave-world-residence',a,outside,{world:key,resident:a});assert.equal(z(s).residents[a],undefined);assert.equal(s.actors[a].location,outside);});
+
+
+test('voluntary divine world stewardship proposes real local construction, residence and funded supply actions',()=>{
+ const s=consecrated();s.patronages[g].strategy=true;s.patronages[g].fact='haven-fact';
+ const agency=()=>({personality:{ambition:75,diligence:70,compassion:70,caution:30},relationships:{},goals:[]});
+ for(const who of [g,o,b])s.actors[who].agency=agency();
+ s.actors[o].agency.relationships[g]={trust:60,resentment:0};s.actors[o].agency.relationships[b]={trust:60,resentment:0};s.actors[b].agency.relationships[g]={trust:60,resentment:0};
+ make(s,'petition-world-residence',b,inside,{world:key,resident:b},3,'petition-other');
+ make(s,'accept-world-residence',o,inside,{offer:'petition-other'},3,'accept-other');
+ assert.ok(patronageGoals(s,b).some(x=>x.targetId==='petition-other'));
+ assert.equal(patronageGoals(s,o).some(x=>x.targetId==='accept-other'),false);
+ act(s,'petition-world-residence',b,inside,{world:key,resident:b},3,'petition-other');
+ assert.ok(patronageGoals(s,o).some(x=>x.targetId==='accept-other'));
+ const distrust=structuredClone(s);distrust.actors[o].agency.relationships[b].resentment=80;
+ assert.equal(patronageGoals(distrust,o).some(x=>x.targetId==='accept-other'),false);
+ act(s,'accept-world-residence',o,inside,{offer:'petition-other'},3,'accept-other');
+ assert.equal(divineWorldView(s,g).divineWorlds[0].residentCount,2);
+ fresh(s);make(s,'offer-world-supply',g,outside,{world:key,amount:50000},3,'aid-world');
+ make(s,'receive-world-supply',o,inside,{offer:'aid-world'},3,'take-world');
+ assert.ok(patronageGoals(s,g).some(x=>x.targetId==='aid-world'));
+ assert.equal(patronageGoals(s,o).some(x=>x.targetId==='take-world'),false);
+ supply(s,'aid-world');assert.ok(patronageGoals(s,o).some(x=>x.targetId==='take-world'));
+ const empty=structuredClone(s);empty.dimensionalGates['in-gate'].supply.remaining=0;
+ assert.equal(patronageGoals(empty,o).some(x=>x.targetId==='take-world'),false);
+ const before=s.divineFirmaments[g].network.balance,coins=s.economy.balances.council,uses=s.dimensionalGates['in-gate'].supply.remaining;
+ response(s,'receive-world-supply',o,'aid-world');assert.equal(s.divineFirmaments[g].network.balance,before-50000);assert.equal(s.economy.balances.council,coins-2);assert.equal(s.dimensionalGates['in-gate'].supply.remaining,uses-1);
+ assert.equal(patronageGoals(s,o).some(x=>x.targetId==='take-world'),false);validate(JSON.parse(JSON.stringify(s)));
+});
+
+test('independent residence refusal and voluntary exit use existing world decisions and actual consent',()=>{
+ const s=consecrated();s.patronages[g].strategy=true;s.patronages[g].fact='unrelated-patron-fact';
+ const agency=()=>({personality:{ambition:75,diligence:70,compassion:70,caution:30},relationships:{},goals:[]});
+ for(const who of [o,b,a])s.actors[who].agency=agency();
+ s.actors[o].agency.relationships[b]={trust:0,resentment:60};
+ s.actors[a].agency.relationships[g]={trust:0,resentment:60};
+ act(s,'petition-world-residence',b,inside,{world:key,resident:b},3,'petition-other');
+ make(s,'accept-world-residence',o,inside,{offer:'petition-other'},3,'accept-other');
+ make(s,'decline-world-residence',o,inside,{offer:'petition-other'},3,'decline-other');
+ assert.ok(patronageGoals(s,o).some(x=>x.targetId==='decline-other'));
+ assert.ok(!patronageGoals(s,o).some(x=>x.targetId==='accept-other'));
+ act(s,'decline-world-residence',o,inside,{offer:'petition-other'},3,'decline-other');
+ assert.equal(z(s).residents[b],undefined);assert.equal(s.divineResidenceOffers['petition-other'].status,'declined');
+ make(s,'leave-world-residence',a,inside,{world:key,resident:a},3,'leave');
+ assert.ok(patronageGoals(s,a).some(x=>x.targetId==='leave'));
+ assert.ok(!patronageGoals(s,b).some(x=>x.targetId==='leave'));
+ act(s,'leave-world-residence',a,inside,{world:key,resident:a},3,'leave');
+ assert.equal(z(s).residents[a],undefined);assert.equal(s.actors[a].location,inside);
+ assert.ok(!patronageGoals(s,a).some(x=>x.targetId==='leave'));
+ fresh(s);s.actors[o].agency.relationships[g]={trust:0,resentment:60};
+ supply(s,'aid-world');make(s,'decline-world-supply',o,inside,{offer:'aid-world'},3,'decline-supply');
+ assert.ok(patronageGoals(s,o).some(x=>x.targetId==='decline-supply'));
+ const reserve=s.divineFirmaments[g].network.balance,stock=s.divineEssenceSources.spring.remaining,coins=s.economy.balances.council;
+ act(s,'decline-world-supply',o,inside,{offer:'aid-world'},3,'decline-supply');
+ assert.equal(s.divineFirmaments[g].network.balance,reserve);assert.equal(s.divineEssenceSources.spring.remaining,stock);assert.equal(s.economy.balances.council,coins);
+ validate(JSON.parse(JSON.stringify(s)));
+});

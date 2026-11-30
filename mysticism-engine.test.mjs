@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView} from './engine.mjs';
+import {fixture,resolve,validate,view,worldView,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,mysticismHeritage} from './mysticism.mjs';
@@ -88,4 +88,67 @@ test('final Consecrations require separately owned partner and patron actions, w
 test('inherited Mysticism anatomy awakens through the ordinary player transaction, modifies actual charge, and persists exactly once',()=>{
  let s=ready('identity');assert.equal(view(s,'a','player').mysticism.charge.capacity,18);assert.equal(view(s,'a','player').mysticism.inheritedArchitectures.length,0);
  const request=q(s,'cultivate-mysticism','awaken'),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.mysticism.trait,'heart-of-the-living-reliquary');assert.equal(r.state.actors.a.mana,s.actors.a.mana-4);assert.equal(view(r.state,'a','player').mysticism.charge.capacity,36);assert.equal(view(r.state,'a','player').mysticism.consecration.number,2);assert.deepEqual(resolve(r.state,request,'player'),r);s=step(r.state,'prepare');assert.equal(s.mysticism.a.charge,6);assert.equal(view(s,'a','player').inheritances[0].grade,'supreme');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);validate(s);
+});
+
+test('an original concentrated manifestation is demonstrated and reused under actual independently granted sacred authority',()=>{
+ let s=blessed(true);s=step(s,'petitionOther');s=turn(s);s=step(s,'offer');s=turn(s,'b');
+ const rite=(petition,target)=>{while(s.mysticism.a.charge<12)s=step(s,'prepare');s=step(s,petition);s=turn(s);s=step(s,target);};
+ rite('petitionVessel','vessel');rite('petitionManifest','manifest');
+ const ctx=()=>({location:'yard',progress:0,context:{actorId:'a',description:'A local sacred observation',dc:1,cost:2,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},mysticismUse:{law:'my',site:'shrine',mode:'manifestation'}});
+ s=commit(gm(s,'gm-register',{targets:{sourceManifest:ctx(),applicationManifest:ctx(),laterManifest:ctx()}}));
+ const design={name:'Still Flame',template:'sourceManifest',focus:2};
+ assert.equal(inspectMysticMethod(s,'a','player',design).ready,false);
+ s=commit(player(s,'sourceManifest','attempt'));
+ const preview=inspectMysticMethod(s,'a','player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(preview.chargeCost,2);
+ assert.equal(inspectMysticMethod(s,'a','player',{...design,focus:4}).ready,false);
+ assert.equal(inspectMysticMethodApplication(s,'a','player','applicationManifest',preview.methodId).ready,false);
+ const req={...q(s,'attempt',preview.targetId),inputs:preview.inputs},before=s.mysticism.a.charge,remaining=s.mysticism.a.manifestation.remaining;
+ const r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);
+ assert.equal(r.state.mysticism.a.charge,before-2);assert.equal(r.state.mysticism.a.manifestation.remaining,remaining-1);assert.equal(r.result.mysticism.modifier,6);
+ assert.ok(r.state.actors.a.knowledge.includes('fact-'+preview.methodId+'-proven'));assert.deepEqual(resolve(r.state,req,'player'),r);s=r.state;
+ assert.equal(inspectMysticMethod(s,'a','player',design).ready,false);
+ const app=inspectMysticMethodApplication(s,'a','player','applicationManifest',preview.methodId);assert.equal(app.ready,true,JSON.stringify(app));
+ const applyReq={...q(s,'attempt',app.targetId),inputs:app.inputs};const used=resolve(s,applyReq,'player');assert.equal(used.result.status,'committed',JSON.stringify(used.result));assert.equal(used.result.mysticism.modifier,6);
+ assert.equal(used.state.mysticism.a.charge,s.mysticism.a.charge-2);assert.equal(used.state.mysticism.a.manifestation.remaining,0);assert.equal(used.state.targets.applicationManifest.context.uses,0);assert.equal(used.state.targets.applicationManifest.mysticismUse.focus,undefined);
+ assert.equal(used.state.mysticism.a.proofs.length,6);assert.equal(used.state.divinities.god.dp,0);assert.deepEqual(resolve(used.state,applyReq,'player'),used);
+ assert.equal(inspectMysticMethodApplication(used.state,'a','player','laterManifest',preview.methodId).ready,false);
+ assert.deepEqual(decode(JSON.stringify(used.state),s.campaignId),used.state);validate(used.state);
+ // A second independently enrolled player in this disposable world receives
+ // only the manuscript. Their own patron, vessel and paid proof are required.
+ s=used.state;
+ if(s.mysticismBlessings.a?.status==='ready'&&s.mysticismBlessings.a.until-s.time>=5)s=commit(player(s,'use','attempt'));
+ s.actors.c={controller:'player',location:'yard',mana:1000,attribute:50,proficiency:0,knowledge:['fact-shrine'],living:ordinaryHuman('Sacred apprentice')};
+ validate(s);
+ const local=()=>({...ctx(),context:{...ctx().context,actorId:'c'}});
+ s=commit(gm(s,'gm-register',{mysticismEnroll:{c:{law:'my',talent:{group:'faith-c',disciplines:['mysticism'],profile:'F'}}},targets:{answerC:t('answer',{subject:'c'},'firmament'),petitionCOther:t('petition',{purpose:'intercession',beneficiary:'a'}),sourceC:local(),applicationC:local(),extraC:local()}}));
+ const offer=inspectFormulaShare(s,'a','player',{method:preview.methodId,recipient:'c'});assert.equal(offer.ready,true,JSON.stringify(offer));
+ s=commit(resolve(s,{...q(s,'attempt',offer.targetId),inputs:offer.inputs},'player'));
+ const manual='fact-'+preview.methodId,proof=manual+'-proven';
+ assert.ok(!s.actors.c.knowledge.includes(manual));
+ const read=inspectFormulaOffers(s,'c','player');assert.equal(read.length,1);
+ s=commit(resolve(s,q(s,'attempt',read[0].targetId,'c'),'player'));
+ assert.ok(s.actors.c.knowledge.includes(manual));assert.ok(!s.actors.c.knowledge.includes(proof));assert.equal(s.mysticism.c.proofs.length,0);
+ const lesson=()=>inspectMysticStudy(s,'c','player',{method:preview.methodId,template:'sourceC'}),application=()=>inspectMysticMethodApplication(s,'c','player','applicationC',preview.methodId);
+ assert.equal(lesson().ready,false);assert.equal(application().ready,false);
+ const cstep=(target,intent='cultivate-mysticism')=>{const x=resolve(s,q(s,intent,target,'c'),'player');assert.equal(x.result.status,'committed',JSON.stringify(x.result));assert.equal(x.result.success,true);s=x.state;};
+ const permit=target=>{cstep(target);s.actors.god.agency.goals=[{id:'answer-c',targetId:'answerC',intent:'cultivate-mysticism',motive:'duty',priority:50,repeat:true,done:false}];s=turn(s);};
+ const ccharge=()=>{while(s.mysticism.c.charge<12)cstep('prepare');};
+ permit('petition');cstep('commune');cstep('consecrate');ccharge();permit('petitionBless');cstep('bless');ccharge();permit('petitionCOther');cstep('offer');s=step(s,'accept');
+ ccharge();permit('petitionVessel');cstep('vessel');ccharge();permit('petitionManifest');cstep('manifest');cstep('sourceC','attempt');
+ assert.equal(s.mysticism.c.proofs.length,6);assert.equal(application().ready,false);
+ const training=lesson();assert.equal(training.ready,true,JSON.stringify(training));
+ const npcActor=x=>{x.actors.c.controller='world';x.actors.c.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};return x;};
+ // The same legitimate learning situation also allows autonomous NPC study.
+ const independent=npcActor(structuredClone(s)),npcReq=q(independent,'npc-turn','c','c'),learned=resolve(independent,npcReq,'world');
+ assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.equal(learned.result.success,true);assert.ok(learned.state.actors.c.knowledge.includes(proof));assert.equal(learned.result.mysticism.chargeSpent,2);assert.deepEqual(resolve(learned.state,npcReq,'world'),learned);
+ const cost=s.mysticism.c.charge,learnReq={...q(s,'attempt',training.targetId,'c'),inputs:training.inputs};
+ const trained=resolve(s,learnReq,'player');assert.equal(trained.result.status,'committed',JSON.stringify(trained.result));assert.equal(trained.result.success,true);s=trained.state;
+ assert.equal(s.mysticism.c.charge,cost-2);assert.ok(s.actors.c.knowledge.includes(proof));assert.equal(lesson().ready,false);
+ const reuse=application();assert.equal(reuse.ready,true,JSON.stringify(reuse));s=commit(resolve(s,{...q(s,'attempt',reuse.targetId,'c'),inputs:reuse.inputs},'player'));
+ assert.equal(s.targets.applicationC.context.uses,0);assert.equal(s.mysticism.c.proofs.length,6);assert.equal(s.mysticism.c.manifestation.remaining,0);
+ ccharge();permit('petitionManifest');cstep('manifest');s=npcActor(s);
+ const prior=Object.keys(s.world.entities).filter(k=>k.startsWith('original-mystic-')),inventReq=q(s,'npc-turn','c','c'),invented=resolve(s,inventReq,'world');
+ assert.equal(invented.result.status,'committed',JSON.stringify(invented.result));assert.equal(invented.result.success,true);
+ const newId=Object.keys(invented.state.world.entities).find(k=>k.startsWith('original-mystic-')&&!prior.includes(k));assert.ok(newId);assert.ok(invented.state.actors.c.knowledge.includes('fact-'+newId+'-proven'));
+ assert.equal(invented.result.mysticism.chargeSpent,1);assert.equal(invented.state.mysticism.c.manifestation.remaining,2);assert.equal(invented.state.mysticism.c.proofs.length,6);assert.equal(invented.state.divinities.god.dp,0);assert.deepEqual(resolve(invented.state,inventReq,'world'),invented);validate(invented.state);
 });

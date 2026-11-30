@@ -64,7 +64,7 @@ export function validateMysticismTarget(s,t){
  else if(p.kind==='prepare-rite')ok=fields(['site','amount'])&&int(p.amount,1,6)&&p.seconds>=p.amount;
  else ok=fields(['site']);
  if(!ok||!['answer','decline','accept-intercession','decline-intercession'].includes(p.kind)&&site.location!==t.location)throw Error('invalid Mysticism action');}
- if(own(t,'mysticismUse')){const p=t.mysticismUse;if(!only(t,['location','progress','context','secret','mysticismUse','combat'])||!only(p,['law','site','mode'])||s.mysticismSites?.[p.site]?.law!==p.law||!t.context||own(p,'mode')&&!validMiddleUse(s,p,t)&&!validAdvancedUse(s,p,t)&&!validApexUse(s,p,t)&&!validTranscendentUse(s,p,t))throw Error('invalid Mysticism use');}
+ if(own(t,'mysticismUse')){const p=t.mysticismUse;if(!only(t,['location','progress','context','secret','mysticismUse','combat'])||!only(p,['law','site','mode','focus'])||own(p,'focus')&&(p.mode!=='manifestation'||!int(p.focus,1,3)||own(t,'combat')||!only(t,['location','progress','context','mysticismUse']))||s.mysticismSites?.[p.site]?.law!==p.law||!t.context||own(p,'mode')&&!validMiddleUse(s,p,t)&&!validAdvancedUse(s,p,t)&&!validApexUse(s,p,t)&&!validTranscendentUse(s,p,t))throw Error('invalid Mysticism use');}
 }
 export function prepareMysticism(s,q,t){const plan=prepareNativeMysticism(s,q,t),a=q.actorId,m=mFor(s,a),l=lawFor(s,a);if(plan&&!plan.reason&&plan.action.dc!==0&&m)plan.modifier+=mysticIdentityModifier(s,a,l,m,plan.kind,plan.p);return plan;}
 function prepareNativeMysticism(s,q,t){

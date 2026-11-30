@@ -42,3 +42,16 @@ test('malformed injury effects, health care and physical consequences are reject
 test('failure consequences are distinct from success and cannot be supplied by the requester',()=>{
  const s=setup();s.targets.stone.physical={onFailure:{damage:12}};s.actors.a.attribute=0;s.actors.a.proficiency=0;const q=req(s,'practice','stone');assert.equal(resolve(s,{...q,inputs:{damage:0}},'player').result.reason,'request');const o=resolve(s,q,'player');assert.equal(o.result.success,false);assert.equal(o.result.health.hpDelta,-12);assert.equal(o.state.actors.a.living.health.injuries.length,0);
 });
+
+test('proportionate brief bodily rest shares the existing clock, recovery ceiling and exact-once receipt',()=>{
+ const s=setup();s.actors.a.mana=80;
+ target(s,'brief',{healthCare:{kind:'rest',hp:0,cost:0,seconds:720,uses:1,manaRecovery:{amount:10,ceiling:100}}});
+ target(s,'long',{healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}});
+ validate(s);
+ const request=req(s,'rest','brief'),r=resolve(s,request,'player');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.actors.a.mana,90);assert.equal(r.state.time,s.time+720);assert.equal(r.result.roll,null);assert.deepEqual(resolve(r.state,request,'player'),r);
+ const again=act(r.state,'rest','brief');assert.equal(again.state.actors.a.mana,100);assert.equal(again.state.time,s.time+1440);assert.equal(act(again.state,'rest','brief').result.reason,'no-recovery-needed');
+ const long=act(s,'rest','long');assert.equal(long.state.actors.a.mana,100);assert.equal(long.state.time,s.time+1800);
+ for(const [seconds,amount] of [[719,10],[359,5],[720,25]]){const invalid=structuredClone(s);invalid.targets.brief.healthCare.seconds=seconds;invalid.targets.brief.healthCare.manaRecovery.amount=amount;assert.throws(()=>validate(invalid),/invalid ordinary mana rest/);}
+ validate(decode(JSON.stringify(again.state),s.campaignId));
+});

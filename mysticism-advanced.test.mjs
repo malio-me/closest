@@ -42,3 +42,17 @@ test('ministry rechecks treasury, role and credentials; failure never pays or he
 test('expired domain or dead patron disables use; malformed proof fails validation',()=>{const s=tenth(),x=mission(s,'domain','domain');s.actors.god.living.health.hp=0;assert.ok(plan(s,x).reason);s.actors.god.living.health.hp=10;s.time=m(s).domain.until;assert.ok(plan(s,x).reason);m(s).miracle.mission='forged';assert.throws(()=>validateMysticism(s),/invalid Mysticism actor/);});
 test('ministry requests expose fee and patient only to eligible treasury officers; approval clears pending view',()=>{const {s}=ministry();const pending=mysticismView(s,'manager').incomingMinistry;assert.equal(pending[0].fee,15);assert.equal(pending[0].patient,b);assert.equal(mysticismView(s,'other').incomingMinistry,undefined);act(s,t('approve-ministry',{mission:'service'}),'manager');assert.equal(mysticismView(s,'manager').incomingMinistry,undefined);});
 test('save validation forbids simultaneous domain and sanctification at the same shrine',()=>{const s=tenth();m(s).sanctification.remaining=1;assert.throws(()=>validateMysticism(s),/overlapping Mysticism domain/);});
+
+
+import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat} from './combat.mjs';
+import {applyPhysical} from './physical-health.mjs';
+test('earned sacred vessel manifestation funds one embodied spiritual ward without fresh charge or permission on interception',()=>{
+ const s=manifest();s.embodiedAscension=true;s.revision=0;s.actors.b.attribute=10;s.actors.b.proficiency=0;s.actors.a.attribute=10;s.actors.a.proficiency=0;
+ const x=mission(s,'ward','manifestation');x.combat={kind:'guard',mode:'counter',against:'spiritual',scaling:'native',embodiedWard:true};
+ validateCombat(s);const req={actorId:a,targetId:'ward',intent:'attempt',requestId:'ward-receipt'},native=plan(s,x),p=prepareCombat(s,req,x,x.context.seconds,{mysticism:native});
+ assert.equal(p.reason,undefined);const ordinary=prepareCombat(s,req,{...x,combat:{...x.combat,embodiedWard:false}},x.context.seconds,{mysticism:native});assert.ok(p.counter.capacity>ordinary.counter.capacity);
+ const prior=m(s).manifestation.remaining;act(s,x);s.revision++;applyCombatGuard(s,req,p,true);assert.equal(m(s).manifestation.remaining,prior-1);
+ const strike={location:'temple',progress:0,context:{actorId:b,description:'Local spiritual impact',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:a,damage:10,damageKind:'spiritual'}};
+ const impact=prepareCombat(s,{actorId:b,targetId:'hit',intent:'attempt'},strike,1);assert.equal(impact.counter.capacity,p.counter.capacity);
+ const health=applyPhysical(s.actors.a,incomingCombat(s,impact,true),true);assert.ok(health.hpDelta>-10);assert.equal(s.actors.a.combatGuard,undefined);assert.equal(m(s).manifestation.remaining,prior-1);
+});

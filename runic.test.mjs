@@ -212,3 +212,149 @@ test('native manufacturing gates require actual earned Runic Order and inscripti
  s=step(s,'getGateMetal','gather');reject(s,'makeNativeTool','creation-native-capability','craft');s=midThrough(6,s);
  const r=act(s,'makeNativeTool','craft');assert.equal(r.result.success,true);validate(r.state);assert.equal(r.state.goods.stocks.a.gateMetal,1);assert.equal(r.result.manaDelta,-1);assert.equal(r.state.runic.a.order,6);
 });
+
+test('shared progression discovers a real Runic constitutional proof, resolves it once and does not grant the next stage',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ const {executeGameplay,inspectProgression}=await import('./gameplay.mjs');
+ const k='living-codex-of-creation';let s=through(3,setup(2,evo(k)));
+ const candidates=()=>nativeProgressionOptions(s,'a','player').filter(x=>x.kind==='evolve-runic-trait');
+ assert.deepEqual(candidates(),[]);
+ s=step(s,'express');const before=JSON.stringify(s),choices=candidates(),first=choices.find(x=>x.artifact==='site-1');
+ assert.ok(first);assert.equal(first.amount,1);assert.equal(JSON.stringify(s),before);
+ let writes=0;
+ const provider={read:async()=>({text:JSON.stringify(s),revision:String(writes)}),replace:async(rev,b,a)=>{assert.equal(rev,String(writes));assert.equal(b,JSON.stringify(s));s=JSON.parse(a);validate(s);writes++;}};
+ assert.ok(inspectProgression(await provider.read(),s.campaignId,'player','a').options.some(x=>x.targetId===first.targetId));
+ const request=q(s,first.targetId),mana=s.actors.a.mana,rev=s.revision;
+ const result=await executeGameplay(provider,request,'player',{worldTurns:0});
+ assert.equal(result.status,'committed');assert.equal(result.success,true);assert.equal(s.revision,rev+1);assert.equal(s.actors.a.mana,mana-12);assert.deepEqual(s.runic.a.architecture[k],['site-1']);
+ assert.deepEqual(await executeGameplay(provider,request,'player',{worldTurns:0}),result);assert.equal(writes,1);
+ assert.ok(!candidates().some(x=>x.artifact==='site-1'));assert.ok(candidates().some(x=>x.artifact==='site-3'&&x.amount===2));
+ assert.equal(view(s,'a','player').inheritances[0].grade,'supreme');
+});
+test('Runic enrollment honours an existing coherent hybrid group and does not redraw it',async()=>{
+ const {enrollIdentity,validateIdentity,drawRunicTalent}=await import('./runic-identity.mjs');
+ const s=fixture();s.actors.a.living=ordinaryHuman('Hybrid');
+ s.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'artificer',disciplines:['arcane','runic','craft'],profile:'A'}]};
+ const l=withRunicIdentity(candidateRunicLaw(2));enrollIdentity(s,'a',l,{law:'ra',focus:'glyph-comprehension'});
+ validateIdentity(s,'a',l,{law:'ra',order:0,assessed:false});
+ const groups=s.actors.a.living.development.potential;
+ assert.equal(groups.filter(g=>g.disciplines.includes('runic')).length,1);assert.equal(groups[0].profile,'A');
+ assert.equal(groups.find(g=>g.group==='runic-glyph-comprehension').profile,'S');assert.equal(groups.find(g=>g.group==='runic-material-resonance').profile,'B');
+ const z=fixture();let cumulative=0;for(const [grade,weight] of Object.entries({F:400,E:250,D:150,C:100,B:60,A:30,S:9,SS:1})){z.rng=Math.imul(cumulative-1013904223,4276115653)>>>0;assert.equal(drawRunicTalent(z),grade);cumulative+=weight;}
+});
+
+test('an independent Runic design is drafted, practised, built from stock, charged and demonstrated',async()=>{
+ const {inspectRunicDesign,inspectInscriptionApplication}=await import('./gameplay.mjs');
+ let s=through(5),inspect=x=>inspectRunicDesign({text:JSON.stringify(s)},s.campaignId,'player','a',x);
+ const design={name:'Reinforced thermal circuit',glyphs:['thermal-warm','reinforcement-1'],material:'plate',core:'crystal'};
+ assert.equal(inspect({...design,glyphs:['reinforcement-1','thermal-warm']}).ready,false);
+ assert.equal(inspect({...design,material:'wood'}).ready,false);
+ assert.equal(inspect({...design,glyphs:['thermal-warm','range-8']}).ready,false);
+ const before=JSON.stringify(s),p=inspect(design);assert.ok(p.ready);assert.equal(JSON.stringify(s),before);
+ const req={...q(s,p.targetId,p.intent),inputs:p.inputs},mana=s.actors.a.mana;
+ const out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);
+ const id=p.patternId,site=p.siteId,pattern=s.runicPatterns[id];
+ assert.equal(s.actors.a.mana,mana-p.manaCost);assert.equal(s.runic.a.patterns[id],0);assert.ok(s.actors.a.knowledge.includes(pattern.manual));
+ assert.equal(s.runicArtifacts[site],undefined);assert.equal(inspect({...design,name:'Only a new name'}).ready,false);assert.deepEqual(resolve(s,req,'player'),out);
+ reject(s,id+'-inscribe');
+ for(let i=0;i<s.runicLaws.ra.mastery;i++)s=step(s,id+'-practice');
+ const stock={...s.goods.stocks.a};s=step(s,id+'-inscribe');assert.equal(s.goods.stocks.a.plate,stock.plate-1);assert.equal(s.goods.stocks.a.crystal,stock.crystal-1);
+ assert.equal(s.runicArtifacts[site].proven,false);reject(s,id+'-use-0','runic-capability','attempt');
+ s=step(s,id+'-charge');const charged=s.runicArtifacts[site].charge,integrity=s.runicArtifacts[site].integrity;
+ const use=act(s,id+'-use-0','attempt');assert.equal(use.result.status,'committed',JSON.stringify(use.result));assert.equal(use.result.success,true);
+ assert.equal(use.state.runicArtifacts[site].charge,0);assert.equal(use.result.runeUse.chargeDelta,-charged);assert.ok(use.state.runicArtifacts[site].integrity<integrity);assert.equal(use.state.runicArtifacts[site].proven,true);
+ assert.equal(use.state.runic.a.order,5);s=use.state;validate(s);
+ // Apply the original proven artifact to an existing finite mechanism
+ // instead of minting a second opportunity or granting a new effect.
+ const registered=gm(s,{entities:{mechanism:entity('Thermal mechanism')},facts:{'fact-opened':{entityId:'mechanism',kind:'fact',discovery:'resolved',text:'The thermal mechanism opens.'}},targets:{mechanism:context('site-4','warm',{successFacts:['fact-opened']}),lamp:context('site-3','illuminate')}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const application=(target,siteId=site)=>inspectInscriptionApplication({text:JSON.stringify(s)},s.campaignId,'player','a',target,siteId);
+ assert.equal(application('mechanism').ready,false);
+ s=step(s,id+'-charge');assert.equal(application('lamp').ready,false);assert.equal(application('mechanism','unknown').ready,false);
+ const original=structuredClone(s.targets.mechanism),oldSite=structuredClone(s.runicArtifacts['site-4']),app=application('mechanism');assert.ok(app.ready);
+ const req2={...q(s,app.targetId,app.intent),inputs:app.inputs},result=resolve(s,req2,'player');
+ assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
+ assert.equal(result.result.runeUse.site,site);assert.equal(result.result.runeUse.chargeDelta,-app.chargeCost);assert.equal(result.result.runeUse.integrityDelta,-app.integrityCost);
+ assert.deepEqual(result.state.runicArtifacts['site-4'],oldSite);assert.equal(result.state.targets.mechanism.runicUse.site,original.runicUse.site);assert.equal(result.state.targets.mechanism.context.uses,0);
+ assert.ok(result.state.actors.a.knowledge.includes('fact-opened'));assert.deepEqual(resolve(result.state,req2,'player'),result);validate(result.state);
+});
+
+test('an interrupted direct charged Runic application pays actual core and wear without delivering its effect',async()=>{
+ const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
+ let s=through(4);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b={controller:'world',location:'yard',attribute:10,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Withdrawing rival'),combatCoordinates:{location:'yard',x:2,y:0},agency:{personality:{ambition:20,diligence:60,caution:90,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}};
+ const local=(actorId,combat,seconds)=>({location:'yard',progress:0,context:{actorId,description:'Local inscription exchange',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true}});
+ s.targets.probe=local('a',{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',reach:2},1);
+ s.targets.response=local('b',{kind:'reposition',from:{x:2,y:0},to:{x:4,y:0}},1);
+ s.targets.strike={...context('site-4','warm',{seconds:5}),combat:{kind:'strike',opponent:'b',damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};
+ s=step(s,'probe','attempt');validate(s);
+ const req=q(s,'strike','attempt'),v=s.runicArtifacts['site-4'],before=JSON.stringify(s);
+ const write=prepareGameplay({revision:'one',text:before},req,'player',{worldTurns:1});assert.equal(write.kind,'write');
+ const n=JSON.parse(write.after);validate(n);const receipt=n.history[req.requestId].result;
+ assert.equal(receipt.combat.exchange.reaction.kind,'reposition');assert.equal(receipt.combat.interrupted,'combat-out-of-reach');assert.equal(receipt.roll,null);assert.equal(receipt.combat.damage,0);
+ assert.equal(n.time,s.time+2);assert.equal(n.runicArtifacts['site-4'].charge,v.charge-4);assert.equal(n.runicArtifacts['site-4'].integrity,v.integrity-2);assert.equal(receipt.manaDelta,0);
+ assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp);assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').status,'committed');
+});
+
+test('a demonstrated original Runic manual can be offered and independently read without transferring mastery or artifacts',async()=>{
+ const {inspectRunicDesign,inspectShareFormula,inspectOfferedFormulas}=await import('./gameplay.mjs');
+ let s=through(5);
+ const learner={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Independent scribe'),agency:{personality:{ambition:80,diligence:70,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
+ const registered=gm(s,{actors:{b:learner},runicEnroll:{b:{law:'ra'}},entities:{scribe:{kind:'person',name:'Scribe',summary:'A local practitioner.',links:[{kind:'actor',id:'b'}]}},facts:{'fact-scribe':{entityId:'scribe',kind:'fact',discovery:'narrative',text:'The scribe is present.'}}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;s.actors.a.knowledge.push('fact-scribe');
+ const d=inspectRunicDesign({text:JSON.stringify(s)},s.campaignId,'player','a',{name:'Reinforced thermal circuit',glyphs:['thermal-warm','reinforcement-1'],material:'plate',core:'crystal'});assert.ok(d.ready);
+ const out=resolve(s,{...q(s,d.targetId,d.intent),inputs:d.inputs},'player');assert.equal(out.result.success,true);s=out.state;
+ const id=d.patternId,site=d.siteId,manual=s.runicPatterns[id].manual,share=()=>inspectShareFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{pattern:id,recipient:'b'});
+ assert.equal(share().ready,false);
+ for(let i=0;i<s.runicLaws.ra.mastery;i++)s=step(s,id+'-practice');
+ s=step(s,id+'-inscribe');s=step(s,id+'-charge');s=step(s,id+'-use-0','attempt');
+ const offer=share();assert.ok(offer.ready);const request={...q(s,offer.targetId,offer.intent),inputs:offer.inputs},before=structuredClone(s.runicArtifacts[site]);
+ const shared=resolve(s,request,'player');assert.equal(shared.result.status,'committed');s=shared.state;
+ assert.equal(shared.result.formulaShare.offered,true);assert.equal(shared.result.elapsed,20);assert.ok(!s.actors.b.knowledge.includes(manual));assert.deepEqual(resolve(s,request,'player'),shared);
+ const turn=nextNpcTurn(s,'world');assert.ok(turn);const read=resolve(s,turn,'world');assert.equal(read.result.status,'committed',JSON.stringify(read.result));s=read.state;
+ assert.ok(s.actors.b.knowledge.includes(manual));assert.equal(read.result.elapsed,12);assert.equal(s.runic.b.order,0);assert.equal(s.runic.b.patterns[id],undefined);assert.deepEqual(s.runicArtifacts[site],before);assert.equal(share().ready,false);validate(s);
+});
+
+test('motivated independent artificer originates and demonstrates a personal Runic design through ordinary native actions',()=>{
+ let s=through(5);s.actors.a.controller='world';
+ s.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ const turn=()=>{const out=resolve(s,{...q(s,'a','npc-turn')},'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);return out.result;};
+ const before=Object.keys(s.runicPatterns),start=s.time,stock={...s.goods.stocks.a};
+ turn();const id=Object.keys(s.runicPatterns).find(k=>!before.includes(k));assert.ok(id?.startsWith('original-pattern-'));assert.equal(s.runic.a.patterns[id],0);
+ const site=id+'-site';for(let i=0;i<12&&!s.runicArtifacts?.[site]?.proven;i++)turn();
+ assert.ok(s.runicArtifacts[site]?.proven);assert.equal(s.runicArtifacts[site].owner,'a');assert.equal(s.runic.a.patterns[id],s.runicLaws.ra.mastery);
+ assert.equal(s.goods.stocks.a.plate,stock.plate-1);assert.equal(s.runic.a.order,5);assert.ok(s.time>start);validate(s);
+});
+
+test('earned construct attracts independent guild investment and paid material supply through the shared journal',()=>{
+ let s=industrialSetup(true);
+ const agreement={...guildTerms,commissionFee:12,procurement:{role:'worker',item:'plate',amount:2,price:5,maxStock:4}};
+ s=addRunic(s,{joinGuild:{location:'yard',progress:0,organisation:{id:'guild',kind:'join',seconds:2,cost:0,uses:1}},offerGuild:t('offer-enterprise','triple',agreement),acceptGuild:t('accept-enterprise','triple',agreement),supplyGuild:t('enterprise-supply','triple',{item:'plate',amount:2,price:5}),depositWood:t('enterprise-deposit','triple',{item:'wood',amount:1}),produceGuild:t('enterprise-produce','triple',{other:'temper',application:'warm',amount:2,seconds:4})},{actors:{d:enterpriseNpc('Guild treasurer')},entities:{guild:entity('Artificers Guild')},accounts:['guild','d'],stocks:{triple:{}},organisations:{guild:{roles:{manager:{title:'Treasurer',rank:2,permissions:['appoint','treasury']},worker:{title:'Artisan',rank:1,permissions:[]}},members:{d:{role:'manager'}},entryRole:'worker',open:true,objectives:{}}}});
+ s.economy.balances.guild=100;assert.equal(s.runic.a.order,13);assert.equal(s.runicArtifacts.triple.apex.construct,true);
+ s=enterpriseTurn(s,'c','join','joinGuild').state;
+ while(s.runicArtifacts.triple.integrity<8)s=step(s,'repairIndustrial');while(s.runicArtifacts.triple.charge<22)s=step(s,'chargeIndustrial');
+ s=step(step(s,'permit'),'offerGuild');assert.equal(s.economy.balances.a,10);
+ const accepted=enterpriseTurn(s,'d','cultivate-runic','acceptGuild');s=accepted.state;assert.equal(accepted.result.runicCultivation.commissionFee,12);assert.equal(s.economy.balances.a,22);assert.equal(s.economy.balances.guild,88);assert.deepEqual(resolve(s,accepted.req,'world').state,s);
+ for(let i=0;i<2;i++){const supplied=enterpriseTurn(s,'c','cultivate-runic','supplyGuild');s=supplied.state;assert.equal(supplied.result.runicCultivation.price,5);assert.deepEqual(resolve(s,supplied.req,'world').state,s);}
+ assert.equal(s.goods.stocks.c.plate,2);assert.equal(s.economy.balances.c,10);assert.equal(s.economy.balances.guild,78);
+ s=enterpriseTurn(s,'c','cultivate-runic','depositWood').state;
+ const made=enterpriseTurn(s,'c','cultivate-runic','produceGuild');s=made.state;
+ assert.equal(s.goods.stocks.triple.widget,2);assert.equal(s.goods.stocks.triple.plate,undefined);assert.equal(s.economy.balances.c,16);assert.equal(s.economy.balances.guild,72);
+ assert.equal(s.runicArtifacts.triple.owner,'a');assert.equal(s.runicArtifacts.triple.creator,'a');assert.equal(s.runic.c,undefined);
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);assert.deepEqual(resolve(s,made.req,'world').state,s);
+});
+
+
+test('earned Runic structural brace pays actual core and wear for a bounded kinetic counter',()=>{
+ let s=midThrough(6);s.embodiedAscension=true;
+ const pattern={law:'ra',name:'Portable structural brace',glyphs:['structure-brace'],material:'wood',core:'crystal'};
+ const defs={entities:{brace:entity('Portable brace')},runicPatterns:{brace:pattern},runicSites:{brace:{location:'yard',pattern:'brace',portable:true}},targets:{studyBrace:t('study-glyph','structure-brace'),draftBrace:t('draft-pattern','brace'),practiceBrace:t('practice-pattern','brace'),buildBrace:t('inscribe','brace'),chargeBrace:t('charge-core','brace',{amount:20}),proveBrace:context('brace','brace')}};
+ const made=gm(s,defs);assert.equal(made.result.status,'committed',JSON.stringify(made.result));s=made.state;
+ while((rv(s).study['structure-brace']??0)<s.runicLaws.ra.glyphs['structure-brace'].study)s=step(s,'studyBrace');
+ s=step(s,'draftBrace');for(let i=0;i<s.runicLaws.ra.mastery;i++)s=step(s,'practiceBrace');s=step(step(step(s,'buildBrace'),'chargeBrace'),'proveBrace','attempt');
+ const target={...context('brace','brace'),combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',embodiedWard:true,repeatable:true}};
+ s.targets.braceWard=target;s.targets.plainWard={...target,combat:{...target.combat}};delete s.targets.plainWard.combat.embodiedWard;
+ const before=s.runicArtifacts.brace,plain=act(s,'plainWard','attempt'),req=q(s,'braceWard','attempt'),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.ok(out.result.combat.counter.capacity>plain.result.combat.counter.capacity);assert.equal(out.result.combat.counter.system,'runic');assert.ok(out.state.runicArtifacts.brace.charge<before.charge);assert.ok(out.state.runicArtifacts.brace.integrity<before.integrity);assert.equal(out.result.manaDelta,0);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ const empty=structuredClone(s);empty.runicArtifacts.brace.charge=0;assert.equal(act(empty,'braceWard','attempt').result.status,'rejected');
+});

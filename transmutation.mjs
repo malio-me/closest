@@ -64,9 +64,9 @@ export function validateTransmutationTarget(s,t){
  else if(p.kind==='study')ok=fields(['subject','effort'])&&principles.indexOf(p.subject)>=0&&principles.indexOf(p.subject)<l.maxStage-1&&int(p.effort,1,10)&&p.seconds>=p.effort;
  else if(['nourish','generate-charge','convert-vital','regulate','reconstruct-tissue'].includes(p.kind))ok=fields(['amount'])&&int(p.amount,1,4)&&p.seconds>=2*p.amount;
  else if(p.kind==='restore-genesis-core')ok=!!l.refinementLaw&&fields(['subject'])&&id(p.subject)&&p.seconds>=8;
- else if(p.kind==='restore-organ')ok=fields(['subject','organ'])&&id(p.subject)&&own(axesForOrgan,p.organ)&&p.seconds>=6;
+ else if(p.kind==='restore-organ')ok=fields(['subject','organ'])&&(p.subject===undefined||id(p.subject))&&own(axesForOrgan,p.organ)&&p.seconds>=6;
  if(!ok)throw Error('invalid transmutation action');}
- if(own(t,'transmutationUse')){const u=t.transmutationUse;if(!only(u,['law','application'])||!own(s.transmutationLaws,u.law)||!['perceive','cellular','metamorphic'].includes(u.application)||u.application==='metamorphic'&&s.transmutationLaws[u.law].maxStage<13||!only(t,['location','progress','context','secret','transmutationUse','combat'])||!t.context||t.context.seconds<2)throw Error('invalid transmutation use');}
+ if(own(t,'transmutationUse')){const u=t.transmutationUse;if(!only(u,['law','application','coupling'])||!own(s.transmutationLaws,u.law)||!['perceive','cellular','metamorphic'].includes(u.application)||u.application==='metamorphic'&&s.transmutationLaws[u.law].maxStage<13||!only(t,['location','progress','context','secret','transmutationUse','combat'])||!t.context||t.context.seconds<2)throw Error('invalid transmutation use');if(own(u,'coupling')&&(u.application!=='cellular'||!only(t,['location','progress','context','transmutationUse'])||!only(u.coupling,['node','channel'])||!/^cellular-node-[0-9]+$/.test(u.coupling.node??'')||!/^metabolic-channel-[0-9]+$/.test(u.coupling.channel??'')||!own(s.transmutationLaws[u.law].positions,u.coupling.node)||!own(s.transmutationLaws[u.law].positions,u.coupling.channel)))throw Error('invalid personal Genesis coupling');}
 }
 export function validateTransmutation(s){
  for(const k of ['transmutationLaws','transmutation'])if(own(s,k)&&!rec(s[k]))throw Error('invalid transmutation registry');
@@ -111,7 +111,12 @@ export function prepareTransmutation(s,q,t){
  if(k==='study'){const j=principles.indexOf(p.subject),gain=Math.min(l.study-(m.study[p.subject]??0),Math.max(1,learning+effects.comprehension+identity.learning)*p.effort);return j>=0&&r>=j+1&&gain>0?spend(1,0,0,{studyGain:gain}):bad;}
  if(k==='open-position'){const d=l.positions[p.subject];return d&&r>=d.minimum&&!m.open.includes(p.subject)&&d.requires.every(x=>m.open.includes(x))?spend(2,0,1):bad;}
  if(k==='attune')return r===1&&gate(2)?spend(4,2,2,{proof:'attunement'}):bad;
- if(k==='cellular')return gate(3)?spend(5,1,2,{proof:r===2?'cellular':null}):bad;
+ if(k==='cellular'){
+  // Couple cellular control to a separately opened metabolic channel.
+  // More charge and nutrition fund finer control and lower regulatory strain.
+  if(p.coupling)return r>=3&&m.open.includes(p.coupling.node)&&m.open.includes(p.coupling.channel)?spend(7,2,1,{modifier:plan.modifier+2}):bad;
+  return gate(3)?spend(5,1,2,{proof:r===2?'cellular':null}):bad;
+ }
  if(k==='reconstruct-tissue'){if(!gate(4)||h.hp>=h.maxHp)return bad;const item=consume(l.substrate,p.amount);return !item?{reason:'substrate'}:spend(3*p.amount,p.amount,2*p.amount,{consume:item,heal:Math.min(h.maxHp-h.hp,tissueYield(s,a,l,m,(5+effects.heal+identity.heal)*p.amount)),proof:r===3?'tissue':null});}
  if(k==='restore-genesis-core'){
   const heart=genesisGift(s,a,l,m,'regeneration'),minimum=heart>=2?8:13;
@@ -119,7 +124,7 @@ export function prepareTransmutation(s,q,t){
   const item=consume(l.substrate,heart>=3?2:4);if(!item)return {reason:'substrate'};
   return spend(18,4,8,{consume:item,injury:p.subject,action:{...plan.action,cost:4}});
  }
- if(k==='restore-organ'){const axis=axesForOrgan[p.organ],injury=h.injuries.find(i=>i.id===p.subject&&i.site===p.organ);if(!gate(5)||!injury||!required(m,axis,4)||!nodes(m,axis,4)||!loci(m,axis,4))return bad;const item=consume(l.substrate,3);return !item?{reason:'substrate'}:spend(12,3,6,{consume:item,injury:p.subject,proof:r===4?'organ':null});}
+ if(k==='restore-organ'){const axis=axesForOrgan[p.organ],injury=h.injuries.find(i=>i.site===p.organ&&(p.subject===undefined||i.id===p.subject));if(!gate(5)||!injury||!required(m,axis,4)||!nodes(m,axis,4)||!loci(m,axis,4))return bad;const item=consume(l.substrate,3);return !item?{reason:'substrate'}:spend(12,3,6,{consume:item,injury:injury.id,proof:r===4?'organ':null});}
  return bad;
 }
 export function applyTransmutation(s,q,p,success){
@@ -135,3 +140,18 @@ export function applyTransmutation(s,q,p,success){
  return {kind:p.kind,success,stage:rank(m),gcuDelta:m.gcu-before.gcu,metabolicDelta:m.metabolic-before.metabolic,strainDelta:m.strain-before.strain,hpDelta:h.hp-before.hp,...(p.consume?{consumed:{...p.consume}}:{}),...(p.vital?{vitalDelta:-p.vital}:{}),...(success&&p.injury?{restoredInjury:p.injury}:{}),...(success&&p.proof?{proof:p.proof}:{}),...(success&&p.share?{shared:{...p.share}}:{}),...(success&&p.harvest?{harvest:{...p.harvest}}:{}),...(success&&p.grow?{formedSite:p.grow}:{}),...(success&&p.scopeEffect?{scopeEffect:{...p.scopeEffect}}:{}),...(success&&p.claim?{lifeDominion:p.claim,displaced:p.displace??[]}:{}),...(success&&p.release?{releasedDominion:p.release}:{}),...(p.treatment?{treatment:{patient:p.treatment.patient,hpDelta:success?p.treatment.hp:0,...(success&&p.treatment.injury?{restoredInjury:p.treatment.injury}:{})}}:{}),...(success&&p.restore?{restoredEcology:{...p.restore}}:{}),...(success&&p.dispatch?{dispatched:{...p.dispatch}}:{}),...(p.sanctuaryWards?.length?{sanctuaryWards:[...p.sanctuaryWards]}:{})};
 }
 export function transmutationView(s,a){const m=s.transmutation?.[a];if(!m){const scopes=scopeView(s,a);return {...(scopes.length?{worldScopes:scopes}:{}),...genesisInfrastructureView(s,a)};}const l=s.transmutationLaws[m.law],r=rank(m);return {worldScopes:scopeView(s,a),...genesisInfrastructureView(s,a),transmutation:{stage:{number:r,name:genesisStages[r-1]??null,next:genesisStages[r]??null,implementedThrough:l.maxStage},charge:{current:m.gcu,capacity:genesisCapacity(s,a,l,m)},metabolic:{current:m.metabolic,capacity:metabolicCapacity(s,a,l,m)},strain:{current:m.strain,maximum:l.strain},matrix:{open:m.open.length,total:602,axes:Object.fromEntries(genesisAxes.map(k=>[k,m.open.filter(x=>l.positions[x].axis===k).length]))},open:[...m.open],study:{...m.study},proofs:[...m.proofs],...intermediateTransmutationView(s,a,l,m),...advancedTransmutationView(s,a,l,m),...apexTransmutationView(s,a,l,m),...genesisIdentityView(s,a,l,m),...genesisRefinementView(s,a,l,m),...(m.assessed?{potential:grade(s,a)}:{})}};}
+
+// Only the actor's own existing injuries are shown. Preparing an option never
+// spends resources, selects another patient, resolves an action or creates proof.
+export function genesisRestorationOptions(s,a,prepare){
+ const actor=s.actors[a],m=s.transmutation?.[a];if(!m||!actor?.living?.health.hp||s.lifecycles?.[a]?.death)return [];
+ const out=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  const p=t.transmutation;if(t.secret||t.location!==actor.location||p?.law!==m.law||!['restore-organ','reconstruct-tissue'].includes(p.kind))continue;
+  const h=actor.living.health,injury=p.kind==='restore-organ'?h.injuries.find(i=>i.site===p.organ&&(p.subject===undefined||i.id===p.subject)):null;
+  if(p.kind==='restore-organ'&&!injury||p.kind==='reconstruct-tissue'&&h.hp===h.maxHp)continue;
+  const plan=prepare(targetId,'cultivate-transmutation'),ready=!plan.reason;
+  out.push({targetId,intent:'cultivate-transmutation',kind:p.kind,ready,seconds:p.seconds,...(injury?{injuryId:injury.id,organ:injury.site}:{}),...(ready?{gcu:plan.transmutation.gcu,metabolic:plan.transmutation.metabolic,strain:plan.transmutation.strain,substrate:plan.transmutation.consume.amount}: {})});
+ }
+ return out.sort((x,y)=>x.targetId.localeCompare(y.targetId));
+}

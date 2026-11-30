@@ -48,6 +48,7 @@ export function prepareMiddle(s,q,t,m,l,plan,spend,certain,approved){
   if(p.mode==='sanctified'){const f=field(s,p.site);return n>=2&&f&&live(s,f[0])&&active(f[1].sanctification,s,seconds)?{...plan,kind:'use-sanctified',source:f[0],modifier:3}:bad;}
   if(n<6||m.manifestation.site!==p.site||!active(m.manifestation,s,seconds))return bad;
   if(p.mode==='legate'){const r=s.mysticismRequests?.[a];return approved('legate')&&r.mission===q.targetId?{...plan,kind:'use-legate',modifier:5}:bad;}
+  if(own(p,'focus'))return spend(p.focus,{kind:'use-manifestation',modifier:4+p.focus});
   return {...plan,kind:'use-manifestation',modifier:4};
  }
  return bad;

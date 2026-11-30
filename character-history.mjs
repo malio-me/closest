@@ -22,7 +22,7 @@ export function registerBackgrounds(s,inputs){
   if(!own(inputs.actors,a)||own(bs,a)||!only(b,['events','careers','proofs','memberships'])||!eventsValid(s,a,b.events)||!rec(b.careers)||!Array.isArray(b.proofs)||b.memberships!==undefined&&!rec(b.memberships))throw Error('invalid historical background');
   const actor=s.actors[a],l=actor.living,event=f=>b.events.find(e=>e.fact===f),known=f=>!!event(f)&&actor.knowledge.includes(f),careers={},memberships={};
   for(const [k,c] of Object.entries(b.careers)){
-   if(!only(c,['fact','record'])||!known(c.fact)||!own(s.economy?.professions,k)||!only(c.record,['cp','skills','qualifications','reputation']))throw Error('invalid historical career');
+   if(!only(c,['fact','record'])||!known(c.fact)||!own(s.economy?.professions,k)||!only(c.record,['cp','skills','qualifications','reputation','mastery']))throw Error('invalid historical career');
    (actor.career??={})[k]=structuredClone(c.record);careers[k]=c.fact;
   }
   let last=0;

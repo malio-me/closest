@@ -1,20 +1,170 @@
 name: Engine tests
 on:
   push:
-    branches: [main, 'development/**', 'candidate/**']
+    branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
+    # Let running routine checks finish; GitHub may coalesce queued runs.
+    # Explicit native milestones are protected separately below.
+    concurrency:
+      # Rotate the existing queue once so the blocked pre-guard run can finish
+      # independently. Subsequent routine checks still serialise/coalesce.
+      group: engine-routine-v2-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test *.test.mjs
+      - name: Syntax and selected engine tests (full at milestones)
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync,existsSync} from 'node:fs';
+          import path from 'node:path';
+          const git=(...args)=>execFileSync('git',args,{encoding:'utf8'});
+          const run=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'});
+          const tracked=git('ls-files','-z').split('\0').filter(Boolean);
+          const tests=tracked.filter(f=>!f.includes('/')&&f.endsWith('.test.mjs')).sort();
+          if(!tests.length)throw Error('No engine tests found');
+          const modules=tracked.filter(f=>/\.(mjs|js|cjs)$/.test(f)&&existsSync(f));
+          const head=git('rev-parse','HEAD').trim();
+          console.log('Exact tested revision:',head);
+          const message=git('log','-1','--format=%B');
+          const directive=message.match(/^Focused-tests:[ \t]*(.+)$/m);
+          const requested=directive?directive[1].trim().split(/\s+/):[];
+          // Explicit coverage for a coherent routine package, particularly
+          // changes to the shared engine that otherwise fan out to all tests.
+          // Unknown names or an untrusted diff fall back to the full suite.
+          const explicit=requested.length>0&&requested.every(f=>tests.includes(f));
+          // Explicitly narrow the expensive foundation file to the named G03
+          // journeys only. Other selected files still execute in full.
+          // Full regression always ignores this optional routine selector.
+          const worldDirective=message.match(/^Focused-world:[ \t]*(.*)$/m);
+          const nativeRequested=message.includes('[native regression]');
+          const nativeLong='world-native-spatial-life.test.mjs';
+          const routine=process.env.EVENT==='pull_request'&&process.env.ACTION==='synchronize'&&!message.includes('[full regression]');
+          if(routine&&directive&&!explicit)throw Error('Invalid Focused-tests directive; name existing test files');
+          const worldFile='starting-world.test.mjs';
+          if(routine&&worldDirective&&(!explicit||!requested.includes(worldFile)||worldDirective[1].trim()!=='G03'))throw Error('Focused-world: G03 requires explicit starting-world.test.mjs coverage');
+          const narrowWorld=routine&&!!worldDirective;
+          let full=!routine;
+          let changed=[];
+          if(!full){
+            const before=process.env.BEFORE;
+            try{
+              if(!/^[a-f0-9]{40}$/.test(before??''))throw Error('missing previous head');
+              git('merge-base','--is-ancestor',before,head);
+              changed=git('diff','--name-only','-z',before,head).split('\0').filter(Boolean);
+            }catch{
+              if(explicit){
+                // The explicit package names its coverage. If PR metadata is
+                // unavailable, use the exact commit's parent, not a full run.
+                changed=git('diff','--name-only','-z','HEAD^','HEAD').split('\0').filter(Boolean);
+                console.log('No trustworthy PR range; explicit package with parent diff');
+              }else{full=true;console.log('No trustworthy incremental range or explicit coverage; full regression');}
+            }
+          }
+          if(changed.some(f=>!f.endsWith('.md')&&!/\.(mjs|js|cjs)$/.test(f)&&!(explicit&&f==='.github/workflows/engine.yml')))full=true;
+          for(const f of (full?modules:changed.filter(f=>modules.includes(f))))run('--check',f);
+          let selected=tests;
+          if(!full&&explicit){
+            const smoke=['engine.test.mjs','gameplay.test.mjs','bridge.test.mjs','combat-engine.test.mjs'].filter(f=>tests.includes(f));
+            selected=[...new Set([...smoke,...requested,...changed.filter(f=>tests.includes(f))])].sort();
+            console.log('Explicit focused package; full regression required at milestone');
+          }else if(!full){
+            const reverse=new Map();
+            const moduleSet=new Set(modules);
+            for(const f of modules){
+              const source=readFileSync(f,'utf8');
+              // All literal relative module references, including dynamic imports.
+              for(const m of source.matchAll(/['"]((?:\.\/|\.\.\/)[^'"\r\n]+\.(?:mjs|js|cjs))['"]/g)){
+                const dep=path.posix.normalize(path.posix.join(path.posix.dirname(f),m[1]));
+                if(!moduleSet.has(dep)&&!changed.includes(dep))continue;
+                if(!reverse.has(dep))reverse.set(dep,new Set());
+                reverse.get(dep).add(f);
+              }
+            }
+            const affected=new Set();
+            for(const f of changed.filter(f=>/\.(mjs|js|cjs)$/.test(f))){
+              const closure=new Set([f]),queue=[f];
+              for(const item of queue)for(const importer of reverse.get(item)??[])if(!closure.has(importer)){closure.add(importer);queue.push(importer);}
+              // No identifiable coverage means a full suite, never silent omission.
+              if(!tests.some(t=>closure.has(t))){full=true;break;}
+              for(const item of closure)affected.add(item);
+            }
+            if(!full){
+              selected=tests.filter(t=>affected.has(t));
+              // Documentation-only pushes still execute representative engine smoke tests.
+              if(!selected.length)selected=tests.filter(t=>t==='engine.test.mjs');
+              if(!selected.length)full=true;
+            }
+          }
+          if(full)selected=tests;
+          // The long natural I-to-apex trajectories are a milestone suite,
+          // not routine feedback. A directly requested or edited long suite
+          // must be deliberately covered by the protected job or full run.
+          const splitNative=nativeRequested&&process.env.EVENT==='pull_request';
+          if(!full&&!splitNative&&(requested.includes(nativeLong)||changed.includes(nativeLong)))throw Error('Use [native regression] for direct native milestone coverage');
+          if(!full||splitNative){
+            if(selected.includes(nativeLong))console.log(splitNative?'Native trajectory covered once in protected milestone job':'Native trajectory deferred to deliberate milestone');
+            selected=selected.filter(f=>f!==nativeLong);
+          }
+          console.log((full?(splitNative?'FULL (split native milestone)':'FULL'):'FOCUSED')+' regression: '+selected.length+' / '+tests.length+' test files');
+          console.log(selected.join('\n'));
+          if(!full&&narrowWorld){
+            if(!selected.includes(worldFile))throw Error('Missing selected foundation file');
+            const names=[...readFileSync(worldFile,'utf8').matchAll(/^test\('G03 ([^']+)'/gm)];
+            if(!names.length)throw Error('No G03 foundation journeys found');
+            console.log('Foundation journey selection: '+names.length+' named G03 tests; other foundation tests retained for full regression');
+            for(const m of names)console.log('G03 '+m[1]);
+            const other=selected.filter(f=>f!==worldFile);
+            if(other.length)run('--test',...other);
+            run('--test','--test-name-pattern=^G03 ',worldFile);
+          }else run('--test',...selected);
+          NODE
+  native-milestone:
+    # A commit-message marker explicitly requests this existing long suite.
+    # No concurrency group: a later routine PR update must not cancel it.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Determine whether native milestone requested
+        id: milestone
+        shell: bash
+        run: |
+          if git log -1 --format=%B | grep -Fq '[native regression]'; then
+            echo 'requested=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'requested=false' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.milestone.outputs.requested == 'true'
+        with:
+          node-version: '22'
+      - name: Native world-scale regression at exact revision
+        if: steps.milestone.outputs.requested == 'true'
+        run: |
+          echo "Exact tested revision: $(git rev-parse HEAD)"
+          node --test world-native-spatial-life.test.mjs

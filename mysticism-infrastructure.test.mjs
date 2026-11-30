@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {sacredServiceActions} from './starting-world-divine.mjs';
 import assert from 'node:assert/strict';
 import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,withMysticismInfrastructure,mysticismHeritage,mysticismTotal,registerMysticism,validateMysticism,validateMysticismTarget,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 const a='a',g='god',b='b',site='shrine';
@@ -65,3 +66,20 @@ test('registration cannot seed reserves or completed contracts; malformed saves 
 import {prepareProfession,applyProfession,validateProfessions,careerView} from './professions.mjs';
 test('shared profession apprenticeship and earned ordination unlock temple charter without native rank injection',()=>{const s=church(ninth());delete s.actors.a.career;delete s.actors.manager.career;s.economy.professions.clergy={skills:['liturgy'],qualifications:['ordained'],levels:[{cp:0,title:'Acolyte'},{cp:4,title:'Priest'}]};const job={profession:'clergy',employer:'church',minimumCP:0,cost:2,seconds:3,dc:10,cp:4,uses:1,requiresSkills:[],requiresQualifications:[],wage:5,fee:0,reputation:2};s.targets.study={location:'temple',progress:0,profession:{...job,kind:'apprentice',skill:'liturgy'}};s.targets.ordain={location:'temple',progress:0,profession:{...job,kind:'qualify',minimumCP:4,cp:0,wage:0,requiresSkills:['liturgy'],qualification:'ordained'}};validateProfessions(s);fill(s);approveMission(s,'temple-charter','commission');assert.ok(plan(s,commission).reason);const prepare=(id,intent)=>prepareProfession(s,s.actors.a,s.targets[id],{actorId:a,targetId:id,intent});assert.equal(prepare('ordain','qualify').reason,'professional-capability');for(const [id,intent] of [['study','apprentice'],['ordain','qualify']]){const p=prepare(id,intent);assert.equal(p.reason,undefined);s.actors.a.mana-=p.action.cost;s.time+=p.action.seconds;applyProfession(s,{actorId:a,targetId:id},p,true);validateProfessions(s);}assert.equal(careerView(s,a).career[0].title,'Priest');assert.equal(s.economy.balances.a,5);assert.equal(s.economy.balances.church,95);act(s,commission);assert.equal(grade(s),9);assert.equal(charter(s).active,true);});
 test('completed service requires recorded funding and earned provider capability in persisted state',()=>{const s=funded();act(s,s.targets.delivery);delete contract(s).funder;assert.throws(()=>validateMysticism(s),/invalid Mysticism temple service/);});
+
+test('contextual temple service binds a real local treatment need and cannot seed acceptance or reserves',()=>{
+ const s=chartered();s.actors.b.living.health.hp=2;s.actors.b.knowledge.push('shrine-fact');s.actors.manager.knowledge.push('shrine-fact');
+ const {service,mission,inputs}=sacredServiceActions(s,{site,provider:a,patient:b,manager:'manager',fee:3});
+ assert.equal(inputs.mysticismServices[service].fee,3);assert.equal(inputs.mysticismServices[service].state,undefined);
+ assert.equal(inputs.targets[mission].mysticism.subject,service);
+ assert.throws(()=>sacredServiceActions(s,{site,provider:a,patient:b,manager:'manager',injury:'imaginary'}),/no eligible/);
+ // Same native owner as the existing temple service tests. Simulate only
+ // registration in this compact fixture, not a treatment outcome.
+ s.world.entities??={};Object.assign(s.world.entities,inputs.entities);Object.assign(s.world.facts,inputs.facts);Object.assign(s.targets,inputs.targets);registerMysticism(s,{mysticismServices:inputs.mysticismServices});
+ assert.ok(plan(s,s.targets[mission]).reason);assert.equal(s.mysticismServices[service].state,undefined);assert.equal(charter(s).reserve,0);
+ for(const who of [a,b,'manager'])s.actors[who].knowledge.push(inputs.mysticismServices[service].fact);
+ fill(s);act(s,deposit(18));fill(s);act(s,s.targets[service+'-petition']);act(s,s.targets[service+'-answer'],g);act(s,s.targets[service+'-offer']);assert.ok(plan(s,s.targets[mission]).reason);
+ act(s,s.targets[service+'-accept'],b);assert.ok(plan(s,s.targets[mission]).reason);
+ act(s,s.targets[service+'-fund'],'manager');const before=s.economy.balances.church,paid=act(s,s.targets[mission]);
+ assert.equal(paid.hpRestored,8);assert.equal(paid.fee,3);assert.equal(s.economy.balances.church,before-3);assert.equal(charter(s).reserve,6);assert.equal(s.mysticismServices[service].state.status,'completed');validateMysticism(s);
+});

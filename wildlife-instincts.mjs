@@ -1,0 +1,98 @@
+// Opt-in animal survival policy. Uses shared time, health, population and
+// action receipts; no additional turn clock, inventory or hidden healing.
+import {scopeContains,untrackedPopulation} from './world-scope.mjs';
+const own=(o,k)=>!!o&&Object.hasOwn(o,k);
+const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const only=(x,ks)=>rec(x)&&Object.keys(x).every(k=>ks.includes(k));
+const int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
+const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
+const live=(s,a)=>s.actors[a]?.living?.health.hp>0&&!s.lifecycles?.[a]?.death;
+const kinds=['retreat','feed','rest','return'];
+const ratio=h=>Number(BigInt(h.hp)*100n/BigInt(h.maxHp));
+const hungry=(s,a,p)=>s.time-(s.actors[a].wildlife.meal?.at??0)>=p.mealInterval;
+function validTarget(s,a,p,kind){
+ const t=s.targets[p[kind]],tag=t?.wildlifeInstinct;
+ if(!id(p[kind])||!only(tag,['actor','kind'])||tag.actor!==a||tag.kind!==kind||!scopeContains(s,s.actors[a].wildlife.region,t.location))return false;
+ if(kind==='retreat'||kind==='return')return !!t.travel&&t.location===(kind==='retreat'?p.range:p.refuge)&&t.travel.to===(kind==='retreat'?p.refuge:p.range)&&!t.context&&!t.healthCare;
+ if(kind==='rest')return t.location===p.refuge&&t.healthCare?.kind==='rest'&&t.healthCare.hp>0&&!t.context&&!t.travel;
+ const c=t.context;
+ return t.location===p.refuge&&c?.actorId===a&&c.uses===1&&c.dc===1&&c.cost===p.feedCost&&c.seconds===p.feedSeconds&&!c.successFacts.length&&!t.combat&&!t.physical&&!t.goods&&!t.travel&&!t.healthCare;
+}
+export function validateInstincts(s){
+ for(const [a,x] of Object.entries(s.actors)){
+  const w=x.wildlife;if(!w)continue;
+  if(!own(w,'instinct')){if(own(w,'meal'))throw Error('meal without wildlife instinct');continue;}
+  const p=w.instinct,d=s.biospheres?.[w.region]?.diet?.[w.species];
+  if(!only(p,['range','refuge','retreat','return','feed','rest','mealInterval','mealSize','feedCost','feedSeconds','retreatBelow','returnAbove','warningSeconds'])||!id(p.range)||!id(p.refuge)||p.range===p.refuge||!scopeContains(s,w.region,p.range)||!scopeContains(s,w.region,p.refuge)||!d||!int(p.mealInterval,600,86400)||!int(p.mealSize,1,10)||!int(p.feedCost,0,100)||!int(p.feedSeconds,60,3600)||!int(p.retreatBelow,1,75)||!int(p.returnAbove,p.retreatBelow+1,100)||!int(p.warningSeconds,0,3600)||!kinds.every(k=>validTarget(s,a,p,k)))throw Error('invalid wildlife instinct');
+  if(own(w,'meal')){
+   const m=w.meal,r=s.history?.[m?.receipt]?.result;
+   if(!only(m,['receipt','at'])||!id(m.receipt)||!int(m.at,0,s.time)||r?.success!==true||r.wildlifeMeal?.actor!==a||r.wildlifeMeal.at!==m.at||r.wildlifeMeal.prey!==d.prey||r.wildlifeMeal.consumed!==p.mealSize)throw Error('invalid wildlife meal receipt');
+  }
+ }
+ for(const [key,t] of Object.entries(s.targets))if(own(t,'wildlifeInstinct')){
+  const z=t.wildlifeInstinct,p=s.actors[z?.actor]?.wildlife?.instinct;
+  if(!only(z,['actor','kind'])||!kinds.includes(z.kind)||p?.[z.kind]!==key)throw Error('invalid wildlife instinct target');
+ }
+}
+function provoked(s,a,b){return s.actors[a].agency.memory.some(m=>m.actorId===b&&['attacked-hit','attacked-miss'].includes(m.outcome));}
+function recentArrival(s,b,loc){let at=-1;for(const h of Object.values(s.history))if(h.result.departure?.actorId===b&&h.result.movement?.to===loc)at=Math.max(at,h.result.departure.time);return at;}
+export function prepareInstinct(s,q,t){
+ const z=t.wildlifeInstinct,a=q.actorId,x=s.actors[a],p=x.wildlife?.instinct;
+ if(z&&(!p||z.actor!==a||!live(s,a)))return {reason:'wildlife-owner'};
+ if(!p)return null;
+ if(t.combat?.kind==='strike'&&p.warningSeconds&&!provoked(s,a,t.combat.opponent)&&!wildlifeDefenceOpponents(s,a).includes(t.combat.opponent)){
+  const at=recentArrival(s,t.combat.opponent,t.location);
+  if(t.location!==p.range||at<0||s.time-at<p.warningSeconds)return {reason:'wildlife-warning-period'};
+ }
+ if(!z)return null;
+ const h=x.living.health,low=ratio(h)<=p.retreatBelow,needsFood=hungry(s,a,p),atRange=x.location===p.range,atRefuge=x.location===p.refuge;
+ if(z.kind==='retreat')return q.intent==='move'&&atRange&&(low||needsFood)?null:{reason:'wildlife-retreat-unneeded'};
+ if(z.kind==='return')return q.intent==='move'&&atRefuge&&ratio(h)>=p.returnAbove&&!needsFood?null:{reason:'wildlife-not-ready'};
+ if(z.kind==='rest')return q.intent==='rest'&&atRefuge&&h.hp<h.maxHp?null:{reason:'wildlife-rest-unneeded'};
+ const prey=s.biospheres[x.wildlife.region].diet[x.wildlife.species].prey;
+ if(q.intent!=='attempt'||!atRefuge||!needsFood)return {reason:'wildlife-not-hungry'};
+ if(untrackedPopulation(s,x.wildlife.region,prey)<p.mealSize)return {reason:'wildlife-prey-scarce'};
+ return null;
+}
+export function applyInstinct(s,q,t,result){
+ if(t.wildlifeInstinct?.kind!=='feed'||!result.success)return;
+ const a=q.actorId,w=s.actors[a].wildlife,p=w.instinct,b=s.biospheres[w.region],prey=b.diet[w.species].prey;
+ // Context planner proved availability; no other effect of this exclusive
+ // action consumes that population before settlement.
+ const count=b.populations[prey]-p.mealSize;if(count)b.populations[prey]=count;else delete b.populations[prey];
+ w.meal={receipt:q.requestId,at:s.time};result.wildlifeMeal={actor:a,prey,consumed:p.mealSize,at:s.time};
+}
+export function instinctView(s,a){
+ const w=s.actors[a]?.wildlife,p=w?.instinct;if(!p)return {};
+ return {wildlifeSurvival:{hungry:hungry(s,a,p),lastMealAt:w.meal?.at??0,inRefuge:s.actors[a].location===p.refuge,retreatBelow:p.retreatBelow,returnAbove:p.returnAbove}};
+}
+
+// Local kin or trusted social animals can witness attacks on one another.
+// Membership is not inferred merely from a species label. No distant warning.
+function bondedWildlife(s,a,b){
+ const x=s.actors[a],y=s.actors[b],w=x?.wildlife;
+ if(!w||!y?.wildlife||a===b||w.species!==y.wildlife.species||w.region!==y.wildlife.region||x.location!==y.location)return false;
+ const social=s.wildSpecies?.[w.species]?.fieldProfile?.social;
+ if(!['pack','herd','colony'].includes(social))return false;
+ const ap=s.kinship?.[a]?.parents??[],bp=s.kinship?.[b]?.parents??[];
+ return ap.includes(b)||bp.includes(a)||ap.some(p=>bp.includes(p))||(x.agency?.relationships[b]?.trust??0)>=20;
+}
+export function wildlifeWitnesses(s,defender,attacker){
+ if(!s.actors[defender]?.wildlife)return [];
+ return Object.keys(s.actors).filter(a=>a!==attacker&&live(s,a)&&bondedWildlife(s,a,defender)&&!s.actors[a].living.health.injuries.some(i=>i.blocks?.includes('perception')));
+}
+export function wildlifeDefenceOpponents(s,a){
+ const x=s.actors[a];if(!x?.wildlife||!live(s,a))return [];
+ const h=x.living.health,help=h.hp>=Math.ceil(h.maxHp/2)&&x.agency.personality.compassion>=30;
+ const opponents=new Set();
+ for(const m of x.agency.memory){
+  if(s.time-m.time>90||!live(s,m.actorId)||s.actors[m.actorId].location!==x.location||m.actorId===a)continue;
+  if(['attacked-hit','attacked-miss'].includes(m.outcome)){opponents.add(m.actorId);continue;}
+  if(!help||!['wildlife-witness-hit','wildlife-witness-miss'].includes(m.outcome))continue;
+  const t=s.targets[m.targetId],c=t?.combat;
+  if(t?.location!==x.location||t.context?.actorId!==m.actorId||!c)continue;
+  const victims=c.kind==='area'?c.opponents??[]:[c.opponent];
+  if(victims.some(b=>live(s,b)&&bondedWildlife(s,a,b)))opponents.add(m.actorId);
+ }
+ return [...opponents];
+}

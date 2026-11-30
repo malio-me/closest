@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {withRunicEnterprise,validateEnterpriseTarget,validEnterpriseArtifact} from './runic-enterprise.mjs';
 import {withRunicIndustry} from './runic-industry.mjs';
-import {candidateRunicLaw,prepareRunic,applyRunic,runicView} from './runic.mjs';
+import {candidateRunicLaw,prepareRunic,applyRunic,runicView,runicRoutineRelevant} from './runic.mjs';
 import {prepareGoods} from './goods.mjs';
 function state(){const law=withRunicEnterprise(withRunicIndustry(candidateRunicLaw(2)));law.materials={plate:{tolerance:20,durability:20,families:['thermal','light']}};law.cores={crystal:{capacity:50,throughput:20}};const actor=controller=>({controller,location:'yard',mana:100,knowledge:['road'],living:{health:{hp:100,injuries:[]}}});const pattern={law:'ra',glyphs:['thermal-warm','thermal-cool','light-illuminate','capacity-1'],material:'plate',core:'crystal'};const artifact=()=>({owner:'a',creator:'a',proven:true,integrity:20,charge:60,apex:{operator:'c',construct:true},production:{recipe:'temper',application:'warm',maxBatch:2}});return {actors:{a:actor('player'),b:actor('world'),c:actor('world'),d:actor('world')},runicLaws:{ra:law},runic:{a:{law:'ra',order:13,study:{},patterns:{p:4}},c:{law:'ra',order:5,study:{},patterns:{p:4}}},runicPatterns:{p:pattern},runicSites:{factory:{location:'yard',pattern:'p'},annex:{location:'east',pattern:'p'}},runicArtifacts:{factory:artifact(),annex:artifact()},organisations:{guild:{roles:{manager:{permissions:['treasury']},worker:{permissions:[]}},members:{b:{role:'manager'},c:{role:'worker'}}}},goods:{items:{ore:{},hammer:{},fitting:{},scrap:{},plate:{}},recipes:{temper:{inputs:{ore:2},tools:{hammer:1},outputs:{fitting:1},failure:{scrap:1}}},stocks:{factory:{},annex:{},a:{},b:{},c:{ore:8,hammer:1,plate:1},d:{},vendor:{ore:20}}},economy:{balances:{guild:100,b:0,c:0,vendor:50}},world:{entities:{vendor:{links:[{kind:'entity',id:'yard'}]}}},targets:{road:{location:'yard',progress:0,travel:{to:'east',cost:3,seconds:5,knowledge:'road',requires:['walk']}}}};}
 const t=(kind,subject='factory',extra={},location='yard')=>({location,progress:0,runic:{law:'ra',kind,subject,seconds:4,dc:1,...extra}});
@@ -21,3 +21,36 @@ test('ordinary trade cannot bypass warehouse access; closure requires empty stoc
 test('maintenance consumes site materials, charging spends personal mana plan and never changes maker proof',()=>{const s=stocked();act(s,'c',produce);const charge=t('enterprise-charge','factory',{amount:10});assert.equal(plan(s,'c',charge).action.cost,10);act(s,'c',charge);assert.equal(s.runicArtifacts.factory.charge,48);const repair=t('enterprise-maintain');assert.equal(plan(s,'b',repair).reason,'runic-capability');assert.equal(plan(s,'c',repair).action.cost,2);act(s,'c',repair);assert.equal(s.runicArtifacts.factory.integrity,17);assert.equal(s.goods.stocks.factory.plate,undefined);assert.equal(s.runicArtifacts.factory.creator,'a');});
 test('freight is same-organisation only and uses exact route knowledge, injury and time laws',()=>{const s=stocked();act(s,'c',produce);open(s,'annex','east');s.actors.b.location='yard';const freight=t('enterprise-freight','factory',{other:'annex',item:'fitting',amount:2,route:'road',seconds:7});assert.throws(()=>validateEnterpriseTarget(s,s.runicLaws.ra,t('enterprise-freight','factory',{other:'annex',item:'fitting',amount:2,route:'road',seconds:6})),/enterprise target/);s.actors.b.knowledge=[];assert.equal(plan(s,'b',freight).reason,'route-unknown');s.actors.b.knowledge=['road'];s.actors.b.living.health.injuries=[{blocks:['walk']}];assert.equal(plan(s,'b',freight).reason,'physical-capability');s.actors.b.living.health.injuries=[];const p=plan(s,'b',freight);assert.deepEqual(p.travel,{to:'east'});assert.equal(p.action.cost,3);assert.equal(p.action.seconds,7);act(s,'b',freight);assert.equal(s.goods.stocks.factory.fitting,undefined);assert.equal(s.goods.stocks.annex.fitting,2);});
 test('institutional operation survives maker death and only authorized members see warehouse stock',()=>{const s=stocked();s.actors.a.living.health.hp=0;s.lifecycles={a:{death:{time:0}}};assert.equal(plan(s,'c',produce).reason,undefined);assert.equal(runicView(s,'d').runicEnterprises,undefined);assert.equal(runicView(s,'c').runicEnterprises[0].stock.ore,4);assert.equal(runicView(s,'a').runicEnterprises[0].stock,undefined);});
+
+test('independent commissioning investment and agreed paid supplier deliveries conserve money and stock',()=>{
+ const s=state();s.economy.balances.a=0;
+ const agreement={...terms,commissionFee:12,procurement:{role:'worker',item:'ore',amount:2,price:6,maxStock:4}},offer=t('offer-enterprise','factory',agreement),accept=t('accept-enterprise','factory',agreement),supply=t('enterprise-supply','factory',{item:'ore',amount:2,price:6});
+ assert.throws(()=>validateEnterpriseTarget(s,s.runicLaws.ra,t('offer-enterprise','factory',{...agreement,procurement:{...agreement.procurement,maxStock:1}})),/enterprise target/);
+ assert.equal(plan(s,'c',supply).reason,'enterprise-access');
+ act(s,'a',offer);assert.equal(s.economy.balances.guild,100);assert.equal(s.economy.balances.a,0);
+ assert.equal(plan(s,'b',t('accept-enterprise','factory',{...agreement,commissionFee:11})).reason,'enterprise-access');
+ assert.equal(plan(s,'b',t('accept-enterprise','factory',{...agreement,procurement:{...agreement.procurement,price:7}})).reason,'enterprise-access');
+ s.economy.balances.guild=11;assert.equal(plan(s,'b',accept).reason,'funds');s.economy.balances.guild=100;
+ act(s,'b',accept,false);assert.equal(s.economy.balances.guild,100);assert.equal(s.runicArtifacts.factory.enterprise.accepted,false);
+ const paid=act(s,'b',accept);assert.equal(paid.commissionFee,12);assert.equal(s.economy.balances.a,12);assert.equal(s.economy.balances.guild,88);assert.equal(plan(s,'b',accept).reason,'enterprise-access');
+ assert.equal(plan(s,'d',supply).reason,'enterprise-access');assert.equal(plan(s,'c',t('enterprise-supply','factory',{item:'ore',amount:2,price:7})).reason,'enterprise-access');
+ act(s,'c',supply,false);assert.equal(s.goods.stocks.c.ore,8);assert.equal(s.economy.balances.guild,88);
+ act(s,'c',supply);act(s,'c',supply);assert.equal(s.goods.stocks.c.ore,4);assert.equal(s.goods.stocks.factory.ore,4);assert.equal(s.economy.balances.c,12);assert.equal(s.economy.balances.guild,76);assert.equal(plan(s,'c',supply).reason,'stock');
+ act(s,'c',t('enterprise-deposit','factory',{item:'hammer',amount:1}));act(s,'c',produce);assert.equal(s.goods.stocks.factory.fitting,2);
+ assert.equal(s.goods.stocks.factory.ore,undefined);assert.equal(s.economy.balances.guild,70);assert.equal(s.economy.balances.c,18);
+ s.economy.balances.guild=5;assert.equal(plan(s,'c',supply).reason,'funds');s.economy.balances.guild=70;
+ act(s,'c',supply);assert.equal(s.goods.stocks.factory.ore,2);assert.equal(s.economy.balances.c,24);
+ assert.equal(validEnterpriseArtifact(s,s.runicLaws.ra,'factory',s.runicArtifacts.factory),true);
+ assert.equal(runicView(s,'d').runicEnterprises,undefined);assert.equal(runicView(s,'c').runicEnterprises[0].commissionFee,12);
+ assert.deepEqual(JSON.parse(JSON.stringify(s)),s);
+});
+
+test('procurement-enabled routine goals service actual needs rather than continuously refill',()=>{
+ const s=stocked(),v=s.runicArtifacts.factory;v.enterprise.procurement={role:'worker',item:'ore',amount:2,price:6,maxStock:8};
+ s.targets.charge=t('enterprise-charge','factory',{amount:10});s.targets.maintain=t('enterprise-maintain');s.targets.buy=t('enterprise-buy','factory',{other:'vendor',item:'ore',amount:2,price:6});
+ const goal=targetId=>({targetId,repeat:true});
+ assert.equal(runicRoutineRelevant(s,goal('charge')),false);assert.equal(runicRoutineRelevant(s,goal('maintain')),false);assert.equal(runicRoutineRelevant(s,goal('buy')),false);
+ v.charge=5;assert.equal(runicRoutineRelevant(s,goal('charge')),true);v.integrity=3;assert.equal(runicRoutineRelevant(s,goal('charge')),false);assert.equal(runicRoutineRelevant(s,goal('maintain')),true);
+ delete s.goods.stocks.factory.ore;assert.equal(runicRoutineRelevant(s,goal('buy')),true);
+ delete v.enterprise.procurement;assert.equal(runicRoutineRelevant(s,goal('charge')),true);
+});

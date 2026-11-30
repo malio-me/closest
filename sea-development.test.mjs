@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {registerPatronage,validatePatronage,preparePatronage,applyPatronage,advancePatronage,patronageView} from './patronage.mjs';
+import {registerPatronage,validatePatronage,preparePatronage,applyPatronage,advancePatronage,patronageView,seaContinuityGoals} from './patronage.mjs';
 import {retained,seaSoulAction,completeSeaAscension} from './sea-of-souls.mjs';
 const g='god',a='departed',b='elder';
 const target=(kind,extra={},location='sea')=>({location,progress:0,patronage:{kind,patron:g,seconds:3,...extra}});
@@ -29,3 +29,22 @@ test('soul independently renews paid continuity after recognition ends; no free 
 test('continuity must last through the entire transition action, expired preservation cannot revive identity',()=>{const s=preserved();act(s,'proposal',proposal());s.seaPreservations[a].until=s.time+2;assert.ok(plan(s,'accept',response('accept-transition'),a).reason);s.time+=2;assert.equal(retained(s,a),false);assert.ok(plan(s,'renew',preserveAction('renew-preservation'),a).reason);validatePatronage(s);});
 test('preserved departed soul may independently reincarnate, with no second active soul or body duplication',()=>{const s=preserved();registerPatronage(s,{seaBodies:{'next-life':{name:'Next',location:'village',maxHp:100,minimumGrade:'F',minimumIntegrity:70,memoryLimit:0}}});act(s,'proposal',target('offer-transition',{region:'basin',subject:'soul',mission:'next-life',mode:'reincarnation',memories:[]}));act(s,'accept',response('accept-transition'),a);act(s,'complete',response('complete-reincarnation'),a);assert.equal(s.actors['next-life'].living.health.hp,100);assert.equal(s.souls[a].su,15);assert.equal(retained(s,a),false);assert.equal(s.seaTransitions.proposal.status,'fulfilled');validatePatronage(JSON.parse(JSON.stringify(s)));});
 test('stable candidate independently teaches another spirit with real SU even after patron recognition ends',()=>{const s=spirit();s.actors.student=structuredClone(s.actors.other);s.spirits.student={nature:'sea'};s.souls.student=soulState();registerPatronage(s,{seaCandidates:{'echo-1':{actor:'student'}}});s.actors.other.knowledge.push('council-fact');const x=target('offer-sea-mentorship',{subject:'echo-1',teacher:'echo-2',fact:'council-fact'});assert.ok(plan(s,'peer',x,'other').reason);act(s,'awaken',candidateAction('awaken-sea-candidate'),'other');s.souls.other.proofs.push('second','third');act(s,'stable',candidateAction('stabilize-sea-candidate'),'other');act(s,'end',target('end-patronage'));const n=s.souls.other.su,e=s.divineFirmaments.god.deu;act(s,'peer',x,'other');assert.equal(s.souls.other.su,n-5);assert.equal(s.divineFirmaments.god.deu,e);assert.equal(patronageView(s,g).seaMentorships,undefined);assert.equal(patronageView(s,'student').seaMentorships[0].source,'other');const receive=target('receive-sea-mentorship',{offer:'peer'});assert.ok(plan(s,'peer-receive',receive,'other').reason);act(s,'peer-receive',receive,'student');assert.equal(s.actors.student.knowledge.includes('council-fact'),true);assert.equal(s.seaCandidates['echo-1'].stage,'nascent');validatePatronage(JSON.parse(JSON.stringify(s)));});
+
+
+test('independent Sea candidate selects earned awakening and trusted mentorship without a patron strategy flag',()=>{
+ const s=spirit(),who='other';s.actors[who].agency={personality:{ambition:75,diligence:70,caution:30},relationships:{god:{trust:50,resentment:0}},goals:[]};
+ s.targets.awaken=candidateAction('awaken-sea-candidate');s.targets.mentor=mentor();s.targets.receive=mentorReply('receive-sea-mentorship');
+ assert.ok(seaContinuityGoals(s,who).some(x=>x.targetId==='awaken'));assert.equal(seaContinuityGoals(s,who).some(x=>x.targetId==='receive'),false);
+ const before=s.souls[who].su;act(s,'awaken',s.targets.awaken,who);assert.equal(s.souls[who].su,before-5);assert.equal(seaContinuityGoals(s,who).some(x=>x.targetId==='awaken'),false);
+ act(s,'mentor',s.targets.mentor);assert.ok(seaContinuityGoals(s,who).some(x=>x.targetId==='receive'));
+ const distrust=structuredClone(s);distrust.actors[who].agency.relationships.god.resentment=80;assert.equal(seaContinuityGoals(distrust,who).some(x=>x.targetId==='receive'),false);
+ act(s,'receive',s.targets.receive,who);assert.ok(s.actors[who].knowledge.includes('council-fact'));assert.equal(seaContinuityGoals(s,who).some(x=>x.targetId==='receive'),false);validatePatronage(s);
+});
+
+test('stable spirit independently offers peer teaching and distrustful student can refuse without receiving knowledge',()=>{
+ const s=spirit();s.actors.student=structuredClone(s.actors.other);s.spirits.student={nature:'sea'};s.souls.student=soulState();registerPatronage(s,{seaCandidates:{'echo-1':{actor:'student'}}});
+ s.actors.other.knowledge.push('council-fact');s.actors.other.agency={personality:{ambition:70,diligence:70,compassion:80,caution:30},relationships:{},goals:[]};s.actors.student.agency={personality:{ambition:70,diligence:70,compassion:40,caution:30},relationships:{other:{trust:0,resentment:40}},goals:[]};
+ act(s,'awaken',candidateAction('awaken-sea-candidate'),'other');s.souls.other.proofs.push('second','third');act(s,'stable',candidateAction('stabilize-sea-candidate'),'other');act(s,'end',target('end-patronage'));
+ s.targets.peer=target('offer-sea-mentorship',{subject:'echo-1',teacher:'echo-2',fact:'council-fact'});s.targets.refuse=target('decline-sea-mentorship',{offer:'peer'});
+ assert.ok(seaContinuityGoals(s,'other').some(x=>x.targetId==='peer'));act(s,'peer',s.targets.peer,'other');assert.ok(seaContinuityGoals(s,'student').some(x=>x.targetId==='refuse'));act(s,'refuse',s.targets.refuse,'student');assert.equal(s.actors.student.knowledge.includes('council-fact'),false);assert.equal(s.seaMentorships.peer.status,'declined');validatePatronage(s);
+});

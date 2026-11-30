@@ -32,6 +32,13 @@ export function registerInheritance(s,inputs){
  definitions(s,false);
  for(const a of Object.keys(inputs.inheritanceGenerate??{}).sort()){
   const pools=inputs.inheritanceGenerate[a],l=s.actors[a]?.living;if(!own(inputs.actors,a)||!l||Object.values(inputs.kinship??{}).some(k=>k.parents?.includes(a))||!Array.isArray(pools)||!pools.length||new Set(pools).size!==pools.length||!pools.every(k=>own(s.inheritancePools,k)))throw Error('inheritance generation requires a new actor');
+  generateInitialInheritance(s,a,pools);
+ }
+}
+// Trusted fresh-character construction and ordinary new-actor registration share this one draw.
+// No request directly invokes this helper. Existing actors cannot be redrawn through registration.
+export function generateInitialInheritance(s,a,pools){
+ const l=s.actors[a]?.living;if(!l||!Array.isArray(pools)||!pools.length||new Set(pools).size!==pools.length||!pools.every(k=>own(s.inheritancePools,k))||s.inheritanceDraws?.[a])throw Error('invalid initial inheritance generation');
   const seen=new Set();for(const k of [...pools].sort()){
    const p=s.inheritancePools[k],d=l.development; if(seen.has(p.nativeLaw))throw Error('duplicate native inheritance draw');seen.add(p.nativeLaw);
    // A family transmission takes precedence; random generation cannot bypass a failed governed grant.
@@ -44,6 +51,6 @@ export function registerInheritance(s,inputs){
    }
    ((s.inheritanceDraws??={})[a]??=[]).push({pool:k,trait,revision:s.revision});
   }
- }
 }
+
 export function inheritanceView(s,a){const traits=(s.actors[a].living?.development?.constitutions??[]).filter(c=>c.expression==='expressed'&&own(s.inheritanceCatalog,c.id));return traits.length?{inheritances:traits.map(c=>({id:c.id,name:s.inheritanceCatalog[c.id].name,grade:s.inheritanceCatalog[c.id].grade,nativeLaw:c.nativeLaw,origin:c.origin}))}:{};}

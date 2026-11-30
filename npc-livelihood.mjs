@@ -1,4 +1,6 @@
+import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {marketPrice} from './goods.mjs';
+import {equipmentCondition} from './crafted-equipment.mjs';
 // Opt-in personal livelihood policies create candidates, never transactions.
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
@@ -8,7 +10,7 @@ function validPolicy(s,owner,policy,institutional){
  if(!record(policy)||Object.keys(policy).some(k=>!['coinReserve','stock','opportunities','commerce'].includes(k))||
  !uint(policy.coinReserve)||!record(policy.stock)||!record(policy.opportunities)||!own(s.economy?.balances,owner)||
  Object.entries(policy.stock).some(([k,v])=>!own(s.goods?.items,k)||!uint(v)||!v)||
- Object.entries(policy.opportunities).some(([k,v])=>!own(s.targets,k)||!['work','gather','buy','sell','craft'].includes(intent(s.targets[k]))||typeof v!=='string'||!v.trim()||
+ Object.entries(policy.opportunities).some(([k,v])=>!own(s.targets,k)||!['work','gather','buy','sell','craft','repair',...(!institutional?['apprentice','qualify','appraise']:[])].includes(intent(s.targets[k]))||typeof v!=='string'||!v.trim()||
  (institutional?s.targets[k].goods?.institution?.id!==owner:!!s.targets[k].goods?.institution)))return false;
  if(policy.commerce!==undefined){
   if(institutional||!Array.isArray(policy.commerce)||policy.commerce.length>32||!own(s.goods?.stocks,owner))return false;
@@ -51,20 +53,45 @@ function policyGoals(s,a,owner,p){
   const output=Object.keys(s.goods.recipes[creation.design].outputs)[0];
   produced[output]=(produced[output]??0)+quantity;
  }
- const deficit=k=>Math.max(0,wanted(k)-have(k)-(produced[k]??0));
+ // Fixed works satisfy construction demand at their own site, even when
+ // damaged; they are never portable stock. Do not build a replacement
+ // solely because an existing structure is missing from the inventory.
+ const fixed=new Map();
+ for(const item of Object.values(s.goods?.items??{})){
+  const x=item.creationRecord;
+  if(!x?.facility||(x.institution??x.maker)!==owner)continue;
+  const output=Object.keys(s.goods.recipes[x.design].outputs)[0],key=x.facility.location+':'+output;
+  fixed.set(key,(fixed.get(key)??0)+1);
+ }
+ const deficit=(k,t)=>Math.max(0,wanted(k)-have(k)-(produced[k]??0)-(fixed.get(t.location+':'+k)??0));
+ const maintenance=t=>{
+  const x=t.goods;if(x?.kind!=='repair'||!x.uses||t.location!==actor.location)return false;
+  const item=s.goods.items[x.item]?.creationRecord,r=x.repair,condition=equipmentCondition(s,x.item);
+  if(!condition||!item)return false;
+  if(item.facility?item.facility.location!==t.location||(item.institution??item.maker)!==owner:!have(x.item))return false;
+  const c=actor.career?.[r.profession];
+  return !!c?.skills.includes(r.skill)&&(c.mastery?.[r.skill]??10)>=r.minimumMastery&&condition.maximum-condition.remaining>=Math.min(r.restore,condition.maximum);
+ };
  // Known recipes create demand for inputs beyond protected reserves.
  const eligible=Object.entries(p.opportunities).filter(([id,fact])=>!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact));
- const required={...p.stock};
+ const required={...p.stock},plans={};
+ // Supply prospects are disclosed offers, never inspected vendor stock.
+ const supplies=[...new Set(eligible.map(([id])=>s.targets[id].goods).filter(x=>x?.uses&&['buy','gather'].includes(x.kind)&&!x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k))).map(x=>x.item))];
  for(const [id] of eligible){
-  const x=s.targets[id].goods;if(x?.kind!=='craft'||!x.uses)continue;
-  const r=s.goods.recipes[x.recipe];
-  if(!Object.keys(r.outputs).some(k=>deficit(k)>0))continue;
+  const t=s.targets[id],x=t.goods;
+  if(maintenance(t)){const r=x.repair;required[r.material]=Math.max(required[r.material]??0,Math.min(Number.MAX_SAFE_INTEGER,wanted(r.material)+r.quantity));if(r.tool)required[r.tool]=Math.max(required[r.tool]??0,1);continue;}
+  if(x?.kind!=='craft'||!x.uses)continue;
+  const design=s.goods.recipes[x.recipe];
+  if(!Object.keys(design.outputs).some(k=>deficit(k,t)>0))continue;
+  const choice=chooseNpcCreationMaterials(s,design,owner,a,{reserve:p.stock,supplies}),r=choice===null?design:resolveCreationMaterials(s,design,choice)?.recipe??design;
+  plans[id]=r;
   for(const k of new Set([...Object.keys(r.inputs),...Object.keys(r.tools)])){
+   if(r===design&&own(design.creation?.alternatives?.[k],'unit'))continue;
    const count=Math.min(Number.MAX_SAFE_INTEGER,(r.inputs[k]??0)+Math.max(wanted(k),r.tools[k]??0));
    required[k]=Math.max(required[k]??0,count);
   }
  }
- const shortage=k=>Math.max(0,(required[k]??0)-have(k));
+ const shortage=k=>Math.max(0,(required[k]??0)-have(k)-Math.min(wanted(k),produced[k]??0));
  // Earn enough for the cheapest known needed purchase while preserving
  // savings. Do not inspect remote sellers' stock or wealth.
  const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate);
@@ -77,8 +104,14 @@ function policyGoals(s,a,owner,p){
   // Remote quotes are conservative published bounds, never hidden inventory.
   if(have(b.goods.item)-(required[b.goods.item]??0)<lot&&marketPrice(s,x.goods,'lower')-quote(b)>=r.margin)prices.push(quote(b));
  }
- const wages=institutional?eligible.map(([id])=>s.targets[id].goods).filter(x=>x?.kind==='craft'&&x.uses&&Object.keys(s.goods.recipes[x.recipe].outputs).some(k=>deficit(k)>0)).map(x=>x.institution.wage):[];
- const cashTarget=Math.min(Number.MAX_SAFE_INTEGER,p.coinReserve+(prices.length?Math.min(...prices):0)+(wages.length?Math.min(...wages):0)),cash=coins<cashTarget;
+ const wages=institutional?eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='craft'&&t.goods.uses&&Object.keys(s.goods.recipes[t.goods.recipe].outputs).some(k=>deficit(k,t)>0)).map(t=>t.goods.institution.wage):[];
+ const development=t=>{
+  const x=t.profession;if(!x?.uses||!['apprentice','qualify'].includes(x.kind))return false;
+  const c=actor.career?.[x.profession];if((c?.cp??0)<x.minimumCP||x.requiresSkills.some(k=>!c?.skills.includes(k))||x.requiresQualifications.some(k=>!c?.qualifications.includes(k)))return false;
+  return x.kind==='apprentice'?!!x.skill&&!c?.skills.includes(x.skill):!c?.qualifications.includes(x.qualification);
+ };
+ const tuition=institutional?[]:eligible.map(([id])=>s.targets[id]).filter(development).map(t=>t.profession.fee);
+ const cashTarget=Math.min(Number.MAX_SAFE_INTEGER,p.coinReserve+(prices.length?Math.min(...prices):0)+(wages.length?Math.min(...wages):0)+(tuition.length?Math.min(...tuition):0)),cash=coins<cashTarget;
  const urgency=(missing,desired)=>Math.floor(30*missing/Math.max(1,desired));
  const out=[];
  for(const [targetId,knowledge] of Object.entries(p.opportunities)){
@@ -89,19 +122,28 @@ function policyGoals(s,a,owner,p){
    const x=t.profession;
    if(!cash||!x.uses||x.wage<=x.fee||coins<x.fee)continue;
    priority=35+urgency(cashTarget-coins,cashTarget);motive='survival';
+  }else if(k==='appraise'){
+   const x=t.goods;if(!x.uses||!have(x.item)||actor.knowledge.includes(x.appraisal.fact))continue;
+   priority=55;motive='growth';
+  }else if(['apprentice','qualify'].includes(k)){
+   if(!development(t)||coins-t.profession.fee<p.coinReserve)continue;
+   priority=k==='qualify'?55:45;motive='growth';
   }else{
    const x=t.goods;
    if(!x.uses)continue;
    if(k==='sell'){
     if(!cash||have(x.item)-(required[x.item]??0)<x.quantity)continue;
     priority=40+urgency(cashTarget-coins,cashTarget);motive='survival';
+   }else if(k==='repair'){
+    const r=x.repair;if(!maintenance(t)||have(r.material)-r.quantity<wanted(r.material)||r.tool&&!have(r.tool))continue;
+    priority=60;
    }else if(k==='craft'){
-    const r=s.goods.recipes[x.recipe];
-    const missing=Object.keys(r.outputs).filter(k=>deficit(k)>0);
+    const r=plans[targetId]??s.goods.recipes[x.recipe];
+    const missing=Object.keys(r.outputs).filter(k=>deficit(k,t)>0);
     if(!missing.length||institutional&&coins-(x.institution.wage??0)<p.coinReserve)continue;
     // Retain explicitly protected reserves, including reusable tools.
     if(Object.entries(r.inputs).some(([k,v])=>have(k)-v<wanted(k)))continue;
-    priority=35+Math.max(...missing.map(k=>urgency(deficit(k),wanted(k))));
+    priority=35+Math.max(...missing.map(k=>urgency(deficit(k,t),wanted(k))));
     if(institutional&&x.institution.wage>0&&n.livelihood&&s.economy.balances[a]<n.livelihood.coinReserve)priority+=20;
    }else{
     if(!shortage(x.item))continue;

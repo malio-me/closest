@@ -57,7 +57,7 @@ function readyXI(s){readyX(s);act(s,transform,b);act(s,integrate);learn(s,'netwo
 function readyXII(s){readyXI(s);act(s,network('join-network'),b);act(s,network('join-network'),'fire');act(s,network('form-network'));learn(s,'integration');refill(s);refill(s,b);refill(s,'fire');return s;}
 const state=s=>s.covenantNetworks.chorus.state;
 
-import {withApexCovenant,validateCovenantFields,covenantField} from './covenant-apex.mjs';
+import {withApexCovenant,validateCovenantFields,covenantField,sovereignConsentRelevant} from './covenant-apex.mjs';
 import {registerWorldScopes,scopeLeaves,validateWorldScopes} from './world-scope.mjs';
 const fieldAction=(kind,subject)=>t(kind,{network:'chorus',subject,seconds:12});
 const region=fieldAction('assert-spirit-domain','r1'),world=fieldAction('manifest-world-covenant','w1'),realm=fieldAction('manifest-realm-covenant','realm'),unmake=fieldAction('unmake-resonance','realm'),unmakeWorld=fieldAction('unmake-resonance','w1');
@@ -88,3 +88,21 @@ test('rival live sovereign authority increases contest difficulty; failure prese
  approve(s,'world');const pp=getPlan(s,world,a,'world');assert.equal(pp.action.dc,18);assert.deepEqual(pp.fieldEffect.rivals,['other-a']);const before=JSON.stringify(s.covenantFields),cru=m(s,'other-spirit').cru;act(s,world,a,false);assert.equal(JSON.stringify(s.covenantFields),before);assert.equal(m(s,'other-spirit').cru,cru);assert.equal(s.covenantSovereignPermissions.chorus,undefined);
  refill(s);approve(s,'world');s.actors['other-fire'].location='hill';assert.equal(getPlan(s,world,a,'world').action.dc,12);s.actors['other-fire'].location='grove';act(s,world);assert.equal(s.covenantFields.r1.owner,'a');assert.equal(v(s,'other-a').grade.number,13);});
 test('invalid field, forged permission target and unregistered target are rejected',()=>{const s=readyXIV(universe());approve(s,'world');assert.equal(getPlan(s,{...world},a,'world').reason,'covenant-capability');s.covenantSovereignPermissions.chorus.pact2.target='chorusUse';assert.throws(()=>validateCovenantFields(s),/invalid sovereign permission/);delete s.covenantSovereignPermissions.chorus;s.covenantFields.r1.scope='w2';assert.throws(()=>validateCovenantFields(s),/invalid Covenant field/);});
+
+test('autonomous scope consent considers upcoming proofs without repeatedly overwriting an established field',()=>{
+ const s=readyXIII(universe());
+ assert.equal(sovereignConsentRelevant(s,permitA('region')),true);
+ assert.equal(sovereignConsentRelevant(s,permitA('world')),false);
+ assert.equal(sovereignConsentRelevant(s,permitA('realm')),false);
+ approve(s,'region');act(s,region);
+ assert.equal(sovereignConsentRelevant(s,permitA('region')),false);
+ assert.equal(sovereignConsentRelevant(s,permitA('world')),false);
+ learn(s,'world-manifestation');
+ assert.equal(sovereignConsentRelevant(s,permitA('world')),true);
+ refill(s);approve(s,'world');act(s,world);
+ assert.equal(sovereignConsentRelevant(s,permitA('region')),false);
+ assert.equal(sovereignConsentRelevant(s,permitA('world')),false);
+ assert.equal(sovereignConsentRelevant(s,permitA('realm')),false);
+ open(s,'sovereignty');learn(s,'realm-manifestation');
+ assert.equal(sovereignConsentRelevant(s,permitA('realm')),true);
+});

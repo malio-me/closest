@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
+import {fixture,resolve,validate,view,worldView,nextNpcTurn,inspectDivineMethod,inspectDivineMethodApplication} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -27,17 +27,63 @@ test('ascension persists and replays without duplicate identity or resource cost
 test('invalid transitions, mismatched controller and malformed link are rejected',()=>{const s=setup();s.targets.dead.ascension.cost=1;assert.throws(()=>validate(s),/ascension target/);s.targets.dead.ascension.cost=0;s.targets.dead.ascension.proof={};assert.throws(()=>validate(s),/ascension target/);const n=step(proven(),'ascend','living');n.actors['divine-a'].controller='other';assert.throws(()=>validate(n),/mortal link/);});
 
 import {candidateGodhoodLaw} from './godhood.mjs';
-test('ascended identity independently cultivates native Firmament, resolves custodian NPC recognition and persists exact-once anchor',()=>{
+test('ascended identity independently cultivates native Firmament, resolves custodian NPC recognition and persists exact-once anchor',async()=>{
+ const {prepareGameplay}=await import('./gameplay.mjs');
  let s=step(proven(),'ascend','living');const a='divine-a',b='custodian',loc='firmament',law='firm';
  const t=(kind,extra={})=>({location:loc,progress:0,godhood:{law,kind,seconds:3,dc:1,...extra}});
  const ctx=mode=>({location:loc,progress:0,context:{actorId:a,description:'Demonstrate a registered hearth capability',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-hearth'],successFacts:[]},godhoodUse:{law,domain:'hearth',mode}});
  const one=['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1'],two=['axis-domain','facet-1','channel-3','node-3'],three=['axis-anchoring','channel-4','node-4','interface-1','anchor-1'];
  const custodian=npc();custodian.location=loc;custodian.knowledge=['fact-hearth'];custodian.agency.goals=[{id:'recognize',intent:'cultivate-godhood',targetId:'recognize',motive:'duty',priority:50,repeat:true,done:false}];
- const registered=gm(s,{actors:{custodian},entities:{spring:{kind:'site',name:'Essence Spring',summary:'Finite divine essence deposit',links:[]},hearth:{kind:'domain',name:'Hearth',summary:'Registered hearth jurisdiction',links:[{kind:'actor',id:b}]}},facts:{'fact-spring':{entityId:'spring',text:'An essence spring exists here.',kind:'fact',discovery:'narrative'},'fact-hearth':{entityId:'hearth',text:'The hearth jurisdiction is recognized here.',kind:'fact',discovery:'narrative'}},divineFirmamentLaws:{firm:candidateGodhoodLaw()},divineFirmamentEnroll:{[a]:{law,talent:{group:'divine',disciplines:['godhood'],profile:'F'}}},divineEssenceSources:{spring:{law,location:loc,fact:'fact-spring',capacity:1000000}},divineDomains:{hearth:{law,location:loc,fact:'fact-hearth',concept:'hearth',custodian:b}},targets:{draw:t('draw-essence',{subject:'spring',amount:100000}),spark:t('ignite-spark'),circulation:t('stabilize-circulation'),petition:t('petition-domain',{subject:'hearth'}),recognize:t('acknowledge-domain',{subject:'hearth',claimant:a}),domain:ctx('domain'),anchor:t('anchor-existence',{subject:'hearth'}),anchorUse:ctx('anchor'),...Object.fromEntries([...one,...two,...three].map(k=>['open-'+k,t('open-position',{subject:k})]))}});
+ const registered=gm(s,{actors:{custodian},entities:{spring:{kind:'site',name:'Essence Spring',summary:'Finite divine essence deposit',links:[]},hearth:{kind:'domain',name:'Hearth',summary:'Registered hearth jurisdiction',links:[{kind:'actor',id:b}]}},facts:{'fact-spring':{entityId:'spring',text:'An essence spring exists here.',kind:'fact',discovery:'narrative'},'fact-hearth':{entityId:'hearth',text:'The hearth jurisdiction is recognized here.',kind:'fact',discovery:'narrative'}},divineFirmamentLaws:{firm:candidateGodhoodLaw()},divineFirmamentEnroll:{[a]:{law,talent:{group:'divine',disciplines:['godhood'],profile:'F'}}},divineEssenceSources:{spring:{law,location:loc,fact:'fact-spring',capacity:1000000}},divineDomains:{hearth:{law,location:loc,fact:'fact-hearth',concept:'hearth',custodian:b}},targets:{draw:t('draw-essence',{subject:'spring',amount:100000}),spark:t('ignite-spark'),circulation:t('stabilize-circulation'),petition:t('petition-domain',{subject:'hearth'}),recognize:t('acknowledge-domain',{subject:'hearth',claimant:a}),domain:ctx('domain'),anchor:t('anchor-existence',{subject:'hearth'}),anchorUse:ctx('anchor'),secondAnchorUse:ctx('anchor'),thirdAnchorUse:ctx('anchor'),...Object.fromEntries([...one,...two,...three].map(k=>['open-'+k,t('open-position',{subject:k})]))}});
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const revealed=resolve(s,{requestId:'reveal-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:a,facts:['fact-spring','fact-hearth']}},'gm');assert.equal(revealed.result.status,'committed');s=revealed.state;
  const run=(target,intent='cultivate-godhood')=>act(s,intent,target,a),take=(target,intent)=>{const result=run(target,intent);assert.equal(result.result.status,'committed',JSON.stringify(result.result));s=result.state;return result.result;};
  assert.equal(run('spark').result.reason,'divine-essence');take('draw');take('spark');for(const k of one)take('open-'+k);take('circulation');take('draw');for(const k of two)take('open-'+k);take('petition');
  assert.equal(run('domain','attempt').result.reason,'divine-capability');assert.equal(view(s,b,'world').divineDomainPetitions[0].claimant,a);assert.equal(resolve(s,q(s,'npc-turn',b,b),'player').result.reason,'unauthorized');const recognized=resolve(s,q(s,'npc-turn',b,b),'world');assert.equal(recognized.result.status,'committed',JSON.stringify(recognized.result));s=recognized.state;
- take('domain','attempt');assert.equal(view(s,a,'player').godhood.rank.number,3);for(let i=0;i<5;i++)take('draw');for(const k of three)take('open-'+k);const request=q(s,'cultivate-godhood','anchor',a),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(view(r.state,a,'player').godhood.rank.number,4);assert.equal(r.state.divinities[a].dp,0);assert.equal(r.state.actors[a].mana,0);assert.deepEqual(resolve(r.state,request,'player'),r);assert.deepEqual(decode(JSON.stringify(r.state),s.campaignId),r.state);s=r.state;take('anchorUse','attempt');assert.equal(worldView(s,'gm').divineFirmaments[a].domain,'hearth');assert.equal(worldView(s,'player',a).divineFirmaments,undefined);validate(s);
+ take('domain','attempt');assert.equal(view(s,a,'player').godhood.rank.number,3);for(let i=0;i<5;i++)take('draw');for(const k of three)take('open-'+k);const request=q(s,'cultivate-godhood','anchor',a),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(view(r.state,a,'player').godhood.rank.number,4);assert.equal(r.state.divinities[a].dp,0);assert.equal(r.state.actors[a].mana,0);assert.deepEqual(resolve(r.state,request,'player'),r);assert.deepEqual(decode(JSON.stringify(r.state),s.campaignId),r.state);s=r.state;const design={name:'Hearth of Stillness',template:'anchorUse',shaping:2};assert.equal(inspectDivineMethod(s,a,'player',design).ready,false);take('anchorUse','attempt');assert.equal(worldView(s,'gm').divineFirmaments[a].domain,'hearth');assert.equal(worldView(s,'player',a).divineFirmaments,undefined);validate(s);
+ // Actual original method and practical reuse, without a new domain or DP.
+ const preview=inspectDivineMethod(s,a,'player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(preview.deuCost,4000);
+ assert.equal(inspectDivineMethod(s,a,'player',{...design,shaping:4}).ready,false);
+ assert.equal(inspectDivineMethodApplication(s,a,'player','secondAnchorUse',preview.methodId).ready,false);
+ const proofReq={...q(s,'attempt',preview.targetId,a),inputs:preview.inputs},reserve=s.divineFirmaments[a].deu;
+ const proofResult=resolve(s,proofReq,'player');assert.equal(proofResult.result.status,'committed',JSON.stringify(proofResult.result));assert.equal(proofResult.result.success,true);assert.equal(proofResult.result.godhood.deuSpent,4000);assert.equal(proofResult.result.godhood.modifier,10);assert.equal(proofResult.state.divineFirmaments[a].deu,reserve-4000);assert.ok(proofResult.state.actors[a].knowledge.includes('fact-'+preview.methodId+'-proven'));assert.deepEqual(resolve(proofResult.state,proofReq,'player'),proofResult);s=proofResult.state;
+ assert.equal(inspectDivineMethod(s,a,'player',{...design,name:'Duplicate'}).ready,false);
+ const app=inspectDivineMethodApplication(s,a,'player','secondAnchorUse',preview.methodId);assert.equal(app.ready,true,JSON.stringify(app));
+ const dry=structuredClone(s);dry.divineFirmaments[a].deu=3999;assert.equal(inspectDivineMethodApplication(dry,a,'player','secondAnchorUse',preview.methodId).ready,false);
+ const useReq={...q(s,'attempt',app.targetId,a),inputs:app.inputs},used=resolve(s,useReq,'player');assert.equal(used.result.status,'committed',JSON.stringify(used.result));assert.equal(used.result.godhood.deuSpent,4000);assert.equal(used.state.targets.secondAnchorUse.context.uses,0);assert.equal(used.state.targets.secondAnchorUse.godhoodUse.shaping,undefined);assert.equal(used.state.divineFirmaments[a].proofs.length,4);assert.equal(used.state.divinities[a].dp,0);assert.deepEqual(resolve(used.state,useReq,'player'),used);s=used.state;
+ assert.equal(inspectDivineMethodApplication(s,a,'player','secondAnchorUse',preview.methodId).ready,false);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);validate(s);
+ // Disposable local encounter after the actual earned anchor. A separate
+ // ordinary opponent retreats before the committed divine application.
+ const foe=npc();foe.location=loc;foe.attribute=10;foe.agency.combatTactics=true;foe.agency.personality.caution=90;foe.agency.personality.ambition=10;foe.combatCoordinates={location:loc,x:2,y:0};
+ s.actors.rival=foe;s.actors[a].combatCoordinates={location:loc,x:0,y:0};s.actors[a].attribute=80;
+ const local=(actorId,combat,seconds)=>({location:loc,progress:0,context:{actorId,description:'Local divine exchange',dc:1,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true}});
+ s.targets.withdraw=local('rival',{kind:'reposition',from:{x:2,y:0},to:{x:4,y:0}},1);s.targets.withdraw.context.cost=1;
+ s.targets.divineStrike={...ctx('anchor'),combat:{kind:'strike',opponent:'rival',damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};
+ s.targets.probe={...ctx('domain'),context:{...ctx('domain').context,seconds:1},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};
+ take('draw');
+ take('probe','attempt');const request2=q(s,'attempt','divineStrike',a),deu=s.divineFirmaments[a].deu;
+ const before=s.time,write=prepareGameplay({revision:'one',text:JSON.stringify(s)},request2,'player',{worldTurns:1});assert.equal(write.kind,'write',JSON.stringify(write));
+ const state=decode(write.after,s.campaignId),out={state,result:state.history[request2.requestId].result};
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.interrupted,'combat-out-of-reach');assert.equal(out.result.roll,null);
+ assert.equal(out.result.godhood.deuSpent,2000);assert.equal(out.state.divineFirmaments[a].deu,deu-2000);assert.equal(out.state.actors.rival.living.health.hp,s.actors.rival.living.health.hp);
+ assert.equal(out.state.time,before+2);assert.deepEqual(resolve(out.state,request2,'player'),out);validate(out.state);
+});
+
+
+test('playable postmortem perspective is explicitly selected after an earned transition while the original estate persists',async()=>{
+ const {inspectContinuity,selectContinuityPerspective,executeGameplay}=await import('./gameplay.mjs');
+ let s=proven();const r=gm(s,{accounts:['a','b'],items:{journal:{name:'Personal journal',kind:'book'}},stocks:{a:{},b:{}},targets:{testament:{location:'yard',progress:0,estate:{kind:'bequeath',owner:'a',beneficiary:'b',seconds:3,cost:0,uses:1}},claim:{location:'yard',progress:0,estate:{kind:'inherit',owner:'a',beneficiary:'b',seconds:3,cost:0,uses:1}}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;s.economy.balances.a=17;s.goods.stocks.a.journal=1;
+ s=step(s,'bequeath','testament');s=step(s,'practice','danger');
+ const snapshot=n=>({text:JSON.stringify(n)}),before=inspectContinuity(snapshot(s),s.campaignId,'player','a');
+ assert.deepEqual(before.options.map(x=>x.targetId),['dead']);assert.deepEqual(before.links,[]);
+ assert.throws(()=>selectContinuityPerspective(snapshot(s),s.campaignId,'player','a','b'),/continuity-perspective/);
+ let state=s,writes=0;const provider={read:async()=>({revision:String(writes),text:JSON.stringify(state)}),replace:async(rev,b,a)=>{assert.equal(rev,String(writes));assert.equal(b,JSON.stringify(state));state=decode(a,state.campaignId);writes++;}};
+ const request=q(s,'ascend','dead'),out=await executeGameplay(provider,request,'player',{worldTurns:0});
+ assert.equal(out.status,'committed');assert.deepEqual(out.continuation,{actorId:'divine-a',kind:'divine'});assert.equal(state.actors.a.living.health.hp,0);assert.equal(state.economy.balances.a,17);assert.equal(state.goods.stocks.a.journal,1);
+ const snap=await provider.read(),d=selectContinuityPerspective(snap,s.campaignId,'player','a','divine-a');
+ assert.equal(d.actorId,'divine-a');assert.equal(d.revision,state.revision);assert.deepEqual(state.actors['divine-a'].knowledge,[]);assert.equal(state.economy.balances['divine-a'],undefined);
+ assert.equal(selectContinuityPerspective(snap,s.campaignId,'player','divine-a','a').actorId,'a');assert.throws(()=>inspectContinuity(snap,s.campaignId,'world','a'),/unauthorized/);
+ assert.deepEqual(await executeGameplay(provider,request,'player',{worldTurns:0}),out);assert.equal(writes,1);
+ const heir=turn(state,'inherit','claim');assert.equal(heir.result.legacy.coins,17);assert.equal(heir.state.goods.stocks.b.journal,1);assert.equal(heir.state.goods.stocks.a.journal,undefined);assert.equal(heir.state.divinities['divine-a'].mortal,'a');validate(heir.state);
 });

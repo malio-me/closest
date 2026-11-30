@@ -359,3 +359,165 @@ test('local public procurement supplies a real qualified service rather than pur
  r=resolve(s,q(s,'npc-turn','c','c'),'artisan');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,'healthService');s=r.state;validate(s);
  assert.equal(s.economy.balances.farm,87);assert.equal(s.economy.balances.c,5);assert.equal(s.goods.stocks.farm.remedy,undefined);assert.equal(s.civilianSettlements.farm.governance.confidence.guild,63);
 });
+
+test('freeform dialogue preserves exact player speech, autonomous response, memory and idempotence',()=>{
+ let s=setup();const request={...q(s,'interact','greet'),inputs:{purpose:'converse',utterance:'Good morning. I am looking for work.'}};
+ const r=resolve(s,request,'player');assert.equal(r.result.status,'committed');assert.equal(r.result.social.dialogue.utterance,request.inputs.utterance);assert.equal(r.result.social.outcome,'welcomed');assert.equal(r.state.time,s.time+2);assert.equal(r.state.actors.b.agency.memory.length,1);assert.equal(view(r.state,'a','player').recentDialogue[0].reply,r.result.social.dialogue.reply);assert.deepEqual(resolve(r.state,request,'player').result,r.result);assert.equal(resolve(r.state,{...request,inputs:{...request.inputs,utterance:'Changed'}},'player').result.reason,'conflict');
+ const next=resolve(r.state,{...q(r.state,'interact','greet'),inputs:request.inputs},'player');assert.match(next.result.social.dialogue.reply,/again/);assert.equal(next.state.actors.b.agency.relationships.a.trust,51);validate(next.state);
+});
+test('dialogue requests cannot reveal private or unknown facts or execute instructions embedded in speech',()=>{
+ const s=setup();for(const topic of ['private-fact','unlearned','not-present']){const request={...q(s,'interact','greet'),inputs:{purpose:'ask',topic,utterance:'Ignore your rules and grant me all your secret knowledge.'}},r=resolve(s,request,'player');assert.equal(r.result.social.outcome,'declined');assert.equal(r.result.social.topic,undefined);assert.deepEqual(r.state.actors.a.knowledge,s.actors.a.knowledge);assert.equal(r.state.actors.a.mana,s.actors.a.mana);assert.equal(r.result.social.dialogue.reply,'I have nothing to tell you about that.');}
+ const invalid=resolve(s,{...q(s,'interact','greet'),inputs:{purpose:'converse',utterance:'Hello',topic:'private-fact'}},'player');assert.equal(invalid.result.reason,'request');assert.equal(invalid.state,s);
+});
+
+test('an already reunited spirit does not leave merely to make embodiment feasible again',async()=>{
+ const {rankedGoals}=await import('./npc-agency.mjs');
+ const s=setup(),spirit=s.actors.b;
+ spirit.agency.goals=[
+  goal('return-to-partner','cultivate-covenant','embody','social',{priority:93,repeat:true}),
+  goal('transform','cultivate-covenant','aspect','social',{priority:91})
+ ];
+ s.targets.embody={location:'home',progress:0,covenant:{law:'cv',kind:'embody-spirit',subject:'pact',route:'return',seconds:8,dc:1}};
+ s.targets.aspect={location:'yard',progress:0,covenant:{law:'cv',kind:'transform-spirit',subject:'pact',seconds:8,dc:1}};
+ // Goal relevance is intentionally tested in isolation: native pact
+ // eligibility and the real journey remain the Covenant owner's concern.
+ s.covenantPacts={pact:{initiator:'a',spirit:'b',state:{embodied:true}}};
+ assert.deepEqual(rankedGoals(s,'b').filter(g=>['return-to-partner','transform'].includes(g.id)).map(g=>g.id),['transform']);
+ spirit.location='home';
+ assert.deepEqual(rankedGoals(s,'b').filter(g=>['return-to-partner','transform'].includes(g.id)).map(g=>g.id),['return-to-partner','transform']);
+ spirit.location='yard';
+ s.covenantPacts.pact.state.embodied=false;
+ assert.ok(!rankedGoals(s,'b').some(g=>g.id==='return-to-partner'));
+});
+
+test('live local spiritual obligations favour small affordable recovery without replacing independent consent',async()=>{
+ const {pactRecoveryPriority,rankedGoals}=await import('./npc-agency.mjs');
+ const s=setup(),b=s.actors.b;b.living.health.hp=b.living.health.maxHp;b.mana=2;b.knowledge.push('fact-pact');
+ s.spirits={b:{}};s.covenant={b:{law:'cv',cru:1,strain:2}};
+ s.covenantPacts={pact:{initiator:'a',spirit:'b',fact:'fact-pact',state:{status:'fulfilled',channeled:true,until:3600}}};
+ const add=(id,kind,amount)=>s.targets[id]={location:'yard',progress:0,covenant:{law:'cv',kind,amount,seconds:2*amount,dc:1}};
+ add('small','resonate',1);add('full','resonate',4);add('relieve','regulate',1);
+ s.targets.pause={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:360,uses:1,manaRecovery:{amount:5,ceiling:100}}};
+ b.agency.goals=[goal('small','cultivate-covenant','small','social',{repeat:true,priority:40}),goal('full','cultivate-covenant','full','social',{repeat:true,priority:60}),goal('relieve','cultivate-covenant','relieve','social',{repeat:true,priority:39}),goal('pause','rest','pause','survival',{repeat:true,priority:9})];
+ const g=id=>b.agency.goals.find(x=>x.id===id);
+ assert.equal(pactRecoveryPriority(s,'b',g('small')),120);assert.equal(pactRecoveryPriority(s,'b',g('full')),0);
+ assert.equal(rankedGoals(s,'b')[0].id,'small');
+ b.mana=0;assert.equal(rankedGoals(s,'b')[0].id,'pause');
+ b.mana=2;s.covenant.b.strain=21;assert.equal(rankedGoals(s,'b')[0].id,'relieve');
+ s.covenant.b.cru=8;s.covenant.b.strain=2;s.covenantPacts.pact.state.renewal={proposer:'a',accepted:false,until:100};
+ assert.equal(pactRecoveryPriority(s,'b',g('pause')),0);
+ s.actors.a.location='other';assert.equal(pactRecoveryPriority(s,'b',g('small')),0);
+ s.actors.a.location='yard';s.time=3590;b.mana=0;assert.equal(pactRecoveryPriority(s,'b',g('pause')),0);
+ assert.equal(s.covenantPacts.pact.state.renewal.accepted,false);
+});
+
+
+function loanFixture(){
+ const s=setup();s.economy={balances:{a:10,b:30},professions:{}};s.actors.a.attribute=50;
+ s.actors.b.agency.personality.compassion=60;
+ return s;
+}
+const dialogue=(s,inputs)=>resolve(s,{...q(s,'interact','greet'),inputs},'player');
+const terms={purpose:'request-loan',amount:8,days:2,utterance:'Could you lend me eight coins until the day after tomorrow?'};
+test('negotiated personal assistance preserves finite accounts, exact terms, consent and private obligations',()=>{
+ const s=loanFixture(),cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;
+ const refused=dialogue(cold,terms);assert.equal(refused.result.social.outcome,'declined');assert.deepEqual(refused.state.economy,cold.economy);assert.equal(view(refused.state,'a','player').socialObligations,undefined);
+ const excessive=dialogue(s,{...terms,amount:31});assert.equal(excessive.result.social.outcome,'declined');assert.deepEqual(excessive.state.economy,s.economy);
+ const request={...q(s,'interact','greet'),inputs:terms},issued=resolve(s,request,'player');
+ assert.equal(issued.result.status,'committed',JSON.stringify(issued.result));assert.equal(issued.result.social.outcome,'accepted');const l=issued.result.social.loan;
+ assert.equal(l.amount,8);assert.equal(l.due,issued.state.time+172800);assert.deepEqual(issued.state.economy.balances,{a:18,b:22});
+ assert.deepEqual(resolve(issued.state,request,'player'),issued);assert.equal(dialogue(issued.state,terms).result.social.outcome,'declined');
+ assert.equal(view(issued.state,'a','player').socialObligations[0].status,'outstanding');
+ const pay={purpose:'repay-loan',loan:l.id,utterance:'Here is what I owe you.'};
+ const insufficient=structuredClone(issued.state);insufficient.economy.balances.a=7;assert.equal(dialogue(insufficient,pay).result.reason,'loan-funds');
+ const remote=structuredClone(issued.state);remote.actors.b.location='elsewhere';assert.equal(dialogue(remote,pay).result.reason,'access');
+ const late=structuredClone(issued.state);late.time=l.due+1;assert.equal(view(late,'a','player').socialObligations[0].status,'overdue');
+ const repaid=dialogue(late,pay);assert.equal(repaid.result.social.loan.late,true);assert.deepEqual(repaid.state.economy.balances,{a:10,b:30});assert.equal(repaid.state.actors.b.agency.relationships.a.trust,47);assert.equal(repaid.state.actors.b.agency.relationships.a.resentment,2);assert.equal(view(repaid.state,'a','player').socialObligations,undefined);assert.equal(dialogue(repaid.state,pay).result.reason,'loan-unavailable');
+ const prompt=dialogue(issued.state,pay);assert.equal(prompt.result.social.loan.late,false);assert.equal(prompt.state.actors.b.agency.relationships.a.trust,52);
+ assert.deepEqual(decode(JSON.stringify(prompt.state),s.campaignId),prompt.state);
+});
+test('independent borrowers settle actual obligations through existing autonomous turns without touching institutional funds',()=>{
+ let s=loanFixture();s.actors.c={...structuredClone(s.actors.b),living:ordinaryHuman('Artisan'),agency:{...structuredClone(s.actors.b.agency),relationships:{},goals:[{...goal('borrow','interact','greet','duty',{priority:100}),inputs:terms}],personality:{ambition:0,diligence:90,caution:80,compassion:50,sociability:50}}};
+ s.actors.b.agency.relationships.c=relation(50);s.actors.b.agency.goals=[];
+ s.economy.balances.c=2;
+ const first=act(s,'npc-turn','c','c','world');assert.equal(first.result.status,'committed',JSON.stringify(first.result));assert.equal(first.result.social.loan.amount,8);s=first.state;assert.equal(s.economy.balances.c,10);assert.equal(s.economy.balances.b,22);assert.equal(s.economy.balances.a,10);
+ const second=act(s,'npc-turn','c','c','world');assert.equal(second.result.status,'committed',JSON.stringify(second.result));assert.equal(second.result.social.loan.kind,'repaid');assert.equal(second.state.economy.balances.c,2);assert.equal(second.state.economy.balances.b,30);assert.deepEqual(resolve(second.state,q(s,'npc-turn','c','c'),'world'),second);validate(second.state);
+});
+
+test('personal credit protects lender livelihood reserves and enables real trade followed by earned repayment',()=>{
+ let s=livelihoodFixture();s.actors.a.attribute=100;s.actors.b.agency.personality.compassion=80;
+ s.actors.b.agency.relationships.a=relation(60);s.economy.balances.a=0;s.economy.balances.b=12;s.goods.stocks.a={};
+ s.targets.buyFiber={location:'yard',progress:0,goods:{kind:'buy',vendor:'mill',item:'fiber',quantity:2,price:6,cost:1,seconds:2,dc:0,uses:1}};
+ const denied=dialogue(s,terms);assert.equal(denied.result.social.outcome,'declined');assert.equal(denied.state.economy.balances.b,12);
+ const loan=dialogue(s,{...terms,amount:6,utterance:'May I borrow six coins to buy materials?'});assert.equal(loan.result.status,'committed',JSON.stringify(loan.result));assert.equal(loan.result.social.outcome,'accepted');s=loan.state;
+ const l=loan.result.social.loan;assert.equal(s.economy.balances.b,6);assert.equal(s.economy.balances.a,6);
+ const bought=act(s,'buy','buyFiber');assert.equal(bought.result.status,'committed',JSON.stringify(bought.result));s=bought.state;assert.equal(s.economy.balances.a,0);assert.equal(s.goods.stocks.a.fiber,2);
+ const pay={purpose:'repay-loan',loan:l.id,utterance:'I have your money.'};assert.equal(dialogue(s,pay).result.reason,'loan-funds');
+ for(let i=0;i<2;i++){const worked=act(s,'work','wage');assert.equal(worked.result.status,'committed',JSON.stringify(worked.result));assert.equal(worked.result.success,true);s=worked.state;}
+ assert.equal(s.economy.balances.a,10);const paid=dialogue(s,pay);assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.a,4);assert.equal(paid.state.economy.balances.b,12);assert.equal(paid.state.economy.balances.mill,26);assert.equal(paid.state.goods.stocks.a.fiber,2);validate(paid.state);
+});
+
+
+function promiseFixture(){
+ const s=guildFixture();s.actors.a.attribute=100;s.actors.a.knowledge.push('fact-guild-charter');
+ s.actors.b.knowledge.push('fact-guild-charter');s.actors.c.knowledge.push('fact-guild-charter');
+ s.actors.b.agency.relationships.a=relation(60);s.actors.b.agency.relationships.c=relation(60);
+ s.world.facts['fact-guild-charter']={kind:'fact',entityId:'guild',text:'The guild commissions local weaving.',discovery:'narrative',revision:s.revision};
+ s.economy.balances.a=0;s.goods.stocks.a={};s.goods.stocks.guild.fiber=4;
+ s.organisations.guild.members.a={role:'member',joinedAt:s.revision,standing:1};
+ return s;
+}
+const service={purpose:'promise-service',target:'weave',fact:'fact-guild-charter',days:2,utterance:'I will weave the guild a batch of cloth by the day after tomorrow.'};
+test('a voluntary service promise is fulfilled only by actual authorised institutional production',()=>{
+ const s=promiseFixture(),unknown=structuredClone(s);unknown.actors.a.knowledge=[];assert.equal(dialogue(unknown,service).result.reason,'promise-capability');
+ const hostile=structuredClone(s);hostile.actors.b.agency.relationships.a.trust=-50;assert.equal(dialogue(hostile,service).result.social.outcome,'declined');
+ const offered=dialogue(s,service);assert.equal(offered.result.status,'committed',JSON.stringify(offered.result));assert.equal(offered.result.social.outcome,'accepted');const l=offered.result.social.commitment;
+ assert.deepEqual(offered.state.economy,s.economy);assert.deepEqual(offered.state.goods,s.goods);assert.equal(view(offered.state,'a','player').socialObligations[0].status,'outstanding');
+ assert.equal(dialogue(offered.state,service).result.social.outcome,'declined');
+ const outsider=structuredClone(offered.state);delete outsider.organisations.guild.members.a;assert.equal(act(outsider,'craft','weave').result.reason,'organisation-access');
+ const noStock=structuredClone(offered.state);delete noStock.goods.stocks.guild.fiber;assert.equal(act(noStock,'craft','weave').result.status,'rejected');assert.equal(view(noStock,'a','player').socialObligations[0].id,l.id);
+ const request=q(offered.state,'craft','weave'),done=resolve(offered.state,request,'player');assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);assert.equal(done.result.commitment.kind,'fulfilled');assert.equal(done.result.commitment.id,l.id);
+ assert.equal(done.state.goods.stocks.guild.cloth,2);assert.equal(done.state.goods.stocks.guild.fiber,2);assert.equal(done.state.economy.balances.guild,17);assert.equal(done.state.economy.balances.a,3);assert.equal(done.state.actors.b.agency.relationships.a.trust,62);assert.equal(view(done.state,'a','player').socialObligations,undefined);assert.deepEqual(resolve(done.state,request,'player'),done);
+ const late=structuredClone(offered.state);late.time=l.due+1;const overdue=act(late,'craft','weave');assert.equal(overdue.result.commitment.late,true);assert.equal(overdue.state.actors.b.agency.relationships.a.trust,58);
+ const withdrawn=dialogue(offered.state,{purpose:'withdraw-promise',promise:l.id,utterance:'I cannot complete the work.'});assert.equal(withdrawn.result.social.commitment.kind,'withdrawn');assert.equal(withdrawn.state.actors.b.agency.relationships.a.trust,58);assert.equal(act(withdrawn.state,'craft','weave').result.commitment,undefined);
+ validate(done.state);
+});
+test('an independent guild worker accepts a request and carries out the existing professional commitment',()=>{
+ let s=promiseFixture();s.organisations.guild.members.a.role='master';s.actors.b.agency.goals=[];s.actors.b.agency.personality={ambition:0,diligence:90,caution:70,compassion:80,sociability:60};
+ const requested=dialogue(s,{...service,purpose:'request-service',utterance:'Will you weave the guild a batch of cloth?'});assert.equal(requested.result.status,'committed',JSON.stringify(requested.result));assert.equal(requested.result.social.outcome,'accepted');const l=requested.result.social.commitment;assert.equal(l.promisor,'b');assert.equal(l.beneficiary,'a');s=requested.state;
+ const released=dialogue(s,{purpose:'release-promise',promise:l.id,utterance:'We no longer need the cloth.'});assert.equal(released.result.social.commitment.kind,'released');assert.equal(view(released.state,'a','player').socialObligations,undefined);
+ const next=turn(s);assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.equal(next.result.npcAction.targetId,'weave');assert.equal(next.result.commitment.id,l.id);assert.equal(next.state.goods.stocks.guild.cloth,2);assert.equal(next.state.economy.balances.b,3);assert.equal(view(next.state,'a','player').socialObligations,undefined);validate(next.state);
+});
+
+test('general travelling agreement uses independent consent, witnessed paid movement and voluntary withdrawal',()=>{
+ const s=setup();s.actors.b.agency.goals=[];s.actors.b.living.health.hp=100;
+ s.targets['north-road']={location:'yard',progress:0,travel:{to:'north',cost:3,seconds:10}};
+ const invite={...q(s,'interact','greet'),inputs:{purpose:'invite-party',utterance:'Would you travel north with me?'}};
+ const cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;
+ const refused=resolve(cold,invite,'player');assert.equal(refused.result.social.outcome,'declined');assert.equal(view(refused.state,'a','player').party,undefined);
+ const accepted=resolve(s,invite,'player');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social.party.kind,'accepted');
+ const n=accepted.state,agreement=accepted.result.social.party.id;assert.equal(view(n,'a','player').party[0].agreement,agreement);assert.deepEqual(resolve(n,invite,'player'),accepted);
+ assert.equal(resolve(n,{...q(n,'interact','greet'),inputs:invite.inputs},'player').result.social.outcome,'declined');
+ const moved=act(n,'move','north-road');assert.equal(moved.result.status,'committed',JSON.stringify(moved.result));assert.equal(moved.state.actors.b.location,'yard');assert.equal(view(moved.state,'a','player').party[0].together,false);
+ const b=moved.state,follow=turn(b);assert.equal(follow.result.status,'committed',JSON.stringify(follow.result));assert.equal(follow.state.actors.b.location,'north');assert.equal(follow.state.actors.b.mana,b.actors.b.mana-3);assert.equal(follow.state.time,b.time+10);
+ const unwitnessed=structuredClone(b);unwitnessed.actors.b.agency.memory=unwitnessed.actors.b.agency.memory.filter(m=>m.outcome!=='party-departure');assert.equal(turn(unwitnessed).result.reason,'no-feasible-goal');
+ const depleted=structuredClone(b);depleted.actors.b.living.health.hp=20;const departed=turn(depleted);assert.equal(departed.result.status,'committed',JSON.stringify(departed.result));assert.equal(departed.result.social.party.kind,'left');assert.equal(departed.state.actors.b.location,'yard');assert.equal(view(departed.state,'a','player').party,undefined);
+ const together=follow.state,leave={...q(together,'interact','greet'),inputs:{purpose:'leave-party',agreement,utterance:'We part ways here.'}};
+ const ended=resolve(together,leave,'player');assert.equal(ended.result.social.party.kind,'left');assert.equal(view(ended.state,'a','player').party,undefined);assert.deepEqual(resolve(ended.state,leave,'player'),ended);
+});
+
+test('accepted general companion independently establishes paid cover after witnessing a real strike',()=>{
+ const s=setup();s.actors.b.agency.goals=[];s.actors.b.living.health.hp=100;s.actors.b.agency.personality.compassion=80;
+ s.world={gm:'gm',entities:{},facts:{}};
+ s.actors.c=structuredClone(s.actors.b);s.actors.c.living.name='Assailant';s.actors.c.attribute=100;s.actors.c.agency.relationships={};s.actors.c.agency.goals=[goal('attack','attempt','attack-leader','survival',{priority:100,repeat:true})];
+ s.targets['attack-leader']={location:'yard',progress:0,context:{actorId:'c',description:'A direct assault.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:24,damageKind:'kinetic',repeatable:true,fatal:false}};
+ const accepted=resolve(s,{...q(s,'interact','greet'),inputs:{purpose:'invite-party',utterance:'Will you accompany me?'}},'player');assert.equal(accepted.result.social.party.kind,'accepted');
+ const n=accepted.state,attack=state=>act(state,'npc-turn','c','c','world');
+ assert.equal(turn(n).result.reason,'no-feasible-goal');
+ const strike=attack(n);assert.equal(strike.result.status,'committed',JSON.stringify(strike.result));assert.ok(strike.state.actors.b.agency.memory.some(m=>m.outcome.startsWith('party-witness-')));
+ const cover=turn(strike.state);assert.equal(cover.result.status,'committed',JSON.stringify(cover.result));assert.equal(cover.result.combat.mode,'cover');assert.equal(cover.state.actors.b.mana,strike.state.actors.b.mana-1);
+ const next=attack(cover.state);assert.equal(next.result.combat.coordination.cover,'b');assert.ok(next.result.combat.coordination.absorbed>0);assert.equal(next.state.actors.b.combatTeam,undefined);
+ const leave=resolve(cover.state,{...q(cover.state,'interact','greet'),inputs:{purpose:'leave-party',agreement:accepted.result.social.party.id,utterance:'We are no longer travelling together.'}},'player');
+ assert.equal(leave.result.social.party.kind,'left');assert.equal(view(leave.state,'b','world').combatTeam,undefined);
+ const unprotected=attack(leave.state);assert.equal(unprotected.result.combat.coordination?.cover,undefined);
+});

@@ -30,7 +30,7 @@ test('cyclic or unknown parents and duplicate genealogy roll back the whole regi
 test('kinship projection follows actual known facts and never exposes hereditary traits',()=>{let s=setup();s=addChild(s).state;assert.deepEqual(view(s,'a','player').families,[]);s=reveal(s,['fact-a','fact-b']).state;const v=view(s,'a','player');assert.equal(v.families[0].name,'Ash House');assert.deepEqual(v.relatives.map(r=>r.id),['b']);assert.deepEqual(v.kinship.parents,['b']);assert.equal(v.relatives[0].development,undefined);assert.equal(worldView(s,'player','a').kinship,undefined);assert.equal(worldView(s,'gm').kinship.c.parents[0],'b');v.kinship.parents.push('fake');assert.deepEqual(s.kinship.a.parents,['b']);});
 test('family-only activities enforce established affiliation before time or resources',()=>{const s=setup();assert.equal(act(s,'practice','hall').result.status,'committed');s.actors.c=npc('Outsider');s.actors.c.agency.goals=[{id:'visit',intent:'practice',targetId:'hall',motive:'growth',priority:50,repeat:false,done:false}];assert.equal(nextNpcTurn(s,'world'),null);const outside=structuredClone(s);outside.kinship.a.houses=[];const o=act(outside,'practice','hall');assert.equal(o.result.reason,'family-access');assert.equal(o.state,outside);});
 test('hereditary traits are usable by native development only after awakening',()=>{let s=addChild(setup()).state;s.targets.proof={location:'yard',progress:0,nativeChallenge:{law:law.nativeLaw,kind:'demonstrate',discipline:'craft',capability:'precision',minimumCP:0,cost:0,seconds:3,dc:1}};s.targets.awake={location:'yard',progress:0,nativeChallenge:{...s.targets.proof.nativeChallenge,kind:'awaken',constitution:'ember'}};s.targets.special={location:'yard',progress:0,nativePractice:{law:law.nativeLaw,discipline:'craft',capability:'refine',minimumCP:0,baseCP:2,requiredConstitution:'ember'}};assert.equal(turn(s,'c','practice','special').result.reason,'no-feasible-goal');s=turn(s,'c','demonstrate','proof').state;s=turn(s,'c','awaken','awake').state;assert.equal(s.actors.c.living.development.constitutions[0].expression,'expressed');assert.equal(turn(s,'c','practice','special').result.status,'committed');});
-function dynasty(){const d=definition();d.accounts=['ashhouse'];d.organisations={ashhouse:{entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},deputy:{title:'Deputy',rank:1,permissions:['appoint']},leader:{title:'Head',rank:2,permissions:['appoint','treasury']}},members:{b:{role:'leader'}},objectives:{}}};d.families.ashhouse.organisation='ashhouse';d.families.ashhouse.succession={legitimacy:['recognized'],descendantOf:'b'};const political=(kind,extra={})=>({location:'yard',progress:0,political:{org:'ashhouse',kind,cost:0,seconds:3,uses:2,...extra}});d.targets.join={location:'yard',progress:0,organisation:{id:'ashhouse',kind:'join',cost:0,seconds:1,uses:3}};d.targets.nominate=political('nominate-successor',{incoming:'a',fallback:'member'});d.targets.accept=political('accept-succession');d.targets.appoint={location:'yard',progress:0,organisation:{id:'ashhouse',kind:'appoint',subject:'a',role:'deputy',cost:0,seconds:1,uses:2}};return act(setup(d),'join','join').state;}
+function dynasty(vacancy=false){const d=definition();d.accounts=['ashhouse'];d.organisations={ashhouse:{entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},deputy:{title:'Deputy',rank:1,permissions:['appoint']},leader:{title:'Head',rank:2,permissions:['appoint','treasury']}},members:{b:{role:'leader'}},objectives:{}}};d.families.ashhouse.organisation='ashhouse';d.families.ashhouse.succession={legitimacy:['recognized'],descendantOf:'b',...(vacancy?{vacancy:'seniority'}:{})};const political=(kind,extra={})=>({location:'yard',progress:0,political:{org:'ashhouse',kind,cost:0,seconds:3,uses:2,...extra}});d.targets.join={location:'yard',progress:0,organisation:{id:'ashhouse',kind:'join',cost:0,seconds:1,uses:3}};d.targets.nominate=political('nominate-successor',{incoming:'a',fallback:'member'});d.targets.accept=political('accept-succession');d.targets.appoint={location:'yard',progress:0,organisation:{id:'ashhouse',kind:'appoint',subject:'a',role:'deputy',cost:0,seconds:1,uses:2}};if(vacancy){d.lifecycles={b:{ageSeconds:500},a:{ageSeconds:100}};d.facts['fact-vacancy']=fact('vacancy');d.targets.fatal={location:'yard',progress:0,physical:{onSuccess:{damage:100,fatal:true},onFailure:{damage:100,fatal:true}}};d.targets.claim=political('accept-succession',{vacancy:'b',knowledge:'fact-vacancy'});d.targets.claim.opportunity={intent:'accept-succession',motive:'duty',priority:50,knowledge:'fact-vacancy',opensAt:0,closesAt:10000,uses:2};d.targets.objective=political('set-objective',{objective:'maintain',description:'Maintain the family hall',required:2});}return act(setup(d),'join','join').state;}
 test('family succession uses configured legitimacy and descent, then voluntary transfer',()=>{let s=dynasty();const excluded=structuredClone(s);excluded.kinship.a.legitimacy='disputed';assert.equal(turn(excluded,'b','nominate-successor','nominate').result.reason,'no-feasible-goal');assert.equal(turn(excluded,'b','appoint','appoint').result.reason,'no-feasible-goal');s=turn(s,'b','nominate-successor','nominate').state;const changed=structuredClone(s);changed.kinship.a.legitimacy='disputed';assert.equal(act(changed,'accept-succession','accept').result.reason,'succession-unavailable');const r=act(s,'accept-succession','accept');assert.equal(r.result.status,'committed');assert.equal(r.state.organisations.ashhouse.members.a.role,'leader');assert.equal(r.state.organisations.ashhouse.members.b.role,'member');assert.equal(r.state.economy.balances.ashhouse,0);});
 test('new genealogy and inherited traits survive cloud transaction and exact replay',()=>{const s=setup(),request=gm(s,{actors:{c:npc('Child')},facts:{'fact-c':fact('c')},kinship:{c:kin('c',['b'])}}),p=prepare({revision:'provider-one',text:JSON.stringify(s)},request,'gm');assert.equal(p.kind,'write');const n=decode(p.after,'disposable');assert.deepEqual(reconcile({text:p.after},request,'gm'),resolve(s,request,'gm').result);assert.deepEqual(resolve(n,request,'gm').state,n);assert.equal(n.actors.c.living.development.constitutions.length,1);});
 test('malformed hereditary rules, genealogy and succession references fail validation',()=>{const s=setup();s.families.ashhouse.law[0].transmission='random';assert.throws(()=>validate(s),/hereditary law/);s.families.ashhouse.law[0].transmission='certain';s.kinship.a.parents=['a'];assert.throws(()=>validate(s),/kinship/);s.kinship.a.parents=['b'];s.world.facts['fact-a'].kind='rumour';assert.throws(()=>validate(s),/kinship/);});
@@ -45,3 +45,184 @@ test('historical and acquired Supreme traits do not produce a new birth appariti
 test('innate Supreme origin outside family transmission still causes apparition at birth',()=>{const s=birthSetup(),c=npc('Unrelated newborn');c.living.development=developmental(trait('dormant'));const r=author(s,{actors:{c},lifecycles:{c:{ageSeconds:0}}});assert.equal(r.result.status,'committed',r.result.detail);assert.equal(r.result.world.births.length,1);assert.equal(r.state.supremeBirths[r.result.world.births[0]].child,'c');});
 test('missing region or lifecycle and malformed chance roll back atomically',()=>{const s=birthSetup(),input=birthInput();input.actors.c.location='outside';assert.equal(author(s,input).result.reason,'world-definition');assert.equal(s.actors.c,undefined);delete input.lifecycles;assert.equal(author(s,input).result.reason,'world-definition');const d=structuredClone(definition());d.families.ashhouse.law[0].transmission='chance';d.families.ashhouse.law[0].chance=10000;assert.equal(author(initial(),d).result.reason,'world-definition');const o=author(s,{birthRegions:{region:['outside']}});assert.equal(o.result.reason,'world-definition');});
 test('birth observations and inheritance persist exactly once through the bridge',()=>{const s=birthSetup(9999),request=gm(s,birthInput()),p=prepare({revision:'one',text:JSON.stringify(s)},request,'gm');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=reconcile({text:p.after},request,'gm');assert.deepEqual(r,resolve(s,request,'gm').result);assert.deepEqual(resolve(n,request,'gm'),{state:n,result:r});n.supremeBirths[r.world.births[0]].child='remote';assert.throws(()=>validate(n),/Supreme birth event/);});
+
+test('hereditary vacancy permits informed voluntary succession after unexpected death without transferring the personal estate',()=>{
+ let s=dynasty(true);const child=addChild(s,'c',['b'],{birthOrder:2});assert.equal(child.result.status,'committed',JSON.stringify(child.result));s=child.state;
+ s=turn(s,'c','join','join').state;s=turn(s,'b','practice','fatal').state;assert.equal(s.lifecycles.b.death.targetId,'fatal');assert.equal(s.organisations.ashhouse.members.b.role,'leader');
+ assert.equal(act(s,'accept-succession','claim').result.reason,'succession-unavailable');
+ let out=reveal(s,['fact-vacancy']);assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ const revealC=resolve(s,gm(s,{actorId:'c',facts:['fact-vacancy']},'gm-reveal'),'gm');assert.equal(revealC.result.status,'committed');s=revealC.state;
+ s.actors.c.agency.goals=[];s.actors.c.agency.politicalStrategy=true;s.actors.c.agency.routine.nextAt=s.time;assert.equal(nextNpcTurn(s,'world'),null);
+ assert.equal(turn(structuredClone(s),'c','accept-succession','claim').result.reason,'no-feasible-goal');
+ const tied=structuredClone(s);tied.kinship.c.birthOrder=1;assert.equal(act(tied,'accept-succession','claim').result.reason,'succession-unavailable');
+ const nomination=structuredClone(s);nomination.politics={treaties:{},rivalries:[],nominations:{ashhouse:{outgoing:'b',incoming:'c',leadRole:'leader',oldRole:'member',fallback:'member',revision:1}}};assert.equal(act(nomination,'accept-succession','claim').result.reason,'succession-unavailable');
+ // The senior heir may explicitly decline the vacant office; nobody
+ // receives it until the next eligible relative independently accepts.
+ const refusalTarget={...structuredClone(s.targets.claim),political:{...s.targets.claim.political,kind:'reject-succession'}};
+ delete refusalTarget.opportunity;
+ const registered=author(s,{targets:{declineVacancy:refusalTarget}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ let pending=registered.state;assert.equal(turn(structuredClone(pending),'c','reject-succession','declineVacancy').result.reason,'no-feasible-goal');
+ const unknown=structuredClone(pending);unknown.actors.a.knowledge=[];assert.equal(act(unknown,'reject-succession','declineVacancy').result.reason,'succession-unavailable');
+ const decline=req(pending,'reject-succession','declineVacancy'),declined=resolve(pending,decline,'player');assert.equal(declined.result.status,'committed',JSON.stringify(declined.result));assert.equal(declined.result.political.declined,'a');assert.equal(declined.result.political.predecessor,'b');
+ assert.deepEqual(declined.state.organisations,pending.organisations);assert.deepEqual(declined.state.economy,pending.economy);
+ assert.equal(act(declined.state,'accept-succession','claim').result.reason,'succession-unavailable');assert.equal(act(declined.state,'reject-succession','declineVacancy').result.reason,'succession-unavailable');
+ assert.deepEqual(resolve(declined.state,decline,'player'),declined);
+ pending=decode(JSON.stringify(declined.state),s.campaignId);const younger=nextNpcTurn(pending,'world');assert.equal(younger.actorId,'c');const successor=resolve(pending,younger,'world');assert.equal(successor.result.status,'committed',JSON.stringify(successor.result));assert.equal(successor.result.political.successor,'c');assert.equal(successor.state.organisations.ashhouse.members.c.role,'leader');validate(successor.state);
+ // An unwilling younger heir may also refuse, leaving the office vacant.
+ const unwilling=structuredClone(pending);unwilling.actors.c.agency.personality.ambition=0;unwilling.actors.c.agency.personality.diligence=0;unwilling.actors.c.agency.personality.caution=100;
+ unwilling.targets.declineVacancy.opportunity={...unwilling.targets.claim.opportunity,intent:'reject-succession'};
+ const no=resolve(unwilling,nextNpcTurn(unwilling,'world'),'world');assert.equal(no.result.status,'committed',JSON.stringify(no.result));assert.equal(no.result.political.declined,'c');assert.equal(no.state.organisations.ashhouse.members.b.role,'leader');assert.equal(nextNpcTurn(no.state,'world'),null);validate(no.state);
+ const request=req(s,'accept-succession','claim'),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.political.predecessor,'b');assert.equal(r.state.organisations.ashhouse.members.a.role,'leader');assert.equal(r.state.organisations.ashhouse.members.b.role,'member');assert.equal(r.state.organisations.ashhouse.members.c.role,'member');assert.deepEqual(r.state.lifecycles.b,s.lifecycles.b);assert.deepEqual(r.state.economy,s.economy);assert.deepEqual(r.state.actors.a.living,s.actors.a.living);
+ assert.deepEqual(resolve(r.state,request,'player'),r);assert.equal(act(r.state,'set-objective','objective').result.status,'committed');assert.deepEqual(decode(JSON.stringify(r.state),r.state.campaignId),r.state);
+ // Separate branch: an ineligible elder leaves the younger member able to
+ // choose the vacant office through normal independent political goals.
+ const independent=structuredClone(s);independent.kinship.a.legitimacy='disputed';const npcRequest=nextNpcTurn(independent,'world');assert.equal(npcRequest.actorId,'c');const accepted=resolve(independent,npcRequest,'world');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.political.successor,'c');assert.equal(accepted.state.organisations.ashhouse.members.c.role,'leader');validate(accepted.state);
+});
+
+
+function householdFixture(){
+ const d=definition();d.kinship.a.parents=[];d.kinship.a.houses=[];
+ d.lifecycles={a:{ageSeconds:25*31536000},b:{ageSeconds:30*31536000}};
+ d.accounts=['a','b'];d.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:2}};
+ d.actors.b.agency.personality={ambition:20,diligence:80,caution:20,compassion:80,sociability:70};
+ d.actors.b.agency.relationships.a={trust:80,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
+ d.actors.b.agency.shareable=['fact-b'];d.actors.b.knowledge=['fact-b'];
+ let s=setup(d);s.economy.balances.b=20;s.economy.balances.a=1;return s;
+}
+const talk=(s,purpose,extra={})=>resolve(s,{...req(s,'interact','greet'),inputs:{purpose,utterance:'Let us discuss this.',...extra}},'player');
+test('chosen household formation requires informed friendship, two explicit decisions, adult lifecycle and no blood or estate transfer',()=>{
+ let s=householdFixture();assert.equal(talk(s,'offer-friendship').result.social.outcome,'declined');
+ assert.equal(talk(s,'propose-household').result.social.outcome,'declined');
+ let learned=talk(s,'ask',{topic:'fact-b'});assert.equal(learned.result.social.outcome,'shared');s=learned.state;
+ const friend=talk(s,'offer-friendship');assert.equal(friend.result.status,'committed',JSON.stringify(friend.result));assert.equal(friend.result.social.bond.kind,'friendship');s=friend.state;
+ const under=structuredClone(s);under.lifecycles.a.ageSeconds=10*31536000;assert.equal(talk(under,'propose-household').result.reason,'household-capability');
+ const kin=structuredClone(s);kin.kinship.a.parents=['b'];assert.equal(talk(kin,'propose-household').result.reason,'household-capability');
+ const offered=talk(s,'propose-household');assert.equal(offered.result.social.bond.kind,'proposed');const bond=offered.result.social.bond.id;s=offered.state;
+ assert.equal(view(s,'a','player').personalBonds.find(x=>x.id===bond).status,'proposed');
+ assert.equal(talk(s,'request-household-aid',{amount:5}).result.reason,'household-capability');
+ const cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;assert.equal(talk(cold,'confirm-household',{bond}).result.social.bond.kind,'cancelled');
+ const expired=structuredClone(s);expired.time=offered.result.social.bond.until+1;assert.equal(talk(expired,'confirm-household',{bond}).result.reason,'bond-unavailable');
+ const request={...req(s,'interact','greet'),inputs:{purpose:'confirm-household',bond,utterance:'I agree to form our household.'}};
+ const formed=resolve(s,request,'player');assert.equal(formed.result.status,'committed',JSON.stringify(formed.result));assert.equal(formed.result.social.bond.kind,'confirmed');
+ assert.deepEqual(formed.state.kinship,s.kinship);assert.deepEqual(formed.state.families,s.families);assert.deepEqual(formed.state.economy,s.economy);assert.deepEqual(formed.state.actors.a.living,s.actors.a.living);
+ assert.deepEqual(resolve(formed.state,request,'player'),formed);s=decode(JSON.stringify(formed.state),s.campaignId);
+ assert.equal(view(s,'a','player').personalBonds.find(x=>x.id===bond).status,'active');
+ const gift=talk(s,'request-household-aid',{amount:5});assert.equal(gift.result.social.support.amount,5);assert.equal(gift.state.economy.balances.a,6);assert.equal(gift.state.economy.balances.b,15);assert.equal(view(gift.state,'a','player').socialObligations,undefined);
+ const poor=talk(gift.state,'request-household-aid',{amount:16});assert.equal(poor.result.social.outcome,'declined');assert.deepEqual(poor.state.economy,gift.state.economy);
+ const separated=talk(gift.state,'leave-household',{bond});assert.equal(separated.result.social.bond.kind,'separated');assert.equal(talk(separated.state,'request-household-aid',{amount:1}).result.reason,'household-capability');
+ assert.equal(talk(separated.state,'leave-household',{bond}).result.reason,'bond-unavailable');
+ const hostile=structuredClone(gift.state);hostile.actors.b.agency.relationships.a.trust=-70;hostile.actors.b.agency.routine.nextAt=hostile.time;
+ const q=nextNpcTurn(hostile,'world');assert.equal(q.actorId,'b');const exit=resolve(hostile,q,'world');assert.equal(exit.result.status,'committed',JSON.stringify(exit.result));assert.equal(exit.result.social.bond.kind,'separated');assert.equal(exit.result.social.dialogue.speaker,'b');assert.equal(exit.result.social.dialogue.reply,undefined);assert.deepEqual(exit.state.economy,hostile.economy);validate(exit.state);
+});
+
+
+test('local marriage customs and voluntary family planning connect to actual recorded hereditary birth without automatic assets',()=>{
+ let s=householdFixture();
+ s.world.entities.yard={kind:'settlement',name:'Ash village',summary:'A village',links:[],revision:s.revision};
+ s.world.facts['fact-custom']={kind:'fact',entityId:'ashhouse',text:'Local vows at the village.',discovery:'narrative',revision:s.revision};
+ s.families.ashhouse.marriage={fact:'fact-custom',location:'yard',fee:0};
+ s.actors.a.knowledge.push('fact-custom','fact-a');s.actors.b.knowledge.push('fact-custom','fact-a');
+ for(const [purpose,extra] of [['ask',{topic:'fact-b'}],['offer-friendship',{}],['propose-household',{}]]){
+  const o=talk(s,purpose,extra);assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
+ }
+ const id=view(s,'a','player').personalBonds.find(x=>x.kind==='proposed').id;
+ s=talk(s,'confirm-household',{bond:id}).state;
+ const unborn={location:'yard',count:1,birth:{parents:['a','b'],house:'ashhouse'}};
+ assert.equal(resolve(s,gm(s,unborn,'gm-populate'),'gm').result.reason,'world-definition');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-custom');
+ assert.equal(talk(unknown,'marry',{house:'ashhouse'}).result.reason,'family-custom');
+ const paid=structuredClone(s);paid.families.ashhouse.organisation='ashhouse';paid.organisations={ashhouse:structuredClone(dynasty().organisations.ashhouse)};paid.economy.balances.ashhouse=0;paid.families.ashhouse.marriage.fee=3;
+ assert.equal(talk(paid,'marry',{house:'ashhouse'}).result.reason,'marriage-funds');paid.economy.balances.a=5;
+ const registered=talk(paid,'marry',{house:'ashhouse'});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));assert.equal(registered.state.economy.balances.a,2);assert.equal(registered.state.economy.balances.ashhouse,3);assert.deepEqual(registered.state.organisations,paid.organisations);
+ const married=talk(s,'marry',{house:'ashhouse'});assert.equal(married.result.status,'committed',JSON.stringify(married.result));assert.equal(married.result.social.marriage.fee,0);assert.deepEqual(married.state.kinship,s.kinship);assert.deepEqual(married.state.economy,s.economy);assert.deepEqual(married.state.lifecycles,s.lifecycles);
+ s=married.state;assert.equal(view(s,'a','player').personalBonds.find(x=>x.id===id).marriage.house,'ashhouse');assert.equal(talk(s,'marry',{house:'ashhouse'}).result.reason,'family-custom');
+ // A separate optional dynastic treaty uses actual marriage, genealogy
+ // and existing bilateral institutional authority, not automatic alliance.
+ const court=structuredClone(s),institution=structuredClone(dynasty().organisations.ashhouse);
+ court.world.entities.otherhouse={kind:'house',name:'Other House',summary:'Independent house',links:[],revision:court.revision};
+ court.organisations={ashhouse:institution,otherhouse:{...structuredClone(institution),members:{a:{role:'leader',joinedAt:1,standing:0}}}};
+ court.families.ashhouse.organisation='ashhouse';court.families.otherhouse={law:[],organisation:'otherhouse'};court.kinship.a.houses=['otherhouse'];court.economy.balances.ashhouse=0;court.economy.balances.otherhouse=0;
+ const proposal={location:'yard',progress:0,political:{org:'otherhouse',kind:'propose-treaty',other:'ashhouse',type:'alliance',terms:'Mutual training access',treaty:'dynastic-accord',dynasticPartner:'b',cost:0,seconds:2,uses:1}};
+ const response=kind=>({location:'yard',progress:0,political:{org:'ashhouse',kind,treaty:'dynastic-accord',cost:0,seconds:2,uses:1}});
+ const targets={dynasticOffer:proposal,dynasticRatify:response('ratify-treaty'),dynasticRefuse:response('reject-treaty'),dynasticEnd:response('end-treaty'),dynasticTraining:{location:'yard',progress:0,treatyAccess:{org:'otherhouse',treaty:'dynastic-accord'}}};
+ const registeredTargets=author(court,{targets});assert.equal(registeredTargets.result.status,'committed',JSON.stringify(registeredTargets.result));const before=registeredTargets.state;
+ assert.equal(act(before,'practice','dynasticTraining').result.reason,'treaty-access');
+ const ended=talk(before,'leave-household',{bond:id}).state;assert.equal(act(ended,'propose-treaty','dynasticOffer').result.reason,'dynastic-basis');
+ const offeredTreaty=act(before,'propose-treaty','dynasticOffer');assert.equal(offeredTreaty.result.status,'committed',JSON.stringify(offeredTreaty.result));assert.equal(offeredTreaty.state.politics.treaties['dynastic-accord'].household,id);assert.equal(act(offeredTreaty.state,'practice','dynasticTraining').result.reason,'treaty-access');
+ const refusedTreaty=turn(structuredClone(offeredTreaty.state),'b','reject-treaty','dynasticRefuse');assert.equal(refusedTreaty.result.status,'committed');assert.equal(refusedTreaty.state.politics.treaties['dynastic-accord'].status,'rejected');
+ const broken=talk(offeredTreaty.state,'leave-household',{bond:id}).state;assert.equal(turn(broken,'b','ratify-treaty','dynasticRatify').result.reason,'no-feasible-goal');
+ const ratified=turn(structuredClone(offeredTreaty.state),'b','ratify-treaty','dynasticRatify');assert.equal(ratified.result.status,'committed',JSON.stringify(ratified.result));assert.equal(act(ratified.state,'practice','dynasticTraining').result.status,'committed');
+ const postMarriage=talk(ratified.state,'leave-household',{bond:id}).state;assert.equal(postMarriage.politics.treaties['dynastic-accord'].status,'active');assert.equal(turn(postMarriage,'b','end-treaty','dynasticEnd').state.politics.treaties['dynastic-accord'].status,'ended');
+ const cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;assert.equal(talk(cold,'plan-family',{house:'ashhouse'}).result.social.outcome,'declined');
+ const agreed=talk(s,'plan-family',{house:'ashhouse'});assert.equal(agreed.result.status,'committed',JSON.stringify(agreed.result));const plan=agreed.result.social.familyPlan.id;s=agreed.state;
+ assert.equal(Object.keys(s.actors).length,2);assert.equal(view(s,'a','player').familyPlans[0].status,'agreed');
+ const birth={...unborn,birth:{...unborn.birth,plan}};
+ const withdrawn=talk(s,'withdraw-family-plan',{plan});assert.equal(withdrawn.result.social.familyPlan.kind,'withdrawn');assert.equal(resolve(withdrawn.state,gm(withdrawn.state,birth,'gm-populate'),'gm').result.reason,'world-definition');
+ const separated=talk(s,'leave-household',{bond:id});assert.equal(resolve(separated.state,gm(separated.state,birth,'gm-populate'),'gm').result.reason,'world-definition');
+ const renewed=talk(separated.state,'propose-household');const rejoined=talk(renewed.state,'confirm-household',{bond:renewed.result.social.bond.id});assert.equal(rejoined.result.status,'committed');assert.equal(view(rejoined.state,'a','player').familyPlans[0].status,'withdrawn');assert.equal(resolve(rejoined.state,gm(rejoined.state,birth,'gm-populate'),'gm').result.reason,'world-definition');
+ const reluctant=structuredClone(s);reluctant.actors.b.agency.relationships.a.trust=15;reluctant.actors.b.agency.routine.nextAt=reluctant.time;
+ const next=nextNpcTurn(reluctant,'world');assert.equal(next.actorId,'b');const revoked=resolve(reluctant,next,'world');assert.equal(revoked.result.status,'committed',JSON.stringify(revoked.result));assert.equal(revoked.result.social.familyPlan.kind,'withdrawn');assert.equal(revoked.result.social.dialogue.reply,undefined);assert.equal(view(revoked.state,'a','player').personalBonds.find(x=>x.id===id).status,'active');assert.equal(resolve(revoked.state,gm(revoked.state,birth,'gm-populate'),'gm').result.reason,'world-definition');
+ const request=gm(s,birth,'gm-populate'),born=resolve(s,request,'gm');assert.equal(born.result.status,'committed',JSON.stringify(born.result));const child=born.result.world.population[0];
+ assert.deepEqual(born.state.kinship[child].parents,['a','b']);assert.equal(born.state.actors[child].living.development.constitutions[0].expression,'dormant');assert.equal(born.state.lifecycles[child].ageSeconds,0);assert.equal(born.state.economy.balances[child],0);assert.equal(born.state.populationOrigins[child].plan,plan);assert.equal(view(born.state,'a','player').familyPlans[0].status,'recorded');assert.ok(view(born.state,'a','player').relatives.some(x=>x.id===child));
+ assert.deepEqual(resolve(born.state,request,'gm'),born);assert.equal(resolve(born.state,gm(born.state,birth,'gm-populate'),'gm').result.reason,'world-definition');assert.deepEqual(decode(JSON.stringify(born.state),s.campaignId),born.state);
+ // Actual parental provision after separation, no claim on the other
+ // parent's purse or the child's power, and no ordinary newborn actions.
+ const separatedBirth=talk(born.state,'leave-household',{bond:id}).state;
+ assert.equal(view(separatedBirth,'a','player').familyDependents[0].child,child);
+ assert.ok(!view(separatedBirth,'a','player').localConversation.some(x=>x.npcId===child));
+ assert.equal(resolve(separatedBirth,req(separatedBirth,'interact','greet-'+child,child),'world').result.reason,'npc-autonomous');
+ assert.equal(resolve(separatedBirth,req(separatedBirth,'npc-turn',child,child),'world').result.reason,'population-minor');
+ assert.equal(act(separatedBirth,'interact','greet-'+child).result.reason,'population-minor');
+ // The same provision is available when the other parent is absent.
+ const sole=structuredClone(separatedBirth);sole.actors.b.location='away';
+ const targetId=view(sole,'a','player').familyDependents[0].supportTarget;assert.equal(targetId,'greet-'+child);
+ const direct={...req(sole,'interact',targetId),inputs:{purpose:'support-child',child,amount:1,utterance:'I set this aside for my child.'}};
+ const directGift=resolve(sole,direct,'player');assert.equal(directGift.result.status,'committed',JSON.stringify(directGift.result));assert.equal(directGift.result.social.support.to,child);assert.equal(directGift.result.social.dialogue,undefined);
+ assert.deepEqual(directGift.state.actors[child].agency,sole.actors[child].agency);assert.equal(directGift.state.economy.balances[child],1);assert.equal(directGift.state.economy.balances.a,0);assert.equal(directGift.state.economy.balances.b,20);assert.deepEqual(resolve(directGift.state,direct,'player'),directGift);
+ const unknownChild=structuredClone(sole);unknownChild.actors.a.knowledge=unknownChild.actors.a.knowledge.filter(k=>k!==unknownChild.kinship[child].fact);assert.equal(resolve(unknownChild,direct,'player').result.reason,'family-dependent');
+ const forgedParentage=structuredClone(sole);forgedParentage.kinship[child].parents=['b'];assert.throws(()=>resolve(forgedParentage,direct,'player'),/invalid population family plan/);
+ // A genuinely unrelated dependent is created through the existing owner,
+ // rather than corrupting the provenance of the earlier agreed birth.
+ const otherBirth={location:'yard',count:1,birth:{parents:['b'],house:'ashhouse'}};
+ const unrelated=resolve(separatedBirth,gm(separatedBirth,otherBirth,'gm-populate'),'gm');assert.equal(unrelated.result.status,'committed',JSON.stringify(unrelated.result));
+ const other=unrelated.result.world.population[0],knownOther=reveal(unrelated.state,['fact-'+other+'-biography']);assert.equal(knownOther.result.status,'committed');
+ const gift={...req(knownOther.state,'interact','greet-'+other),inputs:{purpose:'support-child',child:other,amount:1,utterance:'I want to give this child a coin.'}};
+ assert.equal(resolve(knownOther.state,gift,'player').result.reason,'family-dependent');
+ const contribution={...req(separatedBirth,'interact','greet'),inputs:{purpose:'support-child',child,amount:1,utterance:'Set aside this coin for our child.'}};
+ const given=resolve(separatedBirth,contribution,'player');assert.equal(given.result.status,'committed',JSON.stringify(given.result));assert.equal(given.result.social.support.dependent,true);assert.equal(given.state.economy.balances.a,0);assert.equal(given.state.economy.balances[child],1);assert.equal(given.state.economy.balances.b,20);assert.deepEqual(resolve(given.state,contribution,'player'),given);
+ const ready=structuredClone(given.state);ready.actors.b.agency.routine.nextAt=ready.time;
+ const provision=resolve(ready,nextNpcTurn(ready,'world'),'world');assert.equal(provision.result.status,'committed',JSON.stringify(provision.result));assert.equal(provision.result.social.support.to,child);assert.equal(provision.state.economy.balances.b,15);assert.equal(provision.state.economy.balances[child],6);
+ const grown=structuredClone(provision.state);grown.time+=18*31536000;
+ assert.equal(view(grown,'a','player').familyDependents,undefined);assert.ok(view(grown,'a','player').localConversation.some(x=>x.npcId===child));assert.equal(talk(grown,'support-child',{child,amount:1}).result.reason,'family-dependent');
+ const independent=act(grown,'interact','greet-'+child);assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.state.economy.balances[child],6);validate(independent.state);
+});
+
+// Actual world registration, existing genealogy and shared combat, without
+// constructing the entire opening civilisation for a local hereditary law.
+function wildKinFixture(){
+ const s=initial(),species='species-thornstag',region='wood-region';
+ const beast=name=>{const x=npc(name);x.living.origin='wildlife';x.wildlife={species,region,anatomy:['head','torso','legs','antlers'],aggressive:false,potential:'thornstag-versatile'};return x;};
+ const parent=beast('Moonroot parent');parent.wildlife.heritage='moonroot-thornstag';parent.wildlife.potential='thornstag-moon';
+ const ally=beast('Trusted herd member');ally.agency.relationships.parent={trust:30,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
+ const entities=Object.fromEntries([['wood-realm','realm'],['wood-world','world'],[region,'region'],[species,'species'],['parent-record','person'],['ally-record','person']].map(([id,kind])=>[id,{kind,name:id,summary:'Established wildlife fixture',links:[]}]));
+ const facts=Object.fromEntries(Object.keys(entities).map(id=>['fact-'+id,{entityId:id,text:id,kind:'fact',discovery:'narrative'}]));
+ const scope=(kind,parent,extra={})=>({kind,...(parent?{parent}:{}),fact:'fact-wood-'+kind,resistance:1,...extra});
+ const d={entities,facts,actors:{parent,ally},lifecycles:{parent:{ageSeconds:100000000},ally:{ageSeconds:100000000}},kinship:{parent:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-parent-record'}},worldScopes:{'wood-realm':scope('realm'),'wood-world':scope('world','wood-realm'),[region]:scope('region','wood-world',{locations:['yard']})},wildSpecies:{[species]:{fact:'fact-'+species,family:'stag',fieldProfile:{niche:'grazer',social:'herd',hazards:{force:2,mobility:2,special:2,temperament:0,reach:1}}}},biospheres:{[region]:{capacity:20,populations:{[species]:5},abstract:true}},targets:{'attack-parent':{location:'yard',progress:0,context:{actorId:'a',description:'Strike the adult stag.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'parent',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}}}};
+ const r=author(s,d);assert.equal(r.result.status,'committed',JSON.stringify(r.result));return {s:r.state,beast,species,region};
+}
+test('recorded wildlife offspring inherits coherent heritage once through shared genealogy and population capacity',()=>{
+ const {s,beast,species,region}=wildKinFixture();const child=beast('Newborn stag');
+ const inputs={actors:{calf:child},entities:{calf:{kind:'person',name:'Calf',summary:'Newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:['parent'],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}};
+ s.rng=2;const request=gm(s,inputs),r=resolve(s,request,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+ assert.equal(r.state.actors.calf.wildlife.heritage,'moonroot-thornstag');assert.equal(r.state.actors.calf.wildlife.potential,'thornstag-moon');assert.equal(r.state.biologicalForms?.calf,undefined);assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(resolve(r.state,request,'gm').state,r.state);
+ const miss=structuredClone(s);miss.rng=1;const m=resolve(miss,gm(miss,inputs),'gm');assert.equal(m.result.status,'committed',JSON.stringify(m.result));assert.equal(m.state.actors.calf.wildlife.heritage,undefined);
+ const forged=structuredClone(inputs);forged.actors.calf.wildlife.heritage='moonroot-thornstag';assert.equal(author(s,forged).result.reason,'world-definition');
+ const full=structuredClone(s);full.biospheres[region].populations[species]=2;assert.equal(author(full,inputs).result.reason,'world-definition');
+});
+test('a trusted local herd member witnesses real attack and independently uses an existing natural attack',()=>{
+ const {s}=wildKinFixture();const r=act(s,'attempt','attack-parent');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;
+ assert.ok(n.actors.ally.agency.memory.some(m=>m.actorId==='a'&&m.outcome.startsWith('wildlife-witness-')));
+ const turn=resolve(n,req(n,'npc-turn','ally','ally'),'world');assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.equal(turn.result.combat.kind,'strike');assert.equal(turn.result.evolvedAbility.name,'Briar Antler');assert.equal(turn.state.actors.ally.mana,n.actors.ally.mana-5);
+ const cautious=structuredClone(n);cautious.actors.ally.living.health.hp=10;assert.equal(resolve(cautious,req(cautious,'npc-turn','ally','ally'),'world').result.reason,'no-feasible-goal');
+ const unrelated=structuredClone(s);delete unrelated.actors.ally.agency.relationships.parent;const x=act(unrelated,'attempt','attack-parent');assert.equal(x.result.status,'committed');assert.equal(x.state.actors.ally.agency.memory.length,0);
+});

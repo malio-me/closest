@@ -1,3 +1,4 @@
+import {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof} from './arcane-test-fixture.mjs';
 import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from './arcane-identity.mjs';
 import {populationWeights} from './inheritance.mjs';
 import {test} from 'node:test';
@@ -9,17 +10,6 @@ import {candidateArcaneLaw,circles} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
-const t=(kind,extra={})=>({location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}});
-const gm=(s,inputs)=>resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
-const q=(s,targetId,intent='cultivate-arcane')=>({requestId:'act-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId:'a'});
-const act=(s,k,i)=>resolve(s,q(s,k,i),'player');
-const step=(s,k,i)=>{const r=act(s,k,i);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);validate(r.state);return r.state;};
-const reject=(s,k,reason='arcane-capability',i)=>{const r=act(s,k,i);assert.equal(r.result.reason,reason);assert.equal(r.state,s);};
-const av=s=>view(s,'a','player').arcane;
-function setup(profile='F',intermediate=false,identity){let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Arcanist');s.actors.a.attribute=50;let l=candidateArcaneLaw(intermediate);if(identity){const h=arcaneHeritage(),k=identity.trait;if(k)s.actors.a.living.development={ancestry:{lineages:[h.inheritanceCatalog[k].lineage]},constitutions:[{id:k,nativeLaw:'arcane-v1',origin:'inherited',lineage:h.inheritanceCatalog[k].lineage,expression:'dormant'}],potential:[]};const r=gm(s,{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;l=withArcaneIdentity(l);if(identity.evolution){l=deepenArcaneLaw(l,identity.evolution===2);l.principles.water={kind:'essence',minimum:0,complexity:1,mu:4,study:4,applications:['cool']};l.principles.wind={kind:'essence',minimum:0,complexity:1,mu:3,study:4,applications:['ventilate']};l.principles.balance={kind:'modifier',minimum:0,complexity:1,mu:2,study:4};l.principles.curve={kind:'modifier',minimum:0,complexity:1,mu:2,study:4};}}const targets={ignite:t('ignite'),fill:t('circulate',{effort:100}),assess:t('assess'),small:t('circulate',{effort:1}),stabilize:t('stabilize',{effort:100})},arcaneSpells={};for(const k of Object.keys(l.principles))targets['study-'+k]=t('study-principle',{subject:k,effort:10});for(let i=1;i<=5;i++){for(const g of ['channel','node','junction','affinity','formation'])targets[g+'-'+i]=t('open-structure',{subject:g+'-'+i});targets['circle-'+i]=t('advance-circle',{subject:i});const k='spell-'+i;arcaneSpells[k]={law:'ac',name:'Flame '+i,components:['flame','lance','focus','extend','shape','stabilize'].slice(0,i+1),seconds:2,manual:'fact-manual'};for(const kind of ['weave','practice','prove'])targets[kind+'-'+i]=t(kind+'-spell',{subject:k,...(kind==='practice'?{effort:6}:{})});}targets.cast={location:'yard',progress:0,context:{actorId:'a',description:'Heat a sealed mechanism',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-opened']},arcaneUse:{spell:'spell-1',application:'heat'}};if(identity){targets.absorb=t('absorb-mana',{stock:75});for(const k of Object.keys(l.identity.traits))if(k===identity.trait)targets.express=t('awaken-arcane-trait',{subject:k});}const r=gm(s,{arcaneLaws:{ac:l},arcaneSpells,arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile},...(identity?{focus:identity.focus}:{})}},entities:{manual:{kind:'manual',name:'Flame manual',summary:'Principles of flame',links:[]},mechanism:{kind:'object',name:'Mechanism',summary:'Sealed mechanism',links:[]}},facts:{'fact-manual':{entityId:'manual',text:'Flame principles',kind:'fact',discovery:'narrative'},'fact-mechanism':{entityId:'mechanism',text:'Heat sensitive seal',kind:'fact',discovery:'narrative'},'fact-opened':{entityId:'mechanism',text:'The seal opens',kind:'fact',discovery:'resolved'}},targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
-function know(s,facts=['fact-manual','fact-mechanism']){const r=resolve(s,{requestId:'know-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}},'gm');assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
-function fill(s){while(av(s).mana<av(s).capacity)s=step(s,'fill');return s;}
-function ready(s=setup()){s=know(step(s,'ignite'));for(const k of ['flame','lance'])s=step(s,'study-'+k);for(const k of ['weave','practice','prove'])s=step(s,k+'-1');return s;}
 test('recovered twenty-one Circle names and six implemented capability stages',()=>{assert.equal(circles.length,21);assert.equal(circles[20],'Absolute Magus');let s=ready();for(let i=1;i<=5;i++){s=fill(s);if(i>1){s=step(s,'study-'+['focus','extend','shape','stabilize'][i-2]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);}for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);s=step(s,'circle-'+i);}assert.equal(av(s).circle.number,5);assert.equal(av(s).circle.name,'High Magister');assert.equal(av(s).circle.next,'Grand Magister');assert.equal(av(s).capacity,300);assert.equal(av(s).structures.length,26);});
 test('Circle advancement requires anatomy and proven complexity, not time or generic mastery',()=>{let s=setup();s.time=100000;reject(s,'circle-1');s=step(s,'ignite');reject(s,'node-1');reject(s,'circle-1');reject(s,'study-extend');for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-1');reject(s,'circle-1');reject(s,'weave-1');s=know(s);for(const k of ['flame','lance'])s=step(s,'study-'+k);s=step(s,'weave-1');reject(s,'prove-1');s=step(s,'practice-1');s=step(s,'prove-1');const before=s.actors.a.mana;s=step(s,'circle-1');assert.equal(s.actors.a.mana,before-4);assert.equal(av(s).capacity,120);reject(s,'circle-3');});
 test('spell composition derives cost, complexity, application and native feasibility',()=>{let s=ready();assert.equal(av(s).spells['spell-1'].mu,6);assert.equal(av(s).spells['spell-1'].complexity,2);reject(s,'weave-2');const bad={...s.arcaneSpells['spell-1'],components:['flame','light']};assert.equal(gm(s,{arcaneSpells:{bad}}).result.reason,'world-definition');const access=structuredClone(s.targets.cast);access.arcaneUse.application='illuminate';assert.equal(gm(s,{targets:{bad:access}}).result.reason,'world-definition');});
@@ -29,10 +19,6 @@ test('shared mana circulation replenishes actual deficit; potential assessed pri
 test('spell casting persistence and malformed state reject; no double charge on replay',()=>{const s=ready(),req=q(s,'cast','attempt'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});n.arcane.a.circle=5;assert.throws(()=>validate(n),/unearned arcane circle/);});
 test('throughput and control constrain spells independently of available mana and knowledge',()=>{let s=ready();const l=s.arcaneLaws.ac;l.throughput[0]=2;assert.throws(()=>validate(s),/invalid arcane spell state/);s=know(step(setup(),'ignite'));for(const k of ['flame','lance'])s=step(s,'study-'+k);s.arcaneLaws.ac.throughput[0]=2;reject(s,'weave-1');s.arcaneLaws.ac.throughput[0]=12;s.arcaneLaws.ac.control[0]=1;reject(s,'weave-1');});
 test('independent NPC ignites its mana core through the shared scheduler',()=>{const s=setup(),b={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Rival'),agency:{personality:{ambition:80,diligence:70,caution:20,compassion:50,sociability:20},relationships:{},goals:[{id:'ignite',intent:'cultivate-arcane',targetId:'ignite',motive:'growth',priority:50,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};const o=gm(s,{actors:{b},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'A'}}}});assert.equal(o.result.status,'committed',o.result.detail);const r=resolve(o.state,nextNpcTurn(o.state,'world'),'world');assert.equal(r.result.npcAction.intent,'cultivate-arcane');assert.equal(r.state.arcane.b.circle,0);assert.equal(r.state.arcane.a.circle,-1);assert.equal(r.state.time,s.time+2);validate(r.state);});
-function middleSetup(advanced=true,identity){const s=setup('F',advanced,identity),arcaneSpells={},targets={attune:t('attune-field')};const components=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge'];for(let i=6;i<=10;i++){const k='spell-'+i;arcaneSpells[k]={law:'ac',name:'Formation '+i,components:components.slice(0,i+1),seconds:2,manual:'fact-manual',...(i===8?{sustained:true}:{})};for(const g of ['channel','node','junction','affinity','formation'])targets[g+'-'+i]=t('open-structure',{subject:g+'-'+i});targets['circle-'+i]=t('advance-circle',{subject:i});for(const kind of ['weave','practice','prove','refine'])targets[kind+'-'+i]=t(kind+'-spell',{subject:k,...(kind==='practice'?{effort:6}:{})});targets['cast-'+i]={...structuredClone(s.targets.cast),arcaneUse:{spell:k,application:i===7?'illuminate':'heat',...(i===10?{field:true}:{})}};}targets.sustain=t('sustain-spell',{subject:'spell-8'});const r=gm(s,{arcaneSpells,targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
-function firstFive(s=middleSetup()){s=ready(s);for(let i=1;i<=5;i++){s=fill(s);if(i>1){s=step(s,'study-'+['focus','extend','shape','stabilize'][i-2]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);}for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);s=step(s,'circle-'+i);}return s;}
-function midReady(i,initial=middleSetup()){let s=firstFive(initial);for(let n=6;n<=i;n++){s=fill(s);s=step(s,'study-'+['align','light','persist','harmonize','converge'][n-6]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+n);for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+n);if(n===i)return s;s=midProof(s,n);s=step(s,'circle-'+n);}return s;}
-function midProof(s,n){if(n===6)return step(s,'attune');if(n===8)return step(step(s,'sustain'),'cast-8','attempt');if(n===9)return step(s,'refine-9');if(n===10){s=step(s,'refine-10');if(!av(s).intermediate.field.active)s=step(s,'attune');return step(s,'cast-10','attempt');}return s;}
 test('all eleven candidate Circles advance through distinct earned proofs and 51 structural positions',()=>{let s=midReady(10);reject(s,'circle-10');s=midProof(s,10);const mana=av(s).mana;s=step(s,'circle-10');assert.equal(av(s).circle.name,'High Sage');assert.equal(av(s).circle.next,'Grand Sage');assert.equal(av(s).structures.length,51);assert.equal(av(s).capacity,750);assert.equal(av(s).mana,mana-22);assert.equal(av(s).throughput,100);assert.equal(av(s).control,12);assert.equal(av(s).intermediate.fieldProofs[0],'spell-10');});
 test('Grand Magister requires an actual paid field attunement, not merely an opened formation',()=>{let s=midReady(6);reject(s,'circle-6');const v=av(s).mana;s=step(s,'attune');assert.equal(av(s).mana,v-8);assert.equal(av(s).intermediate.field.until,s.time+60);reject(s,'attune');s=step(s,'circle-6');assert.equal(av(s).circle.number,6);const n=structuredClone(s);delete n.arcane.a.middle.field;assert.throws(()=>validate(n),/unearned arcane circle/);});
 test('composite spell grammar is opt-in, two essences grant distinct applications at Circle 6',()=>{let s=midReady(6);s=step(s,'study-light');reject(s,'weave-7');s=step(midProof(s,6),'circle-6');s=fill(s);for(const k of ['weave','practice','prove'])s=step(s,k+'-7');assert.deepEqual(av(s).spells['spell-7'].applications,['heat','illuminate']);assert.equal(av(s).spells['spell-7'].minimum,6);assert.equal(av(s).spells['spell-7'].mu,28);const r=act(s,'cast-7','attempt');assert.equal(r.result.success,true);assert.equal(r.result.manaDelta,-28);const legacy=setup(),bad={law:'ac',name:'Invalid composite',components:['flame','light','lance'],seconds:2};assert.equal(gm(legacy,{arcaneSpells:{bad}}).result.reason,'world-definition');});
@@ -288,4 +274,351 @@ test('refined Arcane combat calibration: actual attainment, stability, investmen
  const empty=act(duel,'repeated','attempt');assert.equal(empty.result.reason,'resource');assert.equal(empty.state,duel);
  duel=step(duel,'fill');assert.ok(duel.actors.a.mana>=cost);
  const resumed=evaluate(duel);assert.equal(resumed.result.manaDelta,-cost);
+});
+
+test('original formula is devised and woven through native knowledge and expenditure, then practiced, proven and used',async()=>{
+ const {inspectFormula,inspectComposition,inspectApplication}=await import('./gameplay.mjs');
+ let s=fill(firstFive());
+ const inspect=x=>inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',x);
+ assert.equal(inspect({name:'Impossible',components:['flame','unknown']}).ready,false);
+ assert.equal(inspect({name:'Renamed Flame',components:['lance','flame']}).ready,false);
+ const formula={name:'Ember Needle',components:['flame','lance','shape']},before=JSON.stringify(s),p=inspect(formula);
+ assert.ok(!Object.values(s.arcaneSpells).some(x=>JSON.stringify([...x.components].sort())===JSON.stringify([...formula.components].sort())));
+ assert.ok(p.ready);assert.equal(JSON.stringify(s),before);assert.equal(s.arcaneSpells[p.spellId],undefined);
+ const request={...q(s,p.targetId,p.intent),inputs:p.inputs};
+ const wrong=resolve(s,{...request,targetId:'forged'},'player');assert.equal(wrong.result.status,'rejected');assert.equal(wrong.state,s);
+ const initial=s.actors.a.mana,out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);
+ assert.equal(s.actors.a.mana,initial-p.manaCost);assert.equal(s.arcane.a.spells[p.spellId].proven,false);
+ assert.equal(inspect({name:'Renamed Needle',components:formula.components}).ready,false);
+ assert.deepEqual(resolve(s,request,'player'),out);
+ const oldCircle=s.arcane.a.circle;while(s.arcane.a.spells[p.spellId].practice<s.arcaneLaws.ac.mastery)s=step(fill(s),p.spellId+'-practice');s=step(fill(s),p.spellId+'-prove');
+ assert.equal(s.arcane.a.spells[p.spellId].proven,true);assert.equal(s.arcane.a.circle,oldCircle);
+ assert.equal(av(s).spells[p.spellId].name,'Ember Needle');
+ const application=spell=>inspectApplication({text:JSON.stringify(s)},s.campaignId,'player','a','cast',spell);
+ assert.equal(application('unknown').ready,false);
+ const originalTarget=structuredClone(s.targets.cast),use=application(p.spellId),unchanged=JSON.stringify(s);assert.ok(use.ready);
+ assert.equal(JSON.stringify(s),unchanged);
+ const useRequest={...q(s,use.targetId,use.intent),inputs:use.inputs};
+ const wrongApplication=resolve(s,{...useRequest,targetId:'stone'},'player');assert.equal(wrongApplication.result.reason,'spell-application-capability');assert.equal(wrongApplication.state,s);
+ const work=resolve(s,useRequest,'player');assert.equal(work.result.status,'committed',JSON.stringify(work.result));assert.equal(work.result.success,true);
+ assert.equal(work.result.spellUse.spell,p.spellId);assert.equal(work.result.manaDelta,-use.manaCost);assert.deepEqual(work.result.discovery.learned,['fact-opened']);s=work.state;
+ assert.ok(s.actors.a.knowledge.includes('fact-opened'));assert.equal(s.targets.cast.arcaneUse.spell,originalTarget.arcaneUse.spell);assert.equal(s.targets.cast.context.seconds,originalTarget.context.seconds);
+ assert.equal(s.targets.cast.context.uses,0);assert.equal(s.targets.cast.progress,1);validate(s);
+ assert.deepEqual(resolve(s,useRequest,'player'),work);assert.equal(application('spell-1').reason,'attempt-exhausted');
+ s=fill(s);s.actors.b={...structuredClone(s.actors.a),controller:'defender',living:ordinaryHuman('Practice opponent'),attribute:10,proficiency:0,knowledge:[]};
+ s.targets['known-lance']={location:'yard',progress:0,context:{actorId:'a',description:'Practiced flame lance',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:3,damageKind:'magical',scaling:'native',repeatable:true},arcaneUse:{spell:'spell-1',application:'heat'}};
+ // The same proven creation can also be adapted to a known defensive
+ // application. This branch exercises an actual matching incoming strike.
+ s.targets['known-counter']={...structuredClone(s.targets['known-lance']),combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true}};
+ const wardState=structuredClone(s);wardState.actors.b.attribute=100;
+ wardState.targets.incoming={location:'yard',progress:0,context:{actorId:'b',description:'Incoming magical attack',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:30,damageKind:'magical'}};
+ const counter=x=>inspectComposition({text:JSON.stringify(wardState)},wardState.campaignId,'player','a',x);
+ assert.equal(counter({template:'known-counter',investment:1,spell:'unknown'}).ready,false);
+ assert.equal(counter({template:'known-lance',investment:1,spell:p.spellId}).ready,false);
+ const ward=counter({template:'known-counter',investment:1,spell:p.spellId});assert.ok(ward.ready);
+ const guardReq={...q(wardState,ward.targetId,ward.intent),inputs:ward.inputs},g=resolve(wardState,guardReq,'player');
+ assert.equal(g.result.status,'committed',JSON.stringify(g.result));assert.equal(g.result.success,true);assert.equal(g.result.combat.kind,'guard');assert.equal(g.result.spellUse.spell,p.spellId);
+ assert.equal(g.result.manaDelta,-ward.expenditure.find(x=>x.resource==='mana').amount);
+ validate(g.state);assert.deepEqual(resolve(g.state,guardReq,'player'),g);
+ const incoming=resolve(g.state,{...q(g.state,'incoming','attempt'),actorId:'b'},'defender');assert.equal(incoming.result.status,'committed',JSON.stringify(incoming.result));assert.equal(incoming.result.combat.hit,true);
+ assert.ok(incoming.result.combat.counter.absorbed>0);assert.equal(incoming.result.combat.counter.system,'arcane');assert.ok(!incoming.state.actors.a.combatGuard);validate(incoming.state);
+ const combat=inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',{template:'known-lance',opponent:'b',tempo:'committed',investment:1,spell:p.spellId});assert.ok(combat.ready);
+ const cast=resolve(s,{...q(s,combat.targetId,combat.intent),inputs:combat.inputs},'player');assert.equal(cast.result.status,'committed',JSON.stringify(cast.result));assert.ok(cast.result.combat.damage>0);assert.ok(cast.result.manaDelta<0);assert.equal(cast.state.arcane.a.circle,oldCircle);validate(cast.state);
+});
+
+test('earned Circle V embodied capability persists without mana and alters actual physical combat',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ let s=firstFive();Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s.actors.a.mana=0;
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender',living:ordinaryHuman('Ordinary opponent'),attribute:10,proficiency:0,mana:0,knowledge:[]};
+ Object.assign(s.actors.b.living.health,{stamina:100,maxStamina:100});
+ const before=embodiedCapability(s,'a');assert.equal(before.force,4);assert.equal(before.resistance,24);
+ const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Ordinary unarmed blow',dc:1,cost:3,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'kinetic',repeatable:true}});
+ s.targets.blow=strike('a','b');s.targets.return=strike('b','a');
+ const out=act(s,'blow','attempt');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.damage,40);assert.equal(out.result.manaDelta,0);assert.equal(out.result.staminaDelta,-7);s=out.state;validate(s);
+ s.actors.b.attribute=200;const reply=resolve(s,{...q(s,'return','attempt'),actorId:'b'},'defender');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.equal(reply.result.success,true);assert.equal(reply.result.combat.damage,0);assert.equal(reply.state.actors.a.living.health.hp,100);assert.equal(reply.state.actors.a.mana,0);validate(reply.state);
+});
+
+test('original manuscript offer requires earned proof and independent reading and native mastery',async()=>{
+ const {inspectFormula,inspectShareFormula,inspectOfferedFormulas,inspectProgression}=await import('./gameplay.mjs');
+ let s=fill(firstFive());
+ // Independent learner fixture has ordinary native attainment, but no
+ // knowledge of the subsequently invented formula or its personal circuit.
+ s.actors.b={...structuredClone(s.actors.a),controller:'learner'};
+ s.actors.b.living.name='Learner';
+ s.arcane.b=structuredClone(s.arcane.a);
+ s.targets.meet={location:'yard',progress:0,context:{actorId:'a',description:'Known practice partner',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic'}};
+ validate(s);
+ const inspect=(fn,actor,principal,x)=>fn({text:JSON.stringify(s)},s.campaignId,principal,actor,x);
+ const p=inspect(inspectFormula,'a','player',{name:'Needle of Cinders',components:['flame','lance','shape']});
+ assert.ok(p.ready);
+ const share={spell:p.spellId,recipient:'b'};
+ assert.equal(inspect(inspectShareFormula,'a','player',share).ready,false);
+ const r=resolve(s,{...q(s,p.targetId,p.intent),inputs:p.inputs},'player');assert.equal(r.result.success,true);s=r.state;
+ assert.equal(inspect(inspectShareFormula,'a','player',share).ready,false);
+ while(s.arcane.a.spells[p.spellId].practice<s.arcaneLaws.ac.mastery)s=step(fill(s),p.spellId+'-practice');
+ s=step(fill(s),p.spellId+'-prove');
+ const manual=s.arcaneSpells[p.spellId].manual,proposal=inspect(inspectShareFormula,'a','player',share),before=JSON.stringify(s);
+ assert.ok(proposal.ready);assert.equal(JSON.stringify(s),before);assert.deepEqual(inspect(inspectOfferedFormulas,'b','learner'),[]);
+ const req={...q(s,proposal.targetId,'attempt'),inputs:proposal.inputs};
+ assert.equal(resolve(s,{...req,targetId:'forged'},'player').state,s);
+ const offer=resolve(s,req,'player');assert.equal(offer.result.status,'committed',JSON.stringify(offer.result));assert.equal(offer.result.success,true);assert.equal(offer.result.elapsed,20);s=offer.state;validate(s);
+ assert.deepEqual(resolve(s,req,'player'),offer);assert.ok(!s.actors.b.knowledge.includes(manual));assert.equal(s.arcane.b.spells[p.spellId],undefined);
+ const options=inspect(inspectOfferedFormulas,'b','learner');assert.equal(options.length,1);
+ const read={...q(s,options[0].targetId,'attempt'),actorId:'b'};
+ assert.equal(resolve(s,read,'player').result.reason,'unauthorized');
+ const learned=resolve(s,read,'learner');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.equal(learned.result.success,true);assert.equal(learned.result.elapsed,12);s=learned.state;validate(s);
+ assert.ok(s.actors.b.knowledge.includes(manual));assert.equal(s.arcane.b.spells[p.spellId],undefined);
+ // The formula is portable knowledge, but never a transferred capability.
+ s.actors.b.location='other-yard';
+ const available=()=>inspect(inspectProgression,'b','learner').options.filter(x=>x.subject===p.spellId);
+ const weave=available().find(x=>x.kind==='weave-spell');assert.ok(weave);assert.ok(!available().some(x=>x.kind==='prove-spell'));
+ const cast=resolve(s,{...q(s,weave.targetId,weave.intent),actorId:'b'},'learner');assert.equal(cast.result.status,'committed',JSON.stringify(cast.result));assert.equal(cast.result.success,true);assert.ok(cast.result.manaDelta<0);s=cast.state;
+ assert.equal(s.arcane.b.spells[p.spellId].proven,false);assert.equal(s.arcane.a.spells[p.spellId].proven,true);validate(s);
+});
+
+test('motivated independent arcanist originates and masters a genuinely new formula through ordinary turns',()=>{
+ let s=fill(firstFive());
+ // Prior attained capability comes from the real trajectory above. This
+ // disposable fixture changes controller only to exercise NPC choices.
+ s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:90,diligence:90,caution:30,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0}};
+ s.actors.b={controller:'player',location:'yard',attribute:50,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Another resident')};
+ const prior=new Set(Object.keys(s.arcaneSpells)),circle=s.arcane.a.circle,before=JSON.stringify(s);
+ const turn=nextNpcTurn(s,'world');assert.ok(turn);assert.equal(JSON.stringify(s),before);
+ const first=resolve(s,turn,'world');assert.equal(first.result.status,'committed',JSON.stringify(first.result));assert.equal(first.result.success,true);assert.ok(first.result.manaDelta<0);s=first.state;validate(s);
+ const ids=Object.keys(s.arcaneSpells).filter(k=>!prior.has(k));assert.equal(ids.length,1);const id=ids[0],spell=s.arcaneSpells[id];
+ assert.equal(first.result.npcAction.targetId,id+'-weave');assert.ok(![...prior].some(k=>JSON.stringify([...s.arcaneSpells[k].components].sort())===JSON.stringify(spell.components)));
+ assert.equal(s.arcane.a.spells[id].proven,false);assert.ok(s.actors.a.knowledge.includes(spell.manual));assert.ok(!s.actors.b.knowledge.includes(spell.manual));
+ assert.deepEqual(resolve(s,turn,'world'),first);
+ for(let i=0;i<6&&!s.arcane.a.spells[id].proven;i++){
+  const wait=resolve(s,{...q(s,'stone','practice'),actorId:'b'},'player');assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));s=wait.state;
+  const next=nextNpcTurn(s,'world');assert.ok(next);const out=resolve(s,next,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.ok(out.result.manaDelta<0);s=out.state;validate(s);
+ }
+ assert.equal(s.arcane.a.spells[id].proven,true);assert.equal(s.arcane.a.circle,circle);assert.equal(Object.keys(s.arcaneSpells).filter(k=>!prior.has(k)).length,1);
+});
+
+test('a faster competing attack can interrupt preparation of a proven original Arcane formula',async()=>{
+ const {inspectFormula,inspectComposition,prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
+ let s=fill(firstFive());
+ const original=inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{name:'Cinder Thread',components:['flame','lance','shape']});
+ assert.ok(original.ready);const weave=resolve(s,{...q(s,original.targetId,original.intent),inputs:original.inputs},'player');
+ assert.equal(weave.result.success,true);s=weave.state;
+ s=step(fill(s),original.spellId+'-practice');s=step(fill(s),original.spellId+'-prove');s=fill(s);
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b={controller:'world',location:'yard',attribute:50,proficiency:60,mana:100,knowledge:[],living:ordinaryHuman('Rival'),combatCoordinates:{location:'yard',x:2,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Close probe',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true,reach:2}};
+ s.targets.lance={location:'yard',progress:0,context:{actorId:'a',description:'Flame lance',dc:1,cost:0,seconds:12,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:3,damageKind:'magical',scaling:'native',repeatable:true,reach:30,requires:['focus']},arcaneUse:{spell:'spell-1',application:'heat'}};
+ s.targets.response={location:'yard',progress:0,context:{actorId:'b',description:'Disrupting blow',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:10,damageKind:'kinetic',repeatable:true,reach:2,injury:{site:'head',description:'Disorienting blow',blocks:['focus']}}};
+ const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));s=fill(probe.state);
+ const composition=inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',{template:'lance',opponent:'b',tempo:'heavy',investment:1,spell:original.spellId});
+ assert.ok(composition.ready);
+ const req={...q(s,composition.targetId,composition.intent),inputs:composition.inputs},before=JSON.stringify(s),cost=composition.expenditure.find(x=>x.resource==='mana').amount;
+ const write=prepareGameplay({revision:'one',text:before},req,'player',{worldTurns:1});assert.equal(write.kind,'write');
+ assert.equal(JSON.stringify(s),before);const n=decode(write.after,s.campaignId),receipt=n.history[req.requestId].result;
+ assert.equal(receipt.success,false);assert.equal(receipt.roll,null);assert.equal(receipt.combat.interrupted,'combat-capability');
+ assert.equal(receipt.combat.exchange.reaction.kind,'strike');assert.equal(receipt.combat.exchange.reaction.hit,true);assert.equal(receipt.combat.exchange.reaction.at,s.time+2);
+ assert.equal(n.time,s.time+2);assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp);
+ assert.equal(receipt.manaDelta,-cost);assert.equal(receipt.spellUse.manaDelta,-cost);assert.equal(n.arcane.a.stability,s.arcane.a.stability-1);
+ assert.equal(n.actors.a.living.health.injuries.at(-1).blocks[0],'focus');assert.equal(n.targets[composition.targetId].progress,0);
+ assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').status,'committed');
+ assert.deepEqual(prepareGameplay({revision:'two',text:write.after},req,'player',{worldTurns:1}).result,receipt);
+});
+
+test('an independently prepared native Arcane counter completes before a longer cast and absorbs its matching impact',async()=>{
+ const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
+ let s=fill(ready(setup('F')));s.actors.a.attribute=80;
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ // Both disposable participants have the actual earned Circle 0 and proven
+ // spell from the trajectory; the rival independently controls its use.
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',attribute:10,combatCoordinates:{location:'yard',x:5,y:0},agency:{personality:{ambition:20,diligence:60,caution:90,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.actors.b.living.name='Counter practitioner';s.arcane.b=structuredClone(s.arcane.a);
+ const target=(actorId,combat,seconds,cost)=>({location:'yard',progress:0,context:{actorId,description:'Local spell exchange',dc:1,cost,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true}});
+ s.targets.probe=target('a',{kind:'strike',opponent:'b',damage:1,damageKind:'magical',reach:30},1,1);
+ s.targets.lance={...target('a',{kind:'strike',opponent:'b',damage:10,damageKind:'magical',scaling:'native',reach:30,tempo:'heavy'},8,0),arcaneUse:{spell:'spell-1',application:'heat'}};
+ s.targets.response={...target('b',{kind:'guard',mode:'counter',against:'magical',scaling:'native'},2,0),arcaneUse:{spell:'spell-1',application:'heat'}};
+ validate(s);s=step(s,'probe','attempt');
+ const req=q(s,'lance','attempt'),before=JSON.stringify(s),direct=resolve(s,req,'player');
+ assert.equal(direct.result.status,'committed');assert.ok(direct.result.combat.damage>0);
+ const write=prepareGameplay({revision:'one',text:before},req,'player',{worldTurns:1});assert.equal(write.kind,'write');
+ const n=decode(write.after,s.campaignId),receipt=n.history[req.requestId].result,exchange=receipt.combat.exchange;
+ assert.equal(exchange.reaction.kind,'guard');assert.equal(exchange.reaction.mode,'counter');assert.equal(exchange.reaction.established,true);
+ assert.equal(exchange.reaction.at,s.time+2);assert.equal(receipt.combat.contact.at,s.time+8);assert.equal(n.time,s.time+8);
+ assert.equal(receipt.elapsed,6);assert.equal(n.revision,s.revision+2);
+ assert.ok(receipt.combat.counter.absorbed>0);assert.ok(receipt.combat.damage<direct.result.combat.damage);assert.equal(receipt.combat.counter.system,'arcane');
+ assert.equal(n.actors.b.mana,s.actors.b.mana-6);assert.equal(n.actors.a.mana,s.actors.a.mana-6);assert.ok(!n.actors.b.combatGuard);
+ const confirmed=reconcileGameplay({revision:'two',text:write.after},req,'player');assert.equal(confirmed.status,'committed');assert.equal(confirmed.action.elapsed,8);
+ assert.deepEqual(prepareGameplay({revision:'two',text:write.after},req,'player',{worldTurns:1}).result,receipt);
+});
+
+test('newly earned embodied Circle V capacity supports sustained matched physical exchanges while reserves are empty',ctx=>{
+ let initial=middleSetup();Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
+ let s=firstFive(initial);assert.equal(s.actors.a.living.health.maxHp,175);assert.equal(s.actors.a.living.health.hp,175);
+ assert.equal(s.actors.a.living.health.maxStamina,130);
+ // Two equally developed disposable participants, using the same actually
+ // earned native structures as the trajectory above. No fabricated ranks.
+ s.actors.a.attribute=80;s.actors.a.mana=0;
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer';s.arcane.b=structuredClone(s.arcane.a);
+ const target=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Matched unarmed exchange',cost:3,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'kinetic',repeatable:true}});
+ s.targets.strikeA=target('a','b');s.targets.strikeB=target('b','a');validate(s);
+ const hits={a:0,b:0},start=s.time;
+ for(let i=0;i<12;i++){
+  const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'strikeA':'strikeB';
+  const req={...q(s,targetId,'attempt'),actorId},out=resolve(s,req,actorId==='a'?'player':'defender');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.staminaDelta,-7);assert.equal(out.result.manaDelta,0);
+  if(out.result.combat.hit){assert.equal(out.result.combat.damage,16);hits[actorId]++;}
+  assert.equal(out.state.actors[opponent].living.health.hp,s.actors[opponent].living.health.hp-out.result.combat.damage);
+  s=out.state;validate(s);
+ }
+ assert.ok(hits.a+hits.b>0);assert.equal(s.time,start+60);
+ for(const [id,opponent] of [['a','b'],['b','a']]){assert.equal(s.actors[id].living.health.hp,175-16*hits[opponent]);assert.ok(s.actors[id].living.health.hp>0);assert.equal(s.actors[id].living.health.stamina,58);assert.equal(s.actors[id].mana,0);}
+ ctx.diagnostic('Circle V matched bodily combat '+JSON.stringify({hits,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},stamina:{a:s.actors.a.living.health.stamina,b:s.actors.b.living.health.stamina},mana:0}));
+});
+
+test('two independent direct foundational Arcane casts contact simultaneously, each spending mana once',async()=>{
+ const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
+ let s=fill(ready(setup('F')));s.actors.a.attribute=60;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',combatCoordinates:{location:'yard',x:5,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.actors.b.living.name='Arcane rival';s.arcane.b=structuredClone(s.arcane.a);
+ const target=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Reciprocal flame cast',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-1',application:'heat'}});
+ s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Ranging application',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true,reach:30}};
+ s.targets.clash=target('a','b');s.targets.response=target('b','a');
+ const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed');s=probe.state;validate(s);
+ const req=q(s,'clash','attempt'),write=prepareGameplay({revision:'one',text:JSON.stringify(s)},req,'player',{worldTurns:1});assert.equal(write.kind,'write');
+ const n=JSON.parse(write.after);validate(n);const receipt=n.history[req.requestId].result;
+ assert.equal(receipt.combat.exchange.simultaneous,true);assert.equal(receipt.combat.exchange.reaction.at,s.time+5);assert.equal(receipt.combat.contact.at,s.time+5);assert.equal(n.time,s.time+5);
+ assert.equal(n.revision,s.revision+2);assert.equal(receipt.manaDelta,-6);assert.equal(n.actors.a.mana,s.actors.a.mana-6);assert.equal(n.actors.b.mana,s.actors.b.mana-6);
+ assert.equal(n.actors.a.living.health.hp,s.actors.a.living.health.hp-receipt.combat.exchange.reaction.damage);assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp-receipt.combat.damage);
+ assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').action.elapsed,5);
+});
+
+test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',ctx=>{
+ let initial=apexSetup();Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
+ let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
+ // Apply the established refinement pilot to the actual earned architecture,
+ // as in the earlier eighth-circle comparison. No invented rank or health.
+ s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);
+ const h=s.actors.a.living.health;
+ assert.equal(s.arcane.a.circle,20);assert.ok(h.maxHp>1000);assert.ok(h.maxStamina>1000);
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer Absolute Magus';s.arcane.b=structuredClone(s.arcane.a);
+ s.actors.c={controller:'mortal',location:'yard',attribute:10,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Mortal opponent')};
+ const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Proven direct apex formula',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true},arcaneUse:{spell:'spell-20',application:'heat'}});
+ s.targets.apexA=strike('a','b');s.targets.apexB=strike('b','a');s.targets.apexMortal=strike('a','c');
+ validate(s);const before=JSON.stringify(s),start=s.time,initialHp=h.hp,initialMana=s.actors.a.mana;
+ const disparity=act(s,'apexMortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.result.success,true);assert.equal(disparity.state.actors.c.living.health.hp,0);assert.equal(JSON.stringify(s),before);
+ let damage=0;
+ for(let i=0;i<6;i++){
+  const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'apexA':'apexB',out=resolve(s,{...q(s,targetId,'attempt'),actorId},actorId==='a'?'player':'defender');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.manaDelta<0);
+  if(out.result.combat.hit){const impact=out.result.combat.impact;assert.ok(impact.output>0);assert.equal(impact.output,impact.guardAndCover+impact.nativeAbsorbed+impact.delivered);damage+=out.result.combat.damage;}
+  assert.equal(out.state.actors[opponent].living.health.hp,s.actors[opponent].living.health.hp-out.result.combat.damage);
+  assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);
+  s=out.state;validate(s);
+ }
+ assert.ok(damage>0);assert.equal(s.time,start+30);assert.ok(s.actors.a.mana<initialMana&&s.actors.b.mana<initialMana);
+ assert.equal(s.actors.a.living.health.hp+s.actors.b.living.health.hp,2*initialHp-damage);
+ ctx.diagnostic('Absolute Magi native exchanges '+JSON.stringify({exchanges:6,elapsed:s.time-start,initialHp,damage,remainingHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},manaSpent:{a:initialMana-s.actors.a.mana,b:initialMana-s.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ // A branch of the same genuinely earned opening isolates embodied effort
+ // from mana delivery. Recovery is executed, not a seeded stamina refill.
+ let body=JSON.parse(before);body.actors.a.mana=body.actors.b.mana=0;
+ const physical=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Full bodily strike',dc:1,cost:3,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'kinetic',repeatable:true}});
+ const breath=actorId=>({location:'yard',progress:0,context:{actorId,description:'Catch breath',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}});
+ body.targets.bodyA=physical('a','b');body.targets.bodyB=physical('b','a');body.targets.bodyMortal=physical('a','c');
+ body.targets.breathA=breath('a');body.targets.breathB=breath('b');
+ const doBody=(id,k,state=body)=>resolve(state,{...q(state,k,'attempt'),actorId:id},id==='a'?'player':'defender');
+ const initialStamina=body.actors.a.living.health.stamina,capacity=body.actors.a.living.health.maxStamina;
+ const bodyStart=body.time;
+ assert.equal(doBody('a','bodyA').result.reason,'stamina');
+ let gained=0;
+ for(let i=0;i<4;i++)for(const [id,k] of [['a','breathA'],['b','breathB']]){
+  const out=doBody(id,k);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.staminaDelta>0);assert.equal(out.result.manaDelta,0);
+  assert.equal(out.state.actors[id].living.health.hp,body.actors[id].living.health.hp);gained+=out.result.staminaDelta;body=out.state;validate(body);
+ }
+ const option=view(body,'a','player').combatOptions.find(x=>x.targetId==='bodyA'),cost=option.expenditure.find(e=>e.resource==='stamina').amount;
+ assert.ok(option.ready);assert.ok(option.delivery.amount>10000);assert.ok(cost>100);assert.equal(option.funding.uses,Math.floor(body.actors.a.living.health.stamina/cost));
+ const mortal=doBody('a','bodyMortal');assert.equal(mortal.result.success,true);assert.equal(mortal.state.actors.c.living.health.hp,0);assert.equal(mortal.result.staminaDelta,-cost);
+ let bodilyDamage=0,hits=0;
+ for(let i=0;i<6;i++){
+  const id=i%2?'b':'a',other=id==='a'?'b':'a',k=id==='a'?'bodyA':'bodyB',out=doBody(id,k);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.staminaDelta,-cost);assert.equal(out.result.manaDelta,0);
+  if(out.result.combat.hit){hits++;assert.equal(out.result.combat.impact.output,option.delivery.amount);assert.ok(out.result.combat.impact.nativeAbsorbed>0);bodilyDamage+=out.result.combat.damage;}
+  assert.equal(out.state.actors[other].living.health.hp,body.actors[other].living.health.hp-out.result.combat.damage);body=out.state;validate(body);
+ }
+ assert.ok(hits>0&&bodilyDamage>0);assert.ok(body.actors.a.living.health.hp>0&&body.actors.b.living.health.hp>0);
+ assert.equal(body.actors.a.living.health.hp+body.actors.b.living.health.hp,2*initialHp-bodilyDamage);
+ assert.equal(body.actors.a.living.health.stamina+body.actors.b.living.health.stamina,2*initialStamina+gained-6*cost);
+ assert.equal(body.time-bodyStart,110);
+ ctx.diagnostic('Absolute Magi depleted bodily exchanges '+JSON.stringify({capacity,initialStamina,gained,cost,output:option.delivery.amount,hits,bodilyDamage,elapsed:body.time-bodyStart,remainingHp:{a:body.actors.a.living.health.hp,b:body.actors.b.living.health.hp},remainingStamina:{a:body.actors.a.living.health.stamina,b:body.actors.b.living.health.stamina},mana:0,mortalDamage:mortal.result.combat.damage}));
+});
+
+
+test('default embodied rule grants real permanent capacity at earned Circle milestones without optional mortal stamina',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const initial=middleSetup();initial.embodiedAscension=true;assert.equal(initial.actors.a.living.health.stamina,undefined);
+ let s=firstFive(initial);assert.equal(s.arcane.a.circle,5);
+ const h=s.actors.a.living.health;assert.equal(h.maxHp,175);assert.equal(h.hp,175);assert.equal(h.maxStamina,130);assert.equal(h.stamina,100);
+ const before=embodiedCapability(s,'a');assert.equal(before.force,4);assert.equal(before.speed,5);assert.equal(before.acceleration,3);assert.equal(before.reflexes,4);assert.equal(before.perception,4);
+ s.actors.a.mana=0;assert.deepEqual(embodiedCapability(s,'a'),before);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;delete legacy.actors.a.living.health.stamina;delete legacy.actors.a.living.health.maxStamina;
+ assert.equal(embodiedCapability(legacy,'a').force,1);
+ const staminaFree=structuredClone(s);delete staminaFree.actors.a.living.health.stamina;delete staminaFree.actors.a.living.health.maxStamina;
+ assert.equal(embodiedCapability(staminaFree,'a').force,4);
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.targets.run={location:'yard',progress:0,context:{actorId:'a',description:'Known unobstructed route',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:20,y:0},repeatable:true}};
+ const q1=q(s,'run','attempt'),out=resolve(s,q1,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.elapsed,6);assert.equal(out.result.staminaDelta,-5);assert.equal(out.result.manaDelta,0);
+ assert.equal(out.state.actors.a.combatCoordinates.x,20);assert.deepEqual(resolve(out.state,q1,'player'),out);assert.deepEqual(decode(JSON.stringify(out.state),s.campaignId),out.state);
+});
+
+
+test('earned Circle V resting physiology restores real HP with full mana and stamina, never repairs wounds or changes age chronology',async()=>{
+ const initial=middleSetup();initial.embodiedAscension=true;let s=firstFive(initial);
+ s.lifecycles={a:{ageSeconds:18*31536000,registeredAt:0}};
+ const h=s.actors.a.living.health;h.hp-=20;h.stamina=h.maxStamina;s.actors.a.mana=av(s).capacity;
+ h.injuries.push({id:'arm-wound',site:'arm',description:'Fracture',blocks:['grip']});
+ s.targets.repose={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ const v=view(s,'a','player'),option=v.combatRecoveryOptions.find(x=>x.targetId==='repose');
+ assert.equal(v.lifecycle.longevity.typicalLifespanYears,320);assert.equal(v.lifecycle.restRecoveryPerHour,4);
+ assert.ok(option.ready);assert.equal(option.hpGain,3);assert.equal(option.gain,0);assert.equal(option.staminaGain,undefined);
+ const q1=q(s,'repose','rest'),out=resolve(s,q1,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.health.hpDelta,3);
+ assert.equal(out.result.manaDelta,0);assert.equal(out.state.actors.a.living.health.hp,h.hp+3);assert.deepEqual(out.state.actors.a.living.health.injuries,h.injuries);
+ assert.equal(out.state.targets.repose.healthCare.uses,1);assert.equal(out.state.time-s.time,1800);assert.equal(view(out.state,'a','player').lifecycle.ageSeconds-v.lifecycle.ageSeconds,1800);
+ assert.deepEqual(out.state.arcane.a,s.arcane.a);validate(out.state);assert.deepEqual(resolve(out.state,q1,'player'),out);
+ const blocked=structuredClone(s);blocked.actors.a.living.health.injuries[0].blocks=['recovery'];assert.equal(act(blocked,'repose','rest').result.reason,'no-recovery-needed');
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;assert.equal(act(legacy,'repose','rest').result.reason,'no-recovery-needed');
+});
+
+
+test('earned depleted mage performs actual load and sensory feats through existing local actions',()=>{
+ const initial=middleSetup();initial.embodiedAscension=true;let s=firstFive(initial);
+ s.actors.a.mana=0;
+ const target=(description,feat)=>({location:'yard',progress:0,context:{actorId:'a',description,dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},physical:{feat}});
+ s.targets.lift=target('Lift a 180 kg obstruction',{loadKg:180,stamina:5});
+ s.targets.heavy=target('Lift a 201 kg obstruction',{loadKg:201,stamina:5});
+ s.targets.observe=target('Discern a distant visible mark',{perception:4,stamina:1});
+ s.targets.hidden=target('Unresolved distant mark',{perception:5,stamina:1});
+ validate(s);
+ for(const k of ['heavy','hidden']){const out=act(s,k,'attempt');assert.equal(out.result.reason,'embodied-capability');assert.equal(out.state,s);}
+ const blinded=structuredClone(s);blinded.actors.a.living.health.injuries.push({id:'vision',site:'eye',description:'Impaired sight',blocks:['sight']});assert.equal(act(blinded,'observe','attempt').result.reason,'physical-capability');
+ const q1=q(s,'lift','attempt'),out=resolve(s,q1,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.staminaDelta,-5);assert.equal(out.result.manaDelta,0);assert.equal(out.result.embodiedFeat.requirements.loadKg,180);assert.equal(out.state.targets.lift.progress,1);assert.equal(out.state.time-s.time,5);assert.deepEqual(resolve(out.state,q1,'player'),out);
+ s=out.state;const observed=act(s,'observe','attempt');assert.equal(observed.result.success,true);assert.equal(observed.result.staminaDelta,-1);assert.equal(observed.state.targets.observe.progress,1);assert.equal(observed.state.actors.a.mana,0);validate(observed.state);
+ const tired=structuredClone(s);tired.actors.a.living.health.stamina=0;assert.equal(act(tired,'observe','attempt').result.reason,'stamina');
+});
+
+
+test('earned Circle VII mage sustains a proven bodily enchantment, pays for each accelerated route and retains depleted innate strength',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const initial=middleSetup();initial.embodiedAscension=true;let s=midReady(8,initial);
+ const spell={law:'ac',name:'Vigor weave',components:['vigor','lance','focus','persist'],seconds:2,sustained:true,manual:'fact-manual'};
+ const targets={weaveVigor:t('weave-spell',{subject:'vigor-weave'}),practiceVigor:t('practice-spell',{subject:'vigor-weave',effort:6}),proveVigor:t('prove-spell',{subject:'vigor-weave'}),sustainVigor:t('sustain-spell',{subject:'vigor-weave'})};
+ let defined=gm(s,{arcaneSpells:{'vigor-weave':spell},targets});assert.equal(defined.result.status,'committed',JSON.stringify(defined.result));s=defined.state;
+ for(const k of ['study-vigor','weaveVigor','practiceVigor','proveVigor'])s=step(fill(s),k);
+ s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ const context={actorId:'a',description:'Known corridor',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat={kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement'],repeatable:true};
+ s.targets.walkVigor={location:'yard',progress:0,context,combat};
+ s.targets.dashVigor={location:'yard',progress:0,context:{...context,cost:0},combat:{...combat,reinforcement:true},arcaneUse:{spell:'vigor-weave',application:'bodily-enchantment'}};
+ validate(s);reject(s,'dashVigor','arcane-capability','attempt');
+ s=step(s,'sustainVigor');const body=embodiedCapability(s,'a'),mana=s.actors.a.mana,walk=act(s,'walkVigor','attempt');
+ const req=q(s,'dashVigor','attempt'),dash=resolve(s,req,'player');assert.equal(dash.result.status,'committed',JSON.stringify(dash.result));assert.equal(dash.result.success,true);assert.ok(dash.result.elapsed<walk.result.elapsed);
+ assert.equal(dash.result.combat.reinforcement.system,'arcane');assert.ok(dash.result.manaDelta<0);assert.equal(dash.state.actors.a.mana,mana+dash.result.manaDelta);assert.equal(dash.state.actors.a.combatCoordinates.x,60);assert.deepEqual(embodiedCapability(dash.state,'a'),body);assert.deepEqual(resolve(dash.state,req,'player'),dash);validate(dash.state);
+ const expired=structuredClone(s);expired.time=expired.arcane.a.middle.sustained.until-2;reject(expired,'dashVigor','combat-reinforcement-expiring','attempt');
+ const drained=structuredClone(s);drained.actors.a.mana=0;reject(drained,'dashVigor','resource','attempt');assert.deepEqual(embodiedCapability(drained,'a'),body);
 });

@@ -86,3 +86,43 @@ test('talented apprenticeship remains bounded by demonstrated challenge',()=>{
  s=trained(s);assert.equal(s.actors.a.career.smith.mastery.temper,12);
  s=trained(s);assert.equal(s.actors.a.career.smith.mastery.temper,12);validate(s);
 });
+
+
+test('independent livelihood advances from known apprenticeship to credential and paid skilled employment',()=>{
+ let s=setup();
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',knowledge:['notice'],agency:{personality:{ambition:75,diligence:80,caution:20,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},livelihood:{coinReserve:5,stock:{},opportunities:{learn:'notice',exam:'notice',job:'notice'}}}};
+ s.economy.balances.b=7;
+ validate(s);
+ const turn=expected=>{s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);const request=nextNpcTurn(s,'world');assert.ok(request);const out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,expected,JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);s=out.state;return out.result;};
+ turn('learn');assert.deepEqual(s.actors.b.career.smith.skills,['temper']);assert.equal(s.actors.b.career.smith.cp,4);
+ turn('exam');assert.deepEqual(s.actors.b.career.smith.qualifications,['license']);assert.equal(s.economy.balances.b,5);
+ // Ordinary livelihood work responds to the actual reserve, not a
+ // mandatory background wage. A legitimate local expenditure opens work.
+ s.economy.balances.b=4;s.economy.balances.guild++;
+ turn('job');assert.equal(s.economy.balances.b,12);assert.equal(s.actors.b.career.smith.cp,8);assert.equal(s.economy.balances.guild,95);
+ s.time=s.actors.b.agency.routine.nextAt;assert.equal(nextNpcTurn(s,'world'),null);
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('voluntary mentorship gates actual apprenticeship without awarding unearned qualifications or power',()=>{
+ let s=setup();s.world={gm:'gm',entities:{guild:{kind:'guild',name:'Smiths Guild',summary:'Local training',links:[],revision:0}},facts:{'fact-lesson':{entityId:'guild',kind:'fact',text:'A master offers supervised tempering.',discovery:'narrative',revision:0}}};
+ s.actors.a.knowledge.push('fact-lesson');s.actors.a.attribute=50;
+ s.actors.master={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['fact-lesson'],living:ordinaryHuman('Master'),career:{smith:{cp:20,skills:['temper'],qualifications:['license'],reputation:5,mastery:{temper:60}}},agency:{personality:{ambition:30,diligence:80,caution:20,compassion:70,sociability:60},relationships:{a:{trust:60,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ s.economy.balances.master=0;s.targets.greetMaster={location:'yard',progress:0,social:{npc:'master',kind:'greet',seconds:2}};
+ Object.assign(s.targets.learn.profession,{fee:3,mentor:{actor:'master',fact:'fact-lesson',mastery:{temper:50},qualification:'license'},development:{skills:['temper'],challenge:30}});
+ const talk=(s,purpose,extra)=>resolve(s,{...q(s,'interact','greetMaster'),inputs:{purpose,utterance:'May we discuss my training?',...extra}},'player');
+ reject(s,'apprentice','learn','mentorship-consent');
+ const hostile=structuredClone(s);hostile.actors.master.agency.relationships.a.trust=-50;
+ assert.equal(talk(hostile,'request-mentorship',{target:'learn'}).result.social.outcome,'declined');
+ const unqualified=structuredClone(s);unqualified.actors.master.career.smith.mastery.temper=20;assert.equal(talk(unqualified,'request-mentorship',{target:'learn'}).result.reason,'mentorship-capability');
+ const consent=talk(s,'request-mentorship',{target:'learn'});assert.equal(consent.result.status,'committed',JSON.stringify(consent.result));const agreement=consent.result.social.mentorship.id;
+ assert.deepEqual(consent.state.economy,s.economy);assert.equal(consent.state.actors.a.career,undefined);s=consent.state;
+ assert.equal(view(s,'a','player').mentorships[0].status,'active');
+ const withdrawn=talk(s,'withdraw-mentorship',{agreement});assert.equal(withdrawn.result.social.mentorship.kind,'withdrawn');reject(withdrawn.state,'apprentice','learn','mentorship-consent');
+ const absent=structuredClone(s);absent.actors.master.location='away';reject(absent,'apprentice','learn','mentorship-capability');
+ const expired=structuredClone(s);expired.time=consent.result.social.mentorship.until;reject(expired,'apprentice','learn','mentorship-consent');
+ const poor=structuredClone(s);poor.economy.balances.a=2;reject(poor,'apprentice','learn','funds');
+ const req=q(s,'apprentice','learn'),learned=resolve(s,req,'player');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.equal(learned.result.success,true);assert.equal(learned.result.occupation.mentorship,agreement);assert.equal(learned.state.actors.a.career.smith.mastery.temper,13);assert.equal(learned.state.economy.balances.a,7);assert.equal(learned.state.economy.balances.guild,103);assert.deepEqual(learned.state.actors.a.career.smith.qualifications,[]);assert.equal(view(learned.state,'a','player').mentorships[0].status,'completed');reject(learned.state,'apprentice','learn','mentorship-consent');assert.deepEqual(resolve(learned.state,req,'player'),learned);
+ const examined=act(learned.state,'qualify','exam');assert.equal(examined.result.status,'committed');assert.equal(examined.result.occupation.qualification,'license');const worked=act(examined.state,'work','job');assert.equal(worked.result.occupation.coinDelta,8);assert.equal(worked.state.economy.balances.a,13);validate(worked.state);
+});
