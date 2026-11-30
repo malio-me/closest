@@ -330,6 +330,28 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  s.targets.strike=attack('a','b','site-4');s.targets.reply=attack('b','a','peer-site-4');
  s.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
  validate(s);
+ // The same established offensive use can be delivered through another
+ // personally demonstrated inscription. A depleted core does not prevent
+ // using a compatible direct-mana inscription, nor fund a foreign one.
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const alternative=structuredClone(s);alternative.runicArtifacts['site-4'].charge=0;
+ const spec={template:'strike',opponent:'b',tempo:'quick',investment:1,inscription:'site-1'};
+ const inspect=(state,composition=spec)=>inspectCombatComposition(state,'a','player',composition);
+ const beforeAlternative=JSON.stringify(alternative),preview=inspect(alternative);
+ assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(alternative),beforeAlternative);
+ assert.equal(inspect(alternative,{...spec,inscription:'peer-site-4'}).ready,false);
+ assert.equal(inspect(alternative,{...spec,spell:'unrelated'}).ready,false);
+ const spent=structuredClone(alternative);spent.runicArtifacts['site-1'].integrity=0;
+ assert.equal(inspect(spent).ready,false);
+ const attempt={...q(alternative,preview.targetId,'attempt'),inputs:preview.inputs},composed=resolve(alternative,attempt,'player');
+ assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));
+ assert.equal(composed.result.runeUse.site,'site-1');
+ assert.ok(composed.result.manaDelta<0);assert.ok(composed.result.runeUse.integrityDelta<0);
+ assert.equal(composed.state.runicArtifacts['site-1'].integrity,alternative.runicArtifacts['site-1'].integrity+composed.result.runeUse.integrityDelta);
+ assert.deepEqual(composed.state.runicArtifacts['site-4'],alternative.runicArtifacts['site-4']);
+ assert.deepEqual(composed.state.runicArtifacts['peer-site-4'],alternative.runicArtifacts['peer-site-4']);
+ assert.deepEqual(composed.state.targets.strike,alternative.targets.strike);validate(composed.state);
+ assert.deepEqual(resolve(composed.state,attempt,'player'),composed);
  // The exact remaining reserve must suffice for the committed delivery;
  // neither participant can draw on the other's artifact.
  const scarce=structuredClone(s);for(const id of ['site-4','peer-site-4'])scarce.runicArtifacts[id].charge=4;
