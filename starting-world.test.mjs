@@ -668,7 +668,6 @@ test('Highmere trade charter is independently negotiated and changes actual memb
  assert.equal(player('leave','leave-power-bridgewardens').status,'committed');assert.equal(player('buy',purchase).reason,'treaty-access');
 });
 
-import {inspectInstitutions} from './gameplay.mjs';
 test('Ironwatch relief district turns earned professional qualifications and actual scarcity into paid public service',()=>{
  let s=start('dravaryn'),org='power-passkeepers',district='ironwatch-relief-district',service='ironwatch-sanitation',event='ironwatch-sanitation-call',salt='tidehaven-salt';
  const act=(intent,targetId)=>{const q=req(s,intent,targetId),r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;};
@@ -847,4 +846,39 @@ test('G03 ordinary livelihood: public charter, earned qualification and wages, t
  assert.ok(s.time>startTime);assert.equal(inspectGameplay(await provider.read(),s.campaignId,'player','a').recentDialogue.at(-1).utterance,greeting.out.social.dialogue.utterance);
  const beforeWorld=s.revision,arrival=await act('move','road-dravaryn-valedorn',undefined,1);assert.ok(s.revision>beforeWorld+1);assert.ok(s.actors[npc].agency.relationships.a.trust>=1);
  const saved=await provider.read(),count=writes;assert.deepEqual(await executeGameplay(provider,arrival.q,'player',{worldTurns:5}),arrival.out);assert.deepEqual(await provider.read(),saved);assert.equal(writes,count);validate(s);
+});
+
+
+test('G03 academy: earn faculty confidence, secure a real lesson and develop Arcane principles through the gameplay host',async()=>{
+ let s=createStartingWorld({campaignId:'academy-journey',playerName:'Iri',region:'lythria',playerAge:19,creation:{origin:'prospective-scholar',discipline:'arcane'}}),revision=0;
+ const provider={read:async()=>({revision:String(revision),text:JSON.stringify(s)}),replace:async(rev,before,after)=>{assert.equal(rev,String(revision));assert.equal(before,JSON.stringify(s));s=JSON.parse(after);revision++;}};
+ const academy='lythria-academy',lesson='lythria-faculty-lesson',mentor='lythria-professor';
+ const act=async(intent,targetId,inputs)=>{const q={...req(s,intent,targetId),...(inputs?{inputs}:{})},out=await executeGameplay(provider,q,'player',{worldTurns:0});assert.equal(out.status,'committed',JSON.stringify(out));return {q,out};};
+ const projection=async()=>inspectGameplay(await provider.read(),s.campaignId,'player','a');
+ const coins=s.economy.balances.a;
+ assert.equal(coins,12);assert.equal(s.arcane.a.circle,-1);assert.equal(s.actors.a.career,undefined);
+ await act('move','road-lythria-academy');await act('join','join-'+academy);assert.equal(s.economy.balances.a,coins-1);
+ assert.ok(!(await projection()).mentorshipOptions?.some(x=>x.targetId===lesson));
+ const premature={...req(s,'apprentice',lesson)};assert.equal((await executeGameplay(provider,premature,'player',{worldTurns:0})).status,'rejected');
+ const ask={purpose:'request-mentorship',target:lesson,utterance:'Would you consider supervising my research?'};
+ for(let i=0;i<9&&((s.actors.a.career?.scholarship?.mastery?.research??0)<20||s.organisations[academy].members.a.standing<4);i++){
+  if((s.actors.a.career?.scholarship?.mastery?.research??0)<20)await act('apprentice','lythria-research-apprentice');
+  else await act('work','lythria-study-duty');
+ }
+ assert.ok(s.actors.a.career.scholarship.mastery.research>=20);assert.ok(s.organisations[academy].members.a.standing>=4);
+ const option=(await projection()).mentorshipOptions.find(x=>x.targetId===lesson);assert.equal(option.conversationTarget,'greet-'+mentor);
+ const granted=await act('interact',option.conversationTarget,ask);assert.equal(granted.out.social.outcome,'accepted');assert.equal((await projection()).mentorships.find(x=>x.id===granted.q.requestId).status,'active');
+ const before=s.actors.a.career.scholarship.mastery.research,paid=s.economy.balances.a;
+ const taught=await act('apprentice',lesson);assert.equal(taught.out.success,true);assert.equal(s.economy.balances.a,paid-1);assert.ok(s.actors.a.career.scholarship.mastery.research>before);assert.equal((await projection()).mentorships.find(x=>x.id===granted.q.requestId).status,'completed');
+ const retry=await provider.read();assert.deepEqual(await executeGameplay(provider,taught.q,'player',{worldTurns:5}),taught.out);assert.deepEqual(await provider.read(),retry);
+ for(let i=0;i<8&&s.arcane.a.circle<0;i++)await act('cultivate-arcane','lythria-arcane-ignite');
+ assert.equal(s.arcane.a.circle,0);assert.ok(s.arcane.a.open.includes('core'));
+ for(const [subject,target] of [['light','lythria-arcane-essence'],['lance','lythria-arcane-form']]){
+  const required=s.arcaneLaws[s.arcane.a.law].principles[subject].study;
+  for(let i=0;i<12&&(s.arcane.a.study[subject]??0)<required;i++)await act('cultivate-arcane',target);
+  assert.ok(s.arcane.a.study[subject]>=required);
+ }
+ for(let i=0;i<8&&!s.arcane.a.spells['academy-luminous-lance'];i++)await act('cultivate-arcane','lythria-arcane-weave');
+ assert.ok(s.arcane.a.spells['academy-luminous-lance']);assert.equal(s.arcane.a.circle,0);
+ assert.ok(s.economy.balances.a>=0);assert.ok(s.actors.a.mana>=0);validate(s);
 });

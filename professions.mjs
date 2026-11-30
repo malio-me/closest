@@ -97,6 +97,24 @@ function mentorQualified(s,t){
  const p=t.profession,m=p.mentor,a=s.actors[m.actor],c=a?.career?.[p.profession];
  return mentorAlive(s,m.actor)&&a.location===t.location&&a.knowledge.includes(m.fact)&&!!c&&meetsMastery(c,m.mastery)&&(!m.qualification||c.qualifications.includes(m.qualification));
 }
+// A faculty member may consider a student's earned academic record as
+// evidence of reliability, without changing their personal relationship.
+// Ordinary private mentorship continues to depend on personal disposition.
+function facultyConfidence(s,t,a,b){
+ const f=t.affiliation,o=s.organisations?.[f?.id],student=o?.members[a],mentor=o?.members[b];
+ if(!o?.academy||!student||student.role!==o.entryRole||!mentor||mentor.role===o.entryRole||student.standing<Math.max(3,f.minimumStanding??0))return 0;
+ const c=s.actors[a].career?.[t.profession.profession];
+ return c&&masteryValue(c,'research')>=20?Math.min(40,student.standing*10):0;
+}
+function localMentorshipOptions(s,a){
+ const actor=s.actors[a];if(!actor.living?.health.hp)return [];
+ return Object.entries(s.targets).flatMap(([targetId,t])=>{
+  const m=t.profession?.mentor,f=t.affiliation,member=f&&s.organisations?.[f.id]?.members[a];
+  if(!m||m.actor===a||t.secret||t.location!==actor.location||!actor.knowledge.includes(m.fact)||!t.profession.uses||!mentorQualified(s,t)||f&&(!member||!f.roles.includes(member.role)||member.standing<(f.minimumStanding??-100))||mentorships(s,a).some(x=>x.target===targetId&&x.status==='active'))return [];
+  const greeting=Object.entries(s.targets).find(([,x])=>x.social?.kind==='greet'&&x.social.npc===m.actor&&!x.secret&&!x.opportunity);
+  return greeting?[{targetId,conversationTarget:greeting[0],mentor:m.actor,name:s.actors[m.actor].living.name,profession:t.profession.profession,skill:t.profession.skill,seconds:t.profession.seconds,fee:t.profession.fee}]:[];
+ });
+}
 export function prepareMentorshipDialogue(s,q,b,disposition,seconds){
  const p=q.inputs,a=q.actorId,other=s.actors[b],person=other.agency.personality;
  if(!['request-mentorship','withdraw-mentorship'].includes(p.purpose))return null;
@@ -109,7 +127,9 @@ export function prepareMentorshipDialogue(s,q,b,disposition,seconds){
  const t=s.targets[p.target],m=t?.profession?.mentor;
  if(!m||m.actor!==b||t.secret||t.location!==s.actors[a].location||!s.actors[a].knowledge.includes(m.fact)||!mentorQualified(s,t)||!t.profession.uses)return {reason:'mentorship-capability'};
  if(mentorships(s,a).some(x=>x.target===p.target&&x.status==='active'))return {reason:'mentorship-unavailable'};
- if(disposition<15+Math.floor(person.caution/4)||person.compassion+person.diligence<80)return reply('declined','I cannot offer that lesson.');
+ const f=t.affiliation,member=f&&s.organisations?.[f.id]?.members[a];
+ if(f&&(!member||!f.roles.includes(member.role)||member.standing<(f.minimumStanding??-100)))return {reason:'organisation-access'};
+ if(disposition<0||disposition+facultyConfidence(s,t,a,b)<15+Math.floor(person.caution/4)||person.compassion+person.diligence<80)return reply('declined','I cannot offer that lesson.');
  const until=s.time+seconds+86400;if(!uint(until))return {reason:'overflow'};
  return reply('accepted','I will teach you this lesson. Come prepared.',{kind:'accepted',id:q.requestId,student:a,mentor:b,target:p.target,until});
 }
@@ -167,6 +187,6 @@ export function hasCredential(a,r){return own(a.career,r.profession)&&a.career[r
 export function careerView(s,actorId){
  if(!own(s.economy?.balances,actorId))return {};
  const career=Object.entries(s.actors[actorId].career??{}).map(([profession,c])=>{const d=s.economy.professions[profession],levels=d.levels,a=s.actors[actorId],awards=artisanAwards(s,actorId,profession);let index=0;for(let i=1;i<levels.length;i++){const l=levels[i],r=l.recognition;if(l.cp>c.cp||!meetsRecognition(s,actorId,profession,r))break;index=i;}return {profession,cp:c.cp,level:index+1,title:levels[index].title,nextCP:levels[index+1]?.cp??null,...(levels[index+1]?.recognition?{nextRecognition:structuredClone(levels[index+1].recognition)}:{}),skills:[...c.skills],qualifications:[...c.qualifications],reputation:c.reputation,...(awards.length?{distinctions:awards}:{}),...(c.mastery?{mastery:{...c.mastery}}:{}),...(d.specialisations?{specialisations:Object.keys(d.specialisations).filter(k=>eligibleSpecialisation(a,d,c,k))}: {})};});
- const agreements=mentorships(s,actorId);
- return {coins:s.economy.balances[actorId],career,...(agreements.length?{mentorships:agreements}:{})};
+ const agreements=mentorships(s,actorId),lessons=localMentorshipOptions(s,actorId);
+ return {coins:s.economy.balances[actorId],career,...(agreements.length?{mentorships:agreements}:{}),...(lessons.length?{mentorshipOptions:lessons}:{})};
 }
