@@ -3,15 +3,16 @@
 import {decode,digest} from './cloud-adapter.mjs';
 import {resolve,resolveEncounter,nextNpcTurn,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectCivicOrders,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {reconcile} from './bridge.mjs';
-import {statusWindows,actionWindows} from './system-windows.mjs';
+import {contextualWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function eligible(s,q,principal){
  return q&&typeof q==='object'&&own(s.actors,q.actorId)&&s.actors[q.actorId].controller===principal&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn','persona-reflect'].includes(q.intent);
 }
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
-function projection(s,actorId,principal){
+function projection(s,actorId,principal,selection={}){
  const v=view(s,actorId,principal),world=worldView(s,principal,actorId);
- return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:statusWindows(v),facts:world.facts,conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.party?.length?{party:v.party}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
+ const noble=(v.families??[]).some(x=>s.world?.entities?.[x.id]?.kind==='noble-house');
+ return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:contextualWindows(v,{...selection,noble}),facts:world.facts,conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.party?.length?{party:v.party}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
 }
 export function inspectPhysicalDesign(snapshot,campaignId,principal,actorId,design,materials){return physicalOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
 export function inspectManuscriptDesign(snapshot,campaignId,principal,actorId,design,materials){return manuscriptOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
@@ -30,8 +31,8 @@ export function selectContinuityPerspective(snapshot,campaignId,principal,actorI
  return {actorId:destination,...projection(s,destination,principal),continuity:continuityOptions(s,destination,principal)};
 }
 export function inspectLocalGameplay(snapshot,campaignId,principal,actorId){return inspectLocalActions(decode(snapshot.text,campaignId),actorId,principal);}
-export function inspectGameplay(snapshot,campaignId,principal,actorId){
- return projection(decode(snapshot.text,campaignId),actorId,principal);
+export function inspectGameplay(snapshot,campaignId,principal,actorId,selection){
+ return projection(decode(snapshot.text,campaignId),actorId,principal,selection);
 }
 // Explicit inspection, not another always-visible HUD. Selected target IDs
 // use the ordinary prepare/replace/reconcile transaction below.
@@ -78,7 +79,7 @@ export function reconcileGameplay(snapshot,q,principal){
  if(!eligible(s,q,principal))throw Error('gameplay-scope');
  const receipt=reconcile(snapshot,q,principal);
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or

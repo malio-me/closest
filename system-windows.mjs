@@ -54,6 +54,34 @@ export function statusWindows(v){
  if(v.justiceCases?.length||v.justiceOptions?.length)out.push(panel('justice','Judicial record',[...(v.justiceCases??[]).flatMap(x=>[row(label(x.law),x.overdue?'Overdue':x.status),...(x.dueAt!==undefined&&x.status==='assessed'?[row('Payment deadline',x.dueAt)]:[])]),...(v.justiceOptions??[]).map(x=>row(x.description,x.seconds+'s'))],[],{options:(v.justiceOptions??[]).map(x=>({targetId:x.targetId,intent:x.intent,inputs:x.inputs}))}));
  return {revision:v.revision,time:v.time,...(v.date?{date:structuredClone(v.date)}:{}),windows:out};
 }
+// LC-01 presentation selection. The older complete projection remains
+// available to existing callers; the live host chooses only relevant records.
+const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','genesis-restoration','sustained-reinforcement']);
+export function contextualWindows(v,{noble=false,records,scene='ordinary'}={}){
+ if(!['ordinary','combat','aftermath'].includes(scene)||records!==undefined&&(!Array.isArray(records)||records.length>40||records.some(x=>typeof x!=='string')))throw Error('invalid record selection');
+ const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
+ if(base){
+  const rows=base.rows.filter(x=>!['Mana','Coins','Injuries','Attained lifespan expectancy'].includes(x.label));
+  for(const c of v.career??[])rows.push(row('Profession',c.title));
+  for(const m of v.memberships??[])rows.push(row('Affiliation',m.name+' · '+m.title));
+  for(const f of v.families??[])rows.push(row('Family',f.name));
+  if(h?.injuries?.length)rows.push(row('Condition',h.injuries.length+' recorded injuries'));
+  all.unshift(panel('character',base.title,rows));
+  all.push(panel('resources','Personal resources',[row('Coins',v.coins),...(!noble?[row('Mana',v.mana)]:[]),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP'),meter('Stamina',h?.stamina,h?.maxStamina)]));
+ }
+ const martial=all.find(x=>x.kind==='martial');
+ if(martial&&v.martial.realm){
+  martial.rows.unshift(row('Realm',v.martial.realm.name),row('Next realm',v.martial.realm.next));
+  martial.rows=martial.rows.filter(x=>x.value!==undefined&&x.value!==null);
+  martial.meters=[meter('Vital Force',v.martial.vital,v.martial.capacity)].filter(Boolean);
+ }
+ if(v.memberships?.length)all.push(panel('affiliations','Institutional affiliations',v.memberships.flatMap(m=>[row(m.name,m.title),row('Standing',m.standing)])));
+ if(v.families?.length||v.relatives?.length)all.push(panel('family','Family record',[...(v.families??[]).map(f=>row('Family',f.name)),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy))]));
+ if(v.personalBonds?.length||v.familyPlans?.length||v.familyDependents?.length)all.push(panel('relationships','Personal relationships',[...(v.personalBonds??[]).map(x=>row(x.name,label(x.kind??x.status))),...(v.familyPlans??[]).map(x=>row('Family agreement',label(x.status??x.kind))),...(v.familyDependents??[]).map(x=>row(x.name??'Dependent',label(x.status??x.kind)))]));
+ const available=all.map(x=>({kind:x.kind,title:x.title}));
+ const selected=records??(scene==='combat'?['resources','native-combat','sustained-reinforcement']:scene==='aftermath'?[]:['character']);
+ return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:all.filter(x=>selected.includes(x.kind))};
+}
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];

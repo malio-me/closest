@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {fixture,validate} from './engine.mjs';
 import {executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
 const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
 function provider(s=fixture('alpha'),mode='normal'){
@@ -42,4 +43,20 @@ test('ordinary freeform attack needs no authored strike and commits exactly once
  const after=await p.read(),n=JSON.parse(after.text);assert.equal(n.actors.b.living.health.hp,88);assert.equal(n.actors.a.mana,0);assert.equal(n.actors.a.living.health.stamina,15);assert.equal(n.time,5);assert.equal(n.targets[plan.targetId].combat.fatal,undefined);
  assert.equal(inspect(n).reason,'combat-recovering');
  assert.deepEqual(await executeGameplay(p,request,'player',{worldTurns:0}),out);assert.equal(p.writes(),1);assert.deepEqual(await p.read(),after);
+});
+
+
+test('LC-01 record selection hides routine reserves and noble cultivation while keeping real requested records',()=>{
+ const v={revision:7,time:60,mana:42,coins:12,location:'highmere',living:{name:'Mira',origin:'mortal',health:{hp:80,maxHp:100,stamina:30,maxStamina:100,injuries:[]}},career:[{title:'Apprentice',cp:4}],memberships:[{name:'Glass League',title:'Member',standing:1}],families:[{id:'family-mira',name:'Mira family'}],arcane:{circle:{name:'Circle 0',number:0},mana:42,capacity:80},martial:{realm:{name:'Body Tempering',next:'Next realm'},awake:true,open:[],vital:10,capacity:20}};
+ const before=JSON.stringify(v),ordinary=contextualWindows(v);assert.deepEqual(ordinary.windows.map(x=>x.kind),['character']);assert.ok(ordinary.windows[0].rows.some(x=>x.value==='Apprentice'));assert.ok(!ordinary.windows[0].rows.some(x=>['Mana','Coins'].includes(x.label)));assert.deepEqual(ordinary.windows[0].meters,[]);
+ const expanded=contextualWindows(v,{records:['resources','martial','arcane','affiliations','family']});assert.equal(expanded.windows.find(x=>x.kind==='martial').rows[0].value,'Body Tempering');assert.equal(expanded.windows.find(x=>x.kind==='resources').meters[1].current,30);assert.equal(expanded.windows.length,5);
+ const noble=contextualWindows(v,{noble:true,records:['arcane','martial','resources']});assert.deepEqual(noble.windows.map(x=>x.kind),['resources']);assert.ok(!noble.available.some(x=>x.kind==='arcane'||x.kind==='martial'));assert.ok(!noble.windows[0].rows.some(x=>x.label==='Mana'));
+ assert.deepEqual(contextualWindows(v,{scene:'aftermath'}).windows,[]);assert.ok(contextualWindows(v,{scene:'combat'}).windows.some(x=>x.kind==='resources'));assert.equal(JSON.stringify(v),before);
+ assert.throws(()=>contextualWindows(v,{records:'all'}),/record selection/);
+});
+test('gameplay presents only actual action changes and allows expanded records without advancing the campaign',async()=>{
+ const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');const p=provider(s),snap=await p.read();
+ const ordinary=inspectGameplay(snap,'alpha','player','a');assert.deepEqual(ordinary.status.windows.map(x=>x.kind),['character']);
+ const expanded=inspectGameplay(snap,'alpha','player','a',{records:['resources']});assert.equal(expanded.status.windows[0].kind,'resources');assert.equal(expanded.status.windows[0].rows.find(x=>x.label==='Mana').value,100);assert.deepEqual(await p.read(),snap);
+ const out=await executeGameplay(p,q,'player',{worldTurns:0});assert.deepEqual(out.current.status.windows,[]);assert.equal(out.action.windows[0].rows[0].value,'-10');assert.equal(out.current.revision,1);assert.equal(p.writes(),1);
 });
