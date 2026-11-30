@@ -80,3 +80,20 @@ test('attained sacred incarnation spends both independently finite manifestation
 });
 
 test('earned sacred preparation uses the relevant vessel aptitude without changing patron authority',()=>{for(const [focus,gain] of [['vessel',5],['mercy',4],['concord',3]]){const s=consecrate(setup('A',focus)),mana=s.actors.a.mana,dp=s.divinities.god.dp,clock=s.time;act(s,t('prepare-rite',{amount:1}));assert.equal(m(s).charge,gain);assert.equal(s.actors.a.mana,mana-2);assert.equal(s.divinities.god.dp,dp);assert.equal(s.time,clock+3);assert.equal(grade(s),2);}});
+
+test('congenital Living Reliquary expands actual sacred charge from consecration without granting patron permission or charge',()=>{
+ const s=grant(setup('F'),heart);s.embodiedAscension=true;const ordinary=setup('F');consecrate(s);consecrate(ordinary);assert.equal(mysticismView(s,a).mysticism.charge.capacity,54);assert.equal(m(s).charge,m(ordinary).charge);const mana=s.actors.a.mana,dp=s.divinities.god.dp;act(s,t('prepare-rite',{amount:1}));assert.equal(m(s).charge,5);assert.equal(s.actors.a.mana,mana-2);assert.equal(s.divinities.god.dp,dp);assert.equal(grade(s),2);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
+});
+test('congenital Sacred Word discerns local shrine before consecration but cannot confer patron approval',()=>{
+ const s=grant(setup(),eyes);s.embodiedAscension=true;s.actors.a.knowledge=[];s.actors.a.location='hill';assert.ok(plan(s,t('discern-sanctum')).reason);s.actors.a.location='temple';act(s,t('discern-sanctum'),a,false);assert.deepEqual(s.actors.a.knowledge,[]);act(s,t('discern-sanctum'));assert.deepEqual(s.actors.a.knowledge,['shrine-fact']);assert.ok(plan(s,t('commune')).reason);assert.equal(grade(s),0);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
+});
+test('congenital Merciful Origin triples actual consented healing before expression',()=>{
+ const s=grant(sanctified(),mercy);s.embodiedAscension=true;const x=healMission(s);s.actors.b.living.health.maxHp=100;fill(s);approveMission(s,'miracle','heal');offer(s);assert.ok(plan(s,x).reason);accept(s);assert.equal(act(s,x).hpRestored,60);assert.equal(s.actors.b.living.health.hp,62);assert.deepEqual(s.actors.b.living.health.injuries,[{id:'scar'}]);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
+});
+test('congenital Seraphic and Sanctuary architectures increase finite approved grants without refilling existing grants',()=>{
+ const s=grant(vessel(),wings);s.embodiedAscension=true;charge(s);assert.ok(plan(s,t('manifest')).reason);rite(s,'manifestation','manifest');assert.equal(m(s).manifestation.remaining,9);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);const remaining=m(s).manifestation.remaining;act(s,awaken(wings));assert.equal(m(s).manifestation.remaining,remaining);validateMysticism(s);
+ const z=grant(ninth(),crown);z.embodiedAscension=true;fill(z);assert.ok(plan(z,t('establish-domain')).reason);approve(z,'domain');act(z,t('establish-domain'));assert.equal(m(z).domain.remaining,14);const x=mission(z,'domain','domain');act(z,x,a,false);assert.equal(m(z).domain.remaining,13);assert.deepEqual(mysticismView(z,a).mysticism.inheritedArchitectures,[]);validateMysticism(z);
+});
+test('congenital Concord Throne pays half personal concord price without waiving independent partner approval or cost',()=>{
+ const s=grant(peer(sixteen()),throne);s.embodiedAscension=true;const x=concord(s);assert.ok(plan(s,x).reason);act(s,respond(),b);const n=m(s).charge;act(s,x);assert.equal(m(s).charge,n-8);assert.equal(s.mysticism.b.charge,6);assert.equal(grade(s),17);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
+});
