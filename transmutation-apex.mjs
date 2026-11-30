@@ -1,7 +1,7 @@
 import {sanctuaryResistance} from './transmutation-infrastructure.mjs';
 import {genesisGift,genesisAuthorityResistance} from './transmutation-identity.mjs';
 // Apex Genesis: supernatural population-scale operations over registered shared world scopes.
-import {scopeLeaves,scopeContains,scopeTotals,ecologyDepleted} from './world-scope.mjs';
+import {scopeLeaves,scopeContains,scopeTotals,scopeHabitatMaximum,collapseHabitat,restoreHabitat} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
 const known=(s,a,f)=>s.actors[a].knowledge.includes(f);
@@ -46,12 +46,12 @@ export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  if(!gate(15)||r<level[x.kind]||x.kind!=='region'&&r<15||s.lifeDominions?.[p.subject]?.owner===a||r===14&&x.kind!=='region')return bad;
  return spend(40,8,10,extra(20,{claim:p.subject,displace:c.conflicts.filter(j=>scopeLeaves(s,j).every(k=>leaves.includes(k))),proof:r===14?'dominion':null}));}
  if(k==='form-biosphere'||k==='unify-primordial'){
- const primordial=k==='unify-primordial',n=primordial?17:16;
- if(!gate(n)||x.kind!==(primordial?'realm':'world')||!known(s,a,s.wildSpecies[p.species].fact)||tot.population>=tot.capacity||!claim(s,a,primordial?m.genesisProof:p.subject)||primordial&&!scopeLeaves(s,m.genesisProof).every(j=>leaves.includes(j)))return bad;
+ const primordial=k==='unify-primordial',n=primordial?17:16,maximum=scopeHabitatMaximum(s,p.subject);
+ if(!gate(n)||x.kind!==(primordial?'realm':'world')||!known(s,a,s.wildSpecies[p.species].fact)||tot.population>=maximum||!claim(s,a,primordial?m.genesisProof:p.subject)||primordial&&!scopeLeaves(s,m.genesisProof).every(j=>leaves.includes(j)))return bad;
  // A realm must actually contain multiple worlds, not a renamed single region.
  if(primordial&&Object.values(s.worldScopes).filter(j=>j.parent===p.subject&&j.kind==='world').length<2)return bad;
  const units=primordial?32:24,item=consume(l.substrate,units);
- return !item?{reason:'substrate'}:spend(primordial?72:60,12,18,extra(primordial?44:32,{consume:item,scopeEffect:{kind:k,scope:p.subject,species:p.species,affected:tot.capacity-tot.population},...(primordial?{claim:p.subject,displace:c.conflicts.filter(j=>scopeLeaves(s,j).every(k=>leaves.includes(k)))}:{}),proof:r===n-1?(primordial?'primordial':'genesis'):null}));}
+ return !item?{reason:'substrate'}:spend(primordial?72:60,12,18,extra(primordial?44:32,{consume:item,scopeEffect:{kind:k,scope:p.subject,species:p.species,affected:maximum-tot.population},...(primordial?{claim:p.subject,displace:c.conflicts.filter(j=>scopeLeaves(s,j).every(k=>leaves.includes(k)))}:{}),proof:r===n-1?(primordial?'primordial':'genesis'):null}));}
  if(k==='unmake-biosphere'){
  if(r<16||r<level[x.kind]||x.kind==='region'||!claim(s,a,p.subject)||!tot.population)return bad;
  const ward=sanctuaryResistance(s,a,p.subject,p.seconds);return spend(x.kind==='realm'?80:64,14,20,extra(x.kind==='realm'?50:36,{scopeEffect:{kind:k,scope:p.subject,affected:tot.population},sanctuaryWards:ward.sites,action:{...action(x.kind==='realm'?50:36),dc:Math.max(plan.action.dc,c.dc+ward.bonus)}}));}
@@ -66,11 +66,12 @@ export function applyApexTransmutation(s,a,m,p){
  if(e){const leaves=scopeLeaves(s,e.scope),before=scopeTotals(s,e.scope);
  for(const j of leaves){const b=s.biospheres[j],v=b.populations;
  if(e.kind==='reconstruct-species'){if(v[e.from]){v[e.to]=(v[e.to]??0)+v[e.from];delete v[e.from];}}
- else if(e.kind==='unmake-biosphere')b.populations={};
- else {const gap=b.capacity-Object.values(v).reduce((n,x)=>n+x,0);if(gap)v[e.species]=(v[e.species]??0)+gap;}}
+ else if(e.kind==='unmake-biosphere'){if(s.embodiedAscension===true)collapseHabitat(b);else b.populations={};}
+ else {restoreHabitat(b,Number.MAX_SAFE_INTEGER);const gap=b.capacity-Object.values(v).reduce((n,x)=>n+x,0);if(gap)v[e.species]=(v[e.species]??0)+gap;}}
  const after=scopeTotals(s,e.scope);
  Object.assign(e,{regions:leaves,populationBefore:before.population,populationAfter:after.population});
  if(e.kind==='unmake-biosphere')e.affected=before.population-after.population;
+ if(before.capacity!==after.capacity)Object.assign(e,{habitatCapacityBefore:before.capacity,habitatCapacityAfter:after.capacity});
  }
  if(p.proof==='species')m.speciesProof=e.scope;
  if(p.proof==='dominion')m.dominionProof=p.claim;

@@ -80,3 +80,21 @@ test('world unmaking remains bounded to selected world; realm unmaking unavailab
 test('known local scopes visible, unknown remote scope omitted for ordinary character',()=>{const s=cosmic();assert.equal(scopeView(s,'b').length,0);s.actors.b.knowledge=['fact-realm','fact-world-two','fact-r1'];assert.deepEqual(scopeView(s,'b'),[{id:'realm',kind:'realm'},{id:'r1',kind:'region'}]);});
 test('rival overlapping authority increases difficulty; failed contest does not remove rival claim',()=>{const s=prepareXVII(cosmic());act(s,unify);refill(s);const rival=prepareXVII(cosmic());act(rival,unify);s.actors.b=structuredClone(rival.actors.a);s.transmutation.b=structuredClone(rival.transmutation.a);s.transmutation.b.symbioticProof='a';delete s.transmutation.b.bond;delete m(s).bond;s.genesisSites.grove2={...s.genesisSites.grove,owner:'b'};s.world.entities.grove2={kind:'structure'};s.world.facts['fact-grove2']={entityId:'grove2',kind:'fact'};s.genesisSites.grove2.fact='fact-grove2';s.goods.stocks.grove2={fruit:6};s.transmutation.b.architectureProof='grove2';s.lifeDominions.realm.owner='b';delete s.lifeDominions.r1;delete s.lifeDominions['world-one'];const p=plan(s,claimR);assert.equal(p.action.dc,18);assert.deepEqual(p.displace,[]);act(s,claimR,false);assert.equal(s.lifeDominions.realm.owner,'b');refill(s);act(s,claimR);assert.equal(s.lifeDominions.realm.owner,'b');assert.equal(s.lifeDominions.r1.owner,'a');});
 test('all seventeen stages earned from fresh enrollment, no duplicate ancestor ecology, invalid fabricated proof rejected',()=>{const s=prepareXVII(cosmic());act(s,unify);assert.equal(v(s).stage.number,17);assert.equal(v(s).stage.next,null);assert.deepEqual(m(s).proofs.slice(-4),['species','dominion','genesis','primordial']);m(s).primordialProof='world-one';assert.throws(()=>validateTransmutation(s),/invalid Genesis actor/);});
+
+
+test('embodied world and realm unmaking collapses actual habitat; paid Genesis reconstructs the same leaves',async()=>{
+ const {advanceNaturalEcology,scopeHabitatMaximum}=await import('./world-scope.mjs');
+ const s=prepareXVII(cosmic());act(s,unify);s.embodiedAscension=true;refill(s);
+ const local=t('unmake-biosphere',{subject:'world-one',seconds:12}),before=structuredClone(s.biospheres),charge=m(s).gcu;
+ act(s,local,false);assert.deepEqual(s.biospheres,before);assert.equal(m(s).gcu,charge-64);refill(s);
+ const result=act(s,local).scopeEffect;
+ assert.equal(result.affected,2000000000000);assert.equal(result.habitatCapacityBefore,2000000000000);assert.equal(result.habitatCapacityAfter,0);
+ assert.equal(scopeTotals(s,'world-one').capacity,0);assert.equal(scopeHabitatMaximum(s,'world-one'),2000000000000);assert.deepEqual(s.biospheres.r3,before.r3);
+ assert.equal(scopeView(s,'a').find(x=>x.id==='r1').habitat,'collapsed');
+ assert.equal(scopeView(s,'b').length,0);
+ s.biospheres.r1.reproduction={ascendant:1000};const clock=s.time;s.time+=86400;advanceNaturalEcology(s,clock);assert.equal(scopeTotals(s,'world-one').population,0);validateWorldScopes(s);
+ refill(s);const broken=structuredClone(s.biospheres);act(s,create,false);assert.deepEqual(s.biospheres,broken);refill(s);
+ const repaired=act(s,create).scopeEffect;assert.equal(repaired.habitatCapacityBefore,0);assert.equal(repaired.habitatCapacityAfter,2000000000000);assert.equal(scopeTotals(s,'world-one').population,2000000000000);assert.equal(s.biospheres.r1.habitatMaximum,undefined);
+ refill(s);const realm=act(s,destroy).scopeEffect;assert.equal(realm.habitatCapacityAfter,0);assert.equal(scopeTotals(s,'realm').population,0);assert.equal(scopeHabitatMaximum(s,'realm'),3000000000000);assert.equal(v(s).stage.number,17);validateWorldScopes(s);
+ const malformed=structuredClone(s);malformed.biospheres.r1.habitatMaximum=0;assert.throws(()=>validateWorldScopes(malformed),/invalid biosphere/);
+});

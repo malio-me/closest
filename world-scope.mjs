@@ -52,6 +52,13 @@ function localAncestry(s,loc){
 }
 export function scopeContains(s,k,loc){return localAncestry(s,loc).includes(k);}
 export function scopeTotals(s,k){let capacity=0,population=0;const species={};for(const j of scopeLeaves(s,k)){const b=s.biospheres[j];capacity+=b.capacity;for(const [i,n] of Object.entries(b.populations)){population+=n;species[i]=(species[i]??0)+n;}}return {capacity,population,species};}
+// Capacity belongs to the leaf habitat. Its recoverable original maximum
+// is retained only while damaged; zero capacity cannot support migration,
+// reproduction or gathering. No ancestor damage ledger is needed.
+export const habitatMaximum=b=>b.habitatMaximum??b.capacity;
+export function scopeHabitatMaximum(s,k){return scopeLeaves(s,k).reduce((n,j)=>n+habitatMaximum(s.biospheres[j]),0);}
+export function collapseHabitat(b){if(b.capacity){b.habitatMaximum=habitatMaximum(b);b.capacity=0;}b.populations={};delete b.shortages;}
+export function restoreHabitat(b,amount){if(!own(b,'habitatMaximum'))return 0;const gained=Math.min(amount,b.habitatMaximum-b.capacity);b.capacity+=gained;if(b.capacity===b.habitatMaximum)delete b.habitatMaximum;return gained;}
 export function ecologyDepleted(s,loc){const k=regionAt(s,loc);return !!k&&scopeTotals(s,k).population===0;}
 export function validateWorldScopes(s){
  for(const k of ['worldScopes','biospheres','wildSpecies'])if(own(s,k)&&!rec(s[k]))throw Error('invalid world scope registry');
@@ -65,7 +72,7 @@ export function validateWorldScopes(s){
  if(x.kind==='region'){if(!Array.isArray(x.locations)||!x.locations.length||x.locations.some(loc=>!id(loc)||locations.has(loc)||(locations.add(loc),false))||!own(bios,k))throw Error('invalid regional locations');}
  else if(own(x,'locations')||own(bios,k))throw Error('invalid parent ecology');
  }
- for(const [k,b] of Object.entries(bios)){if(scopes[k]?.kind!=='region'||!only(b,['capacity','populations','reproduction','diet','pressure','shortages','abstract'])||own(b,'abstract')&&(b.abstract!==true||['diet','reproduction','pressure','shortages'].some(k=>own(b,k)))||!int(b.capacity,1,1000000000000)||!rec(b.populations)||Object.entries(b.populations).some(([i,n])=>!own(species,i)||!int(n,1,b.capacity))||Object.values(b.populations).reduce((n,x)=>n+x,0)>b.capacity||b.reproduction!==undefined&&(!rec(b.reproduction)||Object.entries(b.reproduction).some(([i,n])=>!own(species,i)||!int(n,1,1000))))throw Error('invalid biosphere');
+ for(const [k,b] of Object.entries(bios)){if(scopes[k]?.kind!=='region'||!only(b,['capacity','habitatMaximum','populations','reproduction','diet','pressure','shortages','abstract'])||own(b,'abstract')&&(b.abstract!==true||['diet','reproduction','pressure','shortages'].some(k=>own(b,k)))||!int(b.capacity,own(b,'habitatMaximum')?0:1,1000000000000)||own(b,'habitatMaximum')&&!int(b.habitatMaximum,b.capacity+1,1000000000000)||!rec(b.populations)||Object.entries(b.populations).some(([i,n])=>!own(species,i)||!int(n,1,b.capacity))||Object.values(b.populations).reduce((n,x)=>n+x,0)>b.capacity||b.reproduction!==undefined&&(!rec(b.reproduction)||Object.entries(b.reproduction).some(([i,n])=>!own(species,i)||!int(n,1,1000))))throw Error('invalid biosphere');
  if(b.diet!==undefined&&(!rec(b.diet)||Object.entries(b.diet).some(([predator,d])=>!own(species,predator)||!only(d,['prey','daily'])||!own(species,d.prey)||predator===d.prey||!int(d.daily,1,100))))throw Error('invalid ecological diet');}
  validatePressure(s);
  const reserved={};for(const [a,x] of Object.entries(s.actors??{})){if(!own(x,'wildlife'))continue;const w=x.wildlife;if(!only(w,['species','region','anatomy','aggressive','potential','instinct','meal','heritage'])||own(w,'potential')&&!validBiologicalPotential(w)||own(w,'heritage')&&!validBeastHeritage(w)||!own(species,w.species)||!own(bios,w.region)||!scopes[w.region]?.locations?.includes(x.location)||!Array.isArray(w.anatomy)||!w.anatomy.length||w.anatomy.some(k=>!id(k))||new Set(w.anatomy).size!==w.anatomy.length||species[w.species]?.naturalAbility&&!w.anatomy.includes(species[w.species].naturalAbility.part)||typeof w.aggressive!=='boolean'||!x.living||!x.agency||!own(s.lifecycles,a))throw Error('invalid individual wildlife');if(!s.lifecycles[a].death){const k=w.region+'|'+w.species;reserved[k]=(reserved[k]??0)+1;if(reserved[k]>(bios[w.region].populations[w.species]??0))throw Error('wildlife exceeds population');}}
@@ -74,7 +81,7 @@ export function registerWorldScopes(s,inputs){
  for(const k of ['worldScopes','wildSpecies','biospheres'])if(own(inputs,k)){const d=s[k]??={};for(const [i,v] of Object.entries(inputs[k])){if(!id(i)||own(d,i))throw Error('duplicate scope identity');if(k==='biospheres'&&!own(inputs.worldScopes,i))throw Error('biosphere requires new scope');if(k==='worldScopes'){let parent=v.parent;for(let depth=0;parent&&depth<3;depth++){if(own(s.lifeDominions,parent))throw Error('cannot extend claimed scope');parent=(d[parent]??inputs.worldScopes?.[parent])?.parent;}}d[i]=structuredClone(v);}}
  validateWorldScopes(s);
 }
-export function scopeView(s,a){const knowledge=s.actors[a]?.knowledge??[],local=new Set(localAncestry(s,s.actors[a]?.location));return Object.entries(s.worldScopes??{}).filter(([k,x])=>local.has(k)&&knowledge.includes(x.fact)).map(([id,x])=>({id,kind:x.kind,...((s.transmutation?.[a]?.proofs.length??0)>=13?scopeTotals(s,id):{})}));}
+export function scopeView(s,a){const knowledge=s.actors[a]?.knowledge??[],local=new Set(localAncestry(s,s.actors[a]?.location));return Object.entries(s.worldScopes??{}).filter(([k,x])=>local.has(k)&&knowledge.includes(x.fact)).map(([id,x])=>({id,kind:x.kind,...(x.kind==='region'&&own(s.biospheres[id],'habitatMaximum')?{habitat:s.biospheres[id].capacity?'damaged':'collapsed'}:{}),...((s.transmutation?.[a]?.proofs.length??0)>=13?{...scopeTotals(s,id),...(scopeHabitatMaximum(s,id)>scopeTotals(s,id).capacity?{habitatMaximum:scopeHabitatMaximum(s,id)}:{})}:{})}));}
 
 // Optional natural reproduction is applied once at world-day boundaries,
 // before the action's own effects. Extinct populations never respawn.
