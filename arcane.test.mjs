@@ -563,6 +563,28 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Proven direct apex formula',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true},arcaneUse:{spell:'spell-20',application:'heat'}});
  s.targets.apexA=strike('a','b');s.targets.apexB=strike('b','a');s.targets.apexMortal=strike('a','c');
  validate(s);const before=JSON.stringify(s),start=s.time,initialHp=h.hp,initialMana=s.actors.a.mana;
+ // A separate opted-in branch of this genuinely earned apex architecture
+ // measures passive circuit defence at zero mana, not a seeded new rank.
+ const modern=structuredClone(s);modern.embodiedAscension=true;
+ const legacyResistance=view(s,'a','player').intrinsicDurability.magical;
+ const resistance=view(modern,'a','player').intrinsicDurability.magical;
+ assert.ok(resistance>legacyResistance);
+ modern.actors.a.mana=0;modern.actors.b.mana=0;
+ assert.equal(view(modern,'a','player').intrinsicDurability.magical,resistance);
+ const weak={location:'yard',progress:0,context:{actorId:'c',description:'Ordinary hostile magical impact',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:Math.max(1,Math.floor(resistance/2)),damageKind:'magical'}};
+ modern.actors.c.attribute=1000;modern.targets.weak=weak;
+ const hit=resolve(modern,{...q(modern,'weak','attempt'),actorId:'c'},'mortal');
+ assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);
+ assert.equal(hit.result.combat.damage,0);assert.equal(hit.result.combat.intrinsicProtection.absorbed,weak.combat.damage);
+ assert.equal(hit.state.actors.a.mana,0);assert.equal(hit.state.actors.a.living.health.hp,modern.actors.a.living.health.hp);validate(hit.state);
+ const peers=structuredClone(s);peers.embodiedAscension=true;
+ let evolved=peers,modernDamage=0;for(let i=0;i<4;i++){
+  const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'apexA':'apexB',out=resolve(evolved,{...q(evolved,targetId,'attempt'),actorId},actorId==='a'?'player':'defender');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.manaDelta<0);modernDamage+=out.result.combat.damage;
+  assert.equal(out.state.actors[opponent].living.health.hp,evolved.actors[opponent].living.health.hp-out.result.combat.damage);
+  assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);evolved=out.state;validate(evolved);
+ }
+ assert.ok(modernDamage>0);ctx.diagnostic('Embodied Absolute Magi '+JSON.stringify({resistance,legacyResistance,modernDamage,exchanges:4,elapsed:evolved.time-peers.time}));
  const disparity=act(s,'apexMortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.result.success,true);assert.equal(disparity.state.actors.c.living.health.hp,0);assert.equal(JSON.stringify(s),before);
  let damage=0;
  for(let i=0;i<6;i++){

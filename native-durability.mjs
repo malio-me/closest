@@ -36,7 +36,10 @@ function soulStructure(s,a){
   const t=l.traits?.[c.id];return t?.specialties?.['spiritual-adaptation']??t?.specialties?.['adaptation']??t?.specialties?.['soul-adaptation']??0;
  }));
  const stability=Math.min(100,m.coherence,m.integrity,m.consciousness);
- return Math.floor((extra*(extra+1)+Math.floor(anchors/6)+heritage)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ // Realm-integrated Soul anchors reinforce the whole native spiritual
+ // structure; this is permanent anatomy, not SU-funded ward capacity.
+ const integration=s.embodiedAscension===true&&rank>=14?1+Math.floor(anchors/6):1;
+ return Math.floor(((extra*(extra+1)+Math.floor(anchors/6))*integration+heritage)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
 }
 // A stable, advanced mana circuit can disperse hostile magical delivery
 // through its own architecture. This is not a prepaid mana barrier and
@@ -51,7 +54,10 @@ function arcaneStructure(s,a){
   return (t.specialties?.resilience??0)*(1+(m.architecture?.[c.id]??0));
  }));
  const condition=Math.min(100,Math.floor(100*m.stability/l.stability));
- return Math.floor((depth*(depth+1)+Math.floor(formed/4)+resilience)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ // Completed high-circle formations disperse output collectively.
+ // No additional barrier, mana debit or free replenishment is implied.
+ const integration=s.embodiedAscension===true&&m.circle>=15?1+Math.floor(formed/5):1;
+ return Math.floor(((depth*(depth+1)+Math.floor(formed/4))*integration+resilience)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
 }
 // Advanced Genesis integrates actual healthy organs; an inactive temporary
 // adaptation does not confer its paid protection. Acquired refinement

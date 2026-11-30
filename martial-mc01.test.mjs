@@ -211,6 +211,7 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  const make=(actorId,combat,paid=false,seconds=5)=>({location:'yard',progress:0,context:{actorId,description:'Local physical action',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true},...(paid?{martialUse:use}:{})});
  const blow={kind:'strike',opponent:'b',damage:12,damageKind:'kinetic',requires:['grip','movement']};
  s.targets.normal=make('a',blow);s.targets.reinforced=make('a',{...blow,reinforcement:true},true);
+ s.targets.nativeBlow=make('a',{...blow,scaling:'native'},true);
  const move={kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement']};
  s.targets.walk=make('a',move,false,1);s.targets.dash=make('a',{...move,reinforcement:true},true,1);
  s.targets.counter=make('b',{kind:'guard',mode:'counter',against:'kinetic',scaling:'native'},true,2);
@@ -220,6 +221,18 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(act(empty,'reinforced','attempt').result.reason,'vital-force');
  const known=view(s,'a','player').combatOptions,ordinary=known.find(x=>x.targetId==='normal'),paid=known.find(x=>x.targetId==='reinforced');
  assert.ok(ordinary.ready&&paid.ready);assert.equal(paid.delivery.amount,ordinary.delivery.amount+48);assert.equal(paid.reinforcement.vitalCost,4);
+ // The native strike delivers the same attained bodily carrier plus its
+ // separately paid technique. It cannot be used as a cheap ordinary blow.
+ const native=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeBlow');
+ assert.ok(native.ready,JSON.stringify(native));assert.ok(native.delivery.amount>ordinary.delivery.amount);
+ assert.equal(native.expenditure.find(x=>x.resource==='stamina').amount,ordinary.expenditure.find(x=>x.resource==='stamina').amount);
+ const nativeReq=q(s,'nativeBlow','attempt'),nativeOut=resolve(s,nativeReq,'player');
+ assert.equal(nativeOut.result.status,'committed',JSON.stringify(nativeOut.result));assert.equal(nativeOut.result.success,true);
+ assert.equal(nativeOut.state.martial.a.vital,vital-4);assert.equal(nativeOut.result.staminaDelta,-ordinary.expenditure.find(x=>x.resource==='stamina').amount);
+ assert.equal(nativeOut.result.combat.offense.potentialDamage,native.delivery.amount);
+ assert.deepEqual(embodiedCapability(nativeOut.state,'a'),body);assert.deepEqual(resolve(nativeOut.state,nativeReq,'player'),nativeOut);validate(nativeOut.state);
+ assert.equal(act(empty,'nativeBlow','attempt').result.reason,'vital-force');
+ const tired=structuredClone(s);tired.actors.a.living.health.stamina=1;assert.equal(act(tired,'nativeBlow','attempt').result.reason,'stamina');
  const req=q(s,'reinforced','attempt'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.state.martial.a.vital,vital-4);assert.equal(out.result.combat.reinforcement.addedForce,4);assert.deepEqual(embodiedCapability(out.state,'a'),body);assert.deepEqual(resolve(out.state,req,'player'),out);
  const walk=act(s,'walk','attempt'),dash=act(s,'dash','attempt');assert.equal(dash.result.status,'committed',JSON.stringify(dash.result));assert.ok(dash.result.elapsed<walk.result.elapsed);assert.equal(dash.state.martial.a.vital,vital-4);assert.equal(dash.state.actors.a.combatCoordinates.x,60);assert.deepEqual(embodiedCapability(dash.state,'a'),body);validate(dash.state);
  const guard=resolve(s,{...q(s,'counter','attempt'),actorId:'b'},'defender');assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.result.success,true);assert.equal(guard.state.martial.b.vital,vital-4);assert.equal(guard.result.combat.counter.system,'martial');
