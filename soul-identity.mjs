@@ -44,12 +44,20 @@ export function supremeSoulCapacity(s,a,l,m,base){
 export function supremeSoulCoherence(s,a,l,m,base){
  return m.proofs.length&&innateSoulGift(s,a,l,'eternal-lotus','lotus')?base*2:base;
 }
+// The Devouring Core uses the existing finite Essence and SU owners.
+// Its storage and assimilation architecture grow without creating stock.
+export function supremeEssenceCapacity(s,a,l,base){
+ return innateSoulGift(s,a,l,'heaven-devouring-core','devour')?base*3:base;
+}
+export function supremeEssenceIntake(s,a,l,m,effort){
+ return m.proofs.length&&innateSoulGift(s,a,l,'heaven-devouring-core','devour')?effort*3:effort;
+}
 export function innateLotus(s,a,l,m){return m.proofs.length>0&&innateSoulGift(s,a,l,'eternal-lotus','lotus');}
 export function validateSoulIdentityLaw(l){if(l.aptitudes!==undefined&&l.aptitudes!==true)throw Error('invalid soul aptitude law');for(const t of Object.values(l.traits)){if(t.specialties!==undefined&&(!only(t.specialties,soulAptitudes)||!Object.values(t.specialties).every(x=>int(x,1,100)))||t.coherence!==undefined&&!int(t.coherence)||t.essence!==undefined&&!int(t.essence))throw Error('invalid soul inheritance specialty');const g=t.gift;if(g!==undefined&&(originKind(g)?!validOriginGift(g):extraGift(g)?!validExtraGift(g):(!only(g,['kind','su','essence','amount'])||!['lotus','devour','unbroken'].includes(g.kind)||!int(g.su)||!int(g.essence)||!int(g.amount,1,100)||!(g.kind==='lotus'?g.su>0&&g.essence>0:g.kind==='devour'?g.su===0&&g.essence>0:g.su>0&&g.essence===0))))throw Error('invalid Supreme Soul gift');}}
 export const identityKinds=['lotus-renewal','devour-essence'];
 export function validateSoulGiftTarget(l,p){const g=l.traits[p.subject]?.gift;if(!g||g.kind!==(p.kind==='lotus-renewal'?'lotus':'devour')||p.su!==g.su||own(p,'stock')||own(p,'effort'))throw Error('invalid soul gift target');}
 export function prepareSoulGift(s,a,l,m,p,cap,coherenceCap){const g=l.traits[p.subject].gift;const innate=m.proofs.length>0&&innateSoulGift(s,a,l,p.subject,g.kind);if(!innate&&(!expressed(s,a,l).some(([k])=>k===p.subject)||m.proofs.length<l.traits[p.subject].minimum))return {reason:'soul-capability'};if(m.essence<g.essence)return {reason:'soul-essence'};if(g.kind==='lotus'?m.integrity===100&&m.consciousness===100&&(!innate&&!evolved(l,m,p.subject,'lotus-renewal')||m.coherence>=(coherenceCap??(100+(m.proofs.length>=3?l.fortification:0)+soulHeritageCapacity(s,a,l,'coherence')+lesserCapacity(l,m,'coherence')))):m.su===cap)return {reason:'soul-capability'};return null;}
-export function applySoulGift(l,m,p,cap,success){const g=l.traits[p.subject].gift;m.essence-=g.essence;if(!success)return;if(g.kind==='lotus'){m.integrity=Math.min(100,m.integrity+g.amount);m.consciousness=Math.min(m.integrity,m.consciousness+g.amount);}else m.su=Math.min(cap,m.su+g.amount);}
+export function applySoulGift(l,m,p,cap,success,s,a){const g=l.traits[p.subject].gift;m.essence-=g.essence;if(!success)return;if(g.kind==='lotus'){m.integrity=Math.min(100,m.integrity+g.amount);m.consciousness=Math.min(m.integrity,m.consciousness+g.amount);}else {const innate=s&&innateSoulGift(s,a,l,p.subject,'devour');const rate=innate?2+Math.floor(m.proofs.length/3):1;m.su=Math.min(cap,m.su+g.amount*rate);}}
 // Origin protection applies to identity overflow only, after coherence and existing apex protection.
 export function protectSoulIdentity(s,a,l,m,overflow){
  if(!overflow)return {resisted:0,cost:0};

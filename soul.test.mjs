@@ -731,3 +731,11 @@ test('congenital First Spirit field applies to ordinary paid spiritual inquiry b
  assert.equal(r.result.total,r.result.roll+base+4+2);assert.equal(r.result.soulUse.suDelta,-3);assert.equal(sv(r.state).su,v-3);
  assert.equal(rank(r.state),4);assert.equal(sv(r.state).authority,0);validate(r.state);
 });
+
+test('Heaven Devouring Core triples real Essence storage and finite-source intake while preserving costs and native proof',()=>{
+ const start=traits=>{let s=identitySetup(traits,'essence-architecture','F');s.embodiedAscension=true;s=step(s,'awaken');s.targets.gather.soul.effort=1;s.targets.gather.soul.stock=100;return s;};
+ let s=start(['heaven-devouring-core']),ordinary=start([]);assert.equal(sv(s).essenceCapacity,3*sv(ordinary).essenceCapacity);assert.equal(sv(s).essence,0);assert.equal(sv(s).su,0);
+ ordinary=step(ordinary,'gather');s=step(s,'gather');const gain=sv(ordinary).essence;assert.equal(sv(s).essence,3*gain);assert.equal(s.targets.gather.soul.stock,100-3*gain);
+ s.targets.gather.soul.stock=1;s=step(s,'gather');assert.equal(s.targets.gather.soul.stock,0);assert.equal(sv(s).essence,3*gain+1);reject(s,'gather');
+ s.targets.gather.soul.stock=30;s.targets.gather.soul.effort=30;s=step(s,'gather');const before=sv(s);s=step(s,'devour');assert.equal(sv(s).essence,before.essence-5);assert.equal(sv(s).su,Math.min(before.capacity,before.su+60));assert.equal(rank(s),1);assert.equal(view(s,'a','player').inheritances,undefined);validate(s);
+});
