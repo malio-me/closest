@@ -740,7 +740,7 @@ test('mixed mortal communities are actual independent residents with shared inst
 test('experienced opening and seeded coherent random identity reuse actual historical careers and saved RNG',()=>{
  const options={campaignId:'experienced-opening',playerName:'Rin',region:'asteria',playerAge:28,seed:123456789,creation:{origin:'experienced-worker',profession:'workshop-service',skill:'inspection',discipline:'runic'}};
  const s=createStartingWorld(options);validate(s);assert.deepEqual(s.actors.a.career['workshop-service'],{cp:2,skills:['inspection'],qualifications:[],reputation:0});assert.equal(s.backgrounds.a.events[0].ageSeconds,26*31536000);assert.equal(s.backgrounds.a.careers['workshop-service'],'fact-player-origin');assert.equal(s.runic.a.order,0);assert.equal(s.economy.balances.a,12);assert.equal(s.organisations['power-glassleague'].members.a,undefined);assert.deepEqual(view(s,'a','player').background.careers,{'workshop-service':'fact-player-origin'});
- assert.throws(()=>createStartingWorld({...options,playerAge:18}),/experienced background/);assert.throws(()=>createStartingWorld({...options,region:'elaris'}),/experienced background/);
+ assert.throws(()=>createStartingWorld({...options,playerAge:18}),/experienced background/);assert.throws(()=>createStartingWorld({...options,region:'dravaryn'}),/experienced background/);
  const random={campaignId:'random-opening',playerName:'random',region:'random',playerAge:'random',seed:34567,creation:{origin:'random',race:'random',discipline:'random',upbringing:'random'}};
  const a=createStartingWorld(random),b=createStartingWorld(random);assert.deepEqual(a,b);validate(a);assert.notEqual(a.actors.a.living.name,'random');assert.ok(a.actors.a.knowledge.includes('fact-player-origin'));assert.ok(a.lifecycles.a.ageSeconds>=14*31536000);
  const forced=createStartingWorld({...random,creation:{...random.creation,origin:'experienced-worker',profession:'random'}});assert.ok(Object.keys(forced.actors.a.career).length===1);assert.ok(forced.backgrounds.a);validate(forced);
@@ -765,7 +765,7 @@ test('ordinary mixed-ancestry family opens as real independent parents and persi
  assert.throws(()=>createStartingWorld({...options,playerAge:79}),/living parent history/);
 });
 test('random identity respects explicit profession, experience and region constraints',()=>{
- const chosen={campaignId:'constrained-opening',playerName:'Aren Reed',region:'random',playerAge:'random',seed:13579,creation:{randomize:true,origin:'experienced-worker',profession:'workshop-service',skill:'inspection',years:16,family:'none',possessions:'none'}};
+ const chosen={campaignId:'constrained-opening',playerName:'Aren Reed',region:'random',playerAge:'random',seed:13579,creation:{randomize:true,origin:'experienced-worker',profession:'workshop-service',skill:'inspection',years:16,priorInstitution:'power-glassleague',family:'none',possessions:'none'}};
  const s=createStartingWorld(chosen);assert.equal(s.actors.a.location,'asteria-capital');assert.ok(s.lifecycles.a.ageSeconds>=34*YEAR);assert.equal(s.actors.a.career['workshop-service'].cp,12);validate(s);
  assert.throws(()=>createStartingWorld({...chosen,playerAge:18}),/compatible starting ancestry|experienced/);
 });
@@ -779,4 +779,15 @@ test('two named ordinary parents coexist with native covenant enrollment and ret
 });
 test('local household conversation survives Mysticism enrollment',()=>{
  const s=createStartingWorld({campaignId:'named-sacred-family',playerName:'Rin',region:'valedorn',playerAge:24,creation:{origin:'commoner',family:'local',parentNames:['Mara'],discipline:'mysticism'}});validate(s);const parent=s.kinship.a.parents[0];assert.equal(s.actors[parent].living.name,'Mara');assert.ok(s.targets['hearth-answer-player']);assert.ok(s.targets['greet-'+parent]);const r=resolve(s,req(s,'interact','greet-'+parent),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));validate(r.state);
+});
+
+
+test('experienced member begins with real local affiliation, prior demonstrated workmanship and an independent colleague, not a licence',()=>{
+ const options={campaignId:'experienced-member',playerName:'Rin Slate',region:'random',playerAge:32,creation:{origin:'experienced-worker',priorInstitution:'power-herbalcompact',priorPractice:'skilled',years:7,discipline:'none',possessions:'provisions'}};
+ const s=createStartingWorld(options);validate(s);const org='power-herbalcompact',worker=org+'-worker',career=s.actors.a.career['workshop-service'];
+ assert.equal(s.actors.a.location,'elaris-capital');assert.equal(career.cp,7);assert.equal(career.mastery.inspection,20);assert.deepEqual(career.qualifications,[]);assert.equal(s.organisations[org].members.a.role,'member');assert.equal(s.organisations[org].members.a.standing,1);assert.equal(s.backgrounds.a.memberships[org],'fact-player-affiliation');assert.ok(s.actors.a.knowledge.includes('fact-'+org));assert.ok(s.actors.a.knowledge.includes('fact-'+worker+'-biography'));assert.equal(s.actors[worker].agency.relationships.a.trust,15);assert.ok(s.actors[worker].knowledge.includes('fact-player-affiliation'));assert.equal(s.goods.stocks.a['highmere-grain'],2);assert.equal(s.economy.balances.a,12);
+ const talk=resolve(s,req(s,'interact','greet-'+worker),'player');assert.equal(talk.result.status,'committed',JSON.stringify(talk.result));
+ const exam=resolve(talk.state,req(talk.state,'qualify',org+'-exam'),'player');assert.equal(exam.result.status,'committed',JSON.stringify(exam.result));assert.equal(exam.result.success,true);assert.ok(exam.state.actors.a.career['workshop-service'].qualifications.includes('workshop-service-competency'));validate(exam.state);
+ const leave=resolve(exam.state,req(exam.state,'leave','leave-'+org),'player');assert.equal(leave.result.status,'committed',JSON.stringify(leave.result));assert.equal(leave.state.organisations[org].members.a,undefined);assert.equal(leave.state.backgrounds.a.memberships[org],'fact-player-affiliation');validate(leave.state);
+ assert.throws(()=>createStartingWorld({...options,region:'asteria'}),/historical institution/);assert.throws(()=>createStartingWorld({...options,creation:{...options.creation,profession:'commerce'}}),/historical institution/);assert.throws(()=>createStartingWorld({...options,creation:{...options.creation,priorPractice:'master'}}),/historical practice/);
 });
