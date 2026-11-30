@@ -126,7 +126,7 @@ export function actionWindows(r){
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));
  if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral'}));
- if(r.nativeEnrollment)out.push(panel('native-enrollment','Native study commenced',[row('Discipline',label(r.nativeEnrollment.discipline)),row('Academy',label(r.nativeEnrollment.academy))]));
+ if(r.nativeEnrollment)out.push(panel('native-enrollment','Native study commenced',[row('Discipline',label(r.nativeEnrollment.discipline)),row('Academy',label(r.nativeEnrollment.academy)),row('Location',label(r.nativeEnrollment.location))]));
  if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
  if(r.social?.party)out.push(panel('party-agreement','Travelling agreement',[row('Decision',label(r.social.party.kind)),row('Companion',label(r.social.party.companion))]));
  if(r.social?.expedition)out.push(panel('expedition-decision','Expedition agreement',[row('Companion',label(r.social.npcId)),row('Decision',label(r.social.outcome))]));

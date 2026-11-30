@@ -136,7 +136,7 @@ const conventionalTraining={
  soul:new Set(['awaken','assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell']),
  runic:new Set(['assess-runic','study-glyph','evolve-runic-trait']),
- dimensional:new Set(['assess','open-position','study','recover','stabilize','harmonize-resonance']),
+ dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance']),
  transmutation:new Set(['assess','open-position','study','nourish','generate-charge','regulate','renew-tissue']),
  covenant:new Set(['assess','open-position','study','resonate','regulate']),
  mysticism:new Set(['assess','prepare-rite']),
@@ -154,14 +154,22 @@ function academicTraining(s,a,t,key){
 // First native study is an explicit action, not a new rank or a background
 // edit. The ordinary native registration owner assigns any missing aptitude
 // exactly once, on the committed copy, with the same action RNG and proof law.
-function academicEnrollment(s,a,t,key){
- if(!academicTraining(s,a,t,key)||s[trainingOwners[key]]?.[a]||t[key].law!=='foundation-'+key)return null;
- const actor=s.actors[a],o=s.organisations[t.affiliation.id],c=actor.career?.scholarship;
- if(actor.living?.origin!=='mortal'||!actor.living.health.hp||!populationAdult(s,a)||o.members[a].standing<3||!c?.skills.includes('research')||(c.mastery?.research??10)<20)return null;
- if(key==='arcane'?t.arcane.kind!=='ignite':t.runic.kind!=='study-glyph'||s.runicLaws?.[t.runic.law]?.glyphs[t.runic.subject]?.minimum!==0)return null;
- const n=structuredClone(s),p={law:t[key].law};
- if(key==='arcane'&&!actor.living.development?.potential.some(x=>x.disciplines.includes(key)))p.talent={group:'arcane',disciplines:['arcane']};
- try{applyRegistration(n,{[key+'Enroll']:{[a]:p}});validate(n);return n;}catch{return null;}
+function nativeStudyEnrollment(s,a,t,key){
+ if(!t?.[key]||s[trainingOwners[key]]?.[a]||t[key].law!=='foundation-'+key)return null;
+ const actor=s.actors[a],p=t[key];
+ if(actor?.living?.origin!=='mortal'||!actor.living.health.hp||!populationAdult(s,a)||actor.location!==t.location)return null;
+ const academic=academicTraining(s,a,t,key);
+ if(academic){
+  const o=s.organisations[t.affiliation.id],c=actor.career?.scholarship;
+  if(o.members[a].standing<3||!c?.skills.includes('research')||(c.mastery?.research??10)<20)return null;
+  if(key==='arcane'?p.kind!=='ignite':p.kind!=='study-glyph'||s.runicLaws?.[p.law]?.glyphs[p.subject]?.minimum!==0)return null;
+ }else{
+  // Existing plain local introductions grant neither teacher access nor hidden discovery.
+  if(!plainTraining(t,key)||!(key==='martial'?p.kind==='condition':(key==='soul'||key==='dimensional')&&p.kind==='awaken'))return null;
+ }
+ const n=structuredClone(s),enroll={law:p.law};
+ if(key!=='runic'&&!actor.living.development?.potential.some(x=>x.disciplines.includes(key)))enroll.talent={group:key,disciplines:[key]};
+ try{applyRegistration(n,{[key+'Enroll']:{[a]:enroll}});validate(n);return {state:n,receipt:{discipline:key,...(academic?{academy:t.affiliation.id}:{location:t.location})},source:academic?'academic-enrollment':'local-enrollment'};}catch{return null;}
 }
 function contextualTraining(s,actorId){
  const actor=s.actors[actorId],result={};
@@ -224,14 +232,14 @@ export function nativeProgressionOptions(s,actorId,principal){
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
   if(t.location!==actor.location||!plainTraining(t,key)&&!academicTraining(s,actorId,t,key))return;
-  const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?academicEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
+  const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];
   if(key==='runic'&&p.kind==='evolve-runic-trait'&&!runicProofs.some(x=>x.runic.subject===p.subject&&x.runic.other===p.other&&x.runic.amount===p.amount))return;
-  if(key==='martial'&&p.subject&&s.martialLaws[m.law].pathways[p.subject]?.trait)return;
-  const state=enrollment??(source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s);
+  if(key==='martial'&&p.subject&&s.martialLaws[p.law].pathways[p.subject]?.trait)return;
+  const state=enrollment?.state??(source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s);
   const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
   if(plan.reason)return;
-  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?'academic-enrollment':source,...(enrollment?{discipline:key}:{})});
+  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(enrollment?{discipline:key}:{})});
  };
  for(const [id,t] of Object.entries(s.targets))for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
  for(const [id,{key,target}] of Object.entries(generated))inspect(id,key,target,'contextual');
@@ -1299,11 +1307,11 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
   if(q.inputs?.divineMethod){const x=originalDivineMethodPlan(s,q.actorId,q.inputs.divineMethod);if(!x||x.targetId!==q.targetId)return reject('divine-method-capability');creationState=x.state;}
   else if(q.targetId.startsWith('original-divine-'))return reject('divine-method-capability');
   if(q.inputs?.runicDesign){const x=originalRunicPlan(s,q.actorId,q.inputs.runicDesign);if(!x||x.targetId!==q.targetId)return reject('pattern-design-capability');creationState=x.state;}
-  if(!creationState&&!contextualTarget&&q.inputs==null&&['cultivate-arcane','cultivate-runic'].includes(q.intent)){
+  if(!creationState&&!contextualTarget&&q.inputs==null&&['cultivate-arcane','cultivate-runic','cultivate-martial','cultivate-soul','cultivate-dimensional'].includes(q.intent)){
    const key=q.intent.slice(10),target=s.targets[q.targetId];
    if(target?.[key]&&!s[trainingOwners[key]]?.[q.actorId]){
-    const candidate=academicEnrollment(s,q.actorId,target,key);
-    if(candidate){creationState=candidate;nativeEnrollment={discipline:key,academy:target.affiliation.id};}
+    const candidate=nativeStudyEnrollment(s,q.actorId,target,key);
+    if(candidate){creationState=candidate.state;nativeEnrollment=candidate.receipt;}
    }
   }
   const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s);

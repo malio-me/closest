@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,nextNpcTurn,worldView} from './engine.mjs';
+import {fixture,resolve,validate,view,nextNpcTurn,worldView,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -179,4 +179,33 @@ test('martial academy admission recognizes earned tissue proofs without confusin
  const t={location:'academy',affiliation:{id:'academy'},martial:{law:'human',kind:'condition'},sponsorshipAccess:{academy:'academy',sponsor:'academy'}};
  s.targets.sponsored=t;validateSponsoredTraining(s);assert.equal(prepareSponsoredTraining(s,'a',t,1).reason,'sponsorship-access');
  const invalid=structuredClone(o);invalid.academy.paths[0].proofs=['unknown'];assert.throws(()=>validateAcademy(s,'academy',invalid),/martial path/);
+});
+
+import {candidateSoulLaw} from './soul.mjs';
+import {candidateDimensionalLaw} from './dimensional.mjs';
+test('local native entry earns Martial, Soul and Dimensional access through existing actions',()=>{
+ let s=fixture('local-native-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Disciple');s.actors.a.attribute=50;
+ const soul=candidateSoulLaw(),spatial=candidateDimensionalLaw();
+ const r=author(s,{martialLaws:{'foundation-martial':law},soulLaws:{'foundation-soul':soul},dimensionalLaws:{'foundation-dimensional':spatial},targets:{
+  'local-condition':{location:'yard',progress:0,martial:{...t('condition',{subject:'flesh',effort:2}).martial,law:'foundation-martial'}},
+  'local-soul':{location:'yard',progress:0,soul:{law:'foundation-soul',kind:'awaken',seconds:3,cost:0,dc:1,su:0}},
+  'local-spatial':{location:'yard',progress:0,dimensional:{law:'foundation-dimensional',kind:'awaken',seconds:3,dc:1}},
+  'premature-martial':{location:'yard',progress:0,martial:{...t('awaken-vital').martial,law:'foundation-martial'}}
+ }});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;
+ const before=structuredClone(s),options=nativeProgressionOptions(s,'a','player');
+ assert.deepEqual(s,before);assert.ok(options.some(x=>x.targetId==='local-condition'&&x.source==='local-enrollment'));
+ assert.ok(options.some(x=>x.targetId==='local-soul'));assert.ok(options.some(x=>x.targetId==='local-spatial'));
+ assert.ok(!options.some(x=>x.targetId==='premature-martial'));
+ const invalid=act(s,'premature-martial');assert.equal(invalid.result.status,'rejected');assert.deepEqual(invalid.state,s);
+ const first=q(s,'local-condition'),m=resolve(s,first,'player');
+ assert.equal(m.result.status,'committed',JSON.stringify(m.result));assert.equal(m.result.success,true);assert.equal(m.result.nativeEnrollment.discipline,'martial');s=m.state;
+ assert.deepEqual(resolve(s,first,'player'),{state:s,result:m.result});assert.ok(s.martial.a.training.flesh>0);assert.equal(s.martial.a.awake,false);
+ const native=structuredClone(s.martial.a),group=structuredClone(s.actors.a.living.development.potential.find(g=>g.disciplines.includes('martial')));
+ const sr=act(s,'local-soul','cultivate-soul');assert.equal(sr.result.status,'committed',JSON.stringify(sr.result));assert.equal(sr.result.success,true);s=sr.state;
+ assert.equal(view(s,'a','player').soul.transformation.number,1);
+ const dr=act(s,'local-spatial','cultivate-dimensional');assert.equal(dr.result.status,'committed',JSON.stringify(dr.result));assert.equal(dr.result.success,true);s=dr.state;
+ assert.equal(view(s,'a','player').dimensional.attainment.number,1);
+ assert.deepEqual(s.martial.a,native);assert.deepEqual(s.actors.a.living.development.potential.find(g=>g.group===group.group),group);
+ assert.equal(s.actors.a.living.development.potential.filter(g=>g.disciplines.some(k=>['martial','soul','dimensional'].includes(k))).length,3);
+ assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.source==='local-enrollment'));validate(s);
 });
