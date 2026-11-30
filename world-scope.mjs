@@ -55,6 +55,12 @@ export function scopeContains(s,k,loc){return localAncestry(s,loc).includes(k);}
 // Missing condition means intact. Repairs remove the optional damage field.
 export const terrainCondition=(s,k)=>s.worldScopes?.[k]?.terrainIntegrity??100;
 export function changeTerrain(s,k,amount){const x=s.worldScopes?.[k];if(x?.kind!=='region'||!Number.isSafeInteger(amount))return null;const before=terrainCondition(s,k),after=Math.max(0,Math.min(100,before+amount));if(after===100)delete x.terrainIntegrity;else x.terrainIntegrity=after;return {region:k,before,after,change:after-before};}
+// Surface integrity is bounded, but the actual residual incoming pressure is not.
+// Both native geographical deliveries use the same health-contact conversion.
+export function terrainImpact(s,region,pressure,output,damageKind){
+ const change=changeTerrain(s,region,-pressure);
+ return change?.change<0?{change,contact:{region,damage:Math.min(output,pressure*10),damageKind}}:null;
+}
 export function scopeTotals(s,k){let capacity=0,population=0;const species={};for(const j of scopeLeaves(s,k)){const b=s.biospheres[j];capacity+=b.capacity;for(const [i,n] of Object.entries(b.populations)){population+=n;species[i]=(species[i]??0)+n;}}return {capacity,population,species};}
 // Capacity belongs to the leaf habitat. Its recoverable original maximum
 // is retained only while damaged; zero capacity cannot support migration,
