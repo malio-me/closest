@@ -4,6 +4,8 @@ Audit snapshot: 2026-11-28, `da2476b352d923fc811213452f34d45608c41dfc`, branch `
 
 ## Current binding direction — 30 November 2026
 
+**A03 practical native aptitude:** 049b3aa focused CI passed. Martial proven technique use now includes correlated motor precision; ordinary Soul perception includes correlated perceptual precision and expressed specialty; Arcane repair uses resilience. No new owner or state fields. These corrections close the first targeted aptitude-application pass, not the complete inheritance or capability rework. Focused regression requested.
+
 **A03 native aptitude continuation:** 1786fc9 focused native CI passed. Runic refined practice now preserves the expressed precision gift as an additive advantage, subject to native mastery. Mysticism sacred preparation uses vessel aptitude and Godhood finite source drawing uses affinity aptitude, instead of broad grade alone. Existing resource limits, costs, patron independence, proofs and inherited effects are unchanged. Focused regression requested; no new owner, schema, profile redraw or campaign migration.
 
 **A03 correlated native learning:** professional baseline correction bc458ec focused CI passed. Dimensional, Living Transmutation and Covenant now select their existing nonlinear native learning rate from the relevant correlated aptitude family, retaining separately earned inherited comprehension bonuses, native study thresholds, costs and prerequisites. Previously the broad learning rate plus a linear grade difference compressed specialization. No universal progression currency, new subsystem, profile redraw or save migration. Focused native regressions requested; other native potential and inheritance consequences remain under A03 review.

@@ -1,4 +1,5 @@
 import {appliedTechniqueBenefit} from './martial-mastery.mjs';
+import {aptitudeGrade} from './martial-identity.mjs';
 import {architectureTechniqueCost} from './martial-architecture.mjs';
 import {weaponTransfer} from './martial-supreme.mjs';
 import {apexStudyAllowed,apexUse} from './martial-apex.mjs';
@@ -58,6 +59,8 @@ export function prepareTechniqueUse(s,q,t){
  const u=t.martialUse;if(!u)return null;const m=s.martial?.[q.actorId],x=tech(s,u.technique,u.law);
  if(!m||m.law!==u.law||!m.depth?.techniques[u.technique]?.proven||!eligible(m,x)||!embodimentUseAllowed(s.martialLaws[m.law],m,u.technique,u.application))return {reason:'technique-capability'};
  const apex=apexUse(s,q.actorId,s.martialLaws[m.law],m,u,t.context.seconds);if(apex.reason)return apex;
- const mastery=appliedTechniqueBenefit(s,q.actorId,u);const cost=Math.max(1,Math.ceil(architectureTechniqueCost(s.martialLaws[m.law],m,u.application,x.vitalCost)*(100-mastery.discount)/100));if(m.vital<cost)return {reason:'vital-force'};return {technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier};
+ const mastery=appliedTechniqueBenefit(s,q.actorId,u);const cost=Math.max(1,Math.ceil(architectureTechniqueCost(s.martialLaws[m.law],m,u.application,x.vitalCost)*(100-mastery.discount)/100));if(m.vital<cost)return {reason:'vital-force'};// Proven application benefits from actual motor coordination, without buying proof or force.
+ const aptitude=aptitudeGrade(s,q.actorId,{kind:'study-technique'});const precision={F:0,E:0,D:1,C:2,B:3,A:5,S:8,SS:12}[aptitude]??0;
+ return {technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier+precision};
 }
 export function applyTechniqueUse(s,q,p){s.martial[q.actorId].vital-=p.cost;return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier};}

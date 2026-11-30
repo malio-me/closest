@@ -33,3 +33,6 @@ test('refined native delivery follows proven circles and correlated talent witho
  const plan={arcaneUse:p};const result=prepareInvestment(higher,request,t,plan);assert.equal(result.reason,undefined);assert.equal(p.cost,base*2);assert.equal(higher.actors[a].mana,before);assert.ok(nativeOffense(higher,a,t,{...plan,investment:2}).bonus>normal.bonus);
  higher.actors[a].mana=base;const short={arcaneUse:prepareArcaneUse(higher,request,t)};assert.equal(prepareInvestment(higher,request,t,short).reason,'resource');assert.equal(short.arcaneUse.cost,base);
 });
+
+import {arcaneFamily} from './arcane-identity.mjs';
+test('paid barrier repair and circuit restoration use resilience rather than casting aptitude',()=>{const l=candidateArcaneLaw(3);for(const kind of ['form-mana-barrier','reweave-mana-barrier','restore-circuit','stabilize'])assert.equal(arcaneFamily(l,{kind}),'resilience');assert.equal(arcaneFamily(l,{kind:'cast'}),'magical-control');});
