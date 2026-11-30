@@ -140,15 +140,15 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
    s.actors[who]={...copy,controller:id===a?controller:spiritController,attribute:100,proficiency:2,living:{name:who,origin:'mortal',...copy.living}};
   }
   for(const key of ['covenant','spirits','covenantPacts'])for(const [id,v] of Object.entries(native[key]))s[key][map(id)]=values(v);
-  for(const [id,v] of Object.entries(native.world.entities))s.world.entities[map(id)]={...values(v),name:map(id),summary:'Local known participant or agreement',links:values(v.links??[]),revision:0};
+  for(const [id,v] of Object.entries(native.world.entities))s.world.entities[map(id)]={...values(v),kind:v.kind,name:map(id),summary:'Local known participant or agreement',links:values(v.links??[]),revision:0};
   for(const [id,v] of Object.entries(native.world.facts))s.world.facts[map(id)]={...values(v),text:map(id),discovery:'narrative',revision:0};
   const target=values(cooperative);target.context.description='Demonstrate ordinary cooperative resonance';s.targets[prefix+'cooperative']=target;
-  s.targets[prefix+'authorize']={...values(auth(prefix?'cooperative':'cooperative')),covenant:{...values(auth().covenant),target:prefix+'cooperative'}};
+  s.targets[prefix+'authorize']={...values(auth()),covenant:{...values(auth().covenant),target:prefix+'cooperative'}};
  };
  install(first,'','player','spirit-player');install(second,'other-','learner','other-spirit-player');
  // Both separately earned fixtures reach the same chronological point.
  assert.equal(first.time,second.time);
- s.world.entities.other-a={kind:'person',name:'Other practitioner',summary:'Known local practitioner',links:[{kind:'actor',id:'other-a'}],revision:0};
+ s.world.entities['other-a']={kind:'person',name:'Other practitioner',summary:'Known local practitioner',links:[{kind:'actor',id:'other-a'}],revision:0};
  s.world.facts['fact-other-person']={entityId:'other-a',text:'The other practitioner is here.',kind:'fact',discovery:'narrative',revision:0};
  s.actors.a.knowledge.push('fact-other-person');
  for(const n of [1,2,3,4]){
