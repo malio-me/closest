@@ -347,14 +347,20 @@ function validPhysicalComponent(x){
 function physicalComponents(x){
  return x.components??(Object.hasOwn(x,'material')?[{material:x.material,property:x.property,quantity:x.quantity,...(x.interchangeable?{interchangeable:true}:{})}]:[]);
 }
+function validPhysicalNative(n){
+ return record(n)&&Object.keys(n).length===4&&['system','subject','minimum','application'].every(k=>Object.hasOwn(n,k))&&validId(n.system)&&validId(n.subject)&&validId(n.application)&&Number.isSafeInteger(n.minimum)&&n.minimum>=0;
+}
+function physicalNative(x){return x.native===undefined?[]:Array.isArray(x.native)?x.native:[x.native];}
 function validPhysicalDesign(x){
  if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components'].includes(k)))return false;
  const single=['material','property','quantity','interchangeable'].some(k=>Object.hasOwn(x,k));
  if(Object.hasOwn(x,'components')){
   if(single||!Array.isArray(x.components)||!x.components.length||x.components.length>8||!x.components.every(validPhysicalComponent)||new Set(x.components.map(c=>c.property)).size!==x.components.length)return false;
  }else if(single&&!validPhysicalComponent({material:x.material,property:x.property,quantity:x.quantity,...(Object.hasOwn(x,'interchangeable')?{interchangeable:x.interchangeable}:{})}))return false;
- if(!physicalComponents(x).length&&!x.native)return false;
- return (!Object.hasOwn(x,'native')||record(x.native)&&Object.keys(x.native).length===4&&['system','subject','minimum','application'].every(k=>Object.hasOwn(x.native,k))&&validId(x.native.system)&&validId(x.native.subject)&&validId(x.native.application)&&Number.isSafeInteger(x.native.minimum)&&x.native.minimum>=0)&&(!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80;
+ const native=physicalNative(x);
+ if(Object.hasOwn(x,'native')&&(!native.length||native.length>8||!native.every(validPhysicalNative)||new Set(native.map(n=>n.system)).size!==native.length))return false;
+ if(!physicalComponents(x).length&&!native.length)return false;
+ return (!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80;
 }
 function originalPhysicalPlan(s,a,x){
  if(!validPhysicalDesign(x)||!s.world)return null;
@@ -385,18 +391,20 @@ function originalPhysicalPlan(s,a,x){
   }
   recipe.inputs[material]=quantity;recipe.creation.properties[property]=[material];
  }
- // An optional added paid manufacturing application is a real process,
- // not a new item ability. Preserve every earlier native requirement.
- // The convergence owner validates the grammar and all actual earned gates.
- if(x.native){
-  if((d.native??[]).some(n=>n.system===x.native.system&&n.subject===x.native.subject||n.system===x.native.system&&n.application))return null;
-  recipe.creation.native=[...(d.native??[]),structuredClone(x.native)];
+ // Multiple independent native processes can be combined in one paid
+ // prototype. The existing convergence owner validates each requirement
+ // and settles each resource exactly once through the ordinary craft.
+ const native=physicalNative(x);
+ if(native.length){
+  if(native.some(p=>(d.native??[]).some(n=>n.system===p.system&&(n.subject===p.subject||n.application))))return null;
+  recipe.creation.native=[...(d.native??[]),...structuredClone(native)];
   if(!validConvergence(s,recipe)||!nativeCreationReady(s,a,recipe.creation))return null;
  }
- const complexity=Math.max(1,physicalComponents(x).length);
+ const complexity=Math.max(1,physicalComponents(x).length,native.length);
  recipe.creation.challenge=Math.min(100,d.challenge+10*complexity);
  const seconds=Math.max(p.seconds,parent?.target.goods.seconds??0)*(1+complexity);if(!Number.isSafeInteger(seconds))return null;
- const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(x.native?[[x.native.system,x.native.subject,x.native.minimum,x.native.application]]:[]),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>[c.material,c.property,c.quantity,!!c.interchangeable])]:[])]).slice(0,32);
+ const nativeIdentity=native.map(n=>[n.system,n.subject,n.minimum,n.application]);
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>[c.material,c.property,c.quantity,!!c.interchangeable])]:[])]).slice(0,32);
  return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds,parent);
 }
 export function inspectOriginalPhysical(s,actorId,principal,design,materials){
@@ -405,7 +413,7 @@ export function inspectOriginalPhysical(s,actorId,principal,design,materials){
  const x=originalPhysicalPlan(s,actorId,design);if(!x)return {ready:false,reason:'physical-design-capability'};
  for(const c of physicalComponents(design))if(c.interchangeable&&!Object.hasOwn(materials??{},c.material))materials={...(materials??{}),[c.material]:c.material};
  const inputs={physicalDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,...(design.native?{nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{})}}:{})};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,...(x.state.goods.recipes[x.id].creation.native?.some(n=>n.application)?{nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{})}}:{})};
 }
 
 export function inspectOriginalManuscript(s,actorId,principal,design,materials){
