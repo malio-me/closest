@@ -1118,6 +1118,7 @@ test('congenital Arcane sight and circuit improve actual channel precision witho
  const t={arcaneUse:{spell:'fire'}},plans={arcaneUse:{}},p=()=>refinedNative(s,'a',t,'arcane',plans),precision=()=>deliveryPrecision(s,'a',t,'arcane',plans),plain=precision(),power=scaleNativeBonus(100n,p()),evasion=nativeEvasion(s,'a','magical');
  congenitalDelivery(s,h,'eyes-first-arcana');assert.equal(precision(),plain+6);assert.equal(nativeEvasion(s,'a','magical'),evasion+6);assert.equal(scaleNativeBonus(100n,p()),power);assert.equal(nativeEvasion(s,'a','spiritual'),0);
  s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),plain);assert.equal(nativeEvasion(s,'a','magical'),evasion);
+ s.actors.a.living.development.constitutions[0].expression='expressed';assert.equal(precision(),plain);assert.equal(nativeEvasion(s,'a','magical'),evasion);
  s.actors.a.living.health.injuries=[];congenitalDelivery(s,h,'heavens-perfect-circuit');assert.equal(precision(),plain+6);assert.equal(nativeEvasion(s,'a','magical'),evasion);assert.equal(scaleNativeBonus(100n,p()),power);
  m.stability=50;assert.equal(precision(),Math.floor((plain+6)/2));s.actors.a.living.development.constitutions[0].lineage='forged';m.stability=100;assert.equal(precision(),plain);
 });
@@ -1125,11 +1126,21 @@ test('congenital spatial sight aids actual Dimensional delivery before expressio
  const h=dimensionalHeritage(),s=deliveryFixture('dimensional','dimensionalLaws',h),m=s.dimensional.a,l=s.dimensionalLaws.l;
  Object.assign(m,{proofs:['awaken'],integrity:100,strain:0});Object.assign(l,{integrity:100,strain:100});
  const t={dimensionalUse:{application:'fold'}},p=()=>refinedNative(s,'a',t,'dimensional',{}),precision=()=>deliveryPrecision(s,'a',t,'dimensional',{}),base=precision(),power=scaleNativeBonus(100n,p());
- congenitalDelivery(s,h,'heavens-spatial-eye');assert.equal(precision(),base+6);assert.equal(scaleNativeBonus(100n,p()),power);m.integrity=50;assert.equal(precision(),Math.floor((base+6)/2));
+ congenitalDelivery(s,h,'heavens-spatial-eye');assert.equal(precision(),base+6);assert.equal(scaleNativeBonus(100n,p()),power);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional'),6);
+ for(const source of [undefined,'arcane','runic','mysticism','godhood'])assert.equal(nativeEvasion(s,'a','magical',source),0);
+ assert.equal(nativeEvasion(s,'a','kinetic','dimensional'),0);
+ m.integrity=50;assert.equal(precision(),Math.floor((base+6)/2));assert.equal(nativeEvasion(s,'a','magical','dimensional'),3);
+ m.strain=50;assert.equal(nativeEvasion(s,'a','magical','dimensional'),1);
+ m.integrity=100;m.strain=0;m.sru=0;assert.equal(nativeEvasion(s,'a','magical','dimensional'),6);
+ s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);assert.equal(nativeEvasion(s,'a','magical','dimensional'),0);
+ s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(nativeEvasion(s,'a','magical','dimensional'),0);
 });
 test('congenital Eternal Soul Eyes aid native spiritual perception without adding raw spiritual output',()=>{
- const h=soulHeritage(),s=deliveryFixture('souls','soulLaws',h),m=s.souls.a;
+ const h=soulHeritage(true),s=deliveryFixture('souls','soulLaws',h),m=s.souls.a;
  s.soulLaws.l.traits=h.traits;Object.assign(m,{proofs:['awaken'],perception:0,coherence:100,integrity:100,consciousness:100});
  const t={soulAccess:{form:'projection'}},p=()=>refinedNative(s,'a',t,'soul',{}),precision=()=>deliveryPrecision(s,'a',t,'soul',{}),plain=precision(),power=scaleNativeBonus(100n,p()),evade=nativeEvasion(s,'a','spiritual');
  congenitalDelivery(s,h,'eternal-eyes');assert.equal(precision(),plain+5);assert.ok(nativeEvasion(s,'a','spiritual')>evade);assert.equal(scaleNativeBonus(100n,p()),power);m.coherence=50;assert.equal(precision(),Math.floor((plain+5)/2));
+ m.coherence=100;s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),plain+5);assert.ok(nativeEvasion(s,'a','spiritual')>evade);
+ s.actors.a.living.health.injuries=[{site:'soul-anchor',blocks:['perception']}];assert.equal(p().precisionGift,undefined);assert.ok(nativeEvasion(s,'a','spiritual')<=evade);
 });
