@@ -57,3 +57,6 @@ test('Kestrel and Velmar descend from different native constitutions and cannot 
   step('awaken');assert.equal(view(s,'a','player').inheritances[0].id,trait);
  }
 });
+
+import {heritageProtection} from './martial-heritage.mjs';
+test('congenital physical inheritance protects an actual untrained descendant without expressing its native powers',()=>{const s=createStartingWorld({campaignId:'innate-frame',playerName:'Mira',region:'dravaryn',creation:{origin:'noble-descendant',house:'house-kestrel'}}),a='a',actor=s.actors[a],trait=actor.living.development.constitutions[0],impact={onSuccess:{damage:20,damageKind:'kinetic'}};assert.equal(trait.expression,'dormant');assert.equal(s.martial[a].awake,false);const r=heritageProtection(s,a,{},impact,true);assert.equal(r.absorbed,4);assert.equal(r.plan.onSuccess.damage,16);assert.equal(impact.onSuccess.damage,20);assert.equal(heritageProtection(s,a,{}, {onSuccess:{damage:20,damageKind:'magical'}},true).absorbed,0);const unenrolled=structuredClone(s);delete unenrolled.martial[a];assert.equal(heritageProtection(unenrolled,a,{},impact,true).absorbed,4);assert.equal(view(s,a,'player').inheritances,undefined);assert.equal(s.martial[a].vital,0);validate(s);});
