@@ -85,3 +85,24 @@ test('earned Covenant embodiment enhances one consented physical contact and con
  const native=getPlan(s,target,a,'union'),p=prepareCombat(s,req,target,4,{covenant:native});assert.equal(p.reason,undefined);assert.equal(p.reinforcement.system,'covenant');assert.ok(p.reinforcement.addedForce>0);
  const prior=m(s).cru,peer=m(s,b).cru;act(s,target);const damage=applyPhysical(s.actors.foe,incomingCombat(s,p,true),true);assert.ok(damage.hpDelta<0);assert.equal(m(s).cru,prior-native.cru);assert.equal(m(s,b).cru,peer);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(getPlan(s,target,a,'union').reason,'covenant-capability');validateCovenant(s);
 });
+
+test('earned cooperative invention requires independent paid permission for each exact concentrated use',()=>{
+ const s=readyVII(ext());act(s,auth(),b);act(s,s.targets.cooperative);assert.equal(v(s).grade.number,7);refill(s);refill(s,b);
+ const id='original-covenant-'+'a'.repeat(32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
+ s.world.entities[id]={kind:'manual'};s.world.facts[manual]={entityId:id,kind:'fact'};s.world.facts[proof]={entityId:id,kind:'fact'};
+ const base={...structuredClone(cooperative),covenantUse:{...cooperative.covenantUse,method:id,focus:2}};
+ s.targets[first]={...base,context:{...base.context,requiresKnowledge:[manual],successFacts:[proof]}};
+ s.targets.reuse={...structuredClone(base),context:{...base.context,requiresKnowledge:[manual,proof],successFacts:[]}};
+ validateCovenantTarget(s,s.targets[first]);validateCovenantTarget(s,s.targets.reuse);
+ assert.equal(getPlan(s,s.targets[first],a,first).reason,'covenant-capability');assert.equal(plan(s,auth(first),b).reason,'covenant-capability');
+ // The ordinary drafting owner learns the manual; a draft is not proof.
+ s.actors.a.knowledge.push(manual);assert.equal(plan(s,auth('reuse'),b).reason,'covenant-capability');
+ const spirit=m(s,b).cru,own=m(s).cru;act(s,auth(first),b);assert.equal(m(s,b).cru,spirit-8);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');assert.equal(getPlan(s,s.targets[first],a,first).modifier,10);
+ act(s,s.targets[first],a,false);assert.equal(m(s).cru,own-14);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(plan(s,auth('reuse'),b).reason,'covenant-capability');
+ refill(s);refill(s,b);act(s,auth(first),b);act(s,s.targets[first]);
+ // The existing ordinary context resolver records success/progress and
+ // grants its declared discovery fact after the native transaction.
+ s.targets[first].progress=1;s.targets[first].context.uses=0;s.actors.a.knowledge.push(proof);refill(s);refill(s,b);
+ assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');act(s,auth('reuse'),b);act(s,amend('revoke-technique'),b);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');refill(s,b);act(s,auth('reuse'),b);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').modifier,10);act(s,s.targets.reuse);
+ const forged=structuredClone(s.targets.reuse);forged.covenantUse.focus=3;assert.throws(()=>validateCovenantTarget(s,forged),/Covenant use/);validateCovenant(s);
+});

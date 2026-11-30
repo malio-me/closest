@@ -3,7 +3,7 @@ import {infrastructureKinds,validateCovenantInfrastructure,registerCovenantInfra
 import {validateCovenantIdentityLaw,enrollCovenantIdentity,validCovenantIdentity,covenantGift,covenantIdentityEffects,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,covenantIdentityView} from './covenant-identity.mjs';
 import {apexNames,apexProofs,apexPrinciples,apexKinds,apexCovenantReady,validateApexActor,validateCovenantFields,validateApexTarget,prepareApexCovenant,consumeSovereignPermission,applyApexCovenant,apexCovenantView,covenantField} from './covenant-apex.mjs';
 import {advancedNames,advancedProofs,advancedPrinciples,advancedCovenantReady,validateAdvancedActor,validateCovenantNetworks,registerCovenantNetworks,advancedKinds,validateAdvancedTarget,validNetworkUse,prepareAdvancedCovenant,consumeAdvancedPermission,applyAdvancedCovenant,advancedCovenantView} from './covenant-advanced.mjs';
-import {middleNames,middleProofs,middlePrinciples,covenantCapacity,intermediateCovenantReady,validMiddleActor,validMiddlePact,middleKinds,validateMiddleTarget,validMiddleUse,prepareMiddleCovenant,consumeMiddlePermission,applyMiddleCovenant,middleCovenantView} from './covenant-middle.mjs';
+import {middleNames,middleProofs,middlePrinciples,covenantCapacity,intermediateCovenantReady,validMiddleActor,validMiddlePact,middleKinds,validateMiddleTarget,validMiddleUse,validCooperativeMethod,prepareMiddleCovenant,consumeMiddlePermission,applyMiddleCovenant,middleCovenantView} from './covenant-middle.mjs';
 // Spirit Covenant Arts: early reconstructed native laws. Independent actors, not owned summons.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
@@ -93,7 +93,7 @@ export function validateCovenantTarget(s,t){
  else if(['resonate','regulate'].includes(p.kind))ok=fields(['amount'])&&int(p.amount,1,4)&&p.seconds>=2*p.amount;
  else ok=fields(['subject'])&&s.covenantPacts?.[p.subject]?.law===p.law&&p.seconds>=2;
  if(!ok)throw Error('invalid Covenant action');}
- if(own(t,'covenantUse')){const p=t.covenantUse;if(p?.mode==='network'){if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!validNetworkUse(s,t))throw Error('invalid network use');return;}if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!only(p,['law','pact','mode'])||own(p,'mode')&&!validMiddleUse(s,s.covenantLaws?.[p.law]??{},p)||!own(s.covenantLaws,p.law)||!own(s.covenantPacts,p.pact)||s.covenantPacts[p.pact].law!==p.law||!t.context||t.context.seconds<4)throw Error('invalid Covenant use');}
+ if(own(t,'covenantUse')){const p=t.covenantUse;if(p?.mode==='network'){if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!validNetworkUse(s,t))throw Error('invalid network use');return;}if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!only(p,['law','pact','mode','method','focus'])||(own(p,'method')||own(p,'focus'))&&!validCooperativeMethod(s,t)||own(p,'mode')&&!validMiddleUse(s,s.covenantLaws?.[p.law]??{},p)||!own(s.covenantLaws,p.law)||!own(s.covenantPacts,p.pact)||s.covenantPacts[p.pact].law!==p.law||!t.context||t.context.seconds<4)throw Error('invalid Covenant use');}
 }
 export function prepareCovenant(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.covenant??t.covenantUse,bad={reason:'covenant-capability'};

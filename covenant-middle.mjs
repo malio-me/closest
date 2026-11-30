@@ -49,6 +49,20 @@ export function validateMiddleTarget(s,l,t){const p=t.covenant,base=['law','kind
  else ok=ok&&only(p,base);}
  if(!ok)throw Error('invalid intermediate Covenant target');}
 export function validMiddleUse(s,l,p){return l.maxGrade>=9&&modes.includes(p.mode);}
+// A cooperative invention is immutable once registered. The first prototype
+// owns the concentration, and each subsequent use still needs its own grant.
+export function validCooperativeMethod(s,t){
+ const p=t.covenantUse,id=p?.method,root=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven';
+ return p?.mode==='cooperative'&&typeof id==='string'&&/^original-covenant-[a-f0-9]{32}$/.test(id)&&int(p.focus,1,3)&&s.world?.entities[id]?.kind==='manual'&&s.world.facts[manual]?.entityId===id&&s.world.facts[proof]?.entityId===id&&root?.covenantUse?.method===id&&root.covenantUse.focus===p.focus&&root.covenantUse.law===p.law&&root.covenantUse.pact===p.pact&&root.context?.actorId===t.context?.actorId&&root.context?.successFacts.includes(proof)&&root.context.requiresKnowledge.includes(manual)&&t.context.requiresKnowledge.includes(manual)&& (t.context.successFacts.includes(proof)||t.context.requiresKnowledge.includes(proof));
+}
+function methodFocus(s,t,m){
+ const p=t.covenantUse;if(!own(p,'method')&&!own(p,'focus'))return 0;
+ if(!validCooperativeMethod(s,t)||rank(m)<7)return null;
+ const a=t.context.actorId,manual='fact-'+p.method,proof=manual+'-proven';
+ if(!known(s,a,manual))return null;
+ if(!t.context.successFacts.includes(proof)&&(!known(s,a,proof)||!Object.entries(s.targets).some(([id,x])=>id.startsWith(p.method+'-')&&x.context?.actorId===a&&x.covenantUse?.method===p.method&&x.context.successFacts.includes(proof)&&x.progress>0&&x.context.uses===0)))return null;
+ return p.focus;
+}
 export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  const a=q.actorId,p=plan.p,k=plan.kind,r=rank(m),bad={reason:'covenant-capability'},gate=n=>r>=n-1&&(r>=n||ready(l,m,n));
  if(l.maxGrade<9)return bad;
@@ -73,8 +87,9 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(k==='authorize-technique'||k==='project-spirit'){
  const mode=s.targets[p.target]?.covenantUse?.mode,target=targetUse(s,p.target,pactId,mode),remote=mode==='projection';
  if(a!==spirit||!target||target.context?.actorId!==initiator||target.context.uses!==1||!live(s,initiator)||target.location!==s.actors[initiator].location||remote===local(s,a,initiator)||c.permission?.until>s.time||ir<(remote?7:mode==='embodiment'?8:6)||!c.extended||remote&&!c.coordinated||mode==='embodiment'&&!c.embodied||s.time>MAX-p.seconds-120)return bad;
+ const focus=methodFocus(s,target,im);if(focus===null)return bad;
  const until=Math.min(c.until,s.time+p.seconds+120);if(until<s.time+p.seconds+target.context.seconds)return bad;
- return spend(remote?8:6,remote?3:2,{pactId,permission:{mode,target:p.target,until,source:s.actors[a].location},action:{...plan.action,cost:remote?4:2}});}
+ return spend((remote?8:6)+focus,(remote?3:2)+focus,{pactId,permission:{mode,target:p.target,until,source:s.actors[a].location},action:{...plan.action,cost:remote?4:2}});}
  if(k==='embody-spirit'){
  const route=s.targets[p.route],leg=prepareTravel(s.actors[a],route??{});
  if(a!==spirit||ir<8||!c.projected||!live(s,initiator)||local(s,a,initiator)||route?.location!==s.actors[a].location||leg.reason||leg.to!==s.actors[initiator].location||plan.action.seconds<leg.action.seconds)return bad;
@@ -82,7 +97,8 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(k==='channel-harmony'&&p.mode){
  const mode=p.mode,n=mode==='cooperative'?7:mode==='projection'?8:9,x=c.permission,remote=mode==='projection';
  if(a!==initiator||!gate(n)||!x||x.mode!==mode||x.target!==q.targetId||x.until<s.time+plan.action.seconds||!live(s,spirit)||s.actors[spirit].location!==x.source||remote===local(s,a,spirit)||!c.extended||remote&&!c.coordinated||mode==='embodiment'&&!c.embodied)return bad;
- return spend(mode==='cooperative'?10:mode==='projection'?14:18,mode==='cooperative'?4:mode==='projection'?5:6,{pactId,consumePermission:true,manifestation:mode,modifier:plan.modifier+(mode==='cooperative'?6:mode==='projection'?8:10)+(m.transformation===pactId&&mFor(s,spirit)?.aspect?.pact===pactId?3:0),proof:r===n-1?middleProofs[n-6]:null});}
+ const focus=methodFocus(s,t,m);if(focus===null)return bad;
+ return spend((mode==='cooperative'?10:mode==='projection'?14:18)+2*focus,(mode==='cooperative'?4:mode==='projection'?5:6)+focus,{pactId,consumePermission:true,manifestation:mode,modifier:plan.modifier+2*focus+(mode==='cooperative'?6:mode==='projection'?8:10)+(m.transformation===pactId&&mFor(s,spirit)?.aspect?.pact===pactId?3:0),proof:r===n-1?middleProofs[n-6]:null});}
  return bad;
 }
 export function consumeMiddlePermission(s,p){if(p.consumePermission)delete s.covenantPacts[p.pactId].state.permission;}
