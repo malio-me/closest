@@ -352,6 +352,23 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  assert.deepEqual(composed.state.runicArtifacts['peer-site-4'],alternative.runicArtifacts['peer-site-4']);
  assert.deepEqual(composed.state.targets.strike,alternative.targets.strike);validate(composed.state);
  assert.deepEqual(resolve(composed.state,attempt,'player'),composed);
+ // The independent peer can make the equivalent decision without a
+ // player issuing its action or registering another attack for it.
+ const autonomous=structuredClone(s);
+ autonomous.runicArtifacts['peer-site-4'].charge=0;
+ for(const id of ['peer-site-2','peer-site-3'])autonomous.runicArtifacts[id].integrity=0;
+ const npcBefore=JSON.stringify(autonomous),turn=nextNpcTurn(autonomous,'world');
+ assert.equal(turn?.actorId,'b');assert.equal(JSON.stringify(autonomous),npcBefore);
+ const npc=resolve(autonomous,turn,'world');
+ assert.equal(npc.result.status,'committed',JSON.stringify(npc.result));
+ assert.equal(npc.result.runeUse?.site,'peer-site-1',JSON.stringify(npc.result));
+ assert.ok(npc.result.npcAction.targetId.startsWith('composed-combat-'));
+ assert.equal(npc.result.combat.opponent,'a');
+ assert.ok(npc.result.manaDelta<0);assert.ok(npc.result.runeUse.integrityDelta<0);
+ assert.deepEqual(npc.state.runicArtifacts['peer-site-4'],autonomous.runicArtifacts['peer-site-4']);
+ assert.deepEqual(npc.state.runicArtifacts['site-1'],autonomous.runicArtifacts['site-1']);
+ assert.deepEqual(npc.state.actors.b.agency.goals,autonomous.actors.b.agency.goals);
+ validate(npc.state);assert.deepEqual(resolve(npc.state,turn,'world'),npc);
  // The exact remaining reserve must suffice for the committed delivery;
  // neither participant can draw on the other's artifact.
  const scarce=structuredClone(s);for(const id of ['site-4','peer-site-4'])scarce.runicArtifacts[id].charge=4;
