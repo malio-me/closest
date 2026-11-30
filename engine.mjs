@@ -2499,7 +2499,26 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   for(const opponent of Object.keys(s.actors))if(activeSurrender(s,opponent)?.recipient===q.actorId)options.push({control:{mode:'capture',opponent}});
   // Only observed assailants, and only when the actor's own preferences
   // justify retaliation. Existing authored actions retain priority.
-  if(a.agency.personality.ambition>a.agency.personality.caution)for(const opponent of awareness.threats.keys())options.push({unarmed:{opponent,tempo:'quick'}},{unarmed:{opponent,tempo:'committed'}});
+  if(a.agency.personality.ambition>a.agency.personality.caution){
+   const id=q.actorId,enhancements=[];
+   // Only personally established native effects; the same composition
+   // and planner check current reserves, injury, windows and disclosure.
+   for(const technique of Object.keys(s.martial?.[id]?.depth?.techniques??{}).sort())
+    if(knownMartialReinforcement(s,id,technique))enhancements.push({technique});
+   const spell=s.arcane?.[id]?.middle?.sustained?.spell;
+   if(spell&&knownArcaneReinforcement(s,id,spell))enhancements.push({spell});
+   const known=new Set();
+   for(const [source,t] of Object.entries(s.targets)){
+    if(t.combat||!t.transmutationUse&&!t.soulAccess)continue;
+    const native=knownBodilyNative(s,id,source);if(!native)continue;
+    const signature=hash([native.key,t[native.key],t.context.seconds,t.context.cost,t.context.requiresKnowledge]);
+    if(known.has(signature))continue;known.add(signature);enhancements.push({nativeApplication:source});
+   }
+   for(const opponent of awareness.threats.keys()){
+    options.push({unarmed:{opponent,tempo:'quick'}},{unarmed:{opponent,tempo:'committed'}});
+    for(const effect of enhancements)options.push({unarmed:{opponent,tempo:'quick',...effect}},{unarmed:{opponent,tempo:'committed',...effect}});
+   }
+  }
 
   // Reuse an actually known repeatable attack against a different observed
   // assailant. Do not copy target-bound injury, fatality or native permission;
@@ -2535,7 +2554,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    // Use own disposition and actual injury only; no hidden enemy strength.
    const hurt=Math.floor(100*(h.maxHp-h.hp)/h.maxHp);
    const retaliation=option.unarmed?Math.floor(Math.max(0,a.agency.personality.ambition-a.agency.personality.caution-hurt)/3):0;
-   const score=goalScore(s,q.actorId,goal)+tacticalAdjustment(planning,q.actorId,goal,planned,awareness)+strategicAdjustment(planning,q.actorId,goal,planned)+retaliation;
+   const reinforcement=option.unarmed?planned.combat?.reinforcement:null;
+   // Value the practitioner's own prepared force/precision improvement,
+   // never an opponent's private defences. The existing tactical score
+   // still subtracts owned reserve pressure and preparation time.
+   const gain=reinforcement&&!reinforcement.prepaid?Math.floor(Math.min(24,2*((reinforcement.addedForce??0)+(reinforcement.addedReflexes??0)))*a.agency.personality.ambition/100):0;
+   const score=goalScore(planning,q.actorId,goal)+tacticalAdjustment(planning,q.actorId,goal,planned,awareness)+strategicAdjustment(planning,q.actorId,goal,planned)+retaliation+gain;
    if(score>bestScore){bestScore=score;best=candidate;}
   }
  }
