@@ -1085,7 +1085,7 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
  if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique'].includes(k))&&(!Object.hasOwn(x.movement,'technique')||validId(x.movement.technique))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
- return record(x)&&Object.keys(x).every(k=>['template','opponent','tempo','investment','spell','technique'].includes(k))&&(!Object.hasOwn(x,'spell')||validId(x.spell))&&(!Object.hasOwn(x,'technique')||validId(x.technique)&&!Object.hasOwn(x,'spell'))&&validId(x.template)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&
+ return record(x)&&Object.keys(x).every(k=>['template','opponent','tempo','investment','spell','technique','inscription'].includes(k))&&['spell','technique','inscription'].filter(k=>Object.hasOwn(x,k)).length<=1&&['spell','technique','inscription'].every(k=>!Object.hasOwn(x,k)||validId(x[k]))&&validId(x.template)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&
   (Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);
 }
 // Shared local disclosure, not an enumeration of private actor identities.
@@ -1192,10 +1192,20 @@ function composeCombat(s,a,x,awareness){
   if(!target.martialUse||!m?.depth?.techniques[x.technique]?.proven||tech?.law!==m.law||!tech.applications.includes(target.martialUse.application))return null;
   target.martialUse.technique=x.technique;
  }
+ if(x.inscription){
+  // A replacement is a personally owned, demonstrated local instrument.
+  // The source supplies the already established offensive/counter use;
+  // the actual replacement supplies its own grammar, cost, wear and charge.
+  const id=x.inscription,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],pattern=site&&s.runicPatterns[site.pattern],law=pattern&&s.runicLaws[pattern.law];
+  if(!target.runicUse||!Object.keys(target.runicUse).every(k=>['site','application'].includes(k))||!site||site.host||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!pattern||!law||s.runic?.[a]?.law!==pattern.law||pattern.manual&&!actor.knowledge.includes(pattern.manual)||!pattern.glyphs.some(k=>law.glyphs[k]?.kind==='root'&&law.glyphs[k].application===target.runicUse.application))return null;
+  target.runicUse.site=id;
+ }
  if(!guard){target.combat.opponent=x.opponent;target.combat.tempo=x.tempo;}
  if(x.investment===1)delete target.combat.investment;else target.combat.investment=x.investment;
  if(!validInvestment(s,target))return null;
- return composedTarget(s,a,x.template,target);
+ const composed=composedTarget(s,a,x.template,target);
+ if(composed&&x.inscription)try{validateRunic({...s,targets:{...s.targets,[composed.id]:composed.target}});}catch{return null;}
+ return composed;
 }
 function composedTarget(s,a,template,target){
  const id='composed-combat-'+hash([a,template,target]).slice(0,32);
@@ -1220,7 +1230,7 @@ export function inspectCombatComposition(s,actorId,principal,composition){
  const x=composeCombat(s,actorId,composition);if(!x)return {ready:false,reason:'composition-capability'};
  const planning={...s,targets:{...s.targets,[x.id]:x.target}};
  // Check existing combat registration and the actual execution planner.
- try{validateCombat(planning);validateArcane(planning);validateMartial(planning);}catch{return {ready:false,reason:'composition-capability'};}
+ try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return {ready:false,reason:'composition-capability'};}
  const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{})};
 }
@@ -1478,7 +1488,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
   }
   if(q.inputs?.composition){
    const x=composeCombat(s,q.actorId,q.inputs.composition);if(!x||x.id!==q.targetId)return reject('composition-capability');
-   if(!s.targets[x.id]){contextualTarget=x.target;try{const proposal={...s,targets:{...s.targets,[x.id]:x.target}};validateCombat(proposal);validateArcane(proposal);validateMartial(proposal);}catch{return reject('composition-capability');}}
+   if(!s.targets[x.id]){contextualTarget=x.target;try{const proposal={...s,targets:{...s.targets,[x.id]:x.target}};validateCombat(proposal);validateArcane(proposal);validateMartial(proposal);validateRunic(proposal);}catch{return reject('composition-capability');}}
   }else if(q.targetId.startsWith('composed-combat-'))return reject('composition-capability');
   if(q.inputs?.formulaShare){const x=formulaSharePlan(s,q.actorId,q.inputs.formulaShare);if(!x||x.id!==q.targetId)return reject('formula-share-capability');formulaShare=x;contextualTarget=x.target;}
   else if(q.targetId.startsWith('formula-share-'))return reject('formula-share-capability');
