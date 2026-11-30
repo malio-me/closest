@@ -638,7 +638,10 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Direct proven apex cast',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-20',application:'heat'}});
  s.targets.clash=strike('a','b');s.targets.response=strike('b','a');s.targets.mortal=strike('a','c');delete s.targets.mortal.combat.reach;
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Ranging impact',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true,reach:30}};
- s=step(s,'probe','attempt');validate(s);
+ const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));s=probe.state;validate(s);
+ // An observed miss establishes awareness as well as a hit. Give the
+ // independent peer an explicit intention to contest the next cast.
+ s.actors.b.agency.goals.push({id:'apex-reply',intent:'attempt',targetId:'response',motive:'survival',priority:100,repeat:true,done:false});
  const cost=view(s,'a','player').combatOptions.find(x=>x.targetId==='clash').expenditure.find(x=>x.resource==='mana').amount;
  // A scarce but fully committed cast cannot be starved by its own barrier.
  const scarce=structuredClone(s);for(const id of ['a','b'])scarce.actors[id].mana=cost+20;

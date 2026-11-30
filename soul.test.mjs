@@ -557,3 +557,28 @@ test('soul academy admission uses native transformation evidence and functional 
  const impaired=structuredClone(s);impaired.souls.a.coherence=0;assert.equal(prepareAcademyAdmission(impaired,'a','academy').reason,'academy-admission-capability');
  const invalid=structuredClone(o);invalid.academy.paths[0].minimum=19;assert.throws(()=>validateAcademy(s,'academy',invalid),/soul path/);
 });
+
+// The Dominion is earned through the complete existing manifestation
+// trajectory. The common instant preserves each actor's committed SU
+// even when their ordinary spiritual ward also needs the same reserve.
+test('earned Soul Dominions independently exchange local manifestations with scarce ward funding',ctx=>{
+ let s=domain(2);s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);
+ s=fill(s);for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']])if(!sv(s).manifestations[form].active)s=step(s,kind);
+ s.targets.ward=t('raise-soul-ward',{su:10,seconds:2});s=step(s,'ward');
+ // Use an earned copy for a disposable comparable opponent, not invented
+ // proof, health or a universal rank equivalence.
+ s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};s.actors.b.living.name='Peer Soul Dominion';s.souls.b=structuredClone(s.souls.a);
+ const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Direct personal domain pressure',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:12,su:3,form:'domain'},combat:{kind:'strike',opponent,damage:1,damageKind:'spiritual',scaling:'native',repeatable:true}});
+ s.targets.clash=strike('a','b');s.targets.reply=strike('b','a');
+ s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Observed ranging contact',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};
+ const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));s=probe.state;
+ for(const id of ['a','b'])s.souls[id].su=9;
+ validate(s);const req=q(s,'clash','attempt'),r=resolveEncounter(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state,x=r.result.combat.exchange;
+ assert.equal(x?.simultaneous,true,JSON.stringify(r.result));assert.equal(x.reaction.at,s.time+2);assert.equal(n.time,s.time+2);assert.equal(n.revision,s.revision+2);
+ assert.equal(r.result.soulUse.suDelta,-3);
+ for(const id of ['a','b']){assert.ok(n.souls[id].su>=0&&n.souls[id].su<=6);assert.equal((6-n.souls[id].su)%2,0);assert.equal(n.souls[id].proofs.length,12);}
+ assert.equal(n.actors.a.living.health.hp,s.actors.a.living.health.hp-x.reaction.damage);assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp-r.result.combat.damage);
+ assert.deepEqual(resolveEncounter(n,req,'player'),r);validate(n);
+ ctx.diagnostic('Soul Dominion common contact '+JSON.stringify({elapsed:n.time-s.time,su:{a:n.souls.a.su,b:n.souls.b.su},damage:{a:x.reaction.damage,b:r.result.combat.damage},coherence:{a:n.souls.a.coherence,b:n.souls.b.coherence}}));
+});
