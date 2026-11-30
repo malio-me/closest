@@ -17,7 +17,8 @@ import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
 import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
 const owner=(s,c)=>ownerAt(s,c.location)??c.founder;
 const serviceKinds=['sanitation','education','public-health'];
-const ordinaryCivilianHP=ordinaryHuman('Ordinary civilian').health.maxHp;
+// Resolve after module initialization; living actor and civic owners share dependencies.
+const ordinaryCivilianHP=()=>ordinaryHuman('Ordinary civilian').health.maxHp;
 const bounded=x=>Math.max(0,Math.min(100,x));
 const confidence=(s,c)=>c.governance?.confidence[owner(s,c)]??35;
 function civicChange(s,c,trust,grievance){
@@ -129,7 +130,7 @@ export function civilianPressureAt(s,location,amount){
 // people lack exact current positions and are not assumed to be present.
 export function unmakeCivilianResidents(s,region,damage,observerLocation){
  const locations=s.worldScopes?.[region]?.locations;
- if(s.embodiedAscension!==true||!locations||!int(damage,ordinaryCivilianHP))return [];
+ if(s.embodiedAscension!==true||!locations||!int(damage,ordinaryCivilianHP()))return [];
  const local=[],remote={region,deceased:0};
  for(const [settlement,c] of Object.entries(s.civilianSettlements??{})){
   if(!c.resident||!locations.includes(c.location))continue;
