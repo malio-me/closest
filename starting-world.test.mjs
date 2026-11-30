@@ -607,12 +607,12 @@ test('fresh-world system windows reflect actual health, opening funds and confir
  const updated=inspectWindows(latest,s.campaignId,'player','a');assert.equal(updated.windows.find(x=>x.kind==='character').rows.find(x=>x.label==='Coins').value,9);assert.equal(updated.windows.find(x=>x.kind==='inventory').rows[0].value,2);assert.deepEqual(reconcileWindows(latest,q,'player'),notice);
 });
 
-import {prepareGameplay,reconcileGameplay,inspectGameplay} from './gameplay.mjs';
+import {prepareGameplay,reconcileGameplay,inspectGameplay,inspectLocalGameplay,inspectInstitutions,executeGameplay} from './gameplay.mjs';
 test('integrated campaign turn commits one real player purchase and two independent world turns, then replays without extra simulation',()=>{
  const s=start(),snap={revision:'opening',text:JSON.stringify(s)},q=req(s,'buy','grain-road-buy');
  const p=prepareGameplay(snap,q,'player',{worldTurns:2});assert.equal(p.kind,'write');const n=JSON.parse(p.after);validate(n);assert.equal(n.revision,s.revision+3);assert.equal(n.goods.stocks.a['highmere-grain'],2);assert.equal(n.economy.balances.a,9);
  const latest={revision:'committed',text:p.after},result=reconcileGameplay(latest,q,'player');assert.equal(result.receiptRevision,s.revision+1);assert.equal(result.current.revision,n.revision);assert.equal(result.current.time,n.time);assert.equal(result.action.windows.find(x=>x.kind==='inventory-change').rows.find(x=>x.label==='highmere grain').value,'+2');
- assert.ok(!JSON.stringify(result).includes('deity-hearth'));assert.ok(!JSON.stringify(result).includes('custodian-hearth'));assert.equal(prepareGameplay(latest,q,'player',{worldTurns:5}).kind,'result');assert.deepEqual(reconcileGameplay(latest,q,'player'),result);assert.deepEqual(inspectGameplay(latest,s.campaignId,'player','a'),result.current);
+ assert.ok(!JSON.stringify(result).includes('deity-hearth'));assert.ok(!JSON.stringify(result).includes('custodian-hearth'));assert.equal(prepareGameplay(latest,q,'player',{worldTurns:5}).kind,'result');assert.deepEqual(reconcileGameplay(latest,q,'player'),result);assert.deepEqual(inspectGameplay(latest,s.campaignId,'player','a',{scene:'aftermath'}),result.current);
 });
 
 test('racial creation and generated residents share racial physiology without altering existing noble heritage',()=>{
@@ -817,4 +817,34 @@ test('sacred opening petitions the actual patron without manufacturing approval 
  assert.ok(s.history['foundation-player-native-1']);const m=s.mysticism.a;
  if(m.proofs.length){assert.ok(Object.values(s.history).some(h=>h.result.npcAction?.targetId==='hearth-answer-player'&&h.result.success));assert.ok(Object.values(s.history).some(h=>h.result.mysticismCultivation?.kind==='commune'&&h.result.success)||s.mysticismRequests.a.status==='spent');}
  assert.throws(()=>createStartingWorld({campaignId:'invalid-sacred-region',playerName:'Rin',region:'dravaryn',playerAge:28,creation:{origin:'commoner',discipline:'mysticism',nativeHistory:'introductory'}}),/native history/);
+});
+
+
+test('G03 ordinary livelihood: public charter, earned qualification and wages, trade, dialogue and persistent provider receipts',async()=>{
+ let s=start(),providerRevision=0,writes=0;
+ const provider={read:async()=>({revision:String(providerRevision),text:JSON.stringify(s)}),replace:async(rev,before,after)=>{assert.equal(rev,String(providerRevision));assert.equal(before,JSON.stringify(s));s=JSON.parse(after);providerRevision++;writes++;}};
+ const org='power-graincompact',item='highmere-grain',npc='merchant-grain-road',startCoins=s.economy.balances.a,startTime=s.time;
+ assert.equal(startCoins,12);assert.equal(s.actors.a.career,undefined);
+ const options=async()=>inspectLocalGameplay(await provider.read(),s.campaignId,'player','a').options;
+ const act=async(intent,targetId,inputs,worldTurns=0)=>{const q={...req(s,intent,targetId),...(inputs?{inputs}:{})},out=await executeGameplay(provider,q,'player',{worldTurns});assert.equal(out.status,'committed',JSON.stringify(out));return {out,q};};
+ const known=()=>s.actors.a.knowledge;
+ const notice='notice-'+org,quote='notice-grain-road-valedorn';
+ assert.ok((await options()).some(x=>x.targetId===notice));assert.ok(!known().includes('fact-'+org));
+ const rng=s.rng;const learned=await act('attempt',notice);assert.equal(learned.out.success,true);assert.equal(s.rng,rng);assert.ok(known().includes('fact-'+org));assert.equal(s.targets[notice].context.uses,1);
+ assert.ok(!(await options()).some(x=>x.targetId===notice));const snap=await provider.read();assert.deepEqual(await executeGameplay(provider,learned.q,'player',{worldTurns:5}),learned.out);assert.deepEqual(await provider.read(),snap);
+ assert.ok(inspectInstitutions(await provider.read(),s.campaignId,'player','a').institutionalOptions.some(x=>x.targetId==='join-'+org));
+ await act('join','join-'+org);
+ for(let i=0;i<12&&!(await options()).some(x=>x.targetId===org+'-exam');i++)await act('apprentice',org+'-training');
+ assert.ok((await options()).some(x=>x.targetId===org+'-exam'),'training must lead to real qualification eligibility');
+ await act('qualify',org+'-exam');assert.ok(s.actors.a.career.commerce.qualifications.includes('commerce-competency'));
+ const wage=await act('work',org+'-assignment');assert.equal(wage.out.success,true);assert.equal(s.economy.balances.a,startCoins+3);assert.ok(s.organisations[org].objectives.charter.progress>0);
+ await act('attempt',quote);assert.ok(known().includes('fact-grain-road'));
+ const greeting=await act('interact','greet-'+npc,{purpose:'converse',utterance:'Good morning. I am starting out in the grain trade.'});assert.equal(greeting.out.social.outcome,'welcomed');assert.equal(s.actors[npc].agency.relationships.a.trust,1);
+ const beforeTrade=s.economy.balances.a,source=s.goods.stocks['market-valedorn'][item],dest=s.goods.stocks['market-dravaryn'][item]??0;
+ await act('buy','grain-road-buy');assert.equal(s.economy.balances.a,beforeTrade-3);assert.equal(s.goods.stocks.a[item],2);assert.equal(s.goods.stocks['market-valedorn'][item],source-2);
+ await act('move','road-valedorn-dravaryn');assert.equal(s.actors.a.location,'dravaryn-capital');
+ await act('sell','grain-road-sell');assert.equal(s.economy.balances.a,beforeTrade+4);assert.equal(s.goods.stocks['market-dravaryn'][item],dest+2);assert.equal(s.goods.stocks.a[item],undefined);
+ assert.ok(s.time>startTime);assert.equal(inspectGameplay(await provider.read(),s.campaignId,'player','a').recentDialogue.at(-1).utterance,greeting.out.social.dialogue.utterance);
+ const beforeWorld=s.revision,arrival=await act('move','road-dravaryn-valedorn',undefined,1);assert.ok(s.revision>beforeWorld+1);assert.ok(s.actors[npc].agency.relationships.a.trust>=1);
+ const saved=await provider.read(),count=writes;assert.deepEqual(await executeGameplay(provider,arrival.q,'player',{worldTurns:5}),arrival.out);assert.deepEqual(await provider.read(),saved);assert.equal(writes,count);validate(s);
 });

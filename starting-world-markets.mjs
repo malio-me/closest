@@ -29,6 +29,7 @@ export function regionalMarketBatch(h){
   person(b,{id:actor,name:x.merchant,location,age:32,story:x.merchant+' is an independent travelling merchant who knows the published '+x.name+' quotations.',traits:x.traits,job:career('commerce',['accounting'],9,8),org:source,share:[info]});
   b.actors[actor].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:info,[sell]:info},commerce:[{buy,sell,margin:2}]};
   b.targets['read-'+x.id]={location,progress:0,social:{npc:actor,kind:'request-knowledge',topic:info,seconds:300}};
+  for(const region of [x.from,x.to])b.targets['notice-'+x.id+'-'+region]={location:region+'-capital',progress:0,context:{publicNotice:true,description:'Read the posted '+x.name+' trade quotation',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
  }
  return b;
 }

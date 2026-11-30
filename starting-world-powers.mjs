@@ -44,6 +44,7 @@ export function buildRegionalPower(spec,h){
  b.targets['join-'+id]={...base,organisation:{id,kind:'join',seconds:300,cost:0,uses:100}};
  b.targets['leave-'+id]={...base,organisation:{id,kind:'leave',seconds:300,cost:0,uses:100}};
  b.targets['read-'+id]={...base,social:{npc:chief,kind:'request-knowledge',topic:info,seconds:300}};
+ b.targets['notice-'+id]={...base,context:{publicNotice:true,description:'Read the public charter of '+name,dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
  const goal=(key,intent,priority,repeat)=>({id:key,intent,targetId:id+'-'+key,motive:'growth',priority,repeat,done:false,requiresKnowledge:info,...(repeat?{cooldown:3600}:{})});
  // Assignment is preferred, followed by the examination; training remains
  // available when the next requirement is not yet met. All outcomes use resolve.
