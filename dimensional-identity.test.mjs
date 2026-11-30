@@ -142,3 +142,21 @@ test('correlated spatial comprehension uses the actual family learning curve',()
   assert.equal(plan(s,use('orient')).reason,'dimensional-capability');assert.equal(v(s).aptitudes,undefined);
  }
 });
+
+test('congenital Origin Resonance Vessel grows the actual native reservoir and recovery without granting resonance or attainment',()=>{
+ const s=heritage(setup(),'origin-resonance-vessel'),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;
+ reach(s,1);reach(ordinary,1);assert.equal(v(s).resonance.capacity,3*v(ordinary).resonance.capacity);assert.equal(m(s).sru,0);
+ const r=t('recover',{effort:1,seconds:2});const gain=plan(ordinary,r).gain;act(s,r);assert.equal(m(s).sru,gain*3);
+ m(s).strain=4;const before=m(s).sru,mana=s.actors.a.mana,h=t('harmonize-resonance',{subject:'origin-resonance-vessel',amount:1});act(s,h);assert.ok(m(s).sru>before);assert.equal(m(s).strain,0);assert.equal(s.actors.a.mana,mana-4);assert.equal(v(s).attainment.number,1);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+test('congenital Infinite Lattice Body opens two eligible dependent positions before expression and pays once',()=>{
+ const s=heritage(setup(),'infinite-lattice-body');s.embodiedAscension=true;reach(s,1);refill(s);
+ const entries=Object.entries(l(s).positions).filter(([k,d])=>k!=='nucleus-1'&&d.minimum<=1&&!m(s).open.includes(k));
+ const pair=entries.flatMap(([k,d])=>d.requires.every(x=>m(s).open.includes(x))?entries.filter(([j,e])=>j!==k&&e.requires.includes(k)&&e.requires.every(x=>x===k||m(s).open.includes(x))).map(([j])=>[k,j]):[])[0];assert.ok(pair);
+ const [subject,other]=pair,x=t('align-lattice-pair',{subject,other,seconds:4});assert.equal(plan(s,t('align-lattice-pair',{subject:other,other:subject,seconds:4})).reason,'dimensional-capability');
+ const p=plan(s,x),before=m(s).sru;act(s,x,false);assert.equal(m(s).sru,before-p.sru);assert.ok(!m(s).open.includes(subject));refill(s);act(s,x);assert.ok(pair.every(k=>m(s).open.includes(k)));assert.equal(v(s).attainment.number,1);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+test('Heaven Spatial Eye comprehends an eligible native principle in one paid study but cannot grant structural evidence',()=>{
+ const s=heritage(setup(),'heavens-spatial-eye');s.embodiedAscension=true;reach(s,1);refill(s);
+ const before=m(s).sru;act(s,t('study',{subject:'orientation',effort:1}));assert.equal(m(s).study.orientation,l(s).study);assert.equal(m(s).sru,before-1);assert.equal(plan(s,use('orient')).reason,'dimensional-capability');assert.equal(plan(s,t('study',{subject:'anchoring',effort:1})).reason,'dimensional-capability');assert.equal(v(s).attainment.number,1);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});

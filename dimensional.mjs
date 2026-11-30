@@ -1,5 +1,5 @@
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
-import {validateDimensionalRefinementLaw,spatialCapacity,spatialRecovery,spatialStabilization,refinedPassage,refinementView,validateLatticeBatch,prepareLatticeBatch} from './dimensional-refinement.mjs';
+import {innateDimensional,validateDimensionalRefinementLaw,spatialCapacity,spatialRecovery,spatialStabilization,refinedPassage,refinementView,validateLatticeBatch,prepareLatticeBatch} from './dimensional-refinement.mjs';
 import {infrastructureKinds,validateDimensionalGates,validateGateTarget,validateGateAccess,prepareGateAction,applyGateAction,gateAnchorFree} from './dimensional-infrastructure.mjs';
 import {validateDimensionalIdentityLaw,enrollDimensionalIdentity,validDimensionalIdentity,dimensionalIdentityEffects,dimensionalIdentityKinds,validateDimensionalIdentityTarget,prepareDimensionalIdentity,applyDimensionalIdentity,dimensionalIdentityView} from './dimensional-identity.mjs';
 import {apexKinds,validateApexRegistry,validApexActor,validateApexTarget,prepareApex,applyApex,apexAnchorFree,apexView} from './dimensional-apex.mjs';
@@ -121,7 +121,7 @@ export function prepareDimensional(s,q,t){
  if(k==='stabilize'){const restored=spatialStabilization(s,a,l,m,p.effort*(2+effects.recovery),p.effort*(1+effects.recovery)),relief=Math.min(m.strain,restored.relief),repair=Math.min(l.integrity-m.integrity,restored.repair);return relief||repair?{...plan,relief,repair,action:{...action,cost:2*p.effort}}:bad;}
  if(k==='restore-lattice'){if(!l.refinementLaw||r<10||m.integrity<Math.ceil(l.integrity/2)||!nativeWound(s,a,'dimensional',p.subject))return bad;return spend(12,4,{action:{...action,cost:4}});}
  if(k==='release-anchor')return localAnchor(s,a,m,p.subject,t.location)&&m.boundary?.anchor!==p.subject&&m.sanctuary?.anchor!==p.subject&&m.sanctuary?.other!==p.subject&&m.authority?.anchor!==p.subject&&apexAnchorFree(s,m,p.subject)&&gateAnchorFree(s,a,p.subject)?{...plan,action:{...action,dc:0}}:bad;
- if(k==='study'){const i=principles.indexOf(p.subject),gain=Math.min(l.study-(m.study[p.subject]??0),p.effort*Math.max(1,(profiles[effects.studyProfile]?.[0]??learning)+effects.learning));return i>=0&&r>=i+1&&gain>0?spend(1,0,{gain}):bad;}
+ if(k==='study'){const i=principles.indexOf(p.subject),gain=Math.min(l.study-(m.study[p.subject]??0),innateDimensional(s,a,l,'heavens-spatial-eye','perception')?l.study:p.effort*Math.max(1,(profiles[effects.studyProfile]?.[0]??learning)+effects.learning));return i>=0&&r>=i+1&&gain>0?spend(1,0,{gain}):bad;}
  if(k==='open-lattice-batch')return prepareLatticeBatch(s,a,l,m,p,spend);
  if(k==='open-position'){const d=l.positions[p.subject];return d&&r>=d.minimum&&!m.open.includes(p.subject)&&d.requires.every(x=>m.open.includes(x))?spend(l.openCost,1):bad;}
  if(k==='attune-anchor'){if(r<2||r===2&&!ready(l,m,3)||m.anchors.length>=anchorCapacity(l,m)||m.anchors.includes(p.subject)||knownAnchor(s,a,p.subject,m)?.location!==t.location)return bad;
