@@ -45,14 +45,39 @@ export function applyEvolution(s,q,plan,success){const a=q.actorId,p=plan.p,k=p.
 export function architectureView(m,id,t){const d=t.architecture;if(!d)return {};const stage=m.architecture?.[id]?.length??0;return {architecture:{stage,formed:d.stages.slice(0,stage).map(x=>x.name),next:d.stages[stage]?.name??null}};}
 export function foundryView(s,a,m){if(!m.foundry)return {};const f=m.foundry,v=s.runicArtifacts[f.site];return {foundry:{...f,active:f.until>s.time&&s.runicSites[f.site].location===s.actors[a].location&&v.integrity>0}};}
 
-// Contextual candidates use only an expressed architecture and the next
-// exact native proof. No artefact, mastery or evolution is created here.
+// Contextual candidates use existing inherited study, practice and exact
+// native proof laws. No artefact, mastery or evolution is created here.
 // A fixed local workpiece must still be owned by its original creator;
 // portable objects are considered only through their original authored rites.
 export function runicEvolutionCandidates(s,a){
  const m=s.runic?.[a],l=s.runicLaws?.[m?.law],actor=s.actors[a];
  if(!l?.identity?.foundry||!actor?.living?.health.hp)return [];
  const options=[];
+ // Existing personal study and pattern-transfer laws work wherever the
+ // practitioner can actually exercise their own knowledge. No new manual,
+ // pattern mastery or physical workpiece is created by discovery.
+ const offer=(kind,subject,other)=>{
+  if(Object.values(s.targets).some(t=>t.location===actor.location&&Object.keys(t).every(k=>['location','progress','runic'].includes(k))&&t.runic?.law===m.law&&t.runic.kind===kind&&t.runic.subject===subject&&t.runic.other===other))return;
+  options.push({location:actor.location,progress:0,runic:{law:m.law,kind,subject,seconds:8,dc:8,...(other!==undefined?{other}:{})}});
+ };
+ const codex=evolvedGift(s,a,l,'codex'),precision=evolvedGift(s,a,l,'precision');
+ for(const [id,p] of Object.entries(s.runicPatterns??{})){
+  if(p.law!==m.law||!p.manual||!actor.knowledge.includes(p.manual))continue;
+  const eligible=parts(s,a,l,m,{law:m.law,subject:id});
+  if(codex&&eligible.length>=2)offer('interpret-codex',id);
+  for(const glyph of eligible)if(lesserManualGain(s,a,l,l.glyphs[glyph])>0)offer('study-manual-glyph',id,glyph);
+ }
+ if(precision){
+  const mastered=Object.keys(m.patterns).filter(id=>m.patterns[id]===l.mastery);
+  for(const [id,n] of Object.entries(m.patterns)){
+   if(n>=l.mastery-1)continue;
+   const dst=s.runicPatterns[id],source=mastered.find(k=>{
+    const src=s.runicPatterns[k];
+    return src.material===dst.material&&src.glyphs.some(g=>l.glyphs[g].kind==='root'&&dst.glyphs.includes(g));
+   });
+   if(source)offer('imprint-pattern',id,source);
+  }
+ }
  for(const c of actor.living.development.constitutions){
   if(c.nativeLaw!=='runic-v1'||c.expression!=='expressed')continue;
   const stage=(m.architecture?.[c.id]?.length??0)+1,d=l.identity.traits[c.id]?.architecture?.stages[stage-1];
