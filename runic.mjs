@@ -8,7 +8,7 @@ import {infrastructureKinds,validUtilityArtifact,validateInfrastructureTarget,pr
 import {enterpriseKinds,validEnterpriseArtifact,validateEnterpriseTarget,prepareEnterprise,applyEnterprise,enterpriseView,enterpriseRoutineRelevant} from './runic-enterprise.mjs';
 import {industryKinds,validIndustryArtifact,validateIndustryTarget,prepareIndustry,applyIndustry,industryView} from './runic-industry.mjs';
 import {lesserRepair,lesserPractice,lesserDirectCost} from './runic-lesser.mjs';
-import {evolvedGift} from './runic-evolution.mjs';
+import {evolvedGift,runicEvolutionCandidates as evolutionCandidates} from './runic-evolution.mjs';
 import {validateIdentityLaw,validateIdentity,enrollIdentity,hasGift,identityModifier,identityGain,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,identityView} from './runic-identity.mjs';
 // RA-01 candidate foundations. The recovered counts are authoritative; names and values are provisional.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -18,6 +18,7 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const int=(x,a=0,b=1000000)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
 const unique=x=>Array.isArray(x)&&new Set(x).size===x.length;
 export const runicIntent='cultivate-runic';
+export function runicEvolutionCandidates(s,a,options){return evolutionCandidates(s,a,metrics,coreCapacity,options);}
 export const orderNames=['Glyph Initiate','Rune Scribe','Circuit Artisan','Core Artificer','Array Architect','Restoration Architect','Relic Artificer','Network Architect','Greater Formation Architect','Infrastructure Architect','Network Sovereign','Array Sovereign','Construct Architect','Realm Architect','Authority Architect','Supreme Architect'];
 export const orderCount=16;
 const roots={thermal:'warm cool ignite quench insulate radiate temper thaw frost condense vaporize equalize',light:'illuminate dim reflect refract tint scatter concentrate shade shimmer trace signal reveal',motion:'push pull rotate lift lower guide slow hasten vibrate balance redirect suspend',structure:'bind brace seal join separate harden soften flex reinforce align shape anchor',water:'draw drain filter disperse collect channel humidify dry settle flow purify retain',air:'ventilate compress release cushion circulate deflect whistle silence diffuse gust calm aerate',earth:'compact sift grind loosen settle-dust mold polish excavate level support aggregate separate-grain',metal:'magnetize demagnetize conduct isolate alloy refine anneal forge resonate weld etch restore',life:'nurture irrigate preserve germinate ripen regulate protect-root aerate-soil compost nourish stabilize-growth pollinate',sense:'detect measure count compare record locate identify mark monitor indicate map register',space:'orient distance boundary route direction position interval passage perimeter coordinate partition threshold',energy:'store discharge transfer regulate-energy limit-energy distribute convert-energy buffer synchronize isolate-energy ground pulse'};
