@@ -255,7 +255,7 @@ test('earned Martial and Genesis hybrid converts real Vital Force through a loca
  const r=author(s,{items:{fruit:{name:'Fruit',kind:'food'},substrate:{name:'Substrate',kind:'material'}},transmutationLaws:{[lawG]:candidateTransmutationLaw('fruit','substrate')},targets:{
   perceive:{location:'yard',progress:0,context:{actorId:'a',description:'Observe living cells',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:lawG,application:'perceive'}},
   charge:{location:'yard',progress:0,transmutation:{law:lawG,kind:'generate-charge',amount:3,seconds:8,dc:1}},
-  hardCharge:{location:'yard',progress:0,transmutation:{law:lawG,kind:'generate-charge',amount:1,seconds:8,dc:1000}}
+  hardCharge:{location:'yard',progress:0,transmutation:{law:lawG,kind:'generate-charge',amount:1,seconds:8,dc:42}}
  }});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;
  const first=act(s,'perceive','attempt');assert.equal(first.result.success,true);s=first.state;
  assert.equal(s.transmutation.a.gcu,0);assert.equal(s.transmutation.a.metabolic,0);
@@ -266,7 +266,9 @@ test('earned Martial and Genesis hybrid converts real Vital Force through a loca
  assert.equal(s.martial.a.vital,oldMartial.vital-3);assert.equal(s.transmutation.a.gcu,6);assert.equal(s.transmutation.a.metabolic,0);assert.equal(s.transmutation.a.strain,1);assert.equal(s.actors.a.mana,before.actors.a.mana-3);
  assert.deepEqual(resolve(s,req,'player'),out);assert.deepEqual(s.martial.a.proofs,oldMartial.proofs);
  for(const g of oldPotential)assert.deepEqual(s.actors.a.living.development.potential.find(x=>x.group===g.group),g);
- const failed=resolve(s,q(s,hard.targetId,hard.intent),'player');assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);assert.equal(failed.state.martial.a.vital,s.martial.a.vital-1);assert.equal(failed.state.transmutation.a.gcu,s.transmutation.a.gcu);assert.equal(failed.state.transmutation.a.strain,2);s=failed.state;
+ // A deterministic disposable RNG fixture exercises a feasible failed roll;
+ // an impossible DC is correctly rejected before any expenditure.
+ const failureFixture={...s,rng:0};const failed=resolve(failureFixture,q(failureFixture,hard.targetId,hard.intent),'player');assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);assert.equal(failed.state.martial.a.vital,s.martial.a.vital-1);assert.equal(failed.state.transmutation.a.gcu,s.transmutation.a.gcu);assert.equal(failed.state.transmutation.a.strain,2);s=failed.state;
  const depleted=structuredClone(s);depleted.martial.a.vital=0;const blocked=resolve(depleted,q(depleted,x.targetId,x.intent),'player');assert.equal(blocked.result.reason,'vital-force');assert.deepEqual(blocked.state,depleted);
  assert.equal(nativeProgressionOptions(depleted,'a','player').some(x=>x.kind==='convert-vital'),false);validate(s);
 });
