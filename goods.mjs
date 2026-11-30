@@ -4,7 +4,7 @@ import {validCertification,validateDistinctions,prepareCertification,applyCertif
 import {hostInventoryView} from './runic-host.mjs';
 import {validateEquipment,validEquipmentTarget,prepareEquipment,applyEquipment,equipmentView,equipmentCondition,validRepair,prepareRepair,restoreEquipment,spendEquipmentWear} from './crafted-equipment.mjs';
 import {ecologyDepleted,regionAt,untrackedPopulation} from './world-scope.mjs';
-import {validateCredential,hasCredential,advanceMastery} from './professions.mjs';
+import {validateCredential,hasCredential,advanceMastery,professionalPrecision} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -173,7 +173,7 @@ export function prepareGoods(s,a,t,q){
   if(a.knowledge.includes(x.fact))return {reason:'already-appraised'};
   if(!count(m,p.item)||x.tool&&!count(m,x.tool))return {reason:'materials-or-tools'};
   if(!c?.skills.includes(x.skill)||mastery<x.minimumMastery)return {reason:'professional-capability'};
-  return {action,success:{},failure:{},appraisal:{...x,adjustment:Math.floor((mastery-x.challenge)/10)}};
+  return {action,success:{},failure:{},appraisal:{...x,adjustment:Math.floor((mastery-x.challenge)/10)+professionalPrecision(a,s.economy.professions[x.profession],c,[x.skill])}};
  }
  if(p.kind==='craft'){
   const sale=prepareCommissionSale(s,q,t);if(sale?.reason)return sale;
