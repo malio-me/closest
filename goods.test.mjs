@@ -866,3 +866,29 @@ test('a proven original design can be published, purchased, studied and independ
  assert.equal(item.design,original.designId);assert.equal(item.maker,'b');assert.equal(item.properties.resonance,Math.floor(120*item.quality/100));assert.equal(made.state.goods.stocks.b.lens,undefined);assert.equal(made.state.targets.otherWorkshop.goods.uses,before-1);assert.deepEqual(resolve(made.state,request,'reader').result,made.result);
  assert.equal(resolve(made.state,req(made.state,'craft',plan.targetId,'b'),'reader').result.reason,'design-reproduction');assert.deepEqual(decode(JSON.stringify(made.state),s.campaignId),made.state);
 });
+
+test('iterative physical invention preserves the proven parent design and uses the original compatible workshop',()=>{
+ let s=creationFixture(95);s.actors.a.attribute=100;
+ // Supply finite additional components for the two new prototypes and a reproduction.
+ const material=(name,properties)=>({name,kind:'material',material:{grade:4,rarity:'rare',purity:100,condition:100,origin:'Local seam',form:'crystal',properties,traits:[]}});
+ const reg=author(s,{entities:{supply:{kind:'site',name:'Additional seam',summary:'Finite workshop supplies',links:[]}},items:{lens:material('Lens',{light:120}),grip:material('Grip',{flexibility:100})},stocks:{supply:{lens:3,grip:2,riftMetal:8,channel:4}},targets:{lens:target('gather',{vendor:'supply',item:'lens',quantity:1,price:0}),grip:target('gather',{vendor:'supply',item:'grip',quantity:1,price:0}),extraMetal:target('gather',{vendor:'supply',item:'riftMetal',quantity:2,price:0}),extraChannel:target('gather',{vendor:'supply',item:'channel',quantity:1,price:0})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const inspect=(design,state=s)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',design);
+ const first={workshop:'createSword',name:'Luminous blade',material:'lens',property:'light',quantity:1};
+ assert.equal(inspect(first).ready,false);
+ s=step(s,'craft','createSword');
+ const gather=()=>{for(const k of ['extraMetal','extraChannel','lens'])s=step(s,'gather',k);};
+ gather();
+ const prototype=design=>{const before=structuredClone(s),p=inspect(design);assert.deepEqual(s,before);assert.equal(p.ready,true,JSON.stringify(p));const q={...req(s,'craft',p.targetId),inputs:p.inputs},r=resolve(s,q,'player');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.deepEqual(resolve(r.state,q,'player'),r);s=r.state;validate(s);return {p,item:r.result.inventory.creation};};
+ const a=prototype(first);
+ gather();s=step(s,'gather','grip');
+ const next={workshop:'createSword',parent:a.p.designId,name:'Flexible luminous blade',material:'grip',property:'flexibility',quantity:1};
+ const hidden=structuredClone(s);hidden.actors.a.knowledge=hidden.actors.a.knowledge.filter(k=>k!=='fact-'+a.p.designId);assert.equal(inspect(next,hidden).ready,false);
+ assert.equal(inspect({...next,property:'light',material:'lens'}).ready,false);
+ const b=prototype(next);
+ assert.equal(b.p.seconds,2*a.p.seconds);
+ assert.ok(b.item.properties.light>0&&b.item.properties.flexibility>0&&b.item.properties.hardness>0);
+ assert.deepEqual(b.item.components,{riftMetal:2,channel:1,lens:1,grip:1});
+ const recipe=s.goods.recipes[b.p.designId];assert.ok(recipe.creation.knowledge.includes('fact-'+a.p.designId));assert.ok(s.world.entities[b.p.designId].links.some(x=>x.kind==='entity'&&x.id===a.p.designId));assert.equal(s.goods.recipes[a.p.designId].creation.properties.flexibility,undefined);
+  assert.equal(s.world.entities[b.p.designId].links.find(x=>x.kind==='target').id,'createSword');
+});

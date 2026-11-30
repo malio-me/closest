@@ -307,13 +307,13 @@ function validDesignMaterials(x){
 }
 // Both written and physical inventions use the same persistent workshop
 // registration and paid prototype route. No standalone invention ledger.
-function registerOriginalWorkshop(s,a,workshop,id,name,recipe,seconds){
+function registerOriginalWorkshop(s,a,workshop,id,name,recipe,seconds,parent){
  const actor=s.actors[a],source=s.targets[workshop],p=source.goods,manual='fact-'+id,targetId=id+'-write',n=structuredClone(s),template=s.goods.items[Object.keys(s.goods.recipes[p.recipe].outputs)[0]];
  if(!Object.hasOwn(n.goods.recipes,id)){
-  const target={...structuredClone(source),progress:0,goods:{...p,recipe:id,seconds,uses:1}};
+  const target={...structuredClone(source),progress:0,goods:{...p,recipe:id,seconds,uses:1,...(parent?{dc:Math.max(p.dc,parent.target.goods.dc),cost:Math.max(p.cost,parent.target.goods.cost),requiresKnowledge:[...new Set([...(p.requiresKnowledge??[]),...(parent.target.goods.requiresKnowledge??[]),'fact-'+parent.id])]}:{})}};
   recipe.outputs={[id]:1};recipe.creation.knowledge=[...new Set([...(recipe.creation.knowledge??[]),manual])];
   try{
-   applyRegistration(n,{entities:{[id]:{kind:'manual',name,summary:'Original workshop design by '+actor.living.name+'.',links:[{kind:'actor',id:a},{kind:'target',id:workshop}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original workshop design: '+name+'.'}},items:{[id]:{name,kind:template.kind}},recipes:{[id]:recipe},targets:{[targetId]:target}});
+   applyRegistration(n,{entities:{[id]:{kind:'manual',name,summary:'Original workshop design by '+actor.living.name+'.',links:[{kind:'actor',id:a},{kind:'target',id:workshop},...(parent?[{kind:'entity',id:parent.id}]:[])]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original workshop design: '+name+'.'}},items:{[id]:{name,kind:template.kind}},recipes:{[id]:recipe},targets:{[targetId]:target}});
    applyReveal(n,{actorId:a,facts:[manual]});
   }catch{return null;}
  }else{
@@ -342,27 +342,34 @@ function originalManuscriptPlan(s,a,x){
  return registerOriginalWorkshop(s,a,x.workshop,id,name,recipe,seconds);
 }
 function validPhysicalDesign(x){
- return record(x)&&Object.keys(x).length===5&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.material)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1;
+ return record(x)&&Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent'].includes(k))&&(!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.material)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1;
 }
 function originalPhysicalPlan(s,a,x){
  if(!validPhysicalDesign(x)||!s.world)return null;
- const actor=s.actors[a],source=s.targets[x.workshop],p=source?.goods,r=s.goods?.recipes[p?.recipe],d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
+ const actor=s.actors[a],source=s.targets[x.workshop],p=source?.goods,base=s.goods?.recipes[p?.recipe];
+ let parent;
+ if(x.parent){
+  const entity=s.world.entities[x.parent],root=s.targets[entity?.links?.find(l=>l.kind==='target')?.id],target=s.targets[x.parent+'-write'];
+  if(!actor?.knowledge.includes('fact-'+x.parent)||entity?.kind!=='manual'||root?.goods?.recipe!==p?.recipe||target?.goods?.recipe!==x.parent||JSON.stringify(target.physical??null)!==JSON.stringify(source?.physical??null))return null;
+  parent={id:x.parent,target};
+ }
+ const r=parent?s.goods?.recipes[parent.id]:base,d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
  // Initial physical adaptations preserve all established components,
  // functionality, prerequisites and tools. Only a real new material
  // property is added; never accept a player-authored magnitude/effect.
  if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour'].includes(kind)||d.facility)||d.process||d.manuscript||d.distinction||d.insight||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  const known=k=>actor.knowledge.includes(k),item=s.goods.items[x.material],m=item?.material;
  if([...(d.knowledge??[]),...(p.requiresKnowledge??[])].some(k=>!known(k))||!m||item.kind!=='material'||Object.hasOwn(d.properties,x.property)||!Object.hasOwn(m.properties,x.property)||m.properties[x.property]<=0||Object.values(item.appraisal??{}).some(k=>!known(k)))return null;
- if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===p.recipe))return null;
+ if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===(parent?.id??p.recipe)))return null;
  // Do not change an existing flexible slot's prescribed quantity when adding a fixed component.
  if(Object.hasOwn(d.alternatives??{},x.material))return null;
  const quantity=(r.inputs[x.material]??0)+x.quantity;
  if(!Number.isSafeInteger(quantity))return null;
  const recipe=structuredClone(r);recipe.inputs[x.material]=quantity;recipe.creation.properties[x.property]=[x.material];
  recipe.creation.challenge=Math.min(100,d.challenge+10);
- const seconds=p.seconds*2;if(!Number.isSafeInteger(seconds))return null;
- const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity]).slice(0,32);
- return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds);
+ const seconds=Math.max(p.seconds,parent?.target.goods.seconds??0)*2;if(!Number.isSafeInteger(seconds))return null;
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[])]).slice(0,32);
+ return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds,parent);
 }
 export function inspectOriginalPhysical(s,actorId,principal,design,materials){
  validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
