@@ -1036,7 +1036,7 @@ test('iterative physical invention preserves the proven parent design and uses t
  // must satisfy every property that depended on the original material.
  let adapted=structuredClone(s);
  adapted.goods.items.riftMetal.material.unit='gram';
- const source=author(adapted,{items:{localAlloy:{name:'Local structural alloy',kind:'material',material:{...structuredClone(adapted.goods.items.riftMetal.material),properties:{hardness:130,spatial:110}}}},stocks:{supply:{localAlloy:2}},targets:{localAlloy:target('gather',{vendor:'supply',item:'localAlloy',quantity:2,price:0})}});
+ const source=author(adapted,{entities:{localSeam:{kind:'site',name:'Local alloy seam',summary:'Finite local alloy',links:[]}},items:{localAlloy:{name:'Local structural alloy',kind:'material',material:{...structuredClone(adapted.goods.items.riftMetal.material),properties:{hardness:130,spatial:110}}}},stocks:{localSeam:{localAlloy:2}},targets:{localAlloy:target('gather',{vendor:'localSeam',item:'localAlloy',quantity:2,price:0})}});
  assert.equal(source.result.status,'committed',JSON.stringify(source.result));adapted=step(source.state,'gather','localAlloy');
  const substitution={workshop:'createSword',name:'Locally sourced blade',substitutions:[{slot:'riftMetal',requirements:{unit:'gram',form:'refined',properties:{hardness:100,spatial:100}}}]};
  const snapshotAdapt=JSON.stringify(adapted),sub=inspectOriginalFlexible(adapted,substitution,{riftMetal:'localAlloy'});
