@@ -18,6 +18,18 @@ const meetsMastery=(c,m)=>Object.entries(m??{}).every(([k,v])=>masteryValue(c,k)
 const learningRates=Object.freeze({F:1,E:2,D:3,C:4,B:6,A:9,S:13,SS:18});
 function profileFor(a,discipline){return a?.living?.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile;}
 function learningRate(a,d,k){const p=profileFor(a,d?.talent?.[k]);return own(learningRates,p)?learningRates[p]:3;}
+// Aptitude improves application only through demonstrated competence.
+// A gifted novice does not gain a credential, skill, or expert precision.
+// Average across required skills rather than adding bonuses per skill.
+const precisionByProfile=Object.freeze({F:0,E:0,D:1,C:1,B:2,A:2,S:3,SS:3});
+export function professionalPrecision(actor,definition,career,skills){
+ if(!career||!skills.length)return 0;
+ return Math.floor(skills.reduce((sum,k)=>{
+  if(!career.skills.includes(k))return sum;
+  const profile=profileFor(actor,definition?.talent?.[k]);
+  return sum+Math.min(precisionByProfile[profile]??0,Math.max(0,Math.floor((masteryValue(career,k)-10)/20)));
+ },0)/skills.length);
+}
 // Draw latent professional aptitude once, using the existing native
 // eight-grade distribution, only on committed demonstrated learning.
 const talentWeights=[400,250,150,100,60,30,9,1];
