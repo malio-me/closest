@@ -185,6 +185,13 @@ export function partyCanSupport(s,id){
  const p=partyActive(s,id);
  return p&&!partyWithdrawalWilling(s,p)?p:undefined;
 }
+// Licensed fieldworkers may judge a proposed professional collaboration by
+// earned guild reputation as well as personal history. This is not friendship,
+// does not modify trust, and never overrides hostility, health or commitments.
+function fieldConfidence(s,leader,companion){
+ const c=s.actors[leader]?.career?.adventuring,b=s.actors[companion];
+ return member(s,leader)&&member(s,companion)&&has(s.actors[leader],'field-license')&&b.career?.adventuring?.skills.includes('fieldcraft')&&(c?.reputation??0)>=2?45:0;
+}
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
  if(!['invite-party','leave-party','share-party-expense'].includes(p?.purpose))return null;
@@ -210,7 +217,7 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  if(['rewardShare','expenseShare'].some(k=>active.reduce((sum,x)=>sum+(x[k]??0),0)+terms[k]>100))return {reason:'party-terms'};
  if((terms.rewardShare||terms.expenseShare)&&![a,npcId].every(id=>Number.isSafeInteger(s.economy?.balances?.[id])))return {reason:'party-account'};
  const n=b.agency,person=n.personality,h=b.living.health;
- if(disposition<25+Math.floor(person.caution/4)||person.ambition+person.diligence<100||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
+ if(disposition< -20||disposition+fieldConfidence(s,a,npcId)<25+Math.floor(person.caution/4)||person.ambition+person.diligence<100||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
  return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(terms.rewardShare||terms.expenseShare?terms:{})});
 }
 // Only companions actually present at a leader's movement or combat contact

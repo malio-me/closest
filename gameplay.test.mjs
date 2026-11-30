@@ -5,6 +5,7 @@ import {executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspec
 import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
+import {adventurerProfession} from './adventurer-contracts.mjs';
 const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
 function provider(s=fixture('alpha'),mode='normal'){
  let state=s,revision=0,writes=0;
@@ -98,4 +99,27 @@ test('G03 local exploration discovers ordinary evidence, opens a surveyed passag
  const recovered=await act('salvage','gather');assert.equal(recovered.out.success,true);const after=await p.read(),n=JSON.parse(after.text);assert.equal(n.goods.stocks.a.fragment,1);assert.equal(n.goods.stocks.cache.fragment,undefined);assert.ok(!(await options()).some(x=>x.targetId==='salvage'));
  assert.deepEqual(await executeGameplay(p,recovered.request,'player',{worldTurns:5}),recovered.out);assert.deepEqual(await p.read(),after);
  assert.equal((await act('exit','move')).out.success,true);const final=JSON.parse((await p.read()).text);assert.equal(final.actors.a.location,'yard');assert.equal(final.actors.a.mana,97);assert.ok(!final.actors.a.knowledge.includes('fact-secret'));
+});
+
+
+test('G03 ordinary adventurer earns guild credibility, agrees terms with a local fieldworker and shares real wages',async()=>{
+ const s=fixture('alpha'),guild='guild-adventurers';s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Recruit');
+ s.actors.b={controller:'world',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:[],living:ordinaryHuman('Fieldworker'),career:{adventuring:{cp:4,skills:['fieldcraft','monster-lore'],qualifications:['field-license'],reputation:2}},agency:{personality:{ambition:70,diligence:75,caution:60,compassion:65,sociability:55},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:3600,nextAt:3600}}};
+ s.world.entities[guild]={kind:'guild',name:'Adventurers Guild',summary:'Local fieldwork charter.',links:[],revision:0};
+ s.economy={balances:{a:12,b:10,[guild]:20},professions:{adventuring:adventurerProfession()}};
+ s.organisations={[guild]:{roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Leader',rank:1,permissions:['appoint']}},members:{b:{role:'leader',standing:1,joinedAt:0}},entryRole:'member',open:true,objectives:{}}};
+ const prof=(kind,extra)=>({location:'yard',progress:0,profession:{kind,profession:'adventuring',minimumCP:0,cost:1,seconds:60,dc:1,cp:0,uses:12,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer:guild,reputation:0,...extra}});
+ Object.assign(s.targets,{greet:{location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}},join:{location:'yard',progress:0,organisation:{id:guild,kind:'join',seconds:60,cost:0,uses:10}},field:prof('apprentice',{skill:'fieldcraft',cp:1}),lore:prof('apprentice',{skill:'monster-lore',cp:1}),license:prof('qualify',{minimumCP:2,requiresSkills:['fieldcraft','monster-lore'],qualification:'field-license',fee:1}),duty:prof('work',{requiresQualifications:['field-license'],requiresSkills:['fieldcraft'],cp:1,wage:2,reputation:1})});
+ validate(s);const p=provider(s),state=async()=>JSON.parse((await p.read()).text),projection=async()=>inspectGameplay(await p.read(),'alpha','player','a');
+ const act=async(intent,targetId,inputs)=>{const n=await state(),request={...q,requestId:'field-'+n.revision,expectedRevision:n.revision,intent,targetId,...(inputs?{inputs}:{})};const out=await executeGameplay(p,request,'player',{worldTurns:0});assert.equal(out.status,'committed',JSON.stringify(out));return {out,request};};
+ const terms={purpose:'invite-party',rewardShare:50,expenseShare:0,utterance:'Would you take fieldwork with me for an equal share?'};
+ assert.equal((await projection()).partyInvitations[0].targetId,'greet');assert.equal((await act('interact','greet',terms)).out.social.outcome,'declined');
+ await act('join','join');await act('apprentice','field');await act('apprentice','lore');await act('qualify','license');
+ assert.equal((await act('interact','greet',terms)).out.social.outcome,'declined');
+ await act('work','duty');await act('work','duty');assert.equal((await state()).economy.balances.a,15);
+ const before=await state(),accepted=await act('interact','greet',terms);assert.equal(accepted.out.social.outcome,'accepted');assert.equal(accepted.out.current.party[0].rewardShare,50);assert.equal(accepted.out.current.partyInvitations,undefined);
+ assert.deepEqual((await state()).actors.b.agency.relationships.a,before.actors.b.agency.relationships.a);
+ const reward=await act('work','duty'),n=await state();assert.equal(n.economy.balances.a,16);assert.equal(n.economy.balances.b,11);assert.equal(n.economy.balances[guild],15);assert.ok(reward.out.action.windows.some(x=>x.kind==='party-reward'));
+ const saved=await p.read();assert.deepEqual(await executeGameplay(p,reward.request,'player',{worldTurns:5}),reward.out);assert.deepEqual(await p.read(),saved);
+ const exit=await act('interact','greet',{purpose:'leave-party',agreement:accepted.request.requestId,utterance:'We should part company here.'});assert.equal(exit.out.social.outcome,'withdrawn');assert.equal(exit.out.current.party,undefined);
 });

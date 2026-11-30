@@ -59,7 +59,7 @@ jobs:
           const worldDirective=message.match(/^Focused-world:[ \t]*(.*)$/m);
           const nativeRequested=message.includes('[native regression]');
           const nativeLong='world-native-spatial-life.test.mjs';
-          const routine=process.env.EVENT==='pull_request'&&process.env.ACTION==='synchronize'&&!message.includes('[full regression]');
+          const routine=process.env.EVENT==='pull_request'&&(process.env.ACTION==='synchronize'||process.env.ACTION==='opened'&&explicit)&&!message.includes('[full regression]');
           if(routine&&directive&&!explicit)throw Error('Invalid Focused-tests directive; name existing test files');
           const worldFile='starting-world.test.mjs';
           if(routine&&worldDirective&&(!explicit||!requested.includes(worldFile)||worldDirective[1].trim()!=='G03'))throw Error('Focused-world: G03 requires explicit starting-world.test.mjs coverage');
