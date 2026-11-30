@@ -145,8 +145,8 @@ test('correlated spatial comprehension uses the actual family learning curve',()
 
 test('congenital Origin Resonance Vessel grows the actual native reservoir and recovery without granting resonance or attainment',()=>{
  const s=heritage(setup(),'origin-resonance-vessel'),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;
- reach(s,1);reach(ordinary,1);assert.equal(v(s).resonance.capacity,3*v(ordinary).resonance.capacity);assert.equal(m(s).sru,0);
- const r=t('recover',{effort:1,seconds:2});const gain=plan(ordinary,r).gain;act(s,r);assert.equal(m(s).sru,gain*3);
+ reach(s,1);reach(ordinary,1);assert.equal(v(s).resonance.capacity,3*v(ordinary).resonance.capacity);assert.equal(m(s).sru,m(ordinary).sru);
+ m(ordinary).sru=0;m(s).sru=0;const r=t('recover',{effort:1,seconds:2});const gain=plan(ordinary,r).gain;act(s,r);assert.equal(m(s).sru,gain*3);
  m(s).strain=4;const before=m(s).sru,mana=s.actors.a.mana,h=t('harmonize-resonance',{subject:'origin-resonance-vessel',amount:1});act(s,h);assert.ok(m(s).sru>before);assert.equal(m(s).strain,0);assert.equal(s.actors.a.mana,mana-4);assert.equal(v(s).attainment.number,1);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
 });
 test('congenital Infinite Lattice Body opens two eligible dependent positions before expression and pays once',()=>{
@@ -159,4 +159,21 @@ test('congenital Infinite Lattice Body opens two eligible dependent positions be
 test('Heaven Spatial Eye comprehends an eligible native principle in one paid study but cannot grant structural evidence',()=>{
  const s=heritage(setup(),'heavens-spatial-eye');s.embodiedAscension=true;reach(s,1);refill(s);
  const before=m(s).sru;act(s,t('study',{subject:'orientation',effort:1}));assert.equal(m(s).study.orientation,l(s).study);assert.equal(m(s).sru,before-1);assert.equal(plan(s,use('orient')).reason,'dimensional-capability');assert.equal(plan(s,t('study',{subject:'anchoring',effort:1})).reason,'dimensional-capability');assert.equal(v(s).attainment.number,1);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+
+test('congenital Riftborn Traveller substantially reduces actual known-rift passage costs but never bypasses traversal gates',()=>{
+ const s=heritage(apex(),'riftborn-traveller');reachAdv(s,12);refill(s);const x=realm(s,'west'),normal=plan(s,x);assert.equal(normal.reason,undefined);
+ s.embodiedAscension=true;const p=plan(s,x);assert.equal(p.reason,undefined);assert.equal(p.sru,normal.sru-11);assert.equal(p.strain,normal.strain-4);assert.equal(p.wear,normal.wear-2);assert.equal(p.action.cost,normal.action.cost);
+ const before=m(s).sru,now=s.time;act(s,x);assert.equal(m(s).sru,before-p.sru);assert.equal(s.time,now+p.action.seconds);assert.equal(s.actors.a.location,p.travel.to);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+test('congenital Primordial World Seed forms a real inner world with reduced physical substrate and native expenditure',()=>{
+ const s=heritage(apex(),'primordial-world-seed');prepareXV(s);renewDominion(s);s.embodiedAscension=true;
+ s.goods.stocks.a.ore=3;assert.equal(plan(s,formWorld(s)).reason,'materials-or-tools');s.goods.stocks.a.ore=4;const p=plan(s,formWorld(s));assert.equal(p.consume,4);assert.equal(p.sru,23);assert.equal(p.strain,10);assert.equal(p.wear,2);
+ act(s,formWorld(s));assert.equal(s.goods.stocks.a.ore,undefined);assert.equal(v(s).attainment.number,15);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+test('congenital Absolute Boundary Body reinforces an actual paid ward and First Space Sigil grants substantial scoped authority',()=>{
+ const s=heritage(apex(),'absolute-boundary-body');reachAdv(s,14);renewDominion(s);s.actors.b.location='yard';const x=hazard('a','west','yard'),plain=prepareDimensionalWard(s,'b',x,2);
+ s.embodiedAscension=true;const p=prepareDimensionalWard(s,'b',x,2);assert.equal(p.strength,plain.strength+12);
+ const other=heritage(apex(),'first-space-sigil');reachAdv(other,13);refill(other);if(m(other).authority.until<=other.time)act(other,sovereign(other,'west'));
+ const normal=plan(other,channel(other));other.embodiedAscension=true;const native=plan(other,channel(other));assert.equal(native.modifier,normal.modifier+11);assert.equal(native.sru,normal.sru);assert.equal(native.strain,normal.strain);act(other,channel(other));assert.equal(v(other).attainment.number,13);assert.deepEqual(v(other).constitutions,[]);validateDimensional(other);
 });

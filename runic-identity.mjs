@@ -41,7 +41,7 @@ export function identityModifier(s,a,l,k){if(!l.identity||s.runicLaws?.[s.runic?
 export function inheritedStudyBonus(s,a,l,k){
  if(!l.identity)return 0;const f=family(k);
  const inherited=expressed(s,a,l).reduce((best,[,t])=>t.family===f?Math.max(best,t.strength):best,0);
- const innate=(id,g)=>s.embodiedAscension===true&&l.identity.traits[id]?.gift===g&&bornSupreme(s,a,'runic-v1',id);
+ const innate=(id,g)=>l.identity.traits[id]?.gift===g&&innateRunicGift(s,a,l,g);
  const natural=f==='glyph-comprehension'&&innate('living-codex-of-creation','codex')?3:k==='practice-pattern'&&innate('heavens-inscription-hand','precision')?2:0;
  return inherited+natural+(k==='practice-pattern'&&hasGift(s,a,l,'precision')?1:0);
 }
