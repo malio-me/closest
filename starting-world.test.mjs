@@ -607,7 +607,7 @@ test('fresh-world system windows reflect actual health, opening funds and confir
  const updated=inspectWindows(latest,s.campaignId,'player','a');assert.equal(updated.windows.find(x=>x.kind==='character').rows.find(x=>x.label==='Coins').value,9);assert.equal(updated.windows.find(x=>x.kind==='inventory').rows[0].value,2);assert.deepEqual(reconcileWindows(latest,q,'player'),notice);
 });
 
-import {prepareGameplay,reconcileGameplay,inspectGameplay,inspectLocalGameplay,inspectInstitutions,executeGameplay} from './gameplay.mjs';
+import {prepareGameplay,reconcileGameplay,inspectGameplay,inspectLocalGameplay,inspectInstitutions,executeGameplay,inspectProgression} from './gameplay.mjs';
 test('integrated campaign turn commits one real player purchase and two independent world turns, then replays without extra simulation',()=>{
  const s=start(),snap={revision:'opening',text:JSON.stringify(s)},q=req(s,'buy','grain-road-buy');
  const p=prepareGameplay(snap,q,'player',{worldTurns:2});assert.equal(p.kind,'write');const n=JSON.parse(p.after);validate(n);assert.equal(n.revision,s.revision+3);assert.equal(n.goods.stocks.a['highmere-grain'],2);assert.equal(n.economy.balances.a,9);
@@ -858,6 +858,7 @@ test('G03 academy: earn faculty confidence, secure a real lesson and develop Arc
  const coins=s.economy.balances.a;
  assert.equal(coins,12);assert.equal(s.arcane.a.circle,-1);assert.equal(s.actors.a.career,undefined);
  await act('move','road-lythria-academy');await act('join','join-'+academy);assert.equal(s.economy.balances.a,coins-1);
+ const unready=await provider.read(),early=await executeGameplay(provider,req(s,'cultivate-runic','lythria-runic-study'),'player',{worldTurns:0});assert.equal(early.status,'rejected');assert.deepEqual(await provider.read(),unready);
  assert.ok(!(await projection()).mentorshipOptions?.some(x=>x.targetId===lesson));
  const premature={...req(s,'apprentice',lesson)};assert.equal((await executeGameplay(provider,premature,'player',{worldTurns:0})).status,'rejected');
  const ask={purpose:'request-mentorship',target:lesson,utterance:'Would you consider supervising my research?'};
@@ -880,5 +881,18 @@ test('G03 academy: earn faculty confidence, secure a real lesson and develop Arc
  }
  for(let i=0;i<8&&!s.arcane.a.spells['academy-luminous-lance'];i++)await act('cultivate-arcane','lythria-arcane-weave');
  assert.ok(s.arcane.a.spells['academy-luminous-lance']);assert.equal(s.arcane.a.circle,0);
+ // A second discipline is not assigned at creation or by a GM patch.
+ const progression=async()=>inspectProgression(await provider.read(),s.campaignId,'player','a').options;
+ assert.equal(s.runic?.a,undefined);const nativeBefore=structuredClone(s.arcane.a),potentialBefore=structuredClone(s.actors.a.living.development.potential);
+ const choices=await progression(),runic=choices.find(x=>x.targetId==='lythria-runic-study');
+ assert.ok(runic);assert.equal(runic.source,'academic-enrollment');assert.ok(choices.some(x=>x.targetId==='lythria-arcane-practice'));
+ const beforeEnroll=await provider.read();assert.deepEqual(await progression(),choices);assert.deepEqual(await provider.read(),beforeEnroll);
+ const registered=await act(runic.intent,runic.targetId);assert.equal(s.runic.a.order,0);assert.deepEqual(s.arcane.a,nativeBefore);
+ for(const p of potentialBefore)assert.deepEqual(s.actors.a.living.development.potential.find(x=>x.group===p.group),p);
+ const learnedGroups=structuredClone(s.actors.a.living.development.potential),afterEnroll=await provider.read();
+ assert.deepEqual(await executeGameplay(provider,registered.q,'player',{worldTurns:5}),registered.out);assert.deepEqual(await provider.read(),afterEnroll);
+ for(let j=0;j<8&&!s.runic.a.study['structure-bind'];j++)await act('cultivate-runic','lythria-runic-study');
+ assert.ok(s.runic.a.study['structure-bind']>0);assert.deepEqual(s.actors.a.living.development.potential,learnedGroups);
+ assert.ok(!(await progression()).some(x=>x.source==='academic-enrollment'&&x.discipline==='runic'));
  assert.ok(s.economy.balances.a>=0);assert.ok(s.actors.a.mana>=0);validate(s);
 });

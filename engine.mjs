@@ -144,6 +144,25 @@ const conventionalTraining={
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
 const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
+// Institution-bound training is not portable self-study. The academy must
+// be disclosed and the actor must have a real local membership; the ordinary
+// action planner still owns the specific affiliation and capability checks.
+function academicTraining(s,a,t,key){
+ const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a];
+ return ['arcane','runic'].includes(key)&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation'].includes(k))&&!!o?.academy&&!!o.members[a]&&actor.location===t.location&&actor.knowledge.includes('fact-'+f.id);
+}
+// First native study is an explicit action, not a new rank or a background
+// edit. The ordinary native registration owner assigns any missing aptitude
+// exactly once, on the committed copy, with the same action RNG and proof law.
+function academicEnrollment(s,a,t,key){
+ if(!academicTraining(s,a,t,key)||s[trainingOwners[key]]?.[a]||t[key].law!=='foundation-'+key)return null;
+ const actor=s.actors[a],o=s.organisations[t.affiliation.id],c=actor.career?.scholarship;
+ if(actor.living?.origin!=='mortal'||!actor.living.health.hp||!populationAdult(s,a)||o.members[a].standing<3||!c?.skills.includes('research')||(c.mastery?.research??10)<20)return null;
+ if(key==='arcane'?t.arcane.kind!=='ignite':t.runic.kind!=='study-glyph'||s.runicLaws?.[t.runic.law]?.glyphs[t.runic.subject]?.minimum!==0)return null;
+ const n=structuredClone(s),p={law:t[key].law};
+ if(key==='arcane'&&!actor.living.development?.potential.some(x=>x.disciplines.includes(key)))p.talent={group:'arcane',disciplines:['arcane']};
+ try{applyRegistration(n,{[key+'Enroll']:{[a]:p}});validate(n);return n;}catch{return null;}
+}
 function contextualTraining(s,actorId){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
@@ -204,14 +223,15 @@ export function nativeProgressionOptions(s,actorId,principal){
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
-  const m=s[trainingOwners[key]]?.[actorId];if(!m||t[key].law!==m.law||t.location!==actor.location||!plainTraining(t,key))return;
+  if(t.location!==actor.location||!plainTraining(t,key)&&!academicTraining(s,actorId,t,key))return;
+  const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?academicEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];
   if(key==='runic'&&p.kind==='evolve-runic-trait'&&!runicProofs.some(x=>x.runic.subject===p.subject&&x.runic.other===p.other&&x.runic.amount===p.amount))return;
   if(key==='martial'&&p.subject&&s.martialLaws[m.law].pathways[p.subject]?.trait)return;
-  const state=source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s;
+  const state=enrollment??(source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s);
   const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
   if(plan.reason)return;
-  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source});
+  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?'academic-enrollment':source,...(enrollment?{discipline:key}:{})});
  };
  for(const [id,t] of Object.entries(s.targets))for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
  for(const [id,{key,target}] of Object.entries(generated))inspect(id,key,target,'contextual');
@@ -1232,7 +1252,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
  if(q.expectedRevision!==s.revision) return reject('revision');
  const npc=s.actors[q.actorId].agency;
- let goal,planned,traveling=false,contextualTarget,creationState,formulaShare;
+ let goal,planned,traveling=false,contextualTarget,creationState,formulaShare,nativeEnrollment;
  if(q.intent==='npc-turn'){
   if(!npc||q.targetId!==q.actorId)return reject('unsupported');
   if(!populationAdult(s,q.actorId))return reject('population-minor');
@@ -1279,6 +1299,13 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
   if(q.inputs?.divineMethod){const x=originalDivineMethodPlan(s,q.actorId,q.inputs.divineMethod);if(!x||x.targetId!==q.targetId)return reject('divine-method-capability');creationState=x.state;}
   else if(q.targetId.startsWith('original-divine-'))return reject('divine-method-capability');
   if(q.inputs?.runicDesign){const x=originalRunicPlan(s,q.actorId,q.inputs.runicDesign);if(!x||x.targetId!==q.targetId)return reject('pattern-design-capability');creationState=x.state;}
+  if(!creationState&&!contextualTarget&&q.inputs==null&&['cultivate-arcane','cultivate-runic'].includes(q.intent)){
+   const key=q.intent.slice(10),target=s.targets[q.targetId];
+   if(target?.[key]&&!s[trainingOwners[key]]?.[q.actorId]){
+    const candidate=academicEnrollment(s,q.actorId,target,key);
+    if(candidate){creationState=candidate;nativeEnrollment={discipline:key,academy:target.affiliation.id};}
+   }
+  }
   const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s);
   planned=q.inputs?.spellApplication?planSpellApplication(s,q,principal):q.inputs?.runicApplication?planRunicApplication(s,q,principal):q.inputs?.techniqueApplication?planTechniqueApplication(s,q,principal):q.inputs?.soulMethodApplication?planSoulMethodApplication(s,q,principal):q.inputs?.spatialMethodApplication?planSpatialMethodApplication(s,q,principal):q.inputs?.genesisMethodApplication?planGenesisMethodApplication(s,q,principal):q.inputs?.mysticMethodApplication?planMysticMethodApplication(s,q,principal):q.inputs?.divineMethodApplication?planDivineMethodApplication(s,q,principal):planAction(planning,q,principal);if(planned.reason)return reject(planned.reason);
  }
@@ -1446,7 +1473,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
    }
   }
  }
- const result={status:'committed',revision:n.revision,roll,total,dc:action.dc,success,manaDelta:n.actors[q.actorId].mana-a.mana,...(maxStaminaDelta?{maxStaminaDelta}:{}),...(maxHpDelta?{maxHpDelta}:{}),...(exertion.cost||care?.staminaGain||combat?.staminaGain?{staminaDelta:n.actors[q.actorId].living.health.stamina-a.living.health.stamina}:{}),elapsed:action.seconds,observedProgress:success?1:0,...(certain?{resolution:'certain'}:{}),...(development?{development}:{}),...(health?{health}:{}),...(physical?.feat?{embodiedFeat:{...physical.feat,success}}:{}),...(combatResult?{combat:combatResult}:{}),...(arenaResult?{arena:arenaResult}:{}),...(sponsorshipResult?{sponsorship:sponsorshipResult}:{}),...(interaction?{social:interaction}:{}),...(movement?{movement}:{}),...(departure?{departure}:{}),...(movement&&interception?{interception}:{}),...(withdrawal?{withdrawal:{provider:withdrawal.provider}}:{}),...(transit?{transit}:{}),...(occupation?{occupation}:{}),...(discovery?{discovery}:{}),...(formulaShare&&success?{formulaShare:{offered:true}}:{}),...(inventory?{inventory}:{}),...(partyReward?{partyReward}:{}),...(partyExpense?{partyExpense}:{}),...(publicService?{publicService}:{}),...(formationEffect?.report?{formation:formationEffect.report}:{}),...(institution?{institution}:{}),...(political?{political}:{}),...(military?{military}:{}),...(legacy?{legacy}:{}),...(death?{death}:{}),...(survivingSoul?{survivingSoul}:{}),...(survivingSpirit?{survivingSpirit}:{}),...(divine?{divine}:{}),...(cultivation?{cultivation}:{}),...(martialConditioning?{martialConditioning}:{}),...(martialMastery?{martialMastery}:{}),...(arcaneCultivation?{arcaneCultivation}:{}),...(spellUse?{spellUse}:{}),...(formulaInsight?{formulaInsight}:{}),...(runicCultivation?{runicCultivation}:{}),...(dimensionalResult?{dimensional:dimensionalResult}:{}),...(transmutationResult?{transmutation:transmutationResult}:{}),...(covenantResult?{covenant:covenantResult}:{}),...(mysticismResult?{mysticism:mysticismResult}:{}),...(godhoodResult?{godhood:godhoodResult}:{}),...(patronageResult?{patronage:patronageResult}:{}),...(divineProtection.report?{patronageEffect:divineProtection.report}:{}),...(runeUse?{runeUse}:{}),...(glyphInsight?{glyphInsight}:{}),...(soulCultivation?{soulCultivation}:{}),...(spiritualInsight?{spiritualInsight}:{}),...(soulUse?{soulUse}:{}),...(techniqueUse?{techniqueUse}:{}),...(goal?{npcAction:{intent:q.intent,targetId:q.targetId}}:{})};
+ const result={status:'committed',revision:n.revision,roll,total,dc:action.dc,success,manaDelta:n.actors[q.actorId].mana-a.mana,...(maxStaminaDelta?{maxStaminaDelta}:{}),...(maxHpDelta?{maxHpDelta}:{}),...(exertion.cost||care?.staminaGain||combat?.staminaGain?{staminaDelta:n.actors[q.actorId].living.health.stamina-a.living.health.stamina}:{}),elapsed:action.seconds,observedProgress:success?1:0,...(nativeEnrollment?{nativeEnrollment}:{}),...(certain?{resolution:'certain'}:{}),...(development?{development}:{}),...(health?{health}:{}),...(physical?.feat?{embodiedFeat:{...physical.feat,success}}:{}),...(combatResult?{combat:combatResult}:{}),...(arenaResult?{arena:arenaResult}:{}),...(sponsorshipResult?{sponsorship:sponsorshipResult}:{}),...(interaction?{social:interaction}:{}),...(movement?{movement}:{}),...(departure?{departure}:{}),...(movement&&interception?{interception}:{}),...(withdrawal?{withdrawal:{provider:withdrawal.provider}}:{}),...(transit?{transit}:{}),...(occupation?{occupation}:{}),...(discovery?{discovery}:{}),...(formulaShare&&success?{formulaShare:{offered:true}}:{}),...(inventory?{inventory}:{}),...(partyReward?{partyReward}:{}),...(partyExpense?{partyExpense}:{}),...(publicService?{publicService}:{}),...(formationEffect?.report?{formation:formationEffect.report}:{}),...(institution?{institution}:{}),...(political?{political}:{}),...(military?{military}:{}),...(legacy?{legacy}:{}),...(death?{death}:{}),...(survivingSoul?{survivingSoul}:{}),...(survivingSpirit?{survivingSpirit}:{}),...(divine?{divine}:{}),...(cultivation?{cultivation}:{}),...(martialConditioning?{martialConditioning}:{}),...(martialMastery?{martialMastery}:{}),...(arcaneCultivation?{arcaneCultivation}:{}),...(spellUse?{spellUse}:{}),...(formulaInsight?{formulaInsight}:{}),...(runicCultivation?{runicCultivation}:{}),...(dimensionalResult?{dimensional:dimensionalResult}:{}),...(transmutationResult?{transmutation:transmutationResult}:{}),...(covenantResult?{covenant:covenantResult}:{}),...(mysticismResult?{mysticism:mysticismResult}:{}),...(godhoodResult?{godhood:godhoodResult}:{}),...(patronageResult?{patronage:patronageResult}:{}),...(divineProtection.report?{patronageEffect:divineProtection.report}:{}),...(runeUse?{runeUse}:{}),...(glyphInsight?{glyphInsight}:{}),...(soulCultivation?{soulCultivation}:{}),...(spiritualInsight?{spiritualInsight}:{}),...(soulUse?{soulUse}:{}),...(techniqueUse?{techniqueUse}:{}),...(goal?{npcAction:{intent:q.intent,targetId:q.targetId}}:{})};
  if(affiliation&&q.intent!=='request-care'&&achieved(result))result.affiliation=applyAffiliation(n,q.actorId,affiliation);
  const circleContest=applyCirclePrize(n,q,circlePrize,success)??recordCircleFinish(n,q,result);if(circleContest)result.circleContest=circleContest;
  if(t.opportunity&&q.intent===t.opportunity.intent&&achieved(result))n.targets[q.targetId].opportunity.uses--;
