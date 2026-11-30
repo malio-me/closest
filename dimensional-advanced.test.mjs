@@ -103,8 +103,8 @@ test('Rift-experienced manufacturing requires actual traversal and learned nativ
  assert.equal(validConvergence(s,{creation:{native:[{system:'dimensional',subject:'rift',minimum:9}]}}),false);
  refill(s);s.goods??={items:{},recipes:{},stocks:{}};s.goods.recipes??={};s.goods.recipes.spatial=recipe;
  const target={location:s.actors.a.location,goods:{seconds:10,cost:2,dc:1}},craft={actorId:'a',intent:'craft'};
- const before=structuredClone(s),prepared=prepareCreationPrecision(s,craft,target,{recipe:'spatial'});assert.equal(prepared.reason,undefined,JSON.stringify(prepared));assert.deepEqual(s,before);
+ const before=structuredClone(s),prepared=prepareCreationPrecision(s,craft,target,{recipe:'spatial'},{prepareDimensional});assert.equal(prepared.reason,undefined,JSON.stringify(prepared));assert.deepEqual(s,before);
  const receipt=applyDimensional(s,craft,prepared.dimensional,true);assert.equal(receipt.kind,'weave');assert.ok(receipt.sruDelta<0);assert.equal(m(s).proofs.length,10);assert.equal(s.actors.a.location,before.actors.a.location);validateDimensional(s);
- const depleted=structuredClone(before);depleted.dimensional.a.sru=0;assert.equal(prepareCreationPrecision(depleted,craft,target,{recipe:'spatial'}).reason,'spatial-resonance');
- const unanchored=structuredClone(before);unanchored.dimensional.a.anchors=[];assert.equal(prepareCreationPrecision(unanchored,craft,target,{recipe:'spatial'}).reason,'creation-spatial-workshop');
+ const depleted=structuredClone(before);depleted.dimensional.a.sru=0;assert.equal(prepareCreationPrecision(depleted,craft,target,{recipe:'spatial'},{prepareDimensional}).reason,'spatial-resonance');
+ const unanchored=structuredClone(before);unanchored.dimensional.a.anchors=[];assert.equal(prepareCreationPrecision(unanchored,craft,target,{recipe:'spatial'},{prepareDimensional}).reason,'creation-spatial-workshop');
 });

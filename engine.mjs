@@ -1508,9 +1508,9 @@ function planAction(s,q,principal,remaining){
  if(!!t.goods!==goodsIntent)return fail('unsupported');
  const goods=goodsIntent?prepareGoods(s,a,t,q):null;
  if(goods?.reason)return fail(goods.reason);
- const creationArcane=goods?.creation?prepareCreationArcane(s,q,t,goods.creation):null;if(creationArcane?.reason)return fail(creationArcane.reason);if(creationArcane)arcaneUse=creationArcane;
- const creationRunic=goods?.creation?prepareCreationRunic(s,q,t,goods.creation):null;if(creationRunic?.reason)return fail(creationRunic.reason);if(creationRunic)runicUse=creationRunic;
- const precision=goods?.creation?prepareCreationPrecision(s,q,t,goods.creation):null;if(precision?.reason)return fail(precision.reason);if(precision?.soulAccess)soulAccess=precision.soulAccess;if(precision?.dimensional)dimensional=precision.dimensional;if(precision?.transmutation)transmutation=precision.transmutation;
+ const creationArcane=goods?.creation?prepareCreationArcane(s,q,t,goods.creation,prepareArcaneUse):null;if(creationArcane?.reason)return fail(creationArcane.reason);if(creationArcane)arcaneUse=creationArcane;
+ const creationRunic=goods?.creation?prepareCreationRunic(s,q,t,goods.creation,prepareRunicUse):null;if(creationRunic?.reason)return fail(creationRunic.reason);if(creationRunic)runicUse=creationRunic;
+ const precision=goods?.creation?prepareCreationPrecision(s,q,t,goods.creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation}):null;if(precision?.reason)return fail(precision.reason);if(precision?.soulAccess)soulAccess=precision.soulAccess;if(precision?.dimensional)dimensional=precision.dimensional;if(precision?.transmutation)transmutation=precision.transmutation;
  if(!!t.context!==contextIntent)return fail('unsupported');
  const context=contextIntent?prepareContext(a,t,q,s):null;
  if(context?.reason)return fail(context.reason);

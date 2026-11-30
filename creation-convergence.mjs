@@ -1,8 +1,3 @@
-import {prepareArcaneUse} from './arcane.mjs';
-import {prepareRunicUse} from './runic.mjs';
-import {prepareSoulAccess} from './soul.mjs';
-import {prepareDimensional} from './dimensional.mjs';
-import {prepareTransmutation} from './transmutation.mjs';
 // Cross-discipline manufacturing depends on earned native capabilities and
 // independently manufactured components, not on invented assistant consent.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -75,7 +70,7 @@ export function validContributorRecord(s,r,x){
 // A qualified heat-based manufacturing design can require a real cast as
 // part of the same crafting attempt. The existing Arcane owner supplies
 // refined costs, capability, modifier and stability; no manufacturing mana pool.
-export function prepareCreationArcane(s,q,t,creation){
+export function prepareCreationArcane(s,q,t,creation,prepareArcaneUse){
  const d=s.goods?.recipes[creation?.recipe]?.creation,x=d?.native?.find(x=>x.system==='arcane'&&x.application);
  if(!x)return null;
  if(q.intent!=='craft'||t.goods.seconds<s.arcaneSpells[x.subject].seconds)return {reason:'creation-native-duration'};
@@ -84,7 +79,7 @@ export function prepareCreationArcane(s,q,t,creation){
 // Runic manufacturing uses an independently proven, owned and locally
 // accessible inscription. The pattern is reusable; no recipe binds a
 // particular workstation or manufactures an artifact for free.
-export function prepareCreationRunic(s,q,t,creation){
+export function prepareCreationRunic(s,q,t,creation,prepareRunicUse){
  const d=s.goods?.recipes[creation?.recipe]?.creation,x=d?.native?.find(x=>x.system==='runic'&&x.application);
  if(!x)return null;
  const a=q.actorId,p=s.runicPatterns[x.subject];
@@ -102,7 +97,7 @@ export function prepareCreationRunic(s,q,t,creation){
 // Paid precision work uses the native perception, spatial weave and
 // cellular-control owners. It does not create a new item's supernatural
 // ability or grant mastery; the ordinary material/creation law still applies.
-export function prepareCreationPrecision(s,q,t,creation){
+export function prepareCreationPrecision(s,q,t,creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation}){
  const d=s.goods?.recipes[creation?.recipe]?.creation,paid=d?.native?.filter(x=>x.application)??[],out={};
  const context={actorId:q.actorId,seconds:t.goods.seconds,cost:0,dc:t.goods.dc,requiresKnowledge:d?.knowledge??[],successFacts:[]};
  for(const x of paid){
