@@ -1326,7 +1326,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if(soulUse&&discovery?.learned.length){const imprint=engraveDiscovery(n,q.actorId,discovery.learned);if(imprint){soulUse.imprint=imprint;soulUse.suDelta+=imprint.suDelta;}}
  const publicService=utility?applyUtilityAccess(n,q,utility):null;
  if(publicService&&support)publicService.nativeSupport=supportReport(support);
- const creationApplication=goods?.creation&&s.goods.recipes[goods.creation.recipe].creation.native?.find(x=>x.application);
+ const creationApplication=goods?.creation&&n.goods.recipes[goods.creation.recipe]?.creation?.native?.find(x=>x.application);
  const nativeWork=creationApplication&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:creationApplication.application,mana:-spellUse.manaDelta}:undefined;
  const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork}):null;
  const partyReward=success?settlePartyProceeds(s,n,q,t,occupation,inventory):null,partyExpense=success?recordPartyExpense(s,q,t,inventory):null;
