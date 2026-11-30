@@ -77,7 +77,7 @@ export function prepareCreationArcane(s,q,t,creation){
 export function validNativeWorkRecord(s,design,k,x){
  const p=design.creation.native?.find(x=>x.application),w=x.nativeWork;
  if(!p)return w===undefined;
- if(!only(w,['receipt','spell','application','mana'])||w.spell!==p.subject||w.application!==p.application||!int(w.mana,1))return false;
+ if(!only(w,['receipt','spell','application','mana'])||w.spell!==p.subject||w.application!==p.application||!int(w.mana,1,Number.MAX_SAFE_INTEGER))return false;
  const r=s.history?.[w.receipt]?.result,c=r?.inventory?.creation;
  return r?.status==='committed'&&r.success===true&&r.revision===x.revision&&r.spellUse?.spell===w.spell&&r.spellUse.manaDelta===-w.mana&&c?.item===k&&c.maker===x.maker&&c.design===x.design&&JSON.stringify(c.nativeWork)===JSON.stringify(w);
 }
