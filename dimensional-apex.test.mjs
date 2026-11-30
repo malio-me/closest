@@ -119,3 +119,15 @@ test('earned Primordial Space permanently severs and reconstructs known rift con
  act(s,restore,false);assert.ok(r.severedAt!==undefined);refill(s);const rebuilt=act(s,restore);assert.deepEqual(rebuilt.riftEffect.rifts,['rift']);assert.deepEqual(r,old);
  assert.equal(canCrossRift(r,r.opensAt+r.period*2,6),true);assert.deepEqual(m(s).riftHistory,history);assert.equal(v(s).attainment.number,19);validateDimensional(s);
 });
+
+
+test('Primordial Space severs multiple known attuned connections in an actual registered world without discovering unknown links',async()=>{
+ const {registerWorldScopes}=await import('./world-scope.mjs');
+ const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
+ for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
+ registerWorldScopes(s,{worldScopes:{'realm-scope':{kind:'realm',fact:'fact-realm-scope',resistance:0},'world-scope':{kind:'world',parent:'realm-scope',fact:'fact-world-scope',resistance:0},'region-scope':{kind:'region',parent:'world-scope',fact:'fact-region-scope',resistance:0,locations:['yard']}},biospheres:{'region-scope':{capacity:100,populations:{}}}});
+ for(const k of ['rift2','unknown-rift']){s.world.entities[k]={};s.world.facts['fact-'+k]={entityId:k,kind:'fact'};registerDimensional(s,{dimensionalRifts:{[k]:{law:'da',from:'west',to:'east',fact:'fact-'+k,opensAt:0,closesAt:1000000,requires:['walk'],mana:5}}});}
+ s.actors.a.knowledge.push('fact-rift2');const before=m(s).sru,scope=here(s,'sever-scope-rifts',{subject:'realm-scope',seconds:12}),result=act(s,scope);
+ assert.deepEqual(result.riftEffect.rifts,['rift','rift2']);assert.equal(m(s).sru,before-50);assert.equal(s.dimensionalRifts.rift.severedAt,s.time);assert.equal(s.dimensionalRifts.rift2.severedAt,s.time);assert.equal(s.dimensionalRifts['unknown-rift'].severedAt,undefined);
+ assert.equal(s.actors.a.knowledge.includes('fact-unknown-rift'),false);validateDimensional(s);
+});

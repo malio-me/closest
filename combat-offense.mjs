@@ -29,7 +29,15 @@ export function offensiveSystem(t){
 }
 // A direct bodily technique still delivers through the actual attained
 // body. A projected/area/weapon attack has its own delivery apparatus.
+// Actual mastered apex bodily techniques can deliver a direct structural
+// application through the same carrier. Intent and projected attacks do not.
+export function martialStructureForce(s,a,t){
+ const c=t.combat,u=t.martialUse,m=s.martial?.[a],completed=m?.mc01?.apex?.completed;
+ if(s.embodiedAscension!==true||c.kind!=='battlefield'||!['breach','protect'].includes(c.mode)||c.damageKind!=='kinetic'||!['worldborne','primordial'].includes(u?.application)||!completed?.includes(u.application)||!m.depth?.techniques[u.technique]?.proven)return 1;
+ return embodiedCapability(s,a).force;
+}
 export function nativeBodilyForce(s,a,t,system){
+ if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
  const c=t.combat;
  return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
 }

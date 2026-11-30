@@ -336,3 +336,30 @@ test('independently invented Martial routing is demonstrated, taught and applied
  assert.equal(impact.delivered,receipt.damage+impact.excess);assert.equal(state.targets[combat.targetId].martialUse.technique,id);
  assert.deepEqual(await executeGameplay(provider,request,'player',{worldTurns:0}),out);assert.equal(writes,1);
 });
+
+
+test('Primordial Physique delivers a funded direct fortress breach and a peer can preserve the settlement with its own paid ward',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ let s=worldReady();s.embodiedAscension=true;s=step(s,'fill');s=learn(s,'primordial');for(const k of meridians)s.martial.a.depth.refined[k]=2;s=step(s,'primordial');s=step(s,'fill');
+ assert.equal(rank(s),24);s.actors.a.attribute=1000;const health=s.actors.a.living.health;health.stamina=health.maxStamina;
+ const org=founder=>({entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Leader',rank:2,permissions:['appoint','treasury']}},members:{[founder]:{role:'leader'}},objectives:{}});
+ const entity=name=>({kind:'guild',name,summary:'Independent fixture institution',links:[]});
+ const context=actorId=>({actorId,description:'Local deliberate fortress engagement',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]});
+ const order=(actorId,warfare)=>({location:'yard',progress:0,context:context(actorId),warfare:{campaign:'war',...warfare}});
+ const npc={controller:'world',location:'yard',mana:100,attribute:1000,proficiency:0,knowledge:[],living:ordinaryHuman('Defending practitioner'),agency:{personality:{ambition:50,diligence:80,caution:70,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
+ const x=gm(s,{entities:{east:entity('Eastern institution'),west:entity('Western institution'),town:entity('Town')},actors:{b:npc},accounts:['east','west'],organisations:{east:org('a'),west:org('b')},items:{rations:{name:'Rations',kind:'food'}},stocks:{east:{rations:100},west:{rations:100},town:{rations:100}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'west',food:'rations',population:1000,storage:500,productivity:10}},militaryCampaigns:{war:{name:'Fortress conflict',sides:['east','west']}},militaryUnits:{guard:{org:'west',commander:'b',name:'West Guard',kind:'guardian',location:'yard',capacity:100,training:20,supplyItem:'rations'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'fortified',owner:'west'}},targets:{rival:{location:'yard',progress:0,political:{org:'east',kind:'declare-rivalry',other:'west',cost:0,seconds:3,uses:1}},declare:order('a',{kind:'declare',org:'east'}),muster:order('b',{kind:'muster',unit:'guard',count:100,coins:100})}});
+ assert.equal(x.result.status,'committed',JSON.stringify(x.result));s=x.state;s.economy.balances.west=200;s=step(s,'rival','declare-rivalry');s=step(s,'declare','attempt');
+ const npcAction=(state,id)=>{state.actors.b.agency.goals=[{id:'goal',intent:'attempt',targetId:id,motive:'duty',priority:100,repeat:false,done:false}];state.actors.b.agency.routine.nextAt=state.time;return resolve(state,{...q(state,'b','npc-turn'),actorId:'b'},'world');};
+ const muster=npcAction(s,'muster');assert.equal(muster.result.status,'committed',JSON.stringify(muster.result));s=muster.state;assert.equal(s.militaryUnits.guard.active,100);
+ // A separate peer fixture possesses the same actually advanced technique.
+ s.actors.b.living=structuredClone(s.actors.a.living);s.actors.b.living.name='Peer defender';s.martial.b=structuredClone(s.martial.a);
+ const target=(actorId,mode,org)=>({location:'yard',progress:0,context:context(actorId),martialUse:{law:'mc',technique:'primordial',application:'primordial'},combat:{kind:'battlefield',mode,campaign:'war',front:'front',unit:'guard',org,damageKind:'kinetic',scaling:'native',damage:1}});
+ const z=gm(s,{targets:{breachApex:target('a','breach','east'),wardApex:target('b','protect','west')}});assert.equal(z.result.status,'committed',JSON.stringify(z.result));s=z.state;validate(s);
+ const force=embodiedCapability(s,'a').force,vital=s.martial.a.vital,stamina=s.actors.a.living.health.stamina;
+ assert.ok(force>1000);const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(act(empty,'breachApex','attempt').result.reason,'vital-force');const tired=structuredClone(s);tired.actors.a.living.health.stamina=0;assert.equal(act(tired,'breachApex','attempt').result.reason,'stamina');
+ const req=q(s,'breachApex','attempt'),hit=resolve(s,req,'player');assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);
+ assert.equal(hit.state.militaryFronts.front.fortification,0);assert.equal(hit.state.civilianSettlements.town.infrastructure,0);assert.equal(hit.state.civilianSettlements.town.displaced,500);assert.equal(hit.state.militaryUnits.guard.active,100);
+ assert.equal(hit.state.martial.a.vital,vital-3);assert.ok(hit.state.actors.a.living.health.stamina<stamina);assert.equal(hit.result.manaDelta,0);assert.deepEqual(resolve(hit.state,req,'player'),hit);validate(hit.state);
+ const ward=npcAction(structuredClone(s),'wardApex');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.equal(ward.result.success,true);assert.ok(ward.state.martial.b.vital<s.martial.b.vital);assert.ok(ward.state.actors.b.living.health.stamina<s.actors.b.living.health.stamina);
+ const guarded=act(ward.state,'breachApex','attempt');assert.equal(guarded.result.status,'committed',JSON.stringify(guarded.result));assert.equal(guarded.result.success,true);assert.equal(guarded.state.militaryFronts.front.fortification,100);assert.equal(guarded.state.civilianSettlements.town.infrastructure,100);assert.equal(guarded.state.militaryUnits.guard.nativeWard,undefined);validate(guarded.state);
+});
