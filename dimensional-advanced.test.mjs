@@ -101,7 +101,8 @@ test('Rift-experienced manufacturing requires actual traversal and learned nativ
  const damaged=structuredClone(s);damaged.dimensional.a.integrity=0;assert.equal(nativeCreationReady(damaged,'a',creation),false);
  assert.equal(nativeCreationReady(s,'a',{native:[{...creation.native[0],minimum:11}]}),false);
  assert.equal(validConvergence(s,{creation:{native:[{system:'dimensional',subject:'rift',minimum:9}]}}),false);
- refill(s);s.goods??={items:{},recipes:{},stocks:{}};s.goods.recipes??={};s.goods.recipes.spatial=recipe;
+ // Arrival does not attune the destination. Earn the local anchor before weaving.
+ refill(s);act(s,here(s,'attune-anchor',{subject:'far'}));refill(s);s.goods??={items:{},recipes:{},stocks:{}};s.goods.recipes??={};s.goods.recipes.spatial=recipe;
  const target={location:s.actors.a.location,goods:{seconds:10,cost:2,dc:1}},craft={actorId:'a',intent:'craft'};
  const before=structuredClone(s),prepared=prepareCreationPrecision(s,craft,target,{recipe:'spatial'},{prepareDimensional});assert.equal(prepared.reason,undefined,JSON.stringify(prepared));assert.deepEqual(s,before);
  const receipt=applyDimensional(s,craft,prepared.dimensional,true);assert.equal(receipt.kind,'weave');assert.ok(receipt.sruDelta<0);assert.equal(m(s).proofs.length,10);assert.equal(s.actors.a.location,before.actors.a.location);validateDimensional(s);
