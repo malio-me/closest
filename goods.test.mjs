@@ -423,6 +423,29 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const miss=act(failed,'craft','bothForge');assert.equal(miss.result.status,'committed',JSON.stringify(miss.result));assert.equal(miss.result.success,false);assert.equal(miss.result.inventory.creation,undefined);assert.equal(miss.result.manaDelta,both.result.manaDelta);assert.equal(miss.state.runicArtifacts.refinedRune.integrity,failed.runicArtifacts.refinedRune.integrity-1);assert.equal(miss.state.goods.stocks.a[lot],failed.goods.stocks.a[lot]-5);
  assert.deepEqual(resolve(both.state,request,'player').result,both.result);validate(both.state);assert.deepEqual(decode(JSON.stringify(both.state),s.campaignId),both.state);
  const forgedBoth=structuredClone(both.state);forgedBoth.goods.items[madeBoth.item].creationRecord.nativeWork.pop();assert.throws(()=>validate(forgedBoth),/crafted item provenance/);
+ // A character can now devise this kind of convergence themselves,
+ // rather than needing the GM to register a separate combined recipe.
+ let inventor=step(s,'craft','createSword');
+ inventor=step(step(inventor,'gather','metal'),'gather','channel');
+ const native=[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}];
+ const design={workshop:'createSword',name:'Hybrid forging process',native};
+ const inspect=(state,spec)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',spec);
+ const snapshot=JSON.stringify(inventor),preview=inspect(inventor,design);
+ assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(inventor),snapshot);
+ assert.equal(preview.manaCost,preview.nativeWork.arcaneMana+preview.nativeWork.runicMana);
+ assert.equal(inspect(inventor,{...design,native:[native[0],native[0]]}).ready,false);
+ assert.equal(inspect(inventor,{...design,native:[native[0],{...native[1],application:'cool'}]}).ready,false);
+ const dry=structuredClone(inventor);dry.actors.a.mana=preview.manaCost-1;assert.equal(inspect(dry,design).reason,'resource');
+ const protoRequest={...req(inventor,'craft',preview.targetId),inputs:preview.inputs},proto=resolve(inventor,protoRequest,'player');
+ assert.equal(proto.result.success,true,JSON.stringify(proto.result));validate(proto.state);
+ const prototype=proto.result.inventory.creation;
+ assert.deepEqual(prototype.components,{riftMetal:2,channel:1});assert.equal(prototype.nativeWork.length,2);
+ assert.equal(prototype.nativeWork[0].mana,preview.nativeWork.arcaneMana);assert.equal(prototype.nativeWork[1].mana,preview.nativeWork.runicMana);
+ assert.equal(proto.state.actors.a.mana,inventor.actors.a.mana-preview.manaCost);
+ assert.equal(proto.state.runicArtifacts.refinedRune.integrity,inventor.runicArtifacts.refinedRune.integrity-preview.nativeWork.wear);
+ assert.equal(proto.state.goods.stocks.a.riftMetal,undefined);assert.equal(proto.state.goods.stocks.a.channel,undefined);
+ assert.deepEqual(resolve(proto.state,protoRequest,'player'),proto);
+
 });
 
 test('proven cooling inscription can support manufacturing without a hardcoded thermal application list',()=>{
