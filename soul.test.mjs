@@ -397,8 +397,19 @@ test('earned incarnated consciousness funds physical precision without increasin
  s.targets.precise=target;s.targets.plain={location:'yard',progress:0,context:{...target.context,cost:1},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'kinetic',repeatable:true}};
  validate(s);const body=embodiedCapability(s,'a'),before=s.souls.a.su,plain=act(s,'plain','attempt'),req=q(s,'precise','attempt'),out=resolve(s,req,'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.combat.reinforcement.system,'soul');assert.ok(out.result.combat.reinforcement.addedReflexes>0);assert.equal(out.result.dc,Math.max(1,plain.result.dc-out.result.combat.reinforcement.addedReflexes));assert.equal(out.state.souls.a.su,before-out.result.combat.reinforcement.suCost);assert.equal(out.result.combat.damage,plain.result.combat.damage);assert.deepEqual(embodiedCapability(out.state,'a'),body);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
- const empty=structuredClone(s);empty.souls.a.su=0;assert.equal(act(empty,'precise','attempt').result.reason,'soul-units');
- const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.incarnation.until;assert.equal(act(expired,'precise','attempt').result.reason,'soul-presence-inactive');
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const composition={unarmed:{opponent:'b',tempo:'quick',nativeApplication:'use-incarnation'}};
+ const inspect=(state,spec=composition)=>inspectCombatComposition(state,'a','player',spec);
+ const snapshot=JSON.stringify(s),preview=inspect(s);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(inspect(s,{unarmed:{...composition.unarmed,nativeApplication:'plain'}}).ready,false);
+ assert.equal(inspect(s,{unarmed:{...composition.unarmed,forceCap:1}}).ready,false);
+ const composedRequest={...q(s,preview.targetId,'attempt'),inputs:preview.inputs},composed=resolve(s,composedRequest,'player');
+ assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));assert.equal(composed.result.combat.reinforcement.system,'soul');
+ assert.ok(composed.result.combat.reinforcement.addedReflexes>0);assert.equal(composed.state.souls.a.su,before-composed.result.combat.reinforcement.suCost);
+ assert.equal(composed.result.combat.reinforcement.addedForce,undefined);assert.deepEqual(embodiedCapability(composed.state,'a'),body);
+ assert.deepEqual(composed.state.targets['use-incarnation'],s.targets['use-incarnation']);validate(composed.state);assert.deepEqual(resolve(composed.state,composedRequest,'player'),composed);
+ const empty=structuredClone(s);empty.souls.a.su=0;assert.equal(act(empty,'precise','attempt').result.reason,'soul-units');assert.equal(inspect(empty).ready,false);
+ const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.incarnation.until;assert.equal(act(expired,'precise','attempt').result.reason,'soul-presence-inactive');assert.equal(inspect(expired).ready,false);
 });
 
 
