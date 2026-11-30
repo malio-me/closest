@@ -55,7 +55,8 @@ export function resolveCreationMaterials(s,r,selection={}){
 }
 // Independent workers select a compatible owned lot. Reserve fixed inputs
 // and named retained tools first; prefer the authored exemplar, then stable IDs.
-export function chooseNpcCreationMaterials(s,r,stockOwner,a=stockOwner,{reserve={},supplies=[]}={}){
+export function chooseNpcCreationMaterials(s,r,stockOwner,a=stockOwner,{reserve={},supplies=[],fixed={}}={}){
+ if(!rec(fixed)||Object.entries(fixed).some(([slot,key])=>!own(r.creation?.alternatives,slot)||!id(key)))return null;
  if(!r.creation?.alternatives)return {};
  const stock=s.goods.stocks[stockOwner],remaining={...stock},chosen={};
  for(const k of new Set([...Object.keys(r.tools),...Object.keys(reserve)]))remaining[k]=(remaining[k]??0)-Math.max(r.tools[k]??0,reserve[k]??0);
@@ -64,7 +65,7 @@ export function chooseNpcCreationMaterials(s,r,stockOwner,a=stockOwner,{reserve=
  // not consumed by a flexible slot merely because of authoring order.
  // Prefer owned stock over prospective suppliers; keep deterministic ties.
  const slots=Object.entries(r.inputs).filter(([slot])=>own(r.creation.alternatives,slot)).map(([slot,n])=>{
-  const fits=k=>compatibleMaterial(s,r,slot,k)&&contributorMatches(s,r.creation,slot,k,a)&&(!abstractSlot(r,slot)&&k===slot||Object.values(s.goods.items[k].appraisal??{}).every(f=>s.actors[a].knowledge.includes(f)));
+  const fits=k=>(!own(fixed,slot)||fixed[slot]===k)&&compatibleMaterial(s,r,slot,k)&&contributorMatches(s,r.creation,slot,k,a)&&(!abstractSlot(r,slot)&&k===slot||Object.values(s.goods.items[k].appraisal??{}).every(f=>s.actors[a].knowledge.includes(f)));
   const keys=[slot,...Object.keys(stock).filter(k=>k!==slot).sort()].filter(fits);
   const offered=[slot,...supplies.filter(k=>k!==slot).sort()].filter(k=>supplies.includes(k)&&fits(k));
   return {slot,n,keys,offered};
