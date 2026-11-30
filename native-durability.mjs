@@ -2,6 +2,7 @@
 // This final intrinsic resistance is applied to combat impacts only, after
 // existing typed active protections, never to cultivation trials or training.
 import {mcRealm} from './martial-mc01.mjs';
+import {bornSupreme} from './inheritance.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {breachResistance} from './combat-survival.mjs';
 import {architectureCondition} from './native-trauma.mjs';
@@ -12,11 +13,7 @@ const expressed=(s,a,native)=>(s.actors[a]?.living?.development?.constitutions??
 // Natural Supreme physiology does not confer a native technique, resource,
 // active manifestation or proof. Only these canonical inherited identities
 // receive the corresponding passive function under embodied ascension.
-function bornMartial(s,a,id){
- const d=s.inheritanceCatalog?.[id],supreme=s.supremeInheritances?.[id];
- return d?.nativeLaw==='martial-v1'&&d.grade==='supreme'&&d.lineage===id&&supreme?.nativeLaw==='martial-v1'&&
-  (s.actors[a]?.living?.development?.constitutions??[]).some(c=>c.id===id&&c.nativeLaw==='martial-v1'&&c.origin==='inherited'&&c.lineage===id);
-}
+const bornMartial=(s,a,id)=>bornSupreme(s,a,'martial-v1',id);
 function martialStructure(s,a){
  const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
  if(!l?.refinementLaw||!m.mc01||!m.awake)return 0;

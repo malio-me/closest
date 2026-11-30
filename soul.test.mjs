@@ -655,3 +655,5 @@ test('earned World Souls exchange local realm-bound pressure while reserving the
   assert.deepEqual(resolveEncounter(after,req,'player'),{state:after,result:r.result});validate(after);
  }
 });
+
+test('innate Eternal Soul perception accelerates actual study without free transformation or fact discovery',()=>{for(const [traits,expected] of [[[],1],[['eternal-eyes'],4]]){let s=setup('F',false,false,{traits,focus:'essence-architecture',advanced:true});s.embodiedAscension=true;s=fill(step(s,'awaken'));s.targets.perception.soul.effort=1;const su=sv(s).su,known=[...s.actors.a.knowledge];s=step(s,'perception');assert.equal(sv(s).perception,expected);assert.equal(sv(s).su,su-1);assert.equal(rank(s),1);assert.deepEqual(s.actors.a.knowledge,known);assert.equal(view(s,'a','player').inheritances,undefined);validate(s);}});

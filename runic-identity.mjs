@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 import {refinedStudyGain} from './runic-refinement.mjs';
 import {validArchitecture,validateEvolution,evolutionKinds,validateEvolutionTarget,prepareEvolution,applyEvolution,architectureView,foundryView} from './runic-evolution.mjs';
 // Native identity candidates; grade, aptitude and Order remain independent.
@@ -35,7 +36,13 @@ const expressed=(s,a,l)=>Object.entries(l.identity?.traits??{}).filter(([k])=>tr
 export const hasGift=(s,a,l,gift)=>s.runicLaws?.[s.runic?.[a]?.law]===l&&expressed(s,a,l).some(([,t])=>t.gift===gift);
 function family(k){return ['study-glyph','study-codex','study-manual-glyph','assess-runic','synthesise-masterwork'].includes(k)?'glyph-comprehension':['repair-artifact','inscribe','transmute-substrate'].includes(k)?'material-resonance':['draft-pattern','practice-pattern'].includes(k)?'inscription-control':['charge-core','route-charge','transfer-charge','link-core'].includes(k)?'energy-circulation':['commission-construct','retrofit-construct','program-machinery'].includes(k)?'construct-design':['raise-authority','authority','suppress-formation','disrupt-formation','fortify-formation','counter-inscription','specialise-domain'].includes(k)?'authority':'array-architecture';}
 export function identityModifier(s,a,l,k){if(!l.identity||s.runicLaws?.[s.runic?.[a]?.law]!==l)return 0;const f=family(k),b=grades.indexOf(profile(s,a,familyKey(f))),strength=expressed(s,a,l).reduce((n,[,t])=>n+(t.family===f?t.strength:0),0);return [0,0,1,2,3,5,8,12][Math.max(0,b)]+Math.min(6,Math.ceil(strength/2))+(k==='inscribe'&&hasGift(s,a,l,'precision')?4:0);}
-export function inheritedStudyBonus(s,a,l,k){if(!l.identity)return 0;const f=family(k);return expressed(s,a,l).reduce((best,[,t])=>t.family===f?Math.max(best,t.strength):best,0)+(k==='practice-pattern'&&hasGift(s,a,l,'precision')?1:0);}
+export function inheritedStudyBonus(s,a,l,k){
+ if(!l.identity)return 0;const f=family(k);
+ const inherited=expressed(s,a,l).reduce((best,[,t])=>t.family===f?Math.max(best,t.strength):best,0);
+ const innate=(id,g)=>s.embodiedAscension===true&&l.identity.traits[id]?.gift===g&&bornSupreme(s,a,'runic-v1',id);
+ const natural=f==='glyph-comprehension'&&innate('living-codex-of-creation','codex')?3:k==='practice-pattern'&&innate('heavens-inscription-hand','precision')?2:0;
+ return inherited+natural+(k==='practice-pattern'&&hasGift(s,a,l,'precision')?1:0);
+}
 export function identityGain(s,a,l,k,includeGift=true){if(!l.identity)return 1;const f=family(k),b=grades.indexOf(profile(s,a,familyKey(f)));return 1+Math.floor(Math.max(0,b)/3)+(includeGift&&k==='practice-pattern'&&hasGift(s,a,l,'precision')?1:0);}
 export const identityKinds=['assess-runic','awaken-runic-trait','study-codex',...evolutionKinds];
 export function validateIdentityTarget(s,l,p){if(evolutionKinds.includes(p.kind))return validateEvolutionTarget(s,l,p);if(!l.identity||['amount','other','fact','application'].some(k=>own(p,k))|| (p.kind==='assess-runic'?own(p,'subject'):p.kind==='awaken-runic-trait'?!own(l.identity.traits,p.subject):!Object.values(l.identity.traits).some(t=>t.gift==='codex')||s.runicPatterns?.[p.subject]?.law!==p.law||!s.runicPatterns[p.subject].manual))throw Error('invalid runic identity target');}

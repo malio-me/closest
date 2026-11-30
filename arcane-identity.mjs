@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 // Candidate native aptitude families and inherited Arcane architectures; no second mana balance.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -25,7 +26,18 @@ export function arcaneFamily(l,p){const k=p.kind;if(['ignite','advance-circle','
 export const identityGrade=(s,a,l,p)=>l.identity?find(s,a,arcaneFamily(l,p)).profile:undefined;
 export const identitySpecialty=(s,a,l,p)=>expressed(s,a,l).reduce((n,[,t])=>n+(t.specialties[arcaneFamily(l,p)]??0),0);
 export const identityCapacity=(s,a,l)=>expressed(s,a,l).reduce((n,[k,t])=>n+t.capacity+lesserCapacity(s,a,l,k),0);
-export function identityLearning(s,a,l,p,learning){const k=p.kind;return learning+identitySpecialty(s,a,l,p)+(k==='circulate'&&gift(s,a,l,'heart')?12:k==='study-principle'&&l.principles[p.subject].kind==='essence'&&gift(s,a,l,'elements')?8:0);}
+export function identityLearning(s,a,l,p,learning){
+ const k=p.kind,essence=k==='study-principle'&&l.principles[p.subject].kind==='essence';
+ const expressedGain=k==='circulate'&&gift(s,a,l,'heart')?12:essence&&gift(s,a,l,'elements')?8:0;
+ const innate=(id,g)=>s.embodiedAscension===true&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'arcane-v1',id);
+ // Natural affinity accelerates actual lawful study, not spell acquisition.
+ let natural=0;
+ if(k==='circulate'&&innate('infinite-astral-mana-heart','heart'))natural=6;
+ if(essence&&innate('myriad-element-origin','elements'))natural=4;
+ if(k==='study-principle'&&!essence&&innate('eyes-first-arcana','eyes'))natural=4;
+ if(k==='practice-spell'&&innate('heavens-perfect-circuit','circuit'))natural=3;
+ return learning+identitySpecialty(s,a,l,p)+Math.max(expressedGain,natural);
+}
 export const identityKinds=['awaken-arcane-trait','absorb-mana','evolve-arcane-trait','renew-manifestation','transmit-circuit','study-constellation','read-formula',...lesserKinds];
 export function validateIdentityTarget(s,l,p){if(evolutionKinds.includes(p.kind)){validateEvolutionTarget(s,l,p);return;}if(own(p,'step')||own(p,'source'))throw Error('invalid arcane identity target');if(!l.identity||own(p,'effort')||own(p,'application')||(p.kind==='awaken-arcane-trait'?!own(l.identity.traits,p.subject)||own(p,'stock'):own(p,'subject')||!int(p.stock,0,1000000)))throw Error('invalid arcane identity target');}
 export function prepareIdentity(s,a,l,m,p,cap){if(evolutionKinds.includes(p.kind))return prepareEvolution(s,a,l,m,p,cap);const bad={reason:'arcane-capability'};if(p.kind==='awaken-arcane-trait'){const c=trait(s,a,p.subject),t=l.identity?.traits[p.subject];return c?.expression==='dormant'&&t&&m.circle>=t.minimum?{cost:4,gain:0}:bad;}const repair=evolved(s,a,l,'world-devouring-mana-core')?Math.min(8,l.stability-m.stability,Math.floor(p.stock/2)):0;if(!gift(s,a,l,'core')||!p.stock||s.actors[a].mana>=cap&&!repair)return bad;return {cost:0,gain:Math.min(60-repair*2,p.stock-repair*2,cap-s.actors[a].mana)+repair*2};}

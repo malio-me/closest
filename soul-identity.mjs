@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 import {evolved,lesserCapacity} from './soul-architecture.mjs';
 import {originKind,validOriginGift,extendOrigins} from './soul-origin.mjs';
 import {extraGift,validExtraGift,extendSupremeSouls} from './soul-supreme.mjs';
@@ -20,7 +21,18 @@ export function soulFamily(p){const k=p.kind;if(['awaken','fortify','integrate-i
 export const aptitudeGrade=(s,a,l,p)=>l.aptitudes?find(s,a,soulFamily(p)).profile:undefined;
 export const soulAptitudeView=(s,a,l,m)=>l.aptitudes&&m.assessed?{aptitudes:Object.fromEntries(soulAptitudes.map(k=>[k,find(s,a,k).profile]))}:{};
 const expressed=(s,a,l)=>Object.entries(l.traits).filter(([k])=>s.actors[a].living.development?.constitutions.some(c=>c.nativeLaw==='soul-v1'&&c.id===k&&c.expression==='expressed'));
-export function soulSpecialty(s,a,l,p){return expressed(s,a,l).reduce((n,[,t])=>n+(t.specialties?.[soulFamily(p)]??0),0);}
+export function soulSpecialty(s,a,l,p){
+ const family=soulFamily(p),trained=expressed(s,a,l).reduce((n,[,t])=>n+(t.specialties?.[family]??0),0);
+ if(s.embodiedAscension!==true||!l.aptitudes)return trained;
+ const innate=(id,g)=>l.traits[id]?.gift?.kind===g&&bornSupreme(s,a,'soul-v1',id);
+ const k=p.kind;
+ // Keep natural mental ability distinct from the paid special applications.
+ const natural=Math.max(k==='study-perception'&&innate('eternal-eyes','eyes')?4:0,
+  ['study-perception','study-resonance','study-refinement'].includes(k)&&innate('ten-thousand-minds','minds')?3:0,
+  k==='study-resonance'&&innate('sovereign-resonance-heart','resonance-heart')?4:0,
+  k==='stabilize'&&innate('eternal-lotus','lotus')?4:0);
+ return trained+natural;
+}
 export const soulHeritageCapacity=(s,a,l,k)=>expressed(s,a,l).reduce((n,[,t])=>n+(t[k]??0),0);
 export function validateSoulIdentityLaw(l){if(l.aptitudes!==undefined&&l.aptitudes!==true)throw Error('invalid soul aptitude law');for(const t of Object.values(l.traits)){if(t.specialties!==undefined&&(!only(t.specialties,soulAptitudes)||!Object.values(t.specialties).every(x=>int(x,1,100)))||t.coherence!==undefined&&!int(t.coherence)||t.essence!==undefined&&!int(t.essence))throw Error('invalid soul inheritance specialty');const g=t.gift;if(g!==undefined&&(originKind(g)?!validOriginGift(g):extraGift(g)?!validExtraGift(g):(!only(g,['kind','su','essence','amount'])||!['lotus','devour','unbroken'].includes(g.kind)||!int(g.su)||!int(g.essence)||!int(g.amount,1,100)||!(g.kind==='lotus'?g.su>0&&g.essence>0:g.kind==='devour'?g.su===0&&g.essence>0:g.su>0&&g.essence===0))))throw Error('invalid Supreme Soul gift');}}
 export const identityKinds=['lotus-renewal','devour-essence'];
