@@ -19,7 +19,7 @@ export function validConvergence(s,r){
   }
   if(x.system==='runic'){
    const p=s.runicPatterns?.[x.subject],l=s.runicLaws?.[p?.law];
-   return !!l&&int(x.minimum,0,l.maxOrder)&&(!own(x,'application')||['warm','temper','anneal'].includes(x.application)&&p.glyphs.some(k=>l.glyphs[k]?.kind==='root'&&l.glyphs[k].application===x.application));
+   return !!l&&int(x.minimum,0,l.maxOrder)&&(!own(x,'application')||typeof x.application==='string'&&p.glyphs.some(k=>l.glyphs[k]?.kind==='root'&&l.glyphs[k].application===x.application));
   }
   if(x.system==='dimensional'){const r=s.dimensionalRifts?.[x.subject],l=s.dimensionalLaws?.[r?.law];return !!l&&int(x.minimum,10,l.maxAttainment)&&(!own(x,'application')||x.application==='weave');}
   // These are native qualification gates, not another shared rank ladder.
