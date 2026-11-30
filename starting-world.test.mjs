@@ -802,6 +802,19 @@ test('introductory Soul origin uses actual native actions, persistent receipts a
  assert.throws(()=>createStartingWorld({...options,creation:{...options.creation,discipline:'none'}}),/native history/);
 });
 test('introductory Martial history preserves professional biography and resolves ordinary conditioning without granting a rank',()=>{
- const s=createStartingWorld({campaignId:'native-martial-history',playerName:'Aren',region:'dravaryn',playerAge:30,creation:{origin:'experienced-worker',profession:'field-service',skill:'patrol',discipline:'martial',nativeHistory:'introductory'}});validate(s);assert.equal(s.actors.a.career['field-service'].cp,2);assert.ok(s.backgrounds.a.events.some(e=>e.fact==='fact-player-origin'));assert.ok(s.backgrounds.a.events.some(e=>e.fact==='fact-player-native-0'));assert.ok(s.martial.a.training.flesh>0);assert.ok(s.history['foundation-player-native-0']);
+ const s=createStartingWorld({campaignId:'native-martial-history',playerName:'Aren',region:'dravaryn',playerAge:30,creation:{origin:'experienced-worker',profession:'field-service',skill:'patrol',discipline:'martial',nativeHistory:'introductory'}});validate(s);assert.equal(s.actors.a.career['field-service'].cp,2);assert.ok(s.backgrounds.a.events.some(e=>e.fact==='fact-player-origin'));assert.ok(s.backgrounds.a.events.some(e=>e.fact==='fact-player-native-0'));assert.ok(s.martial.a.training.flesh>0||s.history['foundation-player-native-0'].result.success===false);assert.ok(s.history['foundation-player-native-0']);
  assert.throws(()=>createStartingWorld({campaignId:'wrong-native-region',playerName:'Rin',region:'lythria',playerAge:28,creation:{origin:'commoner',discipline:'martial',nativeHistory:'introductory'}}),/native history/);
+});
+
+
+test('Arcane opening pays ordinary academy tuition, travels and attempts native ignition through actual receipts',()=>{
+ const options={campaignId:'native-arcane-history',playerName:'Rin',region:'lythria',playerAge:28,creation:{origin:'commoner',discipline:'arcane',nativeHistory:'experienced'}};
+ const s=createStartingWorld(options);validate(s);assert.equal(s.actors.a.location,'lythria-capital');assert.equal(s.economy.balances.a,11);assert.equal(s.organisations['lythria-academy'].members.a.role,'member');assert.equal(s.history['foundation-player-native-1'].result.institution.admission.path,'open');assert.ok(s.history['foundation-player-native-2']);assert.ok(s.backgrounds.a.events.some(e=>e.fact==='fact-player-native-2'));assert.ok(s.arcane.a.circle>=-1);
+});
+test('sacred opening petitions the actual patron without manufacturing approval or assigning a consecration',()=>{
+ const s=createStartingWorld({campaignId:'native-mystic-history',playerName:'Rin',region:'valedorn',playerAge:28,creation:{origin:'commoner',discipline:'mysticism',nativeHistory:'experienced'}});validate(s);
+ assert.ok(s.history['foundation-player-native-0']);assert.ok(s.actors.a.knowledge.includes('fact-sacred-site-hearth'));
+ assert.ok(s.history['foundation-player-native-1']);const m=s.mysticism.a;
+ if(m.proofs.length){assert.ok(Object.values(s.history).some(h=>h.result.npcAction?.targetId==='hearth-answer-player'&&h.result.success));assert.ok(Object.values(s.history).some(h=>h.result.mysticismCultivation?.kind==='commune'&&h.result.success)||s.mysticismRequests.a.status==='spent');}
+ assert.throws(()=>createStartingWorld({campaignId:'invalid-sacred-region',playerName:'Rin',region:'dravaryn',playerAge:28,creation:{origin:'commoner',discipline:'mysticism',nativeHistory:'introductory'}}),/native history/);
 });

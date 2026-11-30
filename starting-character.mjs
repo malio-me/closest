@@ -7,6 +7,7 @@ import {registerBackgrounds} from './character-history.mjs';
 import {drawPopulation,populationName} from './population.mjs';
 import {mortalCommunities,YEAR} from './starting-world-data.mjs';
 import {regionalPowers} from './starting-world-powers.mjs';
+import {academyPolicies} from './starting-world-academy-prestige.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const origins=['commoner','prospective-scholar','noble-descendant','experienced-worker'];
 const disciplines=['none','arcane','runic','soul','dimensional','transmutation','covenant','martial','mysticism'];
@@ -16,13 +17,16 @@ const localCareers=region=>[...new Map([{profession:'scholarship',skill:'researc
 const institutionChoice=id=>regionalPowers.find(p=>'power-'+p[0]===id);
 // These are existing public training opportunities, not imported ranks or a
 // shared native advancement law. A prelude pays and resolves each action once.
-export function openingNativeTargets(discipline,region){
- if(discipline==='soul')return [region+'-soul-awaken',region+'-soul-meditate',region+'-soul-facet-1'];
- if(discipline==='martial'&&region==='dravaryn')return ['mc-condition-flesh','mc-condition-flesh','mc-prove-flesh'];
+const sacredOrigin={valedorn:'hearth',asteria:'stars',lythria:'tides'};
+export function openingNativeTargets(discipline,region,experienced=false){
+ if(discipline==='arcane')return [region+'-arcane-ignite',region+'-arcane-essence',region+'-arcane-form',...(experienced?[region+'-arcane-essence',region+'-arcane-form',region+'-arcane-weave',region+'-arcane-practice',region+'-arcane-prove']:[])];
+ if(discipline==='mysticism'&&own(sacredOrigin,region)){const k=sacredOrigin[region];return [k+'-pilgrim-survey',k+'-petition-communion',k+'-commune',...(experienced?[k+'-consecrate',k+'-prepare-rite']:[])];}
+ if(discipline==='soul')return [region+'-soul-awaken',region+'-soul-facet-1',region+'-soul-meditate',...(experienced?[...Array.from({length:5},(_,i)=>region+'-soul-facet-'+(i+2)),region+'-soul-study-perception',region+'-soul-perceive']:[])];
+ if(discipline==='martial'&&region==='dravaryn')return [...Array(experienced?6:2).fill('mc-condition-flesh'),'mc-prove-flesh',...(experienced?['mc-condition-tendon','mc-condition-tendon','mc-prove-tendon']:[])];
  if(discipline==='runic'&&region==='asteria')return ['continental-runic-warm','continental-runic-warm','continental-runic-precision'];
- if(discipline==='dimensional'&&region==='asteria')return ['spatial-awaken','spatial-recover','spatial-axis-1'];
- if(discipline==='transmutation'&&region==='elaris')return ['genesis-perceive','genesis-attune','genesis-study-vital'];
- if(discipline==='covenant'&&region==='elaris')return ['root-study-reciprocity','root-study-harmony'];
+ if(discipline==='dimensional'&&region==='asteria')return ['spatial-awaken','spatial-axis-1','spatial-recover',...(experienced?['spatial-axis-2','spatial-study-orientation']:[])];
+ if(discipline==='transmutation'&&region==='elaris')return ['genesis-perceive','genesis-study-vital','genesis-cellular-axis','genesis-attune'];
+ if(discipline==='covenant'&&region==='elaris')return ['root-perceive','root-communication','root-axis-1'];
  return [];
 }
 export function resolveStartingIdentity({playerName,region,playerAge,seed,creation},regions){
@@ -85,7 +89,7 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
   if(creation.priorPractice==='random'||randomAll&&creation.priorPractice===undefined)creation.priorPractice=choose(['routine','skilled']);
  }
  if(creation?.nativeHistory==='random'){
-  creation.nativeHistory=creation.origin!=='noble-descendant'&&playerAge>=profile.adultYears&&openingNativeTargets(creation.discipline,region).length?choose(['none','introductory']):'none';
+  creation.nativeHistory=creation.origin!=='noble-descendant'&&playerAge>=profile.adultYears&&openingNativeTargets(creation.discipline,region).length?choose(['none','introductory',...(playerAge>profile.adultYears?['experienced']:[])]):'none';
  }
  const secondary=creation?.mixedHeritage&&racialProfile(creation.mixedHeritage.race);
  const possibleParent=playerAge+profile.adultYears+3<=profile.typicalLifespan&&(!creation?.mixedHeritage||!!secondary&&playerAge+secondary.adultYears+3<=secondary.typicalLifespan);
@@ -101,7 +105,7 @@ export function validateCreation(creation,region,age,regions){
  if(creation.origin==='noble-descendant'){
   if(creation.race!==undefined&&creation.race!=='human'||creation.mixedHeritage!==undefined||!regions.find(r=>r.id===region)?.houses.some(h=>'house-'+h[0]===creation.house)||age>27)throw Error('invalid starting lineage or parental age');
  }else if(own(creation,'house'))throw Error('family requires noble origin');
- if(creation.nativeHistory!==undefined&&(!['none','introductory'].includes(creation.nativeHistory)||creation.nativeHistory==='introductory'&&(creation.origin==='noble-descendant'||age<racialProfile(creation.race??'human').adultYears||!openingNativeTargets(creation.discipline,region).length)))throw Error('invalid local native history');
+ if(creation.nativeHistory!==undefined&&(!['none','introductory','experienced'].includes(creation.nativeHistory)||creation.nativeHistory!=='none'&&(creation.origin==='noble-descendant'||age<racialProfile(creation.race??'human').adultYears||!openingNativeTargets(creation.discipline,region).length)))throw Error('invalid local native history');
  if(creation.family!==undefined&&!['none','local'].includes(creation.family)||creation.possessions!==undefined&&!['none','provisions'].includes(creation.possessions))throw Error('invalid starting household or possessions');
  if(creation.family==='local'){
   const primary=racialProfile(creation.race??'human'),secondary=creation.mixedHeritage&&racialProfile(creation.mixedHeritage.race);
@@ -193,27 +197,60 @@ export function initializeCharacter(s,creation,region,age,register){
 // Genesis only: the ordinary resolver remains the sole owner of the actions,
 // costs, native evidence, time, RNG and outcomes. No backdated action receipts.
 export function resolveOpeningNativeHistory(s,creation,region,age,register,resolve){
- if(creation?.nativeHistory!=='introductory')return s;
- const discipline=creation.discipline,targets=openingNativeTargets(discipline,region),facts={},events=[];
- for(const [i,targetId] of targets.entries()){
+ if(!['introductory','experienced'].includes(creation?.nativeHistory))return s;
+ const discipline=creation.discipline,experienced=creation.nativeHistory==='experienced',targets=openingNativeTargets(discipline,region,experienced),facts={},events=[];
+ let sequence=0;
+ // Only real committed player actions become biographical events. The NPC
+ // routine remains independently selected; unrelated divine actions stay private.
+ const act=(targetId,intent)=>{
   const t=s.targets[targetId];if(!t||t.location!==s.actors.a.location)throw Error('missing local native prelude target '+targetId);
-  const intent=t[discipline]?'cultivate-'+discipline:'attempt';
-  if(intent==='attempt'&&!t[discipline+'Use'])throw Error('invalid native prelude target '+targetId);
-  const q={requestId:'foundation-player-native-'+i,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};
-  const out=resolve(s,q,'player');
-  if(out.result.status!=='committed')break;
+  intent??=t[discipline]?'cultivate-'+discipline:t[discipline+'Use']||t.context?'attempt':null;
+  if(!intent)throw Error('invalid native prelude target '+targetId);
+  const i=sequence++,q={requestId:'foundation-player-native-'+i,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};
+  const out=resolve(s,q,'player');if(out.result.status!=='committed')return {committed:false,success:false,reason:out.result.reason};
   s=out.state;
-  const fact='fact-player-native-'+i,kind=t[discipline]?.kind??t[discipline+'Use'].application;
-  facts[fact]={entityId:'person-player',text:s.actors.a.living.name+' '+(out.result.success?'successfully completed':'attempted but did not succeed in')+' introductory '+discipline+' training ('+kind+'). Recorded action: '+q.requestId+'.',kind:'fact',discovery:'narrative'};
-  events.push({fact,ageSeconds:age*YEAR});
-  if(!out.result.success)break;
- }
+  const fact='fact-player-native-'+i,kind=t[discipline]?.kind??t[discipline+'Use']?.application??intent;
+  facts[fact]={entityId:'person-player',text:s.actors.a.living.name+' '+(out.result.success?'successfully completed':'attempted but did not succeed in')+' opening '+discipline+' training ('+kind+'). Recorded action: '+q.requestId+'.',kind:'fact',discovery:'narrative'};
+  events.push({fact,ageSeconds:age*YEAR});return {committed:true,success:out.result.success};
+ };
+ const runTargets=()=>{
+  for(const targetId of targets){
+   // Do not repeat capped conditioning/study or full recovery as if it
+   // were a successful action. Ordinary rejection still grants nothing.
+   const t=s.targets[targetId],kind=t?.[discipline]?.kind;
+   if(discipline==='mysticism'&&kind==='commune'){
+    const god='deity-'+sacredOrigin[region];
+    for(let j=0;j<3&&s.mysticismRequests?.a?.status==='pending';j++){
+     const q={requestId:'foundation-native-patron-'+j,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:god,intent:'npc-turn',targetId:god};
+     const r=resolve(s,q,'world');if(r.result.status!=='committed')break;s=r.state;
+    }
+    if(s.mysticismRequests?.a?.status!=='approved')break;
+   }
+   const r=act(targetId);
+   if(!r.committed&&['condition','study-principle','meditate','recover','prepare-rite'].includes(kind))continue;
+   if(!r.success)break;
+  }
+ };
+ if(discipline==='arcane'){
+  const academy=region+'-academy',policy=academyPolicies[region],minimum=policy.paths.find(p=>p.kind==='professional'&&p.profession==='scholarship')?.minimum??0;
+  // Real public preparation is optional effort selected at creation, not
+  // a free credential. Stop after twelve lessons or once eligible.
+  for(let i=0;i<12&&minimum>0;i++){
+   const c=s.actors.a.career?.scholarship;
+   if((c?.mastery?.research??(c?.skills.includes('research')?10:0))>=minimum)break;
+   if(!act(region+'-public-preparation','apprentice').success)break;
+  }
+  if(act('road-'+region+'-academy','move').success){
+   if(act('join-'+academy,'join').success)runTargets();
+   // Retain actual membership and costs, return to chosen home by the
+   // ordinary route even if admission or a training attempt failed.
+   if(s.actors.a.location===academy)act('road-'+region+'-academy-return','move');
+  }
+ }else runTargets();
  if(!events.length)return s;
  s=register(s,{facts},'player-native-history');
  const q={requestId:'foundation-player-native-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:Object.keys(facts)}};
  const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error('native history knowledge '+JSON.stringify(out.result));s=out.state;
- // Existing background ownership: extend this fresh character's record only;
- // normal GM registration still cannot rewrite a preexisting actor history.
  if(s.backgrounds?.a)s.backgrounds.a.events.push(...events);
  else registerBackgrounds(s,{actors:{a:s.actors.a},backgrounds:{a:{events,careers:{},proofs:[]}}});
  return s;
