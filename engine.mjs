@@ -384,7 +384,7 @@ export function inspectOriginalPhysical(s,actorId,principal,design,materials){
  if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
  const x=originalPhysicalPlan(s,actorId,design);if(!x)return {ready:false,reason:'physical-design-capability'};
  const inputs={physicalDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,...(design.native?{nativeWork:{...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{})}}:{})};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,...(design.native?{nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{})}}:{})};
 }
 
 export function inspectOriginalManuscript(s,actorId,principal,design,materials){
@@ -1608,7 +1608,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if(publicService&&support)publicService.nativeSupport=supportReport(support);
  const creationApplications=goods?.creation?n.goods.recipes[goods.creation.recipe]?.creation?.native?.filter(x=>x.application)??[]:[];
  if(creationApplications.some(x=>x.system==='runic')&&runeUse)runeUse.manaDelta=runicUse.cost?-runicUse.cost:0;
- const works=creationApplications.map(x=>x.system==='soul'&&soulUse?{receipt:q.requestId,application:x.application,su:-soulUse.suDelta}:x.system==='dimensional'&&dimensionalResult?{receipt:q.requestId,application:x.application,sru:-dimensionalResult.sruDelta,strain:dimensionalResult.strainDelta}:x.system==='transmutation'&&transmutationResult?{receipt:q.requestId,application:x.application,gcu:-transmutationResult.gcuDelta,metabolic:-transmutationResult.metabolicDelta,strain:transmutationResult.strainDelta}:x.system==='arcane'&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:x.application,mana:-spellUse.manaDelta}:x.system==='runic'&&runeUse?{receipt:q.requestId,site:runeUse.site,application:x.application,mana:runicUse.cost,charge:Math.abs(runeUse.chargeDelta),wear:Math.abs(runeUse.integrityDelta)}:undefined);
+ const works=creationApplications.map(x=>x.system==='martial'&&techniqueUse?{receipt:q.requestId,application:x.application,technique:techniqueUse.technique,vital:-techniqueUse.vitalDelta}:x.system==='soul'&&soulUse?{receipt:q.requestId,application:x.application,su:-soulUse.suDelta}:x.system==='dimensional'&&dimensionalResult?{receipt:q.requestId,application:x.application,sru:-dimensionalResult.sruDelta,strain:dimensionalResult.strainDelta}:x.system==='transmutation'&&transmutationResult?{receipt:q.requestId,application:x.application,gcu:-transmutationResult.gcuDelta,metabolic:-transmutationResult.metabolicDelta,strain:transmutationResult.strainDelta}:x.system==='arcane'&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:x.application,mana:-spellUse.manaDelta}:x.system==='runic'&&runeUse?{receipt:q.requestId,site:runeUse.site,application:x.application,mana:runicUse.cost,charge:Math.abs(runeUse.chargeDelta),wear:Math.abs(runeUse.integrityDelta)}:undefined);
  const nativeWork=works.length===1?works[0]:works.length?works:undefined;
  const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork}):null;
  const partyReward=success?settlePartyProceeds(s,n,q,t,occupation,inventory):null,partyExpense=success?recordPartyExpense(s,q,t,inventory):null;
@@ -1736,7 +1736,7 @@ function planAction(s,q,principal,remaining){
  const soul=soulAction?prepareSoul(s,q,t):null;if(soul?.reason)return fail(soul.reason);
  let soulAccess=prepareSoulAccess(s,q,nativeTarget);if(soulAccess?.reason)return fail(soulAccess.reason);
  const martial=martialAction?prepareMartial(s,q,t):null;if(martial?.reason)return fail(martial.reason);
- const technique=prepareTechniqueUse(s,q,nativeTarget)??prepareHighUse(s,q,nativeTarget)??prepareSupremeUse(s,q,nativeTarget);if(technique?.reason)return fail(technique.reason);
+ let technique=prepareTechniqueUse(s,q,nativeTarget)??prepareHighUse(s,q,nativeTarget)??prepareSupremeUse(s,q,nativeTarget);if(technique?.reason)return fail(technique.reason);
  const soulInsight=prepareAppliedSoulInsight(s,q,t);if(soulInsight?.reason)return fail(soulInsight.reason);
  const martialTrial=prepareMartialTrial(s,q,t);if(martialTrial?.reason)return fail(martialTrial.reason);
  const martialFeat=prepareMartialConditioning(s,q,t);if(martialFeat?.reason)return fail(martialFeat.reason);
@@ -1753,7 +1753,7 @@ function planAction(s,q,principal,remaining){
  if(goods?.reason)return fail(goods.reason);
  const creationArcane=goods?.creation?prepareCreationArcane(s,q,t,goods.creation,prepareArcaneUse):null;if(creationArcane?.reason)return fail(creationArcane.reason);if(creationArcane)arcaneUse=creationArcane;
  const creationRunic=goods?.creation?prepareCreationRunic(s,q,t,goods.creation,prepareRunicUse):null;if(creationRunic?.reason)return fail(creationRunic.reason);if(creationRunic)runicUse=creationRunic;
- const precision=goods?.creation?prepareCreationPrecision(s,q,t,goods.creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation}):null;if(precision?.reason)return fail(precision.reason);if(precision?.soulAccess)soulAccess=precision.soulAccess;if(precision?.dimensional)dimensional=precision.dimensional;if(precision?.transmutation)transmutation=precision.transmutation;
+ const precision=goods?.creation?prepareCreationPrecision(s,q,t,goods.creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation,prepareTechniqueUse}):null;if(precision?.reason)return fail(precision.reason);if(precision?.soulAccess)soulAccess=precision.soulAccess;if(precision?.dimensional)dimensional=precision.dimensional;if(precision?.transmutation)transmutation=precision.transmutation;if(precision?.technique){if(technique)return fail('creation-native-capability');technique=precision.technique;}
  if(!!t.context!==contextIntent)return fail('unsupported');
  const context=contextIntent?prepareContext(a,t,q,s):null;
  if(context?.reason)return fail(context.reason);

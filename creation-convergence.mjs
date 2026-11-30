@@ -7,7 +7,12 @@ const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validConvergence(s,r){
  const d=r.creation,n=d.native,cs=d.contributors;
  if(n!==undefined&&(!Array.isArray(n)||!n.length||n.length>8||new Set(n.map(x=>x?.system+':'+x?.subject)).size!==n.length||!n.every(x=>{
-  if(!only(x,['system','subject','minimum','application'])||typeof x.subject!=='string'||own(x,'application')&&!['arcane','runic','soul','dimensional','transmutation'].includes(x.system))return false;
+  if(!only(x,['system','subject','minimum','application'])||typeof x.subject!=='string'||own(x,'application')&&!['arcane','runic','soul','dimensional','transmutation','martial'].includes(x.system))return false;
+  if(x.system==='martial'){
+   const p=s.martialTechniques?.[x.subject],l=s.martialLaws?.[p?.law];
+   // Minimum counts the actual refined routing of this technique, not a universal rank.
+   return !!l?.depth&&int(x.minimum,1,p.pathways.length)&&(!own(x,'application')||x.application==='focus'&&p.applications.includes('focus'));
+  }
   if(x.system==='arcane'){
    const p=s.arcaneSpells?.[x.subject],l=s.arcaneLaws?.[p?.law];
    return !!l&&int(x.minimum,0,l.circleCosts.length-1)&&(!own(x,'application')||x.application==='heat'&&!p.sustained&&p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes('heat')));
@@ -29,6 +34,10 @@ export function validConvergence(s,r){
 }
 export function nativeCreationReady(s,a,d){
  return (d.native??[]).every(x=>{
+  if(x.system==='martial'){
+   const p=s.martialTechniques[x.subject],m=s.martial?.[a],l=s.martialLaws[p.law];
+   return !!m?.depth&&m.awake&&m.law===p.law&&m.depth.techniques[x.subject]?.proven===true&&(!p.knowledge||s.actors[a].knowledge.includes(p.knowledge))&&p.pathways.every(k=>m.open.includes(k))&&p.pathways.filter(k=>m.depth.refined[k]===l.depth.refinement[k]&&Object.hasOwn(l.depth.refinement,k)).length>=x.minimum;
+  }
   if(x.system==='arcane'){
    const m=s.arcane?.[a],p=s.arcaneSpells[x.subject];
    return !!m&&m.law===p.law&&m.circle>=x.minimum&&m.stability>0&&m.spells[x.subject]?.proven===true;
@@ -97,12 +106,16 @@ export function prepareCreationRunic(s,q,t,creation,prepareRunicUse){
 // Paid precision work uses the native perception, spatial weave and
 // cellular-control owners. It does not create a new item's supernatural
 // ability or grant mastery; the ordinary material/creation law still applies.
-export function prepareCreationPrecision(s,q,t,creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation}){
+export function prepareCreationPrecision(s,q,t,creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation,prepareTechniqueUse}){
  const d=s.goods?.recipes[creation?.recipe]?.creation,paid=d?.native?.filter(x=>x.application)??[],out={};
  const context={actorId:q.actorId,seconds:t.goods.seconds,cost:0,dc:t.goods.dc,requiresKnowledge:d?.knowledge??[],successFacts:[]};
  for(const x of paid){
   let p;
-  if(x.system==='soul'){
+  if(x.system==='martial'){
+   const technique=s.martialTechniques[x.subject];
+   p=prepareTechniqueUse(s,q,{location:t.location,context,martialUse:{law:technique.law,technique:x.subject,application:x.application}});
+   if(p?.reason)return p;out.technique=p;
+  }else if(x.system==='soul'){
    p=prepareSoulAccess(s,q,{location:t.location,context,soulAccess:{law:x.subject,minimum:x.minimum,su:4}});
    if(p?.reason)return p;out.soulAccess=p;
   }else if(x.system==='dimensional'){
@@ -130,6 +143,7 @@ export function validNativeWorkRecord(s,design,k,x){
  return paid.every((p,i)=>{
   const v=works[i];
   if(!rec(v)||v.receipt!==works[0].receipt||v.application!==p.application)return false;
+  if(p.system==='martial')return only(v,['receipt','application','technique','vital'])&&v.technique===p.subject&&int(v.vital,1,Number.MAX_SAFE_INTEGER)&&r.techniqueUse?.technique===v.technique&&r.techniqueUse.vitalDelta===-v.vital;
   if(p.system==='soul')return only(v,['receipt','application','su'])&&int(v.su,1,Number.MAX_SAFE_INTEGER)&&r.soulUse?.suDelta===-v.su;
   if(p.system==='dimensional')return only(v,['receipt','application','sru','strain'])&&int(v.sru,1,Number.MAX_SAFE_INTEGER)&&int(v.strain,0,Number.MAX_SAFE_INTEGER)&&r.dimensional?.kind==='weave'&&r.dimensional.sruDelta===-v.sru&&r.dimensional.strainDelta===v.strain;
   if(p.system==='transmutation')return only(v,['receipt','application','gcu','metabolic','strain'])&&int(v.gcu,1,Number.MAX_SAFE_INTEGER)&&int(v.metabolic,1,Number.MAX_SAFE_INTEGER)&&int(v.strain,0,Number.MAX_SAFE_INTEGER)&&r.transmutation?.kind==='cellular'&&r.transmutation.gcuDelta===-v.gcu&&r.transmutation.metabolicDelta===-v.metabolic&&r.transmutation.strainDelta===v.strain;

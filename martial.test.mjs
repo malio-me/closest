@@ -272,3 +272,25 @@ test('earned Martial and Genesis hybrid converts real Vital Force through a loca
  const depleted=structuredClone(s);depleted.martial.a.vital=0;const blocked=resolve(depleted,q(depleted,x.targetId,x.intent),'player');assert.equal(blocked.result.reason,'vital-force');assert.deepEqual(blocked.state,depleted);
  assert.equal(nativeProgressionOptions(depleted,'a','player').some(x=>x.kind==='convert-vital'),false);validate(s);
 });
+
+test('earned Martial focus supports paid composite workshop design without free Vital Force or item powers',async()=>{
+ const {inspectOriginalPhysical}=await import('./engine.mjs');
+ let s=highSetup();s=recharge(s);
+ const material={name:'Workshop stone',kind:'material',material:{grade:3,rarity:'common',purity:90,condition:100,origin:'yard',form:'stone',unit:'piece',properties:{hardness:80},traits:[]}};
+ const craft={inputs:{stone:1},outputs:{tool:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['stone']}}};
+ const registration=author(s,{entities:{quarry:{kind:'site',name:'Workshop seam',summary:'Finite material stock',links:[]}},professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},accounts:['a'],items:{stone:material,lens:{...material,name:'Lens',material:{...material.material,properties:{light:80}}},tool:{name:'Shaping instrument',kind:'tool'}},stocks:{a:{},quarry:{stone:2,lens:1}},recipes:{tool:craft},targets:{stone:{location:'yard',progress:0,goods:{kind:'gather',item:'stone',vendor:'quarry',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:2}},lens:{location:'yard',progress:0,goods:{kind:'gather',item:'lens',vendor:'quarry',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:1}},forge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'tool',cost:1,seconds:20,dc:1,uses:2}}}});
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));s=registration.state;
+ s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
+ s=step(s,'stone','gather');s=step(s,'forge','craft');s=step(s,'stone','gather');s=step(s,'lens','gather');
+ const spec={workshop:'forge',name:'Focused optical instrument',material:'lens',property:'light',quantity:1,native:{system:'martial',subject:'focus',minimum:1,application:'focus'}};
+ const inspect=(n,x=spec)=>inspectOriginalPhysical(n,'a','player',x);
+ assert.equal(inspect(s).ready,false);s=recharge(s);s=step(s,'focusStudy');s=step(s,'focusProof');
+ assert.equal(inspect(s,{...spec,native:{...spec.native,application:'projection'}}).ready,false);
+ const before=JSON.stringify(s),offer=inspect(s);assert.ok(offer.ready,JSON.stringify(offer));assert.equal(JSON.stringify(s),before);
+ const dry=structuredClone(s);dry.martial.a.vital=0;assert.equal(inspect(dry).reason,'vital-force');
+ const req={...q(s,offer.targetId,'craft'),inputs:offer.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));
+ const item=out.result.inventory.creation;assert.deepEqual(item.components,{stone:1,lens:1});assert.deepEqual(item.nativeWork,{receipt:req.requestId,application:'focus',technique:'focus',vital:-out.result.techniqueUse.vitalDelta});
+ assert.equal(offer.nativeWork.vital,item.nativeWork.vital);assert.equal(out.state.martial.a.vital,s.martial.a.vital-item.nativeWork.vital);assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);assert.equal(out.state.goods.stocks.a.stone,undefined);assert.equal(out.state.goods.stocks.a.lens,undefined);validate(out.state);
+ const forged=structuredClone(out.state);forged.goods.items[item.item].creationRecord.nativeWork.vital++;assert.throws(()=>validate(forged),/crafted item provenance/);
+ assert.deepEqual(resolve(out.state,req,'player'),out);
+});
