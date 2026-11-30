@@ -477,3 +477,23 @@ test('Heavens Inscription Hand realizes a learned design in one successful pract
 });
 
 function throughRemainingToSecond(s){s=mastered(s,2);s=step(s,'inscribe-2');s=step(s,'use-2','attempt');return step(s,'order-2');}
+
+test('congenital Infinite Resonance Network bridges genuinely proven local cores before ordinary network initiation',()=>{
+ let s=middleSetup(2,evo('infinite-resonance-network'));s.embodiedAscension=true;
+ s=addRunic(s,{naturalBridge:t('bridge-charge','site-5',{other:'site-4',amount:3})});
+ const a=s.runicArtifacts['site-4'].charge,b=s.runicArtifacts['site-5'].charge,mana=s.actors.a.mana;
+ s=step(s,'naturalBridge');assert.equal(s.runicArtifacts['site-4'].charge,a-3);assert.equal(s.runicArtifacts['site-5'].charge,b+3);assert.equal(s.actors.a.mana,mana-3);assert.equal(s.runicArtifacts['site-5'].donor,undefined);assert.equal(s.runicArtifacts['site-5'].networked,undefined);assert.equal(rv(s).order.number,5);assert.deepEqual(rv(s).constitutions,[]);validate(s);
+ const poor=structuredClone(s);poor.runicArtifacts['site-4'].charge=0;reject(poor,'naturalBridge');
+});
+test('congenital Construct Matrix can realize two mastered local inscriptions without a constructed foundry',()=>{
+ let s=mastered(setup(2,evo('primordial-construct-matrix')),1);s.embodiedAscension=true;
+ s=addRunic(s,{batch:t('foundry-inscribe','one',{other:'two'})},{entities:{one:entity('First blank'),two:entity('Second blank')},runicSites:{one:{location:'yard',pattern:'pattern-1'},two:{location:'yard',pattern:'pattern-1'}}});
+ const poor=structuredClone(s);poor.goods.stocks.a.plate=1;reject(poor,'batch','materials-or-tools');
+ const mana=s.actors.a.mana,plate=s.goods.stocks.a.plate;
+ s=step(s,'batch');assert.equal(s.actors.a.mana,mana-10);assert.equal(s.goods.stocks.a.plate,plate-2);for(const id of ['one','two']){assert.equal(s.runicArtifacts[id].proven,false);assert.equal(s.runicArtifacts[id].charge,0);}assert.equal(s.runic.a.foundry,undefined);assert.equal(rv(s).order.number,0);reject(s,'order-1');validate(s);
+});
+test('congenital First Architect Sigil raises a scoped early authority field without awarding conventional Order evidence',()=>{
+ let s=apexSetup(evo('first-architect-sigil'));s.embodiedAscension=true;
+ const charge=s.runicArtifacts.triple.charge; s=step(s,'authority');assert.equal(s.runicArtifacts.triple.apex.authority.until,s.time+360);
+ const a=act(s,'authorityUse','attempt');assert.equal(a.result.success,true,JSON.stringify(a.result));assert.equal(a.state.runicArtifacts.triple.charge,charge-13);assert.equal(a.state.runicArtifacts.triple.apex.authorityUsed,undefined);assert.equal(rv(a.state).order.number,10);assert.deepEqual(rv(a.state).constitutions,[]);validate(a.state);
+});
