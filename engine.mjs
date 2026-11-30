@@ -1149,7 +1149,9 @@ function composeCombat(s,a,x,awareness){
   // Compose a portion of a known, registered local movement corridor.
   // This is not permission to invent a passage through unknown terrain.
   const h=actor.living?.health,pos=actor.combatCoordinates,{template,to}=x.movement,t=s.targets[template],c=t?.combat,ctx=t?.context;
-  if(!h?.hp||!Object.hasOwn(h,'stamina')||pos?.location!==actor.location||template.startsWith('composed-combat-')||t?.secret||t?.location!==actor.location||ctx?.actorId!==a||c?.kind!=='reposition'||!c.repeatable||ctx.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||ctx.successFacts.length)return null;
+  if(!h?.hp||!Object.hasOwn(h,'stamina')||pos?.location!==actor.location||template.startsWith('composed-combat-')||t?.secret||t?.location!==actor.location||ctx?.actorId!==a||c?.kind!=='reposition'||!c.repeatable||ctx.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||ctx.successFacts.length||!Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k)))return null;
+  const native=exchangeNative.filter(k=>Object.hasOwn(t,k));
+  if(native.length&&(native.length!==1||!c.reinforcement||x.movement.technique))return null;
   const dx=c.to.x-c.from.x,dy=c.to.y-c.from.y,length=Math.hypot(dx,dy);
   const onSegment=p=>{
    const px=p.x-c.from.x,py=p.y-c.from.y,dot=px*dx+py*dy;
@@ -1159,7 +1161,10 @@ function composeCombat(s,a,x,awareness){
   const forward=(to.x-pos.x)*dx+(to.y-pos.y)*dy;
   if(!onSegment(pos)||!onSegment(to)||forward<=0)return null;
   const ratio=Math.hypot(to.x-pos.x,to.y-pos.y)/length;
-  const target={location:actor.location,progress:0,context:{...ctx,description:'Move along known local route',seconds:Math.max(1,Math.ceil(ctx.seconds*ratio)),cost:Math.max(1,Math.ceil(ctx.cost*ratio)),uses:1},combat:{kind:'reposition',from:{x:pos.x,y:pos.y},to:{...to},requires:[...new Set([...(c.requires??[]),'movement'])],repeatable:true}};
+  const target={location:actor.location,progress:0,context:{...ctx,description:'Move along known local route',seconds:native.length?ctx.seconds:Math.max(1,Math.ceil(ctx.seconds*ratio)),cost:native.length?ctx.cost:Math.max(1,Math.ceil(ctx.cost*ratio)),uses:1},combat:{kind:'reposition',from:{x:pos.x,y:pos.y},to:{...to},requires:[...new Set([...(c.requires??[]),'movement'])],repeatable:true}};
+  // A shortened powered route still activates the original technique in
+  // full. A native-only corridor cannot become a free ordinary route.
+  if(native.length){target[native[0]]=structuredClone(t[native[0]]);target.combat.reinforcement=true;}
   if(x.movement.technique){
    const use=knownMartialReinforcement(s,a,x.movement.technique);
    if(!use||exchangeNative.some(k=>Object.hasOwn(t,k)))return null;
@@ -2349,7 +2354,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   }
  }
  let best=null,bestScore=-Infinity;
- const consider=candidate=>{if(!eligible(candidate))return;const score=goalScore(s,q.actorId,candidate.goal)+(tactical?tacticalAdjustment(candidate.contextualTarget?{...s,targets:{...s.targets,[candidate.goal.targetId]:candidate.contextualTarget}}:s,q.actorId,candidate.goal,candidate.planned,awareness):0)+strategicAdjustment(s,q.actorId,candidate.goal,candidate.planned);if(score>bestScore){bestScore=score;best=candidate;}};
+ const consider=candidate=>{
+  if(!eligible(candidate))return;
+  const planning=candidate.contextualTarget?{...s,targets:{...s.targets,[candidate.goal.targetId]:candidate.contextualTarget}}:s;
+  const score=goalScore(planning,q.actorId,candidate.goal)+(tactical?tacticalAdjustment(planning,q.actorId,candidate.goal,candidate.planned,awareness):0)+strategicAdjustment(planning,q.actorId,candidate.goal,candidate.planned);
+  if(score>bestScore){bestScore=score;best=candidate;}
+ };
  const growth=tactical||strategic?{choices:[],targets:{}}:npcDevelopmentChoices(s,q.actorId,principal);
  // Local observed assailants without an authored natural attack can be
  // answered using the very same species laws and action planner. Existing
