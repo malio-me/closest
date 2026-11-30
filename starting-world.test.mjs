@@ -755,3 +755,17 @@ test('randomize everything creates a coherent ordinary identity with personal ch
  assert.throws(()=>createStartingWorld({...chosen,playerAge:20}),/experienced years/);
  assert.throws(()=>createStartingWorld({...chosen,creation:{...chosen.creation,gender:' '}}),/gender/);
 });
+
+test('ordinary mixed-ancestry family opens as real independent parents and persistent personal possessions',()=>{
+ const options={campaignId:'ordinary-family',playerName:'Aren Reed',region:'valedorn',playerAge:24,creation:{origin:'commoner',race:'human',mixedHeritage:{race:'beastfolk',subtype:'river-beastfolk',expression:'swim-current'},family:'local',possessions:'provisions'}};
+ const s=createStartingWorld(options);validate(s);assert.deepEqual(createStartingWorld(options),s);
+ const parents=s.kinship.a.parents;assert.equal(parents.length,2);assert.equal(s.actors[parents[0]].living.race,'human');assert.equal(s.actors[parents[1]].living.subtype,'river-beastfolk');assert.equal(s.actors[parents[0]].controller,'world');assert.equal(s.actors[parents[0]].agency.relationships.a.trust,35);
+ assert.deepEqual(view(s,'a','player').kinship.parents,parents);assert.equal(view(s,'a','player').relatives.length,2);assert.equal(s.goods.stocks.a['highmere-grain'],2);assert.equal(s.economy.balances.a,12);assert.equal(view(s,'a','player').background.events.length,3);
+ const talk=resolve(s,req(s,'interact','greet-'+parents[0]),'player');assert.equal(talk.result.status,'committed',JSON.stringify(talk.result));validate(talk.state);
+ assert.throws(()=>createStartingWorld({...options,playerAge:79}),/living parent history/);
+});
+test('random identity respects explicit profession, experience and region constraints',()=>{
+ const chosen={campaignId:'constrained-opening',playerName:'Aren Reed',region:'random',playerAge:'random',seed:13579,creation:{randomize:true,origin:'experienced-worker',profession:'workshop-service',skill:'inspection',years:16,family:'none',possessions:'none'}};
+ const s=createStartingWorld(chosen);assert.equal(s.actors.a.location,'asteria-capital');assert.ok(s.lifecycles.a.ageSeconds>=34*YEAR);assert.equal(s.actors.a.career['workshop-service'].cp,12);validate(s);
+ assert.throws(()=>createStartingWorld({...chosen,playerAge:18}),/compatible starting ancestry|experienced/);
+});
