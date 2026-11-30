@@ -11,7 +11,7 @@ function eligible(s,q,principal){
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
 function projection(s,actorId,principal){
  const v=view(s,actorId,principal),world=worldView(s,principal,actorId);
- return {revision:s.revision,time:s.time,status:statusWindows(v),facts:world.facts,conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{})};
+ return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:statusWindows(v),facts:world.facts,conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.party?.length?{party:v.party}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
 }
 export function inspectPhysicalDesign(snapshot,campaignId,principal,actorId,design,materials){return physicalOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
 export function inspectManuscriptDesign(snapshot,campaignId,principal,actorId,design,materials){return manuscriptOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
@@ -67,12 +67,18 @@ export function prepareGameplay(snapshot,q,principal,{worldTurns=1}={}){
  // provider's atomic replacement can make the entire batch authoritative.
  return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(n),digest:digest(n)};
 }
+// The host supplies the chosen disclosed conversation target and explicit
+// mechanical purpose. Text is never parsed as commands or used to infer assent.
+export function dialogueRequest(q){
+ if(!q||typeof q!=='object'||Object.keys(q).some(k=>!['campaignId','actorId','requestId','expectedRevision','rulesVersion','targetId','utterance','purpose','terms','worldTurns','intent'].includes(k))||q.terms!==undefined&&(!q.terms||typeof q.terms!=='object'||Array.isArray(q.terms)||Object.hasOwn(q.terms,'utterance')||Object.hasOwn(q.terms,'purpose')))throw Error('invalid dialogue request');
+ return {campaignId:q.campaignId,actorId:q.actorId,requestId:q.requestId,expectedRevision:q.expectedRevision,rulesVersion:q.rulesVersion,intent:'interact',targetId:q.targetId,inputs:{...q.terms,utterance:q.utterance,purpose:q.purpose??'converse'}};
+}
 export function reconcileGameplay(snapshot,q,principal){
  const s=decode(snapshot.text,q.campaignId);
  if(!eligible(s,q,principal))throw Error('gameplay-scope');
  const receipt=reconcile(snapshot,q,principal);
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,current:projection(s,q.actorId,principal),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or
