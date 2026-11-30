@@ -1031,6 +1031,28 @@ test('iterative physical invention preserves the proven parent design and uses t
  assert.equal(made.state.goods.stocks.a.hammer,1);
  assert.deepEqual(resolve(made.state,ar,'player'),made);
 
+ // Adapt the existing structural component rather than adding a new
+ // function. The proven base remains immutable, and the replacement
+ // must satisfy every property that depended on the original material.
+ let adapted=structuredClone(s);
+ adapted.goods.items.riftMetal.material.unit='gram';
+ const source=author(adapted,{items:{localAlloy:{name:'Local structural alloy',kind:'material',material:{...structuredClone(adapted.goods.items.riftMetal.material),properties:{hardness:130,spatial:110}}}},stocks:{supply:{localAlloy:2}},targets:{localAlloy:target('gather',{vendor:'supply',item:'localAlloy',quantity:2,price:0})}});
+ assert.equal(source.result.status,'committed',JSON.stringify(source.result));adapted=step(source.state,'gather','localAlloy');
+ const substitution={workshop:'createSword',name:'Locally sourced blade',substitutions:[{slot:'riftMetal',requirements:{unit:'gram',form:'refined',properties:{hardness:100,spatial:100}}}]};
+ const snapshotAdapt=JSON.stringify(adapted),sub=inspectOriginalFlexible(adapted,substitution,{riftMetal:'localAlloy'});
+ assert.equal(sub.ready,true,JSON.stringify(sub));assert.equal(JSON.stringify(adapted),snapshotAdapt);
+ assert.equal(inspectOriginalFlexible(adapted,{...substitution,substitutions:[{slot:'riftMetal',requirements:{unit:'gram',form:'refined',properties:{hardness:100}}}]}).ready,false);
+ assert.equal(inspectOriginalFlexible(adapted,{...substitution,substitutions:[{slot:'riftMetal',requirements:{unit:'piece',form:'refined',properties:{hardness:100,spatial:100}}}]}).ready,false);
+ const subReq={...req(adapted,'craft',sub.targetId),inputs:sub.inputs},subResult=resolve(adapted,subReq,'player');
+ assert.equal(subResult.result.success,true,JSON.stringify(subResult.result));validate(subResult.state);
+ const subItem=subResult.result.inventory.creation;
+ assert.deepEqual(subItem.components,{localAlloy:2,channel:1});
+ assert.deepEqual(subItem.selection,{riftMetal:'localAlloy'});
+ assert.equal(subResult.state.goods.stocks.a.riftMetal,2);
+ assert.equal(subResult.state.goods.stocks.a.localAlloy,undefined);
+ assert.deepEqual(subResult.state.goods.recipes.design,adapted.goods.recipes.design);
+ assert.deepEqual(resolve(subResult.state,subReq,'player'),subResult);
+
  // Compose the two new functions in one paid prototype instead of
  // requiring a separate invention for each property.
  let composite=step(structuredClone(s),'gather','grip');
