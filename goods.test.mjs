@@ -425,6 +425,34 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const forgedBoth=structuredClone(both.state);forgedBoth.goods.items[madeBoth.item].creationRecord.nativeWork.pop();assert.throws(()=>validate(forgedBoth),/crafted item provenance/);
 });
 
+test('proven cooling inscription can support manufacturing without a hardcoded thermal application list',()=>{
+ let s=processFixture();s.goods.items.raw.material.traits.push('runic-family-thermal');
+ const refined=act(s,'craft','refineOre');assert.equal(refined.result.success,true);s=refined.state;const lot=refined.result.inventory.creation.item,n=s.goods.stocks.a[lot];
+ const law=candidateRunicLaw();law.materials={plate:{tolerance:20,durability:20,families:['thermal']}};
+ const rune=(kind,subject)=>({location:'yard',progress:0,runic:{law:'ra',kind,subject,seconds:2,dc:1}});
+ const use={location:'yard',progress:0,context:{actorId:'a',description:'Prove the inscription',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},runicUse:{site:'refinedRune',application:'cool'}};
+ const o=author(s,{entities:{refinedRune:{kind:'object',name:'Refined inscription',summary:'An inscription',links:[]}},items:{plate:{name:'Standard plate',kind:'material'}},runicLaws:{ra:law},runicPatterns:{warm:{law:'ra',name:'Cooling',glyphs:['thermal-cool'],material:'plate'}},runicSites:{refinedRune:{location:'yard',pattern:'warm',components:{substrate:{item:lot,unit:'gram',quantity:20,properties:{tolerance:'hardness',durability:'spatial'}}}}},runicEnroll:{a:{law:'ra'}},targets:{studyWarm:rune('study-glyph','thermal-cool'),draftWarm:rune('draft-pattern','warm'),practiceWarm:rune('practice-pattern','warm'),inscribeWarm:rune('inscribe','refinedRune'),useWarm:use,orderWarm:rune('advance-order',1)}});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
+ reject(s,'cultivate-runic','inscribeWarm','runic-capability');for(let i=0;i<2;i++)s=step(s,'cultivate-runic','studyWarm');s=step(s,'cultivate-runic','draftWarm');for(let i=0;i<4;i++)s=step(s,'cultivate-runic','practiceWarm');
+ const empty=structuredClone(s);empty.goods.stocks.a[lot]=19;reject(empty,'cultivate-runic','inscribeWarm','materials-or-tools');
+ const invalid=structuredClone(s);invalid.runicSites.refinedRune.components.substrate.properties.durability='missing';assert.throws(()=>validate(invalid),/invalid runic site/);
+ const q=req(s,'cultivate-runic','inscribeWarm'),made=resolve(s,q,'player');assert.equal(made.result.success,true);s=made.state;validate(s);assert.equal(s.goods.stocks.a[lot],n-20);assert.deepEqual(s.runicArtifacts.refinedRune.components,{[lot]:20});assert.equal(s.runicArtifacts.refinedRune.integrity,20);assert.equal(s.runicArtifacts.refinedRune.proven,false);
+ assert.deepEqual(resolve(s,q,'player').result,made.result);
+ const used=act(s,'attempt','useWarm');assert.equal(used.result.success,true);assert.equal(used.result.manaDelta,-4);assert.equal(used.state.runicArtifacts.refinedRune.integrity,19);
+ s=step(used.state,'cultivate-runic','orderWarm');validate(s);assert.equal(s.runic.a.order,1);
+ const forged=structuredClone(s);forged.runicArtifacts.refinedRune.components[lot]++;assert.throws(()=>validate(forged),/invalid runic artifact/);
+ const projected=view(s,'a','player');projected.runic.artifacts.refinedRune.components[lot]=999;assert.equal(s.runicArtifacts.refinedRune.components[lot],20);
+ const workshop=author(s,{recipes:{warmed:{inputs:{[lot]:10},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[lot]},native:[{system:'runic',subject:'warm',minimum:1,application:'cool'}]}}},targets:{warmForge:target('craft',{recipe:'warmed',cost:2,dc:10,seconds:2})}});
+ assert.equal(workshop.result.status,'committed',JSON.stringify(workshop.result));s=workshop.state;
+ const exhausted=structuredClone(s);exhausted.runicArtifacts.refinedRune.integrity=0;reject(exhausted,'craft','warmForge','creation-runic-workshop');
+ const drained=structuredClone(s);drained.actors.a.mana=0;reject(drained,'craft','warmForge','resource');
+ const craft=req(s,'craft','warmForge'),done=resolve(s,craft,'player');assert.equal(done.result.success,true,JSON.stringify(done.result));
+ assert.equal(done.result.manaDelta,-6);assert.equal(done.state.runicArtifacts.refinedRune.integrity,s.runicArtifacts.refinedRune.integrity-1);assert.equal(done.state.goods.stocks.a[lot],s.goods.stocks.a[lot]-10);
+ const record=done.result.inventory.creation;assert.deepEqual(record.nativeWork,{receipt:craft.requestId,site:'refinedRune',application:'cool',mana:4,charge:0,wear:1});
+ assert.deepEqual(resolve(done.state,craft,'player').result,done.result);validate(done.state);
+ const fake=structuredClone(done.state);fake.goods.items[record.item].creationRecord.nativeWork.wear++;assert.throws(()=>validate(fake),/crafted item provenance/);
+});
+
 test('cross-discipline manufacture consumes a real independently refined component and requires an earned native spell',()=>{
  let s=processFixture();
  const self=act(s,'craft','refineOre');assert.equal(self.result.success,true);s=self.state;const ownLot=self.result.inventory.creation.item;
