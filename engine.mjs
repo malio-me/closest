@@ -134,11 +134,11 @@ export function fixture(id='disposable') {
 const conventionalTraining={
  martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','express-gift','study-technique','prove-technique']),
  soul:new Set(['awaken','assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence']),
- arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier']),
+ arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence']),
  runic:new Set(['assess-runic','study-glyph','evolve-runic-trait']),
- dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance']),
- transmutation:new Set(['assess','open-position','study','nourish','generate-charge','convert-vital','regulate','renew-tissue']),
- covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate']),
+ dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune']),
+ transmutation:new Set(['assess','open-position','study','nourish','generate-charge','convert-vital','regulate','renew-tissue','align-genesis-pair']),
+ covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate','align-nexus-pair']),
  mysticism:new Set(['petition','commune','consecrate','assess','prepare-rite']),
  godhood:new Set(['assess','draw-essence','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation'])
 };
@@ -278,7 +278,7 @@ export function nativeProgressionOptions(s,actorId,principal){
   const state=enrollment?.state??(source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s);
   const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
   if(plan.reason)return;
-  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!(key==='covenant'&&p.kind==='perceive-spirit')?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(key==='transmutation'&&p.kind==='convert-vital'?{expenditure:combatExpenditure(plan),possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
+  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!(key==='covenant'&&p.kind==='perceive-spirit')?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),...(['align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune'].includes(p.kind)?{other:p.other}:{}),...(['transmit-circuit','flow-study'].includes(p.kind)?{from:p.source}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(key==='transmutation'&&p.kind==='convert-vital'?{expenditure:combatExpenditure(plan),possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
  };
  for(const [id,t] of Object.entries(s.targets)){
   for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
@@ -2014,7 +2014,10 @@ function npcDevelopmentChoices(s,actorId,principal){
   // No pre-emptive activation of offensive/timed martial gifts in peaceful
   // routines; emergency recovery competes with other survival needs.
   if(kind==='harmonize-resonance'&&s.dimensional[actorId].strain<8)continue;
-  add(key,t,undefined,'survival',55);
+  // Do not autonomously burn a timed manifestation in a peaceful routine.
+  if(['renew-manifestation','renew-spatial-authority','replenish-sanctuary','attune-essence'].includes(kind))continue;
+  const growth=['transmit-circuit','study-constellation','read-formula','flow-study','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune'].includes(kind);
+  add(key,t,undefined,growth?'growth':'survival',growth?35:55);
  }
  const arcaneInvention=npcOriginalFormula(s,actorId),runicInvention=arcaneInvention?null:npcOriginalRunic(s,actorId),martialInvention=arcaneInvention||runicInvention?null:npcOriginalMartial(s,actorId),invention=arcaneInvention??runicInvention??martialInvention??npcOriginalSoul(s,actorId,principal)??npcOriginalSpatial(s,actorId,principal)??npcOriginalGenesis(s,actorId,principal)??npcOriginalMystic(s,actorId,principal)??npcWorkshopInvention(s,actorId,principal);
  if(invention)choices.push({id:invention.targetId,source:'native-development',targetId:invention.targetId,intent:arcaneInvention?'cultivate-arcane':runicInvention?'cultivate-runic':martialInvention?'cultivate-martial':invention.inputs?'craft':'attempt',motive:'growth',priority:25,repeat:false,done:false});

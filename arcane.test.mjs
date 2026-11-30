@@ -3,7 +3,7 @@ import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from 
 import {populationWeights} from './inheritance.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateArcaneLaw,circles} from './arcane.mjs';
@@ -663,4 +663,15 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
   const r=resolveEncounter(s,q(s,'clash','attempt'),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));assert.equal(r.state.time,s.time+5);assert.ok(r.state.actors.a.living.health.hp>0&&r.state.actors.b.living.health.hp>0);s=r.state;validate(s);
  }
  ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+});
+
+test('evolved Arcane inheritance exposes paid local personal abilities without GM-authored exercise targets',()=>{
+ let s=evolveBoth(evolutionReady('infinite-astral-mana-heart',6));
+ if(!av(s).intermediate.field.active)s=step(s,'attune');
+ s.time+=10;const before=structuredClone(s),options=nativeProgressionOptions(s,'a','player');
+ assert.deepEqual(s,before);const x=options.find(v=>v.kind==='renew-manifestation'&&v.subject==='field'&&v.source==='contextual');assert.ok(x);assert.equal(x.manaCost,8);
+ const req=q(s,x.targetId,x.intent),r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);assert.equal(r.state.actors.a.mana,s.actors.a.mana-8);assert.ok(r.state.arcane.a.middle.field.until>s.arcane.a.middle.field.until);assert.deepEqual(resolve(r.state,req,'player'),r);validate(r.state);
+ const expired=structuredClone(s);expired.time=expired.arcane.a.middle.field.until;assert.ok(!nativeProgressionOptions(expired,'a','player').some(v=>v.kind==='renew-manifestation'&&v.subject==='field'));
+ let peer=evolveBoth(evolutionReady('heavens-perfect-circuit',8));peer=step(peer,'refine-7');const y=nativeProgressionOptions(peer,'a','player').find(v=>v.kind==='transmit-circuit'&&v.subject==='spell-1'&&v.from==='spell-7');
+ assert.ok(y);const outcome=resolve(peer,q(peer,y.targetId,y.intent),'player');assert.equal(outcome.result.status,'committed',JSON.stringify(outcome.result));assert.equal(outcome.result.success,true);assert.equal(outcome.state.actors.a.mana,peer.actors.a.mana-6);assert.ok(outcome.state.arcane.a.middle.refined.includes('spell-1'));assert.deepEqual(outcome.state.arcane.a.spells,peer.arcane.a.spells);validate(outcome.state);
 });

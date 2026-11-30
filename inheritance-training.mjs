@@ -44,6 +44,17 @@ export function personalGiftCandidates(s,a){
  const actor=s.actors[a],out=[];
  if(!actor?.living?.health.hp)return out;
  const add=(key,m,kind,subject,fields)=>out.push({key,target:{location:actor.location,progress:0,[key]:{law:m.law,kind,subject,seconds:8,dc:8,...fields}}});
+ // Personal paired anatomy: offer the next compatible pair for each
+ // presently openable position, not a Cartesian catalogue of all pairs.
+ // The native planner still decides eligibility, expenditure and outcome.
+ const pairs=(key,m,l,kind,excluded)=>{
+  const opened=new Set(m.open),eligible=Object.entries(l.positions).filter(([id,p])=>!excluded.includes(id)&&!opened.has(id)&&p.minimum<=m.proofs.length);
+  for(const [id,p] of eligible){
+   if(!p.requires.every(k=>opened.has(k)))continue;
+   const next=eligible.find(([other,q])=>other!==id&&q.requires.every(k=>k===id||opened.has(k)));
+   if(next)add(key,m,kind,id,{other:next[0]});
+  }
+ };
  for(const c of actor.living.development?.constitutions??[]){
   if(c.expression!=='expressed')continue;
   if(c.nativeLaw==='martial-v1'){
@@ -52,12 +63,44 @@ export function personalGiftCandidates(s,a){
   }else if(c.nativeLaw==='soul-v1'){
    const m=s.souls?.[a],g=s.soulLaws?.[m?.law]?.traits[c.id]?.gift;
    if(g&&['lotus','devour'].includes(g.kind))add('soul',m,g.kind==='lotus'?'lotus-renewal':'devour-essence',c.id,{su:g.su,cost:0});
+  }else if(c.nativeLaw==='arcane-v1'){
+   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
+   if(!l?.identity?.traits[c.id]?.architecture||m.architecture?.[c.id]!==2)continue;
+   const proven=Object.entries(m.spells).filter(([,v])=>v.proven).map(([id])=>id);
+   const manuals=Object.entries(s.arcaneSpells??{}).filter(([,v])=>v.law===m.law&&v.manual&&actor.knowledge.includes(v.manual));
+   const action=(kind,subject,fields={})=>out.push({key:'arcane',target:{location:actor.location,progress:0,arcane:{law:m.law,kind,seconds:8,dc:8,...(subject!==undefined?{subject}:{}),...fields}}});
+   if(c.id==='infinite-astral-mana-heart')for(const subject of ['field','release','domain','world'])action('renew-manifestation',subject);
+   if(c.id==='heavens-perfect-circuit')for(const dest of proven.filter(id=>!m.middle?.refined?.includes(id))){
+    const source=(m.middle?.refined??[]).find(id=>proven.includes(id)&&['form','essence'].every(kind=>s.arcaneSpells[id].components.some(k=>l.principles[k].kind===kind&&s.arcaneSpells[dest].components.includes(k))));
+    if(source)action('transmit-circuit',dest,{source});
+   }
+   if(c.id==='myriad-element-origin'||c.id==='eyes-first-arcana')for(const [id] of manuals)action(c.id==='myriad-element-origin'?'study-constellation':'read-formula',id);
+   if(c.id==='arcane-heritage-mana-architecture-heavenly')action('reclaim-field');
+   if(c.id==='arcane-heritage-mana-architecture-divine')action('recenter-origin');
+   if(c.id==='arcane-heritage-circulation-legendary')for(const [id,sp] of manuals)for(const source of sp.components.filter(k=>l.principles[k].kind==='essence'))action('flow-study',id,{source});
+   if(c.id==='arcane-heritage-magical-control-legendary')for(const subject of new Set(proven.flatMap(id=>s.arcaneSpells[id].components.filter(k=>l.principles[k].kind==='essence'))))action('attune-essence',subject);
   }else if(c.nativeLaw==='transmutation-v1'&&c.id==='heart-of-unending-renewal'){
    const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
    if(l?.identity?.traits[c.id])for(const amount of [1,2,3,4])add('transmutation',m,'renew-tissue',c.id,{amount});
   }else if(c.nativeLaw==='dimensional-v1'&&c.id==='origin-resonance-vessel'){
    const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law];
    if(l?.identity?.traits[c.id])for(const amount of [1,2,3,4])add('dimensional',m,'harmonize-resonance',c.id,{amount});
+  }else if(c.nativeLaw==='dimensional-v1'){
+   const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],g=l?.identity?.traits[c.id]?.gift;
+   if(!m||m.architecture?.[c.id]?.length!==2)continue;
+   if(g==='lattice')pairs('dimensional',m,l,'align-lattice-pair',['nucleus-1']);
+   if(g==='authority'&&m.authority&&s.dimensionalAnchors[m.authority.anchor]?.location===actor.location)add('dimensional',m,'renew-spatial-authority',m.authority.anchor,{});
+   if(g==='boundary'&&m.sanctuary&&s.dimensionalAnchors[m.sanctuary.anchor]?.location===actor.location)for(const amount of [1,2])add('dimensional',m,'replenish-sanctuary',m.sanctuary.anchor,{amount});
+   if(g==='anchoring')for(const subject of m.riftHistory??[]){
+    const r=s.dimensionalRifts?.[subject];if(!r)continue;
+    for(const [from,other] of [[r.from,r.to],[r.to,r.from]])if(s.dimensionalAnchors[from]?.location===actor.location&&m.anchors.includes(from)&&!m.anchors.includes(other))add('dimensional',m,'echo-attune',subject,{other});
+   }
+  }else if(c.nativeLaw==='transmutation-v1'){
+   const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
+   if(l?.identity?.traits[c.id]?.gift==='architecture'&&m.evolutions?.[c.id]?.length>=1)pairs('transmutation',m,l,'align-genesis-pair',['genesis-core','sanctuary-seed']);
+  }else if(c.nativeLaw==='covenant-v1'){
+   const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];
+   if(l?.identity?.traits[c.id]?.gift==='perception'&&m.evolutions?.[c.id]?.length>=1)pairs('covenant',m,l,'align-nexus-pair',['core','sovereignty']);
   }
  }
  return out;
