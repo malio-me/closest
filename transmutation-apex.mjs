@@ -75,7 +75,11 @@ export function applyApexTransmutation(s,a,m,p){
  else {restoreHabitat(b,Number.MAX_SAFE_INTEGER);const gap=b.capacity-Object.values(v).reduce((n,x)=>n+x,0);if(gap)v[e.species]=(v[e.species]??0)+gap;}}
  const after=scopeTotals(s,e.scope);
  Object.assign(e,{regions:leaves,populationBefore:before.population,populationAfter:after.population});
- if(e.kind==='unmake-biosphere')e.affected=before.population-after.population;
+ if(e.kind==='unmake-biosphere'){e.affected=before.population-after.population;
+  // Actual unmaking is hostile to living bodies as well as aggregate flora
+  // and fauna. Scope contact is environmental, not a second physical fracture.
+  if(s.embodiedAscension===true){const charge=e.scope===m.primordialProof||s.worldScopes[e.scope].kind==='realm'?80:64;const damage=charge*(1+Math.floor(m.open.length/60));e.contacts=leaves.map(region=>({region,damage,damageKind:'environment'}));}
+ }
  if(before.capacity!==after.capacity)Object.assign(e,{habitatCapacityBefore:before.capacity,habitatCapacityAfter:after.capacity});
  }
  if(p.proof==='species')m.speciesProof=e.scope;

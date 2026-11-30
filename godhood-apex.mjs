@@ -29,6 +29,7 @@ export function validApexActor(s,a,m,l){const r=rank(m),z=m.continuity,c=m.accor
 export function validApexTarget(s,l,t,p,fields){if(!l.apex)return false;
  if(p.kind==='open-constellation')return fields(['subject','amount'])&&apexGroups.includes(p.subject)&&int(p.amount,1,l.apex.batchMax);
  const d=domain(s,p.subject);if(d?.law!==p.law||d.location!==t.location)return false;
+ if(p.kind==='restore-continuity'&&own(p,'amount'))return fields(['subject','amount'])&&int(p.amount,2,64)&&p.seconds>=12;
  if(p.kind==='deposit-continuity')return fields(['subject','amount'])&&int(p.amount,1,(l.identity?3:1)*l.apex.continuityCapacity);
  if(p.kind==='restore-essence-source')return fields(['subject','source','amount'])&&source(s,p.source)?.law===p.law&&source(s,p.source).location===t.location&&int(p.amount,1,1000000000);
  if(['offer-accord','deliver-accord'].includes(p.kind))return fields(['subject','recipient','destination','amount'])&&mFor(s,p.recipient)?.law===p.law&&domain(s,p.destination)?.law===p.law&&int(p.amount,1,1000000000);
@@ -42,7 +43,7 @@ export function prepareApex(s,q,t,m,l,plan,pay,certain,capacity){const a=q.actor
  if(!m||!l?.apex||m.law!==p.law||!holds(m,p.subject))return bad;const z=m.continuity,c=m.accord;
  if(k==='bind-continuity')return !z&&(r===12&&ready(m,12)||nativeContinuity(s,a,m))?pay(20000000):bad;
  if(k==='deposit-continuity')return z&&p.amount<=refinedStore(s,a,l,m,'continuity',divineContinuityCapacity(m,l.apex.continuityCapacity,s,a))-z.balance?pay(p.amount,{action:{...plan.action,dc:0}}):bad;
- if(k==='restore-continuity'){const h=s.actors[a].living.health,heal=Math.min(divineRecovery(m,l.apex.recoveryHP,s,a),h.maxHp-h.hp);return z&&heal>0&&z.balance>=l.apex.recoveryCost?{...plan,heal,reserveSpent:l.apex.recoveryCost}:bad;}
+ if(k==='restore-continuity'){const h=s.actors[a].living.health,units=p.amount??1;if(own(p,'amount')&&(s.embodiedAscension!==true||r<13||!z?.restored||units>4*(r-12)))return bad;const per=divineRecovery(m,l.apex.recoveryHP,s,a),heal=Math.min(per*units,h.maxHp-h.hp),reserveSpent=l.apex.recoveryCost*units;return z&&heal>0&&z.balance>=reserveSpent&&(!own(p,'amount')||Math.ceil(heal/per)===units)?{...plan,heal,reserveSpent}:bad;}
  if(k==='restore-essence-source'){const x=source(s,p.source);return r>=13&&ready(m,13)&&sourceAt(s,m,p.source,p.subject)&&known(s,a,x.fact)&&p.amount<=x.capacity-x.remaining&&s.targets[q.targetId]===t?pay(p.amount,{mission:q.targetId}):bad;}
  if(k==='offer-accord'||k==='deliver-accord'){const x=mFor(s,p.recipient);if(r<14||!ready(m,14)||!compatible(s,m,x,p.subject,p.destination)||!local(s,p.recipient,p.destination)||!known(s,a,domain(s,p.destination).fact)||!known(s,p.recipient,domain(s,p.destination).fact)||x.deu>capacity(p.recipient,x)-p.amount)return bad;if(k==='offer-accord')return !accordActive(s,c)&&m.deu>=p.amount+1000000&&s.time<=MAX-n-l.apex.accordSeconds?pay(1000000):bad;return c?.status==='accepted'&&c.recipient===p.recipient&&c.from===p.subject&&c.to===p.destination&&c.amount===p.amount&&accordActive(s,c,n)&&s.targets[q.targetId]===t?pay(p.amount,{mission:q.targetId}):bad;}
  if(k==='revoke-accord')return c?.from===p.subject&&accordActive(s,c,n)?certain({}):bad;

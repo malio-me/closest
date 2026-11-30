@@ -89,12 +89,13 @@ test('embodied world and realm unmaking collapses actual habitat; paid Genesis r
  act(s,local,false);assert.deepEqual(s.biospheres,before);assert.equal(m(s).gcu,charge-64);refill(s);
  const result=act(s,local).scopeEffect;
  assert.equal(result.affected,2000000000000);assert.equal(result.habitatCapacityBefore,2000000000000);assert.equal(result.habitatCapacityAfter,0);
+ assert.deepEqual(result.contacts.map(x=>x.region),['r1','r2']);assert.ok(result.contacts.every(x=>x.damage===704&&x.damageKind==='environment'));
  assert.equal(scopeTotals(s,'world-one').capacity,0);assert.equal(scopeHabitatMaximum(s,'world-one'),2000000000000);assert.deepEqual(s.biospheres.r3,before.r3);
  assert.equal(scopeView(s,'a').find(x=>x.id==='r1').habitat,'collapsed');
  assert.equal(scopeView(s,'b').length,0);
  s.biospheres.r1.reproduction={ascendant:1000};const clock=s.time;s.time+=86400;advanceNaturalEcology(s,clock);assert.equal(scopeTotals(s,'world-one').population,0);validateWorldScopes(s);
  refill(s);const broken=structuredClone(s.biospheres);act(s,create,false);assert.deepEqual(s.biospheres,broken);refill(s);
- const repaired=act(s,create).scopeEffect;assert.equal(repaired.habitatCapacityBefore,0);assert.equal(repaired.habitatCapacityAfter,2000000000000);assert.equal(scopeTotals(s,'world-one').population,2000000000000);assert.equal(s.biospheres.r1.habitatMaximum,undefined);
+ const repaired=act(s,create).scopeEffect;assert.equal(repaired.contacts,undefined);assert.equal(repaired.habitatCapacityBefore,0);assert.equal(repaired.habitatCapacityAfter,2000000000000);assert.equal(scopeTotals(s,'world-one').population,2000000000000);assert.equal(s.biospheres.r1.habitatMaximum,undefined);
  refill(s);const realm=act(s,destroy).scopeEffect;assert.equal(realm.habitatCapacityAfter,0);assert.equal(scopeTotals(s,'realm').population,0);assert.equal(scopeHabitatMaximum(s,'realm'),3000000000000);assert.equal(v(s).stage.number,17);validateWorldScopes(s);
  const malformed=structuredClone(s);malformed.biospheres.r1.habitatMaximum=0;assert.throws(()=>validateWorldScopes(malformed),/invalid biosphere/);
 });

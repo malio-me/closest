@@ -119,3 +119,15 @@ test('Unbroken Divine Origin binds a finite early continuity reserve without gra
  assert.equal(act(s,recovery).hpRestored,120);assert.equal(s.actors.god.living.health.hp,170);assert.equal(m(s).continuity.balance,0);assert.equal(m(s).continuity.restored,false);assert.equal(r(s),7);
  assert.equal(plan(s,recovery).reason,'divine-capability');s.actors.god.living.health.hp=0;assert.ok(plan(s,recovery).reason);validateGodhood(s);
 });
+
+
+test('earned continuity can deliberately restore multiple funded portions in a single apex recovery, without advancing or reviving',()=>{
+ const s=thirteen();s.embodiedAscension=true;const h=s.actors.god.living.health;h.maxHp=1000;h.hp=100;
+ const x=at('restore-continuity',{amount:3});x.godhood.seconds=12;
+ const before=m(s).continuity.balance,rank=r(s),reserve=m(s).deu;assert.ok(before>=30000000);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;assert.equal(plan(legacy,x).reason,'divine-capability');
+ const empty=structuredClone(s);empty.divineFirmaments.god.continuity.balance=29999999;assert.equal(plan(empty,x).reason,'divine-capability');
+ const failed=structuredClone(s);const failedHealth=failed.actors.god.living.health.hp;assert.equal(act(failed,x,a,false).reserveSpent,30000000);assert.equal(failed.actors.god.living.health.hp,failedHealth);
+ const out=act(s,x);assert.equal(out.hpRestored,120);assert.equal(h.hp,220);assert.equal(m(s).continuity.balance,before-30000000);assert.equal(m(s).deu,reserve);assert.equal(r(s),rank);
+ h.hp=0;assert.equal(plan(s,x).reason,'divine-capability');
+});

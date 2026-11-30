@@ -38,6 +38,7 @@ import {observeCombat,observePartyDeparture} from './npc-agency.mjs';
 import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
+import {protectSacredExposure} from './mysticism-apex.mjs';
 import {covenantIntent,validateCovenant,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 import {prepareBiologicalProtection,applyBiologicalProtection} from './transmutation-middle.mjs';
 import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTransmutation,transmutationView,genesisRestorationOptions} from './transmutation.mjs';
@@ -1703,16 +1704,16 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  // Shared regional contact path: terrain carries residual local hazards;
  // a spiritual release divides the funded output of each leaf among its
  // actual inhabitants, rather than multiplying power by their headcount.
- const scopeExposure=(effect,terrain=false)=>{if(!effect)return;effect.inhabitants=[];
+ const scopeExposure=(effect,terrain=false)=>{if(!effect)return;effect.inhabitants=[];const genesis=effect.kind==='unmake-biosphere';
   for(const contact of effect.contacts??[]){
    const change=terrain?effect.changes.find(x=>x.region===contact.region):null,remote={region:contact.region,exposed:0,incapacitated:0,deceased:0};
-   const residents=Object.entries(n.actors).filter(([id,actor])=>id!==q.actorId&&actor.living?.health.hp&&!deceased(n,id)&&!n.reincarnations?.[id]&&scopeContains(n,contact.region,actor.location)).sort(([a],[b])=>a.localeCompare(b));
-   const share=terrain?contact.damage:Math.floor(contact.damage/Math.max(1,residents.length)),remainder=terrain?0:contact.damage%Math.max(1,residents.length);
+   const residents=Object.entries(n.actors).filter(([id,actor])=>id!==q.actorId&&actor.living?.health.hp&&!deceased(n,id)&&!n.reincarnations?.[id]&&(!genesis||!actor.wildlife)&&scopeContains(n,contact.region,actor.location)).sort(([a],[b])=>a.localeCompare(b));
+   const share=terrain||genesis?contact.damage:Math.floor(contact.damage/Math.max(1,residents.length)),remainder=terrain||genesis?0:contact.damage%Math.max(1,residents.length);
    for(const [index,[id,actor]] of residents.entries()){
     const damage=share+(index<remainder?1:0);if(!damage)continue;
     const guard=activeCombatGuard(n,id),absorbed=counterAbsorption(guard?.counter,damage,contact.damageKind);
     if(absorbed>0)delete actor.combatGuard;
-    const scene={location:actor.location,combatImpact:true},physical={onSuccess:{damage:damage-absorbed,damageKind:contact.damageKind,fatal:!!change&&change.after===0&&Object.hasOwn(n.lifecycles??{},id)}};
+    const scene={location:actor.location,combatImpact:true},physical={onSuccess:{damage:damage-absorbed,damageKind:contact.damageKind,fatal:(genesis||!!change&&change.after===0)&&Object.hasOwn(n.lifecycles??{},id)}};
     const dimensionalWard=prepareDimensionalWard(n,id,scene,0),biologicalProtection=prepareBiologicalProtection(n,id,scene,0);
     const health=resolveIncomingDamage(n,id,scene,physical,true,{dimensionalWard,biologicalProtection,targetId:q.targetId}).health;
     scopeRecipients.add(id);
@@ -1728,6 +1729,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
   scopeExposure(effect,true);
  };
  terrainConsequences(arcaneCultivation?.terrainEffect);
+ if(transmutationResult?.scopeEffect?.contacts)scopeExposure(transmutationResult.scopeEffect);
  const runicCultivation=runic?applyRunic(n,q,runic,success):null;
  const runeUse=runicUse?applyRunicUse(n,runicUse,success):null;
  const spellUse=arcaneUse?applyArcaneUse(n,q,arcaneUse,success):null;
@@ -2834,7 +2836,8 @@ function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWa
  const ward=applyDimensionalWard(n,actorId,dimensionalWard,formationEffect?.plan??integrity?.plan,success);
  const biological=applyBiologicalProtection(n,actorId,biologicalProtection,ward.plan,success);
  const divineProtection=applyPatronageEffect(n,patronageEffect,biological.plan,success);
- const spiritualWard=applySpiritualWard(n,actorId,t,divineProtection.plan,success);
+ const sacred=protectSacredExposure(n,actorId,t,divineProtection.plan,success);
+ const spiritualWard=applySpiritualWard(n,actorId,t,sacred.plan,success);
  const manaBarrier=applyManaBarrier(n,actorId,t,spiritualWard.plan,success);
  const intrinsic=applyIntrinsicDurability(n,actorId,t,manaBarrier.plan,success);
  let effectivePhysical=intrinsic.plan;
@@ -2849,6 +2852,7 @@ function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWa
  if(health&&racial.report)health.racialProtection=racial.report;
  if(health&&intrinsic.report)health.intrinsicProtection=intrinsic.report;
  if(health&&t.combatImpact){const incoming=physical?.[key]?.damage??0,delivered=effectivePhysical?.[key]?.damage??0;health.combatMitigation={absorbed:Math.max(0,incoming-delivered),delivered};}
+ if(health&&sacred.report)health.sacredProtection=sacred.report;
  if(health&&spiritualWard.report)health.spiritualWard=spiritualWard.report;
  if(health&&manaBarrier.report)health.manaBarrier=manaBarrier.report;
  if(health&&biological.report)health.biologicalProtection=biological.report;

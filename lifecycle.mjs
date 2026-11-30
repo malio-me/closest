@@ -14,10 +14,10 @@ export const estateIntents=['bequeath','inherit'];
 // A geographic death must arise from a committed successful native terrain
 // collapse at the actual leaf, not a generic lethal flag or a forged target.
 function geographicDeath(s,a,d){
- const t=s.targets[d.targetId],scope=t?.arcane?.kind==='fracture-terrain'?t.arcane.scope:t?.martialUse?.scope&&!t.combat?t.martialUse.scope:null;
+ const t=s.targets[d.targetId],genesis=t?.transmutation?.kind==='unmake-biosphere',scope=genesis?t.transmutation.subject:t?.arcane?.kind==='fracture-terrain'?t.arcane.scope:t?.martialUse?.scope&&!t.combat?t.martialUse.scope:null;
  if(!scope||!scopeContains(s,scope,s.actors[a].location))return false;
- return Object.values(s.history??{}).some(h=>{const r=h.result,e=r.arcaneCultivation?.terrainEffect??r.techniqueUse?.terrainEffect;
-  return r.revision===d.revision&&r.success===true&&e?.scope===scope&&e.changes.some(x=>x.change<0&&x.after===0&&scopeContains(s,x.region,s.actors[a].location))&&e.inhabitants?.some(x=>x.actor===a&&x.death?.targetId===d.targetId||!x.actor&&x.deceased>0&&scopeContains(s,x.region,s.actors[a].location));});
+ return Object.values(s.history??{}).some(h=>{const r=h.result,e=genesis?r.transmutation?.scopeEffect:r.arcaneCultivation?.terrainEffect??r.techniqueUse?.terrainEffect;
+  return r.revision===d.revision&&r.success===true&&e?.scope===scope&&(genesis?e.contacts?.some(x=>x.damage>0&&scopeContains(s,x.region,s.actors[a].location)):e.changes.some(x=>x.change<0&&x.after===0&&scopeContains(s,x.region,s.actors[a].location)))&&e.inhabitants?.some(x=>x.actor===a&&x.death?.targetId===d.targetId||!x.actor&&x.deceased>0&&scopeContains(s,x.region,s.actors[a].location));});
 }
 export function validateLifecycles(s){
  if(s.lifecycles!==undefined&&!rec(s.lifecycles))throw Error('invalid lifecycle registry');
