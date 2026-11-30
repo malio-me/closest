@@ -206,3 +206,25 @@ test('constructed settlement facilities improve real food production, suffer civ
  const restored=view(s,'b','world').civilianSettlements[0];assert.equal(restored.facilityProductionBonus,bonus);assert.ok(restored.production>damaged.production);assert.equal(s.goods.stocks.east.stone,1);assert.equal(s.goods.items[item].creationRecord.grade,x.grade);
  const stock=s.goods.stocks.town.food;s=step(s,'attempt','dayAfterRepair');assert.equal(s.goods.stocks.town.food,Math.max(0,stock+restored.production-restored.need));assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+
+test('damaged habitat cuts actual settlement food output, causing chronological shortages until paid-world restoration can restore capacity',async()=>{
+ const {collapseHabitat,restoreHabitat}=await import('./world-scope.mjs');
+ let s=setup();s.goods={items:{food:{name:'Rations',kind:'food'}},stocks:{},recipes:{}};
+ const geo=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Known local geography',kind:'fact',discovery:'narrative'});
+ const wait=seconds=>({location:'yard',progress:0,context:{actorId:'a',description:'Observe elapsed days',dc:1,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]}});
+ const r=author(s,{entities:{town:entity('Town'),realm:geo('realm','Realm'),world:geo('world','World'),region:geo('region','Region')},facts:{'realm-fact':fact('realm'),'world-fact':fact('world'),'region-fact':fact('region')},worldScopes:{realm:{kind:'realm',fact:'realm-fact',resistance:0},world:{kind:'world',parent:'realm',fact:'world-fact',resistance:0},region:{kind:'region',parent:'world',fact:'region-fact',resistance:0,locations:['yard']}},biospheres:{region:{capacity:100,populations:{}}},stocks:{town:{food:150}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'east',food:'food',population:1000,storage:500,productivity:10}},targets:{long:wait(3*86400),later:wait(86400)}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,100);
+ // Exercise the authoritative collapse/repair helpers used by successful
+ // Genesis. A separate native regression covers the paid casting itself.
+ collapseHabitat(s.biospheres.region);validate(s);
+ assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,0);
+ const before=s.civilianSettlements.town.shortageDays,q=req(s,'attempt','long'),out=resolve(s,q,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ assert.equal(s.goods.stocks.town.food,undefined);assert.equal(s.civilianSettlements.town.shortageDays,before+2);
+ assert.equal(s.civilianSettlements.town.infrastructure,100);assert.equal(s.civilianSettlements.town.resident,1000);assert.deepEqual(resolve(s,q,'player'),out);validate(s);
+ restoreHabitat(s.biospheres.region,50);assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,50);
+ restoreHabitat(s.biospheres.region,50);assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,100);
+ s=step(s,'attempt','later');assert.equal(s.civilianSettlements.town.shortageDays,before+2);assert.equal(s.civilianSettlements.town.resident,1000);validate(s);
+});

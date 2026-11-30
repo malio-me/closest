@@ -148,7 +148,7 @@ test('earned spatial dominion spends finite local ward uses to preserve geograph
  const expired=structuredClone(s);expired.time=m(s).sanctuary.until;assert.equal(protectTerrainDominion(expired,'b','region-scope',100).amount,100);
  while(m(s).sanctuary.remaining)protectTerrainDominion(s,'b','region-scope',100);
  assert.equal(protectTerrainDominion(s,'b','region-scope',100).amount,100);validateDimensional(s);
- const b=s.biospheres['region-scope'];b.populations={test:60};
+ const b=s.biospheres['region-scope'];s.world.entities.test={kind:'species'};s.world.facts['fact-test']={kind:'fact',entityId:'test'};s.wildSpecies={test:{fact:'fact-test',family:'test-family'}};b.populations={test:60};
  assert.deepEqual(damageHabitatCapacity(s,'region-scope',100),{region:'region-scope',before:100,after:60,loss:40});
- assert.deepEqual(b.populations,{test:60});assert.equal(damageHabitatCapacity(s,'region-scope',100),null);
+ assert.deepEqual(b.populations,{test:60});assert.equal(damageHabitatCapacity(s,'region-scope',100),null);const {validateWorldScopes}=await import('./world-scope.mjs');validateWorldScopes(s);
 });

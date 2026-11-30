@@ -7,6 +7,7 @@ const fields=['name','location','founder','food','population','storage','product
 const validFiscal=(s,k,c)=>only(c.fiscal,['reserveCoins','levyPercent','dailyCap'])&&int(c.fiscal.reserveCoins)&&int(c.fiscal.levyPercent,1,25)&&int(c.fiscal.dailyCap,1,STOCK)&&own(s.economy?.balances,k);
 const permission=(s,org,a,p)=>s.organisations[org]?.roles[s.organisations[org]?.members[a]?.role]?.permissions.includes(p);
 import {prepareTravel} from './travel-law.mjs';
+import {regionAt,habitatMaximum} from './world-scope.mjs';
 import {validateCredential,hasCredential} from './professions.mjs';
 import {prepareTrade,applyTrade} from './goods.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
@@ -75,7 +76,11 @@ function productionSupport(s,c){
 }
 export function dailyCivilian(c,s){
  const base=Math.floor(c.resident*c.productivity*c.infrastructure/10000),bonus=productionSupport(s,c);
- return {need:Math.ceil((c.resident+c.displaced)/10),production:base+Math.floor(base*bonus/100)};
+ const production=base+Math.floor(base*bonus/100),habitat=s&&s.biospheres?.[regionAt(s,c.location)];
+ // Local ordinary food production relies on the actual habitat. Imports,
+ // stored provisions and native goods retain their separate owners.
+ const sustainable=habitat?Number(BigInt(production)*BigInt(habitat.capacity)/BigInt(habitatMaximum(habitat))):production;
+ return {need:Math.ceil((c.resident+c.displaced)/10),production:sustainable};
 }
 export function advanceCivilians(s,n,onlySettlements){
  const days=Math.floor(n.time/DAY)-Math.floor(s.time/DAY);
