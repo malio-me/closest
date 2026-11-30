@@ -380,11 +380,19 @@ function originalPhysicalPlan(s,a,x){
  const r=parent?s.goods?.recipes[parent.id]:base,d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
  // Preserve the demonstrated design. A new process can stand on its own;
  // new material properties derive only from actual compatible stock.
- if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour'].includes(kind)||d.facility)||d.process||d.manuscript||d.distinction||d.insight||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour'].includes(kind)||d.facility||kind==='medicine'&&d.medicine)||d.process||d.manuscript||d.distinction||d.insight&&!d.medicine||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  const known=k=>actor.knowledge.includes(k);
- if([...(d.knowledge??[]),...(p.requiresKnowledge??[])].some(k=>!known(k)))return null;
+ if([...(d.knowledge??[]),...(p.requiresKnowledge??[]),...(d.insight?[d.insight]:[])].some(k=>!known(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===(parent?.id??p.recipe)))return null;
+ // A medicinal formulation may be adapted or undergo compatible paid
+ // native processing, but an unrelated material property does not
+ // invent a new healing effect. The original dose law stays intact.
+ if(d.medicine&&physicalComponents(x).length)return null;
  const recipe=structuredClone(r);
+ if(d.medicine&&d.insight){
+  recipe.creation.knowledge=[...new Set([...(d.knowledge??[]),d.insight])];
+  delete recipe.creation.insight;
+ }
  for(const {slot,requirements} of x.substitutions??[]){
   // Refactor an existing fixed material into a property-defined slot.
   // Preserve quantity, unit, material class, form and every functional
