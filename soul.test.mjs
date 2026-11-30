@@ -642,6 +642,20 @@ test('earned World Souls exchange local realm-bound pressure while reserving the
  s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  s.actors.b={...structuredClone(s.actors.a),controller:'world',combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
  s.actors.b.living.name='Independent World Soul';s.souls.b=structuredClone(s.souls.a);s.lifecycles.b=structuredClone(s.lifecycles.a);
+ // A genuinely earned realm-bound soul retains its integrated identity
+ // defence when drained. A separately resolved weaker spiritual impact
+ // must not consume a ward or reduce HP/coherence.
+ const natural=structuredClone(s);natural.embodiedAscension=true;
+ const legacy=view(s,'a','player').intrinsicDurability.spiritual;
+ const resistance=view(natural,'a','player').intrinsicDurability.spiritual;assert.ok(resistance>legacy);
+ natural.souls.a.su=0;assert.equal(view(natural,'a','player').intrinsicDurability.spiritual,resistance);
+ natural.actors.c={controller:'challenger',location:'yard',attribute:1000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Challenger'),combatCoordinates:{location:'yard',x:1,y:0}};
+ natural.targets.weakSpirit={location:'yard',progress:0,context:{actorId:'c',description:'Weak local spiritual impact',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:Math.max(1,Math.floor(resistance/2)),damageKind:'spiritual'}};
+ validate(natural);const weakReq={...q(natural,'weakSpirit','attempt'),actorId:'c'},weak=resolve(natural,weakReq,'challenger');
+ assert.equal(weak.result.status,'committed',JSON.stringify(weak.result));assert.equal(weak.result.success,true);assert.equal(weak.result.combat.damage,0);
+ assert.equal(weak.result.combat.intrinsicProtection.absorbed,natural.targets.weakSpirit.combat.damage);assert.equal(weak.state.souls.a.su,0);
+ assert.equal(weak.state.souls.a.coherence,natural.souls.a.coherence);assert.equal(weak.state.actors.a.living.health.hp,natural.actors.a.living.health.hp);
+ assert.deepEqual(resolve(weak.state,weakReq,'challenger'),weak);validate(weak.state);
  const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Local realm-bound spiritual pressure',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-world'],successFacts:[]},soulAccess:{law:'sc',minimum:16,su:3,form:'world'},combat:{kind:'strike',opponent,damage:1,damageKind:'spiritual',scaling:'native',repeatable:true}});
  s.targets.clash=strike('a','b');s.targets.reply=strike('b','a');
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Observed ranging contact',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};

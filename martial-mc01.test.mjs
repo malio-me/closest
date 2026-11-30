@@ -212,6 +212,7 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  const blow={kind:'strike',opponent:'b',damage:12,damageKind:'kinetic',requires:['grip','movement']};
  s.targets.normal=make('a',blow);s.targets.reinforced=make('a',{...blow,reinforcement:true},true);
  s.targets.nativeBlow=make('a',{...blow,scaling:'native'},true);
+ s.targets.nativeRange=make('a',{...blow,scaling:'native',reach:10},true);
  const move={kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement']};
  s.targets.walk=make('a',move,false,1);s.targets.dash=make('a',{...move,reinforcement:true},true,1);
  s.targets.counter=make('b',{kind:'guard',mode:'counter',against:'kinetic',scaling:'native'},true,2);
@@ -225,6 +226,7 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  // separately paid technique. It cannot be used as a cheap ordinary blow.
  const native=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeBlow');
  assert.ok(native.ready,JSON.stringify(native));assert.ok(native.delivery.amount>ordinary.delivery.amount);
+ const ranged=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeRange');assert.ok(ranged.ready,JSON.stringify(ranged));assert.equal(native.delivery.amount-ranged.delivery.amount,12*(body.force-1));assert.equal(ranged.expenditure.find(x=>x.resource==='stamina').amount,5);
  assert.equal(native.expenditure.find(x=>x.resource==='stamina').amount,ordinary.expenditure.find(x=>x.resource==='stamina').amount);
  const nativeReq=q(s,'nativeBlow','attempt'),nativeOut=resolve(s,nativeReq,'player');
  assert.equal(nativeOut.result.status,'committed',JSON.stringify(nativeOut.result));assert.equal(nativeOut.result.success,true);

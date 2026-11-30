@@ -31,7 +31,7 @@ export function offensiveSystem(t){
 // body. A projected/area/weapon attack has its own delivery apparatus.
 export function nativeBodilyForce(s,a,t,system){
  const c=t.combat;
- return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&['martial','transmutation'].includes(system)&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
+ return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
 }
 export function nativeOffense(s,a,t,plans={}){
  const system=offensiveSystem(t),bad={reason:'combat-native-capability'};
