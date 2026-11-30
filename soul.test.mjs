@@ -410,6 +410,20 @@ test('earned incarnated consciousness funds physical precision without increasin
  assert.deepEqual(composed.state.targets['use-incarnation'],s.targets['use-incarnation']);validate(composed.state);assert.deepEqual(resolve(composed.state,composedRequest,'player'),composed);
  const empty=structuredClone(s);empty.souls.a.su=0;assert.equal(act(empty,'precise','attempt').result.reason,'soul-units');assert.equal(inspect(empty).ready,false);
  const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.incarnation.until;assert.equal(act(expired,'precise','attempt').result.reason,'soul-presence-inactive');assert.equal(inspect(expired).ready,false);
+ // No authored reply exists for this independent practitioner. The actual
+ // incoming contact discloses the assailant; no player specifies its response.
+ let npc=fill(structuredClone(s));delete npc.targets.precise;delete npc.targets.plain;
+ npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true,routine:{interval:1,nextAt:0}};
+ npc.targets.probe={location:'yard',progress:0,context:{actorId:'b',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+ validate(npc);
+ const incoming=resolve(npc,{...q(npc,'probe','attempt'),actorId:'b'},'defender');assert.equal(incoming.result.status,'committed',JSON.stringify(incoming.result));npc=incoming.state;
+ const beforeNpc=JSON.stringify(npc),turn=nextNpcTurn(npc,'world');assert.equal(turn?.actorId,'a');assert.equal(JSON.stringify(npc),beforeNpc);
+ const response=resolve(npc,turn,'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));
+ assert.equal(response.result.combat.kind,'strike');assert.equal(response.result.combat.opponent,'b');assert.equal(response.result.combat.reinforcement?.system,'soul',JSON.stringify(response.result));
+ assert.equal(response.state.souls.a.su,npc.souls.a.su-response.result.combat.reinforcement.suCost);assert.deepEqual(response.state.targets['use-incarnation'],npc.targets['use-incarnation']);validate(response.state);assert.deepEqual(resolve(response.state,turn,'world'),response);
+ const exhausted=structuredClone(npc);exhausted.souls.a.su=0;
+ const mundane=resolve(exhausted,nextNpcTurn(exhausted,'world'),'world');assert.equal(mundane.result.status,'committed',JSON.stringify(mundane.result));assert.equal(mundane.result.combat.kind,'strike');assert.equal(mundane.result.combat.reinforcement,undefined);assert.equal(mundane.state.souls.a.su,0);
+
 });
 
 
