@@ -927,6 +927,22 @@ test('iterative physical invention preserves the proven parent design and uses t
  assert.equal(flexResult.state.goods.stocks.a.lens,1);
  assert.deepEqual(resolve(flexResult.state,flexRequest,'player'),flexResult);
  assert.equal(inspectOriginalFlexible(flexible,flexibleSpec).designId,preview.designId);
+ // Compose the two new functions in one paid prototype instead of
+ // requiring a separate invention for each property.
+ let composite=step(structuredClone(s),'gather','grip');
+ const multi={workshop:first.workshop,name:'Flexible luminous blade',components:[{material:'lens',property:'light',quantity:1},{material:'grip',property:'flexibility',quantity:1}]};
+ const snapshot=JSON.stringify(composite),multiPlan=inspect(multi,composite);
+ assert.equal(multiPlan.ready,true,JSON.stringify(multiPlan));assert.equal(JSON.stringify(composite),snapshot);
+ assert.equal(multiPlan.seconds,3*composite.targets.createSword.goods.seconds);
+ assert.equal(inspect({...multi,components:[multi.components[0],multi.components[0]]},composite).ready,false);
+ assert.equal(inspect({...multi,material:'lens',property:'light',quantity:1},composite).ready,false);
+ const multiRequest={...req(composite,'craft',multiPlan.targetId),inputs:multiPlan.inputs},multiResult=resolve(composite,multiRequest,'player');
+ assert.equal(multiResult.result.success,true,JSON.stringify(multiResult.result));validate(multiResult.state);
+ const combined=multiResult.result.inventory.creation;
+ assert.deepEqual(combined.components,{riftMetal:2,channel:1,lens:1,grip:1});
+ assert.ok(combined.properties.hardness>0&&combined.properties.light>0&&combined.properties.flexibility>0);
+ assert.equal(multiResult.state.goods.stocks.a.lens,undefined);assert.equal(multiResult.state.goods.stocks.a.grip,undefined);
+ assert.deepEqual(resolve(multiResult.state,multiRequest,'player'),multiResult);
  const prototype=design=>{const before=structuredClone(s),p=inspect(design);assert.deepEqual(s,before);assert.equal(p.ready,true,JSON.stringify(p));const q={...req(s,'craft',p.targetId),inputs:p.inputs},r=resolve(s,q,'player');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.deepEqual(resolve(r.state,q,'player'),r);s=r.state;validate(s);return {p,item:r.result.inventory.creation};};
  const a=prototype(first);
  gather();s=step(s,'gather','grip');
