@@ -342,7 +342,11 @@ function originalManuscriptPlan(s,a,x){
  return registerOriginalWorkshop(s,a,x.workshop,id,name,recipe,seconds);
 }
 function validPhysicalDesign(x){
- return record(x)&&Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native'].includes(k))&&(!Object.hasOwn(x,'native')||record(x.native)&&Object.keys(x.native).length===4&&['system','subject','minimum','application'].every(k=>Object.hasOwn(x.native,k))&&validId(x.native.system)&&validId(x.native.subject)&&validId(x.native.application)&&Number.isSafeInteger(x.native.minimum)&&x.native.minimum>=0)&&(!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.material)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1;
+ if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable'].includes(k)))return false;
+ const material=['material','property','quantity'].some(k=>Object.hasOwn(x,k));
+ if(material?!(validId(x.material)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1):!x.native)return false;
+ if(Object.hasOwn(x,'interchangeable')&&(!material||x.interchangeable!==true))return false;
+ return (!Object.hasOwn(x,'native')||record(x.native)&&Object.keys(x.native).length===4&&['system','subject','minimum','application'].every(k=>Object.hasOwn(x.native,k))&&validId(x.native.system)&&validId(x.native.subject)&&validId(x.native.application)&&Number.isSafeInteger(x.native.minimum)&&x.native.minimum>=0)&&(!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80;
 }
 function originalPhysicalPlan(s,a,x){
  if(!validPhysicalDesign(x)||!s.world)return null;
@@ -354,18 +358,27 @@ function originalPhysicalPlan(s,a,x){
   parent={id:x.parent,target};
  }
  const r=parent?s.goods?.recipes[parent.id]:base,d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
- // Initial physical adaptations preserve all established components,
- // functionality, prerequisites and tools. Only a real new material
- // property is added; never accept a player-authored magnitude/effect.
+ // Preserve the demonstrated design. A new process can stand on its own;
+ // new material properties derive only from actual compatible stock.
  if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour'].includes(kind)||d.facility)||d.process||d.manuscript||d.distinction||d.insight||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
- const known=k=>actor.knowledge.includes(k),item=s.goods.items[x.material],m=item?.material;
- if([...(d.knowledge??[]),...(p.requiresKnowledge??[])].some(k=>!known(k))||!m||item.kind!=='material'||Object.hasOwn(d.properties,x.property)||!Object.hasOwn(m.properties,x.property)||m.properties[x.property]<=0||Object.values(item.appraisal??{}).some(k=>!known(k)))return null;
+ const known=k=>actor.knowledge.includes(k);
+ if([...(d.knowledge??[]),...(p.requiresKnowledge??[])].some(k=>!known(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===(parent?.id??p.recipe)))return null;
- // Do not change an existing flexible slot's prescribed quantity when adding a fixed component.
- if(Object.hasOwn(d.alternatives??{},x.material))return null;
- const quantity=(r.inputs[x.material]??0)+x.quantity;
- if(!Number.isSafeInteger(quantity))return null;
- const recipe=structuredClone(r);recipe.inputs[x.material]=quantity;recipe.creation.properties[x.property]=[x.material];
+ const recipe=structuredClone(r);
+ if(x.material){
+  const item=s.goods.items[x.material],m=item?.material;
+  if(!m||item.kind!=='material'||Object.hasOwn(d.properties,x.property)||!Object.hasOwn(m.properties,x.property)||m.properties[x.property]<=0||Object.values(item.appraisal??{}).some(k=>!known(k)))return null;
+  if(Object.hasOwn(d.alternatives??{},x.material))return null;
+  const quantity=(r.inputs[x.material]??0)+x.quantity;
+  if(!Number.isSafeInteger(quantity))return null;
+  if(x.interchangeable){
+   // A new abstract slot may be fulfilled by any appraised material
+   // of the demonstrated unit/form with the required property.
+   if(!m.unit||Object.hasOwn(r.inputs,x.material))return null;
+   recipe.creation.alternatives={...(d.alternatives??{}),[x.material]:{unit:m.unit,form:m.form,...(m.category?{category:m.category}:{}),properties:{[x.property]:1}}};
+  }
+  recipe.inputs[x.material]=quantity;recipe.creation.properties[x.property]=[x.material];
+ }
  // An optional added paid manufacturing application is a real process,
  // not a new item ability. Preserve every earlier native requirement.
  // The convergence owner validates the grammar and all actual earned gates.
@@ -376,13 +389,14 @@ function originalPhysicalPlan(s,a,x){
  }
  recipe.creation.challenge=Math.min(100,d.challenge+10);
  const seconds=Math.max(p.seconds,parent?.target.goods.seconds??0)*2;if(!Number.isSafeInteger(seconds))return null;
- const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(x.native?[[x.native.system,x.native.subject,x.native.minimum,x.native.application]]:[])]).slice(0,32);
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(x.native?[[x.native.system,x.native.subject,x.native.minimum,x.native.application]]:[]),...(x.interchangeable?['interchangeable']:[])]).slice(0,32);
  return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds,parent);
 }
 export function inspectOriginalPhysical(s,actorId,principal,design,materials){
  validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
  if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
  const x=originalPhysicalPlan(s,actorId,design);if(!x)return {ready:false,reason:'physical-design-capability'};
+ if(design.interchangeable&&!Object.hasOwn(materials??{},design.material))materials={...(materials??{}),[design.material]:design.material};
  const inputs={physicalDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,...(design.native?{nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{})}}:{})};
 }
