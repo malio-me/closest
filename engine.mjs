@@ -2032,18 +2032,18 @@ export function nextNpcTurn(s,principal){
  return null;
 }
 // Linux local-filesystem lock: kernel releases it when the worker exits.
-export function transact(path,q,principal) {
+export function transact(path,q,principal,options) {
  const worker=new URL('./transaction-worker.mjs',import.meta.url);
- const r=spawnSync('flock',['-n','-E','75',path+'.guard',process.execPath,worker.pathname,path],{input:JSON.stringify({q,principal}),encoding:'utf8'});
+ const r=spawnSync('flock',['-n','-E','75',path+'.guard',process.execPath,worker.pathname,path],{input:JSON.stringify({q,principal,options}),encoding:'utf8',maxBuffer:16*1024*1024});
  if(r.status===75)throw Object.assign(Error('transaction busy'),{code:'EEXIST'});
  if(r.error) throw r.error;
  if(r.status!==0) throw Object.assign(Error(r.stderr||'transaction interrupted'),{code:'TRANSACTION_FAILED'});
  return JSON.parse(r.stdout);
 }
-export function lockedTransaction(path,q,principal,checkpoint=()=>{}) {
+export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolve) {
  const tmp=path+'.tmp';
  {
-  const s=JSON.parse(readFileSync(path,'utf8')),out=resolve(s,q,principal);
+  const s=JSON.parse(readFileSync(path,'utf8')),out=operation(s,q,principal);
   if(out.state!==s){
    const f=openSync(tmp,'w',0o600);
    try{writeFileSync(f,JSON.stringify(out.state));fsyncSync(f);}finally{closeSync(f);}
@@ -2057,6 +2057,31 @@ export function lockedTransaction(path,q,principal,checkpoint=()=>{}) {
 }
 function authorized(s,principal,actorId) {
  return validId(principal) && Object.hasOwn(s.actors,actorId) && s.actors[actorId].controller===principal;
+}
+// Public, local ordinary opportunities for the narrator. The same planner
+// checks all costs, access, stock, credentials and knowledge; no roll or
+// reservations. Specialised actions retain their existing inspectors.
+export function inspectLocalActions(s,actorId,principal){
+ validate(s);
+ if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const a=s.actors[actorId],options=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(t.secret||t.location!==a.location||t.context||t.combat||t.opportunity&&!a.knowledge.includes(t.opportunity.knowledge))continue;
+  let intent,name;
+  if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
+  else if(t.profession){intent=t.profession.kind;name=t.profession.profession+' — '+intent;}
+  else if(t.goods&&['buy','sell'].includes(t.goods.kind)&&!t.goods.institution){intent=t.goods.kind;name=s.goods?.items?.[t.goods.item]?.name;}
+  else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
+  else continue;
+  const plan=planAction(s,{actorId,targetId,intent},principal);
+  if(plan.reason)continue;
+  options.push({targetId,intent,name,seconds:plan.action.seconds,mana:plan.action.cost,
+   ...(t.travel?{destination:t.travel.to}:{}),
+   ...(t.goods?{quantity:t.goods.quantity,price:t.goods.price}:{}),
+   ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),
+  });
+ }
+ return {revision:s.revision,time:s.time,options};
 }
 // Explicit read-only discovery of genuinely feasible personal
 // continuation actions. Never enumerate another soul's offers or

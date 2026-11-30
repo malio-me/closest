@@ -1,4 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {lockedTransaction} from './engine.mjs';
-const {q,principal}=JSON.parse(readFileSync(0,'utf8'));
-console.log(JSON.stringify(lockedTransaction(process.argv[2],q,principal)));
+import {lockedGameplayOperation} from './gameplay.mjs';
+const {q,principal,options}=JSON.parse(readFileSync(0,'utf8'));
+const operation=options?.gameplay?(s,q,p)=>lockedGameplayOperation(s,q,p,{worldTurns:options.worldTurns??1}):undefined;
+console.log(JSON.stringify(lockedTransaction(process.argv[2],q,principal,undefined,operation)));

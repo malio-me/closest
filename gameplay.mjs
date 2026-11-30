@@ -1,7 +1,7 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,nextNpcTurn,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectCivicOrders,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {resolve,resolveEncounter,nextNpcTurn,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectCivicOrders,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {reconcile} from './bridge.mjs';
 import {statusWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -29,6 +29,7 @@ export function selectContinuityPerspective(snapshot,campaignId,principal,actorI
  if(!links.some(x=>x.actorId===destination))throw Error('continuity-perspective');
  return {actorId:destination,...projection(s,destination,principal),continuity:continuityOptions(s,destination,principal)};
 }
+export function inspectLocalGameplay(snapshot,campaignId,principal,actorId){return inspectLocalActions(decode(snapshot.text,campaignId),actorId,principal);}
 export function inspectGameplay(snapshot,campaignId,principal,actorId){
  return projection(decode(snapshot.text,campaignId),actorId,principal);
 }
@@ -72,6 +73,15 @@ export function reconcileGameplay(snapshot,q,principal){
  const receipt=reconcile(snapshot,q,principal);
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
  return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,current:projection(s,q.actorId,principal),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
+}
+// Adapter for the existing locked local transaction owner. The caller
+// holds the same guard as ordinary transact, so no second file writer or
+// provider protocol is needed. Return only after the owner persists state.
+export function lockedGameplayOperation(s,q,principal,options={}){
+ const snapshot={revision:String(s.revision),text:JSON.stringify(s)},plan=prepareGameplay(snapshot,q,principal,options);
+ if(plan.kind==='result')return {state:s,result:plan.result.status==='committed'?reconcileGameplay(snapshot,q,principal):plan.result};
+ const n=JSON.parse(plan.after);
+ return {state:n,result:reconcileGameplay({revision:String(n.revision),text:plan.after},q,principal)};
 }
 export async function executeGameplay(provider,q,principal,options={}){
  const snapshot=await provider.read(),plan=prepareGameplay(snapshot,q,principal,options);
