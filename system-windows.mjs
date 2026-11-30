@@ -57,7 +57,33 @@ export function statusWindows(v){
 // LC-01 presentation selection. The older complete projection remains
 // available to existing callers; the live host chooses only relevant records.
 const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','genesis-restoration','sustained-reinforcement']);
-export function contextualWindows(v,{noble=false,records,scene='ordinary'}={}){
+// All specialised records consume the existing actor-scoped view. No raw
+// foreign account, undisclosed route, opponent state or private NPC goal.
+function specialisedRecords(v,academies){
+ const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
+ const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
+ const amounts=(o)=>Object.entries(o??{}).map(([k,n])=>label(k)+': '+n).join(' · ')||undefined;
+ add('skills','Skills and qualifications',(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))]));
+ add('reputation','Professional reputation',(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...(c.distinctions??[]).map(x=>row('Distinction',x.name??x.title??(typeof x==='string'?x:undefined)))]));
+ add('academy','Academy record',[...academies.flatMap(x=>[row(x.name,x.title),row('Standing',x.standing)]),...(v.academicAssessments??[]).flatMap(x=>[row(label(x.edition),x.success?'Passed':'Unsuccessful'),row('Assessed score',x.score)]),...(v.studentCircles??[]).flatMap(x=>[row(x.name,label(x.role)??'Disclosed circle'),row('Membership',x.members+' / '+x.capacity)])]);
+ add('academic-register','Published academic results',(v.academicBoards??[]).flatMap(b=>[row('Edition',label(b.edition)),row('Basis',b.basis),...b.entries.map(x=>row('#'+x.rank+' '+x.name,x.score))]));
+ add('arena','Known arena contests',(v.arenaContests??[]).flatMap(x=>[row(x.participants.map(p=>p.name).join(' / '),label(x.status)),row('Winner',label(x.winner))]));
+ add('commerce','Commerce and exchange',[...(v.career??[]).filter(c=>['commerce','workshop-service'].includes(c.profession)).map(c=>row(c.title,c.reputation,'reputation')),...(v.settlements??[]).filter(x=>x.exchange).flatMap(x=>[row(x.name,label(x.type)),row('Available '+label(x.item),x.stock)])]);
+ add('commissions','Workshop commissions',(v.commissions??[]).flatMap(x=>[row(label(x.id),label(x.status)),row('Agreed price',x.price,'coins'),row('Minimum quality',x.minimumQuality,'%')]));
+ add('artifacts','Crafted works and facilities',[...(v.inventory??[]).filter(x=>x.creation||x.inscriptions?.length||x.integrity).flatMap(x=>[row(x.name,x.creation?.gradeName??x.creation?.grade??x.quantity),row('Workmanship',x.creation?.quality,'%')]),...(v.facilities??[]).flatMap(x=>[row(x.name,x.gradeName??x.grade),row('Workmanship',x.quality,'%'),row('Location',label(x.location))])]);
+ add('research','Research opportunities',(v.researchOptions??[]).flatMap(x=>[row(x.description,x.seconds,'seconds'),row('Mana cost',x.cost),row('Required tools',amounts(x.tools)),row('Required samples',amounts(x.samples))]),{options:options(v.researchOptions??[],'attempt')});
+ add('realm-atlas','Known realms',(v.knownRealms??[]).flatMap(x=>[row(x.name,[x.stratum,x.category,...(x.categories??[])].map(label).filter(Boolean).join(' · ')),row('Aether',label(x.aether)),row('Fabric',label(x.fabric)),...(x.local?[row('Current realm','Present')]:[])]));
+ add('rift-atlas','Known rifts',(v.knownRifts??[]).flatMap(x=>[row(x.name,label(x.schedule)),row('Origin',x.from?label(x.from.location):'Uncharted'),row('Destination',x.to?label(x.to.location):'Uncharted'),row('Opens at',x.opensAt),row('Closes at',x.closesAt)]));
+ add('exploration','Exploration and local passages',[...(v.localSurveys??[]).map(x=>row(x.description,x.seconds,'seconds')),...(v.localPassages??[]).flatMap(x=>[row('Passage to '+label(x.to),x.available?'Available':label(x.reason)),row('Journey',x.seconds,'seconds')]),...(v.frontierOptions??[]).map(x=>row(label(x.intent)+(x.to?' · '+label(x.to):x.item?' · '+label(x.item):''),x.seconds,'seconds')),...(v.frontierEncounters??[]).map(x=>row(x.name,label(x.disposition)))],{options:[...options(v.localSurveys??[],'attempt'),...options((v.localPassages??[]).filter(x=>x.available),'move'),...options(v.frontierOptions??[])]});
+ add('politics','Political relationships',[...(v.treaties??[]).map(x=>row(label(x.from)+' / '+label(x.to),label(x.status))),...(v.rivalries??[]).map(x=>row(label(x.from)+' / '+label(x.to),'Rivalry')),...(v.nominations??[]).map(x=>row(label(x.org),'Succession nomination'))]);
+ add('domain','Settlement administration',(v.civilianSettlements??[]).flatMap(x=>[row(x.name,label(x.owner)),row('Residents',x.resident),row('Displaced',x.displaced),row('Infrastructure',x.infrastructure),row('Stability',x.stability),row('Confidence',x.governance?.confidence),row('Grievances',x.governance?.grievances),row('Food stock',x.food),row('Daily food requirement',x.need),row('Food reserve',x.foodReserveDays,'days')]));
+ add('treasury','Authorised fiscal records',(v.civilianSettlements??[]).filter(x=>x.fiscal).flatMap(x=>[row(x.name,x.fiscal.coins,'coins'),row('Protected reserve',x.fiscal.reserveCoins,'coins'),row('Levy',x.fiscal.levyPercent,'%'),row('Daily cap',x.fiscal.dailyCap,'coins')]));
+ add('military','Military dispatches',[...(v.military?.units??[]).flatMap(x=>[row(x.name,label(x.location)),row('Active',x.active),row('Reserve',x.reserve),row('Wounded',x.wounded),row('Morale',x.morale),row('Supplies',x.supplies)]),...(v.military?.campaigns??[]).flatMap(x=>[row(x.name,label(x.status)),...x.fronts.map(f=>row(label(f.location),label(f.terrain)))]),...(v.military?.depots??[]).map(x=>row('Depot '+label(x.id),amounts(x.stock)))]);
+ add('agreements','Personal commitments',(v.socialObligations??[]).flatMap(x=>[row(x.kind?label(x.kind):'Agreement',label(x.status)),row('Due at',x.due),row('Amount',x.amount,'coins'),row('Service',label(x.target))]));
+ add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
+ return out;
+}
+export function contextualWindows(v,{noble=false,records,scene='ordinary',academies=[]}={}){
  if(!['ordinary','combat','aftermath'].includes(scene)||records!==undefined&&(!Array.isArray(records)||records.length>40||records.some(x=>typeof x!=='string')))throw Error('invalid record selection');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
  if(base){
@@ -78,6 +104,7 @@ export function contextualWindows(v,{noble=false,records,scene='ordinary'}={}){
  if(v.memberships?.length)all.push(panel('affiliations','Institutional affiliations',v.memberships.flatMap(m=>[row(m.name,m.title),row('Standing',m.standing)])));
  if(v.families?.length||v.relatives?.length)all.push(panel('family','Family record',[...(v.families??[]).map(f=>row('Family',f.name)),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy))]));
  if(v.personalBonds?.length||v.familyPlans?.length||v.familyDependents?.length)all.push(panel('relationships','Personal relationships',[...(v.personalBonds??[]).map(x=>row(x.name,label(x.kind??x.status))),...(v.familyPlans??[]).map(x=>row('Family agreement',label(x.status??x.kind))),...(v.familyDependents??[]).map(x=>row(x.name??'Dependent',label(x.status??x.kind)))]));
+ all.push(...specialisedRecords(v,academies));
  const available=all.map(x=>({kind:x.kind,title:x.title}));
  const selected=records??(scene==='combat'?['resources','native-combat','sustained-reinforcement']:scene==='aftermath'?[]:['character']);
  return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:all.filter(x=>selected.includes(x.kind))};

@@ -60,3 +60,16 @@ test('gameplay presents only actual action changes and allows expanded records w
  const expanded=inspectGameplay(snap,'alpha','player','a',{records:['resources']});assert.equal(expanded.status.windows[0].kind,'resources');assert.equal(expanded.status.windows[0].rows.find(x=>x.label==='Mana').value,100);assert.deepEqual(await p.read(),snap);
  const out=await executeGameplay(p,q,'player',{worldTurns:0});assert.deepEqual(out.current.status.windows,[]);assert.equal(out.action.windows[0].rows[0].value,'-10');assert.equal(out.current.revision,1);assert.equal(p.writes(),1);
 });
+
+
+test('specialised records respect actual role, authorised fiscal data and separate rift endpoint knowledge',()=>{
+ const v={revision:9,time:300,living:{name:'Aren',health:{hp:100,maxHp:100}},career:[{title:'Apprentice',profession:'commerce',cp:3,skills:['trade'],mastery:{trade:20},qualifications:[],reputation:2}],memberships:[{id:'academy',name:'Academy',title:'Student',standing:2}],knownRealms:[{name:'Echo realm',category:'spiritual',stratum:'lower',aether:'rich',fabric:'stable'}],knownRifts:[{name:'Echo passage',from:{location:'landing'},to:null,schedule:'closed',opensAt:400,closesAt:600}],civilianSettlements:[{name:'Public town',owner:'other',resident:50,stability:80},{name:'Own town',owner:'mine',resident:100,food:60,need:20,fiscal:{coins:17,reserveCoins:5,levyPercent:2,dailyCap:4}}],researchOptions:[{targetId:'research-1',intent:'attempt',description:'Examine sample',seconds:60,cost:2,tools:{lens:1},samples:{ore:1}}]};
+ const before=JSON.stringify(v),ordinary=contextualWindows(v,{academies:v.memberships});
+ assert.deepEqual(ordinary.windows.map(x=>x.kind),['character']);assert.ok(ordinary.available.some(x=>x.kind==='academy'));assert.ok(!ordinary.available.some(x=>x.kind==='military'||x.kind==='commissions'));
+ const expanded=contextualWindows(v,{academies:v.memberships,records:['academy','treasury','domain','rift-atlas','skills','research','realm-atlas']});
+ assert.equal(expanded.windows.length,7);
+ const treasury=expanded.windows.find(x=>x.kind==='treasury');assert.ok(treasury.rows.some(x=>x.label==='Own town'&&x.value===17));assert.ok(!JSON.stringify(treasury).includes('Public town'));
+ assert.ok(expanded.windows.find(x=>x.kind==='rift-atlas').rows.some(x=>x.label==='Destination'&&x.value==='Uncharted'));
+ assert.deepEqual(expanded.windows.find(x=>x.kind==='research').options,[{targetId:'research-1',intent:'attempt'}]);assert.equal(JSON.stringify(v),before);
+ const none=contextualWindows({revision:0,time:0,living:{name:'Newcomer',health:{hp:100,maxHp:100}}});assert.ok(!none.available.some(x=>['academy','treasury','military','research','religion'].includes(x.kind)));
+});
