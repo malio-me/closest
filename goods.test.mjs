@@ -144,6 +144,22 @@ test('individual creation reuses grouped potential across related professional s
  assert.equal(r.state.goods.stocks.a[r.result.inventory.creation.item],1);
  assert.equal(r.state.actors.a.career.smith.cp,0);
 });
+test('professional potential improves earned practical precision without replacing skill gates or materials',()=>{
+ const low=creationFixture(70);low.economy.professions.smith.talent={forging:'metalwork',metallurgy:'metalwork'};
+ low.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'artisanship',disciplines:['metalwork','runic'],profile:'F'}]};
+ low.actors.a.attribute=20;low.targets.createSword.goods.dc=20;
+ const high=structuredClone(low);high.actors.a.living.development.potential[0].profile='SS';
+ const novice=structuredClone(high);novice.actors.a.career.smith.skills=['forging'];delete novice.actors.a.career.smith.mastery.metallurgy;
+ reject(novice,'craft','createSword','professional-capability');
+ validate(low);validate(high);
+ const request=req(low,'craft','createSword'),a=resolve(low,request,'player'),b=resolve(high,request,'player');
+ assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(b.result.status,'committed',JSON.stringify(b.result));
+ assert.equal(b.result.roll,a.result.roll);assert.equal(b.result.total,a.result.total+3);
+ assert.equal(b.result.manaDelta,a.result.manaDelta);assert.equal(b.result.elapsed,a.result.elapsed);
+ for(const out of [a,b]){validate(out.state);assert.equal(out.state.goods.stocks.a.riftMetal,undefined);assert.equal(out.state.goods.stocks.a.channel,undefined);assert.equal(out.state.goods.stocks.a.hammer,1);assert.equal(out.state.actors.a.living.development.potential.length,1);}
+ assert.deepEqual(resolve(b.state,request,'player'),b);
+});
+
 test('specialised manufacture requires actual knowledge, skill mastery and expressed architecture, then improves only its own design',()=>{
  let s=creationFixture(70);
  const o=author(s,{entities:{archive:{kind:'site',name:'Artisan archive',summary:'Technical archive',links:[]}},facts:{'fact-phase-temper':{entityId:'archive',text:'Phase tempering principle',kind:'fact',discovery:'narrative'}}});
