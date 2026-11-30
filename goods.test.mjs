@@ -1052,6 +1052,22 @@ test('iterative physical invention preserves the proven parent design and uses t
  assert.equal(subResult.state.goods.stocks.a.localAlloy,undefined);
  assert.deepEqual(subResult.state.goods.recipes.design,adapted.goods.recipes.design);
  assert.deepEqual(resolve(subResult.state,subReq,'player'),subResult);
+ // A separately branched experienced artisan exhausts the original lot
+ // through ordinary production before independently adapting the design.
+ let autonomous=structuredClone(adapted);
+ autonomous.goods.items.localAlloy.material.properties={hardness:160,spatial:140};
+ autonomous=step(autonomous,'craft','createSword');
+ autonomous=step(autonomous,'gather','extraChannel');
+ assert.equal(autonomous.goods.stocks.a.riftMetal,undefined);
+ autonomous.actors.a.controller='world';autonomous.actors.a.agency={personality:{ambition:90,diligence:90,caution:20,compassion:30,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+ validate(autonomous);
+ const npcBefore=JSON.stringify(autonomous),turn=nextNpcTurn(autonomous,'world');assert.equal(turn?.actorId,'a');assert.equal(JSON.stringify(autonomous),npcBefore);
+ const independent=resolve(autonomous,turn,'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.result.success,true);
+ const item=independent.result.inventory.creation;
+ assert.ok(item.design.startsWith('original-physical-'));assert.deepEqual(item.selection,{riftMetal:'localAlloy'});assert.deepEqual(item.components,{localAlloy:2,channel:1});
+ assert.equal(independent.state.goods.stocks.a.localAlloy,undefined);assert.deepEqual(independent.state.goods.recipes.design,autonomous.goods.recipes.design);
+ validate(independent.state);assert.deepEqual(resolve(independent.state,turn,'world'),independent);
+
 
  // Compose the two new functions in one paid prototype instead of
  // requiring a separate invention for each property.
