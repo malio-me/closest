@@ -14,6 +14,24 @@ test('recovered twenty-one Circle names and six implemented capability stages',(
 test('Circle advancement requires anatomy and proven complexity, not time or generic mastery',()=>{let s=setup();s.time=100000;reject(s,'circle-1');s=step(s,'ignite');reject(s,'node-1');reject(s,'circle-1');reject(s,'study-extend');for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-1');reject(s,'circle-1');reject(s,'weave-1');s=know(s);for(const k of ['flame','lance'])s=step(s,'study-'+k);s=step(s,'weave-1');reject(s,'prove-1');s=step(s,'practice-1');s=step(s,'prove-1');const before=s.actors.a.mana;s=step(s,'circle-1');assert.equal(s.actors.a.mana,before-4);assert.equal(av(s).capacity,120);reject(s,'circle-3');});
 test('spell composition derives cost, complexity, application and native feasibility',()=>{let s=ready();assert.equal(av(s).spells['spell-1'].mu,6);assert.equal(av(s).spells['spell-1'].complexity,2);reject(s,'weave-2');const bad={...s.arcaneSpells['spell-1'],components:['flame','light']};assert.equal(gm(s,{arcaneSpells:{bad}}).result.reason,'world-definition');const access=structuredClone(s.targets.cast);access.arcaneUse.application='illuminate';assert.equal(gm(s,{targets:{bad:access}}).result.reason,'world-definition');});
 test('actual spell use charges shared mana, respects context and journals knowledge',()=>{let s=ready();const v=s.actors.a.mana,r=act(s,'cast','attempt');assert.equal(r.result.success,true);assert.equal(r.result.manaDelta,-6);assert.equal(r.result.spellUse.manaDelta,-6);assert.equal(r.state.actors.a.mana,v-6);assert.deepEqual(r.result.discovery.learned,['fact-opened']);reject(r.state,'cast','attempt-exhausted','attempt');const n=structuredClone(s);n.actors.a.mana=5;reject(n,'cast','resource','attempt');});
+test('independent arcanist can solve a known local problem using a proven alternative to an unlearned formula',()=>{
+ let s=fill(ready());
+ // The mechanism's authored heat application names a formula this actor
+ // has not woven. A compatible proven lower-complexity spell is available.
+ s.targets.cast.arcaneUse.spell='spell-2';
+ s.actors.a.controller='world';
+ s.actors.a.agency={personality:{ambition:90,diligence:90,caution:20,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+ assert.equal(s.arcane.a.spells['spell-2'],undefined);validate(s);
+ const hidden=structuredClone(s);hidden.actors.a.knowledge=hidden.actors.a.knowledge.filter(k=>k!=='fact-mechanism');
+ const hiddenTurn=nextNpcTurn(hidden,'world');
+ if(hiddenTurn){const r=resolve(hidden,hiddenTurn,'world');assert.notEqual(r.result.npcAction?.targetId,'cast');}
+ const q=nextNpcTurn(s,'world');assert.ok(q);assert.equal(q.actorId,'a');
+ const r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,'cast');
+ assert.equal(r.result.spellUse.spell,'spell-1');assert.equal(r.state.actors.a.mana,s.actors.a.mana-6);
+ assert.deepEqual(r.result.discovery.learned,['fact-opened']);assert.equal(r.state.targets.cast.context.uses,0);
+ assert.equal(r.state.targets.cast.arcaneUse.spell,'spell-2');assert.equal(r.state.arcane.a.spells['spell-2'],undefined);
+ validate(r.state);assert.deepEqual(resolve(r.state,q,'world'),r);
+});
 test('failed casting pays mana and degrades stability without granting discovery',()=>{let s=ready();s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.cast.context.dc=20;s.rng=0;const v=s.actors.a.mana,r=act(s,'cast','attempt');assert.equal(r.result.success,false);assert.equal(r.state.actors.a.mana,v-6);assert.equal(av(r.state).stability,99);assert.ok(!r.state.actors.a.knowledge.includes('fact-opened'));s=step(r.state,'stabilize');assert.equal(av(s).stability,100);});
 test('shared mana circulation replenishes actual deficit; potential assessed privately, no reroll',()=>{let a=step(setup(),'ignite'),b=step(setup('B'),'ignite');a.actors.a.mana=b.actors.a.mana=50;const r=act(a,'small');assert.equal(r.result.manaDelta,1);b=step(b,'small');assert.equal(b.actors.a.mana,58);assert.equal(av(b).potential,undefined);b=step(b,'assess');assert.equal(av(b).potential,'B');assert.equal(worldView(b,'player','a').arcane,undefined);assert.equal(gm(b,{arcaneEnroll:{a:{law:'ac'}}}).result.reason,'world-definition');});
 test('spell casting persistence and malformed state reject; no double charge on replay',()=>{const s=ready(),req=q(s,'cast','attempt'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});n.arcane.a.circle=5;assert.throws(()=>validate(n),/unearned arcane circle/);});
