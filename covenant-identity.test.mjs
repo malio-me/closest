@@ -154,4 +154,9 @@ test('congenital Elemental Bloodline projects through a refined pact early with 
  act(s,target,a,false);assert.equal(m(s).cru,reserve-8);assert.equal(m(s,b).cru,other);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(s.covenantPacts.pact2.state.projected,undefined);
  refill(s);s.actors.spirit.location='grove';refill(s,b);s.actors.spirit.location='hill';s.targets.projection=structuredClone(projection);act(s,permit,b);act(s,s.targets.projection);
  assert.equal(v(s).grade.number,6);assert.equal(s.covenantPacts.pact2.state.projected,undefined);assert.equal(m(s).projection,undefined);assert.equal(s.actors.spirit.location,'hill');validateCovenant(s);
+ // The earlier inherited application does not prevent earning the same
+ // ordinary progression later through coordination and its own proof.
+ s.actors.spirit.location='grove';refill(s);refill(s,b);act(s,auth(),b);act(s,s.targets.cooperative);learn(s,'projection');refill(s);refill(s,b);
+ s.actors.spirit.location='hill';s.targets.projection=structuredClone(projection);act(s,permit,b);act(s,s.targets.projection);
+ assert.equal(v(s).grade.number,8);assert.equal(m(s).projection,'pact2');assert.equal(s.covenantPacts.pact2.state.projected,true);validateCovenant(s);
 });

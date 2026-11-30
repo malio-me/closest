@@ -138,7 +138,7 @@ export function applyMiddleCovenant(s,a,m,p){
  if(p.permission)c.permission={...p.permission};
  if(p.revokePermission)delete c.permission;
  if(p.embody)c.embodied=true;
- if(p.manifestation){const field={cooperative:'coordinated',projection:'projected',embodiment:'embodimentUsed'}[p.manifestation];if(p.manifestation!=='projection'||rank(m)>=8||p.proof)c[field]=true;if(p.proof)m[p.proof]=p.pactId;}
+ if(p.manifestation){const field={cooperative:'coordinated',projection:'projected',embodiment:'embodimentUsed'}[p.manifestation];if(p.manifestation!=='projection'||c.coordinated&&(rank(m)>=8||p.proof))c[field]=true;if(p.proof)m[p.proof]=p.pactId;}
  if(p.withdraw||p.settle){delete c.amendment;delete c.permission;delete c.renewal;}
 }
 export function middleCovenantView(l,m){return l.maxGrade>=9?{capacity:covenantCapacity(l,m),...(m.additionalAttunement?{additionalAttunement:m.additionalAttunement}:{}),...(m.attunementOffer?{attunementOffer:{...m.attunementOffer}}:{})}:{};}
