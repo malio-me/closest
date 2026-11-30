@@ -2307,6 +2307,29 @@ function npcDevelopmentChoices(s,actorId,principal){
  }
  return {choices,targets,invention,shares,applications};
 }
+// An independently chosen known combat objective can survive loss of its
+// original delivery instrument. Only personally proven substitutions and
+// observed opponents/channels qualify, using the same composition contract.
+function npcCombatAlternatives(s,q,goal,principal,awareness){
+ const t=s.targets[goal.targetId],c=t?.combat,a=q.actorId;
+ if(!c?.repeatable||c.fatal||c.injury||!t.context||!Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k)))return [];
+ if(c.kind==='strike'?!awareness.threats.has(c.opponent):c.kind!=='guard'||c.mode!=='counter'||![...awareness.threats.values()].some(v=>v.kind===c.against))return [];
+ const delivery=t.arcaneUse?['spellApplication','spell',t.arcaneUse.spell]:t.martialUse?['techniqueApplication','technique',t.martialUse.technique]:t.runicUse?['runicApplication','inscription',t.runicUse.site]:null;
+ if(!delivery)return [];
+ const [input,key,original]=delivery,base={template:goal.targetId,investment:c.investment??1,...(c.kind==='strike'?{opponent:c.opponent,tempo:c.tempo??'quick'}:{})};
+ const candidates=[];
+ for(const method of npcApplicationMethods(s,a)){
+  if(method.input!==input||method.id===original)continue;
+  const x=composeCombat(s,a,{...base,[key]:method.id},awareness);if(!x)continue;
+  const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{continue;}
+  const selected={...q,intent:'attempt',targetId:x.id},planned=planAction(planning,selected,principal);
+  if(planned.reason||!routineFits(s.actors[a],goal,s.time+planned.action.seconds,false))continue;
+  candidates.push({goal:{...goal,targetId:x.id},planned,traveling:false,q:selected,contextualTarget});
+  if(candidates.length>=16)break;
+ }
+ return candidates;
+}
 function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy,awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
  // A restrained NPC chooses its own physical escape through the same
@@ -2382,7 +2405,11 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(intent==='treat'&&planned.reason==='patient-consent-required'){
    intent='request-care';selected={...selected,intent};planned=planAction(hypothetical,selected,principal);
   }
-  if(planned.reason)continue;
+  if(planned.reason){
+   if(tactical&&!strategic&&!remote&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget)
+    for(const candidate of npcCombatAlternatives(s,q,goal,principal,awareness))consider(candidate);
+   continue;
+  }
   if(goal.source==='military'&&strategicAdjustment(s,q.actorId,goal,planned)<=0)continue;
   if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:invention?.state,formulaShare:growth.shares?.[goal.targetId]};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
   for(const targetId of routeToward(s,a,destination)){
