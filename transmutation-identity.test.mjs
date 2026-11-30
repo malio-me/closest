@@ -142,3 +142,19 @@ test('Genesis study follows the relevant correlated regulation aptitude, not bro
   assert.equal(plan(s,t('attune')).reason,'genesis-capability');assert.equal(v(s).aptitudes,undefined);
  }
 });
+
+test('Origin Genesis Body has a genuinely expanded biological reserve and ordered dependent alignment before expression',()=>{
+ const s=heritage(setup(),'origin-genesis-body'),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;reach(s,1);reach(ordinary,1);
+ assert.equal(v(s).charge.capacity,3*v(ordinary).charge.capacity);assert.equal(v(s).metabolic.capacity,3*v(ordinary).metabolic.capacity);assert.equal(m(s).gcu,m(ordinary).gcu);
+ refill(s);const x=t('align-genesis-pair',{subject:'cellular-axis',other:'cellular-channel-1'});assert.equal(plan(s,t('align-genesis-pair',{subject:'cellular-channel-1',other:'cellular-axis'})).reason,'genesis-capability');const p=plan(s,x),before=m(s).gcu;act(s,x,false);assert.equal(m(s).gcu,before-p.gcu);assert.ok(!m(s).open.includes('cellular-axis'));refill(s);act(s,x);assert.ok(m(s).open.includes('cellular-channel-1'));assert.equal(v(s).stage.number,1);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
+});
+test('congenital Living Codex completes eligible biological principle study without granting structure or knowledge',()=>{
+ const s=heritage(setup(),'eyes-of-the-eternal-living-codex');s.embodiedAscension=true;reach(s,1);refill(s);const knowledge=[...s.actors.a.knowledge],before=m(s).gcu;act(s,t('study',{subject:'vital',effort:1}));assert.equal(m(s).study.vital,l(s).study);assert.equal(m(s).gcu,before-1);assert.equal(plan(s,t('attune')).reason,'genesis-capability');assert.equal(plan(s,t('study',{subject:'cellular',effort:1})).reason,'genesis-capability');assert.deepEqual(s.actors.a.knowledge,knowledge);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
+});
+test('Heart of Unending Renewal reconstructs actual damaged tissue at stage two using finite substrate',()=>{
+ const s=heritage(setup(),'heart-of-unending-renewal');s.embodiedAscension=true;reach(s,2);refill(s);const x=t('renew-tissue',{subject:'heart-of-unending-renewal',amount:1}),hp=s.actors.a.living.health.hp,stock=s.goods.stocks.a.biomass,p=plan(s,x);assert.equal(p.heal,20);assert.equal(p.consume.amount,1);act(s,x);assert.equal(s.actors.a.living.health.hp,hp+20);assert.equal(s.goods.stocks.a.biomass,stock-1);assert.equal(s.actors.a.living.health.injuries.length,2);assert.equal(v(s).stage.number,2);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
+});
+test('congenital Adaptive Bloodline responds to genuine environmental harm before integrated adaptation proof',()=>{
+ const s=heritage(setup(),'primordial-adaptive-bloodline');s.embodiedAscension=true;ready4(ready3(ready2(s)));refill(s);
+ const before=m(s).gcu,met=m(s).metabolic;const y=hazard(s,'environment',20);assert.equal(y.result.report.absorbed,9);assert.equal(m(s).gcu,before-3);assert.equal(m(s).metabolic,met-2);assert.equal(v(s).stage.number,3);assert.equal(m(s).adaptationProof,undefined);assert.equal(m(s).adaptation,undefined);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
+});
