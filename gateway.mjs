@@ -2,7 +2,7 @@
 import {readFileSync, realpathSync, lstatSync, existsSync, mkdtempSync, openSync, writeFileSync, closeSync, fsyncSync, linkSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {transact,view,validate,nextNpcTurn,worldView} from './engine.mjs';
-import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
+import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
 const [root,principal]=process.argv.slice(2);
 const q=JSON.parse(readFileSync(0,'utf8'));
 if(!root||!principal||!q||typeof q.campaignId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(q.campaignId)) throw Error('invalid gateway scope');
@@ -44,6 +44,9 @@ else if(q.intent==='gameplay-record')result=inspectGameplay(snapshot,q.campaignI
 else if(q.intent==='gameplay-options')result=inspectLocalGameplay(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-combat')result=inspectCombat(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-composition')result=inspectComposition(snapshot,q.campaignId,principal,q.actorId,q.composition);
+else if(q.intent==='gameplay-formula')result=inspectFormula(snapshot,q.campaignId,principal,q.actorId,q.formula);
+else if(q.intent==='gameplay-spell-application')result=inspectApplication(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.spell);
+else if(q.intent==='gameplay-spell-applications')result=inspectApplications(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-progression')result=inspectProgression(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-institutions')result=inspectInstitutions(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-workshop')result=inspectWorkshop(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.materials);

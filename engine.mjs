@@ -803,6 +803,23 @@ export function inspectSpellApplication(s,actorId,principal,targetId,spell){
  const inputs={spellApplication:spell},p=planSpellApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost};
 }
+// Discover ordinary local applications only when the actor has the contextual
+// knowledge and the chosen spell is personally proven. Reuse the exact same
+// planner as explicit application inspection and resolution.
+export function inspectSpellApplications(s,actorId,principal){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const actor=s.actors[actorId],options=[];
+ const spells=Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>id);
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(t.secret||!t.arcaneUse||t.context?.actorId!==actorId||t.location!==actor.location||!t.context.requiresKnowledge.length||!t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k)))continue;
+  for(const spell of spells){
+   const inputs={spellApplication:spell},p=planSpellApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
+   if(p.reason)continue;
+   options.push({targetId,intent:'attempt',inputs,description:t.context.description,spell:s.arcaneSpells[spell].name,application:t.arcaneUse.application,seconds:p.action.seconds,manaCost:p.action.cost});
+  }
+ }
+ return {revision:s.revision,time:s.time,options};
+}
 // A personally proven technique can perform a compatible known ordinary
 // application without duplicating its registered mission or success fact.
 function planTechniqueApplication(s,q,principal){
