@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 // Covenant endurance is personal resonance, never ownership of another spirit.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const profiles={F:[100,0,1],E:[110,3,1],D:[125,5,1],C:[145,8,1],B:[170,12,2],A:[200,16,3],S:[250,20,5],SS:[300,25,8]};
@@ -7,7 +8,8 @@ const rank=m=>m.proofs.length;
 export const resonanceBand=r=>r<4?1:r<7?2:r<10?3:r<13?5:r<15?8:12;
 export function withCovenantRefinement(l){if(l.maxGrade!==15||!l.identity||own(l,'refinementLaw'))throw Error('Covenant refinement requires a fresh complete identity law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateCovenantRefinement(l){if(own(l,'refinementLaw')&&(l.maxGrade!==15||!l.identity||!l.refinementLaw||typeof l.refinementLaw!=='object'||Array.isArray(l.refinementLaw)||Object.keys(l.refinementLaw).length!==1||l.refinementLaw.version!==1))throw Error('invalid Covenant refinement law');}
-export function resonanceCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.reserve+r*l.reserveGain;return l.refinementLaw?Math.floor(n*resonanceBand(r)*profile(s,a,'conduit')[0]/100):n;}
+export function innateCovenant(s,a,l,id,g){return s.embodiedAscension===true&&l?.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'covenant-v1',id);}
+export function resonanceCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.reserve+r*l.reserveGain;const base=l.refinementLaw?Math.floor(n*resonanceBand(r)*profile(s,a,'conduit')[0]/100):n;return innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?base*(3+(m.evolutions?.['eternal-harmonic-heart']?.length??0)):base;}
 export function resonanceRecovery(s,a,l,m,base,field){if(!l.refinementLaw||field==='silent')return base;const n=Math.floor(base*resonanceBand(rank(m))*profile(s,a,'environment')[0]/100);return rank(m)>=7?Math.min(n,Math.max(1,Math.floor(resonanceCapacity(s,a,l,m)/6))):n;}
 export function resonanceRelief(s,a,l,m,base){return l.refinementLaw?Math.floor(base*Math.max(1,Math.ceil(resonanceBand(rank(m))/2))*profile(s,a,'resilience')[0]/100):base;}
 // Only previously demonstrated personal manifestations. No discounts for transferred CRU,

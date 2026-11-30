@@ -122,3 +122,21 @@ test('Covenant learning uses relevant communication aptitude without borrowing s
   assert.equal(v(s).grade.number,1);assert.equal(v(s).aptitudes,undefined);
  }
 });
+
+test('congenital Harmonic Heart enlarges real resonance capacity and paid recovery without affecting another actor',()=>{
+ const s=heritage(setup(),heart),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;perception(s);perception(ordinary);
+ assert.equal(v(s).resonance.capacity,3*v(ordinary).resonance.capacity);assert.equal(v(s,b).resonance.capacity,v(ordinary,b).resonance.capacity);
+ m(s).cru=0;m(s).strain=10;const mana=s.actors.a.mana,peer=m(s,b).cru;act(s,t('resonate',{amount:1}));assert.equal(m(s).cru,12);assert.equal(s.actors.a.mana,mana-2);act(s,t('regulate',{amount:1}));assert.equal(m(s).strain,2);assert.equal(m(s,b).cru,peer);assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
+});
+test('congenital Primordial Eyes complete eligible principles but cannot manufacture knowledge or consent',()=>{
+ const s=heritage(setup(),eye);s.embodiedAscension=true;perception(s);refill(s);const known=[...s.actors.a.knowledge],before=m(s).cru;act(s,t('study',{subject:'communication',effort:1}));assert.equal(m(s).study.communication,s.covenantLaws.cv.study);assert.equal(m(s).cru,before-1);assert.deepEqual(s.actors.a.knowledge,known);assert.equal(v(s).grade.number,1);assert.deepEqual(v(s).inheritedArchitectures,[]);assert.equal(plan(s,p('seal-pact')).reason,'covenant-capability');validateCovenant(s);
+});
+test('congenital Elemental Bloodline discounts own projection only after independent authorization',()=>{
+ const s=heritage(universe(),element);readyVIII(s);s.embodiedAscension=true;assert.equal(getPlan(s,s.targets.projection,a,'projection').reason,'covenant-capability');act(s,auth('projection','project-spirit','hill'),b);const pp=getPlan(s,s.targets.projection,a,'projection');assert.equal(pp.cru,8);act(s,s.targets.projection);assert.equal(v(s).grade.number,8);assert.equal(s.actors.spirit.location,'hill');assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
+});
+test('congenital Throne permits remote network operation only with every current location-bound independent permission',()=>{
+ const s=heritage(universe(),throne);readyXII(s);s.embodiedAscension=true;s.actors.fire.location='hill';const remote={...permit,location:'hill'};act(s,permit,b);assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').reason,'covenant-capability');act(s,remote,'fire');s.actors.fire.location='far';assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').reason,'covenant-capability');s.actors.fire.location='hill';assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').cru,22);act(s,s.targets.chorusUse);assert.equal(v(s).grade.number,12);assert.equal(s.actors.fire.location,'hill');assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
+});
+test('congenital Worldbound Soul resists sovereign interference while preserving actual native advancement',()=>{
+ const s=heritage(setup(),worldbound);s.embodiedAscension=true;bindingReady(s);assert.equal(covenantAuthorityResistance(s,a),9);assert.equal(v(s).grade.number,3);assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
+});

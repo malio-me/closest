@@ -1,6 +1,6 @@
-import {resonanceCapacity,resonanceRecovery,resonanceRelief,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
+import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
 import {infrastructureKinds,validateCovenantInfrastructure,registerCovenantInfrastructure,validateInfrastructureTarget,prepareInfrastructure,consumeInfrastructure,applyInfrastructure,covenantInfrastructureView,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
-import {validateCovenantIdentityLaw,enrollCovenantIdentity,validCovenantIdentity,covenantGift,covenantIdentityEffects,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,covenantIdentityView} from './covenant-identity.mjs';
+import {covenantSilenceResistance,validateCovenantIdentityLaw,enrollCovenantIdentity,validCovenantIdentity,covenantGift,covenantIdentityEffects,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,covenantIdentityView} from './covenant-identity.mjs';
 import {apexNames,apexProofs,apexPrinciples,apexKinds,apexCovenantReady,validateApexActor,validateCovenantFields,validateApexTarget,prepareApexCovenant,consumeSovereignPermission,applyApexCovenant,apexCovenantView,covenantField} from './covenant-apex.mjs';
 import {advancedNames,advancedProofs,advancedPrinciples,advancedCovenantReady,validateAdvancedActor,validateCovenantNetworks,registerCovenantNetworks,advancedKinds,validateAdvancedTarget,validNetworkUse,prepareAdvancedCovenant,consumeAdvancedPermission,applyAdvancedCovenant,advancedCovenantView} from './covenant-advanced.mjs';
 import {middleNames,middleProofs,middlePrinciples,covenantCapacity,intermediateCovenantReady,validMiddleActor,validMiddlePact,middleKinds,validateMiddleTarget,validMiddleUse,validCooperativeMethod,prepareMiddleCovenant,consumeMiddlePermission,applyMiddleCovenant,middleCovenantView} from './covenant-middle.mjs';
@@ -107,15 +107,15 @@ export function prepareCovenant(s,q,t){
  if(!r)return bad;
  if(infrastructureKinds.includes(k))return prepareInfrastructure(s,q,t,l,m,plan,spend,certain);
  if(identityKinds.includes(k))return prepareIdentity(s,q,l,m,plan,spend);
- const field=covenantField(s,t.location);if(t.covenantUse&&field?.mode==='silent'&&covenantGift(s,a,'sovereignty')!==3)return {reason:'covenant-silence'};
+ const field=covenantField(s,t.location);if(t.covenantUse&&field?.mode==='silent'&&covenantSilenceResistance(s,a)===1)return {reason:'covenant-silence'};
  if(apexKinds.includes(k))return prepareApexCovenant(s,q,t,l,m,plan,spend,certain,ready);
  if(advancedKinds.includes(k)||p.mode==='network')return prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready);
  if(middleKinds.includes(k)||k==='channel-harmony'&&p.mode)return prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready);
  if(k==='open-nexus-batch')return prepareNexusBatch(s,a,l,m,p,spend);
- if(k==='resonate'){const gain=Math.min(resonanceCapacity(s,a,l,m)-m.cru,resonanceRecovery(s,a,l,m,(field?.mode==='silent'?(covenantGift(s,a,'sovereignty')===3?3:1):(m.aspect?6:4)+(field?.mode==='resonant'?2:0)+identity.gain)*p.amount,field?.mode));return gain?spend(0,1,{gain,action:{...plan.action,cost:2*p.amount}}):bad;}
+ if(k==='resonate'){const gain=Math.min(resonanceCapacity(s,a,l,m)-m.cru,resonanceRecovery(s,a,l,m,(field?.mode==='silent'?covenantSilenceResistance(s,a):(m.aspect?6:4)+(field?.mode==='resonant'?2:0)+identity.gain)*p.amount,field?.mode));return gain?spend(0,1,{gain,action:{...plan.action,cost:2*p.amount}}):bad;}
  if(k==='regulate'){const relief=Math.min(m.strain,resonanceRelief(s,a,l,m,(3+identity.relief)*p.amount));return relief?spend(0,0,{relief,action:{...plan.action,cost:p.amount}}):bad;}
  if(k==='open-position'){const x=l.positions[p.subject];return x&&r>=x.minimum&&!m.open.includes(p.subject)&&x.requires.every(k=>m.open.includes(k))?spend(2,1):bad;}
- if(k==='study'){const j=principles.indexOf(p.subject),gain=Math.min(l.study-(m.study[p.subject]??0),Math.max(1,(profiles[identity.studyProfile]?.[0]??learning)+identity.learning)*p.effort);return j>=0&&r>=j+1&&gain>0?spend(1,0,{studyGain:gain}):bad;}
+ if(k==='study'){const j=principles.indexOf(p.subject),gain=Math.min(l.study-(m.study[p.subject]??0),innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?l.study:Math.max(1,(profiles[identity.studyProfile]?.[0]??learning)+identity.learning)*p.effort);return j>=0&&r>=j+1&&gain>0?spend(1,0,{studyGain:gain}):bad;}
  if(k==='offer-communion'){
  if(!spirit(s,a)||a===p.subject||!local(s,a,p.subject)||!known(s,a,p.fact)||s.actors[a].agency&&!s.actors[a].agency.shareable.includes(p.fact)||mFor(s,p.subject)?.law!==m.law||mFor(s,p.subject).perceived!==a||s.spiritMessages?.[p.subject]?.until>s.time||s.time>MAX-p.seconds-120)return bad;
  return certain({message:{recipient:p.subject,spirit:a,fact:p.fact,until:s.time+p.seconds+120}});}
