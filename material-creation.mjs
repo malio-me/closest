@@ -1,4 +1,4 @@
-import {advanceMastery,eligibleSpecialisation,validCreationSpecialisation,validRecognition,meetsRecognition} from './professions.mjs';
+import {advanceMastery,eligibleSpecialisation,validCreationSpecialisation,validRecognition,meetsRecognition,professionalPrecision} from './professions.mjs';
 import {validConvergence,nativeCreationReady,contributorMatches,creationContributors,validContributorRecord,validNativeWorkRecord} from './creation-convergence.mjs';
 import {validDistinction} from './artisan-distinction.mjs';
 import {validEquipmentDesign,equipmentCondition} from './crafted-equipment.mjs';
@@ -226,7 +226,7 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
   tools[property]={item:chosen,value:best};
   support=Math.max(support,Number((BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)>4n?4n:(BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)));
  }
- const adjustment=Math.floor((competency-d.challenge)/10)+support+(specialisation?.precision??0);
+ const adjustment=Math.floor((competency-d.challenge)/10)+support+(specialisation?.precision??0)+professionalPrecision(actor,profession,career,d.skills);
  return {recipe,competency,adjustment,tools,workmanship:specialisation?.workmanship??0,selection:selected.selection,contributors,...(stockOwner!==a&&own(s.organisations,stockOwner)?{institution:stockOwner}:{})};
 }
 // All inputs are expressed in a common registered unit (e.g. gram).
