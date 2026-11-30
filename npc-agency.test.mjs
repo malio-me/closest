@@ -488,3 +488,20 @@ test('an independent guild worker accepts a request and carries out the existing
  const released=dialogue(s,{purpose:'release-promise',promise:l.id,utterance:'We no longer need the cloth.'});assert.equal(released.result.social.commitment.kind,'released');assert.equal(view(released.state,'a','player').socialObligations,undefined);
  const next=turn(s);assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.equal(next.result.npcAction.targetId,'weave');assert.equal(next.result.commitment.id,l.id);assert.equal(next.state.goods.stocks.guild.cloth,2);assert.equal(next.state.economy.balances.b,3);assert.equal(view(next.state,'a','player').socialObligations,undefined);validate(next.state);
 });
+
+test('general travelling agreement uses independent consent, witnessed paid movement and voluntary withdrawal',()=>{
+ const s=setup();s.actors.b.agency.goals=[];s.actors.b.living.health.hp=100;
+ s.targets['north-road']={location:'yard',progress:0,travel:{to:'north',cost:3,seconds:10}};
+ const invite={...q(s,'interact','greet'),inputs:{purpose:'invite-party',utterance:'Would you travel north with me?'}};
+ const cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;
+ const refused=resolve(cold,invite,'player');assert.equal(refused.result.social.outcome,'declined');assert.equal(view(refused.state,'a','player').party,undefined);
+ const accepted=resolve(s,invite,'player');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social.party.kind,'accepted');
+ const n=accepted.state,agreement=accepted.result.social.party.id;assert.equal(view(n,'a','player').party[0].agreement,agreement);assert.deepEqual(resolve(n,invite,'player'),accepted);
+ assert.equal(resolve(n,{...q(n,'interact','greet'),inputs:invite.inputs},'player').result.social.outcome,'declined');
+ const moved=act(n,'move','north-road');assert.equal(moved.result.status,'committed',JSON.stringify(moved.result));assert.equal(moved.state.actors.b.location,'yard');assert.equal(view(moved.state,'a','player').party[0].together,false);
+ const b=moved.state,follow=turn(b);assert.equal(follow.result.status,'committed',JSON.stringify(follow.result));assert.equal(follow.state.actors.b.location,'north');assert.equal(follow.state.actors.b.mana,b.actors.b.mana-3);assert.equal(follow.state.time,b.time+10);
+ const unwitnessed=structuredClone(b);unwitnessed.actors.b.agency.memory=unwitnessed.actors.b.agency.memory.filter(m=>m.outcome!=='party-departure');assert.equal(turn(unwitnessed).result.reason,'no-feasible-goal');
+ const depleted=structuredClone(b);depleted.actors.b.living.health.hp=20;const departed=turn(depleted);assert.equal(departed.result.status,'committed',JSON.stringify(departed.result));assert.equal(departed.result.social.party.kind,'left');assert.equal(departed.state.actors.b.location,'yard');assert.equal(view(departed.state,'a','player').party,undefined);
+ const together=follow.state,leave={...q(together,'interact','greet'),inputs:{purpose:'leave-party',agreement,utterance:'We part ways here.'}};
+ const ended=resolve(together,leave,'player');assert.equal(ended.result.social.party.kind,'left');assert.equal(view(ended.state,'a','player').party,undefined);assert.deepEqual(resolve(ended.state,leave,'player'),ended);
+});

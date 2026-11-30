@@ -5,7 +5,7 @@ import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
 import {dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
-import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals} from './adventurer-contracts.mjs';
+import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,partyWitnesses} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
 import {divineIntents} from './divine-identity.mjs';
@@ -223,7 +223,7 @@ export function prepareInteraction(s,a,t,q){
  // A companion may independently end their own accepted commitment when
  // speaking to the present leader; this never moves either actor or takes funds.
  if(npcId===q.actorId){
-  if(!consent){const exit=prepareOwnBondExit(s,q,t);if(exit)return exit;}
+  if(!consent){const exit=prepareOwnBondExit(s,q,t);if(exit)return exit;if(p.kind==='greet'&&q.inputs?.purpose==='leave-party'){const d=preparePartyDialogue(s,q,npcId,0,p.seconds);return d.reason?d:{npcId,...d,window:0,action:{cost:0,seconds:p.seconds,dc:0}};}}
   if(!consent&&p.kind==='expedition-agreement'&&!q.inputs&&expeditionWithdrawalWilling(s,q.targetId))return {npcId,outcome:'withdrawn',expedition:true,decisionActor:p.leader,window:0,action:{cost:0,seconds:p.seconds,dc:0}};
   return {reason:'unsupported'};
  }
@@ -238,7 +238,7 @@ export function prepareInteraction(s,a,t,q){
    if(q.actorId!==p.leader||!s.targets[p.report].profession.uses||expeditionDecision(s,q.targetId)?.outcome!=='accepted')return {reason:'expedition-agreement'};
    return {npcId,outcome:'withdrawn',expedition:true,window:0,action:{cost:0,seconds,dc:0}};
   }
-  if(consent||p.kind!=='greet'||q.inputs.purpose==='withdraw-expedition')return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??prepareMentorshipDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
+  if(consent||p.kind!=='greet'||q.inputs.purpose==='withdraw-expedition')return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??prepareMentorshipDialogue(s,q,npcId,disposition,seconds)??preparePartyDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
  }
  let outcome,topic;
  if(consent)outcome=willingCare(npc,q.actorId)?'accepted':'declined';
@@ -268,11 +268,12 @@ export function applyInteraction(s,q,p){
  if(p.marriage?.fee){s.economy.balances[p.marriage.payer]-=p.marriage.fee;s.economy.balances[p.marriage.recipient]+=p.marriage.fee;}
  if(p.delta)adjust(n,q.actorId,p.delta);
  if(!p.directProvision)remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
- return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true,expeditionRecord:{agreement:q.targetId,leader:s.targets[q.targetId].social.leader,companion:p.npcId,time:s.time}}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{})};
+ return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true,expeditionRecord:{agreement:q.targetId,leader:s.targets[q.targetId].social.leader,companion:p.npcId,time:s.time}}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{}),...(p.party?{party:p.party}:{})};
 }
 
 // An observed assault changes the defender's own disposition, not its decisions.
-export function observeCombat(s,defender,attacker,targetId,hit,health){const n=s.actors[defender]?.agency;if(!n)return;adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss');for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
+export function observePartyDeparture(s,n,leader,targetId){for(const a of partyWitnesses(s,leader))remember(n,n.actors[a].agency,leader,targetId,'move','party-departure');}
+export function observeCombat(s,defender,attacker,targetId,hit,health){for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss');for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
 
 // Observable service outcomes affect only the beneficiary's own relationship.
 export function completeSocialCommitment(s,q,result){

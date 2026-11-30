@@ -79,7 +79,7 @@ function willingFieldwork(s,a,leader){
 // obligation to travel, fight or spend resources regardless of danger.
 export function expeditionGoals(s,actorId,allowSurvey=true){
  const a=s.actors[actorId];if(!a?.agency)return [];
- const goals=[];
+ const goals=partyGoals(s,actorId,allowSurvey);
  for(const [agreementId,t] of Object.entries(s.targets)){
   const p=t.social;if(p?.kind!=='expedition-agreement'||p.npc!==actorId)continue;
   if(expeditionWithdrawalWilling(s,agreementId)){
@@ -156,4 +156,74 @@ export function installHuntWork(b,x,attack){
  b.targets[key+'-report']={location:capital,progress:0,profession:{kind:'work',profession:'adventuring',minimumCP:0,cost:1,seconds:600,dc:1,cp:x.legendary?8:4,uses:1,requiresSkills:['monster-lore'],requiresQualifications:[qualification],wage:0,fee:0,employer:guild,reputation:x.legendary?10:4,development:{skills:['monster-lore'],challenge:x.legendary?80:50},huntReport:target}};}
  for(const [id,k] of Object.entries(hunterKits))if(k.families.includes(x.family)){
  const t=attack('a',actor,k.damage,[spFact]);t.context.cost=k.cost;t.combat.damageKind=k.channel;t.combat.hunterKit=id;t.combat.requires=['grip'];b.targets[key+'-counter-'+id]=t;}
+}
+
+// Open travelling parties use the same social receipt and expedition goal
+// owners. No shared inventory, automatic transport or permanent allegiance.
+export function partyEntry(s,id){
+ const r=s.history?.[id]?.result,p=r?.social?.party;
+ return r?.success===true&&p?.kind==='accepted'&&p.id===id&&p.revision===r.revision?p:undefined;
+}
+export function partyAgreements(s,a){
+ const active=new Map();
+ for(const [id,h] of Object.entries(s.history??{})){
+  const p=h.result?.social?.party;if(h.result?.success!==true||!p||![p.leader,p.companion].includes(a))continue;
+  if(p.kind==='accepted'&&p.id===id)active.set(p.id,p);
+  else if(p.kind==='left'&&active.get(p.id)?.leader===p.leader&&active.get(p.id)?.companion===p.companion)active.delete(p.id);
+ }
+ return [...active.values()].filter(p=>activePerson(s,p.leader)&&activePerson(s,p.companion));
+}
+function partyWithdrawalWilling(s,p){
+ const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
+ return h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20;
+}
+export function partyActive(s,id){
+ const p=partyEntry(s,id);
+ return p&&partyAgreements(s,p.leader).some(x=>x.id===id)?p:undefined;
+}
+export function partyCanSupport(s,id){
+ const p=partyActive(s,id);
+ return p&&!partyWithdrawalWilling(s,p)?p:undefined;
+}
+export function preparePartyDialogue(s,q,npcId,disposition,seconds){
+ const p=q.inputs,a=q.actorId,b=s.actors[npcId];
+ if(!['invite-party','leave-party'].includes(p?.purpose))return null;
+ const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
+ if(p.purpose==='leave-party'){
+  const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.companion===npcId&&x.targetId===q.targetId);
+  if(!x)return {reason:'party-agreement'};
+  return reply('withdrawn',a===npcId?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
+ }
+ if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||s.actors[a].living.origin!=='mortal'||b.living.origin!=='mortal'||s.actors[a].location!==b.location)return {reason:'party-capability'};
+ if(partyAgreements(s,a).some(x=>x.companion===a)||partyAgreements(s,npcId).length)return reply('declined','I already have a travelling commitment.');
+ const n=b.agency,person=n.personality,h=b.living.health;
+ if(disposition<25+Math.floor(person.caution/4)||person.ambition+person.diligence<100||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
+ return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId});
+}
+// Only companions actually present at a leader's movement or combat contact
+// can receive the existing NPC memory observation. No remote tracking.
+export function partyWitnesses(s,leader){
+ return partyAgreements(s,leader).filter(p=>p.leader===leader&&s.actors[p.companion].location===s.actors[leader].location&&!s.actors[p.companion].living.health.injuries.some(i=>i.blocks?.includes('perception'))).map(p=>p.companion);
+}
+function partyGoals(s,a,allowTravel){
+ const actor=s.actors[a],n=actor.agency,out=[];
+ for(const p of partyAgreements(s,a)){
+  if(p.companion!==a)continue;
+  if(partyWithdrawalWilling(s,p)){
+   out.push({id:p.id,source:'expedition',targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am leaving this travelling agreement.'},motive:'survival',priority:100,repeat:false,done:false});continue;
+  }
+  if(!allowTravel)continue;
+  const m=n.memory.findLast(e=>e.actorId===p.leader&&e.outcome==='party-departure'&&e.revision>p.revision);
+  if(!m||n.memory.some(e=>e.actorId===a&&e.intent==='move'&&e.revision>m.revision))continue;
+  const t=s.targets[m.targetId],route=t?.travel;
+  if(!route||t.location!==actor.location||t.secret||route.concealed||route.knowledge&&!actor.knowledge.includes(route.knowledge))continue;
+  out.push({id:p.id,source:'expedition',targetId:m.targetId,intent:'move',motive:'duty',priority:85,repeat:false,done:false});
+ }
+ return out;
+}
+export function partyView(s,a){
+ return partyAgreements(s,a).map(p=>{
+  const other=p.leader===a?p.companion:p.leader,together=s.actors[other].location===s.actors[a].location;
+  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:s.actors[other].living.name,together,...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
+ });
 }
