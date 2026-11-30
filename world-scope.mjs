@@ -32,7 +32,7 @@ export function riftAtlasView(s,a){
  const actor=s.actors[a],known=k=>actor?.knowledge.includes(k),endpoint=k=>{const x=s.dimensionalAnchors?.[k];return x&&known(x.fact)?{anchor:k,location:x.location,local:actor.location===x.location}:null;};
  return Object.entries(s.dimensionalRifts??{}).filter(([,r])=>known(r.fact)).sort(([a],[b])=>a.localeCompare(b)).map(([id,r])=>({
   id,name:s.world.entities[id].name,from:endpoint(r.from),to:endpoint(r.to),
-  opensAt:r.opensAt,closesAt:r.closesAt,schedule:riftWindow(r,s.time).schedule,...(r.period!==undefined?{period:r.period,...riftWindow(r,s.time)}:{}),...(r.stability?{...riftWindow(r,s.time),stability:riftStability(r,s.time)}:{})
+  opensAt:r.opensAt,closesAt:r.closesAt,schedule:riftWindow(r,s.time).schedule,...(r.severedAt!==undefined?{severedAt:r.severedAt,nextOpensAt:null}:{}),...(r.period!==undefined?{period:r.period,...riftWindow(r,s.time)}:{}),...(r.stability?{...riftWindow(r,s.time),stability:riftStability(r,s.time)}:{})
  }));
 }
 export function scopeLeaves(s,k){

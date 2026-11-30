@@ -30,7 +30,7 @@ export function validateIntermediateRegistry(s){
  }
  for(const [k,r] of Object.entries(s.dimensionalRifts??{})){
   const x=anchor(s,r?.from,r?.law),y=anchor(s,r?.to,r?.law),f=s.world?.facts[r?.fact];
-  if(!id(k)||!only(r,['law','from','to','fact','opensAt','closesAt','period','stability','requires','mana'])||!((s.dimensionalLaws?.[r.law]?.maxAttainment??0)>=10)||!x||!y||x.location===y.location||!own(s.world?.entities,k)||!f||f.entityId!==k||f.kind!=='fact'||!validRiftWindow(r)||!Array.isArray(r.requires)||!r.requires.every(id)||new Set(r.requires).size!==r.requires.length||!int(r.mana,0,1000))throw Error('invalid dimensional rift');
+  if(!id(k)||!only(r,['law','from','to','fact','opensAt','closesAt','period','stability','requires','mana','severedAt'])||own(r,'severedAt')&&!int(r.severedAt,0,s.time)||!((s.dimensionalLaws?.[r.law]?.maxAttainment??0)>=10)||!x||!y||x.location===y.location||!own(s.world?.entities,k)||!f||f.entityId!==k||f.kind!=='fact'||!validRiftWindow(r)||!Array.isArray(r.requires)||!r.requires.every(id)||new Set(r.requires).size!==r.requires.length||!int(r.mana,0,1000))throw Error('invalid dimensional rift');
  }
 }
 // A native boundary constitution can stabilize a small anchored ward before

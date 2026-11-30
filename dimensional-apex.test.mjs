@@ -102,3 +102,20 @@ test('prepared apex world boundary cannot protect a moved actor or consume a rep
  m(s).inner.boundary.remaining=1;s.time+=2;assert.equal(applyDimensionalWard(s,'a',p,physical,true).report.remaining,0);
  assert.equal(applyDimensionalWard(s,'a',p,physical,true).report,undefined);assert.equal(m(s).sru,before);validateDimensional(s);
 });
+
+
+test('earned Primordial Space permanently severs and reconstructs known rift connections without rewriting history or moving residents',async()=>{
+ const {canCrossRift,riftDisrupted,riftWindow}=await import('./rift-window.mjs');
+ const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
+ const cut=here(s,'sever-rift',{subject:'rift',seconds:12}),restore=here(s,'rejoin-rift',{subject:'rift',seconds:12});
+ const r=s.dimensionalRifts.rift;r.closesAt=s.time+100;r.period=1000000;
+ const old=structuredClone(r),history=[...m(s).riftHistory],resident=structuredClone(s.actors.b),before=m(s).sru;
+ act(s,cut,false);assert.deepEqual(r,old);assert.equal(m(s).sru,before-40);refill(s);
+ const hit=act(s,cut);assert.deepEqual(hit.riftEffect.rifts,['rift']);assert.equal(r.severedAt,s.time);assert.equal(riftDisrupted(r,s.time),true);
+ assert.equal(canCrossRift(r,r.opensAt+r.period*2,6),false);assert.equal(riftWindow(r,s.time).nextOpensAt,null);
+ assert.deepEqual(m(s).riftHistory,history);assert.deepEqual(s.actors.b,resident);
+ assert.equal(plan(s,here(s,'realmwalk',{subject:'rift',anchor:'west',seconds:6})).reason,'dimensional-capability');
+ assert.equal(plan(s,cut).reason,'dimensional-capability');refill(s);
+ act(s,restore,false);assert.ok(r.severedAt!==undefined);refill(s);const rebuilt=act(s,restore);assert.deepEqual(rebuilt.riftEffect.rifts,['rift']);assert.deepEqual(r,old);
+ assert.equal(canCrossRift(r,r.opensAt+r.period*2,6),true);assert.deepEqual(m(s).riftHistory,history);assert.equal(v(s).attainment.number,19);validateDimensional(s);
+});

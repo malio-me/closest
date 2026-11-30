@@ -37,7 +37,7 @@ export function prepareAdvanced(s,q,t,l,m,plan,spend,ready,loadCapacity){const a
  return spend(22,9,{proof:r===10?'sanctuary':null,wear:3,sanctuary:{anchor:p.subject,mode:'sanctuary',remaining:4,until:s.time+p.seconds+120}});}
  if(k==='realmwalk'){
  const d=knownRift(s,a,m,p.subject),dest=d&&(p.anchor===d.from?d.to:p.anchor===d.to?d.from:null);
- if(!gate(12)||!d||!dest||!m.riftHistory?.includes(p.subject)||!local(s,a,p.anchor,m,loc)||!m.anchors.includes(dest)||!load(10))return bad;
+ if(!gate(12)||!d||own(d,'severedAt')||!dest||!m.riftHistory?.includes(p.subject)||!local(s,a,p.anchor,m,loc)||!m.anchors.includes(dest)||!load(10))return bad;
  const leg=prepareTravel(s.actors[a],{travel:{to:known(s,a,dest,m).location,cost:d.mana+4,seconds:p.seconds,requires:d.requires,knowledge:d.fact}});if(leg.reason)return leg;
  return spend(26,10,{proof:r===11?'realmwalk':null,wear:4,travel:{to:leg.to},rift:p.subject,action:{...plan.action,cost:leg.action.cost}});}
  if(k==='assert-spatial-authority'){
