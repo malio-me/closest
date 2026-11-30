@@ -2160,17 +2160,25 @@ function npcWorkshopInvention(s,a,principal){
 function npcApplicationMethods(s,actorId){
  const methods=knownPersonalMethods(s,actorId).filter(x=>x.plan);
  const direct=[
-  ...Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>({id,input:'spellApplication',plan:planSpellApplication,context:t=>!!t.arcaneUse})),
-  ...Object.entries(s.martial?.[actorId]?.depth?.techniques??{}).filter(([,v])=>v.proven).map(([id])=>({id,input:'techniqueApplication',plan:planTechniqueApplication,context:t=>!!t.martialUse})),
-  ...Object.entries(s.runicArtifacts??{}).filter(([,v])=>v.proven&&v.owner===actorId).map(([id])=>({id,input:'runicApplication',plan:planRunicApplication,context:t=>!!t.runicUse}))
+  ...Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>({id,fallbackOnly:true,input:'spellApplication',plan:planSpellApplication,context:t=>!!t.arcaneUse})),
+  ...Object.entries(s.martial?.[actorId]?.depth?.techniques??{}).filter(([,v])=>v.proven).map(([id])=>({id,fallbackOnly:true,input:'techniqueApplication',plan:planTechniqueApplication,context:t=>!!t.martialUse})),
+  ...Object.entries(s.runicArtifacts??{}).filter(([,v])=>v.proven&&v.owner===actorId).map(([id])=>({id,fallbackOnly:true,input:'runicApplication',plan:planRunicApplication,context:t=>!!t.runicUse}))
  ];
  return [...methods,...direct];
 }
 function npcApplicationAlternative(s,actorId,targetId,principal,methods){
  const a=s.actors[actorId],t=s.targets[targetId];
  if(!t?.context||t.secret||t.context.actorId!==actorId||t.location!==a.location||!t.context.uses||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k)))return null;
+ let ordinary;
  for(const method of methods??npcApplicationMethods(s,actorId)){
   if(!method.context(t))continue;
+  // Learned ordinary alternatives rescue an otherwise blocked task.
+  // They must not manufacture extra development goals for already
+  // feasible ordinary work or displace original invention routines.
+  if(method.fallbackOnly){
+   ordinary??=planAction(s,{actorId,targetId,intent:'attempt'},principal);
+   if(!ordinary.reason)continue;
+  }
   const inputs={[method.input]:method.id},planned=method.plan(s,{actorId,targetId,intent:'attempt',inputs},principal);
   if(!planned.reason)return {inputs,planned};
  }
