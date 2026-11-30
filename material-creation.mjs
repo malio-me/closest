@@ -1,5 +1,5 @@
 import {advanceMastery,eligibleSpecialisation,validCreationSpecialisation,validRecognition,meetsRecognition} from './professions.mjs';
-import {validConvergence,nativeCreationReady,contributorMatches,creationContributors,validContributorRecord} from './creation-convergence.mjs';
+import {validConvergence,nativeCreationReady,contributorMatches,creationContributors,validContributorRecord,validNativeWorkRecord} from './creation-convergence.mjs';
 import {validDistinction} from './artisan-distinction.mjs';
 import {validEquipmentDesign,equipmentCondition} from './crafted-equipment.mjs';
 // Sparse material properties and component-driven personal creations.
@@ -123,11 +123,11 @@ function finishedGrade(s,r,quality){
 }
 export function validateCreatedItem(s,k,item){
  const x=item.creationRecord;if(x===undefined)return;
- if(!only(x,['design','maker','revision','quality','properties','components','grade','quantity','selection','contributors','institution','facility'])||x.institution!==undefined&&!own(s.organisations,x.institution)||!own(s.actors,x.maker)||!own(s.goods.recipes,x.design)||!int(x.revision,1,s.revision)||k!==`crafted-${x.revision}`||!int(x.quality,1,100)||!int(x.grade,1)||!properties(x.properties)||!rec(x.components))throw Error('invalid crafted item');
+ if(!only(x,['design','maker','revision','quality','properties','components','grade','quantity','selection','contributors','institution','facility','nativeWork'])||x.institution!==undefined&&!own(s.organisations,x.institution)||!own(s.actors,x.maker)||!own(s.goods.recipes,x.design)||!int(x.revision,1,s.revision)||k!==`crafted-${x.revision}`||!int(x.quality,1,100)||!int(x.grade,1)||!properties(x.properties)||!rec(x.components))throw Error('invalid crafted item');
  const design=s.goods.recipes[x.design],selected=resolveCreationMaterials(s,design,x.selection??{});
  if(!selected||x.selection!==undefined&&(!Object.keys(selected.selection).length||JSON.stringify(x.selection)!==JSON.stringify(selected.selection)))throw Error('invalid crafted material selection');
  const r=selected.recipe,d=r.creation;
- if(!d||!validContributorRecord(s,design,x)||JSON.stringify(x.components)!==JSON.stringify(r.inputs)||item.kind!==s.goods.items[Object.keys(r.outputs)[0]].kind||Object.keys(r.inputs).some(key=>s.goods.items[key].creationRecord?.revision>=x.revision))throw Error('invalid crafted item provenance');
+ if(!d||!validContributorRecord(s,design,x)||!validNativeWorkRecord(s,design,k,x)||JSON.stringify(x.components)!==JSON.stringify(r.inputs)||item.kind!==s.goods.items[Object.keys(r.outputs)[0]].kind||Object.keys(r.inputs).some(key=>s.goods.items[key].creationRecord?.revision>=x.revision))throw Error('invalid crafted item provenance');
  if(d.facility){
   const p=x.facility,t=s.targets[p?.target];
   if(!only(p,['target','location'])||!id(p.location)||t?.location!==p.location||t.goods?.kind!=='craft'||t.goods.recipe!==x.design||(t.goods.institution?.id??null)!==(x.institution??null))throw Error('invalid fixed facility provenance');
@@ -228,7 +228,7 @@ function derivedProperties(s,r,quality){
  }
  return derived;
 }
-export function finishCreation(s,a,plan,total,dc,modifier){
+export function finishCreation(s,a,plan,total,dc,modifier,nativeWork){
  const selected=resolveCreationMaterials(s,s.goods.recipes[plan.recipe],plan.selection??{});if(!selected)throw Error('invalid resolved material selection');
  const r=selected.recipe,d=r.creation,template=s.goods.items[Object.keys(r.outputs)[0]];
  const margin=Math.max(0,(total??(modifier+1))-dc);
@@ -239,7 +239,7 @@ export function finishCreation(s,a,plan,total,dc,modifier){
  // A high-grade constituent or subject does not guarantee a high-grade result.
  const grade=processed?processed.material.grade:finishedGrade(s,r,quality);
  const key=`crafted-${s.revision}`;
- const creationRecord={design:plan.recipe,maker:a,revision:s.revision,quality,properties:derived,components:{...r.inputs},grade,...(plan.facility?{facility:{...plan.facility}}:{}),...(plan.institution?{institution:plan.institution}:{}),...(processed?{quantity:processed.quantity}:{}),...(Object.keys(selected.selection).length?{selection:{...selected.selection}}:{}),...(Object.keys(plan.contributors??{}).length?{contributors:structuredClone(plan.contributors)}:{})};
+ const creationRecord={design:plan.recipe,maker:a,revision:s.revision,quality,properties:derived,components:{...r.inputs},grade,...(plan.facility?{facility:{...plan.facility}}:{}),...(plan.institution?{institution:plan.institution}:{}),...(processed?{quantity:processed.quantity}:{}),...(Object.keys(selected.selection).length?{selection:{...selected.selection}}:{}),...(Object.keys(plan.contributors??{}).length?{contributors:structuredClone(plan.contributors)}:{}),...(nativeWork?{nativeWork:structuredClone(nativeWork)}:{})};
  s.goods.items[key]={name:template.name,kind:template.kind,creationRecord,...(processed?{material:processed.material}:{})};
  const career=s.actors[a].career[d.profession],growth=advanceMastery(career,d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession]);
  const learned=d.insight&&!s.actors[a].knowledge.includes(d.insight)?[d.insight]:[];

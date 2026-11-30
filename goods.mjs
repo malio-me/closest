@@ -238,7 +238,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
   const x=s.goods.items[item]?.creationRecord,d=x?.facility&&s.goods.recipes[x.design].creation.facility.durability;
   if(d)facilityWear.push(spendEquipmentWear(s,{item,wear:d.wear}));
  }
- const made=success&&plan.creation?finishCreation(s,q.actorId,plan.creation,resolution.total,resolution.dc,resolution.modifier):null;
+ const made=success&&plan.creation?finishCreation(s,q.actorId,plan.creation,resolution.total,resolution.dc,resolution.modifier,resolution.nativeWork):null;
  if(made?.key){installHuntEquipmentTargets(s,q,made,s.targets[q.targetId].location);installCraftedMedicine(s,made.key,s.targets[q.targetId].location);installCraftedManuscript(s,made.key,s.targets[q.targetId].location);}
  const wage=success?(plan.wage??0):0;if(wage){s.economy.balances[owner]-=wage;s.economy.balances[q.actorId]+=wage;}
  const commission=made?.key&&plan.commissionSale?settleCommission(s,q,plan.commissionSale,made,owner):null;

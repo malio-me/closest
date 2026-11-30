@@ -1,3 +1,4 @@
+import {prepareCreationArcane} from './creation-convergence.mjs';
 import {localNaturalRoutes} from './travel-law.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {tempoProfile} from './combat-timing.mjs';
@@ -1325,7 +1326,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if(soulUse&&discovery?.learned.length){const imprint=engraveDiscovery(n,q.actorId,discovery.learned);if(imprint){soulUse.imprint=imprint;soulUse.suDelta+=imprint.suDelta;}}
  const publicService=utility?applyUtilityAccess(n,q,utility):null;
  if(publicService&&support)publicService.nativeSupport=supportReport(support);
- const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier}):null;
+ const creationApplication=goods?.creation&&s.goods.recipes[goods.creation.recipe].creation.native?.find(x=>x.application);
+ const nativeWork=creationApplication&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:creationApplication.application,mana:-spellUse.manaDelta}:undefined;
+ const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork}):null;
  const partyReward=success?settlePartyProceeds(s,n,q,t,occupation,inventory):null,partyExpense=success?recordPartyExpense(s,q,t,inventory):null;
  const institution=organisation?applyOrganisation(n,q,organisation):null;
  const political=politics?applyPolitics(n,q,politics):null;
@@ -1445,7 +1448,7 @@ function planAction(s,q,principal,remaining){
  const runic=runicAction?prepareRunic(s,q,t):null;if(runic?.reason)return fail(runic.reason);
  const runicUse=prepareRunicUse(s,q,t);if(runicUse?.reason)return fail(runicUse.reason);
  const arcane=arcaneAction?prepareArcane(s,q,t):null;if(arcane?.reason)return fail(arcane.reason);
- const arcaneUse=prepareArcaneUse(s,q,nativeTarget);if(arcaneUse?.reason)return fail(arcaneUse.reason);
+ let arcaneUse=prepareArcaneUse(s,q,nativeTarget);if(arcaneUse?.reason)return fail(arcaneUse.reason);
  const arcaneExperiment=prepareArcaneExperiment(s,q,t);if(arcaneExperiment?.reason)return fail(arcaneExperiment.reason);
  const runicTrial=prepareRunicTrial(s,q,t);if(runicTrial?.reason)return fail(runicTrial.reason);
  const soul=soulAction?prepareSoul(s,q,t):null;if(soul?.reason)return fail(soul.reason);
@@ -1466,6 +1469,7 @@ function planAction(s,q,principal,remaining){
  if(!!t.goods!==goodsIntent)return fail('unsupported');
  const goods=goodsIntent?prepareGoods(s,a,t,q):null;
  if(goods?.reason)return fail(goods.reason);
+ const creationArcane=goods?.creation?prepareCreationArcane(s,q,t,goods.creation):null;if(creationArcane?.reason)return fail(creationArcane.reason);if(creationArcane)arcaneUse=creationArcane;
  if(!!t.context!==contextIntent)return fail('unsupported');
  const context=contextIntent?prepareContext(a,t,q,s):null;
  if(context?.reason)return fail(context.reason);
@@ -1501,7 +1505,7 @@ function planAction(s,q,principal,remaining){
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
  const investment=prepareInvestment(s,q,t,nativePlans);if(investment.reason)return fail(investment.reason);nativePlans.investment=investment.factor;
  if(runicUse)action={...action,cost:runicUse.cost};
- if(arcaneUse)action={...action,cost:arcaneUse.cost};
+ if(arcaneUse){const cost=arcaneUse.cost+(creationArcane?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  const preparationSeconds=remaining===undefined?action.seconds:t.context.seconds;
  if(remaining!==undefined)action={...action,seconds:remaining};
  const patronageEffect=preparePatronageEffect(s,q,t,action.seconds);

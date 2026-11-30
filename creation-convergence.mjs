@@ -1,3 +1,4 @@
+import {prepareArcaneUse} from './arcane.mjs';
 // Cross-discipline manufacturing depends on earned native capabilities and
 // independently manufactured components, not on invented assistant consent.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -7,8 +8,11 @@ const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validConvergence(s,r){
  const d=r.creation,n=d.native,cs=d.contributors;
  if(n!==undefined&&(!Array.isArray(n)||!n.length||n.length>8||new Set(n.map(x=>x?.system+':'+x?.subject)).size!==n.length||!n.every(x=>{
-  if(!only(x,['system','subject','minimum'])||typeof x.subject!=='string')return false;
-  if(x.system==='arcane')return own(s.arcaneSpells,x.subject)&&int(x.minimum,0,s.arcaneLaws[s.arcaneSpells[x.subject].law].circleCosts.length-1);
+  if(!only(x,['system','subject','minimum','application'])||typeof x.subject!=='string'||own(x,'application')&&x.system!=='arcane')return false;
+  if(x.system==='arcane'){
+   const p=s.arcaneSpells?.[x.subject],l=s.arcaneLaws?.[p?.law];
+   return !!l&&int(x.minimum,0,l.circleCosts.length-1)&&(!own(x,'application')||x.application==='heat'&&!p.sustained&&p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes('heat')));
+  }
   if(x.system==='runic')return own(s.runicPatterns,x.subject)&&int(x.minimum,0,s.runicLaws[s.runicPatterns[x.subject].law].maxOrder);
   if(x.system==='dimensional'){const r=s.dimensionalRifts?.[x.subject],l=s.dimensionalLaws?.[r?.law];return !!l&&int(x.minimum,10,l.maxAttainment);}
   // These are native qualification gates, not another shared rank ladder.
@@ -17,6 +21,7 @@ export function validConvergence(s,r){
   if(x.system==='transmutation'){const l=s.transmutationLaws?.[x.subject];return !!l&&int(x.minimum,3,l.maxStage);}
   return false;
  })))return false;
+ if((n??[]).filter(x=>x.application).length>1)return false;
  if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&(s.goods.items[slot]?.material||own(d.alternatives?.[slot],'unit'))&&only(c,['design','minimumQuality'])&&s.goods.recipes[c.design]?.creation?.process&&int(c.minimumQuality,1,100))))return false;
  return true;
 }
@@ -58,4 +63,21 @@ export function validContributorRecord(s,r,x){
  const expected=creationContributors(s,r,x.selection??{},x.maker);
  if(!expected)return false;
  return Object.keys(expected).length?JSON.stringify(expected)===JSON.stringify(x.contributors):x.contributors===undefined;
+}
+
+// A qualified heat-based manufacturing design can require a real cast as
+// part of the same crafting attempt. The existing Arcane owner supplies
+// refined costs, capability, modifier and stability; no manufacturing mana pool.
+export function prepareCreationArcane(s,q,t,creation){
+ const d=s.goods?.recipes[creation?.recipe]?.creation,x=d?.native?.find(x=>x.application);
+ if(!x)return null;
+ if(q.intent!=='craft'||t.goods.seconds<s.arcaneSpells[x.subject].seconds)return {reason:'creation-native-duration'};
+ return prepareArcaneUse(s,q,{location:t.location,context:{actorId:q.actorId,seconds:t.goods.seconds,cost:0,requiresKnowledge:d.knowledge??[]},arcaneUse:{spell:x.subject,application:x.application}});
+}
+export function validNativeWorkRecord(s,design,k,x){
+ const p=design.creation.native?.find(x=>x.application),w=x.nativeWork;
+ if(!p)return w===undefined;
+ if(!only(w,['receipt','spell','application','mana'])||w.spell!==p.subject||w.application!==p.application||!int(w.mana,1))return false;
+ const r=s.history?.[w.receipt]?.result,c=r?.inventory?.creation;
+ return r?.status==='committed'&&r.success===true&&r.revision===x.revision&&r.spellUse?.spell===w.spell&&r.spellUse.manaDelta===-w.mana&&c?.item===k&&c.maker===x.maker&&c.design===x.design&&JSON.stringify(c.nativeWork)===JSON.stringify(w);
 }
