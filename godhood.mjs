@@ -32,7 +32,7 @@ function validLaw(l){return only(l,['name','maxRank','sourceDrawMax','claimSecon
 const profiles={F:[1,0,400],E:[1,0,250],D:[2,1,150],C:[2,2,100],B:[3,3,60],A:[4,5,30],S:[5,8,9],SS:[6,12,1]};
 const potential=(s,a)=>s.actors[a]?.living?.development?.potential.find(g=>g.disciplines.includes('godhood'))?.profile;
 function draw(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967000);let n=x%1000;for(const [k,v] of Object.entries(profiles)){if(n<v[2])return k;n-=v[2];}throw Error('invalid divine potential');}
-const cap=(s,a,m)=>refinedDivineCapacity(s,a,lawFor(s,a),m,godhoodCapacity(s,m,divineReferenceDEU[Math.max(0,rank(m)-1)]));
+const cap=(s,a,m)=>refinedDivineCapacity(s,a,lawFor(s,a),m,godhoodCapacity(s,m,divineReferenceDEU[Math.max(0,rank(m)-1)],a));
 const fact=(s,k,entity)=>s.world?.facts?.[k]?.kind==='fact'&&s.world.facts[k].entityId===entity;
 const domain=(s,k)=>s.divineDomains?.[k],source=(s,k)=>s.divineEssenceSources?.[k];
 function validClaim(s,a,m){const c=m.claim,d=domain(s,c?.domain),l=lawFor(s,a);return only(c,['domain','status','until'])&&d?.law===m.law&&d.custodian!==a&&rank(m)>=2&&required(2).every(k=>m.open.includes(k))&&(rank(m)>=3)===(c.status==='spent')&&['pending','acknowledged','declined','spent'].includes(c.status)&&int(c.until,1,MAX)&&c.until-s.time<=l.claimSeconds;}
@@ -78,7 +78,7 @@ export function prepareGodhood(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUs
  if(middleKinds.includes(k)||middleModes.includes(p.mode))return prepareMiddle(s,q,t,m,l,plan,pay,certain,m?cap(s,a,m):0);
  if(!m||!l||m.law!==p.law)return bad;
  if(k==='assess')return m.assessed?bad:plan;
- if(k==='draw-essence'){const z=source(s,p.subject),gain=Math.min(z?.remaining??0,cap(s,a,m)-m.deu,p.amount,refinedDraw(s,a,l,m,10000*(profiles[s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('godhood-affinity'))?.profile]?.[0]??profiles[potential(s,a)][0])*divineDrawFactor(m)*(l.middle?10**Math.min(6,Math.max(0,r-3)):1)));return z?.law===m.law&&known(s,a,z.fact)&&gain>0?{...plan,gain}:bad;}
+ if(k==='draw-essence'){const z=source(s,p.subject),gain=Math.min(z?.remaining??0,cap(s,a,m)-m.deu,p.amount,refinedDraw(s,a,l,m,10000*(profiles[s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('godhood-affinity'))?.profile]?.[0]??profiles[potential(s,a)][0])*divineDrawFactor(m,s,a)*(l.middle?10**Math.min(6,Math.max(0,r-3)):1)));return z?.law===m.law&&known(s,a,z.fact)&&gain>0?{...plan,gain}:bad;}
  if(k==='ignite-spark')return r===0?pay(100):bad;
  if(k==='open-firmament-batch')return prepareFirmamentBatch(s,a,l,m,p,early,catalogue,apexPositions,pay,n=>divineOpeningCost(s,a,m,n));
  if(k==='open-position'){const z=early[p.subject];return z&&z[0]<l.maxRank&&r>=z[0]&&(!own(apexPositions,p.subject)||[m.domain,m.satellite].some(k=>domain(s,k)?.location===t.location&&known(s,a,domain(s,k).fact)))&&!m.open.includes(p.subject)&&z[2].every(x=>m.open.includes(x))?pay(divineOpeningCost(s,a,m,z[1])):bad;}

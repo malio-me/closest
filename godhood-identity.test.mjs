@@ -93,3 +93,19 @@ test('attained delegated divine attack spends the granting deity rather than the
 });
 
 test('divine essence draw uses correlated source affinity and conserves finite essence',()=>{for(const [focus,gain] of [['affinity',50000],['origin',40000],['essence',30000]]){const s=lesser(setup('A',focus));m(s).deu=0;validateGodhood(s);const before=stock(s),dp=s.divinities.god.dp,clock=s.time;act(s,gather());assert.equal(m(s).deu,gain);assert.equal(stock(s),before-gain);assert.equal(s.divinities.god.dp,dp);assert.equal(s.time,clock+3);assert.equal(r(s),3);}});
+
+test('congenital Origin Firmament expands actual divine reserve and finite intake only after spark ignition',()=>{
+ const s=grant(setup(),origin),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;
+ assert.equal(godhoodView(s,a).godhood.essence.capacity,godhoodView(ordinary,a).godhood.essence.capacity);spark(s);spark(ordinary);
+ assert.equal(godhoodView(s,a).godhood.essence.capacity,3*godhoodView(ordinary,a).godhood.essence.capacity);assert.equal(m(s).deu,m(ordinary).deu);m(s).deu=0;m(ordinary).deu=0;
+ const n=stock(s);const ordinaryGain=plan(ordinary,gather()).gain,actual=act(s,gather()).deuGained;assert.equal(actual,3*ordinaryGain);assert.equal(stock(s),n-actual);assert.equal(m(s).proofs.length,1);assert.equal(m(s).inheritedOpen,undefined);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
+});
+test('congenital Eternal Jurisdiction discerns real local evidence before expression without assigning a domain',()=>{
+ const s=grant(spark(),eyes);s.embodiedAscension=true;s.actors.god.knowledge=s.actors.god.knowledge.filter(k=>k!=='domain-fact');const x=t('discern-jurisdiction',{subject:'hearth'});act(s,x,a,false);assert.ok(!s.actors.god.knowledge.includes('domain-fact'));act(s,x);assert.ok(s.actors.god.knowledge.includes('domain-fact'));assert.equal(m(s).domain,undefined);assert.equal(m(s).proofs.length,1);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
+});
+test('congenital Unbroken Origin triples existing paid continuity recovery without reviving a dead actor',()=>{
+ const s=grant(continuity(),unbroken);s.embodiedAscension=true;s.actors.god.living.health.maxHp=200;s.actors.god.living.health.hp=50;const x=at('restore-continuity'),p=plan(s,x),balance=m(s).continuity.balance;assert.equal(p.heal,120);act(s,x);assert.equal(s.actors.god.living.health.hp,170);assert.equal(m(s).continuity.balance,balance-s.divineFirmamentLaws.firm.apex.recoveryCost);s.actors.god.living.health.hp=0;assert.ok(plan(s,x).reason);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
+});
+test('congenital Celestial Dynasty enlarges existing network storage and conserves actual delegated charge',()=>{
+ const s=grant(twelve(),blood);s.embodiedAscension=true;act(s,at('deposit-network',{amount:2000000}));const {x}=guest(s),n=m(s).network.balance;act(s,x,'other');assert.equal(m(s).network.balance,n-12500);assert.equal(s.divineFirmaments.other,undefined);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
+});
