@@ -2083,17 +2083,22 @@ export function inspectLocalActions(s,actorId,principal){
  if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
  const a=s.actors[actorId],options=[];
  for(const [targetId,t] of Object.entries(s.targets)){
-  if(t.secret||t.location!==a.location||t.context&&!t.context.publicNotice||t.combat||t.opportunity&&!a.knowledge.includes(t.opportunity.knowledge))continue;
+  if(Object.hasOwn(t,'secret')||t.location!==a.location||t.combat||t.opportunity&&!a.knowledge.includes(t.opportunity.knowledge))continue;
+  // Local observations with an ordinary personal context are discoverable
+  // without announcing their success facts or revealing native applications.
+  const observation=t.context?.actorId===actorId&&Object.keys(t).every(k=>['location','progress','context','physical'].includes(k))&&Object.keys(t.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'].includes(k))&&t.context.successFacts.length>0&&t.context.successFacts.some(k=>!a.knowledge.includes(k));
+  if(t.context&&!t.context.publicNotice&&!observation)continue;
   let intent,name;
-  if(t.context?.publicNotice){intent='attempt';name=t.context.description;}
+  if(t.context?.publicNotice||observation){intent='attempt';name=t.context.description;}
   else if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
   else if(t.profession){intent=t.profession.kind;name=t.profession.profession+' — '+intent;}
-  else if(t.goods&&['buy','sell'].includes(t.goods.kind)&&!t.goods.institution){intent=t.goods.kind;name=s.goods?.items?.[t.goods.item]?.name;}
+  else if(t.goods&&(['buy','sell'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=s.goods?.items?.[t.goods.item]?.name;}
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
   else continue;
   const plan=planAction(s,{actorId,targetId,intent},principal);
   if(plan.reason)continue;
   options.push({targetId,intent,name,seconds:plan.action.seconds,mana:plan.action.cost,
+   ...(observation?{kind:'observation',...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to}:{}),
    ...(t.goods?{quantity:t.goods.quantity,price:t.goods.price}:{}),
    ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),

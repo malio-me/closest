@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,validate} from './engine.mjs';
-import {executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition} from './gameplay.mjs';
+import {fixture,validate,resolve} from './engine.mjs';
+import {executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
@@ -72,4 +72,30 @@ test('specialised records respect actual role, authorised fiscal data and separa
  assert.ok(expanded.windows.find(x=>x.kind==='rift-atlas').rows.some(x=>x.label==='Destination'&&x.value==='Uncharted'));
  assert.deepEqual(expanded.windows.find(x=>x.kind==='research').options,[{targetId:'research-1',intent:'attempt'}]);assert.equal(JSON.stringify(v),before);
  const none=contextualWindows({revision:0,time:0,living:{name:'Newcomer',health:{hp:100,maxHp:100}}});assert.ok(!none.available.some(x=>['academy','treasury','military','research','religion'].includes(x.kind)));
+});
+
+
+test('G03 local exploration discovers ordinary evidence, opens a surveyed passage and recovers finite salvage through the host',async()=>{
+ let s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Explorer');
+ const context=(location,description,requiresKnowledge,successFacts,dc=4)=>({location,progress:0,context:{actorId:'a',description,dc,cost:1,seconds:60,uses:1,requiresKnowledge,successFacts}});
+ const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=(text)=>({entityId:'chamber',text,kind:'fact',discovery:'resolved'});
+ const inputs={entities:{chamber:entity('ruin-chamber','Old chamber'),cache:entity('relic-cache','Recovery deposit')},facts:{'fact-access':fact('A passage was found.'),'fact-notes':fact('A private recovered inscription.'),'fact-secret':fact('Unseen evidence.')},accounts:['a'],items:{fragment:{name:'Inscribed fragment',kind:'relic'}},stocks:{a:{},cache:{fragment:1}},targets:{
+  survey:context('yard','Inspect the passage from safe footing',[],['fact-access']),
+  record:context('chamber','Document the inscription',['fact-access'],['fact-notes']),
+  hidden:{...context('yard','Hidden evidence',[],['fact-secret']),secret:'hidden'},
+  enter:{location:'yard',progress:0,travel:{to:'chamber',cost:0,seconds:60,requires:['walk'],concealed:true,knowledge:'fact-access'}},
+  exit:{location:'chamber',progress:0,travel:{to:'yard',cost:0,seconds:60,requires:['walk']}},
+  salvage:{location:'chamber',progress:0,goods:{kind:'gather',cost:1,seconds:60,dc:0,uses:1,item:'fragment',quantity:1,vendor:'cache',price:0,requiresKnowledge:['fact-notes']}}
+ }};
+ const initial=resolve(s,{requestId:'site',campaignId:'alpha',expectedRevision:0,rulesVersion:'b02b',intent:'gm-register',inputs},'gm');assert.equal(initial.result.status,'committed',JSON.stringify(initial.result));s=initial.state;
+ const p=provider(s),options=async()=>inspectLocalGameplay(await p.read(),'alpha','player','a').options;
+ const act=async(targetId,intent)=>{const snap=await p.read(),n=JSON.parse(snap.text),request={...q,requestId:'expedition-'+n.revision,expectedRevision:n.revision,targetId,intent};const out=await executeGameplay(p,request,'player',{worldTurns:0});return {out,request};};
+ const opening=await p.read(),first=await options();assert.ok(first.some(x=>x.targetId==='survey'&&x.kind==='observation'));assert.ok(!first.some(x=>['enter','record','hidden','salvage'].includes(x.targetId)));assert.ok(!JSON.stringify(first).includes('fact-access'));assert.deepEqual(await p.read(),opening);
+ assert.equal((await act('enter','move')).out.reason,'route-unknown');assert.deepEqual(await p.read(),opening);
+ assert.equal((await act('survey','attempt')).out.success,true);assert.ok((await options()).some(x=>x.targetId==='enter'));assert.ok(!(await options()).some(x=>x.targetId==='survey'));
+ assert.equal((await act('enter','move')).out.success,true);assert.ok((await options()).some(x=>x.targetId==='record'));assert.ok(!(await options()).some(x=>x.targetId==='salvage'));
+ assert.equal((await act('record','attempt')).out.success,true);assert.ok((await options()).some(x=>x.targetId==='salvage'));
+ const recovered=await act('salvage','gather');assert.equal(recovered.out.success,true);const after=await p.read(),n=JSON.parse(after.text);assert.equal(n.goods.stocks.a.fragment,1);assert.equal(n.goods.stocks.cache.fragment,undefined);assert.ok(!(await options()).some(x=>x.targetId==='salvage'));
+ assert.deepEqual(await executeGameplay(p,recovered.request,'player',{worldTurns:5}),recovered.out);assert.deepEqual(await p.read(),after);
+ assert.equal((await act('exit','move')).out.success,true);const final=JSON.parse((await p.read()).text);assert.equal(final.actors.a.location,'yard');assert.equal(final.actors.a.mana,97);assert.ok(!final.actors.a.knowledge.includes('fact-secret'));
 });
