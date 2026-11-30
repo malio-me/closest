@@ -62,10 +62,11 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
   const available=playerAge-profile.adultYears;if(available<2)throw Error('invalid experienced background');
   creation.years=2+drawPopulation(rng,Math.min(11,available-1));
  }
- const possibleParent=playerAge+profile.adultYears+3<=profile.typicalLifespan&&(!creation.mixedHeritage||playerAge+racialProfile(creation.mixedHeritage.race).adultYears+3<=racialProfile(creation.mixedHeritage.race).typicalLifespan);
+ const secondary=creation?.mixedHeritage&&racialProfile(creation.mixedHeritage.race);
+ const possibleParent=playerAge+profile.adultYears+3<=profile.typicalLifespan&&(!creation?.mixedHeritage||!!secondary&&playerAge+secondary.adultYears+3<=secondary.typicalLifespan);
  if(creation?.family==='random')creation.family=creation.origin!=='noble-descendant'&&possibleParent&&drawPopulation(rng,3)!==0?'local':'none';
  if(creation?.possessions==='random')creation.possessions=choose(['none','provisions']);
- if(creation?.family==='local')creation.parentNames=Array.from({length:creation.mixedHeritage?2:1},()=>populationName(rng));
+ if(creation?.family==='local'&&creation.parentNames===undefined)creation.parentNames=Array.from({length:creation.mixedHeritage?2:1},()=>populationName(rng));
  const openingStats=randomAll?{attribute:10+drawPopulation(rng,7),coins:6+drawPopulation(rng,19)}:undefined;
  return {playerName,region,playerAge,seed:rng.rng,creation,openingStats};
 }
