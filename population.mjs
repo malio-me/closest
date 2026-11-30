@@ -7,7 +7,8 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!
 const YEAR=365*86400,adultFor=(l,s)=>racialAdultYears(l,s)*YEAR;
 const names=['Aren','Bryn','Celia','Daren','Eira','Fen','Hale','Iona','Joren','Kael','Liora','Maren','Neris','Orin','Rhea','Sera','Tavin','Vera','Wren','Ysra'];
 const surnames=['Ash','Briar','Cross','Dale','Fen','Hale','Linn','Marr','Pike','Reed','Rill','Rook','Shore','Vale','Voss','Ward'];
-function draw(s,n){const limit=Math.floor(4294967296/n)*n;let x;do{x=s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(x>=limit);return x%n;}
+export function drawPopulation(s,n){const limit=Math.floor(4294967296/n)*n;let x;do{x=s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(x>=limit);return x%n;}
+export const populationName=s=>names[drawPopulation(s,names.length)]+' '+surnames[drawPopulation(s,surnames.length)];
 const age=(s,a)=>{const l=s.lifecycles?.[a];return l?BigInt(l.ageSeconds)+BigInt((l.death?.time??s.time)-l.registeredAt):null;};
 export function populationAdult(s,a){return !s.populationOrigins?.[a]||age(s,a)>=BigInt(adultFor(s.actors[a].living,s));}
 export function populationInputs(s,p){
@@ -27,14 +28,14 @@ export function populationInputs(s,p){
  const b={entities:{},facts:{},actors:{},targets:{},accounts:[],stocks:{},lifecycles:{},kinship:{}},records={};
  const local=race==='random'?Object.entries(localMortalWeights(s,p.location)).sort(([a],[b])=>a<b?-1:a>b?1:0):null;
  for(let i=0;i<p.count;i++){
-  if(local){let roll=draw(s,local.reduce((n,[,w])=>n+w,0));for(const [key,w] of local){if(roll<w){race=key;break;}roll-=w;}const variants=Object.entries(s.mortalSubtypes??{}).filter(([,v])=>v.race===race).map(([k])=>k).sort();subtype=variants.length?[undefined,...variants][draw(s,variants.length+1)]:undefined;}
+  if(local){let roll=drawPopulation(s,local.reduce((n,[,w])=>n+w,0));for(const [key,w] of local){if(roll<w){race=key;break;}roll-=w;}const variants=Object.entries(s.mortalSubtypes??{}).filter(([,v])=>v.race===race).map(([k])=>k).sort();subtype=variants.length?[undefined,...variants][drawPopulation(s,variants.length+1)]:undefined;}
   const a='resident-'+s.revision+'-'+(i+1),entity='person-'+a,bio='fact-'+a+'-biography';
   if(own(s.actors,a))throw Error('population identity collision');
-  const surname=p.birth?s.world.entities[p.birth.house].name.replace(/^House /,''):surnames[draw(s,surnames.length)];
-  const name=names[draw(s,names.length)]+' '+surname,years=p.birth?0:adultFor({race},s)/YEAR+draw(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.';
+  const surname=p.birth?s.world.entities[p.birth.house].name.replace(/^House /,''):surnames[drawPopulation(s,surnames.length)];
+  const name=names[drawPopulation(s,names.length)]+' '+surname,years=p.birth?0:adultFor({race},s)/YEAR+drawPopulation(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.';
   b.entities[entity]={kind:'person',name,summary:story,links:[{kind:'actor',id:a},{kind:'entity',id:p.location}]};
   b.facts[bio]={entityId:entity,text:story,kind:'fact',discovery:'narrative'};
-  b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+draw(s,41),attribute:p.birth?10:10+draw(s,13),proficiency:0,knowledge:[bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[])],living:race==='human'&&p.race===undefined&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+draw(s,61)])),relationships:{},goals:[],memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
+  b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+drawPopulation(s,41),attribute:p.birth?10:10+drawPopulation(s,13),proficiency:0,knowledge:[bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[])],living:race==='human'&&p.race===undefined&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+drawPopulation(s,61)])),relationships:{},goals:[],memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
   // Preserve the fresh-campaign endurance choice for subsequent residents
   // and recorded births; no retrofit to existing actors.
   if(Object.hasOwn(s.actors.a?.living?.health??{},'stamina'))Object.assign(b.actors[a].living.health,{stamina:100,maxStamina:100});

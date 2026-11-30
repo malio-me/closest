@@ -736,3 +736,12 @@ test('mixed mortal communities are actual independent residents with shared inst
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,org+'-training');assert.equal(r.result.success,true);assert.equal(r.state.actors[id].career[c.profession].cp,before+1);validate(r.state);
  assert.deepEqual(resolve(r.state,q,'world').result,r.result);
 });
+
+test('experienced opening and seeded coherent random identity reuse actual historical careers and saved RNG',()=>{
+ const options={campaignId:'experienced-opening',playerName:'Rin',region:'asteria',playerAge:28,seed:123456789,creation:{origin:'experienced-worker',profession:'workshop-service',skill:'inspection',discipline:'runic'}};
+ const s=createStartingWorld(options);validate(s);assert.deepEqual(s.actors.a.career['workshop-service'],{cp:2,skills:['inspection'],qualifications:[],reputation:0});assert.equal(s.backgrounds.a.events[0].ageSeconds,26*31536000);assert.equal(s.backgrounds.a.careers['workshop-service'],'fact-player-origin');assert.equal(s.runic.a.order,0);assert.equal(s.economy.balances.a,12);assert.equal(s.organisations.glassleague.members.a,undefined);assert.deepEqual(view(s,'a','player').background.careers,{'workshop-service':'fact-player-origin'});
+ assert.throws(()=>createStartingWorld({...options,playerAge:18}),/experienced background/);assert.throws(()=>createStartingWorld({...options,region:'elaris'}),/experienced background/);
+ const random={campaignId:'random-opening',playerName:'random',region:'random',playerAge:'random',seed:34567,creation:{origin:'random',race:'random',discipline:'random',upbringing:'random'}};
+ const a=createStartingWorld(random),b=createStartingWorld(random);assert.deepEqual(a,b);validate(a);assert.notEqual(a.actors.a.living.name,'random');assert.ok(a.actors.a.knowledge.includes('fact-player-origin'));assert.ok(a.lifecycles.a.ageSeconds>=14*31536000);
+ const forced=createStartingWorld({...random,creation:{...random.creation,origin:'experienced-worker',profession:'random'}});assert.ok(Object.keys(forced.actors.a.career).length===1);assert.ok(forced.backgrounds.a);validate(forced);
+});
