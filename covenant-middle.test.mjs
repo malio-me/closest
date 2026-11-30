@@ -120,3 +120,83 @@ test('earned cooperative invention requires independent paid permission for each
 });
 
 import {applyContext,prepareContext} from './world-registry.mjs';
+
+import {fixture,resolve,validate,inspectCovenantMethod,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
+
+// The existing native test helpers earn the two practitioners' anatomy and
+// pacts separately. The integration starts before coordination and uses
+// ordinary engine actions for all cooperative uses, teaching and adaptation.
+test('two independent Covenant practitioners transmit a demonstrated method and earn a separate adapted proof',()=>{
+ const first=readyVII(ext()),second=readyVII(ext());
+ const s={...fixture('cooperative-transmission'),...first,history:{},revision:0};
+ s.targets={};s.world={gm:'gm',entities:{},facts:{}};
+ s.actors={};s.covenant={};s.spirits={};s.covenantPacts={};
+ const install=(native,prefix,controller,spiritController)=>{
+  const ids=Object.fromEntries([...Object.keys(native.actors),...Object.keys(native.covenantPacts),...Object.keys(native.world.facts)].map(k=>[k,prefix?(k.startsWith('fact-')?'fact-'+prefix+k.slice(5):prefix+k):k]));
+  const map=k=>ids[k]??k;
+  const values=x=>typeof x==='string'?map(x):Array.isArray(x)?x.map(values):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,values(v)])):x;
+  for(const [id,actor] of Object.entries(native.actors)){
+   const who=map(id),copy=values(actor);delete copy.agency;
+   s.actors[who]={...copy,controller:id===a?controller:spiritController,attribute:100,proficiency:2,living:{name:who,origin:'mortal',...copy.living}};
+  }
+  for(const key of ['covenant','spirits','covenantPacts'])for(const [id,v] of Object.entries(native[key]))s[key][map(id)]=values(v);
+  for(const [id,v] of Object.entries(native.world.entities))s.world.entities[map(id)]={...values(v),name:map(id),summary:'Local known participant or agreement',links:values(v.links??[]),revision:0};
+  for(const [id,v] of Object.entries(native.world.facts))s.world.facts[map(id)]={...values(v),text:map(id),discovery:'narrative',revision:0};
+  const target=values(cooperative);target.context.description='Demonstrate ordinary cooperative resonance';s.targets[prefix+'cooperative']=target;
+  s.targets[prefix+'authorize']={...values(auth(prefix?'cooperative':'cooperative')),covenant:{...values(auth().covenant),target:prefix+'cooperative'}};
+ };
+ install(first,'','player','spirit-player');install(second,'other-','learner','other-spirit-player');
+ // Both separately earned fixtures reach the same chronological point.
+ assert.equal(first.time,second.time);
+ s.world.entities.other-a={kind:'person',name:'Other practitioner',summary:'Known local practitioner',links:[{kind:'actor',id:'other-a'}],revision:0};
+ s.world.facts['fact-other-person']={entityId:'other-a',text:'The other practitioner is here.',kind:'fact',discovery:'narrative',revision:0};
+ s.actors.a.knowledge.push('fact-other-person');
+ for(const n of [1,2,3,4]){
+  s.targets['regulate-'+n]=t('regulate',{amount:n});
+  s.targets['resonate-'+n]=t('resonate',{amount:n});
+ }
+ validate(s);let state=s;
+ const run=(who,targetId,intent='attempt',inputs,ok=true)=>{
+  const req={requestId:'integration-'+state.revision+'-'+targetId,campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,actorId:who,targetId,intent,...(inputs?{inputs}:{})};
+  const out=resolve(state,req,state.actors[who].controller);
+  if(!ok){assert.equal(out.result.status,'rejected',JSON.stringify(out.result));assert.equal(out.state,state);return out.result;}
+  assert.equal(out.result.status,'committed',JSON.stringify({who,targetId,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));state=out.state;validate(state);
+  assert.deepEqual(resolve(state,req,state.actors[who].controller),out);return out.result;
+ };
+ const recover=who=>{
+  while(state.covenant[who].strain)run(who,'regulate-'+Math.min(4,Math.ceil(state.covenant[who].strain/3)),'cultivate-covenant');
+  while(state.covenant[who].cru<covenantView(state,who).covenant.resonance.capacity)run(who,'resonate-4','cultivate-covenant');
+  while(state.covenant[who].strain)run(who,'regulate-'+Math.min(4,Math.ceil(state.covenant[who].strain/3)),'cultivate-covenant');
+ };
+ for(const prefix of ['','other-']){
+  run(prefix+'spirit',prefix+'authorize','cultivate-covenant');run(prefix+'a',prefix+'cooperative');recover(prefix+'a');recover(prefix+'spirit');
+ }
+ const design={name:'Concentrated harmony',template:'cooperative',focus:2},offer=()=>inspectCovenantMethod(state,'a','player',design);
+ const original=offer();assert.ok(original.ready,JSON.stringify(original));
+ run('a',original.targetId,original.intent,original.inputs);
+ const share=()=>inspectFormulaShare(state,'a','player',{method:original.methodId,recipient:'other-a'});
+ assert.equal(share().ready,false);
+ run('a',original.prototypeId,'attempt',undefined,false);
+ run('spirit',original.authorizationId,'cultivate-covenant');run('a',original.prototypeId);
+ assert.equal(covenantMethodProven(state,'a',original.methodId),true);
+ const adapted={name:'Independent harmony',template:'other-cooperative',focus:2,source:original.methodId},adapt=()=>inspectCovenantMethod(state,'other-a','learner',adapted);
+ assert.equal(adapt().ready,false);
+ const teaching=share();assert.ok(teaching.ready);run('a',teaching.targetId,teaching.intent,teaching.inputs);
+ const manual='fact-'+original.methodId,proof=manual+'-proven';
+ assert.ok(!state.actors['other-a'].knowledge.includes(manual));
+ const options=inspectFormulaOffers(state,'other-a','learner');assert.equal(options.length,1);run('other-a',options[0].targetId);
+ assert.ok(state.actors['other-a'].knowledge.includes(manual));assert.ok(!state.actors['other-a'].knowledge.includes(proof));
+ assert.equal(covenantMethodProven(state,'other-a',original.methodId),false);
+ const learner=adapt();assert.ok(learner.ready,JSON.stringify(learner));assert.notEqual(learner.methodId,original.methodId);
+ run('other-a',learner.targetId,learner.intent,learner.inputs);
+ assert.ok(state.world.entities[learner.methodId].links.some(x=>x.kind==='entity'&&x.id===original.methodId));
+ run('other-a',learner.prototypeId,'attempt',undefined,false);
+ run('spirit',learner.authorizationId,'cultivate-covenant',undefined,false);
+ const teacherPact=structuredClone(state.covenantPacts.pact2);
+ run('other-spirit',learner.authorizationId,'cultivate-covenant');run('other-a',learner.prototypeId);
+ assert.equal(covenantMethodProven(state,'other-a',learner.methodId),true);
+ assert.deepEqual(state.covenantPacts.pact2,teacherPact);
+ assert.equal(state.covenantPacts['other-pact2'].state.permission,undefined);
+ assert.equal(state.covenant['other-a'].proofs.length,7);
+ validate(state);
+});

@@ -310,8 +310,10 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  }
  targets['peer-charge']=t('charge-core','peer-site-4',{amount:20});
  s.actors.b=peer; // Disposable second controlled actor, as in middleSetup.
- const registered=gm(s,{runicEnroll:{b:{law:'ra'}},stocks:{b:{plate:4,crystal:1}},entities,runicSites:sites,targets});
+ for(const [item,quantity] of [['plate',4],['crystal',1]])targets['peer-get-'+item]={location:'yard',progress:0,goods:{kind:'gather',item,vendor:'supplier',quantity,price:0,cost:0,seconds:1,dc:0,uses:1}};
+ const registered=gm(s,{runicEnroll:{b:{law:'ra'}},stocks:{b:{}},entities,runicSites:sites,targets});
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ s=buyer(s,'peer-get-plate','gather');s=buyer(s,'peer-get-crystal','gather');
  for(let i=1;i<=4;i++){
   for(const k of s.runicPatterns['pattern-'+i].glyphs)while((s.runic.b.study[k]??0)<s.runicLaws.ra.glyphs[k].study)s=buyer(s,'study-'+k);
   s=buyer(s,'draft-'+i);for(let j=0;j<4;j++)s=buyer(s,'practice-'+i);
@@ -322,17 +324,20 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:2,y:0};
  s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',reach:2,repeatable:true}};
- s=step(s,'probe','attempt');
+ const opening=act(s,'probe','attempt');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));s=opening.state;
  const attack=(actorId,opponent,site)=>({...context(site,'warm',{actorId,seconds:5}),combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2}});
  s.targets.strike=attack('a','b','site-4');s.targets.reply=attack('b','a','peer-site-4');
  s.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
  validate(s);
- const req=q(s,'strike','attempt'),before=s.time,out=resolveEncounter(s,req,'player'),n=out.state;
+ // The exact remaining reserve must suffice for the committed delivery;
+ // neither participant can draw on the other's artifact.
+ const scarce=structuredClone(s);for(const id of ['site-4','peer-site-4'])scarce.runicArtifacts[id].charge=4;
+ const req=q(s,'strike','attempt'),before=s.time,out=resolveEncounter(scarce,req,'player'),n=out.state;
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(n);
  assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));assert.equal(out.result.combat.exchange.reaction.kind,'strike');
  assert.equal(n.time,before+5);assert.equal(n.revision,s.revision+2);
  for(const id of ['site-4','peer-site-4']){
-  assert.equal(n.runicArtifacts[id].charge,s.runicArtifacts[id].charge-4);
+  assert.equal(n.runicArtifacts[id].charge,0);
   assert.equal(n.runicArtifacts[id].integrity,s.runicArtifacts[id].integrity-2);
  }
  assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:out.result});
