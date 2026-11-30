@@ -78,7 +78,7 @@ export function prepareGodhood(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUs
  if(middleKinds.includes(k)||middleModes.includes(p.mode))return prepareMiddle(s,q,t,m,l,plan,pay,certain,m?cap(s,a,m):0);
  if(!m||!l||m.law!==p.law)return bad;
  if(k==='assess')return m.assessed?bad:plan;
- if(k==='draw-essence'){const z=source(s,p.subject),gain=Math.min(z?.remaining??0,cap(s,a,m)-m.deu,p.amount,refinedDraw(s,a,l,m,10000*profiles[potential(s,a)][0]*divineDrawFactor(m)*(l.middle?10**Math.min(6,Math.max(0,r-3)):1)));return z?.law===m.law&&known(s,a,z.fact)&&gain>0?{...plan,gain}:bad;}
+ if(k==='draw-essence'){const z=source(s,p.subject),gain=Math.min(z?.remaining??0,cap(s,a,m)-m.deu,p.amount,refinedDraw(s,a,l,m,10000*(profiles[s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('godhood-affinity'))?.profile]?.[0]??profiles[potential(s,a)][0])*divineDrawFactor(m)*(l.middle?10**Math.min(6,Math.max(0,r-3)):1)));return z?.law===m.law&&known(s,a,z.fact)&&gain>0?{...plan,gain}:bad;}
  if(k==='ignite-spark')return r===0?pay(100):bad;
  if(k==='open-firmament-batch')return prepareFirmamentBatch(s,a,l,m,p,early,catalogue,apexPositions,pay,n=>divineOpeningCost(s,a,m,n));
  if(k==='open-position'){const z=early[p.subject];return z&&z[0]<l.maxRank&&r>=z[0]&&(!own(apexPositions,p.subject)||[m.domain,m.satellite].some(k=>domain(s,k)?.location===t.location&&known(s,a,domain(s,k).fact)))&&!m.open.includes(p.subject)&&z[2].every(x=>m.open.includes(x))?pay(divineOpeningCost(s,a,m,z[1])):bad;}
