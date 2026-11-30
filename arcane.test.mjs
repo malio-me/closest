@@ -22,6 +22,22 @@ test('independent arcanist can solve a known local problem using a proven altern
  s.actors.a.controller='world';
  s.actors.a.agency={personality:{ambition:90,diligence:90,caution:20,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
  assert.equal(s.arcane.a.spells['spell-2'],undefined);validate(s);
+ // A less ambitious worker already has a practical duty. They need not
+ // invent a new growth goal or learn the author's chosen formula.
+ const duty=structuredClone(s);
+ duty.actors.a.agency.personality.ambition=20;
+ duty.actors.a.agency.personality.diligence=60;
+ duty.actors.a.agency.goals=[{id:'repair-duty',intent:'attempt',targetId:'cast',motive:'duty',priority:80,repeat:false,done:false}];
+ validate(duty);
+ const unknown=structuredClone(duty);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='fact-mechanism');
+ assert.equal(nextNpcTurn(unknown,'world'),null);
+ const task=nextNpcTurn(duty,'world');assert.ok(task);
+ const fulfilled=resolve(duty,task,'world');assert.equal(fulfilled.result.success,true,JSON.stringify(fulfilled.result));
+ assert.equal(fulfilled.result.npcAction.targetId,'cast');assert.equal(fulfilled.result.spellUse.spell,'spell-1');
+ assert.equal(fulfilled.state.actors.a.agency.goals[0].done,true);
+ assert.equal(fulfilled.state.actors.a.mana,duty.actors.a.mana-6);
+ assert.equal(fulfilled.state.targets.cast.context.uses,0);validate(fulfilled.state);
+ assert.deepEqual(resolve(fulfilled.state,task,'world'),fulfilled);
  const hidden=structuredClone(s);hidden.actors.a.knowledge=hidden.actors.a.knowledge.filter(k=>k!=='fact-mechanism');
  const hiddenTurn=nextNpcTurn(hidden,'world');
  if(hiddenTurn){const r=resolve(hidden,hiddenTurn,'world');assert.notEqual(r.result.npcAction?.targetId,'cast');}
