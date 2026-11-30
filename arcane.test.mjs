@@ -634,9 +634,9 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  s.actors.b={...structuredClone(s.actors.a),controller:'world',combatCoordinates:{location:'yard',x:5,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}};
  s.actors.b.living.name='Peer with inherited mana heart';s.arcane.b=structuredClone(s.arcane.a);
- s.actors.c={controller:'mortal',location:'yard',attribute:10,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Ordinary adversary')};
+ s.actors.c={controller:'mortal',location:'yard',combatCoordinates:{location:'yard',x:1,y:0},attribute:10,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Ordinary adversary')};
  const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Direct proven apex cast',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-20',application:'heat'}});
- s.targets.clash=strike('a','b');s.targets.response=strike('b','a');s.targets.mortal=strike('a','c');delete s.targets.mortal.combat.reach;
+ s.targets.clash=strike('a','b');s.targets.response=strike('b','a');s.targets.mortal=strike('a','c');
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Ranging impact',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true,reach:30}};
  const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));s=probe.state;validate(s);
  // An observed miss establishes awareness as well as a hit. Give the
