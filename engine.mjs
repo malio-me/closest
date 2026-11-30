@@ -1240,7 +1240,11 @@ function independentContact(s,plan,incoming){
  // These personal manifestations consume only the prepared SU, with no
  // origin use, shared authority grant or apex identity expenditure.
  const projection=['projection','incarnation','split','domain'].includes(t.soulAccess?.form)&&c.damageKind==='spiritual'&&plan.soulAccess?.su>0&&!plan.soulAccess.coherence&&!plan.soulAccess.consume;
- if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection||p.ward||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
+ // A direct proven inscription spends only its owner's actual local
+ // artifact charge/wear (or mana), never a donor, formation or delegated
+ // source. The existing preparableStrike gate owns the physical access.
+ const directRunic=!!(t.runicUse&&c.damageKind==='magical'&&!c.weapon&&plan.runicUse&&!plan.runicUse.apex&&!plan.runicUse.donor&&s.runicArtifacts?.[plan.runicUse.site]?.owner===a);
+ if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic||p.ward||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
  // distinct participants. Neither consumes another actor's resource.
  // Direct personal Arcane casts have no shared grant or donor. Their mana
@@ -1254,8 +1258,8 @@ function independentContact(s,plan,incoming){
  const traits=x.living.development?.constitutions??[];
  const personalArcaneTraits=directArcane&&traits.every(k=>k.nativeLaw==='arcane-v1'&&['infinite-astral-mana-heart','heavens-perfect-circuit'].includes(k.id));
  if(x.wildlife||traits.length&&!personalArcaneTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
- if(['runic','dimensional','transmutation','covenant','mysticism','divineFirmaments','lifecycles','patronages'].some(k=>s[k]?.[a]))return false;
- if((m||z||v)&&(c.injury||incoming.t.combat.injury))return false;
+ if(s.runic?.[a]&&!directRunic||['dimensional','transmutation','covenant','mysticism','divineFirmaments','lifecycles','patronages'].some(k=>s[k]?.[a]))return false;
+ if((m||z||v||directRunic)&&(c.injury||incoming.t.combat.injury))return false;
  if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
  // Direct cast reserves MU; an early unrefined passive Arcane enrollee
  // has no funded barrier and no competing Arcane state to settle.
@@ -1266,7 +1270,8 @@ function independentContact(s,plan,incoming){
 function simultaneousStrikes(s,p,other){
  if(!independentContact(s,p,other)||!independentContact(s,other,p))return false;
  const items=[p,other].flatMap(x=>Object.values(s.goods?.equipment?.[x.t.context.actorId]??{}));
- return new Set(items).size===items.length;
+ const inscriptions=[p,other].map(x=>x.runicUse?.site).filter(Boolean);
+ return new Set(items).size===items.length&&new Set(inscriptions).size===inscriptions.length;
 }
 // First-contact cues are local observations, not knowledge of a target
 // definition, incoming damage, reserves or an undisclosed assailant.
