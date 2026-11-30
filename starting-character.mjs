@@ -14,6 +14,17 @@ const disciplines=['none','arcane','runic','soul','dimensional','transmutation',
 const localInstitutions=region=>regionalPowers.filter(p=>p[1]===region).map(p=>({id:'power-'+p[0],region:p[1],profession:p[6],skill:p[7]}));
 const localCareers=region=>[...new Map([{profession:'scholarship',skill:'research'},...localInstitutions(region).map(({profession,skill})=>({profession,skill}))].map(x=>[x.profession+':'+x.skill,x])).values()];
 const institutionChoice=id=>regionalPowers.find(p=>'power-'+p[0]===id);
+// These are existing public training opportunities, not imported ranks or a
+// shared native advancement law. A prelude pays and resolves each action once.
+export function openingNativeTargets(discipline,region){
+ if(discipline==='soul')return [region+'-soul-awaken',region+'-soul-meditate',region+'-soul-facet-1'];
+ if(discipline==='martial'&&region==='dravaryn')return ['mc-condition-flesh','mc-condition-flesh','mc-prove-flesh'];
+ if(discipline==='runic'&&region==='asteria')return ['continental-runic-warm','continental-runic-warm','continental-runic-precision'];
+ if(discipline==='dimensional'&&region==='asteria')return ['spatial-awaken','spatial-recover','spatial-axis-1'];
+ if(discipline==='transmutation'&&region==='elaris')return ['genesis-perceive','genesis-attune','genesis-study-vital'];
+ if(discipline==='covenant'&&region==='elaris')return ['root-study-reciprocity','root-study-harmony'];
+ return [];
+}
 export function resolveStartingIdentity({playerName,region,playerAge,seed,creation},regions){
  const rng={rng:seed},choose=xs=>xs[drawPopulation(rng,xs.length)];
  if(creation!==undefined&&!rec(creation))throw Error('invalid character creation');
@@ -73,6 +84,9 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
   if(creation.priorInstitution==='random'||randomAll&&creation.priorInstitution===undefined)creation.priorInstitution=choose(['none',...localInstitutions(region).filter(x=>x.profession===creation.profession&&x.skill===creation.skill).map(x=>x.id)]);
   if(creation.priorPractice==='random'||randomAll&&creation.priorPractice===undefined)creation.priorPractice=choose(['routine','skilled']);
  }
+ if(creation?.nativeHistory==='random'){
+  creation.nativeHistory=creation.origin!=='noble-descendant'&&playerAge>=profile.adultYears&&openingNativeTargets(creation.discipline,region).length?choose(['none','introductory']):'none';
+ }
  const secondary=creation?.mixedHeritage&&racialProfile(creation.mixedHeritage.race);
  const possibleParent=playerAge+profile.adultYears+3<=profile.typicalLifespan&&(!creation?.mixedHeritage||!!secondary&&playerAge+secondary.adultYears+3<=secondary.typicalLifespan);
  if(creation?.family==='random')creation.family=creation.parentNames!==undefined?'local':creation.origin!=='noble-descendant'&&possibleParent&&drawPopulation(rng,3)!==0?'local':'none';
@@ -83,10 +97,11 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
 }
 export function validateCreation(creation,region,age,regions){
  if(creation===undefined)return;
- if(!rec(creation)||Object.keys(creation).some(k=>!['origin','house','discipline','persona','race','subtype','mixedHeritage','upbringing','profession','skill','gender','years','family','possessions','parentNames','priorInstitution','priorPractice'].includes(k))||creation.race!==undefined&&!racialProfile(creation.race)||creation.subtype!==undefined&&!validSubtype(creation.race,creation.subtype)||creation.mixedHeritage!==undefined&&!validMixedHeritage(creation.race,creation.subtype,creation.mixedHeritage)||creation.upbringing!==undefined&&!regions.some(r=>r.id===creation.upbringing)||!origins.includes(creation.origin)||creation.discipline!==undefined&&!disciplines.includes(creation.discipline))throw Error('invalid character creation');
+ if(!rec(creation)||Object.keys(creation).some(k=>!['origin','house','discipline','persona','race','subtype','mixedHeritage','upbringing','profession','skill','gender','years','family','possessions','parentNames','priorInstitution','priorPractice','nativeHistory'].includes(k))||creation.race!==undefined&&!racialProfile(creation.race)||creation.subtype!==undefined&&!validSubtype(creation.race,creation.subtype)||creation.mixedHeritage!==undefined&&!validMixedHeritage(creation.race,creation.subtype,creation.mixedHeritage)||creation.upbringing!==undefined&&!regions.some(r=>r.id===creation.upbringing)||!origins.includes(creation.origin)||creation.discipline!==undefined&&!disciplines.includes(creation.discipline))throw Error('invalid character creation');
  if(creation.origin==='noble-descendant'){
   if(creation.race!==undefined&&creation.race!=='human'||creation.mixedHeritage!==undefined||!regions.find(r=>r.id===region)?.houses.some(h=>'house-'+h[0]===creation.house)||age>27)throw Error('invalid starting lineage or parental age');
  }else if(own(creation,'house'))throw Error('family requires noble origin');
+ if(creation.nativeHistory!==undefined&&(!['none','introductory'].includes(creation.nativeHistory)||creation.nativeHistory==='introductory'&&(creation.origin==='noble-descendant'||age<racialProfile(creation.race??'human').adultYears||!openingNativeTargets(creation.discipline,region).length)))throw Error('invalid local native history');
  if(creation.family!==undefined&&!['none','local'].includes(creation.family)||creation.possessions!==undefined&&!['none','provisions'].includes(creation.possessions))throw Error('invalid starting household or possessions');
  if(creation.family==='local'){
   const primary=racialProfile(creation.race??'human'),secondary=creation.mixedHeritage&&racialProfile(creation.mixedHeritage.race);
@@ -173,4 +188,33 @@ export function initializeCharacter(s,creation,region,age,register){
  s.actors.a.location=place;
  const facts=[bio,...historyFacts,...(creation.upbringing?['fact-'+creation.upbringing+'-public']:[]),...(parent?[s.kinship[parent].fact,'fact-'+house]:[])];
  return {state:s,facts};
+}
+
+// Genesis only: the ordinary resolver remains the sole owner of the actions,
+// costs, native evidence, time, RNG and outcomes. No backdated action receipts.
+export function resolveOpeningNativeHistory(s,creation,region,age,register,resolve){
+ if(creation?.nativeHistory!=='introductory')return s;
+ const discipline=creation.discipline,targets=openingNativeTargets(discipline,region),facts={},events=[];
+ for(const [i,targetId] of targets.entries()){
+  const t=s.targets[targetId];if(!t||t.location!==s.actors.a.location)throw Error('missing local native prelude target '+targetId);
+  const intent=t[discipline]?'cultivate-'+discipline:'attempt';
+  if(intent==='attempt'&&!t[discipline+'Use'])throw Error('invalid native prelude target '+targetId);
+  const q={requestId:'foundation-player-native-'+i,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};
+  const out=resolve(s,q,'player');
+  if(out.result.status!=='committed')break;
+  s=out.state;
+  const fact='fact-player-native-'+i,kind=t[discipline]?.kind??t[discipline+'Use'].application;
+  facts[fact]={entityId:'person-player',text:s.actors.a.living.name+' '+(out.result.success?'successfully completed':'attempted but did not succeed in')+' introductory '+discipline+' training ('+kind+'). Recorded action: '+q.requestId+'.',kind:'fact',discovery:'narrative'};
+  events.push({fact,ageSeconds:age*YEAR});
+  if(!out.result.success)break;
+ }
+ if(!events.length)return s;
+ s=register(s,{facts},'player-native-history');
+ const q={requestId:'foundation-player-native-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:Object.keys(facts)}};
+ const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error('native history knowledge '+JSON.stringify(out.result));s=out.state;
+ // Existing background ownership: extend this fresh character's record only;
+ // normal GM registration still cannot rewrite a preexisting actor history.
+ if(s.backgrounds?.a)s.backgrounds.a.events.push(...events);
+ else registerBackgrounds(s,{actors:{a:s.actors.a},backgrounds:{a:{events,careers:{},proofs:[]}}});
+ return s;
 }

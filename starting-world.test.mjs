@@ -791,3 +791,17 @@ test('experienced member begins with real local affiliation, prior demonstrated 
  const leave=resolve(exam.state,req(exam.state,'leave','leave-'+org),'player');assert.equal(leave.result.status,'committed',JSON.stringify(leave.result));assert.equal(leave.state.organisations[org].members.a,undefined);assert.equal(leave.state.backgrounds.a.memberships[org],'fact-player-affiliation');validate(leave.state);
  assert.throws(()=>createStartingWorld({...options,region:'asteria'}),/historical institution/);assert.throws(()=>createStartingWorld({...options,creation:{...options.creation,profession:'commerce'}}),/historical institution/);assert.throws(()=>createStartingWorld({...options,creation:{...options.creation,priorPractice:'master'}}),/historical practice/);
 });
+
+
+test('introductory Soul origin uses actual native actions, persistent receipts and known historical facts',()=>{
+ const options={campaignId:'native-soul-history',playerName:'Rin',region:'valedorn',playerAge:28,creation:{origin:'commoner',discipline:'soul',nativeHistory:'introductory'}};
+ const s=createStartingWorld(options);validate(s);assert.ok(s.backgrounds.a?.events.length);const events=s.backgrounds.a.events.filter(e=>e.fact.startsWith('fact-player-native-'));assert.ok(events.length>=1&&events.length<=3);
+ for(const e of events){const id=e.fact.replace('fact-player-native-','foundation-player-native-');assert.ok(s.history[id]);assert.ok(s.actors.a.knowledge.includes(e.fact));assert.match(s.world.facts[e.fact].text,new RegExp(id));}
+ assert.ok(s.souls.a);assert.deepEqual(createStartingWorld(options),s);
+ assert.throws(()=>createStartingWorld({...options,playerAge:12}),/native history/);
+ assert.throws(()=>createStartingWorld({...options,creation:{...options.creation,discipline:'none'}}),/native history/);
+});
+test('introductory Martial history preserves professional biography and resolves ordinary conditioning without granting a rank',()=>{
+ const s=createStartingWorld({campaignId:'native-martial-history',playerName:'Aren',region:'dravaryn',playerAge:30,creation:{origin:'experienced-worker',profession:'field-service',skill:'patrol',discipline:'martial',nativeHistory:'introductory'}});validate(s);assert.equal(s.actors.a.career['field-service'].cp,2);assert.ok(s.backgrounds.a.events.some(e=>e.fact==='fact-player-origin'));assert.ok(s.backgrounds.a.events.some(e=>e.fact==='fact-player-native-0'));assert.ok(s.martial.a.training.flesh>0);assert.ok(s.history['foundation-player-native-0']);
+ assert.throws(()=>createStartingWorld({campaignId:'wrong-native-region',playerName:'Rin',region:'lythria',playerAge:28,creation:{origin:'commoner',discipline:'martial',nativeHistory:'introductory'}}),/native history/);
+});

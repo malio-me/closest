@@ -36,7 +36,7 @@ import {nativeFieldBatches} from './world-native-combat.mjs';
 import {expandedFieldBatches,sacredFieldDefinitions,sacredFieldActions,divineDefences} from './world-native-field-expansion.mjs';
 import {covenantCurriculum,playerCovenantAgreement,covenantAnnexCurriculum,covenantApexGrounds} from './world-covenant-combat.mjs';
 import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} from './world-inheritance.mjs';
-import {initializeCharacter,validateCreation,resolveStartingIdentity} from './starting-character.mjs';
+import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
@@ -421,5 +421,6 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  // cultivators acquire its existing reservoir at attained milestones.
  s.embodiedAscension=true;
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+ s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve);
  validate(s);return s;
 }
