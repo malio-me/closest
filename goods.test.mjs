@@ -404,6 +404,24 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const record=done.result.inventory.creation;assert.deepEqual(record.nativeWork,{receipt:craft.requestId,site:'refinedRune',application:'warm',mana:3,charge:0,wear:1});
  assert.deepEqual(resolve(done.state,craft,'player').result,done.result);validate(done.state);
  const fake=structuredClone(done.state);fake.goods.items[record.item].creationRecord.nativeWork.wear++;assert.throws(()=>validate(fake),/crafted item provenance/);
+ // The same actual inscription and independently learned spell can now
+ // converge in one manufacturing operation without duplicate resources.
+ s=done.state;const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};const r=act(s,'cultivate-arcane','train');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
+ train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});
+ for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ delete s.targets.train;
+ const combined=author(s,{recipes:{combined:{inputs:{[lot]:5},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[lot]},native:[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}]}}},targets:{bothForge:target('craft',{recipe:'combined',cost:2,seconds:2,dc:10})}});
+ assert.equal(combined.result.status,'committed',JSON.stringify(combined.result));s=combined.state;
+ const request=req(s,'craft','bothForge'),both=resolve(s,request,'player');assert.equal(both.result.success,true,JSON.stringify(both.result));
+ const cost=-both.result.spellUse.manaDelta;assert.ok(cost>0);assert.equal(both.result.manaDelta,-(2+3+cost));assert.equal(both.state.runicArtifacts.refinedRune.integrity,s.runicArtifacts.refinedRune.integrity-1);
+ const madeBoth=both.result.inventory.creation;assert.equal(madeBoth.nativeWork.length,2);assert.equal(madeBoth.nativeWork[0].spell,'flame');assert.equal(madeBoth.nativeWork[1].site,'refinedRune');assert.equal(both.state.goods.stocks.a[lot],s.goods.stocks.a[lot]-5);
+ const short=structuredClone(s);short.actors.a.mana=2+3+cost-1;reject(short,'craft','bothForge','resource');
+ const failed=structuredClone(s);failed.rng=1;failed.targets.bothForge.goods.dc=both.result.total-both.result.roll+20;
+ const miss=act(failed,'craft','bothForge');assert.equal(miss.result.status,'committed',JSON.stringify(miss.result));assert.equal(miss.result.success,false);assert.equal(miss.result.inventory.creation,undefined);assert.equal(miss.result.manaDelta,both.result.manaDelta);assert.equal(miss.state.runicArtifacts.refinedRune.integrity,failed.runicArtifacts.refinedRune.integrity-1);assert.equal(miss.state.goods.stocks.a[lot],failed.goods.stocks.a[lot]-5);
+ assert.deepEqual(resolve(both.state,request,'player').result,both.result);validate(both.state);assert.deepEqual(decode(JSON.stringify(both.state),s.campaignId),both.state);
+ const forgedBoth=structuredClone(both.state);forgedBoth.goods.items[madeBoth.item].creationRecord.nativeWork.pop();assert.throws(()=>validate(forgedBoth),/crafted item provenance/);
 });
 
 test('cross-discipline manufacture consumes a real independently refined component and requires an earned native spell',()=>{

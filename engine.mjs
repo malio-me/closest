@@ -1363,9 +1363,10 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if(soulUse&&discovery?.learned.length){const imprint=engraveDiscovery(n,q.actorId,discovery.learned);if(imprint){soulUse.imprint=imprint;soulUse.suDelta+=imprint.suDelta;}}
  const publicService=utility?applyUtilityAccess(n,q,utility):null;
  if(publicService&&support)publicService.nativeSupport=supportReport(support);
- const creationApplication=goods?.creation&&n.goods.recipes[goods.creation.recipe]?.creation?.native?.find(x=>x.application);
- if(creationApplication?.system==='runic'&&runeUse)runeUse.manaDelta=runicUse.cost?-runicUse.cost:0;
- const nativeWork=creationApplication?.system==='arcane'&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:creationApplication.application,mana:-spellUse.manaDelta}:creationApplication?.system==='runic'&&runeUse?{receipt:q.requestId,site:runeUse.site,application:creationApplication.application,mana:runicUse.cost,charge:Math.abs(runeUse.chargeDelta),wear:Math.abs(runeUse.integrityDelta)}:undefined;
+ const creationApplications=goods?.creation?n.goods.recipes[goods.creation.recipe]?.creation?.native?.filter(x=>x.application)??[]:[];
+ if(creationApplications.some(x=>x.system==='runic')&&runeUse)runeUse.manaDelta=runicUse.cost?-runicUse.cost:0;
+ const works=creationApplications.map(x=>x.system==='arcane'&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:x.application,mana:-spellUse.manaDelta}:x.system==='runic'&&runeUse?{receipt:q.requestId,site:runeUse.site,application:x.application,mana:runicUse.cost,charge:Math.abs(runeUse.chargeDelta),wear:Math.abs(runeUse.integrityDelta)}:undefined);
+ const nativeWork=works.length===1?works[0]:works.length?works:undefined;
  const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork}):null;
  const partyReward=success?settlePartyProceeds(s,n,q,t,occupation,inventory):null,partyExpense=success?recordPartyExpense(s,q,t,inventory):null;
  const institution=organisation?applyOrganisation(n,q,organisation):null;

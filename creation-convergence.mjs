@@ -25,7 +25,7 @@ export function validConvergence(s,r){
   if(x.system==='transmutation'){const l=s.transmutationLaws?.[x.subject];return !!l&&int(x.minimum,3,l.maxStage);}
   return false;
  })))return false;
- if((n??[]).filter(x=>x.application).length>1)return false;
+ const paid=(n??[]).filter(x=>x.application);if(new Set(paid.map(x=>x.system)).size!==paid.length)return false;
  if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&(s.goods.items[slot]?.material||own(d.alternatives?.[slot],'unit'))&&only(c,['design','minimumQuality'])&&s.goods.recipes[c.design]?.creation?.process&&int(c.minimumQuality,1,100))))return false;
  return true;
 }
@@ -94,14 +94,19 @@ export function prepareCreationRunic(s,q,t,creation){
   if(!plan.reason)plans.push(plan);
  }
  if(!plans.length)return {reason:'creation-runic-workshop'};
- return plans.find(p=>p.cost+t.goods.cost<=s.actors[a].mana)??plans[0];
+ return plans.sort((a,b)=>a.cost-b.cost)[0];
 }
 export function validNativeWorkRecord(s,design,k,x){
- const p=design.creation.native?.find(x=>x.application),w=x.nativeWork;
- if(!p)return w===undefined;
- if(!rec(w)||w.application!==p.application||!int(w.mana,p.system==='arcane'?1:0,Number.MAX_SAFE_INTEGER))return false;
- const r=s.history?.[w.receipt]?.result,c=r?.inventory?.creation;
+ const paid=design.creation.native?.filter(x=>x.application)??[],w=x.nativeWork;
+ if(!paid.length)return w===undefined;
+ const works=paid.length===1?[w]:w;
+ if(!Array.isArray(works)||works.length!==paid.length)return false;
+ const r=s.history?.[works[0]?.receipt]?.result,c=r?.inventory?.creation;
  if(!(r?.status==='committed'&&r.success===true&&r.revision===x.revision&&c?.item===k&&c.maker===x.maker&&c.design===x.design&&JSON.stringify(c.nativeWork)===JSON.stringify(w)))return false;
- if(p.system==='arcane')return only(w,['receipt','spell','application','mana'])&&w.spell===p.subject&&r.spellUse?.spell===w.spell&&r.spellUse.manaDelta===-w.mana;
- return only(w,['receipt','site','application','mana','charge','wear'])&&s.runicSites?.[w.site]?.pattern===p.subject&&int(w.charge,0,Number.MAX_SAFE_INTEGER)&&int(w.wear,1,Number.MAX_SAFE_INTEGER)&&r.runeUse?.site===w.site&&r.runeUse.manaDelta===-w.mana&&r.runeUse.chargeDelta===-w.charge&&r.runeUse.integrityDelta===-w.wear;
+ return paid.every((p,i)=>{
+  const v=works[i];
+  if(!rec(v)||v.receipt!==works[0].receipt||v.application!==p.application||!int(v.mana,p.system==='arcane'?1:0,Number.MAX_SAFE_INTEGER))return false;
+  if(p.system==='arcane')return only(v,['receipt','spell','application','mana'])&&v.spell===p.subject&&r.spellUse?.spell===v.spell&&r.spellUse.manaDelta===-v.mana;
+  return only(v,['receipt','site','application','mana','charge','wear'])&&s.runicSites?.[v.site]?.pattern===p.subject&&int(v.charge,0,Number.MAX_SAFE_INTEGER)&&int(v.wear,1,Number.MAX_SAFE_INTEGER)&&r.runeUse?.site===v.site&&r.runeUse.manaDelta===-v.mana&&r.runeUse.chargeDelta===-v.charge&&r.runeUse.integrityDelta===-v.wear;
+ });
 }
