@@ -15,19 +15,21 @@ const masteryRequirements=(d,m)=>rec(m)&&Object.keys(m).length>0&&Object.entries
 const meetsMastery=(c,m)=>Object.entries(m??{}).every(([k,v])=>masteryValue(c,k)>=v);
 // A discipline belongs to exactly one shared actor potential group. Profession
 // definitions opt in by mapping their relevant skills to those disciplines.
-const learningRates=Object.freeze({F:1,E:2,D:3,C:4,B:6,A:9,S:13,SS:18});
+// F is the ordinary baseline, including unmapped professions. Higher grades
+// accelerate earned learning but cannot exceed the demonstrated challenge.
+const learningRates=Object.freeze({F:3,E:4,D:6,C:9,B:13,A:18,S:25,SS:36});
 function profileFor(a,discipline){return a?.living?.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile;}
-function learningRate(a,d,k){const p=profileFor(a,d?.talent?.[k]);return own(learningRates,p)?learningRates[p]:3;}
+function learningRate(a,d,k){const p=profileFor(a,d?.talent?.[k]);return own(learningRates,p)?learningRates[p]:learningRates.F;}
 // Aptitude improves application only through demonstrated competence.
 // A gifted novice does not gain a credential, skill, or expert precision.
 // Average across required skills rather than adding bonuses per skill.
-const precisionByProfile=Object.freeze({F:0,E:0,D:1,C:1,B:2,A:2,S:3,SS:3});
+const precisionByProfile=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:7,SS:9});
 export function professionalPrecision(actor,definition,career,skills){
  if(!career||!skills.length)return 0;
  return Math.floor(skills.reduce((sum,k)=>{
   if(!career.skills.includes(k))return sum;
   const profile=profileFor(actor,definition?.talent?.[k]);
-  return sum+Math.min(precisionByProfile[profile]??0,Math.max(0,Math.floor((masteryValue(career,k)-10)/20)));
+  return sum+Math.min(precisionByProfile[profile]??0,Math.max(0,Math.floor((masteryValue(career,k)-10)/10)));
  },0)/skills.length);
 }
 // Draw latent professional aptitude once, using the existing native
@@ -191,7 +193,11 @@ export function prepareProfession(s,a,t,q){
  const fee=p.fee-(survey?.feeShare??0),wage=p.wage-(survey?.wageShare??0);
  if(worker<fee||employer<p.wage)return {reason:'funds'};
  if(worker-fee>Number.MAX_SAFE_INTEGER-wage||employer>Number.MAX_SAFE_INTEGER-p.fee||c.cp>Number.MAX_SAFE_INTEGER-p.cp)return {reason:'overflow'};
- return {p,assessment,...(mentorship?{mentorship:mentorship.id}:{}),...(hunt?{hunt}:{}),...(survey?{survey}:{}),action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
+ // Only skills actually exercised by this task contribute; newly learned
+ // skills cannot grant precision before they are acquired and mastered.
+ const relevantSkills=[...new Set([...p.requiresSkills,...Object.keys(p.minimumMastery??{}),...(p.development?.skills??[]),...(p.skill?[p.skill]:[])])];
+ const modifier=professionalPrecision(a,s.economy.professions[p.profession],c,relevantSkills);
+ return {p,assessment,modifier,...(mentorship?{mentorship:mentorship.id}:{}),...(hunt?{hunt}:{}),...(survey?{survey}:{}),action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
 }
 export function applyProfession(s,q,plan,success){
  const {p}=plan,a=s.actors[q.actorId],balances=s.economy.balances;

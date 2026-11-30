@@ -4,6 +4,8 @@ Audit snapshot: 2026-11-28, `da2476b352d923fc811213452f34d45608c41dfc`, branch `
 
 ## Current binding direction — 30 November 2026
 
+**Latest A03 correction:** F is ordinary aptitude, never a penalty below an ungraded baseline. All higher profiles provide advantages without artificial advancement ceilings or unearned capability. Prioritize foundational A03 corrections, then shared A04 calibration and A05 flexible native applications before remaining A02/G closure. Reuse existing owners and keep the GM responsible for contextual interpretation and narrative. Professional learning now uses candidate rates 3/4/6/9/13/18/25/36, with competence-bounded averaged precision for relevant work and manufacture. No new ledger, mechanic owner or campaign migration. Native refinements already using F as baseline are retained pending further targeted review. Focused regression requested; broader native A03 correction remains open.
+
 **Current active package: A — finish the approved mechanical rework before further G03 expansion.** User explicitly directed completing A now. Reuse existing implemented mechanics and prior verified earned native routes; do not treat historical initial gaps as current missing implementations. A01 continuously, A02/P01–P10 remaining native route and capability closure, A03 grouped potential and inheritance consequences, A04 actual high/apex scale and resource/endurance calibration, A05 native invention and freeform application/transmission closure. Preserve G01/G02/G03 integration already implemented; resume G03 once A's genuine foundational gaps are closed. Full consolidated H regression remains deferred. Do not add a parallel audit or rewrite the nine systems.
 
 

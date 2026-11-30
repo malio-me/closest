@@ -69,8 +69,8 @@ test('grouped potential changes demonstrated professional learning without grant
  s.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'artisan',disciplines:['metalwork','arcane'],profile}]};
  Object.assign(s.targets.learn.profession,{cp:0,development:{skills:['temper'],challenge:50}});
  validate(s);return s;};
- const ordinary=make('D'),weak=make('F'),gifted=make('SS');
- for(const [s,want] of [[ordinary,13],[weak,11],[gifted,28]]){
+ const baseline=make('F');delete baseline.economy.professions.smith.talent;
+ for(const [s,want] of [[baseline,13],...Object.entries({F:3,E:4,D:6,C:9,B:13,A:18,S:25,SS:36}).map(([grade,rate])=>[make(grade),10+rate])]){
   reject(s,'work','job','professional-capability');
   const r=act(s,'apprentice','learn');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);validate(r.state);
   assert.equal(r.state.actors.a.career.smith.mastery.temper,want);assert.deepEqual(r.state.actors.a.career.smith.skills,['temper']);
@@ -78,6 +78,19 @@ test('grouped potential changes demonstrated professional learning without grant
   assert.equal(view(r.state,'a','player').career[0].potential,undefined);
  }
  const invalid=make('A');invalid.actors.a.living.development.potential[0].profile='unknown';assert.throws(()=>validate(invalid),/professional potential profile/);
+});
+test('earned professional precision affects relevant paid work without substituting for credentials',()=>{
+ const f=qualified(setup());f.economy.professions.smith.talent={temper:'metalwork'};
+ f.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'artisan',disciplines:['metalwork'],profile:'F'}]};
+ f.actors.a.career.smith.mastery={temper:70};f.actors.a.attribute=10;f.actors.a.proficiency=0;
+ f.targets.job.profession.dc=20;f.rng=1;
+ const ss=structuredClone(f);ss.actors.a.living.development.potential[0].profile='SS';
+ const novice=structuredClone(ss);delete novice.actors.a.career.smith.mastery;
+ const denied=structuredClone(ss);denied.actors.a.career.smith.qualifications=[];reject(denied,'work','job','professional-capability');
+ const [a,b,c]=[f,ss,novice].map(s=>{validate(s);return act(s,'work','job');});
+ for(const o of [a,b,c]){assert.equal(o.result.status,'committed');validate(o.state);assert.equal(o.result.elapsed,a.result.elapsed);assert.equal(o.result.manaDelta,a.result.manaDelta);}
+ assert.equal(b.result.roll,a.result.roll);assert.equal(b.result.total,a.result.total+6);
+ assert.equal(c.result.total,a.result.total);assert.deepEqual(resolve(b.state,q(ss,'work','job'),'player'),b);
 });
 test('talented apprenticeship remains bounded by demonstrated challenge',()=>{
  let s=setup();s.economy.professions.smith.talent={temper:'craft'};
@@ -135,7 +148,7 @@ test('ordinary successful professional learning establishes one persistent priva
  const before=structuredClone(s);reject(s,'apprentice','badLesson','capability');assert.deepEqual(s,before);
  const req=q(s,'apprentice','learn'),r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;
  const groups=s.actors.a.living.development.potential;assert.equal(groups.length,1);assert.deepEqual(groups[0].disciplines,['metalwork']);
- const rate={F:1,E:2,D:3,C:4,B:6,A:9,S:13,SS:18}[groups[0].profile];assert.equal(s.actors.a.career.smith.mastery.temper,10+rate);
+ const rate={F:3,E:4,D:6,C:9,B:13,A:18,S:25,SS:36}[groups[0].profile];assert.equal(s.actors.a.career.smith.mastery.temper,10+rate);
  assert.deepEqual(resolve(s,req,'player'),r);assert.equal(view(s,'a','player').career[0].potential,undefined);
  const next=act(s,'apprentice','castLesson');assert.equal(next.result.success,true);assert.deepEqual(next.state.actors.a.living.development.potential,groups);assert.equal(next.state.actors.a.career.smith.mastery.casting,10+rate);validate(next.state);
  const failed=structuredClone(before);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.learn.profession.dc=20;failed.rng=0;

@@ -154,7 +154,7 @@ test('professional potential improves earned practical precision without replaci
  validate(low);validate(high);
  const request=req(low,'craft','createSword'),a=resolve(low,request,'player'),b=resolve(high,request,'player');
  assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(b.result.status,'committed',JSON.stringify(b.result));
- assert.equal(b.result.roll,a.result.roll);assert.equal(b.result.total,a.result.total+3);
+ assert.equal(b.result.roll,a.result.roll);assert.equal(b.result.total,a.result.total+6);
  assert.equal(b.result.manaDelta,a.result.manaDelta);assert.equal(b.result.elapsed,a.result.elapsed);
  for(const out of [a,b]){validate(out.state);assert.equal(out.state.goods.stocks.a.riftMetal,undefined);assert.equal(out.state.goods.stocks.a.channel,undefined);assert.equal(out.state.goods.stocks.a.hammer,1);assert.equal(out.state.actors.a.living.development.potential.length,1);}
  assert.deepEqual(resolve(b.state,request,'player'),b);
