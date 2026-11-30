@@ -28,12 +28,13 @@ export function extraSoulAccess(s,a,l,m,r,t){if(!['archive','eternal-eyes'].incl
  const shortfall=Math.max(0,r.su-m.su),ratio=evolved(l,m,r.trait,'origin-gaze')?2:3,
  coherence=kind==='eyes'&&(natural||evolved(l,m,r.trait,'origin-gaze'))&&m.coherence>shortfall*ratio?shortfall*ratio:0;return {modifier:kind==='archive'?Math.min(20,t.context.requiresKnowledge.length*6):g.amount,...(coherence?{su:r.su-shortfall,coherence}:{})};}
 // Defend coherence, not physical HP or the identity overflow layer. Only actual damage triggers payment.
-export function heartProtection(s,a,l,m,damage,maxCoherence){const candidates=Object.entries(l.traits).filter(([k,t])=>eligible(s,a,l,m,k,'resonance-heart')&&m.su>=t.gift.su).sort((a,b)=>b[1].gift.amount-a[1].gift.amount);if(!damage)return {resisted:0,cost:0};
- if(!candidates.length){
-  const id='sovereign-resonance-heart';
-  // An integrated harmonic heart naturally disperses spiritual strain
-  // even when exhausted; the paid resonant guard remains stronger.
-  return congenital(s,a,l,id,'resonance-heart')&&m.proofs.length?{id,resisted:Math.floor(damage/2),cost:0}:{resisted:0,cost:0};
- }
- const [id,t]=candidates[0];m.su-=t.gift.su;const resisted=Math.min(damage,t.gift.amount),recovered=evolved(l,m,id,'resonance-return')&&resisted===damage?Math.min(resisted,maxCoherence-m.coherence):0;m.coherence+=recovered;return {id,resisted,cost:t.gift.su,recovered};}
+export function heartProtection(s,a,l,m,damage,maxCoherence,reserved=0){
+ if(!damage)return {resisted:0,cost:0};
+ const id='sovereign-resonance-heart',natural=m.proofs.length>0&&congenital(s,a,l,id,'resonance-heart'),passive=natural?Math.floor(damage/2):0;
+ const candidates=Object.entries(l.traits).filter(([k,t])=>(eligible(s,a,l,m,k,'resonance-heart')||natural&&k===id)&&m.su-reserved>=t.gift.su).sort((a,b)=>b[1].gift.amount-a[1].gift.amount);
+ const best=candidates[0];
+ // Never replace stronger congenital protection with weaker paid protection.
+ // The earned resonance-return law still permits a fully funded renewal.
+ if(!best||passive>=best[1].gift.amount)return natural?{id,resisted:passive,cost:0}:{resisted:0,cost:0};
+ const [key,t]=best;m.su-=t.gift.su;const resisted=Math.min(damage,t.gift.amount),recovered=evolved(l,m,key,'resonance-return')&&resisted===damage?Math.min(resisted,maxCoherence-m.coherence):0;m.coherence+=recovered;return {id:key,resisted,cost:t.gift.su,recovered};}
 export function extendSupremeSouls(h,names){for(const [k,i,gift,minimum,apparition] of [['ten-thousand-minds',1,{kind:'minds',su:6,essence:2,amount:6},3,'Thousands of spectral stars kindle in unison.'],['eternal-archive',3,{kind:'archive',su:3,essence:0,amount:24},2,'A vast book of luminous pages opens across the sky.'],['eternal-eyes',5,{kind:'eyes',su:5,essence:0,amount:8},2,'Twin luminous eyes appear above the horizon.'],['sovereign-resonance-heart',6,{kind:'resonance-heart',su:3,essence:0,amount:10},3,'Waves of spectral light pulse across the sky.']]){h.traits[k]={learning:0,reserve:20,minimum,gift};h.inheritanceCatalog[k]={name:names[i],nativeLaw:'soul-v1',grade:'supreme',lineage:k,weight:1};h.supremeInheritances[k]={nativeLaw:'soul-v1',apparition};}return h;}

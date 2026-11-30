@@ -59,12 +59,12 @@ export function validateSoulGiftTarget(l,p){const g=l.traits[p.subject]?.gift;if
 export function prepareSoulGift(s,a,l,m,p,cap,coherenceCap){const g=l.traits[p.subject].gift;const innate=m.proofs.length>0&&innateSoulGift(s,a,l,p.subject,g.kind);if(!innate&&(!expressed(s,a,l).some(([k])=>k===p.subject)||m.proofs.length<l.traits[p.subject].minimum))return {reason:'soul-capability'};if(m.essence<g.essence)return {reason:'soul-essence'};if(g.kind==='lotus'?m.integrity===100&&m.consciousness===100&&(!innate&&!evolved(l,m,p.subject,'lotus-renewal')||m.coherence>=(coherenceCap??(100+(m.proofs.length>=3?l.fortification:0)+soulHeritageCapacity(s,a,l,'coherence')+lesserCapacity(l,m,'coherence')))):m.su===cap)return {reason:'soul-capability'};return null;}
 export function applySoulGift(l,m,p,cap,success,s,a){const g=l.traits[p.subject].gift;m.essence-=g.essence;if(!success)return;if(g.kind==='lotus'){m.integrity=Math.min(100,m.integrity+g.amount);m.consciousness=Math.min(m.integrity,m.consciousness+g.amount);}else {const innate=s&&innateSoulGift(s,a,l,p.subject,'devour');const rate=innate?2+Math.floor(m.proofs.length/3):1;m.su=Math.min(cap,m.su+g.amount*rate);}}
 // Origin protection applies to identity overflow only, after coherence and existing apex protection.
-export function protectSoulIdentity(s,a,l,m,overflow){
+export function protectSoulIdentity(s,a,l,m,overflow,reserved=0){
  if(!overflow)return {resisted:0,cost:0};
  // Congenital origin continuity protects identity, not HP or coherence.
  // Paid expressed protection covers remaining overflow only.
  const innate=innateSoulGift(s,a,l,'unbroken-origin','unbroken')?Math.ceil(overflow/2):0,remaining=overflow-innate;
- const g=remaining&&expressed(s,a,l).map(([,t])=>t).filter(t=>t.gift?.kind==='unbroken'&&m.proofs.length>=t.minimum&&m.su>=t.gift.su).sort((a,b)=>b.gift.amount-a.gift.amount)[0]?.gift;
+ const g=remaining&&expressed(s,a,l).map(([,t])=>t).filter(t=>t.gift?.kind==='unbroken'&&m.proofs.length>=t.minimum&&m.su-reserved>=t.gift.su).sort((a,b)=>b.gift.amount-a.gift.amount)[0]?.gift;
  if(!g)return {resisted:innate,cost:0};
  m.su-=g.su;return {resisted:innate+Math.min(g.amount,remaining),cost:g.su};
 }

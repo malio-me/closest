@@ -739,3 +739,29 @@ test('Heaven Devouring Core triples real Essence storage and finite-source intak
  s.targets.gather.soul.stock=1;s=step(s,'gather');assert.equal(s.targets.gather.soul.stock,0);assert.equal(sv(s).essence,3*gain+1);reject(s,'gather');
  s.targets.gather.soul.stock=30;s.targets.gather.soul.effort=30;s=step(s,'gather');const before=sv(s);s=step(s,'devour');assert.equal(sv(s).essence,before.essence-5);assert.equal(sv(s).su,Math.min(before.capacity,before.su+60));assert.equal(rank(s),1);assert.equal(view(s,'a','player').inheritances,undefined);validate(s);
 });
+
+
+test('congenital Sovereign Resonance Heart can fund early spiritual protection, respects committed SU and never weakens passive protection',async()=>{
+ const {soulAfter}=await import('./soul.mjs');
+ let s=supremeSetup(['sovereign-resonance-heart']);s.embodiedAscension=true;s=fill(step(s,'awaken'));
+ const before=sv(s),hp=s.actors.a.living.health.hp,req=q(s,'spirit','practice'),r=resolve(s,req,'player');
+ assert.equal(r.result.health.soulDamage.heartResisted,8);assert.equal(r.result.health.soulDamage.heartCost,3);assert.equal(sv(r.state).su,before.su-3);assert.equal(sv(r.state).coherence,before.coherence);assert.equal(r.state.actors.a.living.health.hp,hp-8);assert.equal(rank(r.state),1);validate(r.state);assert.deepEqual(resolve(r.state,req,'player'),r);
+ const reserved=structuredClone(s),effect={onSuccess:{damage:8,damageKind:'spiritual'}};
+ const harm=soulAfter(reserved,'a',{committedContactSU:before.su},effect,true,{hpDelta:-8});
+ assert.equal(harm.heartResisted,4);assert.equal(harm.heartCost,0);assert.equal(sv(reserved).su,before.su);
+ const strong=structuredClone(s),large=soulAfter(strong,'a',{}, {onSuccess:{damage:40,damageKind:'spiritual'}},true,{hpDelta:-40});
+ assert.equal(large.heartResisted,20);assert.equal(large.heartCost,0);assert.equal(sv(strong).su,before.su);
+ let legacy=fill(step(perception(identitySetup(['unbroken-origin'])),'awaken-unbroken-origin'));legacy.souls.a.coherence=2;const su=sv(legacy).su;
+ const overflow=soulAfter(legacy,'a',{committedContactSU:su},effect,true,{hpDelta:-8});
+ assert.equal(overflow.identityResisted,undefined);assert.equal(overflow.integrityDelta,-6);assert.equal(sv(legacy).su,su);validate(legacy);
+});
+
+test('congenital Myriad Incarnation maintains a funded timed distant presence without expression or additional actor',()=>{
+ const k='myriad-incarnation';let s=originSetup(k);s.embodiedAscension=true;s=originKnow(step(toPalace(s),'source'));s=fill(s);s=step(s,'prepare-'+k);s=step(s,'route','move');
+ const before=sv(s).su,req=q(s,'use-'+k,'attempt'),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.state.actors.a.location,'astral');assert.equal(sv(out.state).su,before-5);assert.equal(rank(out.state),7);assert.equal(Object.keys(out.state.actors).length,1);assert.equal(view(out.state,'a','player').inheritances,undefined);
+ assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ const expired=structuredClone(s);expired.time=expired.souls.a.origins[k].until;reject(expired,'use-'+k,'access','attempt');
+ const ordinary=structuredClone(s);ordinary.embodiedAscension=false;ordinary.actors.a.living.development.constitutions[0].expression='expressed';reject(ordinary,'use-'+k,'access','attempt');
+});

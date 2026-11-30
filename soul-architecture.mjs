@@ -43,5 +43,5 @@ export function lesserAfter(l,m,p,gain,cap,max,netGathered){const effects={};if(
  if(p.kind==='gather-essence'&&active(l,m,'heavenly-assimilation')){const n=Math.min(6,netGathered,m.essence,cap-m.su);if(n>0){m.essence-=n;m.su+=n;effects.assimilated=n;}}
  if(p.kind==='meditate'&&active(l,m,'divine-sea')){const n=Math.min(6,m.essence,max-m.coherence,gain);if(n>0){m.essence-=n;m.coherence+=n;effects.coherenceRestored=n;}}return Object.keys(effects).length?effects:null;}
 // A lesser guard cannot preserve an otherwise destroyed origin; Supreme continuity remains distinct.
-export function lesserGuard(l,m,overflow){if(!active(l,m,'first-origin-guard')||overflow<=0||overflow>=m.integrity)return 0;const n=Math.min(4,overflow,Math.floor(m.su/2));m.su-=n*2;return n;}
+export function lesserGuard(l,m,overflow,reserved=0){if(!active(l,m,'first-origin-guard')||overflow<=0||overflow>=m.integrity)return 0;const n=Math.min(4,overflow,Math.floor(Math.max(0,m.su-reserved)/2));m.su-=n*2;return n;}
 export function lesserAccessCost(l,m,t,su){return !t.soulAccess.form&&!t.physical&&active(l,m,'harmonic-efficiency')?Math.max(1,su-1):su;}
