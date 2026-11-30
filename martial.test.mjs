@@ -288,6 +288,20 @@ test('earned Martial focus supports paid composite workshop design without free 
  assert.equal(inspect(s,{...spec,native:{...spec.native,application:'projection'}}).ready,false);
  const before=JSON.stringify(s),offer=inspect(s);assert.ok(offer.ready,JSON.stringify(offer));assert.equal(JSON.stringify(s),before);
  const dry=structuredClone(s);dry.martial.a.vital=0;assert.equal(inspect(dry).reason,'vital-force');
+ // A genuine manufacturing process can be invented without adding an
+ // unrelated material or claiming a new supernatural item property.
+ const process={workshop:spec.workshop,name:'Focused shaping',native:spec.native};
+ const processPlan=inspect(s,process);assert.equal(processPlan.ready,true,JSON.stringify(processPlan));
+ assert.equal(inspect(dry,process).reason,'vital-force');
+ assert.equal(inspect(s,{workshop:spec.workshop,name:'Renamed instrument'}).ready,false);
+ const processRequest={...q(s,processPlan.targetId,'craft'),inputs:processPlan.inputs},processResult=resolve(s,processRequest,'player');
+ assert.equal(processResult.result.success,true,JSON.stringify(processResult.result));validate(processResult.state);
+ const processItem=processResult.result.inventory.creation;
+ assert.deepEqual(processItem.components,{stone:1});assert.deepEqual(Object.keys(processItem.properties),['hardness']);
+ assert.equal(processResult.state.goods.stocks.a.lens,1);
+ assert.equal(processResult.state.martial.a.vital,s.martial.a.vital-processItem.nativeWork.vital);
+ assert.deepEqual(resolve(processResult.state,processRequest,'player'),processResult);
+
  const req={...q(s,offer.targetId,'craft'),inputs:offer.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));
  const item=out.result.inventory.creation;assert.deepEqual(item.components,{stone:1,lens:1});assert.deepEqual(item.nativeWork,{receipt:req.requestId,application:'focus',technique:'focus',vital:-out.result.techniqueUse.vitalDelta});
  assert.equal(offer.nativeWork.vital,item.nativeWork.vital);assert.equal(out.state.martial.a.vital,s.martial.a.vital-item.nativeWork.vital);assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);assert.equal(out.state.goods.stocks.a.stone,undefined);assert.equal(out.state.goods.stocks.a.lens,undefined);validate(out.state);
