@@ -78,12 +78,12 @@ test('original anchored spatial routing is earned through native lattice actions
   assert.equal(inspect(b,{movement:{...design.movement,nativeApplication:'orient'}}).ready,false);
   assert.equal(inspect(b,{movement:{...design.movement,to:{x:30,y:1}}}).ready,false);
   assert.equal(inspect(b,{movement:{...design.movement,template:'compress'}}).ready,false);
-  const request={...rq(preview.targetId),inputs:preview.inputs},part=resolve(b,request,'player');
+  const partialRequest={...rq(preview.targetId),inputs:preview.inputs},part=resolve(b,partialRequest,'player');
   assert.equal(part.result.status,'committed',JSON.stringify(part.result));assert.equal(part.result.success,true);
   assert.equal(part.result.combat.reinforcement.compression,2);assert.equal(part.result.dimensional.sruDelta,-5);
   assert.equal(part.result.dimensional.strainDelta,2);assert.equal(part.state.actors.a.combatCoordinates.x,30);
   assert.equal(part.state.dimensional.a.proofs.length,4);assert.deepEqual(part.state.targets.weave,b.targets.weave);
-  assert.deepEqual(part.state.targets.walk,b.targets.walk);validate(part.state);assert.deepEqual(resolve(part.state,request,'player'),part);
+  assert.deepEqual(part.state.targets.walk,b.targets.walk);validate(part.state);assert.deepEqual(resolve(part.state,partialRequest,'player'),part);
   const empty=structuredClone(b);empty.dimensional.a.sru=0;assert.equal(resolve(empty,rq('compress'),'player').result.reason,'spatial-resonance');
   assert.equal(inspect(empty).ready,false);
   const unanchored=structuredClone(b);unanchored.dimensional.a.anchors=[];assert.equal(resolve(unanchored,rq('compress'),'player').result.reason,'dimensional-capability');assert.equal(inspect(unanchored).ready,false);
