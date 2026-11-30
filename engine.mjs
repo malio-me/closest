@@ -2150,6 +2150,27 @@ function npcWorkshopInvention(s,a,principal){
  }
  return null;
 }
+// The same personally earned alternatives serve self-directed discoveries
+// and already established independent goals. Do not grant a new context.
+function npcApplicationMethods(s,actorId){
+ const methods=knownPersonalMethods(s,actorId).filter(x=>x.plan);
+ const direct=[
+  ...Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>({id,input:'spellApplication',plan:planSpellApplication,context:t=>!!t.arcaneUse})),
+  ...Object.entries(s.martial?.[actorId]?.depth?.techniques??{}).filter(([,v])=>v.proven).map(([id])=>({id,input:'techniqueApplication',plan:planTechniqueApplication,context:t=>!!t.martialUse})),
+  ...Object.entries(s.runicArtifacts??{}).filter(([,v])=>v.proven&&v.owner===actorId).map(([id])=>({id,input:'runicApplication',plan:planRunicApplication,context:t=>!!t.runicUse}))
+ ];
+ return [...methods,...direct];
+}
+function npcApplicationAlternative(s,actorId,targetId,principal,methods){
+ const a=s.actors[actorId],t=s.targets[targetId];
+ if(!t?.context||t.secret||t.context.actorId!==actorId||t.location!==a.location||!t.context.uses||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k)))return null;
+ for(const method of methods??npcApplicationMethods(s,actorId)){
+  if(!method.context(t))continue;
+  const inputs={[method.input]:method.id},planned=method.plan(s,{actorId,targetId,intent:'attempt',inputs},principal);
+  if(!planned.reason)return {inputs,planned};
+ }
+ return null;
+}
 function npcDevelopmentChoices(s,actorId,principal){
  const a=s.actors[actorId],n=a.agency,choices=[],targets={},shares={},applications={};
  if(!a.living?.health.hp)return {choices,targets,shares};
@@ -2191,24 +2212,12 @@ function npcDevelopmentChoices(s,actorId,principal){
   if(!method||t.context?.actorId!==actorId||t.location!==a.location||!t.context.uses||!t.context.successFacts.includes('fact-'+method+'-proven')||!a.knowledge.includes('fact-'+method)||n.goals.some(g=>!g.done&&g.targetId===id))continue;
   if(!planAction(s,{actorId,targetId:id,intent:'attempt'},principal).reason)choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:40,repeat:false,done:false});
  }
- const methods=knownPersonalMethods(s,actorId).filter(x=>x.plan);
- // Ordinary proven techniques are useful independently of whether the
- // practitioner invented them. The same application planners used by the
- // player validate the local context, actual proof, resource and access.
- const direct=[
-  ...Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>({id,input:'spellApplication',plan:planSpellApplication,context:t=>!!t.arcaneUse})),
-  ...Object.entries(s.martial?.[actorId]?.depth?.techniques??{}).filter(([,v])=>v.proven).map(([id])=>({id,input:'techniqueApplication',plan:planTechniqueApplication,context:t=>!!t.martialUse})),
-  ...Object.entries(s.runicArtifacts??{}).filter(([,v])=>v.proven&&v.owner===actorId).map(([id])=>({id,input:'runicApplication',plan:planRunicApplication,context:t=>!!t.runicUse}))
- ];
+ const methods=npcApplicationMethods(s,actorId);
  for(const [id,t] of Object.entries(s.targets)){
   if(t.secret||t.location!==a.location||t.context?.actorId!==actorId||!t.context.uses||!t.context.successFacts.some(k=>!a.knowledge.includes(k))||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k)))continue;
   if(n.goals.some(g=>!g.done&&g.targetId===id))continue;
-  for(const method of [...methods,...direct]){
-   if(!method.context(t))continue;
-   const inputs={[method.input]:method.id},p=method.plan(s,{actorId,targetId:id,intent:'attempt',inputs},principal);
-   if(p.reason)continue;
-   applications[id]={inputs,planned:p};choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:40,repeat:false,done:false});break;
-  }
+  const application=npcApplicationAlternative(s,actorId,id,principal,methods);
+  if(application){applications[id]=application;choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:40,repeat:false,done:false});}
  }
  const add=(key,t,id='native-training-'+hash([key,t]).slice(0,32),motive='growth',priority=35)=>{
   if(n.goals.some(g=>!g.done&&g.targetId===id))return;
@@ -2337,6 +2346,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const planning=invention?.state??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
   const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
   let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
+  // A duty or personal objective is not a request to use a particular
+  // formula. If the ordinary route fails, consider a personally proven
+  // alternative while preserving the same goal, context and permissions.
+  if(planned.reason&&!remote&&!tactical&&!strategic&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget){
+   const alternative=npcApplicationAlternative(s,q.actorId,goal.targetId,principal);
+   if(alternative){selected={...selected,inputs:alternative.inputs};planned=alternative.planned;}
+  }
   if(intent==='treat'&&planned.reason==='patient-consent-required'){
    intent='request-care';selected={...selected,intent};planned=planAction(hypothetical,selected,principal);
   }
