@@ -1084,7 +1084,7 @@ function validComposition(x){
  // Ordinary bodily defence does not need a learned supernatural template.
  if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
- if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique','spell'].includes(k))&&['technique','spell'].filter(k=>Object.hasOwn(x.movement,k)).length<=1&&['technique','spell'].every(k=>!Object.hasOwn(x.movement,k)||validId(x.movement[k]))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
+ if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique','spell','nativeApplication'].includes(k))&&['technique','spell','nativeApplication'].filter(k=>Object.hasOwn(x.movement,k)).length<=1&&['technique','spell','nativeApplication'].every(k=>!Object.hasOwn(x.movement,k)||validId(x.movement[k]))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
  return record(x)&&Object.keys(x).every(k=>['template','opponent','tempo','investment','spell','technique','inscription'].includes(k))&&['spell','technique','inscription'].filter(k=>Object.hasOwn(x,k)).length<=1&&['spell','technique','inscription'].every(k=>!Object.hasOwn(x,k)||validId(x[k]))&&validId(x.template)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&
   (Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);
 }
@@ -1151,7 +1151,7 @@ function composeCombat(s,a,x,awareness){
   const h=actor.living?.health,pos=actor.combatCoordinates,{template,to}=x.movement,t=s.targets[template],c=t?.combat,ctx=t?.context;
   if(!h?.hp||!Object.hasOwn(h,'stamina')||pos?.location!==actor.location||template.startsWith('composed-combat-')||t?.secret||t?.location!==actor.location||ctx?.actorId!==a||c?.kind!=='reposition'||!c.repeatable||ctx.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||ctx.successFacts.length||!Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k)))return null;
   const native=exchangeNative.filter(k=>Object.hasOwn(t,k));
-  if(native.length&&(native.length!==1||!c.reinforcement||x.movement.technique||x.movement.spell))return null;
+  if(native.length&&(native.length!==1||!c.reinforcement||x.movement.technique||x.movement.spell||x.movement.nativeApplication))return null;
   const dx=c.to.x-c.from.x,dy=c.to.y-c.from.y,length=Math.hypot(dx,dy);
   const onSegment=p=>{
    const px=p.x-c.from.x,py=p.y-c.from.y,dot=px*dx+py*dy;
@@ -1178,8 +1178,23 @@ function composeCombat(s,a,x,awareness){
    // geometrical travel time and the spell's minimum casting duration.
    target.context.cost=0;target.context.seconds=Math.max(target.context.seconds,p.seconds);
   }
+  if(x.movement.nativeApplication){
+   // Reuse a known local application of the practitioner's own discipline.
+   // The route supplies geometry; the native example supplies only the
+   // application, minimum action duration and access requirements.
+   const id=x.movement.nativeApplication,source=s.targets[id],sc=source?.context;
+   if(native.length||id.startsWith('composed-combat-')||source?.secret||source?.location!==actor.location||sc?.actorId!==a||sc.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return null;
+   const key=source.dimensionalUse?'dimensionalUse':source.transmutationUse?'transmutationUse':null;
+   if(!key||!Object.keys(source).every(k=>['location','progress','context','combat',key].includes(k))||source.combat&&(source.combat.kind!=='reposition'||!source.combat.reinforcement))return null;
+   const use=source[key],valid=key==='dimensionalUse'?Object.keys(use).every(k=>['law','application','anchor'].includes(k))&&['weave','fold'].includes(use.application)&&s.dimensional?.[a]?.law===use.law&&s.dimensional[a].proofs.includes(use.application):Object.keys(use).every(k=>['law','application'].includes(k))&&use.application==='metamorphic'&&s.transmutation?.[a]?.law===use.law&&s.transmutation[a].proofs.length>=12;
+   if(!valid)return null;
+   target[key]=structuredClone(use);target.combat.reinforcement=true;
+   target.context.seconds=Math.max(target.context.seconds,sc.seconds);
+   target.context.cost=Math.max(target.context.cost,sc.cost);
+   target.context.requiresKnowledge=[...new Set([...target.context.requiresKnowledge,...sc.requiresKnowledge])];
+  }
   const composed=composedTarget(s,a,template,target);
-  if(composed&&native.length)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateDimensional(proposal);validateTransmutation(proposal);validateArcane(proposal);validateMartial(proposal);}catch{return null;}
+  if(composed&&(native.length||x.movement.nativeApplication))try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateDimensional(proposal);validateTransmutation(proposal);validateArcane(proposal);validateMartial(proposal);}catch{return null;}
   return composed;
  }
  if(x.template.startsWith('composed-combat-'))return null;
