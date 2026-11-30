@@ -1003,6 +1003,33 @@ test('iterative physical invention preserves the proven parent design and uses t
  assert.equal(flexResult.state.goods.stocks.a.lens,1);
  assert.deepEqual(resolve(flexResult.state,flexRequest,'player'),flexResult);
  assert.equal(inspectOriginalFlexible(flexible,flexibleSpec).designId,preview.designId);
+ // Describe two new components by their requirements rather than a named
+ // material exemplar. Both slots are funded from existing appraised stock.
+ const abstract={workshop:first.workshop,name:'Specification-built luminous blade',components:[
+  {slot:'optical',property:'light',quantity:1,requirements:{unit:'piece',form:'crystal',properties:{light:50}}},
+  {slot:'handle',property:'flexibility',quantity:1,requirements:{unit:'piece',form:'crystal',properties:{flexibility:80}}}
+ ]};
+ const beforeAbstract=JSON.stringify(flexible),auto=inspectOriginalFlexible(flexible,abstract);
+ assert.equal(auto.ready,true,JSON.stringify(auto));assert.equal(JSON.stringify(flexible),beforeAbstract);
+ assert.deepEqual(auto.inputs.materials,{handle:'grip',optical:'lens'});
+ const constrained=inspectOriginalFlexible(flexible,abstract,{handle:'grip'});
+ assert.equal(constrained.ready,true,JSON.stringify(constrained));assert.equal(constrained.designId,auto.designId);
+ assert.deepEqual(constrained.inputs.materials,auto.inputs.materials);
+ assert.equal(inspectOriginalFlexible(flexible,abstract,{optical:'grip'}).ready,false);
+ assert.equal(inspectOriginalFlexible(flexible,{...abstract,components:[{...abstract.components[0],requirements:{unit:'piece',properties:{light:200}}},abstract.components[1]]}).ready,false);
+ const unavailable=structuredClone(flexible);delete unavailable.goods.stocks.a.lens;
+ assert.equal(inspectOriginalFlexible(unavailable,abstract).ready,false);
+ const ar={...req(flexible,'craft',auto.targetId),inputs:auto.inputs},made=resolve(flexible,ar,'player');
+ assert.equal(made.result.success,true,JSON.stringify(made.result));validate(made.state);
+ const crafted=made.result.inventory.creation,design=made.state.goods.recipes[auto.designId];
+ assert.deepEqual(crafted.selection,{optical:'lens',handle:'grip'});
+ assert.deepEqual(crafted.components,{riftMetal:2,channel:1,lens:1,grip:1});
+ assert.equal(crafted.properties.light,Math.floor(120*crafted.quality/100));
+ assert.equal(crafted.properties.flexibility,Math.floor(100*crafted.quality/100));
+ assert.deepEqual(design.creation.alternatives.optical,abstract.components[0].requirements);
+ assert.equal(made.state.goods.stocks.a.hammer,1);
+ assert.deepEqual(resolve(made.state,ar,'player'),made);
+
  // Compose the two new functions in one paid prototype instead of
  // requiring a separate invention for each property.
  let composite=step(structuredClone(s),'gather','grip');
