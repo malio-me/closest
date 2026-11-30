@@ -1,6 +1,7 @@
 import {dimensionalWardBonus,dimensionalAuthorityBonus} from './dimensional-identity.mjs';
 // DA-01 advanced spatial laws: witnessed realm corridors and finite prepaid shelters.
 import {prepareTravel} from './travel-law.mjs';
+import {scopeContains,terrainCondition} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,MAX=Number.MAX_SAFE_INTEGER;
 const anchor=(s,k,law)=>own(s.dimensionalAnchors,k)&&s.dimensionalAnchors[k].law===law?s.dimensionalAnchors[k]:null;
@@ -82,4 +83,21 @@ export function applySanctuaryWard(s,p,physical,success){
  if(!b||b.anchor!==p.anchor||b.mode!==p.mode||b.until!==p.until||b.until<s.time||!anchored(s,m,b)||anchor(s,b.anchor,m.law).location!==p.location||!live(s,p.beneficiary)||s.actors[p.beneficiary].location!==p.location||b.remaining<1||!effect?.damage||!(p.mode==='dominion'?['kinetic','environment','magical']:['environment']).includes(effect.damageKind))return {plan:physical};
  const absorbed=Math.min(p.strength,effect.damage);b.remaining--;
  return {plan:{...physical,[k]:{...effect,damage:effect.damage-absorbed}},report:{sanctuary:p.mode,anchor:p.anchor,absorbed,remaining:b.remaining}};
+}
+
+// Existing prepaid spatial dominion holds local geometry together. Capacity
+// is expressed in terrain integrity points, not a cross-system damage rank.
+// One contact consumes one use; the actual lattice and integrity constrain it.
+export function protectTerrainDominion(s,attacker,region,amount){
+ const defences=[];let remaining=Math.min(amount,terrainCondition(s,region));
+ if(s.embodiedAscension!==true||remaining<=0)return {amount:remaining,defences};
+ for(const [owner,m] of Object.entries(s.dimensional??{}).sort(([a],[b])=>a.localeCompare(b))){
+  const b=m.sanctuary,l=s.dimensionalLaws[m.law],loc=s.actors[owner]?.location;
+  if(!remaining||owner===attacker||!live(s,owner)||!m.integrity||!l||b?.mode!=='dominion'||b.remaining<1||!scopeContains(s,region,loc)||!active(s,m,b,loc,0)||!local(s,owner,b.anchor,m,loc)||!s.actors[owner].knowledge.includes(s.worldScopes[region].fact))continue;
+  const boundaries=m.open.filter(k=>l.positions[k]?.group==='boundary').length;
+  const capacity=Math.min(100,Math.floor((10+Math.floor(boundaries/2)+dimensionalWardBonus(s,owner)+(m.inner?.primordial?24:0))*m.integrity/l.integrity));
+  const absorbed=Math.min(remaining,capacity);if(!absorbed)continue;
+  remaining-=absorbed;b.remaining--;defences.push({region,owner,system:'dimensional',terrainPrevented:absorbed,remaining:b.remaining});
+ }
+ return {amount:remaining,defences};
 }

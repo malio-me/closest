@@ -4,6 +4,7 @@ import {offensiveSystem,nativeOffense,martialStructureForce} from './combat-offe
 import {counterDefinition,prepareCounter,validCounter,counterAbsorption} from './combat-defense.mjs';
 import {projectedMilitary} from './military-logistics.mjs';
 import {civilianPressure} from './civilian-economy.mjs';
+import {regionAt,damageHabitatCapacity} from './world-scope.mjs';
 import {resistancePerPerson} from './military-balance.mjs';
 import {completedCombat} from './combat-routine.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),int=(x,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -73,7 +74,9 @@ export function applyBattlefield(s,q,p,success){
  const absorbed=opposingBody?Math.min(gross,ward.power.capacity):counterAbsorption(ward?.power,gross,p.damageKind),net=gross-absorbed;
  if(p.mode==='breach'){
   const change=Math.min(f.fortification,Math.floor(net/10));f.fortification-=change;f.revision=s.revision;
-  const civilian=change?civilianPressure(s,p.front,direct?change:1):null;return {...r,power:p.power,absorbed,fortification:f.fortification,change:-change,...(civilian?{civilian}:{})};
+  const civilian=change?civilianPressure(s,p.front,direct?change:1):null;
+  const habitat=direct&&change?damageHabitatCapacity(s,regionAt(s,f.location),change):null;
+  return {...r,power:p.power,absorbed,fortification:f.fortification,change:-change,...(civilian?{civilian}:{}),...(habitat?{habitat}:{})};
  }
  // Anonymous formation disruption is deliberately not one personal HP per
  // soldier. Native output provides bounded pressure on a conserved roster.

@@ -61,6 +61,17 @@ export function scopeTotals(s,k){let capacity=0,population=0;const species={};fo
 // reproduction or gathering. No ancestor damage ledger is needed.
 export const habitatMaximum=b=>b.habitatMaximum??b.capacity;
 export function scopeHabitatMaximum(s,k){return scopeLeaves(s,k).reduce((n,j)=>n+habitatMaximum(s.biospheres[j]),0);}
+// Physical devastation removes available carrying capacity, never silently
+// removes living populations. The original maximum belongs to the biosphere
+// and Genesis restoration remains independent of physical reconstruction.
+export function damageHabitatCapacity(s,region,percent){
+ const b=s.biospheres?.[region];if(!b||!Number.isSafeInteger(percent)||percent<=0)return null;
+ const population=Object.values(b.populations).reduce((n,x)=>n+x,0),before=b.capacity,maximum=habitatMaximum(b);
+ const loss=Math.min(before-population,Math.floor(maximum*Math.min(100,percent)/100));
+ if(loss<=0)return null;
+ b.habitatMaximum=maximum;b.capacity-=loss;
+ return {region,before,after:b.capacity,loss};
+}
 export function collapseHabitat(b){if(b.capacity){b.habitatMaximum=habitatMaximum(b);b.capacity=0;}b.populations={};delete b.shortages;}
 export function restoreHabitat(b,amount){if(!own(b,'habitatMaximum'))return 0;const gained=Math.min(amount,b.habitatMaximum-b.capacity);b.capacity+=gained;if(b.capacity===b.habitatMaximum)delete b.habitatMaximum;return gained;}
 export function ecologyDepleted(s,loc){const k=regionAt(s,loc);return !!k&&scopeTotals(s,k).population===0;}

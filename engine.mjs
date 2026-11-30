@@ -79,7 +79,7 @@ import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,reco
 import {validateFamilies,prepareKinship,familyView} from './families.mjs';
 import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView} from './politics.mjs';
 import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView,institutionalOptions} from './organisations.mjs';
-import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,scopeContains,realmAtlasView,riftAtlasView} from './world-scope.mjs';
+import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,scopeContains,realmAtlasView,riftAtlasView,damageHabitatCapacity} from './world-scope.mjs';
 import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
 import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
 import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
@@ -1698,7 +1698,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const godhoodResult=godhood?applyGodhood(n,q,godhood,success):null;
  const patronageResult=patronage?applyPatronage(n,q,patronage,success):null;
  const arcaneCultivation=arcane?applyArcane(n,q,arcane,success):null;
- const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];for(const x of effect.changes)if(x.change<0)for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}};
+ const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];effect.habitat=[];for(const x of effect.changes)if(x.change<0){const habitat=damageHabitatCapacity(n,x.region,-x.change);if(habitat)effect.habitat.push(habitat);for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}}};
  terrainConsequences(arcaneCultivation?.terrainEffect);
  const runicCultivation=runic?applyRunic(n,q,runic,success):null;
  const runeUse=runicUse?applyRunicUse(n,runicUse,success):null;

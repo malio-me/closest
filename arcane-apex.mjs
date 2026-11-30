@@ -1,5 +1,6 @@
 import {scopeContains,scopeLeaves,terrainCondition,changeTerrain} from './world-scope.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
+import {protectTerrainDominion} from './dimensional-advanced.mjs';
 // Arcane apex candidates: realm-bound authority and scoped Personal Law, not unrestricted world creation.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,ks)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -45,7 +46,7 @@ export function applyApex(s,a,l,m,p,geography){
   for(const [owner,peer] of Object.entries(s.arcane??{}).sort(([a],[b])=>a.localeCompare(b))){if(owner===a||peer.circle<18||!peer.apex?.bond||!local(s,owner,peer.apex.world)||!scopeContains(s,region,s.actors[owner].location)||!output)continue;
    const response=applyManaBarrier(s,owner,{combatImpact:true},{onSuccess:{damage:output,damageKind:'magical'}},true);if(response.report){output=response.plan.onSuccess.damage;defences.push({region,owner,...response.report});}
   }}
-  const amount=Math.min(100,Math.floor(output/(8+s.worldScopes[region].resistance)));const change=changeTerrain(s,region,geography.repair?amount:-amount);if(change?.change)changes.push(change);
+  let amount=Math.min(100,Math.floor(output/(8+s.worldScopes[region].resistance)));if(!geography.repair){const defended=protectTerrainDominion(s,a,region,amount);amount=defended.amount;defences.push(...defended.defences);}const change=changeTerrain(s,region,geography.repair?amount:-amount);if(change?.change)changes.push(change);
  }return {scope:geography.scope,kind:p.kind,changes,defences};}
  const d=m.apex??={};switch(p.kind){case 'raise-world':d.world={spell:p.subject,location:s.actors[a].location,until:s.time+l.apex.worldDuration};break;case 'trace-astral':d.link={fact:p.subject,location:s.world.facts[p.subject].entityId};break;case 'bind-realm':d.bond=p.subject;break;case 'forge-personal-law':d.personal={spell:p.subject,application:p.application};break;case 'unify-law':d.unified=p.subject;}}
 export function apexEvidence(s,l,m,c,metrics,eligible){const d=m.apex??{},has=ids=>!!ids?.length&&ids.some(k=>{const p=integrated(s,m,k);return p&&metrics(l,p).complexity>=c+1&&eligible(l,{...m,circle:c-1},p);});switch(c){case 16:return has(d.worldProofs);case 17:return has(d.astralProofs);case 18:return has(d.bond?[d.bond]:[]);case 19:return has(d.personalProofs);case 20:return has(d.unified?[d.unified]:[]);default:return false;}}

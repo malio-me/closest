@@ -131,3 +131,24 @@ test('Primordial Space severs multiple known attuned connections in an actual re
  assert.deepEqual(result.riftEffect.rifts,['rift','rift2']);assert.equal(m(s).sru,before-50);assert.equal(s.dimensionalRifts.rift.severedAt,s.time);assert.equal(s.dimensionalRifts.rift2.severedAt,s.time);assert.equal(s.dimensionalRifts['unknown-rift'].severedAt,undefined);
  assert.equal(s.actors.a.knowledge.includes('fact-unknown-rift'),false);validateDimensional(s);
 });
+
+
+test('earned spatial dominion spends finite local ward uses to preserve geographical integrity without changing native reserves',async()=>{
+ const {protectTerrainDominion}=await import('./dimensional-advanced.mjs');
+ const {registerWorldScopes,damageHabitatCapacity}=await import('./world-scope.mjs');
+ const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));renewDominion(s);
+ for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region'],['remote-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
+ registerWorldScopes(s,{worldScopes:{'realm-scope':{kind:'realm',fact:'fact-realm-scope',resistance:0},'world-scope':{kind:'world',parent:'realm-scope',fact:'fact-world-scope',resistance:0},'region-scope':{kind:'region',parent:'world-scope',fact:'fact-region-scope',resistance:0,locations:['yard']},'remote-scope':{kind:'region',parent:'world-scope',fact:'fact-remote-scope',resistance:0,locations:['east']}},biospheres:{'region-scope':{capacity:100,populations:{}},'remote-scope':{capacity:100,populations:{}}}});
+ const uses=m(s).sanctuary.remaining,reserve=m(s).sru;
+ assert.equal(protectTerrainDominion(s,'a','region-scope',100).amount,100);
+ assert.equal(protectTerrainDominion(s,'b','remote-scope',100).amount,100);
+ assert.equal(m(s).sanctuary.remaining,uses);
+ const guard=protectTerrainDominion(s,'b','region-scope',100);
+ assert.equal(guard.defences.length,1);assert.ok(guard.defences[0].terrainPrevented>0);assert.equal(guard.amount+guard.defences[0].terrainPrevented,100);assert.equal(m(s).sanctuary.remaining,uses-1);assert.equal(m(s).sru,reserve);
+ const expired=structuredClone(s);expired.time=m(s).sanctuary.until;assert.equal(protectTerrainDominion(expired,'b','region-scope',100).amount,100);
+ while(m(s).sanctuary.remaining)protectTerrainDominion(s,'b','region-scope',100);
+ assert.equal(protectTerrainDominion(s,'b','region-scope',100).amount,100);validateDimensional(s);
+ const b=s.biospheres['region-scope'];b.populations={test:60};
+ assert.deepEqual(damageHabitatCapacity(s,'region-scope',100),{region:'region-scope',before:100,after:60,loss:40});
+ assert.deepEqual(b.populations,{test:60});assert.equal(damageHabitatCapacity(s,'region-scope',100),null);
+});
