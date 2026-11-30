@@ -707,6 +707,30 @@ test('research and alchemical creation produce a portable medicine with actual m
  const c=created.result.inventory.creation,item=c.item,use='use-'+item,hp=Math.floor(c.properties.medicine/2);
  assert.deepEqual(c.components,{herb:2});assert.equal(s.goods.stocks.a.herb,undefined);assert.equal(s.goods.stocks.a[item],1);assert.ok(s.actors.a.knowledge.includes('fact-draught-insight'));
  assert.equal(s.targets[use].healthCare.hp,hp);assert.ok(hp>0&&hp<=40);
+ // The earned formulation can be adapted to an independently available
+ // botanical material, not an arbitrary healing amount or new effect.
+ {
+  let b=structuredClone(s);
+  const source=author(b,{entities:{localGarden:{kind:'site',name:'Local medicinal garden',summary:'Finite alternative restorative plants',links:[]}},items:{localHerb:material('Local restorative herb',90,120)},stocks:{localGarden:{localHerb:2}},targets:{localHerb:target('gather',{item:'localHerb',vendor:'localGarden',quantity:2,price:0})}});
+  assert.equal(source.result.status,'committed',JSON.stringify(source.result));b=step(source.state,'gather','localHerb');
+  const design={workshop:'makeDraught',name:'Local restorative formulation',substitutions:[{slot:'herb',requirements:{unit:'piece',form:'herb',properties:{medicine:100}}}]};
+  const inspect=(state,spec=design)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',spec);
+  const hidden=structuredClone(b);hidden.actors.a.knowledge=hidden.actors.a.knowledge.filter(k=>k!=='fact-draught-insight');assert.equal(inspect(hidden).ready,false);
+  const before=JSON.stringify(b),plan=inspect(b);assert.equal(plan.ready,true,JSON.stringify(plan));assert.equal(JSON.stringify(b),before);
+  assert.deepEqual(plan.inputs.materials,{herb:'localHerb'});
+  const request={...req(b,'craft',plan.targetId),inputs:plan.inputs},made=resolve(b,request,'player');
+  assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.equal(made.result.success,true,JSON.stringify(made.result));validate(made.state);
+  const x=made.result.inventory.creation,formula=made.state.goods.recipes[plan.designId].creation;
+  assert.deepEqual(x.components,{localHerb:2});assert.equal(made.state.goods.stocks.a.localHerb,undefined);
+  assert.deepEqual(formula.medicine,b.goods.recipes.draught.creation.medicine);assert.ok(formula.knowledge.includes('fact-draught-insight'));assert.equal(formula.insight,undefined);
+  assert.deepEqual(made.state.goods.recipes.draught,b.goods.recipes.draught);assert.deepEqual(resolve(made.state,request,'player'),made);
+  const dose=made.state.targets['use-'+x.item].healthCare.hp;assert.equal(dose,Math.min(40,Math.floor(x.properties.medicine/2)));
+  const patient=structuredClone(made.state);patient.actors.a.living.health.hp=20;patient.actors.a.location='field';
+  const treatment=req(patient,'treat','use-'+x.item),healed=resolve(patient,treatment,'player');
+  assert.equal(healed.result.status,'committed',JSON.stringify(healed.result));assert.equal(healed.result.health.hpDelta,dose);
+  assert.equal(healed.state.goods.stocks.a[x.item],undefined);validate(healed.state);assert.deepEqual(resolve(healed.state,treatment,'player'),healed);
+ }
+
  const forged=structuredClone(s);forged.goods.items[item].creationRecord.properties.medicine++;assert.throws(()=>validate(forged),/invalid crafted item provenance|invalid portable medicine action/);
  register({targets:{sellDraught:target('sell',{item,vendor:'shop',quantity:1,price:3}),buyDraught:target('buy',{item,vendor:'shop',quantity:1,price:4})}});
  const before=s.economy.balances.a;
