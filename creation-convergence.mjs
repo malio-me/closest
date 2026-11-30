@@ -1,5 +1,8 @@
 import {prepareArcaneUse} from './arcane.mjs';
 import {prepareRunicUse} from './runic.mjs';
+import {prepareSoulAccess} from './soul.mjs';
+import {prepareDimensional} from './dimensional.mjs';
+import {prepareTransmutation} from './transmutation.mjs';
 // Cross-discipline manufacturing depends on earned native capabilities and
 // independently manufactured components, not on invented assistant consent.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -9,7 +12,7 @@ const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validConvergence(s,r){
  const d=r.creation,n=d.native,cs=d.contributors;
  if(n!==undefined&&(!Array.isArray(n)||!n.length||n.length>8||new Set(n.map(x=>x?.system+':'+x?.subject)).size!==n.length||!n.every(x=>{
-  if(!only(x,['system','subject','minimum','application'])||typeof x.subject!=='string'||own(x,'application')&&!['arcane','runic'].includes(x.system))return false;
+  if(!only(x,['system','subject','minimum','application'])||typeof x.subject!=='string'||own(x,'application')&&!['arcane','runic','soul','dimensional','transmutation'].includes(x.system))return false;
   if(x.system==='arcane'){
    const p=s.arcaneSpells?.[x.subject],l=s.arcaneLaws?.[p?.law];
    return !!l&&int(x.minimum,0,l.circleCosts.length-1)&&(!own(x,'application')||x.application==='heat'&&!p.sustained&&p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes('heat')));
@@ -18,11 +21,11 @@ export function validConvergence(s,r){
    const p=s.runicPatterns?.[x.subject],l=s.runicLaws?.[p?.law];
    return !!l&&int(x.minimum,0,l.maxOrder)&&(!own(x,'application')||['warm','temper','anneal'].includes(x.application)&&p.glyphs.some(k=>l.glyphs[k]?.kind==='root'&&l.glyphs[k].application===x.application));
   }
-  if(x.system==='dimensional'){const r=s.dimensionalRifts?.[x.subject],l=s.dimensionalLaws?.[r?.law];return !!l&&int(x.minimum,10,l.maxAttainment);}
+  if(x.system==='dimensional'){const r=s.dimensionalRifts?.[x.subject],l=s.dimensionalLaws?.[r?.law];return !!l&&int(x.minimum,10,l.maxAttainment)&&(!own(x,'application')||x.application==='weave');}
   // These are native qualification gates, not another shared rank ladder.
   // Soul resonance and cellular control have different earned evidence.
-  if(x.system==='soul'){const l=s.soulLaws?.[x.subject];return !!l&&int(x.minimum,4,l.stageCosts.length);}
-  if(x.system==='transmutation'){const l=s.transmutationLaws?.[x.subject];return !!l&&int(x.minimum,3,l.maxStage);}
+  if(x.system==='soul'){const l=s.soulLaws?.[x.subject];return !!l&&int(x.minimum,4,l.stageCosts.length)&&(!own(x,'application')||x.application==='resonance');}
+  if(x.system==='transmutation'){const l=s.transmutationLaws?.[x.subject];return !!l&&int(x.minimum,3,l.maxStage)&&(!own(x,'application')||x.application==='cellular-control');}
   return false;
  })))return false;
  const paid=(n??[]).filter(x=>x.application);if(new Set(paid.map(x=>x.system)).size!==paid.length)return false;
@@ -96,6 +99,32 @@ export function prepareCreationRunic(s,q,t,creation){
  if(!plans.length)return {reason:'creation-runic-workshop'};
  return plans.sort((a,b)=>a.cost-b.cost)[0];
 }
+// Paid precision work uses the native perception, spatial weave and
+// cellular-control owners. It does not create a new item's supernatural
+// ability or grant mastery; the ordinary material/creation law still applies.
+export function prepareCreationPrecision(s,q,t,creation){
+ const d=s.goods?.recipes[creation?.recipe]?.creation,paid=d?.native?.filter(x=>x.application)??[],out={};
+ const context={actorId:q.actorId,seconds:t.goods.seconds,cost:0,dc:t.goods.dc,requiresKnowledge:d?.knowledge??[],successFacts:[]};
+ for(const x of paid){
+  let p;
+  if(x.system==='soul'){
+   p=prepareSoulAccess(s,q,{location:t.location,context,soulAccess:{law:x.subject,minimum:x.minimum,su:4}});
+   if(p?.reason)return p;out.soulAccess=p;
+  }else if(x.system==='dimensional'){
+   if(context.seconds<3)return {reason:'creation-native-duration'};
+   const m=s.dimensional[q.actorId],r=s.dimensionalRifts[x.subject];
+   const anchors=m.anchors.filter(k=>s.dimensionalAnchors[k]?.location===t.location&&s.actors[q.actorId].knowledge.includes(s.dimensionalAnchors[k].fact)).sort();
+   if(!anchors.length)return {reason:'creation-spatial-workshop'};
+   p=prepareDimensional(s,q,{location:t.location,context,dimensionalUse:{law:r.law,application:'weave',anchor:anchors[0]}});
+   if(p?.reason)return p;out.dimensional=p;
+  }else if(x.system==='transmutation'){
+   if(context.seconds<2)return {reason:'creation-native-duration'};
+   p=prepareTransmutation(s,q,{location:t.location,context,transmutationUse:{law:x.subject,application:'cellular'}});
+   if(p?.reason)return p;out.transmutation=p;
+  }
+ }
+ return out;
+}
 export function validNativeWorkRecord(s,design,k,x){
  const paid=design.creation.native?.filter(x=>x.application)??[],w=x.nativeWork;
  if(!paid.length)return w===undefined;
@@ -105,7 +134,11 @@ export function validNativeWorkRecord(s,design,k,x){
  if(!(r?.status==='committed'&&r.success===true&&r.revision===x.revision&&c?.item===k&&c.maker===x.maker&&c.design===x.design&&JSON.stringify(c.nativeWork)===JSON.stringify(w)))return false;
  return paid.every((p,i)=>{
   const v=works[i];
-  if(!rec(v)||v.receipt!==works[0].receipt||v.application!==p.application||!int(v.mana,p.system==='arcane'?1:0,Number.MAX_SAFE_INTEGER))return false;
+  if(!rec(v)||v.receipt!==works[0].receipt||v.application!==p.application)return false;
+  if(p.system==='soul')return only(v,['receipt','application','su'])&&int(v.su,1,Number.MAX_SAFE_INTEGER)&&r.soulUse?.suDelta===-v.su;
+  if(p.system==='dimensional')return only(v,['receipt','application','sru','strain'])&&int(v.sru,1,Number.MAX_SAFE_INTEGER)&&int(v.strain,0,Number.MAX_SAFE_INTEGER)&&r.dimensional?.kind==='weave'&&r.dimensional.sruDelta===-v.sru&&r.dimensional.strainDelta===v.strain;
+  if(p.system==='transmutation')return only(v,['receipt','application','gcu','metabolic','strain'])&&int(v.gcu,1,Number.MAX_SAFE_INTEGER)&&int(v.metabolic,1,Number.MAX_SAFE_INTEGER)&&int(v.strain,0,Number.MAX_SAFE_INTEGER)&&r.transmutation?.kind==='cellular'&&r.transmutation.gcuDelta===-v.gcu&&r.transmutation.metabolicDelta===-v.metabolic&&r.transmutation.strainDelta===v.strain;
+  if(!int(v.mana,p.system==='arcane'?1:0,Number.MAX_SAFE_INTEGER))return false;
   if(p.system==='arcane')return only(v,['receipt','spell','application','mana'])&&v.spell===p.subject&&r.spellUse?.spell===v.spell&&r.spellUse.manaDelta===-v.mana;
   return only(v,['receipt','site','application','mana','charge','wear'])&&s.runicSites?.[v.site]?.pattern===p.subject&&int(v.charge,0,Number.MAX_SAFE_INTEGER)&&int(v.wear,1,Number.MAX_SAFE_INTEGER)&&r.runeUse?.site===v.site&&r.runeUse.manaDelta===-v.mana&&r.runeUse.chargeDelta===-v.charge&&r.runeUse.integrityDelta===-v.wear;
  });
