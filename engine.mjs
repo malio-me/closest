@@ -1,4 +1,4 @@
-import {prepareCreationArcane} from './creation-convergence.mjs';
+import {prepareCreationArcane,prepareCreationRunic} from './creation-convergence.mjs';
 import {localNaturalRoutes} from './travel-law.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {tempoProfile} from './combat-timing.mjs';
@@ -1331,7 +1331,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const publicService=utility?applyUtilityAccess(n,q,utility):null;
  if(publicService&&support)publicService.nativeSupport=supportReport(support);
  const creationApplication=goods?.creation&&n.goods.recipes[goods.creation.recipe]?.creation?.native?.find(x=>x.application);
- const nativeWork=creationApplication&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:creationApplication.application,mana:-spellUse.manaDelta}:undefined;
+ if(creationApplication?.system==='runic'&&runeUse)runeUse.manaDelta=runicUse.cost?-runicUse.cost:0;
+ const nativeWork=creationApplication?.system==='arcane'&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:creationApplication.application,mana:-spellUse.manaDelta}:creationApplication?.system==='runic'&&runeUse?{receipt:q.requestId,site:runeUse.site,application:creationApplication.application,mana:runicUse.cost,charge:Math.abs(runeUse.chargeDelta),wear:Math.abs(runeUse.integrityDelta)}:undefined;
  const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork}):null;
  const partyReward=success?settlePartyProceeds(s,n,q,t,occupation,inventory):null,partyExpense=success?recordPartyExpense(s,q,t,inventory):null;
  const institution=organisation?applyOrganisation(n,q,organisation):null;
@@ -1450,7 +1451,7 @@ function planAction(s,q,principal,remaining){
  const transmutation=prepareTransmutation(s,q,nativeTarget);if(transmutation?.reason)return fail(transmutation.reason);
  const dimensional=prepareDimensional(s,q,nativeTarget);if(dimensional?.reason)return fail(dimensional.reason);
  const runic=runicAction?prepareRunic(s,q,t):null;if(runic?.reason)return fail(runic.reason);
- const runicUse=prepareRunicUse(s,q,t);if(runicUse?.reason)return fail(runicUse.reason);
+ let runicUse=prepareRunicUse(s,q,t);if(runicUse?.reason)return fail(runicUse.reason);
  const arcane=arcaneAction?prepareArcane(s,q,t):null;if(arcane?.reason)return fail(arcane.reason);
  let arcaneUse=prepareArcaneUse(s,q,nativeTarget);if(arcaneUse?.reason)return fail(arcaneUse.reason);
  const arcaneExperiment=prepareArcaneExperiment(s,q,t);if(arcaneExperiment?.reason)return fail(arcaneExperiment.reason);
@@ -1474,6 +1475,7 @@ function planAction(s,q,principal,remaining){
  const goods=goodsIntent?prepareGoods(s,a,t,q):null;
  if(goods?.reason)return fail(goods.reason);
  const creationArcane=goods?.creation?prepareCreationArcane(s,q,t,goods.creation):null;if(creationArcane?.reason)return fail(creationArcane.reason);if(creationArcane)arcaneUse=creationArcane;
+ const creationRunic=goods?.creation?prepareCreationRunic(s,q,t,goods.creation):null;if(creationRunic?.reason)return fail(creationRunic.reason);if(creationRunic)runicUse=creationRunic;
  if(!!t.context!==contextIntent)return fail('unsupported');
  const context=contextIntent?prepareContext(a,t,q,s):null;
  if(context?.reason)return fail(context.reason);
@@ -1508,7 +1510,7 @@ function planAction(s,q,principal,remaining){
  if(warfare)action={...action,dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
  const investment=prepareInvestment(s,q,t,nativePlans);if(investment.reason)return fail(investment.reason);nativePlans.investment=investment.factor;
- if(runicUse)action={...action,cost:runicUse.cost};
+ if(runicUse){const cost=runicUse.cost+(creationRunic?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  if(arcaneUse){const cost=arcaneUse.cost+(creationArcane?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  const preparationSeconds=remaining===undefined?action.seconds:t.context.seconds;
  if(remaining!==undefined)action={...action,seconds:remaining};

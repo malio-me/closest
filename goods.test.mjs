@@ -395,6 +395,15 @@ test('native inscription consumes a genuinely refined lot and retains native law
  s=step(used.state,'cultivate-runic','orderWarm');validate(s);assert.equal(s.runic.a.order,1);
  const forged=structuredClone(s);forged.runicArtifacts.refinedRune.components[lot]++;assert.throws(()=>validate(forged),/invalid runic artifact/);
  const projected=view(s,'a','player');projected.runic.artifacts.refinedRune.components[lot]=999;assert.equal(s.runicArtifacts.refinedRune.components[lot],20);
+ const workshop=author(s,{recipes:{warmed:{inputs:{[lot]:10},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[lot]},native:[{system:'runic',subject:'warm',minimum:1,application:'warm'}]}}},targets:{warmForge:target('craft',{recipe:'warmed',cost:2,dc:10,seconds:2})}});
+ assert.equal(workshop.result.status,'committed',JSON.stringify(workshop.result));s=workshop.state;
+ const exhausted=structuredClone(s);exhausted.runicArtifacts.refinedRune.integrity=0;reject(exhausted,'craft','warmForge','creation-runic-workshop');
+ const drained=structuredClone(s);drained.actors.a.mana=0;reject(drained,'craft','warmForge','resource');
+ const craft=req(s,'craft','warmForge'),done=resolve(s,craft,'player');assert.equal(done.result.success,true,JSON.stringify(done.result));
+ assert.equal(done.result.manaDelta,-5);assert.equal(done.state.runicArtifacts.refinedRune.integrity,s.runicArtifacts.refinedRune.integrity-1);assert.equal(done.state.goods.stocks.a[lot],s.goods.stocks.a[lot]-10);
+ const record=done.result.inventory.creation;assert.deepEqual(record.nativeWork,{receipt:craft.requestId,site:'refinedRune',application:'warm',mana:3,charge:0,wear:1});
+ assert.deepEqual(resolve(done.state,craft,'player').result,done.result);validate(done.state);
+ const fake=structuredClone(done.state);fake.goods.items[record.item].creationRecord.nativeWork.wear++;assert.throws(()=>validate(fake),/crafted item provenance/);
 });
 
 test('cross-discipline manufacture consumes a real independently refined component and requires an earned native spell',()=>{
