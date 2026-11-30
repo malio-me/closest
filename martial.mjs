@@ -5,7 +5,7 @@ import {meridians,gates} from './martial-mc01.mjs';
 import {architectureKinds,validateArchitectureLaw,validateArchitectureActor,validateArchitectureTarget,prepareArchitecture,applyArchitecture,architecturePathAllowed,architectureReserve,architectureView} from './martial-architecture.mjs';
 import {validateHeritageTrait} from './martial-heritage.mjs';
 import {validateSupremeAccess,supremeAccess,consumeTransfer} from './martial-supreme.mjs';
-import {validateIdentityLaw,validateIdentityActor,enrollAptitudes,aptitudeGrade,activeFunctions,circulationBonus,validateGiftTarget,prepareGift,applyGift,giftReserve,identityView} from './martial-identity.mjs';
+import {validateIdentityLaw,validateIdentityActor,enrollAptitudes,aptitudeGrade,martialTraitBonuses as bonuses,activeFunctions,circulationBonus,validateGiftTarget,prepareGift,applyGift,giftReserve,identityView} from './martial-identity.mjs';
 import {validateApexTechniques,validateApexWorld} from './martial-apex.mjs';
 import {validateEmbodimentTechniques} from './martial-embodiment.mjs';
 import {mcKinds,newMC01,mcRealm,validateMC01Law,validateMC01Actor,validateMC01Target,prepareMC01,applyMC01,mcReserve,mcView} from './martial-mc01.mjs';
@@ -26,7 +26,7 @@ const grade=(s,a)=>s.actors[a].living.development?.potential.find(g=>g.disciplin
 const profile=(s,a)=>profiles[grade(s,a)]??profiles.F;
 const trait=(s,a,k)=>s.actors[a].living.development?.constitutions.find(c=>c.id===k&&c.nativeLaw==='martial-v1');
 const lawFor=(s,a)=>s.martialLaws[s.martial[a].law];
-const bonuses=(s,a,law,p)=>Object.entries(law.traits).filter(([k])=>trait(s,a,k)?.expression==='expressed').reduce((b,[,v])=>({learning:b.learning+v.learning+(v.specialties?.[p?.kind]?.learning??0),control:b.control+v.control+(v.specialties?.[p?.kind]?.control??0),reserve:b.reserve+v.reserve}),{learning:0,control:0,reserve:0});
+
 export const martialCapacity=(s,a,m=s.martial[a])=>m.awake?refinedCapacity(lawFor(s,a),lawFor(s,a).baseReserve+m.open.reduce((n,k)=>n+lawFor(s,a).pathways[k].capacity,0)+bonuses(s,a,lawFor(s,a)).reserve+seaReserve(lawFor(s,a),m)+highReserve(s,m)+mcReserve(lawFor(s,a),m)+giftReserve(lawFor(s,a),m)+architectureReserve(lawFor(s,a),m),grade(s,a)):0;
 const kinds=['condition','prove','awaken-vital','open-pathway','circulate','reinforce','awaken-trait','assess','express-gift','open-linked-pathways','transfer-weapon-memory','restore-meridian',...architectureKinds,...deepKinds,...highKinds,...mcKinds];
 export const martialIntent='cultivate-martial';
@@ -115,9 +115,9 @@ export function applyMartial(s,q,{p,gain,transfer,opened,memory},success){
 export function martialView(s,a){const m=s.martial?.[a];return m?{martial:{...structuredClone(m),...(lMasteryEnabled(s,m)?{techniqueMastery:appliedMasteryView(m)}:{}),capacity:martialCapacity(s,a),...highView(s,m),...mcView(lawFor(s,a),m),...martialRefinementView(lawFor(s,a),m,grade(s,a),aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),aptitudeGrade(s,a,{kind:'condition'})??grade(s,a)),...identityView(s,a,lawFor(s,a),m),...architectureView(s,a,lawFor(s,a),m),...(m.assessed?{potential:grade(s,a)}:{})}}:{};}
 export function prepareMartialAccess(s,t,a){const r=t.martialAccess;if(!r)return null;const m=s.martial?.[a];return !m||m.law!==r.law||r.awake&&!m.awake||r.proofs.some(k=>!m.proofs.includes(k))||r.pathways.some(k=>!m.open.includes(k))||r.functions?.some(k=>!activeFunctions(s.martialLaws[m.law],m).includes(k))||r.realm!==undefined&&(!m.mc01||mcRealm(m)<r.realm)||!supremeAccess(s,t,a)?{reason:'martial-capability'}:null;}
 
-export function prepareMartialConditioning(s,q,t){if(!t.martialFeat)return null;if(!s.martial?.[q.actorId])return {reason:'martial-capability'};return prepareMartialFeat(s,q,t,aptitudeGrade(s,q.actorId,{kind:'condition'})??grade(s,q.actorId));}
+export function prepareMartialConditioning(s,q,t){if(!t.martialFeat)return null;if(!s.martial?.[q.actorId])return {reason:'martial-capability'};const a=q.actorId,p={kind:'condition'};return prepareMartialFeat(s,q,t,aptitudeGrade(s,a,p)??grade(s,a),bonuses(s,a,lawFor(s,a),p).learning);}
 export {applyMartialFeat};
 
 const lMasteryEnabled=(s,m)=>!!s.martialLaws[m.law].refinementLaw;
-export function prepareMartialTrial(s,q,t){if(!t.martialTrial)return null;if(!s.martial?.[q.actorId])return {reason:'technique-capability'};return prepareMasteryTrial(s,q,t,aptitudeGrade(s,q.actorId,{kind:'study-technique'})??grade(s,q.actorId));}
+export function prepareMartialTrial(s,q,t){if(!t.martialTrial)return null;if(!s.martial?.[q.actorId])return {reason:'technique-capability'};const a=q.actorId,p={kind:'study-technique'};return prepareMasteryTrial(s,q,t,aptitudeGrade(s,a,p)??grade(s,a),bonuses(s,a,lawFor(s,a),p).learning);}
 export {applyMasteryTrial};

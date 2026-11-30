@@ -14,6 +14,8 @@ const potential=(s,a)=>s.actors[a].living.development.potential;
 const find=(s,a,k)=>potential(s,a).find(g=>g.disciplines.includes(key(k)));
 const base=(s,a)=>grades.indexOf(potential(s,a).find(g=>g.disciplines.includes('martial'))?.profile);
 const expressed=(s,a,k)=>s.actors[a].living.development?.constitutions.some(c=>c.id===k&&c.nativeLaw==='martial-v1'&&c.expression==='expressed');
+// All native applications share the same expressed-constitution benefits.
+export const martialTraitBonuses=(s,a,law,p)=>Object.entries(law.traits??{}).filter(([k])=>expressed(s,a,k)).reduce((b,[,v])=>({learning:b.learning+(v.learning??0)+(v.specialties?.[p?.kind]?.learning??0),control:b.control+(v.control??0)+(v.specialties?.[p?.kind]?.control??0),reserve:b.reserve+(v.reserve??0)}),{learning:0,control:0,reserve:0});
 export function validateIdentityLaw(l){
  if(l.aptitudes!==undefined&&(l.aptitudes!==true||!l.mc01))throw Error('invalid martial aptitude law');
  if(l.anatomyFunctions!==undefined&&(!l.mc01||!rec(l.anatomyFunctions)||Object.keys(l.anatomyFunctions).length>100))throw Error('invalid functional anatomy');

@@ -4,6 +4,8 @@ Audit snapshot: 2026-11-28, `da2476b352d923fc811213452f34d45608c41dfc`, branch `
 
 ## Current binding direction — 30 November 2026
 
+**A03 inherited application:** 37ac37a focused CI returned 261 passing and one failed Soul expectation (new perceptual precision made a previously uncertain investigation certain). Preserve the certain-action rule and test both certain and uncertain authority effects. Martial constitution bonuses now share their existing owner across cultivation, contextual physical feats, applied technique mastery, and proven technique control on identity/refined laws. Existing expression requirements, mastery bounds, evidence and resource costs remain. No new subsystem or campaign migration; focused regression requested.
+
 **A03 practical native aptitude:** 049b3aa focused CI passed. Martial proven technique use now includes correlated motor precision; ordinary Soul perception includes correlated perceptual precision and expressed specialty; Arcane repair uses resilience. No new owner or state fields. These corrections close the first targeted aptitude-application pass, not the complete inheritance or capability rework. Focused regression requested.
 
 **A03 native aptitude continuation:** 1786fc9 focused native CI passed. Runic refined practice now preserves the expressed precision gift as an additive advantage, subject to native mastery. Mysticism sacred preparation uses vessel aptitude and Godhood finite source drawing uses affinity aptitude, instead of broad grade alone. Existing resource limits, costs, patron independence, proofs and inherited effects are unchanged. Focused regression requested; no new owner, schema, profile redraw or campaign migration.
