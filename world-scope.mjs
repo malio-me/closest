@@ -81,7 +81,14 @@ export function registerWorldScopes(s,inputs){
  for(const k of ['worldScopes','wildSpecies','biospheres'])if(own(inputs,k)){const d=s[k]??={};for(const [i,v] of Object.entries(inputs[k])){if(!id(i)||own(d,i))throw Error('duplicate scope identity');if(k==='biospheres'&&!own(inputs.worldScopes,i))throw Error('biosphere requires new scope');if(k==='worldScopes'){let parent=v.parent;for(let depth=0;parent&&depth<3;depth++){if(own(s.lifeDominions,parent))throw Error('cannot extend claimed scope');parent=(d[parent]??inputs.worldScopes?.[parent])?.parent;}}d[i]=structuredClone(v);}}
  validateWorldScopes(s);
 }
-export function scopeView(s,a){const knowledge=s.actors[a]?.knowledge??[],local=new Set(localAncestry(s,s.actors[a]?.location));return Object.entries(s.worldScopes??{}).filter(([k,x])=>local.has(k)&&knowledge.includes(x.fact)).map(([id,x])=>({id,kind:x.kind,...(x.kind==='region'&&own(s.biospheres[id],'habitatMaximum')?{habitat:s.biospheres[id].capacity?'damaged':'collapsed'}:{}),...((s.transmutation?.[a]?.proofs.length??0)>=13?{...scopeTotals(s,id),...(scopeHabitatMaximum(s,id)>scopeTotals(s,id).capacity?{habitatMaximum:scopeHabitatMaximum(s,id)}:{})}:{})}));}
+export function scopeView(s,a){const knowledge=s.actors[a]?.knowledge??[],local=new Set(localAncestry(s,s.actors[a]?.location)),detailed=(s.transmutation?.[a]?.proofs.length??0)>=13;
+ return Object.entries(s.worldScopes??{}).filter(([k,x])=>local.has(k)&&knowledge.includes(x.fact)).map(([id,x])=>{
+  const habitat=x.kind==='region'&&own(s.biospheres[id],'habitatMaximum')?{habitat:s.biospheres[id].capacity?'damaged':'collapsed'}:{};
+  if(!detailed)return {id,kind:x.kind,...habitat};
+  const totals=scopeTotals(s,id),maximum=scopeHabitatMaximum(s,id);
+  return {id,kind:x.kind,...habitat,...totals,...(maximum>totals.capacity?{habitatMaximum:maximum}:{})};
+ });
+}
 
 // Optional natural reproduction is applied once at world-day boundaries,
 // before the action's own effects. Extinct populations never respawn.
@@ -113,9 +120,9 @@ export function removeWildDeath(s,a){
 // subset without decrementing that population a second time.
 export function reconcileWildScope(s,e,targetId){
  if(!e||!['unmake-biosphere','reconstruct-species'].includes(e.kind))return;
- const leaves=scopeLeaves(s,e.scope);
+ const leaves=new Set(e.regions??scopeLeaves(s,e.scope));
  for(const [id,a] of Object.entries(s.actors)){
-  const w=a.wildlife;if(!w||s.lifecycles[id].death||!leaves.includes(w.region))continue;
+  const w=a.wildlife;if(!w||s.lifecycles[id].death||!leaves.has(w.region))continue;
   if(e.kind==='reconstruct-species'&&w.species===e.from)w.species=e.to;
   if(e.kind==='unmake-biosphere'){a.living.health.hp=0;delete a.combatGuard;delete a.combatRecovery;s.lifecycles[id].death={time:s.time,revision:s.revision,targetId};}
  }

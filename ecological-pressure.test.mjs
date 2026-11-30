@@ -44,3 +44,16 @@ test('regional grazer and predator independently use distinct native feeding pol
   assert.equal(turn().npcAction.targetId,prefix+'-retreat');const n=s.biospheres[w.region].populations[food];const meal=turn();assert.equal(meal.npcAction.targetId,prefix+'-feed');assert.equal(meal.wildlifeMeal.prey,food);assert.equal(s.biospheres[w.region].populations[food],n-1);assert.equal(view(s,actor,'world').wildlifeSurvival.hungry,false);
  }
 });
+
+
+test('collapsed habitat cannot receive natural migrants and protected regions retain embodied wildlife',async()=>{
+ const {collapseHabitat,restoreHabitat,reconcileWildScope}=await import('./world-scope.mjs');
+ const s=fresh(),a=s.biospheres[ridge],b=s.biospheres[low],capacity=b.capacity;
+ assert.equal(Object.values(s.actors).some(x=>x.wildlife?.region===low),false);
+ a.reproduction={};delete a.populations[grass];collapseHabitat(b);
+ const protectedBefore=structuredClone(s.actors['wildlife-crownwind'].living.health);
+ reconcileWildScope(s,{kind:'unmake-biosphere',scope:s.worldScopes[ridge].parent,regions:[low],protectedRegions:[ridge]},'scope-test');
+ assert.deepEqual(s.actors['wildlife-crownwind'].living.health,protectedBefore);assert.equal(s.lifecycles['wildlife-crownwind'].death,undefined);
+ day(s,3);assert.equal(b.capacity,0);assert.deepEqual(b.populations,{});assert.equal(b.habitatMaximum,capacity);validate(s);
+ assert.equal(restoreHabitat(b,capacity),capacity);assert.equal(b.habitatMaximum,undefined);assert.equal(b.capacity,capacity);assert.deepEqual(b.populations,{});validate(s);
+});
