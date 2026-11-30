@@ -93,7 +93,7 @@ export function validateCovenantTarget(s,t){
  else if(['resonate','regulate'].includes(p.kind))ok=fields(['amount'])&&int(p.amount,1,4)&&p.seconds>=2*p.amount;
  else ok=fields(['subject'])&&s.covenantPacts?.[p.subject]?.law===p.law&&p.seconds>=2;
  if(!ok)throw Error('invalid Covenant action');}
- if(own(t,'covenantUse')){const p=t.covenantUse;if(p?.mode==='network'){if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!validNetworkUse(s,t))throw Error('invalid network use');return;}if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!only(p,['law','pact','mode','method','focus'])||(own(p,'method')||own(p,'focus'))&&!validCooperativeMethod(s,t)||own(p,'mode')&&!validMiddleUse(s,s.covenantLaws?.[p.law]??{},p)||!own(s.covenantLaws,p.law)||!own(s.covenantPacts,p.pact)||s.covenantPacts[p.pact].law!==p.law||!t.context||t.context.seconds<4)throw Error('invalid Covenant use');}
+ if(own(t,'covenantUse')){const p=t.covenantUse;if(p?.mode==='network'){if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!validNetworkUse(s,t))throw Error('invalid network use');return;}if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!only(p,['law','pact','mode','method','focus','source'])||(own(p,'method')||own(p,'focus')||own(p,'source'))&&!validCooperativeMethod(s,t)||own(p,'mode')&&!validMiddleUse(s,s.covenantLaws?.[p.law]??{},p)||!own(s.covenantLaws,p.law)||!own(s.covenantPacts,p.pact)||s.covenantPacts[p.pact].law!==p.law||!t.context||t.context.seconds<4)throw Error('invalid Covenant use');}
 }
 export function prepareCovenant(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.covenant??t.covenantUse,bad={reason:'covenant-capability'};

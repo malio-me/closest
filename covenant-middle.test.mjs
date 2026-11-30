@@ -104,5 +104,18 @@ test('earned cooperative invention requires independent paid permission for each
  // grants its declared discovery fact after the native transaction.
  s.targets[first].progress=1;s.targets[first].context.uses=0;s.actors.a.knowledge.push(proof);refill(s);refill(s,b);
  assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');act(s,auth('reuse'),b);act(s,amend('revoke-technique'),b);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');refill(s,b);act(s,auth('reuse'),b);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').modifier,10);act(s,s.targets.reuse);
+ // A new application uses the original finite opportunity, even when it
+ // is exercised by the newly concentrated method.
+ refill(s);refill(s,b);
+ s.targets.source={...structuredClone(cooperative),context:{...cooperative.context,successFacts:['fact-private']}};
+ const alias='cooperative-use-test';
+ s.targets[alias]={...structuredClone(s.targets.source),context:{...s.targets.source.context,requiresKnowledge:[manual,proof]},covenantUse:{...s.targets.source.covenantUse,method:id,focus:2,source:'source'}};
+ s.targets[alias+'-prepare']={location:'grove',progress:0};
+ validateCovenantTarget(s,s.targets[alias]);assert.equal(plan(s,auth(alias),b).reason,'covenant-capability');
+ s.targets[alias+'-prepare'].progress=1;act(s,auth(alias),b);assert.equal(getPlan(s,s.targets[alias],a,alias).reason,undefined);
+ const q={actorId:a,targetId:alias,intent:'attempt'},context=prepareContext(s.actors.a,s.targets[alias],q,s);
+ act(s,s.targets[alias]);applyContext(s,q,context,true);assert.equal(s.targets.source.context.uses,0);assert.equal(s.targets.source.progress,1);assert.equal(s.targets[alias].context.uses,0);assert.ok(s.actors.a.knowledge.includes('fact-private'));assert.equal(plan(s,auth(alias),b).reason,'covenant-capability');
  const forged=structuredClone(s.targets.reuse);forged.covenantUse.focus=3;assert.throws(()=>validateCovenantTarget(s,forged),/Covenant use/);validateCovenant(s);
 });
+
+import {applyContext,prepareContext} from './world-registry.mjs';

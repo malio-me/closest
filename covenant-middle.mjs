@@ -51,15 +51,25 @@ export function validateMiddleTarget(s,l,t){const p=t.covenant,base=['law','kind
 export function validMiddleUse(s,l,p){return l.maxGrade>=9&&modes.includes(p.mode);}
 // A cooperative invention is immutable once registered. The first prototype
 // owns the concentration, and each subsequent use still needs its own grant.
+// The prepared application is an alternative execution of a single
+// ordinary context, not an extra copy of its opportunity or rewards.
+function validCooperativeSource(s,t){
+ const p=t.covenantUse;if(!own(p,'source'))return true;
+ const x=s.targets[p.source],r=x?.covenantUse,c=x?.context,v=t.context;
+ if(!x||!only(x,['location','progress','context','covenantUse'])||!only(r,['law','pact','mode'])||r.mode!=='cooperative'||r.law!==p.law||r.pact!==p.pact||x.location!==t.location||!c||!v)return false;
+ if(!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts']))return false;
+ return c.actorId===v.actorId&&c.dc===v.dc&&c.cost===v.cost&&c.seconds===v.seconds&&c.minimumAttribute===v.minimumAttribute&&JSON.stringify(c.successFacts)===JSON.stringify(v.successFacts)&&JSON.stringify([...new Set([...c.requiresKnowledge,'fact-'+p.method,'fact-'+p.method+'-proven'])])===JSON.stringify(v.requiresKnowledge);
+}
 export function validCooperativeMethod(s,t){
  const p=t.covenantUse,id=p?.method,root=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven';
- return p?.mode==='cooperative'&&typeof id==='string'&&/^original-covenant-[a-f0-9]{32}$/.test(id)&&int(p.focus,1,3)&&s.world?.entities[id]?.kind==='manual'&&s.world.facts[manual]?.entityId===id&&s.world.facts[proof]?.entityId===id&&root?.covenantUse?.method===id&&root.covenantUse.focus===p.focus&&root.covenantUse.law===p.law&&root.covenantUse.pact===p.pact&&root.context?.actorId===t.context?.actorId&&root.context?.successFacts.includes(proof)&&root.context.requiresKnowledge.includes(manual)&&t.context.requiresKnowledge.includes(manual)&& (t.context.successFacts.includes(proof)||t.context.requiresKnowledge.includes(proof));
+ return p?.mode==='cooperative'&&typeof id==='string'&&/^original-covenant-[a-f0-9]{32}$/.test(id)&&int(p.focus,1,3)&&s.world?.entities[id]?.kind==='manual'&&s.world.facts[manual]?.entityId===id&&s.world.facts[proof]?.entityId===id&&root?.covenantUse?.method===id&&root.covenantUse.focus===p.focus&&root.covenantUse.law===p.law&&root.covenantUse.pact===p.pact&&root.context?.actorId===t.context?.actorId&&root.context?.successFacts.includes(proof)&&root.context.requiresKnowledge.includes(manual)&&t.context.requiresKnowledge.includes(manual)&& (t.context.successFacts.includes(proof)||t.context.requiresKnowledge.includes(proof))&&validCooperativeSource(s,t);
 }
 function methodFocus(s,t,m){
  const p=t.covenantUse;if(!own(p,'method')&&!own(p,'focus'))return 0;
  if(!validCooperativeMethod(s,t)||rank(m)<7)return null;
  const a=t.context.actorId,manual='fact-'+p.method,proof=manual+'-proven';
  if(!known(s,a,manual))return null;
+ if(own(p,'source')&&(!s.targets[p.source]?.context.uses||!Object.entries(s.targets).some(([id,x])=>x===t&&s.targets[id+'-prepare']?.progress>0)))return null;
  if(!t.context.successFacts.includes(proof)&&(!known(s,a,proof)||!Object.entries(s.targets).some(([id,x])=>id.startsWith(p.method+'-')&&x.context?.actorId===a&&x.covenantUse?.method===p.method&&x.context.successFacts.includes(proof)&&x.progress>0&&x.context.uses===0)))return null;
  return p.focus;
 }
