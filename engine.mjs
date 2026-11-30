@@ -1107,10 +1107,19 @@ function knownArcaneReinforcement(s,a,id){
  const m=s.arcane?.[a],p=s.arcaneSpells?.[id],law=s.arcaneLaws?.[m?.law];
  return m?.spells?.[id]?.proven&&p?.law===m.law&&law&&p.components.some(k=>law.principles[k]?.kind==='essence'&&law.principles[k].applications.includes('bodily-enchantment'))&&(!p.manual||s.actors[a].knowledge.includes(p.manual))?p:null;
 }
-function knownGenesisReinforcement(s,a,id){
- const source=s.targets[id],actor=s.actors[a],sc=source?.context,use=source?.transmutationUse;
- if(id.startsWith('composed-combat-')||source?.secret||source?.location!==actor.location||sc?.actorId!==a||sc.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||!use||!Object.keys(source).every(k=>['location','progress','context','combat','transmutationUse'].includes(k))||source.combat&&(!['strike','reposition'].includes(source.combat.kind)||!source.combat.reinforcement||source.combat.fatal||source.combat.injury)||!Object.keys(use).every(k=>['law','application'].includes(k))||use.application!=='metamorphic'||s.transmutation?.[a]?.law!==use.law||s.transmutation[a].proofs.length<12)return null;
- return source;
+function knownBodilyNative(s,a,id){
+ const source=s.targets[id],actor=s.actors[a],sc=source?.context;
+ if(id.startsWith('composed-combat-')||source?.secret||source?.location!==actor.location||sc?.actorId!==a||sc.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||source.combat&&(!['strike','reposition'].includes(source.combat.kind)||!source.combat.reinforcement||source.combat.fatal||source.combat.injury))return null;
+ const key=source.transmutationUse?'transmutationUse':source.soulAccess?'soulAccess':null,use=source[key];
+ if(!key||!Object.keys(source).every(k=>['location','progress','context','combat',key].includes(k)))return null;
+ if(key==='transmutationUse'){
+  if(!Object.keys(use).every(k=>['law','application'].includes(k))||use.application!=='metamorphic'||s.transmutation?.[a]?.law!==use.law||s.transmutation[a].proofs.length<12)return null;
+ }else{
+  // Incarnation is an individually established, paid consciousness
+  // effect, not a transfer of spiritual authority or a first proof.
+  if(!Object.keys(use).every(k=>['law','minimum','su','form'].includes(k))||use.form!=='incarnation'||s.souls?.[a]?.law!==use.law||!s.souls[a].manifestations?.incarnation)return null;
+ }
+ return {source,key};
 }
 function composeCombat(s,a,x,awareness){
  if(!validComposition(x))return null;
@@ -1146,13 +1155,15 @@ function composeCombat(s,a,x,awareness){
    target.context.seconds=Math.max(target.context.seconds,p.seconds);target.combat.reinforcement=true;
   }
   if(nativeApplication){
-   const source=knownGenesisReinforcement(s,a,nativeApplication);if(!source)return null;
-   target.transmutationUse=structuredClone(source.transmutationUse);target.combat.reinforcement=true;
+   const native=knownBodilyNative(s,a,nativeApplication);if(!native)return null;
+   const {source,key}=native;target[key]=structuredClone(source[key]);target.combat.reinforcement=true;
    target.context.cost=Math.max(target.context.cost,source.context.cost);
    target.context.seconds=Math.max(target.context.seconds,source.context.seconds);
    target.context.requiresKnowledge=[...source.context.requiresKnowledge];
   }
-  return composedTarget(s,a,technique||spell||nativeApplication?'personal-reinforcement':armed?'ordinary-weapon':'ordinary-unarmed',target);
+  const composed=composedTarget(s,a,technique||spell||nativeApplication?'personal-reinforcement':armed?'ordinary-weapon':'ordinary-unarmed',target);
+  if(composed&&nativeApplication)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateSoul(proposal);validateTransmutation(proposal);}catch{return null;}
+  return composed;
  }
  if(x.reinforce){
   const use=knownMartialReinforcement(s,a,x.reinforce);if(!use)return null;
