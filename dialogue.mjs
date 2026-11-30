@@ -1,14 +1,16 @@
 import {populationAdult} from './population.mjs';
 import {householdPartners} from './families.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
-import {localExpeditionOptions,partyView} from './adventurer-contracts.mjs';
+import {localExpeditionOptions,partyView,partyExpenseOptions} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
- const fields=p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
+ const fields=p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
  if(!Object.keys(p).every(k=>['utterance','purpose',...fields].includes(k)))return false;
+ if(p.purpose==='invite-party')return ['rewardShare','expenseShare'].every(k=>!own(p,k)||bounded(p[k],0,100));
+ if(p.purpose==='share-party-expense')return id(p.agreement)&&id(p.receipt);
  if(p.purpose==='request-mentorship')return id(p.target);
  if(['withdraw-mentorship','leave-party'].includes(p.purpose))return id(p.agreement);
  if(p.purpose==='support-child')return id(p.child)&&bounded(p.amount,1,1000);
@@ -159,6 +161,6 @@ export function dialogueDecision(s,q,npcId,disposition){
 export function dialogueView(s,a){
  const recent=Object.values(s.history).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
  const local=Object.entries(s.targets).filter(([,t])=>t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationAdult(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:s.actors[t.social.npc].living.name}));
- const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),obligations=[...loans(s,a),...promises(s,a)];
- return {...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(obligations.length?{socialObligations:obligations}:{})};
+ const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a),obligations=[...loans(s,a),...promises(s,a)];
+ return {...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }

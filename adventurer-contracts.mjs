@@ -187,8 +187,17 @@ export function partyCanSupport(s,id){
 }
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
- if(!['invite-party','leave-party'].includes(p?.purpose))return null;
+ if(!['invite-party','leave-party','share-party-expense'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
+ if(p.purpose==='share-party-expense'){
+  const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.leader===a&&x.companion===npcId&&x.targetId===q.targetId);
+  const expense=x&&partyExpenseClaim(s,x,p.receipt);
+  if(!expense||s.actors[a].location!==b.location)return {reason:'party-expense'};
+  const balances=s.economy?.balances,from=expense.from,to=expense.to,amount=expense.amount;
+  if(from===npcId&&(partyWithdrawalWilling(s,x)||disposition<20||b.agency.personality.diligence+b.agency.personality.compassion<70||!Number.isSafeInteger(balances?.[from])||balances[from]-amount<(b.agency.livelihood?.coinReserve??0)))return reply('declined','I cannot contribute to that expense now.');
+  if(!Number.isSafeInteger(balances?.[from])||!Number.isSafeInteger(balances?.[to])||balances[from]<amount||!Number.isSafeInteger(balances[to]+amount))return {reason:'party-expense-funds'};
+  return {...reply('accepted','Our agreed share of the field expense is settled.'),support:{from,to,amount,partyExpense:{agreement:x.id,receipt:p.receipt}}};
+ }
  if(p.purpose==='leave-party'){
   const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.companion===npcId&&x.targetId===q.targetId);
   if(!x)return {reason:'party-agreement'};
@@ -196,9 +205,13 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  }
  if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||s.actors[a].living.origin!=='mortal'||b.living.origin!=='mortal'||s.actors[a].location!==b.location)return {reason:'party-capability'};
  if(partyAgreements(s,a).some(x=>x.companion===a)||partyAgreements(s,npcId).length)return reply('declined','I already have a travelling commitment.');
+ const terms={rewardShare:p.rewardShare??0,expenseShare:p.expenseShare??0};
+ const active=partyAgreements(s,a).filter(x=>x.leader===a);
+ if(['rewardShare','expenseShare'].some(k=>active.reduce((sum,x)=>sum+(x[k]??0),0)+terms[k]>100))return {reason:'party-terms'};
+ if((terms.rewardShare||terms.expenseShare)&&![a,npcId].every(id=>Number.isSafeInteger(s.economy?.balances?.[id])))return {reason:'party-account'};
  const n=b.agency,person=n.personality,h=b.living.health;
  if(disposition<25+Math.floor(person.caution/4)||person.ambition+person.diligence<100||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
- return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId});
+ return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(terms.rewardShare||terms.expenseShare?terms:{})});
 }
 // Only companions actually present at a leader's movement or combat contact
 // can receive the existing NPC memory observation. No remote tracking.
@@ -224,6 +237,53 @@ function partyGoals(s,a,allowTravel){
 export function partyView(s,a){
  return partyAgreements(s,a).map(p=>{
   const other=p.leader===a?p.companion:p.leader,together=s.actors[other].location===s.actors[a].location;
-  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:s.actors[other].living.name,together,...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
+  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:s.actors[other].living.name,together,...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
  });
+}
+
+// Agreed percentages are applied to actual personal guild proceeds, not
+// hypothetical loot or institutional funds. Existing joint survey settlement
+// remains authoritative and is never split twice.
+const portion=(amount,percent)=>Number(BigInt(amount)*BigInt(percent)/100n);
+const together=(s,p)=>s.actors[p.leader].location===s.actors[p.companion].location;
+export function settlePartyProceeds(s,n,q,t,occupation,inventory){
+ const a=q.actorId,b=n.economy?.balances;
+ const source=inventory?.huntContract?inventory:t.profession?.profession==='adventuring'&&t.profession.employer===guild&&!occupation?.surveyReport?.agreement&&occupation?.companionCoinDelta===undefined?occupation:null;
+ const gross=source?.coinDelta;
+ if(!Number.isSafeInteger(gross)||gross<=0)return null;
+ const payments=[],unpaid=[];
+ for(const p of partyAgreements(s,a)){
+  if(p.leader!==a||!p.rewardShare||!together(s,p))continue;
+  const amount=portion(gross,p.rewardShare);if(!amount)continue;
+  if(!Number.isSafeInteger(b?.[p.companion])||!Number.isSafeInteger(b[p.companion]+amount)||b[a]<amount){unpaid.push({agreement:p.id,companion:p.companion,amount,reason:'funds'});continue;}
+  b[a]-=amount;b[p.companion]+=amount;payments.push({agreement:p.id,companion:p.companion,amount});
+ }
+ if(!payments.length&&!unpaid.length)return null;
+ source.coinDelta=gross-payments.reduce((sum,p)=>sum+p.amount,0);
+ return {leader:a,gross,retained:source.coinDelta,payments,...(unpaid.length?{unpaid}:{})};
+}
+// Only an actual personal purchase of an existing hunter kit qualifies as
+// a witnessed shared field expense. Reimbursement still requires dialogue.
+export function recordPartyExpense(s,q,t,inventory){
+ if(t.goods?.kind!=='buy'||t.goods.institution||s.goods?.items[t.goods.item]?.kind!=='hunter-kit'||!Number.isSafeInteger(inventory?.coinDelta)||inventory.coinDelta>=0)return null;
+ const agreements=partyAgreements(s,q.actorId).filter(p=>p.expenseShare&&together(s,p)).map(p=>p.id);
+ return agreements.length?{payer:q.actorId,item:t.goods.item,amount:-inventory.coinDelta,agreements}:null;
+}
+function partyExpenseClaim(s,p,receipt){
+ const r=s.history?.[receipt]?.result,x=r?.partyExpense;
+ if(r?.success!==true||!x?.agreements.includes(p.id)||r.revision<=p.revision||![p.leader,p.companion].includes(x.payer))return null;
+ if(Object.values(s.history).some(h=>{const a=h.result?.social?.support?.partyExpense;return h.result?.success===true&&a?.agreement===p.id&&a.receipt===receipt;}))return null;
+ const amount=portion(x.amount,p.expenseShare??0);if(!amount)return null;
+ return {receipt,agreement:p.id,item:x.item,amount,from:x.payer===p.leader?p.companion:p.leader,to:x.payer};
+}
+export function partyExpenseOptions(s,a){
+ const out=[];
+ for(const p of partyAgreements(s,a)){
+  if(p.leader!==a||!p.expenseShare||!together(s,p))continue;
+  for(const id of Object.keys(s.history??{})){
+   const x=partyExpenseClaim(s,p,id);if(!x)continue;
+   out.push({...x,targetId:p.targetId,intent:'interact',inputs:{purpose:'share-party-expense',agreement:p.id,receipt:id,utterance:x.from===a?'I will cover my agreed share of this purchase.':'Can we settle your agreed share of this field expense?'}});
+  }
+ }
+ return out;
 }

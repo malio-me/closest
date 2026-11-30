@@ -49,3 +49,23 @@ test('accepted expedition creates independent fieldwork candidate and persistent
  assert.equal(localExpeditionOptions(s,'a')[0].personalCoinDelta,5);assert.equal(localExpeditionOptions(s,'b')[0].personalCoinDelta,3);assert.equal(localExpeditionOptions(s,'b')[0].status,'completed');assert.equal(localExpeditionOptions(s,'a')[0].intent,undefined);
  assert.deepEqual(localExpeditionOptions(JSON.parse(JSON.stringify(s)),'b'),localExpeditionOptions(s,'b'));
 });
+
+test('general party terms split real guild proceeds and settle a real shared hunter-kit expense only once',()=>{
+ const h=harness(start());qualify(h);let s=h.state;
+ const companion=Object.keys(s.actors).find(a=>a!=='a'&&s.actors[a].location===s.actors.a.location&&s.actors[a].agency&&s.actors[a].living.origin==='mortal'&&Number.isSafeInteger(s.economy.balances[a])&&Object.values(s.targets).some(t=>t.social?.npc===a&&t.social.kind==='greet'));
+ assert.ok(companion);const b=s.actors[companion];b.agency.personality.ambition=80;b.agency.personality.diligence=80;b.agency.personality.compassion=80;b.agency.relationships.a={trust:90,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};s.economy.balances[companion]=100;
+ const targetId=Object.keys(s.targets).find(k=>s.targets[k].social?.kind==='greet'&&s.targets[k].social.npc===companion);
+ const request=(state,intent,targetId,inputs)=>({requestId:'party-pay-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
+ const run=(state,intent,targetId,inputs)=>resolve(state,request(state,intent,targetId,inputs),'player');
+ const accepted=run(s,'interact',targetId,{purpose:'invite-party',rewardShare:50,expenseShare:50,utterance:'We will divide guild rewards and field expenses equally.'});
+ assert.equal(accepted.result.social?.party?.kind,'accepted',JSON.stringify(accepted.result));const agreement=accepted.result.social.party.id;s=accepted.state;
+ const coins=s.economy.balances.a,other=s.economy.balances[companion],guild=s.economy.balances['guild-adventurers'];
+ const reward=run(s,'work','adventurer-survey-duty');assert.equal(reward.result.status,'committed',JSON.stringify(reward.result));assert.equal(reward.result.partyReward.gross,2);assert.equal(reward.result.occupation.coinDelta,1);assert.equal(reward.state.economy.balances.a,coins+1);assert.equal(reward.state.economy.balances[companion],other+1);assert.equal(reward.state.economy.balances['guild-adventurers'],guild-2);s=reward.state;
+ const purchase=run(s,'buy','buy-hardened-bolt');assert.equal(purchase.result.partyExpense.amount,3);const receipt=request(s,'buy','buy-hardened-bolt').requestId;s=purchase.state;
+ const claim=view(s,'a','player').partyExpenses.find(x=>x.receipt===receipt);assert.equal(claim.amount,1);
+ const poor=structuredClone(s);poor.economy.balances[companion]=0;assert.equal(run(poor,'interact',targetId,claim.inputs).result.social.outcome,'declined');
+ const before=s.economy.balances.a,otherBefore=s.economy.balances[companion],req=request(s,'interact',targetId,claim.inputs);
+ const paid=resolve(s,req,'player');assert.equal(paid.result.social.support.partyExpense.agreement,agreement);assert.equal(paid.state.economy.balances.a,before+1);assert.equal(paid.state.economy.balances[companion],otherBefore-1);assert.deepEqual(resolve(paid.state,req,'player'),paid);
+ assert.equal(run(paid.state,'interact',targetId,claim.inputs).result.reason,'party-expense');assert.equal(view(paid.state,'a','player').partyExpenses,undefined);
+ const ended=run(s,'interact',targetId,{purpose:'leave-party',agreement,utterance:'We part here.'});assert.equal(run(ended.state,'interact',targetId,claim.inputs).result.reason,'party-expense');validate(paid.state);
+});
