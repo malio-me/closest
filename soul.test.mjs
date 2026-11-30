@@ -582,3 +582,10 @@ test('earned Soul Dominions independently exchange local manifestations with sca
  assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:r.result});validate(n);
  ctx.diagnostic('Soul Dominion common contact '+JSON.stringify({elapsed:n.time-s.time,su:{a:n.souls.a.su,b:n.souls.b.su},damage:{a:x.reaction.damage,b:r.result.combat.damage},coherence:{a:n.souls.a.coherence,b:n.souls.b.coherence}}));
 });
+
+test('evolved Myriad Consciousness Palace exercises actual contextual parallel cultivation without a registered personal target',()=>{
+ const k='ten-thousand-minds';let s=toPalace(architectureSetup(k,true));s=step(s,'moreEssence');s=fill(step(s,'awaken-'+k));s=evolvedSoul(s,k);s.souls.a.coherence=sv(s).maxCoherence;s.souls.a.su=20;
+ const before=structuredClone(s),opts=nativeProgressionOptions(s,'a','player'),x=opts.find(v=>v.kind==='parallel-contemplation'&&v.source==='contextual');assert.deepEqual(s,before);assert.ok(x);
+ const request=q(s,x.targetId,x.intent),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);assert.equal(r.state.souls.a.su,s.souls.a.su+6);assert.equal(r.state.souls.a.essence,s.souls.a.essence-2);assert.equal(r.state.souls.a.refinement,6);assert.equal(rank(r.state),7);assert.deepEqual(resolve(r.state,request,'player'),r);validate(r.state);
+ const dormant=structuredClone(s);delete dormant.souls.a.architecture;dormant.actors.a.living.development.constitutions.find(c=>c.id===k).expression='dormant';assert.ok(!nativeProgressionOptions(dormant,'a','player').some(v=>v.kind==='parallel-contemplation'));
+});

@@ -1,3 +1,5 @@
+import {identityView as divineIdentityView} from './godhood-identity.mjs';
+import {originKind} from './soul-origin.mjs';
 // Trusted continental training definitions; the existing native planners own
 // every prerequisite, resource payment, awakening and evolution.
 const sites={martial:'dravaryn-capital',soul:'valedorn-capital',arcane:'asteria-capital',runic:'asteria-capital',dimensional:'asteria-capital',transmutation:'elaris-capital',covenant:'elaris-capital',mysticism:'valedorn-capital',godhood:'divine-heavens'};
@@ -61,8 +63,20 @@ export function personalGiftCandidates(s,a){
    const m=s.martial?.[a],g=s.martialLaws?.[m?.law]?.traits[c.id]?.gift;
    if(g)add('martial',m,'express-gift',c.id,{vitalCost:g.cost,cost:0});
   }else if(c.nativeLaw==='soul-v1'){
-   const m=s.souls?.[a],g=s.soulLaws?.[m?.law]?.traits[c.id]?.gift;
-   if(g&&['lotus','devour'].includes(g.kind))add('soul',m,g.kind==='lotus'?'lotus-renewal':'devour-essence',c.id,{su:g.su,cost:0});
+   const m=s.souls?.[a],l=s.soulLaws?.[m?.law],trait=l?.traits[c.id],g=trait?.gift;
+   if(!g)continue;
+   const act=(kind,su,fields={})=>add('soul',m,kind,c.id,{su,cost:0,...fields});
+   if(['lotus','devour'].includes(g.kind))act(g.kind==='lotus'?'lotus-renewal':'devour-essence',g.su);
+   if(g.kind==='minds')act('parallel-contemplation',g.su);
+   if(g.kind==='archive')for(const fact of actor.knowledge.filter(k=>s.world?.facts[k]&&!m.archives?.[c.id]?.includes(k)))act('engrave-memory',g.su,{fact});
+   if(originKind(g)){
+    if(['boundless-astral','dream-sovereign'].includes(g.kind)){
+     for(const fact of actor.knowledge.filter(k=>s.world?.facts[k]&&(g.kind!=='boundless-astral'||s.world.entities[s.world.facts[k].entityId]?.kind==='realm')))act('prepare-supreme-origin',g.su,{fact});
+    }else act('prepare-supreme-origin',g.su);
+   }
+   if(l.refinementLaw&&trait.architecture?.law==='resonance-return'&&m.architecture?.[c.id]===2){
+    act('attune-resonance-ward',12);act('discharge-resonance',4);
+   }
   }else if(c.nativeLaw==='arcane-v1'){
    const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
    if(!l?.identity?.traits[c.id]?.architecture||m.architecture?.[c.id]!==2)continue;
@@ -101,6 +115,21 @@ export function personalGiftCandidates(s,a){
   }else if(c.nativeLaw==='covenant-v1'){
    const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];
    if(l?.identity?.traits[c.id]?.gift==='perception'&&m.evolutions?.[c.id]?.length>=1)pairs('covenant',m,l,'align-nexus-pair',['core','sovereignty']);
+  }else if(c.nativeLaw==='mysticism-v1'&&c.id==='eyes-of-the-sacred-word'){
+   const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law];
+   if(!l?.identity?.traits[c.id])continue;
+   for(const [site,v] of Object.entries(s.mysticismSites??{}))if(v.law===m.law&&v.location===actor.location&&!actor.knowledge.includes(v.fact)&&(!m.patron||m.patron===v.patron))out.push({key:'mysticism',target:{location:actor.location,progress:0,mysticism:{law:m.law,kind:'discern-sanctum',site,seconds:8,dc:8}}});
+  }else if(c.nativeLaw==='godhood-v1'){
+   const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law];
+   if(!l?.identity?.traits[c.id])continue;
+   // Read the native identity owner's actual unlocked anatomy. Generate
+   // bounded batches only for this owner's expressed constitution.
+   const v=divineIdentityView(s,a,m,l).inheritedArchitectures.find(x=>x.id===c.id);
+   for(const [group,x] of Object.entries(v?.anatomy??{})){
+    const amount=Math.min(64,x.available-x.opened,Math.floor(m.deu/10000));
+    if(amount>0)add('godhood',m,'open-inherited-anatomy',c.id,{group,amount,seconds:Math.max(8,2*amount)});
+   }
+   if(c.id==='eyes-of-eternal-jurisdiction')for(const [subject,v] of Object.entries(s.divineDomains??{}))if(v.law===m.law&&v.location===actor.location&&!actor.knowledge.includes(v.fact))add('godhood',m,'discern-jurisdiction',subject,{});
   }
  }
  return out;
