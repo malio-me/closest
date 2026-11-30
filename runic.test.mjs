@@ -459,7 +459,7 @@ test('congenital Living Codex reads complete eligible glyph relationships in one
   const reveal=resolve(s,{requestId:'known-codex',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-codex']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
   if(!trait){reject(s,'readCodex');continue;}
   const mana=s.actors.a.mana;s=step(s,'readCodex');assert.equal(s.actors.a.mana,mana-3);for(const k of p.glyphs)assert.equal(rv(s).study[k],s.runicLaws.ra.glyphs[k].study);
-  assert.equal(rv(s).patterns.lamp,undefined);assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);s=step(s,'draftCodex');assert.equal(rv(s).patterns.lamp.practice,0);validate(s);
+  assert.equal(rv(s).patterns.lamp,undefined);assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);reject(s,'draftCodex');s=throughRemainingToSecond(s);s=step(s,'draftCodex');assert.equal(rv(s).patterns.lamp.practice,0);validate(s);
  }
 });
 test('Origin Material Vessel can inscribe otherwise incompatible native substrates before expression with actual material limits',()=>{
@@ -475,3 +475,5 @@ test('Origin Material Vessel can inscribe otherwise incompatible native substrat
 test('Heavens Inscription Hand realizes a learned design in one successful practice and reduces inscription loss, but still pays materials and must demonstrate use',()=>{
  let s=identitySetup('heavens-inscription-hand');s.embodiedAscension=true;s=study(s,'thermal-warm');s=step(s,'draft-1');reject(s,'inscribe-1');s=step(s,'practice-1');assert.equal(s.runic.a.patterns['pattern-1'],s.runicLaws.ra.mastery);const stock=s.goods.stocks.a.plate,mana=s.actors.a.mana;s=step(s,'inscribe-1');assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.actors.a.mana,mana-2);assert.equal(s.runicArtifacts['site-1'].proven,false);reject(s,'order-1');s=step(s,'use-1','attempt');s=step(s,'order-1');assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);validate(s);
 });
+
+function throughRemainingToSecond(s){s=mastered(s,2);s=step(s,'inscribe-2');s=step(s,'use-2','attempt');return step(s,'order-2');}

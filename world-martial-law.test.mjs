@@ -84,3 +84,35 @@ test('Thousandfold Heavenly Meridian supports parallel conventional openings bef
  const before=h.state,registered=resolve(before,{requestId:'register-thousandfold',campaignId:before.campaignId,expectedRevision:before.revision,rulesVersion:before.rulesVersion,intent:'gm-register',inputs:{targets:{'thousandfold-open':target}}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
  const next=harness(registered.state),v=next.state.martial.a.vital;next.step('thousandfold-open');assert.equal(next.state.martial.a.vital,v-24);assert.equal(view(next.state,'a','player').martial.anatomy.meridians,12);assert.equal(view(next.state,'a','player').martial.realm.number,6);assert.equal(view(next.state,'a','player').inheritances,undefined);validate(next.state);
 });
+
+import {supremeAfter,supremeAccess} from './martial-supreme.mjs';
+import {integrityProtection} from './martial-identity.mjs';
+test('Unbroken Body naturally prevents bounded kinetic structural injury without negating HP damage or fatal impacts',()=>{
+ const s=inheritedFixture('heavens-unbroken-body'),p={onSuccess:{damage:20,damageKind:'kinetic',injury:{site:'arm',description:'Impact'}}};
+ const n=integrityProtection(s,'a',{},p,true);assert.equal(n.constitution,'heavens-unbroken-body');assert.equal(n.plan.onSuccess.damage,20);assert.equal(n.plan.onSuccess.injury,undefined);assert.ok(p.onSuccess.injury);assert.equal(s.martial.a.vital,0);
+ for(const patch of [{damage:26},{fatal:true},{damageKind:'magical'}]){const x={onSuccess:{...p.onSuccess,...patch}};assert.equal(integrityProtection(s,'a',{},x,true).constitution,undefined);}
+ assert.equal(integrityProtection(fresh(),'a',{},p,true).constitution,undefined);validate(s);
+});
+test('War Body converts actual surviving kinetic loss into existing Vital Force without active furnace',()=>{
+ const h=awakenFixture(inheritedFixture('primordial-heavenly-war-body')),s=h.state,cap=view(s,'a','player').martial.capacity;
+ const impact={onSuccess:{damage:8,damageKind:'kinetic'}};
+ assert.deepEqual(supremeAfter(s,'a',{},impact,true,{hp:0,hpDelta:-8},cap),[]);assert.equal(s.martial.a.vital,0);
+ assert.deepEqual(supremeAfter(s,'a',{},impact,true,{hp:80,hpDelta:0},cap),[]);
+ assert.deepEqual(supremeAfter(s,'a',{},impact,true,{hp:80,hpDelta:-8},cap),[{constitution:'primordial-heavenly-war-body',vitalDelta:4}]);assert.equal(s.martial.a.vital,4);assert.equal(s.martial.a.gifts,undefined);validate(s);
+});
+test('Origin Eyes permit native analysis without activating a timed gift but respect sensory injury',()=>{
+ const s=awakenFixture(inheritedFixture('eyes-of-martial-origin')).state,t={context:{seconds:2,requiresKnowledge:['observed'],successFacts:['inferred']},martialAccess:{law:martialWorldLaw,supreme:{trait:'eyes-of-martial-origin'}}};
+ assert.equal(supremeAccess(s,t,'a'),true);assert.equal(s.martial.a.gifts,undefined);
+ const n=structuredClone(s);n.actors.a.living.health.injuries.push({id:'blind',site:'eye',description:'Obscured vision',blocks:['sight']});assert.equal(supremeAccess(n,t,'a'),false);
+ assert.equal(supremeAccess(awakenFixture(fresh()).state,t,'a'),false);
+});
+test('Myriad Weapon Sovereign realizes compatible proven technique relationships in one paid practice without granting proof',()=>{
+ let h=awakenFixture(inheritedFixture('myriad-weapon-sovereign'));h.step('mc-circulate');h.step('mc-open-meridian-primary-1');
+ const s=h.state,base={law:martialWorldLaw,pathways:['meridian-primary-1'],sea:false,benchmark:40,vitalCost:1,modifier:1};
+ const martialTechniques={sword:{...base,name:'Sword form',applications:['cut']},blade:{...base,name:'Blade form',applications:['cut']},spear:{...base,name:'Spear form',applications:['thrust']}},targets={};
+ for(const id of Object.keys(martialTechniques))for(const kind of ['study-technique','prove-technique'])targets[kind+'-'+id]={location:s.targets['mc-circulate'].location,progress:0,martial:{law:martialWorldLaw,kind,subject:id,seconds:2,dc:1,cost:0,vitalCost:1,...(kind==='study-technique'?{effort:1}:{})}};
+ const r=resolve(s,{requestId:'weapon-register',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{martialTechniques,targets}},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));h=harness(r.state);
+ while((h.state.martial.a.depth?.techniques.sword?.practice??0)<40){if(!h.state.martial.a.vital)h.step('mc-circulate');h.step('study-technique-sword');}h.step('prove-technique-sword');
+ if(h.state.martial.a.vital<2)h.step('mc-circulate');
+ const v=h.state.martial.a.vital;h.step('study-technique-blade');assert.equal(h.state.martial.a.vital,v-1);assert.deepEqual(h.state.martial.a.depth.techniques.blade,{practice:40,proven:false});h.step('study-technique-spear');assert.ok(h.state.martial.a.depth.techniques.spear.practice<40);assert.equal(h.state.martial.a.gifts,undefined);validate(h.state);
+});
