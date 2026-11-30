@@ -13,6 +13,7 @@ export function ordinaryHuman(name){
 export function validateLiving(l,s){
  if(!record(l)||!label(l.name)||!label(l.origin)||!record(l.health))throw Error('invalid living actor');
  validateRace(l,s);
+ if(Object.hasOwn(l,'gender')&&(!label(l.gender)||l.gender.length>80))throw Error('invalid gender');
  if(Object.hasOwn(l,"development"))validateDevelopment(l.development);
  if(Object.hasOwn(l,"competence"))validateCompetence(l);
  if(Object.hasOwn(l,"evidence"))validateEvidence(l);
@@ -28,7 +29,7 @@ export function advanceHealth(l,maxHp,s){
  validateLiving(l,s);if(!uint(maxHp)||maxHp<l.health.maxHp)throw Error('invalid advancement');
  const n=structuredClone(l);n.health.hp=maxHp-(l.health.maxHp-l.health.hp);n.health.maxHp=maxHp;return n;
 }
-export function livingView(l,s){validateLiving(l,s);return {name:l.name,origin:l.origin,...(Object.hasOwn(l,'race')?raceView(l,s):{}),health:{hp:l.health.hp,maxHp:l.health.maxHp,...(Object.hasOwn(l.health,'stamina')?{stamina:l.health.stamina,maxStamina:l.health.maxStamina}:{}),injuries:l.health.injuries.map(({id,site,description,blocks})=>({id,site,description,...(blocks?{blocks:[...blocks]}:{})}))},...(l.competence?{competence:l.competence.map(({discipline,capability,cp})=>({discipline,capability,cp}))}:{}),...(l.evidence?{evidence:l.evidence.map(({kind,law,discipline,capability,targetId,revision,constitution,historicalFact})=>({kind,law,discipline,capability,targetId,revision,...(historicalFact?{historicalFact}:{}),...(kind==='awaken'?{constitution}:{})}))}:{})};}
+export function livingView(l,s){validateLiving(l,s);return {name:l.name,origin:l.origin,...(l.gender?{gender:l.gender}:{}),...(Object.hasOwn(l,'race')?raceView(l,s):{}),health:{hp:l.health.hp,maxHp:l.health.maxHp,...(Object.hasOwn(l.health,'stamina')?{stamina:l.health.stamina,maxStamina:l.health.maxStamina}:{}),injuries:l.health.injuries.map(({id,site,description,blocks})=>({id,site,description,...(blocks?{blocks:[...blocks]}:{})}))},...(l.competence?{competence:l.competence.map(({discipline,capability,cp})=>({discipline,capability,cp}))}:{}),...(l.evidence?{evidence:l.evidence.map(({kind,law,discipline,capability,targetId,revision,constitution,historicalFact})=>({kind,law,discipline,capability,targetId,revision,...(historicalFact?{historicalFact}:{}),...(kind==='awaken'?{constitution}:{})}))}:{})};}
 
 // Optional private developmental record. Native disciplines own expression and effects.
 function uniqueLabels(xs){return Array.isArray(xs)&&xs.every(label)&&new Set(xs).size===xs.length;}

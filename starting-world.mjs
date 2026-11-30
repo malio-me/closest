@@ -201,12 +201,12 @@ function register(s,inputs,tag){
 }
 // Fresh campaign only. Opening treasury balances are genesis assets, not GM
 // patches to existing saves; subsequent finances are governed by the engine.
-export function createStartingWorld({campaignId,playerName,region='valedorn',playerAge=18,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false}={}){
+export function createStartingWorld({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false}={}){
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
- ({playerName,region,playerAge,seed,creation}=resolveStartingIdentity({playerName,region,playerAge,seed,creation},regions));
+ let openingStats;({playerName,region,playerAge,seed,creation,openingStats}=resolveStartingIdentity({playerName,region,playerAge,seed,creation},regions));
  if(typeof campaignId!=='string'||typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(creation?.race??'human')?.startingAgeLimit??150)||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
  validateCreation(creation,region,playerAge,regions);
- let s=fixture(campaignId);s.rng=seed;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
+ let s=fixture(campaignId);s.rng=seed;if(openingStats)s.actors.a.attribute=openingStats.attribute;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
  const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR};
  base.professions={governance:prof(['administration','diplomacy'],'Court assistant','Senior administrator'),scholarship:prof(['research','instruction'],'Scholar','Senior scholar'),'guild-service':prof(['administration','assessment'],'Guild assistant','Senior guild officer')};
  Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession()},huntCraftProfessions());
@@ -363,7 +363,7 @@ export function createStartingWorld({campaignId,playerName,region='valedorn',pla
  const event=eventBatch(helpers);s=register(s,event.b,'events-highmere');
  {const q={requestId:'foundation-highmere-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:event.npc,facts:[event.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}
  s.actors[event.npc].agency.shareable.push(event.info);
- for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?12:s.organisations[id]?500:id.startsWith('market-')?100:10;
+ for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
  const opening=initializeCharacter(s,creation,region,playerAge,register);if(creation)s=opening.state;
  s=register(s,genesisConservationGrounds({entity,link,route}),'genesis-conservation-grounds');

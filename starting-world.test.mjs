@@ -745,3 +745,13 @@ test('experienced opening and seeded coherent random identity reuse actual histo
  const a=createStartingWorld(random),b=createStartingWorld(random);assert.deepEqual(a,b);validate(a);assert.notEqual(a.actors.a.living.name,'random');assert.ok(a.actors.a.knowledge.includes('fact-player-origin'));assert.ok(a.lifecycles.a.ageSeconds>=14*31536000);
  const forced=createStartingWorld({...random,creation:{...random.creation,origin:'experienced-worker',profession:'random'}});assert.ok(Object.keys(forced.actors.a.career).length===1);assert.ok(forced.backgrounds.a);validate(forced);
 });
+
+test('randomize everything creates a coherent ordinary identity with personal choice overrides and bounded experience',()=>{
+ const options={campaignId:'all-random',seed:234987,creation:{randomize:true}};
+ const s=createStartingWorld(options);assert.deepEqual(createStartingWorld(options),s);validate(s);
+ assert.ok(s.actors.a.living.name);assert.ok(s.actors.a.living.gender);assert.ok(view(s,'a','player').persona.traits.length);assert.ok(s.actors.a.attribute>=10&&s.actors.a.attribute<=16);assert.ok(s.economy.balances.a>=6&&s.economy.balances.a<=24);
+ const chosen={...options,playerName:'Chosen artisan',region:'asteria',playerAge:32,creation:{randomize:true,origin:'experienced-worker',race:'human',gender:'nonbinary',profession:'workshop-service',skill:'inspection',years:8,discipline:'none'}};
+ const a=createStartingWorld(chosen);validate(a);assert.equal(a.actors.a.living.name,'Chosen artisan');assert.equal(a.actors.a.location,'asteria-capital');assert.equal(view(a,'a','player').living.gender,'nonbinary');assert.equal(a.actors.a.career['workshop-service'].cp,8);assert.equal(a.backgrounds.a.events[0].ageSeconds,24*YEAR);assert.deepEqual(a.actors.a.career['workshop-service'].qualifications,[]);
+ assert.throws(()=>createStartingWorld({...chosen,playerAge:20}),/experienced years/);
+ assert.throws(()=>createStartingWorld({...chosen,creation:{...chosen.creation,gender:' '}}),/gender/);
+});
