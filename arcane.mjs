@@ -55,7 +55,9 @@ export function originalFormula(s,a,name,components){
  if(!l||m.circle<0||!m.stability||typeof name!=='string'||!name.trim()||name.length>80||!Array.isArray(components)||components.length<2||components.length>24||components.some(k=>typeof k!=='string'||!own(l.principles,k)))return null;
  const p={law:m.law,name:name.trim(),components:[...components].sort(),seconds:2};
  try{validSpell(s,p);}catch{return null;}
- p.seconds=Math.max(2,Math.ceil(metrics(l,p).mu/throughput(l,m)));
- if(!int(p.seconds,1,1000)||!eligible(l,m,p)||!learned(s,a,l,m,p))return null;
+ p.seconds=Math.max(2,Math.ceil(metrics(l,p).mu/supremeArcaneLimits(s,a,l,m).throughput));
+ // Invention and subsequent weaving must use the same personal native law.
+ // Conventional advancement evidence still deliberately uses eligible().
+ if(!int(p.seconds,1,1000)||!eligibleFor(s,a,l,m,p)||!learned(s,a,l,m,p))return null;
  return p;
 }

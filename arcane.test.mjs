@@ -784,3 +784,46 @@ test('Myriad Element Origin understands multiple eligible essences in one real k
  const r=gm(s,{arcaneSpells:{dual:{law:'ac',name:'Flame and light',components:['flame','light','lance'],seconds:2,manual:'fact-manual'}},targets:{readElements:t('study-constellation',{subject:'dual'}),weaveDual:t('weave-spell',{subject:'dual'})}});
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;const before=av(s).mana;s=step(s,'readElements');assert.equal(av(s).mana,before-5);assert.equal(av(s).principles.flame,4);assert.equal(av(s).principles.light,4);assert.equal(av(s).principles.lance,undefined);reject(s,'weaveDual');assert.equal(av(s).circle.number,0);assert.deepEqual(av(s).constitutions,[]);validate(s);
 });
+
+
+test('congenital formula architecture permits original invention through normal contextual transactions',async()=>{
+ const {inspectFormula,inspectApplication}=await import('./gameplay.mjs');
+ for(const [trait,components] of [['heavens-perfect-circuit',['flame','lance','focus']],['myriad-element-origin',['flame','light','lance']]]){
+  const make=id=>{let s=setup('F',true,{trait:id,focus:'circulation'});s.embodiedAscension=true;s=step(s,'ignite');for(const k of components)s=step(s,'study-'+k);return fill(s);};
+  const ordinary=make(undefined),formula={name:'Personal composite weave',components};
+  const inspect=s=>inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',formula);
+  assert.equal(inspect(ordinary).ready,false);
+  let s=make(trait);const before=JSON.stringify(s),p=inspect(s);assert.ok(p.ready,JSON.stringify(p));assert.equal(JSON.stringify(s),before);
+  const req={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  s=out.state;validate(s);assert.equal(s.arcane.a.spells[p.spellId].proven,false);assert.equal(s.actors.a.mana,JSON.parse(before).actors.a.mana-p.manaCost);assert.deepEqual(resolve(s,req,'player'),out);
+  s=know(s,['fact-mechanism']);const app=()=>inspectApplication({text:JSON.stringify(s)},s.campaignId,'player','a','cast',p.spellId);
+  assert.equal(app().ready,false);
+  while(s.arcane.a.spells[p.spellId].practice<s.arcaneLaws.ac.mastery)s=step(fill(s),p.spellId+'-practice');
+  s=step(fill(s),p.spellId+'-prove');const use=app();assert.ok(use.ready,JSON.stringify(use));
+  const cast=resolve(s,{...q(s,use.targetId,use.intent),inputs:use.inputs},'player');assert.equal(cast.result.status,'committed',JSON.stringify(cast.result));assert.equal(cast.result.success,true);assert.equal(cast.result.manaDelta,-use.manaCost);
+  assert.equal(av(cast.state).circle.number,0);assert.deepEqual(av(cast.state).constitutions,[]);reject(cast.state,'circle-1');validate(cast.state);
+ }
+});
+
+test('Perfect Circuit funds otherwise unavailable early amplified strikes and counters without granting Circle advancement',()=>{
+ function make(trait){
+  let s=setup('F',3,{trait,focus:'circulation'});s.embodiedAscension=true;s=fill(ready(s));s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);
+  s.actors.a.attribute=200;s.actors.b=combatDummy();Object.assign(s.actors.b.living.health,{hp:10000,maxHp:10000});
+  const context={...s.targets.cast.context,dc:1,cost:0,uses:1,requiresKnowledge:[],successFacts:[]},arcaneUse={spell:'spell-1',application:'heat'};
+  s.targets.basic={location:'yard',progress:0,context,arcaneUse,combat:{kind:'strike',opponent:'b',damage:10,damageKind:'magical',scaling:'native',repeatable:true}};
+  s.targets.amplified={...structuredClone(s.targets.basic),combat:{...s.targets.basic.combat,investment:3}};
+  s.targets.ward={...structuredClone(s.targets.basic),combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true}};
+  s.targets.amplifiedWard={...structuredClone(s.targets.ward),combat:{...s.targets.ward.combat,investment:3}};
+  validate(s);return s;
+ }
+ const ordinary=make(undefined),s=make('heavens-perfect-circuit');
+ for(const k of ['amplified','amplifiedWard'])reject(ordinary,k,'combat-investment-capability','attempt');
+ const cast=k=>{const req=q(s,k,'attempt'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);return out;};
+ const plain=cast('basic'),amplified=cast('amplified'),ward=cast('ward'),strong=cast('amplifiedWard');
+ assert.equal(amplified.result.manaDelta,plain.result.manaDelta*3);assert.ok(amplified.result.combat.offense.bonus>plain.result.combat.offense.bonus);
+ assert.equal(strong.result.manaDelta,ward.result.manaDelta*3);assert.ok(strong.state.actors.a.combatGuard.counter.capacity>ward.state.actors.a.combatGuard.counter.capacity);
+ assert.equal(av(amplified.state).circle.number,0);assert.deepEqual(av(amplified.state).constitutions,[]);
+ const empty=structuredClone(s);empty.actors.a.mana=-amplified.result.manaDelta-1;reject(empty,'amplified','resource','attempt');reject(empty,'amplifiedWard','resource','attempt');
+ const forged=structuredClone(s);forged.actors.a.living.development.constitutions[0].lineage='forged';// Cannot turn a noncanonical identity into a legal character.
+ assert.throws(()=>validate(forged));
+});
