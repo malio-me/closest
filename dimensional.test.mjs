@@ -70,8 +70,23 @@ test('original anchored spatial routing is earned through native lattice actions
   validate(b);const rq=k=>({...request('attempt',k),expectedRevision:b.revision});
   const ordinary=resolve(b,rq('walk'),'player'),out=resolve(b,rq('compress'),'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
   assert.ok(out.result.elapsed<ordinary.result.elapsed);assert.equal(out.result.combat.reinforcement.compression,2);assert.equal(out.result.dimensional.sruDelta,-5);assert.equal(out.result.dimensional.strainDelta,2);assert.equal(out.result.staminaDelta,-8);assert.equal(out.state.actors.a.combatCoordinates.x,60);assert.equal(out.state.dimensional.a.proofs.length,4);validate(out.state);assert.deepEqual(resolve(out.state,rq('compress'),'player'),out);
+  const {inspectCombatComposition}=await import('./engine.mjs');
+  const design={movement:{template:'walk',to:{x:30,y:0},nativeApplication:'weave'}};
+  const inspect=(state,spec=design)=>inspectCombatComposition(state,'a','player',spec);
+  const before=JSON.stringify(b),preview=inspect(b);
+  assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(b),before);
+  assert.equal(inspect(b,{movement:{...design.movement,nativeApplication:'orient'}}).ready,false);
+  assert.equal(inspect(b,{movement:{...design.movement,to:{x:30,y:1}}}).ready,false);
+  assert.equal(inspect(b,{movement:{...design.movement,template:'compress'}}).ready,false);
+  const request={...rq(preview.targetId),inputs:preview.inputs},part=resolve(b,request,'player');
+  assert.equal(part.result.status,'committed',JSON.stringify(part.result));assert.equal(part.result.success,true);
+  assert.equal(part.result.combat.reinforcement.compression,2);assert.equal(part.result.dimensional.sruDelta,-5);
+  assert.equal(part.result.dimensional.strainDelta,2);assert.equal(part.state.actors.a.combatCoordinates.x,30);
+  assert.equal(part.state.dimensional.a.proofs.length,4);assert.deepEqual(part.state.targets.weave,b.targets.weave);
+  assert.deepEqual(part.state.targets.walk,b.targets.walk);validate(part.state);assert.deepEqual(resolve(part.state,request,'player'),part);
   const empty=structuredClone(b);empty.dimensional.a.sru=0;assert.equal(resolve(empty,rq('compress'),'player').result.reason,'spatial-resonance');
-  const unanchored=structuredClone(b);unanchored.dimensional.a.anchors=[];assert.equal(resolve(unanchored,rq('compress'),'player').result.reason,'dimensional-capability');
+  assert.equal(inspect(empty).ready,false);
+  const unanchored=structuredClone(b);unanchored.dimensional.a.anchors=[];assert.equal(resolve(unanchored,rq('compress'),'player').result.reason,'dimensional-capability');assert.equal(inspect(unanchored).ready,false);
  }
  assert.equal(inspect({...design,junctions:['junction-1','junction-7']}).ready,false);
  const before=JSON.stringify(s),p=inspect(design);assert.ok(p.ready);assert.equal(JSON.stringify(s),before);assert.equal(p.sruCost,7);assert.equal(p.strain,1);
