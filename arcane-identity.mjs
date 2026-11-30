@@ -41,6 +41,13 @@ export function supremeArcaneLimits(s,a,l,m){
  const factor=circuit?2+development(s,a,l,'heavens-perfect-circuit',m):1;
  return {control:l.control[m.circle]*factor,throughput:l.throughput[m.circle]*factor};
 }
+export function supremeSpellComplexity(s,a,l,m,p,complexity){
+ if(m.circle<0||!congenital(s,a,l,'myriad-element-origin','elements'))return complexity;
+ const n=p.components.filter(k=>l.principles[k].kind==='essence').length;
+ // The innate unified origin handles interfaces between essences.
+ // All other components, native principles and mana costs remain.
+ return Math.max(1,complexity-Math.max(0,n-1));
+}
 export function supremeSpellMinimum(s,a,l,m,p,minimum){
  if(!congenital(s,a,l,'myriad-element-origin','elements'))return minimum;
  const components=p.components.map(k=>l.principles[k]),essences=components.filter(x=>x.kind==='essence').length;

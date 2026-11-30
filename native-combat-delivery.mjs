@@ -2,6 +2,7 @@
 // owner, generic cultivation rank or unearned inheritance is introduced here.
 import {mcRealm} from './martial-mc01.mjs';
 import {architectureCondition} from './native-trauma.mjs';
+import {bornSupreme} from './inheritance.mjs';
 const grades={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
 const apt=(s,a,discipline,family)=>{const p=s.actors[a]?.living?.development?.potential??[];return grades[p.find(x=>x.disciplines.includes(family))?.profile??p.find(x=>x.disciplines.includes(discipline))?.profile]??100;};
 const expressed=(s,a,native)=> (s.actors[a]?.living?.development?.constitutions??[]).filter(x=>x.nativeLaw===native&&x.expression==='expressed');
@@ -22,6 +23,12 @@ function familyInheritance(s,a,l,m,native,family){
 function specialty(s,a,l,m,native,family){
  return max(expressed(s,a,native).map(c=>{const t=(l.identity?.traits??l.traits??{})[c.id];return (t?.specialties?.[family]??0)+ (t?.specialties?.[family]?4*stage(m.architecture?.[c.id]):0);}));
 }
+// Congenital perception improves control of a prepared native action,
+// not its raw output, cost, proof or ownership.
+const innate=(s,a,l,native,id,g)=>s.embodiedAscension===true&&bornSupreme(s,a,native,id)&&!!(l.identity?.traits??l.traits)?.[id]&&g((l.identity?.traits??l.traits)[id]);
+const sightFunctional=(s,a)=>!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['sight','vision','perception'].includes(k)));
+const arcaneSight=(s,a,l,m)=>m.circle>=0&&sightFunctional(s,a)&&innate(s,a,l,'arcane-v1','eyes-first-arcana',t=>t.gift==='eyes')?6+3*stage(m.architecture?.['eyes-first-arcana']):0;
+const soulSight=(s,a,l,m)=>proofCount(m)>0&&innate(s,a,l,'soul-v1','eternal-eyes',t=>t.gift?.kind==='eyes')?10+4*stage(m.architecture?.['eternal-eyes']):0;
 const count=(m,p)=>(m.open??[]).filter(p).length;
 const proofCount=m=>m.proofs?.length??0;
 function pair(s,system,a,t,plans){
@@ -65,11 +72,14 @@ export function refinedNative(s,a,t,system,plans={}){
    if(trait?.gift==='eyes')precisionGift=Math.max(precisionGift,2+2*earned);
    if(trait?.gift==='elements'&&essence.length===1&&m.attunedEssence===essence[0])heritage+=25+15*earned;
   }
+  if(m.circle>=0&&innate(s,a,l,'arcane-v1','heavens-perfect-circuit',t=>t.gift==='circuit'))precisionGift=Math.max(precisionGift,6+3*stage(m.architecture?.['heavens-perfect-circuit']));
+  precisionGift=Math.max(precisionGift,arcaneSight(s,a,l,m));
  }else if(system==='soul'){
   const form=t.soulAccess.form,depth={projection:20,incarnation:45,split:65,domain:100,world:180,primordial:300}[form]??0;
   architecture+=depth+7*proofCount(m)+Math.floor(count(m,k=>k.startsWith('anchor-'))/2);
   // Resonance grade already participates in the base formula.
   heritage=2*specialty(s,a,l,m,'soul-v1','authority-potential');
+  precisionGift=Math.floor(soulSight(s,a,l,m)/2);
  }else if(system==='runic'){
   // Power belongs to the proven artifact, not a wielder's unrelated talent.
   const artifact=s.runicArtifacts[t.runicUse.site],u=t.runicUse;
@@ -80,6 +90,7 @@ export function refinedNative(s,a,t,system,plans={}){
   architecture+=3*count(m,k=>l.positions[k].group==='junction')+2*count(m,k=>l.positions[k].group==='boundary')+(t.dimensionalUse.authority?80:0);
   talent=apt(s,a,'dimensional','dimensional-'+family);
   heritage=8*familyInheritance(s,a,l,m,'dimensional-v1',family);
+  if(proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'dimensional-v1','heavens-spatial-eye',t=>t.gift==='perception'))precisionGift=6+2*stage(m.architecture?.['heavens-spatial-eye']);
  }else if(system==='transmutation'){
   architecture+=3*count(m,k=>['skeletal','muscular','circulatory','respiratory'].includes(l.positions[k].axis))+10*proofCount(m);
   talent=apt(s,a,'transmutation','genesis-adaptation');
@@ -169,10 +180,10 @@ export function nativeEvasion(s,a,kind){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
   if(l?.refinementLaw&&m.circle>=0&&m.stability){
    const formed=count(m,k=>k.startsWith('affinity-')||k.startsWith('formation-'));
-   const sight=max(expressed(s,a,'arcane-v1').map(c=>{
+   const sight=Math.max(arcaneSight(s,a,l,m),max(expressed(s,a,'arcane-v1').map(c=>{
     const t=l.identity?.traits[c.id],catalog=s.inheritanceCatalog?.[c.id];
     return c.origin==='inherited'&&catalog?.nativeLaw==='arcane-v1'&&catalog.grade==='supreme'&&t?.gift==='eyes'?3+3*stage(m.architecture?.[c.id]):0;
-   }));
+   })));
    // Seeing the opposing spell's weave aids evasion, not passive absorption.
    const stability=Math.min(100,Math.floor(100*m.stability/(l.stability??100)));
    candidates.push(Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)));
@@ -181,7 +192,7 @@ export function nativeEvasion(s,a,kind){
   const m=s.souls?.[a],l=s.soulLaws?.[m?.law];
   if(l?.refinementLaw&&m.coherence&&m.integrity&&m.consciousness){
    const control=apt(s,a,'soul','soul-spiritual-perception');
-   const perception=max(expressed(s,a,'soul-v1').map(c=>l.traits?.[c.id]?.specialties?.['spiritual-perception']??0));
+   const perception=Math.max(soulSight(s,a,l,m),max(expressed(s,a,'soul-v1').map(c=>l.traits?.[c.id]?.specialties?.['spiritual-perception']??0)));
    candidates.push(Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+(m.perception??0)/2+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
   }
  }
