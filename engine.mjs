@@ -2069,13 +2069,24 @@ function npcWorkshopInvention(s,a,principal){
  const known=k=>actor.knowledge.includes(k),recipes=s.goods.recipes,items=s.goods.items;
  const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
  const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
- const preserves=r=>{const selection=chooseNpcCreationMaterials(s,r,a,a,{reserve});const selected=selection&&resolveCreationMaterials(s,r,selection);return !!selected&&Object.entries(selected.recipe.inputs).every(([k,n])=>(stock[k]??0)-n>=(reserve[k]??0));};
- const feasible=(x,inputs)=>{if(!x||proofs.has(x.id)||!preserves(x.state.goods.recipes[x.id]))return null;return planAction(x.state,{actorId:a,targetId:x.targetId,intent:'craft',inputs},principal).reason?null:{...x,inputs};};
+ const materialSelection=r=>{
+  const selection=chooseNpcCreationMaterials(s,r,a,a,{reserve}),selected=selection&&resolveCreationMaterials(s,r,selection);
+  return selected&&Object.entries(selected.recipe.inputs).every(([k,n])=>(stock[k]??0)-n>=(reserve[k]??0))?selection:null;
+ };
+ const preserves=r=>materialSelection(r)!==null;
+ const feasible=(x,inputs)=>{
+  if(!x||proofs.has(x.id))return null;
+  const selection=materialSelection(x.state.goods.recipes[x.id]);
+  if(selection===null)return null;
+  const actualInputs={...inputs,...(Object.keys(selection).length?{materials:selection}:{})};
+  return planAction(x.state,{actorId:a,targetId:x.targetId,intent:'craft',inputs:actualInputs},principal).reason?null:{...x,inputs:actualInputs};
+ };
  const needs=new Map();
  for(const [id,t] of local){
   const d=recipes[t.goods.recipe]?.creation;
   if(!d?.capabilities||!d.skills.every(k=>actor.career[d.profession]?.skills.includes(k)))continue;
-  if(planAction(s,{actorId:a,targetId:id,intent:'craft'},principal).reason!=='workshop-capability')continue;
+  const selection=materialSelection(recipes[t.goods.recipe]);if(selection===null)continue;
+  if(planAction(s,{actorId:a,targetId:id,intent:'craft',...(Object.keys(selection).length?{inputs:{materials:selection}}:{})},principal).reason!=='workshop-capability')continue;
   for(const [property,value] of Object.entries(d.capabilities))needs.set(property,Math.min(value,needs.get(property)??value));
  }
  for(const p of localReproductions(s,a)){
