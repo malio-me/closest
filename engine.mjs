@@ -2241,7 +2241,26 @@ function npcWorkshopInvention(s,a,principal){
  if(!proofs.size)return null;
  for(const [workshop,t] of local){
   const recipe=recipes[t.goods.recipe],d=recipe?.creation,kind=items[Object.keys(recipe?.outputs??{})[0]]?.kind;
-  if(!d||!proofs.has(t.goods.recipe)||!preserves(recipe))continue;
+  if(!d||!proofs.has(t.goods.recipe))continue;
+  if(!preserves(recipe)){
+   // A proven but currently unfunded design can motivate an original
+   // substitution. Preserve the known exemplar's material standards
+   // when the independent artisan has no reason to accept a downgrade.
+   const substitutions=[];
+   for(const [slot,quantity] of Object.entries(recipe.inputs)){
+    if(Object.hasOwn(d.alternatives??{},slot)||(stock[slot]??0)-Math.max(recipe.tools[slot]??0,reserve[slot]??0)>=quantity)continue;
+    const item=items[slot],m=item?.material;
+    if(!m?.unit||item.kind!=='material'||Object.hasOwn(d.contributors??{},slot)||Object.values(item.appraisal??{}).some(k=>!known(k)))continue;
+    const dependencies=Object.entries(d.properties??{}).filter(([,slots])=>slots.includes(slot)).map(([property])=>property);
+    if(!dependencies.length||dependencies.some(k=>!Number.isSafeInteger(m.properties[k])||m.properties[k]<1))continue;
+    substitutions.push({slot,requirements:{unit:m.unit,form:m.form,...(m.category?{category:m.category}:{}),minimumGrade:m.grade,minimumPurity:m.purity,minimumCondition:m.condition,...(m.traits.length?{traits:[...m.traits]}:{}),properties:Object.fromEntries(dependencies.map(k=>[k,m.properties[k]]))}});
+   }
+   if(substitutions.length&&substitutions.length<=8){
+    const design={workshop,name:(items[Object.keys(recipe.outputs)[0]].name+' · local materials').slice(0,80),substitutions};
+    const plan=feasible(originalPhysicalPlan(s,a,design),{physicalDesign:design});if(plan)return plan;
+   }
+   continue;
+  }
   if(kind==='tool'||d.facility)for(const [property,minimum] of needs){
    if(Object.hasOwn(d.properties??{},property))continue;
    for(const [material,quantity] of Object.entries(stock)){
