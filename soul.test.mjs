@@ -490,7 +490,7 @@ test('earned Soul perception distinguishes spiritual preparation from visual cov
  }
 });
 
-test('individual manufacture may require actual Soul Resonance Formation rather than a talented but untrained artisan',()=>{
+test('individual manufacture may require actual Soul Resonance Formation and originate a paid composite design',async()=>{
  let s=setup('F'),material={name:'Echo stone',kind:'material',material:{grade:3,rarity:'uncommon',purity:90,condition:100,origin:'Echo',form:'stone',unit:'piece',properties:{resonance:80},traits:[]}};
  const design={inputs:{stone:1},outputs:{focus:1},tools:{},failure:{},creation:{profession:'lapidary',skills:['cutting'],challenge:30,properties:{resonance:['stone']},native:[{system:'soul',subject:'sc',minimum:4,application:'resonance'}]}};
  const r=gm(s,{entities:{'echo-quarry':{kind:'site',name:'Echo Quarry',summary:'A small finite test seam.',links:[]}},professions:{lapidary:{skills:['cutting'],qualifications:[],levels:[{cp:0,title:'Lapidary'}]}},accounts:['a'],items:{stone:material,focus:{name:'Resonance instrument',kind:'tool'}},stocks:{a:{},'echo-quarry':{stone:2}},recipes:{focus:design},targets:{sample:{location:'yard',progress:0,goods:{kind:'gather',item:'stone',vendor:'echo-quarry',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:2}},make:{location:'yard',progress:0,goods:{kind:'craft',recipe:'focus',cost:1,seconds:30,dc:1,uses:2}}}});
@@ -503,6 +503,27 @@ test('individual manufacture may require actual Soul Resonance Formation rather 
  const request=q(s,'make','craft'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);
  const x=out.result.inventory.creation;assert.ok(out.result.soulUse.suDelta<0);assert.equal(out.result.manaDelta,-1);assert.deepEqual(x.nativeWork,{receipt:request.requestId,application:'resonance',su:-out.result.soulUse.suDelta});assert.equal(out.state.souls.a.su,s.souls.a.su+out.result.soulUse.suDelta);const forged=structuredClone(out.state);forged.goods.items[x.item].creationRecord.nativeWork.su++;assert.throws(()=>validate(forged),/crafted item provenance/);assert.deepEqual(x.components,{stone:1});assert.ok(x.properties.resonance>0);assert.equal(out.state.goods.stocks.a.stone,undefined);assert.equal(out.state.goods.stocks.a[x.item],1);
  assert.deepEqual(resolve(out.state,request,'player').result,out.result);
+ // An original derivative adds a real material property and an independently
+ // earned Arcane process, preserving the earlier Soul requirement.
+ const {candidateArcaneLaw,registerArcane}=await import('./arcane.mjs');
+ const {inspectPhysicalDesign}=await import('./gameplay.mjs');
+ s=out.state;const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:candidateArcaneLaw(3)},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ const supply=gm(s,{entities:{'lens-quarry':{kind:'site',name:'Lens seam',summary:'Finite crystal.',links:[]}},items:{lens:{...material,name:'Lens crystal',material:{...material.material,form:'crystal',properties:{light:120}}}},stocks:{'lens-quarry':{lens:1}},targets:{lens:{location:'yard',progress:0,goods:{kind:'gather',item:'lens',vendor:'lens-quarry',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:1}}}});assert.equal(supply.result.status,'committed',JSON.stringify(supply.result));s=supply.state;
+ s=step(step(s,'sample','gather'),'lens','gather');
+ const spec={workshop:'make',name:'Heated echo lens',material:'lens',property:'light',quantity:1,native:{system:'arcane',subject:'flame',minimum:0,application:'heat'}};
+ const inspect=(state,design=spec)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',design);
+ assert.equal(inspect(s).ready,false);
+ s.actors.a.mana=10000; // disposable ordinary funding, no native attainment
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=step(s,'train','cultivate-arcane');};
+ train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});delete s.targets.train;s=step(s,'fill');
+ assert.equal(inspect(s,{...spec,native:{...spec.native,application:'imaginary'}}).ready,false);
+ assert.equal(inspect(s,{...spec,native:{system:'soul',subject:'sc',minimum:4,application:'resonance'}}).ready,false);
+ const before=JSON.stringify(s),offer=inspect(s);assert.ok(offer.ready,JSON.stringify(offer));assert.equal(JSON.stringify(s),before);
+ const empty=structuredClone(s);empty.souls.a.su=0;assert.equal(inspect(empty).reason,'soul-units');
+ const req={...q(s,offer.targetId,'craft'),inputs:offer.inputs},made=resolve(s,req,'player');assert.equal(made.result.success,true,JSON.stringify(made.result));validate(made.state);
+ const y=made.result.inventory.creation;assert.deepEqual(y.components,{stone:1,lens:1});assert.equal(y.nativeWork.length,2);assert.deepEqual(y.nativeWork[0],{receipt:req.requestId,application:'resonance',su:-made.result.soulUse.suDelta});assert.deepEqual(y.nativeWork[1],{receipt:req.requestId,spell:'flame',application:'heat',mana:-made.result.spellUse.manaDelta});assert.equal(made.state.actors.a.mana,s.actors.a.mana-1+made.result.spellUse.manaDelta);assert.equal(made.state.souls.a.su,s.souls.a.su+made.result.soulUse.suDelta);
+ assert.deepEqual(made.state.goods.recipes[y.design].creation.native,[...design.creation.native,spec.native]);assert.equal(made.state.goods.stocks.a.lens,undefined);assert.equal(made.state.goods.stocks.a.stone,undefined);assert.deepEqual(resolve(made.state,req,'player').result,made.result);
 });
 
 
