@@ -98,8 +98,11 @@ export function advanceCivilians(s,n,onlySettlements){
  }
 }
 export function civilianPressure(s,front,amount){
- const f=s.militaryFronts?.[front];if(!f||!amount)return null;
- const entry=Object.entries(s.civilianSettlements??{}).find(([,c])=>c.location===f.location);if(!entry)return null;
+ const f=s.militaryFronts?.[front];return f?civilianPressureAt(s,f.location,amount):null;
+}
+export function civilianPressureAt(s,location,amount){
+ if(!amount)return null;
+ const entry=Object.entries(s.civilianSettlements??{}).find(([,c])=>c.location===location);if(!entry)return null;
  const [settlement,c]=entry,damage=Math.min(c.infrastructure,Math.max(0,amount)),moved=Math.min(c.resident,Math.ceil(c.resident*damage/200));
  c.infrastructure-=damage;c.stability=Math.max(0,c.stability-damage);c.resident-=moved;c.displaced+=moved;c.revision=s.revision;civicChange(s,c,-damage,damage);
  const facilityDamage=[];
@@ -180,7 +183,7 @@ export function prepareCivilian(s,q,t){
   const d=s.civilianSettlements[p.destination],to=s.goods.stocks[p.destination];
   if(owner(s,d)!==org||count-dailyCivilian(c).need*3<p.amount||(to[d.food]??0)>d.storage-p.amount)return bad;
   const route=s.targets[p.route],access=prepareTreatyAccess(s,route,a);if(access?.reason)return access;
-  const travel=prepareTravel(s.actors[a],route);if(travel.reason)return travel;
+  const travel=prepareTravel(s.actors[a],route,s);if(travel.reason)return travel;
   return {p,certain:true,travel};
  }
  if(p.kind==='relief'){if((ownStock?.[c.food]??0)<p.amount||count>c.storage-p.amount)return bad;}

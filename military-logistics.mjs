@@ -84,7 +84,7 @@ export function validConvoy(s,t){
 export function prepareConvoy(s,q,t){
  const p=t.warfare,a=s.militaryDepots[p.source],b=s.militaryDepots[p.destination],actor=s.actors[q.actorId],route=s.targets[p.route];
  if(!permitted(s,a.org,q.actorId,'treasury')||actor.location!==a.location||[a,b].some(d=>ownerAt(s,d.location)&&ownerAt(s,d.location)!==d.org))return {reason:'military-depot-access'};
- const travel=prepareTravel(actor,route);if(travel.reason)return travel;
+ const travel=prepareTravel(actor,route,s);if(travel.reason)return travel;
  const from=s.goods.stocks[p.source],to=s.goods.stocks[p.destination],used=Object.values(to).reduce((x,y)=>x+y,0);
  if((from[p.item]??0)<p.amount||used>b.capacity-p.amount)return {reason:'military-supply'};
  return {p,certain:true,travel};

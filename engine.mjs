@@ -21,7 +21,7 @@ import {strategicAdjustment} from './military-strategy.mjs';
 import {applyBattlefield} from './military-native.mjs';
 import {advanceMilitary} from './military-logistics.mjs';
 import {validateWarfare,prepareWarfare,applyWarfare,settleMilitaryTruces,warfareView} from './warfare.mjs';
-import {civicOptions,civilianView} from './civilian-economy.mjs';
+import {civicOptions,civilianView,civilianPressureAt} from './civilian-economy.mjs';
 import {applyIntrinsicDurability,intrinsicDurability,embodiedCapability} from './native-durability.mjs';
 import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
@@ -1698,6 +1698,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const godhoodResult=godhood?applyGodhood(n,q,godhood,success):null;
  const patronageResult=patronage?applyPatronage(n,q,patronage,success):null;
  const arcaneCultivation=arcane?applyArcane(n,q,arcane,success):null;
+ if(arcaneCultivation?.terrainEffect){const effect=arcaneCultivation.terrainEffect;effect.civilian=[];for(const x of effect.changes)if(x.change<0)for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}}
  const runicCultivation=runic?applyRunic(n,q,runic,success):null;
  const runeUse=runicUse?applyRunicUse(n,runicUse,success):null;
  const spellUse=arcaneUse?applyArcaneUse(n,q,arcaneUse,success):null;

@@ -849,3 +849,25 @@ test('Perfect Circuit funds otherwise unavailable early amplified strikes and co
  const forged=structuredClone(s);forged.actors.a.living.development.constitutions[0].lineage='forged';// Cannot turn a noncanonical identity into a legal character.
  assert.throws(()=>validate(forged));
 });
+
+
+test('Absolute Magus fractures real known geography, spends finite mana and restores terrain without inventing settlement recovery',async()=>{
+ const {terrainCondition}=await import('./world-scope.mjs');
+ const {prepareTravel}=await import('./travel-law.mjs');
+ let s=renewWorld(apexReady(20));s=step(s,'unity');s=step(s,'circle-20');s.embodiedAscension=true;s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s=fill(s);
+ const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=(entityId)=>({entityId,text:'Known geography',kind:'fact',discovery:'narrative'});
+ const geo=(kind,scope,application)=>t(kind,{scope,subject:'spell-20',application,seconds:12});
+ const reg=gm(s,{entities:{world1:entity('world','First world'),region1:entity('region','First region'),region2:entity('region','Second region')},facts:{'fact-yardscope':fact('yard'),'fact-world1':fact('world1'),'fact-region1':fact('region1'),'fact-region2':fact('region2')},worldScopes:{yard:{kind:'realm',fact:'fact-yardscope',resistance:0},world1:{kind:'world',parent:'yard',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['yard']},region2:{kind:'region',parent:'world1',fact:'fact-region2',resistance:0,locations:['east']}},biospheres:{region1:{capacity:100,populations:{}},region2:{capacity:100,populations:{}}},targets:{fracture:geo('fracture-terrain','world1','heat'),restore:geo('reconstruct-terrain','region1','move'),barrier:t('form-mana-barrier')}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=know(reg.state,['fact-yardscope','fact-world1','fact-region1']);s=renewWorld(s);s=fill(s);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;reject(legacy,'fracture');
+ const drained=structuredClone(s);drained.actors.a.mana=0;reject(drained,'fracture','resource');
+ const route={location:'yard',travel:{to:'east',cost:1,seconds:6}};
+ assert.equal(prepareTravel(s.actors.a,route,s).reason,undefined);
+ const req=q(s,'fracture'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(terrainCondition(out.state,'region1'),0);assert.equal(terrainCondition(out.state,'region2'),100);assert.deepEqual(out.result.arcaneCultivation.terrainEffect.changes,[{region:'region1',before:100,after:0,change:-100}]);
+ assert.ok(out.result.manaDelta<0);assert.equal(prepareTravel(out.state.actors.a,route,out.state).reason,'terrain-collapsed');assert.deepEqual(out.state.biospheres,s.biospheres);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ const restored=act(fill(out.state),'restore');assert.equal(restored.result.status,'committed',JSON.stringify(restored.result));assert.equal(restored.result.success,true);assert.equal(restored.state.worldScopes.region1.terrainIntegrity,undefined);assert.equal(prepareTravel(restored.state.actors.a,route,restored.state).reason,undefined);validate(restored.state);
+ let defended=fill(step(s,'barrier'));defended.actors.b={...structuredClone(defended.actors.a),controller:'defender'};defended.actors.b.living.name='Independent Absolute Magus';defended.arcane.b=structuredClone(defended.arcane.a);delete defended.arcane.a.barrier;
+ const before=defended.actors.b.mana,capacity=defended.arcane.b.barrier.remaining;const protectedResult=act(defended,'fracture');assert.equal(protectedResult.result.status,'committed',JSON.stringify(protectedResult.result));assert.equal(protectedResult.result.success,true);
+ const effect=protectedResult.result.arcaneCultivation.terrainEffect;assert.equal(effect.defences.length,1);assert.ok(effect.defences[0].absorbed>0);assert.equal(protectedResult.state.actors.b.mana,before-effect.defences[0].manaSpent);assert.equal(protectedResult.state.arcane.b.barrier.remaining,capacity-effect.defences[0].absorbed);assert.ok(terrainCondition(protectedResult.state,'region1')>0);validate(protectedResult.state);
+});
