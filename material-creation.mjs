@@ -60,12 +60,24 @@ export function chooseNpcCreationMaterials(s,r,stockOwner,a=stockOwner,{reserve=
  const stock=s.goods.stocks[stockOwner],remaining={...stock},chosen={};
  for(const k of new Set([...Object.keys(r.tools),...Object.keys(reserve)]))remaining[k]=(remaining[k]??0)-Math.max(r.tools[k]??0,reserve[k]??0);
  for(const [k,n] of Object.entries(r.inputs))if(!own(r.creation.alternatives,k))remaining[k]=(remaining[k]??0)-n;
- for(const [slot,n] of Object.entries(r.inputs))if(own(r.creation.alternatives,slot)){
-  // A substitute with undisclosed material properties is not a known
-  // compatible purchase. Actual appraisal/creation remains authoritative.
+ // Resolve restrictive slots first, so an available specialised lot is
+ // not consumed by a flexible slot merely because of authoring order.
+ // Prefer owned stock over prospective suppliers; keep deterministic ties.
+ const slots=Object.entries(r.inputs).filter(([slot])=>own(r.creation.alternatives,slot)).map(([slot,n])=>{
   const fits=k=>compatibleMaterial(s,r,slot,k)&&contributorMatches(s,r.creation,slot,k,a)&&(!abstractSlot(r,slot)&&k===slot||Object.values(s.goods.items[k].appraisal??{}).every(f=>s.actors[a].knowledge.includes(f)));
-  const keys=[slot,...Object.keys(stock).filter(k=>k!==slot).sort()];
-  const key=keys.find(k=>(remaining[k]??0)>=n&&fits(k))??[slot,...supplies.filter(k=>k!==slot).sort()].find(k=>supplies.includes(k)&&fits(k));
+  const keys=[slot,...Object.keys(stock).filter(k=>k!==slot).sort()].filter(fits);
+  const offered=[slot,...supplies.filter(k=>k!==slot).sort()].filter(k=>supplies.includes(k)&&fits(k));
+  return {slot,n,keys,offered};
+ });
+ while(slots.length){
+  const available=x=>x.keys.filter(k=>(remaining[k]??0)>=x.n);
+  slots.sort((a,b)=>{
+   const ac=available(a).length,bc=available(b).length;
+   // Slots needing procurement are handled after currently fundable slots.
+   return (ac||Infinity)-(bc||Infinity)||b.n-a.n;
+  });
+  const {slot,n,keys,offered}=slots.shift();
+  const key=keys.find(k=>(remaining[k]??0)>=n)??offered[0];
   if(key===undefined)return null;
   remaining[key]=(remaining[key]??0)-n;if(abstractSlot(r,slot)||key!==slot)chosen[slot]=key;
  }
