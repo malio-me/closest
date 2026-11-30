@@ -9,6 +9,14 @@ const int=x=>Number.isSafeInteger(x)&&x>=0;
 const profiles={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
 const potential=(s,a,f,b)=>{const v=s.actors[a]?.living?.development?.potential??[];return profiles[v.find(x=>x.disciplines.includes(f))?.profile??v.find(x=>x.disciplines.includes(b))?.profile]??100;};
 const expressed=(s,a,native)=>(s.actors[a]?.living?.development?.constitutions??[]).filter(c=>c.nativeLaw===native&&c.expression==='expressed');
+// Natural Supreme physiology does not confer a native technique, resource,
+// active manifestation or proof. Only these canonical inherited identities
+// receive the corresponding passive function under embodied ascension.
+function bornMartial(s,a,id){
+ const d=s.inheritanceCatalog?.[id],supreme=s.supremeInheritances?.[id];
+ return d?.nativeLaw==='martial-v1'&&d.grade==='supreme'&&d.lineage===id&&supreme?.nativeLaw==='martial-v1'&&
+  (s.actors[a]?.living?.development?.constitutions??[]).some(c=>c.id===id&&c.nativeLaw==='martial-v1'&&c.origin==='inherited'&&c.lineage===id);
+}
 function martialStructure(s,a){
  const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
  if(!l?.refinementLaw||!m.mc01||!m.awake)return 0;
@@ -140,7 +148,21 @@ export function embodiedCapability(s,a){
  // the calibrated force/resistance curves; separate sensory and movement
  // contributions are strongest-per-property, never multiplied together.
  const differentiated=s.embodiedAscension===true;
- if(differentiated)Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
+ if(differentiated){
+  Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
+  const blocked=(...functions)=>h.injuries.some(i=>i.blocks?.some(k=>functions.includes(k)));
+  if(bornMartial(s,a,'world-bearing-titan-body')){
+   // A naturally stronger frame, distinct from its later paid titan-load gift.
+   // Attained cultivation may exceed this floor, but never multiplies it.
+   best.resistance=12;best.system='martial';
+   if(!blocked('grip','movement','exertion')){best.force=3;best.loadKg=250;}
+  }
+  if(bornMartial(s,a,'eyes-of-martial-origin')&&!blocked('sight','vision','perception')){
+   best.perception=4;
+   if(!blocked('movement','reflexes'))best.reflexes=2;
+   best.system??='martial';
+  }
+ }
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
   const scale=2**depth,condition=architectureCondition(s,a,system);
@@ -174,7 +196,10 @@ export function embodiedCapability(s,a){
 export function embodiedVitality(s,a){
  const actor=s.actors[a],h=actor?.living?.health;
  if(s.embodiedAscension!==true||!h||!h.hp)return {recoveryPerHour:0,longevityFactor:1};
- let recoveryPerHour=0,longevityFactor=1;
+ // The Phoenix constitution has natural recuperation even while latent.
+ // The existing rest owner applies HP recovery; no automatic injury repair,
+ // passive combat regeneration or creation of Vital Force.
+ let recoveryPerHour=bornMartial(s,a,'eternal-phoenix-marrow')?6:0,longevityFactor=1;
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);
