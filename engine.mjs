@@ -1698,7 +1698,24 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const godhoodResult=godhood?applyGodhood(n,q,godhood,success):null;
  const patronageResult=patronage?applyPatronage(n,q,patronage,success):null;
  const arcaneCultivation=arcane?applyArcane(n,q,arcane,success):null;
- const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];effect.habitat=[];for(const x of effect.changes)if(x.change<0){const habitat=damageHabitatCapacity(n,x.region,-x.change);if(habitat)effect.habitat.push(habitat);for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}}};
+ const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];effect.habitat=[];effect.inhabitants=[];
+  for(const x of effect.changes)if(x.change<0){const habitat=damageHabitatCapacity(n,x.region,-x.change);if(habitat)effect.habitat.push(habitat);for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}}
+  // One actual residual exposure per named inhabitant; the caster directs
+  // their own application and is not a second target. Other inhabitants
+  // retain their independent location, resources and native defences.
+  for(const contact of effect.contacts??[]){const change=effect.changes.find(x=>x.region===contact.region),remote={region:contact.region,exposed:0,incapacitated:0,deceased:0};
+   for(const [id,actor] of Object.entries(n.actors).sort(([a],[b])=>a.localeCompare(b))){
+    if(id===q.actorId||!actor.living?.health.hp||deceased(n,id)||n.reincarnations?.[id]||!scopeContains(n,contact.region,actor.location)||!contact.damage)continue;
+    const scene={location:actor.location,combatImpact:true},physical={onSuccess:{damage:contact.damage,damageKind:contact.damageKind,fatal:change.after===0&&Object.hasOwn(n.lifecycles??{},id)}};
+    const dimensionalWard=prepareDimensionalWard(n,id,scene,0),biologicalProtection=prepareBiologicalProtection(n,id,scene,0);
+    const health=resolveIncomingDamage(n,id,scene,physical,true,{dimensionalWard,biologicalProtection,targetId:q.targetId}).health;
+    const death=recordDeath(n,id,q.targetId,health);if(death){removeWildDeath(n,id);const soul=retainSoul(n,id,death);retainCovenantSpirit(n,id,death,soul);delete actor.combatGuard;delete actor.combatRecovery;}
+    if(actor.location===n.actors[q.actorId].location)effect.inhabitants.push({actor:id,region:contact.region,damage:Math.max(0,-health.hpDelta),health,...(death?{death}:{} )});
+    else {remote.exposed++;if(health.incapacitated)remote.incapacitated++;if(death)remote.deceased++;}
+   }
+   if(remote.exposed)effect.inhabitants.push(remote);
+  }
+ };
  terrainConsequences(arcaneCultivation?.terrainEffect);
  const runicCultivation=runic?applyRunic(n,q,runic,success):null;
  const runeUse=runicUse?applyRunicUse(n,runicUse,success):null;

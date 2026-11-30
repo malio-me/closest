@@ -40,14 +40,14 @@ export function prepareApex(s,a,l,m,p,metrics){const d=m.apex??{},w=d.world,c=l.
  if(k==='forge-personal-law'){if(m.circle<18||!d.bond||d.personal||!m.open.includes('formation-19')||complexity<20||!metrics(l,sp).applications.includes(p.application)||!metrics(l,s.arcaneSpells[w.spell]).applications.includes(p.application))return bad;return {cost:c.lawCost};}
  if(m.circle<19||!d.personalProofs?.length||d.unified||!m.open.includes('formation-20')||complexity<21||!metrics(l,sp).applications.includes(d.personal.application))return bad;return {cost:c.unifyCost};}
 export function applyApex(s,a,l,m,p,geography){
- if(geography){const changes=[],defences=[];for(const region of geography.regions){let output=geography.output;if(!geography.repair){
+ if(geography){const changes=[],defences=[],contacts=[];for(const region of geography.regions){let output=geography.output;if(!geography.repair){
   // Only an independently active local Arcane world can extend its paid
   // existing magical barrier to regional protection. Debit its real mana.
   for(const [owner,peer] of Object.entries(s.arcane??{}).sort(([a],[b])=>a.localeCompare(b))){if(owner===a||peer.circle<18||!peer.apex?.bond||!local(s,owner,peer.apex.world)||!scopeContains(s,region,s.actors[owner].location)||!output)continue;
    const response=applyManaBarrier(s,owner,{combatImpact:true},{onSuccess:{damage:output,damageKind:'magical'}},true);if(response.report){output=response.plan.onSuccess.damage;defences.push({region,owner,...response.report});}
   }}
-  let amount=Math.min(100,Math.floor(output/(8+s.worldScopes[region].resistance)));if(!geography.repair){const defended=protectTerrainDominion(s,a,region,amount);amount=defended.amount;defences.push(...defended.defences);}const change=changeTerrain(s,region,geography.repair?amount:-amount);if(change?.change)changes.push(change);
- }return {scope:geography.scope,kind:p.kind,changes,defences};}
+  let amount=Math.min(100,Math.floor(output/(8+s.worldScopes[region].resistance)));if(!geography.repair){const defended=protectTerrainDominion(s,a,region,amount);amount=defended.amount;defences.push(...defended.defences);}const change=changeTerrain(s,region,geography.repair?amount:-amount);if(change?.change){changes.push(change);if(change.change<0)contacts.push({region,damage:Math.min(output,-change.change*10),damageKind:'magical'});}
+ }return {scope:geography.scope,kind:p.kind,changes,defences,contacts};}
  const d=m.apex??={};switch(p.kind){case 'raise-world':d.world={spell:p.subject,location:s.actors[a].location,until:s.time+l.apex.worldDuration};break;case 'trace-astral':d.link={fact:p.subject,location:s.world.facts[p.subject].entityId};break;case 'bind-realm':d.bond=p.subject;break;case 'forge-personal-law':d.personal={spell:p.subject,application:p.application};break;case 'unify-law':d.unified=p.subject;}}
 export function apexEvidence(s,l,m,c,metrics,eligible){const d=m.apex??{},has=ids=>!!ids?.length&&ids.some(k=>{const p=integrated(s,m,k);return p&&metrics(l,p).complexity>=c+1&&eligible(l,{...m,circle:c-1},p);});switch(c){case 16:return has(d.worldProofs);case 17:return has(d.astralProofs);case 18:return has(d.bond?[d.bond]:[]);case 19:return has(d.personalProofs);case 20:return has(d.unified?[d.unified]:[]);default:return false;}}
 export function validateApexAccess(p,t){if(t.arcaneUse.manifestation==='astral'&&(!pure(t)||p.sustained))throw Error('invalid astral arcane use');}
