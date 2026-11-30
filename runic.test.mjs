@@ -310,8 +310,9 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  }
  targets['peer-charge']=t('charge-core','peer-site-4',{amount:20});
  s.actors.b=peer; // Disposable second controlled actor, as in middleSetup.
- for(const [item,quantity] of [['plate',4],['crystal',1]])targets['peer-get-'+item]={location:'yard',progress:0,goods:{kind:'gather',item,vendor:'supplier',quantity,price:0,cost:0,seconds:1,dc:0,uses:1}};
- const registered=gm(s,{runicEnroll:{b:{law:'ra'}},stocks:{b:{}},entities,runicSites:sites,targets});
+ entities['peer-supplier']=entity('Second supply depot');
+ for(const [item,quantity] of [['plate',4],['crystal',1]])targets['peer-get-'+item]={location:'yard',progress:0,goods:{kind:'gather',item,vendor:'peer-supplier',quantity,price:0,cost:0,seconds:1,dc:0,uses:1}};
+ const registered=gm(s,{runicEnroll:{b:{law:'ra'}},stocks:{b:{},'peer-supplier':{plate:4,crystal:1}},entities,runicSites:sites,targets});
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  s=buyer(s,'peer-get-plate','gather');s=buyer(s,'peer-get-crystal','gather');
  for(let i=1;i<=4;i++){

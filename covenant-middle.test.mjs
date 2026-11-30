@@ -157,7 +157,7 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  }
  validate(s);let state=s;
  const run=(who,targetId,intent='attempt',inputs,ok=true)=>{
-  const req={requestId:'integration-'+state.revision+'-'+targetId,campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,actorId:who,targetId,intent,...(inputs?{inputs}:{})};
+  const req={requestId:'integration-'+state.revision,campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,actorId:who,targetId,intent,...(inputs?{inputs}:{})};
   const out=resolve(state,req,state.actors[who].controller);
   if(!ok){assert.equal(out.result.status,'rejected',JSON.stringify(out.result));assert.equal(out.state,state);return out.result;}
   assert.equal(out.result.status,'committed',JSON.stringify({who,targetId,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));state=out.state;validate(state);
