@@ -245,3 +245,28 @@ test('native Genesis perception, Covenant contact and sacred petition use distin
  a=act(s,'commune','cultivate-mysticism');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.equal(s.mysticism.a.proofs.length,1);
  assert.equal(s.actors.a.living.development.potential.length,3);validate(s);
 });
+
+// The hybrid route must use actual earned Vital Force rather than injecting
+// native state or inventing a new common resource.
+test('earned Martial and Genesis hybrid converts real Vital Force through a local charge exercise',()=>{
+ let s=awake(setup('SS'));s=step(s,'circulate');
+ const oldMartial=structuredClone(s.martial.a),oldPotential=structuredClone(s.actors.a.living.development.potential);
+ const lawG='foundation-transmutation';
+ const r=author(s,{items:{fruit:{name:'Fruit',kind:'food'},substrate:{name:'Substrate',kind:'material'}},transmutationLaws:{[lawG]:candidateTransmutationLaw('fruit','substrate')},targets:{
+  perceive:{location:'yard',progress:0,context:{actorId:'a',description:'Observe living cells',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:lawG,application:'perceive'}},
+  charge:{location:'yard',progress:0,transmutation:{law:lawG,kind:'generate-charge',amount:3,seconds:8,dc:1}},
+  hardCharge:{location:'yard',progress:0,transmutation:{law:lawG,kind:'generate-charge',amount:1,seconds:8,dc:1000}}
+ }});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;
+ const first=act(s,'perceive','attempt');assert.equal(first.result.success,true);s=first.state;
+ assert.equal(s.transmutation.a.gcu,0);assert.equal(s.transmutation.a.metabolic,0);
+ const before=structuredClone(s),options=nativeProgressionOptions(s,'a','player'),x=options.find(x=>x.kind==='convert-vital'&&x.amount===3),hard=options.find(x=>x.kind==='convert-vital'&&x.amount===1);
+ assert.deepEqual(s,before);assert.ok(x);assert.ok(hard);assert.equal(x.source,'contextual');assert.equal(x.possibleChargeGain,6);assert.equal(x.manaCost,3);assert.ok(x.expenditure.some(e=>e.resource==='vital'&&e.amount===3));
+ const req=q(s,x.targetId,x.intent),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ assert.equal(s.martial.a.vital,oldMartial.vital-3);assert.equal(s.transmutation.a.gcu,6);assert.equal(s.transmutation.a.metabolic,0);assert.equal(s.transmutation.a.strain,1);assert.equal(s.actors.a.mana,before.actors.a.mana-3);
+ assert.deepEqual(resolve(s,req,'player'),out);assert.deepEqual(s.martial.a.proofs,oldMartial.proofs);
+ for(const g of oldPotential)assert.deepEqual(s.actors.a.living.development.potential.find(x=>x.group===g.group),g);
+ const failed=resolve(s,q(s,hard.targetId,hard.intent),'player');assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);assert.equal(failed.state.martial.a.vital,s.martial.a.vital-1);assert.equal(failed.state.transmutation.a.gcu,s.transmutation.a.gcu);assert.equal(failed.state.transmutation.a.strain,2);s=failed.state;
+ const depleted=structuredClone(s);depleted.martial.a.vital=0;const blocked=resolve(depleted,q(depleted,x.targetId,x.intent),'player');assert.equal(blocked.result.reason,'vital-force');assert.deepEqual(blocked.state,depleted);
+ assert.equal(nativeProgressionOptions(depleted,'a','player').some(x=>x.kind==='convert-vital'),false);validate(s);
+});

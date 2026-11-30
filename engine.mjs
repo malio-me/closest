@@ -137,7 +137,7 @@ const conventionalTraining={
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell']),
  runic:new Set(['assess-runic','study-glyph','evolve-runic-trait']),
  dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance']),
- transmutation:new Set(['assess','open-position','study','nourish','generate-charge','regulate','renew-tissue']),
+ transmutation:new Set(['assess','open-position','study','nourish','generate-charge','convert-vital','regulate','renew-tissue']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate']),
  mysticism:new Set(['petition','commune','consecrate','assess','prepare-rite']),
  godhood:new Set(['assess','draw-essence','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation'])
@@ -245,6 +245,18 @@ function contextualTraining(s,actorId){
    add('martial',{location:actor.location,progress:0,martial:structuredClone(source.martial)});
   }
  }
+ // Hybrid self-practice is a native conversion, not a shared reserve.
+ // A local Genesis charge exercise establishes a suitable practice context.
+ // Its existing duration, difficulty and amount also bound the conversion.
+ const genesis=s.transmutation?.[actorId];
+ if(genesis?.proofs.includes('perception')&&s.martial?.[actorId]?.awake){
+  const local=Object.values(s.targets).filter(t=>t.location===actor.location&&plainTraining(t,'transmutation')&&t.transmutation.law===genesis.law);
+  for(const t of local){
+   const p=t.transmutation;
+   if(p.kind!=='generate-charge'||local.some(x=>x.transmutation.kind==='convert-vital'&&x.transmutation.amount===p.amount))continue;
+   add('transmutation',{location:actor.location,progress:0,transmutation:{...p,kind:'convert-vital'}});
+  }
+ }
  for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
  for(const x of runicEvolutionCandidates(s,actorId))add('runic',x);
  for(const {key,target} of personalGiftCandidates(s,actorId))add(key,target);
@@ -266,7 +278,7 @@ export function nativeProgressionOptions(s,actorId,principal){
   const state=enrollment?.state??(source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s);
   const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
   if(plan.reason)return;
-  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!(key==='covenant'&&p.kind==='perceive-spirit')?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(enrollment?{discipline:key}:{})});
+  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!(key==='covenant'&&p.kind==='perceive-spirit')?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(key==='transmutation'&&p.kind==='convert-vital'?{expenditure:combatExpenditure(plan),possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
  };
  for(const [id,t] of Object.entries(s.targets)){
   for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
@@ -2000,8 +2012,9 @@ function npcDevelopmentChoices(s,actorId,principal){
   for(const [id,t] of Object.entries(s.targets)){
    if(!plainTraining(t,'transmutation')||t.transmutation.law!==genesis.law)continue;
    const k=t.transmutation.kind;
-   if(k==='nourish'&&genesis.metabolic<4||k==='generate-charge'&&genesis.gcu<7||k==='regulate'&&genesis.strain>=s.transmutationLaws[genesis.law].strain-1)add('transmutation',t,id,'growth',20);
+   if(k==='nourish'&&genesis.metabolic<4||k==='generate-charge'&&genesis.gcu<7||k==='convert-vital'&&genesis.gcu<7&&genesis.metabolic<4||k==='regulate'&&genesis.strain>=s.transmutationLaws[genesis.law].strain-1)add('transmutation',t,id,'growth',20);
   }
+  if(genesis.gcu<7&&genesis.metabolic<4)for(const [id,x] of Object.entries(contextualTraining(s,actorId)))if(x.key==='transmutation'&&x.target.transmutation.kind==='convert-vital')add(x.key,x.target,id,'growth',20);
  }
  return {choices,targets,invention,shares,applications};
 }

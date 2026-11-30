@@ -6,7 +6,7 @@ const definitions={
  soul:{meditate:['SU','su','gain'],stabilize:['soul-coherence','coherence','gain']},
  runic:{'charge-core':['runic-charge','charge','amount'],'repair-artifact':['runic-integrity','integrity',null]},
  dimensional:{recover:['SRU','sru','gain'],stabilize:['spatial-strain','strain','relief']},
- transmutation:{nourish:['metabolic','metabolic','metabolicGain'],'generate-charge':['GCU','gcu','chargeGain'],regulate:['regulatory-strain','strain','relief']},
+ transmutation:{nourish:['metabolic','metabolic','metabolicGain'],'generate-charge':['GCU','gcu','chargeGain'],'convert-vital':['GCU','gcu','chargeGain'],regulate:['regulatory-strain','strain','relief']},
  covenant:{resonate:['CRU','cru','gain'],regulate:['covenant-strain','strain','relief']},
  mysticism:{'prepare-rite':['sacred-charge','charge','gain']},
  godhood:{'draw-essence':['DEU','deu','gain']}
@@ -22,6 +22,7 @@ export function recoveryDefinition(s,a,t){
   const m=s[states[system]??system]?.[a];
   if(!m||m.law!==p.law)return null;
   if(system==='runic'&&s.runicArtifacts?.[p.subject]?.owner!==a)return null;
+  if(system==='transmutation'&&p.kind==='convert-vital'&&!s.martial?.[a]?.awake)return null;
   if(system==='godhood'&&!s.actors[a].knowledge.includes(s.divineEssenceSources?.[p.subject]?.fact))return null;
   return {system,kind:p.kind,intent:'cultivate-'+system,resource:d[0],field:d[1],gainField:d[2],...(system==='runic'?{site:p.subject}:{})};
  }
@@ -44,7 +45,7 @@ export function recoveryCatalogue(s,a,prepare){
   if(validLocal(s,a,t)&&t.healthCare?.manaRecovery){const p=prepare(targetId,'rest');options.push({targetId,system:'ordinary',kind:'mana-rest',intent:'rest',resource:'mana',seconds:t.healthCare.seconds,ready:!p.reason,...(!p.reason?{manaCost:0,gain:p.care.manaGain,...(p.care.hp?{hpGain:p.care.hp}:{}),...(p.care.staminaGain?{staminaGain:p.care.staminaGain}:{})}:{})});continue;}
   const d=recoveryDefinition(s,a,t);if(!d)continue;
   const p=prepare(targetId,d.intent),ready=!p.reason;
-  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost}:{})});
+  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{})}:{})});
  }
  return options.sort((x,y)=>x.targetId<y.targetId?-1:x.targetId>y.targetId?1:0);
 }
