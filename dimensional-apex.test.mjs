@@ -91,3 +91,14 @@ test('primordial proof requires all 473 positions and actual genesis visit; no r
 test('primordial state improves actual authority and internal protection, without granting unlimited resources',()=>{const s=reachApex(apex(),19);const p=prepareWorldWard(s,'a',{location:'inner-region'},2);assert.equal(p.strength,16);const r=applyDimensionalWard(s,'a',p,{onSuccess:{damage:25,damageKind:'kinetic'}},true);assert.equal(r.plan.onSuccess.damage,9);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);act(s,here(s,'release-spatial-authority',{subject:'west'}));act(s,sovereign(s,'west'));const ordinary=plan(s,use('weave','west')),boosted=plan(s,channel(s));assert.equal(boosted.modifier,ordinary.modifier+8);assert.equal(boosted.sru,ordinary.sru+2);});
 test('persistent location identity and permanent endpoint references cannot be falsified',()=>{const s=reachApex(apex(),19);s.world.entities['inner-region'].links=[];assert.throws(()=>validateDimensional(s),/reserved spatial location/);s.world.entities['inner-region'].links=[{kind:'actor',id:'a'}];m(s).anchors=m(s).anchors.filter(k=>k!=='far');assert.throws(()=>validateDimensional(s),/dimensional actor/);});
 test('complete nineteen-Attainment trajectory from enrollment uses all conventional lattice positions and material-backed regions',()=>{const s=reachApex(apex(),19);assert.equal(v(s).attainment.number,19);assert.equal(v(s).attainment.next,null);assert.equal(m(s).open.length,473);assert.equal(s.goods.stocks.a.ore,30);assert.equal(s.actors.a.location,'inner-region');assert.deepEqual(m(s).proofs.slice(-5),['inner-world','world-boundary','worldweaver','genesis','primordial']);validateDimensional(s);});
+
+test('prepared apex world boundary cannot protect a moved actor or consume a replacement after expiry',()=>{
+ const s=reachApex(apex(),16),p=prepareWorldWard(s,'a',{location:'inner-entry'},2),physical={onSuccess:{damage:20,damageKind:'magical'}};
+ assert.ok(p);const initial=m(s).inner.boundary.remaining,before=m(s).sru;
+ const moved=structuredClone(s);moved.actors.a.location='yard';assert.equal(applyDimensionalWard(moved,'a',p,physical,true).report,undefined);
+ const expired=structuredClone(s);expired.time=m(s).inner.boundary.until+1;assert.equal(applyDimensionalWard(expired,'a',p,physical,true).report,undefined);
+ const renewed=structuredClone(s);m(renewed).inner.boundary.until++;assert.equal(applyDimensionalWard(renewed,'a',p,physical,true).report,undefined);
+ for(const n of [moved,expired,renewed])assert.equal(m(n).inner.boundary.remaining,initial);
+ m(s).inner.boundary.remaining=1;s.time+=2;assert.equal(applyDimensionalWard(s,'a',p,physical,true).report.remaining,0);
+ assert.equal(applyDimensionalWard(s,'a',p,physical,true).report,undefined);assert.equal(m(s).sru,before);validateDimensional(s);
+});

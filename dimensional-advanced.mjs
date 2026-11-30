@@ -72,11 +72,14 @@ export function validateSanctuaryAccess(s,t){
 export function prepareSanctuaryWard(s,a,t,seconds){
  const u=t.sanctuaryAccess;if(!u)return null;const m=s.dimensional?.[u.owner],b=m?.sanctuary;
  if(!m||!b||b.anchor!==u.anchor||!active(s,m,b,t.location,seconds)||b.remaining<1||!live(s,a)||s.actors[a].location!==t.location)return null;
- return {sanctuary:true,owner:u.owner,anchor:u.anchor,mode:b.mode,strength:(b.mode==='dominion'?10:8)+dimensionalWardBonus(s,u.owner)};
+ return {sanctuary:true,owner:u.owner,beneficiary:a,location:t.location,until:b.until,anchor:u.anchor,mode:b.mode,strength:(b.mode==='dominion'?10:8)+dimensionalWardBonus(s,u.owner)};
 }
 export function applySanctuaryWard(s,p,physical,success){
- const k=success?'onSuccess':'onFailure',effect=physical?.[k],b=s.dimensional?.[p.owner]?.sanctuary;
- if(!b||b.anchor!==p.anchor||b.mode!==p.mode||b.remaining<1||!effect?.damage||!(p.mode==='dominion'?['kinetic','environment','magical']:['environment']).includes(effect.damageKind))return {plan:physical};
+ const k=success?'onSuccess':'onFailure',effect=physical?.[k],m=s.dimensional?.[p.owner],b=m?.sanctuary;
+ // Independent beneficiaries share the original prepaid pool. Recheck
+ // its identity, location and lifetime at actual delivery; a stale plan
+ // may not consume a replacement ward or protect someone who left.
+ if(!b||b.anchor!==p.anchor||b.mode!==p.mode||b.until!==p.until||b.until<s.time||!anchored(s,m,b)||anchor(s,b.anchor,m.law).location!==p.location||!live(s,p.beneficiary)||s.actors[p.beneficiary].location!==p.location||b.remaining<1||!effect?.damage||!(p.mode==='dominion'?['kinetic','environment','magical']:['environment']).includes(effect.damageKind))return {plan:physical};
  const absorbed=Math.min(p.strength,effect.damage);b.remaining--;
  return {plan:{...physical,[k]:{...effect,damage:effect.damage-absorbed}},report:{sanctuary:p.mode,anchor:p.anchor,absorbed,remaining:b.remaining}};
 }

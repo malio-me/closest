@@ -109,3 +109,20 @@ test('Rift-experienced manufacturing requires actual traversal and learned nativ
  const depleted=structuredClone(before);depleted.dimensional.a.sru=0;assert.equal(prepareCreationPrecision(depleted,craft,target,{recipe:'spatial'},{prepareDimensional}).reason,'spatial-resonance');
  const unanchored=structuredClone(before);unanchored.dimensional.a.anchors=[];assert.equal(prepareCreationPrecision(unanchored,craft,target,{recipe:'spatial'},{prepareDimensional}).reason,'creation-spatial-workshop');
 });
+
+test('prepaid shared sanctuary arbitrates the last charge between independently prepared beneficiaries at delivery',()=>{
+ const s=reachAdv(advanced(),11),x=hazard(),owner=m(s),physical={onSuccess:{damage:15,damageKind:'environment'}};
+ s.actors.c=structuredClone(s.actors.b);
+ const a=prepareDimensionalWard(s,'b',x,2),b=prepareDimensionalWard(s,'c',x,2),before=owner.sru;
+ assert.ok(a&&b);owner.sanctuary.remaining=1;
+ // A ward prepared for one beneficiary cannot be passed to another.
+ assert.equal(applyDimensionalWard(s,'c',a,physical,true).report,undefined);
+ const moved=structuredClone(s);moved.actors.b.location='yard';
+ assert.equal(applyDimensionalWard(moved,'b',a,physical,true).report,undefined);assert.equal(m(moved).sanctuary.remaining,1);
+ const expired=structuredClone(s);expired.time=owner.sanctuary.until+1;
+ assert.equal(applyDimensionalWard(expired,'b',a,physical,true).report,undefined);assert.equal(m(expired).sanctuary.remaining,1);
+ const replacement=structuredClone(s);m(replacement).sanctuary.until++;
+ assert.equal(applyDimensionalWard(replacement,'b',a,physical,true).report,undefined);
+ s.time+=2;assert.equal(applyDimensionalWard(s,'b',a,physical,true).report.remaining,0);
+ assert.equal(applyDimensionalWard(s,'c',b,physical,true).report,undefined);assert.equal(owner.sru,before);validateDimensional(s);
+});
