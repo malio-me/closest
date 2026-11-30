@@ -657,3 +657,27 @@ test('earned World Souls exchange local realm-bound pressure while reserving the
 });
 
 test('innate Eternal Soul perception accelerates actual study without free transformation or fact discovery',()=>{for(const [traits,expected] of [[[],1],[['eternal-eyes'],4]]){let s=setup('F',false,false,{traits,focus:'essence-architecture',advanced:true});s.embodiedAscension=true;s=fill(step(s,'awaken'));s.targets.perception.soul.effort=1;const su=sv(s).su,known=[...s.actors.a.knowledge];s=step(s,'perception');assert.equal(sv(s).perception,expected);assert.equal(sv(s).su,su-1);assert.equal(rank(s),1);assert.deepEqual(s.actors.a.knowledge,known);assert.equal(view(s,'a','player').inheritances,undefined);validate(s);}});
+
+test('Boundless Astral Soul has a genuine expandable native reservoir without free SU or rank',()=>{
+ let s=setup('F',false,false,{traits:['boundless-astral'],focus:'essence-architecture',advanced:2});s.embodiedAscension=true;
+ assert.equal(sv(s).capacity,0);s=step(s,'awaken');assert.equal(sv(s).capacity,80);assert.equal(sv(s).su,0);s=fill(s);assert.equal(sv(s).su,80);assert.equal(rank(s),1);assert.equal(view(s,'a','player').inheritances,undefined);validate(s);
+});
+test('Ten Thousand Minds trains independent eligible spiritual disciplines concurrently in one paid action',()=>{
+ let s=supremeSetup(['ten-thousand-minds']);s.embodiedAscension=true;s=fortified(s);s=step(s,'gather');
+ // Perception is already complete for rank two. At rank three resonance
+ // becomes available; at rank seven a second eligible discipline exists.
+ const before=sv(s),time=s.time;s=step(s,'parallel');assert.equal(sv(s).resonance,6);assert.equal(sv(s).su,before.su-6);assert.equal(sv(s).essence,before.essence-2);assert.equal(rank(s),3);assert.equal(s.time,time+s.targets.parallel.soul.seconds);assert.equal(sv(s).refinement,0);assert.equal(view(s,'a','player').inheritances,undefined);
+ s=fill(s);for(const k of ['channel-1','channel-2','channel-3','resonate'])s=step(s,k);
+ for(const k of ['node-1','node-2','node-3','condense'])s=step(s,k);
+ const r=gm(s,{targets:{'facet-5':t('open-structure',{subject:'facet-5',su:1}),'facet-6':t('open-structure',{subject:'facet-6',su:1})}});assert.equal(r.result.status,'committed',r.result.detail);s=fill(r.state);
+ for(const k of ['channel-4','facet-5','channel-5','facet-6','channel-6','node-4','node-5','node-6','core','anchor-1','anchor-2','anchor-3','palace'])s=step(s,k);
+ s=fill(s);const a=sv(s);s=step(s,'parallel');assert.equal(sv(s).refinement,6);assert.equal(sv(s).su,a.su-6);assert.equal(sv(s).essence,a.essence-2);assert.equal(rank(s),7);validate(s);
+});
+test('Eternal Lotus has layered coherence and can reconstruct its own damaged spirit before expression',()=>{
+ let s=identitySetup(['eternal-lotus']);s.embodiedAscension=true;s=perception(s);assert.equal(sv(s).maxCoherence,200);s=step(s,'gather');s.souls.a.coherence=0;s.souls.a.integrity=60;s.souls.a.consciousness=50;
+ const v=sv(s),hp=s.actors.a.living.health.hp;s=step(s,'lotus');assert.equal(sv(s).coherence,20);assert.equal(sv(s).integrity,80);assert.equal(sv(s).consciousness,70);assert.equal(sv(s).su,v.su-8);assert.equal(sv(s).essence,v.essence-5);assert.equal(s.actors.a.living.health.hp,hp);assert.equal(rank(s),2);assert.equal(view(s,'a','player').inheritances,undefined);validate(s);
+});
+test('Unbroken Origin innately withstands identity overflow without immunity to physical or spiritual damage',()=>{
+ let s=identitySetup(['unbroken-origin']);s.embodiedAscension=true;s=perception(s);s.souls.a.coherence=2;s.souls.a.su=0;const hp=s.actors.a.living.health.hp,r=act(s,'spirit','practice');
+ assert.equal(r.result.health.soulDamage.coherenceDelta,-2);assert.equal(r.result.health.soulDamage.identityResisted,3);assert.equal(r.result.health.soulDamage.identityProtectionCost,0);assert.equal(r.state.souls.a.integrity,97);assert.equal(r.state.actors.a.living.health.hp,hp-8);assert.equal(r.state.souls.a.su,0);assert.equal(view(r.state,'a','player').inheritances,undefined);validate(r.state);
+});
