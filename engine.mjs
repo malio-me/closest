@@ -1270,7 +1270,10 @@ function independentContact(s,plan,incoming){
  // can spend only uncommitted resonance; shared sanctuaries stay excluded.
  const directSpatial=!!(s.dimensional?.[a]&&t.dimensionalUse&&['weave','fold'].includes(t.dimensionalUse.application)&&c.damageKind==='magical'&&!c.weapon&&plan.dimensional?.sru>0&&!plan.dimensional.proof&&!plan.dimensional.authorityUsed&&!plan.dimensional.travel&&!t.dimensionalUse.authority);
  const directGenesis=!!(s.transmutation?.[a]&&t.transmutationUse?.application==='metamorphic'&&c.damageKind==='kinetic'&&c.reinforcement===true&&!c.weapon&&plan.transmutation?.metamorph&&!plan.transmutation.proof&&!plan.transmutation.consume&&!plan.transmutation.vital&&!plan.transmutation.sanctuaryWards?.length);
- if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic&&!directSpatial&&!directGenesis||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
+ // Established local divine expressions spend only the holder's DEU,
+ // not a first claim, borrowed domain, source or patronage reserve.
+ const directDivine=!!(s.divineFirmaments?.[a]?.proofs.length>=4&&t.godhoodUse?.mode==='anchor'&&c.damageKind==='magical'&&!c.weapon&&plan.godhood?.kind==='use-anchor'&&plan.godhood.deu>0&&!plan.godhood.source);
+ if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic&&!directSpatial&&!directGenesis&&!directDivine||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
  // distinct participants. Neither consumes another actor's resource.
  // Direct personal Arcane casts have no shared grant or donor. Their mana
@@ -1285,8 +1288,8 @@ function independentContact(s,plan,incoming){
  const personalArcaneTraits=directArcane&&traits.every(k=>k.nativeLaw==='arcane-v1'&&['infinite-astral-mana-heart','heavens-perfect-circuit'].includes(k.id));
  const personalGenesisTraits=directGenesis&&traits.every(k=>k.nativeLaw==='transmutation-v1'&&k.origin==='acquired'&&k.id==='genesis-imprint-'+s.transmutation[a].refinement);
  if(x.wildlife||traits.length&&!personalArcaneTraits&&!personalGenesisTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
- if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||s.transmutation?.[a]&&!directGenesis||['covenant','mysticism','divineFirmaments','patronages'].some(k=>s[k]?.[a])||s.lifecycles?.[a]&&(!projection||!z?.apex||s.lifecycles[a].death||s.reincarnations?.[a]))return false;
- if((m||z||v||directRunic||directSpatial||directGenesis)&&(c.injury||incoming.t.combat.injury))return false;
+ if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||s.transmutation?.[a]&&!directGenesis||s.divineFirmaments?.[a]&&!directDivine||['covenant','mysticism','patronages'].some(k=>s[k]?.[a])||s.lifecycles?.[a]&&(!projection||!z?.apex||s.lifecycles[a].death||s.reincarnations?.[a]))return false;
+ if((m||z||v||directRunic||directSpatial||directGenesis||directDivine)&&(c.injury||incoming.t.combat.injury))return false;
  if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
  // Direct cast reserves MU; an early unrefined passive Arcane enrollee
  // has no funded barrier and no competing Arcane state to settle.

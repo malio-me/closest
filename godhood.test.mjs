@@ -55,7 +55,7 @@ test('earned divine anchor funds bounded embodied kinetic ward with DEU and no p
 import {fixture,resolve,validate,inspectDivineMethod,inspectDivineMethodApplication,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 
-test('independent divinities transmit shaping knowledge and adapt it through their own earned anchors',()=>{
+test('independent divinities transmit shaping knowledge and adapt it through their own earned anchors',async()=>{
  const first=established(),second=established();
  assert.equal(first.time,second.time);
  const s={...fixture('divine-transmission'),revision:1,time:first.time,actors:{},targets:{},divinities:{},divineFirmamentLaws:first.divineFirmamentLaws,divineFirmaments:{},divineDomains:{},divineEssenceSources:{},world:{gm:'gm',entities:{},facts:{}}};
@@ -91,6 +91,26 @@ test('independent divinities transmit shaping knowledge and adapt it through the
   assert.deepEqual(resolve(state,q,state.actors[actorId].controller),out);return out.result;
  };
  run('god','practice');run('other-god','other-practice');
+ // On a disposable branch, the same independently earned anchors are
+ // competing rather than teaching. No source, DP or claim can fund combat.
+ const {resolveEncounter}=await import('./engine.mjs');
+ let combat=structuredClone(state);
+ const peers=['god','other-god'];
+ for(const [i,id] of peers.entries())combat.actors[id].combatCoordinates={location:'realm',x:i,y:0};
+ combat.actors['other-god'].controller='world';combat.actors['other-god'].agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ const request=(n,targetId)=>({requestId:'divine-contact-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'god',targetId,intent:'attempt'});
+ combat.targets.probe={location:'realm',progress:0,context:{actorId:'god',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'other-god',damage:1,damageKind:'kinetic',repeatable:true,reach:2}};
+ const opening=resolve(combat,request(combat,'probe'),'player');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));combat=opening.state;
+ for(const [i,id] of peers.entries()){
+  const domain=combat.divineFirmaments[id].domain;
+  combat.targets[i?'reply':'strike']={location:'realm',progress:0,context:{actorId:id,description:'Direct anchored divine contact',dc:1,cost:2,seconds:5,uses:1,requiresKnowledge:[combat.divineDomains[domain].fact],successFacts:[]},godhoodUse:{law:'firm',domain,mode:'anchor'},combat:{kind:'strike',opponent:peers[1-i],damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};
+  combat.divineFirmaments[id].deu=2000;
+ }
+ combat.actors['other-god'].agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];validate(combat);
+ const contactReq=request(combat,'strike'),contact=resolveEncounter(combat,contactReq,'player');assert.equal(contact.result.status,'committed',JSON.stringify(contact.result));assert.equal(contact.result.combat.exchange?.simultaneous,true,JSON.stringify(contact.result));
+ assert.equal(contact.state.time,combat.time+5);assert.equal(contact.state.revision,combat.revision+2);
+ for(const id of peers){assert.equal(contact.state.divineFirmaments[id].deu,0);assert.equal(contact.state.actors[id].mana,combat.actors[id].mana-2);assert.deepEqual(contact.state.divineFirmaments[id].proofs,combat.divineFirmaments[id].proofs);}
+ assert.deepEqual(contact.state.divinities,combat.divinities);assert.deepEqual(contact.state.divineEssenceSources,combat.divineEssenceSources);validate(contact.state);assert.deepEqual(resolveEncounter(contact.state,contactReq,'player'),{state:contact.state,result:contact.result});
  const design={name:'Hearth shaping',template:'practice',shaping:2},original=inspectDivineMethod(state,'god','player',design);
  assert.ok(original.ready,JSON.stringify(original));assert.equal(original.deuCost,4000);
  const share=()=>inspectFormulaShare(state,'god','player',{method:original.methodId,recipient:'other-god'});
