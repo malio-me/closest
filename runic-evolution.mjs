@@ -1,4 +1,4 @@
-import {innateRunicGift} from './runic-identity.mjs';
+import {bornSupreme} from './inheritance.mjs';
 import {prepareInscriptionMaterials,inscriptionMaterials} from './runic-materials.mjs';
 import {lesserArchitecture,lesserManualGain} from './runic-lesser.mjs';
 // Opt-in constitutional architecture and Eternal Foundry candidates.
@@ -14,6 +14,11 @@ const specs={
  'primordial-construct-matrix':['construct','Living Assembly Matrix','Foundry of Ten Thousand Forms',10,13,'expanded','construct'],
  'first-architect-sigil':['authority','First Authority Lattice','Everlasting Architect Seal',14,15,'realm','authority']
 };
+export function innateRunicGift(s,a,l,g){
+ if(s.embodiedAscension!==true||s.runicLaws?.[s.runic?.[a]?.law]!==l)return false;
+ const id=Object.keys(specs).find(k=>specs[k][0]===g);
+ return !!id&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'runic-v1',id);
+}
 const definition=([gift,first,last,a,b,x,y])=>({stages:[{name:first,minimum:a,proof:x,cost:12},{name:last,minimum:b,proof:y,cost:20}]});
 export function deepenRunicLaw(l,upperGrades=false){if(!l.identity||l.identity.foundry||Object.values(l.identity.traits).some(t=>t.architecture))throw Error('invalid runic evolution builder');const n=structuredClone(l);n.identity.foundry=true;for(const [k,v] of Object.entries(specs))if(n.identity.traits[k]?.gift===v[0])n.identity.traits[k].architecture=definition(v);if(upperGrades)for(const [k,t] of Object.entries(n.identity.traits)){const d=lesserArchitecture(k,t);if(d)t.architecture=d;}return n;}
 export function validArchitecture(k,t){const d=own(specs,k)&&t.gift===specs[k][0]?definition(specs[k]):lesserArchitecture(k,t);return t.architecture===undefined||!!d&&JSON.stringify(t.architecture)===JSON.stringify(d);}

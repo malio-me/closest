@@ -1,6 +1,5 @@
-import {bornSupreme} from './inheritance.mjs';
 import {refinedStudyGain} from './runic-refinement.mjs';
-import {validArchitecture,validateEvolution,evolutionKinds,validateEvolutionTarget,prepareEvolution,applyEvolution,architectureView,foundryView} from './runic-evolution.mjs';
+import {innateRunicGift,validArchitecture,validateEvolution,evolutionKinds,validateEvolutionTarget,prepareEvolution,applyEvolution,architectureView,foundryView} from './runic-evolution.mjs';
 // Native identity candidates; grade, aptitude and Order remain independent.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
@@ -36,11 +35,7 @@ const expressed=(s,a,l)=>Object.entries(l.identity?.traits??{}).filter(([k])=>tr
 export const hasGift=(s,a,l,gift)=>s.runicLaws?.[s.runic?.[a]?.law]===l&&expressed(s,a,l).some(([,t])=>t.gift===gift);
 // Native functions of canonical congenital architecture. Advanced expressed
 // gifts and foundry evolution continue to use their existing prerequisites.
-export function innateRunicGift(s,a,l,g){
- if(s.embodiedAscension!==true||s.runicLaws?.[s.runic?.[a]?.law]!==l)return false;
- const id=supreme.find(x=>x[2]===g)?.[0];
- return !!id&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'runic-v1',id);
-}
+export {innateRunicGift};
 function family(k){return ['study-glyph','study-codex','study-manual-glyph','assess-runic','synthesise-masterwork'].includes(k)?'glyph-comprehension':['repair-artifact','inscribe','transmute-substrate'].includes(k)?'material-resonance':['draft-pattern','practice-pattern'].includes(k)?'inscription-control':['charge-core','route-charge','transfer-charge','link-core'].includes(k)?'energy-circulation':['commission-construct','retrofit-construct','program-machinery'].includes(k)?'construct-design':['raise-authority','authority','suppress-formation','disrupt-formation','fortify-formation','counter-inscription','specialise-domain'].includes(k)?'authority':'array-architecture';}
 export function identityModifier(s,a,l,k){if(!l.identity||s.runicLaws?.[s.runic?.[a]?.law]!==l)return 0;const f=family(k),b=grades.indexOf(profile(s,a,familyKey(f))),strength=expressed(s,a,l).reduce((n,[,t])=>n+(t.family===f?t.strength:0),0);return [0,0,1,2,3,5,8,12][Math.max(0,b)]+Math.min(6,Math.ceil(strength/2))+(k==='inscribe'&&hasGift(s,a,l,'precision')?4:0);}
 export function inheritedStudyBonus(s,a,l,k){

@@ -7,7 +7,7 @@ const pos=x=>Number.isSafeInteger(x)&&x>0&&x<=1000000;
 const forms=['boundless-astral','myriad-incarnation','dream-sovereign','beyond-cycle','world-tree','first-spirit'];
 export const originKind=g=>forms.includes(g?.kind);
 export const validOriginGift=g=>originKind(g)&&only(g,['kind','su','essence','amount'])&&pos(g.su)&&pos(g.essence)&&pos(g.amount)&&g.amount<=100;
-const realm=(s,k)=>s.world?.entities[k]?.kind==='realm';
+const realm=(s,k)=>s.world?.entities?.[k]?.kind==='realm';
 const knows=(s,a,f)=>own(s.world?.facts,f)&&s.actors[a].knowledge.includes(f);
 const alive=(s,a)=>!s.lifecycles?.[a]?.death&&s.actors[a].living.health.hp>0;
 const linked=(s,a)=>!!s.reincarnations?.[a]||Object.values(s.divinities??{}).some(d=>d.mortal===a);
@@ -49,7 +49,7 @@ export function rootRecovery(s,a,l,m,gain,max){for(const [k,v] of Object.entries
  // The natural World Tree roots in the current established realm during
  // real essence uptake. Reconstruction spends only essence just gathered.
  const k='world-tree-origin',g=l.traits[k]?.gift;
- if(m.proofs.length&&realm(s,s.actors[a].location)&&congenital(s,a,l,k,'world-tree')){
+ if(m.proofs.length&&congenital(s,a,l,k,'world-tree')&&realm(s,s.actors[a].location)){
   const n=Math.min(gain,g.amount,max-m.coherence);m.coherence+=n;
   const repair=Math.min(gain,g.amount,100-m.integrity);m.essence-=repair;
   m.integrity+=repair;m.consciousness=Math.min(m.integrity,m.consciousness+repair);return n;

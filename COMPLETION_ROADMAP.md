@@ -4,6 +4,8 @@ Audit snapshot: 2026-11-28, `da2476b352d923fc811213452f34d45608c41dfc`, branch `
 
 ## Current binding direction — 30 November 2026
 
+**A03 regression correction:** 8561454 failed at module initialization because Runic evolution imported identity while identity immediately consumed evolutionKinds. Place the shared innate predicate in the existing evolution owner and re-export through identity, breaking the cycle without a new file. 4cc8aec failed legacy Soul fixtures lacking world.entities; make realm lookup optional and evaluate congenital eligibility first. db435af CI cancelled. Re-run both native suites and shared engine smoke tests; do not consider previous capability packages qualified until successful.
+
 **A03 further Runic congenital architecture:** early conserved core bridging, half linked energy expenditure, two-pattern native construction before workshop development, scoped First Architect authority from Order X while retaining conventional evidence at XIV. Existing owners and real materials, charge, time, local eligibility and mastery remain. No new subsystem or state fields. Provisional coefficients. Soul regressions pending at inspection. Focused regression requested.
 
 **A03 Soul Devouring Core integration:** branch advanced concurrently to 4cc8aec, which already supplies the Archive, Eyes, Resonance Heart, World Tree, Cycle, Dream and First Spirit extensions and native origin access. Preserve those changes; add the remaining finite Essence storage/intake and SU conversion expansion through existing owners. Focused regression requested. Both 39c36dd and ce58b70 CI passed; 4cc8aec running at inspection. No new owner, state field or migration. Coefficients provisional.
