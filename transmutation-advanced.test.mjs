@@ -135,6 +135,30 @@ const combatAct=(s,id,k,intent='attempt')=>resolve(s,combatReq(s,id,k,intent),s.
 function committed(s,id,k,intent='attempt'){
  const req=combatReq(s,id,k,intent),out=resolve(s,req,s.actors[id].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,req,s.actors[id].controller),out);return out;
 }
+test('earned Genesis endurance can enhance an ordinary known route through freeform composition',async()=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ let s=earnedCombatOpening('environment');
+ s.actors.a.combatCoordinates={location:'garden',x:0,y:0};
+ const context={actorId:'a',description:'Known corridor',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]};
+ s.targets.walk={location:'garden',progress:0,context,combat:{kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement'],repeatable:true}};
+ s.targets.formUse={location:'garden',progress:0,context:structuredClone(context),transmutationUse:{law:'lt',application:'metamorphic'}};
+ const composition={movement:{template:'walk',to:{x:30,y:0},nativeApplication:'formUse'}};
+ const inspect=(state,spec=composition)=>inspectCombatComposition(state,'a','player',spec);
+ validate(s);assert.equal(inspect(s).ready,false);
+ const activated=committed(s,'a','activate-a','cultivate-transmutation');assert.equal(activated.result.success,true);s=activated.state;
+ const snapshot=JSON.stringify(s),preview=inspect(s);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(inspect(s,{movement:{...composition.movement,to:{x:30,y:1}}}).ready,false);
+ const drained=structuredClone(s);drained.transmutation.a.gcu=0;assert.equal(inspect(drained).ready,false);
+ const expired=structuredClone(s);expired.time=expired.transmutation.a.form.until;assert.equal(inspect(expired).ready,false);
+ const req={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.result.combat.reinforcement.form,'endurance');assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);
+ assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.equal(out.state.actors.a.combatCoordinates.x,30);assert.equal(out.state.transmutation.a.proofs.length,12);
+ assert.deepEqual(out.state.targets.walk,s.targets.walk);assert.deepEqual(out.state.targets.formUse,s.targets.formUse);
+ validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+});
+
 for(const mode of ['kinetic','magical'])test('earned Genesis '+forms[mode]+' resolves matched and unequal combat, spends form capacity and retains exhausted anatomy',ctx=>{
  let s=earnedCombatOpening(mode);
  for(const id of ['a','c']){const o=committed(s,id,'activate-'+id,'cultivate-transmutation');assert.equal(o.result.success,true);s=o.state;}
