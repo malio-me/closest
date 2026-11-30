@@ -61,3 +61,15 @@ export function applyMiddle(s,q,m,l,plan,success,earn){const {kind:k,p}=plan;if(
  return k==='withdraw-domain'?{deuGained:plan.gain}:{};}
 export function middleView(s,a,m){return {...(m?.reservoir?{reservoir:{...m.reservoir}}:{}),...(m?.authority?{authority:{...m.authority}}:{}),...(m?.manifestation?{manifestation:{...m.manifestation,active:active(s,m)&&live(s,a)}}:{}),...(m?.delegation?{delegation:{...m.delegation,active:grantActive(s,m,m.delegation,0)&&live(s,a)}}:{}),...(m?.opposition?{opposition:{...m.opposition}}:{})};}
 export function incomingDelegations(s,a){const incoming=Object.entries(s.divineFirmaments??{}).flatMap(([source,m])=>m.delegation?.recipient===a&&grantActive(s,m,m.delegation,0)&&live(s,source)?[{source,...m.delegation}]:[]);return incoming.length?{divineDelegations:incoming}:{};}
+
+// Fortification is already an explicit DEU-funded action. Its single guard
+// may intercept real magical/spiritual contact within the owner's primary
+// domain; the same manifestation use and guard cannot also fund opposition.
+export function protectDivineManifestation(s,a,t,physical,success){
+ const key=success?'onSuccess':'onFailure',e=physical?.[key],m=mFor(s,a),v=m?.manifestation,d=domain(s,m?.domain),loc=s.actors[a]?.location;
+ if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||!e?.damage||!['magical','spiritual'].includes(e.damageKind)||rank(m)<7||!v?.guard||!active(s,m)||v.remaining<=(t.committedContactDivineUses??0)||!local(s,a,m.domain)||!known(s,a,d?.fact))return {plan:physical};
+ const anchors=m.open.filter(k=>k.startsWith('anchor-')).length,absorbed=Math.min(e.damage,6*rank(m)+anchors);
+ if(!absorbed)return {plan:physical};
+ v.guard=false;v.remaining--;
+ return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{domain:m.domain,absorbed,remaining:v.remaining}};
+}

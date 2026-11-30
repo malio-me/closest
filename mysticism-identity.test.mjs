@@ -99,12 +99,17 @@ test('congenital Concord Throne pays half personal concord price without waiving
 });
 
 
-test('congenital Sanctuary Crown establishes an early finite approved field without Legate or Sanctification proof',()=>{
+test('congenital Sanctuary Crown establishes an early finite approved field without Legate or Sanctification proof',async()=>{
  const s=grant(manifest(),crown);s.embodiedAscension=true;const x=t('sanctify');assert.equal(grade(s),6);charge(s);
  const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(plan(ordinary,petition('sanctification')).reason,'mysticism-capability');
  assert.equal(plan(s,x).reason,'mysticism-capability');act(s,petition('sanctification'));assert.equal(plan(s,x).reason,'mysticism-capability');act(s,answer(),g);
  const before=m(s).charge,uses=m(s).manifestation.remaining;act(s,x);
  assert.equal(m(s).charge,before-12);assert.equal(m(s).manifestation.remaining,uses-1);assert.equal(grade(s),6);assert.ok(m(s).sanctification.remaining>4);assert.equal(m(s).legate,undefined);
+ const {protectSacredExposure}=await import('./mysticism-apex.mjs');
+ const defended=structuredClone(s),scene={location:s.actors.a.location,combatImpact:true},hit={onSuccess:{damage:100,damageKind:'environment'}},available=m(s).sanctification.remaining;
+ assert.equal(protectSacredExposure(defended,b,scene,hit,true).report,undefined);assert.equal(protectSacredExposure(defended,a,{...scene,committedContactSanctificationUses:available},hit,true).report,undefined);assert.equal(m(defended).sanctification.remaining,available);
+ const protectedContact=protectSacredExposure(defended,a,scene,hit,true);assert.equal(protectedContact.report.field,'sanctification');assert.equal(protectedContact.report.absorbed,30);assert.equal(protectedContact.plan.onSuccess.damage,70);assert.equal(m(defended).sanctification.remaining,available-1);assert.equal(m(defended).charge,m(s).charge);assert.equal(grade(defended),6);validateMysticism(defended);
+ const revoked=structuredClone(s);act(revoked,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(protectSacredExposure(revoked,a,scene,hit,true).report,undefined);
  const field=mission(s,'early-field','sanctified'),remaining=m(s).sanctification.remaining;act(s,field,a,false);assert.equal(m(s).sanctification.remaining,remaining-1);
  act(s,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(m(s).sanctification.remaining,0);assert.equal(plan(s,field).reason,'mysticism-capability');validateMysticism(s);
 });

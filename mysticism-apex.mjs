@@ -75,16 +75,21 @@ export function apexView(s,a,m){const offers=Object.entries(s.mysticism??{}).fla
 
 
 // A consecrated practitioner can draw their own deliberately established
-// sacred domain into a defensive contact, including at its authorised
+// sacred field into a defensive contact, including at its authorised
 // linked sanctum. A guest's presence alone never spends the owner's uses.
 // No new permission, charge source, healing or progression is inferred.
 export function protectSacredExposure(s,a,t,physical,success){
  const key=success?'onSuccess':'onFailure',e=physical?.[key],m=mFor(s,a),l=s.mysticismLaws?.[m?.law],d=m?.domain,loc=actor(s,a)?.location;
- if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||!e?.damage||!['magical','spiritual','environment'].includes(e.damageKind)||!l?.advanced||grade(m)<10||!live(s,a)||!live(s,m.patron)||!active(d,s)||d.remaining<=(t.committedContactSacredUses??0))return {plan:physical};
- const localSite=siteFor(s,d.site),z=m.sanctum,linked=grade(m)>=16&&z&&!z.revoked&&z.domainUntil===d.until&&z.site===d.site&&siteFor(s,z.destination)?.location===loc&&known(s,a,z.destination);
- if(!(localSite?.location===loc&&known(s,a,d.site)||linked))return {plan:physical};
- const capacity=l.advanced.heal*(1+Math.floor((grade(m)-10)/2)),absorbed=Math.min(e.damage,capacity);
+ if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||!e?.damage||!['magical','spiritual','environment'].includes(e.damageKind)||!l?.middle||grade(m)<6||!live(s,a)||!live(s,m.patron))return {plan:physical};
+ const z=m.sanctum,linked=!!d&&grade(m)>=16&&z&&!z.revoked&&z.domainUntil===d.until&&z.site===d.site&&siteFor(s,z.destination)?.location===loc&&known(s,a,z.destination),atSite=x=>siteFor(s,x.site)?.location===loc&&known(s,a,x.site);
+ const domain=grade(m)>=10&&l.advanced&&active(d,s)&&d.remaining>(t.committedContactSacredUses??0)&&(atSite(d)||linked);
+ const sanctification=m.sanctification,field=domain?d:active(sanctification,s)&&sanctification.remaining>(t.committedContactSanctificationUses??0)&&atSite(sanctification)?sanctification:null;
+ if(!field)return {plan:physical};
+ // The earlier approved sanctuary also protects its owner. A valid
+ // congenital Crown field is already admitted by the native actor law.
+ // A single contact spends one existing field, never both.
+ const capacity=domain?l.advanced.heal*(1+Math.floor((grade(m)-10)/2)):5*Math.min(grade(m),9),absorbed=Math.min(e.damage,capacity);
  if(!absorbed)return {plan:physical};
- d.remaining--;
- return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:a,site:linked?z.destination:d.site,absorbed,remaining:d.remaining}};
+ field.remaining--;
+ return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:a,site:domain&&linked?z.destination:field.site,absorbed,remaining:field.remaining,...(!domain?{field:'sanctification'}:{})}};
 }
