@@ -1253,10 +1253,10 @@ function independentContact(s,plan,incoming){
  // source. The existing preparableStrike gate owns the physical access.
  const directRunic=!!(t.runicUse&&c.damageKind==='magical'&&!c.weapon&&plan.runicUse&&!plan.runicUse.apex&&!plan.runicUse.donor&&s.runicArtifacts?.[plan.runicUse.site]?.owner===a);
  // A previously attained local spatial weave/fold settles only the
- // practitioner's own SRU, strain and failure wear. A funded incoming
- // boundary or sanctuary is excluded by the existing joint-contact gate.
+ // practitioner's own SRU, strain and failure wear. Personal boundaries
+ // can spend only uncommitted resonance; shared sanctuaries stay excluded.
  const directSpatial=!!(s.dimensional?.[a]&&t.dimensionalUse&&['weave','fold'].includes(t.dimensionalUse.application)&&c.damageKind==='magical'&&!c.weapon&&plan.dimensional?.sru>0&&!plan.dimensional.proof&&!plan.dimensional.authorityUsed&&!plan.dimensional.travel&&!t.dimensionalUse.authority);
- if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic&&!directSpatial||p.ward||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
+ if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic&&!directSpatial||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
  // distinct participants. Neither consumes another actor's resource.
  // Direct personal Arcane casts have no shared grant or donor. Their mana
@@ -1378,7 +1378,7 @@ function earlyReaction(s,q,p){
  // Reserve the player's exact already feasible spell expenditure while
  // resolving the first journal entry. No deduction yet: the original
  // resolver pays that cost once, after the shared contact instant.
- const selected=simultaneous&&(p.t.arcaneUse||p.t.soulAccess)?{...chosen,planned:{...chosen.planned,combat:{...chosen.planned.combat,committedContactMana:p.action.cost,committedContactSU:p.soulAccess?.su??0}}}:chosen;
+ const selected=simultaneous?{...chosen,planned:{...chosen.planned,combat:{...chosen.planned.combat,committedContactMana:p.action.cost,committedContactSU:p.soulAccess?.su??0,...(chosen.planned.combat.ward&&p.dimensional?{ward:{...chosen.planned.combat.ward,committedSru:p.dimensional.sru,committedStrain:p.dimensional.strain}}:{})}}}:chosen;
  const out=resolveAction(s,turn,'world',false,selected);
  if(out.state===s||out.result.status!=='committed')return null;
  const c=out.result.combat,before=s.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;

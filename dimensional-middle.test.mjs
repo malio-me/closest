@@ -149,8 +149,9 @@ test('earned Rift Attainment carries finite cargo through actual crossings, pock
 
 test('earned spatial boundary peers commit direct folds together without borrowing SRU or double-counting time',async()=>{
  const {resolveEncounter}=await import('./engine.mjs');
+ for(const mode of ['no-ward','reserved-only','funded-ward','strain-limited']){
  const earned=()=>{
-  const n=reachMid(setup(),7);act(n,here(n,'release-boundary',{subject:'east'}));refill(n);return n;
+  const n=reachMid(setup(),7);if(mode==='no-ward')act(n,here(n,'release-boundary',{subject:'east'}));refill(n);return n;
  };
  const left=earned(),right=earned();
  const s={...fixture('spatial-reciprocal'),...left,revision:0,history:{}};
@@ -166,11 +167,12 @@ test('earned spatial boundary peers commit direct folds together without borrowi
  const n=opening.state;
  n.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
  const plans=Object.fromEntries([['a','strike'],['b','reply']].map(([a,id])=>[a,prepareDimensional(n,{actorId:a},n.targets[id])]));
- for(const a of ['a','b']){assert.equal(plans[a].reason,undefined);n.dimensional[a].sru=plans[a].sru;assert.equal(n.dimensional[a].proofs.length,7);}
+ for(const a of ['a','b']){assert.equal(plans[a].reason,undefined);n.dimensional[a].sru=plans[a].sru+(['funded-ward','strain-limited'].includes(mode)?3:0);if(mode==='strain-limited')n.dimensional[a].strain=n.dimensionalLaws.da.strain-plans[a].strain;assert.equal(n.dimensional[a].proofs.length,7);if(mode!=='no-ward')assert.ok(prepareDimensionalWard(n,a,{location:'east'},5));}
  validate(n);const req=envelope(n,'attempt',{actorId:'a',targetId:'strike'}),out=resolveEncounter(n,req,'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));const after=out.state;validate(after);
  assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
  assert.equal(after.time,n.time+5);assert.equal(after.revision,n.revision+2);
- for(const a of ['a','b']){assert.equal(after.dimensional[a].sru,0);assert.equal(after.dimensional[a].strain,n.dimensional[a].strain+plans[a].strain);assert.deepEqual(after.dimensional[a].proofs,n.dimensional[a].proofs);}
- assert.deepEqual(resolveEncounter(after,req,'player'),out);
+ for(const a of ['a','b']){const hit=a==='a'?out.result.combat.exchange.reaction.hit:out.result.combat.hit;const paid=mode==='funded-ward'&&hit?3:0;assert.equal(after.dimensional[a].sru,n.dimensional[a].sru-plans[a].sru-paid,mode+' '+a);assert.equal(after.dimensional[a].strain,n.dimensional[a].strain+plans[a].strain+(paid?2:0),mode+' '+a);assert.deepEqual(after.dimensional[a].proofs,n.dimensional[a].proofs);}
+ assert.deepEqual(resolveEncounter(after,req,'player'),{state:after,result:out.result});
+ }
 });

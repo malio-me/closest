@@ -181,6 +181,15 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  assert.equal(covenantMethodProven(state,'a',original.methodId),true);
  const adapted={name:'Independent harmony',template:'other-cooperative',focus:2,source:original.methodId},adapt=()=>inspectCovenantMethod(state,'other-a','learner',adapted);
  assert.equal(adapt().ready,false);
+ // Voluntary teaching and independent study use the same scheduler as
+ // the subsequent adaptation. Neither action can grant the proof fact.
+ let taught=structuredClone(state);
+ const teacherAgency={personality:{ambition:20,diligence:60,caution:20,compassion:90,sociability:60},relationships:{'other-a':{trust:80,respect:40,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+ taught.actors.a.controller='world';taught.actors.a.agency=teacherAgency;
+ taught.actors['other-a'].controller='world';taught.actors['other-a'].agency={...structuredClone(teacherAgency),personality:{...teacherAgency.personality,ambition:90,diligence:80,compassion:20},relationships:{}};
+ const teachTurn=who=>{const q={requestId:'teach-'+taught.revision,campaignId:taught.campaignId,rulesVersion:taught.rulesVersion,expectedRevision:taught.revision,actorId:who,targetId:who,intent:'npc-turn'};const out=resolve(taught,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));taught=out.state;validate(taught);return out.result;};
+ const offered=teachTurn('a');assert.ok(offered.npcAction.targetId.startsWith('formula-share-'),JSON.stringify(offered));assert.ok(!taught.actors['other-a'].knowledge.includes('fact-'+original.methodId));
+ const read=teachTurn('other-a');assert.ok(read.npcAction.targetId.startsWith('formula-read-'),JSON.stringify(read));assert.ok(taught.actors['other-a'].knowledge.includes('fact-'+original.methodId));assert.equal(covenantMethodProven(taught,'other-a',original.methodId),false);
  const teaching=share();assert.ok(teaching.ready);run('a',teaching.targetId,teaching.intent,teaching.inputs);
  const manual='fact-'+original.methodId,proof=manual+'-proven';
  assert.ok(!state.actors['other-a'].knowledge.includes(manual));

@@ -101,6 +101,10 @@ export function prepareDimensionalWard(s,a,t,seconds){const world=prepareWorldWa
 }
 export function applyDimensionalWard(s,a,p,physical,success){if(p?.worldBoundary)return applyWorldWard(s,a,p,physical,success);if(p?.sanctuary)return applySanctuaryWard(s,p,physical,success);if(!p||!physical)return {plan:physical};const k=success?'onSuccess':'onFailure',effect=physical[k];
  if(!effect||!['kinetic','environment','magical'].includes(effect.damageKind)||!effect.damage)return {plan:physical};
- const m=s.dimensional[a];if(p.refined)return resolveRefinedBoundary(s,a,s.dimensionalLaws[m.law],m,p,physical,success);const absorbed=Math.min(p.strength,effect.damage);m.sru-=3;m.strain+=2;
+ const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law];
+ // A prepared ward is not a prepaid defence. Recheck at actual contact,
+ // reserving any already committed simultaneous personal application.
+ if(!l||!m.boundary||m.boundary.until<s.time||!m.integrity||!s.actors[a]?.living?.health.hp||m.sru-(p.committedSru??0)<3||m.strain+(p.committedStrain??0)+2>l.strain)return {plan:physical};
+ if(p.refined)return resolveRefinedBoundary(s,a,l,m,p,physical,success);const absorbed=Math.min(p.strength,effect.damage);m.sru-=3;m.strain+=2;
  return {plan:{...physical,[k]:{...effect,damage:effect.damage-absorbed}},report:{absorbed,sruDelta:-3,strainDelta:2}};
 }
