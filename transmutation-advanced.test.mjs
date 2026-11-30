@@ -27,7 +27,7 @@ function reach(s,n){if(n===1){act(s,use('perceive'));return s;}ready2(s);if(n===
 
 import {withIntermediateTransmutation,prepareBiologicalProtection,applyBiologicalProtection} from './transmutation-middle.mjs';
 import {preparePhysical,applyPhysical,growEndurance,growEmbodiedHealth} from './physical-health.mjs';
-import {fixture,resolve,resolveEncounter,validate} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,validate,inspectCombatComposition} from './engine.mjs';
 import {middleSetup as arcaneSetup,midReady as arcaneReady,midProof as arcaneProof,step as arcaneStep,fill as arcaneFill} from './arcane-test-fixture.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -164,6 +164,20 @@ for(const mode of ['kinetic','magical'])test('earned Genesis '+forms[mode]+' res
  for(const id of ['a','c']){const o=committed(s,id,'activate-'+id,'cultivate-transmutation');assert.equal(o.result.success,true);s=o.state;}
  const opening=structuredClone(s),body=embodiedCapability(s,'a'),hp=s.actors.a.living.health.maxHp;
  assert.ok(hp>100);assert.equal(body.force,embodiedCapability(s,'c').force);
+ // Compose the same personally established native reinforcement into
+ // an ordinary strike without authoring a separate action per opponent.
+ const composition={unarmed:{opponent:'c',tempo:'quick',nativeApplication:'powered-a'}};
+ const inspect=(state,spec=composition)=>inspectCombatComposition(state,'a','player',spec);
+ const snapshot=JSON.stringify(s),preview=inspect(s);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(inspect(s,{unarmed:{...composition.unarmed,nativeApplication:'powered-c'}}).ready,false);
+ assert.equal(inspect(s,{unarmed:{...composition.unarmed,forceCap:1}}).ready,false);
+ const drained=structuredClone(s);drained.transmutation.a.gcu=0;assert.equal(inspect(drained).ready,false);
+ const composedRequest={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},composed=resolve(s,composedRequest,'player');
+ assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));
+ assert.equal(composed.result.combat.reinforcement.form,forms[mode]);
+ assert.equal(composed.result.transmutation.gcuDelta,-6);assert.equal(composed.result.transmutation.metabolicDelta,-2);
+ assert.equal(composed.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.deepEqual(composed.state.targets['powered-a'],s.targets['powered-a']);validate(composed.state);assert.deepEqual(resolve(composed.state,composedRequest,'player'),composed);
  const ordinary=committed(s,'a','plain-a'),powered=committed(s,'a','powered-a'),effect=powered.result.combat.reinforcement;
  assert.equal(effect.form,forms[mode]);assert.equal(powered.result.transmutation.gcuDelta,-effect.gcuCost);assert.equal(powered.result.transmutation.metabolicDelta,-effect.metabolicCost);assert.equal(powered.state.transmutation.a.form.remaining,2);
  assert.equal(powered.result.combat.impact?.output??0,powered.result.combat.hit?12*(body.force+(effect.addedForce??0)):0);
