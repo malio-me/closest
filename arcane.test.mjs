@@ -677,8 +677,9 @@ test('earned Circle VII mage sustains a proven bodily enchantment, pays for each
  validate(s);reject(s,'dashVigor','arcane-capability','attempt');
  const {inspectCombatComposition}=await import('./engine.mjs');
  const partial={movement:{template:'dashVigor',to:{x:30,y:0}}};
+ const ordinary={movement:{template:'walkVigor',to:{x:30,y:0},spell:'vigor-weave'}};
  const inspect=(state,composition=partial)=>inspectCombatComposition(state,'a','player',composition);
- assert.equal(inspect(s).ready,false);
+ assert.equal(inspect(s).ready,false);assert.equal(inspect(s,ordinary).ready,false);
  s=step(s,'sustainVigor');const body=embodiedCapability(s,'a'),mana=s.actors.a.mana,walk=act(s,'walkVigor','attempt');
  const before=JSON.stringify(s),preview=inspect(s);
  assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),before);
@@ -690,6 +691,16 @@ test('earned Circle VII mage sustains a proven bodily enchantment, pays for each
  assert.equal(part.state.actors.a.combatCoordinates.x,30);assert.equal(part.state.actors.a.mana,mana+part.result.manaDelta);
  assert.deepEqual(part.state.targets.dashVigor,s.targets.dashVigor);validate(part.state);
  assert.deepEqual(resolve(part.state,partialRequest,'player'),part);
+ const freeform=inspect(s,ordinary);assert.equal(freeform.ready,true,JSON.stringify(freeform));
+ assert.equal(inspect(s,{movement:{...ordinary.movement,spell:'spell-1'}}).ready,false);
+ assert.equal(inspect(s,{movement:{...partial.movement,spell:'vigor-weave'}}).ready,false);
+ assert.equal(inspect(drainedPartial,ordinary).ready,false);
+ const newRequest={...q(s,freeform.targetId,'attempt'),inputs:freeform.inputs},newMove=resolve(s,newRequest,'player');
+ assert.equal(newMove.result.status,'committed',JSON.stringify(newMove.result));assert.equal(newMove.result.success,true);
+ assert.equal(newMove.result.combat.reinforcement.system,'arcane');assert.equal(newMove.result.manaDelta,part.result.manaDelta);
+ assert.deepEqual(newMove.state.actors.a.combatCoordinates,part.state.actors.a.combatCoordinates);
+ assert.deepEqual(newMove.state.targets.walkVigor,s.targets.walkVigor);
+ validate(newMove.state);assert.deepEqual(resolve(newMove.state,newRequest,'player'),newMove);
  const req=q(s,'dashVigor','attempt'),dash=resolve(s,req,'player');assert.equal(dash.result.status,'committed',JSON.stringify(dash.result));assert.equal(dash.result.success,true);assert.ok(dash.result.elapsed<walk.result.elapsed);
  assert.equal(dash.result.combat.reinforcement.system,'arcane');assert.ok(dash.result.manaDelta<0);assert.equal(dash.state.actors.a.mana,mana+dash.result.manaDelta);assert.equal(dash.state.actors.a.combatCoordinates.x,60);assert.deepEqual(embodiedCapability(dash.state,'a'),body);assert.deepEqual(resolve(dash.state,req,'player'),dash);validate(dash.state);
  const expired=structuredClone(s);expired.time=expired.arcane.a.middle.sustained.until-2;reject(expired,'dashVigor','combat-reinforcement-expiring','attempt');
