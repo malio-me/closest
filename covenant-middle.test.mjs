@@ -121,7 +121,7 @@ test('earned cooperative invention requires independent paid permission for each
 
 import {applyContext,prepareContext} from './world-registry.mjs';
 
-import {fixture,resolve,validate,inspectCovenantMethod,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,validate,inspectCovenantMethod,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
 
 // The existing native test helpers earn the two practitioners' anatomy and
 // pacts separately. The integration starts before coordination and uses
@@ -171,6 +171,41 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  for(const prefix of ['','other-']){
   run(prefix+'spirit',prefix+'authorize','cultivate-covenant');run(prefix+'a',prefix+'cooperative');recover(prefix+'a');recover(prefix+'spirit');
  }
+ // Reuse the separately earned Grade VII trajectories. Consent is
+ // issued for each new combat target, not copied from the earlier proof.
+ let combat=structuredClone(state);
+ const peers=['a','other-a'];
+ const request=(n,actorId,targetId,intent='attempt')=>({requestId:'contact-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId,targetId,intent});
+ const perform=(actorId,targetId,intent='attempt')=>{
+  const out=resolve(combat,request(combat,actorId,targetId,intent),combat.actors[actorId].controller);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);combat=out.state;validate(combat);
+ };
+ for(const [i,id] of peers.entries()){
+  combat.actors[id].combatCoordinates={location:'grove',x:i,y:0};
+  const prefix=i?'other-':'',key=prefix+'strike',source=combat.targets[prefix+'cooperative'];
+  combat.targets[key]={...structuredClone(source),context:{...source.context,seconds:4,uses:1},combat:{kind:'strike',opponent:peers[1-i],damage:1,damageKind:'spiritual',scaling:'native',repeatable:true,reach:2}};
+  combat.targets[prefix+'grant']={...structuredClone(combat.targets[prefix+'authorize']),covenant:{...combat.targets[prefix+'authorize'].covenant,target:key}};
+  perform(prefix+'spirit',prefix+'grant','cultivate-covenant');
+ }
+ combat.actors['other-a'].controller='world';
+ combat.actors['other-a'].agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ combat.targets.probe={location:'grove',progress:0,context:{actorId:'a',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'other-a',damage:1,damageKind:'kinetic',repeatable:true,reach:2}};
+ perform('a','probe');
+ combat.actors['other-a'].agency.goals=[{id:'reply',targetId:'other-strike',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+ const plans=peers.map((id,i)=>prepareCovenant(combat,{actorId:id,targetId:i?'other-strike':'strike'},combat.targets[i?'other-strike':'strike']));
+ assert.ok(plans.every(p=>!p.reason));validate(combat);
+ const contactRequest=request(combat,'a','strike'),contact=resolveEncounter(combat,contactRequest,'player');
+ assert.equal(contact.result.status,'committed',JSON.stringify(contact.result));assert.equal(contact.result.combat.exchange?.simultaneous,true,JSON.stringify(contact.result));
+ assert.equal(contact.state.time,combat.time+4);assert.equal(contact.state.revision,combat.revision+2);
+ for(const [i,id] of peers.entries()){
+  assert.equal(contact.state.covenant[id].cru,combat.covenant[id].cru-plans[i].cru);
+  assert.equal(contact.state.covenant[id].strain,combat.covenant[id].strain+plans[i].strain);
+  assert.deepEqual(contact.state.covenant[id].proofs,combat.covenant[id].proofs);
+  assert.equal(contact.state.covenantPacts[(i?'other-':'')+'pact2'].state.permission,undefined);
+  assert.deepEqual(contact.state.covenant[(i?'other-':'')+'spirit'],combat.covenant[(i?'other-':'')+'spirit']);
+ }
+ validate(contact.state);
+ assert.deepEqual(resolveEncounter(contact.state,contactRequest,'player'),{state:contact.state,result:contact.result});
  const design={name:'Concentrated harmony',template:'cooperative',focus:2},offer=()=>inspectCovenantMethod(state,'a','player',design);
  const original=offer();assert.ok(original.ready,JSON.stringify(original));
  run('a',original.targetId,original.intent,original.inputs);
