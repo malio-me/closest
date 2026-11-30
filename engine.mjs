@@ -22,7 +22,7 @@ import {strategicAdjustment} from './military-strategy.mjs';
 import {applyBattlefield} from './military-native.mjs';
 import {advanceMilitary} from './military-logistics.mjs';
 import {validateWarfare,prepareWarfare,applyWarfare,settleMilitaryTruces,warfareView} from './warfare.mjs';
-import {civicOptions,civilianView,civilianPressureAt} from './civilian-economy.mjs';
+import {civicOptions,civilianView,civilianPressureAt,unmakeCivilianResidents} from './civilian-economy.mjs';
 import {applyIntrinsicDurability,intrinsicDurability,embodiedCapability} from './native-durability.mjs';
 import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
@@ -1723,6 +1723,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
     else {remote.exposed++;if(health.incapacitated)remote.incapacitated++;if(death)remote.deceased++;}
    }
    if(remote.exposed)effect.inhabitants.push(remote);
+   if(genesis){const civilian=unmakeCivilianResidents(n,contact.region,contact.damage,n.actors[q.actorId].location);if(civilian.length)(effect.civilianCasualties??=[]).push(...civilian);}
   }
  };
  const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];effect.habitat=[];

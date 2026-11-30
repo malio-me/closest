@@ -228,3 +228,18 @@ test('damaged habitat cuts actual settlement food output, causing chronological 
  restoreHabitat(s.biospheres.region,50);assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,100);
  s=step(s,'attempt','later');assert.equal(s.civilianSettlements.town.shortageDays,before+2);assert.equal(s.civilianSettlements.town.resident,1000);validate(s);
 });
+
+
+test('lethal Genesis contact affects only actually resident anonymous civilians and conserves displaced and allocated people',async()=>{
+ const {unmakeCivilianResidents,civilianPressureAt}=await import('./civilian-economy.mjs');
+ let s=setup();s.embodiedAscension=true;s.goods={items:{food:{name:'Rations',kind:'food'}},recipes:{},stocks:{}};
+ const geo=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Known geography',kind:'fact',discovery:'narrative'});
+ const r=author(s,{entities:{town:entity('Town'),realm:geo('realm','Realm'),world:geo('world','World'),region:geo('region','Region')},facts:{'fact-realm':fact('realm'),'fact-world':fact('world'),'fact-region':fact('region')},worldScopes:{realm:{kind:'realm',fact:'fact-realm',resistance:0},world:{kind:'world',parent:'realm',fact:'fact-world',resistance:0},region:{kind:'region',parent:'world',fact:'fact-region',resistance:0,locations:['yard']}},biospheres:{region:{capacity:100,populations:{}}},stocks:{town:{food:150}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'east',food:'food',population:1000,storage:500,productivity:10}},militaryUnits:{guard:{org:'east',commander:'b',name:'Town guard',kind:'guardian',location:'yard',capacity:100,training:50,supplyItem:'food',sourceSettlement:'town'}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const pressure=civilianPressureAt(s,'yard',50);assert.equal(pressure.displaced,225);validate(s);
+ const intact=structuredClone(s);assert.deepEqual(unmakeCivilianResidents(s,'region',99,'yard'),[]);assert.deepEqual(s,intact);
+ const report=unmakeCivilianResidents(s,'region',100,'yard');assert.deepEqual(report,[{settlement:'town',region:'region',deceased:675}]);
+ const c=s.civilianSettlements.town;assert.equal(c.resident,0);assert.equal(c.displaced,225);assert.equal(c.allocated,100);assert.equal(c.deceased,675);assert.equal(c.population,1000);assert.deepEqual(s.militaryUnits,intact.militaryUnits);assert.deepEqual(s.goods.stocks,intact.goods.stocks);assert.deepEqual(s.actors,intact.actors);assert.equal(dailyCivilian(c,s).production,0);assert.equal(dailyCivilian(c,s).need,23);assert.equal(view(s,'a','player').civilianSettlements[0].deceased,675);
+ assert.deepEqual(unmakeCivilianResidents(s,'region',100,'yard'),[]);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ const forged=structuredClone(s);forged.civilianSettlements.town.deceased++;assert.throws(()=>validate(forged),/invalid civilian settlement/);
+});

@@ -8,6 +8,7 @@ const validFiscal=(s,k,c)=>only(c.fiscal,['reserveCoins','levyPercent','dailyCap
 const permission=(s,org,a,p)=>s.organisations[org]?.roles[s.organisations[org]?.members[a]?.role]?.permissions.includes(p);
 import {prepareTravel} from './travel-law.mjs';
 import {regionAt,habitatMaximum} from './world-scope.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
 import {validateCredential,hasCredential} from './professions.mjs';
 import {prepareTrade,applyTrade} from './goods.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
@@ -16,6 +17,7 @@ import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
 import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
 const owner=(s,c)=>ownerAt(s,c.location)??c.founder;
 const serviceKinds=['sanitation','education','public-health'];
+const ordinaryCivilianHP=ordinaryHuman('Ordinary civilian').health.maxHp;
 const bounded=x=>Math.max(0,Math.min(100,x));
 const confidence=(s,c)=>c.governance?.confidence[owner(s,c)]??35;
 function civicChange(s,c,trust,grievance){
@@ -51,7 +53,7 @@ export function validateCivilians(s){
  }
  for(const [k,c] of Object.entries(s.civilianSettlements??{})){
   const stock=s.goods?.stocks[k];
-  if(!id(k)||!only(c,[...fields,'resident','displaced','allocated','infrastructure','stability','shortageDays','revision','fiscal','lastLevyDay','governance'])||typeof c.name!=='string'||!c.name.trim()||!id(c.location)||places.has(c.location)||!own(s.world?.entities,k)||!own(s.organisations,c.founder)||own(s.organisations,k)||own(s.militaryDepots,k)||!own(s.goods?.stocks,k)||s.goods.items[c.food]?.kind!=='food'||!int(c.population,1,MAX)||!int(c.storage,1,STOCK)||!int(c.productivity,1,100)||!['resident','displaced','allocated'].every(f=>int(c[f],0,c.population))||c.resident+c.displaced+c.allocated!==c.population||c.allocated!==(allocated.get(k)??0)||!int(c.infrastructure,0,100)||!int(c.stability,0,100)||!int(c.shortageDays,0,Math.floor(s.time/DAY))||!int(c.revision,0,s.revision)||(stock[c.food]??0)>c.storage)throw Error('invalid civilian settlement');
+  if(!id(k)||!only(c,[...fields,'resident','displaced','allocated','deceased','infrastructure','stability','shortageDays','revision','fiscal','lastLevyDay','governance'])||typeof c.name!=='string'||!c.name.trim()||!id(c.location)||places.has(c.location)||!own(s.world?.entities,k)||!own(s.organisations,c.founder)||own(s.organisations,k)||own(s.militaryDepots,k)||!own(s.goods?.stocks,k)||s.goods.items[c.food]?.kind!=='food'||!int(c.population,1,MAX)||!int(c.storage,1,STOCK)||!int(c.productivity,1,100)||!['resident','displaced','allocated'].every(f=>int(c[f],0,c.population))||own(c,'deceased')&&!int(c.deceased,1,c.population)||c.resident+c.displaced+c.allocated+(c.deceased??0)!==c.population||c.allocated!==(allocated.get(k)??0)||!int(c.infrastructure,0,100)||!int(c.stability,0,100)||!int(c.shortageDays,0,Math.floor(s.time/DAY))||!int(c.revision,0,s.revision)||(stock[c.food]??0)>c.storage)throw Error('invalid civilian settlement');
   if(c.fiscal!==undefined&&!validFiscal(s,k,c)||c.lastLevyDay!==undefined&&(!c.fiscal||!int(c.lastLevyDay,0,Math.floor(s.time/DAY))))throw Error('invalid civilian fiscal policy');
   if(c.governance!==undefined){
    const g=c.governance;
@@ -119,6 +121,23 @@ export function civilianPressureAt(s,location,amount){
   if(wear)facilityDamage.push(spendEquipmentWear(s,{item,wear}));
  }
  return {settlement,infrastructureLoss:damage,displaced:moved,...(facilityDamage.length?{facilityDamage}:{})};
+}
+// Anonymous residents are an ordinary exposed cohort, not a second copy
+// of named actors or allocated military personnel. Only an actual lethal
+// Genesis contact invokes this owner; physical surface collapse remains
+// displacement rather than an invented civilian death count. Displaced
+// people lack exact current positions and are not assumed to be present.
+export function unmakeCivilianResidents(s,region,damage,observerLocation){
+ const locations=s.worldScopes?.[region]?.locations;
+ if(s.embodiedAscension!==true||!locations||!int(damage,ordinaryCivilianHP))return [];
+ const local=[],remote={region,deceased:0};
+ for(const [settlement,c] of Object.entries(s.civilianSettlements??{})){
+  if(!c.resident||!locations.includes(c.location))continue;
+  const deceased=c.resident;c.resident=0;c.deceased=(c.deceased??0)+deceased;c.stability=0;c.revision=s.revision;civicChange(s,c,-100,100);
+  if(c.location===observerLocation)local.push({settlement,region,deceased});else remote.deceased+=deceased;
+ }
+ if(remote.deceased)local.push(remote);
+ return local;
 }
 export const civilianKinds=['relief','rebuild','resettle','release-surplus','repatriate','civilian-convoy','collect-levy','fund-settlement','purchase-provisions','sell-provisions','civic-service','purchase-service-supplies'];
 export const sharedCivicOrder=t=>t?.militaryRoutine===true&&t.context&&!own(t.context,'actorId')&&civilianKinds.includes(t.warfare?.kind)&&!own(t.warfare,'campaign')&&!['repatriate','civilian-convoy'].includes(t.warfare.kind);
@@ -232,7 +251,7 @@ function foodReport(s,id,c){
  return {food,need,production,...(facilityProductionBonus?{facilityProductionBonus}:{}),netFoodPerDay:production-need,foodReserveDays:need?Math.floor(food/need):null,protectedReserve:need*3,shortageDays:c.shortageDays,...(c.fiscal?{fiscal:{coins:s.economy.balances[id],reserveCoins:c.fiscal.reserveCoins,levyPercent:c.fiscal.levyPercent,dailyCap:c.fiscal.dailyCap,lastLevyDay:c.lastLevyDay??null}}:{})};
 }
 export function civilianView(s,a){
- return Object.entries(s.civilianSettlements??{}).filter(([,c])=>own(s.organisations[owner(s,c)]?.members,a)||c.location===s.actors[a].location).map(([id,c])=>({id,name:c.name,location:c.location,owner:owner(s,c),resident:c.resident,displaced:c.displaced,infrastructure:c.infrastructure,stability:c.stability,...(c.governance?{governance:civicReport(s,c)}:{}),...(own(s.organisations[owner(s,c)]?.members,a)?{allocated:c.allocated,...foodReport(s,id,c)}:{})}));
+ return Object.entries(s.civilianSettlements??{}).filter(([,c])=>own(s.organisations[owner(s,c)]?.members,a)||c.location===s.actors[a].location).map(([id,c])=>({id,name:c.name,location:c.location,owner:owner(s,c),resident:c.resident,displaced:c.displaced,...(c.deceased?{deceased:c.deceased}:{}),infrastructure:c.infrastructure,stability:c.stability,...(c.governance?{governance:civicReport(s,c)}:{}),...(own(s.organisations[owner(s,c)]?.members,a)?{allocated:c.allocated,...foodReport(s,id,c)}:{})}));
 }
 
  // Opt-in stewardship uses known local orders and the owning institution's

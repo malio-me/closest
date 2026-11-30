@@ -57,7 +57,7 @@ export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  // Embodied unmaking targets actual habitat and living bodies, not merely
  // the wildlife census. A barren city or surviving people on a previously
  // unmade world remain valid targets; legacy ecology-only rules stay intact.
- const inhabited=s.embodiedAscension===true&&(tot.capacity>0||Object.entries(s.actors).some(([id,actor])=>id!==a&&!actor.wildlife&&live(s,id)&&!s.reincarnations?.[id]&&scopeContains(s,p.subject,actor.location)));
+ const inhabited=s.embodiedAscension===true&&(tot.capacity>0||Object.entries(s.actors).some(([id,actor])=>id!==a&&!actor.wildlife&&live(s,id)&&!s.reincarnations?.[id]&&scopeContains(s,p.subject,actor.location))||Object.values(s.civilianSettlements??{}).some(c=>c.resident>0&&scopeContains(s,p.subject,c.location)));
  if(!tot.population&&!inhabited)return bad;
  const ward=sanctuaryResistance(s,a,p.subject,p.seconds);
  // A completed same-discipline sanctuary can preserve its own region
