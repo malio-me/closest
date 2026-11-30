@@ -1080,7 +1080,7 @@ export function inspectNativeApplications(s,actorId,principal){
 function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'control'))return Object.keys(x).length===1&&record(x.control)&&Object.keys(x.control).length===2&&validId(x.control.opponent)&&['grapple','escape','release','disarm','maintain','pin','capture','surrender'].includes(x.control.mode);
  if(record(x)&&Object.hasOwn(x,'weapon'))return Object.keys(x).length===1&&record(x.weapon)&&Object.keys(x.weapon).every(k=>['opponent','tempo','powered'].includes(k))&&validId(x.weapon.opponent)&&['quick','committed','heavy'].includes(x.weapon.tempo)&&(!Object.hasOwn(x.weapon,'powered')||x.weapon.powered===true);
- if(record(x)&&Object.hasOwn(x,'unarmed'))return Object.keys(x).length===1&&record(x.unarmed)&&Object.keys(x.unarmed).every(k=>['opponent','tempo','forceCap','technique'].includes(k))&&(!Object.hasOwn(x.unarmed,'technique')||validId(x.unarmed.technique)&&!Object.hasOwn(x.unarmed,'forceCap'))&&validId(x.unarmed.opponent)&&['quick','committed','heavy'].includes(x.unarmed.tempo)&&(!Object.hasOwn(x.unarmed,'forceCap')||Number.isSafeInteger(x.unarmed.forceCap)&&x.unarmed.forceCap>=1);
+ if(record(x)&&Object.hasOwn(x,'unarmed'))return Object.keys(x).length===1&&record(x.unarmed)&&Object.keys(x.unarmed).every(k=>['opponent','tempo','forceCap','technique','spell','nativeApplication'].includes(k))&&['technique','spell','nativeApplication','forceCap'].filter(k=>Object.hasOwn(x.unarmed,k)).length<=1&&['technique','spell','nativeApplication'].every(k=>!Object.hasOwn(x.unarmed,k)||validId(x.unarmed[k]))&&validId(x.unarmed.opponent)&&['quick','committed','heavy'].includes(x.unarmed.tempo)&&(!Object.hasOwn(x.unarmed,'forceCap')||Number.isSafeInteger(x.unarmed.forceCap)&&x.unarmed.forceCap>=1);
  // Ordinary bodily defence does not need a learned supernatural template.
  if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
@@ -1103,6 +1103,15 @@ function knownMartialReinforcement(s,a,id){
  const m=s.martial?.[a],method=s.martialTechniques?.[id];
  return m?.depth?.techniques[id]?.proven&&method?.law===m.law&&method.applications.includes('reinforcement')&&(!method.knowledge||s.actors[a].knowledge.includes(method.knowledge))?{law:m.law,technique:id,application:'reinforcement'}:null;
 }
+function knownArcaneReinforcement(s,a,id){
+ const m=s.arcane?.[a],p=s.arcaneSpells?.[id],law=s.arcaneLaws?.[m?.law];
+ return m?.spells?.[id]?.proven&&p?.law===m.law&&law&&p.components.some(k=>law.principles[k]?.kind==='essence'&&law.principles[k].applications.includes('bodily-enchantment'))&&(!p.manual||s.actors[a].knowledge.includes(p.manual))?p:null;
+}
+function knownGenesisReinforcement(s,a,id){
+ const source=s.targets[id],actor=s.actors[a],sc=source?.context,use=source?.transmutationUse;
+ if(id.startsWith('composed-combat-')||source?.secret||source?.location!==actor.location||sc?.actorId!==a||sc.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||!use||!Object.keys(source).every(k=>['location','progress','context','combat','transmutationUse'].includes(k))||source.combat&&(!['strike','reposition'].includes(source.combat.kind)||!source.combat.reinforcement||source.combat.fatal||source.combat.injury)||!Object.keys(use).every(k=>['law','application'].includes(k))||use.application!=='metamorphic'||s.transmutation?.[a]?.law!==use.law||s.transmutation[a].proofs.length<12)return null;
+ return source;
+}
 function composeCombat(s,a,x,awareness){
  if(!validComposition(x))return null;
  const actor=s.actors[a];
@@ -1115,7 +1124,7 @@ function composeCombat(s,a,x,awareness){
   return composedTarget(s,a,'ordinary-control',target);
  }
  if(x.unarmed||x.weapon){
-  const armed=!!x.weapon,{opponent,tempo,forceCap,powered,technique}=x.weapon??x.unarmed,b=s.actors[opponent],h=actor.living?.health;
+  const armed=!!x.weapon,{opponent,tempo,forceCap,powered,technique,spell,nativeApplication}=x.weapon??x.unarmed,b=s.actors[opponent],h=actor.living?.health;
   if(!h?.hp||!Object.hasOwn(h,'stamina')||a===opponent||!b?.living?.health.hp||b.location!==actor.location||actor.wildlife)return null;
   // Same local disclosure boundary as other contextual interactions.
   // An independently observed attacker also becomes an eligible opponent
@@ -1131,7 +1140,19 @@ function composeCombat(s,a,x,awareness){
    target.martialUse=use;
    target.combat.reinforcement=true;
   }
-  return composedTarget(s,a,technique?'personal-reinforcement':armed?'ordinary-weapon':'ordinary-unarmed',target);
+  if(spell){
+   const p=knownArcaneReinforcement(s,a,spell);if(!p)return null;
+   target.arcaneUse={spell,application:'bodily-enchantment'};target.context.cost=0;
+   target.context.seconds=Math.max(target.context.seconds,p.seconds);target.combat.reinforcement=true;
+  }
+  if(nativeApplication){
+   const source=knownGenesisReinforcement(s,a,nativeApplication);if(!source)return null;
+   target.transmutationUse=structuredClone(source.transmutationUse);target.combat.reinforcement=true;
+   target.context.cost=Math.max(target.context.cost,source.context.cost);
+   target.context.seconds=Math.max(target.context.seconds,source.context.seconds);
+   target.context.requiresKnowledge=[...source.context.requiresKnowledge];
+  }
+  return composedTarget(s,a,technique||spell||nativeApplication?'personal-reinforcement':armed?'ordinary-weapon':'ordinary-unarmed',target);
  }
  if(x.reinforce){
   const use=knownMartialReinforcement(s,a,x.reinforce);if(!use)return null;
@@ -1171,8 +1192,8 @@ function composeCombat(s,a,x,awareness){
    target.martialUse=use;target.combat.reinforcement=true;
   }
   if(x.movement.spell){
-   const id=x.movement.spell,m=s.arcane?.[a],p=s.arcaneSpells?.[id],law=s.arcaneLaws?.[m?.law];
-   if(native.length||!m?.spells?.[id]?.proven||!p||p.law!==m.law||!law||!p.components.some(k=>law.principles[k]?.kind==='essence'&&law.principles[k].applications.includes('bodily-enchantment'))||p.manual&&!actor.knowledge.includes(p.manual))return null;
+   const id=x.movement.spell,p=knownArcaneReinforcement(s,a,id);
+   if(native.length||!p)return null;
    target.arcaneUse={spell:id,application:'bodily-enchantment'};target.combat.reinforcement=true;
    // Arcane owns the activation expenditure. Preserve the route's
    // geometrical travel time and the spell's minimum casting duration.
