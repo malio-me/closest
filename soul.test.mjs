@@ -514,7 +514,7 @@ test('individual manufacture may require actual Soul Resonance Formation and ori
  const spec={workshop:'make',name:'Heated echo lens',material:'lens',property:'light',quantity:1,native:{system:'arcane',subject:'flame',minimum:0,application:'heat'}};
  const inspect=(state,design=spec)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',design);
  assert.equal(inspect(s).ready,false);
- s.actors.a.mana=10000; // disposable ordinary funding, no native attainment
+ s.actors.a.mana=s.arcaneLaws.ac.baseCapacity; // bounded ordinary funding within native capacity
  const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=step(s,'train','cultivate-arcane');};
  train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});delete s.targets.train;s=step(s,'fill');
  assert.equal(inspect(s,{...spec,native:{...spec.native,application:'imaginary'}}).ready,false);
@@ -609,4 +609,24 @@ test('evolved Myriad Consciousness Palace exercises actual contextual parallel c
  const before=structuredClone(s),opts=nativeProgressionOptions(s,'a','player'),x=opts.find(v=>v.kind==='parallel-contemplation'&&v.source==='contextual');assert.deepEqual(s,before);assert.ok(x);
  const request=q(s,x.targetId,x.intent),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);assert.equal(r.state.souls.a.su,s.souls.a.su+6);assert.equal(r.state.souls.a.essence,s.souls.a.essence-2);assert.equal(r.state.souls.a.refinement,6);assert.equal(rank(r.state),7);assert.deepEqual(resolve(r.state,request,'player'),r);validate(r.state);
  const dormant=structuredClone(s);delete dormant.souls.a.architecture;dormant.actors.a.living.development.constitutions.find(c=>c.id===k).expression='dormant';assert.ok(!nativeProgressionOptions(dormant,'a','player').some(v=>v.kind==='parallel-contemplation'));
+});
+
+test('earned World Souls exchange local realm-bound pressure while reserving their independently committed Soul Units',()=>{
+ let s=worldReady();s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);
+ s=step(s,'fill');s.targets.ward=t('raise-soul-ward',{su:10,seconds:2});s=step(s,'ward');
+ s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.actors.b.living.name='Independent World Soul';s.souls.b=structuredClone(s.souls.a);s.lifecycles.b=structuredClone(s.lifecycles.a);
+ const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Local realm-bound spiritual pressure',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-world'],successFacts:[]},soulAccess:{law:'sc',minimum:16,su:3,form:'world'},combat:{kind:'strike',opponent,damage:1,damageKind:'spiritual',scaling:'native',repeatable:true}});
+ s.targets.clash=strike('a','b');s.targets.reply=strike('b','a');
+ s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Observed ranging contact',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};
+ const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));s=probe.state;
+ s.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
+ for(const reserve of [3,9]){
+  const n=structuredClone(s);for(const id of ['a','b'])n.souls[id].su=reserve;
+  validate(n);const req=q(n,'clash','attempt'),r=resolveEncounter(n,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));const after=r.state;
+  assert.equal(after.time,n.time+2);assert.equal(after.revision,n.revision+2);
+  for(const id of ['a','b']){assert.ok(after.souls[id].su>=0&&after.souls[id].su<=reserve-3);assert.equal((reserve-3-after.souls[id].su)%2,0);assert.equal(after.souls[id].proofs.length,16);assert.equal(after.souls[id].apex.world,'yard');}
+  assert.deepEqual(resolveEncounter(after,req,'player'),{state:after,result:r.result});validate(after);
+ }
 });
