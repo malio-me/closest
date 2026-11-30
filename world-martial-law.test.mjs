@@ -116,3 +116,32 @@ test('Myriad Weapon Sovereign realizes compatible proven technique relationships
  if(h.state.martial.a.vital<2)h.step('mc-circulate');
  const v=h.state.martial.a.vital;h.step('study-technique-blade');assert.equal(h.state.martial.a.vital,v-1);assert.deepEqual(h.state.martial.a.depth.techniques.blade,{practice:40,proven:false});h.step('study-technique-spear');assert.ok(h.state.martial.a.depth.techniques.spear.practice<40);assert.equal(h.state.martial.a.gifts,undefined);validate(h.state);
 });
+
+import {supremeProtection} from './martial-supreme.mjs';
+test('Void Emperor Physique naturally disperses magical delivery and converts a portion into awakened Vital Force',()=>{
+ const h=awakenFixture(inheritedFixture('void-emperor-physique')),s=h.state,cap=view(s,'a','player').martial.capacity;
+ const impact={onSuccess:{damage:24,damageKind:'magical'}},p=supremeProtection(s,'a',{},impact,true);
+ assert.equal(p.absorbed,12);assert.equal(p.plan.onSuccess.damage,12);assert.equal(s.martial.a.vital,0);
+ const events=supremeAfter(s,'a',{},p.plan,true,{hp:80,hpDelta:-12,supremeProtection:p.effects},cap);
+ assert.deepEqual(events,[{constitution:'void-emperor-physique',vitalDelta:6,source:'absorbed-magic'}]);assert.equal(s.martial.a.vital,6);
+ assert.equal(supremeProtection(s,'a',{}, {onSuccess:{damage:24,damageKind:'kinetic'}},true).absorbed,0);
+ assert.equal(supremeProtection(fresh(),'a',{},impact,true).absorbed,0);
+ const unenrolled=structuredClone(s);delete unenrolled.martial.a;assert.equal(supremeProtection(unenrolled,'a',{},impact,true).absorbed,12);
+ assert.equal(s.martial.a.gifts,undefined);validate(s);
+});
+test('Adaptive War Body develops a bounded natural resistance only after actual survived exposure',()=>{
+ const h=awakenFixture(inheritedFixture('primordial-adaptive-war-body')),s=h.state,cap=view(s,'a','player').martial.capacity,id='primordial-adaptive-war-body';
+ const hazard={onSuccess:{damage:20,damageKind:'environment'}},spirit={onSuccess:{damage:20,damageKind:'spiritual'}};
+ assert.equal(supremeProtection(s,'a',{},hazard,true).absorbed,0);
+ assert.deepEqual(supremeAfter(s,'a',{},hazard,true,{hp:80,hpDelta:0},cap),[]);
+ assert.deepEqual(supremeAfter(s,'a',{},hazard,true,{hp:0,hpDelta:-20},cap),[]);
+ assert.equal(s.martial.a.gifts,undefined);
+ assert.deepEqual(supremeAfter(s,'a',{},hazard,true,{hp:80,hpDelta:-20},cap),[{constitution:id,adapted:'environment',natural:true}]);validate(s);
+ assert.equal(view(s,'a','player').martial.gifts,undefined);assert.equal(supremeProtection(s,'a',{},hazard,true).absorbed,10);
+ assert.equal(supremeProtection(s,'a',{},spirit,true).absorbed,0);
+ const other=supremeAfter(s,'a',{},spirit,true,{hp:60,hpDelta:-20},cap);assert.deepEqual(other,[]);assert.equal(s.martial.a.gifts[id].adapted,'environment');
+ const expired=structuredClone(s);expired.time=expired.martial.a.gifts[id].until+1;assert.equal(supremeProtection(expired,'a',{},hazard,true).absorbed,0);
+ assert.equal(supremeAfter(expired,'a',{},spirit,true,{hp:60,hpDelta:-20},cap)[0].adapted,'spiritual');assert.equal(supremeProtection(expired,'a',{},spirit,true).absorbed,10);
+ const forged=structuredClone(s);forged.actors.a.living.development.constitutions=forged.actors.a.living.development.constitutions.filter(c=>c.id!==id);assert.throws(()=>validate(forged),/constitution gift state/);
+ assert.equal(s.martial.a.vital,0);assert.equal(view(s,'a','player').martial.realm.number,6);validate(expired);
+});
