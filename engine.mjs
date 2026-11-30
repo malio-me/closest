@@ -1183,13 +1183,23 @@ function independentContact(s,plan,incoming){
  if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection||p.ward||p.biological||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
  // distinct participants. Neither consumes another actor's resource.
- if(x.wildlife||x.living.development?.constitutions?.length||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
+ // Direct personal Arcane casts have no shared grant or donor. Their mana
+ // barrier already reserves the committed cast cost at the common instant.
+ // Advanced attainment and the mana-heart/circuit inheritances do not
+ // themselves create another reactive resource owner. Keep other traits,
+ // weapon activation, delegated and state-changing effects outside this path.
+ const directArcane=!!(m&&t.arcaneUse&&c.damageKind==='magical'&&!c.weapon&&
+  Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))&&
+  !plan.arcaneUse?.origin&&!plan.arcaneUse?.field&&!plan.arcaneUse?.manifestation&&!plan.arcaneUse?.sustained&&m.stability>=2);
+ const traits=x.living.development?.constitutions??[];
+ const personalArcaneTraits=directArcane&&traits.every(k=>k.nativeLaw==='arcane-v1'&&['infinite-astral-mana-heart','heavens-perfect-circuit'].includes(k.id));
+ if(x.wildlife||traits.length&&!personalArcaneTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
  if(['runic','dimensional','transmutation','covenant','mysticism','divineFirmaments','lifecycles','patronages'].some(k=>s[k]?.[a]))return false;
  if((m||z||v)&&(c.injury||incoming.t.combat.injury))return false;
  if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
  // Direct cast reserves MU; an early unrefined passive Arcane enrollee
  // has no funded barrier and no competing Arcane state to settle.
- if(m&&!(t.arcaneUse&&m.circle<8&&m.stability>=2&&!m.middle?.field&&!m.middle?.sustained||!m.barrier&&m.circle<3&&!s.arcaneLaws[m.law]?.refinementLaw&&(t.arcaneUse||incoming.t.arcaneUse)))return false;
+ if(m&&!(directArcane||t.arcaneUse&&m.circle<8&&m.stability>=2&&!m.middle?.field&&!m.middle?.sustained||!m.barrier&&m.circle<3&&!s.arcaneLaws[m.law]?.refinementLaw&&(t.arcaneUse||incoming.t.arcaneUse)))return false;
  if(z&&!(projection&&z.proofs.length===9&&!z.resonanceWard&&!z.architecture&&!z.origins&&z.coherence>0&&z.integrity>0&&z.consciousness>0))return false;
  return true;
 }

@@ -3,7 +3,7 @@ import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from 
 import {populationWeights} from './inheritance.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateArcaneLaw,circles} from './arcane.mjs';
@@ -621,4 +621,43 @@ test('earned Circle VII mage sustains a proven bodily enchantment, pays for each
  assert.equal(dash.result.combat.reinforcement.system,'arcane');assert.ok(dash.result.manaDelta<0);assert.equal(dash.state.actors.a.mana,mana+dash.result.manaDelta);assert.equal(dash.state.actors.a.combatCoordinates.x,60);assert.deepEqual(embodiedCapability(dash.state,'a'),body);assert.deepEqual(resolve(dash.state,req,'player'),dash);validate(dash.state);
  const expired=structuredClone(s);expired.time=expired.arcane.a.middle.sustained.until-2;reject(expired,'dashVigor','combat-reinforcement-expiring','attempt');
  const drained=structuredClone(s);drained.actors.a.mana=0;reject(drained,'dashVigor','resource','attempt');assert.deepEqual(embodiedCapability(drained,'a'),body);
+});
+
+// High-stage direct applications use the same common-contact transaction.
+test('earned apex Arcane heart supports reciprocal independently chosen casts and funded barriers at a single contact instant',ctx=>{
+ const trait='infinite-astral-mana-heart';
+ let initial=apexSetup(evolutionSetup(trait));Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
+ let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));
+ s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s=fill(s);
+ const reg=gm(s,{targets:{barrier:t('form-mana-barrier')}});assert.equal(reg.result.status,'committed',reg.result.detail);s=fill(step(reg.state,'barrier'));
+ assert.equal(s.arcane.a.architecture[trait],2);assert.equal(s.arcane.a.circle,20);
+ s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',combatCoordinates:{location:'yard',x:5,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.actors.b.living.name='Peer with inherited mana heart';s.arcane.b=structuredClone(s.arcane.a);
+ s.actors.c={controller:'mortal',location:'yard',attribute:10,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Ordinary adversary')};
+ const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Direct proven apex cast',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-20',application:'heat'}});
+ s.targets.clash=strike('a','b');s.targets.response=strike('b','a');s.targets.mortal=strike('a','c');delete s.targets.mortal.combat.reach;
+ s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Ranging impact',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true,reach:30}};
+ s=step(s,'probe','attempt');validate(s);
+ const cost=view(s,'a','player').combatOptions.find(x=>x.targetId==='clash').expenditure.find(x=>x.resource==='mana').amount;
+ // A scarce but fully committed cast cannot be starved by its own barrier.
+ const scarce=structuredClone(s);for(const id of ['a','b'])scarce.actors[id].mana=cost+20;
+ const req=q(scarce,'clash','attempt'),out=resolveEncounter(scarce,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));const n=out.state,ex=out.result.combat.exchange;
+ assert.equal(ex?.simultaneous,true,JSON.stringify(out.result));assert.equal(ex.reaction.at,scarce.time+5);assert.equal(out.result.combat.contact.at,scarce.time+5);assert.equal(n.time,scarce.time+5);
+ assert.equal(n.revision,scarce.revision+2);assert.equal(out.result.manaDelta,-cost);
+ for(const id of ['a','b']){
+  assert.ok(n.actors[id].mana>=0&&n.actors[id].mana<=20);assert.equal(n.arcane[id].architecture[trait],2);assert.equal(n.arcane[id].circle,20);assert.ok(n.actors[id].living.health.hp>0);
+  const absorbed=scarce.arcane[id].barrier.remaining-n.arcane[id].barrier.remaining;assert.equal(cost+20-n.actors[id].mana,cost+2*absorbed);assert.ok(absorbed<=10);
+ }
+ assert.equal(n.actors.a.living.health.hp,scarce.actors.a.living.health.hp-ex.reaction.damage);
+ assert.equal(n.actors.b.living.health.hp,scarce.actors.b.living.health.hp-out.result.combat.damage);
+ assert.deepEqual(resolveEncounter(n,req,'player'),out);validate(n);
+ const disparity=act(s,'mortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.state.actors.c.living.health.hp,0);
+ // Multiple full-reserve exchanges must each be decided independently.
+ const initialHp=s.actors.a.living.health.hp,initialMana=s.actors.a.mana,start=s.time;
+ for(let i=0;i<3;i++){
+  const r=resolveEncounter(s,q(s,'clash','attempt'),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));assert.equal(r.state.time,s.time+5);assert.ok(r.state.actors.a.living.health.hp>0&&r.state.actors.b.living.health.hp>0);s=r.state;validate(s);
+ }
+ ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
 });
