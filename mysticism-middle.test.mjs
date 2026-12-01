@@ -48,6 +48,19 @@ test('earned personal manifestation and an independent mundane strike settle at 
  const strike=(id,opponent,seconds)=>({location:'temple',progress:0,context:{actorId:id,description:'Local contact',dc:1,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:1,damageKind:'kinetic',repeatable:true,reach:2}});
  s.targets.probe=strike('a','b',1);
  validate(s);
+ // A separate manufacturing branch spends the earned native capacity,
+ // not patron DP, and records the exact native work in the unique item.
+ {
+  let n=structuredClone(s);
+  n.economy={balances:{a:0},professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}}};
+  n.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
+  const reg=resolve(n,{requestId:'native-forge-definition',campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,intent:'gm-register',inputs:{entities:{forgeSource:{kind:'site',name:'Forge stock',summary:'Finite stock',links:[]}},items:{ore:{name:'Ore',kind:'material',material:{grade:4,rarity:'uncommon',purity:90,condition:100,origin:'Local ore',form:'refined',properties:{hardness:90},traits:[]}},blade:{name:'Worked blade',kind:'weapon'},scrap:{name:'Scrap',kind:'material'}},stocks:{a:{},forgeSource:{ore:2}},recipes:{nativeForge:{inputs:{ore:1},outputs:{blade:1},tools:{},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:['ore']},native:[{system:'mysticism',subject:'shrine',minimum:6,application:'manifestation'}]}}},targets:{gatherOre:{location:'temple',progress:0,goods:{kind:'gather',item:'ore',vendor:'forgeSource',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},forgeNative:{location:'temple',progress:0,goods:{kind:'craft',recipe:'nativeForge',cost:2,seconds:5,dc:1,uses:2}}}}},'gm');assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
+  const req=(x,targetId,intent)=>({requestId:'native-forge-'+x.revision,campaignId:x.campaignId,rulesVersion:x.rulesVersion,expectedRevision:x.revision,actorId:'a',targetId,intent});
+  const gather=resolve(n,req(n,'gatherOre','gather'),'player');assert.equal(gather.result.status,'committed',JSON.stringify(gather.result));n=gather.state;
+  const drained=structuredClone(n);drained.mysticism.a.charge=0;const rejected=resolve(drained,req(drained,'forgeNative','craft'),'player');assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,drained);
+  const q=req(n,'forgeNative','craft'),out=resolve(n,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.manaDelta,-2);assert.equal(out.state.goods.stocks.a.ore,1);assert.equal(out.state.mysticism.a.charge,n.mysticism.a.charge-1);assert.equal(out.state.mysticism.a.manifestation.remaining,n.mysticism.a.manifestation.remaining-1);assert.deepEqual(out.state.mysticism.a.proofs,n.mysticism.a.proofs);assert.deepEqual(out.state.divinities,n.divinities);
+  const made=out.result.inventory.creation;assert.deepEqual(made.nativeWork,{receipt:q.requestId,application:'manifestation',site:'shrine',charge:1});validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);const forged=structuredClone(out.state);forged.goods.items[made.item].creationRecord.nativeWork.charge++;assert.throws(()=>validate(forged),/crafted item provenance/);
+ }
  const opening=resolve(s,request(s,'probe'),'player');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));
  // Direct applications require no authored sacred combat target. The
  // previously approved manifestation pays each actual use.

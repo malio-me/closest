@@ -90,6 +90,19 @@ test('independent divinities transmit shaping knowledge and adapt it through the
   assert.equal(out.result.status,'committed',JSON.stringify({actorId,targetId,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));state=out.state;validate(state);
   assert.deepEqual(resolve(state,q,state.actors[actorId].controller),out);return out.result;
  };
+ // A separate manufacturing branch spends the earned native capacity,
+ // not patron DP, and records the exact native work in the unique item.
+ {
+  let n=structuredClone(state);
+  n.economy={balances:{god:0},professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}}};
+  n.actors.god.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
+  const reg=resolve(n,{requestId:'native-forge-definition',campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,intent:'gm-register',inputs:{entities:{forgeSource:{kind:'site',name:'Forge stock',summary:'Finite stock',links:[]}},items:{ore:{name:'Ore',kind:'material',material:{grade:4,rarity:'uncommon',purity:90,condition:100,origin:'Local ore',form:'refined',properties:{hardness:90},traits:[]}},blade:{name:'Worked blade',kind:'weapon'},scrap:{name:'Scrap',kind:'material'}},stocks:{god:{},forgeSource:{ore:2}},recipes:{nativeForge:{inputs:{ore:1},outputs:{blade:1},tools:{},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:['ore']},native:[{system:'godhood',subject:'hearth',minimum:4,application:'anchor'}]}}},targets:{gatherOre:{location:'realm',progress:0,goods:{kind:'gather',item:'ore',vendor:'forgeSource',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},forgeNative:{location:'realm',progress:0,goods:{kind:'craft',recipe:'nativeForge',cost:2,seconds:5,dc:1,uses:2}}}}},'gm');assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
+  const req=(x,targetId,intent)=>({requestId:'native-forge-'+x.revision,campaignId:x.campaignId,rulesVersion:x.rulesVersion,expectedRevision:x.revision,actorId:'god',targetId,intent});
+  const gather=resolve(n,req(n,'gatherOre','gather'),'player');assert.equal(gather.result.status,'committed',JSON.stringify(gather.result));n=gather.state;
+  const drained=structuredClone(n);drained.divineFirmaments.god.deu=0;const rejected=resolve(drained,req(drained,'forgeNative','craft'),'player');assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,drained);
+  const q=req(n,'forgeNative','craft'),out=resolve(n,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.manaDelta,-2);assert.equal(out.state.goods.stocks.god.ore,1);assert.equal(out.state.divineFirmaments.god.deu,n.divineFirmaments.god.deu-2000);assert.deepEqual(out.state.divineFirmaments.god.proofs,n.divineFirmaments.god.proofs);assert.deepEqual(out.state.divinities,n.divinities);
+  const made=out.result.inventory.creation;assert.deepEqual(made.nativeWork,{receipt:q.requestId,application:'anchor',domain:'hearth',deu:2000});validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);const forged=structuredClone(out.state);forged.goods.items[made.item].creationRecord.nativeWork.deu++;assert.throws(()=>validate(forged),/crafted item provenance/);
+ }
  run('god','practice');run('other-god','other-practice');
  // The same earned anchor can be composed directly for a known opponent
  // or for an actual paid personal counter, without authored attack targets.
