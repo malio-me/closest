@@ -123,6 +123,8 @@ export function actionWindows(r){
  if(num(r.occupation?.cpDelta)&&r.occupation.cpDelta)rows.push(row('Professional progress',signed(r.occupation.cpDelta),'CP'));
  if(r.occupation?.skill)rows.push(row('Skill',label(r.occupation.skill)));
  if(r.occupation?.qualification)rows.push(row('Qualification',label(r.occupation.qualification)));
+ const learning=r.occupation?.learningFromFailure?r.occupation.mastery:r.inventory?.learningFromFailure?r.inventory.mastery:null;
+ if(learning)for(const [k,x] of Object.entries(learning))rows.push(row(label(k)+' · learned from failure',signed(x.after-x.before)));
  if(r.movement)rows.push(row('Arrived',label(r.movement.to)));
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));

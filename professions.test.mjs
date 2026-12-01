@@ -57,11 +57,18 @@ test('career points cannot substitute for demonstrated mastery and skilled tasks
  reject(s,'apprentice','learn','professional-capability');
  s.targets.learn.profession.development.challenge=101;assert.throws(()=>validate(s),/professional development/);
 });
-test('failed professional work grants no mastery and preserves existing costs',()=>{
+test('a failed professional task teaches only from a meaningful near miss and preserves existing costs',()=>{
  let s=qualified(setup());s.actors.a.attribute=10;s.actors.a.proficiency=0;
  Object.assign(s.targets.job.profession,{dc:20,development:{skills:['temper'],challenge:50}});
- let r;for(let seed=1;seed<=50&&!r;seed++){const x=structuredClone(s);x.rng=seed;const y=act(x,'work','job');if(y.result.status==='committed'&&!y.result.success)r=y;}
- assert.ok(r);assert.equal(r.state.actors.a.career.smith.mastery,undefined);assert.equal(r.result.occupation.coinDelta,0);assert.equal(r.state.time,s.time+5);validate(r.state);
+ let near,far;
+ for(let seed=1;seed<=50&&(!near||!far);seed++){const x=structuredClone(s);x.rng=seed;const y=act(x,'work','job');if(y.result.status==='committed'&&!y.result.success){if(y.result.dc-y.result.total<=5)near??={x,y};else far??=y;}}
+ assert.ok(near&&far);assert.equal(far.state.actors.a.career.smith.mastery,undefined);
+ const r=near.y;assert.equal(r.state.actors.a.career.smith.mastery.temper,11);assert.equal(r.result.occupation.learningFromFailure,true);
+ assert.deepEqual(r.result.occupation.mastery,{temper:{before:10,after:11}});
+ assert.equal(r.result.occupation.coinDelta,0);assert.equal(r.result.occupation.cpDelta,0);assert.equal(r.state.time,s.time+5);assert.equal(r.state.actors.a.mana,s.actors.a.mana-1);validate(r.state);
+ assert.deepEqual(resolve(r.state,q(near.x,'work','job'),'player'),r);
+ const atBoundary=structuredClone(near.x);atBoundary.actors.a.career.smith.mastery={temper:19};const boundary=act(atBoundary,'work','job');assert.equal(boundary.result.success,false);assert.equal(boundary.state.actors.a.career.smith.mastery.temper,19);
+ const impossible=structuredClone(s);impossible.targets.job.profession.dc=100;reject(impossible,'work','job','capability');
 });
 
 test('grouped potential changes demonstrated professional learning without granting skill, rank or free advancement',()=>{
@@ -227,8 +234,23 @@ test('named conventional degrees use earned competence and gate actual work and 
   const x=structuredClone(s);x.actors.a.career.smith.mastery.temper=minimum;
   assert.equal(view(x,'a','player').career[0].skillDegrees.temper.name,name);
  }
- s.targets.learn.profession.development.challenge=100;s.targets.learn.profession.uses=30;s.actors.a.mana=100;
- for(let i=0;i<24;i++){const out=act(s,'apprentice','learn');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;}
+ s.targets.learn.profession.development.challenge=100;s.targets.learn.profession.uses=80;s.actors.a.mana=100;
+ for(let i=0;i<60;i++){const out=act(s,'apprentice','learn');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;}
  assert.equal(skill().name,'Pinnacle');assert.equal(skill().mastery,100);assert.equal(skill().next,null);assert.equal(career().title,'Guild master');
  assert.equal(view(s,'a','player').skillAttainments,undefined);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+test('exceptional potential accelerates learning without skipping high degrees or earning Pinnacle in three applications',()=>{
+ const make=profile=>{const s=qualified(setup());s.actors.a.attribute=100;s.actors.a.mana=100;s.economy.professions.smith.talent={temper:'metalwork'};
+ s.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'artisan',disciplines:['metalwork'],profile}]};
+ Object.assign(s.targets.learn.profession,{uses:90,development:{skills:['temper'],challenge:100},cp:0});return s;};
+ function journey(profile){let s=make(profile),steps=0,observed=[];
+ while((s.actors.a.career.smith.mastery?.temper??10)<100&&steps<90){const r=act(s,'apprentice','learn');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;steps++;observed.push(s.actors.a.career.smith.mastery.temper);}
+ validate(s);assert.equal(observed.at(-1),100);assert.equal(view(s,'a','player').skillAttainments,undefined);return {steps,observed};}
+ const exceptional=journey('SS'),ordinary=journey('F');
+ assert.ok(exceptional.steps>3&&exceptional.steps<ordinary.steps);
+ for(const boundary of [50,65,80,90,100])assert.ok(exceptional.observed.includes(boundary));
+ assert.equal(exceptional.observed[0],46);
+ const limit=make('SS');limit.actors.a.career.smith.mastery={temper:95};limit.targets.learn.profession.development.challenge=90;
+ const plateau=act(limit,'apprentice','learn');assert.equal(plateau.state.actors.a.career.smith.mastery.temper,95);
 });

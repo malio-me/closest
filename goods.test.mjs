@@ -43,7 +43,7 @@ test('component-based crafting derives unique properties and awards mastery from
  const q=req(s,'craft','createSword'),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);
  s=r.state;validate(s);const x=r.result.inventory.creation,k=x.item;
  assert.equal(k,'crafted-'+s.revision);assert.equal(s.goods.stocks.a[k],1);assert.equal(s.goods.stocks.a.sword,undefined);assert.equal(s.goods.stocks.a.riftMetal,undefined);assert.equal(s.goods.stocks.a.channel,undefined);assert.equal(s.goods.stocks.a.hammer,1);
- assert.equal(x.properties.hardness,Math.floor(144*x.quality/100));assert.equal(x.properties.spatial,Math.floor(95*x.quality/100));assert.equal(x.maker,'a');assert.equal(x.gradeName,'Common');assert.equal(s.actors.a.career.smith.mastery.forging,73);
+ assert.equal(x.properties.hardness,Math.floor(144*x.quality/100));assert.equal(x.properties.spatial,Math.floor(95*x.quality/100));assert.equal(x.maker,'a');assert.equal(x.gradeName,'Common');assert.equal(s.actors.a.career.smith.mastery.forging,71);
  assert.deepEqual(resolve(s,q,'player').result,r.result);assert.equal(view(s,'a','player').inventory.find(i=>i.item===k).creation.quality,x.quality);
  const sale=author(s,{targets:{saleUnique:target('sell',{item:k,vendor:'shop',quantity:1,price:5})}});assert.equal(sale.result.status,'committed',JSON.stringify(sale.result));s=step(sale.state,'sell','saleUnique');validate(s);
  assert.equal(s.goods.stocks.a[k],undefined);assert.equal(s.goods.stocks.shop[k],1);assert.equal(s.goods.items[k].creationRecord.maker,'a');
@@ -60,16 +60,21 @@ test('same design and material inputs yield different performance with demonstra
  assert.equal(a.state.actors.a.career.smith.mastery.forging,13);
  validate(a.state);validate(b.state);
 });
-test('creation failure consumes actual components but creates no weapon or mastery, and cannot bypass skills',()=>{
+test('creation failure consumes actual components; only meaningful near misses teach, without a weapon or skill bypass',()=>{
  const s=creationFixture(10);s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.createSword.goods.dc=12;
  // A fixed deterministic failure is not assumed from a random roll; use an
  // existing bounded seed fixture and inspect the real outcome.
  let failed;
  for(let seed=1;seed<=50&&!failed;seed++){
   const x=structuredClone(s);x.rng=seed;
-  const r=act(x,'craft','createSword');if(r.result.status==='committed'&&!r.result.success)failed=r;
+  const r=act(x,'craft','createSword');if(r.result.status==='committed'&&!r.result.success&&r.result.dc-r.result.total>5)failed=r;
  }
  assert.ok(failed);validate(failed.state);assert.equal(failed.state.goods.stocks.a.riftMetal,undefined);assert.equal(failed.state.goods.stocks.a.scrap,1);assert.equal(failed.state.actors.a.career.smith.mastery.forging,10);assert.equal(failed.result.inventory.creation,undefined);
+ let near;for(let seed=1;seed<=50&&!near;seed++){const x=structuredClone(s);x.rng=seed;const r=act(x,'craft','createSword');if(r.result.status==='committed'&&!r.result.success&&r.result.dc-r.result.total<=5)near={x,r};}
+ assert.ok(near);const learned=near.r;validate(learned.state);
+ assert.equal(learned.result.inventory.creation,undefined);assert.equal(learned.result.inventory.learningFromFailure,true);
+ assert.equal(learned.state.actors.a.career.smith.mastery.forging,11);assert.equal(learned.state.goods.stocks.a.riftMetal,undefined);assert.equal(learned.state.goods.stocks.a.scrap,1);
+ assert.deepEqual(resolve(learned.state,req(near.x,'craft','createSword'),'player'),learned);
  const untrained=creationFixture();delete untrained.actors.a.career.smith.mastery.metallurgy;untrained.actors.a.career.smith.skills=['forging'];reject(untrained,'craft','createSword','professional-capability');
  const invalid=creationFixture();invalid.goods.recipes.design.creation.properties.spatial=['hammer'];assert.throws(()=>validate(invalid),/invalid creation property sources/);
 });
@@ -158,7 +163,7 @@ test('alloy composition reflects all actual inputs, including dilution of absent
 });
 test('unsuccessful processing does not create recovered stock or reveal experimental knowledge',()=>{
  const s=processFixture(10);s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.refineOre.goods.dc=10;
- let r;for(let seed=1;seed<=50&&!r;seed++){const trial=structuredClone(s);trial.rng=seed;const outcome=act(trial,'craft','refineOre');if(outcome.result.status==='committed'&&!outcome.result.success)r=outcome;}
+ let r;for(let seed=1;seed<=50&&!r;seed++){const trial=structuredClone(s);trial.rng=seed;const outcome=act(trial,'craft','refineOre');if(outcome.result.status==='committed'&&!outcome.result.success&&outcome.result.dc-outcome.result.total>5)r=outcome;}
  assert.ok(r,'feasible uncertain refinement must permit failure');validate(r.state);
  assert.equal(r.state.goods.stocks.a.raw,undefined);assert.equal(r.state.goods.stocks.a.scrap,1);assert.ok(!r.state.actors.a.knowledge.includes('fact-refining-insight'));assert.equal(r.result.inventory.creation,undefined);assert.equal(r.state.actors.a.career.smith.mastery.metallurgy,10);
 });
@@ -179,7 +184,7 @@ test('a measured workshop capability accepts alternative tools and rejects inade
 
 test('individual manufacture and ordinary professional work share capability recognition',()=>{
  let s=creationFixture(70);
- s.economy.professions.smith.levels.push({cp:0,title:'Spatial metalworker',recognition:{mastery:{forging:73,metallurgy:73}}});
+ s.economy.professions.smith.levels.push({cp:0,title:'Spatial metalworker',recognition:{mastery:{forging:71,metallurgy:71}}});
  validate(s);assert.equal(view(s,'a','player').career[0].title,'Smith');
  const r=act(s,'craft','createSword');assert.equal(r.result.success,true);validate(r.state);
  assert.equal(view(r.state,'a','player').career[0].title,'Spatial metalworker');assert.equal(r.state.actors.a.career.smith.cp,0);
@@ -190,7 +195,7 @@ test('individual creation reuses grouped potential across related professional s
  s.economy.professions.smith.talent={forging:'metalwork',metallurgy:'metalwork'};
  s.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'artisanship',disciplines:['metalwork','runic'],profile:'SS'}]};
  validate(s);const r=act(s,'craft','createSword');assert.equal(r.result.success,true);validate(r.state);
- assert.equal(r.state.actors.a.career.smith.mastery.forging,80);assert.equal(r.state.actors.a.career.smith.mastery.metallurgy,80);
+ assert.equal(r.state.actors.a.career.smith.mastery.forging,79);assert.equal(r.state.actors.a.career.smith.mastery.metallurgy,79);
  assert.equal(r.state.goods.stocks.a[r.result.inventory.creation.item],1);
  assert.equal(r.state.actors.a.career.smith.cp,0);
 });
@@ -289,12 +294,12 @@ test('material appraisal reveals only earned intrinsic fields and develops the s
  assert.equal(item(r.state).properties.spatial,140);assert.equal(item(r.state).origin,undefined);assert.deepEqual(resolve(r.state,q,'player').result,r.result);reject(r.state,'appraise','assay','already-appraised');
  s=act(r.state,'appraise','traceOrigin').state;assert.equal(item(s).origin,'Test rift deposit');assert.equal(worldView(s,'gm').goods.items.riftMetal.material.properties.spatial,140);
 });
-test('failed appraisal consumes actual action costs but grants no knowledge or mastery; no sample, tool or skill bypass',()=>{
+test('a poor appraisal attempt grants no knowledge or mastery; no sample, tool or skill bypass',()=>{
  const s=appraisalFixture(),missing=structuredClone(s);delete missing.goods.stocks.a.riftMetal;reject(missing,'appraise','assay','materials-or-tools');
  const noTool=structuredClone(s);delete noTool.goods.stocks.a.hammer;reject(noTool,'appraise','assay','materials-or-tools');
  const novice=structuredClone(s);novice.actors.a.career.smith.mastery.metallurgy=29;reject(novice,'appraise','assay','professional-capability');
  s.actors.a.attribute=10;s.actors.a.proficiency=0;let failed;
- for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;const r=act(x,'appraise','assay');if(r.result.status==='committed'&&!r.result.success)failed=r;}
+ for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;const r=act(x,'appraise','assay');if(r.result.status==='committed'&&!r.result.success&&r.result.dc-r.result.total>5)failed=r;}
  assert.ok(failed);validate(failed.state);assert.equal(failed.state.actors.a.mana,s.actors.a.mana-2);assert.equal(failed.state.actors.a.career.smith.mastery.metallurgy,40);assert.ok(!failed.state.actors.a.knowledge.includes('fact-resonance'));assert.deepEqual(failed.state.goods.stocks.a,s.goods.stocks.a);
 });
 test('a discovered seam yields finite actual stock only after local survey knowledge',()=>{
@@ -475,12 +480,12 @@ test('an individually forged active technique requires known instruction, shared
  const ordinary=act(r.state,'attempt','secondStrike');assert.equal(ordinary.result.status,'committed');s=ordinary.state;
  s=step(s,'sell','sellBlade');assert.equal(s.goods.activationUntil[blade],r.state.goods.activationUntil[blade]);validate(s);
 });
-test('failed restoration consumes actual replacement material and never increases integrity or mastery',()=>{
+test('poor restoration attempt consumes actual replacement material and never increases integrity or mastery',()=>{
  let {s,blade}=equipmentFixture();s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:20,wear:2};
  s=step(s,'equip','readyBlade');s=act(s,'attempt','strike').state;s=step(s,'gather','metal');
  const o=author(s,{targets:{repairBlade:target('repair',{item:blade,dc:12,cost:2,repair:{profession:'smith',skill:'forging',minimumMastery:10,challenge:80,material:'riftMetal',quantity:1,restore:2,tool:'hammer'}})}});assert.equal(o.result.status,'committed');s=o.state;
  s.actors.a.attribute=10;s.actors.a.proficiency=0;s.actors.a.career.smith.mastery.forging=40;
- let failed;for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;const r=act(x,'repair','repairBlade');if(r.result.status==='committed'&&!r.result.success)failed=r;}
+ let failed;for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;const r=act(x,'repair','repairBlade');if(r.result.status==='committed'&&!r.result.success&&r.result.dc-r.result.total>5)failed=r;}
  assert.ok(failed);validate(failed.state);assert.equal(failed.state.goods.wear[blade],s.goods.wear[blade]);assert.equal(failed.state.goods.stocks.a.riftMetal,1);assert.equal(failed.state.actors.a.mana,s.actors.a.mana-2);assert.equal(failed.state.actors.a.career.smith.mastery.forging,40);
 });
 
@@ -687,15 +692,15 @@ test('independent examination of a real masterwork grants career reputation and 
  s=step(s,'sell','sellMasterwork');const bought=examiner(s,'buy','buyMasterwork');assert.equal(bought.result.success,true);s=bought.state;
  const unskilled=structuredClone(s);unskilled.actors.b.career.smith.mastery.forging=59;assert.equal(examiner(unskilled,'certify','certify').result.reason,'professional-capability');
  const q=req(s,'certify','certify','b'),r=resolve(s,q,'examiner');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
- assert.equal(r.state.goods.stocks.b[item],1);assert.equal(r.state.actors.a.career.smith.reputation,25);assert.equal(r.state.actors.b.career.smith.reputation,0);assert.equal(r.state.actors.b.career.smith.mastery.forging,73);assert.equal(r.state.actors.b.mana,s.actors.b.mana-2);
+ assert.equal(r.state.goods.stocks.b[item],1);assert.equal(r.state.actors.a.career.smith.reputation,25);assert.equal(r.state.actors.b.career.smith.reputation,0);assert.equal(r.state.actors.b.career.smith.mastery.forging,71);assert.equal(r.state.actors.b.mana,s.actors.b.mana-2);
  assert.equal(view(r.state,'a','player').career[0].title,'Recognised master');assert.equal(view(r.state,'a','player').career[0].distinctions[0].item,item);assert.equal(view(r.state,'b','examiner').inventory.find(i=>i.item===item).distinction.title,'Spatial Masterwork');
  assert.deepEqual(resolve(r.state,q,'examiner').result,r.result);assert.equal(examiner(r.state,'certify','certify').result.reason,'already-distinguished');
  const bad=structuredClone(r.state);bad.goods.distinctions[item].assessor='a';assert.throws(()=>validate(bad),/invalid artisan distinction/);
 });
-test('failed independent examination spends the examiner action but awards no reputation, mastery or distinction',()=>{
+test('poor independent examination spends the examiner action but awards no reputation, mastery or distinction',()=>{
  let {s,item}=distinctionFixture();s=step(s,'sell','sellMasterwork');s=act(s,'buy','buyMasterwork','b','examiner').state;
  s.actors.b.attribute=10;s.actors.b.proficiency=0;s.targets.certify.goods.dc=15;
- let failed;for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;const r=act(x,'certify','certify','b','examiner');if(r.result.status==='committed'&&!r.result.success)failed=r;}
+ let failed;for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;const r=act(x,'certify','certify','b','examiner');if(r.result.status==='committed'&&!r.result.success&&r.result.dc-r.result.total>5)failed=r;}
  assert.ok(failed);validate(failed.state);assert.equal(failed.state.goods.distinctions,undefined);assert.equal(failed.state.actors.a.career.smith.reputation,0);assert.equal(failed.state.actors.b.career.smith.mastery.forging,70);assert.equal(failed.state.actors.b.mana,s.actors.b.mana-2);assert.equal(failed.state.goods.stocks.b[item],1);
 });
 

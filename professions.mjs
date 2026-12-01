@@ -76,13 +76,26 @@ function validLevels(d){
 }
 // One demonstrated-competence record for practical work, teaching and manufacture.
 // Authored challenge measures difficulty rather than time served; mastered tasks plateau.
-export function advanceMastery(c,skills,challenge,actor,definition,state){
- const growth={};
+export function advanceMastery(c,skills,challenge,actor,definition,state,outcome={}){
+ const growth={},failed=outcome.success===false;
+ // An impossible or interrupted action provides no practical feedback.
+ // A genuine near miss may teach an already learned skill, but cannot
+ // establish a new mastery degree or demonstrate the challenge itself.
+ if(outcome.interrupted||failed&&(!Number.isSafeInteger(outcome.total)||!Number.isSafeInteger(outcome.dc)||outcome.dc-outcome.total<1||outcome.dc-outcome.total>5))return growth;
  for(const k of skills){
-  if(!c.skills.includes(k))throw Error('unknown professional skill');
-  const before=masteryValue(c,k);if(challenge>before)establishProfessionalPotential(state,actor,definition,k);
-  const after=before+Math.max(0,Math.min(learningRate(actor,definition,k),challenge-before));
-  if(after>before){(c.mastery??={})[k]=after;growth[k]={before,after};}
+  if(!c?.skills.includes(k)){if(failed)continue;throw Error('unknown professional skill');}
+  const before=masteryValue(c,k),next=skillDegrees.find(d=>d.minimum>before)?.minimum??100;
+  // High mastery is increasingly specialised: aptitude still accelerates
+  // learning, but the upper degrees require repeated successful demanding
+  // applications, not one lucky task or an elapsed-time gate.
+  const ceiling=failed?Math.min(challenge-1,next-1):Math.min(challenge,before<50?50:next);
+  if(ceiling<=before)continue;
+  establishProfessionalPotential(state,actor,definition,k);
+  const divisor=before>=90?24:before>=80?12:before>=65?4:before>=50?2:1;
+  const rate=Math.max(1,Math.floor(learningRate(actor,definition,k)/divisor));
+  const gain=failed?Math.max(1,Math.floor(rate/4)):rate;
+  const after=before+Math.min(gain,ceiling-before);
+  (c.mastery??={})[k]=after;growth[k]={before,after};
  }
  return growth;
 }
@@ -208,7 +221,7 @@ export function prepareProfession(s,a,t,q){
  const modifier=professionalPrecision(a,s.economy.professions[p.profession],c,relevantSkills);
  return {p,assessment,modifier,...(mentorship?{mentorship:mentorship.id}:{}),...(hunt?{hunt}:{}),...(survey?{survey}:{}),action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
 }
-export function applyProfession(s,q,plan,success){
+export function applyProfession(s,q,plan,success,resolution={}){
  const {p}=plan,a=s.actors[q.actorId],balances=s.economy.balances;
  const totalWage=success?p.wage:0,share=plan.survey?.companion?plan.survey:null,partnerWage=success?(share?.wageShare??0):0,partnerFee=share?.feeShare??0;
  const wage=totalWage-partnerWage,fee=p.fee-partnerFee;
@@ -217,10 +230,10 @@ export function applyProfession(s,q,plan,success){
  s.targets[q.targetId].profession.uses--;
  const career=a.career??={},c=career[p.profession]??=empty();
  if(success){c.cp+=p.cp;if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
- const growth=success&&p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s):null;
+ const growth=p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s,{...resolution,success}):null;
  const assessment=applyAssessment(s,q,plan.assessment,success);
  const degrees=Object.fromEntries(Object.entries(growth??{}).flatMap(([k,v])=>{const before=skillDegree(v.before),after=skillDegree(v.after);return before?.degree===after?.degree?[]:[[k,{before:before?.name??null,after:after.name}]];}));
- return {...(Object.keys(degrees).length?{skillDegrees:degrees}:{}),...(plan.mentorship?{mentorship:plan.mentorship}:{}),...(p.legacyHall?{legacyHall:p.legacyHall}:{}),...(success&&plan.hunt?{huntReport:plan.hunt.target}:{}),...(success&&plan.survey?{surveyReport:plan.survey}:{}),...(assessment?{assessment}:{}),...(growth?{mastery:growth}:{}),profession:p.profession,cpDelta:success?p.cp:0,coinDelta:wage-fee,...(share?{companionCoinDelta:partnerWage-partnerFee}:{}),...(success&&p.qualification?{qualification:p.qualification}:{}),...(success&&p.skill?{skill:p.skill}:{}),reputation:c.reputation};
+ return {...(Object.keys(degrees).length?{skillDegrees:degrees}:{}),...(plan.mentorship?{mentorship:plan.mentorship}:{}),...(p.legacyHall?{legacyHall:p.legacyHall}:{}),...(success&&plan.hunt?{huntReport:plan.hunt.target}:{}),...(success&&plan.survey?{surveyReport:plan.survey}:{}),...(assessment?{assessment}:{}),...(growth?{mastery:growth}:{}),...(!success&&Object.keys(growth??{}).length?{learningFromFailure:true}:{}),profession:p.profession,cpDelta:success?p.cp:0,coinDelta:wage-fee,...(share?{companionCoinDelta:partnerWage-partnerFee}:{}),...(success&&p.qualification?{qualification:p.qualification}:{}),...(success&&p.skill?{skill:p.skill}:{}),reputation:c.reputation};
 }
 // Other systems may require a named credential without owning professional advancement.
 export function validateCredential(s,r){
