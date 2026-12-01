@@ -158,6 +158,9 @@ test('independent divinities transmit shaping knowledge and adapt it through the
  run('other-god',own.targetId,own.intent,own.inputs);
  assert.ok(state.world.entities[own.methodId].links.some(x=>x.kind==='entity'&&x.id===original.methodId));
  assert.ok(state.actors['other-god'].knowledge.includes('fact-'+own.methodId+'-proven'));assert.equal(state.divineFirmaments['other-god'].domain,'other-hearth');
- const app=inspectDivineMethodApplication(state,'other-god','learner','other-application',own.methodId);assert.ok(app.ready,JSON.stringify(app));run('other-god',app.targetId,app.intent,app.inputs);
+ state.targets['other-application'].physical={requires:['focus'],onSuccess:{damage:3,damageKind:'backlash'},onFailure:{damage:9,damageKind:'backlash'}};
+ const hp=state.actors['other-god'].living.health.hp;
+ const app=inspectDivineMethodApplication(state,'other-god','learner','other-application',own.methodId);assert.ok(app.ready,JSON.stringify(app));const applied=run('other-god',app.targetId,app.intent,app.inputs);
+ assert.equal(applied.health.hpDelta,-3);assert.equal(state.actors['other-god'].living.health.hp,hp-3);assert.equal(state.targets['other-application'].physical.onFailure.damage,9);
  assert.equal(state.divineFirmaments['other-god'].deu,learnerBefore.deu-8000);assert.deepEqual(state.divineFirmaments.god,teacherAfter);assert.deepEqual(state.divinities,dp);assert.deepEqual(state.divineEssenceSources,sources);validate(state);
 });

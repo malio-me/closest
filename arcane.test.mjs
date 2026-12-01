@@ -352,6 +352,18 @@ test('original formula is devised and woven through native knowledge and expendi
  assert.equal(JSON.stringify(s),unchanged);
  const useRequest={...q(s,use.targetId,use.intent),inputs:use.inputs};
  const wrongApplication=resolve(s,{...useRequest,targetId:'stone'},'player');assert.equal(wrongApplication.result.reason,'spell-application-capability');assert.equal(wrongApplication.state,s);
+ // A real hazardous task accepts the same proven original formula, but
+ // retains its authored injury gate and both outcome consequences.
+ {
+  const hazardous=structuredClone(s);
+  hazardous.targets.cast.physical={requires:['grip'],onSuccess:{damage:3,damageKind:'backlash'},onFailure:{damage:9,damageKind:'backlash',injury:{site:'hand',description:'Burn',blocks:['grip']}}};
+  const inspect=n=>inspectApplication({text:JSON.stringify(n)},n.campaignId,'player','a','cast',p.spellId);
+  const blocked=structuredClone(hazardous);blocked.actors.a.living.health.injuries.push({id:'old',site:'hand',description:'Fracture',blocks:['grip']});assert.equal(inspect(blocked).reason,'physical-capability');
+  const plan=inspect(hazardous);assert.equal(plan.ready,true,JSON.stringify(plan));const req={...q(hazardous,plan.targetId,plan.intent),inputs:plan.inputs},hit=resolve(hazardous,req,'player');
+  assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);assert.equal(hit.result.spellUse.spell,p.spellId);assert.equal(hit.result.manaDelta,-plan.manaCost);assert.equal(hit.result.health.hpDelta,-3);assert.deepEqual(hit.state.targets.cast.physical,hazardous.targets.cast.physical);assert.equal(hit.state.targets.cast.context.uses,0);assert.deepEqual(resolve(hit.state,req,'player'),hit);validate(hit.state);
+  let fail;for(let seed=1;seed<=50&&!fail;seed++){const n=structuredClone(hazardous);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.rng=seed;n.targets.cast.context.dc=100;const request={...q(n,plan.targetId,plan.intent),inputs:plan.inputs},out=resolve(n,request,'player');if(out.result.status==='committed'&&!out.result.success)fail={n,request,out};}
+  assert.ok(fail);assert.equal(fail.out.result.manaDelta,-plan.manaCost);assert.equal(fail.out.result.health.hpDelta,-9);assert.equal(fail.out.state.actors.a.living.health.injuries.at(-1).blocks[0],'grip');assert.equal(fail.out.state.targets.cast.progress,0);assert.deepEqual(resolve(fail.out.state,fail.request,'player'),fail.out);validate(fail.out.state);
+ }
  const work=resolve(s,useRequest,'player');assert.equal(work.result.status,'committed',JSON.stringify(work.result));assert.equal(work.result.success,true);
  assert.equal(work.result.spellUse.spell,p.spellId);assert.equal(work.result.manaDelta,-use.manaCost);assert.deepEqual(work.result.discovery.learned,['fact-opened']);s=work.state;
  assert.ok(s.actors.a.knowledge.includes('fact-opened'));assert.equal(s.targets.cast.arcaneUse.spell,originalTarget.arcaneUse.spell);assert.equal(s.targets.cast.context.seconds,originalTarget.context.seconds);

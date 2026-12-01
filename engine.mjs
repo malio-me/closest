@@ -626,7 +626,7 @@ export function inspectSoulStudy(s,actorId,principal,study){
 }
 function planSoulMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.soulMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'soul-method-capability'};
- if(!validId(id)||!id.startsWith('original-soul-')||!actor?.living?.health.hp||!ordinarySoulObservation(t)||t.context.actorId!==a||t.location!==actor.location||!method?.soulAccess?.focus||method.soulAccess.law!==t.soulAccess.law||!soulMethodProven(s,a,id))return bad;
+ if(!validId(id)||!id.startsWith('original-soul-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinarySoulObservation)||t.context.actorId!==a||t.location!==actor.location||!method?.soulAccess?.focus||method.soulAccess.law!==t.soulAccess.law||!soulMethodProven(s,a,id))return bad;
  const target={...t,soulAccess:{...t.soulAccess,minimum:Math.max(t.soulAccess.minimum,method.soulAccess.minimum),focus:[...method.soulAccess.focus]}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateSoul(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
@@ -690,7 +690,7 @@ export function inspectSpatialStudy(s,actorId,principal,study){
 }
 function planSpatialMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.spatialMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'spatial-method-capability'};
- if(!validId(id)||!id.startsWith('original-spatial-')||!actor?.living?.health.hp||!ordinarySpatialApplication(t)||t.context.actorId!==a||t.location!==actor.location||!method?.dimensionalUse?.routing||method.dimensionalUse.law!==t.dimensionalUse.law||method.dimensionalUse.application!==t.dimensionalUse.application||!spatialMethodProven(s,a,id))return bad;
+ if(!validId(id)||!id.startsWith('original-spatial-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinarySpatialApplication)||t.context.actorId!==a||t.location!==actor.location||!method?.dimensionalUse?.routing||method.dimensionalUse.law!==t.dimensionalUse.law||method.dimensionalUse.application!==t.dimensionalUse.application||!spatialMethodProven(s,a,id))return bad;
  const target={...t,dimensionalUse:{...t.dimensionalUse,routing:[...method.dimensionalUse.routing]}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateDimensional(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
@@ -754,7 +754,7 @@ export function inspectGenesisStudy(s,actorId,principal,study){
 }
 function planGenesisMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.genesisMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'genesis-method-capability'};
- if(!validId(id)||!id.startsWith('original-genesis-')||!actor?.living?.health.hp||!ordinaryGenesisApplication(t)||t.context.actorId!==a||t.location!==actor.location||!method?.transmutationUse?.coupling||method.transmutationUse.law!==t.transmutationUse.law||!genesisMethodProven(s,a,id))return bad;
+ if(!validId(id)||!id.startsWith('original-genesis-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinaryGenesisApplication)||t.context.actorId!==a||t.location!==actor.location||!method?.transmutationUse?.coupling||method.transmutationUse.law!==t.transmutationUse.law||!genesisMethodProven(s,a,id))return bad;
  const target={...t,transmutationUse:{...t.transmutationUse,coupling:{...method.transmutationUse.coupling}}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateTransmutation(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
@@ -818,7 +818,7 @@ export function inspectMysticStudy(s,actorId,principal,study){
 }
 function planMysticMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.mysticMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'mystic-method-capability'};
- if(!validId(id)||!id.startsWith('original-mystic-')||!actor?.living?.health.hp||!ordinaryMysticApplication(t)||t.context.actorId!==a||t.location!==actor.location||!method?.mysticismUse?.focus||method.mysticismUse.law!==t.mysticismUse.law||method.mysticismUse.site!==t.mysticismUse.site||!mysticMethodProven(s,a,id))return bad;
+ if(!validId(id)||!id.startsWith('original-mystic-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinaryMysticApplication)||t.context.actorId!==a||t.location!==actor.location||!method?.mysticismUse?.focus||method.mysticismUse.law!==t.mysticismUse.law||method.mysticismUse.site!==t.mysticismUse.site||!mysticMethodProven(s,a,id))return bad;
  const target={...t,mysticismUse:{...t.mysticismUse,focus:method.mysticismUse.focus}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateMysticism(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
@@ -935,7 +935,7 @@ function divineMethodProven(s,a,id){
 }
 function planDivineMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.divineMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'divine-method-capability'};
- if(!validId(id)||!id.startsWith('original-divine-')||!actor?.living?.health.hp||!ordinaryDivineApplication(t)||t.context.actorId!==a||t.location!==actor.location||!method?.godhoodUse?.shaping||method.godhoodUse.law!==t.godhoodUse.law||method.godhoodUse.domain!==t.godhoodUse.domain||!divineMethodProven(s,a,id))return bad;
+ if(!validId(id)||!id.startsWith('original-divine-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinaryDivineApplication)||t.context.actorId!==a||t.location!==actor.location||!method?.godhoodUse?.shaping||method.godhoodUse.law!==t.godhoodUse.law||method.godhoodUse.domain!==t.godhoodUse.domain||!divineMethodProven(s,a,id))return bad;
  const target={...t,godhoodUse:{...t.godhoodUse,shaping:method.godhoodUse.shaping}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateGodhood(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
@@ -1020,9 +1020,16 @@ export function inspectFormulaOffers(s,actorId,principal){
 // Use a different personally mastered formula for an established local
 // noncombat application. The original target owns the difficulty, effects
 // and finite use; no duplicate quest, permission or learned fact is minted.
+// Practical substitution changes only the native method, never the
+// task's physical requirements, hazard, result facts or ownership.
+// Invention templates remain ordinary nonhazardous demonstrations.
+function practicalNativeTask(t,ordinary){
+ if(!t||Object.hasOwn(t,'secret')||t.physical?.feat)return false;
+ const {physical,...task}=t;return ordinary(task);
+}
 function planSpellApplication(s,q,principal){
  const a=q.actorId,spell=q.inputs?.spellApplication,actor=s.actors[a],t=s.targets[q.targetId],m=s.arcane?.[a],p=s.arcaneSpells?.[spell],bad={reason:'spell-application-capability'};
- if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!Object.keys(t).every(k=>['location','progress','context','arcaneUse'].includes(k))||!Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))||p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||!Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))||p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,context:{...t.context,seconds:Math.max(t.context.seconds,p.seconds)},arcaneUse:{...t.arcaneUse,spell}};
  const planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateArcane(planning);}catch{return bad;}
@@ -1060,7 +1067,7 @@ export function inspectSpellApplications(s,actorId,principal){
 // application without duplicating its registered mission or success fact.
 function planTechniqueApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.techniqueApplication,actor=s.actors[a],t=s.targets[q.targetId],m=s.martial?.[a],tech=s.martialTechniques?.[id],bad={reason:'technique-application-capability'};
- if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.martialUse||!Object.keys(t).every(k=>['location','progress','context','martialUse'].includes(k))||!m?.depth?.techniques[id]?.proven||tech?.law!==m.law||tech.law!==t.martialUse.law||!tech.applications.includes(t.martialUse.application)||tech.knowledge&&!actor.knowledge.includes(tech.knowledge)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.martialUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','martialUse'].includes(k)))||!m?.depth?.techniques[id]?.proven||tech?.law!==m.law||tech.law!==t.martialUse.law||!tech.applications.includes(t.martialUse.application)||tech.knowledge&&!actor.knowledge.includes(tech.knowledge)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,martialUse:{...t.martialUse,technique:id}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateMartial(planning);}catch{return bad;}
  const planned=planAction(planning,q,principal);
@@ -1077,7 +1084,7 @@ export function inspectTechniqueApplication(s,actorId,principal,targetId,techniq
 // direct application, not for its mission, site access, or required facts.
 function planRunicApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.runicApplication,actor=s.actors[a],t=s.targets[q.targetId],site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],bad={reason:'runic-application-capability'};
- if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))||!Object.keys(t.runicUse).every(k=>['site','application'].includes(k))||!site||site.host||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','runicUse'].includes(k)))||!Object.keys(t.runicUse).every(k=>['site','application'].includes(k))||!site||site.host||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,runicUse:{...t.runicUse,site:id}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateRunic(planning);}catch{return bad;}
  const planned=planAction(planning,q,principal);
