@@ -196,7 +196,7 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
  const r=selected.recipe,d=r.creation;if(!d)return null;
  const actor=s.actors[a],career=actor.career?.[d.profession],mastery=career?.mastery??{};
  const design=s.goods.recipes[recipe];
- if(Object.entries(selected.selection).some(([slot,k])=>abstractSlot(design,slot)&&Object.values(s.goods.items[k].appraisal??{}).some(f=>!actor.knowledge.includes(f))))return {reason:'material-unappraised'};
+ if(Object.entries(selected.selection).some(([slot,k])=>(abstractSlot(design,slot)||slot!==k)&&Object.values(s.goods.items[k].appraisal??{}).some(f=>!actor.knowledge.includes(f))))return {reason:'material-unappraised'};
  if(d.knowledge?.some(k=>!actor.knowledge.includes(k))||d.skills.some(k=>!career?.skills.includes(k)))return {reason:'professional-capability'};
  if(d.manuscript&&[...d.manuscript.facts,...d.manuscript.requiresKnowledge].some(k=>!actor.knowledge.includes(k)))return {reason:'manuscript-knowledge'};
  if(!Number.isSafeInteger(s.revision+1)||own(s.goods.items,`crafted-${s.revision+1}`))return {reason:'creation-identity'};

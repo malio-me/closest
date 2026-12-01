@@ -182,7 +182,7 @@ export function prepareGoods(s,a,t,q){
   const selection=q.inputs?.materials??(a.agency?chooseNpcCreationMaterials(s,recipe,owner,q.actorId,{reserve}):{});
   if(selection===null)return {reason:'materials-or-tools'};
   // Check sealed knowledge before allowing compatibility to reveal properties.
-  if(Object.entries(selection).some(([slot,key])=>own(recipe.creation?.alternatives?.[slot],'unit')&&count(m,key)>0&&Object.values(g.items[key]?.appraisal??{}).some(f=>!a.knowledge.includes(f))))return {reason:'material-unappraised'};
+  if(Object.entries(selection).some(([slot,key])=>own(recipe.creation?.alternatives,slot)&&(slot!==key||own(recipe.creation.alternatives[slot],'unit'))&&count(m,key)>0&&Object.values(g.items[key]?.appraisal??{}).some(f=>!a.knowledge.includes(f))))return {reason:'material-unappraised'};
   const selected=resolveCreationMaterials(s,recipe,selection);
   if(!selected)return {reason:'material-selection'};
   // The shared batch planner checks professional credentials before stock.

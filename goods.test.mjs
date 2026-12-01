@@ -886,11 +886,20 @@ test('material classification and sealed appraisal govern an open design without
  assert.equal(sample(s).category,undefined);
  const craft=n=>({...req(n,'craft','classified'),inputs:{materials:{core:'riftMetal'}}});
  assert.equal(resolve(s,craft(s),'player').result.reason,'material-unappraised');
+ // Exemplar-based substitutions must not expose the same sealed fields
+ // through a successful compatibility check or an incompatibility error.
+ const exemplar={name:'Known metal exemplar',kind:'material',material:{...s.goods.items.riftMetal.material,origin:'Reference sample'}};
+ const ref=author(s,{items:{example:exemplar},recipes:{referenceDesign:{inputs:{example:2},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:50,properties:{spatial:['example']},alternatives:{example:{category:'metallic-mineral',properties:{spatial:100}}}}}},targets:{referenceForge:target('craft',{recipe:'referenceDesign',dc:10})}});
+ assert.equal(ref.result.status,'committed',JSON.stringify(ref.result));s=ref.state;
+ const substitute=n=>({...req(n,'craft','referenceForge'),inputs:{materials:{example:'riftMetal'}}});
+ const blocked=resolve(s,substitute(s),'player');assert.equal(blocked.result.reason,'material-unappraised');assert.equal(blocked.state,s);
  const wrong=structuredClone(s);wrong.goods.items.riftMetal.material.category='organic';validate(wrong);
+ assert.equal(resolve(wrong,substitute(wrong),'player').result.reason,'material-unappraised');
  assert.equal(resolve(wrong,craft(wrong),'player').result.reason,'material-unappraised');
  for(const targetId of ['assay','traceOrigin','classify']){const r=act(s,'appraise',targetId);assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);}
  assert.equal(sample(s).category,'metallic-mineral');
- const incompatible=structuredClone(s);incompatible.goods.items.riftMetal.material.category='organic';assert.equal(resolve(incompatible,craft(incompatible),'player').result.reason,'material-selection');
+ const alternative=resolve(s,substitute(s),'player');assert.equal(alternative.result.status,'committed',JSON.stringify(alternative.result));assert.equal(alternative.result.success,true);assert.deepEqual(alternative.result.inventory.creation.components,{riftMetal:2});validate(alternative.state);assert.deepEqual(resolve(alternative.state,substitute(s),'player'),alternative);
+ const incompatible=structuredClone(s);incompatible.goods.items.riftMetal.material.category='organic';assert.equal(resolve(incompatible,craft(incompatible),'player').result.reason,'material-selection');assert.equal(resolve(incompatible,substitute(incompatible),'player').result.reason,'material-selection');
  const q=craft(s),r=resolve(s,q,'player');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
  assert.deepEqual(r.result.inventory.creation.components,{riftMetal:2});assert.equal(r.state.goods.stocks.a.riftMetal,undefined);assert.deepEqual(resolve(r.state,q,'player').result,r.result);
  const bad=structuredClone(r.state);bad.goods.items[r.result.inventory.creation.item].creationRecord.grade++;assert.throws(()=>validate(bad),/crafted item provenance/);
