@@ -121,6 +121,20 @@ test('a reusable refined-material shop sells actual measured creation lots, neve
  const made=author(out.state,{recipes:{worked:{inputs:{[item]:10},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[item]}}}},targets:{workPurchased:target('craft',{recipe:'worked',dc:10})}});
  assert.equal(made.result.status,'committed',JSON.stringify(made.result));const forged=act(made.state,'craft','workPurchased');assert.equal(forged.result.success,true);assert.deepEqual(forged.result.inventory.creation.components,{[item]:10});assert.equal(forged.state.goods.stocks.a[item],quantity-20);validate(forged.state);
 });
+test('an independent workshop purchases a compatible refined lot and uses it in a property-based design',()=>{
+ let s=processFixture();const refined=act(s,'craft','refineOre');assert.equal(refined.result.success,true);s=refined.state;
+ const item=refined.result.inventory.creation.item,quantity=s.goods.stocks.a[item];
+ const reg=author(s,{recipes:{openForge:{inputs:{metal:10},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:['metal']},alternatives:{metal:{unit:'gram',form:'ingot',minimumPurity:90,properties:{hardness:100}}}}}},targets:{stockShop:target('sell',{item,vendor:'shop',quantity:20,price:2}),buyRefined:target('buy',{item:'refined',vendor:'shop',quantity:10,price:4,creationSupply:{design:'refine',minimumQuality:70}}),openForge:target('craft',{recipe:'openForge',dc:10})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=step(reg.state,'sell','stockShop');
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',knowledge:['notice'],agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},livelihood:{coinReserve:1,stock:{sword:1},opportunities:{buyRefined:'notice',openForge:'notice'}}}};
+ s.economy.balances.b=5;s.goods.stocks.b={hammer:1};validate(s);
+ const turn=n=>{const q=nextNpcTurn(n,'world');assert.ok(q);const o=resolve(n,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);assert.deepEqual(resolve(o.state,q,'world'),o);return o;};
+ const remote=structuredClone(s);remote.targets.buyRefined.location='remote-market';assert.equal(nextNpcTurn(remote,'world'),null);
+ const bought=turn(s);assert.equal(bought.result.npcAction.targetId,'buyRefined');assert.deepEqual(bought.result.inventory.items,{[item]:10});assert.equal(bought.state.goods.stocks.shop[item],10);assert.equal(bought.state.economy.balances.b,1);assert.equal(bought.state.goods.stocks.a[item],quantity-20);
+ bought.state.time=Math.max(bought.state.time,bought.state.actors.b.agency.routine.nextAt);
+ const made=turn(bought.state);assert.equal(made.result.npcAction.targetId,'openForge');assert.deepEqual(made.result.inventory.creation.components,{[item]:10});assert.equal(made.state.goods.stocks.b[item],undefined);assert.equal(made.state.goods.stocks.b.hammer,1);assert.equal(made.state.goods.stocks.b[made.result.inventory.creation.item],1);assert.equal(made.state.economy.balances.b,1);
+ made.state.time=Math.max(made.state.time,made.state.actors.b.agency.routine.nextAt);assert.equal(nextNpcTurn(made.state,'world'),null);
+});
 test('alloy composition reflects all actual inputs, including dilution of absent properties',()=>{
  let s=processFixture();s=step(s,'gather','binderOre');const r=act(s,'craft','blendOre');assert.equal(r.result.success,true);s=r.state;validate(s);
  const x=r.result.inventory.creation,m=s.goods.items[x.item].material;

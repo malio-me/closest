@@ -1,5 +1,5 @@
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
-import {marketPrice} from './goods.mjs';
+import {marketPrice,creationSupplyItem} from './goods.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
 // Opt-in personal livelihood policies create candidates, never transactions.
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -75,8 +75,12 @@ function policyGoals(s,a,owner,p){
  // Known recipes create demand for inputs beyond protected reserves.
  const eligible=Object.entries(p.opportunities).filter(([id,fact])=>!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact));
  const required={...p.stock},plans={};
- // Supply prospects are disclosed offers, never inspected vendor stock.
- const supplies=[...new Set(eligible.map(([id])=>s.targets[id].goods).filter(x=>x?.uses&&['buy','gather'].includes(x.kind)&&!x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k))).map(x=>x.item))];
+ // A disclosed local creation offer exposes its actual purchasable lot.
+ // Remote offers can satisfy explicit output-type demand but do not reveal
+ // hidden lot identities or intrinsic compatibility before arrival.
+ const offered=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.uses&&['buy','gather'].includes(t.goods.kind)&&!t.goods.requiresKnowledge?.some(k=>!actor.knowledge.includes(k)));
+ const suppliedItem=t=>t.goods.creationSupply?(t.location===actor.location?creationSupplyItem(s,t.goods):undefined):t.goods.item;
+ const supplies=[...new Set(offered.map(suppliedItem).filter(Boolean))];
  for(const [id] of eligible){
   const t=s.targets[id],x=t.goods;
   if(maintenance(t)){const r=x.repair;required[r.material]=Math.max(required[r.material]??0,Math.min(Number.MAX_SAFE_INTEGER,wanted(r.material)+r.quantity));if(r.tool)required[r.tool]=Math.max(required[r.tool]??0,1);continue;}
@@ -92,10 +96,14 @@ function policyGoals(s,a,owner,p){
   }
  }
  const shortage=k=>Math.max(0,(required[k]??0)-have(k)-Math.min(wanted(k),produced[k]??0));
+ const supplyDemand=t=>{
+  const k=suppliedItem(t),generic=t.goods.creationSupply?t.goods.item:k;
+  return Math.max(k?shortage(k):0,generic?shortage(generic):0);
+ };
  // Earn enough for the cheapest known needed purchase while preserving
  // savings. Do not inspect remote sellers' stock or wealth.
  const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate);
- const prices=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='buy'&&t.goods.uses&&shortage(t.goods.item)>0).map(t=>quote(t));
+ const prices=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='buy'&&t.goods.uses&&supplyDemand(t)>0).map(t=>quote(t));
  const commerce=new Set((p.commerce??[]).flatMap(r=>[r.buy,r.sell]));
  const routes=(p.commerce??[]).filter(r=>actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell]));
  for(const r of routes){
@@ -146,9 +154,9 @@ function policyGoals(s,a,owner,p){
     priority=35+Math.max(...missing.map(k=>urgency(deficit(k,t),wanted(k))));
     if(institutional&&x.institution.wage>0&&n.livelihood&&s.economy.balances[a]<n.livelihood.coinReserve)priority+=20;
    }else{
-    if(!shortage(x.item))continue;
+    const missing=supplyDemand(t);if(!missing)continue;
     if(k==='buy'&&(coins<quote(t)||coins-quote(t)<p.coinReserve))continue;
-    priority=(k==='gather'?25:15)+urgency(shortage(x.item),required[x.item]);
+    priority=(k==='gather'?25:15)+urgency(missing,Math.max(required[x.item]??0,required[suppliedItem(t)]??0));
    }
   }
   out.push({id:targetId,source:'livelihood',targetId,intent:k,motive:institutional?'duty':motive,priority,repeat:true,done:false});

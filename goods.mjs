@@ -24,6 +24,8 @@ function creationSupplyItems(s,p){
   return c?.design===x.design&&!c.facility&&c.quality>=x.minimumQuality;
  }).sort((a,b)=>s.goods.items[a].creationRecord.quality-s.goods.items[b].creationRecord.quality||a.localeCompare(b));
 }
+// Use the same concrete lot for local procurement and the actual trade.
+export function creationSupplyItem(s,p){return creationSupplyItems(s,p).find(k=>count(s.goods.stocks[p.vendor],k)>=p.quantity);}
 // Prices are total lot prices. Only registered trade targets can opt in.
  // Exact integer arithmetic prevents price overflow. A sale values the stock
  // after delivery, so immediately reversing a purchase cannot mint profit.
@@ -209,7 +211,7 @@ export function prepareTrade(s,owner,p){
  if(own(s.civilianSettlements,p.vendor))return {reason:'civilian-stock-access'};
  if(own(s.militaryDepots,p.vendor))return {reason:'military-depot-access'};
  const g=s.goods,m=g.stocks[owner],v=g.stocks[p.vendor];
- const item=p.creationSupply?creationSupplyItems(s,p).find(k=>count(v,k)>=p.quantity):p.medicineSupply?selectMedicineDose(s,p.vendor,p.medicineSupply.design,p.medicineSupply.minimumPotency):p.item;
+ const item=p.creationSupply?creationSupplyItem(s,p):p.medicineSupply?selectMedicineDose(s,p.vendor,p.medicineSupply.design,p.medicineSupply.minimumPotency):p.item;
  if(!item)return {reason:'stock'};
  const d={[item]:p.kind==='sell'?-p.quantity:p.quantity},other={[item]:-d[item]};
  if(!fits(m,d)||!fits(v,other))return {reason:'stock'};
