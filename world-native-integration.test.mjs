@@ -29,9 +29,10 @@ test('new Soul player genuinely earns third transformation, reserves, and a fund
 });
 test('Runic player earns real Orders I and II through paid material and proven inscriptions in Asteria',()=>{
  const h=harness(fresh('runic')),step=k=>h.step('cultivate-runic','continental-runic-'+k),l=h.state.runicLaws['foundation-runic'];
- assert.equal(h.state.runic.a.order,0);assert.equal(h.act('cultivate-runic','continental-runic-order-1').status,'rejected');
+ const options=()=>nativeProgressionOptions(h.state,'a','player'),ready=k=>options().find(x=>x.targetId==='continental-runic-'+k);
+ assert.equal(h.state.runic.a.order,0);assert.equal(h.act('cultivate-runic','continental-runic-order-1').status,'rejected');assert.equal(ready('order-1'),undefined);
  for(const [glyph,key] of [['thermal-warm','warm'],['precision-1','precision']]){if(key==='precision')continue;while((h.state.runic.a.study[glyph]??0)<l.glyphs[glyph].study)step(key);}
- for(let i=1;i<=2;i++){if(i===2)while((h.state.runic.a.study['precision-1']??0)<l.glyphs['precision-1'].study)step('precision');h.step('buy','buy-continental-plate');step('draft-'+i);const p='continental-warm-pattern-'+i;while(h.state.runic.a.patterns[p]<l.mastery)step('practice-'+i);step('inscribe-'+i);h.step('attempt','continental-runic-prove-'+i);step('order-'+i);}
+ for(let i=1;i<=2;i++){if(i===2)while((h.state.runic.a.study['precision-1']??0)<l.glyphs['precision-1'].study)step('precision');assert.ok(ready('draft-'+i));step('draft-'+i);const p='continental-warm-pattern-'+i;while(h.state.runic.a.patterns[p]<l.mastery){assert.ok(ready('practice-'+i));step('practice-'+i);}assert.equal(ready('inscribe-'+i),undefined);h.step('buy','buy-continental-plate');const quote=ready('inscribe-'+i);assert.ok(quote?.expenditure.some(x=>x.resource==='material'&&x.owner==='continental-inscription-plate'&&x.amount===1));const mana=h.state.actors.a.mana;step('inscribe-'+i);assert.equal(mana-h.state.actors.a.mana,quote.manaCost);assert.equal(ready('order-'+i),undefined);h.step('attempt','continental-runic-prove-'+i);assert.ok(ready('order-'+i));step('order-'+i);}
  assert.equal(h.state.runic.a.order,2);h.step('buy','buy-continental-plate');step('calibrate-2');assert.equal(h.state.runicArtifacts['continental-inscription-bench-2'].calibration.level,1);
  assert.equal(h.state.goods.stocks.a['continental-inscription-plate'],undefined);
 });

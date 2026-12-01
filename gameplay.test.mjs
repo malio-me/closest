@@ -168,6 +168,7 @@ test('G03 ordinary adventurer earns guild credibility, agrees terms with a local
 
 test('portable native anatomy preserves personal resources and capability gates across Spatial, Genesis and Covenant practice',async()=>{
  const {nativeProgressionOptions}=await import('./engine.mjs');
+ const {inspectScene}=await import('./gameplay.mjs');
  const {candidateDimensionalLaw}=await import('./dimensional.mjs');
  const {candidateTransmutationLaw}=await import('./transmutation.mjs');
  const {candidateCovenantLaw}=await import('./covenant.mjs');
@@ -209,6 +210,8 @@ test('portable native anatomy preserves personal resources and capability gates 
   assert.equal(JSON.stringify(s),before);assert.ok(option,JSON.stringify({key,choices}));assert.equal(option.source,'contextual');assert.ok(!choices.some(x=>x.subject===locked&&x.kind==='open-position'));assert.equal(s.targets[option.targetId],undefined);
   const unsuitable=structuredClone(s);delete unsuitable.targets.localRecovery;assert.ok(!nativeProgressionOptions(unsuitable,'a','player').some(x=>x.kind==='open-position'&&x.subject===first));
   const reserve=s[key].a[resource],proofs=[...s[key].a.proofs],remote=structuredClone(s.targets.remoteOpening),time=s.time;
+  const quote=option.expenditure.find(x=>x.resource===resource.toUpperCase());assert.ok(quote?.amount>0);
+  const scene=inspectScene({text:before},s.campaignId,'player','a',{scene:'training'});assert.deepEqual(scene.options.find(x=>x.targetId===option.targetId).expenditure,option.expenditure);assert.ok(!scene.options.some(x=>x.targetId==='remoteLocked'));assert.equal(JSON.stringify(s),before);
   // The same local practice is independently selected by a motivated
   // practitioner. No authored goal, rank award or remote travel is needed.
   {
@@ -222,9 +225,11 @@ test('portable native anatomy preserves personal resources and capability gates 
    const recovered=resolve(drained,turn,'world');assert.equal(recovered.result.status,'committed',JSON.stringify({key,result:recovered.result}));assert.equal(recovered.result.success,true);assert.equal(recovered.result.npcAction.targetId,'localRecovery');assert.ok(recovered.state[key].a[resource]>0);assert.deepEqual(recovered.state[key].a.open,drained[key].a.open);assert.deepEqual(recovered.state[key].a.proofs,proofs);assert.ok(recovered.state.actors.a.mana<drained.actors.a.mana);assert.equal(recovered.state.targets[option.targetId],undefined);validate(recovered.state);assert.deepEqual(resolve(recovered.state,turn,'world'),recovered);
    const next=structuredClone(recovered.state);next.time=Math.max(next.time,next.actors.a.agency.routine.nextAt);
    const practice=resolve(next,{...turn,requestId:turn.requestId+'-practice',expectedRevision:next.revision},'world');assert.equal(practice.result.status,'committed',JSON.stringify({key,result:practice.result}));assert.equal(practice.result.success,true);assert.equal(practice.result.npcAction.targetId,option.targetId);assert.ok(practice.state[key].a.open.includes(first));assert.ok(practice.state[key].a[resource]<next[key].a[resource]);validate(practice.state);
+   const localNpc=structuredClone(npc);localNpc.targets.localOpening={...structuredClone(localNpc.targets.remoteOpening),location:'yard'};validate(localNpc);
+   const localReply=resolve(localNpc,turn,'world');assert.equal(localReply.result.status,'committed',JSON.stringify(localReply.result));assert.equal(localReply.result.npcAction.targetId,'localOpening');assert.equal(localNpc[key].a[resource]-localReply.state[key].a[resource],quote.amount);assert.deepEqual(localReply.state[key].a.proofs,proofs);validate(localReply.state);
    const reply=resolve(npc,turn,'world');assert.equal(reply.result.status,'committed',JSON.stringify({key,result:reply.result}));assert.equal(reply.result.success,true);assert.equal(reply.result.npcAction.targetId,option.targetId);assert.ok(reply.state[key].a.open.includes(first));assert.ok(reply.state[key].a[resource]<reserve);assert.deepEqual(reply.state[key].a.proofs,proofs);assert.deepEqual(reply.state.targets.remoteOpening,remote);assert.equal(reply.state.actors.a.location,npc.actors.a.location);assert.equal(reply.state.time,time+option.seconds);validate(reply.state);assert.deepEqual(resolve(reply.state,turn,'world'),reply);
   }
-  act(option.targetId);
+  const p=provider(s),paidRequest=request(option.targetId),paid=await executeGameplay(p,paidRequest,'player',{worldTurns:0});assert.equal(paid.status,'committed',JSON.stringify(paid));assert.equal(paid.success,true);const committed=await p.read();assert.deepEqual(await executeGameplay(p,paidRequest,'player',{worldTurns:5}),paid);assert.deepEqual(await p.read(),committed);s=JSON.parse(committed.text);assert.equal(reserve-s[key].a[resource],quote.amount);
   assert.ok(s[key].a.open.includes(first));assert.ok(s[key].a[resource]<reserve);assert.deepEqual(s[key].a.proofs,proofs);assert.deepEqual(s.targets.remoteOpening,remote);assert.equal(s.time,time+option.seconds);
   assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='open-position'&&x.subject===first));
   if(key==='covenant')assert.equal(s.covenantPacts,undefined);

@@ -85,7 +85,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:[],combat:['resources','native-combat','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:[],combat:['resources','native-combat','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice']};
 const validSelection=x=>x===undefined||Array.isArray(x)&&x.length<=40&&x.every(k=>typeof k==='string');
 export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[]}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');

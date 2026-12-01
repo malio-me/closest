@@ -153,6 +153,21 @@ const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','pr
 // Institution-bound training is not portable self-study. The academy must
 // be disclosed and the actor must have a real local membership; the ordinary
 // action planner still owns the specific affiliation and capability checks.
+const registeredRunicKinds=new Set(['draft-pattern','practice-pattern','inscribe','charge-core','advance-order']);
+function registeredRunicTraining(s,a,t){
+ const p=t.runic,m=s.runic?.[a];if(!p||!m||m.law!==p.law||!registeredRunicKinds.has(p.kind)||Object.keys(t).some(k=>!['location','progress','runic','affiliation'].includes(k)))return false;
+ if(t.affiliation){const o=s.organisations?.[t.affiliation.id];if(!o?.academy||!o.members[a]||!s.actors[a].knowledge.includes('fact-'+t.affiliation.id))return false;}
+ if(p.kind==='advance-order')return true;
+ const site=['inscribe','charge-core'].includes(p.kind)?s.runicSites?.[p.subject]:null;
+ const pattern=s.runicPatterns?.[site?.pattern??p.subject];
+ // Do not advertise a concealed manual, a foreign workpiece, or an
+ // unowned hosted/portable inscription. Local public fixed benches use
+ // the original native preparation and material checks.
+ if(!pattern||pattern.manual&&!s.actors[a].knowledge.includes(pattern.manual))return false;
+ if(p.kind==='inscribe'&&(site?.portable||site?.host))return false;
+ if(p.kind==='charge-core'&&s.runicArtifacts?.[p.subject]?.owner!==a)return false;
+ return true;
+}
 function academicTraining(s,a,t,key){
  const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a];
  return ['arcane','runic'].includes(key)&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation'].includes(k))&&!!o?.academy&&!!o.members[a]&&actor.location===t.location&&actor.knowledge.includes('fact-'+f.id);
@@ -291,7 +306,7 @@ export function nativeProgressionOptions(s,actorId,principal){
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
-  if(t.location!==actor.location||!plainTraining(t,key)&&!academicTraining(s,actorId,t,key))return;
+  if(t.location!==actor.location||!plainTraining(t,key)&&!academicTraining(s,actorId,t,key)&&!(source==='registered'&&key==='runic'&&registeredRunicTraining(s,actorId,t)))return;
   const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];
   if(key==='runic'&&p.kind==='evolve-runic-trait'&&!runicProofs.some(x=>x.runic.subject===p.subject&&x.runic.other===p.other&&x.runic.amount===p.amount))return;
@@ -299,7 +314,18 @@ export function nativeProgressionOptions(s,actorId,principal){
   const state=enrollment?.state??(source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s);
   const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
   if(plan.reason)return;
-  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!['perceive-spirit','discern-jurisdiction'].includes(p.kind)?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.group!==undefined?{group:p.group}:{}),...(p.fact!==undefined&&actor.knowledge.includes(p.fact)?{fact:p.fact}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),...(['align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','study-manual-glyph','imprint-pattern','bridge-charge','foundry-repair','foundry-inscribe'].includes(p.kind)?{other:p.other}:{}),...(['transmit-circuit','flow-study'].includes(p.kind)?{from:p.source}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(key==='godhood'?{deuCost:plan.godhood.deu,...(plan.godhood.gain?{deuGain:plan.godhood.gain}:{})}:{}),...(key==='transmutation'&&p.kind==='convert-vital'?{expenditure:combatExpenditure(plan),possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
+  const expenditure=combatExpenditure(plan);
+  const addCost=(resource,amount,owner='actor')=>{if(Number.isSafeInteger(amount)&&amount>0)expenditure.push({resource,amount,owner});};
+  // These two cultivation plans debit their native target parameters,
+  // unlike the corresponding combat-use plans.
+  if(key==='martial')addCost('vital',plan.martial.p.vitalCost);
+  if(key==='soul')addCost('SU',plan.soul.p.su);
+  if(key==='transmutation'&&plan.transmutation.consume)addCost('material',plan.transmutation.consume.amount,plan.transmutation.consume.item);
+  if(key==='runic'&&registeredRunicKinds.has(p.kind)&&Array.isArray(plan.runic.consume)){
+   const counts={};for(const item of plan.runic.consume)counts[item]=(counts[item]??0)+1;
+   for(const [item,amount] of Object.entries(counts))addCost('material',amount,item);
+  }
+  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!['perceive-spirit','discern-jurisdiction'].includes(p.kind)?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.group!==undefined?{group:p.group}:{}),...(p.fact!==undefined&&actor.knowledge.includes(p.fact)?{fact:p.fact}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),...(['align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','study-manual-glyph','imprint-pattern','bridge-charge','foundry-repair','foundry-inscribe'].includes(p.kind)?{other:p.other}:{}),...(['transmit-circuit','flow-study'].includes(p.kind)?{from:p.source}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(expenditure.length?{expenditure}:{}),...(key==='godhood'?{deuCost:plan.godhood.deu,...(plan.godhood.gain?{deuGain:plan.godhood.gain}:{})}:{}),...(key==='transmutation'&&p.kind==='convert-vital'?{possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
  };
  for(const [id,t] of Object.entries(s.targets)){
   for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
@@ -2639,7 +2665,9 @@ function npcDevelopmentChoices(s,actorId,principal){
  // mandatory routine or a substitute for advancement proofs. Reuse a
  // previously registered contextual exercise when another actor opened it.
  if(n.personality.ambition>=65&&n.personality.diligence>=60){
-  const local=Object.entries(s.targets).filter(([id,t])=>id.startsWith('native-training-')&&t.location===a.location).flatMap(([id,t])=>Object.keys(internalTraining).filter(key=>plainTraining(t,key)).map(key=>[id,{key,target:t}]));
+  const local=Object.entries(s.targets).filter(([,t])=>t.location===a.location).flatMap(([id,t])=>Object.entries(internalTraining).filter(([key,rule])=>{
+   const m=s[trainingOwners[key]]?.[actorId];return m?.law==='foundation-'+key&&plainTraining(t,key)&&t[key].law===m.law&&rule.kinds.includes(t[key].kind)&&(id.startsWith('native-training-')||Object.values(s.targets).some(r=>r.location===a.location&&plainTraining(r,key)&&r[key].law===m.law&&r[key].kind===rule.recovery));
+  }).map(([key])=>[id,{key,target:t}]));
   const funding={resource:'mana','vital-force':'vital','soul-units':'SU','spatial-resonance':'SRU','dimensional-strain':'spatial-strain','genesis-charge':'GCU','metabolic-reserve':'metabolic','regulatory-strain':'regulatory-strain','covenant-resonance':'CRU','covenant-strain':'covenant-strain'};
   const blocked=[];let ready=false;
   for(const [id,{key,target:t}] of [...local,...Object.entries(portable)]){

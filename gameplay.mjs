@@ -42,6 +42,15 @@ export function inspectScene(snapshot,campaignId,principal,actorId,selection){
  const local=inspectLocalActions(s,actorId,principal);
  // The divine context selects existing specialised inspectors rather than
  // creating a second action catalogue or exposing all hidden world targets.
+ if(selection?.scene==='training'){
+  const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
+  for(const x of nativeProgressionOptions(s,actorId,principal)){
+   const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
+   const method=x.kind.replaceAll('-',' '),subject=x.subject===undefined?'':' · '+String(x.subject).replaceAll('-',' ');
+   options.push({...x,name:x.label??method[0].toUpperCase()+method.slice(1)+subject});
+  }
+  return {...current,options};
+ }
  if(selection?.scene==='divine'){
   const patronage=inspectPatronageActions(s,actorId,principal),continuity=continuityOptions(s,actorId,principal);
   const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
