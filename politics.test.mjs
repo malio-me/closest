@@ -286,3 +286,26 @@ test('earned institutional recognition is issued by an independent authority and
  revoked=step(revoked,'attempt',second+'-read');assert.deepEqual(view(revoked,'a','player').institutionalPrestige[0].entries,[]);assert.deepEqual(decode(JSON.stringify(revoked),revoked.campaignId),revoked);
  s=npcStep(s,'b','propose-treaty','qualifiedOffer');assert.equal(s.politics.treaties['qualified-accord'].status,'offered');assert.equal(s.politics.recognitions[key].status,'granted');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+
+test('public institutional competition requires voluntary entry and actual completed objectives; winner receives one treasury prize',()=>{
+ let s=joined();
+ const reg=author(s,{entities:{crown:{kind:'kingdom',name:'Local Crown',summary:'Public commission authority',links:[]}},actors:{regent:npc('Crown Regent')},accounts:['crown'],organisations:{crown:institution('regent')},facts:{'fact-crown-contest':{entityId:'crown',text:'Public research competition terms.',kind:'fact',discovery:'narrative'}},targets:{westObjective:target('west','set-objective',{objective:'research',description:'Complete research',required:2})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.economy.balances.crown=20;
+ s=npcStep(s,'b','set-objective','objective');s=npcStep(s,'c','set-objective','westObjective');
+ const setup=author(s,{targets:{openContest:target('crown','open-institutional-contract',{contract:'research-prize',type:'competition',title:'Royal research prize',reward:5,opensAt:s.time,closesAt:s.time+1000,knowledge:'fact-crown-contest',entries:{east:{objective:'research'},west:{objective:'research'}}}),eastWork:{location:'yard',progress:0,affiliation:{id:'east',roles:['leader'],objective:'research',progress:2}},westWork:{location:'yard',progress:0,affiliation:{id:'west',roles:['leader'],objective:'research',progress:2}}}});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));s=setup.state;
+ for(const a of ['a','b','c','regent']){const r=resolve(s,{requestId:'contest-notice-'+a,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:a,facts:['fact-crown-contest']}},'gm');assert.equal(r.result.status,'committed');s=r.state;}
+ s=npcStep(s,'regent','open-institutional-contract','openContest');
+ const key='research-prize',control=(org,kind)=>Object.keys(s.targets).find(k=>s.targets[k].political?.contract===key&&s.targets[k].political.org===org&&s.targets[k].political.kind===kind);
+ assert.equal(view(s,'a','player').institutionalContracts[0].status,'open');
+ const eastEnter=control('east','enter-institutional-contract'),westEnter=control('west','enter-institutional-contract'),claim=control('east','claim-institutional-contract');
+ assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');
+ s=npcStep(s,'b','enter-institutional-contract',eastEnter);s=npcStep(s,'c','enter-institutional-contract',westEnter);
+ s=npcStep(s,'b','practice','eastWork');assert.equal(s.politics.contracts[key].finish.institution,'east');validate(s);
+ s=npcStep(s,'c','practice','westWork');assert.equal(s.politics.contracts[key].finish.institution,'east');
+ assert.equal(turn(s,'c','claim-institutional-contract',control('west','claim-institutional-contract')).result.reason,'no-feasible-goal');
+ const prior=s.economy.balances.east;
+ const paid=turn(s,'b','claim-institutional-contract',claim);assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));s=paid.state;validate(s);
+ assert.equal(s.economy.balances.crown,15);assert.equal(s.economy.balances.east,prior+5);assert.equal(view(s,'a','player').institutionalContracts[0].status,'paid');assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});

@@ -1,3 +1,4 @@
+import {contractIntents,contractVisible} from './institutional-contracts.mjs';
 import {recognitionIntents,recognitionVisible} from './institutional-recognition.mjs';
 import {freightManagement,freightResponses,validFreightInputs,validateFreight,prepareFreight,applyFreight,freightView} from './institutional-freight.mjs';
 import {facilityOwner} from './facility-title.mjs';
@@ -390,9 +391,9 @@ export function institutionalOptions(s,actorId,plan){
   if(p){
    org=p.org;intent=p.kind;
    const treaty=s.politics?.treaties[p.treaty],nomination=s.politics?.nominations[org];
-   const knownDecision=recognitionIntents.includes(intent)&&recognitionVisible(s,actorId,p)||p.vacancy!==undefined&&belongs(org)&&knowledge.has(p.knowledge)||treaty&&[treaty.from,treaty.to].some(belongs)&&['ratify-treaty','reject-treaty','end-treaty'].includes(intent)||nomination?.incoming===actorId&&['accept-succession','reject-succession'].includes(intent);
+   const knownDecision=contractIntents.includes(intent)&&contractVisible(s,actorId,p)||recognitionIntents.includes(intent)&&recognitionVisible(s,actorId,p)||p.vacancy!==undefined&&belongs(org)&&knowledge.has(p.knowledge)||treaty&&[treaty.from,treaty.to].some(belongs)&&['ratify-treaty','reject-treaty','end-treaty'].includes(intent)||nomination?.incoming===actorId&&['accept-succession','reject-succession'].includes(intent);
    if(!disclosed&&!knownDecision)continue;
-   details={...(recognitionIntents.includes(intent)?{...(p.category?{category:p.category}:{recognition:p.recognition}),...(p.title?{title:p.title,issuer:p.issuer,objective:p.objective,minimumStanding:p.minimumStanding}:{})}:{}),...(p.other?{counterparty:p.other}:{}),...(p.terms?{terms:p.terms}:{}),...(treaty?{terms:treaty.terms,treaty:treaty.status}:{}),...(p.incoming?{incoming:p.incoming}:{}),...(p.vacancy!==undefined?{predecessor:p.vacancy}:{}),...(nomination?.incoming===actorId&&knownDecision?{outgoing:nomination.outgoing}:{})};
+   details={...(contractIntents.includes(intent)?{contract:p.contract,...(p.title?{title:p.title,reward:p.reward,opensAt:p.opensAt,closesAt:p.closesAt}:{})}:{}),...(recognitionIntents.includes(intent)?{...(p.category?{category:p.category}:{recognition:p.recognition}),...(p.title?{title:p.title,issuer:p.issuer,objective:p.objective,minimumStanding:p.minimumStanding}:{})}:{}),...(p.other?{counterparty:p.other}:{}),...(p.terms?{terms:p.terms}:{}),...(treaty?{terms:treaty.terms,treaty:treaty.status}:{}),...(p.incoming?{incoming:p.incoming}:{}),...(p.vacancy!==undefined?{predecessor:p.vacancy}:{}),...(nomination?.incoming===actorId&&knownDecision?{outgoing:nomination.outgoing}:{})};
   }else if(o){
    org=o.id;intent=o.kind;
    if(responses.includes(intent)){const x=s.organisations[org].recruitment[o.offer];if(!x||x.status!=='offered'||(intent==='revoke-recruitment'?x.from!==actorId&&!permits(s.organisations[org],actorId,'appoint'):x.subject!==actorId))continue;details={offer:o.offer,subject:x.subject,offeredRole:x.role,bonus:x.bonus,...(x.work?{work:x.work,wage:s.targets[x.work].profession.wage}:{})};}
