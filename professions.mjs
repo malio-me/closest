@@ -36,6 +36,21 @@ function professionalApplication(p){
 const masteryMinimum=v=>uint(v)&&v>=10&&v<=100?v:skillDegrees.find(d=>d.name===v)?.minimum;
 const masteryRequirements=(d,m)=>rec(m)&&Object.keys(m).length>0&&Object.entries(m).every(([k,v])=>d.skills.includes(k)&&masteryMinimum(v)!==undefined);
 const meetsMastery=(c,m)=>Object.entries(m??{}).every(([k,v])=>masteryValue(c,k)>=masteryMinimum(v));
+// A known occupation or examination can motivate further training in an
+// already acquired skill. Use the same named/numeric mastery thresholds
+// as ordinary professional preparation; practice cannot satisfy a target
+// beyond the actual lesson's challenge.
+export function professionalStudyNeeded(career,lesson,requirements){
+ const c=career??empty();
+ if(c.cp<lesson.minimumCP||lesson.requiresSkills.some(k=>!c.skills.includes(k))||lesson.requiresQualifications.some(k=>!c.qualifications.includes(k))||!meetsMastery(c,lesson.minimumMastery))return false;
+ if(lesson.kind==='qualify')return !c.qualifications.includes(lesson.qualification);
+ if(lesson.kind!=='apprentice')return false;
+ if(lesson.skill&&!c.skills.includes(lesson.skill))return true;
+ return requirements.some(p=>p.profession===lesson.profession&&(p.kind!=='qualify'||!c.qualifications.includes(p.qualification))&&(
+  lesson.cp>0&&c.cp<p.minimumCP||
+  (lesson.development?.skills??[]).some(k=>c.skills.includes(k)&&[p.minimumMastery?.[k],p.recognition?.mastery?.[k]].some(v=>v!==undefined&&masteryValue(c,k)<Math.min(masteryMinimum(v),lesson.development.challenge)))
+ ));
+}
 // A discipline belongs to exactly one shared actor potential group. Profession
 // definitions opt in by mapping their relevant skills to those disciplines.
 // F is the ordinary baseline, including unmapped professions. Higher grades

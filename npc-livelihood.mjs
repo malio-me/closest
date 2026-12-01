@@ -4,6 +4,7 @@ import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-cr
 import {marketPrice,creationSupplyItem} from './goods.mjs';
 import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
+import {professionalStudyNeeded} from './professions.mjs';
 // Opt-in personal livelihood policies create candidates, never transactions.
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
@@ -123,10 +124,11 @@ function policyGoals(s,a,owner,p){
   if(have(b.goods.item)-(required[b.goods.item]??0)<lot&&marketPrice(s,x.goods,'lower')-quote(b)>=r.margin)prices.push(quote(b));
  }
  const wages=institutional?eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='craft'&&t.goods.uses&&Object.keys(s.goods.recipes[t.goods.recipe].outputs).some(k=>deficit(k,t)>0)).map(t=>t.goods.institution.wage):[];
+ const knownProfession=t=>!t.profession?.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
+ const requirements=eligible.map(([id])=>s.targets[id]).filter(t=>t.profession?.uses&&['work','qualify'].includes(t.profession.kind)&&knownProfession(t)).map(t=>t.profession);
  const development=t=>{
-  const x=t.profession;if(!x?.uses||!['apprentice','qualify'].includes(x.kind))return false;
-  const c=actor.career?.[x.profession];if((c?.cp??0)<x.minimumCP||x.requiresSkills.some(k=>!c?.skills.includes(k))||x.requiresQualifications.some(k=>!c?.qualifications.includes(k)))return false;
-  return x.kind==='apprentice'?!!x.skill&&!c?.skills.includes(x.skill):!c?.qualifications.includes(x.qualification);
+  const x=t.profession;
+  return !!x?.uses&&knownProfession(t)&&professionalStudyNeeded(actor.career?.[x.profession],x,requirements);
  };
  const tuition=institutional?[]:eligible.map(([id])=>s.targets[id]).filter(development).map(t=>t.profession.fee);
  const cashTarget=Math.min(Number.MAX_SAFE_INTEGER,p.coinReserve+(prices.length?Math.min(...prices):0)+(wages.length?Math.min(...wages):0)+(tuition.length?Math.min(...tuition):0)),cash=coins<cashTarget;
@@ -150,7 +152,13 @@ function policyGoals(s,a,owner,p){
    const x=t.goods;
    if(!x.uses)continue;
    if(k==='sell'){
-    if(!cash||have(x.item)-(required[x.item]??0)<x.quantity)continue;
+    if(!cash)continue;
+    if(x.medicineSupply){
+     // The existing trade owner selects a specific eligible dose. Protect
+     // both that exact lot and the generic manufactured-output reserve.
+     const item=selectMedicineDose(s,stockOwner,x.medicineSupply.design,x.medicineSupply.minimumPotency);
+     if(!item||have(item)-(required[item]??0)<x.quantity||have(x.item)+(produced[x.item]??0)-(required[x.item]??0)<x.quantity)continue;
+    }else if(have(x.item)-(required[x.item]??0)<x.quantity)continue;
     priority=40+urgency(cashTarget-coins,cashTarget);motive='survival';
    }else if(k==='repair'){
     const r=x.repair;if(!maintenance(t)||have(r.material)-r.quantity<wanted(r.material)||r.tool&&!have(r.tool))continue;

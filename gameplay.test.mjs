@@ -287,6 +287,17 @@ test('G03 artisan healer earns competence, purchases finite ingredients, sells a
  assert.equal((await state()).economy.balances.a,beforeSale.economy.balances.a+5);
  const saved=await p.read();assert.deepEqual(await executeGameplay(p,sale.request,'player',{worldTurns:5}),sale.out);assert.deepEqual(await p.read(),saved);
  const second=await batch();const beforeCare=await state(),mastery=beforeCare.actors.a.career.alchemy.mastery.preparation;
+ // A disposable independent version of the same genuinely earned
+ // artisan must sell the real manufactured dose, not the empty template.
+ {
+  const worker=structuredClone(beforeCare);worker.actors.a.controller='world';
+  worker.actors.a.knowledge.push('sale-known');worker.actors.a.agency={personality:{ambition:20,diligence:60,caution:60,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',livelihood:{coinReserve:worker.economy.balances.a+1,stock:{},opportunities:{sale:'sale-known'}}};
+  const request={...q,campaignId:worker.campaignId,requestId:'independent-dose-sale',expectedRevision:worker.revision,actorId:'a',intent:'npc-turn',targetId:'a'};
+  const protectedDose=structuredClone(worker);protectedDose.actors.a.agency.livelihood.stock={draught:1};validate(protectedDose);
+  assert.equal(resolve(protectedDose,request,'world').result.reason,'no-feasible-goal');
+  const protectedLot=structuredClone(worker);protectedLot.actors.a.agency.livelihood.stock={[second]:1};validate(protectedLot);assert.equal(resolve(protectedLot,request,'world').result.reason,'no-feasible-goal');
+  validate(worker);const sold=resolve(worker,request,'world');assert.equal(sold.result.status,'committed',JSON.stringify(sold.result));assert.equal(sold.result.npcAction.targetId,'sale');assert.equal(sold.state.goods.stocks.a[second],undefined);assert.equal(sold.state.goods.stocks[shop][second],1);assert.equal(sold.state.economy.balances.a,worker.economy.balances.a+5);assert.equal(sold.state.economy.balances[shop],worker.economy.balances[shop]-5);assert.deepEqual(resolve(sold.state,request,'world'),sold);validate(sold.state);
+ }
  assert.equal((await perform('treat','care')).out.reason,'patient-consent-required');
  const greeting=await act('interact','greet',{purpose:'converse',utterance:'I have prepared a restorative. How are you feeling?'});
  assert.equal(greeting.out.social.outcome,'welcomed');

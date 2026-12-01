@@ -86,6 +86,40 @@ test('independent livelihood earns finite wages, acquires recipe inputs, manufac
  step('sellCloth');assert.equal(s.economy.balances.b,5);assert.equal(s.economy.balances.market,30);assert.equal(s.goods.stocks.b.cloth,1);assert.equal(s.goods.stocks.market.cloth,1);
  assert.equal(turn(s).result.status,'rejected');assert.deepEqual(s.actors.b.agency.goals,[]);
 });
+test('known professional qualification motivates repeated paid mastery practice through ordinary host turns',async()=>{
+ const {executeGameplay}=await import('./gameplay.mjs');
+ let s=livelihoodFixture(),writes=0;
+ const b=s.actors.b;
+ b.agency.routine={interval:1,nextAt:0};
+ s.economy.professions.weaving={skills:['weaving'],qualifications:['journeyman'],levels:[{cp:0,title:'Weaver'},{cp:4,title:'Journeyman',recognition:{qualifications:['journeyman'],mastery:{weaving:'Apprentice'}}}]};
+ const lesson={...s.targets.wage.profession,kind:'apprentice',skill:'weaving',fee:1,wage:0,cp:1,uses:12,seconds:60,development:{skills:['weaving'],challenge:35}};
+ s.targets.lesson={location:'yard',progress:0,profession:lesson};
+ s.targets.exam={location:'yard',progress:0,profession:{...s.targets.wage.profession,kind:'qualify',qualification:'journeyman',requiresSkills:['weaving'],minimumMastery:{weaving:'Apprentice'},minimumCP:4,fee:1,wage:0,cp:0,uses:1}};
+ s.targets.qualified={location:'yard',progress:0,profession:{...s.targets.wage.profession,requiresQualifications:['journeyman'],wage:6,uses:2}};
+ s.targets.wage.profession.uses=12;s.economy.balances.mill=100;
+ b.knowledge.push('lesson-fact','exam-fact','qualified-work');
+ b.agency.livelihood={coinReserve:2,stock:{},opportunities:{wage:'mill-work',lesson:'lesson-fact',exam:'exam-fact',qualified:'qualified-work'}};
+ validate(s);
+ // Without knowing the examination, an existing skill alone does not
+ // justify additional tuition.
+ const hidden=structuredClone(s);hidden.actors.b.knowledge=hidden.actors.b.knowledge.filter(k=>k!=='exam-fact');hidden.actors.b.career={weaving:{cp:1,skills:['weaving'],qualifications:[],reputation:0}};hidden.economy.balances.b=10;
+ assert.equal(turn(hidden).result.reason,'no-feasible-goal');
+ const provider={read:async()=>({revision:String(writes),text:JSON.stringify(s)}),replace:async(rev,before,after)=>{assert.equal(rev,String(writes));assert.equal(before,JSON.stringify(s));s=decode(after,s.campaignId);writes++;}};
+ const actions=[];let last;
+ for(let i=0;i<24&&!s.actors.b.career?.weaving?.qualifications.includes('journeyman');i++){
+  const request=q(s,'interact','greet'),out=await executeGameplay(provider,request,'player',{worldTurns:1});assert.equal(out.status,'committed',JSON.stringify(out));
+  const actual=Object.values(s.history).find(x=>x.result.revision===s.revision)?.result;
+  if(actual?.npcAction)actions.push(actual.npcAction.targetId);
+  assert.ok(s.economy.balances.b>=0);assert.equal(s.economy.balances.b+s.economy.balances.mill,100);
+  last={request,out};
+ }
+ assert.ok(actions.filter(x=>x==='lesson').length>=4,JSON.stringify(actions));assert.ok(actions.includes('wage'));assert.equal(actions.at(-1),'exam');assert.ok(s.actors.b.career.weaving.mastery.weaving>=20);assert.ok(s.actors.b.career.weaving.qualifications.includes('journeyman'));assert.ok(s.economy.balances.b>=2);
+ const saved=await provider.read();assert.deepEqual(await executeGameplay(provider,last.request,'player',{worldTurns:5}),last.out);assert.deepEqual(await provider.read(),saved);
+ // Qualification closes the known study demand. No more fees or practice
+ // solely to repeat a completed examination.
+ const complete=await executeGameplay(provider,q(s,'interact','greet'),'player',{worldTurns:1});assert.equal(complete.status,'committed');assert.equal(s.targets.exam.profession.uses,0);assert.equal(s.targets.lesson.profession.uses,12-actions.filter(x=>x==='lesson').length);validate(s);
+});
+
 test('livelihood never invents market knowledge, spends protected savings, or sells reserved stock',()=>{
  let s=livelihoodFixture(),a=s.actors.b,n=a.agency;
  s.targets.purchase={location:'yard',progress:0,goods:{kind:'buy',vendor:'market',item:'cloth',quantity:1,price:4,cost:1,seconds:2,dc:0,uses:1}};
