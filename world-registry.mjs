@@ -30,6 +30,7 @@ import {registerArenaMatches} from './academy-arena.mjs';
 import {registerEvents} from './world-events.mjs';
 import {registerJustice,sharedJusticeKinds} from './justice.mjs';
 import {registerGoods,applyRecipeBatch} from './goods.mjs';
+import {masteryPoints} from './martial-mastery.mjs';
 // GM authors world definitions; only the shared resolver commits consequential actions.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -44,6 +45,43 @@ export const emptyWorld=gm=>({gm,entities:{},facts:{}});
 export const gmAuthorized=(s,principal)=>id(principal)&&s.world?.gm===principal;
 const catalog=(s,kind)=>({entity:s.world?.entities,actor:s.actors,target:s.targets,profession:s.economy?.professions})[kind];
 function linkExists(s,l){return only(l,['kind','id'])&&['entity','actor','target','profession'].includes(l.kind)&&id(l.id)&&own(catalog(s,l.kind),l.id);}
+// Exceptional skill attainment is a resolved world fact tied to an actual
+// personal feat. Cultural recognition is a separate narrative world fact.
+function skillReady(s,x){
+ const a=s.actors[x.actor];
+ if(x.profession!==undefined)return a?.career?.[x.profession]?.skills.includes(x.skill)&&a.career[x.profession].mastery?.[x.skill]===100;
+ return masteryPoints(s.martial?.[x.actor]?.appliedMastery?.[x.technique]?.[x.application])>=60;
+}
+function earnedSkill(s,id){
+ const x=s.world?.facts[id]?.skillAttainment;
+ if(!x||s.targets[x.target]?.progress!==1)return false;
+ return Object.values(s.history).some(h=>{const r=h.result,v=r?.discovery?.skillAttainment;return r?.success===true&&v?.fact===id&&v.actor===x.actor&&v.target===x.target;});
+}
+function validateSkillFact(s,k,f){
+ if(own(f,'skillAttainment')){
+  const x=f.skillAttainment,t=s.targets[x?.target],c=t?.context;
+  const ordinary=own(x,'profession'),native=own(x,'technique');
+  if(f.kind!=='fact'||f.discovery!=='resolved'||own(f,'epithet')||!only(x,['actor','target','skill','profession','technique','application','witnesses'])||!id(x.actor)||!s.actors[x.actor]?.living||!id(x.target)||!id(x.skill)||ordinary===native||c?.actorId!==x.actor||!c.successFacts.includes(k)||c.sharedSurvey||c.sharedJustice||c.publicNotice||t.combat?.repeatable||Object.values(s.targets).some(v=>v!==t&&v.context?.successFacts.includes(k))||Object.keys(s.world.facts).some(id=>id!==k&&s.world.facts[id].skillAttainment?.target===x.target)||x.witnesses!==undefined&&(!list(x.witnesses,id)||x.witnesses.length>16||x.witnesses.some(a=>a===x.actor||!s.actors[a]?.agency)))throw Error('invalid exceptional skill feat');
+  if(ordinary?(!s.economy?.professions[x.profession]?.skills.includes(x.skill)||own(x,'application')):(!s.martialTechniques?.[x.technique]?.applications.includes(x.application)||t.martialUse?.technique!==x.technique||t.martialUse.application!==x.application||x.skill!==x.technique))throw Error('invalid exceptional skill discipline');
+  if(t.progress>0&&!earnedSkill(s,k))throw Error('invalid exceptional skill evidence');
+ }
+ if(own(f,'epithet')){
+  const x=f.epithet,achievement=s.world.facts[x?.attainment]?.skillAttainment;
+  if(f.kind!=='fact'||f.discovery!=='narrative'||!only(x,['attainment','title','community','recognizer'])||!achievement||!earnedSkill(s,x.attainment)||!text(x.title)||x.title.length>120||!own(s.world.entities,x.community)||x.recognizer===achievement.actor||!s.actors[x.recognizer]?.agency||!s.actors[x.recognizer].knowledge.includes(x.attainment)||!s.world.entities[f.entityId].links.some(l=>l.kind==='actor'&&l.id===achievement.actor))throw Error('invalid cultural skill recognition');
+ }
+}
+function skillFeat(s,t){
+ return t.context?.successFacts.map(k=>[k,s.world.facts[k]?.skillAttainment]).find(([,x])=>x);
+}
+export function skillRecognitionView(s,actorId){
+ const a=s.actors[actorId],attainments=[],epithets=[];
+ for(const k of a.knowledge){
+  const f=s.world?.facts[k],x=f?.skillAttainment,y=f?.epithet;
+  if(x?.actor===actorId&&earnedSkill(s,k))attainments.push({fact:k,skill:x.skill,...(x.profession?{profession:x.profession}:{technique:x.technique,application:x.application})});
+  if(y){const achievement=s.world.facts[y.attainment].skillAttainment;epithets.push({fact:k,actor:achievement.actor,skill:achievement.skill,title:y.title,community:s.world.entities[y.community].name});}
+ }
+ return {...(attainments.length?{skillAttainments:attainments}:{}),...(epithets.length?{skillEpithets:epithets}:{})};
+}
 export function validateRegistry(s){
  validateSupremeBirths(s);validateInheritance(s);
  if(!own(s,'world')){if(Object.values(s.targets).some(t=>own(t,'context')))throw Error('context requires GM world');return;}
@@ -52,7 +90,10 @@ export function validateRegistry(s){
  for(const [k,e] of Object.entries(w.entities)){
   if(!id(k)||!only(e,['kind','name','summary','links','revision'])||!id(e.kind)||!text(e.name)||!text(e.summary)||!uint(e.revision)||e.revision>s.revision||!Array.isArray(e.links)||!e.links.every(l=>linkExists(s,l))||new Set(e.links.map(l=>JSON.stringify([l.kind,l.id]))).size!==e.links.length)throw Error('invalid world entity');
  }
- for(const [k,f] of Object.entries(w.facts))if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+ for(const [k,f] of Object.entries(w.facts)){
+  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','skillAttainment','epithet'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(own(f,'skillAttainment')||own(f,'epithet'))validateSkillFact(s,k,f);
+ }
  validateEmergences(s);
  for(const t of Object.values(s.targets))if(own(t,'context'))validateContext(s,t);
 }
@@ -140,6 +181,8 @@ export function prepareContext(a,t,q,s){
  if(!c.uses)return {reason:'attempt-exhausted'};
  if(c.riftSurvey!==undefined&&!canCrossRift(s.dimensionalRifts[c.riftSurvey],s.time,c.seconds))return {reason:'rift-unavailable'};
  if(c.requiresKnowledge.some(k=>!a.knowledge.includes(k))||a.attribute<(c.minimumAttribute??0))return {reason:'capability'};
+ const feat=skillFeat(s,t);
+ if(feat&&!skillReady(s,feat[1]))return {reason:'skill-mastery'};
  const x=c.research;
  if(x){const stock=s.goods?.stocks[q.actorId]??{};for(const k of new Set([...Object.keys(x.tools),...Object.keys(x.samples)]))if((stock[k]??0)-(x.samples[k]??0)<(x.tools[k]??0))return {reason:'research-materials'};}
  return {action:{cost:c.cost,seconds:c.seconds,dc:c.dc},successFacts:c.successFacts,...(x?{samples:Object.fromEntries(Object.entries(x.samples).map(([k,n])=>[k,-n]))}:{})};
@@ -151,7 +194,15 @@ export function applyContext(s,q,plan,success){
  const a=s.actors[q.actorId],learned=success?plan.successFacts.filter(k=>!a.knowledge.includes(k)):[];
  a.knowledge.push(...learned);
  const samples=plan.samples&&Object.keys(plan.samples).length?applyRecipeBatch(s,q.actorId,{success:plan.samples,failure:plan.samples},success):null;
- return {learned,...(samples?{samples}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
+ const feat=skillFeat(s,s.targets[q.targetId]);
+ let skillAttainment;
+ if(success&&feat){
+  const [fact,x]=feat;
+  const witnesses=(x.witnesses??[]).filter(id=>{const b=s.actors[id];return b.location===a.location&&b.living.health.hp>0&&!deceased(s,id);});
+  for(const id of witnesses)if(!s.actors[id].knowledge.includes(fact))s.actors[id].knowledge.push(fact);
+  skillAttainment={fact,actor:q.actorId,target:q.targetId,witnesses};
+ }
+ return {learned,...(samples?{samples}:{}),...(skillAttainment?{skillAttainment}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
 }
 // Local known methods only: outcome facts remain private until resolved.
 export function researchOptions(s,actorId){

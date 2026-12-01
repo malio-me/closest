@@ -165,3 +165,36 @@ test('professional local knowledge is an independent capability prerequisite, no
  s=act(s,'attempt','notice').state;assert.ok(s.actors.a.knowledge.includes('fact-customs'));
  const before=s.economy.balances.a,out=act(s,'work','communityWork');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.occupation.coinDelta,8);assert.equal(out.state.economy.balances.a,before+8);reject(out.state,'work','communityWork','job-unavailable');validate(out.state);
 });
+
+
+test('exceptional mastery is demonstrated before a cultural epithet can be established or learned',()=>{
+ let s=qualified(setup());s.actors.a.attribute=100;s.actors.a.career.smith.mastery={temper:100};
+ s.world={gm:'gm',entities:{guild:{kind:'guild',name:'Smiths Guild',summary:'Local artisans',links:[],revision:0}},facts:{}};
+ const witness=(name,location)=>({controller:'world',location,mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:30,diligence:80,caution:20,compassion:70,sociability:60},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
+ const register=(state,inputs)=>resolve(state,{requestId:'author-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs},'gm');
+ const reveal=(state,actorId,facts)=>resolve(state,{requestId:'reveal-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}},'gm');
+ const feat='fact-unbroken-edge',title='fact-hammer-of-dawn';
+ const definition=register(s,{actors:{observer:witness('Observer','yard'),distant:witness('Distant artisan','elsewhere')},entities:{work:{kind:'achievement',name:'Unbroken Edge',summary:'An exceptional feat of tempering',links:[{kind:'actor',id:'a'},{kind:'target',id:'feat'}]}},facts:{[feat]:{entityId:'work',kind:'fact',text:'The artisan has demonstrated exceptional tempering.',discovery:'resolved',skillAttainment:{actor:'a',target:'feat',profession:'smith',skill:'temper',witnesses:['observer','distant']}}},targets:{feat:{location:'yard',progress:0,context:{actorId:'a',description:'Temper a flawless edge under exceptional conditions',dc:20,cost:3,seconds:60,uses:1,requiresKnowledge:[],successFacts:[feat]}}}});
+ assert.equal(definition.result.status,'committed',JSON.stringify(definition.result));s=definition.state;
+ const recognition={facts:{[title]:{entityId:'work',kind:'fact',text:'The Smiths Guild knows the artisan as Hammer of Dawn.',discovery:'narrative',epithet:{attainment:feat,title:'Hammer of Dawn',community:'guild',recognizer:'observer'}}}};
+ assert.equal(register(s,recognition).result.status,'rejected');
+ assert.equal(reveal(s,'a',[feat]).result.status,'rejected');assert.equal(view(s,'a','player').skillAttainments,undefined);
+ const novice=structuredClone(s);novice.actors.a.career.smith.mastery.temper=99;reject(novice,'attempt','feat','skill-mastery');
+ const failed=structuredClone(s);failed.actors.a.attribute=0;failed.actors.a.proficiency=0;failed.targets.feat.context.dc=100;
+ const miss=act(failed,'attempt','feat');assert.equal(miss.result.success,false);assert.equal(view(miss.state,'a','player').skillAttainments,undefined);
+ assert.equal(register(miss.state,recognition).result.status,'rejected');
+ const request=q(s,'attempt','feat'),done=resolve(s,request,'player');assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);s=done.state;validate(s);
+ assert.deepEqual(done.result.discovery.skillAttainment,{fact:feat,actor:'a',target:'feat',witnesses:['observer']});
+ assert.equal(s.actors.a.career.smith.mastery.temper,100);
+ assert.equal(s.actors.observer.knowledge.includes(feat),true);assert.equal(s.actors.distant.knowledge.includes(feat),false);
+ assert.deepEqual(view(s,'a','player').skillAttainments,[{fact:feat,skill:'temper',profession:'smith'}]);assert.equal(view(s,'a','player').skillEpithets,undefined);
+ assert.deepEqual(resolve(s,request,'player'),done);
+ const unknown=structuredClone(recognition);unknown.facts[title].epithet.recognizer='distant';assert.equal(register(s,unknown).result.status,'rejected');
+ const self=structuredClone(recognition);self.facts[title].epithet.recognizer='a';assert.equal(register(s,self).result.status,'rejected');
+ const named=register(s,recognition);assert.equal(named.result.status,'committed',JSON.stringify(named.result));s=named.state;
+ assert.equal(view(s,'a','player').skillEpithets,undefined);
+ const informed=reveal(s,'a',[title]);assert.equal(informed.result.status,'committed',JSON.stringify(informed.result));s=informed.state;
+ assert.deepEqual(view(s,'a','player').skillEpithets,[{fact:title,actor:'a',skill:'temper',title:'Hammer of Dawn',community:'Smiths Guild'}]);
+ assert.equal(s.actors.distant.knowledge.includes(title),false);assert.deepEqual(s.actors.observer.agency.relationships,{});
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
