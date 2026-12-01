@@ -159,6 +159,16 @@ test('earned Genesis endurance can enhance an ordinary known route through freef
  validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
 });
 
+test('direct earned Genesis combat consumes the active form and native reserves without authored metamorphic combat',async()=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');let s=earnedCombatOpening('kinetic');delete s.targets['powered-a'];delete s.targets.mortal;s.actors.a.attribute=1000;
+ const strike={genesisCombat:{opponent:'c',tempo:'quick',investment:1}},ward={genesisCombat:{investment:1}},inspect=(state,choice)=>inspectCombatComposition(state,'a','player',choice);
+ assert.equal(inspect(s,strike).ready,false);assert.equal(inspect(s,ward).ready,false);
+ s=committed(s,'a','activate-a','cultivate-transmutation').state;
+ const cp=inspect(s,strike),wp=inspect(s,ward);assert.equal(cp.ready,true,JSON.stringify(cp));assert.equal(wp.ready,true,JSON.stringify(wp));assert.equal(inspect(s,{genesisCombat:{...strike.genesisCombat,opponent:'unknown'}}).ready,false);
+ const depleted=structuredClone(s);depleted.transmutation.a.gcu=0;assert.equal(inspect(depleted,strike).reason,'genesis-charge');const exhausted=structuredClone(s);exhausted.transmutation.a.metabolic=0;assert.equal(inspect(exhausted,ward).reason,'metabolic-reserve');const expired=structuredClone(s);expired.time=expired.transmutation.a.form.until;assert.equal(inspect(expired,strike).ready,false);
+ for(const [p,isGuard] of [[cp,false],[wp,true]]){const req={...combatReq(s,'a',p.targetId),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);assert.equal(out.state.transmutation.a.proofs.length,12);if(isGuard){assert.equal(out.state.actors.a.combatGuard.counter.system,'transmutation');assert.equal(out.state.actors.a.combatGuard.counter.against,'kinetic');}else assert.equal(out.result.combat.opponent,'c');validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);}
+});
+
 for(const mode of ['kinetic','magical'])test('earned Genesis '+forms[mode]+' resolves matched and unequal combat, spends form capacity and retains exhausted anatomy',ctx=>{
  let s=earnedCombatOpening(mode);
  for(const id of ['a','c']){const o=committed(s,id,'activate-'+id,'cultivate-transmutation');assert.equal(o.result.success,true);s=o.state;}
