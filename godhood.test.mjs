@@ -158,9 +158,13 @@ test('independent divinities transmit shaping knowledge and adapt it through the
  run('other-god',own.targetId,own.intent,own.inputs);
  assert.ok(state.world.entities[own.methodId].links.some(x=>x.kind==='entity'&&x.id===original.methodId));
  assert.ok(state.actors['other-god'].knowledge.includes('fact-'+own.methodId+'-proven'));assert.equal(state.divineFirmaments['other-god'].domain,'other-hearth');
+ // The personally shaped anchor can also examine a finite sample.
+ const registered=resolve(state,{requestId:'divine-lab-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs:{entities:{lab:{kind:'site',name:'Divine laboratory',summary:'A finite sample source',links:[]}},facts:{'fact-divine-lab-result':{entityId:'lab',kind:'fact',text:'The material responds to the anchor.',discovery:'resolved'}},items:{sample:{name:'Test mineral',kind:'material'}},stocks:{lab:{sample:2}},targets:{sampleGather:{location:'realm',progress:0,goods:{kind:'gather',item:'sample',vendor:'lab',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}}}}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));state=registered.state;
+ run('other-god','sampleGather','gather');
+ state.targets['other-application'].context.research={tools:{},samples:{sample:1}};state.targets['other-application'].context.successFacts=['fact-divine-lab-result'];
  state.targets['other-application'].physical={requires:['focus'],onSuccess:{damage:3,damageKind:'backlash'},onFailure:{damage:9,damageKind:'backlash'}};
  const hp=state.actors['other-god'].living.health.hp;
  const app=inspectDivineMethodApplication(state,'other-god','learner','other-application',own.methodId);assert.ok(app.ready,JSON.stringify(app));const applied=run('other-god',app.targetId,app.intent,app.inputs);
- assert.equal(applied.health.hpDelta,-3);assert.equal(state.actors['other-god'].living.health.hp,hp-3);assert.equal(state.targets['other-application'].physical.onFailure.damage,9);
+ assert.equal(applied.health.hpDelta,-3);assert.equal(state.goods.stocks['other-god'].sample,1);assert.ok(state.actors['other-god'].knowledge.includes('fact-divine-lab-result'));assert.equal(state.actors['other-god'].living.health.hp,hp-3);assert.equal(state.targets['other-application'].physical.onFailure.damage,9);
  assert.equal(state.divineFirmaments['other-god'].deu,learnerBefore.deu-8000);assert.deepEqual(state.divineFirmaments.god,teacherAfter);assert.deepEqual(state.divinities,dp);assert.deepEqual(state.divineEssenceSources,sources);validate(state);
 });

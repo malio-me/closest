@@ -526,3 +526,16 @@ test('Heavens Inscription Hand enables early paid calibration of a proven artifa
  const d={mu:20,wear:10};assert.deepEqual(calibratedMetrics(s.runicLaws.ra,s.runicArtifacts['site-1'],d),{mu:18,wear:9});assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);
  const forged=structuredClone(ordinary);forged.runicArtifacts['site-1'].calibration={level:2,energy:0,wear:0};assert.throws(()=>validate(forged),/invalid runic artifact/);
 });
+
+
+test('a proven alternative inscription performs material research with real sample and core expenditure',async()=>{
+ const {inspectRunicApplication}=await import('./engine.mjs');
+ let s=through(4);
+ const r=gm(s,{entities:{lab:entity('Heating bench')},facts:{'fact-lab-method':{entityId:'lab',kind:'fact',text:'Heat a metal sample using a known inscription.',discovery:'narrative'},'fact-lab-result':{entityId:'lab',kind:'fact',text:'The sample responds to heating.',discovery:'resolved'}},targets:{assay:{...context('site-1','warm',{requiresKnowledge:['fact-lab-method'],successFacts:['fact-lab-result'],research:{tools:{wood:1},samples:{plate:1}}})}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const reveal=resolve(s,{requestId:'read-lab-method',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-lab-method']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const inspect=n=>inspectRunicApplication(n,'a','player','assay','site-4'),p=inspect(s);assert.ok(p.ready,JSON.stringify(p));assert.ok(p.chargeCost>0);assert.ok(p.integrityCost>0);
+ const empty=structuredClone(s);delete empty.goods.stocks.a.plate;assert.equal(inspect(empty).reason,'research-materials');
+ const drained=structuredClone(s);drained.runicArtifacts['site-4'].charge=0;assert.equal(inspect(drained).ready,false);
+ const req={...q(s,'assay','attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.goods.stocks.a.plate,s.goods.stocks.a.plate-1);assert.equal(out.state.goods.stocks.a.wood,s.goods.stocks.a.wood);assert.equal(out.state.runicArtifacts['site-4'].charge,s.runicArtifacts['site-4'].charge-p.chargeCost);assert.equal(out.state.runicArtifacts['site-4'].integrity,s.runicArtifacts['site-4'].integrity-p.integrityCost);assert.deepEqual(out.state.runicArtifacts['site-1'],s.runicArtifacts['site-1']);assert.ok(out.state.actors.a.knowledge.includes('fact-lab-result'));assert.equal(out.state.targets.assay.runicUse.site,'site-1');validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+});

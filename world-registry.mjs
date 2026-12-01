@@ -111,11 +111,16 @@ export function validateContext(s,t){
   // Research can require one ordinary personal native application. The
   // native owner still checks mastery, materials/charge and paid output;
   // the research owner retains samples, tools and private discoveries.
-  const nativeKeys=['arcaneUse','martialUse','runicUse'],native=nativeKeys.filter(k=>own(t,k));
+  const nativeKeys=['arcaneUse','martialUse','runicUse','soulAccess','dimensionalUse','transmutationUse','mysticismUse','godhoodUse'],native=nativeKeys.filter(k=>own(t,k));
   const personal=native.length===1&&own(c,'actorId')&&(
-   native[0]==='arcaneUse'?only(t.arcaneUse,['spell','application']):
+   native[0]==='arcaneUse'?only(t.arcaneUse,['spell','application'])&&!s.arcaneSpells?.[t.arcaneUse.spell]?.sustained:
    native[0]==='martialUse'?only(t.martialUse,['law','technique','application']):
-   only(t.runicUse,['site','application'])&&!s.runicSites?.[t.runicUse.site]?.host
+   native[0]==='runicUse'?only(t.runicUse,['site','application'])&&!s.runicSites?.[t.runicUse.site]?.host:
+   native[0]==='soulAccess'?only(t.soulAccess,['law','minimum','su','focus']):
+   native[0]==='dimensionalUse'?only(t.dimensionalUse,['law','application','anchor','routing'])&&['weave','fold'].includes(t.dimensionalUse.application):
+   native[0]==='transmutationUse'?only(t.transmutationUse,['law','application','coupling'])&&t.transmutationUse.application==='cellular':
+   native[0]==='mysticismUse'?only(t.mysticismUse,['law','site','mode','focus'])&&t.mysticismUse.mode==='manifestation':
+   only(t.godhoodUse,['law','domain','mode','shaping'])&&t.godhoodUse.mode==='anchor'
   );
   if(!only(x,['tools','samples'])||!stockMap(x.tools)||!stockMap(x.samples)||c.uses!==1||!c.successFacts.length||!c.requiresKnowledge.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k))||own(c,'sharedSurvey')||own(c,'sharedJustice')||own(c,'siteSurvey')||own(c,'riftSurvey')||!only(t,['location','progress','context','physical',...(personal?native:[])]))throw Error('invalid contextual research');
  }

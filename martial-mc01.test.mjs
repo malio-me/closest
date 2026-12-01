@@ -479,3 +479,15 @@ test('earned External Force projects a bounded kinetic release without multiplyi
  const close=structuredClone(s);close.actors.b.combatCoordinates.x=1;const cp=inspect(close);assert.equal(cp.ready,true);assert.equal(cp.expenditure.find(x=>x.resource==='stamina').amount,2);
  const near=resolve(close,{...q(close,cp.targetId,'attempt'),inputs:cp.inputs},'player');assert.equal(near.result.status,'committed',JSON.stringify(near.result));assert.equal(near.result.combat.damage,out.result.combat.damage);assert.equal(near.result.staminaDelta,-2);
 });
+
+
+test('earned External Force can test a material using a learned technique without granting advancement',async()=>{
+ const {inspectTechniqueApplication}=await import('./engine.mjs');
+ let s=step(step(learn(goldenReady(),'external'),'external'),'fill');
+ const r=gm(s,{entities:{lab:{kind:'site',name:'Force testing bench',summary:'A local material experiment.',links:[]}},facts:{'fact-force-method':{entityId:'lab',kind:'fact',text:'Apply controlled force to the sample.',discovery:'narrative'},'fact-force-result':{entityId:'lab',kind:'fact',text:'The sample resists the tested force.',discovery:'resolved'}},items:{sample:{name:'Test mineral',kind:'material'}},stocks:{lab:{sample:2}},targets:{sampleGather:{location:'yard',progress:0,goods:{kind:'gather',item:'sample',vendor:'lab',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},assay:{location:'yard',progress:0,context:{actorId:'a',description:'Test a mineral using External Force',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-force-method'],successFacts:['fact-force-result'],research:{tools:{},samples:{sample:1}}},martialUse:{law:'mc',technique:'external',application:'external'}}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;s=step(s,'sampleGather','gather');
+ const reveal=resolve(s,{requestId:'read-force-method',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-force-method']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const inspect=n=>inspectTechniqueApplication(n,'a','player','assay','external'),p=inspect(s);assert.ok(p.ready,JSON.stringify(p));assert.ok(p.vitalCost>0);
+ const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(inspect(empty).ready,false);
+ const req={...q(s,'assay','attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.goods.stocks.a.sample,1);assert.equal(out.state.martial.a.vital,s.martial.a.vital-p.vitalCost);assert.equal(rank(out.state),rank(s));assert.ok(out.state.actors.a.knowledge.includes('fact-force-result'));validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+});
