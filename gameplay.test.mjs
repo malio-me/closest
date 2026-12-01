@@ -123,3 +123,54 @@ test('G03 ordinary adventurer earns guild credibility, agrees terms with a local
  const saved=await p.read();assert.deepEqual(await executeGameplay(p,reward.request,'player',{worldTurns:5}),reward.out);assert.deepEqual(await p.read(),saved);
  const exit=await act('interact','greet',{purpose:'leave-party',agreement:accepted.request.requestId,utterance:'We should part company here.'});assert.equal(exit.out.social.outcome,'withdrawn');assert.equal(exit.out.current.party,undefined);
 });
+
+
+test('portable native anatomy preserves personal resources and capability gates across Spatial, Genesis and Covenant practice',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ const {candidateDimensionalLaw}=await import('./dimensional.mjs');
+ const {candidateTransmutationLaw}=await import('./transmutation.mjs');
+ const {candidateCovenantLaw}=await import('./covenant.mjs');
+ for(const [key,lawDef,first,locked,recovery,resource] of [
+  ['dimensional',candidateDimensionalLaw(),'axis-1','facet-1',{kind:'recover',effort:6},'sru'],
+  ['transmutation',candidateTransmutationLaw('fruit','biomass'),'cellular-axis','cellular-channel-1',{kind:'generate-charge',amount:4},'gcu'],
+  ['covenant',candidateCovenantLaw(),'facet-1','axis-1',{kind:'resonate',amount:4},'cru']
+ ]){
+  let s=fixture('portable-'+key);s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Practitioner');s.actors.a.attribute=100;
+  const law='foundation-'+key,intent='cultivate-'+key,exercise=(kind,extra={},location='yard')=>({location,progress:0,[key]:{law,kind,seconds:8,dc:1,...extra}});
+  const targets={localRecovery:exercise(recovery.kind,Object.fromEntries(Object.entries(recovery).filter(([k])=>k!=='kind'))),remoteOpening:exercise('open-position',{subject:first},'remote-study'),remoteLocked:exercise('open-position',{subject:locked},'remote-study')};
+  const inputs={[key+'Laws']:{[law]:lawDef},[key+'Enroll']:{a:{law,talent:{group:key,disciplines:[key],profile:'F'}}},targets};
+  if(key==='dimensional')targets.awaken=exercise('awaken');
+  if(key==='transmutation'){
+   Object.assign(inputs,{items:{fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}},entities:{lab:{kind:'site',name:'Nutrient supply',summary:'Finite stock',links:[]}},stocks:{a:{},lab:{fruit:4}}});
+   targets.gatherFruit={location:'yard',progress:0,goods:{kind:'gather',item:'fruit',vendor:'lab',quantity:4,price:0,cost:0,seconds:1,dc:0,uses:1}};
+   targets.awaken={location:'yard',progress:0,context:{actorId:'a',description:'Perceive cellular structure',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law,application:'perceive'}};
+   targets.nourish=exercise('nourish',{amount:4});
+  }
+  if(key==='covenant'){
+   s.actors.spirit={controller:'spirit-player',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Spirit')};
+   // The ordinary world registry and spirit definition establish the
+   // independent participant; perception cannot manufacture an agreement.
+   const known=resolve(s,{requestId:'spirit-definition',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs:{entities:{echo:{kind:'spirit',name:'Echo',summary:'Independent local spirit',links:[{kind:'actor',id:'spirit'}]}},facts:{'fact-echo':{entityId:'echo',kind:'fact',text:'A local spirit exists.',discovery:'narrative'}}}},'gm');
+   assert.equal(known.result.status,'committed',JSON.stringify(known.result));s=known.state;
+   const revealed=resolve(s,{requestId:'spirit-knowledge',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-reveal',inputs:{actorId:'spirit',facts:['fact-echo']}},'gm');
+   assert.equal(revealed.result.status,'committed',JSON.stringify(revealed.result));s=revealed.state;
+   inputs.spirits={spirit:{fact:'fact-echo',axis:1,nature:'wind'}};
+   targets.awaken=exercise('perceive-spirit',{subject:'spirit'});
+  }
+  const registered=resolve(s,{requestId:'native-curriculum',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');assert.equal(registered.result.status,'committed',JSON.stringify({key,result:registered.result}));s=registered.state;
+  const request=(targetId,action=intent)=>({requestId:'training-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:'a',targetId,intent:action});
+  const act=(id,action=intent)=>{const q=request(id,action),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify({key,id,result:r.result}));assert.equal(r.result.success,true);s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player'),r);return r;};
+  assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.subject===first&&x.kind==='open-position'));
+  act('awaken',key==='transmutation'?'attempt':intent);
+  if(key==='transmutation'){act('gatherFruit','gather');act('nourish');act('localRecovery');}
+  if(key==='covenant')act('localRecovery');
+  const before=JSON.stringify(s),choices=nativeProgressionOptions(s,'a','player'),option=choices.find(x=>x.kind==='open-position'&&x.subject===first);
+  assert.equal(JSON.stringify(s),before);assert.ok(option,JSON.stringify({key,choices}));assert.equal(option.source,'contextual');assert.ok(!choices.some(x=>x.subject===locked&&x.kind==='open-position'));assert.equal(s.targets[option.targetId],undefined);
+  const unsuitable=structuredClone(s);delete unsuitable.targets.localRecovery;assert.ok(!nativeProgressionOptions(unsuitable,'a','player').some(x=>x.kind==='open-position'&&x.subject===first));
+  const reserve=s[key].a[resource],proofs=[...s[key].a.proofs],remote=structuredClone(s.targets.remoteOpening),time=s.time;
+  act(option.targetId);
+  assert.ok(s[key].a.open.includes(first));assert.ok(s[key].a[resource]<reserve);assert.deepEqual(s[key].a.proofs,proofs);assert.deepEqual(s.targets.remoteOpening,remote);assert.equal(s.time,time+option.seconds);
+  assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='open-position'&&x.subject===first));
+  if(key==='covenant')assert.equal(s.covenantPacts,undefined);
+ }
+});

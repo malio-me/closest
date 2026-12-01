@@ -234,7 +234,10 @@ function contextualTraining(s,actorId){
    if(key==='martial'&&(!/^(meridian|gate)-[a-z]+-[0-9]+$/.test(p.subject)||s.martialLaws[m.law].pathways[p.subject]?.trait))continue;
    if(key==='soul'&&!/^(facet|channel|node|anchor|veil)-[0-9]+$/.test(p.subject))continue;
    if(key==='arcane'&&(!/^(channel|node|junction|affinity|formation)-[0-9]+$/.test(p.subject)||m.open.includes(p.subject)))continue;
-   if(['dimensional','transmutation','covenant'].includes(key)&&(!Object.hasOwn(s[key+'Laws'][m.law].positions,p.subject)||m.open.includes(p.subject)))continue;
+   if(['dimensional','transmutation','covenant'].includes(key)){
+    const d=s[key+'Laws'][m.law].positions[p.subject];
+    if(!d||m.open.includes(p.subject)||d.minimum>m.proofs.length||!d.requires.every(k=>m.open.includes(k))||['sanctuary-seed','sovereignty'].includes(p.subject))continue;
+   }
    const target={location:actor.location,progress:0,[key]:structuredClone(p)};
    add(key,target);known.add(JSON.stringify(p));
   }
