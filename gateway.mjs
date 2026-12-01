@@ -1,11 +1,12 @@
 // Trusted local CLI; never expose directly as a public endpoint.
 import {readFileSync, realpathSync, lstatSync, existsSync, mkdtempSync, openSync, writeFileSync, closeSync, fsyncSync, linkSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {transact,view,validate,nextNpcTurn,worldView} from './engine.mjs';
 import * as nativeGameplay from './gameplay.mjs';
 import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
-const [root,principal]=process.argv.slice(2);
-const q=JSON.parse(readFileSync(0,'utf8'));
+// Both the local CLI and the authenticated transport use this same dispatch.
+export async function dispatchGateway(root,principal,q){
 if(!root||!principal||!q||typeof q.campaignId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(q.campaignId)) throw Error('invalid gateway scope');
 const directory=realpathSync(root),path=join(directory,q.campaignId+'.json');
 // Explicit genesis only. Publish the complete new file without replacing
@@ -23,8 +24,7 @@ if(q.intent==='gameplay-create'){
   linkSync(candidate,path);
   const dir=openSync(directory,'r');try{fsyncSync(dir);}finally{closeSync(dir);}
  }finally{rmSync(temporary,{recursive:true,force:true});}
- console.log(JSON.stringify(result));
- process.exit(0);
+ return result;
 }
 if(!lstatSync(path).isFile()) throw Error('not a regular save');
 const s=JSON.parse(readFileSync(path,'utf8'));validate(s);
@@ -41,6 +41,7 @@ else if(q.intent==='gameplay-reconcile'){
 }else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-perspective')result=selectContinuityPerspective(snapshot,q.campaignId,principal,q.actorId,q.destination);
 else if(q.intent==='gameplay-view')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-scene')result=nativeGameplay.inspectScene(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-record')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId,{records:q.records,scene:q.scene??'ordinary'});
 else if(q.intent==='gameplay-options')result=inspectLocalGameplay(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-combat')result=inspectCombat(snapshot,q.campaignId,principal,q.actorId);
@@ -68,5 +69,11 @@ else if(q.intent==='gameplay-physical-design'||q.intent==='gameplay-manuscript-d
  const inspect=q.intent==='gameplay-physical-design'?nativeGameplay.inspectPhysicalDesign:nativeGameplay.inspectManuscriptDesign;
  result=inspect(snapshot,q.campaignId,principal,q.actorId,q.design,q.materials);
 }
+else if(typeof q.intent==='string'&&q.intent.startsWith('gameplay-'))throw Error('unknown gameplay command');
 else result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transact(path,q,principal);
-console.log(JSON.stringify(result));
+return result;
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+ const [root,principal]=process.argv.slice(2);
+ console.log(JSON.stringify(await dispatchGateway(root,principal,JSON.parse(readFileSync(0,'utf8')))));
+}

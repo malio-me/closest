@@ -2976,9 +2976,10 @@ export function inspectLocalActions(s,actorId,principal){
   // without announcing their success facts or revealing native applications.
   const observation=t.context?.actorId===actorId&&Object.keys(t).every(k=>['location','progress','context','physical'].includes(k))&&Object.keys(t.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'].includes(k))&&t.context.successFacts.length>0&&t.context.successFacts.some(k=>!a.knowledge.includes(k));
   const cooperative=!!t.covenantUse?.method&&t.context?.actorId===actorId;
-  if(t.context&&!t.context.publicNotice&&!observation&&!cooperative)continue;
+  const training=t.martialTrial?.training===true&&t.context?.actorId===actorId;
+  if(t.context&&!t.context.publicNotice&&!observation&&!cooperative&&!training)continue;
   let intent,name;
-  if(t.context?.publicNotice||observation||cooperative){intent='attempt';name=t.context.description;}
+  if(t.context?.publicNotice||observation||cooperative||training){intent='attempt';name=t.context.description;}
   else if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
   else if(t.profession){intent=t.profession.kind;name=t.profession.profession+' — '+intent;}
   else if(t.goods&&(['buy','sell'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=s.goods?.items?.[t.goods.item]?.name;}
@@ -2993,6 +2994,7 @@ export function inspectLocalActions(s,actorId,principal){
   const lot=offered?{item:offeredItem,quality:offered.creationRecord.quality,grade:offered.creationRecord.grade,properties:structuredClone(offered.creationRecord.properties),...(offered.material?{material:structuredClone(offered.material)}:{}),...(dose?{medicine:dose}:{})}:undefined;
   options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,
    ...(observation?{kind:'observation',...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
+   ...(training?{kind:'training',technique:t.martialUse.technique,application:t.martialUse.application,intensity:t.martialTrial.intensity,...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to}:{}),
    ...(t.goods?{quantity:t.goods.quantity,price:plan.goods?.quotedPrice??t.goods.price,...(lot?{lot}:{})}:{}),
    ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),

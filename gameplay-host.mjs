@@ -1,0 +1,67 @@
+// Local authenticated transport for a trusted GM/orchestrator. This is not
+// a public internet server, a model, a second resolver or a second save owner.
+import {createServer} from 'node:http';
+import {timingSafeEqual} from 'node:crypto';
+import {realpathSync,statSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {dispatchGateway} from './gateway.mjs';
+
+const own=(o,k)=>!!o&&Object.hasOwn(o,k);
+const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
+const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const token=x=>typeof x==='string'&&x.length>=32&&x.length<=256&&!/\s/.test(x);
+const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
+const gmIntents=new Set(['gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','world-view']);
+const writes=new Set(['gameplay-turn','gameplay-say','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create']);
+function failure(status,reason){return {status,reason};}
+function send(res,code,result){
+ const body=JSON.stringify(result);
+ res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+ res.end(body);
+}
+async function commandBody(req){
+ if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']??''))throw Object.assign(Error('content type'),{http:415});
+ let n=0;const chunks=[];
+ // Do not allocate unbounded command bodies.
+ for await(const chunk of req){n+=chunk.length;if(n>262144)throw Object.assign(Error('body too large'),{http:413});chunks.push(chunk);}
+ try{const q=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!object(q))throw Error('object required');return q;}catch{throw Object.assign(Error('invalid command'),{http:400});}
+}
+export function createGameplayHost({root,campaignId,actorId,principal='player',playerToken,gmToken}){
+ if(!id(campaignId)||!id(actorId)||!id(principal)||['gm','world'].includes(principal)||!token(playerToken)||gmToken!==undefined&&(!token(gmToken)||same(gmToken,playerToken)))throw Error('invalid host configuration');
+ const directory=realpathSync(root);if(!statSync(directory).isDirectory())throw Error('invalid save directory');
+ return createServer(async(req,res)=>{
+  const auth=req.headers.authorization,credential=typeof auth==='string'&&auth.startsWith('Bearer ')?auth.slice(7):null;
+  const role=same(credential,playerToken)?'player':same(credential,gmToken)?'gm':null;
+  if(!role){req.resume();return send(res,401,failure('rejected','authentication'));}
+  let q;
+  try{
+   if(req.method==='GET'&&req.url==='/scene'&&role==='player')q={intent:'gameplay-scene'};
+   else if(req.method==='POST'&&req.url==='/command')q=await commandBody(req);
+   else return send(res,404,failure('rejected','unknown-route'));
+  }catch(e){if(!res.destroyed)send(res,e.http??400,failure('rejected','invalid-command'));return;}
+  if(own(q,'campaignId')&&q.campaignId!==campaignId||own(q,'principal')||typeof q.intent!=='string')return send(res,403,failure('rejected','host-scope'));
+  if(role==='player'){
+   if(!q.intent.startsWith('gameplay-')||q.intent==='gameplay-create'||own(q,'actorId')&&q.actorId!==actorId||q.action&&(!object(q.action)||q.action.campaignId!==campaignId||q.action.actorId!==actorId))return send(res,403,failure('rejected','host-scope'));
+   q={...q,campaignId,actorId};
+  }else{
+   if(!gmIntents.has(q.intent))return send(res,403,failure('rejected','host-scope'));
+   q={...q,campaignId};
+  }
+  try{
+   const result=await dispatchGateway(directory,role==='gm'?'gm':principal,q);
+   return send(res,200,result);
+  }catch(e){
+   // An exception from a mutating transaction is never evidence of
+   // success or failure. The caller keeps the original request and may
+   // reconcile it against the persisted receipt, without rerolling.
+   if(writes.has(q.intent))return send(res,e.code==='EEXIST'?409:503,failure('unconfirmed','retain-original-request'));
+   return send(res,400,failure('rejected','inspection-unavailable'));
+  }
+ });
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+ const [root,campaignId,actorId,principal='player',portText='8787']=process.argv.slice(2);
+ const port=Number(portText);if(!Number.isSafeInteger(port)||port<1||port>65535)throw Error('invalid port');
+ const host=createGameplayHost({root,campaignId,actorId,principal,playerToken:process.env.ELYNDRA_HOST_TOKEN,gmToken:process.env.ELYNDRA_GM_TOKEN});
+ host.listen(port,'127.0.0.1',()=>console.log('Elyndra local host listening on 127.0.0.1:'+port));
+}
