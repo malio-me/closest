@@ -65,7 +65,7 @@ export function nativeCreationReady(s,a,d){
 export function contributorMatches(s,d,slot,key,a){
  const c=d.contributors?.[slot];if(!c)return true;
  const x=s.goods.items[key]?.creationRecord;
- return !!x&&x.design===c.design&&x.quality>=c.minimumQuality&&x.maker!==a;
+ return !!x&&!x.residue&&x.design===c.design&&x.quality>=c.minimumQuality&&x.maker!==a;
 }
 export function creationContributors(s,r,selection,a){
  const out={};

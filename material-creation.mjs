@@ -141,7 +141,8 @@ export function validateCreation(s,r){
  if(d.specialisation!==undefined&&(!id(d.specialisation)||!validCreationSpecialisation(profession,d.specialisation,d.skills)))throw Error('invalid creation specialisation');
  if(process!==undefined){
   const units=Object.keys(r.inputs).map(k=>abstractSlot(r,k)?d.alternatives[k].unit:s.goods.items[k]?.material?.unit),template=s.goods.items[out[0][0]];
-  if(!only(process,['purity','recovery'])||!int(process.purity,1,100)||!int(process.recovery,1,100)||d.properties!==undefined||template.kind!=='material'||!template.material||units.some(unit=>!unit||unit!==template.material.unit)||Object.keys(r.failure).some(k=>s.goods.items[k].material))throw Error('invalid material process');
+  if(!only(process,['purity','recovery','residue'])||!int(process.purity,1,100)||!int(process.recovery,1,100)||d.properties!==undefined||template.kind!=='material'||!template.material||units.some(unit=>!unit||unit!==template.material.unit)||Object.keys(r.failure).some(k=>s.goods.items[k].material))throw Error('invalid material process');
+  if(process.residue!==undefined){const x=process.residue,m=s.goods.items[x?.item];if(!only(x,['item','maximum'])||!id(x.item)||own(r.outputs,x.item)||!int(x.maximum,1)||m?.kind!=='material'||!m.material||m.material.unit!==template.material.unit||m.creationRecord)throw Error('invalid material residue');}
   return;
  }
  for(const [prop,sources] of Object.entries(d.properties??{})){
@@ -154,17 +155,22 @@ function finishedGrade(s,r,quality){
 }
 export function validateCreatedItem(s,k,item){
  const x=item.creationRecord;if(x===undefined)return;
- if(!only(x,['design','maker','revision','quality','properties','components','grade','quantity','selection','contributors','institution','facility','nativeWork'])||x.institution!==undefined&&!own(s.organisations,x.institution)||!own(s.actors,x.maker)||!own(s.goods.recipes,x.design)||!int(x.revision,1,s.revision)||k!==`crafted-${x.revision}`||!int(x.quality,1,100)||!int(x.grade,1)||!properties(x.properties)||!rec(x.components))throw Error('invalid crafted item');
+ if(!only(x,['design','maker','revision','quality','properties','components','grade','quantity','selection','contributors','institution','facility','nativeWork','residue'])||x.residue!==undefined&&x.residue!==true||x.institution!==undefined&&!own(s.organisations,x.institution)||!own(s.actors,x.maker)||!own(s.goods.recipes,x.design)||!int(x.revision,1,s.revision)||k!==`crafted-${x.revision}${x.residue?'-residue':''}`||!int(x.quality,1,100)||!int(x.grade,1)||!properties(x.properties)||!rec(x.components))throw Error('invalid crafted item');
  const design=s.goods.recipes[x.design],selected=resolveCreationMaterials(s,design,x.selection??{});
  if(!selected||x.selection!==undefined&&(!Object.keys(selected.selection).length||JSON.stringify(x.selection)!==JSON.stringify(selected.selection)))throw Error('invalid crafted material selection');
  const r=selected.recipe,d=r.creation;
- if(!d||!validContributorRecord(s,design,x)||!validNativeWorkRecord(s,design,k,x)||JSON.stringify(x.components)!==JSON.stringify(r.inputs)||item.kind!==s.goods.items[Object.keys(r.outputs)[0]].kind||Object.keys(r.inputs).some(key=>s.goods.items[key].creationRecord?.revision>=x.revision))throw Error('invalid crafted item provenance');
+ if(!d||!validContributorRecord(s,design,x)||!validNativeWorkRecord(s,design,x.residue?`crafted-${x.revision}`:k,x)||JSON.stringify(x.components)!==JSON.stringify(r.inputs)||item.kind!==s.goods.items[Object.keys(r.outputs)[0]].kind||Object.keys(r.inputs).some(key=>s.goods.items[key].creationRecord?.revision>=x.revision))throw Error('invalid crafted item provenance');
  if(d.facility){
   const p=x.facility,t=s.targets[p?.target];
   if(!only(p,['target','location'])||!id(p.location)||t?.location!==p.location||t.goods?.kind!=='craft'||t.goods.recipe!==x.design||(t.goods.institution?.id??null)!==(x.institution??null))throw Error('invalid fixed facility provenance');
  }else if(x.facility!==undefined)throw Error('invalid fixed facility provenance');
+ if(x.residue){
+  const primary=s.goods.items[`crafted-${x.revision}`]?.creationRecord;
+  if(!d.process?.residue||!primary||primary.residue||['design','maker','revision','quality','grade'].some(k=>primary[k]!==x[k])||['components','selection','contributors','institution','nativeWork'].some(k=>JSON.stringify(primary[k])!==JSON.stringify(x[k])))throw Error('invalid material residue provenance');
+ }
  if(d.process){
-  const expected=processedProfile(s,r,x.quality);
+  const process=processedProfile(s,r,x.quality),expected=x.residue?process.residue:process;
+  if(!expected)throw Error('invalid material residue provenance');
   if(!expected.quantity||x.quantity!==expected.quantity||JSON.stringify(item.material)!==JSON.stringify(expected.material)||JSON.stringify(x.properties)!==JSON.stringify(expected.material.properties)||x.grade!==expected.material.grade)throw Error('invalid processed material provenance');
  }else if(x.quantity!==undefined||item.material!==undefined||Object.keys(x.properties).length!==Object.keys(d.properties).length||Object.keys(x.properties).some(p=>!own(d.properties,p))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined||d.manuscript!==undefined||d.facility!==undefined)&&JSON.stringify(x.properties)!==JSON.stringify(derivedProperties(s,r,x.quality))||(x.selection!==undefined||d.equipment!==undefined||d.medicine!==undefined||d.manuscript!==undefined||d.facility!==undefined)&&x.grade!==finishedGrade(s,r,x.quality))throw Error('invalid crafted item provenance');
  let count=0n;for(const stock of Object.values(s.goods.stocks)){count+=BigInt(stock[k]??0);if(count>BigInt(d.facility?0:x.quantity??1))throw Error('duplicate crafted item');}
@@ -200,7 +206,7 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
  if(Object.entries(selected.selection).some(([slot,k])=>(abstractSlot(design,slot)||slot!==k)&&Object.values(s.goods.items[k].appraisal??{}).some(f=>!actor.knowledge.includes(f))))return {reason:'material-unappraised'};
  if(d.knowledge?.some(k=>!actor.knowledge.includes(k))||d.skills.some(k=>!career?.skills.includes(k)))return {reason:'professional-capability'};
  if(d.manuscript&&[...d.manuscript.facts,...d.manuscript.requiresKnowledge].some(k=>!actor.knowledge.includes(k)))return {reason:'manuscript-knowledge'};
- if(!Number.isSafeInteger(s.revision+1)||own(s.goods.items,`crafted-${s.revision+1}`))return {reason:'creation-identity'};
+ if(!Number.isSafeInteger(s.revision+1)||own(s.goods.items,`crafted-${s.revision+1}`)||d.process?.residue&&own(s.goods.items,`crafted-${s.revision+1}-residue`))return {reason:'creation-identity'};
  const profession=s.economy.professions[d.profession],specialisation=d.specialisation===undefined?null:eligibleSpecialisation(actor,profession,career,d.specialisation);
  if(d.specialisation!==undefined&&!specialisation)return {reason:'professional-capability'};
  if(!meetsRecognition(s,a,d.profession,d.recognition))return {reason:'professional-recognition'};
@@ -249,7 +255,18 @@ function processedProfile(s,r,quality){
  const traits=inputs[0].m.traits.filter(t=>inputs.every(x=>x.m.traits.includes(t)));
  const grade=Number(inputs.reduce((n,x)=>n+x.n*BigInt(x.m.purity)*BigInt(x.m.grade),0n)/pure);
  const condition=Math.min(...inputs.map(x=>x.m.condition));
- return {quantity,material:{grade,rarity:template.rarity,purity,condition,origin:[...new Set(inputs.map(x=>x.m.origin))].join(' + '),form:template.form,unit:template.unit,properties:props,traits,...(template.category?{category:template.category}:{})}};
+ const origin=[...new Set(inputs.map(x=>x.m.origin))].join(' + '),material={grade,rarity:template.rarity,purity,condition,origin,form:template.form,unit:template.unit,properties:props,traits,...(template.category?{category:template.category}:{})};
+ // Recover a bounded portion of the residual measured mass. Its remaining
+ // pure content cannot exceed what the primary output did not consume.
+ let residue;
+ if(d.process.residue&&quantity){
+  const rest=mass-BigInt(quantity),remaining=pure-BigInt(quantity)*BigInt(purity),spec=d.process.residue,form=s.goods.items[spec.item].material;
+  if(rest>0n&&remaining>0n){const fraction=remaining/rest,cap=BigInt(spec.maximum),amount=rest<cap?rest:cap;
+   if(fraction>0n)residue={quantity:Number(amount),material:{...material,rarity:form.rarity,purity:Number(fraction>100n?100n:fraction),form:form.form,...(form.category?{category:form.category}:{})}};
+   if(residue&&!form.category)delete residue.material.category;
+  }
+ }
+ return {quantity,material,...(residue?{residue}:{})};
 }
 function derivedProperties(s,r,quality){
  const derived={};
@@ -272,8 +289,10 @@ export function finishCreation(s,a,plan,total,dc,modifier,nativeWork){
  const key=`crafted-${s.revision}`;
  const creationRecord={design:plan.recipe,maker:a,revision:s.revision,quality,properties:derived,components:{...r.inputs},grade,...(plan.facility?{facility:{...plan.facility}}:{}),...(plan.institution?{institution:plan.institution}:{}),...(processed?{quantity:processed.quantity}:{}),...(Object.keys(selected.selection).length?{selection:{...selected.selection}}:{}),...(Object.keys(plan.contributors??{}).length?{contributors:structuredClone(plan.contributors)}:{}),...(nativeWork?{nativeWork:structuredClone(nativeWork)}:{})};
  s.goods.items[key]={name:template.name,kind:template.kind,creationRecord,...(processed?{material:processed.material}:{})};
+ let residue;
+ if(processed?.residue){const v=processed.residue,lot=key+'-residue',record={...creationRecord,residue:true,quantity:v.quantity,properties:v.material.properties};s.goods.items[lot]={name:s.goods.items[d.process.residue.item].name,kind:'material',creationRecord:record,material:v.material};residue={item:lot,quantity:v.quantity};}
  const career=s.actors[a].career[d.profession],growth=advanceMastery(career,d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s);
  const learned=d.insight&&!s.actors[a].knowledge.includes(d.insight)?[d.insight]:[];
  s.actors[a].knowledge.push(...learned);
- return {key,record:creationRecord,growth,quantity:processed?.quantity??1,learned};
+ return {key,record:creationRecord,growth,quantity:processed?.quantity??1,learned,...(residue?{residue}:{})};
 }

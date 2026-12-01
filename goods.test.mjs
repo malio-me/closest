@@ -1262,3 +1262,21 @@ test('independent equipped defender selects its own crafted weapon without an au
  const opening=act(s,'attempt','assault','b','defender');assert.equal(opening.result.status,'committed');s=opening.state;
  const request=req(s,'npc-turn','a'),reply=resolve(s,request,'world');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.equal(reply.result.combat.kind,'strike');assert.equal(reply.result.combat.weapon.item,blade);assert.equal(reply.state.goods.wear[blade],1);assert.ok(reply.result.staminaDelta<0);assert.equal(reply.state.goods.stocks.a[blade],1);validate(reply.state);assert.deepEqual(resolve(reply.state,request,'world'),reply);
 });
+
+
+test('refinement can recover a separate measured residue without duplicating mass, pure content or primary shop supply',()=>{
+ let s=processFixture();
+ const template=structuredClone(s.goods.items.refined);template.name='Refining residue';template.material.form='slag';template.material.rarity='common';
+ const recipe=structuredClone(s.goods.recipes.refine);recipe.creation.process.residue={item:'slag-template',maximum:100};
+ const registered=author(s,{items:{'slag-template':template},recipes:{'refine-with-residue':recipe},targets:{'refine-residue':target('craft',{recipe:'refine-with-residue',dc:10})}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const request=req(s,'craft','refine-residue'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);
+ const primary=out.result.inventory.creation.item,residue=out.result.inventory.residue.item,a=s.goods.items[primary],b=s.goods.items[residue];
+ assert.equal(residue,primary+'-residue');assert.equal(b.creationRecord.residue,true);assert.equal(b.material.form,'slag');assert.equal(b.material.origin,a.material.origin);assert.equal(b.material.unit,a.material.unit);
+ assert.ok(a.creationRecord.quantity+b.creationRecord.quantity<=100);assert.ok(a.creationRecord.quantity*a.material.purity+b.creationRecord.quantity*b.material.purity<=7300);
+ assert.equal(s.goods.stocks.a[residue],b.creationRecord.quantity);assert.equal(s.goods.stocks.a['slag-template'],undefined);assert.equal(s.goods.stocks.a.raw,undefined);assert.deepEqual(resolve(s,request,'player').result,out.result);
+ const forged=structuredClone(s);forged.goods.items[residue].material.purity++;assert.throws(()=>validate(forged),/processed material provenance/);
+ const duplicate=structuredClone(s);duplicate.goods.stocks.shop[residue]=1;assert.throws(()=>validate(duplicate),/duplicate crafted item/);
+ const offered=author(s,{targets:{sellResidue:target('sell',{item:residue,vendor:'shop',quantity:1,price:2}),buyPrimary:target('buy',{item:'refined',vendor:'shop',quantity:1,price:2,creationSupply:{design:'refine-with-residue',minimumQuality:1}})}});
+ assert.equal(offered.result.status,'committed',JSON.stringify(offered.result));s=step(offered.state,'sell','sellResidue');assert.equal(s.goods.stocks.shop[residue],1);reject(s,'buy','buyPrimary','stock');validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
