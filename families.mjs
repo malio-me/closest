@@ -86,11 +86,18 @@ export function transmitNewDescendants(s,actors){
  }if(!advanced)throw Error('cyclic genealogy');}
 }
 export function prepareKinship(s,t,a){return t.kinshipAccess&&!houses(s,a).includes(t.kinshipAccess.family)?{reason:'family-access'}:null;}
+// New house recognition is a legal affiliation, distinct from birth.
+ // Only independently recorded descent and the house's succession law
+ // establish eligibility; no power is inherited by joining an institution.
+export function houseDescentEligible(s,house,a){
+ const p=s.families?.[house]?.succession,k=s.kinship?.[a];
+ return !!p?.descendantOf&&!!k&&(!p.legitimacy||p.legitimacy.includes(k.legitimacy))&&(a===p.descendantOf||ancestry(s,a,p.descendantOf));
+}
 export function familyEligible(s,org,a){
  const entry=Object.entries(s.families??{}).find(([,f])=>f.organisation===org&&f.succession!==undefined);
  if(!entry)return true;
  const [family,f]=entry,k=s.kinship?.[a],p=f.succession;
- return !!k&&k.houses.includes(family)&&(!p.legitimacy||p.legitimacy.includes(k.legitimacy))&&(!p.descendantOf||ancestry(s,a,p.descendantOf));
+ return !!k&&k.houses.includes(family)&&(!p.legitimacy||p.legitimacy.includes(k.legitimacy))&&(!p.descendantOf||ancestry(s,a,p.descendantOf)||s.world.entities[org]?.kind==='noble-house'&&a===p.descendantOf);
 }
 // Seniority is a particular authored house law, not a universal rule.
  // Prefer the closest generation to the named ancestor, then birth order.

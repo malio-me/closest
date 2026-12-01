@@ -261,3 +261,25 @@ test('headquarters and branches require actual institution-owned local premises 
  managed('move','toYard');assert.equal(resolve(s,{...req(s,'withdraw',withdraw,'b'),inputs:{amount:1}},'manager').result.reason,'access');
  assert.equal(s.goods.items[hq].creationRecord.institution,'guild');assert.equal(s.goods.items[branch].creationRecord.institution,'guild');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+
+test('earned local noble recognition establishes a legal dynasty without fabricating hereditary power, property or consent',()=>{
+ let s=setup();
+ const royal={...npc(),living:ordinaryHuman('Royal registrar')};
+ const charter={location:'yard',progress:0,organisation:{id:'crown',kind:'found',seconds:30,cost:0,uses:3,founding:{kind:'noble-house',knowledge:'fact-noble-charter',minimumCapital:4,fee:1,roles:{member:{title:'House member',rank:0,permissions:[]},head:{title:'Lord of the House',rank:2,permissions:['appoint','treasury','command']}},entryRole:'member',leaderRole:'head',recognition:{source:'guild',objective:'research',minimumStanding:10,legitimacy:['recognised']}}}};
+ const definition={entities:{crown:{kind:'kingdom',name:'Crown',summary:'The lawful issuer of local noble charters.',links:[]},origin:{kind:'house',name:'Original family',summary:'Known ancestry.',links:[]}},actors:{royal,child:{...npc(),living:ordinaryHuman('Adult descendant'),knowledge:[]}},accounts:['crown','royal','child'],facts:{'fact-noble-charter':{entityId:'crown',text:'The Crown recognises a new house after documented institutional service.',kind:'fact',discovery:'narrative'},'fact-founder-genealogy':{entityId:'origin',text:'The founder has a documented genealogy.',kind:'fact',discovery:'narrative'},'fact-child-genealogy':{entityId:'origin',text:'The descendant has a documented genealogy.',kind:'fact',discovery:'narrative'}},organisations:{crown:{roles:{member:{title:'Subject',rank:0,permissions:[]},leader:{title:'Registrar',rank:2,permissions:['appoint','treasury']}},members:{royal:{role:'leader'}},entryRole:'member',open:false,objectives:{}}},families:{origin:{law:[]}},kinship:{a:{houses:['origin'],parents:[],birthOrder:1,legitimacy:'recognised',fact:'fact-founder-genealogy'},child:{houses:['origin'],parents:['a'],birthOrder:1,legitimacy:'recognised',fact:'fact-child-genealogy'}},targets:{nobleCharter:charter}};
+ const registered=author(s,definition);assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const reveal=resolve(s,{requestId:'learn-charter',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-noble-charter','fact-founder-genealogy']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const inputs={founding:{name:'House Silver Lantern',capital:4,open:false}},preview=state=>inspectOrganisation({text:JSON.stringify(state)},state.campaignId,'player','a','nobleCharter','found',inputs);
+ assert.equal(preview(s).reason,'noble-recognition');s=step(s,'join','join');s=step(s,'practice','task');assert.equal(preview(s).reason,'noble-recognition');s=step(s,'practice','task');
+ const before=JSON.stringify(s),p=preview(s);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(JSON.stringify(s),before);
+ const q={...req(s,'found','nobleCharter'),inputs:p.inputs},out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));const house=out.result.institution.house;s=out.state;validate(s);
+ assert.equal(s.world.entities[house].kind,'noble-house');assert.equal(s.families[house].organisation,house);assert.deepEqual(s.families[house].law,[]);assert.deepEqual(s.families[house].succession,{descendantOf:'a',legitimacy:['recognised'],vacancy:'seniority'});
+ assert.deepEqual(s.kinship.a.houses,['origin',house]);assert.deepEqual(s.kinship.child.houses,['origin']);assert.deepEqual(s.kinship.a.parents,[]);assert.deepEqual(s.actors.a.living.development,JSON.parse(before).actors.a.living.development);assert.equal(s.economy.balances.a,5);assert.equal(s.economy.balances.crown,1);assert.equal(s.economy.balances[house],4);assert.equal(s.organisations[house].members.child,undefined);assert.ok(view(s,'a','player').families.some(x=>x.id===house));assert.deepEqual(resolve(s,q,'player'),out);
+ assert.equal(preview(s).reason,'noble-house-established');
+ // The descendant independently accepts an ordinary local house admission.
+ s.actors.child.controller='child-player';delete s.actors.child.agency;s.actors.child.knowledge.push('fact-child-genealogy','fact-'+house);validate(s);
+ const join=act(s,'join',house+'-join','child','child-player');assert.equal(join.result.status,'committed',JSON.stringify(join.result));s=join.state;
+ assert.equal(join.result.institution.house,house);assert.ok(s.kinship.child.houses.includes(house));assert.equal(s.organisations[house].members.child.role,'member');assert.deepEqual(s.actors.child.living.development,JSON.parse(before).actors.child.living.development);assert.equal(s.economy.balances.child,0);
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
