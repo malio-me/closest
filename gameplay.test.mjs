@@ -230,3 +230,25 @@ test('portable native anatomy preserves personal resources and capability gates 
   if(key==='covenant')assert.equal(s.covenantPacts,undefined);
  }
 });
+
+import {actionWindows} from './system-windows.mjs';
+import {renderGameplay} from './gameplay-renderer.mjs';
+test('contextual skill records retain real native distinctions, allow hiding, and keep noble cultivation private',()=>{
+ const v={revision:7,time:10,living:{name:'Artisan',health:{hp:75,maxHp:100}},martial:{realm:{name:'Body Tempering'},awake:true,open:[],techniqueMastery:[{technique:'blade',application:'parry',stage:'Practised',points:12,next:30,training:{points:12,experience:8}}]},arcane:{circle:{name:'Circle 1'},principles:{flame:3}},runic:{order:{name:'First Order'},patterns:{warm:{practice:4}}}};
+ const record=contextualWindows(v,{records:['martial-techniques','arcane-principles','runic-patterns'],hidden:['runic-patterns']});
+ assert.deepEqual(record.windows.map(x=>x.kind),['martial-techniques','arcane-principles']);assert.ok(record.windows[0].rows.some(x=>x.label==='Training experience'&&x.value===8));
+ assert.ok(record.available.some(x=>x.kind==='runic-patterns'));
+ assert.deepEqual(contextualWindows(v,{scene:'dialogue'}).windows,[]);
+ assert.deepEqual(contextualWindows(v,{noble:true,records:['martial-techniques','arcane-principles','runic-patterns']}).windows,[]);
+ assert.throws(()=>contextualWindows(v,{hidden:'all'}),/selection/);
+ const action=actionWindows({status:'committed',revision:8,elapsed:5,success:false,martialMastery:{technique:'blade',application:'parry',stage:'Practised',points:12,practice:{gain:0,experience:9,learnedFromFailure:true}},formulaInsight:{principle:'flame',gain:1,study:3,learnedFromFailure:true}});
+ assert.ok(action.windows.some(x=>x.kind==='martial-techniques'&&x.rows.some(y=>y.label==='Training experience'&&y.value===9)));assert.ok(action.windows.some(x=>x.kind==='arcane-principles'));
+ const current={revision:8,location:'yard',status:record};
+ const result={status:'committed',receiptRevision:8,action,current};
+ const html=renderGameplay(result);assert.match(html,/data-receipt-revision="8"/);assert.match(html,/Technique refinement/);assert.match(html,/Learning from failure/);
+ assert.doesNotMatch(renderGameplay(result,{afterReceiptRevision:8}),/data-receipt-revision/);
+ const malicious={revision:8,location:'<script>alert(1)</script>',status:{windows:[{kind:'character',title:'<img src=x>',rows:[{label:'Name',value:'<b>name</b>'}],meters:[]}]}};
+ assert.doesNotMatch(renderGameplay(malicious),/<script>|<img src=x>|<b>name/);assert.match(renderGameplay(malicious),/&lt;img src=x&gt;/);
+ assert.throws(()=>renderGameplay({status:'committed',secret:'hidden'}),/unsupported/);
+ assert.match(renderGameplay({status:'unconfirmed'}),/Retain the original request/);
+});

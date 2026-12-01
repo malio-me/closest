@@ -14,7 +14,7 @@ async function open(root){
  const server=createGameplayHost({root,...scope,playerToken,gmToken});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
  const url='http://127.0.0.1:'+server.address().port;
- return {close:()=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve())),call:async(q,credential=playerToken)=>{
+ return {close:()=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve())),visual:async(q,cursor)=>{const r=await fetch(url+'/command',{method:'POST',headers:{Authorization:'Bearer '+playerToken,'Content-Type':'application/json',Accept:'text/html',...(cursor===undefined?{}:{'X-Elyndra-After-Receipt':String(cursor)})},body:JSON.stringify(q)});return {code:r.status,type:r.headers.get('content-type'),csp:r.headers.get('content-security-policy'),html:await r.text()};},call:async(q,credential=playerToken)=>{
   const r=await fetch(url+(q===undefined?'/scene':'/command'),{method:q===undefined?'GET':'POST',headers:{Authorization:'Bearer '+credential,...(q===undefined?{}:{'Content-Type':'application/json'})},...(q===undefined?{}:{body:JSON.stringify(q)})});
   return {code:r.status,result:await r.json()};
  }};
@@ -34,12 +34,17 @@ test('G01 actual HTTP scene, natural dialogue, atomic action, persistence and sc
   assert.equal((await host.call(undefined,'wrong')).code,401);
   const scene=(await host.call()).result;assert.equal(scene.revision,0);assert.equal(scene.time,0);assert.equal(scene.location,'yard');
   assert.deepEqual(scene.conversation,[{targetId:'greet',npcId:'b',name:'Neighbour'}]);assert.ok(!JSON.stringify(scene).includes('Private secret'));assert.ok(Array.isArray(scene.options));
+  const visual=await host.visual({intent:'gameplay-scene',records:['character','resources'],hidden:['resources']});
+  assert.equal(visual.code,200);assert.match(visual.type,/text\/html/);assert.match(visual.csp,/default-src 'none'/);assert.match(visual.html,/Traveller/);assert.doesNotMatch(visual.html,/Personal resources|Private secret/);
   assert.equal(readFileSync(path,'utf8'),original);
   for(const q of [{intent:'view'},{intent:'gm-reveal'},{intent:'gameplay-view',campaignId:'beta'},{intent:'gameplay-view',actorId:'b'},{intent:'gameplay-create',creationOptions:{}}])assert.equal((await host.call(q)).code,403);
   assert.equal((await host.call({intent:'gameplay-turn'},gmToken)).code,403);
   const say={...scope,intent:'gameplay-say',requestId:'hello',expectedRevision:scene.revision,rulesVersion:scene.rulesVersion,targetId:'greet',utterance:'Good morning. How are you?',worldTurns:0};
   const first=(await host.call(say)).result;assert.equal(first.status,'committed',JSON.stringify(first));assert.equal(first.social.dialogue.utterance,say.utterance);assert.ok(first.social.dialogue.reply);assert.equal(first.current.time,60);
-  const after=readFileSync(path,'utf8');assert.deepEqual((await host.call(say)).result,first);assert.equal(readFileSync(path,'utf8'),after);
+  const after=readFileSync(path,'utf8');const shown=await host.visual({intent:'gameplay-reconcile',action:dialogueRequest(say)});
+  assert.match(shown.html,/data-receipt-revision="1"/);assert.match(shown.html,/class="speech"/);
+  assert.doesNotMatch((await host.visual({intent:'gameplay-reconcile',action:dialogueRequest(say)},first.receiptRevision)).html,/class="speech"|data-receipt-revision/);
+  assert.deepEqual((await host.call(say)).result,first);assert.equal(readFileSync(path,'utf8'),after);
   await host.close();host=await open(root);
   assert.deepEqual((await host.call({intent:'gameplay-reconcile',action:dialogueRequest(say)})).result,first);
   const current=(await host.call()).result;

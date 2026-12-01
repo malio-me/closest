@@ -56,7 +56,7 @@ export function statusWindows(v){
 }
 // LC-01 presentation selection. The older complete projection remains
 // available to existing callers; the live host chooses only relevant records.
-const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','genesis-restoration','sustained-reinforcement']);
+const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','genesis-restoration','sustained-reinforcement','martial-techniques','arcane-principles','runic-patterns']);
 // All specialised records consume the existing actor-scoped view. No raw
 // foreign account, undisclosed route, opponent state or private NPC goal.
 function specialisedRecords(v,academies){
@@ -84,8 +84,10 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-export function contextualWindows(v,{noble=false,records,scene='ordinary',academies=[]}={}){
- if(!['ordinary','combat','aftermath'].includes(scene)||records!==undefined&&(!Array.isArray(records)||records.length>40||records.some(x=>typeof x!=='string')))throw Error('invalid record selection');
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:[],combat:['resources','native-combat','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],administration:['domain','treasury','military']};
+const validSelection=x=>x===undefined||Array.isArray(x)&&x.length<=40&&x.every(k=>typeof k==='string');
+export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[]}={}){
+ if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
  if(base){
   const rows=base.rows.filter(x=>!['Mana','Coins','Injuries','Attained lifespan expectancy'].includes(x.label));
@@ -106,10 +108,14 @@ export function contextualWindows(v,{noble=false,records,scene='ordinary',academ
  if(v.families?.length||v.relatives?.length)all.push(panel('family','Family record',[...(v.families??[]).map(f=>row('Family',f.name)),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy))]));
  if(v.personalBonds?.length||v.familyPlans?.length||v.familyDependents?.length)all.push(panel('relationships','Personal relationships',[...(v.personalBonds??[]).map(x=>row(x.name,label(x.kind??x.status))),...(v.familyPlans??[]).map(x=>row('Family agreement',label(x.status??x.kind))),...(v.familyDependents??[]).map(x=>row(x.name??'Dependent',label(x.status??x.kind)))]));
  if(!noble&&Object.keys(v.arcane?.spells??{}).length)all.push(panel('arcane-spells','Personal spell repertoire',Object.values(v.arcane.spells).flatMap(x=>[row(x.name,x.proven?'Proven':'Unproven'),row('Principles',x.components?.map(label).join(' · ')),row('Practice',x.practice),row('Mana cost',x.mu,'MU'),row('Complexity',x.complexity),row('Casting time',x.seconds,'seconds')])));
+ if(!noble&&v.martial?.techniqueMastery?.length)all.push(panel('martial-techniques','Applied technique mastery',v.martial.techniqueMastery.flatMap(x=>[row(label(x.technique)+' · '+label(x.application),x.stage),row('Demonstrated mastery',x.points),row('Next benchmark',x.next),row('Training experience',x.training?.experience),row('Inherited mastery',x.inherited)])));
+ if(!noble&&Object.keys(v.arcane?.principles??{}).length)all.push(panel('arcane-principles','Studied magical principles',Object.entries(v.arcane.principles).map(([k,n])=>row(label(k),n))));
+ if(!noble&&Object.keys(v.runic?.patterns??{}).length)all.push(panel('runic-patterns','Inscription practice',Object.entries(v.runic.patterns).flatMap(([k,x])=>[row(label(k),x.practice),row('Minimum order',x.minimum)])));
  all.push(...specialisedRecords(v,academies));
- const available=all.map(x=>({kind:x.kind,title:x.title}));
- const selected=records??(scene==='combat'?['resources','native-combat','sustained-reinforcement']:scene==='aftermath'?[]:['character']);
- return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:all.filter(x=>selected.includes(x.kind))};
+ const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue);
+ const available=usable.map(x=>({kind:x.kind,title:x.title}));
+ const selected=records??sceneRecords[scene];
+ return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:usable.filter(x=>selected.includes(x.kind)&&!hidden?.includes(x.kind))};
 }
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
@@ -128,6 +134,8 @@ export function actionWindows(r){
   if(x.after>x.before)rows.push(row(label(k)+' mastery',signed(x.after-x.before)));
   if(x.experience?.earned)rows.push(row(label(k)+(r.success===false?' · learning from failure':' · experience'),signed(x.experience.earned),'SXP'));
  }
+ for(const [skill,x] of Object.entries(r.occupation?.skillDegrees??{}))rows.push(row(label(skill)+' · attained degree',x.after));
+ if(r.discovery?.skillAttainment)rows.push(row('Exceptional skill attainment','Demonstrated'));
  if(r.movement)rows.push(row('Arrived',label(r.movement.to)));
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));
@@ -136,6 +144,9 @@ export function actionWindows(r){
   const delta=source?.[key];if(num(delta)&&delta)rows.push(row(name,signed(delta),unit));
  }
  if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral'}));
+ if(r.martialMastery){const x=r.martialMastery;out.push(panel('martial-techniques','Technique refinement',[row('Technique',label(x.technique)),row('Application',label(x.application)),row('Mastery',x.stage),row('Mastery points',x.points),row('Practice gain',x.practice?.gain?signed(x.practice.gain):undefined),row('Training experience',x.practice?.experience),row('Learning from failure',x.practice?.learnedFromFailure?'Yes':undefined)]));}
+ if(r.formulaInsight){const x=r.formulaInsight;out.push(panel('arcane-principles','Principle comprehension',[row('Principle',label(x.principle)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
+ if(r.glyphInsight){const x=r.glyphInsight;out.push(panel('runic-patterns','Glyph comprehension',[row('Glyph',label(x.glyph)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
  if(r.nativeEnrollment)out.push(panel('native-enrollment','Native study commenced',[row('Discipline',label(r.nativeEnrollment.discipline)),row('Academy',label(r.nativeEnrollment.academy)),row('Location',label(r.nativeEnrollment.location))]));
  if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
  if(r.social?.party)out.push(panel('party-agreement','Travelling agreement',[row('Decision',label(r.social.party.kind)),row('Companion',label(r.social.party.companion))]));

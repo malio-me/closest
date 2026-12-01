@@ -41,8 +41,8 @@ else if(q.intent==='gameplay-reconcile'){
 }else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-perspective')result=selectContinuityPerspective(snapshot,q.campaignId,principal,q.actorId,q.destination);
 else if(q.intent==='gameplay-view')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-scene')result=nativeGameplay.inspectScene(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-record')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId,{records:q.records,scene:q.scene??'ordinary'});
+else if(q.intent==='gameplay-scene')result=nativeGameplay.inspectScene(snapshot,q.campaignId,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
+else if(q.intent==='gameplay-record')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
 else if(q.intent==='gameplay-options')result=inspectLocalGameplay(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-combat')result=inspectCombat(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-composition')result=inspectComposition(snapshot,q.campaignId,principal,q.actorId,q.composition);

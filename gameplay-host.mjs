@@ -5,6 +5,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {realpathSync,statSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {dispatchGateway} from './gateway.mjs';
+import {renderGameplay} from './gameplay-renderer.mjs';
 
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -49,6 +50,14 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
   }
   try{
    const result=await dispatchGateway(directory,role==='gm'?'gm':principal,q);
+   // Opt-in display of the same authoritative reply. Keep JSON as the
+   // default for GM/chat tools; never render private GM authoring state.
+   if(role==='player'&&['gameplay-scene','gameplay-view','gameplay-record','gameplay-turn','gameplay-say','gameplay-reconcile','gameplay-perspective'].includes(q.intent)&&String(req.headers.accept??'').split(',').some(x=>x.trim().split(';')[0]==='text/html')){
+    const cursor=req.headers['x-elyndra-after-receipt'],afterReceiptRevision=typeof cursor==='string'&&/^\d+$/.test(cursor)?Number(cursor):-1;
+    const body=renderGameplay(result,{afterReceiptRevision});
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"});
+    return res.end(body);
+   }
    return send(res,200,result);
   }catch(e){
    // An exception from a mutating transaction is never evidence of

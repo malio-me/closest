@@ -34,10 +34,10 @@ export function selectContinuityPerspective(snapshot,campaignId,principal,actorI
 }
 export function inspectLocalGameplay(snapshot,campaignId,principal,actorId){return inspectLocalActions(decode(snapshot.text,campaignId),actorId,principal);}
 // One coherent player-scoped snapshot for a freeform narrative turn.
-export function inspectScene(snapshot,campaignId,principal,actorId){
+export function inspectScene(snapshot,campaignId,principal,actorId,selection){
  const s=decode(snapshot.text,campaignId);
  if(!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
- const current=projection(s,actorId,principal);
+ const current=projection(s,actorId,principal,selection);
  const local=inspectLocalActions(s,actorId,principal);
  return {...current,options:local.options};
 }
