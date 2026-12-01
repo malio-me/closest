@@ -42,8 +42,17 @@ export function marketPrice(s,p,estimate='local'){
   const stock=(p.creationSupply?creationSupplyItems(s,p).reduce((sum,k)=>sum+BigInt(s.goods.stocks[p.vendor][k]),0n):BigInt(s.goods.stocks[p.vendor][p.item]??0))+(p.kind==='sell'?BigInt(p.quantity):0n),limit=2n*BigInt(stockTarget);
   pct=Number(200n-100n*(stock>limit?limit:stock)/BigInt(stockTarget));
  }
- pct=Math.max(minPercent,Math.min(maxPercent,pct));
- return Number((BigInt(p.price)*BigInt(pct)+99n)/100n);
+ // Value the actual selected specimen, not a generic recipe output.
+ // The declared reference is a local commercial benchmark, not a grade ladder.
+ // Bounds also constrain remote planning, even if no qualifying lot is offered.
+ let adjusted=BigInt(pct);
+ if(p.market.materialValue&&estimate==='local'){
+  const item=p.creationSupply?creationSupplyItem(s,p):p.item,m=s.goods.items[item]?.material,v=p.market.materialValue;
+  if(m)adjusted=adjusted*BigInt(m.properties[v.property]??0)*BigInt(m.purity)*BigInt(m.condition)/(BigInt(v.reference)*10000n);
+  else adjusted=BigInt(maxPercent);
+ }
+ adjusted=adjusted<BigInt(minPercent)?BigInt(minPercent):adjusted>BigInt(maxPercent)?BigInt(maxPercent):adjusted;
+ return Number((BigInt(p.price)*adjusted+99n)/100n);
 }
 // Knowledge is owned by the actor, never by an inventory copy. Optional
 // appraisal seals expose selected intrinsic fields only after the matching fact.
@@ -60,6 +69,17 @@ function visibleMaterial(item,knowledge){
   else {delete m[field];if(field==='origin')delete m.source;}
  }
  return m;
+}
+// A market cannot reveal a sealed intrinsic attribute through its quote.
+// Fixed-item offers must require every fact used by the valuation; processed
+// creation supplies are immutable, unsealed specimens of the named design.
+function validMaterialValue(s,p){
+ const v=p.market.materialValue;if(v===undefined)return true;
+ const item=s.goods?.items[p.item],m=item?.material;
+ if(!rec(v)||Object.keys(v).some(k=>!['property','reference'].includes(k))||!id(v.property)||!positive(v.reference)||!m||item.kind!=='material'||p.huntContract)return false;
+ if(p.creationSupply)return !!s.goods.recipes[p.creationSupply.design]?.creation?.process;
+ if(!own(m.properties,v.property))return false;
+ return ['properties','property-'+v.property,'purity','condition'].every(k=>!own(item.appraisal,k)||p.requiresKnowledge?.includes(item.appraisal[k]));
 }
 function appraisalDefinition(s,p){
  const a=p.appraisal,d=s.economy?.professions?.[a?.profession],item=s.goods?.items?.[p.item];
@@ -101,7 +121,7 @@ export function validateGoods(s){
   if(p.kind!=='appraise'&&own(p,'appraisal'))throw Error('invalid appraisal target');
   if(p.creationSupply!==undefined){const x=p.creationSupply,r=g?.recipes[x?.design];if(!rec(x)||Object.keys(x).some(k=>!['design','minimumQuality'].includes(k))||p.kind!=='buy'||!r?.creation||(r.creation.process?!positive(p.quantity)||p.quantity>(r.outputs[p.item]??0):p.quantity!==1)||p.medicineSupply||p.huntContract||r.creation.facility||r.creation.medicine||!own(r.outputs,p.item)||Object.keys(r.outputs).length!==1||!positive(x.minimumQuality)||x.minimumQuality>100)throw Error('invalid creation supply offer');}
   if(p.medicineSupply!==undefined){const m=p.medicineSupply;if(!rec(m)||Object.keys(m).some(k=>!['design','minimumPotency'].includes(k))||p.kind!=='buy'||p.quantity!==1||p.market||p.huntContract||!validMedicineSupply(s,p.item,m.design,m.minimumPotency))throw Error('invalid medicinal supply offer');}
-  if(p.market!==undefined){const m=p.market;if(!['buy','sell'].includes(p.kind)||!rec(m)||Object.keys(m).some(k=>!['stockTarget','minPercent','maxPercent'].includes(k))||!positive(m.stockTarget)||m.stockTarget>Math.floor(Number.MAX_SAFE_INTEGER/2)||!positive(m.minPercent)||m.minPercent>100||!uint(m.maxPercent)||m.maxPercent<100||m.maxPercent>300||!positive(p.price)||BigInt(p.price)*BigInt(m.maxPercent)>BigInt(Number.MAX_SAFE_INTEGER)*100n)throw Error('invalid market pricing');}
+  if(p.market!==undefined){const m=p.market;if(!['buy','sell'].includes(p.kind)||!rec(m)||Object.keys(m).some(k=>!['stockTarget','minPercent','maxPercent','materialValue'].includes(k))||!validMaterialValue(s,p)||!positive(m.stockTarget)||m.stockTarget>Math.floor(Number.MAX_SAFE_INTEGER/2)||!positive(m.minPercent)||m.minPercent>100||!uint(m.maxPercent)||m.maxPercent<100||m.maxPercent>300||!positive(p.price)||BigInt(p.price)*BigInt(m.maxPercent)>BigInt(Number.MAX_SAFE_INTEGER)*100n)throw Error('invalid market pricing');}
   if(p.institution!==undefined){const i=p.institution;if(!rec(i)||Object.keys(i).some(k=>!['id','wage'].includes(k))||!own(s.organisations,i.id)||!own(g.stocks,i.id)||!own(s.economy?.balances,i.id)||t.affiliation?.id!==i.id||!uint(i.wage)||p.kind!=='craft'&&i.wage!==0||i.id===p.vendor||own(s.civilianSettlements,i.id)||own(s.militaryDepots,i.id)||own(s.genesisSites,i.id)||own(s.dimensionalPockets,i.id)||s.runicArtifacts?.[i.id]?.enterprise)throw Error('invalid institutional goods target');}
   if(p.carcass!==undefined){const c=p.carcass,animal=s.actors[c?.actor],w=animal?.wildlife;if(p.kind!=='gather'||!rec(c)||Object.keys(c).some(k=>!['actor','species'].includes(k))||!w||!own(s.wildSpecies,c.species)||regionAt(s,t.location)!==w.region||!own(g?.items,p.item)||g.items[p.item].creationRecord||p.quantity!==1||p.dc!==0||p.uses>1||['vendor','price','institution','market','rift','recipe','harvest'].some(k=>own(p,k)))throw Error('invalid carcass recovery');}
   else if(p.harvest!==undefined){const h=p.harvest,sp=s.wildSpecies?.[h?.species],region=regionAt(s,t.location);if(p.kind!=='gather'||!rec(h)||Object.keys(h).some(k=>!['species','individuals','reserve'].includes(k))||!sp||!region||h.reserve!==undefined&&(!positive(h.reserve)||h.reserve>1000000||s.biospheres[region]?.abstract||!s.biospheres[region]?.reproduction?.[h.species])||!positive(h.individuals)||h.individuals>100||!own(g?.items,p.item)||g.items[p.item].creationRecord||!positive(p.quantity)||p.quantity>h.individuals*10||!positive(p.dc)||!p.requiresKnowledge?.includes(sp.fact)||['vendor','price','institution','market','rift','recipe'].some(k=>own(p,k)))throw Error('invalid ecological harvest');}

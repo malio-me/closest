@@ -1280,3 +1280,42 @@ test('refinement can recover a separate measured residue without duplicating mas
  const offered=author(s,{targets:{sellResidue:target('sell',{item:residue,vendor:'shop',quantity:1,price:2}),buyPrimary:target('buy',{item:'refined',vendor:'shop',quantity:1,price:2,creationSupply:{design:'refine-with-residue',minimumQuality:1}})}});
  assert.equal(offered.result.status,'committed',JSON.stringify(offered.result));s=step(offered.state,'sell','sellResidue');assert.equal(s.goods.stocks.shop[residue],1);reject(s,'buy','buyPrimary','stock');validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+test('material markets value the actual appraised property and preserve bounded scarcity, knowledge and coin conservation',async()=>{
+ const {marketPrice}=await import('./goods.mjs');let s=appraisalFixture();
+ const market={stockTarget:4,minPercent:25,maxPercent:250,materialValue:{property:'spatial',reference:100}};
+ const offer={item:'riftMetal',vendor:'shop',quantity:1,price:10,market};
+ assert.equal(author(s,{targets:{unsealedQuote:target('sell',offer)}}).result.status,'rejected');
+ const registered=author(s,{targets:{sale:target('sell',{...offer,requiresKnowledge:['fact-resonance']}),purchase:target('buy',{...offer,requiresKnowledge:['fact-resonance']})}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;validate(s);
+ reject(s,'sell','sale','goods-knowledge');
+ s=step(s,'appraise','assay');
+ const p=s.targets.sale.goods,price=marketPrice(s,p);
+ // Stock after delivery is one against target four: 175%, then 126%
+ // intrinsic effective value, giving a bounded and rounded total price.
+ assert.equal(price,22);
+ assert.equal(marketPrice(s,p,'lower'),3);assert.equal(marketPrice(s,p,'upper'),25);
+ const poor=structuredClone(s);poor.economy.balances.shop=price-1;reject(poor,'sell','sale','funds');
+ s.economy.balances.shop=100;
+ const q=req(s,'sell','sale'),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.inventory.price,price);
+ assert.equal(r.state.economy.balances.a,s.economy.balances.a+price);assert.equal(r.state.economy.balances.shop,s.economy.balances.shop-price);
+ assert.equal(r.state.goods.stocks.shop.riftMetal,1);assert.equal(r.state.goods.stocks.a.riftMetal,1);
+ assert.deepEqual(resolve(r.state,q,'player'),r);
+ const purchase=act(r.state,'buy','purchase');assert.equal(purchase.result.status,'committed',JSON.stringify(purchase.result));assert.equal(purchase.result.inventory.price,price);
+ assert.deepEqual(purchase.state.economy.balances,s.economy.balances);assert.deepEqual(purchase.state.goods.stocks,s.goods.stocks);validate(purchase.state);
+ const bad=structuredClone(s);bad.targets.sale.goods.market.materialValue.reference=0;assert.throws(()=>validate(bad),/invalid market pricing/);
+});
+test('processed material offer values the actual lot rather than its template and agrees with gameplay inspection',async()=>{
+ const {marketPrice}=await import('./goods.mjs');let s=processFixture();
+ const r=act(s,'craft','refineOre');assert.equal(r.result.success,true);s=r.state;
+ const item=r.result.inventory.creation.item,m=s.goods.items[item].material;
+ const offer={item:'refined',vendor:'shop',quantity:10,price:20,creationSupply:{design:'refine',minimumQuality:1},market:{stockTarget:20,minPercent:25,maxPercent:250,materialValue:{property:'hardness',reference:100}}};
+ const registered=author(s,{targets:{supplyValued:target('sell',{item,vendor:'shop',quantity:20,price:2}),valuedLot:target('buy',offer)}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ s=step(s,'sell','supplyValued');s.economy.balances.a=100;
+ const expected=Math.ceil(20*Math.floor(m.properties.hardness*m.purity*m.condition/10000)/100);
+ const p=s.targets.valuedLot.goods;assert.equal(marketPrice(s,p),expected);assert.ok(expected>20);
+ const quote=inspectLocalGameplay({text:JSON.stringify(s)},s.campaignId,'player','a').options.find(x=>x.targetId==='valuedLot');
+ assert.equal(quote.price,expected);assert.equal(quote.lot.item,item);
+ const bought=act(s,'buy','valuedLot');assert.equal(bought.result.status,'committed',JSON.stringify(bought.result));assert.equal(bought.result.inventory.price,expected);assert.equal(bought.state.economy.balances.a,100-expected);assert.equal(bought.state.goods.stocks.shop[item],10);validate(bought.state);
+});
