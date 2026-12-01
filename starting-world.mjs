@@ -212,6 +212,10 @@ function communityBatch(c){
  b.targets['read-'+c.id+'-customs']={location,progress:0,context:{publicNotice:true,description:'Read the local community’s account of its customs and institutions.',seconds:60,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[info]}};
  const bio=person(b,{id,...c.resident,location,story:c.resident.story+' A resident of '+c.name+'.',job:career(c.profession,[c.skill],4,2),org,share:[info,'fact-'+org,'fact-'+c.region+'-public']});
  b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:1}};
+ // Community-facing ordinary fieldwork, not a racial job or free credential.
+ const duty=c.id+'-community-duty';
+ b.targets[duty]={location,progress:0,profession:{kind:'work',profession:c.profession,minimumCP:0,cost:1,seconds:1800,dc:5,cp:1,uses:6,requiresSkills:[c.skill],requiresQualifications:[],requiresKnowledge:[info],wage:2,fee:0,employer:org,reputation:1,development:{skills:[c.skill],challenge:35}},affiliation:{id:org,roles:['member','leader'],standing:1}};
+ b.actors[id].agency.goals.push({id:'community-duty',intent:'work',targetId:duty,motive:'duty',priority:65,repeat:false,done:false,requiresKnowledge:info});
  if(c.routeLore){
   const lore=c.routeLore,topic='fact-'+c.id+'-passage',destination=c.region+'-ruin',out=c.id+'-passage',back=out+'-return';
   b.facts[topic]=fact(c.id,lore.description);

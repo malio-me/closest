@@ -20,6 +20,21 @@ export function validateHuntContract(s,t){
 // combat contribution. No additional kill ledger or loot owner.
 export function recordHuntContribution(s,q,t,result){
  const c=result.combat,animal=s.actors[c?.opponent];
+ // A cover must actually absorb damage, or an opening must be consumed
+ // by a landed damaging strike. Establishing an unused stance earns nothing.
+ const support=c?.coordination,cover=support?.cover,opening=support?.opening;
+ if(result.success===true&&c?.kind==='strike'&&c.hit===true&&t.context?.actorId===q.actorId&&t.combat?.opponent===c.opponent){
+  const evidence=[];
+  for(const [kind,provider,beneficiary,creature,amount] of [
+   ['cover',cover,c.opponent,q.actorId,support?.absorbed],
+   ['opening',opening,q.actorId,c.opponent,c.damage]
+  ]){
+   if(!provider||!Number.isSafeInteger(amount)||amount<=0||!s.actors[creature]?.wildlife?.aggressive)continue;
+   const agreements=partyAgreements(s,provider).filter(p=>p.rewardShare>0&&[p.leader,p.companion].includes(beneficiary)&&provider!==beneficiary&&together(s,p)&&s.actors[provider].location===t.location&&s.actors[creature].location===t.location).map(p=>p.id);
+   if(agreements.length)evidence.push({kind,actor:provider,beneficiary,creature,target:q.targetId,agreements});
+  }
+  if(evidence.length)result.huntSupport=evidence;
+ }
  if(result.success!==true||c?.kind!=='strike'||c.hit!==true||!Number.isSafeInteger(c.damage)||c.damage<=0||!animal?.wildlife?.aggressive||t.context?.actorId!==q.actorId||t.combat?.opponent!==c.opponent)return;
  const agreements=partyAgreements(s,q.actorId).filter(p=>p.rewardShare>0&&together(s,p)&&s.actors[q.actorId].location===t.location&&animal.location===t.location).map(p=>p.id);
  if(agreements.length)result.huntContribution={actor:q.actorId,target:q.targetId,creature:c.opponent,agreements};
@@ -28,9 +43,18 @@ function huntEvidence(s,receipt,p,actor,creature,death){
  const r=receipt?.result,x=r?.huntContribution,c=r?.combat,t=s.targets[x?.target];
  return r?.status==='committed'&&r.success===true&&r.revision>p.revision&&r.revision<=death.revision&&x?.actor===actor&&x.creature===creature&&x.agreements?.includes(p.id)&&t?.context?.actorId===actor&&t.combat?.opponent===creature&&c?.kind==='strike'&&c.opponent===creature&&c.hit===true&&Number.isSafeInteger(c.damage)&&c.damage>0;
 }
-// Solo recovery remains unchanged. Cooperative recovery requires the
-// actual fatal strike by a reward-sharing companion and an earlier landed
-// strike by the claimant while the same agreement was in force.
+function huntSupportEvidence(s,receipt,p,actor,creature,death){
+ const r=receipt?.result,c=r?.combat;
+ if(r?.status!=='committed'||r.success!==true||r.revision<=p.revision||r.revision>death.revision||c?.kind!=='strike'||c.hit!==true)return false;
+ return (r.huntSupport??[]).some(x=>{
+  if(x.actor!==actor||x.beneficiary!==p.companion||x.creature!==creature||!x.agreements?.includes(p.id))return false;
+  const t=s.targets[x.target],b=t?.combat;
+  if(b?.kind!=='strike'||b.opponent!==c.opponent)return false;
+  return x.kind==='cover'?c.coordination?.cover===actor&&Number.isSafeInteger(c.coordination.absorbed)&&c.coordination.absorbed>0&&t.context?.actorId===creature&&b.opponent===p.companion:x.kind==='opening'&&c.coordination?.opening===actor&&Number.isSafeInteger(c.damage)&&c.damage>0&&t.context?.actorId===p.companion&&b.opponent===creature;
+ });
+}
+// Solo recovery remains unchanged. Cooperative recovery requires a
+// companion's fatal strike and actual damage or consumed support.
 export function cooperativeHunt(s,leader,creature){
  const death=s.lifecycles?.[creature]?.death,t=s.targets[death?.targetId],killer=t?.context?.actorId;
  if(!death||!killer||killer===leader||t.combat?.kind!=='strike'||t.combat.opponent!==creature||t.combat.fatal!==true)return;
@@ -38,7 +62,7 @@ export function cooperativeHunt(s,leader,creature){
  if(!p)return;
  const entries=Object.entries(s.history??{});
  const finish=entries.find(([,h])=>h.result?.revision===death.revision&&h.result?.combat?.fatal===true&&h.result?.huntContribution?.target===death.targetId&&huntEvidence(s,h,p,killer,creature,death));
- const contribution=entries.find(([,h])=>h.result?.revision<death.revision&&huntEvidence(s,h,p,leader,creature,death));
+ const contribution=entries.find(([,h])=>h.result?.revision<death.revision&&huntEvidence(s,h,p,leader,creature,death)||huntSupportEvidence(s,h,p,leader,creature,death));
  return finish&&contribution?{agreement:p.id,leader,killer,contribution:contribution[0],finish:finish[0]}:undefined;
 }
 export function prepareHuntContract(s,q,t){

@@ -154,3 +154,14 @@ test('ordinary successful professional learning establishes one persistent priva
  const failed=structuredClone(before);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.learn.profession.dc=20;failed.rng=0;
  const miss=act(failed,'apprentice','learn');assert.equal(miss.result.status,'committed');assert.equal(miss.result.success,false);assert.equal(miss.state.actors.a.living.development,undefined);
 });
+
+
+test('professional local knowledge is an independent capability prerequisite, not an ancestry or credential shortcut',async()=>{
+ let s=qualified(setup());const {emptyWorld}=await import('./world-registry.mjs');s.world=emptyWorld('gm');
+ const inputs={entities:{customs:{kind:'community',name:'Local workshop community',summary:'Shared workshop customs',links:[]}},facts:{'fact-customs':{entityId:'customs',kind:'fact',discovery:'narrative',text:'The local workshops keep a shared inspection record.'}},targets:{notice:{location:'yard',progress:0,context:{publicNotice:true,description:'Read the local workshop customs',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:['fact-customs']}},communityWork:{...structuredClone(s.targets.job),progress:0,profession:{...s.targets.job.profession,uses:1,requiresKnowledge:['fact-customs']}}}};
+ const r=resolve(s,{requestId:'community-register',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ reject(s,'work','communityWork','professional-knowledge');
+ const bad=structuredClone(s);bad.targets.communityWork.profession.requiresKnowledge=['missing'];assert.throws(()=>validate(bad),/professional knowledge/);
+ s=act(s,'attempt','notice').state;assert.ok(s.actors.a.knowledge.includes('fact-customs'));
+ const before=s.economy.balances.a,out=act(s,'work','communityWork');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.occupation.coinDelta,8);assert.equal(out.state.economy.balances.a,before+8);reject(out.state,'work','communityWork','job-unavailable');validate(out.state);
+});

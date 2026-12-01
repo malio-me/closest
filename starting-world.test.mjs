@@ -727,6 +727,7 @@ test('mixed mortal communities are actual independent residents with shared inst
   assert.equal(a.location,c.region+'-capital');assert.equal(s.world.entities[c.id].kind,'community');assert.ok(a.knowledge.includes('fact-'+c.id));
   assert.equal(s.organisations[org].members[id].role,'member');assert.ok(a.career[c.profession].skills.includes(c.skill));assert.equal(a.career[c.profession].qualifications.length,0);
   assert.equal(a.living.development,undefined);
+  const duty=s.targets[c.id+'-community-duty'];assert.deepEqual(duty.profession.requiresKnowledge,['fact-'+c.id]);assert.equal(duty.profession.employer,org);assert.equal(duty.affiliation.id,org);assert.ok(duty.profession.wage>0);
  }
  const c=mortalCommunities.find(c=>c.region==='dravaryn'),id='resident-'+c.id,org='power-'+c.institution,info='fact-'+c.id;
  assert.ok(s.actors.a.knowledge.includes(info));assert.ok(!s.actors.a.knowledge.includes('fact-tidehaven-lanternquay'));

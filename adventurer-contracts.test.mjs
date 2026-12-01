@@ -96,3 +96,21 @@ test('a contributing party leader can recover a companion-felled trophy and sett
  const paid=player('sell','ashglass-contract');assert.equal(paid.inventory?.huntContract?.cooperative?.agreement,agreement,JSON.stringify(paid));assert.equal(paid.partyReward.gross,25);assert.equal(paid.partyReward.payments.find(x=>x.companion===companion).amount,10);assert.equal(s.economy.balances.a,before+15);assert.equal(s.economy.balances[companion],other+10);assert.equal(s.economy.balances['guild-adventurers'],treasury-25);
  assert.equal(player('sell','ashglass-contract').reason,'goods-unavailable');assert.equal(player('work','ashglass-report').occupation.cpDelta,4);validate(s);
 });
+
+
+import {recordHuntContribution,cooperativeHunt} from './adventurer-contracts.mjs';
+test('consumed defensive cover or an effective opening can prove cooperative contribution, but unused support cannot',()=>{
+ const human={location:'yard',living:{health:{hp:100,maxHp:100}}},p={kind:'accepted',id:'agreement',revision:1,leader:'a',companion:'b',rewardShare:40};
+ const s={revision:5,actors:{a:structuredClone(human),b:structuredClone(human),beast:{...structuredClone(human),wildlife:{aggressive:true}}},targets:{attack:{location:'yard',context:{actorId:'beast'},combat:{kind:'strike',opponent:'b'}},finish:{location:'yard',context:{actorId:'b'},combat:{kind:'strike',opponent:'beast',fatal:true}}},history:{agreement:{result:{success:true,revision:1,social:{party:p}}}},lifecycles:{beast:{death:{revision:5,targetId:'finish'}}}};
+ const cover={status:'committed',revision:3,success:true,combat:{kind:'strike',opponent:'b',hit:true,damage:15,coordination:{cover:'a',absorbed:5}}};
+ const finish={status:'committed',revision:5,success:true,combat:{kind:'strike',opponent:'beast',hit:true,damage:20,fatal:true}};
+ recordHuntContribution(s,{actorId:'beast',targetId:'attack'},s.targets.attack,cover);
+ assert.deepEqual(cover.huntSupport,[{kind:'cover',actor:'a',beneficiary:'b',creature:'beast',target:'attack',agreements:['agreement']}]);
+ recordHuntContribution(s,{actorId:'b',targetId:'finish'},s.targets.finish,finish);s.history.protect={result:cover};s.history.finish={result:finish};
+ assert.equal(cooperativeHunt(s,'a','beast').contribution,'protect');
+ const useless=structuredClone(s);useless.history.protect.result.combat.coordination.absorbed=0;assert.equal(cooperativeHunt(useless,'a','beast'),undefined);
+ const ended=structuredClone(s);ended.history.left={result:{success:true,revision:6,social:{party:{...p,kind:'left',by:'b'}}}};assert.equal(cooperativeHunt(ended,'a','beast'),undefined);
+ const opening=structuredClone(s);delete opening.history.protect;opening.history.finish.result.combat.coordination={opening:'a',absorbed:0};
+ recordHuntContribution(opening,{actorId:'b',targetId:'finish'},opening.targets.finish,opening.history.finish.result);
+ assert.equal(cooperativeHunt(opening,'a','beast').contribution,'finish');
+});
