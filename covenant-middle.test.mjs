@@ -171,6 +171,19 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  for(const prefix of ['','other-']){
   run(prefix+'spirit',prefix+'authorize','cultivate-covenant');run(prefix+'a',prefix+'cooperative');recover(prefix+'a');recover(prefix+'spirit');
  }
+ // A cooperative material experiment requires a new exact authorization,
+ // and consumes the research sample only when the actual attempt executes.
+ {
+  let n=structuredClone(state);
+  const source=n.targets.cooperative,experiment={...structuredClone(source),progress:0,context:{...source.context,description:'Examine a mineral through cooperative resonance',dc:1,uses:1,requiresKnowledge:['fact-other-person'],successFacts:['fact-resonance-assay'],research:{tools:{},samples:{mineral:1}}}};
+  const request=(who,id,intent='attempt')=>({requestId:'research-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent});
+  const reg=resolve(n,{requestId:'cooperative-lab-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,intent:'gm-register',inputs:{entities:{lab:{kind:'site',name:'Resonance laboratory',summary:'Local mineral samples',links:[]}},facts:{'fact-resonance-assay':{entityId:'lab',kind:'fact',text:'The mineral responds to cooperative resonance.',discovery:'resolved'}},items:{mineral:{name:'Resonance mineral',kind:'material'}},stocks:{a:{},lab:{mineral:2}},targets:{assay:experiment,assayGrant:{...structuredClone(n.targets.authorize),progress:0,covenant:{...n.targets.authorize.covenant,target:'assay'}},collectMineral:{location:'grove',progress:0,goods:{kind:'gather',item:'mineral',vendor:'lab',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}}}}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
+  const gathered=resolve(n,request('a','collectMineral','gather'),'player');assert.equal(gathered.result.status,'committed',JSON.stringify(gathered.result));n=gathered.state;
+  const blocked=resolve(n,request('a','assay'),'player');assert.equal(blocked.result.reason,'covenant-capability');assert.equal(blocked.state,n);
+  const beforeSpirit=n.covenant.spirit.cru,grant=resolve(n,request('spirit','assayGrant','cultivate-covenant'),n.actors.spirit.controller);assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,beforeSpirit-6);n=grant.state;assert.equal(n.covenantPacts.pact2.state.permission.target,'assay');assert.equal(n.goods.stocks.a.mineral,2);
+  const before=n.covenant.a.cru,req=request('a','assay'),out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.goods.stocks.a.mineral,1);assert.ok(out.state.actors.a.knowledge.includes('fact-resonance-assay'));assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ }
  // Draft an exact local combat request without pre-authored combat targets;
  // independent permission must be issued before the proposed application.
  {
