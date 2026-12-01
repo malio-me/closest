@@ -1129,6 +1129,7 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'unarmed'))return Object.keys(x).length===1&&record(x.unarmed)&&Object.keys(x.unarmed).every(k=>['opponent','tempo','forceCap','technique','spell','nativeApplication'].includes(k))&&['technique','spell','nativeApplication','forceCap'].filter(k=>Object.hasOwn(x.unarmed,k)).length<=1&&['technique','spell','nativeApplication'].every(k=>!Object.hasOwn(x.unarmed,k)||validId(x.unarmed[k]))&&validId(x.unarmed.opponent)&&['quick','committed','heavy'].includes(x.unarmed.tempo)&&(!Object.hasOwn(x.unarmed,'forceCap')||Number.isSafeInteger(x.unarmed.forceCap)&&x.unarmed.forceCap>=1);
  // Direct proven Arcane formula: strike a disclosed opponent or prepare a
  // single magical interception. Never infer an application from its name.
+ if(record(x)&&Object.hasOwn(x,'runicCast')){const v=x.runicCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['site','application','opponent','tempo','against','investment'].includes(k))&&validId(v.site)&&validId(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
  if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment'].includes(k))&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  // A mastered native bodily counter can be prepared directly, without a
  // separately authored defensive encounter. Its own law still owns power.
@@ -1216,6 +1217,17 @@ function composeCombat(s,a,x,awareness){
   const composed=composedTarget(s,a,technique||spell||nativeApplication?'personal-reinforcement':armed?'ordinary-weapon':'ordinary-unarmed',target);
   if(composed&&nativeApplication)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateSoul(proposal);validateTransmutation(proposal);}catch{return null;}
   return composed;
+ }
+ if(x.runicCast){
+  const {site:id,application,opponent,tempo,against,investment}=x.runicCast,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],l=p&&s.runicLaws[p.law];
+  if(!actor.living?.health.hp||!site||site.host||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||s.runic?.[a]?.law!==p.law||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  // Only roots whose actual application can deliver harm or an opposing
+  // force. Utility, life and sensory inscriptions are not generic weapons.
+  const guard=opponent===undefined,thermal=['warm','cool','ignite','quench','radiate','frost','vaporize'],motion=['push','pull','vibrate','redirect'],structural=['brace','harden','reinforce'];
+  const compatible=p.glyphs.some(k=>{const g=l.glyphs[k];return g?.kind==='root'&&g.application===application&&(guard&&against==='kinetic'?g.family==='structure'&&structural.includes(application):g.family==='thermal'&&thermal.includes(application)||g.family==='motion'&&motion.includes(application));});
+  if(!compatible||!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:p.name+' · '+application+(guard?' interception':' discharge'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},runicUse:{site:id,application},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  if(!validInvestment(s,target))return null;return composedTarget(s,a,'direct-runic-cast',target);
  }
  if(x.arcaneCast){
   const {spell,application,opponent,tempo,investment}=x.arcaneCast,m=s.arcane?.[a],p=s.arcaneSpells?.[spell],l=s.arcaneLaws?.[m?.law];

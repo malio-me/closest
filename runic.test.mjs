@@ -352,6 +352,16 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  assert.deepEqual(composed.state.runicArtifacts['peer-site-4'],alternative.runicArtifacts['peer-site-4']);
  assert.deepEqual(composed.state.targets.strike,alternative.targets.strike);validate(composed.state);
  assert.deepEqual(resolve(composed.state,attempt,'player'),composed);
+ // A proven inscription also supplies a direct application without an
+ // offensive template. Keep only the independently disclosed opponent.
+ const free=structuredClone(s);delete free.targets.strike;
+ const cast={runicCast:{site:'site-4',application:'warm',opponent:'b',tempo:'quick',investment:1}},counter={runicCast:{site:'site-4',application:'warm',against:'magical',investment:1}};
+ const cp=inspect(free,cast),wp=inspect(free,counter);assert.equal(cp.ready,true,JSON.stringify(cp));assert.equal(wp.ready,true,JSON.stringify(wp));assert.equal(inspect(free,{runicCast:{...cast.runicCast,site:'peer-site-4'}}).ready,false);assert.equal(inspect(free,{runicCast:{...cast.runicCast,application:'illuminate'}}).ready,false);assert.equal(inspect(free,{runicCast:{...counter.runicCast,against:'kinetic'}}).ready,false);
+ const drained=structuredClone(free);drained.runicArtifacts['site-4'].charge=0;assert.equal(inspect(drained,cast).ready,false);assert.equal(inspect(drained,counter).ready,false);const brokenCore=structuredClone(free);brokenCore.runicArtifacts['site-4'].integrity=0;assert.equal(inspect(brokenCore,cast).ready,false);
+ const directReq={...q(free,cp.targetId,'attempt'),inputs:cp.inputs},direct=resolve(free,directReq,'player');assert.equal(direct.result.status,'committed',JSON.stringify(direct.result));assert.equal(direct.result.success,true);assert.equal(direct.result.combat.opponent,'b');assert.ok(direct.result.runeUse.chargeDelta<0);assert.ok(direct.result.runeUse.integrityDelta<0);assert.equal(direct.state.runicArtifacts['site-4'].charge,free.runicArtifacts['site-4'].charge+direct.result.runeUse.chargeDelta);assert.deepEqual(resolve(direct.state,directReq,'player'),direct);validate(direct.state);
+ const guardReq={...q(free,wp.targetId,'attempt'),inputs:wp.inputs},guard=resolve(free,guardReq,'player');assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.result.success,true);assert.equal(guard.state.actors.a.combatGuard.counter.system,'runic');assert.equal(guard.state.actors.a.combatGuard.counter.against,'magical');assert.ok(guard.result.runeUse.chargeDelta<0);assert.ok(guard.result.runeUse.integrityDelta<0);validate(guard.state);assert.deepEqual(resolve(guard.state,guardReq,'player'),guard);
+ // A directly powered coreless alternative still spends mana and wear.
+ const fallback=inspect(drained,{runicCast:{...cast.runicCast,site:'site-1'}});assert.equal(fallback.ready,true,JSON.stringify(fallback));assert.ok(fallback.expenditure.some(e=>e.resource==='mana'&&e.amount>0));
  // The independent peer can make the equivalent decision without a
  // player issuing its action or registering another attack for it.
  const autonomous=structuredClone(s);
