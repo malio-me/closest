@@ -3,7 +3,7 @@ import {scopeLeaves} from './world-scope.mjs';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {regions,guilds,YEAR,mortalCommunities} from './starting-world-data.mjs';
-import {resolve,validate,view,nextNpcTurn,worldView} from './engine.mjs';
+import {resolve,validate,view,nextNpcTurn,worldView,inspectCivicOrders,inspectOrganisationAction} from './engine.mjs';
 // Build each canonical configuration once per test file. The cache is
 // test-only and never handed to an action or an assertion that mutates it.
 // Tests of fresh creation/determinism deliberately call buildOpening again.
@@ -895,4 +895,21 @@ test('G03 academy: earn faculty confidence, secure a real lesson and develop Arc
  assert.ok(s.runic.a.study['structure-bind']>0);assert.deepEqual(s.actors.a.living.development.potential,learnedGroups);
  assert.ok(!(await progression()).some(x=>x.source==='academic-enrollment'&&x.discipline==='runic'));
  assert.ok(s.economy.balances.a>=0);assert.ok(s.actors.a.mana>=0);validate(s);
+});
+
+
+test('fresh local institutions expose earned charters, paid public service and ordinary player founding',()=>{
+ let s=start();const actor='a',principal='player',region='valedorn',source='guild-scholars';
+ for(const r of regions){const guild=s.targets['charter-'+r.id+'-guild'],noble=s.targets['charter-'+r.id+'-noble-house'];assert.equal(guild.organisation.id,r.id);assert.equal(noble.organisation.founding.kind,'noble-house');assert.ok(s.organisations[noble.organisation.founding.recognition.source].objectives['public-service-review']);}
+ const initial=inspectCivicOrders(s,actor,principal);assert.ok(initial.charters.some(x=>x.targetId==='charter-valedorn-guild'));assert.ok(initial.charters.some(x=>x.targetId==='charter-valedorn-noble-house'));assert.ok(!initial.charters.some(x=>x.registrar==='lythria'));
+ const target='charter-valedorn-guild',inputs={founding:{name:'Highmere Lanterns',capital:16,open:true}};
+ assert.equal(inspectOrganisationAction(s,actor,principal,target,'found',inputs).reason,'funds');
+ s.actors.a.attribute=100;const perform=(intent,targetId,inputs)=>{const q={...req(s,intent,targetId),...(inputs?{inputs}:{})},out=resolve(s,q,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;return out.result;};
+ const notice=resolve(s,{campaignId:s.campaignId,requestId:'test-charter-notice',expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-'+source]}},'gm');assert.equal(notice.result.status,'committed');s=notice.state;
+ perform('join','join-'+source);
+ const coins=s.economy.balances.a,treasury=s.economy.balances[source];
+ for(let i=0;i<3;i++)perform('work',source+'-public-review');
+ assert.equal(s.organisations[source].objectives['public-service-review'].progress,3);assert.equal(s.organisations[source].members.a.standing,15);assert.equal(s.economy.balances.a,coins+6);assert.equal(s.economy.balances[source],treasury-6);
+ const preview=inspectOrganisationAction(s,actor,principal,target,'found',inputs);assert.equal(preview.ready,true,JSON.stringify(preview));const prior=s.economy.balances[region],result=perform('found',target,preview.inputs),id=result.institution.id;
+ assert.equal(s.economy.balances[region],prior+2);assert.equal(s.economy.balances[id],16);assert.equal(s.organisations[id].members.a.role,'leader');assert.equal(s.economy.balances.a,coins+6-18);validate(s);
 });
