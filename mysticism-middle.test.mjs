@@ -33,7 +33,7 @@ test('dead patron disables sustained power; corrupted capacity or mission eviden
 test('a second eligible practitioner consumes the sanctifier’s shared site capacity rather than a private copy',()=>{const s=sanctified();s.actors.b.knowledge.push('fact-shrine');registerMysticism(s,{mysticismEnroll:{b:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile:'F'}}}});const x=mission(s,'guest','sanctified',b);assert.ok(plan(s,x,b).reason);act(s,petition('communion'),b);act(s,t('answer',{subject:b},'heaven'),g);act(s,t('commune'),b);act(s,t('consecrate'),b);const before=m(s).sanctification.remaining;act(s,x,b);assert.equal(m(s).sanctification.remaining,before-1);assert.equal(s.mysticism.b.sanctification,undefined);assert.equal(s.mysticism.b.proofs.length,2);});
 
 test('earned personal manifestation and an independent mundane strike settle at the same local contact instant',async()=>{
- const {fixture,resolve,resolveEncounter,validate}=await import('./engine.mjs');
+ const {fixture,resolve,resolveEncounter,validate,inspectCombatComposition}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const native=manifest();
  const s={...fixture('sacred-contact'),revision:1,time:native.time,actors:{},targets:{},world:{gm:'gm',entities:{shrine:{kind:'site',name:'Shrine',summary:'Known sacred site',links:[],revision:1}},facts:{'fact-shrine':{kind:'fact',entityId:'shrine',text:'Known shrine',discovery:'narrative',revision:1}}},divinities:{god:{dp:7,origin:'traditional',revision:1}},mysticismLaws:native.mysticismLaws,mysticismSites:native.mysticismSites,mysticism:native.mysticism,mysticismRequests:native.mysticismRequests,mysticismBlessings:native.mysticismBlessings};
@@ -49,6 +49,16 @@ test('earned personal manifestation and an independent mundane strike settle at 
  s.targets.probe=strike('a','b',1);
  validate(s);
  const opening=resolve(s,request(s,'probe'),'player');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));
+ // Direct applications require no authored sacred combat target. The
+ // previously approved manifestation pays each actual use.
+ {
+  const initial=structuredClone(opening.state);
+  const attempt=(state,choice)=>{const p=inspectCombatComposition(state,'a','player',choice);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(state.targets[p.targetId],undefined);const q={...request(state,p.targetId),inputs:p.inputs},out=resolve(state,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);return out;};
+  const strikeChoice={sacredCast:{site:'shrine',opponent:'b',tempo:'quick',damageKind:'magical',investment:1}};
+  const out=attempt(initial,strikeChoice);assert.equal(out.result.combat.opponent,'b');assert.equal(out.state.mysticism.a.manifestation.remaining,initial.mysticism.a.manifestation.remaining-1);assert.equal(out.state.actors.a.mana,initial.actors.a.mana-2);assert.deepEqual(out.state.mysticism.a.proofs,initial.mysticism.a.proofs);assert.deepEqual(out.state.divinities,initial.divinities);
+  const guard=attempt(initial,{sacredCast:{site:'shrine',against:'spiritual',investment:1}});assert.equal(guard.state.mysticism.a.manifestation.remaining,initial.mysticism.a.manifestation.remaining-1);assert.ok(guard.state.actors.a.combatGuard);
+  const exhausted=structuredClone(initial);exhausted.mysticism.a.manifestation.remaining=0;assert.equal(inspectCombatComposition(exhausted,'a','player',strikeChoice).ready,false);
+ }
  const n=opening.state;n.targets.reply=strike('b','a',5);
  n.targets.sacred={...strike('a','b',5),mysticismUse:{law:'my',site:'shrine',mode:'manifestation'},combat:{...strike('a','b',5).combat,damageKind:'magical',scaling:'native'}};
  n.mysticism.a.manifestation.remaining=1;

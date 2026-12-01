@@ -52,7 +52,7 @@ test('earned divine anchor funds bounded embodied kinetic ward with DEU and no p
  const empty=structuredClone(s);m(empty).deu=0;assert.equal(plan(empty,x).reason,'divine-essence');
 });
 
-import {fixture,resolve,validate,inspectDivineMethod,inspectDivineMethodApplication,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
+import {fixture,resolve,validate,inspectDivineMethod,inspectDivineMethodApplication,inspectFormulaShare,inspectFormulaOffers,inspectCombatComposition} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 
 test('independent divinities transmit shaping knowledge and adapt it through their own earned anchors',async()=>{
@@ -91,6 +91,16 @@ test('independent divinities transmit shaping knowledge and adapt it through the
   assert.deepEqual(resolve(state,q,state.actors[actorId].controller),out);return out.result;
  };
  run('god','practice');run('other-god','other-practice');
+ // The same earned anchor can be composed directly for a known opponent
+ // or for an actual paid personal counter, without authored attack targets.
+ {
+  const initial=structuredClone(state);initial.divineFirmaments.god.deu=2000;
+  const attempt=(choice)=>{const p=inspectCombatComposition(initial,'god','player',choice);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(initial.targets[p.targetId],undefined);const q={requestId:'direct-divine-'+initial.revision,campaignId:initial.campaignId,expectedRevision:initial.revision,rulesVersion:initial.rulesVersion,actorId:'god',targetId:p.targetId,intent:'attempt',inputs:p.inputs},out=resolve(initial,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.divineFirmaments.god.deu,0);assert.equal(out.state.actors.god.mana,initial.actors.god.mana-2);assert.deepEqual(out.state.divineFirmaments.god.proofs,initial.divineFirmaments.god.proofs);assert.deepEqual(out.state.divinities,initial.divinities);assert.deepEqual(out.state.divineEssenceSources,initial.divineEssenceSources);validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);return out;};
+  const choice={divineCast:{domain:'hearth',opponent:'other-god',tempo:'quick',damageKind:'magical',investment:1}},out=attempt(choice);assert.equal(out.result.combat.opponent,'other-god');
+  const guard=attempt({divineCast:{domain:'hearth',against:'kinetic',investment:1}});assert.ok(guard.state.actors.god.combatGuard);
+  assert.equal(inspectCombatComposition(out.state,'god','player',choice).ready,false);
+ }
+
  // On a disposable branch, the same independently earned anchors are
  // competing rather than teaching. No source, DP or claim can fund combat.
  const {resolveEncounter}=await import('./engine.mjs');
