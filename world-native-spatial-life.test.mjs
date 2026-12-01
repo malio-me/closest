@@ -17,6 +17,11 @@ test('a travelling Spatial practitioner continues personal lattice training at a
  const original=h.state.targets['spatial-axis-2'],before=JSON.stringify(h.state),options=nativeProgressionOptions(h.state,'a','player'),axis=options.find(x=>x.intent==='cultivate-dimensional'&&x.kind==='open-position'&&x.subject==='axis-2');
  assert.equal(JSON.stringify(h.state),before);assert.ok(axis,JSON.stringify(options.filter(x=>x.intent==='cultivate-dimensional')));assert.equal(axis.source,'contextual');assert.equal(h.state.targets[axis.targetId],undefined);
  assert.ok(!options.some(x=>x.intent==='cultivate-dimensional'&&x.kind==='attune-anchor'));
+ // Removing the local practice context cannot make remote anatomy training
+ // available everywhere. No travel, survey or external permission is copied.
+ const unsuitable=structuredClone(h.state);
+ for(const [id,t] of Object.entries(unsuitable.targets))if(t.location===unsuitable.actors.a.location&&t.dimensional?.kind==='recover')delete unsuitable.targets[id];
+ assert.ok(!nativeProgressionOptions(unsuitable,'a','player').some(x=>x.intent==='cultivate-dimensional'&&x.kind==='open-position'&&x.subject==='axis-2'));
  const sru=h.state.dimensional.a.sru,strain=h.state.dimensional.a.strain,rank=h.state.dimensional.a.proofs.length,clock=h.state.time;
  h.step(axis.intent,axis.targetId);
  assert.ok(h.state.dimensional.a.open.includes('axis-2'));assert.equal(h.state.dimensional.a.sru,sru-h.state.dimensionalLaws['foundation-dimensional'].openCost);assert.equal(h.state.dimensional.a.strain,strain+1);assert.equal(h.state.dimensional.a.proofs.length,rank);assert.equal(h.state.time,clock+axis.seconds);assert.deepEqual(h.state.targets['spatial-axis-2'],original);
