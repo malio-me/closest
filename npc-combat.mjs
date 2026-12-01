@@ -61,7 +61,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  if(g.tactic==='retreat')return 2*hurt+caution+fear-70+(exhausted?40:0)+failedResistance(awareness)*Math.floor(caution/3)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(!c){
   const d=recoveryDefinition(s,a,s.targets[g.targetId]);
-  if(threat&&d&&relevantRecovery(s,a,d,awareness.threats)){
+  if(threat&&d&&relevantRecovery(s,a,d,awareness.threats,awareness.recoveryApplications)){
    const urgency=recoveryUrgency(s,a,d,p);
    // Restore scarce native resources, but expose oneself to the time and
    // actual cost of the chosen action. High balances favour combat instead.
@@ -158,7 +158,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
  }).map(([targetId,t])=>({id:targetId,source:'combat',targetId,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false}));
  if(observed.threats.size)for(const [targetId,t] of Object.entries(s.targets)){
   const d=recoveryDefinition(s,a,t);
-  if(!d||!relevantRecovery(s,a,d,observed.threats)||n.goals.some(g=>g.targetId===targetId&&g.intent===d.intent))continue;
+  if(!d||!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications)||n.goals.some(g=>g.targetId===targetId&&g.intent===d.intent))continue;
   actions.push({id:targetId,source:'combat',targetId,intent:d.intent,motive:'survival',priority:20,repeat:true,done:false});
  }
  // Self-preservation does not require a pre-authored retreat goal. A cautious

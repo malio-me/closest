@@ -2631,7 +2631,8 @@ function npcCombatAlternatives(s,q,goal,principal,awareness){
  return candidates;
 }
 function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
- const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy,awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
+ const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy;
+ let awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
  // A restrained NPC chooses its own physical escape through the same
  // planner, not through player commands or automatic success.
  const held=activeControl(s,q.actorId);
@@ -2647,6 +2648,22 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const candidate={goal,planned,traveling:false,q:selected,contextualTarget};
    if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false)&&eligible(candidate))return candidate;
   }
+ }
+ // A direct learned application can justify replenishment before its
+ // first use. Only temporarily compose it; never store a failed preview.
+ const nativeOptions=tactical&&!a.wildlife&&awareness.threats.size?nativeCombatChoices(s,q.actorId,awareness):[];
+ if(nativeOptions.length){
+  const blocked=[];let ready=false;
+  for(const option of nativeOptions){
+   const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
+   const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
+   const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
+   if(!p.reason){ready=true;break;}
+   blocked.push({target:x.target,reason:p.reason});
+  }
+  // Existing viable direct actions do not acquire additional recovery
+  // goals merely because a stronger or different option is unfunded.
+  if(!ready&&blocked.length)awareness={...awareness,recoveryApplications:blocked};
  }
  let best=null,bestScore=-Infinity;
  const consider=candidate=>{
@@ -2727,7 +2744,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // position. Preserve the existing ranked authored choices when feasible.
  if(!best&&tactical&&!a.wildlife&&(awareness.threats.size||activeRecovery(s,q.actorId)||Object.keys(s.actors).some(id=>activeSurrender(s,id)?.recipient===q.actorId))){
   const h=a.living?.health,threat=awareness.threats.size>0;
-  const options=threat?[{stance:'brace'},{stance:'evade'},...nativeCombatChoices(s,q.actorId,awareness)]:[];
+  const options=threat?[{stance:'brace'},{stance:'evade'},...nativeOptions]:[];
   // A contextual strike establishes the same recovery as an authored one.
   // Let a living combatant catch its breath without a bespoke recovery site.
   if(activeRecovery(s,q.actorId)||threat&&Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4))options.push({breathing:true});

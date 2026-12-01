@@ -1165,6 +1165,22 @@ test('independent Arcane practitioner uses an earned formula without authored co
  assert.equal(Object.hasOwn(s.actors.b.living.health,'stamina'),false);
  assert.equal(act(s,'b','b','npc-turn').result.status,'rejected');
  strike(s,'incoming',{damage:5,repeatable:true});s=commit(act(s,'incoming'));
+ // A separate disposable opening starts empty, before this practitioner
+ // has ever registered or used a direct combat spell. Existing local
+ // circulation supplies the actual mana, not a free refill.
+ {
+  let empty=structuredClone(s);empty.actors.b.mana=0;
+  empty.targets.circulate={location:'yard',progress:0,arcane:{law:'ac',kind:'circulate',effort:100,seconds:2,dc:1}};
+  assert.ok(!Object.values(empty.targets).some(t=>t.context?.actorId==='b'&&t.combat));
+  const q=req(empty,'b','b','npc-turn'),restored=resolve(empty,q,'world');empty=commit(restored);
+  assert.equal(restored.result.npcAction.targetId,'circulate');assert.ok(empty.actors.b.mana>0);assert.equal(restored.result.elapsed,2);
+  assert.ok(!Object.values(empty.targets).some(t=>t.context?.actorId==='b'&&t.combat));
+  assert.deepEqual(resolve(empty,q,'world'),{state:empty,result:restored.result});
+  empty.targets.observe={location:'yard',progress:0,context:{actorId:'a',description:'Observe',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
+  empty=commit(act(empty,'observe'));
+  const funded=empty.actors.b.mana,cast=resolve(empty,req(empty,'b','b','npc-turn'),'world');empty=commit(cast);
+  assert.equal(cast.result.combat.kind,'strike');assert.equal(empty.targets[cast.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(empty.actors.b.mana<funded);
+ }
  const before=s.actors.b.mana,request=req(s,'b','b','npc-turn'),out=resolve(s,request,'world');s=commit(out);
  assert.equal(out.result.combat.kind,'strike');assert.equal(out.result.combat.opponent,'a');assert.equal(s.targets[out.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(out.result.manaDelta<0);assert.equal(s.actors.b.mana,before+out.result.manaDelta);assert.deepEqual(resolve(s,request,'world'),{state:s,result:out.result});
  target(s,'observe','a',{kind:'recover',repeatable:true});delete s.targets.observe.combat;Object.assign(s.targets.observe.context,{cost:0,seconds:1});

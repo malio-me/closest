@@ -53,10 +53,13 @@ const nativeKey={martial:['martialUse','martialIntentUse'],arcane:['arcaneUse'],
 function knownCombat(s,a,t){
  return validLocal(s,a,t)&&t.combat?.repeatable===true&&t.context?.actorId===a&&t.context.requiresKnowledge.every(k=>s.actors[a].knowledge.includes(k));
 }
-export function relevantRecovery(s,a,d,threats){
+// Only explicit funding failures from the existing transaction planner
+// qualify an uncommitted direct application for reactive replenishment.
+const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU','spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'divine-essence':['DEU']};
+export function relevantRecovery(s,a,d,threats,applications=[]){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
- return Object.values(s.targets).some(t=>{
+ const matches=t=>{
   if(!knownCombat(s,a,t))return false;
   const c=t.combat;
   if(c.kind==='strike'&&!threats.has(c.opponent)||c.kind==='area'&&!c.opponents.every(b=>threats.has(b)))return false;
@@ -64,7 +67,8 @@ export function relevantRecovery(s,a,d,threats){
   if(d.resource==='mana')return t.context.cost>0||!!t.arcaneUse||!!t.runicUse;
   if(d.system==='runic')return t.runicUse?.site===d.site;
   return nativeKey[d.system].some(k=>!!t[k]);
- });
+ };
+ return Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target));
 }
 export function recoveryUrgency(s,a,d,p){
  const current=balance(s,a,d),amount=gain(p,d);
