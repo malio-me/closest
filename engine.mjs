@@ -2178,7 +2178,7 @@ function planAction(s,q,principal,remaining){
  if(care?.reason)return fail(care.reason);
  const social=socialIntent?prepareInteraction(s,a,t,q):null;
  if(social?.reason)return fail(social.reason);
- const physical=careIntent||socialIntent||moveIntent?null:preparePhysical(a,t,s.revision,q.targetId);
+ const physical=careIntent||socialIntent||moveIntent?null:preparePhysical(a,t,s.revision,q.targetId,s);
  if(physical?.reason)return fail(physical.reason);
  const embodiedFeat=prepareEmbodiedFeat(s,q,t,martial);if(embodiedFeat?.reason)return fail(embodiedFeat.reason);
  if(embodiedFeat&&physical)physical.feat=embodiedFeat;

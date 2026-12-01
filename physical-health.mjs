@@ -3,6 +3,7 @@ import {mcRealm} from './martial-mc01.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
 import {hasCredential} from './professions.mjs';
+import {naturalAccess,validNaturalRequirement} from './species.mjs';
 import {hasCareConsent,completeCare} from './npc-agency.mjs';
 // Trusted scenario definitions supply consequences; players cannot choose damage or recovery.
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
@@ -15,7 +16,7 @@ export function validateInjuryEffects(i){
 }
 export function validatePhysical(t){
  const p=t.physical;
- if(!record(p)||!optionalTags(p.requires))throw Error('invalid physical action');
+ if(!record(p)||!optionalTags(p.requires)||p.natural!==undefined&&(!tags(p.natural)||!p.natural.length||!p.natural.every(validNaturalRequirement)||!t.context||t.healthCare||t.social||t.travel||t.combat))throw Error('invalid physical action');
  if(p.feat!==undefined){
   const f=p.feat,keys=['loadKg','speed','reflexes','perception','stamina'];
   if(!record(f)||Object.keys(f).some(k=>!keys.includes(k))||!keys.slice(0,4).some(k=>Object.hasOwn(f,k))||Object.values(f).some(x=>!uint(x)||x===0)||!uint(f.stamina)||!f.stamina||t.combat||(!t.context&&t.martial?.kind!=='reinforce')||(t.martial&&t.martial.kind!=='reinforce')||['arcaneUse','martialUse','martialIntentUse','runicUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse','godhoodUse','goods','healthCare','travel','social','nativePractice','nativeChallenge'].some(k=>Object.hasOwn(t,k)))throw Error('invalid embodied feat');
@@ -68,9 +69,10 @@ export function prepareEmbodiedFeat(s,q,t,martial){
  if(!Object.hasOwn(h,'stamina')||h.stamina<f.stamina)return {reason:'stamina'};
  return {requirements:{...f},...(reinforcement?{reinforcement:{system:'martial',vitalCost:martial.p.vitalCost,addedLoadKg:reinforcement}}:{})};
 }
-export function preparePhysical(a,t,revision,targetId){
+export function preparePhysical(a,t,revision,targetId,s){
  const p=t.physical;if(!p)return null;
  if(!a.living||blocked(a.living,p.requires))return {reason:'physical-capability'};
+ if(p.natural?.length&&!naturalAccess(a.living,p.natural,s))return {reason:'racial-capability'};
  const id=`wound-${revision+1}-${targetId}`;
  if([p.onSuccess,p.onFailure].some(e=>e?.injury)&&a.living.health.injuries.some(i=>i.id===id))return {reason:'injury-conflict'};
  return {id,onSuccess:p.onSuccess,onFailure:p.onFailure};

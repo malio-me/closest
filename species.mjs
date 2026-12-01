@@ -68,7 +68,10 @@ export function mortalDescent(parents,s){
  return {race,...(subtype?{subtype}:{}),...(mixedHeritage?{mixedHeritage}:{})};
 }
 export const validNaturalRequirement=k=>['low-light-vision','compact-frame','swim-current','climb-rock'].includes(k);
-export const naturalAccess=(l,required,s)=>required.every(k=>naturalCapabilities(l,s).includes(k)&&!l.health.injuries.some(i=>i.blocks?.includes(k)));
+// An anatomical route or task cannot be attempted without a functioning
+// body. General organ injuries also disable the relevant specialised function.
+const anatomyBlocks={'low-light-vision':['sight','vision','perception'],'compact-frame':['movement'],'swim-current':['movement','exertion'],'climb-rock':['movement','grip','exertion']};
+export const naturalAccess=(l,required,s)=>!!l?.health?.hp&&required.every(k=>naturalCapabilities(l,s).includes(k)&&!l.health.injuries.some(i=>i.blocks?.some(b=>b===k||anatomyBlocks[k]?.includes(b))));
 export const YEAR=31536000;
 export const racialProfile=(id,s)=>own(profiles,id)?{...profiles[id]}:own(s?.mortalSpecies,id)?{...s.mortalSpecies[id]}:undefined;
 export const raceOf=l=>l?.race??(l?.origin==='mortal'?'human':undefined);

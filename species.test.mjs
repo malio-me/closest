@@ -58,3 +58,19 @@ test('known local cultural routes use actual anatomy rather than race labels, an
  const result=move('shortcut');assert.equal(result.result.status,'committed');assert.equal(result.state.time,30);assert.equal(result.state.actors.a.location,'cellar');
  a.living.health.injuries.push({id:'injury',site:'leg',description:'Impaired swimming',blocks:['swim-current']});assert.equal(localNaturalRoutes(s,'a')[0].reason,'racial-capability');
 });
+
+
+import {emptyWorld} from './world-registry.mjs';
+test('anatomical functions apply to original physical exploration tasks, including mixed ancestry and ordinary injury limitations',()=>{
+ let s=fixture('anatomical-exploration');s.world=emptyWorld('gm');s.actors.a.living=mortalBody('Iri','goblin',undefined,{race:'beastfolk',subtype:'river-beastfolk',expression:'swim-current'});s.actors.a.attribute=50;
+ const register={requestId:'register',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{ruin:{kind:'site',name:'Drowned Archive',summary:'Submerged inscription chamber',links:[]}},facts:{'fact-route':{entityId:'ruin',kind:'fact',discovery:'narrative',text:'A submerged narrow passage leads to a dark chamber.'},'fact-inscription':{entityId:'ruin',kind:'fact',discovery:'resolved',text:'The chamber bears a historical inscription.'}},targets:{explore:{location:'yard',progress:0,context:{actorId:'a',description:'Reach and inspect the submerged inscription',seconds:60,cost:2,dc:1,uses:1,requiresKnowledge:['fact-route'],successFacts:['fact-inscription']},physical:{natural:['compact-frame','low-light-vision','swim-current'],requires:['movement']}}}}};
+ const authored=resolve(s,register,'gm');assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));s=authored.state;
+ const q=()=>({requestId:'explore',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'attempt',targetId:'explore'});
+ assert.equal(resolve(s,q(),'player').result.reason,'capability');
+ const revealed=resolve(s,{requestId:'reveal',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-route']}},'gm');assert.equal(revealed.result.status,'committed');s=revealed.state;
+ const ordinary=structuredClone(s);ordinary.actors.a.living=mortalBody('Iri','goblin');assert.equal(resolve(ordinary,q(),'player').result.reason,'racial-capability');
+ const impaired=structuredClone(s);impaired.actors.a.living.health.injuries.push({id:'eye',site:'eye',description:'Obstructed vision',blocks:['sight']});assert.equal(resolve(impaired,q(),'player').result.reason,'racial-capability');
+ const exhausted=structuredClone(s);exhausted.actors.a.living.health.injuries.push({id:'lung',site:'chest',description:'Impaired exertion',blocks:['exertion']});assert.equal(resolve(exhausted,q(),'player').result.reason,'racial-capability');
+ const before=q(),out=resolve(s,before,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.manaDelta,-2);assert.equal(out.result.elapsed,60);assert.deepEqual(out.result.discovery.learned,['fact-inscription']);assert.deepEqual(resolve(out.state,before,'player'),{state:out.state,result:out.result});validate(out.state);
+ const invalid=structuredClone(s);invalid.targets.explore.physical.natural=['teleport'];assert.throws(()=>validate(invalid),/physical action/);
+});
