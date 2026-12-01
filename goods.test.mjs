@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {actionWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
 import {fixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -524,6 +525,8 @@ test('native inscription consumes a genuinely refined lot and retains native law
  assert.equal(quote.ready,true,JSON.stringify(quote));assert.equal(quote.nativeWork.runicMana,3);assert.equal(quote.nativeWork.wear,1);assert.equal(quote.nativeWork.charge,0);
  const request=req(s,'craft','bothForge'),both=resolve(s,request,'player');assert.equal(both.result.success,true,JSON.stringify(both.result));
  const cost=-both.result.spellUse.manaDelta;assert.ok(cost>0);assert.equal(quote.nativeWork.arcaneMana,cost);assert.equal(quote.mana,-both.result.manaDelta);assert.equal(both.result.manaDelta,-(2+3+cost));assert.equal(both.state.runicArtifacts.refinedRune.integrity,s.runicArtifacts.refinedRune.integrity-1);
+ const actual=actionWindows(both.result).windows.find(x=>x.kind==='action');
+ assert.equal(actual.rows.find(x=>x.label==='Runic integrity').value,'-1');assert.equal(actual.rows.find(x=>x.label==='Mana').value,String(both.result.manaDelta));assert.ok(!actual.rows.some(x=>x.label==='Runic charge'));
  const madeBoth=both.result.inventory.creation;assert.equal(madeBoth.nativeWork.length,2);assert.equal(madeBoth.nativeWork[0].spell,'flame');assert.equal(madeBoth.nativeWork[1].site,'refinedRune');assert.equal(both.state.goods.stocks.a[lot],s.goods.stocks.a[lot]-5);
  const short=structuredClone(s);short.actors.a.mana=2+3+cost-1;reject(short,'craft','bothForge','resource');
  const failed=structuredClone(s);failed.rng=1;// SS Arcane aptitude adds 12; the simple warmth glyph has no modifier.

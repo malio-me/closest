@@ -125,6 +125,10 @@ export function actionWindows(r){
  if(r.movement)rows.push(row('Arrived',label(r.movement.to)));
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));
+ // Native applications expend their own resources, not another copy of mana.
+ for(const [source,key,name,unit] of [[r.techniqueUse,'vitalDelta','Vital Force'],[r.soulUse,'suDelta','Soul units','SU'],[r.soulUse,'coherenceDelta','Soul coherence'],[r.runeUse,'chargeDelta','Runic charge'],[r.runeUse,'integrityDelta','Runic integrity'],[r.runeUse,'donorChargeDelta','Linked core charge'],[r.runeUse,'donorIntegrityDelta','Linked core integrity']]){
+  const delta=source?.[key];if(num(delta)&&delta)rows.push(row(name,signed(delta),unit));
+ }
  if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral'}));
  if(r.nativeEnrollment)out.push(panel('native-enrollment','Native study commenced',[row('Discipline',label(r.nativeEnrollment.discipline)),row('Academy',label(r.nativeEnrollment.academy)),row('Location',label(r.nativeEnrollment.location))]));
  if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
@@ -147,6 +151,14 @@ export function actionWindows(r){
  if(r.combat?.kind==='reinforce')out.push(panel('sustained-reinforcement','Circulating reinforcement',[row('Result',r.combat.established?'Established':'Failed'),row('Vital Force spent',r.techniqueUse?.vitalDelta),row('Until',r.combat.until)]));
  if(r.combat?.kind==='control')out.push(panel('combat-control','Physical control',[row('Action',label(r.combat.mode)),row('Result',r.combat.established?'Succeeded':'Failed'),row('Condition',r.combat.phase?label(r.combat.phase):undefined),row('Until',r.combat.until),row('Surrender accepted',r.combat.acceptedSurrender?'Yes':undefined),row('Weapon unready',r.combat.disarmed)]));
  if(r.combat?.exchange){const x=r.combat.exchange,y=x.reaction;out.push(panel('combat-exchange','Combat exchange',[row('Opponent response',label(y.kind)),row(x.simultaneous?'Simultaneous contact':'Response after',y.at-x.startedAt,'s'),row('Your action',r.combat.interrupted?'Interrupted: '+label(r.combat.interrupted):r.combat.hit?'Contact made':'Missed'),row('Exchange duration',x.endedAt-x.startedAt,'s'),row('Incoming damage',y.kind==='strike'?y.damage:undefined,'HP'),row('Outgoing damage',r.combat.damage,'HP'),row('Mana during response',y.ownManaDelta?signed(y.ownManaDelta):undefined),row('Stamina during response',y.ownStaminaDelta?signed(y.ownStaminaDelta):undefined)]));}
+ // Plain strikes and area impacts have real receipts even without an
+ // opponent reaction. Only report contact outcomes, not hidden defences.
+ if(r.combat?.kind==='strike'&&!r.combat.exchange){
+  const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
+ }
+ if(r.combat?.kind==='area'){
+  const x=r.combat;out.push(panel('combat-area','Area combat result',x.impacts.flatMap(v=>[row(label(v.opponent),v.hit?'Contact made':'Missed'),row('Damage',v.damage,'HP'),row('Injury',v.injury?'Inflicted':undefined),row('Condition',v.fatal?'Fatal':v.incapacitated?'Incapacitated':undefined)])));
+ }
  if(r.combat?.hunterKit)out.push(panel('hunter-kit',r.combat.hunterKit.name,[row('Channel',r.combat.hunterKit.channel),row('Consumed',r.combat.hunterKit.consumed)]));
  if(r.inventory){
   const x=r.inventory,c=x.creation,m=x.appraisal?.material;

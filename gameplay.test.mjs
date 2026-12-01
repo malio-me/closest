@@ -42,6 +42,8 @@ test('ordinary freeform attack needs no authored strike and commits exactly once
  const request={...q,targetId:plan.targetId,intent:plan.intent,inputs:plan.inputs};
  const out=await executeGameplay(p,request,'player',{worldTurns:0});assert.equal(out.status,'committed');assert.equal(out.success,true);
  const after=await p.read(),n=JSON.parse(after.text);assert.equal(n.actors.b.living.health.hp,88);assert.equal(n.actors.a.mana,0);assert.equal(n.actors.a.living.health.stamina,15);assert.equal(n.time,5);assert.equal(n.targets[plan.targetId].combat.fatal,undefined);
+ const contact=out.action.windows.find(x=>x.kind==='combat-strike');assert.ok(contact);assert.equal(contact.rows.find(x=>x.label==='Outcome').value,'Contact made');assert.equal(contact.rows.find(x=>x.label==='Damage').value,100-n.actors.b.living.health.hp);assert.equal(contact.rows.find(x=>x.label==='Damage').unit,'HP');
+ assert.equal(contact.rows.find(x=>x.label==='Opponent').value,'b');assert.equal(contact.rows.find(x=>x.label==='Condition'),undefined);assert.ok(!contact.rows.some(x=>['guard','nativeAbsorbed','intrinsicProtection'].includes(x.label)));
  assert.equal(inspect(n).reason,'combat-recovering');
  assert.deepEqual(await executeGameplay(p,request,'player',{worldTurns:0}),out);assert.equal(p.writes(),1);assert.deepEqual(await p.read(),after);
 });
