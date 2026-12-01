@@ -90,10 +90,11 @@ export function wildernessBatches(h){
   const harvest=(id,species,item,dc)=>({location:place,progress:0,goods:{kind:'gather',cost:2,seconds:1800,dc,uses:100,item,quantity:1,harvest:{species:'species-'+species,individuals:1},requiresKnowledge:['fact-species-'+species]}});
   b.targets[scope+'-hunt']=harvest(scope+'-hunt',animal,drop,12);b.targets[scope+'-forage']=harvest(scope+'-forage',plant,plant,8);
   if(aggressive&&prey!==plantSp){
+   b.wildSpecies[sp].provisionPrey=prey;
    const provision=prey.slice(8)+'-provision';
    b.items[provision]={name:(region==='asteria'?'Glass hare':'Snow hare')+' food portions',kind:'material'};
    // One harvested animal supplies two portions; retain a living prey reserve.
-   b.targets[scope+'-provision']={location:place,progress:0,goods:{kind:'gather',cost:2,seconds:900,dc:10,uses:100,item:provision,quantity:2,harvest:{species:prey,individuals:1,reserve:2},requiresKnowledge:['fact-'+prey]}};
+   b.targets[scope+'-provision']={location:place,progress:0,goods:{kind:'gather',cost:2,seconds:900,dc:10,uses:100,item:provision,quantity:2,harvest:{species:prey,individuals:1,...(h.detailedWildlife?{reserve:2}:{})},requiresKnowledge:['fact-'+prey]}};
    const session=training();
    session.profession={...session.profession,kind:'work',cost:0,seconds:600,dc:12,requiresSkills:['handling'],minimumMastery:{handling:20},specialisation:'dangerous-beast-handling',requiresKnowledge:[animalFact,'fact-'+prey],development:{skills:['handling'],challenge:65},beastTraining:{actor:creature,material:provision}};
    delete session.profession.skill;

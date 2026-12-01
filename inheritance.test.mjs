@@ -43,6 +43,7 @@ test('inherited Wildheart requires earned handling mastery and real awakening be
  assert.equal(professionalPrecision(s.actors.a,definition,career(),['handling']),6);assert.equal(view(s,'a','player').inheritances[0].name,'Wildheart Instinct');assert.equal(s.actors.a.living.development.potential[0].profile,'F');
  const novice=structuredClone(s.actors.a);novice.career['beast-training'].mastery.handling=20;assert.equal(professionalPrecision(novice,definition,novice.career['beast-training'],['handling']),0);
  const ordinary=structuredClone(s.actors.a);ordinary.living.development.constitutions=[];assert.equal(professionalPrecision(ordinary,definition,career(),['handling']),0);
- const r=act(s,'lesson','apprentice');assert.equal(r.result.success,true);assert.equal(r.result.total-r.result.roll,Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+6);validate(r.state);
+ const task=structuredClone(s.targets.lesson);task.profession.kind='work';delete task.profession.skill;task.profession.requiresSkills=['handling'];task.profession.dc=40;task.profession.uses=1;task.profession.development.challenge=65;
+ s=register(s,{targets:{'advanced-handling':task}});const r=act(s,'advanced-handling','work');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.ok(Number.isInteger(r.result.roll));assert.equal(r.result.total-r.result.roll,Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+6);validate(r.state);
  assert.equal(act(s,'wildheart-awakening','awaken').result.reason,'capability');
 });
