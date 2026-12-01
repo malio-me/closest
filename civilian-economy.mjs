@@ -174,7 +174,7 @@ export function validCivilianOrder(s,t){
  if(p.kind==='rebuild')return only(p,[...keys,'item','amount'])&&own(s.goods?.items,p.item)&&s.goods.items[p.item].kind==='material'&&int(p.amount,1,100);
  return only(p,[...keys,'amount'])&&int(p.amount,1,STOCK);
 }
-export function prepareCivilian(s,q,t){
+export function prepareCivilian(s,q,t,departure=s){
  const p=t.warfare,c=s.civilianSettlements[p.settlement],a=q.actorId,org=p.org,stock=s.goods.stocks[p.settlement],ownStock=s.goods.stocks[org],bad={reason:'civilian-capability'};
  if(!validCivilianOrder(s,t)||owner(s,c)!==org||(p.kind==='civic-service'?!canServe(s,a,p):!permission(s,org,a,'treasury')))return bad;
  const count=stock[c.food]??0;
@@ -209,7 +209,7 @@ export function prepareCivilian(s,q,t){
   const d=s.civilianSettlements[p.destination],to=s.goods.stocks[p.destination];
   if(owner(s,d)!==org||count-dailyCivilian(c).need*3<p.amount||(to[d.food]??0)>d.storage-p.amount)return bad;
   const route=s.targets[p.route],access=prepareTreatyAccess(s,route,a);if(access?.reason)return access;
-  const travel=prepareTravel(s.actors[a],route,s);if(travel.reason)return travel;
+  const travel=prepareTravel(s.actors[a],route,departure);if(travel.reason)return travel;
   return {p,certain:true,travel};
  }
  if(p.kind==='relief'){if((ownStock?.[c.food]??0)<p.amount||count>c.storage-p.amount)return bad;}
