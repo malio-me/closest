@@ -1151,3 +1151,24 @@ test('congenital Eternal Soul Eyes aid native spiritual perception without addin
  m.coherence=100;s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),plain+5);assert.ok(nativeEvasion(s,'a','spiritual')>evade);
  s.actors.a.living.health.injuries=[{site:'soul-anchor',blocks:['perception']}];assert.equal(p().precisionGift,undefined);assert.ok(nativeEvasion(s,'a','spiritual')<=evade);
 });
+
+
+test('independent Arcane practitioner uses an earned formula without authored combat and recovers its actual casting opening',()=>{
+ let s=setup();s.actors.a.attribute=14;s.actors.b.attribute=220;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
+ train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ for(let i=0;s.actors.b.mana<arcaneView(s,'b').arcane.capacity&&i<100;i++)train('circulate',{effort:100});
+ delete s.targets.train;
+ s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',combatTactics:true,routine:{interval:1,nextAt:0}};
+ assert.equal(Object.hasOwn(s.actors.b.living.health,'stamina'),false);
+ assert.equal(act(s,'b','b','npc-turn').result.status,'rejected');
+ strike(s,'incoming',{damage:5,repeatable:true});s=commit(act(s,'incoming'));
+ const before=s.actors.b.mana,request=req(s,'b','b','npc-turn'),out=resolve(s,request,'world');s=commit(out);
+ assert.equal(out.result.combat.kind,'strike');assert.equal(out.result.combat.opponent,'a');assert.equal(s.targets[out.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(out.result.manaDelta<0);assert.equal(s.actors.b.mana,before+out.result.manaDelta);assert.deepEqual(resolve(s,request,'world'),{state:s,result:out.result});
+ target(s,'observe','a',{kind:'recover',repeatable:true});delete s.targets.observe.combat;Object.assign(s.targets.observe.context,{cost:0,seconds:1});
+ s=commit(act(s,'observe'));assert.ok(s.actors.b.combatRecovery.until>s.time);
+ const recovery=req(s,'b','b','npc-turn'),mana=s.actors.b.mana,clock=s.time,rest=resolve(s,recovery,'world');s=commit(rest);
+ assert.equal(rest.result.combat.kind,'recover');assert.equal(s.time,clock+10);assert.equal(s.actors.b.mana,mana);assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,recovery,'world'),{state:s,result:rest.result});
+});

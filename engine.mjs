@@ -1423,11 +1423,43 @@ function composedTarget(s,a,template,target){
  }
  return {id,target};
 }
+// Offer personally known direct applications to the same tactical planner.
+// No permission is generated, and no opponent's private reserves or
+// capabilities enter the choices. Composition still validates each use.
+function nativeCombatChoices(s,a,awareness){
+ const actor=s.actors[a],choices=[],channels=new Set([...awareness.threats.values()].map(x=>x.kind)),retaliate=actor.agency.personality.ambition>actor.agency.personality.caution;
+ const offer=(key,fields,against,explicit=false,damageKind)=>{
+  for(const channel of against)if(channels.has(channel))choices.push({[key]:{...fields,investment:1,...(explicit?{against:channel}:{})}});
+  if(retaliate)for(const opponent of awareness.threats.keys())choices.push({[key]:{...fields,investment:1,opponent,tempo:'quick',...(damageKind?{damageKind}:{})}});
+ };
+ const arc=s.arcane?.[a],al=s.arcaneLaws?.[arc?.law];
+ for(const [spell,proof] of Object.entries(arc?.spells??{})){
+  const def=s.arcaneSpells[spell];if(!proof.proven||!def||def.sustained||def.manual&&!actor.knowledge.includes(def.manual))continue;
+  for(const application of ['heat','move'])if(def.components.some(k=>al.principles[k]?.kind==='essence'&&al.principles[k].applications.includes(application)))offer('arcaneCast',{spell,application},['magical']);
+ }
+ const soul=s.souls?.[a];
+ for(const [form,rank] of Object.entries({projection:9,incarnation:10,split:11,domain:12,world:16,primordial:18}))if((soul?.proofs.length??0)>=rank)offer('soulCast',{form},['spiritual']);
+ const space=s.dimensional?.[a];
+ for(const anchor of space?.anchors??[])if(s.dimensionalAnchors[anchor]?.location===actor.location)for(const application of ['weave','fold'])if(space.proofs.includes(application))offer('spatialCast',{anchor,application},['kinetic','magical'],true);
+ if(s.transmutation?.[a]?.form?.remaining>0)offer('genesisCombat',{},['kinetic']);
+ const sacred=s.mysticism?.[a]?.manifestation;
+ if(sacred?.remaining>0)offer('sacredCast',{site:sacred.site},['magical','spiritual'],true,'magical');
+ const divine=s.divineFirmaments?.[a]?.anchor;
+ if(divine?.location===actor.location)offer('divineCast',{domain:divine.domain},['kinetic','magical','spiritual'],true,'magical');
+ for(const [site,artifact] of Object.entries(s.runicArtifacts??{})){
+  const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||def.host||!def.portable&&def.location!==actor.location)continue;
+  const pattern=s.runicPatterns[def.pattern],law=s.runicLaws[pattern.law];
+  for(const application of new Set(pattern.glyphs.filter(k=>law.glyphs[k]?.kind==='root').map(k=>law.glyphs[k].application)))offer('runicCast',{site,application},['kinetic','magical'],true);
+ }
+ // Covenant's independent exact permission is not a fallback capability.
+ // Its existing authorised target remains eligible through ordinary NPC goals.
+ return choices;
+}
 // A brief recovery action is an ordinary physical capability, not a
 // site-specific technique. No additional HP, mana or native reserve recovery.
 function contextualBreathing(s,a){
  const actor=s.actors[a],h=actor.living?.health;
- if(!h?.hp||!Object.hasOwn(h,'stamina')||h.stamina>=h.maxStamina&&!activeRecovery(s,a))return null;
+ if(!h?.hp||!activeRecovery(s,a)&&(!Object.hasOwn(h,'stamina')||h.stamina>=h.maxStamina))return null;
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Catch your breath',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
  const id='combat-breath-'+hash([a,target]).slice(0,32);
  return {id,target:s.targets[id]??target};
@@ -2695,7 +2727,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // position. Preserve the existing ranked authored choices when feasible.
  if(!best&&tactical&&!a.wildlife&&(awareness.threats.size||activeRecovery(s,q.actorId)||Object.keys(s.actors).some(id=>activeSurrender(s,id)?.recipient===q.actorId))){
   const h=a.living?.health,threat=awareness.threats.size>0;
-  const options=threat?[{stance:'brace'},{stance:'evade'}]:[];
+  const options=threat?[{stance:'brace'},{stance:'evade'},...nativeCombatChoices(s,q.actorId,awareness)]:[];
   // A contextual strike establishes the same recovery as an authored one.
   // Let a living combatant catch its breath without a bespoke recovery site.
   if(activeRecovery(s,q.actorId)||threat&&Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4))options.push({breathing:true});
@@ -2759,7 +2791,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    // to kinetic brace even for a maximally ambitious, uninjured defender.
    // Use own disposition and actual injury only; no hidden enemy strength.
    const hurt=Math.floor(100*(h.maxHp-h.hp)/h.maxHp);
-   const retaliation=option.unarmed?Math.floor(Math.max(0,a.agency.personality.ambition-a.agency.personality.caution-hurt)/3):0;
+   const retaliation=planned.combat?.kind==='strike'?Math.floor(Math.max(0,a.agency.personality.ambition-a.agency.personality.caution-hurt)/3):0;
    const reinforcement=option.unarmed?planned.combat?.reinforcement:null;
    // Value the practitioner's own prepared force/precision improvement,
    // never an opponent's private defences. The existing tactical score
