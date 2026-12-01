@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -339,6 +339,20 @@ test('native compatible crafted focus augments an earned spell but cannot replac
  const plain=structuredClone(s);delete plain.targets.strike.combat.weapon;
  const a=act(plain,'attempt','strike'),b=act(s,'attempt','strike');assert.equal(a.result.success,true);assert.equal(b.result.success,true);validate(b.state);
  const base=a.result.combat.offense.potentialDamage;assert.equal(b.result.combat.offense.potentialDamage,base);assert.equal(b.result.combat.weapon.bonus,Math.min(base,Math.floor(s.goods.items[blade].creationRecord.properties.hardness/10)));assert.equal(b.result.manaDelta,a.result.manaDelta);assert.ok(b.result.combat.damage>=a.result.combat.damage);
+ // Direct composition uses the same earned formula and crafted focus.
+ const free=structuredClone(s);delete free.targets.strike;
+ free.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};
+ free.world.entities['focus-peer']={kind:'person',name:'Known defender',summary:'Local opponent',links:[{kind:'actor',id:'b'}],revision:free.revision};
+ free.world.facts['fact-focus-peer']={entityId:'focus-peer',kind:'fact',text:'Known local opponent',discovery:'narrative',revision:free.revision};free.actors.a.knowledge.push('fact-focus-peer');
+ const composition={arcaneCast:{spell:'flame',application:'heat',opponent:'b',tempo:'committed',investment:1,weapon:true}};
+ // Imported synchronously below; the existing host still prepares the action.
+ const inspect=(n,x=composition)=>inspectDirectCombat(n,'a','player',x);
+ const p=inspect(free);assert.equal(p.ready,true,JSON.stringify(p));assert.ok(p.expenditure.some(x=>x.resource==='equipment-integrity'&&x.owner===blade));
+ const stowed=structuredClone(free);delete stowed.goods.equipment.a;assert.equal(inspect(stowed).reason,'equipment-capability');
+ const empty=structuredClone(free);empty.actors.a.mana=0;assert.equal(inspect(empty).ready,false);
+ assert.equal(inspect(free,{arcaneCast:{...composition.arcaneCast,powered:true}}).reason,'equipment-technique');
+ const request={...req(free,'attempt',p.targetId),inputs:p.inputs},out=resolve(free,request,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.goods.wear[blade],1);assert.equal(out.result.combat.weapon.item,blade);assert.ok(out.result.combat.weapon.bonus>0);assert.ok(out.result.manaDelta<0);assert.equal(out.state.goods.stocks.a[blade],1);validate(out.state);assert.deepEqual(resolve(out.state,request,'player'),out);
  const forged=structuredClone(s);forged.goods.items[blade].creationRecord.properties.hardness++;assert.throws(()=>validate(forged),/crafted item provenance/);
 });
 
