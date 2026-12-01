@@ -520,8 +520,10 @@ test('native inscription consumes a genuinely refined lot and retains native law
  delete s.targets.train;
  const combined=author(s,{recipes:{combined:{inputs:{[lot]:5},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[lot]},native:[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}]}}},targets:{bothForge:target('craft',{recipe:'combined',cost:2,seconds:2,dc:10})}});
  assert.equal(combined.result.status,'committed',JSON.stringify(combined.result));s=combined.state;
+ const quote=inspectWorkshop({text:JSON.stringify(s)},s.campaignId,'player','a','bothForge');
+ assert.equal(quote.ready,true,JSON.stringify(quote));assert.equal(quote.nativeWork.runicMana,3);assert.equal(quote.nativeWork.wear,1);assert.equal(quote.nativeWork.charge,0);
  const request=req(s,'craft','bothForge'),both=resolve(s,request,'player');assert.equal(both.result.success,true,JSON.stringify(both.result));
- const cost=-both.result.spellUse.manaDelta;assert.ok(cost>0);assert.equal(both.result.manaDelta,-(2+3+cost));assert.equal(both.state.runicArtifacts.refinedRune.integrity,s.runicArtifacts.refinedRune.integrity-1);
+ const cost=-both.result.spellUse.manaDelta;assert.ok(cost>0);assert.equal(quote.nativeWork.arcaneMana,cost);assert.equal(quote.mana,-both.result.manaDelta);assert.equal(both.result.manaDelta,-(2+3+cost));assert.equal(both.state.runicArtifacts.refinedRune.integrity,s.runicArtifacts.refinedRune.integrity-1);
  const madeBoth=both.result.inventory.creation;assert.equal(madeBoth.nativeWork.length,2);assert.equal(madeBoth.nativeWork[0].spell,'flame');assert.equal(madeBoth.nativeWork[1].site,'refinedRune');assert.equal(both.state.goods.stocks.a[lot],s.goods.stocks.a[lot]-5);
  const short=structuredClone(s);short.actors.a.mana=2+3+cost-1;reject(short,'craft','bothForge','resource');
  const failed=structuredClone(s);failed.rng=1;// SS Arcane aptitude adds 12; the simple warmth glyph has no modifier.
@@ -958,8 +960,8 @@ test('workshop inspection exposes known local designs and appraised stock, then 
  let s=creationFixture(70);
  const design=structuredClone(s.goods.recipes.design);
  s.goods.items.riftMetal.material.unit='gram';s.goods.items.channel.material.unit='gram';
- design.inputs={core:2,channel:1};design.creation.properties={hardness:['core'],spatial:['core','channel']};
- design.creation.alternatives={core:{unit:'gram',properties:{hardness:100,spatial:80}}};
+ design.inputs={core:2,conductor:1};design.creation.properties={hardness:['core'],spatial:['core','conductor']};
+ design.creation.alternatives={core:{unit:'gram',properties:{hardness:100,spatial:80}},conductor:{unit:'gram',properties:{spatial:80}}};
  const r=author(s,{recipes:{openDesign:design},targets:{openWorkshop:target('craft',{recipe:'openDesign',dc:10}),concealedWorkshop:{...target('craft',{recipe:'openDesign',dc:10}),secret:'undisclosed workshop'}}});
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);
  let state=s,revision=0,writes=0;
@@ -967,9 +969,11 @@ test('workshop inspection exposes known local designs and appraised stock, then 
  const snap=await provider.read(),inspect=(targetId,materials)=>inspectWorkshop(snap,s.campaignId,'player','a',targetId,materials);
  const options=inspect().options;assert.ok(options.some(x=>x.targetId==='openWorkshop'));assert.ok(!options.some(x=>x.targetId==='concealedWorkshop'));assert.equal(inspect('concealedWorkshop').reason,'workshop-access');
  assert.throws(()=>inspectWorkshop(snap,s.campaignId,'other','a'),/unauthorized/);
- const empty=inspect('openWorkshop');assert.equal(empty.ready,false);assert.equal(empty.reason,'material-selection');assert.equal(empty.design.slots[0].requirements.unit,'gram');
+ const suggested=inspect('openWorkshop');assert.equal(suggested.ready,true,JSON.stringify(suggested));assert.equal(suggested.design.slots[0].requirements.unit,'gram');assert.deepEqual(suggested.inputs.materials,{core:'riftMetal',conductor:'channel'});
  assert.equal(inspect('openWorkshop',{core:'nonexistent'}).reason,'material-selection');
- const plan=inspect('openWorkshop',{core:'riftMetal'});assert.equal(plan.ready,true,JSON.stringify(plan));assert.equal(plan.seconds,5);assert.ok(plan.materials.some(x=>x.item==='riftMetal'&&x.material.properties.hardness===160));
+ assert.equal(inspect('openWorkshop',{core:'channel'}).reason,'material-selection');
+ const short=structuredClone(s);delete short.goods.stocks.a.channel;assert.equal(inspectWorkshop({text:JSON.stringify(short)},short.campaignId,'player','a','openWorkshop').ready,false);
+ const plan=inspect('openWorkshop',{core:'riftMetal'});assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(plan.inputs,suggested.inputs);assert.equal(plan.seconds,5);assert.ok(plan.materials.some(x=>x.item==='riftMetal'&&x.material.properties.hardness===160));
  assert.deepEqual(await provider.read(),snap);
  const request={...req(s,plan.intent,plan.targetId),inputs:plan.inputs},done=await executeGameplay(provider,request,'player',{worldTurns:0});
  assert.equal(done.status,'committed');assert.equal(done.success,true);assert.equal(writes,1);
