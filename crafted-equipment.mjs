@@ -102,8 +102,8 @@ export function validRepair(s,p){
  const r=p.repair,d=s.economy?.professions?.[r?.profession],e=profile(s,p.item);
  return !!e?.integrity&&p.dc>0&&(!p.institution||e.facility&&own(s.organisations,p.institution.id))&&p.vendor===undefined&&p.quantity===undefined&&p.price===undefined&&p.recipe===undefined&&only(r,['profession','skill','minimumMastery','challenge','material','quantity','restore','tool'])&&!!d&&d.skills.includes(r.skill)&&int(r.minimumMastery,10,100)&&int(r.challenge,10,100)&&int(r.quantity)&&int(r.restore)&&r.material!==p.item&&s.goods.items[r.material]?.kind==='material'&&!!s.goods.items[r.material].material&&(r.tool===undefined||s.goods.items[r.tool]?.kind==='tool');
 }
-export function prepareRepair(s,a,p){
- const e=profile(s,p.item),r=p.repair,actor=s.actors[a],c=actor.career?.[r.profession],m=s.goods.stocks[p.institution?.id??a],mastery=c?.mastery?.[r.skill]??10;
+export function prepareRepair(s,a,p,stockOwner=p.institution?.id??a){
+ const e=profile(s,p.item),r=p.repair,actor=s.actors[a],c=actor.career?.[r.profession],m=s.goods.stocks[stockOwner],mastery=c?.mastery?.[r.skill]??10;
  if(e.facility?(actor.location!==e.facility.location||facilityOwner(s.goods.items[p.item])!==(p.institution?.id??a)):!(m[p.item]>0))return {reason:'equipment-unavailable'};
  if(e.integrity.remaining===e.integrity.maximum)return {reason:'repair-unneeded'};
  if(!(m[r.material]>=r.quantity)||r.tool&&!(m[r.tool]>0))return {reason:'materials-or-tools'};

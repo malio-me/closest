@@ -273,6 +273,13 @@ test('headquarters and branches require actual institution-owned local premises 
  managed('store-stock',store,{depot:branch,item:'metal',quantity:1});assert.equal(s.goods.stocks.b.metal,undefined);assert.equal(s.goods.stocks[depot].metal,2);
  const back=managed('dispatch-freight',record().controls.find(x=>x.intent==='dispatch-freight').targetId,{from:branch,to:hq,item:'metal',quantity:1}).institution;
  managed('move','toYard');managed('deliver-freight',back.shipment+'-deliver');assert.equal(s.goods.stocks.guild.metal,1);assert.equal(s.goods.stocks[depot].metal,1);
+ // A branch workshop must consume its own materials, not remote metal,
+ // while paying its worker from the organisation's treasury.
+ const localWork=author(s,{items:{plate:{name:'Metal plate',kind:'goods'}},recipes:{plate:{inputs:{metal:1},tools:{},outputs:{plate:1},failure:{scrap:1}}},targets:{branchPlate:{location:'annex',progress:0,goods:{kind:'craft',recipe:'plate',cost:0,seconds:5,dc:1,uses:3,institution:{id:'guild',wage:1}},affiliation:{id:'guild',roles:['leader'],standing:0}}}});
+ assert.equal(localWork.result.status,'committed',JSON.stringify(localWork.result));s=localWork.state;managed('move','toAnnex');
+ const balance=s.economy.balances.guild,worker=s.economy.balances.b;
+ const plate=managed('craft','branchPlate');assert.equal(plate.success,true);assert.equal(plate.inventory.institution,'guild');assert.equal(plate.inventory.stockOwner,depot);assert.equal(s.goods.stocks[depot].plate,1);assert.equal(s.goods.stocks[depot].metal,undefined);assert.equal(s.goods.stocks.guild.metal,1);assert.equal(s.goods.stocks.guild.plate,undefined);assert.equal(s.economy.balances.guild,balance-1);assert.equal(s.economy.balances.b,worker+1);
+ assert.equal(resolve(s,req(s,'craft','branchPlate','b'),'manager').result.reason,'materials-or-tools');
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 

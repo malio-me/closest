@@ -1,3 +1,4 @@
+import {institutionalStockAt,localInstitutionalStorage} from './institutional-freight.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {marketPrice,creationSupplyItem} from './goods.mjs';
@@ -45,7 +46,9 @@ export function livelihoodGoals(s,a){
 function policyGoals(s,a,owner,p){
  const actor=s.actors[a],n=actor.agency,institutional=owner!==a;
  const o=institutional?s.organisations[owner]:null,role=o?.roles[o.members[a]?.role];
- const coins=s.economy.balances[owner],stock=s.goods?.stocks?.[owner]??{},wanted=k=>p.stock[k]??0,have=k=>stock[k]??0;
+ const stockOwner=institutional?institutionalStockAt(s,owner,actor.location):owner;
+ if(institutional&&(!s.goods?.stocks?.[stockOwner]||!localInstitutionalStorage(s,owner,actor.location)))return [];
+ const coins=s.economy.balances[owner],stock=s.goods?.stocks?.[stockOwner]??{},wanted=k=>p.stock[k]??0,have=k=>stock[k]??0;
  const produced={};
  // Unique crafted items satisfy demand for their design's output type,
  // while inputs, purchases and sale quantities still require exact stock.
@@ -75,7 +78,7 @@ function policyGoals(s,a,owner,p){
   return !!c?.skills.includes(r.skill)&&(c.mastery?.[r.skill]??10)>=r.minimumMastery&&condition.maximum-condition.remaining>=Math.min(r.restore,condition.maximum);
  };
  // Known recipes create demand for inputs beyond protected reserves.
- const eligible=Object.entries(p.opportunities).filter(([id,fact])=>!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact));
+ const eligible=Object.entries(p.opportunities).filter(([id,fact])=>(!institutional||stockOwner===owner&&institutionalStockAt(s,owner,s.targets[id].location)===owner||s.targets[id].location===actor.location)&&!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact));
  const required={...p.stock},plans={};
  // A disclosed local creation offer exposes its actual purchasable lot.
  // Remote offers can satisfy explicit output-type demand but do not reveal
@@ -89,7 +92,7 @@ function policyGoals(s,a,owner,p){
   if(x?.kind!=='craft'||!x.uses)continue;
   const design=s.goods.recipes[x.recipe];
   if(!Object.keys(design.outputs).some(k=>deficit(k,t)>0))continue;
-  const choice=chooseNpcCreationMaterials(s,design,owner,a,{reserve:p.stock,supplies}),r=choice===null?design:resolveCreationMaterials(s,design,choice)?.recipe??design;
+  const choice=chooseNpcCreationMaterials(s,design,stockOwner,a,{reserve:p.stock,supplies}),r=choice===null?design:resolveCreationMaterials(s,design,choice)?.recipe??design;
   plans[id]=r;
   for(const k of new Set([...Object.keys(r.inputs),...Object.keys(r.tools)])){
    if(r===design&&own(design.creation?.alternatives?.[k],'unit'))continue;

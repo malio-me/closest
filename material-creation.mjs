@@ -192,7 +192,7 @@ export function facilityView(s,a){
  for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:facilityOwner(v),access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,gradeName:creationGradeName(s,x),quality:x.quality,properties:{...x.properties},...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{})});}
  return seen.size?{facilities:[...seen.values()]}:{};
 }
-export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreationMaterials(s,s.goods.recipes[recipe])){
+export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreationMaterials(s,s.goods.recipes[recipe]),institutionOwner=stockOwner){
  if(!selected)return {reason:'material-selection'};
  const r=selected.recipe,d=r.creation;if(!d)return null;
  const actor=s.actors[a],career=actor.career?.[d.profession],mastery=career?.mastery??{};
@@ -222,13 +222,13 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
    const value=x?x.properties[property]??0:m?Number(BigInt(m.properties[property]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n):0;
    if(value>best){best=value;chosen=key;}
   }
-  for(const [key,item] of localFacilities(s,a,stockOwner)){const value=effectiveFacilityProperty(s,key,property);if(value>best){best=value;chosen=key;}}
+  for(const [key,item] of localFacilities(s,a,institutionOwner)){const value=effectiveFacilityProperty(s,key,property);if(value>best){best=value;chosen=key;}}
   if(best<minimum)return {reason:'workshop-capability'};
   tools[property]={item:chosen,value:best};
   support=Math.max(support,Number((BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)>4n?4n:(BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)));
  }
  const adjustment=Math.floor((competency-d.challenge)/10)+support+(specialisation?.precision??0)+professionalPrecision(actor,profession,career,d.skills);
- return {recipe,competency,adjustment,tools,workmanship:specialisation?.workmanship??0,selection:selected.selection,contributors,...(stockOwner!==a&&own(s.organisations,stockOwner)?{institution:stockOwner}:{})};
+ return {recipe,competency,adjustment,tools,workmanship:specialisation?.workmanship??0,selection:selected.selection,contributors,...(institutionOwner!==a&&own(s.organisations,institutionOwner)?{institution:institutionOwner}:{})};
 }
 // All inputs are expressed in a common registered unit (e.g. gram).
 // Recoverable pure content is conserved; missing properties dilute blends.

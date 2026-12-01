@@ -22,6 +22,18 @@ function storage(s,org,o,office){
  if(o.offices?.[office]?.office==='headquarters')return org;
  return o.logistics?.depots[office]??depotId(org,office);
 }
+// Legacy unassigned worksites retain their existing stock account.
+ // An established branch never silently draws on headquarters.
+export function institutionalStockAt(s,org,location){
+ const o=s.organisations?.[org];
+ const office=Object.entries(o?.offices??{}).find(([,x])=>x.location===location);
+ if(!office)return org;
+ return storage(s,org,o,office[0]);
+}
+export function localInstitutionalStorage(s,org,location){
+ const o=s.organisations?.[org],office=Object.entries(o?.offices??{}).find(([,x])=>x.location===location);
+ return !office||usable(s,o,office[0]);
+}
 function transfer(s,from,to,item,quantity){
  const source=s.goods.stocks[from],destination=s.goods.stocks[to];
  const remainder=source[item]-quantity;if(remainder)source[item]=remainder;else delete source[item];
