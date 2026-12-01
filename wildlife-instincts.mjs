@@ -1,7 +1,7 @@
 // Opt-in animal survival policy. Uses shared time, health, population and
 // action receipts; no additional turn clock, inventory or hidden healing.
 import {scopeContains,untrackedPopulation} from './world-scope.mjs';
-import {partyAgreements,partyCanSupport} from './adventurer-contracts.mjs';
+import {partyAgreements,partyCanSupport,beastCompanionTruce} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const only=(x,ks)=>rec(x)&&Object.keys(x).every(k=>ks.includes(k));
@@ -40,6 +40,7 @@ function recentArrival(s,b,loc){let at=-1;for(const h of Object.values(s.history
 export function prepareInstinct(s,q,t){
  const z=t.wildlifeInstinct,a=q.actorId,x=s.actors[a],p=x.wildlife?.instinct;
  if(z&&(!p||z.actor!==a||!live(s,a)))return {reason:'wildlife-owner'};
+ if(x.wildlife&&t.combat?.kind==='strike'&&beastCompanionTruce(s,a,t.combat.opponent)&&!wildlifeDefenceOpponents(s,a).includes(t.combat.opponent))return {reason:'beast-companion-truce'};
  if(!p)return null;
  if(t.combat?.kind==='strike'&&p.warningSeconds&&!provoked(s,a,t.combat.opponent)&&!wildlifeDefenceOpponents(s,a).includes(t.combat.opponent)){
   const at=recentArrival(s,t.combat.opponent,t.location);

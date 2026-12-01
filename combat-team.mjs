@@ -38,13 +38,14 @@ function partyChannels(s,a,leader,revision){
 }
 export function expeditionCoverTargets(s,a){
  const actor=s.actors[a],n=actor.agency;
- if(!n||actor.wildlife||!actor.living?.health.hp||n.personality.compassion<40||active(s,a,'team'))return [];
+ if(!n||!actor.living?.health.hp||n.personality.compassion<40||active(s,a,'team'))return [];
  const out=[];
  for(const p of partyAgreements(s,a)){
   const agreement='party:'+p.id;
-  if(p.companion!==a||!expeditionCoverActive(s,a,p.leader,agreement))continue;
+  if(p.companion!==a||actor.wildlife&&!p.beastBond||!expeditionCoverActive(s,a,p.leader,agreement))continue;
   for(const against of partyChannels(s,a,p.leader,p.revision))out.push({location:actor.location,progress:0,context:{actorId:a,description:'Cover a travelling companion against an observed attack.',dc:1,cost:1,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'team',mode:'cover',ally:p.leader,against,agreement,requires:['movement'],repeatable:true}});
  }
+ if(actor.wildlife)return out;
  for(const [agreement,t] of Object.entries(s.targets)){
   const p=t.social;
   if(p?.kind!=='expedition-agreement'||p.npc!==a||!expeditionCoverActive(s,a,p.leader,agreement)||expeditionWithdrawalWilling(s,agreement))continue;

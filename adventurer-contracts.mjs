@@ -248,6 +248,12 @@ export function partyCanSupport(s,id){
  const p=partyActive(s,id);
  return p&&!partyWithdrawalWilling(s,p)&&(!p.beastBond||s.actors[p.companion].living.health.hp*2>=s.actors[p.companion].living.health.maxHp)?p:undefined;
 }
+// Existing accepted relationships prevent ordinary predatory targeting of
+// a companion. This is not immunity from retaliation or a control transfer.
+export function beastCompanionTruce(s,a,other){
+ if(!s.actors[a]?.wildlife)return false;
+ return partyAgreements(s,a).some(p=>p.companion===a&&p.leader===other&&!partyWithdrawalWilling(s,p));
+}
 // Licensed fieldworkers may judge a proposed professional collaboration by
 // earned guild reputation as well as personal history. This is not friendship,
 // does not modify trust, and never overrides hostility, health or commitments.
@@ -336,7 +342,7 @@ function partyGoals(s,a,allowTravel){
    if(trial&&(r?.fear??0)<=20&&!n.memory.some(m=>m.actorId===a&&m.targetId===trial&&m.revision>cue.revision)&&!actor.living.evidence?.some(e=>e.kind==='demonstrate'&&e.targetId===trial))
     out.push({id:trial,source:'expedition',targetId:trial,intent:'demonstrate',motive:'growth',priority:90,repeat:false,done:false});
   }
-  if(!allowTravel)continue;
+  if(!allowTravel||p.beastBond&&!partyCanSupport(s,p.id))continue;
   const m=n.memory.findLast(e=>e.actorId===p.leader&&e.outcome==='party-departure'&&e.revision>p.revision);
   if(!m||n.memory.some(e=>e.actorId===a&&e.intent==='move'&&e.revision>m.revision))continue;
   const t=s.targets[m.targetId],route=t?.travel;
