@@ -39,7 +39,7 @@ function ruinChambers(x,digest,profile){
 }
 const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity'].includes(k))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
- return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community)));
+ return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein)));
 }
 // Build the same passage actions for new and existing destinations. A link
 // adds no ecology, stock, region or automatic knowledge of its destination.
@@ -88,6 +88,15 @@ function batchFor(s,origin,a){
  b.items[ore]={name:name+' Resonant Mineral',kind:'material',material:{grade,rarity,purity,condition:100,origin:landing,properties:{resonance,hardness},traits:['spatially resonant'],form:'crystal',unit:'piece',category:'mineral',source:deposit}};
  b.stocks[deposit]={[ore]:quantity};
  b.targets[base+'-gather']={location:landing,progress:0,goods:{kind:'gather',item:ore,vendor:deposit,quantity:2,price:0,cost:1,seconds:120,dc:0,uses:quantity/2,rift:out,riftAccess:'local',requiresKnowledge:[af,df]},physical:{requires:['grip'],onSuccess:{damage:8,damageKind:'environment'}}};
+ // A secondary seam is a distinct finite deposit, not a reroll of the
+ // primary mineral or a second copy of its stock.
+ if(e.secondaryVein){
+  const vein=base+'-secondary-vein',lot=base+'-secondary-mineral',finding=add(vein,'object',e.secondaryVein,'A distinct finite mineral seam at the frontier landing.');
+  const n=2+2*(digest[18]%5),material={grade:1+digest[19]%5,rarity:digest[20]<12?'rare':digest[20]<100?'uncommon':'common',purity:55+digest[21]%41,condition:100,origin:landing,properties:{hardness:35+digest[22]%36+(e.profile.fabric==='dense'?10:0),resonance:10+digest[23]%26},traits:['secondary mineral seam'],form:'crystal',unit:'piece',category:'mineral',source:vein};
+  b.items[lot]={name:e.secondaryVein+' mineral',kind:'material',material};b.stocks[vein]={[lot]:n};
+  b.targets[base+'-survey-secondary']={location:landing,progress:0,context:{description:'Inspect the distinct secondary mineral seam.',dc:8,cost:1,seconds:30,uses:1,requiresKnowledge:[df],successFacts:[finding],sharedSurvey:true,siteSurvey:region},physical:{requires:['grip'],onSuccess:{damage:4,damageKind:'environment'}}};
+  b.targets[base+'-gather-secondary']={location:landing,progress:0,goods:{kind:'gather',item:lot,vendor:vein,quantity:2,price:0,cost:1,seconds:120,dc:0,uses:n/2,requiresKnowledge:[finding]},physical:{requires:['grip'],onSuccess:{damage:8,damageKind:'environment'}}};
+ }
  // Optional persistent archaeological interior. Discovery, entry, evidence
  // and finite recovery use existing survey, travel and goods transactions.
  // No new encounter engine, independent clock, or rerolled treasure.
@@ -212,6 +221,7 @@ export function validateEmergences(s){
   if(Object.values(b).reduce((n,v)=>n+Object.keys(v).length,0)>100)throw Error('natural frontier exceeds registration capacity');
   if(formed&&s.time<a.emergence.opensAt)throw Error('premature natural rift emergence');
   for(const [k,entries] of Object.entries(b))for(const id of k==='accounts'?entries:Object.keys(entries))if(own(existing(s,k),id)!==formed)throw Error('natural rift identity conflict');
+  if(formed&&a.emergence.secondaryVein){const id='natural-'+a.emergence.key+'-secondary-mineral';if(JSON.stringify(s.goods.items[id])!==JSON.stringify(b.items[id]))throw Error('invalid generated mineral provenance');}
   if(formed)for(const [id,r] of Object.entries(b.dimensionalRifts)){
    const actual=s.dimensionalRifts[id];if(actual.law!==r.law||actual.from!==r.from||actual.to!==r.to||actual.fact!==r.fact||actual.opensAt!==r.opensAt)throw Error('invalid natural rift provenance');
   }
@@ -255,7 +265,7 @@ export function frontierOptions(s,actorId){
  for(const [id,region] of Object.entries(s.worldScopes??{})){
   if(region.kind!=='region'||!id.startsWith('natural-')||!id.endsWith('-region')||!region.locations.includes(a.location)||!a.knowledge.includes(region.fact))continue;
   const base=id.slice(0,-7);
-  for(const suffix of ['gather','forage','harvest-fibre','appraise-fibre','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral',...Array.from({length:MAX_CHAMBERS},(_,i)=>['enter-chamber-'+(i+1),'leave-chamber-'+(i+1)]).flat()]){
+  for(const suffix of ['gather','gather-secondary','forage','harvest-fibre','appraise-fibre','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral',...Array.from({length:MAX_CHAMBERS},(_,i)=>['enter-chamber-'+(i+1),'leave-chamber-'+(i+1)]).flat()]){
    const targetId=base+'-'+suffix,t=s.targets[targetId],g=t?.goods,c=t?.healthCare;
    if(!t||t.location!==a.location)continue;
    if(g&&g.uses&&g.requiresKnowledge.every(k=>a.knowledge.includes(k))&&(g.kind!=='appraise'||!!s.goods.stocks[actorId]?.[g.item]&&!a.knowledge.includes(g.appraisal.fact)))options.push({targetId,intent:g.kind,item:g.item,seconds:g.seconds,cost:g.cost,...(g.price?{price:g.price}: {})});

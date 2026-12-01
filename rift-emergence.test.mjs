@@ -6,13 +6,14 @@ import {emptyWorld} from './world-registry.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional} from './dimensional.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {scopeTotals,advanceNaturalEcology,untrackedPopulation,scopeLeaves,scopeContains,worldScopeLimits,hasWorldScopeCapacity} from './world-scope.mjs';
-function setup(ecology,walkable=false,ruin,community){
+function setup(ecology,walkable=false,ruin,community,secondaryVein){
  let s=fixture('emergence-test');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Surveyor');s.actors.a.attribute=50;
  const req={requestId:'register-source',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{source:{kind:'object',name:'Source landmark',summary:'A potential natural source.',links:[]}},facts:{'fact-source':{entityId:'source',text:'Source landmark.',kind:'fact',discovery:'resolved'}},dimensionalLaws:{da:withIntermediateDimensional(candidateDimensionalLaw())},dimensionalAnchors:{source:{law:'da',location:'yard',fact:'fact-source',emergence:{key:'violet-dawn',opensAt:12,closesAt:72,period:100,stability:{initial:80,loss:20,interval:10},profile:{stratum:'higher',category:'violet-dawn',aether:'rich',fabric:'variable'}}}},targets:{wait:{location:'yard',progress:0},wait2:{location:'yard',progress:0}},accounts:['a'],stocks:{a:{}}}};
  if(ecology)req.inputs.dimensionalAnchors.source.emergence.ecology=ecology;
  if(ecology?.fibre?.appraisal)req.inputs.professions={weaving:{skills:['fibrework'],qualifications:[],levels:[{cp:0,title:'Weaver'}]}};
  if(ruin)req.inputs.dimensionalAnchors.source.emergence.ruin=ruin;
  if(community)req.inputs.dimensionalAnchors.source.emergence.community=community;
+ if(secondaryVein)req.inputs.dimensionalAnchors.source.emergence.secondaryVein=secondaryVein;
  if(walkable)Object.assign(req.inputs.dimensionalAnchors.source.emergence,{walkable:true,closesAt:1000,period:1200,stability:{initial:100,loss:1,interval:1000}});
  const invalid=structuredClone(req);invalid.inputs.dimensionalAnchors.source.emergence.profile.category='not valid';assert.equal(resolve(s,invalid,'gm').result.status,'rejected');
  const out=resolve(s,req,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));return out.state;
@@ -510,4 +511,23 @@ test('generated botanical material shares a sustainable harvest reserve, require
  s=act(s,'move',base+'-pass-back').state;const request={...q(s,'craft','weave'),inputs:{materials:{fibre:item}}},made=resolve(s,request,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.equal(made.result.success,true);s=made.state;
  assert.deepEqual(made.result.inventory.creation.components,{[item]:2});assert.ok(made.result.inventory.creation.properties.tensile>0);assert.equal(s.goods.stocks.a[item],undefined);assert.equal(s.goods.stocks.a[made.result.inventory.creation.item],1);assert.deepEqual(resolve(s,request,'player').result,made.result);
  const elapsed=s.time;s.time=2*86400;advanceNaturalEcology(s,elapsed);assert.deepEqual(s.goods.items[item],profile);assert.equal(s.goods.stocks.a[item],undefined);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('optional mineral strata have separate knowledge, finite stock, stable measured properties and ordinary creation compatibility',()=>{
+ let s=setup(undefined,true,undefined,undefined,'Ironvein');
+ const register=inputs=>{const r=resolve(s,{requestId:'define-secondary-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);};
+ register({professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},items:{blade:{name:'Field blade',kind:'weapon'}},recipes:{blade:{inputs:{mineral:2},outputs:{blade:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:20,alternatives:{mineral:{unit:'piece',category:'mineral',form:'crystal',properties:{hardness:15,resonance:10}}},properties:{hardness:['mineral'],resonance:['mineral']},equipment:{slot:'weapon',channel:'kinetic',property:'hardness',divisor:5}}}},targets:{forge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:1,seconds:10,dc:1,uses:1}}}});
+ s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};s.actors.a.attribute=100;
+ s=act(s,'practice','wait').state;const before=structuredClone(s),formed=act(s,'practice','wait2');s=formed.state;assert.deepEqual(resolve(before,q(before,'practice','wait2'),'player'),formed);
+ const vein=base+'-secondary-vein',mineral=base+'-secondary-mineral',primary=base+'-ore',deposit=base+'-deposit',stock=s.goods.stocks[vein][mineral],primaryStock=s.goods.stocks[deposit][primary],profile=structuredClone(s.goods.items[mineral]);
+ assert.equal(profile.material.source,vein);assert.equal(profile.material.origin,base+'-landing');assert.notEqual(profile.material.source,s.goods.items[primary].material.source);
+ const forged=structuredClone(s);forged.goods.items[mineral].material.purity--;assert.throws(()=>validate(forged),/generated mineral provenance/);
+ for(const [intent,suffix] of [['attempt','survey-out'],['move','pass-out'],['attempt','survey-back'],['attempt','survey-site']])s=act(s,intent,base+'-'+suffix).state;
+ assert.equal(resolve(s,q(s,'gather',base+'-gather-secondary'),'player').result.reason,'goods-knowledge');assert.ok(!view(s,'a','player').frontierOptions.some(x=>x.targetId===base+'-gather-secondary'));
+ s=act(s,'attempt',base+'-survey-secondary').state;assert.ok(view(s,'a','player').frontierOptions.some(x=>x.targetId===base+'-gather-secondary'));
+ s=act(s,'gather',base+'-gather-secondary').state;assert.equal(s.goods.stocks[vein][mineral]??0,stock-2);assert.equal(s.goods.stocks[deposit][primary],primaryStock);
+ s=act(s,'move',base+'-pass-back').state;
+ const request={...q(s,'craft','forge'),inputs:{materials:{mineral}}},made=resolve(s,request,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.equal(made.result.success,true);s=made.state;validate(s);assert.equal(s.goods.stocks.a[mineral],undefined);assert.deepEqual(made.result.inventory.creation.components,{[mineral]:2});assert.ok(made.result.inventory.creation.properties.hardness>0);
+ s.time=2400;s=act(s,'practice','wait').state;assert.deepEqual(s.goods.items[mineral],profile);assert.equal(s.goods.stocks[vein][mineral]??0,stock-2);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
