@@ -1319,3 +1319,24 @@ test('processed material offer values the actual lot rather than its template an
  assert.equal(quote.price,expected);assert.equal(quote.lot.item,item);
  const bought=act(s,'buy','valuedLot');assert.equal(bought.result.status,'committed',JSON.stringify(bought.result));assert.equal(bought.result.inventory.price,expected);assert.equal(bought.state.economy.balances.a,100-expected);assert.equal(bought.state.goods.stocks.shop[item],10);validate(bought.state);
 });
+
+test('measured flexible processing conserves physical mass and pure content across different stock units',()=>{
+ let s=processFixture();
+ const material=(name,unit,unitMass,purity,properties,form)=>({name,kind:'material',material:{grade:4,rarity:'uncommon',purity,condition:100,origin:'Measured source',form,unit,...(unitMass!==undefined?{unitMass}:{}),properties,traits:[]}});
+ const items={chunk:material('Ore chunk','piece',40,80,{hardness:100},'ore'),powder:material('Metal powder','gram',1,100,{hardness:20},'powder'),bar:material('Metal ingot','ingot',25,100,{},'ingot'),tailings:material('Tailings','gram',1,100,{},'powder'),unknownMass:material('Unweighed chunk','piece',undefined,80,{hardness:100},'ore')};
+ const recipe={inputs:{core:2,powder:20},outputs:{bar:4},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['metallurgy'],challenge:30,alternatives:{core:{unit:'piece',form:'ore',properties:{hardness:10}}},process:{measured:true,purity:100,recovery:100,residue:{item:'tailings',maximum:100}}}};
+ const registered=author(s,{entities:{measuredSeam:{kind:'site',name:'Measured seam',summary:'Finite measured stock',links:[]}},items,stocks:{measuredSeam:{chunk:2,powder:20,unknownMass:2}},recipes:{measuredBlend:recipe},targets:{chunks:target('gather',{item:'chunk',vendor:'measuredSeam',quantity:2,price:0}),powder:target('gather',{item:'powder',vendor:'measuredSeam',quantity:20,price:0}),unweighed:target('gather',{item:'unknownMass',vendor:'measuredSeam',quantity:2,price:0}),measuredBlend:target('craft',{recipe:'measuredBlend',dc:1})}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;validate(s);
+ const invalid=structuredClone(s);delete invalid.goods.recipes.measuredBlend.creation.process.measured;assert.throws(()=>validate(invalid),/invalid material process/);
+ for(const id of ['chunks','powder','unweighed'])s=step(s,'gather',id);
+ const request=(item)=>({...req(s,'craft','measuredBlend'),inputs:{materials:{core:item}}});
+ assert.equal(resolve(s,request('unknownMass'),'player').result.reason,'material-selection');
+ const q=request('chunk'),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);validate(r.state);
+ const x=r.result.inventory.creation,y=r.result.inventory.residue,a=r.state.goods.items[x.item].material,b=r.state.goods.items[y.item].material;
+ assert.equal(a.unit,'ingot');assert.equal(a.unitMass,25);assert.equal(b.unit,'gram');assert.equal(b.unitMass,1);
+ assert.equal(a.properties.hardness,Math.floor((64*100+20*20)/84));assert.equal(a.purity,84+Math.floor(16*x.quality/100));
+ assert.ok(x.quantity*25+y.quantity<=100);assert.ok(x.quantity*25*a.purity+y.quantity*b.purity<=8400);
+ assert.equal(r.state.goods.stocks.a.chunk,undefined);assert.equal(r.state.goods.stocks.a.powder,undefined);assert.equal(r.state.goods.stocks.a.unknownMass,2);
+ assert.deepEqual(x.components,{chunk:2,powder:20});assert.deepEqual(resolve(r.state,q,'player'),r);assert.deepEqual(decode(JSON.stringify(r.state),r.state.campaignId),r.state);
+ const forged=structuredClone(r.state);forged.goods.items[x.item].material.unitMass=24;assert.throws(()=>validate(forged),/processed material provenance/);
+});

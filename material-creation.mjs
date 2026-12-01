@@ -15,7 +15,7 @@ const properties=x=>rec(x)&&Object.entries(x).every(([k,v])=>id(k)&&int(v));
 export function validateMaterial(s,item){
  const m=item.material;
  if(m===undefined)return;
- if(!only(m,['grade','rarity','purity','condition','origin','properties','traits','form','unit','category','source'])||m.category!==undefined&&!id(m.category)||m.source!==undefined&&(!id(m.source)||!own(s.world?.entities,m.source)||!own(s.world?.entities,m.origin)||item.creationRecord!==undefined)||!int(m.grade,1)||!label(m.rarity)||!int(m.purity,1,100)||!int(m.condition,1,100)||!label(m.origin)||!label(m.form)||m.unit!==undefined&&!id(m.unit)||!properties(m.properties)||!Array.isArray(m.traits)||!m.traits.every(label)||new Set(m.traits).size!==m.traits.length)throw Error('invalid material profile');
+ if(!only(m,['grade','rarity','purity','condition','origin','properties','traits','form','unit','category','source','unitMass'])||m.category!==undefined&&!id(m.category)||m.source!==undefined&&(!id(m.source)||!own(s.world?.entities,m.source)||!own(s.world?.entities,m.origin)||item.creationRecord!==undefined)||!int(m.grade,1)||!label(m.rarity)||!int(m.purity,1,100)||!int(m.condition,1,100)||!label(m.origin)||!label(m.form)||m.unit!==undefined&&!id(m.unit)||m.unitMass!==undefined&&(!id(m.unit)||!int(m.unitMass,1))||!properties(m.properties)||!Array.isArray(m.traits)||!m.traits.every(label)||new Set(m.traits).size!==m.traits.length)throw Error('invalid material profile');
 }
 // An explicit unit defines a property-only slot independently of any item
 // identity. Legacy exemplar slots keep their existing meaning.
@@ -28,7 +28,10 @@ function sourceProperty(s,r,slot,prop){
 }
 function compatibleMaterial(s,r,slot,key){
  if(!own(s.goods.items,key))return false;
- const exemplar=s.goods.items[slot],item=s.goods.items[key],m=item.material,rule=r.creation.alternatives?.[slot];
+ const exemplar=s.goods.items[slot],item=s.goods.items[key],m=item.material,rule=r.creation.alternatives?.[slot],process=r.creation.process;
+ // Measured batches require explicit physical mass for every actual lot.
+ // A legacy common-unit process must never silently discard such a measure.
+ if(process&&(process.measured===true?!int(m?.unitMass,1):m?.unitMass!==undefined))return false;
  if(!rule)return slot===key;
  return !!m&&item.kind==='material'&&m.unit===(abstractSlot(r,slot)?rule.unit:exemplar?.material?.unit)&&(rule.category===undefined||m.category===rule.category)&&(rule.form===undefined||m.form===rule.form)&&(rule.minimumGrade===undefined||m.grade>=rule.minimumGrade)&&(rule.minimumPurity===undefined||m.purity>=rule.minimumPurity)&&(rule.minimumCondition===undefined||m.condition>=rule.minimumCondition)&&(rule.traits??[]).every(t=>m.traits.includes(t))&&Object.entries(rule.properties??{}).every(([p,n])=>own(m.properties,p)&&m.properties[p]>=n)&&Object.entries(r.creation.properties??{}).every(([p,slots])=>!slots.includes(slot)||own(m.properties,p));
 }
@@ -141,8 +144,9 @@ export function validateCreation(s,r){
  if(d.specialisation!==undefined&&(!id(d.specialisation)||!validCreationSpecialisation(profession,d.specialisation,d.skills)))throw Error('invalid creation specialisation');
  if(process!==undefined){
   const units=Object.keys(r.inputs).map(k=>abstractSlot(r,k)?d.alternatives[k].unit:s.goods.items[k]?.material?.unit),template=s.goods.items[out[0][0]];
-  if(!only(process,['purity','recovery','residue'])||!int(process.purity,1,100)||!int(process.recovery,1,100)||d.properties!==undefined||template.kind!=='material'||!template.material||units.some(unit=>!unit||unit!==template.material.unit)||Object.keys(r.failure).some(k=>s.goods.items[k].material))throw Error('invalid material process');
-  if(process.residue!==undefined){const x=process.residue,m=s.goods.items[x?.item];if(!only(x,['item','maximum'])||!id(x.item)||own(r.outputs,x.item)||!int(x.maximum,1)||m?.kind!=='material'||!m.material||m.material.unit!==template.material.unit||m.creationRecord)throw Error('invalid material residue');}
+  const measured=process.measured===true,validMass=m=>measured?int(m?.unitMass,1):m?.unitMass===undefined;
+  if(!only(process,['purity','recovery','residue','measured'])||own(process,'measured')&&!measured||!int(process.purity,1,100)||!int(process.recovery,1,100)||d.properties!==undefined||template.kind!=='material'||!template.material||!validMass(template.material)||units.some(unit=>!unit||!measured&&unit!==template.material.unit)||Object.keys(r.inputs).some(k=>!abstractSlot(r,k)&&!validMass(s.goods.items[k]?.material))||Object.keys(r.failure).some(k=>s.goods.items[k].material))throw Error('invalid material process');
+  if(process.residue!==undefined){const x=process.residue,m=s.goods.items[x?.item];if(!only(x,['item','maximum'])||!id(x.item)||own(r.outputs,x.item)||!int(x.maximum,1)||m?.kind!=='material'||!m.material||!m.material.unit||!validMass(m.material)||!measured&&m.material.unit!==template.material.unit||m.creationRecord)throw Error('invalid material residue');}
   return;
  }
  for(const [prop,sources] of Object.entries(d.properties??{})){
@@ -236,17 +240,19 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
  const adjustment=Math.floor((competency-d.challenge)/10)+support+(specialisation?.precision??0)+professionalPrecision(actor,profession,career,d.skills);
  return {recipe,competency,adjustment,tools,workmanship:specialisation?.workmanship??0,selection:selected.selection,contributors,...(institutionOwner!==a&&own(s.organisations,institutionOwner)?{institution:institutionOwner}:{})};
 }
-// All inputs are expressed in a common registered unit (e.g. gram).
+// Legacy batches use a common registered unit. Explicit measured batches
+// use grams per stock unit; different stock forms then share real mass.
 // Recoverable pure content is conserved; missing properties dilute blends.
 function processedProfile(s,r,quality){
- const d=r.creation,template=s.goods.items[Object.keys(r.outputs)[0]].material;
- const inputs=Object.entries(r.inputs).map(([k,v])=>({m:s.goods.items[k].material,n:BigInt(v)}));
+ const d=r.creation,template=s.goods.items[Object.keys(r.outputs)[0]].material,measured=d.process.measured===true;
+ const unitMass=m=>measured?BigInt(m.unitMass):1n,outputMass=unitMass(template);
+ const inputs=Object.entries(r.inputs).map(([k,v])=>({m:s.goods.items[k].material,n:BigInt(v)*unitMass(s.goods.items[k].material)}));
  const mass=inputs.reduce((n,x)=>n+x.n,0n),pure=inputs.reduce((n,x)=>n+x.n*BigInt(x.m.purity),0n);
  const base=Number(pure/mass),purity=Math.max(1,base+Math.trunc((d.process.purity-base)*quality/100));
  const recovery=BigInt(d.process.recovery)*BigInt(100+quality);
  const recovered=pure*recovery/20000n;
- const cap=BigInt(Object.values(r.outputs)[0]),available=recovered/BigInt(purity);
- const quantity=Number([mass,cap,available].reduce((a,b)=>a<b?a:b));
+ const cap=BigInt(Object.values(r.outputs)[0]),available=recovered/(BigInt(purity)*outputMass);
+ const quantity=Number([mass/outputMass,cap,available].reduce((a,b)=>a<b?a:b));
  const props={};
  for(const k of new Set(inputs.flatMap(x=>Object.keys(x.m.properties)))){
   const weighted=inputs.reduce((n,x)=>n+x.n*BigInt(x.m.purity)*BigInt(x.m.properties[k]??0),0n);
@@ -255,14 +261,14 @@ function processedProfile(s,r,quality){
  const traits=inputs[0].m.traits.filter(t=>inputs.every(x=>x.m.traits.includes(t)));
  const grade=Number(inputs.reduce((n,x)=>n+x.n*BigInt(x.m.purity)*BigInt(x.m.grade),0n)/pure);
  const condition=Math.min(...inputs.map(x=>x.m.condition));
- const origin=[...new Set(inputs.map(x=>x.m.origin))].join(' + '),material={grade,rarity:template.rarity,purity,condition,origin,form:template.form,unit:template.unit,properties:props,traits,...(template.category?{category:template.category}:{})};
+ const origin=[...new Set(inputs.map(x=>x.m.origin))].join(' + '),material={grade,rarity:template.rarity,purity,condition,origin,form:template.form,unit:template.unit,properties:props,traits,...(template.category?{category:template.category}:{}),...(measured?{unitMass:template.unitMass}:{})};
  // Recover a bounded portion of the residual measured mass. Its remaining
  // pure content cannot exceed what the primary output did not consume.
  let residue;
  if(d.process.residue&&quantity){
-  const rest=mass-BigInt(quantity),remaining=pure-BigInt(quantity)*BigInt(purity),spec=d.process.residue,form=s.goods.items[spec.item].material;
-  if(rest>0n&&remaining>0n){const fraction=remaining/rest,cap=BigInt(spec.maximum),amount=rest<cap?rest:cap;
-   if(fraction>0n)residue={quantity:Number(amount),material:{...material,rarity:form.rarity,purity:Number(fraction>100n?100n:fraction),form:form.form,...(form.category?{category:form.category}:{})}};
+  const delivered=BigInt(quantity)*outputMass,rest=mass-delivered,remaining=pure-delivered*BigInt(purity),spec=d.process.residue,form=s.goods.items[spec.item].material;
+  if(rest>0n&&remaining>0n){const fraction=remaining/rest,cap=BigInt(spec.maximum),available=rest/unitMass(form),amount=available<cap?available:cap;
+   if(fraction>0n&&amount>0n)residue={quantity:Number(amount),material:{...material,rarity:form.rarity,purity:Number(fraction>100n?100n:fraction),form:form.form,...(measured?{unit:form.unit,unitMass:form.unitMass}:{}),...(form.category?{category:form.category}:{})}};
    if(residue&&!form.category)delete residue.material.category;
   }
  }
