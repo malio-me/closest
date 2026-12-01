@@ -893,3 +893,19 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
  const stopped=act(protectedWorld,'annihilate');assert.equal(stopped.result.status,'committed',JSON.stringify(stopped.result));assert.equal(stopped.result.success,true);assert.equal(stopped.result.arcaneCultivation.terrainEffect.annihilated,false);assert.equal(stopped.state.worldScopes.world1.annihilated,undefined);assert.ok(stopped.result.arcaneCultivation.terrainEffect.defences[0].manaSpent>0);validate(stopped.state);
  const attempt=q(whole,'annihilate'),gone=resolve(whole,attempt,'player');assert.equal(gone.result.status,'committed',JSON.stringify(gone.result));assert.equal(gone.result.success,true);const end=gone.result.arcaneCultivation.terrainEffect;assert.equal(end.annihilated,true);assert.equal(gone.state.worldScopes.world1.annihilated,true);assert.deepEqual(end.regions,['region1','region2']);assert.equal(end.habitatCapacityAfter,0);assert.equal(gone.result.manaDelta,-16*spell.mu);assert.equal(gone.state.lifecycles.c.death.targetId,'annihilate');assert.equal(gone.state.lifecycles.d.death.targetId,'annihilate');assert.equal(prepareTravel(gone.state.actors.a,route,gone.state).reason,'world-annihilated');reject(fill(gone.state),'restore');reject(fill(gone.state),'annihilate');validate(gone.state);assert.deepEqual(decode(JSON.stringify(gone.state),gone.state.campaignId),gone.state);assert.deepEqual(resolve(gone.state,attempt,'player'),gone);
 });
+
+
+test('conventional Arcane anatomy can be practised locally without transporting an academy lesson or awarding a Circle',()=>{
+ let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Travelling arcanist');s.actors.a.attribute=50;
+ const law='foundation-arcane',exercise=(kind,extra={},location='yard')=>({location,progress:0,arcane:{law,kind,seconds:2,dc:1,...extra}});
+ const l=candidateArcaneLaw();
+ const reg=gm(s,{arcaneLaws:{[law]:l},arcaneEnroll:{a:{law,talent:{group:'magic',disciplines:['arcane'],profile:'F'}}},targets:{ignite:exercise('ignite'),localCirculation:exercise('circulate',{effort:10}),remoteChannel:exercise('open-structure',{subject:'channel-1'},'remote-study'),remoteNode:exercise('open-structure',{subject:'node-1'},'remote-study'),remoteCircle:exercise('advance-circle',{subject:1},'remote-study')}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=step(reg.state,'ignite');
+ const original=structuredClone(s.targets.remoteChannel),before=JSON.stringify(s),options=nativeProgressionOptions(s,'a','player'),chosen=options.find(x=>x.kind==='open-structure'&&x.subject==='channel-1');
+ assert.equal(JSON.stringify(s),before);assert.ok(chosen,JSON.stringify(options));assert.equal(chosen.source,'contextual');assert.equal(s.targets[chosen.targetId],undefined);
+ assert.ok(!options.some(x=>x.kind==='open-structure'&&x.subject==='node-1'));assert.ok(!options.some(x=>x.kind==='advance-circle'));
+ const without=structuredClone(s);delete without.targets.localCirculation;assert.ok(!nativeProgressionOptions(without,'a','player').some(x=>x.kind==='open-structure'));
+ const mana=s.actors.a.mana,clock=s.time,req=q(s,chosen.targetId),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.actors.a.mana,mana-l.structureCost);assert.ok(out.state.arcane.a.open.includes('channel-1'));assert.equal(out.state.arcane.a.circle,0);assert.equal(out.state.time,clock+chosen.seconds);assert.deepEqual(out.state.targets.remoteChannel,original);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ assert.ok(nativeProgressionOptions(out.state,'a','player').some(x=>x.kind==='open-structure'&&x.subject==='node-1'));
+});

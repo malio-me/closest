@@ -215,6 +215,7 @@ function contextualTraining(s,actorId){
  const internal={
   martial:{recovery:'circulate',kinds:['open-pathway','open-gate','refine-pathway']},
   soul:{recovery:'meditate',kinds:['open-structure']},
+  arcane:{recovery:'circulate',kinds:['open-structure']},
   dimensional:{recovery:'recover',kinds:['open-position']},
   transmutation:{recovery:'generate-charge',kinds:['open-position']},
   covenant:{recovery:'resonate',kinds:['open-position']}
@@ -232,6 +233,7 @@ function contextualTraining(s,actorId){
    const p=t[key];
    if(key==='martial'&&(!/^(meridian|gate)-[a-z]+-[0-9]+$/.test(p.subject)||s.martialLaws[m.law].pathways[p.subject]?.trait))continue;
    if(key==='soul'&&!/^(facet|channel|node|anchor|veil)-[0-9]+$/.test(p.subject))continue;
+   if(key==='arcane'&&(!/^(channel|node|junction|affinity|formation)-[0-9]+$/.test(p.subject)||m.open.includes(p.subject)))continue;
    if(['dimensional','transmutation','covenant'].includes(key)&&(!Object.hasOwn(s[key+'Laws'][m.law].positions,p.subject)||m.open.includes(p.subject)))continue;
    const target={location:actor.location,progress:0,[key]:structuredClone(p)};
    add(key,target);known.add(JSON.stringify(p));
