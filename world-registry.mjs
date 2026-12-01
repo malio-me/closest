@@ -31,6 +31,7 @@ import {registerEvents} from './world-events.mjs';
 import {registerJustice,sharedJusticeKinds} from './justice.mjs';
 import {registerGoods,applyRecipeBatch} from './goods.mjs';
 import {masteryPoints} from './martial-mastery.mjs';
+import {skillDegree} from './professions.mjs';
 // GM authors world definitions; only the shared resolver commits consequential actions.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -49,7 +50,7 @@ function linkExists(s,l){return only(l,['kind','id'])&&['entity','actor','target
 // personal feat. Cultural recognition is a separate narrative world fact.
 function skillReady(s,x){
  const a=s.actors[x.actor];
- if(x.profession!==undefined)return a?.career?.[x.profession]?.skills.includes(x.skill)&&a.career[x.profession].mastery?.[x.skill]===100;
+ if(x.profession!==undefined)return a?.career?.[x.profession]?.skills.includes(x.skill)&&skillDegree(a.career[x.profession].mastery?.[x.skill]??10)?.name==='Pinnacle';
  return masteryPoints(s.martial?.[x.actor]?.appliedMastery?.[x.technique]?.[x.application])>=60;
 }
 function earnedSkill(s,id){

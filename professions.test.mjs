@@ -180,8 +180,12 @@ test('exceptional mastery is demonstrated before a cultural epithet can be estab
  assert.equal(register(s,recognition).result.status,'rejected');
  assert.equal(reveal(s,'a',[feat]).result.status,'rejected');assert.equal(view(s,'a','player').skillAttainments,undefined);
  const novice=structuredClone(s);novice.actors.a.career.smith.mastery.temper=99;reject(novice,'attempt','feat','skill-mastery');
- const failed=structuredClone(s);failed.actors.a.attribute=0;failed.actors.a.proficiency=0;failed.targets.feat.context.dc=100;
- const miss=act(failed,'attempt','feat');assert.equal(miss.result.success,false);assert.equal(view(miss.state,'a','player').skillAttainments,undefined);
+ let miss;
+ for(let seed=1;seed<=50&&!miss;seed++){
+  const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.rng=seed;
+  const out=act(failed,'attempt','feat');if(out.result.status==='committed'&&out.result.success===false)miss=out;
+ }
+ assert.ok(miss,'a feasible exceptional attempt can fail');assert.equal(view(miss.state,'a','player').skillAttainments,undefined);
  assert.equal(register(miss.state,recognition).result.status,'rejected');
  const request=q(s,'attempt','feat'),done=resolve(s,request,'player');assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);s=done.state;validate(s);
  assert.deepEqual(done.result.discovery.skillAttainment,{fact:feat,actor:'a',target:'feat',witnesses:['observer']});
@@ -197,4 +201,34 @@ test('exceptional mastery is demonstrated before a cultural epithet can be estab
  assert.deepEqual(view(s,'a','player').skillEpithets,[{fact:title,actor:'a',skill:'temper',title:'Hammer of Dawn',community:'Smiths Guild'}]);
  assert.equal(s.actors.distant.knowledge.includes(title),false);assert.deepEqual(s.actors.observer.agency.relationships,{});
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+test('named conventional degrees use earned competence and gate actual work and recognition',()=>{
+ let s=qualified(setup());s.actors.a.attribute=100;
+ const career=()=>view(s,'a','player').career[0],skill=()=>career().skillDegrees.temper;
+ assert.equal(skill().name,'Beginner');assert.equal(skill().mastery,10);
+ s.targets.job.profession.minimumMastery={temper:'Competent'};
+ reject(s,'work','job','professional-capability');
+ s.targets.learn.profession.uses=30;
+ Object.assign(s.targets.learn.profession,{development:{skills:['temper'],challenge:30},cp:0});
+ let crossed=[];
+ for(let i=0;i<10;i++){
+  const out=act(s,'apprentice','learn');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+  if(out.result.occupation.skillDegrees?.temper)crossed.push(out.result.occupation.skillDegrees.temper.after);
+ }
+ assert.deepEqual(crossed,['Apprentice','Competent']);assert.equal(skill().mastery,30);assert.equal(skill().name,'Competent');
+ const job=act(s,'work','job');assert.equal(job.result.status,'committed');assert.equal(job.result.success,true);s=job.state;
+ // A mastered easy task does not manufacture advancement.
+ assert.equal(skill().mastery,30);
+ s.economy.professions.smith.levels.push({cp:4,title:'Guild master',recognition:{mastery:{temper:'Pinnacle'}}});
+ assert.equal(career().title,'Journeyman');
+ const invalid=structuredClone(s);invalid.targets.job.profession.minimumMastery.temper='Sword Saint';assert.throws(()=>validate(invalid),/professional mastery requirement/);
+ for(const [minimum,name] of [[10,'Beginner'],[20,'Apprentice'],[30,'Competent'],[40,'Proficient'],[50,'Advanced'],[65,'Expert'],[80,'Master'],[90,'Grandmaster'],[100,'Pinnacle']]){
+  const x=structuredClone(s);x.actors.a.career.smith.mastery.temper=minimum;
+  assert.equal(view(x,'a','player').career[0].skillDegrees.temper.name,name);
+ }
+ s.targets.learn.profession.development.challenge=100;s.targets.learn.profession.uses=30;s.actors.a.mana=100;
+ for(let i=0;i<24;i++){const out=act(s,'apprentice','learn');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;}
+ assert.equal(skill().name,'Pinnacle');assert.equal(skill().mastery,100);assert.equal(skill().next,null);assert.equal(career().title,'Guild master');
+ assert.equal(view(s,'a','player').skillAttainments,undefined);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
