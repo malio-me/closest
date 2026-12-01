@@ -585,6 +585,32 @@ test('proven cooling inscription can support manufacturing without a hardcoded t
  const record=done.result.inventory.creation;assert.deepEqual(record.nativeWork,{receipt:craft.requestId,site:'refinedRune',application:'cool',mana:4,charge:0,wear:1});
  assert.deepEqual(resolve(done.state,craft,'player').result,done.result);validate(done.state);
  const fake=structuredClone(done.state);fake.goods.items[record.item].creationRecord.nativeWork.wear++;assert.throws(()=>validate(fake),/crafted item provenance/);
+
+ // Apply the same actually proven cooling inscription to an explicitly
+ // authored metallurgical treatment, not merely a generic craft bonus.
+ const treatment={system:'runic',subject:'warm',application:'cool',property:'hardness',target:200};
+ const recipe={inputs:{[lot]:10},outputs:{refined:10},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['metallurgy'],challenge:30,native:[{system:'runic',subject:'warm',minimum:1,application:'cool'}],process:{purity:99,recovery:100,treatment}}};
+ const definition=author(s,{recipes:{tempered:recipe},targets:{temper:target('craft',{recipe:'tempered',cost:2,dc:1,seconds:2})}});
+ assert.equal(definition.result.status,'committed',JSON.stringify(definition.result));const before=definition.state;
+ const noNative=structuredClone(recipe);delete noNative.creation.native;
+ assert.equal(author(before,{recipes:{freeTreatment:noNative}}).result.status,'rejected');
+ const badProperty=structuredClone(recipe);badProperty.creation.process.treatment.property='unrealised-property';
+ assert.equal(author(before,{recipes:{inventedProperty:badProperty}}).result.status,'rejected');
+ const spent=structuredClone(before);spent.runicArtifacts.refinedRune.integrity=0;reject(spent,'craft','temper','creation-runic-workshop');
+ const request=req(before,'craft','temper'),treated=resolve(before,request,'player');
+ assert.equal(treated.result.status,'committed',JSON.stringify(treated.result));assert.equal(treated.result.success,true);
+ const output=treated.result.inventory.creation,profile=treated.state.goods.items[output.item].material,original=before.goods.items[lot].material;
+ assert.equal(profile.properties.hardness,original.properties.hardness+Math.floor((200-original.properties.hardness)*output.quality/100));
+ assert.ok(profile.properties.hardness>original.properties.hardness&&profile.properties.hardness<=200);
+ assert.equal(profile.properties.spatial,original.properties.spatial);
+ assert.ok(output.quantity*profile.purity<=10*original.purity);
+ assert.equal(treated.state.goods.stocks.a[lot],before.goods.stocks.a[lot]-10);
+ assert.equal(treated.state.runicArtifacts.refinedRune.integrity,before.runicArtifacts.refinedRune.integrity-1);
+ assert.equal(treated.result.manaDelta,-6);
+ assert.deepEqual(output.nativeWork,{receipt:request.requestId,site:'refinedRune',application:'cool',mana:4,charge:0,wear:1});
+ validate(treated.state);assert.deepEqual(resolve(treated.state,request,'player'),treated);
+ const altered=structuredClone(treated.state);altered.goods.items[output.item].material.properties.hardness++;
+ assert.throws(()=>validate(altered),/processed material provenance/);
 });
 
 test('cross-discipline manufacture consumes a real independently refined component and requires an earned native spell',()=>{

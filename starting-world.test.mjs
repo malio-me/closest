@@ -681,9 +681,14 @@ test('Ironwatch relief district turns earned professional qualifications and act
  assert.equal(options().some(x=>x.targetId===service),true);
  // Six days of real travel exhaust the district's limited grain reserve.
  assert.equal(act('move','road-dravaryn-valedorn').success,true);
+ const provision='ironwatch-provision-call',notice=structuredClone(s.worldEvents[provision]);
+ assert.equal(notice.status,'open');assert.ok(notice.openingProvisions<=5);
  assert.equal(act('move','road-valedorn-dravaryn').success,true);
  assert.equal(s.worldEvents[event].status,'open');assert.equal(s.civilianSettlements[district].shortageDays,2);
- assert.equal(s.worldEvents['ironwatch-provision-call'].status,'open');assert.ok(s.worldEvents['ironwatch-provision-call'].openingProvisions<=5);
+ // The outbound journey opened the finite three-day provisioning notice.
+ // Returning at its deadline expires the notice, not the ordinary service.
+ assert.equal(s.worldEvents[provision].status,'expired');assert.ok(s.worldEvents[provision].closedAt>=notice.closesAt);
+ assert.equal(s.worldEvents[provision].openedAt,notice.openedAt);assert.equal(s.worldEvents[provision].openingProvisions,notice.openingProvisions);
  assert.equal(s.worldEventLaws['ironwatch-provision-call'].response,'ironwatch-buy-provisions');
  const before=s.economy.balances.a,treasury=s.economy.balances[district],materials=s.goods.stocks[district][salt],grievances=s.civilianSettlements[district].governance.grievances;
  const done=act('attempt',service);assert.equal(done.success,true,JSON.stringify(done));assert.equal(done.military.worker,'a');
