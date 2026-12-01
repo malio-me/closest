@@ -2975,10 +2975,15 @@ export function inspectLocalActions(s,actorId,principal){
   else continue;
   const plan=planAction(s,{actorId,targetId,intent},principal);
   if(plan.reason)continue;
-  options.push({targetId,intent,name,seconds:plan.action.seconds,mana:plan.action.cost,
+  // The disclosed local offer is the one the ordinary trade planner can
+  // actually fulfil. Never quote a template lot or the undiscounted base price.
+  const offeredItem=t.goods?.creationSupply?Object.keys(plan.goods.success)[0]:undefined;
+  const offered=offeredItem?s.goods.items[offeredItem]:undefined;
+  const lot=offered?{item:offeredItem,quality:offered.creationRecord.quality,grade:offered.creationRecord.grade,properties:structuredClone(offered.creationRecord.properties),...(offered.material?{material:structuredClone(offered.material)}:{})}:undefined;
+  options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,
    ...(observation?{kind:'observation',...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to}:{}),
-   ...(t.goods?{quantity:t.goods.quantity,price:t.goods.price}:{}),
+   ...(t.goods?{quantity:t.goods.quantity,price:plan.goods?.quotedPrice??t.goods.price,...(lot?{lot}:{})}:{}),
    ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),
   });
  }

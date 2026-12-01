@@ -5,7 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
-import {inspectWorkshop,executeGameplay,inspectManuscriptDesign,inspectPhysicalDesign} from './gameplay.mjs';
+import {inspectWorkshop,executeGameplay,inspectManuscriptDesign,inspectPhysicalDesign,inspectLocalGameplay} from './gameplay.mjs';
 const req=(s,intent,targetId,actorId='a')=>({requestId:`${actorId}-${s.revision}-${intent}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId});
 const act=(s,intent,target,actor='a',principal='player')=>resolve(s,req(s,intent,target,actor),principal);
 const author=(s,inputs)=>resolve(s,{requestId:`gm-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
@@ -110,11 +110,23 @@ test('a reusable refined-material shop sells actual measured creation lots, neve
  s=step(s,'sell','supplyShop');assert.equal(s.goods.stocks.shop[item],20);assert.equal(s.goods.stocks.shop.refined,undefined);
  assert.equal(marketPrice(s,s.targets.purchaseRefined.goods),4);
  reject(s,'buy','oversizedRefined','stock');
+ // A live GM receives the same lot and total price that execution will use.
+ s.economy.balances.a=20;
+ const local=n=>inspectLocalGameplay({text:JSON.stringify(n)},n.campaignId,'player','a').options;
+ const before=JSON.stringify(s),visible=local(s),quote=visible.find(x=>x.targetId==='purchaseRefined');
+ assert.equal(quote.price,4);assert.equal(quote.quantity,10);assert.equal(quote.lot.item,item);
+ assert.equal(quote.lot.quality,record.creationRecord.quality);assert.equal(quote.lot.grade,record.creationRecord.grade);
+ assert.deepEqual(quote.lot.material,record.material);assert.equal(quote.lot.maker,undefined);
+ assert.ok(!visible.some(x=>x.targetId==='oversizedRefined'));
+ assert.equal(JSON.stringify(s),before);
  const q=req(s,'buy','purchaseRefined'),out=resolve(s,q,'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.inventory.price,4);assert.deepEqual(out.result.inventory.items,{[item]:10});
  assert.equal(out.state.goods.stocks.a[item],quantity-10);assert.equal(out.state.goods.stocks.shop[item],10);
  assert.equal(out.state.economy.balances.a,s.economy.balances.a-4);assert.equal(out.state.economy.balances.shop,s.economy.balances.shop+4);
  assert.deepEqual(out.state.goods.items[item],record);assert.equal(out.state.goods.stocks.a.refined,undefined);assert.equal(marketPrice(out.state,out.state.targets.purchaseRefined.goods),6);
+ const second=local(out.state).find(x=>x.targetId==='purchaseRefined');assert.equal(second.price,6);assert.equal(second.lot.item,item);
+ const poor=structuredClone(out.state);poor.economy.balances.a=5;assert.ok(!local(poor).some(x=>x.targetId==='purchaseRefined'));
+ const remote=structuredClone(out.state);remote.targets.purchaseRefined.location='remote-market';assert.ok(!local(remote).some(x=>x.targetId==='purchaseRefined'));
  validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);
  const impossible=author(s,{targets:{tooLarge:target('buy',{...offer,quantity:101})}});assert.equal(impossible.result.reason,'world-definition');
  // The purchased material remains the same measured, traceable ingredient.
