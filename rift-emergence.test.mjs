@@ -461,3 +461,28 @@ test('army and supply movement share the actual departure window, not a second c
  }
  const collapsed=structuredClone(s);collapsed.worldScopes[base+'-region'].terrainIntegrity=0;validate(collapsed);assert.equal(prepareWarfare(collapsed,{actorId:'b',intent:'attempt',targetId:'ordinaryMarch'},collapsed.targets.ordinaryMarch).reason,'terrain-collapsed');assert.equal(prepareWarfare(collapsed,{actorId:'b',intent:'attempt',targetId:'march'},collapsed.targets.march).reason,undefined);
 });
+
+
+test('an aperture survey contract pays real personally documented fieldwork, not hearsay or physical trophies',()=>{
+ let s=setup(undefined,true);s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ const survey=base+'-survey-out',rift=base+'-out',fact=s.dimensionalRifts[rift].fact,partner='explorer';
+ const register=inputs=>{const o=resolve(s,{requestId:'define-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);};
+ const report={location:'yard',progress:0,profession:{kind:'work',profession:'adventuring',minimumCP:0,cost:0,seconds:12,dc:1,cp:1,uses:1,requiresSkills:['fieldcraft'],requiresQualifications:[],wage:8,fee:0,employer:'patron',reputation:2,surveyReport:{survey}}};
+ register({entities:{patron:{kind:'business',name:'Survey office',summary:'Local paid aperture survey work',links:[]}},professions:{adventuring:{skills:['fieldcraft'],qualifications:[],levels:[{cp:0,title:'Explorer'}]}},accounts:[partner,'patron'],stocks:{[partner]:{}},actors:{[partner]:{controller:'world',location:'yard',mana:100,attribute:50,proficiency:3,knowledge:[],living:ordinaryHuman('Independent surveyor'),agency:{personality:{ambition:80,diligence:70,caution:60,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}}},targets:{report}});
+ for(const id of ['a',partner])s.actors[id].career={adventuring:{cp:0,skills:['fieldcraft'],qualifications:[],reputation:0}};
+ s.economy.balances.patron=20;
+ const early=resolve(s,q(s,'work','report'),'player');assert.equal(early.result.reason,'survey-report-evidence');
+ const hearsay=structuredClone(s);hearsay.actors.a.knowledge.push(fact);assert.equal(resolve(hearsay,q(hearsay,'work','report'),'player').result.reason,'survey-report-evidence');
+ const invalid=structuredClone(s);invalid.targets.report.profession.surveyReport.sample=base+'-ore';assert.throws(()=>validate(invalid),/invalid aperture report/);
+ const joint={...structuredClone(report),profession:{...report.profession,wage:12,surveyReport:{survey,companion:partner,agreement:'agree',wageShare:5,feeShare:0}}};
+ register({targets:{joint,agree:{location:'yard',progress:0,social:{kind:'expedition-agreement',npc:partner,leader:'a',report:'joint',seconds:2}}}});
+ s.actors[partner].agency.relationships.a={trust:80,respect:40,affection:20,fear:0,resentment:0,loyalty:20,dependence:0,compatibility:30};
+ const accepted=act(s,'interact','agree');assert.equal(accepted.result.social.outcome,'accepted');s=accepted.state;
+ s=act(s,'attempt',survey).state;
+ assert.equal(resolve(s,q(s,'work','joint'),'player').result.reason,'expedition-agreement');
+ const turn={...q(s,'npc-turn',partner),actorId:partner},o=resolve(s,turn,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.npcAction.targetId,survey,JSON.stringify(o.result));assert.equal(o.result.discovery.survey.actor,partner);s=o.state;validate(s);
+ const withdrawn=structuredClone(s),opt=view(withdrawn,'a','player').localExpeditions[0],left=resolve(withdrawn,{...q(withdrawn,opt.intent,opt.targetId),inputs:opt.inputs},'player');assert.equal(left.result.social.outcome,'withdrawn');assert.equal(resolve(left.state,q(left.state,'work','joint'),'player').result.reason,'expedition-agreement');
+ const before=s.economy.balances.a,other=s.economy.balances[partner];
+ const payment=act(s,'work','joint');assert.equal(payment.result.occupation.surveyReport.rift,rift);assert.equal(payment.result.occupation.coinDelta,7);assert.equal(payment.result.occupation.companionCoinDelta,5);s=payment.state;
+ assert.equal(s.economy.balances.a,before+7);assert.equal(s.economy.balances[partner],other+5);assert.equal(s.economy.balances.patron,8);assert.deepEqual(s.goods.stocks.a,{});assert.equal(resolve(s,q(s,'work','joint'),'player').result.reason,'job-unavailable');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});

@@ -32,19 +32,25 @@ export function prepareHuntReport(s,q,t){
  if(!member(s,q.actorId)||!Object.values(s.history).some(x=>x.result?.status==='committed'&&x.result.success===true&&x.result.inventory?.huntContract?.actor===q.actorId&&x.result.inventory.huntContract.target===target))return {reason:'hunt-report-evidence'};
  return {target};
 }
-// A posted survey contract pays for a real finding and the return of a
-// physical sample. It does not buy the sample or confer a travel right.
+// A posted survey contract pays for field evidence, not a travel right.
+// Site reports preserve their sample rule. Aperture reports use an actual
+// personal survey receipt and need no manufactured physical trophy.
+const apertureReport=(s,r)=>!!s.targets[r?.survey]?.context?.riftSurvey;
+const surveyed=(s,actor,target,after=-1)=>Object.values(s.history??{}).some(h=>{const x=h.result;return x?.success===true&&x.revision>after&&x.discovery?.survey?.actor===actor&&x.discovery.survey.target===target;});
 export function validateSurveyReport(s,t){
  const p=t.profession,r=p.surveyReport;if(r===undefined)return;
  const survey=s.targets[r?.survey],item=s.goods?.items[r?.sample];
- if(!r||Object.keys(r).some(k=>!['survey','sample','collection','companion','agreement','wageShare','feeShare'].includes(k))||p.kind!=='work'||p.profession!=='adventuring'||p.uses>1||!p.requiresSkills.includes('fieldcraft')||!survey?.context?.sharedSurvey||!survey.context.siteSurvey||!survey.context.successFacts.length||survey.location===t.location||item?.kind!=='material')throw Error('invalid survey report');
+ if(!r||Object.keys(r).some(k=>!['survey','sample','collection','companion','agreement','wageShare','feeShare'].includes(k))||p.kind!=='work'||p.profession!=='adventuring'||p.uses>1||!p.requiresSkills.includes('fieldcraft')||!survey?.context?.sharedSurvey||!survey.context.successFacts.length)throw Error('invalid survey report');
+ const aperture=apertureReport(s,r);
+ if(aperture){if(Object.hasOwn(r,'sample')||Object.hasOwn(r,'collection')||!survey.context.riftSurvey)throw Error('invalid aperture report');}
+ else if(!survey.context.siteSurvey||survey.location===t.location||item?.kind!=='material')throw Error('invalid survey report');
  // A site-specific collection target can establish a local material's
  // provenance when its existing material profile names the region rather
  // than the location ID. Preserve the original frontier mineral rule.
  if(Object.hasOwn(r,'collection')){
   const source=s.targets[r.collection],g=source?.goods;
   if(source?.location!==survey.location||g?.kind!=='gather'||g.item!==r.sample||!g.harvest||s.wildSpecies?.[g.harvest.species]?.family!=='plant'||!survey.context.successFacts.includes(s.wildSpecies[g.harvest.species].fact)||p.employer!==guild||!p.requiresQualifications.includes('field-license')||t.affiliation?.id!==guild)throw Error('invalid survey collection');
- }else if(item.material?.origin!==survey.location)throw Error('invalid survey report');
+ }else if(!aperture&&item.material?.origin!==survey.location)throw Error('invalid survey report');
  const joint=['companion','agreement','wageShare','feeShare'].some(k=>Object.hasOwn(r,k));
  if(joint){const a=s.targets[r.agreement]?.social,report=Object.keys(s.targets).find(k=>s.targets[k]===t);
   if(!a||a.kind!=='expedition-agreement'||a.report!==report||a.npc!==r.companion||!s.actors[a.leader]?.living||a.leader===a.npc||!Object.hasOwn(s.economy.balances,r.companion)||!Number.isSafeInteger(r.wageShare)||r.wageShare<=0||r.wageShare>=p.wage||!Number.isSafeInteger(r.feeShare)||r.feeShare<0||r.feeShare>p.fee)throw Error('invalid cooperative survey terms');
@@ -107,18 +113,19 @@ export function localExpeditionOptions(s,actorId){
 export function prepareSurveyReport(s,q,t){
  const r=t.profession.surveyReport;if(!r)return null;
  const a=s.actors[q.actorId],survey=s.targets[r.survey];
- if(!survey.context.successFacts.every(k=>a.knowledge.includes(k))||!(s.goods?.stocks?.[q.actorId]?.[r.sample]>0))return {reason:'survey-report-evidence'};
+ const aperture=apertureReport(s,r);
+ if(!survey.context.successFacts.every(k=>a.knowledge.includes(k))||(aperture?!surveyed(s,q.actorId,r.survey):!(s.goods?.stocks?.[q.actorId]?.[r.sample]>0)))return {reason:'survey-report-evidence'};
  if(r.companion){
   const b=s.actors[r.companion],agreement=s.targets[r.agreement].social;
   const acceptance=expeditionDecision(s,r.agreement);
   const after=acceptance?.revision??Number.MAX_SAFE_INTEGER;
-  const contribution=Object.values(s.history??{}).some(h=>{const x=h.result;return x?.success===true&&x.revision>after&&x.discovery?.survey?.actor===r.companion&&x.discovery.survey.target===r.survey;})||b.agency.memory.some(e=>e.actorId===r.companion&&e.targetId===r.survey&&e.intent==='attempt'&&e.outcome==='success'&&e.revision>after);
+  const contribution=surveyed(s,r.companion,r.survey,after)||(!aperture&&b.agency.memory.some(e=>e.actorId===r.companion&&e.targetId===r.survey&&e.intent==='attempt'&&e.outcome==='success'&&e.revision>after));
   if(agreement.leader!==q.actorId||acceptance?.outcome!=='accepted'||!contribution||!activePerson(s,r.companion)||b.location!==t.location||!survey.context.successFacts.every(k=>b.knowledge.includes(k)))return {reason:'expedition-agreement'};
   if(s.economy.balances[r.companion]<r.feeShare)return {reason:'funds'};
   if(s.economy.balances[r.companion]-r.feeShare>Number.MAX_SAFE_INTEGER-r.wageShare)return {reason:'overflow'};
-  return {survey:r.survey,sample:r.sample,companion:r.companion,wageShare:r.wageShare,feeShare:r.feeShare,agreement:r.agreement,leader:q.actorId,...(r.collection?{collection:r.collection}:{})};
+  return {survey:r.survey,...(aperture?{rift:survey.context.riftSurvey}:{sample:r.sample}),companion:r.companion,wageShare:r.wageShare,feeShare:r.feeShare,agreement:r.agreement,leader:q.actorId,...(r.collection?{collection:r.collection}:{})};
  }
- return {survey:r.survey,sample:r.sample,...(r.collection?{collection:r.collection}:{})};
+ return {survey:r.survey,...(aperture?{rift:survey.context.riftSurvey}:{sample:r.sample}),...(r.collection?{collection:r.collection}:{})};
 }
 export function validateHunterCounter(s,t){
  const key=t.combat.hunterKit;if(key===undefined)return;
