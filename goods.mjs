@@ -1,3 +1,4 @@
+import {protectedFreightStock} from './institutional-freight.mjs';
 import {validateFacilityTitle} from './facility-title.mjs';
 import {validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,prepareCreation,finishCreation,resolveCreationMaterials,chooseNpcCreationMaterials,facilityView,creationGradeName} from './material-creation.mjs';
 import {validateCommissions,prepareCommission,prepareCommissionSale,applyCommissionAction,settleCommission,commissionView} from './workshop-commissions.mjs';
@@ -208,6 +209,7 @@ export function prepareGoods(s,a,t,q){
 }
 // Shared stock and coin planning; callers own location, authority and usage checks.
 export function prepareTrade(s,owner,p){
+ if(protectedFreightStock(s,owner)||protectedFreightStock(s,p.vendor))return {reason:'freight-access'};
  if(own(s.genesisSites,p.vendor)||own(s.dimensionalPockets,p.vendor)||s.runicArtifacts?.[p.vendor]?.enterprise)return {reason:'enterprise-access'};
  if(own(s.civilianSettlements,p.vendor))return {reason:'civilian-stock-access'};
  if(own(s.militaryDepots,p.vendor))return {reason:'military-depot-access'};
