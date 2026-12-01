@@ -1,4 +1,4 @@
-import {recordInstitutionalContract} from './institutional-contracts.mjs';
+import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven} from './covenant-middle.mjs';
 import {protectCovenantExposure} from './covenant-apex.mjs';
@@ -2081,7 +2081,7 @@ export function worldView(s,principal,actorId){validate(s);return registryView(s
 // A pure feasibility planner shared by player actions and independent NPC selection.
 function planAction(s,q,principal,remaining){
  const fail=reason=>({reason});
- const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents.includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
+ const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||!Object.hasOwn(s.targets,q.targetId)||(!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  const lostSite=s.runicSites?.[t.runic?.subject??t.runicUse?.site??t.utilityAccess?.site],genesisSite=s.genesisSites?.[t.transmutation?.subject];
@@ -2218,6 +2218,7 @@ function planAction(s,q,principal,remaining){
  const exertion=preparePhysicalExertion(a,t,combat,action,technique);if(exertion.reason)return fail(exertion.reason);
  if(exertion.mana!==action.cost)action={...action,cost:exertion.mana};
  if(!calendarAllows(s,t,action.seconds))return fail('calendar-closed');
+ if(!contractContributionAllowed(s,affiliation,action.seconds))return fail('contract-window');
  if(a.mana<action.cost) return fail('resource');
  if(t.opportunity&&action.seconds>t.opportunity.closesAt-s.time)return fail('opportunity-unavailable');
  if(s.revision===Number.MAX_SAFE_INTEGER || s.time>Number.MAX_SAFE_INTEGER-action.seconds || t.progress===Number.MAX_SAFE_INTEGER || a.proficiency>Number.MAX_SAFE_INTEGER-Math.floor(a.attribute/2)-20) return fail("overflow");

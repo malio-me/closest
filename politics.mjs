@@ -15,7 +15,8 @@ const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const positive=x=>uint(x)&&x>0;
 const text=x=>typeof x==='string'&&x.trim().length>0;
 const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
-export const politicalIntents=['propose-treaty','ratify-treaty','reject-treaty','end-treaty','declare-rivalry','end-rivalry','set-objective','nominate-successor','accept-succession','reject-succession','cancel-succession',...recognitionIntents,...contractIntents];
+// Resolve the combined catalogue at call time: native/lifecycle imports may load politics before recognition or contracts have initialised.
+export const politicalIntents=()=>['propose-treaty','ratify-treaty','reject-treaty','end-treaty','declare-rivalry','end-rivalry','set-objective','nominate-successor','accept-succession','reject-succession','cancel-succession',...recognitionIntents,...contractIntents];
 const treatyKinds=['alliance','trade','truce'];
 const role=(o,a)=>o.roles[o.members[a]?.role];
 const authority=(o,a)=>role(o,a)?.permissions.includes('appoint')??false;
@@ -41,7 +42,7 @@ export function validatePolitics(s){
  }
  for(const t of Object.values(s.targets)){
   if(own(t,'political')){
-   const p=t.political;if(!rec(p)||!org(s,p.org)||!politicalIntents.includes(p.kind)||!positive(p.seconds)||!uint(p.cost)||!uint(p.uses)||['organisation','goods','context','profession','travel','social','healthCare','nativePractice','nativeChallenge','affiliation','treatyAccess'].some(k=>own(t,k)))throw Error('invalid political target');
+   const p=t.political;if(!rec(p)||!org(s,p.org)||!politicalIntents().includes(p.kind)||!positive(p.seconds)||!uint(p.cost)||!uint(p.uses)||['organisation','goods','context','profession','travel','social','healthCare','nativePractice','nativeChallenge','affiliation','treatyAccess'].some(k=>own(t,k)))throw Error('invalid political target');
    let fields=[];
    if(p.kind==='propose-treaty'){fields=['treaty','other','type','terms','dynasticPartner','requiresRecognition'];if(p.requiresRecognition!==undefined&&!id(p.requiresRecognition))throw Error('invalid recognition requirement');if(own(p,'dynasticPartner')&&(!own(s.actors,p.dynasticPartner)||p.type!=='alliance')||!id(p.treaty)||!validTreaty(s,{from:p.org,to:p.other,kind:p.type,terms:p.terms}))throw Error('invalid treaty proposal');}
    else if(contractIntents.includes(p.kind)){fields=p.kind==='open-institutional-contract'?['contract','type','title','reward','opensAt','closesAt','knowledge','entries']:['contract'];if(!validContractTarget(s,p,t))throw Error('invalid institutional contract target');}

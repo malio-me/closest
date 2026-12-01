@@ -91,6 +91,16 @@ export function applyContract(s,q,p){
  if(p.kind==='enter-institutional-contract'){c.enrolled[p.org]={actor,revision:s.revision};return {...result,objective:c.entries[p.org].objective};}
  s.economy.balances[c.issuer]-=c.reward;s.economy.balances[p.org]+=c.reward;c.claim={institution:p.org,revision:s.revision};return {...result,reward:c.reward,issuer:c.issuer};
 }
+// An enrolled project contributes only within its agreed interval. Ordinary
+// work remains available after expiry or another entrant's victory.
+export function contractContributionAllowed(s,f,seconds){
+ if(!f?.objective)return true;
+ for(const c of Object.values(s.politics?.contracts??{})){
+  if(c.finish||s.time>=c.closesAt||!own(c.enrolled,f.id)||c.entries[f.id]?.objective!==f.objective)continue;
+  if(s.time<c.opensAt||seconds>c.closesAt-s.time)return false;
+ }
+ return true;
+}
 // Called after the existing affiliation action has actually resolved and
 // advanced time. A single receipt can finish only its unique objective.
 export function recordInstitutionalContract(s,q,result){
@@ -107,7 +117,7 @@ export function contractVisible(s,a,p){
  const c=s.politics?.contracts?.[p.contract];return !!c&&authority(s,p.org,a)&&s.actors[a].knowledge.includes(c.knowledge);
 }
 export function contractView(s,a){
- const actor=s.actors[a],rows=Object.entries(s.politics?.contracts??{}).filter(([,c])=>actor.location===c.location&&actor.knowledge.includes(c.knowledge)).map(([id,c])=>({id,title:c.title,issuer:c.issuer,type:c.type,reward:c.reward,opensAt:c.opensAt,closesAt:c.closesAt,status:status(s,c),winner:c.finish?.institution??null,entries:Object.entries(c.entries).map(([institution,x])=>({institution,name:s.world.entities[institution].name,entered:own(c.enrolled,institution),...structuredClone(s.organisations[institution].objectives[x.objective]),...(x.recognition?{recognition:x.recognition}:{})}))}));
+ const actor=s.actors[a],rows=Object.entries(s.politics?.contracts??{}).filter(([,c])=>actor.location===c.location&&actor.knowledge.includes(c.knowledge)).map(([id,c])=>({id,title:c.title,issuer:c.issuer,type:c.type,reward:c.reward,opensAt:c.opensAt,closesAt:c.closesAt,status:status(s,c),winner:c.finish?.institution??null,entries:Object.entries(c.entries).map(([institution,x])=>({institution,name:s.world.entities[institution].name,entered:own(c.enrolled,institution),description:s.organisations[institution].objectives[x.objective].description,required:s.organisations[institution].objectives[x.objective].required,...(own(s.organisations[institution].members,a)?{progress:s.organisations[institution].objectives[x.objective].progress}:{}),...(x.recognition?{recognition:x.recognition}:{})}))}));
  return rows.length?{institutionalContracts:rows}:{};
 }
 export function institutionalContractGoals(s,a){
