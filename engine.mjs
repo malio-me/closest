@@ -1996,8 +1996,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if(formulaShare&&success)applyRegistration(n,{targets:{[formulaShare.readId]:formulaShare.readTarget}});
  const arenaResult=applyArena(n,q,arena,combatResult,success);
  const sponsorshipResult=applySponsorship(n,q,sponsorship,success);
- const formulaInsight=applyExperiment(n,q,arcaneExperiment,success);
- const glyphInsight=applyRunicTrial(n,q,runicTrial,success);
+ const formulaInsight=applyExperiment(n,q,arcaneExperiment,success,{total,dc:action.dc,interrupted});
+ const glyphInsight=applyRunicTrial(n,q,runicTrial,success,{total,dc:action.dc,interrupted});
  if(soulUse&&discovery?.learned.length){const imprint=engraveDiscovery(n,q.actorId,discovery.learned);if(imprint){soulUse.imprint=imprint;soulUse.suDelta+=imprint.suDelta;}}
  const publicService=utility?applyUtilityAccess(n,q,utility):null;
  if(publicService&&support)publicService.nativeSupport=supportReport(support);
@@ -2016,7 +2016,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  if(divine){completeSeaAscension(n,q);if(ascension.p.legacy)registerPatronage(n,{patronages:{[divine.divineId]:ascension.p.legacy}});}
  const death=recordDeath(n,q.actorId,q.targetId,health);if(death)removeWildDeath(n,q.actorId);
  const martialConditioning=applyMartialFeat(n,q,martialFeat,success);
- const martialMastery=applyMasteryTrial(n,q,martialTrial,success);
+ const martialMastery=applyMasteryTrial(n,q,martialTrial,success,{total,dc:action.dc,interrupted});
  const spiritualInsight=applySoulInsight(n,q,soulInsight,success);
  const survivingSoul=retainSoul(n,q.actorId,death);
  const survivingSpirit=retainCovenantSpirit(n,q.actorId,death,survivingSoul);

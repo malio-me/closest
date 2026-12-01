@@ -21,4 +21,12 @@ export function refinedStudyGain(s,a,l,kind,base,inherited=0){return (l.refineme
 // Trials extend learned glyph knowledge from a demonstrated ordinary artifact, not from generic XP.
 export function validateRunicTrials(s){for(const t of Object.values(s.targets)){if(!own(t,'runicTrial'))continue;const f=t.runicTrial,u=t.runicUse,z=s.runicSites?.[u?.site],sp=z&&s.runicPatterns[z.pattern],l=s.runicLaws?.[sp?.law],m=s.runic?.[t.context?.actorId],g=l?.glyphs[f?.glyph];if(!only(f,['glyph','intensity'])||!l?.refinementLaw||!g||g.kind!=='modifier'||sp.glyphs.includes(f.glyph)||!m||m.law!==sp.law||!int(f.intensity,1,4)||!int(t.context?.uses,0,1)||u.network||u.array||u.construct||u.relay||u.authority||t.martialFeat||t.martialTrial||t.soulInsight||t.arcaneExperiment)throw Error('invalid Runic applied trial');}}
 export function prepareRunicTrial(s,q,t){if(!t.runicTrial)return null;const a=q.actorId,f=t.runicTrial,z=s.runicSites[t.runicUse.site],v=s.runicArtifacts?.[t.runicUse.site],m=s.runic?.[a],l=s.runicLaws?.[m?.law],g=l?.glyphs[f.glyph];if(q.intent!=='attempt'||t.context?.actorId!==a||t.context.uses!==1||!l?.refinementLaw||!v?.proven||v.creator!==a||v.owner!==a||!g||g.minimum>m.order||(m.study[f.glyph]??0)>=g.study||!z)return {reason:'runic-capability'};return {glyph:f.glyph,gain:Math.min(g.study-(m.study[f.glyph]??0),f.intensity*profile(s,a,'glyph-comprehension')[0])};}
-export function applyRunicTrial(s,q,p,success){if(!p||!success||s.lifecycles?.[q.actorId]?.death||!(s.actors[q.actorId]?.living?.health.hp>0))return null;const m=s.runic[q.actorId],l=s.runicLaws[m.law],t=s.targets[q.targetId];if(t.context.uses!==0||t.progress!==1)return null;const gain=Math.min(p.gain,l.glyphs[p.glyph].study-(m.study[p.glyph]??0));if(gain<=0)return null;m.study[p.glyph]=(m.study[p.glyph]??0)+gain;return {glyph:p.glyph,gain,study:m.study[p.glyph]};}
+export function applyRunicTrial(s,q,p,success,resolution={}){
+ if(!p||s.lifecycles?.[q.actorId]?.death||!(s.actors[q.actorId]?.living?.health.hp>0))return null;
+ const near=!success&&!resolution.interrupted&&Number.isSafeInteger(resolution.total)&&Number.isSafeInteger(resolution.dc)&&resolution.dc-resolution.total>=1&&resolution.dc-resolution.total<=5;
+ if(!success&&!near)return null;
+ const m=s.runic[q.actorId],l=s.runicLaws[m.law],t=s.targets[q.targetId];if(t.context.uses!==0||t.progress!==(success?1:0))return null;
+ const gain=Math.min(success?p.gain:Math.max(1,Math.floor(p.gain/3)),l.glyphs[p.glyph].study-(m.study[p.glyph]??0)-(success?0:1));
+ if(gain<=0)return null;m.study[p.glyph]=(m.study[p.glyph]??0)+gain;
+ return {glyph:p.glyph,gain,study:m.study[p.glyph],...(!success?{learnedFromFailure:true}:{})};
+}
