@@ -168,6 +168,15 @@ test('portable native anatomy preserves personal resources and capability gates 
   assert.equal(JSON.stringify(s),before);assert.ok(option,JSON.stringify({key,choices}));assert.equal(option.source,'contextual');assert.ok(!choices.some(x=>x.subject===locked&&x.kind==='open-position'));assert.equal(s.targets[option.targetId],undefined);
   const unsuitable=structuredClone(s);delete unsuitable.targets.localRecovery;assert.ok(!nativeProgressionOptions(unsuitable,'a','player').some(x=>x.kind==='open-position'&&x.subject===first));
   const reserve=s[key].a[resource],proofs=[...s[key].a.proofs],remote=structuredClone(s.targets.remoteOpening),time=s.time;
+  // The same local practice is independently selected by a motivated
+  // practitioner. No authored goal, rank award or remote travel is needed.
+  {
+   const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:90,diligence:90,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+   const turn={requestId:'portable-npc-'+key,campaignId:npc.campaignId,rulesVersion:npc.rulesVersion,expectedRevision:npc.revision,actorId:'a',targetId:'a',intent:'npc-turn'};
+   const inactive=structuredClone(npc);inactive.actors.a.agency.personality.ambition=10;inactive.actors.a.agency.personality.diligence=10;
+   const idle=resolve(inactive,turn,'world');assert.equal(idle.result.reason,'no-feasible-goal');assert.equal(idle.state,inactive);
+   const reply=resolve(npc,turn,'world');assert.equal(reply.result.status,'committed',JSON.stringify({key,result:reply.result}));assert.equal(reply.result.success,true);assert.equal(reply.result.npcAction.targetId,option.targetId);assert.ok(reply.state[key].a.open.includes(first));assert.ok(reply.state[key].a[resource]<reserve);assert.deepEqual(reply.state[key].a.proofs,proofs);assert.deepEqual(reply.state.targets.remoteOpening,remote);assert.equal(reply.state.actors.a.location,npc.actors.a.location);assert.equal(reply.state.time,time+option.seconds);validate(reply.state);assert.deepEqual(resolve(reply.state,turn,'world'),reply);
+  }
   act(option.targetId);
   assert.ok(s[key].a.open.includes(first));assert.ok(s[key].a[resource]<reserve);assert.deepEqual(s[key].a.proofs,proofs);assert.deepEqual(s.targets.remoteOpening,remote);assert.equal(s.time,time+option.seconds);
   assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='open-position'&&x.subject===first));

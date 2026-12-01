@@ -2621,7 +2621,21 @@ function npcDevelopmentChoices(s,actorId,principal){
   }
   if(id.startsWith('original-pattern-')&&t.runicUse?.site&&t.context?.actorId===actorId&&t.location===a.location&&t.context.uses&&s.runicArtifacts?.[t.runicUse.site]?.owner===actorId&&!s.runicArtifacts[t.runicUse.site].proven&&!n.goals.some(g=>!g.done&&g.targetId===id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
  }
- for(const [id,x] of Object.entries(contextualTraining(s,actorId)))if(x.key==='arcane'&&x.target.arcane.subject?.startsWith?.('original-spell-')||x.key==='martial'&&x.target.martial.subject?.startsWith?.('original-technique-'))add(x.key,x.target,id);
+ const portable=contextualTraining(s,actorId);
+ for(const [id,x] of Object.entries(portable))if(x.key==='arcane'&&x.target.arcane.subject?.startsWith?.('original-spell-')||x.key==='martial'&&x.target.martial.subject?.startsWith?.('original-technique-'))add(x.key,x.target,id);
+ // Self-practice is an optional low-priority growth activity, not a
+ // mandatory routine or a substitute for advancement proofs. Reuse a
+ // previously registered contextual exercise when another actor opened it.
+ if(n.personality.ambition>=65&&n.personality.diligence>=60){
+  const internalKinds={martial:['open-pathway','open-gate','refine-pathway'],soul:['open-structure'],arcane:['open-structure'],dimensional:['open-position'],transmutation:['open-position'],covenant:['open-position']};
+  const local=Object.entries(s.targets).filter(([id,t])=>id.startsWith('native-training-')&&t.location===a.location).flatMap(([id,t])=>Object.keys(internalKinds).filter(key=>plainTraining(t,key)).map(key=>[id,{key,target:t}]));
+  for(const [id,{key,target:t}] of [...local,...Object.entries(portable)]){
+   if(!internalKinds[key]?.includes(t[key].kind)||n.goals.some(g=>!g.done&&g.targetId===id))continue;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+   if(planAction(planning,{actorId,targetId:id,intent:'cultivate-'+key},principal).reason)continue;
+   add(key,t,id,'growth',10);break;
+  }
+ }
  // Replenish only when a known unfinished original technique needs the
  // reserve. Ordinary circulation remains a real competing action.
  const martial=s.martial?.[actorId];
@@ -2660,7 +2674,7 @@ function npcDevelopmentChoices(s,actorId,principal){
    const k=t.transmutation.kind;
    if(k==='nourish'&&genesis.metabolic<4||k==='generate-charge'&&genesis.gcu<7||k==='convert-vital'&&genesis.gcu<7&&genesis.metabolic<4||k==='regulate'&&genesis.strain>=s.transmutationLaws[genesis.law].strain-1)add('transmutation',t,id,'growth',20);
   }
-  if(genesis.gcu<7&&genesis.metabolic<4)for(const [id,x] of Object.entries(contextualTraining(s,actorId)))if(x.key==='transmutation'&&x.target.transmutation.kind==='convert-vital')add(x.key,x.target,id,'growth',20);
+  if(genesis.gcu<7&&genesis.metabolic<4)for(const [id,x] of Object.entries(portable))if(x.key==='transmutation'&&x.target.transmutation.kind==='convert-vital')add(x.key,x.target,id,'growth',20);
  }
  return {choices,targets,invention,shares,applications};
 }
