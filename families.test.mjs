@@ -207,7 +207,7 @@ function wildKinFixture(){
  const entities=Object.fromEntries([['wood-realm','realm'],['wood-world','world'],[region,'region'],[species,'species'],['parent-record','person'],['ally-record','person']].map(([id,kind])=>[id,{kind,name:id,summary:'Established wildlife fixture',links:[]}]));
  const facts=Object.fromEntries(Object.keys(entities).map(id=>['fact-'+id,{entityId:id,text:id,kind:'fact',discovery:'narrative'}]));
  const scope=(kind,parent,extra={})=>({kind,...(parent?{parent}:{}),fact:'fact-wood-'+kind,resistance:1,...extra});
- const d={entities,facts,actors:{parent,ally},lifecycles:{parent:{ageSeconds:100000000},ally:{ageSeconds:100000000}},kinship:{parent:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-parent-record'}},worldScopes:{'wood-realm':scope('realm'),'wood-world':scope('world','wood-realm'),[region]:scope('region','wood-world',{locations:['yard']})},wildSpecies:{[species]:{fact:'fact-'+species,family:'stag',fieldProfile:{niche:'grazer',social:'herd',hazards:{force:2,mobility:2,special:2,temperament:0,reach:1}}}},biospheres:{[region]:{capacity:20,populations:{[species]:5},abstract:true}},targets:{'attack-parent':{location:'yard',progress:0,context:{actorId:'a',description:'Strike the adult stag.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'parent',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}}}};
+ const d={entities,facts,actors:{parent,ally},lifecycles:{parent:{ageSeconds:100000000},ally:{ageSeconds:100000000}},kinship:{parent:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-parent-record'},ally:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-ally-record'}},worldScopes:{'wood-realm':scope('realm'),'wood-world':scope('world','wood-realm'),[region]:scope('region','wood-world',{locations:['yard']})},wildSpecies:{[species]:{fact:'fact-'+species,family:'stag',fieldProfile:{niche:'grazer',social:'herd',hazards:{force:2,mobility:2,special:2,temperament:0,reach:1}}}},biospheres:{[region]:{capacity:20,populations:{[species]:5},abstract:true}},targets:{'attack-parent':{location:'yard',progress:0,context:{actorId:'a',description:'Strike the adult stag.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'parent',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}}}};
  const r=author(s,d);assert.equal(r.result.status,'committed',JSON.stringify(r.result));return {s:r.state,beast,species,region};
 }
 test('recorded wildlife offspring inherits coherent heritage once through shared genealogy and population capacity',()=>{
@@ -215,9 +215,27 @@ test('recorded wildlife offspring inherits coherent heritage once through shared
  const inputs={actors:{calf:child},entities:{calf:{kind:'person',name:'Calf',summary:'Newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:['parent'],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}};
  s.rng=2;const request=gm(s,inputs),r=resolve(s,request,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
  assert.equal(r.state.actors.calf.wildlife.heritage,'moonroot-thornstag');assert.equal(r.state.actors.calf.wildlife.potential,'thornstag-moon');assert.equal(r.state.biologicalForms?.calf,undefined);assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(resolve(r.state,request,'gm').state,r.state);
- const miss=structuredClone(s);miss.rng=1;const m=resolve(miss,gm(miss,inputs),'gm');assert.equal(m.result.status,'committed',JSON.stringify(m.result));assert.equal(m.state.actors.calf.wildlife.heritage,undefined);
+ const miss=structuredClone(s);miss.rng=1;const m=resolve(miss,gm(miss,inputs),'gm');assert.equal(m.result.status,'committed',JSON.stringify(m.result));assert.equal(m.state.actors.calf.wildlife.heritage,undefined);assert.equal(m.state.actors.calf.wildlife.potential,'thornstag-moon');
  const forged=structuredClone(inputs);forged.actors.calf.wildlife.heritage='moonroot-thornstag';assert.equal(author(s,forged).result.reason,'world-definition');
  const full=structuredClone(s);full.biospheres[region].populations[species]=2;assert.equal(author(full,inputs).result.reason,'world-definition');
+});
+test('ordinary beast offspring receives a coherent parental potential group rather than an authored favourable branch',()=>{
+ const {s,beast,species,region}=wildKinFixture();
+ // Distinct ordinary parental profiles; no exceptional bloodline to override.
+ delete s.actors.parent.wildlife.heritage;s.actors.parent.wildlife.potential='thornstag-moon';s.actors.ally.wildlife.potential='thornstag-briar';
+ validate(s);
+ const newborn=beast('Newborn stag');newborn.wildlife.potential='thornstag-versatile';
+ const inputs={actors:{calf:newborn},entities:{calf:{kind:'person',name:'Calf',summary:'Recorded newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:['parent','ally'],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}};
+ const groups=new Set();
+ for(const seed of [1,2]){
+  const before=structuredClone(s);before.rng=seed;
+  const q=gm(before,inputs),r=resolve(before,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+  const child=r.state.actors.calf;groups.add(child.wildlife.potential);
+  assert.equal(child.wildlife.heritage,undefined);assert.equal(r.state.biologicalForms?.calf,undefined);
+  assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(r.state.kinship.calf.parents,['parent','ally']);
+  assert.deepEqual(resolve(r.state,q,'gm').state,r.state);validate(r.state);
+ }
+ assert.deepEqual([...groups].sort(),['thornstag-briar','thornstag-moon']);
 });
 test('a trusted local herd member witnesses real attack and independently uses an existing natural attack',()=>{
  const {s}=wildKinFixture();const r=act(s,'attempt','attack-parent');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;

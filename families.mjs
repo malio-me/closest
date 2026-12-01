@@ -63,6 +63,15 @@ function transmitWildlifeBirth(s,a,k,inputs){
    w.heritage=key;w.potential=h.aptitude;
   }
  }
+ // Ordinary biological aptitude is inherited as one coherent species-bound
+ // profile, not independently rolled branches. Exceptional heritage takes
+ // precedence. Historical standalone specimens retain their authored group;
+ // a recorded birth with known parental groups cannot select a better one
+ // simply by supplying a different newborn profile in the registration.
+ if(!w.heritage){
+  const groups=[...new Set(parents.map(({actor})=>actor.wildlife.potential).filter(Boolean))].sort();
+  if(groups.length)w.potential=groups.length===1?groups[0]:groups[Math.floor(hereditaryRoll(s)*groups.length/10000)];
+ }
  // The final existing scope validator enforces available aggregate population.
  // No separate wildlife ledger and no free increment for embodied births.
 }
