@@ -81,7 +81,7 @@ import {registerPatronage,patronageIntent,validatePatronage,preparePatronage,app
 import {divineIntents,validateDivinities,prepareAscension,applyAscension,divineView} from './divine-identity.mjs';
 import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,recordDeath,lifecycleView,estateGoals} from './lifecycle.mjs';
 import {validateFamilies,prepareKinship,familyView} from './families.mjs';
-import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView} from './politics.mjs';
+import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView,publishHouseVacancies,houseSuccessionGoals} from './politics.mjs';
 import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView,institutionalOptions,organisationAdministration,validOrganisationInputs,organisationIntents,recruitmentGoals} from './organisations.mjs';
 import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,finishWildUnmaking,scopeContains,annihilatedLocation,scopeTotals,collapseHabitat,reservedWildlife,realmAtlasView,riftAtlasView,damageHabitatCapacity} from './world-scope.mjs';
 import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
@@ -2048,6 +2048,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const machinery=advanceRunicMachinery(n,s.time,q.actorId);if(machinery.length)result.machinery=machinery;
  reconcileEquipment(n);reconcileRunicHosts(n);reconcileControl(n);
  const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
+ publishHouseVacancies(n,s.revision);
  n.history[q.requestId]={fingerprint,result};
  return {state:n,result,...(exchange?{worldTurnsUsed:1}:{})};
 }
@@ -2777,7 +2778,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:99,repeat:true,done:false});
  }
- const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...growth.choices].sort((x,y)=>goalScore(s,q.actorId,y)-goalScore(s,q.actorId,x)||(x.id<y.id?-1:x.id>y.id?1:0));
+ const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...growth.choices].sort((x,y)=>goalScore(s,q.actorId,y)-goalScore(s,q.actorId,x)||(x.id<y.id?-1:x.id>y.id?1:0));
  for(const goal of goals){
   if(!runicRoutineRelevant(s,goal))continue;
   if(tactical&&!tacticalAllowed(growth.targets[goal.targetId]?{...s,targets:{...s.targets,[goal.targetId]:growth.targets[goal.targetId]}}:s,q.actorId,goal,awareness))continue;

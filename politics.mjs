@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {deceased} from './lifecycle.mjs';
 import {familyEligible,familyVacancyOrder,personalBonds} from './families.mjs';
 import {populationAdult} from './population.mjs';
@@ -67,6 +68,33 @@ function vacancySuccessor(s,p){
   return r?.status==='committed'&&r.success===true&&r.revision>s.lifecycles[prior].death.revision&&x?.kind==='reject-succession'&&x.org===p.org&&x.predecessor===prior?[x.declined]:[];
  }));
  return familyVacancyOrder(s,p.org,Object.keys(o.members).filter(a=>!declined.has(a)&&live(a)&&populationAdult(s,a)&&role(o,a).rank<lead.rank&&credential(s,a,lead)));
+}
+// Publish ordinary political response targets after a real death. The
+// vacancy planner still decides the eligible heir; no office is awarded
+// merely because a death occurred.
+export function publishHouseVacancies(s,previousRevision){
+ for(const [prior,l] of Object.entries(s.lifecycles??{})){
+  if(!l.death||l.death.revision<=previousRevision)continue;
+  for(const [org,o] of Object.entries(s.organisations??{})){
+   if(s.world?.entities[org]?.kind!=='noble-house'||s.families?.[org]?.succession?.vacancy!=='seniority'||!authority(o,prior)||!o.entryFact)continue;
+   const lead=role(o,prior);
+   if(Object.values(o.roles).some(r=>r.permissions.includes('appoint')&&r.rank>lead.rank))continue;
+   const base=s.targets[org+'-join'];
+   if(!base||base.organisation?.id!==org)continue;
+   const headquarters=Object.values(o.offices??{}).find(x=>x.office==='headquarters');
+   const location=headquarters?.location??base.location;
+   const key='house-vacancy-'+createHash('sha256').update(JSON.stringify([org,prior,l.death.revision])).digest('hex').slice(0,32);
+   for(const kind of ['accept-succession','reject-succession']){
+    const id=key+'-'+kind;
+    if(!own(s.targets,id))s.targets[id]={location,progress:0,political:{org,kind,vacancy:prior,knowledge:o.entryFact,seconds:3,cost:0,uses:1}};
+   }
+  }
+ }
+}
+export function houseSuccessionGoals(s,a){
+ const actor=s.actors[a],n=actor.agency;if(!n||!actor.living?.health.hp||deceased(s,a))return [];
+ const willing=n.personality.ambition+n.personality.diligence>=n.personality.caution+40,intent=willing?'accept-succession':'reject-succession';
+ return Object.entries(s.targets).filter(([id,t])=>id.startsWith('house-vacancy-')&&!t.secret&&t.location===actor.location&&t.political?.kind===intent&&t.political.uses&&actor.knowledge.includes(t.political.knowledge)&&vacancySuccessor(s,t.political)===a&&!n.goals.some(g=>!g.done&&g.targetId===id)).map(([targetId])=>({id:targetId,targetId,intent,source:'house-succession',motive:'duty',priority:75,repeat:false,done:false}));
 }
 export function preparePolitics(s,a,t,q){
  const p=t.political;if(!p||p.kind!==q.intent)return {reason:'unsupported'};

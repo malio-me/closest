@@ -281,5 +281,15 @@ test('earned local noble recognition establishes a legal dynasty without fabrica
  s.actors.child.controller='child-player';delete s.actors.child.agency;s.actors.child.knowledge.push('fact-child-genealogy','fact-'+house);validate(s);
  const join=act(s,'join',house+'-join','child','child-player');assert.equal(join.result.status,'committed',JSON.stringify(join.result));s=join.state;
  assert.equal(join.result.institution.house,house);assert.ok(s.kinship.child.houses.includes(house));assert.equal(s.organisations[house].members.child.role,'member');assert.deepEqual(s.actors.child.living.development,JSON.parse(before).actors.child.living.development);assert.equal(s.economy.balances.child,0);
+ // Actual death creates a local succession opportunity without GM
+ // authoring a successor or moving institutional assets into an estate.
+ const preparation=author(s,{lifecycles:{a:{ageSeconds:946080000},child:{ageSeconds:630720000}},targets:{fatalTrial:{location:'yard',progress:0,physical:{onSuccess:{damage:100,fatal:true},onFailure:{damage:100,fatal:true}}}}});
+ assert.equal(preparation.result.status,'committed',JSON.stringify(preparation.result));s=preparation.state;
+ const death=act(s,'practice','fatalTrial');assert.equal(death.result.status,'committed',JSON.stringify(death.result));s=death.state;validate(s);
+ assert.ok(s.lifecycles.a.death);assert.equal(s.organisations[house].members.a.role,'head');assert.equal(s.organisations[house].members.child.role,'member');
+ const options=inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'child-player','child').institutionalOptions;
+ const claim=options.find(x=>x.intent==='accept-succession'&&x.organisation===house);assert.ok(claim,JSON.stringify(options));
+ assert.equal(claim.predecessor,'a');const q2=req(s,'accept-succession',claim.targetId,'child'),inherited=resolve(s,q2,'child-player');assert.equal(inherited.result.status,'committed',JSON.stringify(inherited.result));s=inherited.state;validate(s);
+ assert.equal(s.organisations[house].members.child.role,'head');assert.equal(s.organisations[house].members.a.role,'member');assert.equal(s.economy.balances[house],4);assert.equal(s.economy.balances.a,5);assert.equal(s.economy.balances.child,0);assert.deepEqual(resolve(s,q2,'child-player'),inherited);
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
