@@ -111,6 +111,15 @@ test('independent divinities transmit shaping knowledge and adapt it through the
  const request=(n,targetId)=>({requestId:'divine-contact-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'god',targetId,intent:'attempt'});
  combat.targets.probe={location:'realm',progress:0,context:{actorId:'god',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'other-god',damage:1,damageKind:'kinetic',repeatable:true,reach:2}};
  const opening=resolve(combat,request(combat,'probe'),'player');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));combat=opening.state;
+ // Without authored defence the observed attacker can be opposed by
+ // an independently established anchor. The defender pays its own DEU.
+ {
+  const independent=structuredClone(combat),id='other-god';
+  independent.actors[id].agency.personality.ambition=0;independent.actors[id].agency.personality.caution=100;independent.divineFirmaments[id].deu=2000;
+  const q={...request(independent,id),actorId:id,intent:'npc-turn'},out=resolve(independent,q,'world');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.kind,'guard');assert.equal(out.state.actors[id].combatGuard.counter.system,'godhood');assert.equal(out.state.actors[id].combatGuard.counter.against,'kinetic');
+  assert.equal(out.state.divineFirmaments[id].deu,0);assert.equal(out.state.actors[id].mana,independent.actors[id].mana-2);assert.deepEqual(out.state.divinities,independent.divinities);assert.deepEqual(out.state.divineEssenceSources,independent.divineEssenceSources);validate(out.state);assert.deepEqual(resolve(out.state,q,'world'),out);
+ }
  for(const [i,id] of peers.entries()){
   const domain=combat.divineFirmaments[id].domain;
   combat.targets[i?'reply':'strike']={location:'realm',progress:0,context:{actorId:id,description:'Direct anchored divine contact',dc:1,cost:2,seconds:5,uses:1,requiresKnowledge:[combat.divineDomains[domain].fact],successFacts:[]},godhoodUse:{law:'firm',domain,mode:'anchor'},combat:{kind:'strike',opponent:peers[1-i],damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};

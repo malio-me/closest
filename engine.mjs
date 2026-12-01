@@ -1428,10 +1428,19 @@ function composedTarget(s,a,template,target){
 // capabilities enter the choices. Composition still validates each use.
 function nativeCombatChoices(s,a,awareness){
  const actor=s.actors[a],choices=[],channels=new Set([...awareness.threats.values()].map(x=>x.kind)),retaliate=actor.agency.personality.ambition>actor.agency.personality.caution;
- const offer=(key,fields,against,explicit=false,damageKind)=>{
+ const offer=(key,fields,against,explicit=false,damageKinds=[undefined])=>{
   for(const channel of against)if(channels.has(channel))choices.push({[key]:{...fields,investment:1,...(explicit?{against:channel}:{})}});
-  if(retaliate)for(const opponent of awareness.threats.keys())choices.push({[key]:{...fields,investment:1,opponent,tempo:'quick',...(damageKind?{damageKind}:{})}});
+  if(retaliate)for(const opponent of awareness.threats.keys())for(const damageKind of damageKinds)choices.push({[key]:{...fields,investment:1,opponent,tempo:'quick',...(damageKind?{damageKind}:{})}});
  };
+ // The same attained bodily counter available to the player is also
+ // available to an independent practitioner. Composition checks the
+ // completed technique, actual force, stamina and typed opposition.
+ const martial=s.martial?.[a],ml=s.martialLaws?.[martial?.law];
+ for(const application of ['worldborne','primordial']){
+  const technique=ml?.mc01?.apex?.[application]?.technique;
+  if(!technique||!martial.mc01?.apex?.completed.includes(application)||!martial.depth?.techniques[technique]?.proven)continue;
+  for(const against of ['kinetic','magical'])if(channels.has(against))choices.push({martialCounter:{technique,against}});
+ }
  const arc=s.arcane?.[a],al=s.arcaneLaws?.[arc?.law];
  for(const [spell,proof] of Object.entries(arc?.spells??{})){
   const def=s.arcaneSpells[spell];if(!proof.proven||!def||def.sustained||def.manual&&!actor.knowledge.includes(def.manual))continue;
@@ -1443,9 +1452,9 @@ function nativeCombatChoices(s,a,awareness){
  for(const anchor of space?.anchors??[])if(s.dimensionalAnchors[anchor]?.location===actor.location)for(const application of ['weave','fold'])if(space.proofs.includes(application))offer('spatialCast',{anchor,application},['kinetic','magical'],true);
  if(s.transmutation?.[a]?.form?.remaining>0)offer('genesisCombat',{},['kinetic']);
  const sacred=s.mysticism?.[a]?.manifestation;
- if(sacred?.remaining>0)offer('sacredCast',{site:sacred.site},['magical','spiritual'],true,'magical');
+ if(sacred?.remaining>0)offer('sacredCast',{site:sacred.site},['magical','spiritual'],true,['magical','spiritual']);
  const divine=s.divineFirmaments?.[a]?.anchor;
- if(divine?.location===actor.location)offer('divineCast',{domain:divine.domain},['kinetic','magical','spiritual'],true,'magical');
+ if(divine?.location===actor.location)offer('divineCast',{domain:divine.domain},['kinetic','magical','spiritual'],true,['magical','spiritual']);
  for(const [site,artifact] of Object.entries(s.runicArtifacts??{})){
   const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||def.host||!def.portable&&def.location!==actor.location)continue;
   const pattern=s.runicPatterns[def.pattern],law=s.runicLaws[pattern.law];

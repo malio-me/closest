@@ -59,6 +59,18 @@ test('earned personal manifestation and an independent mundane strike settle at 
   const guard=attempt(initial,{sacredCast:{site:'shrine',against:'spiritual',investment:1}});assert.equal(guard.state.mysticism.a.manifestation.remaining,initial.mysticism.a.manifestation.remaining-1);assert.ok(guard.state.actors.a.combatGuard);
   const exhausted=structuredClone(initial);exhausted.mysticism.a.manifestation.remaining=0;assert.equal(inspectCombatComposition(exhausted,'a','player',strikeChoice).ready,false);
  }
+ // The same rite is an independent NPC's own resource. No authored
+ // counter, new petition or access to patron DP is required.
+ {
+  let independent=structuredClone(s);delete independent.targets.probe;delete independent.actors.b.agency;independent.actors.b.controller='player';
+  independent.actors.a.controller='world';independent.actors.a.agency={personality:{ambition:0,diligence:50,caution:100,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+  independent.targets.assault=strike('b','a',1);independent.targets.assault.combat.damageKind='magical';
+  const attack=n=>resolve(n,{...request(n,'assault'),actorId:'b'},'player');
+  const hit=attack(independent);assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));independent=hit.state;
+  const q={...request(independent,'a'),intent:'npc-turn'},out=resolve(independent,q,'world');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.kind,'guard');assert.equal(out.state.actors.a.combatGuard.counter.system,'mysticism');assert.equal(out.state.actors.a.combatGuard.counter.against,'magical');
+  assert.equal(out.state.mysticism.a.manifestation.remaining,independent.mysticism.a.manifestation.remaining-1);assert.equal(out.state.actors.a.mana,independent.actors.a.mana-2);assert.deepEqual(out.state.divinities,independent.divinities);assert.deepEqual(out.state.mysticismRequests,independent.mysticismRequests);validate(out.state);assert.deepEqual(resolve(out.state,q,'world'),out);
+ }
  const n=opening.state;n.targets.reply=strike('b','a',5);
  n.targets.sacred={...strike('a','b',5),mysticismUse:{law:'my',site:'shrine',mode:'manifestation'},combat:{...strike('a','b',5).combat,damageKind:'magical',scaling:'native'}};
  n.mysticism.a.manifestation.remaining=1;
