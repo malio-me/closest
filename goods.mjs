@@ -67,7 +67,7 @@ function appraisalDefinition(s,p){
 }
 import {installHuntEquipmentTargets} from './hunt-crafting.mjs';
 import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,craftedManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
-import {validateHuntContract,prepareHuntContract} from './adventurer-contracts.mjs';
+import {validateHuntContract,prepareHuntContract,cooperativeHunt} from './adventurer-contracts.mjs';
 export function validateGoods(s){
  const g=s.goods;
  if(g!==undefined){
@@ -202,7 +202,7 @@ export function prepareGoods(s,a,t,q){
   const wage=institution?.wage??0,b=s.economy?.balances;if(wage&&(!own(b,q.actorId)||b[owner]<wage||b[q.actorId]>Number.MAX_SAFE_INTEGER-wage))return {reason:'funds'};
   return {action,...batch,...(creation?{creation}:{}),...(institution?{owner,stockOwner,wage}:{}),...(sale?{commissionSale:sale}:{})};
  }
- if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true||strike.context?.actorId!==q.actorId)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},carcass:c.actor};}
+ if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true)return {reason:'carcass-access'};const cooperative=strike.context?.actorId!==q.actorId?cooperativeHunt(s,q.actorId,c.actor):undefined;if(strike.context?.actorId!==q.actorId&&!cooperative)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},carcass:c.actor,...(cooperative?{cooperativeHunt:cooperative}:{})};}
  if(p.harvest){const region=regionAt(s,t.location),h=p.harvest,b=s.biospheres[region],delta={[p.item]:p.quantity};if(b.abstract?!untrackedPopulation(s,region,h.species):untrackedPopulation(s,region,h.species)<h.individuals)return {reason:'wild-population'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},harvest:{region,species:h.species,individuals:h.individuals}};}
  const hunt=prepareHuntContract(s,q,t);if(hunt?.reason)return hunt;
  const trade=prepareTrade(s,owner,p,stockOwner);
@@ -232,7 +232,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const p=s.targets[q.targetId].goods,owner=plan.owner??q.actorId,stockOwner=plan.stockOwner??owner,m=s.goods.stocks[stockOwner],delta=success?plan.success:plan.failure;
  if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);if(!plan.reading)p.uses--;
  if(plan.reading){const learned=success?plan.reading.learned:[];s.actors[q.actorId].knowledge.push(...learned);return {kind:p.kind,items:{},coinDelta:0,reading:{item:p.item},learned};}
- if(plan.carcass)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{carcass:plan.carcass}:{})};
+ if(plan.carcass)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{carcass:plan.carcass,...(plan.cooperativeHunt?{cooperativeHunt:plan.cooperativeHunt}:{})}:{})};
  if(plan.harvest){const h=plan.harvest,b=s.biospheres[h.region];if(success&&!b.abstract){const remaining=b.populations[h.species]-h.individuals;if(remaining)b.populations[h.species]=remaining;else delete b.populations[h.species];}return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{harvest:{...h,...(b.abstract?{abstract:true}:{})}}:{})};}
  if(plan.commissionAction)return {kind:p.kind,items:{},coinDelta:0,...(success?{commission:applyCommissionAction(s,plan.commissionAction)}:{})};
  if(plan.certification){const x=plan.certification,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0};const distinction=applyCertification(s,q,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s);return {kind:p.kind,items:{},coinDelta:0,distinction,mastery};}

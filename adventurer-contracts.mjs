@@ -15,12 +15,43 @@ export function validateHuntContract(s,t){
  const animal=s.actors[h?.actor],trophy=s.targets[h?.trophy]?.goods;
  if(!h||Object.keys(h).some(k=>!['actor','trophy','qualification'].includes(k))||p.kind!=='sell'||p.vendor!==guild||p.quantity!==1||p.uses>1||!animal?.wildlife||!animal.wildlife.aggressive||!trophy||trophy.carcass?.actor!==h.actor||trophy.item!==p.item||!['field-license','hazard-license'].includes(h.qualification)||!s.economy.professions.adventuring?.qualifications.includes(h.qualification))throw Error('invalid hunt contract');
 }
+// The action journal records only actual positive damage in a co-located
+// accepted party. An invitation, an attempted miss or mere presence is not
+// combat contribution. No additional kill ledger or loot owner.
+export function recordHuntContribution(s,q,t,result){
+ const c=result.combat,animal=s.actors[c?.opponent];
+ if(result.success!==true||c?.kind!=='strike'||c.hit!==true||!Number.isSafeInteger(c.damage)||c.damage<=0||!animal?.wildlife?.aggressive||t.context?.actorId!==q.actorId||t.combat?.opponent!==c.opponent)return;
+ const agreements=partyAgreements(s,q.actorId).filter(p=>p.rewardShare>0&&together(s,p)&&s.actors[q.actorId].location===t.location&&animal.location===t.location).map(p=>p.id);
+ if(agreements.length)result.huntContribution={actor:q.actorId,target:q.targetId,creature:c.opponent,agreements};
+}
+function huntEvidence(s,receipt,p,actor,creature,death){
+ const r=receipt?.result,x=r?.huntContribution,c=r?.combat,t=s.targets[x?.target];
+ return r?.status==='committed'&&r.success===true&&r.revision>p.revision&&r.revision<=death.revision&&x?.actor===actor&&x.creature===creature&&x.agreements?.includes(p.id)&&t?.context?.actorId===actor&&t.combat?.opponent===creature&&c?.kind==='strike'&&c.opponent===creature&&c.hit===true&&Number.isSafeInteger(c.damage)&&c.damage>0;
+}
+// Solo recovery remains unchanged. Cooperative recovery requires the
+// actual fatal strike by a reward-sharing companion and an earlier landed
+// strike by the claimant while the same agreement was in force.
+export function cooperativeHunt(s,leader,creature){
+ const death=s.lifecycles?.[creature]?.death,t=s.targets[death?.targetId],killer=t?.context?.actorId;
+ if(!death||!killer||killer===leader||t.combat?.kind!=='strike'||t.combat.opponent!==creature||t.combat.fatal!==true)return;
+ const p=partyAgreements(s,leader).find(p=>p.leader===leader&&p.companion===killer&&p.rewardShare>0&&p.revision<death.revision);
+ if(!p)return;
+ const entries=Object.entries(s.history??{});
+ const finish=entries.find(([,h])=>h.result?.revision===death.revision&&h.result?.combat?.fatal===true&&h.result?.huntContribution?.target===death.targetId&&huntEvidence(s,h,p,killer,creature,death));
+ const contribution=entries.find(([,h])=>h.result?.revision<death.revision&&huntEvidence(s,h,p,leader,creature,death));
+ return finish&&contribution?{agreement:p.id,leader,killer,contribution:contribution[0],finish:finish[0]}:undefined;
+}
 export function prepareHuntContract(s,q,t){
  const h=t.goods.huntContract;if(!h)return null;
  const a=s.actors[q.actorId],death=s.lifecycles[h.actor]?.death,strike=s.targets[death?.targetId];
  if(!member(s,q.actorId)||!has(a,h.qualification))return {reason:'hunt-license'};
- if(!death||strike?.context?.actorId!==q.actorId||strike.combat?.opponent!==h.actor||strike.combat.fatal!==true||s.targets[h.trophy].goods.uses!==0)return {reason:'hunt-evidence'};
- return {actor:q.actorId,target:q.targetId,creature:h.actor,qualification:h.qualification};
+ if(!death||strike?.combat?.opponent!==h.actor||strike.combat.fatal!==true||s.targets[h.trophy].goods.uses!==0)return {reason:'hunt-evidence'};
+ let cooperative;
+ if(strike.context?.actorId!==q.actorId){
+  cooperative=cooperativeHunt(s,q.actorId,h.actor);
+  if(!cooperative||s.actors[cooperative.killer].location!==a.location||!Object.values(s.history??{}).some(h0=>{const r=h0.result,x=r?.inventory?.cooperativeHunt;return r?.success===true&&r.revision>death.revision&&r.inventory?.carcass===h.actor&&x?.agreement===cooperative.agreement&&x.leader===q.actorId&&x.contribution===cooperative.contribution&&x.finish===cooperative.finish;}))return {reason:'hunt-evidence'};
+ }
+ return {actor:q.actorId,target:q.targetId,creature:h.actor,qualification:h.qualification,...(cooperative?{cooperative}: {})};
 }
 export function validateHuntReport(s,t){
  const p=t.profession;if(p.huntReport===undefined)return;

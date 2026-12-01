@@ -69,3 +69,28 @@ test('general party terms split real guild proceeds and settle a real shared hun
  assert.equal(run(paid.state,'interact',targetId,claim.inputs).result.reason,'party-expense');assert.equal(view(paid.state,'a','player').partyExpenses,undefined);
  const ended=run(s,'interact',targetId,{purpose:'leave-party',agreement,utterance:'We part here.'});assert.equal(run(ended.state,'interact',targetId,claim.inputs).result.reason,'party-expense');validate(paid.state);
 });
+
+
+test('a contributing party leader can recover a companion-felled trophy and settle the existing bounty once',()=>{
+ const h=harness(start());qualify(h);h.act('attempt','notice-ashglass');let s=h.state;
+ const creature='wildlife-ashglass',companion=Object.keys(s.actors).find(a=>a!=='a'&&s.actors[a].location===s.actors.a.location&&s.actors[a].agency&&s.actors[a].living.origin==='mortal'&&Number.isSafeInteger(s.economy.balances[a])&&Object.values(s.targets).some(t=>t.social?.npc===a&&t.social.kind==='greet'));
+ assert.ok(companion);const b=s.actors[companion];b.attribute=100;b.agency.personality.ambition=80;b.agency.personality.diligence=80;b.agency.relationships.a={trust:90,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};s.economy.balances[companion]=100;
+ const talk=Object.keys(s.targets).find(k=>s.targets[k].social?.npc===companion&&s.targets[k].social.kind==='greet');
+ const request=(intent,targetId,inputs)=>({requestId:'coop-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
+ const player=(intent,targetId,inputs)=>{const q=request(intent,targetId,inputs),r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;};
+ const accepted=player('interact',talk,{purpose:'invite-party',rewardShare:40,expenseShare:0,utterance:'We will hunt together and share the guild bounty.'});assert.equal(accepted.social?.party?.kind,'accepted',JSON.stringify(accepted));const agreement=accepted.social.party.id;
+ const strike=structuredClone(s.targets['ashglass-strike']);strike.context.actorId=companion;strike.context.requiresKnowledge=[];
+ const authored=resolve(s,{requestId:'coop-author',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:{'companion-ashglass-strike':strike}}},'gm');assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));s=authored.state;
+ function turn(intent,targetId){s.actors[companion].agency.goals=[{id:'test-cooperation',intent,targetId,motive:'duty',priority:100,repeat:true,done:false}];s.actors[companion].agency.routine.nextAt=s.time;const q={...request('npc-turn',companion),actorId:companion},r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,targetId,JSON.stringify(r.result));s=r.state;validate(s);return r.result;}
+ assert.equal(player('move','road-ashglass').status,'committed');turn('move','road-ashglass');
+ const hit=player('attempt','ashglass-strike');assert.ok(hit.combat.damage>0);assert.equal(hit.huntContribution.actor,'a');
+ const contribution=Object.keys(s.history).find(k=>s.history[k].result.revision===hit.revision);
+ for(let i=0;i<15&&!s.lifecycles[creature].death;i++)turn('attempt','companion-ashglass-strike');
+ assert.ok(s.lifecycles[creature].death);
+ const absent=structuredClone(s);delete absent.history[contribution].result.huntContribution;assert.equal(resolve(absent,request('gather','ashglass-trophy'),'player').result.reason,'carcass-access');
+ const gathered=player('gather','ashglass-trophy');assert.equal(gathered.inventory?.cooperativeHunt?.agreement,agreement,JSON.stringify(gathered));assert.equal(gathered.inventory.cooperativeHunt.killer,companion);
+ assert.equal(player('move','road-ashglass-return').status,'committed');assert.equal(player('sell','ashglass-contract').reason,'hunt-evidence');turn('move','road-ashglass-return');
+ const before=s.economy.balances.a,other=s.economy.balances[companion],treasury=s.economy.balances['guild-adventurers'];
+ const paid=player('sell','ashglass-contract');assert.equal(paid.inventory?.huntContract?.cooperative?.agreement,agreement,JSON.stringify(paid));assert.equal(paid.partyReward.gross,25);assert.equal(paid.partyReward.payments.find(x=>x.companion===companion).amount,10);assert.equal(s.economy.balances.a,before+15);assert.equal(s.economy.balances[companion],other+10);assert.equal(s.economy.balances['guild-adventurers'],treasury-25);
+ assert.equal(player('sell','ashglass-contract').reason,'goods-unavailable');assert.equal(player('work','ashglass-report').occupation.cpDelta,4);validate(s);
+});
