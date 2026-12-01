@@ -18,7 +18,7 @@ const motifs={
 const pathFor={
  'martial-techniques':'martial',cultivation:'martial','arcane-spells':'arcane','arcane-principles':'arcane',arcaneCultivation:'arcane','spell-application':'arcane','runic-patterns':'runic',runicCultivation:'runic',soulCultivation:'soul',divinity:'godhood',patronage:'godhood'
 };
-const families={academy:'academy','academic-register':'academy',military:'military','military-update':'military','combat-strike':'military','combat-exchange':'military','incoming-combat':'military','combat-area':'military',domain:'noble',treasury:'noble',politics:'noble','civic-update':'noble',religion:'temple',divinity:'temple',artifacts:'artisan',commissions:'artisan','inventory-change':'artisan',career:'artisan',skills:'artisan',exploration:'travel','realm-atlas':'travel','rift-atlas':'travel','natural-routes':'travel',party:'travel'};
+const families={academy:'academy','academic-register':'academy',arena:'academy','arena-ranking':'academy','arena-update':'academy',military:'military','military-update':'military','combat-strike':'military','combat-exchange':'military','incoming-combat':'military','combat-area':'military',domain:'noble',treasury:'noble',politics:'noble','civic-update':'noble',religion:'temple',divinity:'temple',artifacts:'artisan',commissions:'artisan','inventory-change':'artisan',career:'artisan',skills:'artisan',exploration:'travel','realm-atlas':'travel','rift-atlas':'travel','natural-routes':'travel',party:'travel'};
 function renderRecord(p){
  const native=pathFor[p.kind]??(Object.hasOwn(motifs,p.kind)?p.kind:null);
  const family=Object.hasOwn(families,p.kind)?families[p.kind]:native==='mysticism'||native==='godhood'?'temple':native==='runic'||native==='transmutation'?'artisan':native?'academy':'ordinary';

@@ -930,3 +930,27 @@ test('fresh local institutions expose earned charters, paid public service and o
  const preview=inspectOrganisationAction(s,actor,principal,target,'found',inputs);assert.equal(preview.ready,true,JSON.stringify(preview));const prior=s.economy.balances[region],result=perform('found',target,preview.inputs),id=result.institution.id;
  assert.equal(s.economy.balances[region],prior+2);assert.equal(s.economy.balances[id],16);assert.equal(s.organisations[id].members.a.role,'leader');assert.equal(s.economy.balances.a,coins+6-18);validate(s);
 });
+
+
+// A real existing competition, with independently selected rather than
+// individually scripted contest actions, and a player-visible public result.
+test('G03 independent rivals: willing students choose supervised competition and publish earned standing',()=>{
+ let s=start('valedorn');s.time=3600;
+ const match='valedorn-opening-bout',m=s.arenaMatches[match],[a,b]=m.participants;
+ const travel=resolve(s,req(s,'move','road-valedorn-academy'),'player');assert.equal(travel.result.status,'committed',JSON.stringify(travel.result));s=travel.state;
+ const snapshot=()=>({revision:String(s.revision),text:JSON.stringify(s)}),records=()=>inspectGameplay(snapshot(),s.campaignId,'player','a',{records:['arena','arena-ranking']});
+ assert.ok(!records().status.windows.some(x=>x.kind==='arena'));
+ const reveal=resolve(s,{...req(s,'gm-reveal',undefined),requestId:'published-arena-notice',inputs:{actorId:'a',facts:[ARENA_FACT]}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ // Only the public contest is being exercised; retain all actual native
+ // attributes, resources and participant personalities from the opening.
+ for(const actor of [a,b]){isolateRecruitment(s,actor);s.actors[actor].agency.goals=[];s.actors[actor].agency.routine.nextAt=s.time;}
+ const turn=actor=>{s.actors[actor].agency.routine.nextAt=s.time;const q={...req(s,'npc-turn',actor),actorId:actor},r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;assert.deepEqual(resolve(s,q,'world'),r);return r.result;};
+ const before=structuredClone(s),cautious=structuredClone(s);cautious.actors[a].agency.personality.ambition=0;cautious.actors[a].agency.personality.caution=100;
+ const refusal=resolve(cautious,{...req(cautious,'npc-turn',a),actorId:a},'world');assert.equal(refusal.state.arenaMatches[match].accepted[a],undefined);
+ assert.equal(turn(a).arena.status,'offered');assert.equal(turn(b).arena.status,'ready');
+ const first=turn(a),second=turn(b);assert.equal(first.arena.kind,'strike');assert.equal(second.arena.status,'complete');
+ assert.equal(s.actors[a].mana,before.actors[a].mana-1);assert.equal(s.actors[b].mana,before.actors[b].mana-1);
+ assert.equal(s.actors[a].living.health.hp,before.actors[a].living.health.hp-second.combat.damage);assert.equal(s.actors[b].living.health.hp,before.actors[b].living.health.hp-first.combat.damage);
+ const final=records(),board=final.status.windows.find(x=>x.kind==='arena-ranking');assert.ok(board);assert.ok(board.rows.some(x=>x.label.includes(s.actors[a].living.name)));assert.ok(board.rows.some(x=>x.label.includes(s.actors[b].living.name)));
+ assert.equal(view(s,'a','player').arenaOptions,undefined);assert.equal(view(s,'a','player').agency,undefined);assert.equal(view(s,'a','player').arenaRanking.length,2);validate(s);
+});
