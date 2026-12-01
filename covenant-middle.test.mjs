@@ -121,7 +121,7 @@ test('earned cooperative invention requires independent paid permission for each
 
 import {applyContext,prepareContext} from './world-registry.mjs';
 
-import {fixture,resolve,resolveEncounter,validate,inspectCovenantMethod,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,validate,inspectCovenantMethod,inspectFormulaShare,inspectFormulaOffers,inspectCombatComposition} from './engine.mjs';
 
 // The existing native test helpers earn the two practitioners' anatomy and
 // pacts separately. The integration starts before coordination and uses
@@ -174,7 +174,7 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  // Draft an exact local combat request without pre-authored combat targets;
  // independent permission must be issued before the proposed application.
  {
-  const {inspectCombatComposition}=await import('./engine.mjs');let n=structuredClone(state);n.actors.a.attribute=1000;
+  let n=structuredClone(state);n.actors.a.attribute=1000;
   const choice={covenantCombat:{pact:'pact2',mode:'cooperative',opponent:'other-a',tempo:'quick',investment:1}},p=inspectCombatComposition(n,'a','player',choice);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(p.requiresIndependentPermission,true);assert.equal(n.targets[p.applicationId],undefined);
   const rq=(who,id,intent='attempt',inputs)=>({requestId:'direct-covenant-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent,...(inputs?{inputs}:{})});
   const draft=rq('a',p.targetId,'attempt',p.inputs),d=resolve(n,draft,'player');assert.equal(d.result.status,'committed',JSON.stringify(d.result));assert.equal(d.result.success,true);assert.deepEqual(resolve(d.state,draft,'player'),d);n=d.state;assert.equal(n.covenantPacts.pact2.state.permission,undefined);assert.equal(resolve(n,rq('a',p.applicationId),'player').result.reason,'covenant-capability');
