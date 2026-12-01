@@ -3073,7 +3073,14 @@ function ownOrganisationMember(s,id,a){return Object.hasOwn(s.organisations[id].
 export function inspectCivicOrders(s,actorId,principal){
  validate(s);if(!authorized(s,principal,actorId))throw Error('unauthorized');
  const plan=(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal);
- return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!plan(targetId,'attempt').reason),institutionalOptions:institutionalOptions(s,actorId,plan),...organisationAdministration(s,actorId)};
+ // Command orders are authored to the actual commander, not a public
+ // catalogue of enemy intentions. The ordinary planner checks authority,
+ // location, resources, diplomacy, chronology and all native restrictions.
+ const actor=s.actors[actorId],militaryOptions=Object.entries(s.targets).filter(([targetId,t])=>t.warfare&&t.context?.actorId===actorId&&t.location===actor.location&&!Object.hasOwn(t,'secret')&&!plan(targetId,'attempt').reason).map(([targetId,t])=>{
+  const p=t.warfare;return {targetId,intent:'attempt',kind:p.kind,description:t.context.description,seconds:t.context.seconds,...(p.campaign?{campaign:p.campaign}:{}),...(p.unit?{unit:p.unit}:{}),...(p.count!==undefined?{count:p.count}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
+ });
+ const judicialOptions=justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason);
+ return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!plan(targetId,'attempt').reason),institutionalOptions:institutionalOptions(s,actorId,plan),militaryOptions,judicialOptions,...organisationAdministration(s,actorId)};
 }
 function nonemptyView(key,rows){return rows.length?{[key]:rows}:{};}
 export function view(s,actorId,principal) {

@@ -372,7 +372,8 @@ export function applyOrganisation(s,q,{p,admission,houseAdmission,founding,recru
 }
 export function organisationView(s,actorId){
  if(!s.organisations)return {};
- return {memberships:Object.entries(s.organisations).filter(([,o])=>member(o,actorId)).map(([id,o])=>({id,name:s.world.entities[id].name,role:o.members[actorId].role,title:role(o,actorId).title,standing:o.members[actorId].standing}))};
+ const treasuries=Object.entries(s.organisations).filter(([,o])=>permits(o,actorId,'treasury')).map(([id,o])=>({id,name:s.world.entities[id].name,coins:s.economy.balances[id],...(o.livelihood?{reserveCoins:o.livelihood.coinReserve}:{})}));
+ return {memberships:Object.entries(s.organisations).filter(([,o])=>member(o,actorId)).map(([id,o])=>({id,name:s.world.entities[id].name,role:o.members[actorId].role,title:role(o,actorId).title,standing:o.members[actorId].standing})),...(treasuries.length?{institutionalTreasuries:treasuries}:{})};
 }
 
 // An explicit local institutional record. Disclosed opportunities, current

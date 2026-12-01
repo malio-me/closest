@@ -313,3 +313,48 @@ test('public institutional competition requires voluntary entry and actual compl
  const paid=turn(s,'b','claim-institutional-contract',claim);assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));s=paid.state;validate(s);
  assert.equal(s.economy.balances.crown,15);assert.equal(s.economy.balances.east,prior+5);assert.equal(view(s,'a','player').institutionalContracts[0].status,'paid');assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+
+// The entire officeholder journey uses real existing transactions. Initial
+// assets are small and finite; no resources are granted during play.
+test('G03 officeholder funds a settlement, commands a finite guard, negotiates peace and rules on an independently investigated case',async()=>{
+ let s=setup();
+ s.economy.balances.east=40;s.economy.balances.west=12;s.economy.balances.c=12;
+ s.organisations.east.roles.member.permissions=['command'];
+ s.goods={items:{food:{name:'Grain',kind:'food'},token:{name:'Restricted cargo',kind:'material'}},recipes:{},stocks:{east:{food:16,token:1},west:{},a:{},b:{},c:{}}};
+ const order=(warfare,shared=false)=>({location:'yard',progress:0,context:{...(shared?{}:{actorId:'a'}),description:'Local '+warfare.kind,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},...(shared?{militaryRoutine:true}:{}),warfare});
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-local-law'],successFacts:[]}});
+ const out=author(s,{entities:{town:entity('Border town')},accounts:['town'],stocks:{town:{food:400}},facts:{'fact-local-law':{entityId:'east',kind:'fact',discovery:'narrative',text:'Restricted cargo purchases carry a four-coin fine after independent investigation and judgment.'},'fact-audit':{entityId:'east',kind:'fact',discovery:'narrative',text:'The restricted cargo register may warrant investigation.'}},civilianSettlements:{town:{name:'Border town',location:'yard',founder:'east',food:'food',population:1000,storage:1000,productivity:10,governance:true,fiscal:{reserveCoins:20,levyPercent:25,dailyCap:20}}},militaryCampaigns:{war:{name:'Border dispute',sides:['east','west']}},militaryUnits:{guard:{org:'east',commander:'a',name:'Town guard',kind:'guardian',location:'yard',capacity:6,training:50,supplyItem:'food'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'east'}},targets:{fund:order({kind:'fund-settlement',settlement:'town',org:'east',amount:30},true),levy:order({kind:'collect-levy',settlement:'town',org:'east',amount:2},true),declare:order({kind:'declare',campaign:'war',org:'east'}),muster:order({kind:'muster',campaign:'war',unit:'guard',count:4,coins:4}),supply:order({kind:'resupply',campaign:'war',unit:'guard',amount:8}),cargo:{location:'yard',progress:0,goods:{kind:'buy',cost:0,seconds:5,dc:0,uses:1,item:'token',quantity:1,vendor:'east',price:3}},audit:procedure('Investigate the cargo register'),judgment:procedure('Review the independent evidence'),pay:procedure('Settle the assessed fine')},justiceLaws:{law:{jurisdiction:'east',location:'yard',fact:'fact-local-law',fine:4}},justiceActions:{cargo:{law:'law',kind:'offense',lead:'fact-audit'},audit:{law:'law',kind:'investigate'},judgment:{law:'law',kind:'adjudicate'},pay:{law:'law',kind:'pay'}}});
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ for(const [actorId,facts] of [['a',['fact-local-law']],['b',['fact-local-law','fact-audit']],['c',['fact-local-law']]]){
+  const r=resolve(s,{requestId:'law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}},'gm');
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ }
+ s=step(s,'join','join');
+ const snap=()=>({revision:String(s.revision),text:JSON.stringify(s)}),inspect=()=>inspectCivic(snap(),s.campaignId,'player','a');
+ assert.equal(view(s,'a','player').institutionalTreasuries,undefined);assert.equal(inspect().options.some(x=>x.targetId==='fund'),false);assert.equal(inspect().militaryOptions.some(x=>x.targetId==='muster'),false);
+ s=npcStep(s,'b','nominate-successor','nominate');
+ const player=async(intent,targetId,inputs)=>{const request={...req(s,intent,targetId),...(inputs?{inputs}:{})},before=snap(),plan=prepareGameplay(before,request,'player',{worldTurns:0});assert.equal(plan.kind,'write',JSON.stringify(plan));s=decode(plan.after,s.campaignId);const receipt=reconcileGameplay(snap(),request,'player');assert.equal(receipt.success,true);assert.equal(prepareGameplay(snap(),request,'player',{worldTurns:5}).kind,'result');return receipt;};
+ await player('accept-succession','accept');assert.equal(view(s,'a','player').institutionalTreasuries[0].coins,40);assert.equal(view(s,'b','world').institutionalTreasuries,undefined);
+ assert.ok(inspect().options.some(x=>x.targetId==='fund'));await player('attempt','fund');assert.equal(s.economy.balances.east,10);assert.equal(s.economy.balances.town,30);
+ await player('attempt','levy');assert.equal(s.economy.balances.east,12);assert.equal(s.economy.balances.town,28);assert.equal(s.civilianSettlements.town.governance.grievances,1);
+ await player('declare-rivalry','rival');assert.ok(inspect().militaryOptions.some(x=>x.targetId==='declare'));await player('attempt','declare');
+ const muster=await player('attempt','muster');assert.equal(s.economy.balances.east,8);assert.equal(s.militaryUnits.guard.active,4);assert.equal(s.militaryUnits.guard.reserve,2);
+ assert.ok(muster.action.windows.some(x=>x.kind==='military-update'&&x.rows.some(y=>y.label==='Treasury spent'&&y.value===4)));
+ await player('attempt','supply');assert.equal(s.goods.stocks.east.food,8);assert.equal(s.militaryUnits.guard.supplies,8);
+ assert.ok(!inspect().militaryOptions.some(x=>x.targetId==='muster'));
+ await player('propose-treaty','peace');assert.equal(s.militaryCampaigns.war.status,'active');
+ s=npcStep(s,'c','ratify-treaty','ratifyPeace');assert.equal(s.militaryCampaigns.war.status,'ended');
+ s=npcStep(s,'c','buy','cargo');assert.equal(s.justiceCases.cargo.status,'uninvestigated');assert.equal(view(s,'a','player').justiceCases,undefined);assert.equal(inspect().judicialOptions.some(x=>x.targetId==='judgment'),false);
+ // The inspector knows the lead and can choose the existing shared
+ // investigation. The judge cannot replace the independent investigator.
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const investigation=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(investigation.result.status,'committed',JSON.stringify(investigation.result));s=investigation.state;assert.equal(s.justiceCases.cargo.investigator,'b');
+ const option=inspect().judicialOptions.find(x=>x.targetId==='judgment');assert.ok(option);
+ const verdict=await player(option.intent,option.targetId,option.inputs);assert.equal(s.justiceCases.cargo.judge,'a');assert.equal(s.justiceCases.cargo.status,'assessed');assert.equal(s.economy.balances.c,9);
+ assert.ok(verdict.action.windows.some(x=>x.kind==='justice'&&x.rows.some(y=>y.label==='Fine'&&y.value===4)));
+ s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const payRequest=req(s,'npc-turn','c','c'),paid=resolve(s,payRequest,'world');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));s=paid.state;assert.equal(s.justiceCases.cargo.status,'paid');assert.equal(s.economy.balances.c,5);assert.equal(s.economy.balances.east,15);
+ assert.equal(s.economy.balances.town,28);assert.equal(s.actors.a.living.health.hp,100);assert.ok(!inspect().judicialOptions.some(x=>x.targetId==='judgment'));validate(s);
+ assert.deepEqual(resolve(s,payRequest,'world'),paid);
+});
