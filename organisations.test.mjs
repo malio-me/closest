@@ -158,7 +158,7 @@ test('a player charters their own guild with earned funds, recruits through ordi
  assert.equal(s.economy.balances.a,2);assert.equal(s.economy.balances.guild,2);assert.equal(s.economy.balances[org],6);assert.equal(s.organisations[org].members.a.role,'leader');assert.deepEqual(s.goods.stocks[org],{});assert.equal(s.time,60);assert.deepEqual(resolve(s,request,'player'),made);
  assert.equal(inspect(s,'charter','found',design).reason,'organisation-name-unavailable');
  const record=state=>inspectInstitutions({text:JSON.stringify(state)},state.campaignId,'player','a').management.find(x=>x.id===org);
- assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,3);
+ assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,4);
  // Other participants decide whether to join; no memberships are generated.
  s.actors.c={...structuredClone(s.actors.a),controller:'other',knowledge:[]};s.economy.balances.c=0;validate(s);
  assert.equal(act(s,'join',org+'-join','c','other').result.reason,'organisation-knowledge');s.actors.c.knowledge.push('fact-'+org);
@@ -170,4 +170,31 @@ test('a player charters their own guild with earned funds, recruits through ordi
  assert.equal(inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'other','c').management.find(x=>x.id===org).members,undefined);
  reject(s,'leave',org+'-leave','last-manager');
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('closed guild recruitment preserves independent consent, negotiated role and paid ordinary employment',()=>{
+ let s=setup();s.organisations.guild.open=false;
+ const d={actors:{c:{...npc(),living:ordinaryHuman('Applicant'),knowledge:[]}},accounts:['c'],professions:{scribe:{skills:[],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},targets:{invite:{...target('invite-member'),organisation:{...target('invite-member').organisation,variable:true}},job:{location:'yard',progress:0,profession:{kind:'work',profession:'scribe',minimumCP:0,cost:1,seconds:5,dc:1,cp:2,uses:2,requiresSkills:[],requiresQualifications:[],wage:2,fee:0,employer:'guild',reputation:1},affiliation:{id:'guild',roles:['officer'],standing:3}}}};
+ const registered=author(s,d);assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ // Existing founder is controlled independently by the player for this
+ // disposable fixture; no gameplay registration grants the office.
+ s.actors.b.controller='manager';delete s.actors.b.agency;s.economy.balances.guild=7;
+ s.actors.c.agency.personality.ambition=80;s.actors.c.agency.personality.sociability=80;validate(s);
+ const spec={subject:'c',role:'officer',bonus:3,work:'job'},inspect=(state,actor,principal,targetId,intent,inputs)=>inspectOrganisation({text:JSON.stringify(state)},state.campaignId,principal,actor,targetId,intent,inputs);
+ assert.equal(act(s,'join','join','c','world').result.reason,'npc-autonomous');
+ assert.equal(inspect(s,'b','manager','invite','invite-member',{...spec,role:'leader'}).reason,'organisation-authority');
+ const before=JSON.stringify(s),preview=inspect(s,'b','manager','invite','invite-member',spec);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),before);
+ const q={...req(s,'invite-member','invite','b'),inputs:preview.inputs},offered=resolve(s,q,'manager');assert.equal(offered.result.status,'committed',JSON.stringify(offered.result));s=offered.state;validate(s);
+ const key=offered.result.institution.offer;assert.equal(s.organisations.guild.members.c,undefined);assert.equal(s.economy.balances.guild,7);assert.equal(nextNpcTurn(s,'world').actorId,'c');assert.deepEqual(resolve(s,q,'manager'),offered);
+ const outsider=inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'player','a');assert.deepEqual(outsider.recruitment,[]);
+ const unwilling=structuredClone(s);unwilling.actors.c.agency.personality.ambition=0;unwilling.actors.c.agency.personality.sociability=0;unwilling.actors.c.agency.personality.caution=100;
+ const refusal=resolve(unwilling,nextNpcTurn(unwilling,'world'),'world');assert.equal(refusal.result.institution.status,'declined');assert.equal(refusal.state.organisations.guild.members.c,undefined);assert.equal(refusal.state.economy.balances.guild,7);
+ const revoked=resolve(s,req(s,'revoke-recruitment',key+'-revoke-recruitment','b'),'manager');assert.equal(revoked.result.institution.status,'revoked');assert.equal(nextNpcTurn(revoked.state,'world'),null);
+ const poor=structuredClone(s);poor.economy.balances.guild=2;const noFunds=resolve(poor,nextNpcTurn(poor,'world'),'world');assert.equal(noFunds.result.institution.status,'declined');
+ const acceptRequest=nextNpcTurn(s,'world'),accepted=resolve(s,acceptRequest,'world');assert.equal(accepted.result.institution.status,'accepted',JSON.stringify(accepted.result));s=accepted.state;validate(s);
+ assert.equal(s.organisations.guild.members.c.role,'officer');assert.equal(s.economy.balances.c,3);assert.equal(s.economy.balances.guild,4);assert.deepEqual(resolve(s,acceptRequest,'world'),accepted);
+ s.time=s.actors.c.agency.routine.nextAt;
+ const work=resolve(s,nextNpcTurn(s,'world'),'world');assert.equal(work.result.npcAction.targetId,'job');assert.equal(work.result.success,true);assert.equal(work.state.economy.balances.c,5);assert.equal(work.state.economy.balances.guild,2);assert.equal(work.state.actors.c.career.scribe.cp,2);validate(work.state);
+ assert.deepEqual(decode(JSON.stringify(work.state),work.state.campaignId),work.state);
 });
