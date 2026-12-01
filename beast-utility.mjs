@@ -16,6 +16,12 @@ const catalog={
  'skyward-flight':{species:'species-crownwind-griffin',name:'Skyward Flight',kind:'move',part:'wings',cost:5,seconds:15,recovery:30,from:'crownwind-trail',to:'crownwind-eerie'},
  'windward-descent':{species:'species-crownwind-griffin',name:'Windward Descent',kind:'move',part:'wings',cost:3,seconds:10,recovery:30,from:'crownwind-eerie',to:'crownwind-trail'},
  // Attained morphs and exceptional ancestry use the same recovery clock.
+ // Primordial releases are temporary, creature-owned expressions, not
+ // permanent morphs. The existing natural ability receipt owns activation.
+ 'prismatic-radiance':{species:'species-glasswing',form:'prismatic-glasswing',name:'Prismatic Radiance',kind:'manifest',part:'scales',cost:10,seconds:5,recovery:5,duration:90,channel:'magical',attackBonus:12,resistance:20},
+ 'astral-sovereignty':{species:'species-glasswing',form:'prismatic-glasswing',heritage:'starblood-glasswing',name:'Astral Sovereignty',kind:'manifest',part:'scales',cost:16,seconds:5,recovery:5,duration:120,channel:'magical',attackBonus:25,resistance:50},
+ 'rime-mantle':{species:'species-frostmaw',form:'rimefang',name:'Rime Mantle',kind:'manifest',part:'jaws',cost:9,seconds:5,recovery:5,duration:75,channel:'magical',attackBonus:10,resistance:0,environment:40},
+ 'eternal-winter':{species:'species-frostmaw',form:'rimefang',heritage:'winterblood-frostmaw',name:'Eternal Winter',kind:'manifest',part:'jaws',cost:15,seconds:5,recovery:5,duration:110,channel:'magical',attackBonus:20,resistance:0,environment:60},
  'prismatic-reconstitution':{species:'species-glasswing',form:'prismatic-glasswing',name:'Prismatic Reconstitution',kind:'rest',part:'scales',cost:9,seconds:30,recovery:75,hp:24},
  'basalt-reconstitution':{species:'species-glasswing',form:'basalt-glasswing',name:'Basalt Reconstitution',kind:'rest',part:'scales',cost:6,seconds:45,recovery:95,hp:18},
  'starblood-refraction':{species:'species-glasswing',heritage:'starblood-glasswing',name:'Starblood Refraction',kind:'guard',part:'scales',cost:9,seconds:5,recovery:55,mode:'evade'},
@@ -46,12 +52,25 @@ export function validateBeastUtility(s,t){
   if(!c||!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])||c.actorId!==a||c.cost!==p.cost||c.seconds!==p.seconds||c.dc!==1||c.requiresKnowledge.length||c.uses>1)throw Error('invalid beast utility context');
   if(p.kind==='guard'){
    if(!only(t,[...base,'context','combat'])||!only(b,['kind','mode','requires','repeatable'])||b.kind!=='guard'||b.mode!==p.mode||b.repeatable!==true||!samePart(b.requires,p)||c.uses!==1||c.successFacts.length)throw Error('invalid beast utility guard');
+  }else if(p.kind==='manifest'){
+   if(!only(t,[...base,'context'])||c.uses!==1||c.successFacts.length)throw Error('invalid beast manifestation');
   }else if(!only(t,[...base,'context'])||c.successFacts.length!==1||c.successFacts[0]!==p.fact||s.world?.facts[p.fact]?.discovery!=='resolved'||s.world.facts[p.fact].entityId!==s.actors[a].wildlife.region)throw Error('invalid beast utility sense');
  }
 }
 // Encounter-local presence, not the campaign's player ID or an authored
 // opponent list. Animals sharing their habitat are not automatically intruders.
 // An observed assailant remains relevant regardless of species or controller.
+// A pointer to the actual activation receipt lives in the existing natural
+// ability recovery record. Subsequent natural abilities preserve that pointer.
+export function manifestationReceipt(s,a,receipt){
+ const r=s.history?.[receipt]?.result,e=r?.evolvedAbility,p=utilitySpec(e?.form);
+ if(p?.kind!=='manifest'||e.actor!==a||!utilityReceipt(s,a,e.form,r)||!Number.isSafeInteger(e.readyAt)||!Number.isSafeInteger(e.until)||e.until!==e.readyAt-p.recovery+p.duration||e.readyAt-p.recovery>s.time)return null;
+ return {...p,key:e.form,receipt,until:e.until};
+}
+export function activeBeastManifestation(s,a){
+ const m=manifestationReceipt(s,a,s.evolvedAbilities?.[a]?.manifestationReceipt),actor=s.actors[a];
+ return m&&s.time<m.until&&actor.living.health.hp&&!s.lifecycles?.[a]?.death&&!actor.living.health.injuries.some(i=>i.blocks?.includes(m.part))&&attained(s,a,m)?m:null;
+}
 function encounterVisitors(s,actorId,location){
  const a=s.actors[actorId],attacked=new Set(a.agency.memory.filter(m=>['attacked-hit','attacked-miss'].includes(m.outcome)).map(m=>m.actorId));
  return Object.entries(s.actors).filter(([id,b])=>id!==actorId&&b.location===location&&b.living?.health.hp>0&&!s.lifecycles?.[id]?.death&&(!b.wildlife||attacked.has(id))).map(([id])=>id);
@@ -66,6 +85,12 @@ export function prepareBeastUtility(s,q,t){
  const intent=p.kind==='rest'?'rest':p.kind==='move'?'move':'attempt';
  if(q.intent!==intent)return {reason:'beast-utility-capability'};
  if(p.kind==='sense'&&a.knowledge.includes(p.fact))return {reason:'beast-sense-known'};
+ if(p.kind==='manifest'){
+  if(activeBeastManifestation(s,q.actorId))return {reason:'beast-manifestation-active'};
+  if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-p.duration)return {reason:'overflow'};
+  // A real observed local opponent, not mere proximity or trainer command.
+  if(!encounterVisitors(s,q.actorId,a.location).some(id=>a.agency.memory.some(m=>m.actorId===id&&['attacked-hit','attacked-miss'].includes(m.outcome)&&m.time+90>=s.time)))return {reason:'beast-manifestation-unneeded'};
+ }
  // Autonomous retreat only when wounded in an active encounter. The return
  // becomes possible when the visitor has left. No hunger or routine patrol.
  if(p.kind==='move'){
@@ -80,7 +105,7 @@ export function prepareBeastUtility(s,q,t){
  }
  return null;
 }
-export function utilityOutcome(p,r){if(r?.success!==true)return false;if(p.kind==='rest')return r.health?.hpDelta>0;if(p.kind==='guard')return r.combat?.kind==='guard'&&r.combat.established===true;if(p.kind==='move')return r.movement?.from===p.from&&r.movement?.to===p.to;return r.discovery?.learned?.includes(p.fact)===true;}
+export function utilityOutcome(p,r){if(r?.success!==true)return false;if(p.kind==='rest')return r.health?.hpDelta>0;if(p.kind==='guard')return r.combat?.kind==='guard'&&r.combat.established===true;if(p.kind==='move')return r.movement?.from===p.from&&r.movement?.to===p.to;if(p.kind==='manifest')return true;return r.discovery?.learned?.includes(p.fact)===true;}
 export function utilityReceipt(s,a,key,r){
  const p=utilitySpec(key),t=s.targets[r?.npcAction?.targetId];return !!p&&matching(s,a,p)&&attained(s,a,p,r?.revision)&&t?.beastUtility?.actor===a&&t.beastUtility.key===key&&utilityOutcome(p,r);
 }
@@ -97,6 +122,10 @@ export function installBeastUtility(b,actor,prefix,place){
   if(p.kind==='rest'){intent='rest';priority=p.form?95:94;t.healthCare={kind:'rest',hp:p.hp,cost:p.cost,seconds:p.seconds,uses:1000,requires:[p.part]};}
   else if(p.kind==='move'){intent='move';priority=100;t.travel={to:p.to,cost:p.cost,seconds:p.seconds,requires:[p.part]};}
   else{t.context={actorId:actor,description:p.name,dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[],successFacts:p.kind==='sense'?[p.fact]:[]};if(p.kind==='guard'){if(p.heritage)priority=90;t.combat={kind:'guard',mode:p.mode,requires:[p.part],repeatable:true};}else{priority=40;repeat=false;}}
-  b.targets[id]=t;a.agency.goals.push({id:'utility-'+key,intent,targetId:id,motive:p.kind==='sense'?'growth':'survival',priority,repeat,done:false,cooldown:p.recovery});
+  b.targets[id]=t;
+  // Manifestation opportunities are available to the GM for independent
+  // creature decisions; do not force a new automatic combat priority.
+  if(p.kind==='manifest')continue;
+  a.agency.goals.push({id:'utility-'+key,intent,targetId:id,motive:p.kind==='sense'?'growth':'survival',priority,repeat,done:false,cooldown:p.recovery});
  }
 }
