@@ -1,3 +1,4 @@
+import {facilityOwner} from './facility-title.mjs';
 import {createHash} from 'node:crypto';
 import {equipmentCondition} from './crafted-equipment.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
@@ -14,10 +15,10 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const positive=x=>uint(x)&&x>0;
 const text=x=>typeof x==='string'&&x.trim().length>0;
-export const organisationIntents=['join','leave','appoint','contribute','withdraw','found','invite-member','accept-recruitment','decline-recruitment','revoke-recruitment','create-role','set-recruitment','configure-policy','brief-member','end-employment','establish-office'];
+export const organisationIntents=['join','leave','appoint','contribute','withdraw','found','invite-member','accept-recruitment','decline-recruitment','revoke-recruitment','create-role','set-recruitment','configure-policy','brief-member','end-employment','establish-office','premises-sale','acquire-premises'];
 const kinds=organisationIntents;
 const responses=['accept-recruitment','decline-recruitment','revoke-recruitment'];
-const managementKinds=['create-role','set-recruitment','configure-policy','brief-member','end-employment','establish-office'];
+const managementKinds=['create-role','set-recruitment','configure-policy','brief-member','end-employment','establish-office','premises-sale','acquire-premises'];
 const variableKinds=['appoint','contribute','withdraw','invite-member',...managementKinds];
 const charterKinds=['join','leave',...variableKinds];
 const permissions=['appoint','treasury','command'];
@@ -43,6 +44,8 @@ function validCharter(s,p){
 }
 export function validOrganisationInputs(intent,x){
  if(intent==='found'){const f=x?.founding;return keys(x,['founding'])&&keys(f,['name','capital','open'])&&text(f.name)&&f.name.trim().length<=80&&positive(f.capital)&&typeof f.open==='boolean';}
+ if(intent==='premises-sale')return keys(x,['facility','price'])&&id(x.facility)&&uint(x.price);
+ if(intent==='acquire-premises')return keys(x,['facility','price'])&&id(x.facility)&&positive(x.price);
  if(intent==='establish-office')return keys(x,['facility','name','office'])&&id(x.facility)&&text(x.name)&&x.name.trim().length<=80&&['headquarters','branch'].includes(x.office);
  if(intent==='create-role')return keys(x,['role','definition'])&&id(x.role)&&keys(x.definition,['title','rank','permissions','credential'])&&text(x.definition.title)&&x.definition.title.length<=80&&uint(x.definition.rank)&&Array.isArray(x.definition.permissions)&&x.definition.permissions.every(p=>permissions.includes(p))&&new Set(x.definition.permissions).size===x.definition.permissions.length;
  if(intent==='set-recruitment')return keys(x,['open'])&&typeof x.open==='boolean';
@@ -141,7 +144,7 @@ export function validateOrganisations(s){
   if(own(t,'organisation')){
    const p=t.organisation,o=orgs?.[p?.id];
    if(!keys(p,['id','kind','seconds','cost','uses','subject','role','amount','founding','variable','offer','office'])||!own(orgs,p.id)||!kinds.includes(p.kind)||!positive(p.seconds)||!uint(p.cost)||!uint(p.uses)||['travel','social','healthCare','nativePractice','nativeChallenge','profession','context','goods'].some(k=>own(t,k)))throw Error('invalid organisation target');
-   if(own(p,'office')&&(!own(o.offices,p.office)||!officeControls.includes(p.kind)||t.location!==o.offices[p.office].location))throw Error('invalid office control');
+   if(own(p,'office')&&(!own(o.offices,p.office)||![...officeControls,...optionalOfficeControls].includes(p.kind)||t.location!==o.offices[p.office].location))throw Error('invalid office control');
    if(p.kind==='found'?(!validCharter(s,p)||own(p,'variable')||t.secret||Object.keys(t).some(k=>!['location','progress','organisation'].includes(k))):own(p,'founding'))throw Error('invalid organisation charter');
    if(own(p,'variable')&&(p.variable!==true||!variableKinds.includes(p.kind)))throw Error('invalid variable organisation target');
    if((p.kind==='invite-member'||managementKinds.includes(p.kind))&&p.variable!==true)throw Error('invalid invitation target');
@@ -223,11 +226,11 @@ export function prepareOrganisation(s,a,t,q){
  }
  return {p,admission,houseAdmission,action:{cost:p.cost,seconds:p.seconds,dc:0}};
 }
-// Offices refer to actual constructed fixed works; the creation owner is
-// never changed. No separate ownership or condition ledger is introduced.
+// Offices refer to actual fixed works and their current title.
+ // Creation provenance and condition remain independent of transfer.
 function officeFacility(s,org,item){
  const x=s.goods?.items[item],c=x?.creationRecord;
- if(!c?.facility||c.institution!==org||!['building','facility','structure'].includes(x.kind))return null;
+ if(!c?.facility||facilityOwner(x)!==org||!['building','facility','structure'].includes(x.kind))return null;
  return c.facility;
 }
 function usableOffice(s,item,location){
@@ -236,7 +239,8 @@ function usableOffice(s,item,location){
 function officeTargetId(org,item,kind){
  return 'office-'+createHash('sha256').update(JSON.stringify([org,item])).digest('hex').slice(0,24)+'-'+kind;
 }
-const officeControls=charterKinds.filter(k=>k!=='establish-office');
+const officeControls=charterKinds.filter(k=>!['establish-office','premises-sale','acquire-premises'].includes(k));
+const optionalOfficeControls=['premises-sale','acquire-premises'];
 function validateOffices(s,org,o){
  if(o.offices===undefined)return;
  if(!rec(o.offices)||o.academy||o.circle)throw Error('invalid institutional offices');
@@ -263,12 +267,22 @@ function prepareManagement(s,a,t,q,p,o){
   return {p,action,management:true};
  }
  if(!manager.permissions.includes('appoint'))return {reason:'organisation-authority'};
- if(p.kind==='establish-office'){
+ if(['premises-sale','acquire-premises'].includes(p.kind)){
+  if(!manager.permissions.includes('treasury'))return {reason:'organisation-authority'};
+  const item=s.goods?.items[p.facility],location=item?.creationRecord?.facility?.location,owner=facilityOwner(item),sale=item?.facilitySale;
+  if(!location||location!==a.location||!['building','facility','structure'].includes(item.kind)||!own(s.organisations,owner)||own(s.organisations[owner].offices,p.facility))return {reason:'premises-unavailable'};
+  if(p.kind==='premises-sale'){
+   if(owner!==p.id||(!p.price&&!sale)||p.price>0&&!usableOffice(s,p.facility,location))return {reason:'premises-unavailable'};
+  }else{
+   if(owner===p.id||sale?.seller!==owner||sale.price!==p.price||!usableOffice(s,p.facility,location))return {reason:'premises-unavailable'};
+   const b=s.economy.balances;if(b[p.id]<p.price||b[owner]>Number.MAX_SAFE_INTEGER-p.price)return {reason:'funds'};
+  }
+ }else if(p.kind==='establish-office'){
   const facility=officeFacility(s,p.id,p.facility);
-  if(!facility||a.location!==facility.location||!usableOffice(s,p.facility,facility.location))return {reason:'office-unavailable'};
+  if(!facility||s.goods.items[p.facility].facilitySale||a.location!==facility.location||!usableOffice(s,p.facility,facility.location))return {reason:'office-unavailable'};
   const offices=Object.values(o.offices??{});
   if(own(o.offices,p.facility)||offices.some(x=>x.location===facility.location)||p.office==='headquarters'&&offices.length||p.office==='branch'&&!offices.some(x=>x.office==='headquarters'))return {reason:'office-unavailable'};
-  if(officeControls.some(k=>own(s.targets,officeTargetId(p.id,p.facility,k))))return {reason:'office-unavailable'};
+  if([...officeControls,...optionalOfficeControls].some(k=>own(s.targets,officeTargetId(p.id,p.facility,k))))return {reason:'office-unavailable'};
  }else if(p.kind==='create-role'){
   const d=p.definition;
   if(own(o.roles,p.role)||manager.rank<=d.rank||d.permissions.some(k=>!manager.permissions.includes(k)))return {reason:'organisation-authority'};
@@ -321,10 +335,19 @@ export function applyOrganisation(s,q,{p,admission,houseAdmission,founding,recru
  }
  if(management){
   const result={id:p.id,kind:p.kind,role:member(o,q.actorId).role,coinDelta:0};
-  if(p.kind==='establish-office'){
+  if(p.kind==='premises-sale'){
+   const item=s.goods.items[p.facility];
+   if(p.price)item.facilitySale={seller:p.id,price:p.price,revision:s.revision};else delete item.facilitySale;
+   result.facility=p.facility;result.price=p.price;
+  }else if(p.kind==='acquire-premises'){
+   const item=s.goods.items[p.facility],seller=facilityOwner(item),b=s.economy.balances;
+   b[p.id]-=p.price;b[seller]+=p.price;
+   item.facilityTitle={owner:p.id,revision:s.revision};delete item.facilitySale;
+   result.facility=p.facility;result.seller=seller;result.price=p.price;result.treasuryDelta=-p.price;
+  }else if(p.kind==='establish-office'){
    const location=s.actors[q.actorId].location;
    (o.offices??={})[p.facility]={name:p.name.trim(),office:p.office,location,revision:s.revision};
-   for(const kind of officeControls)s.targets[officeTargetId(p.id,p.facility,kind)]={location,progress:0,organisation:{id:p.id,kind,office:p.facility,seconds:3,cost:0,uses:Number.MAX_SAFE_INTEGER,...(variableKinds.includes(kind)?{variable:true}:{})}};
+   for(const kind of [...officeControls,...optionalOfficeControls])s.targets[officeTargetId(p.id,p.facility,kind)]={location,progress:0,organisation:{id:p.id,kind,office:p.facility,seconds:3,cost:0,uses:Number.MAX_SAFE_INTEGER,...(variableKinds.includes(kind)?{variable:true}:{})}};
    result.facility=p.facility;result.office=p.office;result.location=location;
   }else if(p.kind==='create-role'){o.roles[p.role]=structuredClone(p.definition);result.createdRole=p.role;}
   else if(p.kind==='set-recruitment'){o.open=p.open;result.open=p.open;}
@@ -393,10 +416,11 @@ export function organisationAdministration(s,a){
   for(const [offer,x] of Object.entries(o.recruitment??{}))if(x.from===a||x.subject===a||appoint)recruitment.push({organisation:id,offer,...structuredClone(x),...(x.work?{wage:s.targets[x.work].profession.wage}:{})});
   const employed=Object.values(o.recruitment??{}).some(x=>x.subject===a&&x.status==='accepted'&&x.work);
   if(!appoint&&!treasury&&!employed)continue;
-  const controls=Object.entries(s.targets).filter(([,t])=>t.organisation?.id===id&&t.organisation.variable&&t.organisation.uses&&t.location===actor.location&&!t.secret&&(!t.organisation.office||usableOffice(s,t.organisation.office,t.location))&&(t.organisation.kind==='end-employment'?appoint||employed:t.organisation.kind==='configure-policy'?appoint&&treasury:['appoint','invite-member','create-role','set-recruitment','brief-member','establish-office'].includes(t.organisation.kind)?appoint:t.organisation.kind==='withdraw'?treasury:true)).map(([targetId,t])=>({targetId,intent:t.organisation.kind}));
+  const controls=Object.entries(s.targets).filter(([,t])=>t.organisation?.id===id&&t.organisation.variable&&t.organisation.uses&&t.location===actor.location&&!t.secret&&(!t.organisation.office||usableOffice(s,t.organisation.office,t.location))&&(t.organisation.kind==='end-employment'?appoint||employed:['configure-policy','premises-sale','acquire-premises'].includes(t.organisation.kind)?appoint&&treasury:['appoint','invite-member','create-role','set-recruitment','brief-member','establish-office'].includes(t.organisation.kind)?appoint:t.organisation.kind==='withdraw'?treasury:true)).map(([targetId,t])=>({targetId,intent:t.organisation.kind}));
   management.push({id,name:s.world.entities[id].name,role:o.members[a].role,open:o.open,roles:structuredClone(o.roles),objectives:structuredClone(o.objectives),completedObjectives:Object.entries(o.objectives).filter(([,x])=>x.progress===x.required).map(([id,x])=>({id,description:x.description})),...(s.families?.[id]?.organisation===id?{house:{id,succession:structuredClone(s.families[id].succession??{})}}:{}),offices:Object.entries(o.offices??{}).map(([facility,x])=>({facility,...structuredClone(x),usable:usableOffice(s,facility,x.location),...(equipmentCondition(s,facility)?{integrity:equipmentCondition(s,facility)}:{})})),...(appoint?{localPremises:Object.entries(s.goods?.items??{}).filter(([item])=>officeFacility(s,id,item)?.location===actor.location).map(([item,v])=>({item,name:v.name,usable:usableOffice(s,item,actor.location)}))}:{}),...(appoint&&o.livelihood?{policy:structuredClone(o.livelihood)}:{}),...(appoint?{members:Object.entries(o.members).map(([actorId,m])=>({actorId,name:s.actors[actorId].living.name,role:m.role,standing:m.standing}))}:{}),...(treasury?{coins:s.economy.balances[id],stock:structuredClone(s.goods?.stocks[id]??{})}:{}),controls});
  }
- return {charters,management,recruitment};
+ const premisesMarket=Object.entries(s.goods?.items??{}).filter(([item,v])=>v.creationRecord?.facility?.location===actor.location&&v.facilitySale&&usableOffice(s,item,actor.location)).map(([item,v])=>({item,name:v.name,...structuredClone(v.facilitySale),location:actor.location}));
+ return {charters,management,recruitment,premisesMarket};
 }
 
 // An NPC evaluates a disclosed offer, rather than being enrolled by the

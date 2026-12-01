@@ -1,3 +1,4 @@
+import {facilityOwner} from './facility-title.mjs';
 import {advanceMastery,eligibleSpecialisation,validCreationSpecialisation,validRecognition,meetsRecognition,professionalPrecision} from './professions.mjs';
 import {validConvergence,nativeCreationReady,contributorMatches,creationContributors,validContributorRecord,validNativeWorkRecord} from './creation-convergence.mjs';
 import {validDistinction} from './artisan-distinction.mjs';
@@ -183,12 +184,12 @@ export function localFacilities(s,a,stockOwner=a){
   const x=item.creationRecord,p=x?.facility;
   if(!p||p.location!==location)return false;
   const access=s.goods.recipes[x.design]?.creation?.facility?.access;
-  return access==='public'||(x.institution??x.maker)===stockOwner;
+  return access==='public'||facilityOwner(item)===stockOwner;
  });
 }
 export function facilityView(s,a){
  const owners=[a,...Object.entries(s.organisations??{}).filter(([,o])=>own(o.members,a)).map(([id])=>id)],seen=new Map();
- for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:x.institution??x.maker,access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,gradeName:creationGradeName(s,x),quality:x.quality,properties:{...x.properties},...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{})});}
+ for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:facilityOwner(v),access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,gradeName:creationGradeName(s,x),quality:x.quality,properties:{...x.properties},...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{})});}
  return seen.size?{facilities:[...seen.values()]}:{};
 }
 export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreationMaterials(s,s.goods.recipes[recipe])){

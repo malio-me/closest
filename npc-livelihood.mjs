@@ -1,3 +1,4 @@
+import {facilityOwner} from './facility-title.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {marketPrice,creationSupplyItem} from './goods.mjs';
 import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
@@ -60,7 +61,7 @@ function policyGoals(s,a,owner,p){
  const fixed=new Map();
  for(const item of Object.values(s.goods?.items??{})){
   const x=item.creationRecord;
-  if(!x?.facility||(x.institution??x.maker)!==owner)continue;
+  if(!x?.facility||facilityOwner(item)!==owner)continue;
   const output=Object.keys(s.goods.recipes[x.design].outputs)[0],key=x.facility.location+':'+output;
   fixed.set(key,(fixed.get(key)??0)+1);
  }
@@ -69,7 +70,7 @@ function policyGoals(s,a,owner,p){
   const x=t.goods;if(x?.kind!=='repair'||!x.uses||t.location!==actor.location)return false;
   const item=s.goods.items[x.item]?.creationRecord,r=x.repair,condition=equipmentCondition(s,x.item);
   if(!condition||!item)return false;
-  if(item.facility?item.facility.location!==t.location||(item.institution??item.maker)!==owner:!have(x.item))return false;
+  if(item.facility?item.facility.location!==t.location||facilityOwner(s.goods.items[x.item])!==owner:!have(x.item))return false;
   const c=actor.career?.[r.profession];
   return !!c?.skills.includes(r.skill)&&(c.mastery?.[r.skill]??10)>=r.minimumMastery&&condition.maximum-condition.remaining>=Math.min(r.restore,condition.maximum);
  };
