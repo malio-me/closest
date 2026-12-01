@@ -4,7 +4,8 @@ import {mkdtempSync,writeFileSync,readFileSync,copyFileSync,rmSync} from 'node:f
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {fixture} from './engine.mjs';
+import {fixture,resolve,validate} from './engine.mjs';
+import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {dialogueRequest} from './gameplay.mjs';
 import {setup as arcaneSetup} from './arcane-test-fixture.mjs';
@@ -78,5 +79,38 @@ test('G03 local Arcane journey: unawakened to proven spell, known practical appl
  assert.deepEqual(read(used.envelope),used.result);assert.equal(readFileSync(path,'utf8'),after);assert.deepEqual(query('gameplay-spell-applications').options,[]);assert.deepEqual(query('gameplay-native-applications').options,[]);
  for(const part of ['channel','node','junction','affinity','formation'])act(part+'-1');act('circle-1');assert.equal(state().arcane.a.circle,1);
  assert.ok(state().actors.a.mana>=0);assert.ok(state().time>0);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+
+test('H local gateway supports original physical and written creation with no inspection expenditure and no duplicate execution',()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-invention-'));try{
+ let s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Artisan');s.actors.a.attribute=100;
+ const material=(name,properties)=>({name,kind:'material',material:{grade:3,rarity:'common',purity:100,condition:100,origin:'Local supply',form:'piece',unit:'piece',properties,traits:[]}});
+ const entity={kind:'site',name:'Local workshop supply',summary:'Finite materials and established knowledge.',links:[]},fact=text=>({entityId:'supply',text,kind:'fact',discovery:'narrative'}),goods=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:0,seconds:5,dc:kind==='craft'?1:0,uses:10,...extra}});
+ const reg=resolve(s,{campaignId:'alpha',requestId:'workshop-foundation',expectedRevision:0,rulesVersion:'b02b',intent:'gm-register',inputs:{entities:{supply:entity},facts:{'fact-writing':fact('The writing system.'),'fact-frame':fact('The frame technique.'),'fact-light':fact('The light principle.')},professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]},scribe:{skills:['writing'],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},items:{frame:material('Frame',{hardness:100}),lens:material('Lens',{light:80}),paper:material('Paper',{}),tool:{name:'Instrument',kind:'tool'},book:{name:'Manual',kind:'book'},scrap:{name:'Scrap',kind:'material'}},stocks:{a:{},supply:{frame:2,lens:1,paper:2}},recipes:{forge:{inputs:{frame:1},tools:{},outputs:{tool:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['frame']}}},write:{inputs:{paper:1},tools:{},outputs:{book:1},failure:{scrap:1},creation:{profession:'scribe',skills:['writing'],challenge:10,properties:{},manuscript:{facts:['fact-frame'],requiresKnowledge:['fact-writing'],subjectGrade:3,seconds:30}}}},targets:{frames:goods('gather',{vendor:'supply',item:'frame',quantity:2,price:0}),lens:goods('gather',{vendor:'supply',item:'lens',quantity:1,price:0}),paper:goods('gather',{vendor:'supply',item:'paper',quantity:2,price:0}),forge:goods('craft',{recipe:'forge'}),write:goods('craft',{recipe:'write'})}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.actors.a.knowledge.push('fact-writing','fact-frame','fact-light');
+ s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:80}},scribe:{cp:0,skills:['writing'],qualifications:[],reputation:0,mastery:{writing:80}}};validate(s);
+ const path=join(d,'alpha.json');writeFileSync(path,JSON.stringify(s));const scope={campaignId:'alpha',actorId:'a'};
+ const call=(q,principal='player')=>spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,principal],{input:JSON.stringify({...scope,...q}),encoding:'utf8'});
+ const query=(intent,extra={})=>{const r=call({intent,...extra});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);};
+ const state=()=>JSON.parse(readFileSync(path,'utf8'));
+ const execute=(plan)=>{const n=state(),action={...scope,requestId:'creation-'+n.revision,expectedRevision:n.revision,rulesVersion:n.rulesVersion,targetId:plan.targetId,intent:plan.intent,...(plan.inputs?{inputs:plan.inputs}:{})},envelope={action,worldTurns:0},result=query('gameplay-turn',envelope);assert.equal(result.status,'committed',JSON.stringify(result));assert.equal(result.success,true);return {result,envelope,receipt:state().history[action.requestId].result};};
+ const design={workshop:'forge',name:'Luminous instrument',components:[{slot:'illumination',property:'light',quantity:1,requirements:{unit:'piece',properties:{light:50}}}]};
+ assert.equal(query('gameplay-physical-design',{design}).ready,false);
+ for(const targetId of ['frames','lens','paper'])execute({intent:'gather',targetId});
+ execute({intent:'craft',targetId:'forge'});
+ const before=readFileSync(path,'utf8'),plan=query('gameplay-physical-design',{design});assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(plan.inputs.materials,{illumination:'lens'});assert.equal(readFileSync(path,'utf8'),before);
+ assert.notEqual(call({intent:'gameplay-physical-design',design},'other').status,0);
+ const made=execute(plan);assert.equal(made.receipt.inventory.creation.design,plan.designId);assert.deepEqual(made.receipt.inventory.creation.components,{frame:1,lens:1});assert.equal(state().goods.stocks.a.lens,undefined);
+ const saved=readFileSync(path,'utf8');assert.deepEqual(query('gameplay-turn',made.envelope),made.result);assert.equal(readFileSync(path,'utf8'),saved);
+ const manuscript={workshop:'write',name:'Frame and light studies',facts:['fact-frame','fact-light']};
+ const written=query('gameplay-manuscript-design',{design:manuscript});assert.equal(written.ready,true,JSON.stringify(written));assert.equal(written.subjectGrade,3);assert.equal(readFileSync(path,'utf8'),saved);
+ assert.equal(query('gameplay-manuscript-design',{design:{...manuscript,facts:['fact-frame','unknown']}}).ready,false);
+ const publication=execute(written);assert.equal(publication.receipt.inventory.creation.design,written.designId);assert.deepEqual(state().goods.recipes[written.designId].creation.manuscript.facts,['fact-frame','fact-light']);
+ const last=readFileSync(path,'utf8');assert.deepEqual(query('gameplay-formula-offers'),[]);assert.equal(query('gameplay-formula-share',{share:{}}).ready,false);
+ for(const intent of ['gameplay-native-design','gameplay-native-application'])assert.equal(query(intent,{discipline:'covenant',design:{}}).ready,false);
+ assert.equal(readFileSync(path,'utf8'),last);
  }finally{rmSync(d,{recursive:true,force:true});}
 });
