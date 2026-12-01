@@ -1127,6 +1127,9 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'control'))return Object.keys(x).length===1&&record(x.control)&&Object.keys(x.control).length===2&&validId(x.control.opponent)&&['grapple','escape','release','disarm','maintain','pin','capture','surrender'].includes(x.control.mode);
  if(record(x)&&Object.hasOwn(x,'weapon'))return Object.keys(x).length===1&&record(x.weapon)&&Object.keys(x.weapon).every(k=>['opponent','tempo','powered'].includes(k))&&validId(x.weapon.opponent)&&['quick','committed','heavy'].includes(x.weapon.tempo)&&(!Object.hasOwn(x.weapon,'powered')||x.weapon.powered===true);
  if(record(x)&&Object.hasOwn(x,'unarmed'))return Object.keys(x).length===1&&record(x.unarmed)&&Object.keys(x.unarmed).every(k=>['opponent','tempo','forceCap','technique','spell','nativeApplication'].includes(k))&&['technique','spell','nativeApplication','forceCap'].filter(k=>Object.hasOwn(x.unarmed,k)).length<=1&&['technique','spell','nativeApplication'].every(k=>!Object.hasOwn(x.unarmed,k)||validId(x.unarmed[k]))&&validId(x.unarmed.opponent)&&['quick','committed','heavy'].includes(x.unarmed.tempo)&&(!Object.hasOwn(x.unarmed,'forceCap')||Number.isSafeInteger(x.unarmed.forceCap)&&x.unarmed.forceCap>=1);
+ // A mastered native bodily counter can be prepared directly, without a
+ // separately authored defensive encounter. Its own law still owns power.
+ if(record(x)&&Object.hasOwn(x,'martialCounter'))return Object.keys(x).length===1&&record(x.martialCounter)&&Object.keys(x.martialCounter).length===2&&validId(x.martialCounter.technique)&&['kinetic','magical'].includes(x.martialCounter.against);
  // Ordinary bodily defence does not need a learned supernatural template.
  if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
@@ -1210,6 +1213,13 @@ function composeCombat(s,a,x,awareness){
   const composed=composedTarget(s,a,technique||spell||nativeApplication?'personal-reinforcement':armed?'ordinary-weapon':'ordinary-unarmed',target);
   if(composed&&nativeApplication)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateSoul(proposal);validateTransmutation(proposal);}catch{return null;}
   return composed;
+ }
+ if(x.martialCounter){
+  const {technique,against}=x.martialCounter,m=s.martial?.[a],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[technique],h=actor.living?.health;
+  const application=['worldborne','primordial'].find(k=>l?.mc01?.apex?.[k]?.technique===technique&&m.mc01?.apex?.completed.includes(k)&&method?.applications.includes(k));
+  if(s.embodiedAscension!==true||!h?.hp||!Number.isSafeInteger(h.stamina)||!application||!m.depth?.techniques[technique]?.proven||method.law!==m.law||method.knowledge&&!actor.knowledge.includes(method.knowledge))return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+against+' interception',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:method.knowledge?[method.knowledge]:[],successFacts:[]},martialUse:{law:m.law,technique,application},combat:{kind:'guard',mode:'counter',against,scaling:'native',repeatable:true,...(against==='magical'?{embodiedWard:true}:{})}};
+  return composedTarget(s,a,'personal-martial-counter',target);
  }
  if(x.reinforce){
   const use=knownMartialReinforcement(s,a,x.reinforce);if(!use)return null;
