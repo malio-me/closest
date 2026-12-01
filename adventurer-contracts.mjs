@@ -236,7 +236,9 @@ function partyGoals(s,a,allowTravel){
   const m=n.memory.findLast(e=>e.actorId===p.leader&&e.outcome==='party-departure'&&e.revision>p.revision);
   if(!m||n.memory.some(e=>e.actorId===a&&e.intent==='move'&&e.revision>m.revision))continue;
   const t=s.targets[m.targetId],route=t?.travel;
-  if(!route||t.location!==actor.location||t.secret||route.concealed||route.knowledge&&!actor.knowledge.includes(route.knowledge))continue;
+  // Witnessing a departure is not discovery. A concealed route may be
+  // followed only when the companion already knows its actual access fact.
+  if(!route||t.location!==actor.location||t.secret||route.concealed&&!route.knowledge||route.knowledge&&!actor.knowledge.includes(route.knowledge))continue;
   out.push({id:p.id,source:'expedition',targetId:m.targetId,intent:'move',motive:'duty',priority:85,repeat:false,done:false});
  }
  return out;

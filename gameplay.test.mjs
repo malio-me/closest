@@ -102,6 +102,27 @@ test('G03 local exploration discovers ordinary evidence, opens a surveyed passag
 });
 
 
+test('G03 independent travelling companion follows a witnessed known passage, not an undiscovered one',async()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Explorer');
+ s.actors.b={controller:'world',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:['fact-passage'],living:ordinaryHuman('Guide'),agency:{personality:{ambition:80,diligence:80,caution:40,compassion:70,sociability:70},relationships:{a:{trust:90,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0}}};
+ s.world.entities.chamber={kind:'ruin-chamber',name:'Surveyed chamber',summary:'A known concealed entrance.',links:[],revision:0};
+ s.world.facts['fact-passage']={entityId:'chamber',text:'The concealed entrance has been surveyed.',kind:'fact',discovery:'resolved',revision:0};s.actors.a.knowledge.push('fact-passage');
+ Object.assign(s.targets,{greet:{location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}},enter:{location:'yard',progress:0,travel:{to:'chamber',cost:2,seconds:60,requires:['walk'],concealed:true,knowledge:'fact-passage'}},exit:{location:'chamber',progress:0,travel:{to:'yard',cost:2,seconds:60,requires:['walk']}}});
+ validate(s);
+ const p=provider(s),state=async host=>JSON.parse((await host.read()).text);
+ const act=async(host,intent,targetId,inputs,worldTurns=0)=>{const n=await state(host),request={...q,requestId:'journey-'+n.revision,expectedRevision:n.revision,intent,targetId,...(inputs?{inputs}:{})};const out=await executeGameplay(host,request,'player',{worldTurns});assert.equal(out.status,'committed',JSON.stringify(out));return {out,request};};
+ const accepted=await act(p,'interact','greet',{purpose:'invite-party',utterance:'Shall we explore the chamber together?'});
+ assert.equal(accepted.out.social.outcome,'accepted');
+ const before=await state(p),unaware=structuredClone(before);unaware.actors.b.knowledge=[];
+ const unknown=provider(unaware);const alone=await act(unknown,'move','enter',undefined,1);
+ assert.equal(alone.out.current.party[0].together,false);assert.equal((await state(unknown)).actors.b.location,'yard');assert.deepEqual((await state(unknown)).actors.b.knowledge,[]);
+ const tired=structuredClone(before);tired.actors.b.mana=1;const low=provider(tired);assert.equal((await act(low,'move','enter',undefined,1)).out.current.party[0].together,false);
+ const entered=await act(p,'move','enter',undefined,1),inside=await state(p);
+ assert.equal(entered.out.current.party[0].together,true);assert.equal(inside.actors.b.location,'chamber');assert.equal(inside.actors.b.mana,98);assert.equal(inside.actors.a.mana,98);assert.equal(inside.time-before.time,120);
+ const saved=await p.read();assert.deepEqual(await executeGameplay(p,entered.request,'player',{worldTurns:5}),entered.out);assert.deepEqual(await p.read(),saved);
+ const returned=await act(p,'move','exit',undefined,1),home=await state(p);assert.equal(returned.out.current.party[0].together,true);assert.equal(home.actors.b.location,'yard');assert.equal(home.actors.b.mana,96);assert.equal(home.actors.a.mana,96);
+});
+
 test('G03 ordinary adventurer earns guild credibility, agrees terms with a local fieldworker and shares real wages',async()=>{
  const s=fixture('alpha'),guild='guild-adventurers';s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Recruit');
  s.actors.b={controller:'world',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:[],living:ordinaryHuman('Fieldworker'),career:{adventuring:{cp:4,skills:['fieldcraft','monster-lore'],qualifications:['field-license'],reputation:2}},agency:{personality:{ambition:70,diligence:75,caution:60,compassion:65,sociability:55},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:3600,nextAt:3600}}};
