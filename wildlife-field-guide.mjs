@@ -14,9 +14,19 @@ export function threatRank(p){
  const scores=dimensions.map(k=>p.hazards[k]),peak=Math.max(...scores),breadth=peak>0&&scores.filter(x=>x>=peak-1&&x>0).length>=3?1:0;
  return ranks[Math.min(8,peak+breadth)];
 }
+// A provisional comparative strength assessment, not a cultivation stage,
+// combat multiplier or promise of victory. Temperament and mobility remain
+// tactical threat dimensions; they do not award raw supernatural strength.
+// The same authored force, special and reach assessments already change
+// with attained morph and inherited expression. No second rank ledger.
+export function beastPowerRank(p){
+ if(!validFieldProfile(p))throw Error('invalid wildlife field profile');
+ const {force,special,reach}=p.hazards;
+ return ranks[Math.max(force,special,reach)];
+}
 export const fieldProfile=(niche,social,force,mobility,special,temperament,reach)=>({niche,social,hazards:{force,mobility,special,temperament,reach}});
 export function fieldGuideView(s,a){
  const knowledge=s.actors[a]?.knowledge??[];
- const entries=Object.entries(s.wildSpecies??{}).filter(([,x])=>x.fieldProfile&&knowledge.includes(x.fact)).sort(([a],[b])=>a.localeCompare(b)).map(([id,x])=>({id,name:s.world.entities[id].name??id,family:x.family,rank:threatRank(x.fieldProfile),assessment:'typical-species',...structuredClone(x.fieldProfile)}));
+ const entries=Object.entries(s.wildSpecies??{}).filter(([,x])=>x.fieldProfile&&knowledge.includes(x.fact)).sort(([a],[b])=>a.localeCompare(b)).map(([id,x])=>({id,name:s.world.entities[id].name??id,family:x.family,rank:threatRank(x.fieldProfile),powerRank:beastPowerRank(x.fieldProfile),assessment:'typical-species',...structuredClone(x.fieldProfile)}));
  return entries.length?{fieldGuide:entries}:{};
 }

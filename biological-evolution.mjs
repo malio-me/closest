@@ -2,7 +2,7 @@ import {wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
 // Distinct biological morphs, not a shared cultivation ladder. Wildlife
 // retains the original species, actor, ecological reservation and history.
 import {advanceHealth} from './living-actor.mjs';
-import {threatRank} from './wildlife-field-guide.mjs';
+import {threatRank,beastPowerRank} from './wildlife-field-guide.mjs';
 import {supernaturalForms,supernaturalInnate,supernaturalPotential,supernaturalHazards,creatureNature} from './supernatural-creatures.mjs';
 import {utilitySpec,validateBeastUtility,prepareBeastUtility,utilityOutcome,utilityReceipt,utilityView} from './beast-utility.mjs';
 import {inheritedSpec,inheritedKey,heritageResistance,heritageHazards,heritageView} from './beast-heritage.mjs';
@@ -100,7 +100,7 @@ export function beastThreat(s,a){
  const w=s.actors[a]?.wildlife,base=s.wildSpecies?.[w?.species]?.fieldProfile;if(!base)return;
  const form=s.biologicalForms?.[a]?.form,h=morphHazards[form];
  const p=heritageHazards(w,h?{...base,hazards:Object.fromEntries(['force','mobility','special','temperament','reach'].map((k,i)=>[k,h[i]]))}:base);
- return {rank:threatRank(p),assessment:w.heritage?'individual-heritage':h?'attained-form':'typical-species',hazards:{...p.hazards}};
+ return {rank:threatRank(p),powerRank:beastPowerRank(p),assessment:w.heritage?'individual-heritage':h?'attained-form':'typical-species',hazards:{...p.hazards}};
 }
 const potential={
  ...supernaturalPotential,
@@ -203,4 +203,4 @@ export function evolvedProtection(s,a,plan,success){
  const absorbed=Math.min(x.damage-1,Number(BigInt(x.damage)*BigInt(rate)/100n));
  return absorbed?{plan:{...plan,[key]:{...x,damage:x.damage-absorbed}},report:{...(s.biologicalForms?.[a]?{form:s.biologicalForms[a].form}:{}),...(heritage>=rate&&heritage?{heritage:w.heritage}:{}),...(innate>=rate&&innate?{nature:nature.existence,channel:x.damageKind}:{}),absorbed}}:{plan};
 }
-export function evolutionView(s,a){const w=s.actors[a]?.wildlife,x=s.biologicalForms?.[a],p=w?.potential;const aptitude=p?{biologicalPotential:{profile:p,possibleForms:[...potential[p].forms]}}:{};const spec=naturalSpec(activeNatural(s,a),s),threat=beastThreat(s,a),heritage=heritageView(w),profile=w?{beastPower:{species:w.species,stage:x?forms[x.form].name:s.world?.entities[w.species]?.name??w.species,utilities:utilityView(s,a),...(creatureNature(w.species)?{nature:creatureNature(w.species)}:{}),...(heritage?{heritage:{...heritage,ability:{...heritage.ability,readyAt:s.evolvedAbilities?.[a]?.readyAt??0}}}:{}),...(threat?{threat}:{}),...(spec?{ability:{...spec.ability,readyAt:s.evolvedAbilities?.[a]?.readyAt??0}}:{})}}:{};if(!x)return {...aptitude,...profile};const f=forms[x.form];return {...aptitude,...profile,biologicalForm:{id:x.form,name:f.name,naturalAttackBonus:f.attack,...(f.resistance?{kineticResistance:f.resistance}:{}),...(f.environment?{environmentResistance:f.environment}:{}),...(x.prior?{previousForm:forms[x.prior.form].name}:{}),nextForms:speciesBiologicalForms(f.species).filter(k=>forms[k].parent===x.form),ability:{...f.ability,readyAt:s.evolvedAbilities?.[a]?.readyAt??0}}};}
+export function evolutionView(s,a){const w=s.actors[a]?.wildlife,x=s.biologicalForms?.[a],p=w?.potential;const aptitude=p?{biologicalPotential:{profile:p,possibleForms:[...potential[p].forms]}}:{};const spec=naturalSpec(activeNatural(s,a),s),threat=beastThreat(s,a),heritage=heritageView(w),profile=w?{beastPower:{species:w.species,stage:x?forms[x.form].name:s.world?.entities[w.species]?.name??w.species,utilities:utilityView(s,a),...(creatureNature(w.species)?{nature:creatureNature(w.species)}:{}),...(heritage?{heritage:{...heritage,ability:{...heritage.ability,readyAt:s.evolvedAbilities?.[a]?.readyAt??0}}}:{}),...(threat?{threat,powerRank:threat.powerRank}:{}),...(spec?{ability:{...spec.ability,readyAt:s.evolvedAbilities?.[a]?.readyAt??0}}:{})}}:{};if(!x)return {...aptitude,...profile};const f=forms[x.form];return {...aptitude,...profile,biologicalForm:{id:x.form,name:f.name,naturalAttackBonus:f.attack,...(f.resistance?{kineticResistance:f.resistance}:{}),...(f.environment?{environmentResistance:f.environment}:{}),...(x.prior?{previousForm:forms[x.prior.form].name}:{}),nextForms:speciesBiologicalForms(f.species).filter(k=>forms[k].parent===x.form),ability:{...f.ability,readyAt:s.evolvedAbilities?.[a]?.readyAt??0}}};}
