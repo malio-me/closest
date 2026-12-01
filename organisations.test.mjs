@@ -158,7 +158,7 @@ test('a player charters their own guild with earned funds, recruits through ordi
  assert.equal(s.economy.balances.a,2);assert.equal(s.economy.balances.guild,2);assert.equal(s.economy.balances[org],6);assert.equal(s.organisations[org].members.a.role,'leader');assert.deepEqual(s.goods.stocks[org],{});assert.equal(s.time,60);assert.deepEqual(resolve(s,request,'player'),made);
  assert.equal(inspect(s,'charter','found',design).reason,'organisation-name-unavailable');
  const record=state=>inspectInstitutions({text:JSON.stringify(state)},state.campaignId,'player','a').management.find(x=>x.id===org);
- assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,15);
+ assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,17);
  // Other participants decide whether to join; no memberships are generated.
  s.actors.c={...structuredClone(s.actors.a),controller:'other',knowledge:[]};s.economy.balances.c=0;validate(s);
  assert.equal(act(s,'join',org+'-join','c','other').result.reason,'organisation-knowledge');s.actors.c.knowledge.push('fact-'+org);
@@ -280,6 +280,22 @@ test('headquarters and branches require actual institution-owned local premises 
  const balance=s.economy.balances.guild,worker=s.economy.balances.b;
  const plate=managed('craft','branchPlate');assert.equal(plate.success,true);assert.equal(plate.inventory.institution,'guild');assert.equal(plate.inventory.stockOwner,depot);assert.equal(s.goods.stocks[depot].plate,1);assert.equal(s.goods.stocks[depot].metal,undefined);assert.equal(s.goods.stocks.guild.metal,1);assert.equal(s.goods.stocks.guild.plate,undefined);assert.equal(s.economy.balances.guild,balance-1);assert.equal(s.economy.balances.b,worker+1);
  assert.equal(resolve(s,req(s,'craft','branchPlate','b'),'manager').result.reason,'materials-or-tools');
+ // An independent carrier receives an offer, not an order. No stock or
+ // wage changes until their own acceptance and actual delivery.
+ managed('move','toYard');
+ const offerTarget=record().controls.find(x=>x.intent==='offer-freight').targetId;
+ const offer=managed('offer-freight',offerTarget,{from:hq,to:branch,item:'metal',quantity:1,courier:'a',wage:1}).institution;
+ assert.equal(s.goods.stocks.guild.metal,1);
+ const respond=(intent,target)=>{const q=req(s,intent,target),out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,'player'),out);return out.result;};
+ const refusal=respond('decline-freight',offer.offer+'-decline-freight');assert.equal(refusal.institution.status,'declined');assert.equal(s.goods.stocks.guild.metal,1);
+ const next=managed('offer-freight',offerTarget,{from:hq,to:branch,item:'metal',quantity:1,courier:'a',wage:1}).institution;
+ const before=s.economy.balances.a,treasury=s.economy.balances.guild;
+ const hired=respond('accept-freight',next.offer+'-accept-freight').institution;assert.equal(s.goods.stocks.guild.metal,undefined);assert.equal(s.economy.balances.a,before);
+ respond('move','toAnnex');respond('deliver-freight',hired.shipment+'-deliver');assert.equal(s.goods.stocks[depot].metal,1);assert.equal(s.economy.balances.a,before+1);assert.equal(s.economy.balances.guild,treasury-1);
+ managed('move','toAnnex');
+ const pending=managed('dispatch-freight',record().controls.find(x=>x.intent==='dispatch-freight').targetId,{from:branch,to:hq,item:'metal',quantity:1}).institution;
+ managed('recover-freight',record().controls.find(x=>x.intent==='recover-freight').targetId,{shipment:pending.shipment});
+ assert.equal(s.organisations.guild.logistics.shipments[pending.shipment].status,'recovered');assert.equal(s.goods.stocks[depot].metal,1);
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 
