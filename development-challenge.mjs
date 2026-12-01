@@ -6,13 +6,15 @@ const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const key=e=>JSON.stringify([e.law,e.discipline,e.capability]);
-export function validateChallenge(t){
+export function validateChallenge(t,s){
  const p=t.nativeChallenge;
  if(!record(p)||p.law!==law||!['demonstrate','awaken'].includes(p.kind)||!label(p.discipline)||!label(p.capability)||!uint(p.minimumCP)||!uint(p.cost)||!uint(p.seconds)||p.seconds===0||!uint(p.dc)||p.dc===0)throw Error('invalid native challenge');
  if(p.prerequisites!==undefined&&(!Array.isArray(p.prerequisites)||!p.prerequisites.every(label)||new Set(p.prerequisites).size!==p.prerequisites.length))throw Error('invalid challenge prerequisites');
  if(p.kind==='demonstrate'&&p.prerequisites?.includes(p.capability))throw Error('self-dependent challenge');
  if(p.kind==='awaken'?!label(p.constitution):Object.hasOwn(p,'constitution'))throw Error('invalid awakening target');
  if(p.requiredConstitution!==undefined&&(!label(p.requiredConstitution)||(p.kind==='awaken'&&p.requiredConstitution===p.constitution)))throw Error('invalid challenge constitution');
+ const m=p.professionalMastery;
+ if(m!==undefined&&(!record(m)||Object.keys(m).length!==3||!id(m.profession)||!id(m.skill)||!uint(m.minimum)||m.minimum<10||m.minimum>100||!s?.economy?.professions[m.profession]?.skills.includes(m.skill)))throw Error('invalid challenge professional mastery');
 }
 export function validateEvidence(l){
  if(!Array.isArray(l.evidence))throw Error('invalid developmental evidence');
@@ -33,6 +35,8 @@ export function prepareChallenge(a,t,intent){
  if(!l||l.health.hp===0)return {reason:'incapacitated'};
  const cp=l.competence?.find(c=>c.discipline===p.discipline&&c.capability===p.capability)?.cp??0;
  if(cp<p.minimumCP||(p.prerequisites??[]).some(c=>!demonstrated(l,p,c)))return {reason:'capability'};
+ const m=p.professionalMastery,c=m&&a.career?.[m.profession];
+ if(m&&(!c?.skills.includes(m.skill)||(c.mastery?.[m.skill]??10)<m.minimum))return {reason:'professional-capability'};
  const traits=l.development?.constitutions??[];
  if(p.requiredConstitution&&!traits.some(c=>c.id===p.requiredConstitution&&c.nativeLaw===p.law&&c.expression==='expressed'))return {reason:'capability'};
  if(intent==='demonstrate'&&demonstrated(l,p))return {reason:'already-demonstrated'};

@@ -35,7 +35,7 @@ import {inheritanceTrainingTargets} from './inheritance-training.mjs';
 import {nativeFieldBatches} from './world-native-combat.mjs';
 import {expandedFieldBatches,sacredFieldDefinitions,sacredFieldActions,divineDefences} from './world-native-field-expansion.mjs';
 import {covenantCurriculum,playerCovenantAgreement,covenantAnnexCurriculum,covenantApexGrounds} from './world-covenant-combat.mjs';
-import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} from './world-inheritance.mjs';
+import {continentalCatalogueBatches,continentalPools,continentalBirthRegions,trainerAwakeningTargets} from './world-inheritance.mjs';
 import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 export {WORLD_EDITION};
@@ -240,7 +240,7 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  let s=fixture(campaignId);s.rng=seed;if(openingStats)s.actors.a.attribute=openingStats.attribute;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
  const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR};
  base.professions={governance:prof(['administration','diplomacy'],'Court assistant','Senior administrator'),scholarship:prof(['research','instruction'],'Scholar','Senior scholar'),'guild-service':prof(['administration','assessment'],'Guild assistant','Senior guild officer')};
- Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession(),'beast-training':{skills:['handling'],talent:{handling:'beast-handling'},specialisations:{'biological-conditioning':{mastery:{handling:20},precision:1,workmanship:0},'dangerous-beast-handling':{mastery:{handling:20},precision:1,workmanship:0}},qualifications:[],levels:[{cp:0,title:'Animal Handler'},{cp:6,title:'Beast Trainer',recognition:{mastery:{handling:20}}},{cp:20,title:'Experienced Beast Trainer',recognition:{mastery:{handling:40}}}]}},huntCraftProfessions());
+ Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession(),'beast-training':{skills:['handling'],talent:{handling:'beast-handling'},specialisations:{'biological-conditioning':{mastery:{handling:20},precision:1,workmanship:0},'dangerous-beast-handling':{mastery:{handling:20},precision:1,workmanship:0},'wildheart-attunement':{mastery:{handling:30},constitution:{id:'wildheart-instinct',nativeLaw:'guided-practice-v1'},precision:6,workmanship:0}},qualifications:[],levels:[{cp:0,title:'Animal Handler'},{cp:6,title:'Beast Trainer',recognition:{mastery:{handling:20}}},{cp:20,title:'Experienced Beast Trainer',recognition:{mastery:{handling:40}}}]}},huntCraftProfessions());
  base.professions.scholarship.qualifications.push('concord-742-research');base.professions.scholarship.talent={research:'academic',instruction:'instruction'};
  base.professions.governance.talent={administration:'administration',diplomacy:'diplomacy'};
  base.professions['guild-service'].talent={administration:'administration',assessment:'academic'};
@@ -270,6 +270,7 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  for(const r of regions){s=register(s,nativeAcademyExtension(r),r.id+'-arcane-refinement');s=register(s,soulTraining(r,s.soulLaws['foundation-soul']),r.id+'-soul-training');}
  for(const [i,b] of arcaneHigherCurriculum(s).entries())s=register(s,b,'arcane-higher-curriculum-'+i);
  for(const g of guilds)s=register(s,guildBatch(g),'guild-'+g[0]);
+ s=register(s,{targets:trainerAwakeningTargets('valedorn-capital')},'trainer-heritage-practice');
  const nobleCharters={};for(const r of regions){const terms=charterTerms[r.id];nobleCharters['charter-'+r.id+'-noble-house']=localCharter(r.id,'noble-house',terms.noble,charterRoles('Head of House','House steward','House member'),{source:'guild-'+terms.source,objective:'public-service-review',minimumStanding:10,legitimacy:['recognised']});}
  s=register(s,{targets:nobleCharters},'regional-noble-charters');
  s=register(s,runicWorkshop({batch,entity,link}),'continental-runic-workshop');

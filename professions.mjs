@@ -69,7 +69,10 @@ export function professionalPrecision(actor,definition,career,skills){
  return Math.floor(skills.reduce((sum,k)=>{
   if(!career.skills.includes(k))return sum;
   const profile=profileFor(actor,definition?.talent?.[k]);
-  return sum+Math.min(precisionByProfile[profile]??0,Math.max(0,Math.floor((masteryValue(career,k)-10)/10)));
+  // Expressed exceptional handling instincts augment demonstrated skill,
+  // never alter aptitude, ordinary training rewards or creature consent.
+  const gift=definition?.talent?.[k]==='beast-handling'?eligibleSpecialisation(actor,definition,career,'wildheart-attunement')?.precision??0:0;
+  return sum+gift+Math.min(precisionByProfile[profile]??0,Math.max(0,Math.floor((masteryValue(career,k)-10)/10)));
  },0)/skills.length);
 }
 // Draw latent professional aptitude once, using the existing native
