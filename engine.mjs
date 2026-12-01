@@ -1129,6 +1129,7 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'unarmed'))return Object.keys(x).length===1&&record(x.unarmed)&&Object.keys(x.unarmed).every(k=>['opponent','tempo','forceCap','technique','spell','nativeApplication'].includes(k))&&['technique','spell','nativeApplication','forceCap'].filter(k=>Object.hasOwn(x.unarmed,k)).length<=1&&['technique','spell','nativeApplication'].every(k=>!Object.hasOwn(x.unarmed,k)||validId(x.unarmed[k]))&&validId(x.unarmed.opponent)&&['quick','committed','heavy'].includes(x.unarmed.tempo)&&(!Object.hasOwn(x.unarmed,'forceCap')||Number.isSafeInteger(x.unarmed.forceCap)&&x.unarmed.forceCap>=1);
  // Direct proven Arcane formula: strike a disclosed opponent or prepare a
  // single magical interception. Never infer an application from its name.
+ if(record(x)&&Object.hasOwn(x,'soulCast')){const v=x.soulCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['form','opponent','tempo','investment'].includes(k))&&['projection','incarnation','split','domain','world','primordial'].includes(v.form)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  if(record(x)&&Object.hasOwn(x,'runicCast')){const v=x.runicCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['site','application','opponent','tempo','against','investment'].includes(k))&&validId(v.site)&&validId(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
  if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment'].includes(k))&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  // A mastered native bodily counter can be prepared directly, without a
@@ -1217,6 +1218,18 @@ function composeCombat(s,a,x,awareness){
   const composed=composedTarget(s,a,technique||spell||nativeApplication?'personal-reinforcement':armed?'ordinary-weapon':'ordinary-unarmed',target);
   if(composed&&nativeApplication)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateSoul(proposal);validateTransmutation(proposal);}catch{return null;}
   return composed;
+ }
+ if(x.soulCast){
+  const {form,opponent,tempo,investment}=x.soulCast,m=s.souls?.[a],l=s.soulLaws?.[m?.law],minimum={projection:9,incarnation:10,split:11,domain:12,world:16,primordial:18}[form];
+  if(!actor.living?.health.hp||!m||!l||m.proofs.length<minimum)return null;
+  // Use a bounded native-law-derived delivery cost, not arbitrary SU input.
+  // The ordinary access planner still owns active presence, realm binding,
+  // identity, coherence and funded amplification.
+  const nativeCost=minimum<=12?l.manifestation?.costs[minimum-9]:l.apex?.costs[minimum-13];if(!Number.isSafeInteger(nativeCost)||nativeCost<=0)return null;
+  const guard=opponent===undefined;if(!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:form+' · '+(guard?'spiritual interception':'spiritual release'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:m.law,minimum,su:Math.ceil(nativeCost/2),form},combat:{...(guard?{kind:'guard',mode:'counter',against:'spiritual'}:{kind:'strike',opponent,damage:1,damageKind:'spiritual',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  if(!validInvestment(s,target))return null;const composed=composedTarget(s,a,'direct-soul-cast',target);
+  if(composed)try{validateSoul({...s,targets:{...s.targets,[composed.id]:composed.target}});}catch{return null;}return composed;
  }
  if(x.runicCast){
   const {site:id,application,opponent,tempo,against,investment}=x.runicCast,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],l=p&&s.runicLaws[p.law];

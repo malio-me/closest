@@ -318,6 +318,14 @@ test('a paid Soul manifestation need only remain active until the original conta
  s.targets.response=target('b',{kind:'guard',mode:'brace'},2);
  s.targets.strike={...structuredClone(s.targets['use-projection']),context:{...s.targets['use-projection'].context,seconds:4},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'spiritual',scaling:'native',repeatable:true,reach:30}};
  s=step(s,'probe','attempt');
+ // Direct use needs only a disclosed opponent and earned active presence,
+ // not the previously authored spiritual combat template.
+ const {inspectCombatComposition}=await import('./engine.mjs');const free=structuredClone(s);delete free.targets.strike;free.actors.a.attribute=1000;
+ const attack={soulCast:{form:'projection',opponent:'b',tempo:'quick',investment:1}},ward={soulCast:{form:'projection',investment:1}},inspect=(state,choice)=>inspectCombatComposition(state,'a','player',choice);
+ const cp=inspect(free,attack),wp=inspect(free,ward);assert.equal(cp.ready,true,JSON.stringify(cp));assert.equal(wp.ready,true,JSON.stringify(wp));assert.equal(inspect(free,{soulCast:{...attack.soulCast,form:'primordial'}}).ready,false);assert.equal(inspect(free,{soulCast:{...attack.soulCast,opponent:'unknown'}}).ready,false);
+ const empty=structuredClone(free);empty.souls.a.su=0;assert.equal(inspect(empty,attack).reason,'soul-units');const expired=structuredClone(free);expired.time=expired.souls.a.manifestations.projection.until;assert.equal(inspect(expired,attack).reason,'soul-presence-inactive');assert.equal(inspect(expired,ward).ready,false);
+ const directReq={...q(free,cp.targetId,'attempt'),inputs:cp.inputs},direct=resolve(free,directReq,'player');assert.equal(direct.result.status,'committed',JSON.stringify(direct.result));assert.equal(direct.result.success,true,JSON.stringify(direct.result));assert.equal(direct.result.soulUse.suDelta,-cp.expenditure.find(x=>x.resource==='SU').amount);assert.equal(direct.result.combat.opponent,'b');assert.equal(rank(direct.state),9);validate(direct.state);assert.deepEqual(resolve(direct.state,directReq,'player'),direct);
+ const wardReq={...q(free,wp.targetId,'attempt'),inputs:wp.inputs},guard=resolve(free,wardReq,'player');assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.result.success,true);assert.equal(guard.state.actors.a.combatGuard.counter.system,'soul');assert.equal(guard.state.actors.a.combatGuard.counter.against,'spiritual');assert.equal(guard.result.soulUse.suDelta,-wp.expenditure.find(x=>x.resource==='SU').amount);validate(guard.state);assert.deepEqual(resolve(guard.state,wardReq,'player'),guard);
  // Existing activation remains authoritative. Position the disposable
  // scenario near its expiry, exactly at the planned contact boundary.
  s.time=s.souls.a.manifestations.projection.until-4;validate(s);
