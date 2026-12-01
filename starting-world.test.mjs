@@ -940,7 +940,7 @@ test('G03 independent rivals: willing students choose supervised competition and
  const travel=resolve(s,req(s,'move','road-valedorn-academy'),'player');assert.equal(travel.result.status,'committed',JSON.stringify(travel.result));s=travel.state;
  const snapshot=()=>({revision:String(s.revision),text:JSON.stringify(s)}),records=()=>inspectGameplay(snapshot(),s.campaignId,'player','a',{records:['arena','arena-ranking']});
  assert.ok(!records().status.windows.some(x=>x.kind==='arena'));
- const reveal=resolve(s,{...req(s,'gm-reveal',undefined),requestId:'published-arena-notice',inputs:{actorId:'a',facts:[ARENA_FACT]}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ const reveal=resolve(s,{requestId:'published-arena-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[ARENA_FACT]}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
  // Only the public contest is being exercised; retain all actual native
  // attributes, resources and participant personalities from the opening.
  for(const actor of [a,b]){isolateRecruitment(s,actor);s.actors[actor].agency.goals=[];s.actors[actor].agency.routine.nextAt=s.time;}

@@ -35,7 +35,7 @@ test('licensed adventurer earns a finite nonlethal botanical survey wage using t
 import {expeditionDecision,expeditionGoals,localExpeditionOptions,prepareSurveyReport} from './adventurer-contracts.mjs';
 import {applyContext} from './world-registry.mjs';
 test('accepted expedition creates independent fieldwork candidate and persistent contribution and settlement receipts',()=>{
- const s={time:10,revision:1,history:{},actors:{a:{location:'port',knowledge:['fact-site'],living:{name:'Leader',health:{hp:100,maxHp:100}}},b:{location:'port',knowledge:['fact-map'],living:{name:'Companion',health:{hp:100,maxHp:100}},career:{adventuring:{skills:['fieldcraft']}},agency:{personality:{ambition:70,diligence:80},relationships:{a:{trust:40,resentment:0}},memory:[]}}},economy:{balances:{a:10,b:5}},goods:{stocks:{a:{sample:1}}},targets:{agreement:{location:'port',social:{kind:'expedition-agreement',leader:'a',npc:'b',report:'report'}},survey:{location:'ruin',context:{sharedSurvey:true,uses:1,requiresKnowledge:['fact-map'],successFacts:['fact-site']}},report:{location:'port',profession:{uses:1,surveyReport:{survey:'survey',sample:'sample',companion:'b',agreement:'agreement',wageShare:4,feeShare:1}}}}};
+ const s={time:10,revision:1,history:{},world:{gm:'gm',entities:{ruin:{kind:'site',name:'Survey ruin',summary:'A field survey site.',links:[],revision:1}},facts:{'fact-site':{entityId:'ruin',kind:'fact',discovery:'resolved',text:'Surveyed site.',revision:1},'fact-map':{entityId:'ruin',kind:'fact',discovery:'narrative',text:'Known survey map.',revision:1}}},actors:{a:{location:'port',knowledge:['fact-site'],living:{name:'Leader',health:{hp:100,maxHp:100}}},b:{location:'port',knowledge:['fact-map'],living:{name:'Companion',health:{hp:100,maxHp:100}},career:{adventuring:{skills:['fieldcraft']}},agency:{personality:{ambition:70,diligence:80},relationships:{a:{trust:40,resentment:0}},memory:[]}}},economy:{balances:{a:10,b:5}},goods:{stocks:{a:{sample:1}}},targets:{agreement:{location:'port',social:{kind:'expedition-agreement',leader:'a',npc:'b',report:'report'}},survey:{location:'ruin',context:{sharedSurvey:true,uses:1,requiresKnowledge:['fact-map'],successFacts:['fact-site']}},report:{location:'port',profession:{uses:1,surveyReport:{survey:'survey',sample:'sample',companion:'b',agreement:'agreement',wageShare:4,feeShare:1}}}}};
  assert.deepEqual(expeditionGoals(s,'b'),[]);assert.equal(localExpeditionOptions(s,'b').length,0);
  s.revision++;s.history.accept={result:{success:true,revision:s.revision,social:{npcId:'b',outcome:'accepted',expedition:true,expeditionRecord:{agreement:'agreement',leader:'a',companion:'b',time:s.time}}}};
  assert.equal(expeditionDecision(s,'agreement').outcome,'accepted');assert.equal(expeditionGoals(s,'b')[0].targetId,'survey');assert.deepEqual(expeditionGoals(s,'b',false),[]);
@@ -76,6 +76,10 @@ test('general party terms split real guild proceeds and settle a real shared hun
  assert.equal(voluntary.state.economy.balances.a,s.economy.balances.a+1);
  assert.equal(voluntary.state.economy.balances[companion],s.economy.balances[companion]-1);
  assert.equal(view(voluntary.state,'a','player').partyExpenses,undefined);
+ const observed=view(voluntary.state,'a','player').recentDialogue.find(x=>x.revision===voluntary.result.revision);assert.deepEqual(observed.partyExpense,{amount:1,from:companion,to:'a'});
+ const protectedFunds=structuredClone(independent);protectedFunds.economy.balances[companion]=0;
+ assert.ok(!expeditionGoals(protectedFunds,companion).some(x=>x.inputs?.purpose==='share-party-expense'));
+ const separated=structuredClone(independent);separated.actors[companion].location='elsewhere';assert.ok(!expeditionGoals(separated,companion).some(x=>x.inputs?.purpose==='share-party-expense'));
  assert.equal(run(voluntary.state,'interact',targetId,claim.inputs).result.reason,'party-expense');
  assert.deepEqual(resolve(voluntary.state,ownRequest,'world'),voluntary);
  validate(voluntary.state);

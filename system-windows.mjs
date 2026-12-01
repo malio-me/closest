@@ -9,7 +9,7 @@ const panel=(kind,title,rows=[],meters=[],extra={})=>({kind,title,rows:rows.filt
 const rank=(x)=>x?.name??(num(x?.number)?'Unawakened / not attained':undefined);
 const pair=(label,x,unit)=>meter(label,x?.current,x?.capacity,unit);
 const systems=[
- ['arcane','Arcane','circle','Circle',v=>[meter('Mana',v.mana,v.capacity,'MU'),meter('Stability',v.stability,v.maxStability)],v=>[row('Throughput',v.throughput),row('Control',v.control)]],
+ ['arcane','Arcane','circle','Circle',v=>[meter('Mana',v.mana,v.capacity,'MU'),meter('Stability',v.stability,v.maxStability)],v=>[row('Throughput',v.throughput),row('Control',v.control),row('Opened structures',v.structures?.length),...['release','domain','world'].flatMap(k=>{const x=k==='world'?v.apex?.world:v.advanced?.[k];return x?.spell?[row(label(k)+' manifestation',x.active?'Active':'Inactive'),row(label(k)+' formula',v.spells?.[x.spell]?.name??label(x.spell)),row(label(k)+' expires at',x.active?x.until:undefined)]:[];}),row('Bound realm formula',v.apex?.bond?v.spells?.[v.apex.bond]?.name??label(v.apex.bond):undefined),row('Personal law',v.apex?.personal? v.spells?.[v.apex.personal.spell]?.name??label(v.apex.personal.spell):undefined),row('Unified law',v.apex?.unified?v.spells?.[v.apex.unified]?.name??label(v.apex.unified):undefined)]],
  ['runic','Runic','order','Order',()=>[],v=>[row('Known glyph studies',Object.keys(v.study??{}).length),row('Registered patterns',Object.keys(v.patterns??{}).length)]],
  ['soul','Soul','transformation','Transformation',v=>[meter('Soul units',v.su,v.capacity,'SU'),meter('Essence',v.essence,v.essenceCapacity),meter('Coherence',v.coherence,v.maxCoherence)],()=>[]],
  ['dimensional','Dimensional','attainment','Attainment',v=>[pair('Spatial resonance',v.resonance,'SRU'),meter('Strain',v.strain?.current,v.strain?.maximum),meter('Integrity',v.integrity?.current,v.integrity?.maximum)],()=>[]],
@@ -149,7 +149,7 @@ export function actionWindows(r){
  if(r.formulaInsight){const x=r.formulaInsight;out.push(panel('arcane-principles','Principle comprehension',[row('Principle',label(x.principle)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
  if(r.glyphInsight){const x=r.glyphInsight;out.push(panel('runic-patterns','Glyph comprehension',[row('Glyph',label(x.glyph)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
  if(r.nativeEnrollment)out.push(panel('native-enrollment','Native study commenced',[row('Discipline',label(r.nativeEnrollment.discipline)),row('Academy',label(r.nativeEnrollment.academy)),row('Location',label(r.nativeEnrollment.location))]));
- if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
+ if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Manifestation',label(r.spellUse.manifestation)),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
  if(r.arena)out.push(panel('arena-update','Supervised contest',[row('Action',label(r.arena.kind)),row('Status',label(r.arena.status)),row('Scored damage',r.arena.damage),row('Winner',label(r.arena.winner)),row('Standing gained',r.arena.standingAwards?.[r.arena.actor])]));
  if(r.social?.party)out.push(panel('party-agreement','Travelling agreement',[row('Decision',label(r.social.party.kind)),row('Companion',label(r.social.party.companion))]));
  if(r.social?.expedition)out.push(panel('expedition-decision','Expedition agreement',[row('Companion',label(r.social.npcId)),row('Decision',label(r.social.outcome))]));
@@ -193,6 +193,11 @@ export function actionWindows(r){
   const x=r[key];if(!rec(x))continue;
   const changes=Object.entries(x).filter(([k,v])=>k.endsWith('Delta')&&num(v)&&v!==0).map(([k,v])=>row(label(k.replace(/Delta$/,'').replace(/([a-z])([A-Z])/g,'$1 $2')),signed(v)));
   if(typeof x.kind==='string')changes.unshift(row('Action',label(x.kind)));
+  if(key==='arcaneCultivation'&&r.success===true){
+   if(['ignite','advance-circle'].includes(x.kind))changes.push(row('Attained circle',rank(x.circle)));
+   const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[x.kind];
+   if(form){const active=form==='world'?x.apex?.world:x.advanced?.[form];if(active?.active)changes.push(row('Manifestation',label(form)),row('Expires at',active.until));}
+  }
   if(changes.length)out.push(panel(key,title,changes));
  }
  if(r.transmutation?.scopeEffect){const x=r.transmutation.scopeEffect;out.push(panel('ecological-consequence','Ecological consequence',[row('Scope',label(x.scope)),row('Effect',label(x.kind)),row('Affected population',x.affected),row('Population before',x.populationBefore),row('Population after',x.populationAfter),row('Regions affected',x.regions?.length)]));}

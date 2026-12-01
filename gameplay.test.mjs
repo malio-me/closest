@@ -296,3 +296,29 @@ test('G03 artisan healer earns competence, purchases finite ingredients, sells a
  assert.ok(treated.out.action.windows.some(x=>x.rows.some(y=>y.label==='preparation mastery'||y.label==='preparation · experience')));
  const last=await p.read();assert.deepEqual(await executeGameplay(p,treated.request,'player',{worldTurns:5}),treated.out);assert.deepEqual(await p.read(),last);validate(n);
 });
+
+
+import {apexReady,fill,av,q as arcaneRequest} from './arcane-test-fixture.mjs';
+import {inspectProgression} from './gameplay.mjs';
+test('G03 high-level cultivator: earned Dominion Magus funds World manifestation, proves it and advances through the gameplay host',async()=>{
+ // Reuse the actual earned native trajectory; no ranks, proof arrays or
+ // reserve balances are injected. Exercise the late transition through
+ // the same provider used by ordinary natural gameplay.
+ const s=fill(apexReady(16)),p=provider(s,'after');
+ assert.equal(av(s).circle.name,'Dominion Magus');
+ const read=async()=>JSON.parse((await p.read()).text);
+ const inspect=async()=>inspectGameplay(await p.read(),s.campaignId,'player','a',{records:['arcane']}).status.windows.find(x=>x.kind==='arcane');
+ const act=async(target,intent='cultivate-arcane')=>{const before=await read(),request=arcaneRequest(before,target,intent),out=await executeGameplay(p,request,'player',{worldTurns:0});assert.equal(out.status,'committed',JSON.stringify(out));assert.equal(out.success,true,JSON.stringify(out));return {request,out,before,after:await read()};};
+ const early=arcaneRequest(s,'circle-16'),opening=await p.read();assert.equal((await executeGameplay(p,early,'player',{worldTurns:0})).status,'rejected');assert.deepEqual(await p.read(),opening);
+ if(!av(s).advanced.domain.active)await act('manifest-15');
+ const options=inspectProgression(await p.read(),s.campaignId,'player','a').options;assert.ok(options.some(x=>x.targetId==='world'&&x.kind==='raise-world'));
+ const world=await act('world');assert.equal(world.after.actors.a.mana,world.before.actors.a.mana-40);assert.ok((await inspect()).rows.some(x=>x.label==='world manifestation'&&x.value==='Active'));
+ assert.ok(world.out.action.windows.some(x=>x.kind==='arcaneCultivation'&&x.rows.some(y=>y.label==='Manifestation'&&y.value==='world')));
+ const premature=await read();assert.equal((await executeGameplay(p,arcaneRequest(premature,'circle-16'),'player',{worldTurns:0})).status,'rejected');
+ const proof=await act('cast-16','attempt');assert.ok(proof.after.arcane.a.apex.worldProofs.includes('spell-16'));assert.ok(proof.after.actors.a.mana<proof.before.actors.a.mana);
+ assert.ok(proof.out.action.windows.some(x=>x.kind==='spell-application'&&x.rows.some(y=>y.label==='Manifestation'&&y.value==='world')));
+ const advanced=await act('circle-16');assert.equal(av(advanced.after).circle.name,'Sovereign Magus');
+ assert.ok(advanced.out.action.windows.some(x=>x.kind==='arcaneCultivation'&&x.rows.some(y=>y.label==='Attained circle'&&y.value==='Sovereign Magus')));
+ const committed=await p.read(),writes=p.writes();assert.deepEqual(await executeGameplay(p,advanced.request,'player',{worldTurns:5}),advanced.out);assert.deepEqual(await p.read(),committed);assert.equal(p.writes(),writes);
+ assert.equal((await inspect()).rows.find(x=>x.label==='Circle').value,'Sovereign Magus');
+});
