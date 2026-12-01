@@ -14,7 +14,8 @@ import {advanceCivilians} from './civilian-economy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
-const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied'].includes(k))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
+const validFibre=x=>rec(x)&&Object.keys(x).every(k=>['name','appraisal'].includes(k))&&label(x.name)&&(!own(x,'appraisal')||rec(x.appraisal)&&Object.keys(x.appraisal).every(k=>['profession','skill'].includes(k))&&label(x.appraisal.profession)&&label(x.appraisal.skill));
+const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied','fibre'].includes(k))&&(!own(e,'fibre')||validFibre(e.fibre))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
 // Technical upper bound only; the combined existing registration budget
 // also constrains each actual generated package.
 const MAX_CHAMBERS=8;
@@ -163,6 +164,21 @@ function batchFor(s,origin,a){
   b.targets[base+'-survey-site'].physical.onFailure.damage=exposure+4;
   b.targets[base+'-gather'].physical.onSuccess.damage=exposure;
   b.targets[base+'-forage']={location:landing,progress:0,goods:{kind:'gather',item:food,quantity:2,harvest:{species:plant,individuals:2},cost:1,seconds:300,dc:8,uses:1000,requiresKnowledge:[pf]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil(exposure/2),damageKind:'environment'},onFailure:{damage:exposure,damageKind:'environment'}}};
+  // Optional renewable material from the SAME finite producer cohort.
+  // Material traits are formed once from environment and stable digest.
+  if(e.ecology.fibre){
+   const x=e.ecology.fibre,item=base+'-fibre',reserve=12+digest[13]%5;
+   const material={grade:1+digest[14]%3,rarity:digest[15]<24?'rare':digest[15]<100?'uncommon':'common',purity:60+digest[16]%31,condition:85+digest[17]%16,origin:landing,properties:{tensile:20+digest[18]%41+(e.profile.fabric==='dense'?10:0),resonance:10+digest[19]%31+(['rich','extreme'].includes(e.profile.aether)?15:0)},traits:['native botanical fibre'],form:'fibre',unit:'piece',category:'botanical',source:plant};
+   b.items[item]={name:x.name,kind:'material',material};
+   // Both edible and craft harvests respect the shared reserve.
+   b.targets[base+'-forage'].goods.harvest.reserve=reserve;
+   b.targets[base+'-harvest-fibre']={location:landing,progress:0,goods:{kind:'gather',item,quantity:2,harvest:{species:plant,individuals:2,reserve},cost:1,seconds:120,dc:8,uses:1000,requiresKnowledge:[pf]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil(exposure/2),damageKind:'environment'},onFailure:{damage:exposure,damageKind:'environment'}}};
+   if(x.appraisal){
+    const finding=base+'-fibre-properties',info=add(finding,'object',x.name+' Material Analysis','Professional analysis identifies the fibre’s intrinsic quality and material performance.');
+    b.items[item].appraisal={grade:info,purity:info,properties:info};
+    b.targets[base+'-appraise-fibre']={location:landing,progress:0,goods:{kind:'appraise',item,cost:1,seconds:60,dc:8,uses:1000,requiresKnowledge:[pf],appraisal:{...x.appraisal,minimumMastery:10,challenge:30,fact:info}}};
+   }
+  }
   b.targets[base+'-rest']={location:landing,progress:0,healthCare:{kind:'rest',cost:0,seconds:1800,hp:12,uses:24,knowledge:sf}};
   b.targets[base+'-recover-mana']={location:landing,progress:0,healthCare:{kind:'rest',cost:0,seconds:1800,hp:0,uses:1,manaRecovery:{amount:25,ceiling:100}}};
   if(e.ecology.embodied){
@@ -187,6 +203,8 @@ export function validateEmergences(s){
  for(const [origin,a] of Object.entries(s.dimensionalAnchors??{})){
   if(!own(a,'emergence'))continue;
   if(!validEmergence(a.emergence)||(s.dimensionalLaws?.[a.law]?.maxAttainment??0)<10||keys.has(a.emergence.key))throw Error('invalid natural rift emergence');
+  const appraisal=a.emergence.ecology?.fibre?.appraisal;
+  if(appraisal&&!s.economy?.professions?.[appraisal.profession]?.skills.includes(appraisal.skill))throw Error('invalid frontier fibre appraisal profession');
   keys.add(a.emergence.key);
   const {out,b}=batchFor(s,origin,a),formed=own(s.dimensionalRifts,out);
   // The combined authoring package must fit the existing atomic registration
@@ -237,10 +255,10 @@ export function frontierOptions(s,actorId){
  for(const [id,region] of Object.entries(s.worldScopes??{})){
   if(region.kind!=='region'||!id.startsWith('natural-')||!id.endsWith('-region')||!region.locations.includes(a.location)||!a.knowledge.includes(region.fact))continue;
   const base=id.slice(0,-7);
-  for(const suffix of ['gather','forage','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral',...Array.from({length:MAX_CHAMBERS},(_,i)=>['enter-chamber-'+(i+1),'leave-chamber-'+(i+1)]).flat()]){
+  for(const suffix of ['gather','forage','harvest-fibre','appraise-fibre','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral',...Array.from({length:MAX_CHAMBERS},(_,i)=>['enter-chamber-'+(i+1),'leave-chamber-'+(i+1)]).flat()]){
    const targetId=base+'-'+suffix,t=s.targets[targetId],g=t?.goods,c=t?.healthCare;
    if(!t||t.location!==a.location)continue;
-   if(g&&g.uses&&g.requiresKnowledge.every(k=>a.knowledge.includes(k)))options.push({targetId,intent:g.kind,item:g.item,seconds:g.seconds,cost:g.cost,...(g.price?{price:g.price}: {})});
+   if(g&&g.uses&&g.requiresKnowledge.every(k=>a.knowledge.includes(k))&&(g.kind!=='appraise'||!!s.goods.stocks[actorId]?.[g.item]&&!a.knowledge.includes(g.appraisal.fact)))options.push({targetId,intent:g.kind,item:g.item,seconds:g.seconds,cost:g.cost,...(g.price?{price:g.price}: {})});
    if(c&&c.uses&&(!c.knowledge||a.knowledge.includes(c.knowledge)))options.push({targetId,intent:'rest',seconds:c.seconds,cost:c.cost});
    if(t.travel&&(!t.travel.knowledge||a.knowledge.includes(t.travel.knowledge)))options.push({targetId,intent:'move',to:t.travel.to,seconds:t.travel.seconds,cost:t.travel.cost});
   }

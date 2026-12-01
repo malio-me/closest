@@ -10,6 +10,7 @@ function setup(ecology,walkable=false,ruin,community){
  let s=fixture('emergence-test');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Surveyor');s.actors.a.attribute=50;
  const req={requestId:'register-source',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{source:{kind:'object',name:'Source landmark',summary:'A potential natural source.',links:[]}},facts:{'fact-source':{entityId:'source',text:'Source landmark.',kind:'fact',discovery:'resolved'}},dimensionalLaws:{da:withIntermediateDimensional(candidateDimensionalLaw())},dimensionalAnchors:{source:{law:'da',location:'yard',fact:'fact-source',emergence:{key:'violet-dawn',opensAt:12,closesAt:72,period:100,stability:{initial:80,loss:20,interval:10},profile:{stratum:'higher',category:'violet-dawn',aether:'rich',fabric:'variable'}}}},targets:{wait:{location:'yard',progress:0},wait2:{location:'yard',progress:0}},accounts:['a'],stocks:{a:{}}}};
  if(ecology)req.inputs.dimensionalAnchors.source.emergence.ecology=ecology;
+ if(ecology?.fibre?.appraisal)req.inputs.professions={weaving:{skills:['fibrework'],qualifications:[],levels:[{cp:0,title:'Weaver'}]}};
  if(ruin)req.inputs.dimensionalAnchors.source.emergence.ruin=ruin;
  if(community)req.inputs.dimensionalAnchors.source.emergence.community=community;
  if(walkable)Object.assign(req.inputs.dimensionalAnchors.source.emergence,{walkable:true,closesAt:1000,period:1200,stability:{initial:100,loss:1,interval:1000}});
@@ -485,4 +486,28 @@ test('an aperture survey contract pays real personally documented fieldwork, not
  const before=s.economy.balances.a,other=s.economy.balances[partner];
  const payment=act(s,'work','joint');assert.equal(payment.result.occupation.surveyReport.rift,rift);assert.equal(payment.result.occupation.coinDelta,7);assert.equal(payment.result.occupation.companionCoinDelta,5);s=payment.state;
  assert.equal(s.economy.balances.a,before+7);assert.equal(s.economy.balances[partner],other+5);assert.equal(s.economy.balances.patron,8);assert.deepEqual(s.goods.stocks.a,{});assert.equal(resolve(s,q(s,'work','joint'),'player').result.reason,'job-unavailable');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('generated botanical material shares a sustainable harvest reserve, requires real appraisal and enters a property-only design',()=>{
+ const ecology={producer:'Violet frond',grazer:'Dawn grazer',exposure:2,fibre:{name:'Violet frond fibre',appraisal:{profession:'weaving',skill:'fibrework'}}};
+ let s=setup(ecology,true);s.actors.a.career={weaving:{cp:0,skills:['fibrework'],qualifications:[],reputation:0,mastery:{fibrework:70}}};s.actors.a.attribute=100;
+ const reg=resolve(s,{requestId:'define-weaving',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{items:{cloth:{name:'Woven cloth',kind:'cloth'}},recipes:{weave:{inputs:{fibre:2},outputs:{cloth:1},tools:{},failure:{},creation:{profession:'weaving',skills:['fibrework'],challenge:30,properties:{tensile:['fibre'],resonance:['fibre']},alternatives:{fibre:{unit:'piece',category:'botanical',form:'fibre',properties:{tensile:10,resonance:10}}}}}},targets:{weave:{location:'yard',progress:0,goods:{kind:'craft',recipe:'weave',cost:1,seconds:60,dc:5,uses:2}}}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s=act(s,'practice','wait').state;const before=structuredClone(s),formed=act(s,'practice','wait2');s=formed.state;assert.deepEqual(resolve(before,q(before,'practice','wait2'),'player'),formed);
+ const item=base+'-fibre',region=base+'-region',plant=base+'-flora',g=base+'-harvest-fibre',appraise=base+'-appraise-fibre';
+ const profile=structuredClone(s.goods.items[item]),reserve=s.targets[g].goods.harvest.reserve;assert.equal(profile.material.source,plant);assert.equal(profile.material.origin,base+'-landing');assert.equal(s.targets[base+'-forage'].goods.harvest.reserve,reserve);
+ s=act(s,'attempt',base+'-survey-out').state;s=act(s,'move',base+'-pass-out').state;
+ assert.equal(resolve(s,q(s,'gather',g),'player').result.reason,'goods-knowledge');
+ s=act(s,'attempt',base+'-survey-site').state;s=act(s,'attempt',base+'-survey-back').state;
+ assert.ok(view(s,'a','player').frontierOptions.some(x=>x.targetId===g));assert.equal(resolve(s,q(s,'appraise',appraise),'player').result.reason,'materials-or-tools');
+ const depleted=structuredClone(s);depleted.biospheres[region].populations[plant]=reserve+1;
+ for(const target of [g,base+'-forage'])assert.equal(resolve(depleted,q(depleted,'gather',target),'player').result.reason,'harvest-reserve');
+ const initial=s.biospheres[region].populations[plant];s=act(s,'gather',g).state;assert.equal(s.biospheres[region].populations[plant],initial-2);assert.equal(s.goods.stocks.a[item],2);
+ assert.equal(view(s,'a','player').inventory.find(x=>x.item===item).material.properties,undefined);
+ const early=structuredClone(s);early.actors.a.location='yard';const earlyRequest={...q(early,'craft','weave'),inputs:{materials:{fibre:item}}};assert.equal(resolve(early,earlyRequest,'player').result.reason,'material-unappraised');
+ s=act(s,'appraise',appraise).state;assert.deepEqual(view(s,'a','player').inventory.find(x=>x.item===item).material,profile.material);
+ s=act(s,'move',base+'-pass-back').state;const request={...q(s,'craft','weave'),inputs:{materials:{fibre:item}}},made=resolve(s,request,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.equal(made.result.success,true);s=made.state;
+ assert.deepEqual(made.result.inventory.creation.components,{[item]:2});assert.ok(made.result.inventory.creation.properties.tensile>0);assert.equal(s.goods.stocks.a[item],undefined);assert.equal(s.goods.stocks.a[made.result.inventory.creation.item],1);assert.deepEqual(resolve(s,request,'player').result,made.result);
+ const elapsed=s.time;s.time=2*86400;advanceNaturalEcology(s,elapsed);assert.deepEqual(s.goods.items[item],profile);assert.equal(s.goods.stocks.a[item],undefined);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
