@@ -108,7 +108,16 @@ export function validateContext(s,t){
  if(own(c,'publicNotice')&&(c.publicNotice!==true||!only(t,['location','progress','context'])||!only(c,['publicNotice','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])||c.dc!==1||c.cost!==0||c.uses!==1||c.requiresKnowledge.length||!c.successFacts.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='narrative'||s.world.facts[k].kind!=='fact')))throw Error('invalid public notice');
  if(own(c,'research')){
   const x=c.research,stockMap=m=>rec(m)&&Object.keys(m).length<=16&&Object.entries(m).every(([k,n])=>own(s.goods?.items,k)&&Number.isSafeInteger(n)&&n>0);
-  if(!only(x,['tools','samples'])||!stockMap(x.tools)||!stockMap(x.samples)||c.uses!==1||!c.successFacts.length||!c.requiresKnowledge.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k))||own(c,'sharedSurvey')||own(c,'sharedJustice')||own(c,'siteSurvey')||own(c,'riftSurvey')||!only(t,['location','progress','context','physical']))throw Error('invalid contextual research');
+  // Research can require one ordinary personal native application. The
+  // native owner still checks mastery, materials/charge and paid output;
+  // the research owner retains samples, tools and private discoveries.
+  const nativeKeys=['arcaneUse','martialUse','runicUse'],native=nativeKeys.filter(k=>own(t,k));
+  const personal=native.length===1&&own(c,'actorId')&&(
+   native[0]==='arcaneUse'?only(t.arcaneUse,['spell','application']):
+   native[0]==='martialUse'?only(t.martialUse,['law','technique','application']):
+   only(t.runicUse,['site','application'])&&!s.runicSites?.[t.runicUse.site]?.host
+  );
+  if(!only(x,['tools','samples'])||!stockMap(x.tools)||!stockMap(x.samples)||c.uses!==1||!c.successFacts.length||!c.requiresKnowledge.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k))||own(c,'sharedSurvey')||own(c,'sharedJustice')||own(c,'siteSurvey')||own(c,'riftSurvey')||!only(t,['location','progress','context','physical',...(personal?native:[])]))throw Error('invalid contextual research');
  }
  if(own(c,'sharedJustice')&&(c.sharedJustice!==true||own(c,'actorId')||c.uses!==1||c.successFacts.length||!only(t,['location','progress','context'])||own(c,'sharedSurvey')||own(c,'siteSurvey')||own(c,'riftSurvey')||!Object.entries(s.justiceActions??{}).some(([k,p])=>s.targets[k]===t&&sharedJusticeKinds.includes(p.kind)&&!own(p,'offense'))))throw Error('invalid shared justice procedure');
  if(own(c,'sharedSurvey')&&(c.sharedSurvey!==true||own(c,'actorId')||c.uses!==1||(!own(c,'riftSurvey')===!own(c,'siteSurvey'))||!only(t,['location','progress','context','physical'])||!c.successFacts.length))throw Error('invalid shared survey');

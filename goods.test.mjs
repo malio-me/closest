@@ -364,6 +364,22 @@ test('native compatible crafted focus augments an earned spell but cannot replac
   const broken=structuredClone(npc);broken.goods.wear={[blade]:view(npc,'a','world').equipment.weapon.integrity.maximum};
   const fallback=resolve(broken,req(broken,'npc-turn','a'),'world');assert.equal(fallback.result.status,'committed',JSON.stringify(fallback.result));assert.equal(fallback.result.combat.kind,'strike');assert.equal(fallback.result.combat.weapon,undefined);assert.deepEqual(fallback.state.goods.wear,broken.goods.wear);validate(fallback.state);
  }
+ // A known formula can also serve a material experiment, with the
+ // ordinary research owner consuming the real sample on either outcome.
+ {
+  let lab=step(structuredClone(free),'gather','ore');
+  const registration=author(lab,{entities:{lab:{kind:'site',name:'Heat assay bench',summary:'Local experimental bench',links:[]}},facts:{'fact-assay-method':{entityId:'lab',kind:'fact',text:'Heat a sample under controlled conditions.',discovery:'narrative'},'fact-assay-result':{entityId:'lab',kind:'fact',text:'The ore responds to controlled magical heating.',discovery:'resolved'}},targets:{assayNative:{location:'yard',progress:0,context:{actorId:'a',description:'Heat an ore sample using a learned formula',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-assay-method'],successFacts:['fact-assay-result'],research:{tools:{hammer:1},samples:{ore:1}}},arcaneUse:{spell:'flame',application:'heat'}}}});
+  assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));lab=registration.state;
+  const reveal=resolve(lab,{requestId:'assay-instructions',campaignId:lab.campaignId,expectedRevision:lab.revision,rulesVersion:lab.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-assay-method']}},'gm');assert.equal(reveal.result.status,'committed');lab=reveal.state;validate(lab);
+  const inspectResearch=n=>{const x=resolve(n,{...req(n,'attempt','assayNative'),inputs:{spellApplication:'flame'}},'player');return x;};
+  const missing=structuredClone(lab);delete missing.goods.stocks.a.ore;const rejected=inspectResearch(missing);assert.equal(rejected.result.reason,'research-materials');assert.equal(rejected.state,missing);
+  const tool=structuredClone(lab);delete tool.goods.stocks.a.hammer;assert.equal(inspectResearch(tool).result.reason,'research-materials');
+  const empty=structuredClone(lab);empty.actors.a.mana=0;assert.equal(inspectResearch(empty).result.status,'rejected');assert.equal(empty.goods.stocks.a.ore,lab.goods.stocks.a.ore);
+  const request={...req(lab,'attempt','assayNative'),inputs:{spellApplication:'flame'}},done=resolve(lab,request,'player');assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);assert.equal(done.result.spellUse.spell,'flame');assert.ok(done.result.manaDelta<0);assert.equal(done.state.goods.stocks.a.ore,lab.goods.stocks.a.ore-1);assert.equal(done.state.goods.stocks.a.hammer,1);assert.ok(done.state.actors.a.knowledge.includes('fact-assay-result'));assert.deepEqual(resolve(done.state,request,'player'),done);assert.equal(inspectResearch(done.state).result.reason,'already-researched');validate(done.state);
+  const difficult=structuredClone(lab);difficult.actors.a.attribute=10;difficult.actors.a.proficiency=0;
+  let failure;for(let dc=100;dc>1&&!failure;dc--){difficult.targets.assayNative.context.dc=dc;const trial=inspectResearch(difficult);if(trial.result.status==='committed'&&!trial.result.success)failure=trial;}
+  assert.ok(failure);assert.equal(failure.state.goods.stocks.a.ore,lab.goods.stocks.a.ore-1);assert.ok(failure.result.manaDelta<0);assert.ok(!failure.state.actors.a.knowledge.includes('fact-assay-result'));assert.equal(failure.state.targets.assayNative.context.uses,1);validate(failure.state);
+ }
  const forged=structuredClone(s);forged.goods.items[blade].creationRecord.properties.hardness++;assert.throws(()=>validate(forged),/crafted item provenance/);
 });
 
