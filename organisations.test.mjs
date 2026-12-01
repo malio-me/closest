@@ -158,7 +158,7 @@ test('a player charters their own guild with earned funds, recruits through ordi
  assert.equal(s.economy.balances.a,2);assert.equal(s.economy.balances.guild,2);assert.equal(s.economy.balances[org],6);assert.equal(s.organisations[org].members.a.role,'leader');assert.deepEqual(s.goods.stocks[org],{});assert.equal(s.time,60);assert.deepEqual(resolve(s,request,'player'),made);
  assert.equal(inspect(s,'charter','found',design).reason,'organisation-name-unavailable');
  const record=state=>inspectInstitutions({text:JSON.stringify(state)},state.campaignId,'player','a').management.find(x=>x.id===org);
- assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,4);
+ assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,9);
  // Other participants decide whether to join; no memberships are generated.
  s.actors.c={...structuredClone(s.actors.a),controller:'other',knowledge:[]};s.economy.balances.c=0;validate(s);
  assert.equal(act(s,'join',org+'-join','c','other').result.reason,'organisation-knowledge');s.actors.c.knowledge.push('fact-'+org);
@@ -197,4 +197,36 @@ test('closed guild recruitment preserves independent consent, negotiated role an
  s.time=s.actors.c.agency.routine.nextAt;
  const work=resolve(s,nextNpcTurn(s,'world'),'world');assert.equal(work.result.npcAction.targetId,'job');assert.equal(work.result.success,true);assert.equal(work.state.economy.balances.c,5);assert.equal(work.state.economy.balances.guild,2);assert.equal(work.state.actors.c.career.scribe.cp,2);validate(work.state);
  assert.deepEqual(decode(JSON.stringify(work.state),work.state.campaignId),work.state);
+ const ending=author(work.state,{targets:{endEmployment:{...target('end-employment'),organisation:{...target('end-employment').organisation,variable:true}}}});assert.equal(ending.result.status,'committed',JSON.stringify(ending.result));
+ const end=resolve(ending.state,{...req(ending.state,'end-employment','endEmployment','b'),inputs:{offer:key}},'manager');assert.equal(end.result.status,'committed',JSON.stringify(end.result));assert.equal(end.state.organisations.guild.recruitment[key].status,'ended');assert.equal(end.state.organisations.guild.members.c.role,'officer');
+ end.state.time=Math.max(end.state.time,end.state.actors.c.agency.routine.nextAt);assert.equal(nextNpcTurn(end.state,'world'),null);validate(end.state);
+});
+
+
+test('guild leader creates a subordinate office and delegates a funded operating policy through actual local briefings',()=>{
+ let s=commissionFixture();
+ s.actors.b.controller='manager';delete s.actors.b.agency;s.economy.balances.guild=9;
+ const controls=Object.fromEntries(['create-role','set-recruitment','configure-policy','brief-member'].map(kind=>[kind,{...target(kind),organisation:{...target(kind).organisation,variable:true}}]));
+ const registered=author(s,{actors:{c:{...npc(),living:ordinaryHuman('Independent smith'),knowledge:[]}},accounts:['c'],stocks:{c:{}},facts:{'fact-workshop-order':{entityId:'guild',text:'The workshop must maintain one finished blade.',kind:'fact',discovery:'narrative'}},targets:controls});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ s.actors.b.knowledge.push('fact-workshop-order');s.actors.c.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};s.actors.c.attribute=100;
+ const manage=(intent,inputs)=>{const q={...req(s,intent,intent,'b'),inputs},before=JSON.stringify(s),preview=inspectOrganisation({text:before},s.campaignId,'manager','b',intent,intent,inputs);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),before);const out=resolve(s,q,'manager');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(resolve(out.state,q,'manager'),out);s=out.state;validate(s);};
+ const overreach={role:'overlord',definition:{title:'Overlord',rank:3,permissions:['appoint','treasury']}};
+ assert.equal(resolve(s,{...req(s,'create-role','create-role','b'),inputs:overreach},'manager').result.reason,'organisation-authority');
+ manage('create-role',{role:'smith',definition:{title:'Workshop Smith',rank:1,permissions:[]}});
+ assert.equal(s.organisations.guild.roles.smith.title,'Workshop Smith');
+ // Registered task and voluntary membership are still governed by their
+ // original owners; prepare a local production opportunity for this office.
+ const task=author(s,{targets:{makeStock:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:1,seconds:10,dc:8,uses:2,institution:{id:'guild',wage:2}},affiliation:{id:'guild',roles:['smith'],standing:2}},assign:{...target('appoint',{subject:'c',role:'smith'})}}});
+ assert.equal(task.result.status,'committed',JSON.stringify(task.result));s=task.state;
+ // Use an independent public membership action instead of GM insertion.
+ s.actors.c.controller='other';const agency=s.actors.c.agency;delete s.actors.c.agency;let joined=act(s,'join','join','c','other');assert.equal(joined.result.status,'committed');s=joined.state;s.actors.c.controller='world';s.actors.c.agency=agency;
+ const appointed=act(s,'appoint','assign','b','manager');assert.equal(appointed.result.status,'committed',JSON.stringify(appointed.result));s=appointed.state;
+ manage('set-recruitment',{open:false});assert.equal(s.organisations.guild.open,false);
+ const policy={coinReserve:2,stock:{sword:1},opportunities:{makeStock:'fact-workshop-order'}};
+ assert.equal(resolve(s,{...req(s,'configure-policy','configure-policy','b'),inputs:{policy:{...policy,opportunities:{makeStock:'unknown'}}}},'manager').result.reason,'organisation-knowledge');
+ manage('configure-policy',{policy});assert.equal(nextNpcTurn(s,'world'),null);
+ manage('brief-member',{subject:'c',work:'makeStock'});assert.ok(s.actors.c.knowledge.includes('fact-workshop-order'));
+ const q=nextNpcTurn(s,'world');assert.ok(q);const produced=resolve(s,q,'world');assert.equal(produced.result.status,'committed',JSON.stringify(produced.result));assert.equal(produced.result.success,true);assert.equal(produced.result.npcAction.targetId,'makeStock');assert.equal(produced.state.economy.balances.guild,7);assert.equal(produced.state.economy.balances.c,2);assert.equal(produced.state.goods.stocks.guild[produced.result.inventory.creation.item],1);
+ produced.state.time=produced.state.actors.c.agency.routine.nextAt;assert.equal(nextNpcTurn(produced.state,'world'),null);validate(produced.state);
 });
