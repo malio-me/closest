@@ -353,6 +353,17 @@ test('native compatible crafted focus augments an earned spell but cannot replac
  assert.equal(inspect(free,{arcaneCast:{...composition.arcaneCast,powered:true}}).reason,'equipment-technique');
  const request={...req(free,'attempt',p.targetId),inputs:p.inputs},out=resolve(free,request,'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.goods.wear[blade],1);assert.equal(out.result.combat.weapon.item,blade);assert.ok(out.result.combat.weapon.bonus>0);assert.ok(out.result.manaDelta<0);assert.equal(out.state.goods.stocks.a[blade],1);validate(out.state);assert.deepEqual(resolve(out.state,request,'player'),out);
+ // An independently acting mage chooses the useful focus rather than
+ // automatically selecting an identical unfocused formula.
+ {
+  let npc=structuredClone(free);
+  npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:70,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+  npc.targets.assault={location:'yard',progress:0,context:{actorId:'b',description:'Observed assault',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+  const opening=act(npc,'attempt','assault','b','defender');assert.equal(opening.result.status,'committed');npc=opening.state;
+  const q=req(npc,'npc-turn','a'),reply=resolve(npc,q,'world');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.equal(reply.result.combat.kind,'strike');assert.equal(reply.result.combat.weapon.item,blade);assert.ok(reply.result.manaDelta<0);assert.equal(reply.state.goods.wear[blade],1);validate(reply.state);assert.deepEqual(resolve(reply.state,q,'world'),reply);
+  const broken=structuredClone(npc);broken.goods.wear={[blade]:view(npc,'a','world').equipment.weapon.integrity.maximum};
+  const fallback=resolve(broken,req(broken,'npc-turn','a'),'world');assert.equal(fallback.result.status,'committed',JSON.stringify(fallback.result));assert.equal(fallback.result.combat.kind,'strike');assert.equal(fallback.result.combat.weapon,undefined);assert.deepEqual(fallback.state.goods.wear,broken.goods.wear);validate(fallback.state);
+ }
  const forged=structuredClone(s);forged.goods.items[blade].creationRecord.properties.hardness++;assert.throws(()=>validate(forged),/crafted item provenance/);
 });
 
@@ -1151,4 +1162,13 @@ test('iterative physical invention preserves the proven parent design and uses t
  assert.deepEqual(b.item.components,{riftMetal:2,channel:1,lens:1,grip:1});
  const recipe=s.goods.recipes[b.p.designId];assert.ok(recipe.creation.knowledge.includes('fact-'+a.p.designId));assert.ok(s.world.entities[b.p.designId].links.some(x=>x.kind==='entity'&&x.id===a.p.designId));assert.equal(s.goods.recipes[a.p.designId].creation.properties.flexibility,undefined);
   assert.equal(s.world.entities[b.p.designId].links.find(x=>x.kind==='target').id,'createSword');
+});
+
+
+test('independent equipped defender selects its own crafted weapon without an authored reply',()=>{
+ let {s,blade}=equipmentFixture();s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};s=step(s,'equip','readyBlade');delete s.targets.strike;
+ Object.assign(s.actors.a.living.health,{stamina:40,maxStamina:100});s.actors.a.attribute=100;s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:100,diligence:70,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ s.targets.assault={location:'yard',progress:0,context:{actorId:'b',description:'Observed assault',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+ const opening=act(s,'attempt','assault','b','defender');assert.equal(opening.result.status,'committed');s=opening.state;
+ const request=req(s,'npc-turn','a'),reply=resolve(s,request,'world');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.equal(reply.result.combat.kind,'strike');assert.equal(reply.result.combat.weapon.item,blade);assert.equal(reply.state.goods.wear[blade],1);assert.ok(reply.result.staminaDelta<0);assert.equal(reply.state.goods.stocks.a[blade],1);validate(reply.state);assert.deepEqual(resolve(reply.state,request,'world'),reply);
 });

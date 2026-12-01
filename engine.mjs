@@ -2791,7 +2791,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // Only observed assailants, and only when the actor's own preferences
   // justify retaliation. Existing authored actions retain priority.
   if(a.agency.personality.ambition>a.agency.personality.caution){
-   const id=q.actorId,enhancements=[];
+   const id=q.actorId,enhancements=[],equipped=equipmentView(s,id).equipment?.weapon;
    // Only personally established native effects; the same composition
    // and planner check current reserves, injury, windows and disclosure.
    for(const technique of Object.keys(s.martial?.[id]?.depth?.techniques??{}).sort())
@@ -2807,6 +2807,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    }
    for(const opponent of awareness.threats.keys()){
     options.push({unarmed:{opponent,tempo:'quick'}},{unarmed:{opponent,tempo:'committed'}});
+    if(equipped?.channel==='kinetic'&&!equipped.system){
+     for(const tempo of ['quick','committed'])options.push({weapon:{opponent,tempo}});
+     if(equipped.technique)options.push({weapon:{opponent,tempo:'quick',powered:true}});
+    }
     for(const effect of enhancements)options.push({unarmed:{opponent,tempo:'quick',...effect}},{unarmed:{opponent,tempo:'committed',...effect}});
    }
   }
@@ -2850,7 +2854,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    // never an opponent's private defences. The existing tactical score
    // still subtracts owned reserve pressure and preparation time.
    const gain=reinforcement&&!reinforcement.prepaid?Math.floor(Math.min(24,2*((reinforcement.addedForce??0)+(reinforcement.addedReflexes??0)))*a.agency.personality.ambition/100):0;
-   const score=goalScore(planning,q.actorId,goal)+tacticalAdjustment(planning,q.actorId,goal,planned,awareness)+strategicAdjustment(planning,q.actorId,goal,planned)+retaliation+gain;
+   // An actual owned weapon or focus can improve delivery. Let the
+   // practitioner value that improvement rather than always selecting
+   // the otherwise identical bare-handed or unfocused candidate first.
+   // Existing reserve pressure includes equipment wear and activation.
+   const weapon=planned.combat?.weapon;
+   const weaponGain=weapon?Math.floor(Math.min(24,weapon.bonus+2*weapon.precision)*a.agency.personality.ambition/100):0;
+   const score=goalScore(planning,q.actorId,goal)+tacticalAdjustment(planning,q.actorId,goal,planned,awareness)+strategicAdjustment(planning,q.actorId,goal,planned)+retaliation+gain+weaponGain;
    if(score>bestScore){bestScore=score;best=candidate;}
   }
  }
