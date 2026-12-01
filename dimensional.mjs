@@ -65,8 +65,8 @@ export function validateDimensionalTarget(s,t){
   if(!ok)throw Error('invalid dimensional action');
  }
  if(own(t,'dimensionalUse')){const u=t.dimensionalUse,l=s.dimensionalLaws?.[u?.law],d=own(applications,u?.application)?applications[u.application]:null;
-  if(!l||!d||!only(t,['location','progress','context','dimensionalUse','secret','combat'])||!t.context||t.context.seconds<d.seconds||!only(u,['law','application','anchor','authority','routing'])||own(u,'authority')&&(u.authority!==true||l.maxAttainment<14)||(u.application==='orient'?own(u,'anchor'):anchorDef(s,u.anchor,u.law)?.location!==t.location))throw Error('invalid dimensional use');
-  if(own(u,'routing')&&(!only(t,['location','progress','context','dimensionalUse'])||own(u,'authority')||!['weave','fold'].includes(u.application)||!unique(u.routing)||u.routing.length!==2||u.routing.some(k=>!/^junction-[0-9]+$/.test(k)||!own(l.positions,k))))throw Error('invalid personal spatial routing');
+  if(!l||!d||!only(t,['location','progress','context','dimensionalUse','secret','combat','physical'])||own(t,'physical')&&(!only(t,['location','progress','context','dimensionalUse','physical'])||own(u,'authority')||!['weave','fold'].includes(u.application))||!t.context||t.context.seconds<d.seconds||!only(u,['law','application','anchor','authority','routing'])||own(u,'authority')&&(u.authority!==true||l.maxAttainment<14)||(u.application==='orient'?own(u,'anchor'):anchorDef(s,u.anchor,u.law)?.location!==t.location))throw Error('invalid dimensional use');
+  if(own(u,'routing')&&(!only(t,['location','progress','context','dimensionalUse','physical'])||own(u,'authority')||!['weave','fold'].includes(u.application)||!unique(u.routing)||u.routing.length!==2||u.routing.some(k=>!/^junction-[0-9]+$/.test(k)||!own(l.positions,k))))throw Error('invalid personal spatial routing');
  }
 }
 export function validateDimensional(s){
