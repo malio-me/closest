@@ -99,7 +99,7 @@ import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailabl
 import {validDialogue,dialogueView} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
 import {combatAwareness,tacticalAllowed,tacticalAdjustment} from './npc-combat.mjs';
-import {validateFieldItem,portableFieldAction,fieldItemView} from './field-items.mjs';
+import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {validateNativeTarget,prepareNative,applyNative} from './native-development.mjs';
@@ -2982,9 +2982,9 @@ export function inspectLocalActions(s,actorId,principal){
   if(plan.reason)continue;
   // The disclosed local offer is the one the ordinary trade planner can
   // actually fulfil. Never quote a template lot or the undiscounted base price.
-  const offeredItem=t.goods?.creationSupply?Object.keys(plan.goods.success)[0]:undefined;
-  const offered=offeredItem?s.goods.items[offeredItem]:undefined;
-  const lot=offered?{item:offeredItem,quality:offered.creationRecord.quality,grade:offered.creationRecord.grade,properties:structuredClone(offered.creationRecord.properties),...(offered.material?{material:structuredClone(offered.material)}:{})}:undefined;
+  const offeredItem=t.goods?.creationSupply||t.goods?.medicineSupply?Object.keys(plan.goods.success)[0]:undefined;
+  const offered=offeredItem?s.goods.items[offeredItem]:undefined,dose=t.goods?.medicineSupply&&offeredItem?craftedMedicine(s,offeredItem):null;
+  const lot=offered?{item:offeredItem,quality:offered.creationRecord.quality,grade:offered.creationRecord.grade,properties:structuredClone(offered.creationRecord.properties),...(offered.material?{material:structuredClone(offered.material)}:{}),...(dose?{medicine:dose}:{})}:undefined;
   options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,
    ...(observation?{kind:'observation',...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to}:{}),

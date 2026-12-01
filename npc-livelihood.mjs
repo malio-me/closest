@@ -1,5 +1,6 @@
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {marketPrice,creationSupplyItem} from './goods.mjs';
+import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
 // Opt-in personal livelihood policies create candidates, never transactions.
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -79,7 +80,7 @@ function policyGoals(s,a,owner,p){
  // Remote offers can satisfy explicit output-type demand but do not reveal
  // hidden lot identities or intrinsic compatibility before arrival.
  const offered=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.uses&&['buy','gather'].includes(t.goods.kind)&&!t.goods.requiresKnowledge?.some(k=>!actor.knowledge.includes(k)));
- const suppliedItem=t=>t.goods.creationSupply?(t.location===actor.location?creationSupplyItem(s,t.goods):undefined):t.goods.item;
+ const suppliedItem=t=>t.goods.creationSupply||t.goods.medicineSupply?(t.location!==actor.location?undefined:t.goods.creationSupply?creationSupplyItem(s,t.goods):selectMedicineDose(s,t.goods.vendor,t.goods.medicineSupply.design,t.goods.medicineSupply.minimumPotency)):t.goods.item;
  const supplies=[...new Set(offered.map(suppliedItem).filter(Boolean))];
  for(const [id] of eligible){
   const t=s.targets[id],x=t.goods;
@@ -97,8 +98,12 @@ function policyGoals(s,a,owner,p){
  }
  const shortage=k=>Math.max(0,(required[k]??0)-have(k)-Math.min(wanted(k),produced[k]??0));
  const supplyDemand=t=>{
-  const k=suppliedItem(t),generic=t.goods.creationSupply?t.goods.item:k;
-  return Math.max(k?shortage(k):0,generic?shortage(generic):0);
+  const k=suppliedItem(t),generic=t.goods.creationSupply||t.goods.medicineSupply?t.goods.item:k,m=t.goods.medicineSupply;
+  // A reserve of a named medicinal design is met by doses that actually
+  // meet the disclosed offer's potency floor, not its template or spent
+  // or unsuitable doses. Only examine the buyer's own inventory.
+  const qualifying=m?Object.entries(stock).reduce((n,[item,quantity])=>n+(s.goods.items[item]?.creationRecord?.design===m.design&&(craftedMedicine(s,item)?.hp??0)>=m.minimumPotency?quantity:0),0):0;
+  return Math.max(k?shortage(k):0,m?Math.max(0,(required[generic]??0)-qualifying):generic?shortage(generic):0);
  };
  // Earn enough for the cheapest known needed purchase while preserving
  // savings. Do not inspect remote sellers' stock or wealth.

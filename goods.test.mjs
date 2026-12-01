@@ -843,9 +843,18 @@ test('research and alchemical creation produce a portable medicine with actual m
  }
 
  const forged=structuredClone(s);forged.goods.items[item].creationRecord.properties.medicine++;assert.throws(()=>validate(forged),/invalid crafted item provenance|invalid portable medicine action/);
- register({targets:{sellDraught:target('sell',{item,vendor:'shop',quantity:1,price:3}),buyDraught:target('buy',{item,vendor:'shop',quantity:1,price:4})}});
+ register({targets:{sellDraught:target('sell',{item,vendor:'shop',quantity:1,price:3}),buyDraught:target('buy',{item:'draught',vendor:'shop',quantity:1,price:4,medicineSupply:{design:'draught',minimumPotency:hp}})}});
  const before=s.economy.balances.a;
  s=step(s,'sell','sellDraught');assert.equal(s.goods.stocks.shop[item],1);assert.equal(s.goods.stocks.a[item],undefined);reject(s,'treat',use,'medicine-stock');
+ const snapshot=JSON.stringify(s),offer=inspectLocalGameplay({text:snapshot},s.campaignId,'player','a').options.find(x=>x.targetId==='buyDraught');
+ assert.equal(offer.lot.item,item);assert.deepEqual(offer.lot.medicine,{hp,seconds:30});assert.equal(offer.price,4);assert.equal(JSON.stringify(s),snapshot);
+ // An independent buyer maintains a real reserve, paying the same offer.
+ const npc=structuredClone(s);npc.actors.b={...structuredClone(npc.actors.a),controller:'world',knowledge:['notice'],agency:{personality:{ambition:50,diligence:80,caution:20,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},livelihood:{coinReserve:1,stock:{draught:1},opportunities:{buyDraught:'notice'}}}};
+ npc.goods.stocks.b={};npc.economy.balances.b=5;validate(npc);
+ const unaware=structuredClone(npc);unaware.actors.b.knowledge=[];assert.equal(nextNpcTurn(unaware,'world'),null);
+ const poor=structuredClone(npc);poor.economy.balances.b=4;assert.equal(nextNpcTurn(poor,'world'),null);
+ const turn=nextNpcTurn(npc,'world');assert.ok(turn);const purchased=resolve(npc,turn,'world');assert.equal(purchased.result.success,true,JSON.stringify(purchased.result));assert.equal(purchased.result.npcAction.targetId,'buyDraught');assert.deepEqual(purchased.result.inventory.items,{[item]:1});assert.equal(purchased.state.goods.stocks.shop[item],undefined);assert.equal(purchased.state.goods.stocks.b[item],1);assert.equal(purchased.state.economy.balances.b,1);
+ assert.deepEqual(resolve(purchased.state,turn,'world'),purchased);purchased.state.time=purchased.state.actors.b.agency.routine.nextAt;assert.equal(nextNpcTurn(purchased.state,'world'),null);validate(purchased.state);
  s=step(s,'buy','buyDraught');assert.equal(s.goods.stocks.shop[item],undefined);assert.equal(s.economy.balances.a,before-1);
  s.actors.a.living.health.hp=20;s.actors.a.location='field';
  const request=req(s,'treat',use),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);
