@@ -68,6 +68,13 @@ export function validateSocial(s,t){
 function relation(n,other){return n.relationships[other]??Object.fromEntries(dimensions.map(k=>[k,0]));}
 function adjust(n,other,delta){const r=n.relationships[other]??=relation(n,other);for(const [k,v] of Object.entries(delta))r[k]=Math.max(-100,Math.min(100,r[k]+v));}
 function remember(s,n,actorId,targetId,intent,outcome){n.memory.push({revision:s.revision,time:s.time,actorId,targetId,intent,outcome});}
+// Actual successful handling uses the existing relationship and memory owner.
+export function recordBeastTraining(s,q,training){
+ const n=s.actors[training.actor].agency;
+ adjust(n,q.actorId,{trust:6,respect:1});
+ remember(s,n,q.actorId,q.targetId,q.intent,'trained');
+ return {actor:training.actor,trainer:q.actorId,...(training.trial?{trial:training.trial}:{})};
+}
 export function goalScore(s,actorId,g){
  const a=s.actors[actorId],p=a.agency.personality,h=a.living.health;
  const score={growth:p.ambition+p.diligence,survival:p.caution+Math.floor(100*(h.maxHp-h.hp)/h.maxHp),duty:p.diligence,aid:p.compassion,social:p.sociability};

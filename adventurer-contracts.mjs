@@ -322,6 +322,19 @@ function partyGoals(s,a,allowTravel){
     break;
    }
   }
+  // A paid, successful local coaching session can invite one independent
+  // native trial. The normal planner still checks anatomy, proof, cost and
+  // health; a cue does not award evidence or compel an attempt.
+  if(actor.wildlife&&together(s,p)&&n.personality.ambition+n.personality.diligence>=70){
+   const cue=Object.values(s.history??{}).findLast(h=>{
+    const r=h.result,x=r?.occupation?.beastTraining;
+    return r?.success===true&&r.revision>p.revision&&x?.actor===a&&x.trainer===p.leader&&x.trial&&s.targets[x.trial]?.location===actor.location;
+   })?.result;
+   const trial=cue?.occupation.beastTraining.trial;
+   const r=n.relationships[p.leader];
+   if(trial&&(r?.fear??0)<=20&&!n.memory.some(m=>m.actorId===a&&m.targetId===trial&&m.revision>cue.revision)&&!actor.living.evidence?.some(e=>e.kind==='demonstrate'&&e.targetId===trial))
+    out.push({id:trial,source:'expedition',targetId:trial,intent:'demonstrate',motive:'growth',priority:90,repeat:false,done:false});
+  }
   if(!allowTravel)continue;
   const m=n.memory.findLast(e=>e.actorId===p.leader&&e.outcome==='party-departure'&&e.revision>p.revision);
   if(!m||n.memory.some(e=>e.actorId===a&&e.intent==='move'&&e.revision>m.revision))continue;
