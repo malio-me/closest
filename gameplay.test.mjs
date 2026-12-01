@@ -22,6 +22,24 @@ test('gameplay reconciles lost acknowledgement and fails closed on absent commit
  const snap=await before.read();assert.throws(()=>reconcileGameplay(snap,q,'player'),/unconfirmed/);assert.throws(()=>inspectGameplay(snap,'alpha','other','a'),/unauthorized/);assert.equal(prepareGameplay(snap,q,'other').result.reason,'gameplay-scope');assert.throws(()=>prepareGameplay(snap,q,'player',{worldTurns:6}),/budget/);
 });
 
+test('H gameplay reports confirmed autonomous attacks on the player without exposing unrelated NPC actions or repeating them',async()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+ const npc=(name,location)=>({controller:'world',location,mana:100,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:60,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:100,nextAt:0}}});
+ s.actors.b=npc('Unidentified attacker','yard');s.actors.c=npc('Remote attacker','elsewhere');
+ s.actors.d={controller:'other',location:'elsewhere',mana:100,attribute:14,proficiency:2,knowledge:[],living:ordinaryHuman('Remote victim')};
+ const attack=(actorId,opponent,location,damage)=>({location,progress:0,context:{actorId,description:'An assault',cost:1,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true,fatal:false}});
+ s.targets.localAttack=attack('b','a','yard',24);s.targets.remoteAttack=attack('c','d','elsewhere',12);
+ for(const [actorId,targetId] of [['b','localAttack'],['c','remoteAttack']])s.actors[actorId].agency.goals.push({id:'attack',targetId,intent:'attempt',motive:'survival',priority:100,repeat:true,done:false});
+ validate(s);const p=provider(s,'after'),out=await executeGameplay(p,q,'player',{worldTurns:2});assert.equal(out.status,'committed');
+ const saved=await p.read(),n=JSON.parse(saved.text);assert.equal(n.revision,3);assert.ok(n.actors.a.living.health.hp<100);assert.ok(n.actors.d.living.health.hp<100);
+ const panel=out.action.windows.find(x=>x.kind==='incoming-combat');assert.ok(panel);assert.equal(panel.rows.filter(x=>x.label==='Damage received').length,1);assert.equal(panel.rows.find(x=>x.label==='Damage received').value,100-n.actors.a.living.health.hp);
+ assert.ok(!JSON.stringify(panel).includes('Remote'));assert.ok(!JSON.stringify(panel).includes('Unidentified attacker'));assert.ok(out.current.status.windows.some(x=>x.kind==='resources'));
+ assert.deepEqual(await executeGameplay(p,q,'player',{worldTurns:5}),out);assert.deepEqual(await p.read(),saved);assert.equal(p.writes(),1);
+ const later=structuredClone(n);later.actors.a.living.health.hp=50;
+ const historical=reconcileGameplay({text:JSON.stringify(later)},q,'player');assert.deepEqual(historical.action,out.action);
+ const ordinary=await executeGameplay(provider(s),q,'player',{worldTurns:0});assert.ok(!ordinary.action.windows.some(x=>x.kind==='incoming-combat'));
+});
+
 test('ordinary freeform attack needs no authored strike and commits exactly once through the gameplay host',async()=>{
  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');s.actors.a.attribute=80;s.actors.a.mana=0;
  Object.assign(s.actors.a.living.health,{stamina:20,maxStamina:100});

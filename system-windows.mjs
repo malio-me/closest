@@ -159,6 +159,7 @@ export function actionWindows(r){
  if(r.combat?.kind==='area'){
   const x=r.combat;out.push(panel('combat-area','Area combat result',x.impacts.flatMap(v=>[row(label(v.opponent),v.hit?'Contact made':'Missed'),row('Damage',v.damage,'HP'),row('Injury',v.injury?'Inflicted':undefined),row('Condition',v.fatal?'Fatal':v.incapacitated?'Incapacitated':undefined)])));
  }
+ if(r.gameplayIncoming?.length)out.push(panel('incoming-combat','Incoming attacks',r.gameplayIncoming.flatMap((x,i)=>[row('Attack '+(i+1),x.hit?'Contact made':'Missed'),row('Damage received',x.damage,'HP'),row('Injury',x.injury?'Sustained':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)]),[],{tone:'warning'}));
  if(r.combat?.hunterKit)out.push(panel('hunter-kit',r.combat.hunterKit.name,[row('Channel',r.combat.hunterKit.channel),row('Consumed',r.combat.hunterKit.consumed)]));
  if(r.inventory){
   const x=r.inventory,c=x.creation,m=x.appraisal?.material;

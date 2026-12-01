@@ -61,12 +61,20 @@ export function prepareGameplay(snapshot,q,principal,{worldTurns=1}={}){
  const first=worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
  if(first.state===s)return {kind:'result',result:first.result};
  let n=first.state;
+ const incoming=[];
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   const turn=nextNpcTurn(n,'world');if(!turn)break;
   const out=resolve(n,turn,'world');
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
+  // Only impacts on the player are observable here. Do not expose remote
+  // NPC actions, attacker statistics, private goals or unseen combatants.
+  const combat=out.result.combat,impacts=combat?.kind==='area'?combat.impacts:combat?.kind==='strike'?[combat]:[];
+  for(const x of impacts)if(x.opponent===q.actorId)incoming.push({revision:out.result.revision,hit:x.hit,damage:x.damage,...(x.injury?{injury:true}:{}),...(x.incapacitated?{incapacitated:true}:{}),...(x.fatal?{fatal:true}:{})});
   n=out.state;
  }
+ // Persist the scoped follow-up on the original receipt inside the same
+ // atomic write. Reconciliation cannot attach later or unrelated attacks.
+ if(incoming.length)n.history[q.requestId].result.gameplayIncoming=incoming;
  // No speculative outcomes are returned to the narrative host. Only the
  // provider's atomic replacement can make the entire batch authoritative.
  return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(n),digest:digest(n)};
@@ -82,7 +90,7 @@ export function reconcileGameplay(snapshot,q,principal){
  if(!eligible(s,q,principal))throw Error('gameplay-scope');
  const receipt=reconcile(snapshot,q,principal);
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or
