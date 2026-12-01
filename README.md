@@ -2,6 +2,18 @@
 
 Persistent fantasy RPG engine. Run `node --test *.test.mjs` (Node.js 22+, Linux for local transaction locking).
 
+## Current operational contract — G03 / H01
+
+The sections below are chronological implementation notes, not a current list of missing functionality. Their historical test counts, early candidate limits and "future work" statements describe the revision at which each section was written. For current scope, approved amendments and outstanding work use [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md), [AGENTS.md](AGENTS.md), the native law implementations and [PANEL_STANDARD.md](PANEL_STANDARD.md). Do not restore an earlier candidate rule merely because it appears in the historical notes.
+
+- **GM and engine:** the GM interprets freeform intent, portrays characters, creates coherent contextual opportunities and narrates authorised results. The engine owns uncertainty, actual resource expenditure, eligibility, independent decisions, knowledge, time and persistent consequences. A contextual attempt is a fallback, never a bypass of an applicable native or professional law.
+- **Advancement:** the nine distinct native systems use their own architecture, demonstrations, refinement and capabilities. Grouped potential and congenital or inherited advantages change opportunities, aptitude, efficiency and native capabilities; a shared time requirement, CP ladder or generic rank equivalence is not a replacement. Profession-specific CP, skills and mastery retain their own owner. Early guided-practice examples remain supported where registered but are not the normal native progression law.
+- **Shared world:** named actors, ordinary health and injuries, resources, institutional accounts, material stocks, chronology and knowledge retain common owners. Independent NPC actions use that same resolver. Historical descriptions of incapacitation, consent, medicine, professions and scheduling below must be read in light of subsequent implemented packages.
+- **Divine continuity:** mortal, divine and incarnated identities remain separately owned records with explicit persistent links. DP earned through recognised patronage, DEU and mortal resources are distinct. Recognition, worship, institutional labour and native attainment are separate decisions and actual transactions.
+- **Local gameplay:** `gameplay-scene` exposes feasible local opportunities and contextual records; explicit `gameplay-progression`, `gameplay-composition`, `gameplay-institutions`, `gameplay-patronage` and `gameplay-continuity` queries retain their existing authority. Use `scene:'divine'` for local patronage/continuity opportunities. A selected linked actor must be explicitly identified on later commands. The authenticated local transport is not evidence of a deployed, accessible live ChatGPT provider. Mutations require the original request and revision, and uncertain acknowledgements require reconciliation rather than another roll.
+
+These are current integration directions, not a claim of final balance, full campaign coverage, or release approval.
+
 ## C-01 living actor and developmental actions
 
 - Optional living actors retain shared HP, structural injuries, lineage and grouped potential without migrating legacy saves.

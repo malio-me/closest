@@ -40,6 +40,17 @@ export function inspectScene(snapshot,campaignId,principal,actorId,selection){
  if(!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
  const current=projection(s,actorId,principal,selection);
  const local=inspectLocalActions(s,actorId,principal);
+ // The divine context selects existing specialised inspectors rather than
+ // creating a second action catalogue or exposing all hidden world targets.
+ if(selection?.scene==='divine'){
+  const patronage=inspectPatronageActions(s,actorId,principal),continuity=continuityOptions(s,actorId,principal);
+  const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
+  for(const x of [...patronage.options,...continuity.options]){
+   const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
+   const name=x.kind.replaceAll('-',' ');options.push({...x,name:name[0].toUpperCase()+name.slice(1)});
+  }
+  return {...current,options,continuity:{links:continuity.links}};
+ }
  return {...current,options:local.options};
 }
 export function inspectGameplay(snapshot,campaignId,principal,actorId,selection){

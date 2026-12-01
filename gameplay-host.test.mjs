@@ -85,6 +85,8 @@ test('G03 authenticated host continues into a genuinely ascended identity withou
   const selection=(await host.call({intent:'gameplay-perspective',destination:'divine-a'})).result;assert.equal(selection.actorId,'divine-a');
   const divine=await host.call({intent:'gameplay-record',actorId:'divine-a',scene:'divine'});assert.equal(divine.code,200);assert.equal(divine.result.location,'firmament');assert.ok(divine.result.status.windows.some(x=>x.kind==='divinity'&&x.rows.some(y=>y.label==='Divinity points'&&y.value===0)));
   assert.equal((await host.call({intent:'gameplay-patronage',actorId:'divine-a'})).code,200);
+  const divineScene=await host.call({intent:'gameplay-scene',actorId:'divine-a',scene:'divine'});assert.equal(divineScene.code,200);assert.deepEqual(divineScene.result.continuity.links,[{actorId:'a',kind:'mortal'}]);assert.ok(Array.isArray(divineScene.result.options));
+  assert.match((await host.visual({intent:'gameplay-scene',actorId:'divine-a',scene:'divine'})).html,/Divine legacy/);
   const saved=readFileSync(path,'utf8');assert.deepEqual(await turn(req),ascended);assert.equal(readFileSync(path,'utf8'),saved);
   await host.close();host=await open(root);assert.equal((await host.call({intent:'gameplay-view',actorId:'divine-a'})).code,200);
   assert.equal((await host.call({intent:'gameplay-perspective',actorId:'divine-a',destination:'a'})).result.actorId,'a');
