@@ -254,16 +254,17 @@ function failedGoodsLearning(s,q,profession,skills,challenge,resolution){
  return Object.keys(mastery).length?{mastery,learningFromFailure:true}:{};
 }
 export function applyGoods(s,q,plan,success,resolution={}){
- const p=s.targets[q.targetId].goods,owner=plan.owner??q.actorId,stockOwner=plan.stockOwner??owner,m=s.goods.stocks[stockOwner],delta=success?plan.success:plan.failure;
+ const p=s.targets[q.targetId].goods;resolution={...resolution,seconds:p.seconds};
+ const owner=plan.owner??q.actorId,stockOwner=plan.stockOwner??owner,m=s.goods.stocks[stockOwner],delta=success?plan.success:plan.failure;
  if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);if(!plan.reading)p.uses--;
  if(plan.reading){const learned=success?plan.reading.learned:[];s.actors[q.actorId].knowledge.push(...learned);return {kind:p.kind,items:{},coinDelta:0,reading:{item:p.item},learned};}
  if(plan.carcass)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{carcass:plan.carcass,...(plan.cooperativeHunt?{cooperativeHunt:plan.cooperativeHunt}:{})}:{})};
  if(plan.harvest){const h=plan.harvest,b=s.biospheres[h.region];if(success&&!b.abstract){const remaining=b.populations[h.species]-h.individuals;if(remaining)b.populations[h.species]=remaining;else delete b.populations[h.species];}return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{harvest:{...h,...(b.abstract?{abstract:true}:{})}}:{})};}
  if(plan.commissionAction)return {kind:p.kind,items:{},coinDelta:0,...(success?{commission:applyCommissionAction(s,plan.commissionAction)}:{})};
- if(plan.certification){const x=plan.certification,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const distinction=applyCertification(s,q,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'certify:'+s.goods.items[p.item].creationRecord.design});return {kind:p.kind,items:{},coinDelta:0,distinction,mastery};}
- if(plan.repair){const x=plan.repair,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{...delta},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const repair=restoreEquipment(s,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'repair:'+s.goods.items[p.item].creationRecord.design});return {kind:p.kind,items:{...delta},coinDelta:0,repair,mastery,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:0}:{})};}
+ if(plan.certification){const x=plan.certification,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const distinction=applyCertification(s,q,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'certify:'+s.goods.items[p.item].creationRecord.design,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,distinction,mastery};}
+ if(plan.repair){const x=plan.repair,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{...delta},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const repair=restoreEquipment(s,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'repair:'+s.goods.items[p.item].creationRecord.design,seconds:p.seconds});return {kind:p.kind,items:{...delta},coinDelta:0,repair,mastery,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:0}:{})};}
  if(plan.equipment)return {kind:p.kind,items:{},coinDelta:0,...(success?{equipment:applyEquipment(s,q.actorId,plan.equipment)}:{})};
- if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'appraise:'+x.fact});return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge)}};}
+ if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'appraise:'+x.fact,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge)}};}
  // Wear each distinct retained fixed facility once per actual manufacturing
  // attempt, including a failed attempt; its immutable grade remains intact.
  const facilityWear=[];
@@ -271,7 +272,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
   const x=s.goods.items[item]?.creationRecord,d=x?.facility&&s.goods.recipes[x.design].creation.facility.durability;
   if(d)facilityWear.push(spendEquipmentWear(s,{item,wear:d.wear}));
  }
- const made=success&&plan.creation?finishCreation(s,q.actorId,plan.creation,resolution.total,resolution.dc,resolution.modifier,resolution.nativeWork):null;
+ const made=success&&plan.creation?finishCreation(s,q.actorId,plan.creation,resolution.total,resolution.dc,resolution.modifier,resolution.nativeWork,p.seconds):null;
  const failedDesign=!success&&plan.creation?s.goods.recipes[plan.creation.recipe].creation:null;
  const failedLearning=failedDesign?failedGoodsLearning(s,q,failedDesign.profession,failedDesign.skills,failedDesign.challenge,resolution):{};
  if(made?.key){installHuntEquipmentTargets(s,q,made,s.targets[q.targetId].location);installCraftedMedicine(s,made.key,s.targets[q.targetId].location);installCraftedManuscript(s,made.key,s.targets[q.targetId].location);}

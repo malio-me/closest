@@ -63,7 +63,7 @@ function specialisedRecords(v,academies){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
  const amounts=(o)=>Object.entries(o??{}).map(([k,n])=>label(k)+': '+n).join(' · ')||undefined;
- add('skills','Skills and qualifications',(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.skillDegrees??{}).flatMap(([k,d])=>[row(label(k),d.name),...(d.needsVariedApplication?[row('Further development','Demonstrate a different demanding application')]:[])]),...(!c.skillDegrees?Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)):[]),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))]));
+ add('skills','Skills and qualifications',(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.skillDegrees??{}).flatMap(([k,d])=>[row(label(k),d.name),...(d.experience?[row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP')]:[])]),...(!c.skillDegrees?Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)):[]),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))]));
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Professional reputation',(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...(c.distinctions??[]).map(x=>row('Distinction',x.name??x.title??(typeof x==='string'?x:undefined)))]));
  add('academy','Academy record',[...academies.flatMap(x=>[row(x.name,x.title),row('Standing',x.standing)]),...(v.academicAssessments??[]).flatMap(x=>[row(label(x.edition),x.success?'Passed':'Unsuccessful'),row('Assessed score',x.score)]),...(v.studentCircles??[]).flatMap(x=>[row(x.name,label(x.role)??'Disclosed circle'),row('Membership',x.members+' / '+x.capacity)])]);
@@ -123,8 +123,11 @@ export function actionWindows(r){
  if(num(r.occupation?.cpDelta)&&r.occupation.cpDelta)rows.push(row('Professional progress',signed(r.occupation.cpDelta),'CP'));
  if(r.occupation?.skill)rows.push(row('Skill',label(r.occupation.skill)));
  if(r.occupation?.qualification)rows.push(row('Qualification',label(r.occupation.qualification)));
- const learning=r.occupation?.learningFromFailure?r.occupation.mastery:r.inventory?.learningFromFailure?r.inventory.mastery:null;
- if(learning)for(const [k,x] of Object.entries(learning))rows.push(row(label(k)+' · learned from failure',signed(x.after-x.before)));
+ const learning=r.occupation?.mastery??r.inventory?.mastery;
+ if(learning)for(const [k,x] of Object.entries(learning)){
+  if(x.after>x.before)rows.push(row(label(k)+' mastery',signed(x.after-x.before)));
+  if(x.experience?.earned)rows.push(row(label(k)+(r.success===false?' · learning from failure':' · experience'),signed(x.experience.earned),'SXP'));
+ }
  if(r.movement)rows.push(row('Arrived',label(r.movement.to)));
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));

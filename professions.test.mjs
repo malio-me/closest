@@ -37,7 +37,7 @@ test('capability recognition can advance with zero CP only after demonstrated sk
  Object.assign(s.targets.job.profession,{cp:0,development:{skills:['temper'],challenge:16}});
  validate(s);reject(s,'qualify','exam','professional-capability');
  let r=act(s,'apprentice','learn');assert.equal(r.result.status,'committed');s=r.state;
- assert.deepEqual(r.result.occupation.mastery,{temper:{before:10,after:13}});
+ assert.deepEqual(r.result.occupation.mastery,{temper:{before:10,after:13,experience:{earned:30,used:30,available:0}}});
  assert.equal(view(s,'a','player').career[0].title,'Metalworker');
  assert.deepEqual(view(s,'a','player').career[0].nextRecognition,{mastery:{temper:16},qualifications:['license']});
  s=act(s,'apprentice','learn').state;assert.equal(s.actors.a.career.smith.mastery.temper,13);
@@ -64,7 +64,7 @@ test('a failed professional task teaches only from a meaningful near miss and pr
  for(let seed=1;seed<=50&&(!near||!far);seed++){const x=structuredClone(s);x.rng=seed;const y=act(x,'work','job');if(y.result.status==='committed'&&!y.result.success){if(y.result.dc-y.result.total<=5)near??={x,y};else far??=y;}}
  assert.ok(near&&far);assert.equal(far.state.actors.a.career.smith.mastery,undefined);
  const r=near.y;assert.equal(r.state.actors.a.career.smith.mastery.temper,11);assert.equal(r.result.occupation.learningFromFailure,true);
- assert.deepEqual(r.result.occupation.mastery,{temper:{before:10,after:11}});
+ assert.deepEqual(r.result.occupation.mastery,{temper:{before:10,after:11,experience:{earned:10,used:10,available:0}}});
  assert.equal(r.result.occupation.coinDelta,0);assert.equal(r.result.occupation.cpDelta,0);assert.equal(r.state.time,s.time+5);assert.equal(r.state.actors.a.mana,s.actors.a.mana-1);validate(r.state);
  assert.deepEqual(resolve(r.state,q(near.x,'work','job'),'player'),r);
  const atBoundary=structuredClone(near.x);atBoundary.actors.a.career.smith.mastery={temper:19};const boundary=act(atBoundary,'work','job');assert.equal(boundary.result.success,false);assert.equal(boundary.state.actors.a.career.smith.mastery.temper,19);
@@ -248,18 +248,19 @@ test('named conventional degrees use earned competence and gate actual work and 
   const x=structuredClone(s);x.actors.a.career.smith.mastery.temper=minimum;
   assert.equal(view(x,'a','player').career[0].skillDegrees.temper.name,name);
  }
- s.targets.learn.profession.development.challenge=100;s.targets.learn.profession.uses=80;s.actors.a.mana=100;variedLearning(s);
- for(let i=0;i<60;i++){const out=act(s,'apprentice','method-'+i%3);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;}
+ s.targets.learn.profession.development.challenge=100;s.targets.learn.profession.uses=180;s.actors.a.mana=250;variedLearning(s);
+ for(const k of ['method-0','method-1','method-2'])s.targets[k].profession.uses=180;
+ for(let i=0;i<180;i++){const out=act(s,'apprentice','method-'+i%3);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;}
  assert.equal(skill().name,'Pinnacle');assert.equal(skill().mastery,100);assert.equal(skill().next,null);assert.equal(career().title,'Guild master');
  assert.equal(view(s,'a','player').skillAttainments,undefined);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 
 test('exceptional potential accelerates learning without skipping high degrees or earning Pinnacle in three applications',()=>{
- const make=profile=>{const s=qualified(setup());s.actors.a.attribute=100;s.actors.a.mana=100;s.economy.professions.smith.talent={temper:'metalwork'};
+ const make=profile=>{const s=qualified(setup());s.actors.a.attribute=100;s.actors.a.mana=250;s.economy.professions.smith.talent={temper:'metalwork'};
  s.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'artisan',disciplines:['metalwork'],profile}]};
  Object.assign(s.targets.learn.profession,{uses:90,development:{skills:['temper'],challenge:100},cp:0});return variedLearning(s);};
  function journey(profile){let s=make(profile),steps=0,observed=[];
- while((s.actors.a.career.smith.mastery?.temper??10)<100&&steps<90){const r=act(s,'apprentice','method-'+steps%3);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;steps++;observed.push(s.actors.a.career.smith.mastery.temper);}
+ while((s.actors.a.career.smith.mastery?.temper??10)<100&&steps<200){const r=act(s,'apprentice','method-'+steps%3);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;steps++;observed.push(s.actors.a.career.smith.mastery.temper);}
  validate(s);assert.equal(observed.at(-1),100);assert.equal(view(s,'a','player').skillAttainments,undefined);return {steps,observed};}
  const exceptional=journey('SS'),ordinary=journey('F');
  assert.ok(exceptional.steps>3&&exceptional.steps<ordinary.steps);
@@ -269,20 +270,25 @@ test('exceptional potential accelerates learning without skipping high degrees o
  const plateau=act(limit,'apprentice','learn');assert.equal(plateau.state.actors.a.career.smith.mastery.temper,95);
 });
 
-test('advanced mastery requires diverse demonstrated applications; repeating or renaming a task cannot establish Pinnacle',()=>{
- let s=qualified(setup());s.actors.a.attribute=100;s.actors.a.mana=100;s.actors.a.career.smith.mastery={temper:95};
- variedLearning(s);s.targets.alias=structuredClone(s.targets['method-0']);s.targets.alias.progress=0;
- for(let i=0;i<12;i++){const r=act(s,'apprentice',i%2?'alias':'method-0');assert.equal(r.result.success,true);s=r.state;}
- assert.equal(s.actors.a.career.smith.mastery.temper,99);assert.deepEqual(s.actors.a.career.smith.masteryApplications.temper,['apprentice:fact-method-0']);
- assert.equal(view(s,'a','player').career[0].skillDegrees.temper.needsVariedApplication,true);
+test('training accumulates experience without a fixed variety gate or an automatic degree',()=>{
+ let s=qualified(setup());s.actors.a.attribute=100;s.actors.a.mana=100;s.actors.a.career.smith.mastery={temper:99};
+ variedLearning(s);s.targets.routine=structuredClone(s.targets['method-0']);s.targets.routine.progress=0;
+ Object.assign(s.targets.routine.profession,{seconds:3600,development:{skills:['temper'],challenge:90,method:'fact-method-0'}});
+ const short=structuredClone(s);short.targets.routine.profession.seconds=5;
+ const shortResult=act(short,'apprentice','routine'),longResult=act(s,'apprentice','routine');
+ assert.equal(shortResult.result.success,true);assert.equal(longResult.result.success,true);
+ assert.ok(longResult.state.actors.a.career.smith.masteryExperience.temper>shortResult.state.actors.a.career.smith.masteryExperience.temper);
+ s=longResult.state;
+ for(let i=0;i<15;i++){const r=act(s,'apprentice','routine');assert.equal(r.result.success,true);s=r.state;}
+ assert.equal(s.actors.a.career.smith.mastery.temper,99);assert.equal(s.actors.a.career.smith.masteryExperience.temper,180);
+ assert.equal(view(s,'a','player').career[0].skillDegrees.temper.experience.available,180);
+ assert.equal(s.actors.a.career.smith.masteryApplications,undefined);
  const hidden=structuredClone(s);hidden.actors.a.knowledge=hidden.actors.a.knowledge.filter(k=>k!=='fact-method-1');reject(hidden,'apprentice','method-1','professional-knowledge');
  const bad=structuredClone(s);bad.targets['method-1'].profession.development.method='fact-method-0';assert.throws(()=>validate(bad),/professional development/);
- const tampered=structuredClone(s);tampered.actors.a.career.smith.masteryApplications.temper.push('apprentice:fact-method-0');assert.throws(()=>validate(tampered),/professional application evidence/);
- const impossible=structuredClone(s);impossible.actors.a.attribute=10;impossible.actors.a.proficiency=0;impossible.targets['method-1'].profession.dc=100;reject(impossible,'apprentice','method-1','capability');
- let failed;for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;x.actors.a.attribute=10;x.actors.a.proficiency=0;x.targets['method-1'].profession.dc=20;const r=act(x,'apprentice','method-1');if(r.result.status==='committed'&&!r.result.success&&r.result.dc-r.result.total<=5)failed=r;}
- assert.ok(failed);assert.equal(failed.state.actors.a.career.smith.mastery.temper,99);assert.deepEqual(failed.state.actors.a.career.smith.masteryApplications.temper,['apprentice:fact-method-0']);
- const second=act(s,'apprentice','method-1');assert.equal(second.result.success,true);s=second.state;assert.equal(s.actors.a.career.smith.mastery.temper,99);
- const req=q(s,'apprentice','method-2'),third=resolve(s,req,'player');assert.equal(third.result.success,true);s=third.state;
- assert.equal(s.actors.a.career.smith.mastery.temper,100);assert.equal(s.actors.a.career.smith.masteryApplications,undefined);assert.equal(view(s,'a','player').skillAttainments,undefined);
- assert.deepEqual(resolve(s,req,'player'),third);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ const tampered=structuredClone(s);tampered.actors.a.career.smith.masteryExperience.temper=2401;assert.throws(()=>validate(tampered),/professional skill experience/);
+ let failed;for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;x.actors.a.attribute=10;x.actors.a.proficiency=0;x.targets['method-0'].profession.dc=20;const r=act(x,'apprentice','method-0');if(r.result.status==='committed'&&!r.result.success&&r.result.dc-r.result.total<=5)failed=r;}
+ assert.ok(failed);assert.equal(failed.state.actors.a.career.smith.mastery.temper,99);assert.equal(failed.state.actors.a.career.smith.masteryExperience.temper,180);
+ const req=q(s,'apprentice','method-0'),success=resolve(s,req,'player');assert.equal(success.result.success,true);s=success.state;
+ assert.equal(s.actors.a.career.smith.mastery.temper,100);assert.equal(s.actors.a.career.smith.masteryExperience,undefined);assert.equal(s.actors.a.career.smith.masteryApplications,undefined);assert.equal(view(s,'a','player').skillAttainments,undefined);
+ assert.deepEqual(resolve(s,req,'player'),success);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

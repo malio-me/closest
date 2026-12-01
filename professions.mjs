@@ -17,14 +17,17 @@ export function skillDegree(value){
  const index=skillDegrees.findLastIndex(x=>value>=x.minimum);
  return index<0?null:{name:skillDegrees[index].name,degree:index+1,mastery:value,next:skillDegrees[index+1]?.name??null};
 }
-// Current-degree practical breadth, not a second mastery score. Evidence
-// is retained only until the next degree is genuinely demonstrated.
-const requiredApplications=value=>value>=100?0:value>=90?3:value>=65?2:0;
+// Unapplied skill experience is earned learning, not competence. It can
+// fund demonstrated mastery but cannot award capability on its own.
+// Retain the existing bounded application record only for novelty bonuses.
+const applicationLimit=value=>value>=100?0:value>=90?3:value>=65?2:0;
+const experienceCost=value=>value>=90?180:value>=80?90:value>=65?30:value>=50?20:10;
+const nextMastery=value=>skillDegrees.find(d=>d.minimum>value)?.minimum??100;
+const experienceCapacity=value=>experienceCost(value)*(nextMastery(value)-value);
 const validApplication=x=>typeof x==='string'&&x.length<=250&&/^(work|qualify|apprentice|craft|appraise|repair|certify):[a-zA-Z0-9_:-]+$/.test(x);
 function skillProgress(c,k){
- const d=skillDegree(masteryValue(c,k)),required=requiredApplications(d.mastery);
- const demonstrated=c.masteryApplications?.[k]?.length??0;
- return {...d,...(required?{demonstratedApplications:demonstrated,requiredApplications:required,needsVariedApplication:d.mastery===skillDegrees[d.degree].minimum-1&&demonstrated<required}:{})};
+ const d=skillDegree(masteryValue(c,k));
+ return {...d,...(d.next?{experience:{available:c.masteryExperience?.[k]??0,capacity:experienceCapacity(d.mastery)},demonstratedApplications:c.masteryApplications?.[k]?.length??0}:{})};
 }
 function professionalApplication(p){
  // A new target name, employer, duration or DC is not a new method.
@@ -91,33 +94,45 @@ function validLevels(d){
 // Authored challenge measures difficulty rather than time served; mastered tasks plateau.
 export function advanceMastery(c,skills,challenge,actor,definition,state,outcome={}){
  const growth={},failed=outcome.success===false;
- // An impossible or interrupted action provides no practical feedback.
- // A genuine near miss may teach an already learned skill, but cannot
- // establish a new mastery degree or demonstrate the challenge itself.
  if(outcome.interrupted||failed&&(!Number.isSafeInteger(outcome.total)||!Number.isSafeInteger(outcome.dc)||outcome.dc-outcome.total<1||outcome.dc-outcome.total>5))return growth;
+ const duration=Number.isSafeInteger(outcome.seconds)&&outcome.seconds>0?Math.min(3,1+Math.floor(Math.log2(1+outcome.seconds/60))):1;
  for(const k of skills){
   if(!c?.skills.includes(k)){if(failed)continue;throw Error('unknown professional skill');}
-  const before=masteryValue(c,k),next=skillDegrees.find(d=>d.minimum>before)?.minimum??100;
+  const before=masteryValue(c,k),next=nextMastery(before);
   if(before>=100)continue;
-  const required=requiredApplications(before);
-  let demonstrated=c.masteryApplications?.[k]?.length??0;
-  if(required&&!failed&&challenge>=next&&validApplication(outcome.application)&&demonstrated<required){
-   const methods=(c.masteryApplications??={})[k]??=[];
-   if(!methods.includes(outcome.application))methods.push(outcome.application);
-   demonstrated=methods.length;
-  }
-  // High mastery is increasingly specialised: aptitude still accelerates
-  // learning, but the upper degrees require repeated successful demanding
-  // applications, not one lucky task or an elapsed-time gate.
-  const ceiling=failed?Math.min(challenge-1,next-1):Math.min(challenge,before<50?50:next,required&&demonstrated<required?next-1:100);
-  if(ceiling<=before)continue;
   establishProfessionalPotential(state,actor,definition,k);
+  const aptitude=learningRate(actor,definition,k),cost=experienceCost(before),previous=c.masteryExperience?.[k]??0;
+  const limit=applicationLimit(before);
+  let novel=false;
+  if(limit&&!failed&&challenge>=next&&validApplication(outcome.application)&&(c.masteryApplications?.[k]?.length??0)<limit){
+   const methods=(c.masteryApplications??={})[k]??=[];
+   if(!methods.includes(outcome.application)){methods.push(outcome.application);novel=true;}
+  }
+  // Challenging work earns more learning than familiar exercises; even
+  // routine practice has diminishing but positive returns. A longer real
+  // lesson and a genuinely new method improve learning, not task rewards.
+  const base=aptitude*10*duration;
+  let earned=challenge>before?base:Math.max(1,Math.floor(base*challenge*challenge/(4*before*before)));
+  if(!failed&&outcome.instructed)earned+=Math.floor(earned/4);
+  if(novel)earned+=Math.floor(earned/4);
+  if(failed)earned=Math.max(1,Math.floor(earned/3));
+  const available=previous+earned;
   const divisor=before>=90?24:before>=80?12:before>=65?4:before>=50?2:1;
-  const rate=Math.max(1,Math.floor(learningRate(actor,definition,k)/divisor));
-  const gain=failed?Math.max(1,Math.floor(rate/4)):rate;
-  const after=before+Math.min(gain,ceiling-before);
-  (c.mastery??={})[k]=after;growth[k]={before,after};
+  const rate=Math.max(1,Math.floor(aptitude/divisor));
+  const ceiling=failed?Math.min(challenge-1,next-1):Math.min(challenge,before<50?50:next);
+  // Experience may accelerate a meaningful demonstration, but cannot
+  // exceed its challenge or substitute for successful degree advancement.
+  const gain=failed?Math.max(1,Math.floor(rate/4)):rate+Math.min(rate,Math.floor(previous/cost));
+  const points=Math.max(0,Math.min(gain,ceiling-before,Math.floor(available/cost)));
+  const after=before+points,used=points*cost,remaining=Math.min(experienceCapacity(after),available-used);
+  if(points)(c.mastery??={})[k]=after;
+  if(remaining)(c.masteryExperience??={})[k]=remaining;
+  else if(own(c.masteryExperience,k)){delete c.masteryExperience[k];if(!Object.keys(c.masteryExperience).length)delete c.masteryExperience;}
   if(after>=next&&own(c.masteryApplications,k)){delete c.masteryApplications[k];if(!Object.keys(c.masteryApplications).length)delete c.masteryApplications;}
+  // Report credited experience, including that immediately converted to
+  // capability, rather than pretending discarded overflow was earned.
+  const credited=Math.max(0,used+remaining-previous);
+  if(points||remaining!==previous)growth[k]={before,after,experience:{earned:credited,used,available:remaining}};
  }
  return growth;
 }
@@ -139,7 +154,8 @@ export function validateProfessions(s){
   if(!a.living||!rec(a.career)||!own(e?.balances,actorId))throw Error('invalid career');
   for(const [k,c] of Object.entries(a.career)){
    const d=e.professions[k];if(!own(e.professions,k)||!rec(c)||!uint(c.cp)||!list(c.skills)||!list(c.qualifications)||!Number.isSafeInteger(c.reputation)||Math.abs(c.reputation)>100||c.skills.some(x=>!d.skills.includes(x))||c.qualifications.some(x=>!d.qualifications.includes(x))||c.mastery!==undefined&&(!rec(c.mastery)||Object.entries(c.mastery).some(([k,v])=>!c.skills.includes(k)||!uint(v)||v<10||v>100)))throw Error('invalid career record');
-   if(c.masteryApplications!==undefined&&(!rec(c.masteryApplications)||!Object.keys(c.masteryApplications).length||Object.entries(c.masteryApplications).some(([skill,methods])=>!c.skills.includes(skill)||!Array.isArray(methods)||!methods.length||methods.length>requiredApplications(masteryValue(c,skill))||new Set(methods).size!==methods.length||!methods.every(validApplication))))throw Error('invalid professional application evidence');
+   if(c.masteryApplications!==undefined&&(!rec(c.masteryApplications)||!Object.keys(c.masteryApplications).length||Object.entries(c.masteryApplications).some(([skill,methods])=>!c.skills.includes(skill)||!Array.isArray(methods)||!methods.length||methods.length>applicationLimit(masteryValue(c,skill))||new Set(methods).size!==methods.length||!methods.every(validApplication))))throw Error('invalid professional application evidence');
+   if(c.masteryExperience!==undefined&&(!rec(c.masteryExperience)||!Object.keys(c.masteryExperience).length||Object.entries(c.masteryExperience).some(([skill,x])=>!c.skills.includes(skill)||!uint(x)||!x||x>2400)))throw Error('invalid professional skill experience');
   }
  }
  for(const t of Object.values(s.targets))if(own(t,'profession')){
@@ -253,7 +269,7 @@ export function applyProfession(s,q,plan,success,resolution={}){
  s.targets[q.targetId].profession.uses--;
  const career=a.career??={},c=career[p.profession]??=empty();
  if(success){c.cp+=p.cp;if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
- const growth=p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s,{...resolution,success,application:professionalApplication(p)}):null;
+ const growth=p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s,{...resolution,success,application:professionalApplication(p),seconds:p.seconds,instructed:!!plan.mentorship}):null;
  const assessment=applyAssessment(s,q,plan.assessment,success);
  const degrees=Object.fromEntries(Object.entries(growth??{}).flatMap(([k,v])=>{const before=skillDegree(v.before),after=skillDegree(v.after);return before?.degree===after?.degree?[]:[[k,{before:before?.name??null,after:after.name}]];}));
  return {...(Object.keys(degrees).length?{skillDegrees:degrees}:{}),...(plan.mentorship?{mentorship:plan.mentorship}:{}),...(p.legacyHall?{legacyHall:p.legacyHall}:{}),...(success&&plan.hunt?{huntReport:plan.hunt.target}:{}),...(success&&plan.survey?{surveyReport:plan.survey}:{}),...(assessment?{assessment}:{}),...(growth?{mastery:growth}:{}),...(!success&&Object.keys(growth??{}).length?{learningFromFailure:true}:{}),profession:p.profession,cpDelta:success?p.cp:0,coinDelta:wage-fee,...(share?{companionCoinDelta:partnerWage-partnerFee}:{}),...(success&&p.qualification?{qualification:p.qualification}:{}),...(success&&p.skill?{skill:p.skill}:{}),reputation:c.reputation};
