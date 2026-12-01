@@ -108,6 +108,7 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(k==='authorize-technique'||k==='project-spirit'){
  const mode=s.targets[p.target]?.covenantUse?.mode,target=targetUse(s,p.target,pactId,mode),remote=mode==='projection',natural=remote&&naturalProjection(s,initiator,l,im);
  if(a!==spirit||!target||target.context?.actorId!==initiator||target.context.uses!==1||!live(s,initiator)||target.location!==s.actors[initiator].location||remote===local(s,a,initiator)||c.permission?.until>s.time||ir<(remote&&!natural?7:mode==='embodiment'?8:6)||!c.extended||remote&&!natural&&!c.coordinated||mode==='embodiment'&&!c.embodied||s.time>MAX-p.seconds-120)return bad;
+ if(p.target.startsWith('covenant-combat-')&&!s.targets[p.target+'-prepare']?.progress)return bad;
  const focus=methodFocus(s,target,im);if(focus===null)return bad;
  const until=Math.min(c.until,s.time+p.seconds+120);if(until<s.time+p.seconds+target.context.seconds)return bad;
  return spend((remote?8:6)+focus,(remote?3:2)+focus,{pactId,permission:{mode,target:p.target,until,source:s.actors[a].location},action:{...plan.action,cost:remote?4:2}});}

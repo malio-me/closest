@@ -171,6 +171,16 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  for(const prefix of ['','other-']){
   run(prefix+'spirit',prefix+'authorize','cultivate-covenant');run(prefix+'a',prefix+'cooperative');recover(prefix+'a');recover(prefix+'spirit');
  }
+ // Draft an exact local combat request without pre-authored combat targets;
+ // independent permission must be issued before the proposed application.
+ {
+  const {inspectCombatComposition}=await import('./engine.mjs');let n=structuredClone(state);n.actors.a.attribute=1000;
+  const choice={covenantCombat:{pact:'pact2',mode:'cooperative',opponent:'other-a',tempo:'quick',investment:1}},p=inspectCombatComposition(n,'a','player',choice);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(p.requiresIndependentPermission,true);assert.equal(n.targets[p.applicationId],undefined);
+  const rq=(who,id,intent='attempt',inputs)=>({requestId:'direct-covenant-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent,...(inputs?{inputs}:{})});
+  const draft=rq('a',p.targetId,'attempt',p.inputs),d=resolve(n,draft,'player');assert.equal(d.result.status,'committed',JSON.stringify(d.result));assert.equal(d.result.success,true);assert.deepEqual(resolve(d.state,draft,'player'),d);n=d.state;assert.equal(n.covenantPacts.pact2.state.permission,undefined);assert.equal(resolve(n,rq('a',p.applicationId),'player').result.reason,'covenant-capability');
+  const prior=n.covenant.spirit.cru,grant=resolve(n,rq('spirit',p.authorizationId,'cultivate-covenant'),n.actors.spirit.controller);assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,prior-6);n=grant.state;assert.equal(n.covenantPacts.pact2.state.permission.target,p.applicationId);
+  const before=n.covenant.a.cru,req=rq('a',p.applicationId),out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.combat.opponent,'other-a');assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ }
  // Reuse the separately earned Grade VII trajectories. Consent is
  // issued for each new combat target, not copied from the earlier proof.
  let combat=structuredClone(state);
