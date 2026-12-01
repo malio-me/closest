@@ -84,6 +84,7 @@ test('advanced morph needs its actual parent and new evidence, retains the paren
  assert.equal(turn(scope+'-biology-sustained-prism','demonstrate').status,'rejected');
  assert.equal(turn(scope+'-biology-wing-load','demonstrate').success,true);assert.equal(turn(scope+'-biology-scale-resonance','demonstrate').success,true);
  assert.equal(turn(scope+'-evolve','attempt').evolution.form,'prismatic-glasswing');
+ assert.ok(view(s,a,'world').beastPower.utilities.some(x=>x.key==='prismatic-reconstitution'));assert.ok(!view(s,a,'world').beastPower.utilities.some(x=>x.key==='basalt-reconstitution'||x.key==='starblood-refraction'));
  const prior=structuredClone(s.biologicalForms[a]),pop=s.biospheres[scope].populations['species-glasswing'];
  assert.deepEqual(view(s,a,'world').biologicalForm.nextForms,['aurora-glasswing']);
  assert.equal(turn(scope+'-biology-layered-bracing','demonstrate').status,'rejected');
@@ -91,6 +92,10 @@ test('advanced morph needs its actual parent and new evidence, retains the paren
  assert.equal(turn(scope+'-biology-sustained-prism','demonstrate').success,true);assert.equal(turn(scope+'-biology-aerial-resonance','demonstrate').success,true);
  const r=turn(scope+'-evolve-aurora-glasswing','attempt');
  assert.equal(r.evolution.form,'aurora-glasswing');assert.equal(r.evolution.previousForm,'prismatic-glasswing');assert.deepEqual(s.biologicalForms[a].prior,prior);
+ assert.ok(view(s,a,'world').beastPower.utilities.some(x=>x.key==='prismatic-reconstitution'));
+ s.actors[a].living.health.hp-=12;s.actors[a].living.health.injuries.push({id:'damaged-scales',site:'scales',description:'Damaged scales',blocks:['scales']});assert.equal(turn(scope+'-utility-prismatic-reconstitution','rest').status,'rejected');s.actors[a].living.health.injuries=[];
+ const recovered=turn(scope+'-utility-prismatic-reconstitution','rest');assert.equal(recovered.status,'committed',JSON.stringify(recovered));assert.equal(recovered.health.hpDelta,12);assert.equal(recovered.evolvedAbility.form,'prismatic-reconstitution');
+ assert.equal(turn(scope+'-utility-basalt-reconstitution','rest').status,'rejected');
  assert.equal(s.actors[a].living.health.maxHp,126);assert.equal(s.biospheres[scope].populations['species-glasswing'],pop);assert.equal(evolvedAttack(s,a,s.targets[scope+'-retaliate-a']),8);
  const bad=structuredClone(s);delete bad.biologicalForms[a].prior;assert.throws(()=>validate(bad),/biological lineage/);
  const move={requestId:'advanced-visitor',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'move',targetId:'road-'+scope};s=resolve(s,move,'player').state;

@@ -14,12 +14,24 @@ const catalog={
  'shell-fortification':{species:'species-tideclaw',name:'Shell Fortification',kind:'guard',part:'carapace',cost:4,seconds:5,recovery:40,mode:'brace'},
  'moonleaf-renewal':{species:'species-thornstag',name:'Moonleaf Renewal',kind:'rest',part:'antlers',cost:7,seconds:25,recovery:75,hp:24},
  'skyward-flight':{species:'species-crownwind-griffin',name:'Skyward Flight',kind:'move',part:'wings',cost:5,seconds:15,recovery:30,from:'crownwind-trail',to:'crownwind-eerie'},
- 'windward-descent':{species:'species-crownwind-griffin',name:'Windward Descent',kind:'move',part:'wings',cost:3,seconds:10,recovery:30,from:'crownwind-eerie',to:'crownwind-trail'}
+ 'windward-descent':{species:'species-crownwind-griffin',name:'Windward Descent',kind:'move',part:'wings',cost:3,seconds:10,recovery:30,from:'crownwind-eerie',to:'crownwind-trail'},
+ // Attained morphs and exceptional ancestry use the same recovery clock.
+ 'prismatic-reconstitution':{species:'species-glasswing',form:'prismatic-glasswing',name:'Prismatic Reconstitution',kind:'rest',part:'scales',cost:9,seconds:30,recovery:75,hp:24},
+ 'basalt-reconstitution':{species:'species-glasswing',form:'basalt-glasswing',name:'Basalt Reconstitution',kind:'rest',part:'scales',cost:6,seconds:45,recovery:95,hp:18},
+ 'starblood-refraction':{species:'species-glasswing',heritage:'starblood-glasswing',name:'Starblood Refraction',kind:'guard',part:'scales',cost:9,seconds:5,recovery:55,mode:'evade'},
+ 'moonroot-ward':{species:'species-thornstag',heritage:'moonroot-thornstag',name:'Moonroot Ward',kind:'guard',part:'antlers',cost:8,seconds:5,recovery:50,mode:'brace'},
+ 'heartwood-deep-renewal':{species:'species-elderwood-treant',form:'heartwood-warden',name:'Deep Heartwood Renewal',kind:'rest',part:'roots',cost:13,seconds:40,recovery:120,hp:55}
 };
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 export const utilitySpec=k=>own(catalog,k)?structuredClone(catalog[k]):undefined;
 const samePart=(a,p)=>Array.isArray(a)&&a.length===1&&a[0]===p.part;
-const matching=(s,a,p)=>s.actors[a]?.wildlife?.species===p?.species&&s.actors[a]?.living?.origin==='wildlife'&&s.actors[a].wildlife.anatomy.includes(p.part);
+const matching=(s,a,p)=>!!p&&s.actors[a]?.wildlife?.species===p.species&&s.actors[a]?.living?.origin==='wildlife'&&s.actors[a].wildlife.anatomy.includes(p.part)&&(!p.heritage||s.actors[a].wildlife.heritage===p.heritage);
+// Actual attained lineage, not potential or a sibling branch, grants access.
+function attained(s,a,p,revision=s.revision){
+ if(!p.form)return true;
+ for(let f=s.biologicalForms?.[a];f;f=f.prior)if(f.form===p.form&&f.revision<=revision)return true;
+ return false;
+}
 export function validateBeastUtility(s,t){
  if(!own(t,'beastUtility'))return;
  const z=t.beastUtility,p=utilitySpec(z?.key),a=z?.actor;
@@ -47,6 +59,7 @@ function encounterVisitors(s,actorId,location){
 export function prepareBeastUtility(s,q,t){
  const z=t.beastUtility;if(!z)return null;const p=utilitySpec(z.key),a=s.actors[q.actorId];
  if(!p||z.actor!==q.actorId||!matching(s,q.actorId,p))return {reason:'beast-utility-owner'};
+ if(!attained(s,q.actorId,p))return {reason:'biological-capability'};
  if(!a.living.health.hp||s.lifecycles?.[q.actorId]?.death||a.living.health.injuries.some(i=>i.blocks?.includes(p.part)))return {reason:'physical-capability'};
  if((s.evolvedAbilities?.[q.actorId]?.readyAt??0)>s.time)return {reason:'natural-recovery'};
  if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-p.recovery)return {reason:'overflow'};
@@ -69,21 +82,21 @@ export function prepareBeastUtility(s,q,t){
 }
 export function utilityOutcome(p,r){if(r?.success!==true)return false;if(p.kind==='rest')return r.health?.hpDelta>0;if(p.kind==='guard')return r.combat?.kind==='guard'&&r.combat.established===true;if(p.kind==='move')return r.movement?.from===p.from&&r.movement?.to===p.to;return r.discovery?.learned?.includes(p.fact)===true;}
 export function utilityReceipt(s,a,key,r){
- const p=utilitySpec(key),t=s.targets[r?.npcAction?.targetId];return !!p&&matching(s,a,p)&&t?.beastUtility?.actor===a&&t.beastUtility.key===key&&utilityOutcome(p,r);
+ const p=utilitySpec(key),t=s.targets[r?.npcAction?.targetId];return !!p&&matching(s,a,p)&&attained(s,a,p,r?.revision)&&t?.beastUtility?.actor===a&&t.beastUtility.key===key&&utilityOutcome(p,r);
 }
 export function utilityView(s,a){
  const keys=[...new Set(Object.values(s.targets).filter(t=>t.beastUtility?.actor===a).map(t=>t.beastUtility.key))];
- return keys.map(key=>({key,...utilitySpec(key),readyAt:s.evolvedAbilities?.[a]?.readyAt??0}));
+ return keys.filter(key=>{const p=utilitySpec(key);return matching(s,a,p)&&attained(s,a,p);}).map(key=>({key,...utilitySpec(key),readyAt:s.evolvedAbilities?.[a]?.readyAt??0}));
 }
 export function installBeastUtility(b,actor,prefix,place){
  const a=b.actors[actor];
  for(const [key,p] of Object.entries(catalog)){
-  if(p.species!==a.wildlife.species)continue;
+  if(p.species!==a.wildlife.species||!a.wildlife.anatomy.includes(p.part)||p.heritage&&p.heritage!==a.wildlife.heritage)continue;
   const id=prefix+'-utility-'+key,tag={actor,key};
   const t={location:p.from??place,progress:0,beastUtility:tag};let intent='attempt',priority=89,repeat=true;
-  if(p.kind==='rest'){intent='rest';priority=94;t.healthCare={kind:'rest',hp:p.hp,cost:p.cost,seconds:p.seconds,uses:1000,requires:[p.part]};}
+  if(p.kind==='rest'){intent='rest';priority=p.form?95:94;t.healthCare={kind:'rest',hp:p.hp,cost:p.cost,seconds:p.seconds,uses:1000,requires:[p.part]};}
   else if(p.kind==='move'){intent='move';priority=100;t.travel={to:p.to,cost:p.cost,seconds:p.seconds,requires:[p.part]};}
-  else{t.context={actorId:actor,description:p.name,dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[],successFacts:p.kind==='sense'?[p.fact]:[]};if(p.kind==='guard')t.combat={kind:'guard',mode:p.mode,requires:[p.part],repeatable:true};else{priority=40;repeat=false;}}
+  else{t.context={actorId:actor,description:p.name,dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[],successFacts:p.kind==='sense'?[p.fact]:[]};if(p.kind==='guard'){if(p.heritage)priority=90;t.combat={kind:'guard',mode:p.mode,requires:[p.part],repeatable:true};}else{priority=40;repeat=false;}}
   b.targets[id]=t;a.agency.goals.push({id:'utility-'+key,intent,targetId:id,motive:p.kind==='sense'?'growth':'survival',priority,repeat,done:false,cooldown:p.recovery});
  }
 }
