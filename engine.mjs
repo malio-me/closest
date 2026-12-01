@@ -28,7 +28,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
-import {recoveryCatalogue} from './combat-endurance.mjs';
+import {recoveryCatalogue,recoveryDefinition} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
@@ -202,6 +202,14 @@ function nativeStudyEnrollment(s,a,t,key){
  if(key!=='runic'&&!actor.living.development?.potential.some(x=>x.disciplines.includes(key)))enroll.talent={group:key,disciplines:[key]};
  try{applyRegistration(n,{[key+'Enroll']:{[a]:enroll}});if(key==='covenant'||key==='mysticism')nativeResponseOpportunities(n,a,t,key);validate(n);return {state:n,receipt:{discipline:key,...(academic?{academy:t.affiliation.id}:{location:t.location})},source:academic?'academic-enrollment':'local-enrollment'};}catch{return null;}
 }
+const internalTraining={
+  martial:{recovery:'circulate',kinds:['open-pathway','open-gate','refine-pathway']},
+  soul:{recovery:'meditate',kinds:['open-structure']},
+  arcane:{recovery:'circulate',kinds:['open-structure']},
+  dimensional:{recovery:'recover',kinds:['open-position']},
+  transmutation:{recovery:'generate-charge',kinds:['open-position']},
+  covenant:{recovery:'resonate',kinds:['open-position']}
+ };
 function contextualTraining(s,actorId){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
@@ -212,15 +220,8 @@ function contextualTraining(s,actorId){
  // Only conventional internal anatomy travels with the practitioner.
  // A local native recovery exercise establishes a suitable practice site;
  // external proofs, anchors, partners and instructors stay where authored.
- const internal={
-  martial:{recovery:'circulate',kinds:['open-pathway','open-gate','refine-pathway']},
-  soul:{recovery:'meditate',kinds:['open-structure']},
-  arcane:{recovery:'circulate',kinds:['open-structure']},
-  dimensional:{recovery:'recover',kinds:['open-position']},
-  transmutation:{recovery:'generate-charge',kinds:['open-position']},
-  covenant:{recovery:'resonate',kinds:['open-position']}
- };
- for(const [key,{recovery,kinds}] of Object.entries(internal)){
+
+ for(const [key,{recovery,kinds}] of Object.entries(internalTraining)){
   const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
   if(m.law!=='foundation-'+key)continue;
   const local=Object.values(s.targets).filter(t=>plainTraining(t,key)&&t[key].law===m.law&&t.location===actor.location);
@@ -2627,13 +2628,23 @@ function npcDevelopmentChoices(s,actorId,principal){
  // mandatory routine or a substitute for advancement proofs. Reuse a
  // previously registered contextual exercise when another actor opened it.
  if(n.personality.ambition>=65&&n.personality.diligence>=60){
-  const internalKinds={martial:['open-pathway','open-gate','refine-pathway'],soul:['open-structure'],arcane:['open-structure'],dimensional:['open-position'],transmutation:['open-position'],covenant:['open-position']};
-  const local=Object.entries(s.targets).filter(([id,t])=>id.startsWith('native-training-')&&t.location===a.location).flatMap(([id,t])=>Object.keys(internalKinds).filter(key=>plainTraining(t,key)).map(key=>[id,{key,target:t}]));
+  const local=Object.entries(s.targets).filter(([id,t])=>id.startsWith('native-training-')&&t.location===a.location).flatMap(([id,t])=>Object.keys(internalTraining).filter(key=>plainTraining(t,key)).map(key=>[id,{key,target:t}]));
+  const funding={resource:'mana','vital-force':'vital','soul-units':'SU','spatial-resonance':'SRU','dimensional-strain':'spatial-strain','genesis-charge':'GCU','metabolic-reserve':'metabolic','regulatory-strain':'regulatory-strain','covenant-resonance':'CRU','covenant-strain':'covenant-strain'};
+  const blocked=[];let ready=false;
   for(const [id,{key,target:t}] of [...local,...Object.entries(portable)]){
-   if(!internalKinds[key]?.includes(t[key].kind)||n.goals.some(g=>!g.done&&g.targetId===id))continue;
-   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
-   if(planAction(planning,{actorId,targetId:id,intent:'cultivate-'+key},principal).reason)continue;
-   add(key,t,id,'growth',10);break;
+   if(!internalTraining[key]?.kinds.includes(t[key].kind)||n.goals.some(g=>!g.done&&g.targetId===id))continue;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},p=planAction(planning,{actorId,targetId:id,intent:'cultivate-'+key},principal);
+   if(!p.reason){add(key,t,id,'growth',10);ready=true;break;}
+   if(funding[p.reason])blocked.push({key,resource:funding[p.reason]});
+  }
+  // A real funding failure justifies a local replenishment action, not
+  // free regeneration. The existing native owner checks all other costs.
+  if(!ready&&blocked.length)for(const [id,t] of Object.entries(s.targets)){
+   if(n.goals.some(g=>!g.done&&g.targetId===id))continue;
+   const d=recoveryDefinition(s,actorId,t);
+   if(!d||!plainTraining(t,d.system)||!blocked.some(b=>b.resource===d.resource&&(b.key===d.system||d.resource==='mana')))continue;
+   if(planAction(s,{actorId,targetId:id,intent:d.intent},principal).reason)continue;
+   add(d.system,t,id,'growth',10);break;
   }
  }
  // Replenish only when a known unfinished original technique needs the
