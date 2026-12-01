@@ -197,11 +197,25 @@ test('institutional honours training requires earned standing without inventing 
 });
 
 import {prepareSponsorship} from './academy-sponsorship.mjs';
+function assertBlockedSponsorship(s,actor,targetId,reason){
+ const probe=structuredClone(s);
+ probe.time=Math.max(3600,probe.time,probe.actors[actor].agency.routine.nextAt);
+ isolateRecruitment(probe,actor);
+ probe.actors[actor].agency.goals=[{id:'test-blocked-sponsor',intent:'attempt',targetId,motive:'growth',priority:100,repeat:false,done:false}];
+ assert.equal(prepareSponsorship(probe,{actorId:actor,targetId},probe.targets[targetId].context.seconds).reason,reason);
+ const q={...req(probe,'npc-turn',actor),actorId:actor},r=resolve(probe,q,'world');
+ if(r.result.status==='committed'){
+  assert.notEqual(r.result.npcAction?.targetId,targetId);
+  assert.equal(r.result.sponsorship,undefined);
+  assert.deepEqual(r.state.academySponsorships,probe.academySponsorships);
+  validate(r.state);assert.deepEqual(resolve(r.state,q,'world').result,r.result);
+ }else assert.equal(r.result.reason,'no-feasible-goal');
+}
 test('academy and noble sponsors issue independent competing offers, pay only on acceptance and honour a real earned milestone',()=>{
  let s=start('valedorn');const house='valedorn-grant-house',school='valedorn-grant-independent',h=s.academySponsorships[house],c=s.academySponsorships[school],student=h.student;
  const turn=(actor,targetId,intent='attempt')=>{s.time=Math.max(3600,s.time,s.actors[actor].agency.routine.nextAt);isolateRecruitment(s,actor);s.actors[actor].agency.goals=[{id:'test-sponsor',intent,targetId,motive:'growth',priority:100,repeat:false,done:false}];const q={...req(s,'npc-turn',actor),actorId:actor},r=resolve(s,q,'world');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);}return r.result;};
  assert.equal(view(s,student,'world').sponsorships,undefined);
- assert.equal(turn(student,h.actions.accept).reason,'no-feasible-goal');
+ assertBlockedSponsorship(s,student,h.actions.accept,'sponsorship-ineligible');
  for(let i=0;i<2;i++)assert.equal(turn(student,'valedorn-study-duty','work').success,true);
  // Sponsor must actually travel to the academy, then independently offer.
  for(let i=0;i<3&&!s.academySponsorships[house].receipts.issue;i++){const r=turn(h.issuer,h.actions.issue);assert.equal(r.status,'committed',JSON.stringify(r));}
@@ -212,19 +226,19 @@ test('academy and noble sponsors issue independent competing offers, pay only on
  const accepted=turn(student,h.actions.accept);assert.equal(accepted.sponsorship.amount,12);assert.equal(s.economy.balances[student],before+12);assert.equal(s.economy.balances[h.sponsor],treasury-12);
  assert.equal(s.organisations[h.sponsor].members[student],undefined);
  assert.equal(prepareSponsorship(s,{actorId:student,targetId:c.actions.accept},60).reason,'sponsorship-ineligible');assert.equal(turn(student,c.actions.decline).sponsorship.status,'declined');
- assert.equal(turn(student,h.actions.claim).reason,'no-feasible-goal');
+ assertBlockedSponsorship(s,student,h.actions.claim,'sponsorship-milestone');
  for(let i=0;i<5;i++)assert.equal(turn(student,'valedorn-study-duty','work').success,true);
  const payout=turn(student,h.actions.claim);assert.equal(payout.sponsorship.amount,18);assert.equal(payout.sponsorship.status,'fulfilled');assert.equal(s.economy.balances[h.sponsor],treasury-30);
- assert.equal(turn(student,h.actions.claim).reason,'no-feasible-goal');assert.equal(view(s,'a','player').sponsorships,undefined);
+ assertBlockedSponsorship(s,student,h.actions.claim,'sponsorship-unavailable');assert.equal(view(s,'a','player').sponsorships,undefined);
  const bad=structuredClone(s);bad.academySponsorships[house].receipts.claim='invented';assert.throws(()=>validate(bad),/invalid academy sponsorship/);
 });
 test('withdrawal does not fabricate allegiance or reclaim funds; unfunded offers cannot transfer coins',()=>{
  let s=start('lythria'),x=s.academySponsorships['lythria-grant-independent'],student=x.student;
  const turn=(actor,targetId,intent='attempt')=>{s.time=Math.max(3600,s.time,s.actors[actor].agency.routine.nextAt);isolateRecruitment(s,actor);s.actors[actor].agency.goals=[{id:'test-grant',intent,targetId,motive:'growth',priority:100,repeat:false,done:false}];const r=resolve(s,{...req(s,'npc-turn',actor),actorId:actor},'world');s=r.state;validate(s);return r.result;};
  assert.equal(turn(student,'lythria-study-duty','work').success,true);assert.equal(turn(x.issuer,x.actions.issue).sponsorship.kind,'issue');
- const cash=s.economy.balances[x.sponsor];s.economy.balances[x.sponsor]=0;assert.equal(turn(student,x.actions.accept).reason,'no-feasible-goal');s.economy.balances[x.sponsor]=cash;
+ const cash=s.economy.balances[x.sponsor];s.economy.balances[x.sponsor]=0;assertBlockedSponsorship(s,student,x.actions.accept,'funds');s.economy.balances[x.sponsor]=cash;
  assert.equal(turn(student,x.actions.accept).sponsorship.amount,7);const before=structuredClone(s.economy.balances);assert.equal(turn(student,x.actions.withdraw).sponsorship.status,'withdrawn');assert.deepEqual(s.economy.balances,before);
- assert.equal(turn(student,x.actions.claim).reason,'no-feasible-goal');assert.equal(s.organisations[x.academy].members[student].role,'member');
+ assertBlockedSponsorship(s,student,x.actions.claim,'sponsorship-unavailable');assert.equal(s.organisations[x.academy].members[student].role,'member');
 });
 
 import {prepareSponsoredTraining} from './academy-sponsorship.mjs';
