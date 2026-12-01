@@ -1,4 +1,4 @@
-import {scopeContains,scopeLeaves,terrainCondition} from './world-scope.mjs';
+import {scopeContains,scopeLeaves,terrainCondition,worldAnnihilated} from './world-scope.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 import {appliedTechniqueBenefit} from './martial-mastery.mjs';
 import {aptitudeGrade,martialTraitBonuses} from './martial-identity.mjs';
@@ -30,7 +30,7 @@ function eligible(m,t){return m.awake&&(!t.sea||m.depth?.sea)&&t.pathways.every(
 export function validateTechniques(s){
  if(s.martialTechniques!==undefined&&!rec(s.martialTechniques))throw Error('invalid martial techniques');
  for(const [k,t] of Object.entries(s.martialTechniques??{}))if(!id(k)||!only(t,['law','name','pathways','sea','benchmark','vitalCost','modifier','applications','knowledge'])||!own(s.martialLaws,t.law)||typeof t.name!=='string'||!t.name.trim()||!ids(t.pathways)||!t.pathways.length||!t.pathways.every(p=>own(s.martialLaws[t.law].pathways,p))||typeof t.sea!=='boolean'||t.sea&&!s.martialLaws[t.law].depth||!int(t.benchmark,1)||!int(t.vitalCost,1)||!int(t.modifier,1,100)||!ids(t.applications)||!t.applications.length||t.knowledge!==undefined&&(!id(t.knowledge)||!own(s.world?.facts,t.knowledge)))throw Error('invalid martial technique');
- for(const t of Object.values(s.targets))if(own(t,'martialUse')){const u=t.martialUse,x=tech(s,u?.technique,u?.law);if(!only(u,['law','technique','application','scope'])||!x||!x.applications.includes(u.application)||!t.context||t.martial)throw Error('invalid martial application');if(own(u,'scope')){const scope=s.worldScopes?.[u.scope],guard=t.combat; if(!scope||!['region','world'].includes(scope.kind)||!['worldborne','primordial'].includes(u.application)||s.martialLaws[u.law].mc01?.apex?.[u.application]?.technique!==u.technique||scope.kind==='world'&&u.application!=='primordial'||!scopeContains(s,u.scope,t.location)||t.context.seconds<12||t.context.successFacts.length||!t.context.requiresKnowledge.includes(scope.fact)||!only(t,['location','progress','context','martialUse','secret','combat'])||guard&&!(scope.kind==='region'&&guard.kind==='guard'&&guard.mode==='counter'&&guard.scaling==='native'&&guard.against==='kinetic'&&!guard.investment))throw Error('invalid geographical martial application');}}
+ for(const t of Object.values(s.targets))if(own(t,'martialUse')){const u=t.martialUse,x=tech(s,u?.technique,u?.law);if(!only(u,['law','technique','application','scope','annihilate'])||!x||!x.applications.includes(u.application)||!t.context||t.martial)throw Error('invalid martial application');if(own(u,'annihilate')&&(u.annihilate!==true||!own(u,'scope')||t.combat||s.worldScopes?.[u.scope]?.kind!=='world'||u.application!=='primordial'))throw Error('invalid martial annihilation');if(own(u,'scope')){const scope=s.worldScopes?.[u.scope],guard=t.combat; if(!scope||!['region','world'].includes(scope.kind)||!['worldborne','primordial'].includes(u.application)||s.martialLaws[u.law].mc01?.apex?.[u.application]?.technique!==u.technique||scope.kind==='world'&&u.application!=='primordial'||!scopeContains(s,u.scope,t.location)||t.context.seconds<12||t.context.successFacts.length||!t.context.requiresKnowledge.includes(scope.fact)||!only(t,['location','progress','context','martialUse','secret','combat'])||guard&&!(scope.kind==='region'&&guard.kind==='guard'&&guard.mode==='counter'&&guard.scaling==='native'&&guard.against==='kinetic'&&!guard.investment))throw Error('invalid geographical martial application');}}
 }
 export function validateDepth(s,m){
  if(m.depth===undefined)return;const d=m.depth,l=s.martialLaws[m.law];
@@ -68,12 +68,13 @@ export function prepareTechniqueUse(s,q,t){
  if(!own(u,'scope'))return result;
  const a=q.actorId,scope=s.worldScopes[u.scope],guard=t.combat?.kind==='guard',force=embodiedCapability(s,a).force;
  if(s.embodiedAscension!==true||!scope||!scopeContains(s,u.scope,t.location)||!s.actors[a].knowledge.includes(scope.fact)||force<=1||!m.mc01?.apex?.completed.includes(u.application))return {reason:'technique-capability'};
- const regions=scopeLeaves(s,u.scope).filter(j=>s.actors[a].knowledge.includes(s.worldScopes[j].fact)&&(guard||terrainCondition(s,j)>0));
- if(!regions.length)return {reason:'technique-capability'};
- const units=regions.length,perLeaf=cost*4,output=force+10*perLeaf,stamina=Math.ceil(5*(force+9)/10)*units,paid=perLeaf*units;
+ const structural=u.annihilate===true,leaves=scopeLeaves(s,u.scope),regions=leaves.filter(j=>!worldAnnihilated(s,j)&&s.actors[a].knowledge.includes(s.worldScopes[j].fact)&&(structural||guard||terrainCondition(s,j)>0));
+ if(!regions.length||structural&&regions.length!==leaves.length)return {reason:'technique-capability'};
+ const units=regions.length,perLeaf=cost*(structural?8:4),output=force*(structural?2:1)+10*perLeaf,stamina=Math.ceil(5*(force+9)/10)*units*(structural?2:1),paid=perLeaf*units;
+ if(structural&&regions.some(j=>Math.floor(output/(100+20*s.worldScopes[j].resistance))<200+20*scope.resistance))return {reason:'technique-capability'};
  if(![output,stamina,paid].every(Number.isSafeInteger))return {reason:'overflow'};
  if(m.vital<paid)return {reason:'vital-force'};
- return {...result,cost:paid,geography:{scope:u.scope,regions,guard,output,stamina}};
+ return {...result,cost:paid,geography:{scope:u.scope,regions,guard,output,stamina,...(structural?{annihilation:true}:{})}};
 
 }
 export function applyTechniqueUse(s,q,p){s.martial[q.actorId].vital-=p.cost;return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier};}

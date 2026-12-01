@@ -1,4 +1,4 @@
-import {scopeContains,terrainImpact} from './world-scope.mjs';
+import {scopeContains,terrainImpact,annihilateWorld} from './world-scope.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectRunicTerrain} from './runic.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
@@ -311,9 +311,9 @@ const activeAnyGuard=(s,a,seconds=0)=>{const g=s.actors[a]?.combatGuard;return l
 export function activeCombatGuard(s,a,seconds=0,scope=null){const g=activeAnyGuard(s,a,seconds);return g&&(s.targets[g.targetId].martialUse?.scope??null)===scope?g:null;}
 // A geographically scoped counter is a separately paid ordinary combat
 // guard. It intercepts one actual regional impact, never a personal attack.
-export function applyMartialTerrain(s,a,p){const changes=[],defences=[],contacts=[];for(const region of p.regions){let output=p.output;for(const owner of Object.keys(s.actors).sort()){if(owner===a||!output||!scopeContains(s,region,s.actors[owner].location))continue;const guard=activeCombatGuard(s,owner,0,region);if(!guard?.counter||guard.counter.system!=='martial'||guard.counter.against!=='kinetic')continue;const absorbed=Math.min(output,guard.counter.capacity);output-=absorbed;delete s.actors[owner].combatGuard;defences.push({region,owner,absorbed});}
- const amount=Math.floor(output/(100+20*s.worldScopes[region].resistance)),defended=protectTerrainDominion(s,a,region,amount),formed=protectRunicTerrain(s,a,region,defended.amount);defences.push(...defended.defences,...formed.defences);const impact=terrainImpact(s,region,formed.amount,output,'kinetic');if(impact){changes.push(impact.change);contacts.push(impact.contact);}}
- return {kind:'martial-terrain-impact',scope:p.scope,changes,defences,contacts};}
+export function applyMartialTerrain(s,a,p){const changes=[],defences=[],contacts=[],structural=p.annihilation===true;let breached=0;for(const region of p.regions){let output=p.output;for(const owner of Object.keys(s.actors).sort()){if(owner===a||!output||!scopeContains(s,region,s.actors[owner].location))continue;const guard=activeCombatGuard(s,owner,0,region);if(!guard?.counter||guard.counter.system!=='martial'||guard.counter.against!=='kinetic')continue;const absorbed=Math.min(output,guard.counter.capacity);output-=absorbed;delete s.actors[owner].combatGuard;defences.push({region,owner,absorbed});}
+ const amount=Math.floor(output/(100+20*s.worldScopes[region].resistance)),defended=protectTerrainDominion(s,a,region,amount,structural),formed=protectRunicTerrain(s,a,region,defended.amount,structural);defences.push(...defended.defences,...formed.defences);if(structural&&formed.amount>=200+20*s.worldScopes[p.scope].resistance)breached++;const impact=terrainImpact(s,region,formed.amount,output,'kinetic',structural);if(impact){changes.push(impact.change);contacts.push(impact.contact);}}
+ const annihilated=structural&&breached===p.regions.length&&annihilateWorld(s,p.scope);return {kind:structural?'martial-world-annihilation':'martial-terrain-impact',scope:p.scope,changes,defences,contacts,...(structural?{annihilated:!!annihilated,regions:p.regions}:{})};}
 export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)return null;const a=q.actorId,bad={reason:'combat-capability'};
  if(q.intent!=='attempt'||t.context.actorId!==a||!live(s,a)||s.actors[a].location!==t.location||s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>c.requires?.includes(k))))return bad;
  // Functional native wounds can disable a specific delivery apparatus;
