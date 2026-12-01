@@ -424,7 +424,12 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
   const direct=structuredClone(free);delete direct.targets.bodyStrike;
   direct.world.entities['local-mage']={kind:'person',name:'Local Magus',summary:'A known opponent',links:[{kind:'actor',id:'b'}],revision:direct.revision};
   direct.world.facts['fact-local-mage']={entityId:'local-mage',kind:'fact',text:'The local mage is present.',discovery:'narrative',revision:direct.revision};direct.actors.a.knowledge.push('fact-local-mage');
-  const choice={martialStrike:{technique:'primordial',application:'primordial',opponent:'b',tempo:'committed',investment:1}},p=inspect(direct,choice);
+  const choice={martialStrike:{technique:'primordial',application:'primordial',opponent:'b',tempo:'committed',investment:1}};
+  assert.equal(inspect(direct,choice).reason,'combat-position-unknown');
+  direct.actors.a.combatCoordinates={location:'yard',x:0,y:0};direct.actors.b.combatCoordinates={location:'yard',x:3,y:0};
+  assert.equal(inspect(direct,choice).reason,'combat-out-of-reach');
+  direct.actors.b.combatCoordinates.x=1;
+  const p=inspect(direct,choice);
   assert.equal(p.ready,true,JSON.stringify(p));assert.equal(direct.targets[p.targetId],undefined);
   assert.equal(inspect(direct,{martialStrike:{...choice.martialStrike,application:'worldborne'}}).ready,false);
   const empty=structuredClone(direct);empty.martial.a.vital=0;assert.equal(inspect(empty,choice).reason,'vital-force');
