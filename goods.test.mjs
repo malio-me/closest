@@ -891,8 +891,10 @@ test('research and alchemical creation produce a portable medicine with actual m
  }
 
  const forged=structuredClone(s);forged.goods.items[item].creationRecord.properties.medicine++;assert.throws(()=>validate(forged),/invalid crafted item provenance|invalid portable medicine action/);
- register({targets:{sellDraught:target('sell',{item,vendor:'shop',quantity:1,price:3}),buyDraught:target('buy',{item:'draught',vendor:'shop',quantity:1,price:4,medicineSupply:{design:'draught',minimumPotency:hp}})}});
+ register({targets:{sellDraught:target('sell',{item:'draught',vendor:'shop',quantity:1,price:3,medicineSupply:{design:'draught',minimumPotency:hp}}),buyDraught:target('buy',{item:'draught',vendor:'shop',quantity:1,price:4,medicineSupply:{design:'draught',minimumPotency:hp}})}});
  const before=s.economy.balances.a;
+ const sellOffer=inspectLocalGameplay({text:JSON.stringify(s)},s.campaignId,'player','a').options.find(x=>x.targetId==='sellDraught');
+ assert.equal(sellOffer.lot.item,item);assert.equal(sellOffer.lot.medicine.hp,hp);
  s=step(s,'sell','sellDraught');assert.equal(s.goods.stocks.shop[item],1);assert.equal(s.goods.stocks.a[item],undefined);reject(s,'treat',use,'medicine-stock');
  const snapshot=JSON.stringify(s),offer=inspectLocalGameplay({text:snapshot},s.campaignId,'player','a').options.find(x=>x.targetId==='buyDraught');
  assert.equal(offer.lot.item,item);assert.deepEqual(offer.lot.medicine,{hp,seconds:30});assert.equal(offer.price,4);assert.equal(JSON.stringify(s),snapshot);

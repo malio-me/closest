@@ -2,7 +2,7 @@ import {embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability}
 import {mcRealm} from './martial-mc01.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
-import {hasCredential} from './professions.mjs';
+import {hasCredential,advanceMastery} from './professions.mjs';
 import {naturalAccess,validNaturalRequirement} from './species.mjs';
 import {hasCareConsent,completeCare} from './npc-agency.mjs';
 // Trusted scenario definitions supply consequences; players cannot choose damage or recovery.
@@ -43,6 +43,10 @@ export function validateCare(t,s){
   if(m.design!==undefined){if(m.amount!==1||t.portableItem||c.injuryId||c.remedy||!c.credential||!c.hp||s&&(!validMedicineSupply(s,m.item,m.design,m.minimumPotency)||c.seconds<s.goods.recipes[m.design].creation.medicine.seconds))throw Error('invalid crafted medicinal treatment');}
   else if(m.minimumPotency!==undefined||m.institution!==undefined)throw Error('invalid medicinal treatment');
   if(m.institution!==undefined&&(!label(m.institution)||t.affiliation?.id!==m.institution||s&&(!Object.hasOwn(s.organisations??{},m.institution)||!Object.hasOwn(s.goods?.stocks??{},m.institution))))throw Error('invalid clinical stock owner');
+ }
+ if(c.study!==undefined){
+  const x=c.study,d=s?.economy?.professions?.[c.credential?.profession];
+  if(!record(x)||Object.keys(x).some(k=>!['skill','challenge'].includes(k))||c.kind!=='treat'||t.portableItem||!c.patient||!c.credential||!c.medicine||!label(x.skill)||!uint(x.challenge)||x.challenge<10||x.challenge>100||s&&!d?.skills.includes(x.skill))throw Error('invalid clinical study');
  }
  if(t.physical||t.nativePractice||t.nativeChallenge)throw Error('care target cannot be a training target');
 }
@@ -102,6 +106,7 @@ export function prepareCare(s,a,t,q,principal){
  if(!a.living||!patient.living||blocked(a.living,c.requires))return {reason:'physical-capability'};
  if(c.knowledge&&!a.knowledge.includes(c.knowledge))return {reason:'care-unknown'};
  if(c.credential&&!hasCredential(a,c.credential))return {reason:'professional-capability'};
+ if(c.study&&(!a.career?.[c.credential.profession]?.skills.includes(c.study.skill)||patientId===q.actorId))return {reason:'professional-capability'};
  if(!c.uses)return {reason:'supplies'};
  const medicine=careMedicine(s,q.actorId,t);if(c.medicine&&!medicine)return {reason:'medicine-stock'};
  const h=patient.living.health;
@@ -129,7 +134,9 @@ export function applyCare(s,targetId,p){
  if(p.medicine){const stock=s.goods.stocks[p.medicine.owner??p.actorId],{item,amount}=p.medicine;stock[item]-=amount;if(!stock[item])delete stock[item];}
  s.targets[targetId].healthCare.uses--;
  completeCare(s,p.patientId,p.actorId,targetId);
- return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,...(p.injuryId?{treatedInjury:p.injuryId}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
+ const c=s.targets[targetId].healthCare,a=s.actors[p.actorId],study=c.study;
+ const mastery=study?advanceMastery(a.career[c.credential.profession],[study.skill],study.challenge,a,s.economy.professions[c.credential.profession],s,{seconds:c.seconds,application:'work:clinical-'+(c.medicine.design??c.medicine.item)}):null;
+ return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,...(mastery&&Object.keys(mastery).length?{mastery}:{}),...(p.injuryId?{treatedInjury:p.injuryId}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
 }
 
 // Physical endurance belongs to living health. Existing snapshots without

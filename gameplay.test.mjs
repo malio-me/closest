@@ -252,3 +252,47 @@ test('contextual skill records retain real native distinctions, allow hiding, an
  assert.throws(()=>renderGameplay({status:'committed',secret:'hidden'}),/unsupported/);
  assert.match(renderGameplay({status:'unconfirmed'}),/Retain the original request/);
 });
+
+// A complete ordinary healer journey uses the same host, resources and
+// consent path as every other player. The opening injury is scenario
+// context, not a fabricated result of a player action.
+test('G03 artisan healer earns competence, purchases finite ingredients, sells a real dose and treats an independent patient',async()=>{
+ const s=fixture('alpha'),shop='clinic',profession='alchemy';
+ s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Apprentice');
+ s.world.entities[shop]={kind:'shop',name:'Local preparation exchange',summary:'A finite ordinary medicinal supply.',links:[],revision:0};
+ s.actors.b={controller:'world',location:'yard',mana:100,attribute:18,proficiency:1,knowledge:[],living:ordinaryHuman('Injured traveller'),agency:{personality:{ambition:40,diligence:60,caution:45,compassion:60,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ s.actors.b.living.health.hp=50;
+ s.economy={balances:{a:12,b:4,[shop]:20},professions:{alchemy:{skills:['preparation'],qualifications:['field-alchemy'],levels:[{cp:0,title:'Alchemical apprentice'},{cp:4,title:'Field alchemist',recognition:{qualifications:['field-alchemy'],mastery:{preparation:20}}}]}}};
+ s.goods={items:{herb:{name:'Restorative herb',kind:'material',material:{grade:2,rarity:'common',purity:90,condition:90,origin:'Local garden',form:'herb',properties:{medicine:80},traits:[]}},solvent:{name:'Solvent',kind:'material'},tools:{name:'Preparation tools',kind:'tool'},draught:{name:'Restorative draught',kind:'medicine'},residue:{name:'Spent preparation',kind:'material'}},stocks:{a:{},b:{},[shop]:{herb:4,solvent:4,tools:1}},recipes:{brew:{inputs:{herb:1,solvent:1},outputs:{draught:1},tools:{tools:1},failure:{residue:1},credential:{profession,qualification:'field-alchemy'},creation:{profession,skills:['preparation'],properties:{medicine:['herb']},challenge:45,medicine:{property:'medicine',divisor:3,maximum:25,seconds:30}}}}};
+ const goods=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:0,seconds:60,dc:0,uses:4,...extra}});
+ const pro=(kind,extra)=>({location:'yard',progress:0,profession:{kind,profession,minimumCP:0,cost:1,seconds:600,dc:1,cp:1,uses:20,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer:shop,reputation:0,...extra}});
+ const supply={design:'brew',minimumPotency:1};
+ Object.assign(s.targets,{training:pro('apprentice',{skill:'preparation',development:{skills:['preparation'],challenge:35}}),exam:pro('qualify',{cp:0,requiresSkills:['preparation'],minimumMastery:{preparation:20},qualification:'field-alchemy',fee:1}),herb:goods('buy',{vendor:shop,item:'herb',quantity:1,price:2}),solvent:goods('buy',{vendor:shop,item:'solvent',quantity:1,price:1}),tools:goods('buy',{vendor:shop,item:'tools',quantity:1,price:3}),brew:goods('craft',{recipe:'brew',cost:2,dc:1}),sale:goods('sell',{vendor:shop,item:'draught',quantity:1,price:5,medicineSupply:supply}),greet:{location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}},care:{location:'yard',progress:0,healthCare:{kind:'treat',patient:'b',hp:25,cost:1,seconds:60,uses:4,consentWindow:300,consentSeconds:30,credential:{profession,qualification:'field-alchemy'},medicine:{item:'draught',amount:1,...supply},study:{skill:'preparation',challenge:50}}}});
+ validate(s);
+ const p=provider(s),state=async()=>JSON.parse((await p.read()).text);
+ const perform=async(intent,targetId,inputs)=>{const n=await state(),request={...q,requestId:'healer-'+n.revision+'-'+targetId,expectedRevision:n.revision,intent,targetId,...(inputs?{inputs}:{})};return {request,out:await executeGameplay(p,request,'player',{worldTurns:0})};};
+ const act=async(...args)=>{const x=await perform(...args);assert.equal(x.out.status,'committed',JSON.stringify(x.out));assert.equal(x.out.success,true,JSON.stringify(x.out));return x;};
+ assert.equal((await perform('craft','brew')).out.status,'rejected');
+ assert.equal((await perform('treat','care')).out.reason,'patient-consent-required');
+ for(let i=0;i<12&&((await state()).actors.a.career?.alchemy?.mastery?.preparation??0)<20;i++)await act('apprentice','training');
+ await act('qualify','exam');await act('buy','tools');
+ const batch=async()=>{await act('buy','herb');await act('buy','solvent');const r=await act('craft','brew');return (await state()).history[r.request.requestId].result.inventory.creation.item;};
+ const first=await batch();const beforeSale=await state();
+ const sale=await act('sell','sale');assert.equal((await state()).goods.stocks[shop][first],1);assert.equal((await state()).goods.stocks.a[first],undefined);
+ assert.equal((await state()).economy.balances.a,beforeSale.economy.balances.a+5);
+ const saved=await p.read();assert.deepEqual(await executeGameplay(p,sale.request,'player',{worldTurns:5}),sale.out);assert.deepEqual(await p.read(),saved);
+ const second=await batch();const beforeCare=await state(),mastery=beforeCare.actors.a.career.alchemy.mastery.preparation;
+ assert.equal((await perform('treat','care')).out.reason,'patient-consent-required');
+ const greeting=await act('interact','greet',{purpose:'converse',utterance:'I have prepared a restorative. How are you feeling?'});
+ assert.equal(greeting.out.social.outcome,'welcomed');
+ const consent=await act('request-care','care');assert.equal(consent.out.social.outcome,'accepted');
+ const treated=await act('treat','care'),n=await state(),receipt=n.history[treated.request.requestId].result;
+ assert.equal(receipt.health.patientId,'b');assert.ok(receipt.health.hpDelta>0);assert.equal(n.actors.b.living.health.hp,50+receipt.health.hpDelta);
+ assert.equal(n.actors.a.living.health.hp,100);assert.equal(n.goods.stocks.a[second],undefined);assert.equal(n.goods.stocks.a.tools,1);
+ assert.ok(n.actors.a.career.alchemy.mastery.preparation>mastery);assert.ok(n.actors.b.agency.relationships.a.trust>1);
+ assert.equal(n.actors.b.agency.consents.length,0);assert.equal(n.economy.balances.a,7);assert.equal(Object.values(n.economy.balances).reduce((x,y)=>x+y,0),36);
+ assert.equal(n.goods.stocks[shop].herb,2);assert.equal(n.goods.stocks[shop].solvent,2);
+ assert.ok(treated.out.action.windows.some(x=>x.kind==='field-medicine'&&x.rows.some(y=>y.label==='Patient'&&y.value==='b')));
+ assert.ok(treated.out.action.windows.some(x=>x.rows.some(y=>y.label==='preparation mastery'||y.label==='preparation · experience')));
+ const last=await p.read();assert.deepEqual(await executeGameplay(p,treated.request,'player',{worldTurns:5}),treated.out);assert.deepEqual(await p.read(),last);validate(n);
+});
