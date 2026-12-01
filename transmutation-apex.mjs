@@ -2,7 +2,7 @@ import {sanctuaryResistance} from './transmutation-infrastructure.mjs';
 import {genesisGift,genesisAuthorityResistance} from './transmutation-identity.mjs';
 import {militaryPresentInScope} from './military-native.mjs';
 // Apex Genesis: supernatural population-scale operations over registered shared world scopes.
-import {scopeLeaves,scopeContains,scopeTotals,scopeHabitatMaximum,collapseHabitat,restoreHabitat,reservedWildlife} from './world-scope.mjs';
+import {scopeLeaves,scopeContains,scopeTotals,scopeHabitatMaximum,collapseHabitat,restoreHabitat,reservedWildlife,worldAnnihilated} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
 const known=(s,a,f)=>s.actors[a].knowledge.includes(f);
@@ -36,7 +36,7 @@ const claim=(s,a,k)=>Object.entries(s.lifeDominions??{}).some(([j,d])=>d.owner==
 export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  const a=q.actorId,p=t.transmutation,k=p.kind,x=s.worldScopes?.[p.subject],r=m.proofs.length,bad={reason:'genesis-capability'},gate=n=>r>=n-1&&(r>=n||ready(l,m,n));
  if(l.maxStage!==17||!x||!scopeContains(s,p.subject,t.location)||!known(s,a,x.fact))return bad;
- const leaves=scopeLeaves(s,p.subject),tot=scopeTotals(s,p.subject);if(!leaves.length)return bad;
+ const leaves=scopeLeaves(s,p.subject).filter(j=>!worldAnnihilated(s,j)),tot=scopeTotals(s,p.subject,leaves);if(!leaves.length&&k!=='release-life-dominion')return bad;
  const c=contest(s,a,p.subject,r),action=cost=>({...plan.action,cost,dc:Math.max(plan.action.dc,c.dc)}),mod=plan.modifier+2*Math.max(0,r-13);
  const extra=(cost,fields)=>({modifier:mod,action:action(cost),...fields});
  if(k==='release-life-dominion')return s.lifeDominions?.[p.subject]?.owner===a?{...plan,release:p.subject,action:{...plan.action,dc:0}}:bad;
@@ -47,7 +47,7 @@ export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  if(!gate(15)||r<level[x.kind]||x.kind!=='region'&&r<15||s.lifeDominions?.[p.subject]?.owner===a||r===14&&x.kind!=='region')return bad;
  return spend(40,8,10,extra(20,{claim:p.subject,displace:c.conflicts.filter(j=>scopeLeaves(s,j).every(k=>leaves.includes(k))),proof:r===14?'dominion':null}));}
  if(k==='form-biosphere'||k==='unify-primordial'){
- const primordial=k==='unify-primordial',n=primordial?17:16,maximum=scopeHabitatMaximum(s,p.subject);
+ const primordial=k==='unify-primordial',n=primordial?17:16,maximum=scopeHabitatMaximum(s,p.subject,leaves);
  if(!gate(n)||x.kind!==(primordial?'realm':'world')||!known(s,a,s.wildSpecies[p.species].fact)||tot.population>=maximum||!claim(s,a,primordial?m.genesisProof:p.subject)||primordial&&!scopeLeaves(s,m.genesisProof).every(j=>leaves.includes(j)))return bad;
  // A realm must actually contain multiple worlds, not a renamed single region.
  if(primordial&&Object.values(s.worldScopes).filter(j=>j.parent===p.subject&&j.kind==='world').length<2)return bad;
@@ -74,7 +74,7 @@ export function applyApexTransmutation(s,a,m,p){
  const e=p.scopeEffect;
  // Record actual affected leaf populations, not an inflated combat HP
  // proxy. Ancestor totals remain derived from the authoritative ecology.
- if(e){const protectedSet=new Set(e.protectedRegions??[]),leaves=scopeLeaves(s,e.scope).filter(j=>!protectedSet.has(j)),before=scopeTotals(s,e.scope);
+ if(e){const protectedSet=new Set(e.protectedRegions??[]),leaves=scopeLeaves(s,e.scope).filter(j=>!protectedSet.has(j)&&!worldAnnihilated(s,j)),before=scopeTotals(s,e.scope);
  const reserved=e.kind==='unmake-biosphere'&&s.embodiedAscension===true?reservedWildlife(s,leaves):null;
  for(const j of leaves){const b=s.biospheres[j],v=b.populations;
  if(e.kind==='reconstruct-species'){if(v[e.from]){v[e.to]=(v[e.to]??0)+v[e.from];delete v[e.from];}}

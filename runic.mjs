@@ -121,7 +121,7 @@ function prepareApexUse(s,q,t,site,v,m,p,l,d){const a=q.actorId,r=t.runicUse,bad
  return {apex:true,site:r.site,actor:a,proofSite:r.relay??r.site,cost:0,costs,proofs,modifier};}
 function applyApexUse(s,p,success){for(const c of p.costs){const v=s.runicArtifacts[c.site];v.charge-=c.charge;v.integrity-=c.wear;}if(success){const v=s.runicArtifacts[p.proofSite],x=v.apex??={};for(const proof of p.proofs)x[proof]=true;}return {site:p.site,apex:true,charges:p.costs.map(c=>({site:c.site,chargeDelta:-c.charge,integrityDelta:-c.wear})),proofs:success?p.proofs:[]};}
 
-export function protectRunicTerrain(s,a,region,amount){return protectFormationTerrain(s,a,region,amount,metrics);}
+export function protectRunicTerrain(s,a,region,amount,structural=false){return protectFormationTerrain(s,a,region,amount,metrics,structural);}
 export function prepareRunicFormationAccess(s,q,t,seconds){return prepareGrandAccess(s,q,t,seconds,metrics);}
 
 export function advanceRunicMachinery(s,priorTime,observer){return advanceMachinery(s,priorTime,metrics,observer);}

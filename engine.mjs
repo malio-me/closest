@@ -83,7 +83,7 @@ import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,reco
 import {validateFamilies,prepareKinship,familyView} from './families.mjs';
 import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView} from './politics.mjs';
 import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView,institutionalOptions} from './organisations.mjs';
-import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,finishWildUnmaking,scopeContains,realmAtlasView,riftAtlasView,damageHabitatCapacity} from './world-scope.mjs';
+import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,finishWildUnmaking,scopeContains,annihilatedLocation,scopeTotals,collapseHabitat,reservedWildlife,realmAtlasView,riftAtlasView,damageHabitatCapacity} from './world-scope.mjs';
 import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
 import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
 import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
@@ -1706,7 +1706,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  // Shared regional contact path: terrain carries residual local hazards;
  // a spiritual release divides the funded output of each leaf among its
  // actual inhabitants, rather than multiplying power by their headcount.
- const scopeExposure=(effect,terrain=false)=>{if(!effect)return;effect.inhabitants=[];const genesis=effect.kind==='unmake-biosphere';
+ const scopeExposure=(effect,terrain=false)=>{if(!effect)return;effect.inhabitants=[];const genesis=effect.kind==='unmake-biosphere',lethalWorld=genesis||effect.annihilated===true;
   for(const contact of effect.contacts??[]){
    const change=terrain?effect.changes.find(x=>x.region===contact.region):null,remote={region:contact.region,exposed:0,incapacitated:0,deceased:0};
    const residents=Object.entries(n.actors).filter(([id,actor])=>id!==q.actorId&&actor.living?.health.hp&&!deceased(n,id)&&!n.reincarnations?.[id]&&scopeContains(n,contact.region,actor.location)).sort(([a],[b])=>a.localeCompare(b));
@@ -1724,10 +1724,14 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
     else {remote.exposed++;if(health.incapacitated)remote.incapacitated++;if(death)remote.deceased++;}
    }
    if(remote.exposed)effect.inhabitants.push(remote);
-   if(genesis){const observer=n.actors[q.actorId].location,civilian=unmakeCivilianResidents(n,contact.region,contact.damage,observer),military=unmakeMilitaryResidents(n,contact.region,contact.damage,observer);if(civilian.length)(effect.civilianCasualties??=[]).push(...civilian);if(military.length)(effect.militaryCasualties??=[]).push(...military);}
+   if(lethalWorld){const observer=n.actors[q.actorId].location,civilian=unmakeCivilianResidents(n,contact.region,contact.damage,observer),military=unmakeMilitaryResidents(n,contact.region,contact.damage,observer);if(civilian.length)(effect.civilianCasualties??=[]).push(...civilian);if(military.length)(effect.militaryCasualties??=[]).push(...military);}
   }
  };
  const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];effect.habitat=[];
+  if(effect.annihilated){const before=scopeTotals(n,effect.scope),reserved=reservedWildlife(n,effect.regions),capacities=effect.regions.map(region=>({region,before:n.biospheres[region].capacity}));effect.populationBefore=before.population;effect.habitatCapacityBefore=before.capacity;
+   for(const {region} of capacities)collapseHabitat(n.biospheres[region],reserved.get(region));scopeExposure(effect,true);finishWildUnmaking(n,effect);
+   for(const x of capacities){const after=n.biospheres[x.region].capacity;if(after!==x.before)effect.habitat.push({...x,after,loss:x.before-after});for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,100);if(report)effect.civilian.push(report);}}return;
+  }
   for(const x of effect.changes)if(x.change<0){const habitat=damageHabitatCapacity(n,x.region,-x.change);if(habitat)effect.habitat.push(habitat);for(const loc of n.worldScopes[x.region].locations){const report=civilianPressureAt(n,loc,-x.change);if(report)effect.civilian.push(report);}}
   scopeExposure(effect,true);
  };
@@ -1880,6 +1884,8 @@ function planAction(s,q,principal,remaining){
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=['join','leave','appoint','contribute','withdraw'].includes(q.intent),politicsIntent=politicalIntents.includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||!Object.hasOwn(s.targets,q.targetId)||(!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
+ const lostSite=s.runicSites?.[t.runic?.subject??t.runicUse?.site??t.utilityAccess?.site],genesisSite=s.genesisSites?.[t.transmutation?.subject];
+ if(annihilatedLocation(s,t.location)&&(t.profession||t.warfare||t.goods&&!['equip','unequip','read','appraise'].includes(t.goods.kind)||lostSite&&!lostSite.portable||genesisSite))return fail('world-annihilated');
  const hold=activeControl(s,q.actorId);
  // Both participants are physically occupied. A held person retains
  // speech, ordinary recovery and explicit escape; no movement or equipping
@@ -1959,6 +1965,7 @@ function planAction(s,q,principal,remaining){
  const gateTravel=moveIntent?prepareGateTravel(s,q.actorId,t):null;if(gateTravel?.reason)return fail(gateTravel.reason);
  let travel=moveIntent?prepareTravel(a,t,s):warfare?.travel??covenant?.travel??dimensional?.travel??runic?.travel??null;
  if(travel?.reason)return fail(travel.reason);
+ if(travel&&annihilatedLocation(s,travel.to))return fail('world-annihilated');
  if(travel&&a.wildlife&&!scopeContains(s,a.wildlife.region,travel.to))return fail('wildlife-region');
  const screen=moveIntent?withdrawalSupport(s,q.actorId,q.targetId,travel.action.seconds):null;
  const interception=moveIntent&&!screen?interceptionSupport(s,q.actorId,q.targetId,travel.action.seconds):null;

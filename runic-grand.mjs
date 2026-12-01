@@ -146,8 +146,8 @@ function prepareDomain(s,q,p,z,zs,f,plan,metrics){
 // One contact consumes its prepared guard and every actual node debit;
 // this never creates a new regional ward or converts operator rank.
 // Keep the residual incoming pressure until the actual terrain mutation.
-export function protectFormationTerrain(s,a,region,amount,metrics){
- let remaining=terrainCondition(s,region)>0?amount:0;const defences=[];
+export function protectFormationTerrain(s,a,region,amount,metrics,structural=false){
+ let remaining=structural||terrainCondition(s,region)>0?amount:0;const defences=[];
  if(s.embodiedAscension!==true||remaining<=0)return {amount:remaining,defences};
  for(const key of Object.keys(s.runicArtifacts??{}).sort()){
   if(!remaining)break;

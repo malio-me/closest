@@ -1,5 +1,5 @@
 // Genesis Sanctuary, patient-owned native care authorisation, institutional living production.
-import {regionAt,scopeLeaves,scopeTotals,ecologyDepleted,habitatMaximum,restoreHabitat} from './world-scope.mjs';
+import {regionAt,scopeLeaves,scopeTotals,ecologyDepleted,habitatMaximum,restoreHabitat,worldAnnihilated} from './world-scope.mjs';
 import {hasCredential} from './professions.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -62,7 +62,7 @@ export function prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume){const
  const dst=enterprise&&stock(s,enterprise.organisation),src=stock(s,p.subject);if(!enterprise||!genesisEnterpriseManager(s,a,enterprise.organisation)||!dst)return bad;
  if((src[d.output]??0)<p.amount||(dst[d.output]??0)>MAX-p.amount)return {reason:'stock'};
  return {...plan,dispatch:{organisation:enterprise.organisation,item:d.output,amount:p.amount},action:{...plan.action,dc:0}};}
- const region=regionAt(s,d.location);if(r<16||!m.open.includes('sanctuary-seed')||!region||!known(s,a,s.worldScopes[region].fact))return bad;
+ const region=regionAt(s,d.location);if(r<16||!m.open.includes('sanctuary-seed')||!region||worldAnnihilated(s,region)||!known(s,a,s.worldScopes[region].fact))return bad;
  if(k==='form-genesis-sanctuary'){
  if(x)return bad;const item=consume(l.substrate,20);return !item?{reason:'substrate'}:spend(56,10,16,{consume:item,sanctuary:{region},action:{...plan.action,cost:28}});}
  if(!x)return bad;

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {validRiftWindow,canCrossRift,riftWindow} from './rift-window.mjs';
 import {prepareTravel} from './travel-law.mjs';
 import {prepareGateTravel} from './dimensional-infrastructure.mjs';
-import {validRealmProfile,advanceNaturalEcology,untrackedPopulation,hasWorldScopeCapacity} from './world-scope.mjs';
+import {validRealmProfile,advanceNaturalEcology,untrackedPopulation,hasWorldScopeCapacity,annihilatedLocation} from './world-scope.mjs';
 import {fieldProfile} from './wildlife-field-guide.mjs';
 import {installWildlifeInstinct} from './wildlife-instinct-authoring.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -201,7 +201,7 @@ export function validateEmergences(s){
 }
 export function advanceRiftEmergence(s,register){
  for(const [origin,a] of Object.entries(s.dimensionalAnchors??{}).sort(([x],[y])=>x.localeCompare(y))){
-  const e=a.emergence;if(!e||s.time<e.opensAt||own(s.dimensionalRifts,'natural-'+e.key+'-out'))continue;
+  const e=a.emergence;if(!e||s.time<e.opensAt||own(s.dimensionalRifts,'natural-'+e.key+'-out')||annihilatedLocation(s,a.location)||e.destination&&annihilatedLocation(s,s.dimensionalAnchors[e.destination]?.location))continue;
   // Respect the existing technical scope limit rather than crashing an
   // otherwise valid action. The source remains latent if capacity is full.
   if(!e.destination&&!hasWorldScopeCapacity(s,3,e.ecology?2:0))continue;
