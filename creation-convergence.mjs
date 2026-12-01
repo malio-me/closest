@@ -7,7 +7,7 @@ const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validConvergence(s,r){
  const d=r.creation,n=d.native,cs=d.contributors;
  if(n!==undefined&&(!Array.isArray(n)||!n.length||n.length>8||new Set(n.map(x=>x?.system+':'+x?.subject)).size!==n.length||!n.every(x=>{
-  if(!only(x,['system','subject','minimum','application'])||typeof x.subject!=='string'||own(x,'application')&&!['arcane','runic','soul','dimensional','transmutation','martial','mysticism','godhood'].includes(x.system))return false;
+  if(!only(x,['system','subject','minimum','application'])||typeof x.subject!=='string'||own(x,'application')&&!['arcane','runic','soul','dimensional','transmutation','martial','mysticism','godhood','covenant'].includes(x.system))return false;
   if(x.system==='martial'){
    const p=s.martialTechniques?.[x.subject],l=s.martialLaws?.[p?.law];
    // Minimum counts the actual refined routing of this technique, not a universal rank.
@@ -26,6 +26,7 @@ export function validConvergence(s,r){
   // Soul resonance and cellular control have different earned evidence.
   if(x.system==='soul'){const l=s.soulLaws?.[x.subject];return !!l&&int(x.minimum,4,l.stageCosts.length)&&(!own(x,'application')||x.application==='resonance');}
   if(x.system==='transmutation'){const l=s.transmutationLaws?.[x.subject];return !!l&&int(x.minimum,3,l.maxStage)&&(!own(x,'application')||x.application==='cellular-control');}
+  if(x.system==='covenant'){const b=s.covenantPacts?.[x.subject],l=s.covenantLaws?.[b?.law];return !!l&&int(x.minimum,7,l.maxGrade)&&x.application==='cooperative';}
   if(x.system==='mysticism'){const z=s.mysticismSites?.[x.subject],l=s.mysticismLaws?.[z?.law];return !!l?.middle&&int(x.minimum,6,l.maxConsecration)&&(!own(x,'application')||x.application==='manifestation');}
   if(x.system==='godhood'){const z=s.divineDomains?.[x.subject],l=s.divineFirmamentLaws?.[z?.law];return !!l&&int(x.minimum,4,l.maxRank)&&(!own(x,'application')||x.application==='anchor');}
   return false;
@@ -53,6 +54,7 @@ export function nativeCreationReady(s,a,d){
    const m=s.transmutation?.[a],l=s.transmutationLaws?.[x.subject];
    return !!l&&!!m&&m.law===x.subject&&m.proofs.length>=x.minimum&&m.proofs.includes('cellular')&&m.open.includes('genesis-core')&&m.strain<l.strain;
   }
+  if(x.system==='covenant'){const b=s.covenantPacts[x.subject],m=s.covenant?.[a];return b.initiator===a&&!!m&&m.law===b.law&&m.proofs.length>=x.minimum&&b.state?.coordinated===true&&b.state.status==='fulfilled'&&b.state.until>s.time&&s.actors[a].knowledge.includes(b.fact);}
   if(x.system==='mysticism'){const m=s.mysticism?.[a],z=s.mysticismSites[x.subject];return !!m&&m.law===z.law&&m.patron===z.patron&&m.proofs.length>=x.minimum&&s.actors[a].knowledge.includes(z.fact);}
   if(x.system==='godhood'){const m=s.divineFirmaments?.[a],z=s.divineDomains[x.subject];return !!m&&m.law===z.law&&m.proofs.length>=x.minimum&&m.domain===x.subject&&m.anchor?.domain===x.subject&&s.actors[a].knowledge.includes(z.fact);}
   if(x.system!=='runic')return false;
@@ -110,7 +112,16 @@ export function prepareCreationRunic(s,q,t,creation,prepareRunicUse){
 // Paid precision work uses the native perception, spatial weave and
 // cellular-control owners. It does not create a new item's supernatural
 // ability or grant mastery; the ordinary material/creation law still applies.
-export function prepareCreationPrecision(s,q,t,creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation,prepareTechniqueUse,prepareMysticism,prepareGodhood}){
+// Project the exact registered craft opportunity into the existing
+// cooperative authorization contract. No extra target or permission owner.
+export function covenantCreationTarget(s,t){
+ const g=t?.goods,d=s.goods?.recipes[g?.recipe]?.creation;
+ if(g?.kind!=='craft'||g.seconds<4||g.uses>1)return null;
+ const x=d?.native?.find(v=>v.system==='covenant'&&v.application==='cooperative'),b=s.covenantPacts?.[x?.subject];
+ if(!b)return null;
+ return {location:t.location,progress:t.progress,context:{actorId:b.initiator,seconds:g.seconds,cost:0,dc:g.dc,uses:g.uses,requiresKnowledge:d.knowledge??[],successFacts:[]},covenantUse:{law:b.law,pact:x.subject,mode:'cooperative'}};
+}
+export function prepareCreationPrecision(s,q,t,creation,{prepareSoulAccess,prepareDimensional,prepareTransmutation,prepareTechniqueUse,prepareMysticism,prepareGodhood,prepareCovenant}){
  const d=s.goods?.recipes[creation?.recipe]?.creation,paid=d?.native?.filter(x=>x.application)??[],out={};
  const context={actorId:q.actorId,seconds:t.goods.seconds,cost:0,dc:t.goods.dc,requiresKnowledge:d?.knowledge??[],successFacts:[]};
  for(const x of paid){
@@ -133,6 +144,12 @@ export function prepareCreationPrecision(s,q,t,creation,{prepareSoulAccess,prepa
    if(context.seconds<2)return {reason:'creation-native-duration'};
    p=prepareTransmutation(s,q,{location:t.location,context,transmutationUse:{law:x.subject,application:'cellular'}});
    if(p?.reason)return p;out.transmutation=p;
+  }else if(x.system==='covenant'){
+   const work=covenantCreationTarget(s,t);
+   if(!work||work.context.actorId!==q.actorId||work.context.uses!==1)return {reason:'creation-covenant-workshop'};
+   p=prepareCovenant(s,q,work);
+   if(!p||p.reason||p.proof)return p?.reason?p:{reason:'creation-native-capability'};
+   out.covenant=p;
   }else if(x.system==='mysticism'){
    if(context.seconds<5)return {reason:'creation-native-duration'};
    const z=s.mysticismSites[x.subject];
@@ -161,6 +178,7 @@ export function validNativeWorkRecord(s,design,k,x){
   if(p.system==='soul')return only(v,['receipt','application','su'])&&int(v.su,1,Number.MAX_SAFE_INTEGER)&&r.soulUse?.suDelta===-v.su;
   if(p.system==='dimensional')return only(v,['receipt','application','sru','strain'])&&int(v.sru,1,Number.MAX_SAFE_INTEGER)&&int(v.strain,0,Number.MAX_SAFE_INTEGER)&&r.dimensional?.kind==='weave'&&r.dimensional.sruDelta===-v.sru&&r.dimensional.strainDelta===v.strain;
   if(p.system==='transmutation')return only(v,['receipt','application','gcu','metabolic','strain'])&&int(v.gcu,1,Number.MAX_SAFE_INTEGER)&&int(v.metabolic,1,Number.MAX_SAFE_INTEGER)&&int(v.strain,0,Number.MAX_SAFE_INTEGER)&&r.transmutation?.kind==='cellular'&&r.transmutation.gcuDelta===-v.gcu&&r.transmutation.metabolicDelta===-v.metabolic&&r.transmutation.strainDelta===v.strain;
+  if(p.system==='covenant')return only(v,['receipt','application','pact','cru'])&&v.pact===p.subject&&int(v.cru,1,Number.MAX_SAFE_INTEGER)&&r.covenant?.kind==='channel-harmony'&&r.covenant.pact===v.pact&&r.covenant.manifestation==='cooperative'&&r.covenant.cruDelta===-v.cru;
   if(p.system==='mysticism')return only(v,['receipt','application','site','charge'])&&v.site===p.subject&&int(v.charge,1,Number.MAX_SAFE_INTEGER)&&r.mysticism?.kind==='use-manifestation'&&r.mysticism.chargeSpent===v.charge;
   if(p.system==='godhood')return only(v,['receipt','application','domain','deu'])&&v.domain===p.subject&&int(v.deu,1,Number.MAX_SAFE_INTEGER)&&r.godhood?.kind==='use-anchor'&&r.godhood.deuSpent===v.deu;
   if(!int(v.mana,p.system==='arcane'?1:0,Number.MAX_SAFE_INTEGER))return false;

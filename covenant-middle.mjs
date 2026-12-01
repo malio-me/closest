@@ -1,3 +1,4 @@
+import {covenantCreationTarget} from './creation-convergence.mjs';
 // Intermediate Spirit Covenant Arts. Terms and permission are owned by independent actors.
 import {prepareTravel} from './travel-law.mjs';
 import {innateCovenant} from './covenant-refinement.mjs';
@@ -22,7 +23,8 @@ export function intermediateCovenantReady(l,m,n){const count=g=>m.open.filter(k=
 const middleActorKeys=['refinement','coordination','projection','embodiment','additionalAttunement','attunementOffer'];
 const middlePactKeys=['amendment','extended','permission','coordinated','projected','embodied','embodimentUsed','renewal'];
 const modes=['cooperative','projection','embodiment'];
-function targetUse(s,k,p,mode){const t=s.targets[k];return t?.covenantUse?.pact===p&&t.covenantUse.mode===mode?t:null;}
+function permissionTarget(s,k){const t=s.targets[k];return t?.covenantUse?t:covenantCreationTarget(s,t);}
+function targetUse(s,k,p,mode){const t=permissionTarget(s,k);return t?.covenantUse?.pact===p&&t.covenantUse.mode===mode?t:null;}
 export function validMiddleActor(s,a,l,m){const r=rank(m);
  if(l.maxGrade<9)return !middleActorKeys.some(k=>own(m,k));
  for(const [i,k] of middleProofs.entries()){const p=s.covenantPacts?.[m[k]],field=['extended','coordinated','projected','embodimentUsed'][i];if(own(m,k)?r<6+i||p?.initiator!==a||!p.state?.[field]:r>=6+i)return false;}
@@ -48,7 +50,7 @@ export function validateMiddleTarget(s,l,t){const p=t.covenant,base=['law','kind
  if(k==='offer-attunement')ok=ok&&only(p,base)&&mFor(s,p.subject)?.law===p.law;
  else if(k==='accept-attunement')ok=ok&&only(p,base)&&own(s.spirits,p.subject);
  else {const b=s.covenantPacts?.[p.subject];ok=ok&&b?.law===p.law;
- if(['authorize-technique','project-spirit'].includes(k)){const mode=s.targets[p.target]?.covenantUse?.mode;ok=ok&&only(p,[...base,'target'])&&targetUse(s,p.target,p.subject,mode)&& (k==='project-spirit'?mode==='projection':['cooperative','embodiment'].includes(mode));}
+ if(['authorize-technique','project-spirit'].includes(k)){const mode=permissionTarget(s,p.target)?.covenantUse?.mode;ok=ok&&only(p,[...base,'target'])&&targetUse(s,p.target,p.subject,mode)&& (k==='project-spirit'?mode==='projection':['cooperative','embodiment'].includes(mode));}
  else if(k==='embody-spirit'){const route=s.targets[p.route];ok=ok&&only(p,[...base,'route'])&&route&&only(route,['location','progress','travel','secret'])&&route.travel&&route.location===t.location&&route.travel.to!==t.location&&p.seconds>=route.travel.seconds;}
  else ok=ok&&only(p,base);}
  if(!ok)throw Error('invalid intermediate Covenant target');}
@@ -106,7 +108,7 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(k==='accept-amendment')return am&&!am.accepted&&am.proposer!==a&&local(s,a,peer)?certain({pactId,acceptAmendment:true}):bad;
  if(k==='seal-amendment')return a===initiator&&gate(6)&&am?.accepted&&local(s,a,spirit)&&c.until<=MAX-120?spend(10,3,{pactId,extend:true,proof:r===5?'refinement':null,action:{...plan.action,cost:4}}):bad;
  if(k==='authorize-technique'||k==='project-spirit'){
- const mode=s.targets[p.target]?.covenantUse?.mode,target=targetUse(s,p.target,pactId,mode),remote=mode==='projection',natural=remote&&naturalProjection(s,initiator,l,im);
+ const mode=permissionTarget(s,p.target)?.covenantUse?.mode,target=targetUse(s,p.target,pactId,mode),remote=mode==='projection',natural=remote&&naturalProjection(s,initiator,l,im);
  if(a!==spirit||!target||target.context?.actorId!==initiator||target.context.uses!==1||!live(s,initiator)||target.location!==s.actors[initiator].location||remote===local(s,a,initiator)||c.permission?.until>s.time||ir<(remote&&!natural?7:mode==='embodiment'?8:6)||!c.extended||remote&&!natural&&!c.coordinated||mode==='embodiment'&&!c.embodied||s.time>MAX-p.seconds-120)return bad;
  if(p.target.startsWith('covenant-combat-')&&!s.targets[p.target+'-prepare']?.progress)return bad;
  const focus=methodFocus(s,target,im);if(focus===null)return bad;
