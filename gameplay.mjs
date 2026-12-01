@@ -1,7 +1,7 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,nextNpcTurn,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectCivicOrders,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {resolve,resolveEncounter,nextNpcTurn,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {reconcile} from './bridge.mjs';
 import {contextualWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -21,6 +21,7 @@ export function inspectWorkshop(snapshot,campaignId,principal,actorId,targetId,m
 export function inspectCivic(snapshot,campaignId,principal,actorId){return inspectCivicOrders(decode(snapshot.text,campaignId),actorId,principal);}
 // Same read-only local record for civic and institutional responsibilities.
 export const inspectInstitutions=inspectCivic;
+export function inspectOrganisation(snapshot,campaignId,principal,actorId,targetId,intent,inputs){return inspectOrganisationAction(decode(snapshot.text,campaignId),actorId,principal,targetId,intent,inputs);}
 export function inspectContinuity(snapshot,campaignId,principal,actorId){
  const s=decode(snapshot.text,campaignId);return {revision:s.revision,time:s.time,...continuityOptions(s,actorId,principal)};
 }

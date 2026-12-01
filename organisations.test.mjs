@@ -5,6 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
+import {inspectInstitutions,inspectOrganisation,executeGameplay} from './gameplay.mjs';
 const npc=()=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['notice'],living:ordinaryHuman('Founder'),agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:5,nextAt:0}}});
 const entity={kind:'guild',name:'Ashen Guild',summary:'A guild with shared goals.',links:[]};
 const target=(kind,extra={})=>({location:'yard',progress:0,organisation:{id:'guild',kind,seconds:3,cost:0,uses:5,...extra}});
@@ -135,4 +136,38 @@ test('ordinary crafted products reach buyers through design-based market offers 
  assert.equal(s.goods.stocks.a[second],1);assert.equal(s.goods.stocks.a[first],1);assert.deepEqual(s.economy.balances,{a:0,guild:9,b:4});
  assert.deepEqual(resolve(s,q,'player').result,last.result);
  s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);assert.equal(nextNpcTurn(s,'world'),null);reject(s,'buy','shopBlade','stock');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('a player charters their own guild with earned funds, recruits through ordinary membership, and runs its treasury and offices',async()=>{
+ let s=setup();s.actors.a.knowledge.push('fact-charter');
+ // Register the actual local charter; existing roles and economic accounts
+ // are still protected from GM assignment to existing actors.
+ s.actors.a.knowledge.pop();
+ const charter={location:'yard',progress:0,organisation:{id:'guild',kind:'found',seconds:60,cost:0,uses:5,founding:{kind:'guild',knowledge:'fact-charter',minimumCapital:5,fee:2,roles:{member:{title:'Member',rank:0,permissions:[]},officer:{title:'Steward',rank:1,permissions:['treasury']},leader:{title:'Guildmaster',rank:2,permissions:['appoint','treasury','command']}},entryRole:'member',leaderRole:'leader'}}};
+ const reg=author(s,{facts:{'fact-charter':{entityId:'guild',text:'Local independent guild charters are available.',kind:'fact',discovery:'narrative'}},targets:{charter}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const inspect=(state,targetId,intent,inputs,actor='a',principal='player')=>inspectOrganisation({text:JSON.stringify(state)},state.campaignId,principal,actor,targetId,intent,inputs);
+ const design={founding:{name:'Silver Lantern Guild',capital:6,open:true}};
+ assert.equal(inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'player','a').charters.length,0);assert.equal(inspect(s,'charter','found',design).ready,false);
+ const reveal=resolve(s,{requestId:'charter-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-charter']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const snapshot=JSON.stringify(s),plan=inspect(s,'charter','found',design);assert.equal(plan.ready,true,JSON.stringify(plan));assert.equal(plan.capital,6);assert.equal(plan.fee,2);assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(inspect(s,'charter','found',{founding:{...design.founding,capital:4}}).reason,'organisation-capital');
+ assert.equal(inspect(s,'charter','found',{founding:{...design.founding,capital:20}}).reason,'funds');
+ const request={...req(s,'found','charter'),inputs:plan.inputs};
+ const made=resolve(s,request,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));const org=made.result.institution.id;s=made.state;validate(s);
+ assert.equal(s.economy.balances.a,2);assert.equal(s.economy.balances.guild,2);assert.equal(s.economy.balances[org],6);assert.equal(s.organisations[org].members.a.role,'leader');assert.deepEqual(s.goods.stocks[org],{});assert.equal(s.time,60);assert.deepEqual(resolve(s,request,'player'),made);
+ assert.equal(inspect(s,'charter','found',design).reason,'organisation-name-unavailable');
+ const record=state=>inspectInstitutions({text:JSON.stringify(state)},state.campaignId,'player','a').management.find(x=>x.id===org);
+ assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,3);
+ // Other participants decide whether to join; no memberships are generated.
+ s.actors.c={...structuredClone(s.actors.a),controller:'other',knowledge:[]};s.economy.balances.c=0;validate(s);
+ assert.equal(act(s,'join',org+'-join','c','other').result.reason,'organisation-knowledge');s.actors.c.knowledge.push('fact-'+org);
+ let joined=act(s,'join',org+'-join','c','other');assert.equal(joined.result.status,'committed');s=joined.state;
+ assert.equal(inspect(s,org+'-withdraw','withdraw',{amount:1},'c','other').reason,'organisation-authority');
+ const manage=(intent,inputs)=>{const plan=inspect(s,org+'-'+intent,intent,inputs);assert.equal(plan.ready,true,JSON.stringify(plan));const q={...req(s,intent,plan.targetId),inputs:plan.inputs},out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);};
+ manage('appoint',{subject:'c',role:'officer'});assert.equal(s.organisations[org].members.c.role,'officer');
+ manage('withdraw',{amount:3});manage('contribute',{amount:2});assert.equal(s.economy.balances.a,3);assert.equal(record(s).coins,5);
+ assert.equal(inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'other','c').management.find(x=>x.id===org).members,undefined);
+ reject(s,'leave',org+'-leave','last-manager');
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

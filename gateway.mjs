@@ -62,6 +62,7 @@ else if(q.intent==='gameplay-native-design'||q.intent==='gameplay-native-study'|
 }
 else if(q.intent==='gameplay-progression')result=inspectProgression(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-institutions')result=inspectInstitutions(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-organisation')result=nativeGameplay.inspectOrganisation(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.operation,q.inputs);
 else if(q.intent==='gameplay-workshop')result=inspectWorkshop(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.materials);
 else if(q.intent==='gameplay-physical-design'||q.intent==='gameplay-manuscript-design'){
  const inspect=q.intent==='gameplay-physical-design'?nativeGameplay.inspectPhysicalDesign:nativeGameplay.inspectManuscriptDesign;
