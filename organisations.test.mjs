@@ -158,7 +158,7 @@ test('a player charters their own guild with earned funds, recruits through ordi
  assert.equal(s.economy.balances.a,2);assert.equal(s.economy.balances.guild,2);assert.equal(s.economy.balances[org],6);assert.equal(s.organisations[org].members.a.role,'leader');assert.deepEqual(s.goods.stocks[org],{});assert.equal(s.time,60);assert.deepEqual(resolve(s,request,'player'),made);
  assert.equal(inspect(s,'charter','found',design).reason,'organisation-name-unavailable');
  const record=state=>inspectInstitutions({text:JSON.stringify(state)},state.campaignId,'player','a').management.find(x=>x.id===org);
- assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,9);
+ assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,10);
  // Other participants decide whether to join; no memberships are generated.
  s.actors.c={...structuredClone(s.actors.a),controller:'other',knowledge:[]};s.economy.balances.c=0;validate(s);
  assert.equal(act(s,'join',org+'-join','c','other').result.reason,'organisation-knowledge');s.actors.c.knowledge.push('fact-'+org);
@@ -229,4 +229,35 @@ test('guild leader creates a subordinate office and delegates a funded operating
  manage('brief-member',{subject:'c',work:'makeStock'});assert.ok(s.actors.c.knowledge.includes('fact-workshop-order'));
  const q=nextNpcTurn(s,'world');assert.ok(q);const produced=resolve(s,q,'world');assert.equal(produced.result.status,'committed',JSON.stringify(produced.result));assert.equal(produced.result.success,true);assert.equal(produced.result.npcAction.targetId,'makeStock');assert.equal(produced.state.economy.balances.guild,7);assert.equal(produced.state.economy.balances.c,2);assert.equal(produced.state.goods.stocks.guild[produced.result.inventory.creation.item],1);
  produced.state.time=produced.state.actors.c.agency.routine.nextAt;assert.equal(nextNpcTurn(produced.state,'world'),null);validate(produced.state);
+});
+
+
+test('headquarters and branches require actual institution-owned local premises and provide site-scoped administration',()=>{
+ let s=commissionFixture();s.actors.b.attribute=100;s.actors.b.controller='manager';delete s.actors.b.agency;
+ const building={profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['metal']},facility:{access:'private',durability:{property:'hardness',divisor:1,wear:1}}};
+ const build=location=>({location,progress:0,goods:{kind:'craft',recipe:'hall',cost:0,seconds:5,dc:1,uses:1,institution:{id:'guild',wage:0}},affiliation:{id:'guild',roles:['leader'],standing:0}});
+ const designate=location=>({location,progress:0,organisation:{id:'guild',kind:'establish-office',variable:true,seconds:3,cost:0,uses:3}});
+ const reg=author(s,{items:{hall:{name:'Guild hall',kind:'building'}},recipes:{hall:{inputs:{metal:1},tools:{hammer:1},outputs:{hall:1},failure:{scrap:1},creation:building}},targets:{buildHQ:build('yard'),buildBranch:build('annex'),designateHQ:designate('yard'),designateBranch:designate('annex'),toAnnex:{location:'yard',progress:0,travel:{to:'annex',cost:0,seconds:10}},toYard:{location:'annex',progress:0,travel:{to:'yard',cost:0,seconds:10}}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const managed=(intent,targetId,inputs)=>{const q={...req(s,intent,targetId,'b'),...(inputs?{inputs}:{})},out=resolve(s,q,'manager');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(resolve(out.state,q,'manager'),out);s=out.state;validate(s);return out.result;};
+ const rejectOffice=(targetId,inputs,reason)=>assert.equal(resolve(s,{...req(s,'establish-office',targetId,'b'),inputs},'manager').result.reason,reason);
+ rejectOffice('designateHQ',{facility:'hall',name:'Main hall',office:'headquarters'},'office-unavailable');
+ const hq=managed('craft','buildHQ').inventory.creation.item;
+ rejectOffice('designateHQ',{facility:hq,name:'Main hall',office:'branch'},'office-unavailable');
+ const headquarters=managed('establish-office','designateHQ',{facility:hq,name:'Main hall',office:'headquarters'});
+ assert.equal(headquarters.institution.facility,hq);assert.equal(s.organisations.guild.offices[hq].office,'headquarters');assert.equal(s.goods.stocks.guild[hq],undefined);
+ const record=()=>inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'manager','b').management.find(x=>x.id==='guild');
+ assert.equal(record().offices.length,1);assert.ok(record().controls.some(x=>x.intent==='withdraw'));
+ rejectOffice('designateHQ',{facility:hq,name:'Duplicate',office:'headquarters'},'office-unavailable');
+ managed('move','toAnnex');
+ rejectOffice('designateBranch',{facility:hq,name:'Remote hall',office:'branch'},'office-unavailable');
+ const branch=managed('craft','buildBranch').inventory.creation.item;
+ managed('establish-office','designateBranch',{facility:branch,name:'Annex hall',office:'branch'});
+ assert.equal(record().offices.length,2);assert.equal(record().offices.find(x=>x.facility===branch).location,'annex');
+ const withdraw=record().controls.find(x=>x.intent==='withdraw').targetId;assert.equal(s.targets[withdraw].location,'annex');
+ const prior=s.economy.balances.guild;s.economy.balances.guild=5;
+ managed('withdraw',withdraw,{amount:2});assert.equal(s.economy.balances.guild,3);
+ const foreign=inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'player','a');assert.ok(!foreign.management.some(x=>x.id==='guild'));
+ managed('move','toYard');assert.equal(resolve(s,{...req(s,'withdraw',withdraw,'b'),inputs:{amount:1}},'manager').result.reason,'access');
+ assert.equal(s.goods.items[hq].creationRecord.institution,'guild');assert.equal(s.goods.items[branch].creationRecord.institution,'guild');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
