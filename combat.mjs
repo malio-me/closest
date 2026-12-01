@@ -345,7 +345,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(c.kind==='guard'){
   if(activeAnyGuard(s,a)||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW)return bad;
   if(c.mode!=='counter')return {kind:'guard',mode:c.mode};
-  const counter=prepareCounter(s,a,t,plans);if(counter.reason)return counter;const bodilyForce=counter.system==='martial'&&c.embodiedWard?martialWardForce(s,a,t,plans):0;return {kind:'guard',mode:c.mode,counter,...(bodilyForce>1?{bodilyForce}:{})};
+  const counter=prepareCounter(s,a,t,plans);if(counter.reason)return counter;const bodilyForce=counter.system==='martial'&&c.embodiedWard?martialWardForce(s,a,t,plans):c.against==='kinetic'&&!t.martialUse?.scope?nativeBodilyForce(s,a,{...t,combat:{...c,kind:'strike',damageKind:'kinetic'}},counter.system):0;return {kind:'guard',mode:c.mode,counter,...(bodilyForce>1?{bodilyForce}:{})};
  }
  const tempo=prepareTempo(s,q,t,plans.preparationSeconds??seconds);if(tempo?.reason)return tempo;
  if(c.kind==='area'){
