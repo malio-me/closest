@@ -28,22 +28,3 @@ function step(s,k,intent){const r=act(s,k,intent);assert.equal(r.result.status,'
 function awake(s){for(const x of tissues){s=step(s,'train-'+x);s=step(s,'prove-'+x);}return step(s,'awake');}
 test('graded marrow trait changes actual circulation and reserve only after awakening, not talent or realm',()=>{let s=awake(martialSetup('heritage-marrow-divine'));s=step(s,'fill');assert.equal(s.martial.a.vital,1);s=step(s,'gift');assert.equal(view(s,'a','player').inheritances[0].grade,'divine');assert.equal(view(s,'a','player').martial.capacity,84);s=step(s,'fill');assert.equal(s.martial.a.vital,20);assert.equal(s.actors.a.living.development.potential[0].profile,'F');});
 test('bone lineage passive protection is damage-class specific and does not work dormant',()=>{let s=awake(martialSetup('heritage-bone-exceptional'));const h=s.actors.a.living.health.hp;let r=act(s,'hit','practice');assert.equal(r.result.health.hp,h-8);s=step(r.state,'gift');r=act(s,'hit','practice');assert.equal(r.result.health.heritageAbsorbed,5);assert.equal(r.result.health.hp,h-11);r=act(r.state,'spell','practice');assert.equal(r.result.health.heritageAbsorbed,undefined);assert.equal(r.result.health.hp,h-19);});
-
-import {trainerInheritance,trainerAwakeningTargets} from './world-inheritance.mjs';
-import {professionalPrecision,eligibleSpecialisation} from './professions.mjs';
-test('inherited Wildheart requires earned handling mastery and real awakening before specialist precision',()=>{
- const id='wildheart-instinct',catalog=trainerInheritance(),definition={skills:['handling'],qualifications:[],talent:{handling:'beast-handling'},levels:[{cp:0,title:'Handler'}],specialisations:{'wildheart-attunement':{mastery:{handling:30},constitution:{id,nativeLaw:'guided-practice-v1'},precision:6,workmanship:0}}};
- let s=init();s.actors.a.living.development={ancestry:{lineages:['wildheart']},constitutions:[{id,nativeLaw:'guided-practice-v1',origin:'inherited',lineage:'wildheart',expression:'dormant'}],potential:[{group:'handling',disciplines:['beast-handling'],profile:'F'}]};
- s=register(s,{inheritanceCatalog:catalog,professions:{'beast-training':definition},accounts:['a','trainer-guild'],entities:{'trainer-guild':{kind:'organisation',name:'Trainers',summary:'Local training',links:[]}},targets:{...trainerAwakeningTargets('yard'),lesson:{location:'yard',progress:0,profession:{kind:'apprentice',profession:'beast-training',minimumCP:0,cost:0,seconds:60,dc:1,cp:1,uses:20,requiresSkills:[],requiresQualifications:[],skill:'handling',wage:0,fee:0,employer:'trainer-guild',reputation:0,development:{skills:['handling'],challenge:40}}}}});
- assert.equal(act(s,'beast-instinct-proof','demonstrate').result.reason,'professional-capability');
- const career=()=>s.actors.a.career?.['beast-training'];
- for(let i=0;i<20&&(career()?.mastery?.handling??0)<30;i++)s=step(s,'lesson','apprentice');
- assert.ok(career().mastery.handling>=30);assert.equal(professionalPrecision(s.actors.a,definition,career(),['handling']),0);assert.equal(eligibleSpecialisation(s.actors.a,definition,career(),'wildheart-attunement'),null);
- assert.equal(act(s,'wildheart-awakening','awaken').result.reason,'capability');s=step(s,'beast-instinct-proof','demonstrate');s=step(s,'wildheart-awakening','awaken');
- assert.equal(professionalPrecision(s.actors.a,definition,career(),['handling']),6);assert.equal(view(s,'a','player').inheritances[0].name,'Wildheart Instinct');assert.equal(s.actors.a.living.development.potential[0].profile,'F');
- const novice=structuredClone(s.actors.a);novice.career['beast-training'].mastery.handling=20;assert.equal(professionalPrecision(novice,definition,novice.career['beast-training'],['handling']),0);
- const ordinary=structuredClone(s.actors.a);ordinary.living.development.constitutions=[];assert.equal(professionalPrecision(ordinary,definition,career(),['handling']),0);
- const task=structuredClone(s.targets.lesson);task.profession.kind='work';delete task.profession.skill;task.profession.requiresSkills=['handling'];task.profession.dc=40;task.profession.uses=1;task.profession.development.challenge=65;
- s=register(s,{targets:{'advanced-handling':task}});const r=act(s,'advanced-handling','work');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.ok(Number.isInteger(r.result.roll));assert.equal(r.result.total-r.result.roll,Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+6);validate(r.state);
- assert.equal(act(s,'wildheart-awakening','awaken').result.reason,'capability');
-});

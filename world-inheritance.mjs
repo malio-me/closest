@@ -10,15 +10,8 @@ import {populationWeights} from './inheritance.mjs';
 export const continentalDisciplines=['martial','soul','arcane','runic','dimensional','transmutation','covenant','mysticism','godhood'];
 export const mortalDisciplines=continentalDisciplines.filter(k=>k!=='godhood');
 export const nativePool=system=>'continental-'+system;
-export const trainerInheritance=()=>({'wildheart-instinct':{name:'Wildheart Instinct',nativeLaw:'guided-practice-v1',grade:'exceptional',lineage:'wildheart',weight:1}});
-// A professional inheritance is not a native cultivation discipline or pool.
-export function trainerAwakeningTargets(location){
- const proof={law:'guided-practice-v1',kind:'demonstrate',discipline:'beast-handling',capability:'instinct-reading',minimumCP:0,cost:0,seconds:60,dc:12,professionalMastery:{profession:'beast-training',skill:'handling',minimum:30}};
- return {'beast-instinct-proof':{location,progress:0,nativeChallenge:proof},'wildheart-awakening':{location,progress:0,nativeChallenge:{...proof,kind:'awaken',constitution:'wildheart-instinct',cost:0,dc:15}}};
-}
 export function continentalCatalogueBatches(s){
- const trainer=Object.fromEntries(Object.entries(trainerInheritance()).filter(([k])=>!Object.hasOwn(s.inheritanceCatalog??{},k)));
- const batches=Object.keys(trainer).length?[{inheritanceCatalog:trainer}]:[];
+ const batches=[];
  for(const h of [arcaneHeritage(),runicHeritage(),dimensionalHeritage(),genesisHeritage(),covenantHeritage(),mysticismHeritage(),godhoodHeritage()]){
   const entries=Object.entries(h.inheritanceCatalog).filter(([k])=>!Object.hasOwn(s.inheritanceCatalog??{},k));
   // Supreme classifications must be registered in the same transaction as the
