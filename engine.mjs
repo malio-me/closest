@@ -209,14 +209,22 @@ function contextualTraining(s,actorId){
   const id='native-training-'+hash([key,target]).slice(0,32);
   if(!Object.hasOwn(s.targets,id))result[id]={key,target};
  };
- for(const key of ['martial','soul']){
+ // Only conventional internal anatomy travels with the practitioner.
+ // A local native recovery exercise establishes a suitable practice site;
+ // external proofs, anchors, partners and instructors stay where authored.
+ const internal={
+  martial:{recovery:'circulate',kinds:['open-pathway','open-gate','refine-pathway']},
+  soul:{recovery:'meditate',kinds:['open-structure']},
+  dimensional:{recovery:'recover',kinds:['open-position']},
+  transmutation:{recovery:'generate-charge',kinds:['open-position']},
+  covenant:{recovery:'resonate',kinds:['open-position']}
+ };
+ for(const [key,{recovery,kinds}] of Object.entries(internal)){
   const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
-  // Native world laws alone use the established regional curricula.
   if(m.law!=='foundation-'+key)continue;
   const local=Object.values(s.targets).filter(t=>plainTraining(t,key)&&t[key].law===m.law&&t.location===actor.location);
-  const recovery=key==='martial'?'circulate':'meditate';
   if(!local.some(t=>t[key].kind===recovery))continue;
-  const portable=key==='martial'?new Set(['open-pathway','open-gate','refine-pathway']):new Set(['open-structure']);
+  const portable=new Set(kinds);
   const known=new Set(local.map(t=>JSON.stringify(t[key])));
   for(const t of Object.values(s.targets)){
    if(!plainTraining(t,key)||t[key].law!==m.law||!portable.has(t[key].kind)||known.has(JSON.stringify(t[key])))continue;
@@ -224,6 +232,7 @@ function contextualTraining(s,actorId){
    const p=t[key];
    if(key==='martial'&&(!/^(meridian|gate)-[a-z]+-[0-9]+$/.test(p.subject)||s.martialLaws[m.law].pathways[p.subject]?.trait))continue;
    if(key==='soul'&&!/^(facet|channel|node|anchor|veil)-[0-9]+$/.test(p.subject))continue;
+   if(['dimensional','transmutation','covenant'].includes(key)&&(!Object.hasOwn(s[key+'Laws'][m.law].positions,p.subject)||m.open.includes(p.subject)))continue;
    const target={location:actor.location,progress:0,[key]:structuredClone(p)};
    add(key,target);known.add(JSON.stringify(p));
   }
