@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fixture,validate} from './engine.mjs';
+import {fixture,validate,resolve} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {createGameplayHost} from './gameplay-host.mjs';
@@ -61,5 +61,35 @@ test('G01 actual HTTP scene, natural dialogue, atomic action, persistence and sc
   // an ordinary engine transaction, not a fabricated scene detail.
   const revealed=(await host.call({intent:'gm-reveal',requestId:'reveal',expectedRevision:state.revision,rulesVersion:state.rulesVersion,inputs:{actorId:'a',facts:['fact-hidden']}},gmToken)).result;
   assert.equal(revealed.status,'committed',JSON.stringify(revealed));assert.ok(JSON.stringify((await host.call()).result).includes('Private secret'));
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('G03 authenticated host continues into a genuinely ascended identity without granting unrelated actor access',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-divine-host-')),path=join(root,'alpha.json');let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Mortal');s.actors.a.attribute=50;
+  s.actors.other={...structuredClone(s.actors.a),living:ordinaryHuman('Unrelated player-controlled person')};
+  const proof={law:'guided-practice-v1',discipline:'soul',capability:'stability'};
+  const registered=resolve(s,{requestId:'register',campaignId:'alpha',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{lifecycles:{a:{ageSeconds:100}},targets:{proof:{location:'yard',progress:0,nativeChallenge:{kind:'demonstrate',...proof,minimumCP:0,cost:1,seconds:2,dc:1}},ascend:{location:'yard',progress:0,ascension:{mortal:'a',divineId:'divine-a',mode:'living',name:'Awakened identity',realm:'firmament',maxHp:120,seconds:4,cost:3,proof}}}}},'gm');
+  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));writeFileSync(path,JSON.stringify(registered.state));host=await open(root);
+  const scene=(await host.call()).result;
+  const action=(current,intent,targetId,actorId='a')=>({campaignId:'alpha',actorId,requestId:'host-'+current.revision+'-'+targetId,expectedRevision:current.revision,rulesVersion:current.rulesVersion,intent,targetId});
+  const turn=async a=>(await host.call({intent:'gameplay-turn',action:a,worldTurns:0})).result;
+  assert.equal((await host.call({intent:'gameplay-view',actorId:'divine-a'})).code,403);
+  assert.equal((await host.call({intent:'gameplay-view',actorId:'other'})).code,403);
+  assert.equal((await turn(action(scene,'ascend','ascend'))).reason,'ascension-capability');
+  const earned=await turn(action(scene,'demonstrate','proof'));assert.equal(earned.status,'committed',JSON.stringify(earned));
+  const req=action(earned.current,'ascend','ascend'),ascended=await turn(req);assert.equal(ascended.status,'committed',JSON.stringify(ascended));assert.deepEqual(ascended.continuation,{actorId:'divine-a',kind:'divine'});
+  assert.ok(ascended.action.windows.some(x=>x.kind==='divinity'));
+  const selection=(await host.call({intent:'gameplay-perspective',destination:'divine-a'})).result;assert.equal(selection.actorId,'divine-a');
+  const divine=await host.call({intent:'gameplay-record',actorId:'divine-a',scene:'divine'});assert.equal(divine.code,200);assert.equal(divine.result.location,'firmament');assert.ok(divine.result.status.windows.some(x=>x.kind==='divinity'&&x.rows.some(y=>y.label==='Divinity points'&&y.value===0)));
+  assert.equal((await host.call({intent:'gameplay-patronage',actorId:'divine-a'})).code,200);
+  const saved=readFileSync(path,'utf8');assert.deepEqual(await turn(req),ascended);assert.equal(readFileSync(path,'utf8'),saved);
+  await host.close();host=await open(root);assert.equal((await host.call({intent:'gameplay-view',actorId:'divine-a'})).code,200);
+  assert.equal((await host.call({intent:'gameplay-perspective',actorId:'divine-a',destination:'a'})).result.actorId,'a');
+  assert.equal((await host.call({intent:'gameplay-turn',action:action(divine.result,'practice','stone','other'),worldTurns:0})).code,403);
+  assert.equal((await host.call({intent:'gameplay-turn',actorId:'a',action:action(divine.result,'practice','stone','divine-a'),worldTurns:0})).code,403);
+  assert.equal(readFileSync(path,'utf8'),saved);validate(JSON.parse(saved));
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
 });

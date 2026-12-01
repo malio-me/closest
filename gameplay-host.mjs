@@ -42,14 +42,15 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
   }catch(e){if(!res.destroyed)send(res,e.http??400,failure('rejected','invalid-command'));return;}
   if(own(q,'campaignId')&&q.campaignId!==campaignId||own(q,'principal')||typeof q.intent!=='string')return send(res,403,failure('rejected','host-scope'));
   if(role==='player'){
-   if(!q.intent.startsWith('gameplay-')||q.intent==='gameplay-create'||own(q,'actorId')&&q.actorId!==actorId||q.action&&(!object(q.action)||q.action.campaignId!==campaignId||q.action.actorId!==actorId))return send(res,403,failure('rejected','host-scope'));
-   q={...q,campaignId,actorId};
+   const selected=own(q,'actorId')?q.actorId:q.action?.actorId??actorId;
+   if(!q.intent.startsWith('gameplay-')||q.intent==='gameplay-create'||!id(selected)||q.action&&(!object(q.action)||q.action.campaignId!==campaignId||q.action.actorId!==selected))return send(res,403,failure('rejected','host-scope'));
+   q={...q,campaignId,actorId:selected};
   }else{
    if(!gmIntents.has(q.intent))return send(res,403,failure('rejected','host-scope'));
    q={...q,campaignId};
   }
   try{
-   const result=await dispatchGateway(directory,role==='gm'?'gm':principal,q);
+   const result=await dispatchGateway(directory,role==='gm'?'gm':principal,q,role==='player'?{actorScope:actorId}:{});
    // Opt-in display of the same authoritative reply. Keep JSON as the
    // default for GM/chat tools; never render private GM authoring state.
    if(role==='player'&&['gameplay-scene','gameplay-view','gameplay-record','gameplay-turn','gameplay-say','gameplay-reconcile','gameplay-perspective'].includes(q.intent)&&String(req.headers.accept??'').split(',').some(x=>x.trim().split(';')[0]==='text/html')){
@@ -60,6 +61,7 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
    }
    return send(res,200,result);
   }catch(e){
+   if(e.code==='HOST_SCOPE')return send(res,403,failure('rejected','host-scope'));
    // An exception from a mutating transaction is never evidence of
    // success or failure. The caller keeps the original request and may
    // reconcile it against the persisted receipt, without rerolling.

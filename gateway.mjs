@@ -2,11 +2,11 @@
 import {readFileSync, realpathSync, lstatSync, existsSync, mkdtempSync, openSync, writeFileSync, closeSync, fsyncSync, linkSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {transact,view,validate,nextNpcTurn,worldView} from './engine.mjs';
+import {transact,view,validate,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
 import * as nativeGameplay from './gameplay.mjs';
 import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
 // Both the local CLI and the authenticated transport use this same dispatch.
-export async function dispatchGateway(root,principal,q){
+export async function dispatchGateway(root,principal,q,{actorScope}={}){
 if(!root||!principal||!q||typeof q.campaignId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(q.campaignId)) throw Error('invalid gateway scope');
 const directory=realpathSync(root),path=join(directory,q.campaignId+'.json');
 // Explicit genesis only. Publish the complete new file without replacing
@@ -29,6 +29,7 @@ if(q.intent==='gameplay-create'){
 if(!lstatSync(path).isFile()) throw Error('not a regular save');
 const s=JSON.parse(readFileSync(path,'utf8'));validate(s);
 if(s.campaignId!==q.campaignId) throw Error('campaign mismatch');
+if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
 const snapshot={revision:String(s.revision),text:JSON.stringify(s)};
 let result;
 if(q.intent==='gameplay-turn'){
@@ -38,7 +39,8 @@ if(q.intent==='gameplay-turn'){
 else if(q.intent==='gameplay-reconcile'){
  const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
  result=reconcileGameplay(snapshot,action,principal);
-}else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
+}else if(q.intent==='gameplay-patronage')result=nativeGameplay.inspectPatronage(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-perspective')result=selectContinuityPerspective(snapshot,q.campaignId,principal,q.actorId,q.destination);
 else if(q.intent==='gameplay-view')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-scene')result=nativeGameplay.inspectScene(snapshot,q.campaignId,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});

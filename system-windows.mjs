@@ -36,7 +36,7 @@ export function statusWindows(v){
  if(v.localNaturalRoutes?.length)out.push(panel('natural-routes','Known physical passages',v.localNaturalRoutes.flatMap(x=>[row('Destination',label(x.to)),row('Required anatomy',x.natural.map(label).join(', ')),row('Journey',x.seconds,'seconds'),row('Access',x.available?'Available':label(x.reason))]),[],{options:v.localNaturalRoutes.filter(x=>x.available).map(x=>({targetId:x.targetId,intent:'move'}))}));
  if(v.creatureTerritories?.length)out.push(panel('creature-territories','Known territorial accords',v.creatureTerritories.flatMap(x=>[row(x.name,x.safeConduct?'Safe conduct granted':x.peaceful?'Negotiable sanctuary':'Territorial warning'),row('Permission expires',x.until)]),[],{options:v.creatureTerritories.flatMap(x=>[...(x.request?[{targetId:x.request,intent:'interact'}]:[]),...(x.survey?[{targetId:x.survey,intent:'attempt'}]:[])])}));
  if(v.fieldGuide?.length)out.push(panel('field-guide','Known creature assessments',v.fieldGuide.map(x=>row(x.name,x.rank+' · '+x.niche))));
- if(v.divine)out.push(panel('divinity','Divine legacy',[row('Origin',label(v.divine.origin)),row('Divinity points',v.divine.dp,'DP'),row('Daily income',v.patronage?.rate?.total,'DP/day'),row('Recognition',v.patronage?.status)]));
+ if(v.divine)out.push(panel('divinity','Divine legacy',[row('Origin',label(v.divine.origin)),row('Divinity points',v.divine.dp,'DP'),row('Daily income',v.patronage?.rate?.total,'DP/day'),row('Recognition',v.patronage?.status),row('Lineage income',v.patronage?.rate?.lineage,'DP/day'),row('Territorial income',v.patronage?.rate?10*v.patronage.rate.territory:undefined,'DP/day'),row('Faith income',v.patronage?.rate?.faith,'DP/day'),row('Investment income',v.patronage?.rate?.investments?.total,'DP/day'),row('Accrued passive income',v.patronage?.passive,'DP'),row('Achievement income',v.patronage?.events,'DP'),row('Lifetime expenditure',v.patronage?.spent,'DP')]));
  if(v.inheritances?.length)out.push(panel('inheritance','Expressed inheritances',v.inheritances.map(x=>row(x.name,x.grade))));
  if(v.inheritanceTraining?.length)out.push(panel('inheritance-training','Available inherited training',v.inheritanceTraining.map(x=>row(x.label,x.targetId))));
  const ordinaryRest=(v.combatRecoveryOptions??[]).filter(x=>x.system==='ordinary'&&x.ready);
@@ -85,7 +85,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:[],combat:['resources','native-combat','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],administration:['domain','treasury','military','politics','justice']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:[],combat:['resources','native-combat','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice']};
 const validSelection=x=>x===undefined||Array.isArray(x)&&x.length<=40&&x.every(k=>typeof k==='string');
 export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[]}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
@@ -150,6 +150,7 @@ export function actionWindows(r){
  if(r.glyphInsight){const x=r.glyphInsight;out.push(panel('runic-patterns','Glyph comprehension',[row('Glyph',label(x.glyph)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
  if(r.nativeEnrollment)out.push(panel('native-enrollment','Native study commenced',[row('Discipline',label(r.nativeEnrollment.discipline)),row('Academy',label(r.nativeEnrollment.academy)),row('Location',label(r.nativeEnrollment.location))]));
  if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Manifestation',label(r.spellUse.manifestation)),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
+ if(r.divine)out.push(panel('divinity','Divine identity attained',[row('Origin',label(r.divine.origin)),row('Linked identity',label(r.divine.divineId))]));
  if(r.arena)out.push(panel('arena-update','Supervised contest',[row('Action',label(r.arena.kind)),row('Status',label(r.arena.status)),row('Scored damage',r.arena.damage),row('Winner',label(r.arena.winner)),row('Standing gained',r.arena.standingAwards?.[r.arena.actor])]));
  if(r.social?.party)out.push(panel('party-agreement','Travelling agreement',[row('Decision',label(r.social.party.kind)),row('Companion',label(r.social.party.companion))]));
  if(r.social?.expedition)out.push(panel('expedition-decision','Expedition agreement',[row('Companion',label(r.social.npcId)),row('Decision',label(r.social.outcome))]));
@@ -193,6 +194,16 @@ export function actionWindows(r){
   const x=r[key];if(!rec(x))continue;
   const changes=Object.entries(x).filter(([k,v])=>k.endsWith('Delta')&&num(v)&&v!==0).map(([k,v])=>row(label(k.replace(/Delta$/,'').replace(/([a-z])([A-Z])/g,'$1 $2')),signed(v)));
   if(typeof x.kind==='string')changes.unshift(row('Action',label(x.kind)));
+  if(key==='patronage'){
+   if(x.dpSpent>0)changes.push(row('Divinity points spent',x.dpSpent,'DP'));
+   if(x.deuSpent>0)changes.push(row('Divine essence spent',x.deuSpent,'DEU'));
+   if(x.learned)changes.push(row('Fact received',x.learned));
+  }
+  if(key==='godhood'){
+   if(x.deuSpent>0)changes.push(row('Divine essence spent',x.deuSpent,'DEU'));
+   if(x.deuGained>0)changes.push(row('Divine essence gained',x.deuGained,'DEU'));
+   if(num(x.rank))changes.push(row('Firmament rank',x.rank));
+  }
   if(key==='arcaneCultivation'&&r.success===true){
    if(['ignite','advance-circle'].includes(x.kind))changes.push(row('Attained circle',rank(x.circle)));
    const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[x.kind];

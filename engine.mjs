@@ -3019,11 +3019,40 @@ export function continuityOptions(s,a,principal){
   if(plan.reason)continue;
   options.push({targetId,intent:q.intent,kind:t.patronage?.kind??t.estate?.kind??t.ascension?.mode,seconds:plan.action.seconds,cost:plan.action.cost});
  }
+ return {actorId:a,options,links:continuityLinks(s,a,principal)};
+}
+// Identity scope is derived from validated persistent continuity links,
+// not a caller-supplied actor list or mutable session privilege.
+function continuityLinks(s,a,principal){
  const links=[];
  const add=(id,kind)=>{if(authorized(s,principal,id)&&!s.actors[id].agency&&!links.some(x=>x.actorId===id))links.push({actorId:id,kind});};
  for(const [id,d] of Object.entries(s.divinities??{})){if(d.mortal===a)add(id,'divine');if(id===a&&d.mortal)add(d.mortal,'mortal');}
  for(const [id,r] of Object.entries(s.reincarnations??{})){if(id===a)add(r.body,'incarnation');if(r.body===a)add(id,'previous-incarnation');}
- return {actorId:a,options,links};
+ return links;
+}
+export function continuityActorAllowed(s,root,actorId,principal){
+ if(!authorized(s,principal,root)||s.actors[root].agency||!authorized(s,principal,actorId)||s.actors[actorId].agency)return false;
+ const seen=new Set(),pending=[root];
+ while(pending.length){
+  const a=pending.pop();if(seen.has(a))continue;if(a===actorId)return true;
+  seen.add(a);for(const link of continuityLinks(s,a,principal))pending.push(link.actorId);
+ }
+ return false;
+}
+// Patronage options are read-only, planner-filtered local opportunities.
+// Expose the actual proposed expenditure, not another patron's reserves,
+// undisclosed blessing facts or a speculative future approval.
+export function inspectPatronageActions(s,actorId,principal){
+ validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const options=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(!t.patronage||Object.hasOwn(t,'secret')||t.location!==s.actors[actorId].location)continue;
+  const intent=patronageIntent,plan=planAction(s,{actorId,targetId,intent},principal);
+  if(plan.reason)continue;
+  const p=plan.patronage;
+  options.push({targetId,intent,kind:p.p.kind,patron:p.p.patron,seconds:plan.action.seconds,manaCost:plan.action.cost,dpCost:p.dp,deuCost:p.deu});
+ }
+ return {revision:s.revision,time:s.time,options};
 }
 // Explicit workshop inspection for the natural gameplay host. No new action
 // type, material resolver, roll, discovery or reservation is introduced.
