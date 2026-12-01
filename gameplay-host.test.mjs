@@ -35,7 +35,7 @@ test('G01 actual HTTP scene, natural dialogue, atomic action, persistence and sc
   const scene=(await host.call()).result;assert.equal(scene.revision,0);assert.equal(scene.time,0);assert.equal(scene.location,'yard');
   assert.deepEqual(scene.conversation,[{targetId:'greet',npcId:'b',name:'Neighbour'}]);assert.ok(!JSON.stringify(scene).includes('Private secret'));assert.ok(Array.isArray(scene.options));
   const visual=await host.visual({intent:'gameplay-scene',records:['character','resources'],hidden:['resources']});
-  assert.equal(visual.code,200);assert.match(visual.type,/text\/html/);assert.match(visual.csp,/default-src 'none'/);assert.match(visual.html,/Traveller/);assert.doesNotMatch(visual.html,/Personal resources|Private secret/);
+  assert.equal(visual.code,200);assert.match(visual.type,/text\/html/);assert.match(visual.csp,/default-src 'none'/);assert.match(visual.html,/Traveller/);assert.doesNotMatch(visual.html,/data-kind="resources"|Private secret/);assert.match(visual.html,/<li>Personal resources<\/li>/);
   assert.equal(readFileSync(path,'utf8'),original);
   for(const q of [{intent:'view'},{intent:'gm-reveal'},{intent:'gameplay-view',campaignId:'beta'},{intent:'gameplay-view',actorId:'b'},{intent:'gameplay-create',creationOptions:{}}])assert.equal((await host.call(q)).code,403);
   assert.equal((await host.call({intent:'gameplay-turn'},gmToken)).code,403);

@@ -107,6 +107,12 @@ export function validateGoods(s){
   if(p)validateHuntContract(s,t);
   if(!rec(p)||!kinds.includes(p.kind)||!uint(p.cost)||!positive(p.seconds)||!uint(p.uses)||!uint(p.dc)||['travel','social','healthCare','nativePractice','nativeChallenge','profession','context'].some(k=>own(t,k)))throw Error('invalid goods target');
   if(p.requiresKnowledge!==undefined&&(!Array.isArray(p.requiresKnowledge)||!p.requiresKnowledge.length||new Set(p.requiresKnowledge).size!==p.requiresKnowledge.length||p.requiresKnowledge.some(k=>!own(s.world?.facts,k))))throw Error('invalid goods knowledge requirement');
+  // Authored practical commercial learning is optional, and never a
+  // prerequisite for ordinary exchange or a source of automatic credentials.
+  if(p.tradeStudy!==undefined){
+   const x=p.tradeStudy,d=s.economy?.professions?.[x?.profession];
+   if(!rec(x)||Object.keys(x).some(k=>!['profession','skill','challenge'].includes(k))||!['buy','sell'].includes(p.kind)||p.institution!==undefined||!id(x.profession)||!own(s.economy?.professions,x.profession)||!id(x.skill)||!d?.skills.includes(x.skill)||!uint(x.challenge)||x.challenge<10||x.challenge>100)throw Error('invalid trade study');
+  }
   if(p.rift!==undefined){
    const d=s.dimensionalRifts?.[p.rift],endpoints=d?[s.dimensionalAnchors?.[d.from],s.dimensionalAnchors?.[d.to]]:[],site=endpoints.find(x=>x?.location===t.location);
    if(p.kind!=='gather'||!d||!site||!g.items[p.item]?.material)throw Error('invalid rift resource target');
@@ -257,6 +263,11 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const p=s.targets[q.targetId].goods;resolution={...resolution,seconds:p.seconds};
  const owner=plan.owner??q.actorId,stockOwner=plan.stockOwner??owner,m=s.goods.stocks[stockOwner],delta=success?plan.success:plan.failure;
  if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);if(!plan.reading)p.uses--;
+ // The actual completed transfer is the practice; no extra roll, action,
+ // money, qualification or professional standing is created.
+ const study=p.tradeStudy,a=s.actors[q.actorId],career=study&&a.career?.[study.profession];
+ const tradeMastery=success&&plan.vendor&&study&&career?.skills.includes(study.skill)
+  ?advanceMastery(career,[study.skill],study.challenge,a,s.economy.professions[study.profession],s,{seconds:p.seconds,application:'work:trade-'+p.kind+'-'+p.item}):null;
  if(plan.reading){const learned=success?plan.reading.learned:[];s.actors[q.actorId].knowledge.push(...learned);return {kind:p.kind,items:{},coinDelta:0,reading:{item:p.item},learned};}
  if(plan.carcass)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{carcass:plan.carcass,...(plan.cooperativeHunt?{cooperativeHunt:plan.cooperativeHunt}:{})}:{})};
  if(plan.harvest){const h=plan.harvest,b=s.biospheres[h.region];if(success&&!b.abstract){const remaining=b.populations[h.species]-h.individuals;if(remaining)b.populations[h.species]=remaining;else delete b.populations[h.species];}return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{harvest:{...h,...(b.abstract?{abstract:true}:{})}}:{})};}
@@ -280,6 +291,6 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const commission=made?.key&&plan.commissionSale?settleCommission(s,q,plan.commissionSale,made,owner):null;
  if(made?.key&&!made.record.facility&&commission?.status!=='complete')m[made.key]=made.quantity;
  if(made?.residue)m[made.residue.item]=made.residue.quantity;
- return {kind:p.kind,...failedLearning,...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...structuredClone(made.record),gradeName:creationGradeName(s,made.record)},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0):0}:{})};
+ return {kind:p.kind,...failedLearning,...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...structuredClone(made.record),gradeName:creationGradeName(s,made.record)},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0):0}:{})};
 }
 export function goodsView(s,actorId){return own(s.goods?.stocks,actorId)?{...equipmentView(s,actorId),...commissionView(s,actorId),...facilityView(s,actorId),inventory:Object.entries(s.goods.stocks[actorId]).map(([item,quantity])=>({item,name:s.goods.items[item].name,quantity,...(distinctionView(s,item)?{distinction:distinctionView(s,item)}:{}),...(hostInventoryView(s,actorId,item).length?{inscriptions:hostInventoryView(s,actorId,item)}:{}),...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{}),...(s.goods.items[item].material?{material:visibleMaterial(s.goods.items[item],s.actors[actorId].knowledge)}:{}),...(s.goods.items[item].creationRecord?{creation:{...structuredClone(s.goods.items[item].creationRecord),gradeName:creationGradeName(s,s.goods.items[item].creationRecord)}}:{})}))}:{};}

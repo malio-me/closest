@@ -1409,3 +1409,22 @@ test('advanced crafting rewards genuine design differences but repeated difficul
  assert.equal(s.actors.a.career.smith.mastery.forging,100);assert.equal(s.actors.a.career.smith.mastery.metallurgy,100);
  assert.equal(s.actors.a.career.smith.masteryApplications,undefined);assert.equal(s.actors.a.career.smith.masteryExperience,undefined);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+test('actual personal market exchanges reinforce learned commerce without creating skill, money, reputation or duplicate practice',()=>{
+ const s=setup();s.economy.professions.commerce={skills:['accounting'],qualifications:[],levels:[{cp:0,title:'Commercial apprentice'}]};
+ s.targets.hammer.goods.tradeStudy={profession:'commerce',skill:'accounting',challenge:30};
+ validate(s);
+ const ordinary=act(s,'buy','hammer');assert.equal(ordinary.result.success,true);assert.equal(ordinary.state.actors.a.career,undefined);assert.equal(ordinary.result.inventory.mastery,undefined);
+ s.actors.a.career={commerce:{cp:0,skills:['accounting'],qualifications:[],reputation:0}};
+ const request=req(s,'buy','hammer'),paid=resolve(s,request,'player');assert.equal(paid.result.success,true);assert.equal(paid.result.roll,null);
+ assert.equal(paid.state.economy.balances.a,7);assert.equal(paid.state.economy.balances.shop,23);
+ assert.equal(paid.state.goods.stocks.a.hammer,1);assert.equal(paid.state.actors.a.career.commerce.mastery.accounting,13);
+ assert.equal(paid.state.actors.a.career.commerce.cp,0);assert.equal(paid.state.actors.a.career.commerce.reputation,0);
+ assert.ok(actionWindows(paid.result).windows.some(x=>x.rows.some(y=>y.label==='accounting mastery'&&y.value==='+3')));
+ assert.deepEqual(resolve(paid.state,request,'player'),paid);validate(paid.state);
+ const unaffordable=structuredClone(s);unaffordable.economy.balances.a=0;reject(unaffordable,'buy','hammer','funds');
+ const familiar=structuredClone(s);familiar.actors.a.career.commerce.mastery={accounting:80};
+ const routine=act(familiar,'buy','hammer');assert.equal(routine.state.actors.a.career.commerce.mastery.accounting,80);assert.ok(routine.state.actors.a.career.commerce.masteryExperience.accounting>0);
+ const bad=structuredClone(s);bad.targets.hammer.goods.tradeStudy.skill='unknown';assert.throws(()=>validate(bad),/invalid trade study/);
+ const free=structuredClone(s);free.targets.ore.goods.tradeStudy=structuredClone(s.targets.hammer.goods.tradeStudy);assert.throws(()=>validate(free),/invalid trade study/);
+});
