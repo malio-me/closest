@@ -70,7 +70,10 @@ export function wildernessBatches(h){
   if(!aggressive)b.targets['greet-'+creature]={location:place,progress:0,social:{npc:creature,kind:'greet',seconds:3}};
   const training=(trial)=>({location:place,progress:0,profession:{kind:trial?'work':'apprentice',profession:'beast-training',minimumCP:0,cost:1,seconds:300,dc:1,cp:1,uses:trial?6:24,requiresSkills:trial?['handling']:[],requiresQualifications:[],...(!trial?{skill:'handling'}:{}),requiresKnowledge:[animalFact],wage:0,fee:0,employer:'guild-adventurers',reputation:0,development:{skills:['handling'],challenge:40},beastTraining:{actor:creature,...(trial?{trial}:{})}}});
   if(!aggressive)b.targets[scope+'-handling']=training();
-  for(const [targetId,t] of Object.entries(b.targets))if(t.biologicalTrial?.actor===creature)b.targets[targetId+'-coaching']=training(targetId);
+  for(const [targetId,t] of Object.entries(b.targets))if(t.biologicalTrial?.actor===creature){
+   b.targets[targetId+'-coaching']=training(targetId);
+   if(!aggressive){const session=training(targetId);session.profession={...session.profession,specialisation:'biological-conditioning',minimumMastery:{handling:20},development:{skills:['handling'],challenge:60},beastTraining:{actor:creature,trial:targetId,material:plant}};b.targets[targetId+'-conditioning']=session;}
+  }
   if(!h.detailedWildlife){
    if(animal==='frostmaw')b.facts['fact-frostmaw-scent-trail']={...fact(scope,'A hidden animal trail runs beneath the wind-scoured ledge; scent reveals the passage.'),discovery:'resolved'};
    installBeastUtility(b,creature,scope,place);

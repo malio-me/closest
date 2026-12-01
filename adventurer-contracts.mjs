@@ -238,7 +238,7 @@ export function partyAgreements(s,a){
 }
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
- return h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20||!!a.wildlife&&((r?.trust??0)-(r?.resentment??0)<20||(r?.fear??0)>40);
+ return !p.beastBond&&h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20||!!a.wildlife&&((r?.trust??0)-(r?.resentment??0)<20||(r?.fear??0)>40);
 }
 export function partyActive(s,id){
  const p=partyEntry(s,id);
@@ -246,7 +246,7 @@ export function partyActive(s,id){
 }
 export function partyCanSupport(s,id){
  const p=partyActive(s,id);
- return p&&!partyWithdrawalWilling(s,p)?p:undefined;
+ return p&&!partyWithdrawalWilling(s,p)&&(!p.beastBond||s.actors[p.companion].living.health.hp*2>=s.actors[p.companion].living.health.maxHp)?p:undefined;
 }
 // Licensed fieldworkers may judge a proposed professional collaboration by
 // earned guild reputation as well as personal history. This is not friendship,
@@ -257,7 +257,7 @@ function fieldConfidence(s,leader,companion){
 }
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
- if(!['invite-party','leave-party','share-party-expense'].includes(p?.purpose))return null;
+ if(!['invite-party','bond-beast','leave-party','share-party-expense'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
  if(p.purpose==='share-party-expense'){
   // The companion may voluntarily pay their own already documented share.
@@ -283,6 +283,7 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   return reply('withdrawn',a===npcId||b.wildlife?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
  }
  if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||s.actors[a].living.origin!=='mortal'||s.actors[a].wildlife||!b.wildlife&&b.living.origin!=='mortal'||s.actors[a].location!==b.location)return {reason:'party-capability'};
+ if(p.purpose==='bond-beast'&&(!b.wildlife||!s.actors[a].career?.['beast-training']?.skills.includes('handling')))return {reason:'beast-bond-capability'};
  if(partyAgreements(s,a).some(x=>x.companion===a)||partyAgreements(s,npcId).length)return reply('declined',b.wildlife?undefined:'I already have a travelling commitment.');
  const terms={rewardShare:p.rewardShare??0,expenseShare:p.expenseShare??0};
  const active=partyAgreements(s,a).filter(x=>x.leader===a);
@@ -295,7 +296,7 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   if(terms.rewardShare||terms.expenseShare)return {reason:'party-terms'};
   const r=n.relationships[a];
   if(disposition<40+Math.floor(person.caution/4)||(r?.fear??0)>20||h.hp*2<h.maxHp)return reply('declined');
-  return reply('accepted',undefined,{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId});
+  return reply('accepted',undefined,{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(p.purpose==='bond-beast'?{beastBond:true}:{})});
  }
  if(disposition< -20||disposition+fieldConfidence(s,a,npcId)<25+Math.floor(person.caution/4)||person.ambition+person.diligence<100||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
  return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(terms.rewardShare||terms.expenseShare?terms:{})});
@@ -325,7 +326,7 @@ function partyGoals(s,a,allowTravel){
   // A paid, successful local coaching session can invite one independent
   // native trial. The normal planner still checks anatomy, proof, cost and
   // health; a cue does not award evidence or compel an attempt.
-  if(actor.wildlife&&together(s,p)&&n.personality.ambition+n.personality.diligence>=70){
+  if(actor.wildlife&&partyCanSupport(s,p.id)&&together(s,p)&&n.personality.ambition+n.personality.diligence>=70){
    const cue=Object.values(s.history??{}).findLast(h=>{
     const r=h.result,x=r?.occupation?.beastTraining;
     return r?.success===true&&r.revision>p.revision&&x?.actor===a&&x.trainer===p.leader&&x.trial&&s.targets[x.trial]?.location===actor.location;
@@ -346,10 +347,22 @@ function partyGoals(s,a,allowTravel){
  }
  return out;
 }
+// Only the latest relevant successful provision supports one actual local
+// trial. A resolved attempt, even failure, exhausts that preparation.
+export function beastConditioningBonus(s,a,t){
+ if(t.biologicalTrial?.actor!==a)return 0;
+ const actor=s.actors[a];
+ for(const p of partyAgreements(s,a)){
+  if(!p.beastBond||p.companion!==a||!partyCanSupport(s,p.id)||!together(s,p))continue;
+  const cue=Object.values(s.history).findLast(h=>{const r=h.result,x=r?.occupation?.beastTraining;return r?.success===true&&r.revision>p.revision&&x?.actor===a&&x.trainer===p.leader&&s.targets[x.trial]===t;})?.result;
+  if(cue?.occupation.beastTraining.material&&!actor.agency.memory.some(m=>m.actorId===a&&s.targets[m.targetId]===t&&m.revision>cue.revision))return 2;
+ }
+ return 0;
+}
 export function partyView(s,a){
  return partyAgreements(s,a).map(p=>{
   const other=p.leader===a?p.companion:p.leader,together=s.actors[other].location===s.actors[a].location;
-  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:s.actors[other].living.name,together,...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
+  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:s.actors[other].living.name,together,...(p.beastBond?{beastBond:true,ready:!!partyCanSupport(s,p.id)}:{}),...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
  });
 }
 

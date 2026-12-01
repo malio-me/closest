@@ -1,5 +1,6 @@
 import {validateAssessmentTarget,prepareAssessment,applyAssessment} from './academy-assessments.mjs';
 import {recordBeastTraining} from './npc-agency.mjs';
+import {prepareOwnedMaterial,applyRecipeBatch} from './goods.mjs';
 import {artisanAwards} from './artisan-distinction.mjs';
 import {validLegacyHallTraining,legacyHallAccess} from './patronage.mjs';
 // Trusted profession definitions and finite employer funds. No universal trade rank.
@@ -186,7 +187,8 @@ export function validateProfessions(s){
   validateAssessmentTarget(s,t);validateHuntReport(s,t);validateSurveyReport(s,t);
   if(p.beastTraining!==undefined){
    const x=p.beastTraining,b=s.actors[x?.actor],trial=s.targets[x?.trial];
-   if(!only(x,['actor','trial'])||!b?.wildlife||!b.agency||p.profession!=='beast-training'||!['apprentice','work'].includes(p.kind)||p.wage!==0||p.dc===0||!p.development?.skills.includes('handling')||!p.requiresKnowledge?.includes(s.wildSpecies[b.wildlife.species].fact)||x.trial!==undefined&&(!id(x.trial)||trial?.biologicalTrial?.actor!==x.actor||trial.location!==t.location||p.kind!=='work'||!p.requiresSkills.includes('handling')))throw Error('invalid beast training');
+   if(!only(x,['actor','trial','material'])||!b?.wildlife||!b.agency||p.profession!=='beast-training'||!['apprentice','work'].includes(p.kind)||p.wage!==0||p.dc===0||!p.development?.skills.includes('handling')||!p.requiresKnowledge?.includes(s.wildSpecies[b.wildlife.species].fact)||x.trial!==undefined&&(!id(x.trial)||trial?.biologicalTrial?.actor!==x.actor||trial.location!==t.location||p.kind!=='work'||!p.requiresSkills.includes('handling')))throw Error('invalid beast training');
+   if(x.material!==undefined&&(!id(x.material)||!x.trial||s.goods?.items[x.material]?.kind!=='material'||!p.specialisation||!Object.values(s.targets).some(t0=>t0.location===t.location&&t0.goods?.kind==='gather'&&t0.goods.item===x.material&&s.wildSpecies[t0.goods.harvest?.species]?.family==='plant')))throw Error('invalid beast conditioning material');
   }
   if(p.legacyHall!==undefined&&(!id(p.legacyHall)||!validLegacyHallTraining(s,t)))throw Error('invalid legacy hall training');
   if(p.mentor!==undefined){const m=p.mentor;if(p.kind!=='apprentice'||!only(m,['actor','fact','mastery','qualification'])||!s.actors[m.actor]?.agency||s.world?.facts[m.fact]?.kind!=='fact'||!masteryRequirements(d,m.mastery)||m.qualification!==undefined&&!d.qualifications.includes(m.qualification))throw Error('invalid apprenticeship mentor');}
@@ -269,12 +271,14 @@ export function prepareProfession(s,a,t,q){
  const hunt=prepareHuntReport(s,q,t);if(hunt?.reason)return hunt;
  const survey=prepareSurveyReport(s,q,t);if(survey?.reason)return survey;
  const assessment=prepareAssessment(s,q.actorId,t);if(assessment?.reason)return assessment;
+ let conditioning;
  if(p.beastTraining){
   const x=p.beastTraining,b=s.actors[x.actor],r=b.agency.relationships[q.actorId],h=b.living.health;
   const bond=partyAgreements(s,q.actorId).find(v=>v.leader===q.actorId&&v.companion===x.actor&&partyCanSupport(s,v.id));
   if(a.living.origin!=='mortal'||a.wildlife||b.location!==a.location||!h.hp||h.hp*2<h.maxHp||s.lifecycles?.[x.actor]?.death)return {reason:'beast-training-access'};
   if((r?.fear??0)>20||(r?.trust??0)-(r?.resentment??0)<0||(b.wildlife.aggressive||x.trial)&&!bond)return {reason:'beast-training-willingness'};
   if(x.trial&&b.living.evidence?.some(e=>e.kind==='demonstrate'&&e.targetId===x.trial))return {reason:'beast-training-proved'};
+  if(x.material){if(!bond?.beastBond)return {reason:'beast-bond-required'};conditioning=prepareOwnedMaterial(s,q.actorId,x.material);if(conditioning.reason)return conditioning;}
  }
  if(p.kind==='qualify'&&c.qualifications.includes(p.qualification))return {reason:'already-qualified'};
  const b=s.economy.balances,worker=b[q.actorId],employer=b[p.employer];
@@ -285,7 +289,7 @@ export function prepareProfession(s,a,t,q){
  // skills cannot grant precision before they are acquired and mastered.
  const relevantSkills=[...new Set([...p.requiresSkills,...Object.keys(p.minimumMastery??{}),...(p.development?.skills??[]),...(p.skill?[p.skill]:[])])];
  const modifier=professionalPrecision(a,s.economy.professions[p.profession],c,relevantSkills);
- return {p,assessment,modifier,...(mentorship?{mentorship:mentorship.id}:{}),...(hunt?{hunt}:{}),...(survey?{survey}:{}),action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
+ return {p,assessment,modifier,...(conditioning?{conditioning}:{}),...(mentorship?{mentorship:mentorship.id}:{}),...(hunt?{hunt}:{}),...(survey?{survey}:{}),action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
 }
 export function applyProfession(s,q,plan,success,resolution={}){
  const {p}=plan,a=s.actors[q.actorId],balances=s.economy.balances;
@@ -298,9 +302,10 @@ export function applyProfession(s,q,plan,success,resolution={}){
  if(success){c.cp+=p.cp;if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
  const growth=p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s,{...resolution,success,application:professionalApplication(p),seconds:p.seconds,instructed:!!plan.mentorship}):null;
  const assessment=applyAssessment(s,q,plan.assessment,success);
+ const conditioning=plan.conditioning?applyRecipeBatch(s,q.actorId,plan.conditioning,success):null;
  const beastTraining=success&&p.beastTraining?recordBeastTraining(s,q,p.beastTraining):null;
  const degrees=Object.fromEntries(Object.entries(growth??{}).flatMap(([k,v])=>{const before=skillDegree(v.before),after=skillDegree(v.after);return before?.degree===after?.degree?[]:[[k,{before:before?.name??null,after:after.name}]];}));
- return {...(Object.keys(degrees).length?{skillDegrees:degrees}:{}),...(plan.mentorship?{mentorship:plan.mentorship}:{}),...(p.legacyHall?{legacyHall:p.legacyHall}:{}),...(success&&plan.hunt?{huntReport:plan.hunt.target}:{}),...(success&&plan.survey?{surveyReport:plan.survey}:{}),...(assessment?{assessment}:{}),...(beastTraining?{beastTraining}:{}),...(growth?{mastery:growth}:{}),...(!success&&Object.keys(growth??{}).length?{learningFromFailure:true}:{}),profession:p.profession,cpDelta:success?p.cp:0,coinDelta:wage-fee,...(share?{companionCoinDelta:partnerWage-partnerFee}:{}),...(success&&p.qualification?{qualification:p.qualification}:{}),...(success&&p.skill?{skill:p.skill}:{}),reputation:c.reputation};
+ return {...(Object.keys(degrees).length?{skillDegrees:degrees}:{}),...(plan.mentorship?{mentorship:plan.mentorship}:{}),...(p.legacyHall?{legacyHall:p.legacyHall}:{}),...(success&&plan.hunt?{huntReport:plan.hunt.target}:{}),...(success&&plan.survey?{surveyReport:plan.survey}:{}),...(assessment?{assessment}:{}),...(beastTraining?{beastTraining}:{}),...(conditioning?{materials:conditioning}:{}),...(growth?{mastery:growth}:{}),...(!success&&Object.keys(growth??{}).length?{learningFromFailure:true}:{}),profession:p.profession,cpDelta:success?p.cp:0,coinDelta:wage-fee,...(share?{companionCoinDelta:partnerWage-partnerFee}:{}),...(success&&p.qualification?{qualification:p.qualification}:{}),...(success&&p.skill?{skill:p.skill}:{}),reputation:c.reputation};
 }
 // Other systems may require a named credential without owning professional advancement.
 export function validateCredential(s,r){

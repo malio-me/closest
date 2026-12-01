@@ -154,6 +154,8 @@ export function registerGoods(s,inputs){
 }
 function fits(m,delta){return Object.entries(delta).every(([k,v])=>Number.isSafeInteger(v)&&Number.isSafeInteger(count(m,k)+v)&&count(m,k)+v>=0);}
 function change(m,delta){for(const [k,v] of Object.entries(delta)){const n=count(m,k)+v;if(n)m[k]=n;else delete m[k];}}
+// Ordinary consumable use shares the stock owner and its exact delta rules.
+export function prepareOwnedMaterial(s,actor,item){return s.goods?.items[item]?.kind==='material'&&count(s.goods?.stocks?.[actor],item)>0?{success:{[item]:-1},failure:{[item]:-1}}:{reason:'materials-or-tools'};}
 function net(inputs,outputs){const d={};for(const [k,v] of Object.entries(inputs))d[k]=-v;for(const [k,v] of Object.entries(outputs))d[k]=count(d,k)+v;return d;}
 // Shared recipe evaluation: each unit consumes inputs, reusable tools remain in stock.
 export function prepareRecipeBatch(s,a,recipe,units=1,stockOwner=a,individualCreation=false,selectedInputs){

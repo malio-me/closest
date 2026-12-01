@@ -73,7 +73,7 @@ export function recordBeastTraining(s,q,training){
  const n=s.actors[training.actor].agency;
  adjust(n,q.actorId,{trust:6,respect:1});
  remember(s,n,q.actorId,q.targetId,q.intent,'trained');
- return {actor:training.actor,trainer:q.actorId,...(training.trial?{trial:training.trial}:{})};
+ return {actor:training.actor,trainer:q.actorId,...(training.trial?{trial:training.trial}:{}),...(training.material?{material:training.material}:{})};
 }
 export function goalScore(s,actorId,g){
  const a=s.actors[actorId],p=a.agency.personality,h=a.living.health;
