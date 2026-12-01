@@ -33,7 +33,7 @@ test('MC-01 progression persists through bridge and rejects fabricated network e
 
 const embodiment={physique:{cost:5,hp:20,reserve:30},golden:{cost:6,resistance:10},external:{cost:7,technique:'external'},intent:{cost:8,technique:'intent'},manifestation:{cost:9,technique:'manifestation'}};
 const stages=Object.keys(embodiment);
-const techniques=Object.fromEntries(stages.slice(2).map((k,i)=>[k,{law:'mc',name:k,pathways:[root],sea:true,benchmark:2,vitalCost:3+i,modifier:5+i,applications:[k]}]));
+const techniques=Object.fromEntries(stages.slice(2).map((k,i)=>[k,{law:'mc',name:k,pathways:[root],sea:true,benchmark:2,vitalCost:3+i,modifier:5+i,applications:[k,...(k==='external'?['projection']:[])]}]));
 function coreReady(advanced=true,embodied=false){let s=unified(advanced,null,embodied);for(const k of ['lower','sea','condense','core','fill','middle','upper'])s=step(s,k);const targets={};for(const k of stages)targets[k]=t('advance-embodiment',{subject:k,vitalCost:embodiment[k].cost});for(const k of stages.slice(2)){targets['study-'+k]=t('study-technique',{subject:k,effort:2,vitalCost:techniques[k].vitalCost});targets['prove-'+k]=t('prove-technique',{subject:k,vitalCost:techniques[k].vitalCost});targets['use-'+k]={location:'yard',progress:0,context:{actorId:'a',description:'Apply '+k+' to a seal',dc:26,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:['fact-success']},martialUse:{law:'mc',technique:k,application:k}};}for(const [k,damage,damageKind] of [['hit',8,'kinetic'],['heavy',18,'kinetic'],['spell',8,'magical']])targets[k]={location:'yard',progress:0,physical:{onSuccess:{damage,damageKind,injury:{site:'arm',description:'Impact'}},onFailure:{damage,damageKind,injury:{site:'arm',description:'Impact'}}}};const r=gm(s,{targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
 // Seed only conventional opened anatomy in an isolated test fixture to exercise the
 // recovered high count minima without hundreds of repetitive opening transactions.
@@ -459,4 +459,23 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  for(let i=0;i<4;i++){const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',req={...q(encounter,actorId==='a'?'bodyStrike':'mageStrike','attempt'),actorId},out=resolve(encounter,req,encounter.actors[actorId].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);damage[opponent]+=out.result.combat.damage;assert.equal(out.state.actors[opponent].living.health.hp,encounter.actors[opponent].living.health.hp-out.result.combat.damage);assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);assert.deepEqual(resolve(out.state,req,encounter.actors[actorId].controller),out);encounter=out.state;validate(encounter);}
  assert.ok(damage.a>0&&damage.b>0);assert.equal(encounter.time-s.time,20);assert.equal(encounter.martial.a.vital,s.martial.a.vital-6);assert.ok(encounter.actors.a.living.health.stamina<s.actors.a.living.health.stamina);assert.ok(encounter.actors.b.mana<s.actors.b.mana);
  ctx.diagnostic('Cross-native apex contact '+JSON.stringify({damage,rawMagical:raw.result.combat.damage,intercepted:guarded.result.combat.counter.absorbed,initialHp:{martial:s.actors.a.living.health.hp,arcane:s.actors.b.living.health.hp},remaining:{martial:encounter.actors.a.living.health.hp,arcane:encounter.actors.b.living.health.hp},staminaSpent:s.actors.a.living.health.stamina-encounter.actors.a.living.health.stamina,manaSpent:s.actors.b.mana-encounter.actors.b.mana,elapsed:encounter.time-s.time}));
+});
+
+
+test('earned External Force projects a bounded kinetic release without multiplying contact strength',async()=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ let s=anatomy(coreReady(true,true),216,360);s.embodiedAscension=true;s=step(step(s,'physique'),'golden');s=learn(s,'external');
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:10,living:ordinaryHuman('Known opponent'),knowledge:[]};
+ s.actors.a.attribute=1000;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:6,y:0};
+ s.world.entities['projection-peer']={kind:'person',name:'Known opponent',summary:'Local opponent',links:[{kind:'actor',id:'b'}],revision:s.revision};
+ s.world.facts['fact-projection-peer']={entityId:'projection-peer',kind:'fact',text:'Known local opponent',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-projection-peer');
+ const choice={martialStrike:{technique:'external',application:'projection',opponent:'b',tempo:'quick',investment:1}},inspect=n=>inspectCombatComposition(n,'a','player',choice);
+ assert.equal(inspect(s).ready,false);s=step(s,'external');s=step(s,'fill');
+ const far=structuredClone(s);far.actors.b.combatCoordinates.x=11;assert.equal(inspect(far).reason,'combat-out-of-reach');
+ const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(inspect(empty).reason,'vital-force');
+ const p=inspect(s);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(p.expenditure.find(x=>x.resource==='stamina').amount,2);
+ const req={...q(s,p.targetId,'attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.techniqueUse.vitalDelta,-3);assert.equal(out.result.staminaDelta,-2);assert.equal(out.state.actors.b.living.health.hp,s.actors.b.living.health.hp-out.result.combat.damage);assert.equal(rank(out.state),16);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ // Projection remains a release even when the recipient is adjacent.
+ const close=structuredClone(s);close.actors.b.combatCoordinates.x=1;const cp=inspect(close);assert.equal(cp.ready,true);assert.equal(cp.expenditure.find(x=>x.resource==='stamina').amount,2);
+ const near=resolve(close,{...q(close,cp.targetId,'attempt'),inputs:cp.inputs},'player');assert.equal(near.result.status,'committed',JSON.stringify(near.result));assert.equal(near.result.combat.damage,out.result.combat.damage);assert.equal(near.result.staminaDelta,-2);
 });
