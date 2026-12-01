@@ -4,12 +4,13 @@ import {annihilatedLocation} from './world-scope.mjs';
 import {deceased} from './lifecycle.mjs';
 // Stocks remain in the existing goods ledger. A shipment has custody, not
 // a second inventory or an independent source of goods.
-export const freightManagement=['dispatch-freight','issue-stock','store-stock','offer-freight','recover-freight'];
+export const freightManagement=['dispatch-freight','issue-stock','store-stock','offer-freight','recover-freight','configure-supply'];
 export const freightResponses=['deliver-freight','accept-freight','decline-freight'];
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
+const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const only=(x,ks)=>rec(x)&&Object.keys(x).length===ks.length&&Object.keys(x).every(k=>ks.includes(k));
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0,32);
 const alive=(s,a)=>!!s.actors[a]?.living?.health.hp&&!deceased(s,a);
@@ -52,14 +53,29 @@ function ensureStorage(s,org,o,office){
  }
  return key;
 }
+const supplyKey=x=>'supply-'+hash([x.from,x.to,x.item]);
+function validSupplyInput(x){
+ return only(x,['from','to','item','desired','reserve','batch','courier','wage'])&&id(x.from)&&id(x.to)&&x.from!==x.to&&id(x.item)&&uint(x.desired)&&uint(x.reserve)&&positive(x.batch)&&uint(x.wage)&&(x.courier===null?x.wage===0:id(x.courier)&&x.wage>0);
+}
+function validSupply(s,o,x){
+ return validSupplyInput(x)&&own(o.offices,x.from)&&own(o.offices,x.to)&&validItem(s,x.item)&&(x.courier===null||own(s.actors,x.courier)&&own(s.economy.balances,x.courier));
+}
 export function validFreightInputs(intent,x){
+ if(intent==='configure-supply')return validSupplyInput(x);
  if(intent==='offer-freight')return only(x,['from','to','item','quantity','courier','wage'])&&id(x.from)&&id(x.to)&&x.from!==x.to&&id(x.item)&&positive(x.quantity)&&id(x.courier)&&positive(x.wage);
  if(intent==='recover-freight')return only(x,['shipment'])&&id(x.shipment);
  return intent==='dispatch-freight'?only(x,['from','to','item','quantity'])&&id(x.from)&&id(x.to)&&x.from!==x.to&&id(x.item)&&positive(x.quantity):freightManagement.includes(intent)&&only(x,['depot','item','quantity'])&&id(x.depot)&&id(x.item)&&positive(x.quantity);
 }
 export function validateFreight(s,org,o){
  const l=o.logistics;if(l===undefined)return;
- if(!rec(l)||Object.keys(l).some(k=>!['depots','shipments','offers'].includes(k))||!rec(l.depots)||!rec(l.shipments)||l.offers!==undefined&&!rec(l.offers))throw Error('invalid institutional logistics');
+ if(!rec(l)||Object.keys(l).some(k=>!['depots','shipments','offers','supply'].includes(k))||!rec(l.depots)||!rec(l.shipments)||l.offers!==undefined&&!rec(l.offers)||l.supply!==undefined&&!rec(l.supply))throw Error('invalid institutional logistics');
+ if(Object.keys(l.supply??{}).length>32)throw Error('too many supply policies');
+ for(const [key,x] of Object.entries(l.supply??{})){
+  const {revision,...terms}=x;
+  if(!validSupply(s,o,terms)||!terms.desired||key!==supplyKey(terms)||!positive(revision)||revision>s.revision)throw Error('invalid supply policy');
+  const result=receipt(s,revision);
+  if(result?.kind!=='configure-supply'||result.id!==org||result.route!==key||JSON.stringify(result.policy)!==JSON.stringify(terms))throw Error('invalid supply policy provenance');
+ }
  for(const [office,key] of Object.entries(l.depots)){
   if(o.offices?.[office]?.office!=='branch'||key!==depotId(org,office)||s.world.entities[key]?.kind!=='branch-depot'||!own(s.goods?.stocks,key)||own(s.economy.balances,key))throw Error('invalid branch depot');
  }
@@ -109,6 +125,11 @@ export function prepareFreight(s,q,p,o,location){
   return {p,action,freight:{kind:p.kind,key:p.shipment}};
  }
  if(!role?.permissions.includes('treasury')||!role.permissions.includes('appoint'))return {reason:'organisation-authority'};
+ if(p.kind==='configure-supply'){
+  const {from,to,item,desired,reserve,batch,courier,wage}=p,terms={from,to,item,desired,reserve,batch,courier,wage},key=supplyKey(terms);
+  if(!validSupply(s,o,terms)||!usable(s,o,from)||o.offices[from].location!==location||courier===a||(!desired&&!own(o.logistics?.supply,key))||desired&&!own(o.logistics?.supply,key)&&Object.keys(o.logistics?.supply??{}).length>=32)return {reason:'supply-policy'};
+  return {p,action,freight:{kind:p.kind,key,terms}};
+ }
  if(p.kind==='recover-freight'){
   const offer=o.logistics?.offers?.[p.shipment],x=o.logistics?.shipments[p.shipment];
   if(offer?.status==='offered'&&o.offices[offer.from].location===location)return {p,action,freight:{kind:p.kind,key:p.shipment,withdraw:true}};
@@ -141,6 +162,11 @@ export function prepareFreight(s,q,p,o,location){
 }
 export function applyFreight(s,q,p,o,f){
  const org=p.id,a=q.actorId,result={id:org,kind:p.kind,coinDelta:0};
+ if(p.kind==='configure-supply'){
+  const l=o.logistics??={depots:{},shipments:{}},policies=l.supply??={};
+  if(f.terms.desired)policies[f.key]={...f.terms,revision:s.revision};else delete policies[f.key];
+  return {...result,route:f.key,policy:f.terms};
+ }
  if(p.kind==='offer-freight'){
   const l=o.logistics??={depots:{},shipments:{}},key=f.key;
   (l.offers??={})[key]={from:p.from,to:p.to,item:p.item,quantity:p.quantity,courier:p.courier,wage:p.wage,manager:a,revision:s.revision,status:'offered',changed:null};
@@ -181,9 +207,20 @@ export function applyFreight(s,q,p,o,f){
  ensureStorage(s,org,o,p.depot);transfer(s,f.from,f.to,p.item,p.quantity);
  return {...result,depot:p.depot,item:p.item,quantity:p.quantity};
 }
+// Shared institutional stock/dispatch records are used only by authorised
+// managers, and only on explicitly configured routes. No general remote
+// inventory or hidden vendor inspection is introduced.
+function routeDemand(s,org,o,x){
+ const pending=Object.values(o.logistics?.offers??{}).filter(y=>y.status==='offered'),transit=Object.values(o.logistics?.shipments??{}).filter(y=>y.status==='in-transit');
+ const inbound=[...pending,...transit].filter(y=>y.to===x.to&&y.item===x.item).reduce((sum,y)=>sum+y.quantity,0);
+ const reserved=pending.filter(y=>y.from===x.from&&y.item===x.item).reduce((sum,y)=>sum+y.quantity,0);
+ const source=balance(s,storage(s,org,o,x.from),x.item),destination=balance(s,storage(s,org,o,x.to),x.item);
+ const quantity=Math.max(0,Math.min(x.batch,source-x.reserve-reserved,x.desired-destination-inbound));
+ return {source,destination,inbound,reserved,quantity};
+}
 export function freightView(s,org,o,a,manager){
  const local=s.actors[a].location;
- return {offers:Object.entries(o.logistics?.offers??{}).filter(([,x])=>manager||x.courier===a).map(([offer,x])=>({offer,...structuredClone(x)})),depots:manager?Object.entries(o.offices??{}).filter(([,x])=>x.location===local).map(([office,x])=>({office,name:x.name,stock:structuredClone(s.goods?.stocks[storage(s,org,o,office)]??{})})):[],shipments:Object.entries(o.logistics?.shipments??{}).filter(([,x])=>manager||x.carrier===a).map(([shipment,x])=>({shipment,...structuredClone(x),deliveryTarget:shipment+'-deliver'}))};
+ return {supply:manager?Object.entries(o.logistics?.supply??{}).map(([route,x])=>({route,...structuredClone(x),...routeDemand(s,org,o,x)})):[],offers:Object.entries(o.logistics?.offers??{}).filter(([,x])=>manager||x.courier===a).map(([offer,x])=>({offer,...structuredClone(x)})),depots:manager?Object.entries(o.offices??{}).filter(([,x])=>x.location===local).map(([office,x])=>({office,name:x.name,stock:structuredClone(s.goods?.stocks[storage(s,org,o,office)]??{})})):[],shipments:Object.entries(o.logistics?.shipments??{}).filter(([,x])=>manager||x.carrier===a).map(([shipment,x])=>({shipment,...structuredClone(x),deliveryTarget:shipment+'-deliver'}))};
 }
 export function freightGoals(s,a){
  const actor=s.actors[a];if(!actor?.agency||!alive(s,a))return [];
@@ -197,6 +234,27 @@ export function freightGoals(s,a){
    out.push({id:key+'-'+intent,targetId:key+'-'+intent,intent,source:'freight',motive:'duty',priority:60,repeat:false,done:false});
   }
   for(const [key,x] of Object.entries(o.logistics?.shipments??{}))if(x.status==='in-transit'&&x.carrier===a&&usable(s,o,x.to))out.push({id:key,targetId:key+'-deliver',intent:'deliver-freight',source:'freight',motive:'duty',priority:70,repeat:false,done:false});
+  const role=o.roles[o.members[a]?.role];
+  if(!role?.permissions.includes('appoint')||!role.permissions.includes('treasury'))continue;
+  // Do not repeatedly dispatch while already carrying an active shipment.
+  if(Object.values(o.logistics?.shipments??{}).some(x=>x.status==='in-transit'&&x.carrier===a))continue;
+  for(const [key,x] of Object.entries(o.logistics?.supply??{})){
+   if(!usable(s,o,x.from)||!usable(s,o,x.to)||o.offices[x.from].location!==actor.location)continue;
+   const {quantity}=routeDemand(s,org,o,x);if(!quantity)continue;
+   const intent=x.courier===null?'dispatch-freight':'offer-freight';
+   if(x.courier!==null){
+    if(x.courier===a||!alive(s,x.courier)||s.actors[x.courier].location!==actor.location)continue;
+    // A refused offer is not repeated until a manager revises the policy.
+    if(Object.values(o.logistics?.offers??{}).some(y=>y.from===x.from&&y.to===x.to&&y.item===x.item&&y.courier===x.courier&&(y.status==='offered'||y.status==='declined'&&y.revision>=x.revision)))continue;
+    if(Object.values(o.logistics?.shipments??{}).some(y=>y.status==='in-transit'&&y.carrier===x.courier))continue;
+    const liabilities=[...Object.values(o.logistics?.offers??{}).filter(y=>y.status==='offered'),...Object.values(o.logistics?.shipments??{}).filter(y=>y.status==='in-transit')].reduce((sum,y)=>sum+(y.wage??0),0);
+    if(s.economy.balances[org]-liabilities-x.wage<(o.livelihood?.coinReserve??0))continue;
+   }
+   const inputs={from:x.from,to:x.to,item:x.item,quantity,...(x.courier===null?{}:{courier:x.courier,wage:x.wage})};
+   const control=Object.entries(s.targets).find(([,t])=>t.location===actor.location&&!t.secret&&t.organisation?.id===org&&t.organisation.kind===intent&&t.organisation.variable&&t.organisation.uses&&(!t.organisation.office||usable(s,o,t.organisation.office)));
+   if(!control||prepareFreight(s,{actorId:a},{...control[1].organisation,...inputs},o,actor.location).reason)continue;
+   out.push({id:key,targetId:control[0],intent,inputs,source:'freight',motive:'duty',priority:45,repeat:true,done:false});
+  }
  }
  return out;
 }

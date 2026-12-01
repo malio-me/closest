@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {freightGoals} from './institutional-freight.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -158,7 +159,7 @@ test('a player charters their own guild with earned funds, recruits through ordi
  assert.equal(s.economy.balances.a,2);assert.equal(s.economy.balances.guild,2);assert.equal(s.economy.balances[org],6);assert.equal(s.organisations[org].members.a.role,'leader');assert.deepEqual(s.goods.stocks[org],{});assert.equal(s.time,60);assert.deepEqual(resolve(s,request,'player'),made);
  assert.equal(inspect(s,'charter','found',design).reason,'organisation-name-unavailable');
  const record=state=>inspectInstitutions({text:JSON.stringify(state)},state.campaignId,'player','a').management.find(x=>x.id===org);
- assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,17);
+ assert.equal(record(s).coins,6);assert.equal(record(s).members.length,1);assert.equal(record(s).controls.length,18);
  // Other participants decide whether to join; no memberships are generated.
  s.actors.c={...structuredClone(s.actors.a),controller:'other',knowledge:[]};s.economy.balances.c=0;validate(s);
  assert.equal(act(s,'join',org+'-join','c','other').result.reason,'organisation-knowledge');s.actors.c.knowledge.push('fact-'+org);
@@ -296,6 +297,20 @@ test('headquarters and branches require actual institution-owned local premises 
  const pending=managed('dispatch-freight',record().controls.find(x=>x.intent==='dispatch-freight').targetId,{from:branch,to:hq,item:'metal',quantity:1}).institution;
  managed('recover-freight',record().controls.find(x=>x.intent==='recover-freight').targetId,{shipment:pending.shipment});
  assert.equal(s.organisations.guild.logistics.shipments[pending.shipment].status,'recovered');assert.equal(s.goods.stocks[depot].metal,1);
+ const config=record().controls.find(x=>x.intent==='configure-supply').targetId;
+ const policy={from:branch,to:hq,item:'metal',desired:1,reserve:0,batch:1,courier:null,wage:0};
+ managed('configure-supply',config,policy);
+ assert.equal(inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'manager','b').logistics.find(x=>x.organisation==='guild').supply[0].quantity,1);
+ // Convert the existing test manager to the standard autonomous actor
+ // fixture without creating any extra stock or replacing its career.
+ s.actors.b.controller='world';s.actors.b.agency=npc().agency;s.actors.b.agency.routine.nextAt=s.time;validate(s);
+ const goal=freightGoals(s,'b').find(x=>x.intent==='dispatch-freight');assert.ok(goal);assert.equal(goal.inputs.quantity,1);
+ const turn=()=>{const q={...req(s,'npc-turn','b','b'),actorId:'b'},out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,'world'),out);return out.result;};
+ const auto=turn();assert.equal(auto.institution.kind,'dispatch-freight');assert.equal(s.goods.stocks[depot].metal,undefined);
+ assert.ok(!freightGoals(s,'b').some(x=>x.intent==='dispatch-freight'));assert.ok(freightGoals(s,'b').some(x=>x.intent==='deliver-freight'));
+ for(let i=0;i<3&&s.organisations.guild.logistics.shipments[auto.institution.shipment].status==='in-transit';i++){s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);turn();}
+ assert.equal(s.organisations.guild.logistics.shipments[auto.institution.shipment].status,'delivered');assert.equal(s.goods.stocks.guild.metal,1);
+ assert.ok(!freightGoals(s,'b').some(x=>x.intent==='dispatch-freight'));
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 
