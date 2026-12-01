@@ -193,3 +193,24 @@ test('beast strength assessment is distinct from temperament, tactical mobility 
  assert.equal(beastPowerRank(calm),'A');assert.equal(beastPowerRank(hostile),'A');assert.equal(beastPowerRank(swift),'A');assert.equal(threatRank(calm),'A');assert.equal(threatRank(hostile),'SSS');assert.equal(threatRank(swift),'SSS');
  assert.throws(()=>beastPowerRank({}),/field profile/);
 });
+
+test('a trained handler earns a predator bond through species-appropriate provisions, not automatic obedience',()=>{
+ let s=createStartingWorld({campaignId:'predator-approach',playerName:'Mira',region:'asteria'}),b='wildlife-asteria',scope='wild-asteria',food='glass-hare-provision';
+ // An already competent trainer fixture; familiarity and provisions are earned below.
+ s.actors.a.attribute=50;s.actors.a.mana=100;(s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};
+ for(const fact of ['fact-species-glasswing','fact-species-glass-hare'])if(!s.actors.a.knowledge.includes(fact))s.actors.a.knowledge.push(fact);
+ validate(s);
+ const act=(intent,targetId,inputs)=>{const q={requestId:'predator-'+s.revision+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;};
+ assert.equal(act('move','road-'+scope).status,'committed');
+ const offer={purpose:'bond-beast',utterance:'I offer a willing partnership.'},greet='greet-'+b,approach=scope+'-approach';
+ assert.equal(act('interact',greet,offer).social.outcome,'declined');assert.equal(act('work',approach).reason,'materials-or-tools');
+ const before=s.biospheres[scope].populations['species-glass-hare'],mana=s.actors[b].mana,control=s.actors[b].controller;
+ for(let i=0;i<5;i++){
+  const harvest=act('gather',scope+'-provision');assert.equal(harvest.success,true,JSON.stringify(harvest));assert.equal(harvest.inventory.harvest.individuals,1);assert.equal(s.goods.stocks.a[food],2);
+  for(let n=0;n<2;n++){const r=act('work',approach);assert.equal(r.success,true,JSON.stringify(r));assert.equal(r.occupation.materials[food],-1);assert.equal(r.occupation.beastTraining.material,food);}
+  assert.equal(s.goods.stocks.a[food],undefined);
+ }
+ assert.equal(s.biospheres[scope].populations['species-glass-hare'],before-5);assert.equal(s.actors[b].agency.relationships.a.trust,60);
+ assert.equal(partyAgreements(s,'a').length,0);assert.equal(act('interact',greet,offer).social.outcome,'accepted');
+ assert.equal(partyAgreements(s,'a')[0].beastBond,true);assert.equal(s.actors[b].controller,control);assert.equal(s.actors[b].mana,mana);assert.equal(s.biologicalForms?.[b],undefined);validate(s);
+});

@@ -71,7 +71,8 @@ function remember(s,n,actorId,targetId,intent,outcome){n.memory.push({revision:s
 // Actual successful handling uses the existing relationship and memory owner.
 export function recordBeastTraining(s,q,training){
  const n=s.actors[training.actor].agency;
- adjust(n,q.actorId,{trust:6,respect:1});
+ const provision=training.material&&!training.trial,r=relation(n,q.actorId);
+ adjust(n,q.actorId,{trust:6,respect:1,...(provision?{fear:-Math.min(4,Math.max(0,r.fear))}:{})});
  remember(s,n,q.actorId,q.targetId,q.intent,'trained');
  return {actor:training.actor,trainer:q.actorId,...(training.trial?{trial:training.trial}:{}),...(training.material?{material:training.material}:{})};
 }

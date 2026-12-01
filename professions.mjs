@@ -188,7 +188,10 @@ export function validateProfessions(s){
   if(p.beastTraining!==undefined){
    const x=p.beastTraining,b=s.actors[x?.actor],trial=s.targets[x?.trial];
    if(!only(x,['actor','trial','material'])||!b?.wildlife||!b.agency||p.profession!=='beast-training'||!['apprentice','work'].includes(p.kind)||p.wage!==0||p.dc===0||!p.development?.skills.includes('handling')||!p.requiresKnowledge?.includes(s.wildSpecies[b.wildlife.species].fact)||x.trial!==undefined&&(!id(x.trial)||trial?.biologicalTrial?.actor!==x.actor||trial.location!==t.location||p.kind!=='work'||!p.requiresSkills.includes('handling')))throw Error('invalid beast training');
-   if(x.material!==undefined&&(!id(x.material)||!x.trial||s.goods?.items[x.material]?.kind!=='material'||!p.specialisation||!Object.values(s.targets).some(t0=>t0.location===t.location&&t0.goods?.kind==='gather'&&t0.goods.item===x.material&&s.wildSpecies[t0.goods.harvest?.species]?.family==='plant')))throw Error('invalid beast conditioning material');
+   if(x.material!==undefined){
+    const approach=!x.trial;
+    if(!id(x.material)||s.goods?.items[x.material]?.kind!=='material'||!p.specialisation||approach&&(!b.wildlife.aggressive||p.specialisation!=='dangerous-beast-handling'||p.kind!=='work'||!p.requiresSkills.includes('handling'))||!Object.values(s.targets).some(t0=>t0.location===t.location&&t0.goods?.kind==='gather'&&t0.goods.item===x.material&&(approach?t0.goods.harvest?.species===s.biospheres?.[b.wildlife.region]?.diet?.[b.wildlife.species]?.prey&&p.requiresKnowledge.includes(s.wildSpecies[t0.goods.harvest.species].fact):s.wildSpecies[t0.goods.harvest?.species]?.family==='plant')))throw Error('invalid beast conditioning material');
+   }
   }
   if(p.legacyHall!==undefined&&(!id(p.legacyHall)||!validLegacyHallTraining(s,t)))throw Error('invalid legacy hall training');
   if(p.mentor!==undefined){const m=p.mentor;if(p.kind!=='apprentice'||!only(m,['actor','fact','mastery','qualification'])||!s.actors[m.actor]?.agency||s.world?.facts[m.fact]?.kind!=='fact'||!masteryRequirements(d,m.mastery)||m.qualification!==undefined&&!d.qualifications.includes(m.qualification))throw Error('invalid apprenticeship mentor');}
@@ -276,9 +279,11 @@ export function prepareProfession(s,a,t,q){
   const x=p.beastTraining,b=s.actors[x.actor],r=b.agency.relationships[q.actorId],h=b.living.health;
   const bond=partyAgreements(s,q.actorId).find(v=>v.leader===q.actorId&&v.companion===x.actor&&partyCanSupport(s,v.id));
   if(a.living.origin!=='mortal'||a.wildlife||b.location!==a.location||!h.hp||h.hp*2<h.maxHp||s.lifecycles?.[x.actor]?.death)return {reason:'beast-training-access'};
-  if((r?.fear??0)>20||(r?.trust??0)-(r?.resentment??0)<0||(b.wildlife.aggressive||x.trial)&&!bond)return {reason:'beast-training-willingness'};
+  const approach=!!x.material&&!x.trial;
+  if((r?.fear??0)>(approach?40:20)||(r?.trust??0)-(r?.resentment??0)<0||!approach&&(b.wildlife.aggressive||x.trial)&&!bond)return {reason:'beast-training-willingness'};
+  if(approach&&partyAgreements(s,x.actor).some(v=>v.companion===x.actor&&v.leader!==q.actorId))return {reason:'beast-training-willingness'};
   if(x.trial&&b.living.evidence?.some(e=>e.kind==='demonstrate'&&e.targetId===x.trial))return {reason:'beast-training-proved'};
-  if(x.material){if(!bond?.beastBond)return {reason:'beast-bond-required'};conditioning=prepareOwnedMaterial(s,q.actorId,x.material);if(conditioning.reason)return conditioning;}
+  if(x.material){if(!approach&&!bond?.beastBond)return {reason:'beast-bond-required'};conditioning=prepareOwnedMaterial(s,q.actorId,x.material);if(conditioning.reason)return conditioning;}
  }
  if(p.kind==='qualify'&&c.qualifications.includes(p.qualification))return {reason:'already-qualified'};
  const b=s.economy.balances,worker=b[q.actorId],employer=b[p.employer];
