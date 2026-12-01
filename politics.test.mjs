@@ -253,7 +253,7 @@ test('lethal Genesis contact affects only actually resident anonymous civilians 
 test('earned institutional recognition is issued by an independent authority and gates subsequent negotiated access',()=>{
  let s=joined();
  s=npcStep(s,'b','set-objective','objective');
- const reg=author(s,{facts:{'fact-west-recognition':{entityId:'west',text:'Western Guild may recognise completed research and demonstrated standing.',kind:'fact',discovery:'narrative'}},targets:{study:{location:'yard',progress:0,affiliation:{id:'east',roles:['leader'],objective:'research',progress:2,standing:10}},petition:target('east','petition-recognition',{recognition:'research-honour',issuer:'west',objective:'research',minimumStanding:10,title:'Recognised Research Partner',knowledge:'fact-west-recognition'}),qualifiedOffer:target('east','propose-treaty',{other:'west',treaty:'qualified-accord',type:'trade',terms:'Negotiated access for recognised partners',requiresRecognition:'research-honour'})}});
+ const reg=author(s,{facts:{'fact-west-recognition':{entityId:'west',text:'Western Guild may recognise completed research and demonstrated standing.',kind:'fact',discovery:'narrative'}},targets:{study:{location:'yard',progress:0,affiliation:{id:'east',roles:['leader'],objective:'research',progress:2,standing:10}},petition:target('east','petition-recognition',{recognition:'research-honour',issuer:'west',objective:'research',minimumStanding:10,title:'Recognised Research Partner',knowledge:'fact-west-recognition'}),qualifiedOffer:target('east','propose-treaty',{other:'west',treaty:'qualified-accord',type:'trade',terms:'Negotiated access for recognised partners',requiresRecognition:'research-honour'}),publish:target('west','publish-prestige',{category:'guild',knowledge:'fact-west-recognition'})}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
  const reveal=resolve(s,{requestId:'recognition-law',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-west-recognition']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
  assert.equal(turn(s,'b','petition-recognition','petition').result.reason,'no-feasible-goal');
@@ -271,6 +271,18 @@ test('earned institutional recognition is issued by an independent authority and
  assert.equal(x().status,'granted');assert.ok(s.actors.b.knowledge.includes(x().fact));assert.ok(s.actors.c.knowledge.includes(x().fact));
  assert.equal(view(s,'a','player').recognitions[0].title,'Recognised Research Partner');
  const revoke=Object.keys(s.targets).find(k=>s.targets[k].political?.recognition===key&&s.targets[k].political.kind==='revoke-recognition');
- const revoked=npcStep(s,'c','revoke-recognition',revoke);assert.equal(revoked.politics.recognitions[key].status,'revoked');assert.equal(turn(revoked,'b','propose-treaty','qualifiedOffer').result.reason,'no-feasible-goal');
+ const rules=resolve(s,{requestId:'publisher-rules',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'c',facts:['fact-west-recognition']}},'gm');assert.equal(rules.result.status,'committed');s=rules.state;
+ assert.equal(view(s,'a','player').institutionalPrestige,undefined);
+ s=npcStep(s,'c','publish-prestige','publish');
+ const edition=Object.keys(s.politics.prestigeEditions)[0];assert.equal(view(s,'a','player').institutionalPrestige,undefined);
+ s=step(s,'attempt',edition+'-read');
+ assert.equal(view(s,'a','player').institutionalPrestige[0].entries[0].rank,1);assert.equal(view(s,'a','player').institutionalPrestige[0].entries[0].institution,'east');
+ assert.equal(turn(s,'c','publish-prestige','publish').result.reason,'no-feasible-goal');
+ let revoked=npcStep(s,'c','revoke-recognition',revoke);assert.equal(revoked.politics.recognitions[key].status,'revoked');assert.equal(turn(revoked,'b','propose-treaty','qualifiedOffer').result.reason,'no-feasible-goal');
+ assert.equal(view(revoked,'a','player').institutionalPrestige[0].entries.length,1);
+ revoked=npcStep(revoked,'c','publish-prestige','publish');
+ const second=Object.keys(revoked.politics.prestigeEditions).find(k=>k!==edition);
+ assert.equal(view(revoked,'a','player').institutionalPrestige[0].id,edition);
+ revoked=step(revoked,'attempt',second+'-read');assert.deepEqual(view(revoked,'a','player').institutionalPrestige[0].entries,[]);assert.deepEqual(decode(JSON.stringify(revoked),revoked.campaignId),revoked);
  s=npcStep(s,'b','propose-treaty','qualifiedOffer');assert.equal(s.politics.treaties['qualified-accord'].status,'offered');assert.equal(s.politics.recognitions[key].status,'granted');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

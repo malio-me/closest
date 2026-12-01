@@ -1,4 +1,4 @@
-import {recognitionIntents,validRecognitionTarget,validateRecognitions,recognised,prepareRecognition,applyRecognition,recognitionView,recognitionGoals} from './institutional-recognition.mjs';
+import {recognitionIntents,validRecognitionTarget,validateRecognitions,recognised,prepareRecognition,applyRecognition,recognitionView,recognitionGoals,validatePrestigeEditions} from './institutional-recognition.mjs';
 export {recognitionGoals};
 import {createHash} from 'node:crypto';
 import {deceased} from './lifecycle.mjs';
@@ -31,9 +31,9 @@ function validTreaty(s,r){return rec(r)&&org(s,r.from)&&org(s,r.to)&&r.from!==r.
 export function validatePolitics(s){
  const d=s.politics;
  if(d!==undefined){
-  if(!only(d,['treaties','rivalries','nominations','recognitions'])||!rec(d.treaties)||!Array.isArray(d.rivalries)||!rec(d.nominations))throw Error('invalid politics');
+  if(!only(d,['treaties','rivalries','nominations','recognitions','prestigeEditions'])||!rec(d.treaties)||!Array.isArray(d.rivalries)||!rec(d.nominations))throw Error('invalid politics');
   for(const [k,r] of Object.entries(d.treaties))if(!id(k)||!validTreaty(s,r)||!only(r,['from','to','kind','terms','status','revision','changed','proposedBy','dynasticPartner','household'])||!own(s.actors,r.proposedBy)||own(r,'dynasticPartner')!==own(r,'household')||own(r,'dynasticPartner')&&(!own(s.actors,r.dynasticPartner)||r.dynasticPartner===r.proposedBy||!id(r.household))||!['offered','active','rejected','ended'].includes(r.status)||!stamp(s,r.revision)||!stamp(s,r.changed)||r.changed<r.revision)throw Error('invalid treaty');
-  validateRecognitions(s,d);
+  validateRecognitions(s,d);validatePrestigeEditions(s,d);
   const seen=new Set();for(const r of d.rivalries){if(!only(r,['from','to','revision'])||!org(s,r.from)||!org(s,r.to)||r.from===r.to||!stamp(s,r.revision)||seen.has(pair(r.from,r.to)))throw Error('invalid rivalry');seen.add(pair(r.from,r.to));}
   for(const [k,n] of Object.entries(d.nominations)){const o=s.organisations?.[k];if(!org(s,k)||!only(n,['outgoing','incoming','leadRole','oldRole','fallback','revision'])||!own(s.actors,n.outgoing)||!own(s.actors,n.incoming)||n.outgoing===n.incoming||![n.leadRole,n.oldRole,n.fallback].every(r=>own(o.roles,r))||!stamp(s,n.revision))throw Error('invalid nomination');}
  }
@@ -42,7 +42,7 @@ export function validatePolitics(s){
    const p=t.political;if(!rec(p)||!org(s,p.org)||!politicalIntents.includes(p.kind)||!positive(p.seconds)||!uint(p.cost)||!uint(p.uses)||['organisation','goods','context','profession','travel','social','healthCare','nativePractice','nativeChallenge','affiliation','treatyAccess'].some(k=>own(t,k)))throw Error('invalid political target');
    let fields=[];
    if(p.kind==='propose-treaty'){fields=['treaty','other','type','terms','dynasticPartner','requiresRecognition'];if(p.requiresRecognition!==undefined&&!id(p.requiresRecognition))throw Error('invalid recognition requirement');if(own(p,'dynasticPartner')&&(!own(s.actors,p.dynasticPartner)||p.type!=='alliance')||!id(p.treaty)||!validTreaty(s,{from:p.org,to:p.other,kind:p.type,terms:p.terms}))throw Error('invalid treaty proposal');}
-   else if(recognitionIntents.includes(p.kind)){fields=p.kind==='petition-recognition'?['recognition','issuer','objective','minimumStanding','title','knowledge']:['recognition'];if(!validRecognitionTarget(s,p,t))throw Error('invalid recognition target');}
+   else if(recognitionIntents.includes(p.kind)){fields=p.kind==='publish-prestige'?['category','knowledge']:p.kind==='petition-recognition'?['recognition','issuer','objective','minimumStanding','title','knowledge']:['recognition'];if(!validRecognitionTarget(s,p,t))throw Error('invalid recognition target');}
    else if(['ratify-treaty','reject-treaty','end-treaty'].includes(p.kind)){fields=['treaty'];if(!id(p.treaty))throw Error('invalid treaty reference');}
    else if(['declare-rivalry','end-rivalry'].includes(p.kind)){fields=['other'];if(!org(s,p.other)||p.org===p.other)throw Error('invalid rivalry target');}
    else if(p.kind==='set-objective'){fields=['objective','description','required'];if(!id(p.objective)||!text(p.description)||!positive(p.required))throw Error('invalid objective proposal');}
