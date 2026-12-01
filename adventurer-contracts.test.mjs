@@ -64,6 +64,21 @@ test('general party terms split real guild proceeds and settle a real shared hun
  const purchase=run(s,'buy','buy-hardened-bolt');assert.equal(purchase.result.partyExpense.amount,3);const receipt=request(s,'buy','buy-hardened-bolt').requestId;s=purchase.state;
  const claim=view(s,'a','player').partyExpenses.find(x=>x.receipt===receipt);assert.equal(claim.amount,1);
  const poor=structuredClone(s);poor.economy.balances[companion]=0;assert.equal(run(poor,'interact',targetId,claim.inputs).result.social.outcome,'declined');
+ // Independent settlement is a normal NPC action, not an extra player
+ // action or a fabricated payment. Suppress unrelated authored goals only
+ // in this disposable comparison; the existing scheduler still chooses.
+ const independent=structuredClone(s),npc=independent.actors[companion];
+ npc.agency.goals=[];npc.agency.routine.nextAt=independent.time;
+ const ownRequest={...request(independent,'npc-turn',companion),actorId:companion};
+ const voluntary=resolve(independent,ownRequest,'world');
+ assert.equal(voluntary.result.status,'committed',JSON.stringify(voluntary.result));
+ assert.equal(voluntary.result.social?.support?.partyExpense?.agreement,agreement);
+ assert.equal(voluntary.state.economy.balances.a,s.economy.balances.a+1);
+ assert.equal(voluntary.state.economy.balances[companion],s.economy.balances[companion]-1);
+ assert.equal(view(voluntary.state,'a','player').partyExpenses,undefined);
+ assert.equal(run(voluntary.state,'interact',targetId,claim.inputs).result.reason,'party-expense');
+ assert.deepEqual(resolve(voluntary.state,ownRequest,'world'),voluntary);
+ validate(voluntary.state);
  const before=s.economy.balances.a,otherBefore=s.economy.balances[companion],req=request(s,'interact',targetId,claim.inputs);
  const paid=resolve(s,req,'player');assert.equal(paid.result.social.support.partyExpense.agreement,agreement);assert.equal(paid.state.economy.balances.a,before+1);assert.equal(paid.state.economy.balances[companion],otherBefore-1);assert.deepEqual(resolve(paid.state,req,'player'),paid);
  assert.equal(run(paid.state,'interact',targetId,claim.inputs).result.reason,'party-expense');assert.equal(view(paid.state,'a','player').partyExpenses,undefined);

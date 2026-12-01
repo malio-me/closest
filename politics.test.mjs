@@ -320,7 +320,12 @@ test('public institutional competition requires voluntary entry and actual compl
 test('G03 officeholder funds a settlement, commands a finite guard, negotiates peace and rules on an independently investigated case',async()=>{
  let s=setup();
  s.economy.balances.east=40;s.economy.balances.west=12;s.economy.balances.c=12;
- s.organisations.east.roles.member.permissions=['command'];
+ // Entry membership must remain unprivileged. Succession transfers the
+ // treasury and command office; the outgoing master retains a separate
+ // investigator role without treasury or appointment authority.
+ s.organisations.east.roles.leader.permissions.push('command');
+ s.organisations.east.roles.investigator={title:'Investigator',rank:1,permissions:['command']};
+ s.targets.nominate.political.fallback='investigator';
  s.goods={items:{food:{name:'Grain',kind:'food'},token:{name:'Restricted cargo',kind:'material'}},recipes:{},stocks:{east:{food:16,token:1},west:{},a:{},b:{},c:{}}};
  const order=(warfare,shared=false)=>({location:'yard',progress:0,context:{...(shared?{}:{actorId:'a'}),description:'Local '+warfare.kind,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},...(shared?{militaryRoutine:true}:{}),warfare});
  const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-local-law'],successFacts:[]}});

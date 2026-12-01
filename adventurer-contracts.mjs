@@ -260,6 +260,15 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  if(!['invite-party','leave-party','share-party-expense'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
  if(p.purpose==='share-party-expense'){
+  // The companion may voluntarily pay their own already documented share.
+  // Never allow this path to debit the leader or imply the leader consented.
+  if(a===npcId){
+   const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.companion===a&&x.targetId===q.targetId);
+   const expense=x&&partyExpenseClaim(s,x,p.receipt);
+   if(!expense||expense.from!==a||!together(s,x))return {reason:'party-expense'};
+   if(!willingPartyExpense(s,x,expense))return {reason:'party-expense-funds'};
+   return {outcome:'accepted',dialogue:{speaker:a,npc:x.leader,utterance:p.utterance,purpose:p.purpose},support:{from:a,to:x.leader,amount:expense.amount,partyExpense:{agreement:x.id,receipt:p.receipt}}};
+  }
   const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.leader===a&&x.companion===npcId&&x.targetId===q.targetId);
   const expense=x&&partyExpenseClaim(s,x,p.receipt);
   if(!expense||s.actors[a].location!==b.location)return {reason:'party-expense'};
@@ -294,6 +303,16 @@ function partyGoals(s,a,allowTravel){
   if(p.companion!==a)continue;
   if(partyWithdrawalWilling(s,p)){
    out.push({id:p.id,source:'expedition',targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am leaving this travelling agreement.'},motive:'survival',priority:100,repeat:false,done:false});continue;
+  }
+  // An accepted travelling agreement does not suppress personal work or
+  // growth goals. Paying a known actual debt competes with those goals.
+  if(together(s,p)&&s.targets[p.targetId]?.location===actor.location){
+   for(const receipt of Object.keys(s.history??{})){
+    const expense=partyExpenseClaim(s,p,receipt);
+    if(!expense||expense.from!==a||!willingPartyExpense(s,p,expense))continue;
+    out.push({id:'expense-'+receipt,source:'expedition',targetId:p.targetId,intent:'interact',inputs:{purpose:'share-party-expense',agreement:p.id,receipt,utterance:'Here is my agreed share of the field expense.'},motive:'duty',priority:88,repeat:false,done:false});
+    break;
+   }
   }
   if(!allowTravel)continue;
   const m=n.memory.findLast(e=>e.actorId===p.leader&&e.outcome==='party-departure'&&e.revision>p.revision);
@@ -347,6 +366,12 @@ function partyExpenseClaim(s,p,receipt){
  if(Object.values(s.history).some(h=>{const a=h.result?.social?.support?.partyExpense;return h.result?.success===true&&a?.agreement===p.id&&a.receipt===receipt;}))return null;
  const amount=portion(x.amount,p.expenseShare??0);if(!amount)return null;
  return {receipt,agreement:p.id,item:x.item,amount,from:x.payer===p.leader?p.companion:p.leader,to:x.payer};
+}
+// Same willingness and finite-account restrictions used for requested
+// contributions. No new debt, reward, or relationship ledger.
+function willingPartyExpense(s,p,expense){
+ const a=s.actors[p.companion],n=a.agency,r=n.relationships[p.leader],b=s.economy?.balances;
+ return !partyWithdrawalWilling(s,p)&&(r?.trust??0)-(r?.resentment??0)>=20&&n.personality.diligence+n.personality.compassion>=70&&Number.isSafeInteger(b?.[expense.from])&&Number.isSafeInteger(b?.[expense.to])&&b[expense.from]-expense.amount>=(n.livelihood?.coinReserve??0)&&Number.isSafeInteger(b[expense.to]+expense.amount);
 }
 export function partyExpenseOptions(s,a){
  const out=[];

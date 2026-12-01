@@ -223,7 +223,7 @@ export function prepareInteraction(s,a,t,q){
  // A companion may independently end their own accepted commitment when
  // speaking to the present leader; this never moves either actor or takes funds.
  if(npcId===q.actorId){
-  if(!consent){const exit=prepareOwnBondExit(s,q,t);if(exit)return exit;if(p.kind==='greet'&&q.inputs?.purpose==='leave-party'){const d=preparePartyDialogue(s,q,npcId,0,p.seconds);return d.reason?d:{npcId,...d,window:0,action:{cost:0,seconds:p.seconds,dc:0}};}}
+  if(!consent){const exit=prepareOwnBondExit(s,q,t);if(exit)return exit;if(p.kind==='greet'&&['leave-party','share-party-expense'].includes(q.inputs?.purpose)){const d=preparePartyDialogue(s,q,npcId,0,p.seconds);return d.reason?d:{npcId,...d,window:0,action:{cost:0,seconds:p.seconds,dc:0}};}}
   if(!consent&&p.kind==='expedition-agreement'&&!q.inputs&&expeditionWithdrawalWilling(s,q.targetId))return {npcId,outcome:'withdrawn',expedition:true,decisionActor:p.leader,window:0,action:{cost:0,seconds:p.seconds,dc:0}};
   return {reason:'unsupported'};
  }
