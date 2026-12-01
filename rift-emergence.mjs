@@ -14,7 +14,8 @@ import {advanceCivilians} from './civilian-economy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
-const validFibre=x=>rec(x)&&Object.keys(x).every(k=>['name','appraisal'].includes(k))&&label(x.name)&&(!own(x,'appraisal')||rec(x.appraisal)&&Object.keys(x.appraisal).every(k=>['profession','skill'].includes(k))&&label(x.appraisal.profession)&&label(x.appraisal.skill));
+const validResourceAppraisal=x=>rec(x)&&Object.keys(x).every(k=>['profession','skill'].includes(k))&&label(x.profession)&&label(x.skill);
+const validFibre=x=>rec(x)&&Object.keys(x).every(k=>['name','appraisal'].includes(k))&&label(x.name)&&(!own(x,'appraisal')||validResourceAppraisal(x.appraisal));
 const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied','fibre'].includes(k))&&(!own(e,'fibre')||validFibre(e.fibre))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
 // Technical upper bound only; the combined existing registration budget
 // also constrains each actual generated package.
@@ -39,7 +40,7 @@ function ruinChambers(x,digest,profile){
 }
 const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity'].includes(k))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
- return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein)));
+ return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein','mineralAppraisal'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein')&&!own(e,'mineralAppraisal'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein))&&(!own(e,'mineralAppraisal')||validResourceAppraisal(e.mineralAppraisal)));
 }
 // Build the same passage actions for new and existing destinations. A link
 // adds no ecology, stock, region or automatic knowledge of its destination.
@@ -55,6 +56,13 @@ function connectionBatch(origin,a,anchor,destination,base,name,b,add){
  for(const [suffix,location,subject] of [['out',a.location,out],['back',landing,back]])b.targets[base+'-cross-'+suffix]={location,progress:0,dimensional:{law:a.law,kind:'cross-rift',subject,seconds:6,dc:10}};
  if(e.walkable)for(const [suffix,location,to,subject,fact] of [['out',a.location,landing,out,of],['back',landing,a.location,back,bf]])b.targets[base+'-pass-'+suffix]={location,progress:0,travel:{to,cost:5,seconds:6,requires:['walk'],knowledge:fact,rift:subject}};
  for(const [suffix,location,subject] of [['origin',a.location,origin],['landing',landing,anchor]])b.targets[base+'-attune-'+suffix]={location,progress:0,dimensional:{law:a.law,kind:'attune-anchor',subject,seconds:4,dc:10}};
+}
+// Same sample, profession, knowledge and finite action law for any generated
+// resource. Separate facts are essential: assaying one lot is not assaying another.
+function installResourceAppraisal(b,add,base,location,{item,suffix,finding,name,summary,fields,knowledge,appraisal}){
+ const fact=add(finding,'object',name,summary);
+ b.items[item].appraisal=Object.fromEntries(fields.map(field=>[field,fact]));
+ b.targets[base+'-appraise-'+suffix]={location,progress:0,goods:{kind:'appraise',item,cost:1,seconds:60,dc:8,uses:1000,requiresKnowledge:[knowledge],appraisal:{...appraisal,minimumMastery:10,challenge:30,fact}}};
 }
 function batchFor(s,origin,a){
  const e=a.emergence,base='natural-'+e.key,realm=base+'-realm',world=base+'-world',region=base+'-region',landing=base+'-landing',anchor=base+'-anchor',out=base+'-out',back=base+'-back',deposit=base+'-deposit',ore=base+'-ore';
@@ -86,6 +94,7 @@ function batchFor(s,origin,a){
  connectionBatch(origin,a,anchor,b.dimensionalAnchors[anchor],base,name,b,add);
  b.targets[base+'-survey-site']={location:landing,progress:0,context:{description:'Survey the local frontier, realm and mineral deposit.',dc:8,cost:1,seconds:6,uses:1,requiresKnowledge:[],successFacts:[rf,wf,rg,'fact-'+landing,af,df],sharedSurvey:true,siteSurvey:region},physical:{requires:['grip'],onSuccess:{damage:6,damageKind:'environment'},onFailure:{damage:10,damageKind:'environment'}}};
  b.items[ore]={name:name+' Resonant Mineral',kind:'material',material:{grade,rarity,purity,condition:100,origin:landing,properties:{resonance,hardness},traits:['spatially resonant'],form:'crystal',unit:'piece',category:'mineral',source:deposit}};
+ if(e.mineralAppraisal)installResourceAppraisal(b,add,base,landing,{item:ore,suffix:'mineral',finding:base+'-mineral-properties',name:name+' Mineral Analysis',summary:'Professional analysis identifies this deposit’s intrinsic mineral quality and performance.',fields:['grade','purity','properties'],knowledge:df,appraisal:e.mineralAppraisal});
  b.stocks[deposit]={[ore]:quantity};
  b.targets[base+'-gather']={location:landing,progress:0,goods:{kind:'gather',item:ore,vendor:deposit,quantity:2,price:0,cost:1,seconds:120,dc:0,uses:quantity/2,rift:out,riftAccess:'local',requiresKnowledge:[af,df]},physical:{requires:['grip'],onSuccess:{damage:8,damageKind:'environment'}}};
  // A secondary seam is a distinct finite deposit, not a reroll of the
@@ -94,6 +103,7 @@ function batchFor(s,origin,a){
   const vein=base+'-secondary-vein',lot=base+'-secondary-mineral',finding=add(vein,'object',e.secondaryVein,'A distinct finite mineral seam at the frontier landing.');
   const n=2+2*(digest[18]%5),material={grade:1+digest[19]%5,rarity:digest[20]<12?'rare':digest[20]<100?'uncommon':'common',purity:55+digest[21]%41,condition:100,origin:landing,properties:{hardness:35+digest[22]%36+(e.profile.fabric==='dense'?10:0),resonance:10+digest[23]%26},traits:['secondary mineral seam'],form:'crystal',unit:'piece',category:'mineral',source:vein};
   b.items[lot]={name:e.secondaryVein+' mineral',kind:'material',material};b.stocks[vein]={[lot]:n};
+  if(e.mineralAppraisal)installResourceAppraisal(b,add,base,landing,{item:lot,suffix:'secondary',finding:base+'-secondary-properties',name:e.secondaryVein+' Mineral Analysis',summary:'Professional analysis identifies this distinct seam’s intrinsic mineral quality and performance.',fields:['grade','purity','properties'],knowledge:finding,appraisal:e.mineralAppraisal});
   b.targets[base+'-survey-secondary']={location:landing,progress:0,context:{description:'Inspect the distinct secondary mineral seam.',dc:8,cost:1,seconds:30,uses:1,requiresKnowledge:[df],successFacts:[finding],sharedSurvey:true,siteSurvey:region},physical:{requires:['grip'],onSuccess:{damage:4,damageKind:'environment'}}};
   b.targets[base+'-gather-secondary']={location:landing,progress:0,goods:{kind:'gather',item:lot,vendor:vein,quantity:2,price:0,cost:1,seconds:120,dc:0,uses:n/2,requiresKnowledge:[finding]},physical:{requires:['grip'],onSuccess:{damage:8,damageKind:'environment'}}};
  }
@@ -182,11 +192,7 @@ function batchFor(s,origin,a){
    // Both edible and craft harvests respect the shared reserve.
    b.targets[base+'-forage'].goods.harvest.reserve=reserve;
    b.targets[base+'-harvest-fibre']={location:landing,progress:0,goods:{kind:'gather',item,quantity:2,harvest:{species:plant,individuals:2,reserve},cost:1,seconds:120,dc:8,uses:1000,requiresKnowledge:[pf]},physical:{requires:['grip'],onSuccess:{damage:Math.ceil(exposure/2),damageKind:'environment'},onFailure:{damage:exposure,damageKind:'environment'}}};
-   if(x.appraisal){
-    const finding=base+'-fibre-properties',info=add(finding,'object',x.name+' Material Analysis','Professional analysis identifies the fibre’s intrinsic quality and material performance.');
-    b.items[item].appraisal={grade:info,purity:info,properties:info};
-    b.targets[base+'-appraise-fibre']={location:landing,progress:0,goods:{kind:'appraise',item,cost:1,seconds:60,dc:8,uses:1000,requiresKnowledge:[pf],appraisal:{...x.appraisal,minimumMastery:10,challenge:30,fact:info}}};
-   }
+   if(x.appraisal)installResourceAppraisal(b,add,base,landing,{item,suffix:'fibre',finding:base+'-fibre-properties',name:x.name+' Material Analysis',summary:'Professional analysis identifies the fibre’s intrinsic quality and material performance.',fields:['grade','purity','properties'],knowledge:pf,appraisal:x.appraisal});
   }
   b.targets[base+'-rest']={location:landing,progress:0,healthCare:{kind:'rest',cost:0,seconds:1800,hp:12,uses:24,knowledge:sf}};
   b.targets[base+'-recover-mana']={location:landing,progress:0,healthCare:{kind:'rest',cost:0,seconds:1800,hp:0,uses:1,manaRecovery:{amount:25,ceiling:100}}};
@@ -214,6 +220,8 @@ export function validateEmergences(s){
   if(!validEmergence(a.emergence)||(s.dimensionalLaws?.[a.law]?.maxAttainment??0)<10||keys.has(a.emergence.key))throw Error('invalid natural rift emergence');
   const appraisal=a.emergence.ecology?.fibre?.appraisal;
   if(appraisal&&!s.economy?.professions?.[appraisal.profession]?.skills.includes(appraisal.skill))throw Error('invalid frontier fibre appraisal profession');
+  const mineralAppraisal=a.emergence.mineralAppraisal;
+  if(mineralAppraisal&&!s.economy?.professions?.[mineralAppraisal.profession]?.skills.includes(mineralAppraisal.skill))throw Error('invalid frontier mineral appraisal profession');
   keys.add(a.emergence.key);
   const {out,b}=batchFor(s,origin,a),formed=own(s.dimensionalRifts,out);
   // The combined authoring package must fit the existing atomic registration
@@ -221,7 +229,9 @@ export function validateEmergences(s){
   if(Object.values(b).reduce((n,v)=>n+Object.keys(v).length,0)>100)throw Error('natural frontier exceeds registration capacity');
   if(formed&&s.time<a.emergence.opensAt)throw Error('premature natural rift emergence');
   for(const [k,entries] of Object.entries(b))for(const id of k==='accounts'?entries:Object.keys(entries))if(own(existing(s,k),id)!==formed)throw Error('natural rift identity conflict');
-  if(formed&&a.emergence.secondaryVein){const id='natural-'+a.emergence.key+'-secondary-mineral';if(JSON.stringify(s.goods.items[id])!==JSON.stringify(b.items[id]))throw Error('invalid generated mineral provenance');}
+  if(formed)for(const suffix of [...(a.emergence.secondaryVein?['secondary-mineral']:[]),...(mineralAppraisal?['ore']:[])]){
+   const id='natural-'+a.emergence.key+'-'+suffix;if(JSON.stringify(s.goods.items[id])!==JSON.stringify(b.items[id]))throw Error('invalid generated mineral provenance');
+  }
   if(formed)for(const [id,r] of Object.entries(b.dimensionalRifts)){
    const actual=s.dimensionalRifts[id];if(actual.law!==r.law||actual.from!==r.from||actual.to!==r.to||actual.fact!==r.fact||actual.opensAt!==r.opensAt)throw Error('invalid natural rift provenance');
   }
@@ -265,7 +275,7 @@ export function frontierOptions(s,actorId){
  for(const [id,region] of Object.entries(s.worldScopes??{})){
   if(region.kind!=='region'||!id.startsWith('natural-')||!id.endsWith('-region')||!region.locations.includes(a.location)||!a.knowledge.includes(region.fact))continue;
   const base=id.slice(0,-7);
-  for(const suffix of ['gather','gather-secondary','forage','harvest-fibre','appraise-fibre','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral',...Array.from({length:MAX_CHAMBERS},(_,i)=>['enter-chamber-'+(i+1),'leave-chamber-'+(i+1)]).flat()]){
+  for(const suffix of ['gather','gather-secondary','appraise-mineral','appraise-secondary','forage','harvest-fibre','appraise-fibre','rest','recover-mana','recover-fragment','enter-ruin','leave-ruin','enter-town','leave-town','buy-grain','sell-mineral',...Array.from({length:MAX_CHAMBERS},(_,i)=>['enter-chamber-'+(i+1),'leave-chamber-'+(i+1)]).flat()]){
    const targetId=base+'-'+suffix,t=s.targets[targetId],g=t?.goods,c=t?.healthCare;
    if(!t||t.location!==a.location)continue;
    if(g&&g.uses&&g.requiresKnowledge.every(k=>a.knowledge.includes(k))&&(g.kind!=='appraise'||!!s.goods.stocks[actorId]?.[g.item]&&!a.knowledge.includes(g.appraisal.fact)))options.push({targetId,intent:g.kind,item:g.item,seconds:g.seconds,cost:g.cost,...(g.price?{price:g.price}: {})});
