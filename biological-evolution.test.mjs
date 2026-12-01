@@ -4,6 +4,7 @@ import {mortalBody,naturalCapabilities} from './species.mjs';
 import {validateLiving} from './living-actor.mjs';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view} from './engine.mjs';
+import {partyAgreements,partyCanSupport} from './adventurer-contracts.mjs';
 import {evolvedAttack,evolvedProtection,biologicalForm,speciesBiologicalForms} from './biological-evolution.mjs';
 test('racial subtypes are specific anatomy, not universal racial gifts',()=>{
  assert.deepEqual(naturalCapabilities(mortalBody('Rill','beastfolk','river-beastfolk')),['swim-current']);assert.deepEqual(naturalCapabilities(mortalBody('Rill','beastfolk','cliff-beastfolk')),['climb-rock']);assert.deepEqual(naturalCapabilities(mortalBody('Rill','beastfolk')),[]);assert.throws(()=>mortalBody('Rill','elf','cliff-beastfolk'),/subtype/);assert.throws(()=>validateLiving({...mortalBody('Rill','elf'),subtype:'cave-dragonkin'}),/subtype/);
@@ -102,4 +103,21 @@ test('advanced morph needs its actual parent and new evidence, retains the paren
  assert.equal(turn(scope+'-ability-prismatic-glasswing-a','attempt').status,'rejected');
  const before=s.actors[a].mana,ability=turn(scope+'-ability-aurora-glasswing-a','attempt');
  assert.equal(ability.evolvedAbility.name,'Aurora Cascade');assert.equal(s.actors[a].mana,before-14);assert.equal(ability.evolvedAbility.readyAt,s.time+60);
+});
+
+// Established familiarity is fixture context, not a granted evolution or obedience.
+test('a familiar wild creature may accept local companionship without control, money or native progression',()=>{
+ let s=createStartingWorld({campaignId:'beast-companion',playerName:'Mira',region:'asteria'}),b='wildlife-asteria',target='local-beast-approach';
+ const req=(intent,targetId,inputs)=>({requestId:'companion-'+s.revision+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
+ const move=resolve(s,req('move','road-wild-asteria'),'player');assert.equal(move.result.status,'committed');s=move.state;
+ s.targets[target]={location:s.actors[b].location,progress:0,social:{npc:b,kind:'greet',seconds:3}};validate(s);
+ const terms={purpose:'invite-party',utterance:'I gesture for the creature to accompany me.'};
+ const prior=structuredClone(s);prior.actors[b].agency.relationships.a={trust:0,respect:0,affection:0,fear:40,resentment:0,loyalty:0,dependence:0,compatibility:0};
+ const refusal=resolve(prior,req('interact',target,terms),'player');assert.equal(refusal.result.social.outcome,'declined');assert.equal(partyAgreements(refusal.state,'a').length,0);
+ s.actors[b].agency.relationships.a={trust:85,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};validate(s);
+ const paid=resolve(s,req('interact',target,{...terms,rewardShare:1}),'player');assert.equal(paid.result.status,'rejected');
+ const before=structuredClone(s.actors[b]),money=structuredClone(s.economy.balances),forms=structuredClone(s.biologicalForms),q=req('interact',target,terms),accepted=resolve(s,q,'player');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social.outcome,'accepted');assert.equal(accepted.result.social.dialogue.reply,undefined);s=accepted.state;validate(s);
+ const p=partyAgreements(s,'a')[0];assert.equal(p.companion,b);assert.equal(s.actors[b].controller,before.controller);assert.deepEqual(s.actors[b].living,before.living);assert.equal(s.actors[b].mana,before.mana);assert.deepEqual(s.economy.balances,money);assert.deepEqual(s.biologicalForms,forms);assert.deepEqual(resolve(s,q,'player').result,accepted.result);
+ const fearful=structuredClone(s);fearful.actors[b].agency.relationships.a.fear=60;assert.equal(partyCanSupport(fearful,p.id),undefined);
+ const out=resolve(s,req('interact',target,{purpose:'leave-party',agreement:p.id,utterance:'I gesture that it may go.'}),'player');assert.equal(out.result.social.outcome,'withdrawn');assert.equal(partyAgreements(out.state,'a').length,0);validate(out.state);
 });

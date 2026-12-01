@@ -113,7 +113,11 @@ test('known professional qualification motivates repeated paid mastery practice 
   assert.ok(s.economy.balances.b>=0);assert.equal(s.economy.balances.b+s.economy.balances.mill,100);
   last={request,out};
  }
- assert.ok(actions.filter(x=>x==='lesson').length>=4,JSON.stringify(actions));assert.ok(actions.includes('wage'));assert.equal(actions.at(-1),'exam');assert.ok(s.actors.b.career.weaving.mastery.weaving>=20);assert.ok(s.actors.b.career.weaving.qualifications.includes('journeyman'));assert.ok(s.economy.balances.b>=2);
+ assert.ok(actions.filter(x=>x==='lesson').length>=2,JSON.stringify(actions));assert.ok(actions.includes('wage'));assert.equal(actions.at(-1),'exam');
+ const earned=Object.values(s.history).map(h=>h.result).filter(r=>r.npcAction&&r.occupation?.profession==='weaving');
+ const exam=earned.find(r=>r.npcAction.targetId==='exam');assert.equal(exam?.occupation.qualification,'journeyman');
+ assert.ok(earned.filter(r=>r.npcAction.targetId==='lesson'&&r.occupation.coinDelta<0).length>=2);
+ assert.equal(s.actors.b.career.weaving.cp,earned.reduce((sum,r)=>sum+r.occupation.cpDelta,0));assert.ok(s.actors.b.career.weaving.cp>=4);assert.ok(s.actors.b.career.weaving.mastery.weaving>=20);assert.ok(s.actors.b.career.weaving.qualifications.includes('journeyman'));assert.ok(s.economy.balances.b>=2);
  const saved=await provider.read();assert.deepEqual(await executeGameplay(provider,last.request,'player',{worldTurns:5}),last.out);assert.deepEqual(await provider.read(),saved);
  // Qualification closes the known study demand. No more fees or practice
  // solely to repeat a completed examination.

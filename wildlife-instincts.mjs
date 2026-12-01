@@ -1,6 +1,7 @@
 // Opt-in animal survival policy. Uses shared time, health, population and
 // action receipts; no additional turn clock, inventory or hidden healing.
 import {scopeContains,untrackedPopulation} from './world-scope.mjs';
+import {partyAgreements,partyCanSupport} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const only=(x,ks)=>rec(x)&&Object.keys(x).every(k=>ks.includes(k));
@@ -88,11 +89,12 @@ export function wildlifeDefenceOpponents(s,a){
  for(const m of x.agency.memory){
   if(s.time-m.time>90||!live(s,m.actorId)||s.actors[m.actorId].location!==x.location||m.actorId===a)continue;
   if(['attacked-hit','attacked-miss'].includes(m.outcome)){opponents.add(m.actorId);continue;}
-  if(!help||!['wildlife-witness-hit','wildlife-witness-miss'].includes(m.outcome))continue;
+  if(!help||!['wildlife-witness-hit','wildlife-witness-miss','party-witness-hit','party-witness-miss'].includes(m.outcome))continue;
   const t=s.targets[m.targetId],c=t?.combat;
   if(t?.location!==x.location||t.context?.actorId!==m.actorId||!c)continue;
   const victims=c.kind==='area'?c.opponents??[]:[c.opponent];
-  if(victims.some(b=>live(s,b)&&bondedWildlife(s,a,b)))opponents.add(m.actorId);
+  const party=m.outcome.startsWith('party-');
+  if(victims.some(b=>live(s,b)&&s.actors[b].location===x.location&&(party?partyAgreements(s,a).some(p=>p.companion===a&&p.leader===b&&p.revision<m.revision&&partyCanSupport(s,p.id)):bondedWildlife(s,a,b))))opponents.add(m.actorId);
  }
  return [...opponents];
 }

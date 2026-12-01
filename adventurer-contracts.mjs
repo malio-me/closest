@@ -238,7 +238,7 @@ export function partyAgreements(s,a){
 }
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
- return h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20;
+ return h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20||!!a.wildlife&&((r?.trust??0)-(r?.resentment??0)<20||(r?.fear??0)>40);
 }
 export function partyActive(s,id){
  const p=partyEntry(s,id);
@@ -280,15 +280,23 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  if(p.purpose==='leave-party'){
   const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.companion===npcId&&x.targetId===q.targetId);
   if(!x)return {reason:'party-agreement'};
-  return reply('withdrawn',a===npcId?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
+  return reply('withdrawn',a===npcId||b.wildlife?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
  }
- if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||s.actors[a].living.origin!=='mortal'||b.living.origin!=='mortal'||s.actors[a].location!==b.location)return {reason:'party-capability'};
- if(partyAgreements(s,a).some(x=>x.companion===a)||partyAgreements(s,npcId).length)return reply('declined','I already have a travelling commitment.');
+ if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||s.actors[a].living.origin!=='mortal'||s.actors[a].wildlife||!b.wildlife&&b.living.origin!=='mortal'||s.actors[a].location!==b.location)return {reason:'party-capability'};
+ if(partyAgreements(s,a).some(x=>x.companion===a)||partyAgreements(s,npcId).length)return reply('declined',b.wildlife?undefined:'I already have a travelling commitment.');
  const terms={rewardShare:p.rewardShare??0,expenseShare:p.expenseShare??0};
  const active=partyAgreements(s,a).filter(x=>x.leader===a);
  if(['rewardShare','expenseShare'].some(k=>active.reduce((sum,x)=>sum+(x[k]??0),0)+terms[k]>100))return {reason:'party-terms'};
  if((terms.rewardShare||terms.expenseShare)&&![a,npcId].every(id=>Number.isSafeInteger(s.economy?.balances?.[id])))return {reason:'party-account'};
  const n=b.agency,person=n.personality,h=b.living.health;
+ // A familiar beast can voluntarily accompany a person within its existing
+ // habitat. This is nonverbal cooperation, not ownership or a native bond.
+ if(b.wildlife){
+  if(terms.rewardShare||terms.expenseShare)return {reason:'party-terms'};
+  const r=n.relationships[a];
+  if(disposition<40+Math.floor(person.caution/4)||(r?.fear??0)>20||h.hp*2<h.maxHp)return reply('declined');
+  return reply('accepted',undefined,{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId});
+ }
  if(disposition< -20||disposition+fieldConfidence(s,a,npcId)<25+Math.floor(person.caution/4)||person.ambition+person.diligence<100||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
  return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(terms.rewardShare||terms.expenseShare?terms:{})});
 }
