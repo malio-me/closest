@@ -210,6 +210,20 @@ test('exceptional mastery is demonstrated before a cultural epithet can be estab
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 
+// Known principles are starting knowledge, not pre-seeded practical proof.
+// All three distinct applications must be performed through the resolver.
+function variedLearning(s){
+ s.world??={gm:'gm',entities:{},facts:{}};
+ s.world.entities['skill-principles']={kind:'knowledge',name:'Tempering principles',summary:'Distinct practical methods',links:[],revision:s.revision};
+ for(const [i,text] of ['Controlled heat gradients','Differential hardening','Stress and fracture analysis'].entries()){
+  const fact='fact-method-'+i,target='method-'+i;
+  s.world.facts[fact]={entityId:'skill-principles',kind:'fact',text,discovery:'narrative',revision:s.revision};
+  s.actors.a.knowledge.push(fact);
+  s.targets[target]=structuredClone(s.targets.learn);s.targets[target].progress=0;
+  Object.assign(s.targets[target].profession,{uses:90,requiresKnowledge:[fact],development:{skills:['temper'],challenge:100,method:fact},cp:0});
+ }
+ return s;
+}
 test('named conventional degrees use earned competence and gate actual work and recognition',()=>{
  let s=qualified(setup());s.actors.a.attribute=100;
  const career=()=>view(s,'a','player').career[0],skill=()=>career().skillDegrees.temper;
@@ -234,8 +248,8 @@ test('named conventional degrees use earned competence and gate actual work and 
   const x=structuredClone(s);x.actors.a.career.smith.mastery.temper=minimum;
   assert.equal(view(x,'a','player').career[0].skillDegrees.temper.name,name);
  }
- s.targets.learn.profession.development.challenge=100;s.targets.learn.profession.uses=80;s.actors.a.mana=100;
- for(let i=0;i<60;i++){const out=act(s,'apprentice','learn');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;}
+ s.targets.learn.profession.development.challenge=100;s.targets.learn.profession.uses=80;s.actors.a.mana=100;variedLearning(s);
+ for(let i=0;i<60;i++){const out=act(s,'apprentice','method-'+i%3);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;}
  assert.equal(skill().name,'Pinnacle');assert.equal(skill().mastery,100);assert.equal(skill().next,null);assert.equal(career().title,'Guild master');
  assert.equal(view(s,'a','player').skillAttainments,undefined);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
@@ -243,9 +257,9 @@ test('named conventional degrees use earned competence and gate actual work and 
 test('exceptional potential accelerates learning without skipping high degrees or earning Pinnacle in three applications',()=>{
  const make=profile=>{const s=qualified(setup());s.actors.a.attribute=100;s.actors.a.mana=100;s.economy.professions.smith.talent={temper:'metalwork'};
  s.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'artisan',disciplines:['metalwork'],profile}]};
- Object.assign(s.targets.learn.profession,{uses:90,development:{skills:['temper'],challenge:100},cp:0});return s;};
+ Object.assign(s.targets.learn.profession,{uses:90,development:{skills:['temper'],challenge:100},cp:0});return variedLearning(s);};
  function journey(profile){let s=make(profile),steps=0,observed=[];
- while((s.actors.a.career.smith.mastery?.temper??10)<100&&steps<90){const r=act(s,'apprentice','learn');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;steps++;observed.push(s.actors.a.career.smith.mastery.temper);}
+ while((s.actors.a.career.smith.mastery?.temper??10)<100&&steps<90){const r=act(s,'apprentice','method-'+steps%3);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;steps++;observed.push(s.actors.a.career.smith.mastery.temper);}
  validate(s);assert.equal(observed.at(-1),100);assert.equal(view(s,'a','player').skillAttainments,undefined);return {steps,observed};}
  const exceptional=journey('SS'),ordinary=journey('F');
  assert.ok(exceptional.steps>3&&exceptional.steps<ordinary.steps);
@@ -253,4 +267,22 @@ test('exceptional potential accelerates learning without skipping high degrees o
  assert.equal(exceptional.observed[0],46);
  const limit=make('SS');limit.actors.a.career.smith.mastery={temper:95};limit.targets.learn.profession.development.challenge=90;
  const plateau=act(limit,'apprentice','learn');assert.equal(plateau.state.actors.a.career.smith.mastery.temper,95);
+});
+
+test('advanced mastery requires diverse demonstrated applications; repeating or renaming a task cannot establish Pinnacle',()=>{
+ let s=qualified(setup());s.actors.a.attribute=100;s.actors.a.mana=100;s.actors.a.career.smith.mastery={temper:95};
+ variedLearning(s);s.targets.alias=structuredClone(s.targets['method-0']);s.targets.alias.progress=0;
+ for(let i=0;i<12;i++){const r=act(s,'apprentice',i%2?'alias':'method-0');assert.equal(r.result.success,true);s=r.state;}
+ assert.equal(s.actors.a.career.smith.mastery.temper,99);assert.deepEqual(s.actors.a.career.smith.masteryApplications.temper,['apprentice:fact-method-0']);
+ assert.equal(view(s,'a','player').career[0].skillDegrees.temper.needsVariedApplication,true);
+ const hidden=structuredClone(s);hidden.actors.a.knowledge=hidden.actors.a.knowledge.filter(k=>k!=='fact-method-1');reject(hidden,'apprentice','method-1','professional-knowledge');
+ const bad=structuredClone(s);bad.targets['method-1'].profession.development.method='fact-method-0';assert.throws(()=>validate(bad),/professional development/);
+ const tampered=structuredClone(s);tampered.actors.a.career.smith.masteryApplications.temper.push('apprentice:fact-method-0');assert.throws(()=>validate(tampered),/professional application evidence/);
+ const impossible=structuredClone(s);impossible.actors.a.attribute=10;impossible.actors.a.proficiency=0;impossible.targets['method-1'].profession.dc=100;reject(impossible,'apprentice','method-1','capability');
+ let failed;for(let seed=1;seed<=50&&!failed;seed++){const x=structuredClone(s);x.rng=seed;x.actors.a.attribute=10;x.actors.a.proficiency=0;x.targets['method-1'].profession.dc=20;const r=act(x,'apprentice','method-1');if(r.result.status==='committed'&&!r.result.success&&r.result.dc-r.result.total<=5)failed=r;}
+ assert.ok(failed);assert.equal(failed.state.actors.a.career.smith.mastery.temper,99);assert.deepEqual(failed.state.actors.a.career.smith.masteryApplications.temper,['apprentice:fact-method-0']);
+ const second=act(s,'apprentice','method-1');assert.equal(second.result.success,true);s=second.state;assert.equal(s.actors.a.career.smith.mastery.temper,99);
+ const req=q(s,'apprentice','method-2'),third=resolve(s,req,'player');assert.equal(third.result.success,true);s=third.state;
+ assert.equal(s.actors.a.career.smith.mastery.temper,100);assert.equal(s.actors.a.career.smith.masteryApplications,undefined);assert.equal(view(s,'a','player').skillAttainments,undefined);
+ assert.deepEqual(resolve(s,req,'player'),third);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

@@ -1388,3 +1388,22 @@ test('measured flexible processing conserves physical mass and pure content acro
  assert.deepEqual(x.components,{chunk:2,powder:20});assert.deepEqual(resolve(r.state,q,'player'),r);assert.deepEqual(decode(JSON.stringify(r.state),r.state.campaignId),r.state);
  const forged=structuredClone(r.state);forged.goods.items[x.item].material.unitMass=24;assert.throws(()=>validate(forged),/processed material provenance/);
 });
+
+test('advanced crafting demonstrates functional design differences, not recipe or target aliases',()=>{
+ let s=creationFixture(99);s.actors.a.attribute=100;s.actors.a.mana=100;
+ s.goods.stocks.a.riftMetal=12;s.goods.stocks.a.channel=6;
+ const base=structuredClone(s.goods.recipes.design);base.creation.challenge=100;
+ const alternative=structuredClone(base);alternative.creation.properties.spatial=['channel'];
+ const third=structuredClone(base);third.creation.properties.hardness=['riftMetal','channel'];
+ // The third design uses only properties that its source actually has.
+ third.creation.properties.hardness=['riftMetal'];third.creation.properties.spatial=['riftMetal'];
+ const authored=author(s,{recipes:{advanced:base,alias:structuredClone(base),adapted:alternative,other:third},targets:{advanced:target('craft',{recipe:'advanced',dc:1}),alias:target('craft',{recipe:'alias',dc:1}),adapted:target('craft',{recipe:'adapted',dc:1}),other:target('craft',{recipe:'other',dc:1})}});
+ assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));s=authored.state;
+ for(const name of ['advanced','alias','adapted','other']){
+  const r=act(s,'craft',name);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;validate(s);
+  if(name!=='other')assert.equal(s.actors.a.career.smith.mastery.forging,99);
+  if(name==='alias')assert.equal(s.actors.a.career.smith.masteryApplications.forging.length,1);
+ }
+ assert.equal(s.actors.a.career.smith.mastery.forging,100);assert.equal(s.actors.a.career.smith.mastery.metallurgy,100);
+ assert.equal(s.actors.a.career.smith.masteryApplications,undefined);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});

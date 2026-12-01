@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {facilityOwner} from './facility-title.mjs';
 import {advanceMastery,eligibleSpecialisation,validCreationSpecialisation,validRecognition,meetsRecognition,professionalPrecision} from './professions.mjs';
 import {validConvergence,nativeCreationReady,contributorMatches,creationContributors,validContributorRecord,validNativeWorkRecord} from './creation-convergence.mjs';
@@ -296,6 +297,16 @@ function derivedProperties(s,r,quality){
  }
  return derived;
 }
+// The design's material, tool and functional structure defines a learning
+// application, not the workshop target, item name or recipe identifier.
+export function creationLearningApplication(s,recipe){
+ const r=s.goods.recipes[recipe],d=r.creation;
+ const canonical=x=>Array.isArray(x)?x.map(canonical):rec(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+ const {challenge,recognition,distinction,gradeCeiling,...method}=d;
+ const output=Object.keys(r.outputs)[0],item=s.goods.items[output];
+ const structure=canonical({inputs:r.inputs,tools:r.tools,output:{kind:item.kind,quantity:r.outputs[output],material:item.material??null},method});
+ return 'craft:'+createHash('sha256').update(JSON.stringify(structure)).digest('hex');
+}
 export function finishCreation(s,a,plan,total,dc,modifier,nativeWork){
  const selected=resolveCreationMaterials(s,s.goods.recipes[plan.recipe],plan.selection??{});if(!selected)throw Error('invalid resolved material selection');
  const r=selected.recipe,d=r.creation,template=s.goods.items[Object.keys(r.outputs)[0]];
@@ -311,7 +322,7 @@ export function finishCreation(s,a,plan,total,dc,modifier,nativeWork){
  s.goods.items[key]={name:template.name,kind:template.kind,creationRecord,...(processed?{material:processed.material}:{})};
  let residue;
  if(processed?.residue){const v=processed.residue,lot=key+'-residue',record={...creationRecord,residue:true,quantity:v.quantity,properties:v.material.properties};s.goods.items[lot]={name:s.goods.items[d.process.residue.item].name,kind:'material',creationRecord:record,material:v.material};residue={item:lot,quantity:v.quantity};}
- const career=s.actors[a].career[d.profession],growth=advanceMastery(career,d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s);
+ const career=s.actors[a].career[d.profession],growth=advanceMastery(career,d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,{application:creationLearningApplication(s,plan.recipe)});
  const learned=d.insight&&!s.actors[a].knowledge.includes(d.insight)?[d.insight]:[];
  s.actors[a].knowledge.push(...learned);
  return {key,record:creationRecord,growth,quantity:processed?.quantity??1,learned,...(residue?{residue}:{})};
