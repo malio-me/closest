@@ -2,7 +2,7 @@ import {sanctuaryResistance} from './transmutation-infrastructure.mjs';
 import {genesisGift,genesisAuthorityResistance} from './transmutation-identity.mjs';
 import {militaryPresentInScope} from './military-native.mjs';
 // Apex Genesis: supernatural population-scale operations over registered shared world scopes.
-import {scopeLeaves,scopeContains,scopeTotals,scopeHabitatMaximum,collapseHabitat,restoreHabitat} from './world-scope.mjs';
+import {scopeLeaves,scopeContains,scopeTotals,scopeHabitatMaximum,collapseHabitat,restoreHabitat,reservedWildlife} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
 const known=(s,a,f)=>s.actors[a].knowledge.includes(f);
@@ -75,9 +75,10 @@ export function applyApexTransmutation(s,a,m,p){
  // Record actual affected leaf populations, not an inflated combat HP
  // proxy. Ancestor totals remain derived from the authoritative ecology.
  if(e){const protectedSet=new Set(e.protectedRegions??[]),leaves=scopeLeaves(s,e.scope).filter(j=>!protectedSet.has(j)),before=scopeTotals(s,e.scope);
+ const reserved=e.kind==='unmake-biosphere'&&s.embodiedAscension===true?reservedWildlife(s,leaves):null;
  for(const j of leaves){const b=s.biospheres[j],v=b.populations;
  if(e.kind==='reconstruct-species'){if(v[e.from]){v[e.to]=(v[e.to]??0)+v[e.from];delete v[e.from];}}
- else if(e.kind==='unmake-biosphere'){if(s.embodiedAscension===true)collapseHabitat(b);else b.populations={};}
+ else if(e.kind==='unmake-biosphere'){if(s.embodiedAscension===true)collapseHabitat(b,reserved.get(j));else b.populations={};}
  else {restoreHabitat(b,Number.MAX_SAFE_INTEGER);const gap=b.capacity-Object.values(v).reduce((n,x)=>n+x,0);if(gap)v[e.species]=(v[e.species]??0)+gap;}}
  const after=scopeTotals(s,e.scope);
  Object.assign(e,{regions:leaves,populationBefore:before.population,populationAfter:after.population});
@@ -86,7 +87,7 @@ export function applyApexTransmutation(s,a,m,p){
   // and fauna. Scope contact is environmental, not a second physical fracture.
   if(s.embodiedAscension===true){const damage=p.gcu*(1+Math.floor(m.open.length/60));e.contacts=leaves.map(region=>({region,damage,damageKind:'environment'}));}
  }
- if(before.capacity!==after.capacity)Object.assign(e,{habitatCapacityBefore:before.capacity,habitatCapacityAfter:after.capacity});
+ if(before.capacity!==after.capacity||reserved)Object.assign(e,{habitatCapacityBefore:before.capacity,habitatCapacityAfter:after.capacity});
  }
  if(p.proof==='species')m.speciesProof=e.scope;
  if(p.proof==='dominion')m.dominionProof=p.claim;

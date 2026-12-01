@@ -78,7 +78,13 @@ export function damageHabitatCapacity(s,region,percent){
  b.habitatMaximum=maximum;b.capacity-=loss;
  return {region,before,after:b.capacity,loss};
 }
-export function collapseHabitat(b){if(b.capacity){b.habitatMaximum=habitatMaximum(b);b.capacity=0;}b.populations={};delete b.shortages;}
+export function collapseHabitat(b,reserved={}){const floor=Object.values(reserved).reduce((n,x)=>n+x,0);if(b.capacity>floor){b.habitatMaximum=habitatMaximum(b);b.capacity=floor;}b.populations={...reserved};delete b.shortages;}
+// Preserve the already counted individuals until the common contact owner
+// determines whether each actually dies. No duplicate population or new pool.
+export function reservedWildlife(s,regions){const result=new Map(regions.map(k=>[k,{}]));for(const [id,a] of Object.entries(s.actors??{})){const w=a.wildlife,cohort=w&&result.get(w.region);if(cohort&&!s.lifecycles?.[id]?.death)cohort[w.species]=(cohort[w.species]??0)+1;}return result;}
+export function finishWildUnmaking(s,e){if(!e?.contacts||e.kind!=='unmake-biosphere')return;for(const k of e.regions){const b=s.biospheres[k],floor=Object.values(b.populations).reduce((n,x)=>n+x,0);if(b.capacity>floor){b.habitatMaximum=habitatMaximum(b);b.capacity=floor;}}
+ const after=scopeTotals(s,e.scope);e.populationAfter=after.population;e.affected=e.populationBefore-after.population;if(own(e,'habitatCapacityBefore'))e.habitatCapacityAfter=after.capacity;
+}
 export function restoreHabitat(b,amount){if(!own(b,'habitatMaximum'))return 0;const gained=Math.min(amount,b.habitatMaximum-b.capacity);b.capacity+=gained;if(b.capacity===b.habitatMaximum)delete b.habitatMaximum;return gained;}
 export function ecologyDepleted(s,loc){const k=regionAt(s,loc);return !!k&&scopeTotals(s,k).population===0;}
 export function validateWorldScopes(s){
@@ -141,7 +147,7 @@ export function removeWildDeath(s,a){
 // Native mass effects already modify the aggregate. Reconcile its embodied
 // subset without decrementing that population a second time.
 export function reconcileWildScope(s,e,targetId){
- if(!e||!['unmake-biosphere','reconstruct-species'].includes(e.kind))return;
+ if(!e||!['unmake-biosphere','reconstruct-species'].includes(e.kind)||e.kind==='unmake-biosphere'&&e.contacts)return;
  const leaves=new Set(e.regions??scopeLeaves(s,e.scope));
  for(const [id,a] of Object.entries(s.actors)){
   const w=a.wildlife;if(!w||s.lifecycles[id].death||!leaves.has(w.region))continue;

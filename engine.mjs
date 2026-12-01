@@ -83,7 +83,7 @@ import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,reco
 import {validateFamilies,prepareKinship,familyView} from './families.mjs';
 import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView} from './politics.mjs';
 import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView,institutionalOptions} from './organisations.mjs';
-import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,scopeContains,realmAtlasView,riftAtlasView,damageHabitatCapacity} from './world-scope.mjs';
+import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,finishWildUnmaking,scopeContains,realmAtlasView,riftAtlasView,damageHabitatCapacity} from './world-scope.mjs';
 import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
 import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
 import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
@@ -1709,7 +1709,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  const scopeExposure=(effect,terrain=false)=>{if(!effect)return;effect.inhabitants=[];const genesis=effect.kind==='unmake-biosphere';
   for(const contact of effect.contacts??[]){
    const change=terrain?effect.changes.find(x=>x.region===contact.region):null,remote={region:contact.region,exposed:0,incapacitated:0,deceased:0};
-   const residents=Object.entries(n.actors).filter(([id,actor])=>id!==q.actorId&&actor.living?.health.hp&&!deceased(n,id)&&!n.reincarnations?.[id]&&(!genesis||!actor.wildlife)&&scopeContains(n,contact.region,actor.location)).sort(([a],[b])=>a.localeCompare(b));
+   const residents=Object.entries(n.actors).filter(([id,actor])=>id!==q.actorId&&actor.living?.health.hp&&!deceased(n,id)&&!n.reincarnations?.[id]&&scopeContains(n,contact.region,actor.location)).sort(([a],[b])=>a.localeCompare(b));
    const share=terrain||genesis?contact.damage:Math.floor(contact.damage/Math.max(1,residents.length)),remainder=terrain||genesis?0:contact.damage%Math.max(1,residents.length);
    for(const [index,[id,actor]] of residents.entries()){
     const damage=share+(index<remainder?1:0);if(!damage)continue;
@@ -1732,7 +1732,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
   scopeExposure(effect,true);
  };
  terrainConsequences(arcaneCultivation?.terrainEffect);
- if(transmutationResult?.scopeEffect?.contacts)scopeExposure(transmutationResult.scopeEffect);
+ if(transmutationResult?.scopeEffect?.contacts){scopeExposure(transmutationResult.scopeEffect);finishWildUnmaking(n,transmutationResult.scopeEffect);}
  const runicCultivation=runic?applyRunic(n,q,runic,success):null;
  const runeUse=runicUse?applyRunicUse(n,runicUse,success):null;
  const spellUse=arcaneUse?applyArcaneUse(n,q,arcaneUse,success):null;
