@@ -1153,6 +1153,9 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'soulCast')){const v=x.soulCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['form','opponent','tempo','investment'].includes(k))&&['projection','incarnation','split','domain','world','primordial'].includes(v.form)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  if(record(x)&&Object.hasOwn(x,'runicCast')){const v=x.runicCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['site','application','opponent','tempo','against','investment'].includes(k))&&validId(v.site)&&validId(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
  if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment'].includes(k))&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
+ // Contact techniques use their own proven application, never a utility
+ // technique relabelled as damage, an invented range or a free advancement.
+ if(record(x)&&Object.hasOwn(x,'martialStrike')){const v=x.martialStrike;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===5&&validId(v.technique)&&['strike','punch','kick','worldborne','primordial'].includes(v.application)&&validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4;}
  // A mastered native bodily counter can be prepared directly, without a
  // separately authored defensive encounter. Its own law still owns power.
  if(record(x)&&Object.hasOwn(x,'martialCounter'))return Object.keys(x).length===1&&record(x.martialCounter)&&Object.keys(x.martialCounter).length===2&&validId(x.martialCounter.technique)&&['kinetic','magical'].includes(x.martialCounter.against);
@@ -1303,6 +1306,14 @@ function composeCombat(s,a,x,awareness){
   if(!validInvestment(s,target))return null;
   return composedTarget(s,a,'direct-arcane-cast',target);
  }
+ if(x.martialStrike){
+  const {technique,application,opponent,tempo,investment}=x.martialStrike,m=s.martial?.[a],method=s.martialTechniques?.[technique],l=s.martialLaws?.[m?.law];
+  if(!actor.living?.health.hp||!m?.depth?.techniques[technique]?.proven||method?.law!==m.law||!method.applications.includes(application)||method.knowledge&&!actor.knowledge.includes(method.knowledge)||!disclosedCombatOpponent(s,a,opponent,awareness))return null;
+  if(['worldborne','primordial'].includes(application)&&(l?.mc01?.apex?.[application]?.technique!==technique||!m.mc01?.apex?.completed.includes(application)))return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+tempo+' contact',dc:1,cost:0,seconds:Math.max(tempoProfile(tempo).seconds,['worldborne','primordial'].includes(application)?5:2),uses:1,requiresKnowledge:method.knowledge?[method.knowledge]:[],successFacts:[]},martialUse:{law:m.law,technique,application},combat:{kind:'strike',opponent,damage:1,damageKind:'kinetic',scaling:'native',reach:2,tempo,repeatable:true,requires:application==='kick'?['movement']:['grip','movement'],...(investment>1?{investment}:{})}};
+  if(!validInvestment(s,target))return null;
+  return composedTarget(s,a,'direct-martial-strike',target);
+ }
  if(x.martialCounter){
   const {technique,against}=x.martialCounter,m=s.martial?.[a],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[technique],h=actor.living?.health;
   const application=['worldborne','primordial'].find(k=>l?.mc01?.apex?.[k]?.technique===technique&&m.mc01?.apex?.completed.includes(k)&&method?.applications.includes(k));
@@ -1440,6 +1451,10 @@ function nativeCombatChoices(s,a,awareness){
   const technique=ml?.mc01?.apex?.[application]?.technique;
   if(!technique||!martial.mc01?.apex?.completed.includes(application)||!martial.depth?.techniques[technique]?.proven)continue;
   for(const against of ['kinetic','magical'])if(channels.has(against))choices.push({martialCounter:{technique,against}});
+ }
+ if(retaliate)for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{})){
+  const method=s.martialTechniques[technique];if(!proof.proven||!method)continue;
+  for(const application of method.applications)if(['strike','punch','kick','worldborne','primordial'].includes(application))for(const opponent of awareness.threats.keys())choices.push({martialStrike:{technique,application,opponent,tempo:'quick',investment:1}});
  }
  const arc=s.arcane?.[a],al=s.arcaneLaws?.[arc?.law];
  for(const [spell,proof] of Object.entries(arc?.spells??{})){

@@ -418,6 +418,20 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  // counter target. Check preview, actual expenditure and exact replay.
  const {inspectComposition}=await import('./gameplay.mjs');const free=structuredClone(s);delete free.targets.intercept;const inspect=(state,composition)=>inspectComposition({text:JSON.stringify(state)},state.campaignId,'player','a',composition),choice={martialCounter:{technique:'primordial',against:'magical'}};
  const plan=inspect(free,choice);assert.equal(plan.ready,true,JSON.stringify(plan));assert.equal(plan.seconds,5);assert.ok(plan.expenditure.some(x=>x.resource==='vital-force'&&x.amount===3)||plan.expenditure.some(x=>x.resource==='vital'&&x.amount===3));assert.equal(inspect(free,{martialCounter:{technique:'unknown',against:'magical'}}).ready,false);assert.equal(inspect(free,{martialCounter:{technique:'primordial',against:'spiritual'}}).ready,false);
+ // The direct attack uses the same proven technique, not a copied
+ // authored combat target. The mage is explicitly known locally.
+ {
+  const direct=structuredClone(free);delete direct.targets.bodyStrike;
+  direct.world.entities['local-mage']={kind:'person',name:'Local Magus',summary:'A known opponent',links:[{kind:'actor',id:'b'}],revision:direct.revision};
+  direct.world.facts['fact-local-mage']={entityId:'local-mage',kind:'fact',text:'The local mage is present.',discovery:'narrative',revision:direct.revision};direct.actors.a.knowledge.push('fact-local-mage');
+  const choice={martialStrike:{technique:'primordial',application:'primordial',opponent:'b',tempo:'committed',investment:1}},p=inspect(direct,choice);
+  assert.equal(p.ready,true,JSON.stringify(p));assert.equal(direct.targets[p.targetId],undefined);
+  assert.equal(inspect(direct,{martialStrike:{...choice.martialStrike,application:'worldborne'}}).ready,false);
+  const empty=structuredClone(direct);empty.martial.a.vital=0;assert.equal(inspect(empty,choice).reason,'vital-force');
+  const tired=structuredClone(direct);tired.actors.a.living.health.stamina=0;assert.equal(inspect(tired,choice).reason,'stamina');
+  const req={...q(direct,p.targetId,'attempt'),inputs:p.inputs},out=resolve(direct,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.opponent,'b');assert.equal(out.state.martial.a.vital,direct.martial.a.vital-3);assert.ok(out.result.staminaDelta<0);assert.equal(out.state.actors.b.living.health.hp,direct.actors.b.living.health.hp-out.result.combat.damage);assert.deepEqual(out.state.martial.a.mc01,direct.martial.a.mc01);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ }
  const kinetic={martialCounter:{technique:'primordial',against:'kinetic'}},kineticPlan=inspect(free,kinetic);
  assert.equal(kineticPlan.ready,true,JSON.stringify(kineticPlan));assert.ok(kineticPlan.expenditure.some(x=>x.resource==='stamina'&&x.amount>0));
  const exhausted=structuredClone(free);exhausted.actors.a.living.health.stamina=0;assert.equal(inspect(exhausted,kinetic).reason,'stamina');
