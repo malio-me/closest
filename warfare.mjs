@@ -111,7 +111,7 @@ export function prepareWarfare(s,q,t){
   if(!treasury(s,u.org,a))return bad;
   if((s.goods?.stocks[u.org]?.[u.supplyItem]??0)<p.amount||u.supplies>STOCK-p.amount)return {reason:'military-supply'};
  }else if(['march','withdraw'].includes(p.kind)){
-  const route=s.targets[p.route],travel=prepareTravel(s.actors[a],route);
+  const route=s.targets[p.route],travel=prepareTravel(s.actors[a],route,s);
   if(travel.reason)return travel;
   if(p.kind==='withdraw'){
    const owner=ownerAt(s,travel.to);

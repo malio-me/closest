@@ -19,7 +19,7 @@ import {validateArenaMatches,prepareArena,applyArena,arenaView} from './academy-
 import {publishedRegisters} from './starting-world-registers.mjs';
 import {applyArchitectureTrauma,architectureWoundView} from './native-trauma.mjs';
 import {strategicAdjustment} from './military-strategy.mjs';
-import {applyBattlefield} from './military-native.mjs';
+import {applyBattlefield,unmakeMilitaryResidents} from './military-native.mjs';
 import {advanceMilitary} from './military-logistics.mjs';
 import {validateWarfare,prepareWarfare,applyWarfare,settleMilitaryTruces,warfareView} from './warfare.mjs';
 import {civicOptions,civilianView,civilianPressureAt,unmakeCivilianResidents} from './civilian-economy.mjs';
@@ -1724,7 +1724,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
     else {remote.exposed++;if(health.incapacitated)remote.incapacitated++;if(death)remote.deceased++;}
    }
    if(remote.exposed)effect.inhabitants.push(remote);
-   if(genesis){const civilian=unmakeCivilianResidents(n,contact.region,contact.damage,n.actors[q.actorId].location);if(civilian.length)(effect.civilianCasualties??=[]).push(...civilian);}
+   if(genesis){const observer=n.actors[q.actorId].location,civilian=unmakeCivilianResidents(n,contact.region,contact.damage,observer),military=unmakeMilitaryResidents(n,contact.region,contact.damage,observer);if(civilian.length)(effect.civilianCasualties??=[]).push(...civilian);if(military.length)(effect.militaryCasualties??=[]).push(...military);}
   }
  };
  const terrainConsequences=effect=>{if(!effect)return;effect.civilian=[];effect.habitat=[];

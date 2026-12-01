@@ -3,8 +3,8 @@
 import {offensiveSystem,nativeOffense,martialStructureForce} from './combat-offense.mjs';
 import {counterDefinition,prepareCounter,validCounter,counterAbsorption} from './combat-defense.mjs';
 import {projectedMilitary} from './military-logistics.mjs';
-import {civilianPressure} from './civilian-economy.mjs';
-import {regionAt,damageHabitatCapacity} from './world-scope.mjs';
+import {civilianPressure,lethalOrdinaryContact} from './civilian-economy.mjs';
+import {regionAt,damageHabitatCapacity,scopeContains} from './world-scope.mjs';
 import {resistancePerPerson} from './military-balance.mjs';
 import {completedCombat} from './combat-routine.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),int=(x,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -101,4 +101,31 @@ export function protectFormationImpact(s,u,front,count,kind){
  const resistance=resistancePerPerson(u,kind),absorbed=counterAbsorption(ward.power,count*resistance,kind),prevented=Math.min(count,Math.floor(absorbed/resistance));
  delete u.nativeWard;
  return {count:count-prevented,prevented};
+}
+
+// Deployed anonymous troops have a known location. Captives are at the
+// recorded custody front, not wherever the original unit later moves.
+// Unmustered reserves and deserters have no individual positions; never
+// assume them present. Named commanders resolve their own personal contact.
+const custodyLocation=(s,u)=>s.militaryFronts?.[u.custody?.front]?.location;
+export function militaryPresentInScope(s,scope){
+ return Object.values(s.militaryUnits??{}).some(u=>((u.active||u.wounded)&&scopeContains(s,scope,u.location))||((u.custody?.active||u.custody?.wounded)&&scopeContains(s,scope,custodyLocation(s,u))));
+}
+export function unmakeMilitaryResidents(s,region,damage,observerLocation){
+ if(s.embodiedAscension!==true||!s.worldScopes?.[region]?.locations||!lethalOrdinaryContact(damage))return [];
+ const local=[],remote={region,deceased:0};
+ const report=(unit,location,deceased,captive)=>{if(location===observerLocation)local.push({unit,region,deceased,...(captive?{captives:true}:{})});else remote.deceased+=deceased;};
+ for(const [unit,u] of Object.entries(s.militaryUnits??{})){
+  if((u.active||u.wounded)&&scopeContains(s,region,u.location)){
+   const deceased=u.active+u.wounded;u.active=0;u.wounded=0;u.dead+=deceased;u.morale=0;u.revision=s.revision;
+   delete u.assembly;delete u.surrenderOffer;clearNativeField(u);report(unit,u.location,deceased,false);
+  }
+  const c=u.custody,location=custodyLocation(s,u);
+  if((c?.active||c?.wounded)&&scopeContains(s,region,location)){
+   const deceased=c.active+c.wounded;c.active=0;c.wounded=0;c.losses=(c.losses??0)+deceased;u.dead+=deceased;u.revision=s.revision;
+   report(unit,location,deceased,true);
+  }
+ }
+ if(remote.deceased)local.push(remote);
+ return local;
 }

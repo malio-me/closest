@@ -1,5 +1,6 @@
 import {sanctuaryResistance} from './transmutation-infrastructure.mjs';
 import {genesisGift,genesisAuthorityResistance} from './transmutation-identity.mjs';
+import {militaryPresentInScope} from './military-native.mjs';
 // Apex Genesis: supernatural population-scale operations over registered shared world scopes.
 import {scopeLeaves,scopeContains,scopeTotals,scopeHabitatMaximum,collapseHabitat,restoreHabitat} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -57,7 +58,7 @@ export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  // Embodied unmaking targets actual habitat and living bodies, not merely
  // the wildlife census. A barren city or surviving people on a previously
  // unmade world remain valid targets; legacy ecology-only rules stay intact.
- const inhabited=s.embodiedAscension===true&&(tot.capacity>0||Object.entries(s.actors).some(([id,actor])=>id!==a&&!actor.wildlife&&live(s,id)&&!s.reincarnations?.[id]&&scopeContains(s,p.subject,actor.location))||Object.values(s.civilianSettlements??{}).some(c=>c.resident>0&&scopeContains(s,p.subject,c.location)));
+ const inhabited=s.embodiedAscension===true&&(tot.capacity>0||Object.entries(s.actors).some(([id,actor])=>id!==a&&!actor.wildlife&&live(s,id)&&!s.reincarnations?.[id]&&scopeContains(s,p.subject,actor.location))||Object.values(s.civilianSettlements??{}).some(c=>c.resident>0&&scopeContains(s,p.subject,c.location))||militaryPresentInScope(s,p.subject));
  if(!tot.population&&!inhabited)return bad;
  const ward=sanctuaryResistance(s,a,p.subject,p.seconds);
  // A completed same-discipline sanctuary can preserve its own region
