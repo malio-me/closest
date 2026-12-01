@@ -430,7 +430,15 @@ test('earned incarnated consciousness funds physical precision without increasin
  assert.equal(response.result.combat.kind,'strike');assert.equal(response.result.combat.opponent,'b');assert.equal(response.result.combat.reinforcement?.system,'soul',JSON.stringify(response.result));
  assert.equal(response.state.souls.a.su,npc.souls.a.su-response.result.combat.reinforcement.suCost);assert.deepEqual(response.state.targets['use-incarnation'],npc.targets['use-incarnation']);validate(response.state);assert.deepEqual(resolve(response.state,turn,'world'),response);
  const exhausted=structuredClone(npc);exhausted.souls.a.su=0;
- const mundane=resolve(exhausted,nextNpcTurn(exhausted,'world'),'world');assert.equal(mundane.result.status,'committed',JSON.stringify(mundane.result));assert.equal(mundane.result.combat.kind,'strike');assert.equal(mundane.result.combat.reinforcement,undefined);assert.equal(mundane.state.souls.a.su,0);
+ // The later native recovery integration permits a locally available
+ // meditation before retaliation. It must spend real time and restore
+ // actual SU, rather than executing an unfunded reinforcement.
+ const recoveryRequest=nextNpcTurn(exhausted,'world'),recovery=resolve(exhausted,recoveryRequest,'world');
+ assert.equal(recovery.result.status,'committed',JSON.stringify(recovery.result));assert.equal(recovery.result.npcAction.targetId,'fill');assert.ok(recovery.state.souls.a.su>0);assert.equal(recovery.state.time,exhausted.time+exhausted.targets.fill.soul.seconds);assert.equal(recovery.result.combat,undefined);validate(recovery.state);assert.deepEqual(resolve(recovery.state,recoveryRequest,'world'),recovery);
+ // Without a local recovery route, the independently selected fallback
+ // is still an ordinary, genuinely funded physical strike.
+ const isolated=structuredClone(exhausted);delete isolated.targets.fill;
+ const mundane=resolve(isolated,nextNpcTurn(isolated,'world'),'world');assert.equal(mundane.result.status,'committed',JSON.stringify(mundane.result));assert.equal(mundane.result.combat.kind,'strike');assert.equal(mundane.result.combat.reinforcement,undefined);assert.equal(mundane.state.souls.a.su,0);validate(mundane.state);
 
 });
 
