@@ -51,6 +51,7 @@ export function prepareHuntContract(s,q,t){
   cooperative=cooperativeHunt(s,q.actorId,h.actor);
   if(!cooperative||s.actors[cooperative.killer].location!==a.location||!Object.values(s.history??{}).some(h0=>{const r=h0.result,x=r?.inventory?.cooperativeHunt;return r?.success===true&&r.revision>death.revision&&r.inventory?.carcass===h.actor&&x?.agreement===cooperative.agreement&&x.leader===q.actorId&&x.contribution===cooperative.contribution&&x.finish===cooperative.finish;}))return {reason:'hunt-evidence'};
  }
+ if(cooperative){const p=partyEntry(s,cooperative.agreement),balance=s.economy.balances[cooperative.killer],share=portion(t.goods.price,p.rewardShare);if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(balance+share))return {reason:'overflow'};}
  return {actor:q.actorId,target:q.targetId,creature:h.actor,qualification:h.qualification,...(cooperative?{cooperative}: {})};
 }
 export function validateHuntReport(s,t){

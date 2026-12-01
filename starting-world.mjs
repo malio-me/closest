@@ -207,6 +207,9 @@ function communityBatch(c){
  const b=batch(),location=c.region+'-capital',org='power-'+c.institution,id='resident-'+c.id,info='fact-'+c.id;
  b.entities[c.id]=entity('community',c.name,c.summary,[link('entity',location),link('actor',id),link('entity',org)]);
  b.facts[info]=fact(c.id,c.summary);
+ // Public local customs can be learned by any visitor. Personal route lore
+ // remains held by its resident and subject to ordinary dialogue.
+ b.targets['read-'+c.id+'-customs']={location,progress:0,context:{publicNotice:true,description:'Read the local community’s account of its customs and institutions.',seconds:60,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[info]}};
  const bio=person(b,{id,...c.resident,location,story:c.resident.story+' A resident of '+c.name+'.',job:career(c.profession,[c.skill],4,2),org,share:[info,'fact-'+org,'fact-'+c.region+'-public']});
  b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:1}};
  if(c.routeLore){

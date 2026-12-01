@@ -683,6 +683,8 @@ test('Ironwatch relief district turns earned professional qualifications and act
  assert.equal(act('move','road-dravaryn-valedorn').success,true);
  assert.equal(act('move','road-valedorn-dravaryn').success,true);
  assert.equal(s.worldEvents[event].status,'open');assert.equal(s.civilianSettlements[district].shortageDays,2);
+ assert.equal(s.worldEvents['ironwatch-provision-call'].status,'open');assert.ok(s.worldEvents['ironwatch-provision-call'].openingProvisions<=5);
+ assert.equal(s.worldEventLaws['ironwatch-provision-call'].response,'ironwatch-buy-provisions');
  const before=s.economy.balances.a,treasury=s.economy.balances[district],materials=s.goods.stocks[district][salt],grievances=s.civilianSettlements[district].governance.grievances;
  const done=act('attempt',service);assert.equal(done.success,true,JSON.stringify(done));assert.equal(done.military.worker,'a');
  assert.equal(s.economy.balances.a,before+4);assert.equal(s.economy.balances[district],treasury-4);assert.equal(s.goods.stocks[district][salt],materials-2);
@@ -734,6 +736,8 @@ test('mixed mortal communities are actual independent residents with shared inst
  const q={...req(s,'npc-turn',id),actorId:id},r=resolve(s,q,'world');
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,org+'-training');assert.equal(r.result.success,true);assert.equal(r.state.actors[id].career[c.profession].cp,before+1);validate(r.state);
  assert.deepEqual(resolve(r.state,q,'world').result,r.result);
+ s=r.state;const travel=resolve(s,req(s,'move','road-dravaryn-valedorn'),'player');assert.equal(travel.result.status,'committed',JSON.stringify(travel.result));s=travel.state;
+ const foreign='fact-highmere-reedwalk';assert.ok(!s.actors.a.knowledge.includes(foreign));const notice=resolve(s,req(s,'attempt','read-highmere-reedwalk-customs'),'player');assert.equal(notice.result.status,'committed',JSON.stringify(notice.result));assert.ok(notice.result.discovery.learned.includes(foreign));assert.ok(!notice.state.actors.a.knowledge.includes('fact-highmere-reedwalk-passage'));validate(notice.state);
 });
 
 test('experienced opening and seeded coherent random identity reuse actual historical careers and saved RNG',()=>{

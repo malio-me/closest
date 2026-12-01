@@ -79,9 +79,11 @@ test('a contributing party leader can recover a companion-felled trophy and sett
  const request=(intent,targetId,inputs)=>({requestId:'coop-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
  const player=(intent,targetId,inputs)=>{const q=request(intent,targetId,inputs),r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;};
  const accepted=player('interact',talk,{purpose:'invite-party',rewardShare:40,expenseShare:0,utterance:'We will hunt together and share the guild bounty.'});assert.equal(accepted.social?.party?.kind,'accepted',JSON.stringify(accepted));const agreement=accepted.social.party.id;
- const strike=structuredClone(s.targets['ashglass-strike']);strike.context.actorId=companion;strike.context.requiresKnowledge=[];
+ const strike=structuredClone(s.targets['ashglass-strike']);strike.context.actorId=companion;
  const authored=resolve(s,{requestId:'coop-author',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:{'companion-ashglass-strike':strike}}},'gm');assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));s=authored.state;
  function turn(intent,targetId){s.actors[companion].agency.goals=[{id:'test-cooperation',intent,targetId,motive:'duty',priority:100,repeat:true,done:false}];s.actors[companion].agency.routine.nextAt=s.time;const q={...request('npc-turn',companion),actorId:companion},r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,targetId,JSON.stringify(r.result));s=r.state;validate(s);return r.result;}
+ const warning=s.targets['road-ashglass'].travel.knowledge;assert.ok(!s.actors[companion].knowledge.includes(warning));
+ const read=turn('attempt','notice-ashglass');assert.ok(read.discovery.learned.includes(warning));assert.ok(s.actors[companion].knowledge.includes('fact-species-ashglass-basilisk'));
  assert.equal(player('move','road-ashglass').status,'committed');turn('move','road-ashglass');
  const hit=player('attempt','ashglass-strike');assert.ok(hit.combat.damage>0);assert.equal(hit.huntContribution.actor,'a');
  const contribution=Object.keys(s.history).find(k=>s.history[k].result.revision===hit.revision);
