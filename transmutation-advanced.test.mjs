@@ -165,8 +165,21 @@ test('direct earned Genesis combat consumes the active form and native reserves 
  assert.equal(inspect(s,strike).ready,false);assert.equal(inspect(s,ward).ready,false);
  s=committed(s,'a','activate-a','cultivate-transmutation').state;
  const cp=inspect(s,strike),wp=inspect(s,ward);assert.equal(cp.ready,true,JSON.stringify(cp));assert.equal(wp.ready,true,JSON.stringify(wp));assert.equal(inspect(s,{genesisCombat:{...strike.genesisCombat,opponent:'unknown'}}).ready,false);
+ const breathless=structuredClone(s);breathless.actors.a.living.health.stamina=0;assert.equal(inspect(breathless,ward).reason,'stamina');assert.equal(inspect(breathless,strike).reason,'stamina');
  const depleted=structuredClone(s);depleted.transmutation.a.gcu=0;assert.equal(inspect(depleted,strike).reason,'genesis-charge');const exhausted=structuredClone(s);exhausted.transmutation.a.metabolic=0;assert.equal(inspect(exhausted,ward).reason,'metabolic-reserve');const expired=structuredClone(s);expired.time=expired.transmutation.a.form.until;assert.equal(inspect(expired,strike).ready,false);
- for(const [p,isGuard] of [[cp,false],[wp,true]]){const req={...combatReq(s,'a',p.targetId),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);assert.equal(out.state.transmutation.a.proofs.length,12);if(isGuard){assert.equal(out.state.actors.a.combatGuard.counter.system,'transmutation');assert.equal(out.state.actors.a.combatGuard.counter.against,'kinetic');}else assert.equal(out.result.combat.opponent,'c');validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);}
+ for(const [p,isGuard] of [[cp,false],[wp,true]]){const req={...combatReq(s,'a',p.targetId),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);assert.equal(out.state.transmutation.a.proofs.length,12);assert.ok(out.result.staminaDelta<0);assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina+out.result.staminaDelta);if(isGuard){assert.equal(out.state.actors.a.combatGuard.counter.system,'transmutation');assert.equal(out.state.actors.a.combatGuard.counter.against,'kinetic');}else assert.equal(out.result.combat.opponent,'c');validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);}
+});
+
+test('one earned Genesis kinetic area application pays body effort and native reserves once across two opponents',()=>{
+ let s=earnedCombatOpening('kinetic');s=committed(s,'a','activate-a','cultivate-transmutation').state;s.actors.a.attribute=1000;
+ const source=s.targets['plain-a'];
+ s.targets.sweep={location:source.location,progress:0,context:{...source.context,seconds:5},transmutationUse:{law:'lt',application:'metamorphic'},combat:{kind:'area',opponents:['c','d'],damage:2,damageKind:'kinetic',scaling:'native',tempo:'committed',repeatable:true}};
+ validate(s);
+ const empty=structuredClone(s);empty.actors.a.living.health.stamina=0;const blocked=combatAct(empty,'a','sweep');assert.equal(blocked.result.reason,'stamina');assert.equal(blocked.state,empty);
+ const out=committed(s,'a','sweep');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.impacts.length,2);
+ assert.equal(out.result.staminaDelta,-5);assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina-5);assert.equal(out.state.time,s.time+5);
+ for(const hit of out.result.combat.impacts)assert.equal(out.state.actors[hit.opponent].living.health.hp,s.actors[hit.opponent].living.health.hp-hit.damage);
 });
 
 for(const mode of ['kinetic','magical'])test('earned Genesis '+forms[mode]+' resolves matched and unequal combat, spends form capacity and retains exhausted anatomy',ctx=>{

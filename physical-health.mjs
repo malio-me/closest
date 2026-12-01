@@ -138,7 +138,11 @@ export function preparePhysicalExertion(a,t,combat,action,technique){
  if(t.physical?.feat)return h?.stamina>=t.physical.feat.stamina?{cost:t.physical.feat.stamina,mana:t.martial?action.cost:0}:{reason:'stamina'};
  if(!h||!Object.hasOwn(h,'stamina')||!combat||!c)return {cost:0,mana:action.cost};
  if(c.kind==='control'&&['release','surrender'].includes(c.mode))return {cost:0,mana:0};
- const bodily=c.kind==='battlefield'&&combat.bodilyForce>1||c.kind==='control'||c.kind==='strike'&&c.damageKind==='kinetic'||c.kind==='guard'&&(c.mode!=='counter'||combat.bodilyForce>1)||['team','position','reposition','reinforce'].includes(c.kind);
+ // Kinetic area delivery is one bodily action, not free exertion or a
+ // separate stamina debit for each recipient. Native kinetic counters
+ // expressed through Martial or Genesis anatomy also require bodily effort.
+ const bodilyCounter=c.kind==='guard'&&c.mode==='counter'&&c.against==='kinetic'&&['martial','transmutation'].includes(combat.counter?.system);
+ const bodily=c.kind==='battlefield'&&combat.bodilyForce>1||c.kind==='control'||['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'||c.kind==='guard'&&(c.mode!=='counter'||combat.bodilyForce>1||bodilyCounter)||['team','position','reposition','reinforce'].includes(c.kind);
  if(!bodily)return {cost:0,mana:action.cost};
  const native=!!c.scaling||!!t.martialUse||!!t.martialIntentUse||!!t.arcaneUse||!!t.runicUse||!!t.soulAccess||!!t.dimensionalUse||!!t.transmutationUse||!!t.covenantUse||!!t.mysticismUse||!!t.godhoodUse||!!c.weaponPower||!!combat.weapon?.activation;
  const tempo=c.tempo==='heavy'?8:c.tempo==='quick'?2:5;
