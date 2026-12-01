@@ -6,7 +6,7 @@ import {emptyWorld} from './world-registry.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional} from './dimensional.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {scopeTotals,advanceNaturalEcology,untrackedPopulation,scopeLeaves,scopeContains,worldScopeLimits,hasWorldScopeCapacity} from './world-scope.mjs';
-function setup(ecology,walkable=false,ruin,community,secondaryVein,mineralAppraisal){
+function setup(ecology,walkable=false,ruin,community,secondaryVein,mineralAppraisal,measuredMinerals=false){
  let s=fixture('emergence-test');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Surveyor');s.actors.a.attribute=50;
  const req={requestId:'register-source',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{source:{kind:'object',name:'Source landmark',summary:'A potential natural source.',links:[]}},facts:{'fact-source':{entityId:'source',text:'Source landmark.',kind:'fact',discovery:'resolved'}},dimensionalLaws:{da:withIntermediateDimensional(candidateDimensionalLaw())},dimensionalAnchors:{source:{law:'da',location:'yard',fact:'fact-source',emergence:{key:'violet-dawn',opensAt:12,closesAt:72,period:100,stability:{initial:80,loss:20,interval:10},profile:{stratum:'higher',category:'violet-dawn',aether:'rich',fabric:'variable'}}}},targets:{wait:{location:'yard',progress:0},wait2:{location:'yard',progress:0}},accounts:['a'],stocks:{a:{}}}};
  if(ecology)req.inputs.dimensionalAnchors.source.emergence.ecology=ecology;
@@ -14,6 +14,7 @@ function setup(ecology,walkable=false,ruin,community,secondaryVein,mineralApprai
  if(ruin)req.inputs.dimensionalAnchors.source.emergence.ruin=ruin;
  if(community)req.inputs.dimensionalAnchors.source.emergence.community=community;
  if(secondaryVein)req.inputs.dimensionalAnchors.source.emergence.secondaryVein=secondaryVein;
+ if(measuredMinerals)req.inputs.dimensionalAnchors.source.emergence.measuredMinerals=true;
  if(mineralAppraisal){
   req.inputs.dimensionalAnchors.source.emergence.mineralAppraisal=mineralAppraisal;
   (req.inputs.professions??={}).smith={skills:['metallurgy','forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]};
@@ -539,13 +540,15 @@ test('optional mineral strata have separate knowledge, finite stock, stable meas
 });
 
 test('generated mineral appraisal is lot-specific and enables flexible creation without revealing distant or unearned properties',()=>{
- let s=setup(undefined,true,undefined,undefined,'Ironvein',{profession:'smith',skill:'metallurgy'});
+ let s=setup(undefined,true,undefined,undefined,'Ironvein',{profession:'smith',skill:'metallurgy'},true);
  s.actors.a.career={smith:{cp:0,skills:['metallurgy','forging'],qualifications:[],reputation:0,mastery:{metallurgy:70,forging:70}}};s.actors.a.attribute=100;s.actors.a.mana=100;
  const definitions=resolve(s,{requestId:'define-mineral-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{items:{blade:{name:'Field blade',kind:'weapon'}},recipes:{blade:{inputs:{mineral:2},outputs:{blade:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:20,alternatives:{mineral:{unit:'piece',category:'mineral',properties:{hardness:10}}},properties:{hardness:['mineral']}}}},targets:{forge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:1,seconds:10,dc:1,uses:2}}}}},'gm');
  assert.equal(definitions.result.status,'committed',JSON.stringify(definitions.result));s=definitions.state;
  s=act(act(s,'practice','wait').state,'practice','wait2').state;
  const primary=base+'-ore',secondary=base+'-secondary-mineral',profile=structuredClone(s.goods.items[primary]),other=structuredClone(s.goods.items[secondary]);
  assert.notEqual(profile.appraisal.properties,other.appraisal.properties);
+ assert.ok(Number.isSafeInteger(profile.material.unitMass)&&profile.material.unitMass>0);
+ assert.ok(Number.isSafeInteger(other.material.unitMass)&&other.material.unitMass>0);
  assert.ok(!s.actors.a.knowledge.includes(profile.appraisal.properties));
  for(const [intent,suffix] of [['attempt','survey-out'],['move','pass-out'],['attempt','survey-back'],['attempt','survey-site']])s=act(s,intent,base+'-'+suffix).state;
  const assay=base+'-appraise-mineral',otherAssay=base+'-appraise-secondary';
@@ -565,5 +568,19 @@ test('generated mineral appraisal is lot-specific and enables flexible creation 
  const request=craft(s,secondary),made=resolve(s,request,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.equal(made.result.success,true);s=made.state;validate(s);
  assert.deepEqual(made.result.inventory.creation.components,{[secondary]:2});assert.equal(s.goods.stocks.a[secondary],undefined);assert.equal(s.goods.stocks.a[primary],2);assert.deepEqual(resolve(s,request,'player').result,made.result);
  const forged=structuredClone(s);forged.goods.items[primary].material.purity--;assert.throws(()=>validate(forged),/generated mineral provenance/);
+ const falsified=structuredClone(s);falsified.goods.items[primary].material.unitMass++;assert.throws(()=>validate(falsified),/generated mineral provenance/);
+ // Refine the primary lot by its actual measured mass, not its piece count.
+ const work=resolve(s,{requestId:'define-refinery',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{
+ items:{refinedMineral:{name:'Refined mineral',kind:'material',material:{grade:1,rarity:'common',purity:100,condition:100,origin:'Workshop template',form:'powder',unit:'gram',unitMass:1,category:'mineral',properties:{},traits:[]}}},
+ recipes:{refinery:{inputs:{ore:2},outputs:{refinedMineral:100},tools:{},failure:{},creation:{profession:'smith',skills:['metallurgy'],challenge:20,alternatives:{ore:{unit:'piece',category:'mineral',properties:{hardness:1}}},process:{measured:true,purity:100,recovery:100}}}},
+ targets:{refinery:{location:'yard',progress:0,goods:{kind:'craft',recipe:'refinery',cost:1,seconds:10,dc:1,uses:2}}}}},'gm');
+ assert.equal(work.result.status,'committed',JSON.stringify(work.result));s=work.state;
+ const refineRequest={...q(s,'craft','refinery'),inputs:{materials:{ore:primary}}},refined=resolve(s,refineRequest,'player');
+ assert.equal(refined.result.status,'committed',JSON.stringify(refined.result));assert.equal(refined.result.success,true);s=refined.state;validate(s);
+ const record=refined.result.inventory.creation,material=s.goods.items[record.item].material;
+ assert.equal(material.unit,'gram');assert.equal(material.unitMass,1);
+ assert.ok(record.quantity*material.purity<=2*profile.material.unitMass*profile.material.purity);
+ assert.equal(material.properties.hardness,profile.material.properties.hardness);assert.equal(s.goods.stocks.a[primary],undefined);
+ assert.deepEqual(resolve(s,refineRequest,'player'),refined);
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

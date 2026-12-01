@@ -611,6 +611,23 @@ test('proven cooling inscription can support manufacturing without a hardcoded t
  validate(treated.state);assert.deepEqual(resolve(treated.state,request,'player'),treated);
  const altered=structuredClone(treated.state);altered.goods.items[output.item].material.properties.hardness++;
  assert.throws(()=>validate(altered),/processed material provenance/);
+ // The transformed lot enters ordinary commerce and a property-driven
+ // equipment design without a second runic activation or bespoke handler.
+ const retail=author(treated.state,{recipes:{temperedBlade:{inputs:{metal:2},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:20,alternatives:{metal:{unit:'gram',properties:{hardness:161}}},properties:{hardness:['metal']},equipment:{slot:'weapon',channel:'kinetic',property:'hardness',divisor:10}}}},targets:{sellTreated:target('sell',{item:output.item,vendor:'shop',quantity:2,price:3}),buyTreated:target('buy',{item:'refined',vendor:'shop',quantity:2,price:3,creationSupply:{design:'tempered',minimumQuality:1}}),forgeTreated:target('craft',{recipe:'temperedBlade',dc:1})}});
+ assert.equal(retail.result.status,'committed',JSON.stringify(retail.result));
+ let traded=retail.state;const untreatedRequest={...req(traded,'craft','forgeTreated'),inputs:{materials:{metal:lot}}};
+ assert.equal(resolve(traded,untreatedRequest,'player').result.reason,'material-selection');
+ const coins=traded.economy.balances.a;
+ traded=step(traded,'sell','sellTreated');assert.equal(traded.goods.stocks.shop[output.item],2);
+ traded=step(traded,'buy','buyTreated');assert.equal(traded.economy.balances.a,coins);
+ assert.equal(traded.goods.stocks.a[output.item],output.quantity);
+ const weaponRequest={...req(traded,'craft','forgeTreated'),inputs:{materials:{metal:output.item}}},weapon=resolve(traded,weaponRequest,'player');
+ assert.equal(weapon.result.status,'committed',JSON.stringify(weapon.result));assert.equal(weapon.result.success,true);validate(weapon.state);
+ const blade=weapon.result.inventory.creation;
+ assert.deepEqual(blade.components,{[output.item]:2});assert.equal(blade.properties.hardness,Math.floor(Math.floor(profile.properties.hardness*profile.purity*profile.condition/10000)*blade.quality/100));
+ assert.equal(weapon.state.runicArtifacts.refinedRune.integrity,traded.runicArtifacts.refinedRune.integrity);assert.equal(blade.nativeWork,undefined);
+ assert.equal(weapon.state.goods.stocks.a[output.item],output.quantity-2);assert.deepEqual(resolve(weapon.state,weaponRequest,'player'),weapon);
+ assert.deepEqual(decode(JSON.stringify(weapon.state),weapon.state.campaignId),weapon.state);
 });
 
 test('cross-discipline manufacture consumes a real independently refined component and requires an earned native spell',()=>{
