@@ -33,7 +33,9 @@ export function marketPrice(s,p,estimate='local'){
  let pct;
  if(estimate==='upper'||estimate==='lower')pct=estimate==='upper'?maxPercent:minPercent;
  else{
-  const stock=BigInt(p.creationSupply?creationSupplyItems(s,p).length:s.goods.stocks[p.vendor][p.item]??0)+(p.kind==='sell'?BigInt(p.quantity):0n),limit=2n*BigInt(stockTarget);
+  // Measured processed lots contribute their actual remaining quantity,
+  // while unique manufactured objects still contribute one each.
+  const stock=(p.creationSupply?creationSupplyItems(s,p).reduce((sum,k)=>sum+BigInt(s.goods.stocks[p.vendor][k]),0n):BigInt(s.goods.stocks[p.vendor][p.item]??0))+(p.kind==='sell'?BigInt(p.quantity):0n),limit=2n*BigInt(stockTarget);
   pct=Number(200n-100n*(stock>limit?limit:stock)/BigInt(stockTarget));
  }
  pct=Math.max(minPercent,Math.min(maxPercent,pct));
@@ -93,7 +95,7 @@ export function validateGoods(s){
   if(p.kind!=='certify'&&own(p,'certification'))throw Error('invalid certification target');
   if(p.kind!=='repair'&&own(p,'repair'))throw Error('invalid repair target');
   if(p.kind!=='appraise'&&own(p,'appraisal'))throw Error('invalid appraisal target');
-  if(p.creationSupply!==undefined){const x=p.creationSupply,r=g?.recipes[x?.design];if(!rec(x)||Object.keys(x).some(k=>!['design','minimumQuality'].includes(k))||p.kind!=='buy'||p.quantity!==1||p.medicineSupply||p.huntContract||!r?.creation||r.creation.process||r.creation.facility||r.creation.medicine||!own(r.outputs,p.item)||Object.keys(r.outputs).length!==1||!positive(x.minimumQuality)||x.minimumQuality>100)throw Error('invalid creation supply offer');}
+  if(p.creationSupply!==undefined){const x=p.creationSupply,r=g?.recipes[x?.design];if(!rec(x)||Object.keys(x).some(k=>!['design','minimumQuality'].includes(k))||p.kind!=='buy'||!r?.creation||(r.creation.process?!positive(p.quantity)||p.quantity>(r.outputs[p.item]??0):p.quantity!==1)||p.medicineSupply||p.huntContract||r.creation.facility||r.creation.medicine||!own(r.outputs,p.item)||Object.keys(r.outputs).length!==1||!positive(x.minimumQuality)||x.minimumQuality>100)throw Error('invalid creation supply offer');}
   if(p.medicineSupply!==undefined){const m=p.medicineSupply;if(!rec(m)||Object.keys(m).some(k=>!['design','minimumPotency'].includes(k))||p.kind!=='buy'||p.quantity!==1||p.market||p.huntContract||!validMedicineSupply(s,p.item,m.design,m.minimumPotency))throw Error('invalid medicinal supply offer');}
   if(p.market!==undefined){const m=p.market;if(!['buy','sell'].includes(p.kind)||!rec(m)||Object.keys(m).some(k=>!['stockTarget','minPercent','maxPercent'].includes(k))||!positive(m.stockTarget)||m.stockTarget>Math.floor(Number.MAX_SAFE_INTEGER/2)||!positive(m.minPercent)||m.minPercent>100||!uint(m.maxPercent)||m.maxPercent<100||m.maxPercent>300||!positive(p.price)||BigInt(p.price)*BigInt(m.maxPercent)>BigInt(Number.MAX_SAFE_INTEGER)*100n)throw Error('invalid market pricing');}
   if(p.institution!==undefined){const i=p.institution;if(!rec(i)||Object.keys(i).some(k=>!['id','wage'].includes(k))||!own(s.organisations,i.id)||!own(g.stocks,i.id)||!own(s.economy?.balances,i.id)||t.affiliation?.id!==i.id||!uint(i.wage)||p.kind!=='craft'&&i.wage!==0||i.id===p.vendor||own(s.civilianSettlements,i.id)||own(s.militaryDepots,i.id)||own(s.genesisSites,i.id)||own(s.dimensionalPockets,i.id)||s.runicArtifacts?.[i.id]?.enterprise)throw Error('invalid institutional goods target');}
@@ -207,7 +209,7 @@ export function prepareTrade(s,owner,p){
  if(own(s.civilianSettlements,p.vendor))return {reason:'civilian-stock-access'};
  if(own(s.militaryDepots,p.vendor))return {reason:'military-depot-access'};
  const g=s.goods,m=g.stocks[owner],v=g.stocks[p.vendor];
- const item=p.creationSupply?creationSupplyItems(s,p)[0]:p.medicineSupply?selectMedicineDose(s,p.vendor,p.medicineSupply.design,p.medicineSupply.minimumPotency):p.item;
+ const item=p.creationSupply?creationSupplyItems(s,p).find(k=>count(v,k)>=p.quantity):p.medicineSupply?selectMedicineDose(s,p.vendor,p.medicineSupply.design,p.medicineSupply.minimumPotency):p.item;
  if(!item)return {reason:'stock'};
  const d={[item]:p.kind==='sell'?-p.quantity:p.quantity},other={[item]:-d[item]};
  if(!fits(m,d)||!fits(v,other))return {reason:'stock'};

@@ -98,6 +98,29 @@ test('refinement creates a finite measured lot, conserves recoverable content an
  s=step(s,'sell','sellRefined');validate(s);assert.equal(s.goods.stocks.a[k],record.quantity-30);assert.equal(s.goods.stocks.shop[k],10);
  const duplicate=author(s,{entities:{fake:{kind:'site',name:'Fake stock',summary:'Invalid duplicated batch',links:[]}},stocks:{fake:{[k]:20}}});assert.equal(duplicate.result.reason,'world-definition');
 });
+test('a reusable refined-material shop sells actual measured creation lots, never template stock',async()=>{
+ const {marketPrice}=await import('./goods.mjs');
+ let s=processFixture();const refined=act(s,'craft','refineOre');assert.equal(refined.result.success,true);s=refined.state;
+ const item=refined.result.inventory.creation.item,record=structuredClone(s.goods.items[item]),quantity=s.goods.stocks.a[item];
+ assert.ok(quantity>=30);
+ const offer={item:'refined',vendor:'shop',quantity:10,price:4,creationSupply:{design:'refine',minimumQuality:record.creationRecord.quality},market:{stockTarget:20,minPercent:50,maxPercent:200}};
+ const registered=author(s,{targets:{supplyShop:target('sell',{item,vendor:'shop',quantity:20,price:2}),purchaseRefined:target('buy',offer),oversizedRefined:target('buy',{...offer,quantity:30})}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ reject(s,'buy','purchaseRefined','stock');
+ s=step(s,'sell','supplyShop');assert.equal(s.goods.stocks.shop[item],20);assert.equal(s.goods.stocks.shop.refined,undefined);
+ assert.equal(marketPrice(s,s.targets.purchaseRefined.goods),4);
+ reject(s,'buy','oversizedRefined','stock');
+ const q=req(s,'buy','purchaseRefined'),out=resolve(s,q,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.inventory.price,4);assert.deepEqual(out.result.inventory.items,{[item]:10});
+ assert.equal(out.state.goods.stocks.a[item],quantity-10);assert.equal(out.state.goods.stocks.shop[item],10);
+ assert.equal(out.state.economy.balances.a,s.economy.balances.a-4);assert.equal(out.state.economy.balances.shop,s.economy.balances.shop+4);
+ assert.deepEqual(out.state.goods.items[item],record);assert.equal(out.state.goods.stocks.a.refined,undefined);assert.equal(marketPrice(out.state,out.state.targets.purchaseRefined.goods),6);
+ validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);
+ const impossible=author(s,{targets:{tooLarge:target('buy',{...offer,quantity:101})}});assert.equal(impossible.result.reason,'world-definition');
+ // The purchased material remains the same measured, traceable ingredient.
+ const made=author(out.state,{recipes:{worked:{inputs:{[item]:10},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[item]}}}},targets:{workPurchased:target('craft',{recipe:'worked',dc:10})}});
+ assert.equal(made.result.status,'committed',JSON.stringify(made.result));const forged=act(made.state,'craft','workPurchased');assert.equal(forged.result.success,true);assert.deepEqual(forged.result.inventory.creation.components,{[item]:10});assert.equal(forged.state.goods.stocks.a[item],quantity-20);validate(forged.state);
+});
 test('alloy composition reflects all actual inputs, including dilution of absent properties',()=>{
  let s=processFixture();s=step(s,'gather','binderOre');const r=act(s,'craft','blendOre');assert.equal(r.result.success,true);s=r.state;validate(s);
  const x=r.result.inventory.creation,m=s.goods.items[x.item].material;
