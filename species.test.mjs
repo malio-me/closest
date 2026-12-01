@@ -74,3 +74,25 @@ test('anatomical functions apply to original physical exploration tasks, includi
  const before=q(),out=resolve(s,before,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.manaDelta,-2);assert.equal(out.result.elapsed,60);assert.deepEqual(out.result.discovery.learned,['fact-inscription']);assert.deepEqual(resolve(out.state,before,'player'),{state:out.state,result:out.result});validate(out.state);
  const invalid=structuredClone(s);invalid.targets.explore.physical.natural=['teleport'];assert.throws(()=>validate(invalid),/physical action/);
 });
+
+import {localMortalWeights,localMortalSubtypeWeights,validateMortalSpecies} from './species.mjs';
+import {populationInputs} from './population.mjs';
+test('random residents inherit local subtype distributions rather than a global subtype catalogue',()=>{
+ const s=fixture('local-ancestry');s.world=emptyWorld('gm');
+ for(const key of ['river','ridge','empty'])s.world.entities[key]={kind:'settlement',name:key,summary:key,links:[],revision:0};
+ s.actors.a.location='river';s.actors.a.living=mortalBody('Sella','beastfolk','river-beastfolk');
+ s.mortalSubtypes={'ridge-dweller':{race:'beastfolk',name:'Ridge Dweller',functions:['climb-rock'],settlements:{ridge:100}},'unsettled-variant':{race:'beastfolk',name:'Unsettled Variant',functions:['climb-rock']}};
+ validateMortalSpecies(s);
+ assert.deepEqual(localMortalWeights(s,'river'),{beastfolk:1});
+ assert.deepEqual(localMortalSubtypeWeights(s,'river','beastfolk'),{'river-beastfolk':1});
+ assert.deepEqual(localMortalWeights(s,'ridge'),{beastfolk:100});
+ assert.deepEqual(localMortalSubtypeWeights(s,'ridge','beastfolk'),{'ridge-dweller':100});
+ for(const [location,race,subtype,functions] of [['river','beastfolk','river-beastfolk',['swim-current']],['ridge','beastfolk','ridge-dweller',['climb-rock']],['empty','human',undefined,[]]]){
+  const input={location,count:5,race:'random'},x=populationInputs(structuredClone(s),input),y=populationInputs(structuredClone(s),input);
+  assert.deepEqual(x,y);
+  for(const actor of Object.values(x.batch.actors)){assert.equal(actor.living.race,race);assert.equal(actor.living.subtype,subtype);assert.deepEqual(naturalCapabilities(actor.living,s),functions);}
+ }
+ const bad=structuredClone(s);bad.mortalSubtypes['ridge-dweller'].settlements={unknown:10};assert.throws(()=>validateMortalSpecies(bad),/invalid mortal subtype/);
+ const deceased=structuredClone(s);deceased.actors.a.living.health.hp=0;assert.deepEqual(localMortalWeights(deceased,'river'),{human:1});
+ const base=structuredClone(s);base.actors.a.living=mortalBody('Sella','beastfolk');assert.deepEqual(localMortalSubtypeWeights(base,'river','beastfolk'),{'':1});
+});

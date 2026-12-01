@@ -1,5 +1,5 @@
 import {birthPlanAllowed} from './families.mjs';
-import {mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent,localMortalWeights} from './species.mjs';
+import {mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
 // GM-authorised population generation uses existing registration and inheritance.
 import {ordinaryHuman} from './living-actor.mjs';
 import {mortalDisciplines,nativePool} from './world-inheritance.mjs';
@@ -28,7 +28,7 @@ export function populationInputs(s,p){
  const b={entities:{},facts:{},actors:{},targets:{},accounts:[],stocks:{},lifecycles:{},kinship:{}},records={};
  const local=race==='random'?Object.entries(localMortalWeights(s,p.location)).sort(([a],[b])=>a<b?-1:a>b?1:0):null;
  for(let i=0;i<p.count;i++){
-  if(local){let roll=drawPopulation(s,local.reduce((n,[,w])=>n+w,0));for(const [key,w] of local){if(roll<w){race=key;break;}roll-=w;}const variants=Object.entries(s.mortalSubtypes??{}).filter(([,v])=>v.race===race).map(([k])=>k).sort();subtype=variants.length?[undefined,...variants][drawPopulation(s,variants.length+1)]:undefined;}
+  if(local){let roll=drawPopulation(s,local.reduce((n,[,w])=>n+w,0));for(const [key,w] of local){if(roll<w){race=key;break;}roll-=w;}const variants=Object.entries(localMortalSubtypeWeights(s,p.location,race)).sort(([a],[b])=>a<b?-1:a>b?1:0);let variant=variants.length===1?0:drawPopulation(s,variants.reduce((n,[,w])=>n+w,0));for(const [key,w] of variants){if(variant<w){subtype=key||undefined;break;}variant-=w;}}
   const a='resident-'+s.revision+'-'+(i+1),entity='person-'+a,bio='fact-'+a+'-biography';
   if(own(s.actors,a))throw Error('population identity collision');
   const surname=p.birth?s.world.entities[p.birth.house].name.replace(/^House /,''):surnames[drawPopulation(s,surnames.length)];
