@@ -58,19 +58,19 @@ export function validateBeastUtility(s,t){
  if(!own(t,'beastUtility'))return;
  const z=t.beastUtility,p=utilitySpec(z?.key,s),a=z?.actor;
  const base=['location','progress','beastUtility'];
- if(!only(z,['actor','key'])||!p||!matching(s,a,p)||!s.worldScopes?.[s.actors[a].wildlife.region]?.locations?.includes(t.location))throw Error('invalid beast utility');
+ if(!only(z,['actor','key'])||!p||!matching(s,a,p)||!Object.values(s.worldScopes??{}).some(r=>r.kind==='region'&&r.locations.includes(t.location)))throw Error('invalid beast utility');
  const c=t.context,h=t.healthCare,r=t.travel,b=t.combat;
  if(p.kind==='rest'){
   if(!only(t,[...base,'healthCare'])||!only(h,['kind','hp','cost','seconds','uses','requires'])||h.kind!=='rest'||h.hp!==p.hp||h.cost!==p.cost||h.seconds!==p.seconds||h.uses>1000||!samePart(h.requires,p))throw Error('invalid beast utility recovery');
  }else if(p.kind==='move'){
-  if(!only(t,[...base,'travel'])||!only(r,['to','cost','seconds','requires'])||t.location!==p.from||r.to!==p.to||r.cost!==p.cost||r.seconds!==p.seconds||!samePart(r.requires,p)||!s.worldScopes[s.actors[a].wildlife.region].locations.includes(r.to))throw Error('invalid beast utility flight');
+  if(!only(t,[...base,'travel'])||!only(r,['to','cost','seconds','requires'])||t.location!==p.from||r.to!==p.to||r.cost!==p.cost||r.seconds!==p.seconds||!samePart(r.requires,p)||!Object.values(s.worldScopes??{}).some(x=>x.kind==='region'&&x.locations.includes(t.location)&&x.locations.includes(r.to)))throw Error('invalid beast utility flight');
  }else{
   if(!c||!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])||c.actorId!==a||c.cost!==p.cost||c.seconds!==p.seconds||c.dc!==1||c.requiresKnowledge.length||c.uses>1)throw Error('invalid beast utility context');
   if(p.kind==='guard'){
    if(!only(t,[...base,'context','combat'])||!only(b,['kind','mode','requires','repeatable'])||b.kind!=='guard'||b.mode!==p.mode||b.repeatable!==true||!samePart(b.requires,p)||c.uses!==1||c.successFacts.length)throw Error('invalid beast utility guard');
   }else if(p.kind==='manifest'){
    if(!only(t,[...base,'context'])||c.uses!==1||c.successFacts.length)throw Error('invalid beast manifestation');
-  }else if(!only(t,[...base,'context'])||c.successFacts.length!==1||c.successFacts[0]!==p.fact||s.world?.facts[p.fact]?.discovery!=='resolved'||s.world.facts[p.fact].entityId!==s.actors[a].wildlife.region)throw Error('invalid beast utility sense');
+  }else if(!only(t,[...base,'context'])||c.successFacts.length!==1||c.successFacts[0]!==p.fact||s.world?.facts[p.fact]?.discovery!=='resolved'||!s.worldScopes?.[s.world.facts[p.fact].entityId]?.locations?.includes(t.location))throw Error('invalid beast utility sense');
  }
 }
 // Encounter-local presence, not the campaign's player ID or an authored

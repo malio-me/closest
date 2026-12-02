@@ -3,6 +3,7 @@
 import {beastSenseSignal} from './beast-utility.mjs';
 import {prepareTravel} from './travel-law.mjs';
 import {managedBreedingReady} from './families.mjs';
+import {wildlifeRelocation} from './world-scope.mjs';
 export const guild='guild-adventurers';
 export const license={profession:'adventuring',qualification:'field-license'};
 export const advancedLicense={profession:'adventuring',qualification:'hazard-license'};
@@ -406,9 +407,19 @@ const trainedInterpreter=a=>a?.career?.['beast-training']?.skills.includes('hand
 function mountFeasibility(s,rider,bond,routeId){
  const b=s.actors[bond.companion],a=s.actors[rider],t=s.targets[routeId],p=s.wildSpecies?.[b?.wildlife?.species]?.mount;
  if(!p||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
- if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length||!s.worldScopes?.[b.wildlife.region]?.locations.includes(t.travel.to)||prepareTravel(a,t,s).reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
+ if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length||prepareTravel(a,t,s).reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
+ const relocation=wildlifeRelocation(s,bond.companion,t.travel.to);if(relocation?.reason)return relocation;
  const seconds=Number((BigInt(t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
- return {beast:bond.companion,cost:p.manaCost,seconds:Math.max(1,seconds),agreement:bond.id};
+ return {beast:bond.companion,cost:p.manaCost,seconds:Math.max(1,seconds),agreement:bond.id,...(relocation?{relocation}:{})};
+}
+// An unmounted creature follows only a witnessed departure through its
+// independently selected existing NPC action.
+export function prepareBondedRelocation(s,q,t){
+ const a=s.actors[q.actorId],r=t.travel;
+ if(!a?.wildlife||!r||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||r.rift||r.natural?.length)return {reason:'wildlife-region'};
+ const bond=partyAgreements(s,q.actorId).find(p=>p.companion===q.actorId&&p.beastBond&&partyCanSupport(s,p.id)&&trainedInterpreter(s.actors[p.leader])&&s.actors[p.leader].location===r.to&&a.agency.memory.some(m=>m.actorId===p.leader&&m.targetId===q.targetId&&m.outcome==='party-departure'&&m.revision>p.revision));
+ if(!bond)return {reason:'wildlife-region'};
+ return wildlifeRelocation(s,q.actorId,r.to);
 }
 export function prepareMountedTravel(s,q){
  if(!q.inputs?.mount)return null;

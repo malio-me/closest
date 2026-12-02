@@ -1,6 +1,6 @@
 // Opt-in animal survival policy. Uses shared time, health, population and
 // action receipts; no additional turn clock, inventory or hidden healing.
-import {scopeContains,untrackedPopulation} from './world-scope.mjs';
+import {scopeContains,untrackedPopulation,regionAt} from './world-scope.mjs';
 import {partyAgreements,partyCanSupport,beastCompanionTruce} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -13,7 +13,7 @@ const ratio=h=>Number(BigInt(h.hp)*100n/BigInt(h.maxHp));
 const hungry=(s,a,p)=>s.time-(s.actors[a].wildlife.meal?.at??0)>=p.mealInterval;
 function validTarget(s,a,p,kind){
  const t=s.targets[p[kind]],tag=t?.wildlifeInstinct;
- if(!id(p[kind])||!only(tag,['actor','kind'])||tag.actor!==a||tag.kind!==kind||!scopeContains(s,s.actors[a].wildlife.region,t.location))return false;
+ if(!id(p[kind])||!only(tag,['actor','kind'])||tag.actor!==a||tag.kind!==kind||!scopeContains(s,regionAt(s,p.range),t.location))return false;
  if(kind==='retreat'||kind==='return')return !!t.travel&&t.location===(kind==='retreat'?p.range:p.refuge)&&t.travel.to===(kind==='retreat'?p.refuge:p.range)&&!t.context&&!t.healthCare;
  if(kind==='rest')return t.location===p.refuge&&t.healthCare?.kind==='rest'&&t.healthCare.hp>0&&!t.context&&!t.travel;
  const c=t.context;
@@ -23,8 +23,8 @@ export function validateInstincts(s){
  for(const [a,x] of Object.entries(s.actors)){
   const w=x.wildlife;if(!w)continue;
   if(!own(w,'instinct')){if(own(w,'meal'))throw Error('meal without wildlife instinct');continue;}
-  const p=w.instinct,d=s.biospheres?.[w.region]?.diet?.[w.species];
-  if(!only(p,['range','refuge','retreat','return','feed','rest','mealInterval','mealSize','feedCost','feedSeconds','retreatBelow','returnAbove','warningSeconds'])||!id(p.range)||!id(p.refuge)||p.range===p.refuge||!scopeContains(s,w.region,p.range)||!scopeContains(s,w.region,p.refuge)||!d||!int(p.mealInterval,600,86400)||!int(p.mealSize,1,10)||!int(p.feedCost,0,100)||!int(p.feedSeconds,60,3600)||!int(p.retreatBelow,1,75)||!int(p.returnAbove,p.retreatBelow+1,100)||!int(p.warningSeconds,0,3600)||!kinds.every(k=>validTarget(s,a,p,k)))throw Error('invalid wildlife instinct');
+  const p=w.instinct,home=regionAt(s,p.range),d=s.biospheres?.[home]?.diet?.[w.species];
+  if(!only(p,['range','refuge','retreat','return','feed','rest','mealInterval','mealSize','feedCost','feedSeconds','retreatBelow','returnAbove','warningSeconds'])||!id(p.range)||!id(p.refuge)||p.range===p.refuge||!home||!scopeContains(s,home,p.refuge)||!d||!int(p.mealInterval,600,86400)||!int(p.mealSize,1,10)||!int(p.feedCost,0,100)||!int(p.feedSeconds,60,3600)||!int(p.retreatBelow,1,75)||!int(p.returnAbove,p.retreatBelow+1,100)||!int(p.warningSeconds,0,3600)||!kinds.every(k=>validTarget(s,a,p,k)))throw Error('invalid wildlife instinct');
   if(own(w,'meal')){
    const m=w.meal,r=s.history?.[m?.receipt]?.result;
    if(!only(m,['receipt','at'])||!id(m.receipt)||!int(m.at,0,s.time)||r?.success!==true||r.wildlifeMeal?.actor!==a||r.wildlifeMeal.at!==m.at||r.wildlifeMeal.prey!==d.prey||r.wildlifeMeal.consumed!==p.mealSize)throw Error('invalid wildlife meal receipt');
@@ -42,6 +42,8 @@ export function prepareInstinct(s,q,t){
  if(z&&(!p||z.actor!==a||!live(s,a)))return {reason:'wildlife-owner'};
  if(x.wildlife&&t.combat?.kind==='strike'&&beastCompanionTruce(s,a,t.combat.opponent)&&!wildlifeDefenceOpponents(s,a).includes(t.combat.opponent))return {reason:'beast-companion-truce'};
  if(!p)return null;
+ // Home feeding and refuge opportunities do not move with the animal.
+ if(x.wildlife.region!==regionAt(s,p.range))return z?{reason:'wildlife-away-from-refuge'}:null;
  if(t.combat?.kind==='strike'&&p.warningSeconds&&!provoked(s,a,t.combat.opponent)&&!wildlifeDefenceOpponents(s,a).includes(t.combat.opponent)){
   const at=recentArrival(s,t.combat.opponent,t.location);
   if(t.location!==p.range||at<0||s.time-at<p.warningSeconds)return {reason:'wildlife-warning-period'};

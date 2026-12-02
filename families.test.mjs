@@ -305,8 +305,8 @@ test('generated species supports coherent branching aptitude and a three-deep ea
   const r=turn(s,a,'attempt','evolve-'+name);assert.equal(r.result.evolution?.form,key(name),JSON.stringify(r.result));s=r.state;validate(s);
  }
  assert.equal(s.actors[a].living.health.maxHp,hp+15);assert.equal(s.actors[a].mana,mana-15);assert.equal(s.biospheres[region].populations[species],count);assert.equal(s.biologicalForms[a].prior.prior.form,key('bright'));assert.equal(view(s,a,'world').biologicalForm.name,'Sun Lanternhart');assert.equal(view(s,a,'world').beastPower.ability.name,'Sun Lanternhart Pulse');assert.deepEqual(view(s,a,'world').biologicalForm.nextForms,[]);
- const cycle=structuredClone(s);cycle.wildSpecies[species].evolutionForms[key('bright')].parent=key('sun');assert.throws(()=>validate(cycle),/invalid wild species/);
- const foreign=structuredClone(s);foreign.wildSpecies[species].potentialGroups[key('light')].forms=[key('crown')];assert.throws(()=>validate(foreign),/invalid wild species/);
+ const cycle=structuredClone(s);cycle.wildSpecies[species].evolutionForms[key('bright')].parent=key('sun');assert.throws(()=>validate(cycle),/invalid (wild species|biological evolution receipt)/);
+ const foreign=structuredClone(s);foreign.wildSpecies[species].potentialGroups[key('light')].forms=[key('crown')];assert.throws(()=>validate(foreign),/invalid (wild species|individual wildlife|biological evolution receipt)/);
 });
 
 
@@ -326,4 +326,27 @@ test('managed nursery requires independently accepted compatible parents, gestat
  assert.equal(s.actors.calf.wildlife.heritage,species+'--ember');assert.equal(s.biologicalForms?.calf,undefined);assert.deepEqual(s.kinship.calf.parents,['parent','ally']);assert.equal(s.biospheres[region].populations[species],5);
  assert.equal(author(s,birth('second-calf',receipts)).result.reason,'world-definition');
  assert.equal(speak('parent','plan-beast-breeding','ally').r.result.reason,'breeding-capability');
+});
+
+test('willing mounted relocation transfers a counted beast into compatible habitat once and preserves its existing records',()=>{
+ let {s,species,region}=wildKinFixture(true,false,true);
+ (s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};
+ s.wildSpecies[species].mount={part:'legs',minimumHp:1,secondsPercent:75,manaCost:2};
+ const other='meadow-region',r=author(s,{entities:{[other]:{kind:'region',name:'Meadow',summary:'Neighbouring habitat',links:[]}},facts:{'fact-meadow-region':{entityId:other,text:'Meadow habitat',kind:'fact',discovery:'narrative'}},worldScopes:{[other]:{kind:'region',parent:'wood-world',locations:['watch'],fact:'fact-meadow-region',resistance:1}},biospheres:{[other]:{capacity:3,populations:{[species]:2},abstract:true}},targets:{'ride-meadow':{location:'yard',progress:0,travel:{to:'watch',cost:1,seconds:8,requires:[]}},'ride-home':{location:'watch',progress:0,travel:{to:'yard',cost:1,seconds:8,requires:[]}},'greet-meadow-parent':{location:'watch',progress:0,social:{kind:'greet',npc:'parent',seconds:3}}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ function action(intent,target,inputs){const q={...req(s,intent,target),...(inputs?{inputs}:{})},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').state,s);}return {q,r};}
+ assert.equal(action('interact','greet-parent',{purpose:'bond-beast',utterance:'I offer companionship.'}).r.result.social.outcome,'accepted');
+ const offer={purpose:'request-mount',route:'ride-meadow',utterance:'May we travel together?'};
+ const permission=action('interact','greet-parent',offer);assert.equal(permission.r.result.social.outcome,'accepted');
+ const full=structuredClone(s);full.biospheres[other].capacity=2;
+ const q={...req(s,'move','ride-meadow'),inputs:{mount:permission.q.requestId}};
+ assert.equal(resolve(full,q,'player').result.reason,'wildlife-capacity');
+ const mana=s.actors.parent.mana,heritage=s.actors.parent.wildlife.heritage;
+ const move=action('move','ride-meadow',{mount:permission.q.requestId}).r.result;
+ assert.equal(move.status,'committed',JSON.stringify(move));assert.deepEqual(move.movement.relocation,{from:region,to:other,species});
+ assert.equal(s.biospheres[region].populations[species],4);assert.equal(s.biospheres[other].populations[species],3);
+ assert.equal(s.actors.parent.wildlife.region,other);assert.equal(s.actors.parent.location,'watch');assert.equal(s.actors.parent.mana,mana-2);assert.equal(s.actors.parent.wildlife.heritage,heritage);assert.equal(s.actors.parent.controller,'world');
+ const back=action('interact','greet-meadow-parent',{...offer,route:'ride-home'});assert.equal(back.r.result.social.outcome,'accepted');
+ assert.equal(action('move','ride-home',{mount:back.q.requestId}).r.result.status,'committed');
+ assert.equal(s.biospheres[region].populations[species],5);assert.equal(s.biospheres[other].populations[species],2);assert.equal(s.actors.parent.wildlife.region,region);
 });

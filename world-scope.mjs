@@ -140,6 +140,26 @@ export function advanceNaturalEcology(s,from,regions){
  }
 }
 
+// Ordinary bonded travel transfers the counted individual, not an
+// untracked animal, and never creates extra aggregate population.
+export function wildlifeRelocation(s,a,to){
+ const w=s.actors[a]?.wildlife;if(!w)return null;
+ const from=w.region,region=regionAt(s,to);
+ if(region===from)return null;
+ const b=s.biospheres?.[region],source=s.biospheres?.[from],species=w.species;
+ if(!b||!source||s.lifecycles?.[a]?.death||!s.actors[a].living.health.hp||s.worldScopes[from].parent!==s.worldScopes[region].parent||worldAnnihilated(s,region)||terrainCondition(s,region)===0||!(source.populations[species]>0))return {reason:'wildlife-habitat'};
+ const nursery=s.wildSpecies[species]?.breeding?.nursery;
+ if(!(b.populations[species]>0||b.reproduction?.[species]||b.diet?.[species]||nursery&&regionAt(s,nursery)===region))return {reason:'wildlife-habitat'};
+ if(Object.values(b.populations).reduce((n,x)=>n+x,0)>=b.capacity)return {reason:'wildlife-capacity'};
+ return {from,to:region,species};
+}
+export function applyWildlifeRelocation(s,a,p){
+ if(!p)return;
+ const source=s.biospheres[p.from].populations,destination=s.biospheres[p.to].populations;
+ if(source[p.species]===1)delete source[p.species];else source[p.species]--;
+ destination[p.species]=(destination[p.species]??0)+1;
+ s.actors[a].wildlife.region=p.to;
+}
 // Individually embodied wildlife is a subset, not an additional population.
 export function untrackedPopulation(s,region,species){
  const count=s.biospheres?.[region]?.populations[species]??0;
