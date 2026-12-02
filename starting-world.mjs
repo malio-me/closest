@@ -38,6 +38,7 @@ import {covenantCurriculum,playerCovenantAgreement,covenantAnnexCurriculum,coven
 import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} from './world-inheritance.mjs';
 import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
+import {seededFrontierBatches} from './seeded-world.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
 const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
@@ -232,7 +233,9 @@ function register(s,inputs,tag){
 }
 // Fresh campaign only. Opening treasury balances are genesis assets, not GM
 // patches to existing saves; subsequent finances are governed by the engine.
-export function createStartingWorld({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false}={}){
+export function createStartingWorld({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false,generatedWorld=false}={}){
+ if(typeof generatedWorld!=='boolean')throw Error('invalid world generation option');
+ const worldSeed=seed;
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
  let openingStats;({playerName,region,playerAge,seed,creation,openingStats}=resolveStartingIdentity({playerName,region,playerAge,seed,creation},regions));
  if(typeof campaignId!=='string'||typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(creation?.race??'human')?.startingAgeLimit??150)||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
@@ -400,6 +403,10 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  const event=eventBatch(helpers);s=register(s,event.b,'events-highmere');
  {const q={requestId:'foundation-highmere-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:event.npc,facts:[event.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}
  s.actors[event.npc].agency.shareable.push(event.info);
+ if(generatedWorld){
+  s=register(s,{entities:{'seeded-world-origin':entity('archive','Campaign genesis record','Private world generation provenance.')},facts:{'fact-seeded-world-origin':fact('seeded-world-origin','World generation v1; seed '+worldSeed+'; origin '+region+'.')}},'seeded-world-origin');
+  for(const [i,b] of seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife}).entries())s=register(s,b,'seeded-frontier-'+(i+1));
+ }
  for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
  const opening=initializeCharacter(s,creation,region,playerAge,register);if(creation)s=opening.state;

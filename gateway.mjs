@@ -1,6 +1,7 @@
 // Trusted local CLI; never expose directly as a public endpoint.
 import {readFileSync, realpathSync, lstatSync, existsSync, mkdtempSync, openSync, writeFileSync, closeSync, fsyncSync, linkSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
+import {randomBytes} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {transact,view,validate,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
 import * as nativeGameplay from './gameplay.mjs';
@@ -15,7 +16,7 @@ if(q.intent==='gameplay-create'){
  if(principal!=='gm'||!q.creationOptions||typeof q.creationOptions!=='object'||Array.isArray(q.creationOptions)||Object.hasOwn(q.creationOptions,'campaignId'))throw Error('invalid campaign creation scope');
  if(existsSync(path))throw Error('campaign already exists');
  const {createStartingWorld}=await import('./starting-world.mjs');
- const initial=createStartingWorld({...q.creationOptions,campaignId:q.campaignId});
+ const initial=createStartingWorld({generatedWorld:true,seed:randomBytes(4).readUInt32LE(0),...q.creationOptions,campaignId:q.campaignId});
  const result=inspectGameplay({text:JSON.stringify(initial)},q.campaignId,'player','a');
  const temporary=mkdtempSync(join(directory,'.elyndra-new-'));
  try{
