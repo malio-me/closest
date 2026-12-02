@@ -1,7 +1,7 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,nextNpcTurn,routineActionDuration,waitDuration,validate,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,validate,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {reconcileState} from './bridge.mjs';
 import {careerView} from './professions.mjs';
 import {familyDependents,personalBonds,familyPlans} from './families.mjs';
@@ -102,7 +102,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // A player-authorised reflection is an existing zero-time identity
  // transaction, not an autonomous world turn or an extra opportunity.
  if(q.intent==='persona-reflect')worldTurns=0;
- const first=worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
+ const first=completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,worldTurns>0):worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
  if(first.state===s)return first;
  let n=first.state;
  // A coarse quiet interval may itself open a material event. Do not
@@ -113,8 +113,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
   if(n.history[q.requestId].result.waiting?.period?.boundary||completeBy!==undefined&&n.time>=completeBy)break;
-  const turn=nextNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),completeBy});if(!turn)break;
-  const out=resolve(n,turn,'world');
+  const out=resolveScheduledNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),completeBy});if(!out)break;
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
   // Only impacts on the player are observable here. Do not expose remote
   // NPC actions, attacker statistics, private goals or unseen combatants.
@@ -136,7 +135,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
 // This is a transport bound, not a new time or activity owner.
 function supportInputs(intent,p){return intent==='interact'&&p?.purpose==='support-child'&&validDialogue(p);}
 function activityPlan(q,n,maxSeconds,sequence){
- const limit=maxSeconds===undefined?5:24;
+ const limit=maxSeconds===undefined?5:48;
  if(!Number.isSafeInteger(n)||n<1||n>limit)throw Error('invalid activity count');
  if(sequence===undefined)return {count:n,sequence};
  const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -214,12 +213,7 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
  for(let i=0;i<repeat;i++){
   const request={...routineRequest(q,i>0&&sequence?sequence[i-1]:undefined),requestId:ids[i],expectedRevision:i===0?q.expectedRevision:n.revision};
   if(!repeatableActivity(n,request)){stop='activity-unavailable';break;}
-  if(completeBy!==undefined){
-   if(n.time>=completeBy){stop='time-limit';break;}
-   const plan=routineActionDuration(n,request,principal);
-   if(plan.reason){stop=plan.reason;break;}
-   if(plan.seconds>completeBy-n.time){stop='time-limit';break;}
-  }
+  if(completeBy!==undefined&&n.time>=completeBy){stop='time-limit';break;}
   const out=applyGameplay(n,request,principal,worldTurns,completeBy,true);
   if(out.state===n){if(!steps.length)return out;stop=out.result.reason??'activity-unavailable';break;}
   const reason=activityInterruption(n,out.state,request,out.state.history[request.requestId].result);

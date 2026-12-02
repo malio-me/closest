@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,validate,resolve,nextNpcTurn} from './engine.mjs';
+import {fixture,validate,resolve,nextNpcTurn,resolveScheduledNpcTurn,resolveWithinTime} from './engine.mjs';
 import {lockedGameplayOperation,executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
@@ -47,6 +47,12 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const overdue=structuredClone(s);overdue.time=1200;overdue.actors.b.agency.routine.nextAt=1200;
  assert.equal(nextNpcTurn(overdue,'world',{focusActor:'a'}).actorId,'c');
  assert.equal(nextNpcTurn(s,'world').actorId,'c');
+ // The selected plan is consumed once against the same state. The fused
+ // scheduler path must retain the precise request fingerprint and result.
+ for(const options of [{},{focusActor:'a'},{focusActor:'a',completeBy:4},{focusActor:'a',completeBy:5}]){
+  const turn=nextNpcTurn(s,'world',options),expected=turn?resolve(s,turn,'world'):null;
+  assert.deepEqual(resolveScheduledNpcTurn(s,'world',options),expected);
+ }
  const local=provider(s),one=await executeGameplay(local,q,'player',{worldTurns:1});assert.equal(one.status,'committed');const focused=JSON.parse((await local.read()).text);assert.ok(focused.actors.a.living.health.hp<100);assert.equal(focused.actors.d.living.health.hp,100);assert.equal(focused.revision,2);
  const p=provider(s,'after'),out=await executeGameplay(p,q,'player',{worldTurns:2});assert.equal(out.status,'committed');
  const saved=await p.read(),n=JSON.parse(saved.text);assert.equal(n.revision,3);assert.ok(n.actors.a.living.health.hp<100);assert.ok(n.actors.d.living.health.hp<100);
@@ -431,7 +437,7 @@ test('explicit mixed routine schedules share the action owner, elapsed budget an
  assert.equal(lockedGameplayOperation(s,request,'player',{...options,sequence:[{intent:'practice',targetId:'stone'}]}).result.reason,'activity-not-routine');
  assert.throws(()=>lockedGameplayOperation(s,request,'player',{sequence}),/activity sequence/);
  assert.throws(()=>lockedGameplayOperation(s,request,'player',{...options,sequence:[{intent:'rest',targetId:'rest',actorId:'other'}]}),/activity sequence/);
- assert.throws(()=>lockedGameplayOperation(s,request,'player',{repeat:25,maxSeconds:90000}),/activity count/);
+ assert.throws(()=>lockedGameplayOperation(s,request,'player',{repeat:49,maxSeconds:90000}),/activity count/);
  const day=lockedGameplayOperation(s,{...request,requestId:'quiet-day',targetId:'wait-3600'},'player',{repeat:24,maxSeconds:86400,worldTurns:0});
  assert.equal(day.result.activity.completed,24);assert.equal(day.state.time,86400);assert.equal(day.result.activity.remaining,0);assert.equal(day.state.revision,24);assert.deepEqual(day.state.actors,s.actors);assert.equal(day.state.rng,s.rng);
 });
@@ -454,4 +460,15 @@ test('calendar-scale quiet passage advances years through the ordinary clock, re
  const withDeadline=structuredClone(start);withDeadline.world.entities.notice={kind:'archive',name:'Notice',summary:'A public opportunity',links:[],revision:start.revision};withDeadline.world.facts['fact-notice']={kind:'fact',entityId:'notice',text:'A local opportunity begins in ten days.',discovery:'narrative',revision:start.revision};withDeadline.actors.a.knowledge.push('fact-notice');withDeadline.targets.job={location:'yard',progress:0,opportunity:{intent:'practice',motive:'growth',priority:10,knowledge:'fact-notice',opensAt:10*86400,closesAt:20*86400,uses:1}};validate(withDeadline);
  const interrupted=lockedGameplayOperation(withDeadline,request,'player',options);assert.equal(interrupted.result.activity.completed,1);assert.equal(interrupted.result.activity.stop,'period-boundary');assert.equal(interrupted.state.time,10*86400);assert.equal(interrupted.state.targets.job.opportunity.uses,1);assert.equal(interrupted.state.history[request.requestId].result.waiting.period.boundary,true);
  const unknown=structuredClone(withDeadline);unknown.actors.a.knowledge=[];const unseen=lockedGameplayOperation(unknown,request,'player',{maxSeconds:month});assert.equal(unseen.state.time,month);assert.equal(unseen.result.activity.stop,'time-limit');
+});
+
+
+test('larger explicitly budgeted routine retains every ordinary resolution and exact time ceiling',()=>{
+ const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');
+ const request={...q,requestId:'recurrent-days',intent:'wait',targetId:'wait-3600'},options={repeat:24,sequence:[{intent:'wait',targetId:'wait-60'}],maxSeconds:24*3660,worldTurns:0};
+ const out=lockedGameplayOperation(s,request,'player',options);assert.equal(out.result.activity.completed,48);assert.equal(out.result.activity.elapsed,24*3660);assert.equal(out.result.activity.remaining,0);assert.equal(out.state.revision,48);validate(out.state);
+ let individual=s;for(let i=0;i<48;i++){const next={...request,requestId:'independent-'+i,targetId:i%2?'wait-60':'wait-3600',expectedRevision:individual.revision};individual=resolve(individual,next,'player').state;}
+ assert.deepEqual(out.state.actors,individual.actors);assert.deepEqual(out.state.targets,individual.targets);assert.equal(out.state.time,individual.time);assert.equal(out.state.rng,individual.rng);
+ assert.deepEqual(lockedGameplayOperation(out.state,request,'player',options),out);
+ const before=structuredClone(s);assert.equal(resolveWithinTime(s,request,'player',3599).result.reason,'time-limit');assert.deepEqual(s,before);assert.deepEqual(resolveWithinTime(s,request,'player',3600),resolve(s,request,'player'));
 });

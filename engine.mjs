@@ -1609,6 +1609,13 @@ export function inspectCombatComposition(s,actorId,principal,composition){
 // Both actions still enter the same resolver and shared clock.
 export function resolve(s,q,principal){return resolveAction(s,q,principal,false);}
 export function resolveEncounter(s,q,principal){return resolveAction(s,q,principal,true);}
+// Use the ordinary resolver's actual prepared duration before any reaction,
+// RNG draw or payment. The gameplay owner has already restricted the request
+// to an explicitly authorised routine; the clock ceiling is not a new law.
+export function resolveWithinTime(s,q,principal,completeBy,allowReaction=false){
+ if(!uint(completeBy))throw Error('invalid time ceiling');
+ return resolveAction(s,q,principal,allowReaction,undefined,false,completeBy);
+}
 // Repeatable local applications already validated by the native owners.
 // The earlier action completes normally, including its own finite costs.
 // Preparation interruption currently supports mundane strikes and direct
@@ -1823,8 +1830,8 @@ function earlyReaction(s,q,p){
  // projected, not the opponent's reserve, roll or undisclosed capability.
  return {state:out.state,simultaneous,report:{actorId:b,kind:c.kind,at:out.state.time,...(cue==='visible-preparation'?{awareness:cue}:{}),...(manaDelta?{ownManaDelta:manaDelta}:{}),...(staminaDelta?{ownStaminaDelta:staminaDelta}:{}),...((after&&out.state.souls?.[q.actorId]?.su)!==s.souls?.[q.actorId]?.su?{ownSoulDelta:out.state.souls[q.actorId].su-s.souls[q.actorId].su}:{}),...(c.kind==='strike'?{hit:c.hit,damage:c.damage,...(c.armor?{ownArmor:c.armor}:{})}:['guard','control'].includes(c.kind)?{mode:c.mode,established:c.established,...(c.disarmed?{disarmed:c.disarmed}:{})}:c.kind==='reinforce'?{established:c.established,...(c.established?{until:c.until}:{})}:{moved:c.moved,...(c.moved?{to:c.to}:{})})}};
 }
-function resolveAction(s,q,principal,allowReaction,selectedReaction) {
- validate(s);
+function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy) {
+ if(!validated)validate(s);
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  if (!record(q) || typeof q.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(q.requestId) || ['__proto__','constructor','prototype'].includes(q.requestId)) return reject('request');
  if(['gm-register','gm-reveal','gm-populate','gm-expand','persona-reflect'].includes(q.intent))return resolveGM(s,q,principal,reject);
@@ -1897,6 +1904,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
   const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s);
   planned=q.inputs?.spellApplication?planSpellApplication(s,q,principal):q.inputs?.runicApplication?planRunicApplication(s,q,principal):q.inputs?.techniqueApplication?planTechniqueApplication(s,q,principal):q.inputs?.soulMethodApplication?planSoulMethodApplication(s,q,principal):q.inputs?.spatialMethodApplication?planSpatialMethodApplication(s,q,principal):q.inputs?.genesisMethodApplication?planGenesisMethodApplication(s,q,principal):q.inputs?.mysticMethodApplication?planMysticMethodApplication(s,q,principal):q.inputs?.divineMethodApplication?planDivineMethodApplication(s,q,principal):planAction(planning,q,principal);if(planned.reason)return reject(planned.reason);
  }
+ if(completeBy!==undefined&&planned.action.seconds>completeBy-s.time)return reject('time-limit');
  let exchange,interrupted;
  if(allowReaction&&!npc&&!creationState&&(!contextualTarget||q.inputs?.composition)){
   const reaction=earlyReaction(s,q,planned);
@@ -3025,8 +3033,7 @@ export function routineActionDuration(s,q,principal){
 }
 // Scheduler only proposes a revision-bound request for an owned, due NPC.
 // No clock jump, mutation, hidden RNG use or authority over player actors.
-export function nextNpcTurn(s,principal,{focusActor,completeBy}={}){
- validate(s);
+function scheduledNpc(s,principal,{focusActor,completeBy}={}){
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
@@ -3043,9 +3050,18 @@ export function nextNpcTurn(s,principal,{focusActor,completeBy}={}){
   const selected=selectNpc(s,q,principal);
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
-  if(selected)return completeBy!==undefined&&selected.planned.action.seconds>completeBy-s.time?null:q;
+  if(selected)return completeBy!==undefined&&selected.planned.action.seconds>completeBy-s.time?null:{q,selected};
  }
  return null;
+}
+// Keep the read-only scheduler API for other hosts. In ordinary gameplay,
+// selection and resolution happen synchronously against the same state:
+// reuse the chosen plan, not a second full-world scan or validation. The
+// private resolver still checks the exact request, ownership and revision.
+export function nextNpcTurn(s,principal,options){validate(s);return scheduledNpc(s,principal,options)?.q??null;}
+export function resolveScheduledNpcTurn(s,principal,options){
+ validate(s);const next=scheduledNpc(s,principal,options);
+ return next?resolveAction(s,next.q,principal,false,next.selected,true):null;
 }
 // Linux local-filesystem lock: kernel releases it when the worker exits.
 export function transact(path,q,principal,options) {
