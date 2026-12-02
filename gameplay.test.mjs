@@ -62,6 +62,7 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  // A bounded interval includes actual autonomous elapsed time. The same
  // chosen goal remains due if it cannot finish inside that interval.
  const wait={...q,requestId:'wait-near-attack',intent:'wait',targetId:'wait-60'};
+ const longWait=lockedGameplayOperation(s,{...wait,targetId:'wait-period-86400'},'player',{maxSeconds:86400,worldTurns:1});assert.equal(longWait.result.reason,'period-not-quiet');assert.equal(longWait.state,s);
  const beforeHit=lockedGameplayOperation(s,wait,'player',{repeat:5,maxSeconds:300,worldTurns:1});
  assert.equal(beforeHit.result.activity.completed,1);assert.equal(beforeHit.result.activity.stop,'danger');assert.equal(beforeHit.result.activity.elapsed,65);assert.ok(beforeHit.state.actors.a.living.health.hp<100);
  const moreTurns=lockedGameplayOperation(s,wait,'player',{repeat:5,maxSeconds:300,worldTurns:5});
@@ -433,4 +434,24 @@ test('explicit mixed routine schedules share the action owner, elapsed budget an
  assert.throws(()=>lockedGameplayOperation(s,request,'player',{repeat:25,maxSeconds:90000}),/activity count/);
  const day=lockedGameplayOperation(s,{...request,requestId:'quiet-day',targetId:'wait-3600'},'player',{repeat:24,maxSeconds:86400,worldTurns:0});
  assert.equal(day.result.activity.completed,24);assert.equal(day.state.time,86400);assert.equal(day.result.activity.remaining,0);assert.equal(day.state.revision,24);assert.deepEqual(day.state.actors,s.actors);assert.equal(day.state.rng,s.rng);
+});
+
+
+test('calendar-scale quiet passage advances years through the ordinary clock, retains age and exact receipts, and respects known deadlines',async()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');s.actors.a.mana=20;
+ const year=365*86400,month=30*86400;
+ const registered=resolve(s,{campaignId:'alpha',requestId:'calendar',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{calendars:{common:{name:'Common',era:'Concord',year:742,day:0,second:0,weekday:0,weekdays:['First','Second'],months:[{name:'Year',days:365,season:'Spring'}]}},lifecycles:{a:{ageSeconds:20*year}}}},'gm');
+ assert.equal(registered.result.status,'committed',registered.result.detail);const start=registered.state;
+ const request={...q,expectedRevision:start.revision,requestId:'quiet-years',intent:'wait',targetId:'wait-period-'+month};
+ assert.equal(lockedGameplayOperation(start,request,'player').result.reason,'period-budget');
+ assert.equal(lockedGameplayOperation(start,request,'player',{maxSeconds:month,worldTurns:0}).result.reason,'period-budget');
+ const p=provider(start),options={repeat:24,maxSeconds:2*year,worldTurns:1},first=await executeGameplay(p,request,'player',options),n=JSON.parse((await p.read()).text);
+ assert.equal(first.activity.completed,24);assert.equal(first.activity.elapsed,720*86400);assert.equal(first.activity.remaining,10*86400);assert.equal(first.activity.stop,'step-limit');assert.equal(first.current.date.year,743);assert.equal(n.rng,start.rng);assert.deepEqual(n.actors,start.actors);assert.deepEqual(n.targets,start.targets);
+ assert.deepEqual(await executeGameplay(p,request,'player',options),first);assert.equal(p.writes(),1);
+ const last={...request,requestId:'finish-years',expectedRevision:n.revision,targetId:'wait-period-'+10*86400},finished=await executeGameplay(p,last,'player',{maxSeconds:10*86400,worldTurns:1});const end=JSON.parse((await p.read()).text);
+ assert.equal(finished.current.date.year,744);assert.equal(end.time,2*year);assert.equal(end.lifecycles.a.ageSeconds+end.time-end.lifecycles.a.registeredAt,22*year);assert.equal(finished.activity.remaining,0);assert.equal(end.rng,start.rng);assert.deepEqual(end.actors,start.actors);
+ assert.equal(lockedGameplayOperation(start,{...request,targetId:'wait-period-'+(month+1)},'player',{maxSeconds:month+1}).result.reason,'activity-not-routine');
+ const withDeadline=structuredClone(start);withDeadline.world.entities.notice={kind:'archive',name:'Notice',summary:'A public opportunity',links:[],revision:start.revision};withDeadline.world.facts['fact-notice']={kind:'fact',entityId:'notice',text:'A local opportunity begins in ten days.',discovery:'narrative',revision:start.revision};withDeadline.actors.a.knowledge.push('fact-notice');withDeadline.targets.job={location:'yard',progress:0,opportunity:{intent:'practice',motive:'growth',priority:10,knowledge:'fact-notice',opensAt:10*86400,closesAt:20*86400,uses:1}};validate(withDeadline);
+ const interrupted=lockedGameplayOperation(withDeadline,request,'player',options);assert.equal(interrupted.result.activity.completed,1);assert.equal(interrupted.result.activity.stop,'period-boundary');assert.equal(interrupted.state.time,10*86400);assert.equal(interrupted.state.targets.job.opportunity.uses,1);assert.equal(interrupted.state.history[request.requestId].result.waiting.period.boundary,true);
+ const unknown=structuredClone(withDeadline);unknown.actors.a.knowledge=[];const unseen=lockedGameplayOperation(unknown,request,'player',{maxSeconds:month});assert.equal(unseen.state.time,month);assert.equal(unseen.result.activity.stop,'time-limit');
 });

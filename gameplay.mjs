@@ -103,11 +103,14 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  const first=worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
  if(first.state===s)return first;
  let n=first.state;
+ // A coarse quiet interval may itself open a material event. Do not
+ // advance another autonomous action after reaching that interruption.
+ if(first.result.waiting?.period&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
  const incoming=[];
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
-  if(completeBy!==undefined&&n.time>=completeBy)break;
+  if(n.history[q.requestId].result.waiting?.period?.boundary||completeBy!==undefined&&n.time>=completeBy)break;
   const turn=nextNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),completeBy});if(!turn)break;
   const out=resolve(n,turn,'world');
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
@@ -162,6 +165,7 @@ function activityInterruption(before,after,q,r){
  const a=before.actors[q.actorId],b=after.actors[q.actorId];
  if(r.success===false)return 'failed-action';
  if(r.gameplayIncoming?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
+ if(r.waiting?.period?.boundary)return 'period-boundary';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;
 }
@@ -179,6 +183,9 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
   if(!activityMatches(previous,repeat,worldTurns,maxSeconds,sequenceDigest))return reject('activity-conflict');
   return applyGameplay(s,q,principal,worldTurns);
  }
+ // Calendar-scale waiting is only an explicitly budgeted, ordinary world
+ // activity; the GM may not silently opt out of autonomous follow-ups.
+ if([q,...(sequence??[])].some(x=>waitDuration(x)>3600)&&(maxSeconds===undefined||worldTurns===0))return reject('period-budget');
  if(repeat===1&&maxSeconds===undefined)return applyGameplay(s,q,principal,worldTurns);
  if(q.campaignId!==s.campaignId||q.rulesVersion!==s.rulesVersion)return reject('scope');
  if(q.expectedRevision!==s.revision)return reject('revision');
