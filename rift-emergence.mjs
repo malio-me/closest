@@ -40,7 +40,7 @@ function ruinChambers(x,digest,profile){
 }
 const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity'].includes(k))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
- return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein','mineralAppraisal','measuredMinerals'].includes(k))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein')&&!own(e,'mineralAppraisal')&&!own(e,'measuredMinerals'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein))&&(!own(e,'mineralAppraisal')||validResourceAppraisal(e.mineralAppraisal))&&(!own(e,'measuredMinerals')||e.measuredMinerals===true));
+ return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein','mineralAppraisal','measuredMinerals','seed','name'].includes(k))&&(!own(e,'seed')||Number.isSafeInteger(e.seed)&&e.seed>=0&&e.seed<=0xffffffff)&&(!own(e,'name')||label(e.name))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein')&&!own(e,'mineralAppraisal')&&!own(e,'measuredMinerals'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein))&&(!own(e,'mineralAppraisal')||validResourceAppraisal(e.mineralAppraisal))&&(!own(e,'measuredMinerals')||e.measuredMinerals===true));
 }
 // Build the same passage actions for new and existing destinations. A link
 // adds no ecology, stock, region or automatic knowledge of its destination.
@@ -66,8 +66,8 @@ function installResourceAppraisal(b,add,base,location,{item,suffix,finding,name,
 }
 function batchFor(s,origin,a){
  const e=a.emergence,base='natural-'+e.key,realm=base+'-realm',world=base+'-world',region=base+'-region',landing=base+'-landing',anchor=base+'-anchor',out=base+'-out',back=base+'-back',deposit=base+'-deposit',ore=base+'-ore';
- const digest=createHash('sha256').update(JSON.stringify([s.campaignId,origin,e.key])).digest(),layout=ruinChambers(e.ruin,digest,e.profile);
- const name=e.key.split('-').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');
+ const digest=createHash('sha256').update(JSON.stringify([e.seed??s.campaignId,origin,e.key])).digest(),layout=ruinChambers(e.ruin,digest,e.profile);
+ const name=e.name??e.key.split('-').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');
  const b={entities:{},facts:{},targets:{},dimensionalAnchors:{},dimensionalRifts:{},worldScopes:{},biospheres:{},items:{},stocks:{}};
  const add=(id,kind,n,summary)=>{b.entities[id]={kind,name:n,summary,links:[]};b.facts['fact-'+id]={entityId:id,text:summary,kind:'fact',discovery:'resolved'};return 'fact-'+id;};
  if(e.destination){

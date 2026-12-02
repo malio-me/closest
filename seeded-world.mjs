@@ -72,3 +72,37 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
  }
  return result;
 }
+
+// Reserve source identities at genesis; the existing world clock materialises
+// their destinations only once a real aperture forms. No destination reroll.
+const beyond=[
+ {name:'Emberfen',category:'thermal-wetlands',categories:['elemental','marsh'],aether:'rich',fabric:'variable',producer:'Cinder reed',grazer:'Coalhide fen ox',town:'Ashwater',vein:'Redstone seam',exposure:5},
+ {name:'Lumenweald',category:'luminous-forest',categories:['living','refraction'],aether:'rich',fabric:'stable',producer:'Luminous fern',grazer:'Glass-antler deer',town:'Lantern Grove',vein:'Moonstone seam',exposure:4},
+ {name:'Zephyrstep',category:'aerial-plateau',categories:['elemental','wind'],aether:'ordinary',fabric:'variable',producer:'Windroot',grazer:'Cloudhoof ibex',town:'Highwind',vein:'Skyiron seam',exposure:6},
+ {name:'Duskmarrow',category:'twilight-caverns',categories:['mineral','shadow'],aether:'rich',fabric:'dense',producer:'Duskmoss',grazer:'Cavern hornback',town:'Hollowlight',vein:'Blackglass seam',exposure:5}
+];
+export function seededRiftSources(seed,frontiers,h){
+ const rng={rng:(seed^0xb5297a4d)>>>0},draw=n=>drawPopulation(rng,n),pool=[...beyond],{entity,link,fact}=h;
+ const b={entities:{},facts:{},dimensionalAnchors:{}},law='foundation-dimensional',day=86400;
+ function anchor(id,location,name,emergence){
+  b.entities[id]=entity('object',name,'A local lattice landmark; a natural aperture may form here.',[link('entity',location)]);
+  b.facts['fact-'+id]=fact(id,'This landmark can be surveyed in person; its distant destination is not automatically known.');
+  b.dimensionalAnchors[id]={law,location,fact:'fact-'+id,...(emergence?{emergence}:{})};
+ }
+ for(let i=0;i<2;i++){
+  const a=pool.splice(draw(pool.length),1)[0],loc=frontiers[i],id='seeded-lattice-'+(i+1),key='wgen-'+seed.toString(16)+'-'+(i+1);
+  const opensAt=(1+draw(3))*3600,days=4+draw(4),period=(12+draw(9))*day;
+  const schedule={opensAt,closesAt:opensAt+days*day,period,stability:{initial:95,loss:5,interval:day}};
+  const e={key,name:a.name,seed,walkable:true,...schedule,profile:{stratum:i===0?'greater-mortal':'higher',category:a.category,categories:a.categories,aether:a.aether,fabric:a.fabric},ecology:{producer:a.producer,grazer:a.grazer,exposure:a.exposure,...(i===1?{embodied:true}:{})}};
+  // One inhabited trade frontier and one wilder expedition frontier.
+  // Community and ecology share the existing atomic registration budget.
+  if(i===0)e.community={name:a.town,steward:populationName(rng),population:80+draw(121),productivity:20+draw(21)};
+  else e.secondaryVein=a.vein;
+  anchor(id,loc,a.name+' Lattice',e);
+ }
+ // A later local aperture joins two already established settlements.
+ // Both endpoints exist in this same registration; no new population or world.
+ const opensAt=2*day,localKey='wgen-'+seed.toString(16)+'-local';
+ anchor('seeded-lattice-local',frontiers[0],'Frontier shortcut lattice',{key:localKey,name:'Frontier shortcut',seed,walkable:true,destination:'seeded-lattice-2',opensAt,closesAt:opensAt+3*day,period:10*day});
+ return b;
+}

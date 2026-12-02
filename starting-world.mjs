@@ -38,7 +38,7 @@ import {covenantCurriculum,playerCovenantAgreement,covenantAnnexCurriculum,coven
 import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} from './world-inheritance.mjs';
 import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
-import {seededFrontierBatches} from './seeded-world.mjs';
+import {seededFrontierBatches,seededRiftSources} from './seeded-world.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
 const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
@@ -405,7 +405,9 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  s.actors[event.npc].agency.shareable.push(event.info);
  if(generatedWorld){
   s=register(s,{entities:{'seeded-world-origin':entity('archive','Campaign genesis record','Private world generation provenance.')},facts:{'fact-seeded-world-origin':fact('seeded-world-origin','World generation v1; seed '+worldSeed+'; origin '+region+'.')}},'seeded-world-origin');
-  for(const [i,b] of seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife}).entries())s=register(s,b,'seeded-frontier-'+(i+1));
+  const frontiers=seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife});
+  for(const [i,b] of frontiers.entries())s=register(s,b,'seeded-frontier-'+(i+1));
+  s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers),'seeded-rift-sources');
  }
  for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
