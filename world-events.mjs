@@ -1,5 +1,5 @@
 // A finite event is an actual condition and a response, not a separate quest inventory.
-import {riftDisrupted} from './rift-window.mjs';
+import {riftDisrupted,riftWindow} from './rift-window.mjs';
 import {dailyCivilian} from './civilian-economy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b,MAX=Number.MAX_SAFE_INTEGER;
 // A relief order can depend on the loss of a particular charted route.
@@ -87,22 +87,48 @@ export function eventGoals(s,a){
   return a.location===l.location&&s.time+responseSeconds(s,l)<=e.closesAt&&t.context.uses===1&&(!own(t.context,'actorId')||t.context.actorId===who)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k));
  }).map(([key,l])=>({id:'event-'+key,source:'event',targetId:l.response,intent:responseKind(l),motive:civic(l)?'aid':'growth',priority:85,repeat:true,done:false}));
 }
-// The civilian owner has a constant net daily food supply between actions.
-// Predict only disclosed local provision calls without a separate rift gate.
-// Actual stock, event status and receipts still change only in advanceEvents.
-export function localProvisionBoundary(s,a,end){
+// Find the first actual disrupted instant at or after a candidate. This
+// uses the existing aperture law, including instability and severance.
+function firstDisruption(s,l,at){
+ if(!own(l,'disruptionRift')||disrupted(s,l,at))return at;
+ const r=s.dimensionalRifts[l.disruptionRift],w=riftWindow(r,at);
+ const close=w.schedule==='not-yet-open'?riftWindow(r,r.opensAt).windowClosesAt:w.windowClosesAt;
+ return Math.min(close??Infinity,r.severedAt??Infinity);
+}
+// A quiet interval must not skip a known local event's first eligible
+// instant. Stocks follow the civilian owner's constant daily net supply;
+// other already qualifying conditions retain their ordinary event law.
+// This is read-only: no hidden event is disclosed or opened here.
+export function localEventBoundary(s,a,end){
  const actor=s.actors[a],day=86400;let earliest=Infinity;
  for(const [key,l] of Object.entries(s.worldEventLaws??{})){
-  if(!provisions(l)||own(l,'disruptionRift')||l.location!==actor.location||!actor.knowledge.includes(l.fact))continue;
-  const e=s.worldEvents?.[key],c=s.civilianSettlements[l.settlement];
-  if(e&&e.status!=='open'||!c.resident&&!c.displaced||!e&&s.targets[l.response].context.uses!==1)continue;
-  const stock=provisionCount(s,l),{production,need}=dailyCivilian(c,s),delta=production-need;
+  if(l.location!==actor.location||!actor.knowledge.includes(l.fact))continue;
+  const e=s.worldEvents?.[key];if(e&&e.status!=='open')continue;
+  const t=s.targets[l.response];
+  if(!e&&(civic(l)?t.context.uses!==1:t.goods.uses!==1))continue;
   let at=Infinity;
-  if(!e){
-   if(stock<=l.threshold)at=s.time+1;
-   else if(delta<0)at=(Math.floor(s.time/day)+Math.ceil((stock-l.threshold)/-delta))*day;
-  }else if(stock>l.threshold)at=s.time+1;
-  else if(delta>0&&c.storage>l.threshold)at=(Math.floor(s.time/day)+Math.ceil((l.threshold+1-stock)/delta))*day;
+  if(provisions(l)){
+   const c=s.civilianSettlements[l.settlement];
+   if(!c.resident&&!c.displaced)continue;
+   const stock=provisionCount(s,l),{production,need}=dailyCivilian(c,s),delta=production-need;
+   if(!e){
+    if(stock<=l.threshold)at=s.time+1;
+    else if(delta<0)at=(Math.floor(s.time/day)+Math.ceil((stock-l.threshold)/-delta))*day;
+    if(Number.isSafeInteger(at)&&at<=end){
+     at=firstDisruption(s,l,at);
+     // An improving settlement may have recovered before the rift closes.
+     if(Number.isSafeInteger(at)&&at<=end){
+      const days=Math.floor(at/day)-Math.floor(s.time/day);
+      const projected=BigInt(stock)+BigInt(delta)*BigInt(days);
+      if(projected>BigInt(l.threshold))at=Infinity;
+     }
+    }
+   }else if(stock>l.threshold)at=s.time+1;
+   else if(delta>0&&c.storage>l.threshold)at=(Math.floor(s.time/day)+Math.ceil((l.threshold+1-stock)/delta))*day;
+  }else if(!e){
+   const level=civic(l)?measure(s,l):s.goods.stocks[l.stockOwner][l.item]??0;
+   if(civic(l)?qualifies(l,level):level<=l.threshold)at=firstDisruption(s,l,s.time+1);
+  }
   if(Number.isSafeInteger(at)&&at<=end&&(!e||at<e.closesAt))earliest=Math.min(earliest,at);
  }
  return earliest;

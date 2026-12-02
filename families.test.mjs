@@ -102,6 +102,12 @@ test('chosen household formation requires informed friendship, two explicit deci
  assert.equal(view(s,'a','player').personalBonds.find(x=>x.id===bond).status,'proposed');
  assert.equal(talk(s,'request-household-aid',{amount:5}).result.reason,'household-capability');
  const cold=structuredClone(s);cold.actors.b.agency.relationships.a.trust=-50;assert.equal(talk(cold,'confirm-household',{bond}).result.social.bond.kind,'cancelled');
+ const due=offered.result.social.bond.until,wait={...req(s,'wait','wait-period-2592000'),requestId:'household-expiry'};
+ const passage=lockedGameplayOperation(s,wait,'player',{maxSeconds:2592000,worldTurns:1});
+ assert.equal(passage.result.activity.stop,'period-boundary');assert.equal(passage.state.time,due+1);assert.equal(view(passage.state,'a','player').personalBonds.find(x=>x.id===bond).status,'expired');
+ assert.deepEqual(passage.state.economy,s.economy);validate(passage.state);
+ const atDue=structuredClone(s);atDue.time=due;
+ const next=lockedGameplayOperation(atDue,{...wait,requestId:'household-final-second'},'player',{maxSeconds:2592000,worldTurns:1});assert.equal(next.state.time,due+1);assert.equal(next.result.activity.stop,'period-boundary');
  const expired=structuredClone(s);expired.time=offered.result.social.bond.until+1;assert.equal(talk(expired,'confirm-household',{bond}).result.reason,'bond-unavailable');
  const request={...req(s,'interact','greet'),inputs:{purpose:'confirm-household',bond,utterance:'I agree to form our household.'}};
  const formed=resolve(s,request,'player');assert.equal(formed.result.status,'committed',JSON.stringify(formed.result));assert.equal(formed.result.social.bond.kind,'confirmed');

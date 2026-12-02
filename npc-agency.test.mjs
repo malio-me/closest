@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {fixture,resolve,validate,view} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 const relation=(trust=0)=>({trust,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0});
 const goal=(id,intent,targetId,motive,extra={})=>({id,intent,targetId,motive,priority:0,repeat:false,done:false,...extra});
@@ -469,6 +470,9 @@ test('negotiated personal assistance preserves finite accounts, exact terms, con
  const pay={purpose:'repay-loan',loan:l.id,utterance:'Here is what I owe you.'};
  const insufficient=structuredClone(issued.state);insufficient.economy.balances.a=7;assert.equal(dialogue(insufficient,pay).result.reason,'loan-funds');
  const remote=structuredClone(issued.state);remote.actors.b.location='elsewhere';assert.equal(dialogue(remote,pay).result.reason,'access');
+ const wait={...q(issued.state,'wait','wait-period-2592000'),requestId:'loan-deadline'};
+ const passage=lockedGameplayOperation(issued.state,wait,'player',{maxSeconds:2592000,worldTurns:1});
+ assert.equal(passage.state.time,l.due+1);assert.equal(passage.result.activity.stop,'period-boundary');assert.equal(view(passage.state,'a','player').socialObligations[0].status,'overdue');assert.deepEqual(passage.state.economy,issued.state.economy);validate(passage.state);
  const late=structuredClone(issued.state);late.time=l.due+1;assert.equal(view(late,'a','player').socialObligations[0].status,'overdue');
  const repaid=dialogue(late,pay);assert.equal(repaid.result.social.loan.late,true);assert.deepEqual(repaid.state.economy.balances,{a:10,b:30});assert.equal(repaid.state.actors.b.agency.relationships.a.trust,47);assert.equal(repaid.state.actors.b.agency.relationships.a.resentment,2);assert.equal(view(repaid.state,'a','player').socialObligations,undefined);assert.equal(dialogue(repaid.state,pay).result.reason,'loan-unavailable');
  const prompt=dialogue(issued.state,pay);assert.equal(prompt.result.social.loan.late,false);assert.equal(prompt.state.actors.b.agency.relationships.a.trust,52);

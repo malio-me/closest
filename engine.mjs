@@ -91,7 +91,7 @@ import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,finishWildUnmak
 import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
 import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
 import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
-import {validateEvents,prepareEvent,advanceEvents,eventView,localProvisionBoundary} from './world-events.mjs';
+import {validateEvents,prepareEvent,advanceEvents,eventView,localEventBoundary} from './world-events.mjs';
 import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions} from './justice.mjs';
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
@@ -133,10 +133,10 @@ function quietPeriod(s,a,seconds){
  const consider=t=>{if(Number.isSafeInteger(t)&&t>s.time&&t<=end)boundary=Math.min(boundary,t);};
  for(const t of Object.values(s.targets))if(t.location===actor.location&&!t.secret&&t.opportunity?.uses&&known.has(t.opportunity.knowledge)){consider(t.opportunity.opensAt);consider(t.opportunity.closesAt);}
  for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
- consider(localProvisionBoundary(s,a,end));
- for(const o of dialogueView(s,a).socialObligations??[])if(o.status==='outstanding')consider(o.due);
+ consider(localEventBoundary(s,a,end));
+ for(const o of dialogueView(s,a).socialObligations??[])if(o.status==='outstanding')consider(o.due+1);
  const family=familyView(s,a);
- for(const b of family.personalBonds??[])if(b.status==='proposed')consider(b.until);
+ for(const b of family.personalBonds??[])if(b.status==='proposed')consider(b.until+1);
  // The family owner's disclosed dependency records determine which
  // maturations matter. Use the same racial adulthood and lifecycle clock.
  for(const d of family.familyDependents??[]){const l=s.lifecycles[d.child],age=BigInt(racialAdultYears(s.actors[d.child].living,s))*31536000n+BigInt(l.registeredAt)-BigInt(l.ageSeconds);if(age<=BigInt(Number.MAX_SAFE_INTEGER))consider(Number(age));}

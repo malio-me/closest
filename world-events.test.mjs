@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {registerEvents,validateEvents,prepareEvent,advanceEvents,eventGoals,eventView} from './world-events.mjs';
+import {registerEvents,validateEvents,prepareEvent,advanceEvents,eventGoals,eventView,localEventBoundary} from './world-events.mjs';
 function setup(){const s={time:0,revision:1,history:{},actors:{a:{knowledge:['notice']},b:{knowledge:[]}},world:{facts:{notice:{}}},goods:{items:{grain:{}},stocks:{market:{grain:9},a:{grain:2},b:{grain:2}}},targets:{deliver:{location:'port',progress:0,goods:{kind:'sell',vendor:'market',item:'grain',quantity:2,price:8,seconds:60,uses:1,requiresKnowledge:['notice']}}}};registerEvents(s,{worldEventLaws:{shortage:{name:'Grain order',location:'port',fact:'notice',stockOwner:'market',item:'grain',threshold:8,duration:120,response:'deliver'}}});validateEvents(s);return s;}
 const q=(actorId='a',targetId='deliver')=>({actorId,targetId,intent:'sell',requestId:'delivery'});
 test('event activation depends on actual stock, knowledge and time; expired events cannot be delivered',()=>{const s=setup();assert.equal(prepareEvent(s,q()).reason,'event-unavailable');assert.deepEqual(advanceEvents(s,q(),{success:false}),[]);s.goods.stocks.market.grain=8;s.time=10;s.revision++;assert.equal(advanceEvents(s,q('a','other'),{success:true})[0].status,'open');validateEvents(s);assert.equal(eventGoals(s,s.actors.a).length,1);assert.equal(eventGoals(s,s.actors.b).length,0);assert.equal(eventView(s,'b').worldEvents,undefined);assert.equal(prepareEvent(s,q('b')).reason,'event-unavailable');s.time=71;assert.equal(prepareEvent(s,q()).reason,'event-unavailable');s.time=130;s.revision++;assert.equal(advanceEvents(s,q('a','other'),{success:true})[0].status,'expired');validateEvents(s);assert.equal(eventGoals(s,s.actors.a).length,0);assert.deepEqual(advanceEvents(s,q('a','other'),{success:true}),[]);});
@@ -52,6 +52,7 @@ import {fixture,resolve,validate,view} from './engine.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
+import {candidateDimensionalLaw,withIntermediateDimensional} from './dimensional.mjs';
 test('civilian grievance opens a known service call, and real professional labour resolves it without a duplicate quest reward',()=>{
  let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Healer');s.actors.a.attribute=50;
  const entity=name=>({kind:'institution',name,summary:'Local public institution.',links:[]});
@@ -130,6 +131,20 @@ test('settlement provisioning notices follow actual food stocks and ordinary rel
  const wait=request('wait','wait-period-864000'),opts={maxSeconds:864000,worldTurns:1};
  const stopped=lockedGameplayOperation(deficit,wait,'player',opts);
  assert.equal(stopped.result.activity.stop,'period-boundary');assert.equal(stopped.state.time,3*86400);assert.equal(stopped.state.goods.stocks.town.grain,5);assert.equal(stopped.state.worldEvents.provisions.openedAt,3*86400);assert.equal(stopped.state.worldEvents.provisions.closesAt,6*86400);assert.equal(stopped.state.worldEvents.provisions.status,'open');assert.deepEqual(lockedGameplayOperation(stopped.state,wait,'player',opts),stopped);validate(stopped.state);
+ // A recurring rift may close and reopen entirely within the authorised
+ // interval. The real supply call must open at its first eligible closure.
+ const routed=structuredClone(deficit);
+ const routeRegistration=resolve(routed,{requestId:'route-law',campaignId:routed.campaignId,expectedRevision:routed.revision,rulesVersion:routed.rulesVersion,intent:'gm-register',inputs:{entities:{'near-anchor':{kind:'object',name:'Near anchor',summary:'Near landmark',links:[]},'far-anchor':{kind:'object',name:'Far anchor',summary:'Far landmark',links:[]},passage:{kind:'rift',name:'Supply passage',summary:'Seasonal passage',links:[]}},facts:Object.fromEntries(['near-anchor','far-anchor','passage'].map(k=>['fact-'+k,{entityId:k,text:'Recorded '+k,kind:'fact',discovery:'narrative'}])),dimensionalLaws:{da:withIntermediateDimensional(candidateDimensionalLaw())},dimensionalAnchors:{'near-anchor':{law:'da',location:'yard',fact:'fact-near-anchor'},'far-anchor':{law:'da',location:'elsewhere',fact:'fact-far-anchor'}},dimensionalRifts:{passage:{law:'da',from:'near-anchor',to:'far-anchor',fact:'fact-passage',opensAt:0,closesAt:4*86400,period:5*86400,requires:['walk'],mana:5}}}},'gm');
+ assert.equal(routeRegistration.result.status,'committed',JSON.stringify(routeRegistration.result));
+ const seasonal=routeRegistration.state;seasonal.worldEventLaws.provisions.disruptionRift='passage';validate(seasonal);
+ const before=structuredClone(seasonal),routeWait={...wait,expectedRevision:seasonal.revision,requestId:'seasonal-wait'};
+ const routeStop=lockedGameplayOperation(seasonal,routeWait,'player',opts);
+ assert.deepEqual(seasonal,before);assert.equal(routeStop.state.time,4*86400);assert.equal(routeStop.result.activity.stop,'period-boundary');assert.equal(routeStop.state.worldEvents.provisions.openedAt,4*86400);assert.equal(routeStop.state.worldEvents.provisions.openingProvisions,0);assert.equal(routeStop.state.worldEvents.provisions.closesAt,7*86400);validate(routeStop.state);assert.deepEqual(lockedGameplayOperation(routeStop.state,routeWait,'player',opts),routeStop);
+ // If supplies recover before closure the predicted call must not open.
+ const improving=structuredClone(seasonal);improving.civilianSettlements.town.productivity=20;improving.goods.stocks.town.grain=5;
+ assert.equal(localEventBoundary(improving,'a',10*86400),Infinity);
+ const earlyCollapse=structuredClone(seasonal);earlyCollapse.dimensionalRifts.passage.stability={initial:60,loss:20,interval:86400};validate(earlyCollapse);
+ assert.equal(localEventBoundary(earlyCollapse,'a',10*86400),3*86400);
  const ignorant=structuredClone(deficit);ignorant.actors.a.knowledge=[];const undisclosed=lockedGameplayOperation(ignorant,wait,'player',opts);assert.equal(undisclosed.state.time,864000);assert.equal(undisclosed.result.current.worldEvents,undefined);
  assert.equal(resolve(s,request('attempt','relief'),'player').result.reason,'civilian-capability');
  step('join','join');assert.equal(s.worldEvents.provisions.status,'open');assert.equal(s.worldEvents.provisions.openingProvisions,5);
@@ -154,4 +169,15 @@ test('a provisioning crisis can depend on a genuine local supply-route disruptio
  s.time=50;s.revision++;assert.deepEqual(advanceEvents(s,q('a','other'),{success:true}),[]);s.time=100;s.revision++;assert.equal(advanceEvents(s,q('a','other'),{success:true})[0].id,'provisions');validateEvents(s);
  s.time=160;s.revision++;s.goods.stocks.town.grain=12;
  const result={success:true,revision:s.revision,military:{kind:'civilian-convoy',settlement:'source',destination:'town',transferred:10}};const arrival={...q('a','convoy'),requestId:'arrival',intent:'attempt'};result.worldEvents=advanceEvents(s,arrival,result);s.history.arrival={result};assert.equal(s.worldEvents.provisions.status,'resolved');validateEvents(s);
+});
+
+
+test('known market calls respect actual closing phases, instability and the knowledge boundary',()=>{
+ const s=setup();s.actors.a.location='port';s.actors.b.location='port';s.goods.stocks.market.grain=8;
+ s.dimensionalRifts={supply:{opensAt:20,closesAt:100,period:200,stability:{initial:60,loss:20,interval:10}}};s.worldEventLaws.shortage.disruptionRift='supply';
+ const before=structuredClone(s);assert.equal(localEventBoundary(s,'a',1000),50);assert.equal(localEventBoundary(s,'a',49),Infinity);assert.equal(localEventBoundary(s,'b',1000),Infinity);assert.deepEqual(s,before);
+ s.time=220;assert.equal(localEventBoundary(s,'a',1000),250);s.time=250;assert.equal(localEventBoundary(s,'a',1000),251);
+ s.dimensionalRifts.supply.severedAt=250;assert.equal(localEventBoundary(s,'a',1000),251);
+ delete s.worldEventLaws.shortage.disruptionRift;assert.equal(localEventBoundary(s,'a',1000),251);
+ s.goods.stocks.market.grain=9;assert.equal(localEventBoundary(s,'a',1000),Infinity);
 });
