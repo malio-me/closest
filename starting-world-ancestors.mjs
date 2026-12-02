@@ -7,8 +7,8 @@ export const ancestralLegacies={
 };
 const proof={law:'guided-practice-v1',discipline:'soul',capability:'legacy-continuity'};
 const realm='divine-heavens',law='foundation-godhood',mystic='foundation-mysticism';
-export function addAncestralPrelude(b,slug,house,place,leader,h){
- const z=ancestralLegacies[slug];if(!z)return;
+export function addAncestralPrelude(b,slug,house,place,leader,h,z=ancestralLegacies[slug]){
+ if(!z)return;
  const {person,link}=h,a=slug+'-ancestor',g=slug+'-patron',charter='fact-'+house;
  const bio=person(b,{id:a,name:z.name,location:place,age:z.age,story:z.name+' is the elder generation of '+house+' whose final lifetime has reached its recorded closing chapter.',traits:[75,90,65,85,40],share:[charter]});
  b.actors[a].attribute=50;b.actors[a].proficiency=3;b.actors[a].agency.routine={interval:1,nextAt:0};
@@ -21,8 +21,8 @@ export function addAncestralPrelude(b,slug,house,place,leader,h){
  at('ascend',{ascension:{mortal:a,divineId:g,mode:'postmortem',name:z.title,realm,maxHp:100,seconds:1,cost:0,proof,legacy:{organisation:house,location:place,fact:charter,family:house,refinement:true}}});
  for(const [id,intent,priority] of [['ascend','ascend',100],['proof','demonstrate',99],['death','practice',98]])b.actors[a].agency.goals.push({id,intent,targetId:slug+'-prelude-'+id,motive:'growth',priority,repeat:false,done:false});
 }
-export function legacyBatch(slug,s,h){
- const z=ancestralLegacies[slug],{batch,entity,fact,link}=h,b=batch(),g=slug+'-patron',house='house-'+slug,location=s.actors[slug+'-head'].location,source=slug+'-legacy-source',sourceFact='fact-'+source,domain=slug+'-legacy-domain',domainFact='fact-'+domain,site=slug+'-ancestor-sanctuary',siteFact='fact-'+site,material=slug+'-sanctuary-stone',hall=slug+'-legacy-hall',head=slug+'-head',heir=slug+'-heir',charter='fact-'+house;
+export function legacyBatch(slug,s,h,z=ancestralLegacies[slug]){
+ const {batch,entity,fact,link}=h,b=batch(),g=slug+'-patron',house='house-'+slug,location=s.actors[slug+'-head'].location,source=slug+'-legacy-source',sourceFact='fact-'+source,domain=slug+'-legacy-domain',domainFact='fact-'+domain,site=slug+'-ancestor-sanctuary',siteFact='fact-'+site,material=slug+'-sanctuary-stone',hall=slug+'-legacy-hall',head=slug+'-head',heir=slug+'-heir',charter='fact-'+house;
  b.entities[source]=entity('divine-source',z.title+' essence well','Finite native divine essence.',[link('entity',realm)]);
  b.entities[domain]=entity('divine-domain',z.aspect,'An unclaimed legacy domain.',[link('entity',realm)]);
  b.entities[site]=entity('sacred-site',z.title+' sanctuary','A proposed ancestral sanctuary requiring actual investment.',[link('entity',house)]);

@@ -40,6 +40,7 @@ import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpen
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
 import {seededPopulationBatches} from './seeded-population.mjs';
+import {seededCivilisation,seededAncestralHouse} from './seeded-civilisation.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
 const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
@@ -232,6 +233,30 @@ function register(s,inputs,tag){
  const q={requestId:'foundation-'+tag,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
  const r=resolve(s,q,'gm');if(r.result.status!=='committed')throw Error('Foundation '+tag+': '+JSON.stringify(r.result));return r.state;
 }
+function resolveAncestralPrelude(s,slug,helpers,z){
+  const actorId=slug+'-ancestor';
+  for(const phase of ['proof','death','ascend']){
+   const q={requestId:'foundation-ancestor-'+slug+'-'+phase,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};
+   const out=resolve(s,q,'world');if(out.result.status!=='committed'||out.result.npcAction.targetId!==slug+'-prelude-'+phase||!out.result.success)throw Error('Ancestral prelude '+slug+' '+phase+': '+JSON.stringify(out.result));s=out.state;
+   // The next routine is due one second after completion. World time advances
+   // through the next actual event; no separate backdated receipts.
+   if(phase!=='ascend')s.time=s.actors[actorId].agency.routine.nextAt;
+  }
+  const v=legacyBatch(slug,s,helpers,z);
+  // Register evidence facts first so native source/domain/site validation can
+  // see independently authored opening knowledge before registering laws.
+  const knowledge={entities:v.b.entities,facts:v.b.facts,items:v.b.items};
+  s=register(s,knowledge,'legacy-records-'+slug);
+  delete v.b.entities;delete v.b.facts;delete v.b.items;
+  for(const [actorId,facts] of Object.entries(v.knowledge)){
+   const q={requestId:'foundation-legacy-knowledge-'+slug+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+   const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;
+  }
+  s=register(s,v.b,'legacy-native-'+slug);
+  s.goods.stocks[v.house][v.material]=10;
+  for(const [actorId,goals] of Object.entries(v.goals))for(const [id,intent,priority,repeat=false,targetId=slug+'-legacy-'+id] of goals)s.actors[actorId].agency.goals.push({id:'legacy-'+slug+'-'+id,intent,targetId,motive:'growth',priority:Math.min(priority,100),repeat,done:false,...(repeat?{cooldown:30}:{})});
+ return s;
+}
 // Fresh campaign only. Opening treasury balances are genesis assets, not GM
 // patches to existing saves; subsequent finances are governed by the engine.
 export function createStartingWorld({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false,generatedWorld=false}={}){
@@ -376,27 +401,7 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  for(const b of archaeologyBatches({...helpers,route}))s=register(s,b,'archaeology-'+Object.keys(b.actors)[0]);
  // Resolve the short pre-opening ancestral events using actual NPC requests.
  for(const slug of Object.keys(ancestralLegacies)){
-  const actorId=slug+'-ancestor';
-  for(const phase of ['proof','death','ascend']){
-   const q={requestId:'foundation-ancestor-'+slug+'-'+phase,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};
-   const out=resolve(s,q,'world');if(out.result.status!=='committed'||out.result.npcAction.targetId!==slug+'-prelude-'+phase||!out.result.success)throw Error('Ancestral prelude '+slug+' '+phase+': '+JSON.stringify(out.result));s=out.state;
-   // The next routine is due one second after completion. World time advances
-   // through the next actual event; no separate backdated receipts.
-   if(phase!=='ascend')s.time=s.actors[actorId].agency.routine.nextAt;
-  }
-  const v=legacyBatch(slug,s,helpers);
-  // Register evidence facts first so native source/domain/site validation can
-  // see independently authored opening knowledge before registering laws.
-  const knowledge={entities:v.b.entities,facts:v.b.facts,items:v.b.items};
-  s=register(s,knowledge,'legacy-records-'+slug);
-  delete v.b.entities;delete v.b.facts;delete v.b.items;
-  for(const [actorId,facts] of Object.entries(v.knowledge)){
-   const q={requestId:'foundation-legacy-knowledge-'+slug+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
-   const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;
-  }
-  s=register(s,v.b,'legacy-native-'+slug);
-  s.goods.stocks[v.house][v.material]=10;
-  for(const [actorId,goals] of Object.entries(v.goals))for(const [id,intent,priority,repeat=false,targetId=slug+'-legacy-'+id] of goals)s.actors[actorId].agency.goals.push({id:'legacy-'+slug+'-'+id,intent,targetId,motive:'growth',priority:Math.min(priority,100),repeat,done:false,...(repeat?{cooldown:30}:{})});
+  s=resolveAncestralPrelude(s,slug,helpers);
  }
  const justice=justiceBatch(helpers);s=register(s,justice.b,'justice-lythria');s.goods.stocks[justice.worker][justice.item]=1;
  for(const actorId of [justice.worker,'lythria-ruler']){const q={requestId:'foundation-customs-law-'+(actorId===justice.worker?'worker':'reviewer'),campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[justice.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}
@@ -478,6 +483,22 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
    for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
   }
+  const civic=seededCivilisation(s,worldSeed,helpers);
+  for(const [i,b] of civic.batches.entries()){
+   s=register(s,b,'seeded-civic-'+(i+1));
+   for(const id of b.accounts??[])s.economy.balances[id]=s.civilianSettlements?.[id]?60:id.startsWith('market-')?100:10;
+   if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+  }
+  for(const [actorId,x] of Object.entries(civic.stewards)){
+   const q={requestId:'foundation-civic-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:x.facts}};
+   const r=resolve(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+   const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=[x.settlement];actor.agency.politicalStrategy=true;
+  }
+  const ancestral=seededAncestralHouse(s,worldSeed,helpers);
+  s=register(s,ancestral.batch,'seeded-ancestral-house');
+  for(const id of ancestral.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
+  s=resolveAncestralPrelude(s,ancestral.slug,helpers,ancestral.legacy);
+  if(physicalEndurance===true)for(const id of Object.keys(ancestral.batch.actors)){const a=s.actors[id];if(a.living.health.hp>0){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
  }
  validate(s);return s;
 }

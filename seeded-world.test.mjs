@@ -33,6 +33,13 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
   assert.equal(s.patronages[god].status,'unrecognised');assert.equal(s.patronageFaith?.[worker],undefined);assert.equal(s.divineFirmaments[god].proofs.length,0);
   assert.ok(s.actors['seeded-local-spirit'].agency.goals.some(g=>g.intent==='cultivate-covenant'));
   assert.equal(s.actors.a.knowledge.includes('fact-'+god),false);
+  const elder='seeded-lineage-ancestor',patron='seeded-lineage-patron',house='house-seeded-lineage';
+  assert.ok(s.lifecycles[elder].death);assert.equal(s.actors[elder].living.health.hp,0);assert.equal(s.divinities[patron].origin,'postmortem');assert.equal(s.divinities[patron].mortal,elder);
+  assert.equal(s.kinship['seeded-lineage-head'].parents[0],elder);assert.equal(s.patronages[patron].family,house);assert.equal(s.patronages[patron].status,'unrecognised');assert.equal(s.divinities[patron].dp,0);
+  assert.equal(s.divineFirmaments[patron].proofs.length,0);assert.equal(s.patronageShrines['seeded-lineage-ancestor-sanctuary'].status,'unfunded');
+  for(const phase of ['proof','death','ascend'])assert.ok(s.history['foundation-ancestor-seeded-lineage-'+phase]);
+  assert.equal(s.politics?.treaties?.['seeded-provision-charter'],undefined);
+  assert.equal(s.actors['seeded-grain-merchant'].controller,'world');
   assert.equal(s.actors.a.location,'valedorn-capital');assert.equal(s.world.entities.valedorn.name,'Valedorn');
   assert.equal(s.actors.a.knowledge.includes('fact-seeded-world-origin'),false);
   for(const id of ids(s)){
@@ -40,6 +47,7 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    assert.equal(scope.parent,'elyndra-world');assert.equal(route.travel.to,town);assert.equal(s.targets[id+'-return'].travel.to,route.location);
    const d=s.wildSpecies[sp],pred='species-'+id+'-predator';assert.equal(Object.keys(d.evolutionForms).length,5);assert.equal(Object.keys(d.potentialGroups).length,3);assert.equal(s.wildSpecies[pred].fieldProfile.niche,'predator');assert.equal(s.wildSpecies[pred].provisionPrey,sp);assert.ok(s.biospheres[id].populations[pred]>0);assert.ok(s.organisations[id+'-guild'].members[id+'-student']);assert.ok(s.backgrounds[id+'-student']);assert.ok(s.arcane?.[id+'-student']||s.runic?.[id+'-student']);assert.equal(s.politics?.treaties?.[id+'-charter'],undefined);assert.ok(s.organisations[id+'-council'].members[id+'-steward']);assert.deepEqual(s.kinship[id+'-apprentice'].parents,[id+'-steward']);
    assert.ok(s.goods.stocks['market-'+id][id+'-forage']>0);
+   const c=s.civilianSettlements[id+'-civilian'];assert.equal(c.location,town);assert.equal(c.founder,id+'-council');assert.equal(c.resident,c.population);assert.ok(c.fiscal);assert.ok(c.governance);assert.ok(s.actors[id+'-steward'].agency.civilianStewardship.includes(id+'-civilian'));
   }
   assert.equal(s.actors['seeded-frontier-1-beast'].controller,'world');assert.equal(s.actors['seeded-frontier-2-beast'],undefined);
  }
@@ -76,6 +84,17 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  act('move',base+'-leave-town');survey(base+'-survey-back');act('move',base+'-pass-back');assert.equal(s.actors.a.location,id+'-town');
  const saved=JSON.parse(JSON.stringify(s));validate(saved);assert.deepEqual(saved,s);
  assert.equal(worldView(saved,'player','a').actors,undefined);
+ // Separate journey from the same opening: real stock and coin settlement
+ // across two independently administered towns, plus replay.
+ s=structuredClone(a);
+ const first='seeded-frontier-1',second='seeded-frontier-2',grain='highmere-grain',sourceMarket='market-'+first+'-grain',destMarket='market-'+second+'-grain';
+ const stock=s.goods.stocks[sourceMarket][grain],coins=s.economy.balances.a;
+ act('attempt',first+'-notice-approach');act('move',first+'-road');act('attempt',first+'-grain-road-notice');act('buy','seeded-grain-road-buy');
+ assert.equal(s.goods.stocks[sourceMarket][grain],stock-4);assert.equal(s.goods.stocks.a[grain],4);assert.equal(s.economy.balances.a,coins-4);
+ if(s.targets[second+'-road'].location!==s.actors.a.location){act('move',first+'-return');}
+ act('attempt',second+'-notice-approach');act('move',second+'-road');act('sell','seeded-grain-road-sell');
+ assert.equal(s.goods.stocks.a[grain],undefined);assert.equal(s.goods.stocks[destMarket][grain],4);assert.equal(s.economy.balances.a,coins+2);
+ assert.equal(s.politics?.treaties?.['seeded-provision-charter'],undefined);
 });
 
 test('generated species definitions retain connected evolution graphs and coherent rare inherited groups',()=>{
