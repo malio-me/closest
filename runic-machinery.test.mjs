@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {fixture,routineActionDuration} from './engine.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
 import {withRunicMachinery,validateMachineryTarget,validMachineryArtifact} from './runic-machinery.mjs';
 import {withRunicIndustry} from './runic-industry.mjs';
 import {withRunicEnterprise} from './runic-enterprise.mjs';
@@ -30,3 +32,12 @@ test('manual production and closure require halting active production machinery'
 test('machine events and status are restricted to owner and institution members, not bystander',()=>{const s=ready();assert.equal(tick(s,10,'c').length,0);assert.equal(s.goods.stocks.factory.product,2);assert.equal(runicView(s,'c').runicMachinery,undefined);assert.equal(runicView(s,'b').runicMachinery[0].last,'produced');assert.equal(runicView(s,'a').runicMachinery[0].completed,1);});
 test('masterwork retrofit reduces automatic production wear but not charge or recipe inputs',()=>{const s=ready();s.runicLaws.ra.masterworks=true;s.runicArtifacts.factory.masterwork={foundry:'foundry'};const [r]=tick(s);assert.equal(r.integrityDelta,-2);assert.equal(s.goods.stocks.factory.ore,16);assert.equal(s.goods.stocks.factory.product,2);});
 test('schedule validation rejects malformed state and overflow-safe next due time is preserved',()=>{const s=ready(),v=s.runicArtifacts.factory;v.machinery.interval=1;assert.equal(validMachineryArtifact(s,s.runicLaws.ra,'factory',v),false);v.machinery.interval=10;s.time=Number.MAX_SAFE_INTEGER-5;v.machinery.nextAt=s.time+1;tick(s,2);assert.equal(v.machinery.nextAt,Number.MAX_SAFE_INTEGER);assert.equal(validMachineryArtifact(s,s.runicLaws.ra,'factory',v),true);});
+
+test('the ordinary time planner respects a disclosed local machinery deadline without inventing missed cycles',()=>{
+ const s={...fixture('machine-time'),...ready()};for(const [id,a] of Object.entries(s.actors)){a.living=ordinaryHuman(id);a.attribute=50;a.proficiency=2;}
+ const request={campaignId:s.campaignId,rulesVersion:s.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-period-86400'};
+ const before=structuredClone(s);assert.deepEqual(routineActionDuration(s,request,'player'),{seconds:10});assert.deepEqual(s,before);
+ assert.equal(tick(s,10)[0].outcome,'produced');assert.equal(s.runicArtifacts.factory.machinery.completed,1);assert.deepEqual(routineActionDuration(s,request,'player'),{seconds:10});
+ s.time=s.runicArtifacts.factory.machinery.nextAt;assert.equal(routineActionDuration(s,request,'player').reason,'period-not-quiet');
+ const stranger={...request,actorId:'c'};assert.deepEqual(routineActionDuration(s,stranger,'resident'),{seconds:86400});
+});

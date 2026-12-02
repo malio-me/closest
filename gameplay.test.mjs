@@ -218,7 +218,7 @@ test('portable native anatomy preserves personal resources and capability gates 
  ]){
   let s=fixture('portable-'+key);s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Practitioner');s.actors.a.attribute=100;
   const law='foundation-'+key,intent='cultivate-'+key,exercise=(kind,extra={},location='yard')=>({location,progress:0,[key]:{law,kind,seconds:8,dc:1,...extra}});
-  const targets={localRecovery:exercise(recovery.kind,Object.fromEntries(Object.entries(recovery).filter(([k])=>k!=='kind'))),remoteOpening:exercise('open-position',{subject:first},'remote-study'),remoteLocked:exercise('open-position',{subject:locked},'remote-study')};
+  const targets={sustainedStudy:exercise('study',{subject:{dimensional:'orientation',transmutation:'vital',covenant:'communication'}[key],effort:1}),localRecovery:exercise(recovery.kind,Object.fromEntries(Object.entries(recovery).filter(([k])=>k!=='kind'))),remoteOpening:exercise('open-position',{subject:first},'remote-study'),remoteLocked:exercise('open-position',{subject:locked},'remote-study')};
   const inputs={[key+'Laws']:{[law]:lawDef},[key+'Enroll']:{a:{law,talent:{group:key,disciplines:[key],profile:'F'}}},targets};
   if(key==='dimensional')targets.awaken=exercise('awaken');
   if(key==='transmutation'){
@@ -245,6 +245,14 @@ test('portable native anatomy preserves personal resources and capability gates 
   act('awaken',key==='transmutation'?'attempt':intent);
   if(key==='transmutation'){act('gatherFruit','gather');act('nourish');act('localRecovery');}
   if(key==='covenant')act('localRecovery');
+  // Compare the exact owner state and costs with ordinary certain sessions.
+  const sustained={...request('sustainedStudy'),requestId:'sustained-'+key,inputs:{sustainedSessions:100}},opts={maxSeconds:3600,worldTurns:1};
+  const consolidated=lockedGameplayOperation(s,sustained,'player',opts);assert.equal(consolidated.result.status,'committed',JSON.stringify({key,result:consolidated.result}));
+  const count=consolidated.state.history[sustained.requestId].result.sustained.sessions;assert.ok(count>1);let ordinary=s;
+  for(let i=0;i<count;i++){const r=resolve(ordinary,{...request('sustainedStudy'),requestId:'ordinary-'+i,expectedRevision:ordinary.revision},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));ordinary=r.state;}
+  assert.deepEqual(consolidated.state[key],ordinary[key]);assert.deepEqual(consolidated.state.actors,ordinary.actors);assert.deepEqual(consolidated.state.targets,ordinary.targets);assert.equal(consolidated.state.rng,ordinary.rng);assert.equal(consolidated.state.time,ordinary.time);assert.deepEqual(consolidated.state[key].a.proofs,s[key].a.proofs);validate(consolidated.state);
+  assert.deepEqual(lockedGameplayOperation(consolidated.state,sustained,'player',opts),consolidated);
+  const poor=structuredClone(s);poor[key].a[resource]=2;const bounded=lockedGameplayOperation(poor,sustained,'player',opts);assert.equal(bounded.state[key].a[resource],0);assert.equal(bounded.state.history[sustained.requestId].result.sustained.sessions,2);
   const before=JSON.stringify(s),choices=nativeProgressionOptions(s,'a','player'),option=choices.find(x=>x.kind==='open-position'&&x.subject===first);
   assert.equal(JSON.stringify(s),before);assert.ok(option,JSON.stringify({key,choices}));assert.equal(option.source,'contextual');assert.ok(!choices.some(x=>x.subject===locked&&x.kind==='open-position'));assert.equal(s.targets[option.targetId],undefined);
   const unsuitable=structuredClone(s);delete unsuitable.targets.localRecovery;assert.ok(!nativeProgressionOptions(unsuitable,'a','player').some(x=>x.kind==='open-position'&&x.subject===first));

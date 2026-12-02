@@ -13,6 +13,7 @@ import {emptyWorld} from './world-registry.mjs';
 import {candidateRunicLaw,orderCount} from './runic.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 const t=(kind,subject,extra={})=>({location:'yard',progress:0,runic:{law:'ra',kind,subject,seconds:2,dc:1,...extra}});
 const gm=(s,inputs)=>resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
 const q=(s,targetId,intent='cultivate-runic')=>({requestId:'act-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId:'a'});
@@ -538,4 +539,10 @@ test('a proven alternative inscription performs material research with real samp
  const empty=structuredClone(s);delete empty.goods.stocks.a.plate;assert.equal(inspect(empty).reason,'research-materials');
  const drained=structuredClone(s);drained.runicArtifacts['site-4'].charge=0;assert.equal(inspect(drained).ready,false);
  const req={...q(s,'assay','attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.goods.stocks.a.plate,s.goods.stocks.a.plate-1);assert.equal(out.state.goods.stocks.a.wood,s.goods.stocks.a.wood);assert.equal(out.state.runicArtifacts['site-4'].charge,s.runicArtifacts['site-4'].charge-p.chargeCost);assert.equal(out.state.runicArtifacts['site-4'].integrity,s.runicArtifacts['site-4'].integrity-p.integrityCost);assert.deepEqual(out.state.runicArtifacts['site-1'],s.runicArtifacts['site-1']);assert.ok(out.state.actors.a.knowledge.includes('fact-lab-result'));assert.equal(out.state.targets.assay.runicUse.site,'site-1');validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+});
+
+test('sustained Runic glyph study uses native knowledge gain and mana without inscriptions or order advancement',()=>{
+ const s=setup(),id='study-thermal-warm';s.targets[id].runic.seconds=600;
+ const request={...q(s,id),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};const out=lockedGameplayOperation(s,request,'player',opts);assert.equal(out.result.status,'committed',JSON.stringify(out.result));const count=out.state.history[request.requestId].result.sustained.sessions;assert.ok(count>1);
+ let ordinary=s;for(let i=0;i<count;i++)ordinary=step(ordinary,id);assert.deepEqual(out.state.runic,ordinary.runic);assert.deepEqual(out.state.actors,ordinary.actors);assert.deepEqual(out.state.targets,ordinary.targets);assert.equal(out.state.time,ordinary.time);assert.equal(out.state.rng,ordinary.rng);assert.deepEqual(out.state.runicArtifacts,s.runicArtifacts);validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
 });
