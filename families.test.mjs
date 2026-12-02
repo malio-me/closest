@@ -199,7 +199,7 @@ test('local marriage customs and voluntary family planning connect to actual rec
 
 // Actual world registration, existing genealogy and shared combat, without
 // constructing the entire opening civilisation for a local hereditary law.
-function wildKinFixture(generated=false){
+function wildKinFixture(generated=false,graphs=false){
  const s=initial(),species=generated?'species-lanternhart':'species-thornstag',region='wood-region';
  const beast=name=>{const x=npc(name);x.living.origin='wildlife';x.wildlife={species,region,anatomy:['head','torso','legs','antlers'],aggressive:false,potential:'thornstag-versatile'};return x;};
  const parent=beast('Moonroot parent');parent.wildlife.heritage='moonroot-thornstag';parent.wildlife.potential='thornstag-moon';
@@ -215,6 +215,19 @@ function wildKinFixture(generated=false){
   d.wildSpecies[species].naturalAbility={name:'Lantern Pulse',damage:12,channel:'magical',cost:3,recovery:15,part:'antlers'};
   d.wildSpecies[species].heritages={[heritage]:{species,bloodline:'Ember Crown',constitution:'Living Lantern',talent:4,magical:30,hazards:{special:2},ability:{name:'Crown Flare',damage:26,channel:'magical',cost:7,recovery:25,part:'antlers'}}};
   d.wildSpecies[species].manifestations={[manifest]:{species,kind:'manifest',name:'Ember Halo',part:'antlers',proof:'lantern-focus',heritage,cost:9,seconds:5,recovery:5,duration:60,channel:'magical',attackBonus:11,resistance:45}};
+  if(graphs){
+   const key=x=>species+'--'+x, ability=(name,damage)=>({name,damage,channel:'magical',cost:3,recovery:10,part:'antlers'});
+   const form=(name,proof,damage,parent)=>({species,name,proofs:[proof],hp:5,attack:1,minimumHp:20,cost:3,seconds:10,ability:ability(name+' Pulse',damage),...(parent?{parent:key(parent)}:{})});
+   d.wildSpecies[species].evolutionForms={[key('bright')]:form('Bright Lanternhart','bright-proof',16),[key('crown')]:form('Crown Lanternhart','crown-proof',22,'bright'),[key('sun')]:form('Sun Lanternhart','sun-proof',30,'crown'),[key('shade')]:form('Shade Lanternhart','shade-proof',18)};
+   d.wildSpecies[species].potentialGroups={[key('light')]:{species,forms:[key('bright')]},[key('shadow')]:{species,forms:[key('shade')]}};
+   parent.wildlife.potential=key('light');ally.wildlife.potential=key('shadow');d.wildSpecies[species].heritages[heritage].aptitude=key('light');
+   d.wildSpecies[species].manifestations[manifest].form=key('sun');
+   for(const [k,x] of Object.entries(d.wildSpecies[species].evolutionForms)){
+    const suffix=k.split('--')[1],tag={actor:'parent',form:k};
+    d.targets['proof-'+suffix]={location:'yard',progress:0,biologicalTrial:tag,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',discipline:'biology-'+k,capability:x.proofs[0],minimumCP:0,cost:2,seconds:5,dc:1},physical:{onFailure:{damage:1,damageKind:'environment'}}};
+    d.targets['evolve-'+suffix]={location:'yard',progress:0,biologicalEvolution:tag,context:{actorId:'parent',description:'Transform the Lanternhart.',dc:1,cost:x.cost,seconds:x.seconds,uses:1,requiresKnowledge:[],successFacts:[]},physical:{onFailure:{damage:1,damageKind:'environment'}}};
+   }
+  }
   d.targets['lantern-focus']={location:'yard',progress:0,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',discipline:'biology-'+species,capability:'lantern-focus',minimumCP:0,cost:2,seconds:5,dc:1}};
   d.targets['ember-halo']={location:'yard',progress:0,beastUtility:{actor:'parent',key:manifest},context:{actorId:'parent',description:'Ember Halo',dc:1,cost:9,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]}};
   d.targets['crown-flare']={location:'yard',progress:0,context:{actorId:'parent',description:'Crown Flare',dc:1,cost:7,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:26,damageKind:'magical',requires:['antlers'],naturalForm:'heritage-'+heritage,repeatable:true,fatal:false}};
@@ -278,4 +291,19 @@ test('registered species owns a new inherited power and earned manifestation thr
  const newborn=beast('Newborn Lanternhart');delete newborn.wildlife.potential;s.rng=2;
  const q=gm(s,{actors:{calf:newborn},entities:{calf:{kind:'person',name:'Calf',summary:'Newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:[a],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}}),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.actors.calf.wildlife.heritage,heritage);assert.equal(r.state.actors.calf.living.evidence,undefined);assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(resolve(r.state,q,'gm').result,r.result);
  const bad=structuredClone(r.state);bad.wildSpecies[species].manifestations[key].heritage='moonroot-thornstag';assert.throws(()=>validate(bad),/invalid wild species/);
+});
+
+
+test('generated species supports coherent branching aptitude and a three-deep earned evolution lineage',()=>{
+ let {s,species,region}=wildKinFixture(true,true),a='parent';const key=x=>species+'--'+x;
+ assert.deepEqual(view(s,a,'world').biologicalPotential.possibleForms,[key('bright')]);
+ const count=s.biospheres[region].populations[species],hp=s.actors[a].living.health.maxHp,mana=s.actors[a].mana;
+ assert.equal(turn(s,a,'demonstrate','proof-shade').result.status,'rejected');assert.equal(turn(s,a,'demonstrate','proof-crown').result.status,'rejected');assert.equal(turn(s,a,'attempt','evolve-bright').result.status,'rejected');
+ for(const name of ['bright','crown','sun']){
+  const proof=turn(s,a,'demonstrate','proof-'+name);assert.equal(proof.result.status,'committed',JSON.stringify(proof.result));s=proof.state;
+  const r=turn(s,a,'attempt','evolve-'+name);assert.equal(r.result.evolution?.form,key(name),JSON.stringify(r.result));s=r.state;validate(s);
+ }
+ assert.equal(s.actors[a].living.health.maxHp,hp+15);assert.equal(s.actors[a].mana,mana-15);assert.equal(s.biospheres[region].populations[species],count);assert.equal(s.biologicalForms[a].prior.prior.form,key('bright'));assert.equal(view(s,a,'world').biologicalForm.name,'Sun Lanternhart');assert.equal(view(s,a,'world').beastPower.ability.name,'Sun Lanternhart Pulse');assert.deepEqual(view(s,a,'world').biologicalForm.nextForms,[]);
+ const cycle=structuredClone(s);cycle.wildSpecies[species].evolutionForms[key('bright')].parent=key('sun');assert.throws(()=>validate(cycle),/invalid wild species/);
+ const foreign=structuredClone(s);foreign.wildSpecies[species].potentialGroups[key('light')].forms=[key('crown')];assert.throws(()=>validate(foreign),/invalid wild species/);
 });
