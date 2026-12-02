@@ -2084,7 +2084,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction) {
  return {state:n,result,...(exchange?{worldTurnsUsed:1}:{})};
 }
 // Trusted authoring uses the same revision, journal and persistence boundary.
-function resolveGM(s,q,principal,reject){
+function resolveGM(s,q,principal,reject,unpublished=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
  if(Object.keys(q).some(k=>!['requestId','campaignId','expectedRevision','rulesVersion','intent','inputs',...(reflection?['actorId']:[])].includes(k))||!uint(q.expectedRevision)||!record(q.inputs))return reject('request');
@@ -2096,14 +2096,24 @@ function resolveGM(s,q,principal,reject){
  if(reflection&&deceased(s,q.actorId))return reject('deceased');
  if(s.revision===Number.MAX_SAFE_INTEGER)return reject('overflow');
  try{
-  const n=structuredClone(s);n.revision++;
+  const n=unpublished?s:structuredClone(s);n.revision++;
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
   else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?applyRegistration(n,q.inputs):applyReveal(n,q.inputs);
   const result={status:'committed',revision:n.revision,elapsed:0,world};
-  n.history[q.requestId]={fingerprint,result};validate(n);return {state:n,result};
- }catch(e){return {state:s,result:{status:'rejected',reason:'world-definition',detail:e.message}};}
+  n.history[q.requestId]={fingerprint,result};if(!unpublished)validate(n);return {state:n,result};
+ }catch(e){if(unpublished)throw e;return {state:s,result:{status:'rejected',reason:'world-definition',detail:e.message}};}
+}
+// Internal fresh-world authoring only: the constructor exclusively owns this
+// unpublished state and discards it on any error. Preserve ordinary request
+// checks, registration laws and receipt identities; validate before actual
+// actions and once at publication. Never expose this path through a gateway.
+export function resolveGenesisDefinition(s,q,principal){
+ if(!record(q)||!validId(q.requestId)||!['gm-register','gm-reveal'].includes(q.intent)||!gmAuthorized(s,principal))throw Error('invalid genesis definition');
+ const out=resolveGM(s,q,principal,reason=>{throw Error('genesis definition: '+reason);},true);
+ if(out.result.status!=='committed')throw Error('genesis definition rejected');
+ return out;
 }
 export function worldView(s,principal,actorId){validate(s);return registryView(s,principal,actorId);}
 // A pure feasibility planner shared by player actions and independent NPC selection.
