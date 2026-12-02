@@ -91,7 +91,7 @@ import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,finishWildUnmak
 import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
 import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
 import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
-import {validateEvents,prepareEvent,advanceEvents,eventView} from './world-events.mjs';
+import {validateEvents,prepareEvent,advanceEvents,eventView,localProvisionBoundary} from './world-events.mjs';
 import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions} from './justice.mjs';
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
@@ -133,6 +133,7 @@ function quietPeriod(s,a,seconds){
  const consider=t=>{if(Number.isSafeInteger(t)&&t>s.time&&t<=end)boundary=Math.min(boundary,t);};
  for(const t of Object.values(s.targets))if(t.location===actor.location&&!t.secret&&t.opportunity?.uses&&known.has(t.opportunity.knowledge)){consider(t.opportunity.opensAt);consider(t.opportunity.closesAt);}
  for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
+ consider(localProvisionBoundary(s,a,end));
  for(const o of dialogueView(s,a).socialObligations??[])if(o.status==='outstanding')consider(o.due);
  const family=familyView(s,a);
  for(const b of family.personalBonds??[])if(b.status==='proposed')consider(b.until);
@@ -3103,7 +3104,24 @@ function scheduledNpc(s,principal,{focusActor,completeBy}={}){
 export function nextNpcTurn(s,principal,options){validate(s);return scheduledNpc(s,principal,options)?.q??null;}
 export function resolveScheduledNpcTurn(s,principal,options){
  validate(s);const next=scheduledNpc(s,principal,options);
- return next?resolveAction(s,next.q,principal,false,next.selected,true):null;
+ if(!next)return null;
+ // In explicitly coarse gameplay a chosen growth exercise may occupy one
+ // ordinary routine interval as a sustained session. Do not select a new
+ // motive, skip routine cooldowns, or assume repeatable external effects.
+ const selected=next.selected,a=s.actors[next.q.actorId],{goal,planned}=selected;
+ if(options?.calendarPassage>3600&&uint(options.completeBy)&&!selected.traveling&&!selected.creationState&&goal.motive==='growth'&&(goal.repeat&&!goal.source||goal.source==='native-development')&&!goal.cooldown){
+  let span=Math.min(options.calendarPassage,a.agency.routine.interval,options.completeBy-s.time);
+  if(span>planned.action.seconds&&s.actors[options.calendarActor]){
+   const playerWindow=quietPeriod(s,options.calendarActor,span);
+   span=playerWindow.reason?0:Math.min(span,playerWindow.seconds);
+  }
+  const sessions=Math.floor(span/planned.action.seconds),request={...selected.q,inputs:{sustainedSessions:sessions}};
+  if(validSustained(request)){
+   const extended=sustainPrepared(s,request,planned,s.time+span,true);
+   if(!extended.reason&&extended.action.sustained.sessions>1&&routineFits(a,goal,s.time+extended.action.seconds,false))selected.planned=extended;
+  }
+ }
+ return resolveAction(s,next.q,principal,false,selected,true);
 }
 // Linux local-filesystem lock: kernel releases it when the worker exits.
 export function transact(path,q,principal,options) {

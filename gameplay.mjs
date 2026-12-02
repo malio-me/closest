@@ -114,7 +114,8 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
   if(n.history[q.requestId].result.waiting?.period?.boundary||completeBy!==undefined&&n.time>=completeBy)break;
-  const out=resolveScheduledNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),completeBy});if(!out)break;
+  const coarse=first.result.waiting?.period||first.result.sustained;
+  const out=resolveScheduledNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});if(!out)break;
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
   // Only impacts on the player are observable here. Do not expose remote
   // NPC actions, attacker statistics, private goals or unseen combatants.

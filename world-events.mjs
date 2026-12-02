@@ -1,5 +1,6 @@
 // A finite event is an actual condition and a response, not a separate quest inventory.
 import {riftDisrupted} from './rift-window.mjs';
+import {dailyCivilian} from './civilian-economy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b,MAX=Number.MAX_SAFE_INTEGER;
 // A relief order can depend on the loss of a particular charted route.
 // It does not confiscate stock, fabricate demand or alter the rift itself.
@@ -85,6 +86,26 @@ export function eventGoals(s,a){
   // treasury and daily service limits; candidates never grant permission.
   return a.location===l.location&&s.time+responseSeconds(s,l)<=e.closesAt&&t.context.uses===1&&(!own(t.context,'actorId')||t.context.actorId===who)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k));
  }).map(([key,l])=>({id:'event-'+key,source:'event',targetId:l.response,intent:responseKind(l),motive:civic(l)?'aid':'growth',priority:85,repeat:true,done:false}));
+}
+// The civilian owner has a constant net daily food supply between actions.
+// Predict only disclosed local provision calls without a separate rift gate.
+// Actual stock, event status and receipts still change only in advanceEvents.
+export function localProvisionBoundary(s,a,end){
+ const actor=s.actors[a],day=86400;let earliest=Infinity;
+ for(const [key,l] of Object.entries(s.worldEventLaws??{})){
+  if(!provisions(l)||own(l,'disruptionRift')||l.location!==actor.location||!actor.knowledge.includes(l.fact))continue;
+  const e=s.worldEvents?.[key],c=s.civilianSettlements[l.settlement];
+  if(e&&e.status!=='open'||!c.resident&&!c.displaced||!e&&s.targets[l.response].context.uses!==1)continue;
+  const stock=provisionCount(s,l),{production,need}=dailyCivilian(c,s),delta=production-need;
+  let at=Infinity;
+  if(!e){
+   if(stock<=l.threshold)at=s.time+1;
+   else if(delta<0)at=(Math.floor(s.time/day)+Math.ceil((stock-l.threshold)/-delta))*day;
+  }else if(stock>l.threshold)at=s.time+1;
+  else if(delta>0&&c.storage>l.threshold)at=(Math.floor(s.time/day)+Math.ceil((l.threshold+1-stock)/delta))*day;
+  if(Number.isSafeInteger(at)&&at<=end&&(!e||at<e.closesAt))earliest=Math.min(earliest,at);
+ }
+ return earliest;
 }
 export function eventView(s,a){
  const actor=s.actors[a],items=Object.entries(s.worldEventLaws??{}).filter(([key,l])=>s.worldEvents?.[key]&&actor.knowledge.includes(l.fact)&&(!provisions(l)||actor.location===l.location)).map(([id,l])=>{const e=s.worldEvents[id];return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='open'&&s.time<e.closesAt?{response:l.response,intent:responseKind(l),...(civic(l)?{settlement:l.settlement,...(condition(l)==='grievances'?{service:s.targets[l.response].warfare.service,wage:s.targets[l.response].warfare.wage}:provisions(l)?{recovery:s.targets[l.response].warfare.kind,condition:condition(l)}:{recovery:serviceKind(l),condition:condition(l),opening:e[openingField(l)],current:measure(s,l)})}:{quantity:s.targets[l.response].goods.quantity,price:s.targets[l.response].goods.price})}:{}),...(e.actor===a?{completedByYou:true}:{})};});return items.length?{worldEvents:items}:{};

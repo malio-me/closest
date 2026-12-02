@@ -49,6 +49,7 @@ test('early natural collapse disrupts supply before the nominal closing time and
 });
 
 import {fixture,resolve,validate,view} from './engine.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 test('civilian grievance opens a known service call, and real professional labour resolves it without a duplicate quest reward',()=>{
@@ -123,6 +124,13 @@ test('settlement provisioning notices follow actual food stocks and ordinary rel
  gm('gm-reveal',{actorId:'a',facts:['fact-relief']});
  const request=(intent,targetId)=>({requestId:'p-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
  const step=(intent,targetId)=>{const q=request(intent,targetId),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return {q,result:r.result};};
+ // A known shortage must open at the first actual daily threshold crossing,
+ // not when a much longer requested quiet interval happens to end.
+ const deficit=structuredClone(s);deficit.civilianSettlements.town.productivity=5;deficit.goods.stocks.town.grain=20;validate(deficit);
+ const wait=request('wait','wait-period-864000'),opts={maxSeconds:864000,worldTurns:1};
+ const stopped=lockedGameplayOperation(deficit,wait,'player',opts);
+ assert.equal(stopped.result.activity.stop,'period-boundary');assert.equal(stopped.state.time,3*86400);assert.equal(stopped.state.goods.stocks.town.grain,5);assert.equal(stopped.state.worldEvents.provisions.openedAt,3*86400);assert.equal(stopped.state.worldEvents.provisions.closesAt,6*86400);assert.equal(stopped.state.worldEvents.provisions.status,'open');assert.deepEqual(lockedGameplayOperation(stopped.state,wait,'player',opts),stopped);validate(stopped.state);
+ const ignorant=structuredClone(deficit);ignorant.actors.a.knowledge=[];const undisclosed=lockedGameplayOperation(ignorant,wait,'player',opts);assert.equal(undisclosed.state.time,864000);assert.equal(undisclosed.result.current.worldEvents,undefined);
  assert.equal(resolve(s,request('attempt','relief'),'player').result.reason,'civilian-capability');
  step('join','join');assert.equal(s.worldEvents.provisions.status,'open');assert.equal(s.worldEvents.provisions.openingProvisions,5);
  assert.equal(resolve(s,request('attempt','relief'),'player').result.reason,'civilian-capability');
@@ -131,6 +139,7 @@ test('settlement provisioning notices follow actual food stocks and ordinary rel
  const notice=view(s,'a','player').worldEvents.find(x=>x.id==='provisions');assert.equal(notice.condition,'provisions');assert.equal(Object.hasOwn(notice,'current'),false);
  const distant=structuredClone(s);distant.actors.a.location='elsewhere';assert.equal(eventView(distant,'a').worldEvents,undefined);
  const opening=structuredClone(s);
+ const recovery=lockedGameplayOperation(opening,request('wait','wait-period-864000'),'player',{maxSeconds:864000,worldTurns:1});assert.equal(recovery.state.time,86400);assert.equal(recovery.state.worldEvents.provisions.status,'recovered');assert.equal(recovery.result.activity.stop,'period-boundary');validate(recovery.state);
  const {q:delivery,result}=step('attempt','alternative');assert.equal(result.military.transferred,12);assert.equal(s.goods.stocks.town.grain,17);assert.equal(s.goods.stocks.council.grain,18);assert.equal(s.worldEvents.provisions.status,'resolved');assert.equal(result.worldEvents[0].status,'resolved');assert.deepEqual(resolve(s,delivery,'player'),{state:s,result});validate(s);
  const forged=structuredClone(s);forged.history[delivery.requestId].result.military.transferred=0;assert.throws(()=>validateEvents(forged),/delivery receipt/);
  s=opening;step('attempt','wait');assert.equal(s.goods.stocks.town.grain,15);assert.equal(s.worldEvents.provisions.status,'recovered');assert.equal(s.worldEvents.provisions.closingProvisions,15);assert.equal(s.worldEvents.provisions.actor,undefined);assert.equal(eventGoals(s,s.actors.a).length,0);validate(s);
