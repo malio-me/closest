@@ -23,7 +23,7 @@ export function validDialogue(p){
  if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30);
  if(['withdraw-promise','release-promise'].includes(p.purpose))return id(p.promise);
  if(p.purpose==='ask')return id(p.topic);
- return ['converse','thank','apologise','withdraw-expedition','offer-friendship','propose-household','invite-party','bond-beast'].includes(p.purpose);
+ return ['converse','thank','apologise','withdraw-expedition','offer-friendship','propose-household','invite-party','bond-beast','read-beast-signals'].includes(p.purpose);
 }
 // The already committed conversation receipts are the obligation record.
 // No separately mutable debt balance, currency or scheduler is introduced.

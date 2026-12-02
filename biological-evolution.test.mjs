@@ -235,3 +235,31 @@ for(const detailedWildlife of [false,true])test('a trained handler earns a preda
  assert.equal(partyAgreements(s,'a').length,0);assert.equal(act('interact',greet,offer).social.outcome,'accepted');
  assert.equal(partyAgreements(s,'a')[0].beastBond,true);assert.equal(s.actors[b].controller,control);assert.equal(s.actors[b].mana,mana);assert.equal(s.biologicalForms?.[b],undefined);validate(s);
 });
+
+
+test('bonded trained handler interprets actual local Frostmaw sensory discovery without borrowing the beast power',()=>{
+ let s=createStartingWorld({campaignId:'beast-sense-cooperation',playerName:'Mira',region:'dravaryn'}),b='wildlife-dravaryn',scope='wild-dravaryn',greet='greet-'+b,fact='fact-frostmaw-scent-trail',sense=scope+'-utility-whitefang-scent';
+ const req=(actorId,intent,targetId,inputs)=>({requestId:'sense-'+s.revision+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId,...(inputs?{inputs}:{})});
+ const act=(intent,targetId,inputs)=>{const q=req('a',intent,targetId,inputs),r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;};
+ const signal={purpose:'read-beast-signals',utterance:'I watch for its signals.'};
+ assert.equal(act('move','road-'+scope).status,'committed');
+ // Established competence and familiarity are fixture context; bond, discovery
+ // and communication below are all actual independent resolver transactions.
+ (s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};
+ s.actors[b].agency.relationships.a={trust:85,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};validate(s);
+ assert.equal(act('interact',greet,signal).reason,'beast-sense-capability');
+ assert.equal(act('interact',greet,{purpose:'bond-beast',utterance:'I offer a willing partnership.'}).social.outcome,'accepted');
+ assert.equal(act('interact',greet,signal).social.outcome,'declined');
+ assert.ok(!s.actors.a.knowledge.includes(fact));assert.ok(!s.actors[b].knowledge.includes(fact));
+ assert.equal(view(s,'a','player').party[0].senseRequest.inputs.purpose,'read-beast-signals');
+ const before=s.actors[b].mana,control=s.actors[b].controller;
+ s.actors[b].agency.goals=[{id:'sense',intent:'attempt',targetId:sense,motive:'growth',priority:100,repeat:false,done:false}];s.actors[b].agency.routine.nextAt=s.time;
+ const q=req(b,'npc-turn',b),r=resolve(s,q,'world');assert.equal(r.result.evolvedAbility?.name,'Whitefang Scent',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);
+ assert.equal(s.actors[b].mana,before-3);assert.ok(s.actors[b].knowledge.includes(fact));assert.ok(!s.actors.a.knowledge.includes(fact));
+ const afraid=structuredClone(s);afraid.actors[b].agency.relationships.a.fear=60;assert.equal(resolve(afraid,req('a','interact',greet,signal),'player').result.social.outcome,'declined');
+ const untrained=structuredClone(s);untrained.actors.a.career['beast-training'].mastery.handling=10;assert.equal(resolve(untrained,req('a','interact',greet,signal),'player').result.reason,'beast-sense-capability');
+ const away=structuredClone(s);away.actors.a.location='dravaryn-capital';assert.equal(resolve(away,req('a','interact',greet,signal),'player').result.status,'rejected');
+ const injured=structuredClone(s);injured.actors[b].living.health.injuries.push({id:'hurt-head',site:'head',description:'Head injury',blocks:['head']});assert.equal(resolve(injured,req('a','interact',greet,signal),'player').result.social.outcome,'declined');
+ const trainerMana=s.actors.a.mana,beastMana=s.actors[b].mana,shared=act('interact',greet,signal);assert.equal(shared.social.outcome,'shared');assert.equal(shared.social.topic,fact);assert.equal(shared.social.dialogue.reply,undefined);assert.ok(s.actors.a.knowledge.includes(fact));assert.equal(s.actors.a.mana,trainerMana);assert.equal(s.actors[b].mana,beastMana);assert.equal(s.actors[b].controller,control);
+ assert.equal(act('interact',greet,signal).social.outcome,'declined');validate(s);
+});

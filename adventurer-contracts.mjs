@@ -1,5 +1,6 @@
 // Guild fieldwork uses existing careers, inventory, payment, knowledge and
 // combat. No separate quest ledger, experience pool or encounter simulator.
+import {beastSenseSignal} from './beast-utility.mjs';
 export const guild='guild-adventurers';
 export const license={profession:'adventuring',qualification:'field-license'};
 export const advancedLicense={profession:'adventuring',qualification:'hazard-license'};
@@ -272,8 +273,14 @@ function fieldConfidence(s,leader,companion){
 }
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
- if(!['invite-party','bond-beast','leave-party','share-party-expense'].includes(p?.purpose))return null;
+ if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
+ if(p.purpose==='read-beast-signals'){
+  const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
+  if(!bond||!together(s,bond)||!trainedInterpreter(s.actors[a]))return {reason:'beast-sense-capability'};
+  const topic=partyCanSupport(s,bond.id)&&beastSenseSignal(s,npcId,a);
+  return topic?{...reply('shared'),topic}:reply('declined');
+ }
  if(p.purpose==='share-party-expense'){
   // The companion may voluntarily pay their own already documented share.
   // Never allow this path to debit the leader or imply the leader consented.
@@ -375,10 +382,11 @@ export function beastConditioningBonus(s,a,t){
  }
  return 0;
 }
+const trainedInterpreter=a=>a?.career?.['beast-training']?.skills.includes('handling')&&(a.career['beast-training'].mastery?.handling??10)>=20;
 export function partyView(s,a){
  return partyAgreements(s,a).map(p=>{
   const other=p.leader===a?p.companion:p.leader,together=s.actors[other].location===s.actors[a].location;
-  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:s.actors[other].living.name,together,...(p.beastBond?{beastBond:true,ready:!!partyCanSupport(s,p.id)}:{}),...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
+  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:s.actors[other].living.name,together,...(p.beastBond?{beastBond:true,ready:!!partyCanSupport(s,p.id),...(p.leader===a&&together&&trainedInterpreter(s.actors[a])&&s.targets[p.targetId]?.location===s.actors[a].location?{senseRequest:{targetId:p.targetId,intent:'interact',inputs:{purpose:'read-beast-signals',utterance:'I watch for what my companion is trying to show me.'}}}:{})}:{}),...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
  });
 }
 

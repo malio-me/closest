@@ -125,6 +125,22 @@ export function utilityOutcome(p,r){if(r?.success!==true)return false;if(p.kind=
 export function utilityReceipt(s,a,key,r){
  const p=utilitySpec(key,s),t=s.targets[r?.npcAction?.targetId];return !!p&&matching(s,a,p)&&attained(s,a,p,r?.revision)&&t?.beastUtility?.actor===a&&t.beastUtility.key===key&&utilityOutcome(p,r);
 }
+// Interpret a real locally discovered sensory fact, never arbitrary private
+// knowledge or a fabricated shared perception. The ordinary dialogue owner
+// decides whether the bonded creature will communicate it.
+export function beastSenseSignal(s,a,listener){
+ const beast=s.actors[a],person=s.actors[listener];
+ if(!beast?.wildlife||!person?.living?.health.hp||beast.location!==person.location)return null;
+ const injuries=beast.living.health.injuries;
+ if(injuries.some(i=>i.blocks?.includes('perception')))return null;
+ let latest=null;
+ for(const h of Object.values(s.history??{})){
+  const r=h.result,e=r?.evolvedAbility,p=utilitySpec(e?.form,s),t=s.targets[r?.npcAction?.targetId];
+  if(e?.actor!==a||p?.kind!=='sense'||t?.location!==beast.location||!utilityReceipt(s,a,e.form,r)||!beast.knowledge.includes(p.fact)||person.knowledge.includes(p.fact)||injuries.some(i=>i.blocks?.includes(p.part)))continue;
+  if(!latest||r.revision>latest.revision)latest={topic:p.fact,revision:r.revision};
+ }
+ return latest?.topic??null;
+}
 export function utilityView(s,a){
  const keys=[...new Set(Object.values(s.targets).filter(t=>t.beastUtility?.actor===a).map(t=>t.beastUtility.key))];
  return keys.filter(key=>{const p=utilitySpec(key,s);return matching(s,a,p)&&attained(s,a,p);}).map(key=>({key,...utilitySpec(key,s),readyAt:s.evolvedAbilities?.[a]?.readyAt??0}));
