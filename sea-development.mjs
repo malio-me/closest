@@ -1,3 +1,4 @@
+import {developmentKinds} from './patronage-kinds.mjs';
 // Independent Sea candidates and finite sponsored preservation. No second soul balance.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),MAX=Number.MAX_SAFE_INTEGER,int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
 const actor=(s,a)=>s.actors[a],soul=(s,a)=>s.souls?.[a],rank=(s,a)=>soul(s,a)?.proofs?.length??0,entry=(s,k)=>s.seaEntries?.[k],region=(s,k)=>s.seaRegions?.[entry(s,k)?.region],candidate=(s,k)=>s.seaCandidates?.[k],offer=(s,k)=>s.targets[k]?.patronage;
@@ -9,7 +10,7 @@ const discovered=(s,g,k)=>Object.values(s.seaSearches??{}).some(z=>z.patron===g&
 const grade=(s,a)=>actor(s,a)?.living?.development?.potential?.find(x=>x.disciplines.includes('soul'))?.profile;
 const teacher=(s,p)=>candidate(s,p.teacher),teacherReady=(s,p)=>teacher(s,p)?.stage==='stable'&&p.teacher!==p.subject&&entry(s,p.teacher)?.region===entry(s,p.subject)?.region&&live(s,teacher(s,p).actor)&&located(s,teacher(s,p).actor,p.teacher)&&known(s,teacher(s,p).actor,p.fact);
 const waiting=(s,k,n=0)=>{const v=s.seaPreservationOffers?.[k];return v?.status==='offered'&&v.until>s.time&&v.until-s.time>=n;};
-export const developmentKinds=['awaken-sea-candidate','stabilize-sea-candidate','offer-sea-mentorship','receive-sea-mentorship','decline-sea-mentorship','offer-preservation','accept-preservation','decline-preservation','revoke-preservation','renew-preservation','release-preservation'];
+export {developmentKinds} from './patronage-kinds.mjs';
 export function registerSeaDevelopment(s,inputs){for(const [k,v] of Object.entries(inputs.seaCandidates??{})){const d=s.seaCandidates??={};if(!id(k)||own(d,k)||!only(v,['actor']))throw Error('invalid Sea candidate registration');d[k]={actor:v.actor,stage:entry(s,k)?.kind};}}
 export function preservedBySea(s,a,n=0){const v=s.seaPreservations?.[a];return departed(s,a)&&!!v&&!v.released&&v.until>s.time&&v.until-s.time>=n&&actor(s,a).location===v.location;}
 export const effectiveSeaKind=(s,z)=>z?.kind==='departed'&&preservedBySea(s,z.actor)?'preserved':z?.kind;

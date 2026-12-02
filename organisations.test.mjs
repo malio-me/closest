@@ -50,7 +50,8 @@ test('local commission authorises a price and independent guild manufacture sett
  const item=r.result.inventory.creation.item;
  assert.equal(r.state.goods.stocks.a[item],1);assert.equal(r.state.goods.stocks.guild[item],undefined);assert.equal(r.state.goods.stocks.guild.metal,2);assert.equal(r.state.goods.stocks.guild.hammer,1);
  assert.deepEqual(r.state.economy.balances,{a:2,guild:8,b:3});assert.equal(r.result.inventory.treasuryDelta,5);assert.equal(r.result.inventory.commission.item,item);assert.equal(r.state.goods.commissions.order.status,'complete');assert.equal(r.state.organisations.guild.objectives.research.progress,1);
- assert.equal(r.state.actors.b.career.smith.mastery.forging,73);assert.deepEqual(resolve(r.state,q,'world').result,r.result);assert.equal(nextNpcTurn(r.state,'world'),null);
+ // Expert mastery uses the shared experience-based progression, not the old flat +3.
+ assert.equal(r.state.actors.b.career.smith.mastery.forging,71);assert.equal(r.result.inventory.mastery.forging.before,70);assert.equal(r.result.inventory.mastery.forging.after,71);assert.ok(r.result.inventory.mastery.forging.experience.earned>=30);assert.deepEqual(resolve(r.state,q,'world').result,r.result);assert.equal(nextNpcTurn(r.state,'world'),null);
  reject(r.state,'cancel-commission','cancel','commission-unavailable');const invalid=structuredClone(r.state);invalid.goods.commissions.order.item='sword';assert.throws(()=>validate(invalid),/invalid workshop commission/);
 });
 test('failed guild commission consumes workshop material, not customer funds, and customer can cancel an open order',()=>{
