@@ -19,9 +19,13 @@ const catalog={
  // Primordial releases are temporary, creature-owned expressions, not
  // permanent morphs. The existing natural ability receipt owns activation.
  'prismatic-radiance':{species:'species-glasswing',form:'prismatic-glasswing',name:'Prismatic Radiance',kind:'manifest',part:'scales',cost:10,seconds:5,recovery:5,duration:90,channel:'magical',attackBonus:12,resistance:20},
+ 'aurora-radiance':{species:'species-glasswing',form:'aurora-glasswing',name:'Aurora Radiance',kind:'manifest',part:'scales',cost:8,seconds:5,recovery:5,duration:140,channel:'magical',attackBonus:18,resistance:30},
  'astral-sovereignty':{species:'species-glasswing',form:'prismatic-glasswing',heritage:'starblood-glasswing',name:'Astral Sovereignty',kind:'manifest',part:'scales',cost:16,seconds:5,recovery:5,duration:120,channel:'magical',attackBonus:25,resistance:50},
+ 'astral-aurora':{species:'species-glasswing',form:'aurora-glasswing',heritage:'starblood-glasswing',name:'Astral Aurora',kind:'manifest',part:'scales',cost:13,seconds:5,recovery:5,duration:180,channel:'magical',attackBonus:35,resistance:60},
  'rime-mantle':{species:'species-frostmaw',form:'rimefang',name:'Rime Mantle',kind:'manifest',part:'jaws',cost:9,seconds:5,recovery:5,duration:75,channel:'magical',attackBonus:10,resistance:0,environment:40},
+ 'winterheart-mantle':{species:'species-frostmaw',form:'winterheart-wolf',name:'Winterheart Mantle',kind:'manifest',part:'jaws',cost:7,seconds:5,recovery:5,duration:120,channel:'magical',attackBonus:16,resistance:0,environment:50},
  'eternal-winter':{species:'species-frostmaw',form:'rimefang',heritage:'winterblood-frostmaw',name:'Eternal Winter',kind:'manifest',part:'jaws',cost:15,seconds:5,recovery:5,duration:110,channel:'magical',attackBonus:20,resistance:0,environment:60},
+ 'everlasting-winter':{species:'species-frostmaw',form:'winterheart-wolf',heritage:'winterblood-frostmaw',name:'Everlasting Winter',kind:'manifest',part:'jaws',cost:12,seconds:5,recovery:5,duration:165,channel:'magical',attackBonus:30,resistance:0,environment:75},
  'prismatic-reconstitution':{species:'species-glasswing',form:'prismatic-glasswing',name:'Prismatic Reconstitution',kind:'rest',part:'scales',cost:9,seconds:30,recovery:75,hp:24},
  'basalt-reconstitution':{species:'species-glasswing',form:'basalt-glasswing',name:'Basalt Reconstitution',kind:'rest',part:'scales',cost:6,seconds:45,recovery:95,hp:18},
  'starblood-refraction':{species:'species-glasswing',heritage:'starblood-glasswing',name:'Starblood Refraction',kind:'guard',part:'scales',cost:9,seconds:5,recovery:55,mode:'evade'},
@@ -30,6 +34,7 @@ const catalog={
 };
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 export const utilitySpec=k=>own(catalog,k)?structuredClone(catalog[k]):undefined;
+export const repeatableBeastManifestation=t=>utilitySpec(t.beastUtility?.key)?.kind==='manifest';
 const samePart=(a,p)=>Array.isArray(a)&&a.length===1&&a[0]===p.part;
 const matching=(s,a,p)=>!!p&&s.actors[a]?.wildlife?.species===p.species&&s.actors[a]?.living?.origin==='wildlife'&&s.actors[a].wildlife.anatomy.includes(p.part)&&(!p.heritage||s.actors[a].wildlife.heritage===p.heritage);
 // Actual attained lineage, not potential or a sibling branch, grants access.

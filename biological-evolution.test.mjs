@@ -30,6 +30,9 @@ test('independent drake earns a distinct biological morph through real proof and
  assert.equal(turn(release,'attempt').status,'rejected');s.time=s.evolvedAbilities[a].readyAt;s.actors[a].agency.routine.nextAt=s.time;
  const hit=turn(scope+'-ability-prismatic-glasswing-a','attempt');assert.equal(hit.evolvedAbility.name,'Prism Discharge');assert.equal(view(s,a,'world').beastPower.manifestation.name,'Prismatic Radiance');assert.equal(s.evolvedAbilities[a].manifestationReceipt,Object.keys(s.history).find(k=>s.history[k].result.evolvedAbility?.name==='Prismatic Radiance'));
  s.time=activation.evolvedAbility.until;assert.equal(view(s,a,'world').beastPower.manifestation,undefined);assert.equal(evolvedAttack(s,a,s.targets[scope+'-ability-prismatic-glasswing-a']),0);validate(s);
+ assert.equal(s.targets[release].context.uses,1);
+ const secondStrike=resolve(s,{requestId:'provoke-second-release',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'attempt',targetId:scope+'-strike-a'},'player');assert.equal(secondStrike.result.status,'committed',JSON.stringify(secondStrike.result));s=secondStrike.state;
+ const reserve=s.actors[a].mana,repeated=turn(release,'attempt');assert.equal(repeated.evolvedAbility.name,'Prismatic Radiance');assert.equal(s.actors[a].mana,reserve-10);assert.equal(repeated.evolvedAbility.until,s.time+90);validate(s);
 });
 
 test('a river subtype can traverse a surveyed submerged passage but another subtype cannot',()=>{
