@@ -122,6 +122,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.sustained)rows.push(row('Sustained sessions',r.sustained.sessions+' / '+r.sustained.requested));
  if(num(r.manaDelta)&&r.manaDelta)rows.push(row('Mana',signed(r.manaDelta)));
  if(num(r.staminaDelta)&&r.staminaDelta)rows.push(row('Stamina',signed(r.staminaDelta)));
  if(num(r.maxStaminaDelta)&&r.maxStaminaDelta)rows.push(row('Stamina capacity',signed(r.maxStaminaDelta)));

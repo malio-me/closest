@@ -327,3 +327,22 @@ test('recurring weekly cultivation uses actual native exercises and elapsed-day 
  assert.deepEqual(r.state.martial,individual.martial);assert.equal(r.state.time,individual.time);assert.equal(r.state.rng,individual.rng);assert.deepEqual(lockedGameplayOperation(r.state,request,'player',options),r);
  assert.equal(lockedGameplayOperation(r.state,request,'player',{...options,repeat:3}).result.reason,'activity-conflict');
 });
+
+test('sustained certain conditioning pays all sessions and caps native progress without proof',()=>{
+ const s=setup();s.targets['train-flesh'].martial.cost=3;s.targets['train-flesh'].martial.seconds=3600;
+ const request={...q(s,'train-flesh'),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};
+ const r=lockedGameplayOperation(s,request,'player',opts);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.activity.stop,'benchmark-ready');assert.equal(r.state.time-s.time,14400);assert.equal(r.state.martial.a.training.flesh,8);assert.equal(r.state.actors.a.mana,88);assert.equal(r.state.targets['train-flesh'].progress,4);assert.equal(r.state.rng,s.rng);assert.deepEqual(r.state.martial.a.proofs,[]);assert.equal(r.state.history[request.requestId].result.sustained.sessions,4);
+ let individual=s;for(let i=0;i<4;i++)individual=step(individual,'train-flesh');assert.deepEqual(r.state.martial,individual.martial);assert.deepEqual(r.state.actors,individual.actors);assert.deepEqual(r.state.targets,individual.targets);assert.equal(r.state.time,individual.time);validate(r.state);assert.deepEqual(lockedGameplayOperation(r.state,request,'player',opts),r);
+ const limited=lockedGameplayOperation(s,request,'player',{...opts,maxSeconds:7199});assert.equal(limited.state.time-s.time,3600);assert.equal(limited.state.martial.a.training.flesh,2);assert.equal(limited.result.activity.stop,'time-limit');
+ const poor=structuredClone(s);poor.actors.a.mana=7;const funded=lockedGameplayOperation(poor,request,'player',opts);assert.equal(funded.state.actors.a.mana,1);assert.equal(funded.state.martial.a.training.flesh,4);assert.equal(funded.result.activity.stop,'resource');
+ const uncertain=structuredClone(s);uncertain.actors.a.attribute=10;uncertain.actors.a.proficiency=0;uncertain.targets['train-flesh'].martial.dc=10;assert.equal(lockedGameplayOperation(uncertain,request,'player',opts).result.reason,'sustained-not-safe');assert.equal(resolve(s,request,'player').result.reason,'sustained-budget');
+ const ready=r.state;assert.equal(lockedGameplayOperation(ready,{...q(ready,'prove-flesh'),inputs:{sustainedSessions:2}},'player',opts).result.reason,'sustained-not-safe');
+});
+
+test('sustained conditioning can consolidate hundreds of funded exercises without crossing a disclosed deadline',()=>{
+ const s=setup();s.martialLaws.human.benchmarks.flesh=1000;s.targets['train-flesh'].martial.cost=1;s.targets['train-flesh'].martial.seconds=600;s.actors.a.mana=600;validate(s);
+ const request={...q(s,'train-flesh'),inputs:{sustainedSessions:500}},opts={maxSeconds:600*500,worldTurns:1};
+ const batch=lockedGameplayOperation(s,request,'player',opts);assert.equal(batch.result.status,'committed',JSON.stringify(batch.result));assert.equal(batch.state.time-s.time,300000);assert.equal(batch.state.revision,s.revision+1);assert.equal(batch.state.martial.a.training.flesh,1000);assert.equal(batch.state.actors.a.mana,100);assert.equal(batch.state.targets['train-flesh'].progress,500);assert.equal(batch.state.history[request.requestId].result.sustained.sessions,500);assert.deepEqual(batch.state.martial.a.proofs,[]);validate(batch.state);
+ const registered=author(s,{entities:{notice:{kind:'archive',name:'Notice',summary:'Local work',links:[]}},facts:{'fact-notice':{kind:'fact',entityId:'notice',text:'Work opens shortly.',discovery:'narrative'}},targets:{job:{location:'yard',progress:0,opportunity:{intent:'practice',motive:'growth',priority:10,knowledge:'fact-notice',opensAt:s.time+1900,closesAt:s.time+4000,uses:1}}}});assert.equal(registered.result.status,'committed',registered.result.detail);const known=registered.state;known.actors.a.knowledge.push('fact-notice');validate(known);
+ const stopped=lockedGameplayOperation(known,{...request,requestId:'sustained-deadline',expectedRevision:known.revision},'player',opts);assert.equal(stopped.result.activity.stop,'period-boundary');assert.equal(stopped.state.time-known.time,1800);assert.equal(stopped.state.martial.a.training.flesh,6);assert.equal(stopped.state.actors.a.mana,597);
+});

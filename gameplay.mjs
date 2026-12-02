@@ -1,7 +1,7 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validate,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {reconcileState} from './bridge.mjs';
 import {careerView} from './professions.mjs';
 import {familyDependents,personalBonds,familyPlans} from './families.mjs';
@@ -155,6 +155,7 @@ function repeatableActivity(s,q){
  // Only direct, explicitly funded child provision is a repeatable social
  // action. The family owner rechecks parentage, age, knowledge and funds.
  if(supportInputs(q.intent,q.inputs))return t.social?.kind==='greet'&&t.social.npc===q.inputs.child&&Object.keys(t).every(k=>['location','progress','social'].includes(k));
+ if(validSustained(q))return Object.keys(t).every(k=>['location','progress',q.intent.slice(10)].includes(k));
  if(q.inputs!==undefined)return false;
  if(q.intent==='rest')return t.healthCare?.kind==='rest'&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k));
  // Only established, ordinary internal exercises. The native owner still
@@ -180,7 +181,7 @@ function activityInterruption(before,after,q,r){
  const a=before.actors[q.actorId],b=after.actors[q.actorId];
  if(r.success===false)return 'failed-action';
  if(r.gameplayIncoming?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
- if(r.waiting?.period?.boundary)return 'period-boundary';
+ if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
  if(r.occupation?.mentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
@@ -203,6 +204,7 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
  // Calendar-scale waiting is only an explicitly budgeted, ordinary world
  // activity; the GM may not silently opt out of autonomous follow-ups.
  if([q,...(sequence??[])].some(x=>waitDuration(x)>3600)&&(maxSeconds===undefined||worldTurns===0))return reject('period-budget');
+ if(validSustained(q)&&(repeat!==1||sequence!==undefined||maxSeconds===undefined||worldTurns===0))return reject('sustained-budget');
  if(repeat===1&&maxSeconds===undefined)return applyGameplay(s,q,principal,worldTurns);
  if(q.campaignId!==s.campaignId||q.rulesVersion!==s.rulesVersion)return reject('scope');
  if(q.expectedRevision!==s.revision)return reject('revision');
@@ -218,7 +220,8 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
   if(completeBy!==undefined&&n.time>=completeBy){stop='time-limit';break;}
   const out=applyGameplay(n,request,principal,worldTurns,completeBy,true);
   if(out.state===n){if(!steps.length)return out;stop=out.result.reason??'activity-unavailable';break;}
-  const reason=activityInterruption(n,out.state,request,out.state.history[request.requestId].result);
+  const receipt=out.state.history[request.requestId].result;
+  const reason=activityInterruption(n,out.state,request,receipt)??(receipt.sustained?.stop==='requested'?'sustained-complete':receipt.sustained?.stop);
   n=out.state;steps.push(ids[i]);
   if(reason){stop=reason;break;}
   if(completeBy!==undefined&&n.time>=completeBy){stop='time-limit';break;}
