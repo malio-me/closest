@@ -39,6 +39,7 @@ import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} fr
 import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
+import {seededPopulationBatches} from './seeded-population.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
 const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
@@ -469,5 +470,14 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  s.embodiedAscension=true;
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
  s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve);
+ // Generated adult populations use ordinary inheritance registration only
+ // after the player's creation history and native RNG draws are complete.
+ if(generatedWorld){
+  for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers).entries()){
+   s=register(s,b,'seeded-population-'+(i+1));
+   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
+   if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+  }
+ }
  validate(s);return s;
 }

@@ -14,8 +14,25 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  assert.deepEqual(signature(a),signature(same));assert.notDeepEqual(signature(a),signature(b));assert.notEqual(ids(a).length,ids(b).length);
  const sources=s=>Object.fromEntries(Object.entries(s.dimensionalAnchors).filter(([k])=>k.startsWith('seeded-lattice-')));assert.deepEqual(sources(a),sources(same));assert.notDeepEqual(sources(a),sources(b));
  assert.equal(Object.keys(sources(a)).length,3);assert.equal(sources(a)['seeded-lattice-local'].emergence.destination,'seeded-lattice-2');
+ const nativeSystems=['martial','soul','arcane','runic','dimensional','transmutation','covenant'];
+ const nativeIds=[...nativeSystems.map(k=>'seeded-native-'+k),'power-seeded-tradition-worker'];
+ const popSignature=s=>nativeIds.map(id=>({id,name:s.actors[id].living.name,race:s.actors[id].living.race,subtype:s.actors[id].living.subtype,background:s.backgrounds[id].events,potential:s.actors[id].living.development.potential,inheritance:s.inheritanceDraws[id].map(({pool,trait})=>({pool,trait}))}));
+ assert.deepEqual(popSignature(a),popSignature(same));assert.notDeepEqual(popSignature(a),popSignature(b));
  for(const s of [a,b]){
   validate(s);
+  const races=new Set(nativeIds.map(id=>s.actors[id].living.race));assert.equal(races.size,8);
+  for(const system of nativeSystems){
+   const id='seeded-native-'+system,registry=system==='soul'?'souls':system;
+   assert.ok(s[registry][id]);assert.equal(s.actors[id].controller,'world');
+   assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='cultivate-'+system));
+   assert.equal(s.backgrounds[id].events.length,3);assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
+   assert.equal((s.actors[id].living.evidence??[]).length,0);
+  }
+  const god='deity-seeded-tradition',worker='power-seeded-tradition-worker';
+  assert.ok(s.mysticism[worker]);assert.ok(s.divineFirmaments[god]);assert.equal(s.actors[god].controller,'world');assert.equal(s.divinities[god].origin,'traditional');
+  assert.equal(s.patronages[god].status,'unrecognised');assert.equal(s.patronageFaith?.[worker],undefined);assert.equal(s.divineFirmaments[god].proofs.length,0);
+  assert.ok(s.actors['seeded-local-spirit'].agency.goals.some(g=>g.intent==='cultivate-covenant'));
+  assert.equal(s.actors.a.knowledge.includes('fact-'+god),false);
   assert.equal(s.actors.a.location,'valedorn-capital');assert.equal(s.world.entities.valedorn.name,'Valedorn');
   assert.equal(s.actors.a.knowledge.includes('fact-seeded-world-origin'),false);
   for(const id of ids(s)){
@@ -31,6 +48,10 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  assert.equal(s.actors.a.knowledge.includes('fact-'+id),false);
  act('attempt',id+'-notice-approach');assert.ok(s.actors.a.knowledge.includes('fact-'+id));
  act('move',id+'-road');assert.equal(s.actors.a.location,id+'-town');
+ const practitioner='seeded-native-martial',request={requestId:'seeded-martial-turn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:practitioner,intent:'npc-turn',targetId:practitioner};
+ const independent=resolve(s,request,'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.deepEqual(resolve(independent.state,request,'world').state,independent.state);s=independent.state;validate(s);
+ assert.equal(s.actors[practitioner].controller,'world');
+
  act('attempt',id+'-notice-town');assert.ok(s.actors.a.knowledge.includes('fact-'+plant));
  act('attempt',id+'-guild-notice');act('join',id+'-guild-join');assert.equal(s.organisations[id+'-guild'].members.a.role,'member');
  const native=s.actors[id+'-student'];assert.equal(native.controller,'world');assert.ok(native.agency.goals.some(g=>g.intent.startsWith('cultivate-')));

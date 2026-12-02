@@ -83,7 +83,17 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   const childBio=person(b,{id:heir,name:younger,location:town,age:19+draw(6),story:younger+' assists with the local harvest register.',traits:traits(),job:career('governance',['administration'],3,2),org:council,goal:id+'-council-work',share:[regionalFact,plantFact]});
   b.families[house]={law:[]};b.kinship[guide]={houses:[house],parents:[],birthOrder:1,legitimacy:'recognised',fact:bio};b.kinship[heir]={houses:[house],parents:[guide],birthOrder:1,legitimacy:'recognised',fact:childBio};relation(b,guide,heir,45,45);
   b.accounts.push(council,market);b.stocks[council]={};b.stocks[market]={[food]:4+draw(9)};
-  b.organisations[council]=institution(leaderRoles('Steward','Assistant'),[[guide,'leader'],[heir,'member']]);
+  // Different government forms operate through the same office and
+  // succession laws; heritage does not itself grant cultivation.
+  const polity={
+   'river marsh':['Elected Water Steward','Water Clerk',false],
+   'upland woodland':['Commons Speaker','Commons Recorder',false],
+   'windswept plateau':['Hereditary Pass Warden','Deputy Warden',true],
+   'coastal heath':['Harbour Convenor','Quay Delegate',false]
+  }[a.terrain];
+  b.organisations[council]=institution(leaderRoles(polity[0],polity[1]),[[guide,'leader'],[heir,'member']]);
+  if(polity[2])Object.assign(b.families[house],{organisation:council,succession:{legitimacy:['recognised'],descendantOf:guide,vacancy:'seniority'}});
+  b.facts[councilFact].text+=' The local office is '+polity[0]+(polity[2]?'; recognised family succession follows recorded genealogy.':'; office is not inherited automatically.');
   work(b,id+'-council-work',town,council,'governance','administration',['leader','member']);
   b.items[food]={name:a.plant+' forage',kind:'material'};
   b.targets[id+'-road']=route(parent,town,roadTime);b.targets[id+'-return']=route(town,parent,roadTime);
