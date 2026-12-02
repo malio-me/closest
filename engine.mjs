@@ -1872,6 +1872,13 @@ function earlyReaction(s,q,p){
  // projected, not the opponent's reserve, roll or undisclosed capability.
  return {state:out.state,simultaneous,report:{actorId:b,kind:c.kind,at:out.state.time,...(cue==='visible-preparation'?{awareness:cue}:{}),...(manaDelta?{ownManaDelta:manaDelta}:{}),...(staminaDelta?{ownStaminaDelta:staminaDelta}:{}),...((after&&out.state.souls?.[q.actorId]?.su)!==s.souls?.[q.actorId]?.su?{ownSoulDelta:out.state.souls[q.actorId].su-s.souls[q.actorId].su}:{}),...(c.kind==='strike'?{hit:c.hit,damage:c.damage,...(c.armor?{ownArmor:c.armor}:{})}:['guard','control'].includes(c.kind)?{mode:c.mode,established:c.established,...(c.disarmed?{disarmed:c.disarmed}:{})}:c.kind==='reinforce'?{established:c.established,...(c.established?{until:c.until}:{})}:{moved:c.moved,...(c.moved?{to:c.to}:{})})}};
 }
+// In-scene NPC institutional responses reuse the same registered actions and owners.
+// Only the trusted GM can select these responses; autonomous scheduling is unchanged.
+const contextualInstitutionSources={'accept-recruitment':'recruitment','decline-recruitment':'recruitment','accept-freight':'freight','decline-freight':'freight','grant-recognition':'recognition','refuse-recognition':'recognition'};
+function contextualInstitution(s,q,principal){
+ const a=s.actors[q.actorId],t=s.targets[q.targetId];
+ return gmAuthorized(s,principal)&&a?.controller==='world'&&!!a.agency&&q.inputs==null&&Object.hasOwn(contextualInstitutionSources,q.intent)&&(t?.organisation?.kind===q.intent||t?.political?.kind===q.intent);
+}
 function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy) {
  if(!validated)validate(s);
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
@@ -1880,8 +1887,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(Object.keys(q).some(k=>!["requestId","campaignId","expectedRevision","actorId","intent","targetId","rulesVersion","inputs"].includes(k))) return reject("request");
  if(!uint(q.expectedRevision)||!validId(q.actorId)||!validId(q.targetId)||!validId(q.intent)||q.inputs!=null&&!validSustained(q)&&!validOrganisationInputs(q.intent,q.inputs)&&!(q.intent==='cultivate-arcane'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validOriginalFormula(q.inputs.formula))&&!(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validTechniqueDesign(q.inputs.techniqueDesign))&&!(q.intent==='cultivate-runic'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validRunicDesign(q.inputs.runicDesign))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validComposition(q.inputs.composition))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validSoulMethod(q.inputs.soulMethod)||validSoulStudy(q.inputs.soulStudy)||validSpatialMethod(q.inputs.spatialMethod)||validSpatialStudy(q.inputs.spatialStudy)||validGenesisMethod(q.inputs.genesisMethod)||validGenesisStudy(q.inputs.genesisStudy)||validMysticMethod(q.inputs.mysticMethod)||validMysticStudy(q.inputs.mysticStudy)||validCovenantDesign(q.inputs.covenantMethod)||validCovenantReuse(q.inputs.covenantReuse)||validDivineMethod(q.inputs.divineMethod)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validFormulaShare(q.inputs.formulaShare))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validId(q.inputs.spellApplication)||validId(q.inputs.runicApplication)||validId(q.inputs.techniqueApplication)||validId(q.inputs.soulMethodApplication)||validId(q.inputs.spatialMethodApplication)||validId(q.inputs.genesisMethodApplication)||validId(q.inputs.mysticMethodApplication)||validId(q.inputs.divineMethodApplication)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase))&&!(['move','attempt'].includes(q.intent)&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.mount))&&!(q.intent==='interact'&&validDialogue(q.inputs))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['reproduceDesign','materials'].includes(k))&&validReproduction(q.inputs.reproduceDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['physicalDesign','materials'].includes(k))&&validPhysicalDesign(q.inputs.physicalDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['manuscriptDesign','materials'].includes(k))&&validManuscriptDesign(q.inputs.manuscriptDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&record(q.inputs.materials)&&Object.keys(q.inputs.materials).length>0&&Object.keys(q.inputs.materials).length<=32&&Object.entries(q.inputs.materials).every(([k,v])=>validId(k)&&validId(v)))) return reject('request');
  if(q.campaignId!==s.campaignId || q.rulesVersion!==s.rulesVersion) return reject('scope');
- const contextual=contextualDialogue(s,q,principal);
- if(q.inputs?.npcDecision!==undefined&&!contextual||!authorized(s,principal,q.actorId)&&!contextual) return reject('unauthorized');
+ const contextual=contextualDialogue(s,q,principal),institutionalDecision=contextualInstitution(s,q,principal);
+ if(q.inputs?.npcDecision!==undefined&&!contextual||!authorized(s,principal,q.actorId)&&!contextual&&!institutionalDecision) return reject('unauthorized');
  const fingerprint=hash([principal,q.campaignId,q.expectedRevision,q.actorId,q.intent,q.targetId,q.rulesVersion,q.inputs??null]);
  const old=Object.hasOwn(s.history,q.requestId)?s.history[q.requestId]:null;
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
@@ -1895,6 +1902,11 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   const selected=selectedReaction??selectNpc(s,q,principal);
   if(!selected)return reject('no-feasible-goal');
   ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare}=selected);
+ }else if(institutionalDecision){
+  if(!populationAdult(s,q.actorId))return reject('population-minor');
+  goal={id:q.targetId,targetId:q.targetId,intent:q.intent,source:contextualInstitutionSources[q.intent],motive:'duty',priority:60,repeat:false,done:false};
+  planned=planAction(s,q,principal);if(planned.reason)return reject(planned.reason);
+  if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
  }else{
   if(npc)return reject('npc-autonomous');
   if(!Object.hasOwn(s.targets,q.targetId)&&q.targetId.startsWith('native-training-')){

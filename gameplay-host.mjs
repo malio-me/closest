@@ -12,8 +12,8 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const token=x=>typeof x==='string'&&x.length>=32&&x.length<=256&&!/\s/.test(x);
 const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
-const gmIntents=new Set(['gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','world-view','gameplay-say','gameplay-turn','gameplay-reconcile']);
-const writes=new Set(['gameplay-turn','gameplay-say','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create']);
+const gmIntents=new Set(['gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','world-view','gameplay-say','gameplay-turn','gameplay-reconcile','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition']);
+const writes=new Set(['gameplay-turn','gameplay-say','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition']);
 function failure(status,reason){return {status,reason};}
 function send(res,code,result){
  const body=JSON.stringify(result);

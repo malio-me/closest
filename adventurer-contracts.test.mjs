@@ -57,6 +57,10 @@ test('general party terms split real guild proceeds and settle a real shared hun
  const targetId=Object.keys(s.targets).find(k=>s.targets[k].social?.kind==='greet'&&s.targets[k].social.npc===companion);
  const request=(state,intent,targetId,inputs)=>({requestId:'party-pay-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
  const run=(state,intent,targetId,inputs)=>resolve(state,request(state,intent,targetId,inputs),'player');
+ const reluctant=structuredClone(s);reluctant.actors[companion].agency.relationships.a.trust=-90;
+ const contextual=request(reluctant,'interact',targetId,{purpose:'invite-party',rewardShare:50,expenseShare:50,utterance:'Shall we travel together?',npcDecision:true});
+ assert.equal(resolve(reluctant,contextual,'player').result.reason,'unauthorized');const willing=resolve(reluctant,contextual,'gm');assert.equal(willing.result.social.party.kind,'accepted');validate(willing.state);assert.deepEqual(resolve(willing.state,contextual,'gm'),willing);
+ assert.equal(resolve(s,{...contextual,inputs:{...contextual.inputs,npcDecision:false}},'gm').result.social.outcome,'declined');
  const accepted=run(s,'interact',targetId,{purpose:'invite-party',rewardShare:50,expenseShare:50,utterance:'We will divide guild rewards and field expenses equally.'});
  assert.equal(accepted.result.social?.party?.kind,'accepted',JSON.stringify(accepted.result));const agreement=accepted.result.social.party.id;s=accepted.state;
  const coins=s.economy.balances.a,other=s.economy.balances[companion],guild=s.economy.balances['guild-adventurers'];
@@ -64,6 +68,10 @@ test('general party terms split real guild proceeds and settle a real shared hun
  const purchase=run(s,'buy','buy-hardened-bolt');assert.equal(purchase.result.partyExpense.amount,3);const receipt=request(s,'buy','buy-hardened-bolt').requestId;s=purchase.state;
  const claim=view(s,'a','player').partyExpenses.find(x=>x.receipt===receipt);assert.equal(claim.amount,1);
  const poor=structuredClone(s);poor.economy.balances[companion]=0;assert.equal(run(poor,'interact',targetId,claim.inputs).result.social.outcome,'declined');
+ const contextualExpense=request(s,'interact',targetId,{...claim.inputs,npcDecision:true});
+ assert.equal(resolve(s,contextualExpense,'player').result.reason,'unauthorized');assert.equal(resolve(poor,contextualExpense,'gm').result.social.outcome,'declined');
+ const lowTrust=structuredClone(s);lowTrust.actors[companion].agency.relationships.a.trust=-90;const contextualPayment=resolve(lowTrust,contextualExpense,'gm');assert.equal(contextualPayment.result.social.support.partyExpense.agreement,agreement);validate(contextualPayment.state);assert.deepEqual(resolve(contextualPayment.state,contextualExpense,'gm'),contextualPayment);
+ assert.equal(resolve(s,{...contextualExpense,inputs:{...contextualExpense.inputs,npcDecision:false}},'gm').result.social.outcome,'declined');
  // Independent settlement is a normal NPC action, not an extra player
  // action or a fabricated payment. Suppress unrelated authored goals only
  // in this disposable comparison; the existing scheduler still chooses.

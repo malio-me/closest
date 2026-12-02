@@ -242,12 +242,13 @@ export function prepareInteraction(s,a,t,q){
  const seconds=consent?p.consentSeconds:p.seconds;
  if(consent&&(!p.uses||s.time>Number.MAX_SAFE_INTEGER-seconds-p.consentWindow))return {reason:!p.uses?'supplies':'overflow'};
  const n=npc.agency,r=relation(n,q.actorId),disposition=r.trust-r.resentment;
- if(q.inputs){
+ const contextualExpedition=!consent&&p.kind==='expedition-agreement'&&q.inputs?.purpose==='request-expedition';
+ if(q.inputs&&!contextualExpedition){
   if(!consent&&p.kind==='expedition-agreement'&&q.inputs.purpose==='withdraw-expedition'){
    if(q.actorId!==p.leader||!s.targets[p.report].profession.uses||expeditionDecision(s,q.targetId)?.outcome!=='accepted')return {reason:'expedition-agreement'};
    return {npcId,outcome:'withdrawn',expedition:true,window:0,action:{cost:0,seconds,dc:0}};
   }
-  if(consent||p.kind!=='greet'||q.inputs.purpose==='withdraw-expedition')return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??prepareMentorshipDialogue(s,q,npcId,disposition,seconds)??preparePartyDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
+  if(consent||p.kind!=='greet'||['withdraw-expedition','request-expedition'].includes(q.inputs.purpose))return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??prepareMentorshipDialogue(s,q,npcId,disposition,seconds)??preparePartyDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
  }
  let outcome,topic;
  if(consent)outcome=willingCare(npc,q.actorId)?'accepted':'declined';
@@ -258,12 +259,12 @@ export function prepareInteraction(s,a,t,q){
   // A refusal does not create an obligation or move either participant.
   const prior=expeditionDecision(s,r.agreement);
   if(prior)return {reason:'expedition-already-decided'};
-  outcome=disposition>=25+Math.floor(n.personality.caution/4)&&n.personality.ambition+n.personality.diligence>=110&&npc.career?.adventuring?.skills.includes('fieldcraft')&&npc.living.health.hp>=Math.ceil(npc.living.health.maxHp/2)&&s.economy.balances[p.npc]>=r.feeShare?'accepted':'declined';
+  outcome=(q.inputs?.npcDecision??(disposition>=25+Math.floor(n.personality.caution/4)&&n.personality.ambition+n.personality.diligence>=110))&&npc.career?.adventuring?.skills.includes('fieldcraft')&&npc.living.health.hp>=Math.ceil(npc.living.health.maxHp/2)&&s.economy.balances[p.npc]>=r.feeShare?'accepted':'declined';
  }
  else if(p.kind==='greet')outcome=disposition+n.personality.sociability>=25?'welcomed':'reserved';
  else if(territoryConsent(s,q,npcId)){outcome=territoryConsent(s,q,npcId).allowed?'shared':'declined';if(outcome==='shared')topic=p.topic;}
  else {outcome=n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)?'shared':'declined';if(outcome==='shared')topic=p.topic;}
- return {npcId,outcome,topic,...(!consent&&p.kind==='expedition-agreement'?{expedition:true}:{}),window:consent?p.consentWindow:0,action:{cost:0,seconds,dc:0}};
+ return {npcId,outcome,topic,...(contextualExpedition?{dialogue:{speaker:q.actorId,npc:npcId,utterance:q.inputs.utterance,purpose:q.inputs.purpose}}:{}),...(!consent&&p.kind==='expedition-agreement'?{expedition:true}:{}),window:consent?p.consentWindow:0,action:{cost:0,seconds,dc:0}};
 }
 export function applyInteraction(s,q,p){
  const n=s.actors[p.npcId].agency;

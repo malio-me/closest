@@ -266,6 +266,9 @@ test('earned institutional recognition is issued by an independent authority and
  const grant=Object.keys(s.targets).find(k=>s.targets[k].political?.recognition===key&&s.targets[k].political.kind==='grant-recognition');
  assert.ok(grant);assert.equal(turn(s,'b','grant-recognition',grant).result.reason,'no-feasible-goal');
  assert.equal(turn(s,'b','propose-treaty','qualifiedOffer').result.reason,'no-feasible-goal');
+ const contextual=req(s,'grant-recognition',grant,'c'),gmGrant=resolve(s,contextual,'gm');assert.equal(gmGrant.result.political.status,'granted');assert.deepEqual(resolve(gmGrant.state,contextual,'gm'),gmGrant);validate(gmGrant.state);
+ assert.equal(resolve(s,contextual,'player').result.reason,'unauthorized');assert.equal(resolve(s,req(s,'grant-recognition',grant,'b'),'gm').result.reason,'organisation-authority');
+ const refuse=Object.keys(s.targets).find(k=>s.targets[k].political?.recognition===key&&s.targets[k].political.kind==='refuse-recognition');assert.equal(resolve(s,req(s,'refuse-recognition',refuse,'c'),'gm').result.political.status,'refused');
  s.actors.c.agency.politicalStrategy=true;s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
  const q=req(s,'npc-turn','c','c'),out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.political.kind,'grant-recognition');s=out.state;validate(s);assert.deepEqual(resolve(s,q,'world'),out);
  assert.equal(x().status,'granted');assert.ok(s.actors.b.knowledge.includes(x().fact));assert.ok(s.actors.c.knowledge.includes(x().fact));

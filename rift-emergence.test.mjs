@@ -486,6 +486,11 @@ test('an aperture survey contract pays real personally documented fieldwork, not
  const joint={...structuredClone(report),profession:{...report.profession,wage:12,surveyReport:{survey,companion:partner,agreement:'agree',wageShare:5,feeShare:0}}};
  register({targets:{joint,agree:{location:'yard',progress:0,social:{kind:'expedition-agreement',npc:partner,leader:'a',report:'joint',seconds:2}}}});
  s.actors[partner].agency.relationships.a={trust:80,respect:40,affection:20,fear:0,resentment:0,loyalty:20,dependence:0,compatibility:30};
+ const reluctant=structuredClone(s);reluctant.actors[partner].agency.relationships.a.trust=-90;
+ const contextual={...q(reluctant,'interact','agree'),inputs:{purpose:'request-expedition',utterance:'Would you survey alongside me?',npcDecision:true}};
+ assert.equal(resolve(reluctant,contextual,'player').result.reason,'unauthorized');const decision=resolve(reluctant,contextual,'gm');assert.equal(decision.result.social.outcome,'accepted');assert.equal(decision.result.social.dialogue.utterance,contextual.inputs.utterance);validate(decision.state);assert.deepEqual(resolve(decision.state,contextual,'gm'),decision);
+ assert.equal(resolve(s,{...contextual,inputs:{...contextual.inputs,npcDecision:false}},'gm').result.social.outcome,'declined');
+ const unqualified=structuredClone(reluctant);delete unqualified.actors[partner].career;assert.equal(resolve(unqualified,contextual,'gm').result.social.outcome,'declined');
  const accepted=act(s,'interact','agree');assert.equal(accepted.result.social.outcome,'accepted');s=accepted.state;
  s=act(s,'attempt',survey).state;
  assert.equal(resolve(s,q(s,'work','joint'),'player').result.reason,'expedition-agreement');

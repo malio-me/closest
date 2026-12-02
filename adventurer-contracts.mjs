@@ -315,7 +315,8 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   const expense=x&&partyExpenseClaim(s,x,p.receipt);
   if(!expense||s.actors[a].location!==b.location)return {reason:'party-expense'};
   const balances=s.economy?.balances,from=expense.from,to=expense.to,amount=expense.amount;
-  if(from===npcId&&(partyWithdrawalWilling(s,x)||disposition<20||b.agency.personality.diligence+b.agency.personality.compassion<70||!Number.isSafeInteger(balances?.[from])||balances[from]-amount<(b.agency.livelihood?.coinReserve??0)))return reply('declined','I cannot contribute to that expense now.');
+  if(p.npcDecision!==undefined&&from!==npcId)return {reason:'unsupported'};
+  if(from===npcId&&(!(p.npcDecision??(!partyWithdrawalWilling(s,x)&&disposition>=20&&b.agency.personality.diligence+b.agency.personality.compassion>=70))||!Number.isSafeInteger(balances?.[from])||balances[from]-amount<(b.agency.livelihood?.coinReserve??0)))return reply('declined','I cannot contribute to that expense now.');
   if(!Number.isSafeInteger(balances?.[from])||!Number.isSafeInteger(balances?.[to])||balances[from]<amount||!Number.isSafeInteger(balances[to]+amount))return {reason:'party-expense-funds'};
   return {...reply('accepted','Our agreed share of the field expense is settled.'),support:{from,to,amount,partyExpense:{agreement:x.id,receipt:p.receipt}}};
  }
@@ -336,12 +337,13 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  // A familiar beast can voluntarily accompany a person within its existing
  // habitat. This is nonverbal cooperation, not ownership or a native bond.
  if(b.wildlife){
+  if(p.npcDecision!==undefined)return {reason:'unsupported'};
   if(terms.rewardShare||terms.expenseShare)return {reason:'party-terms'};
   const r=n.relationships[a];
   if(disposition<40+Math.floor(person.caution/4)||(r?.fear??0)>20||h.hp*2<h.maxHp)return reply('declined');
   return reply('accepted',undefined,{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(p.purpose==='bond-beast'?{beastBond:true,...(prior?{supersedes:prior.id}:{})}:{})});
  }
- if(disposition< -20||disposition+fieldConfidence(s,a,npcId)<25+Math.floor(person.caution/4)||person.ambition+person.diligence<100||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
+ if(!(p.npcDecision??(disposition>=-20&&disposition+fieldConfidence(s,a,npcId)>=25+Math.floor(person.caution/4)&&person.ambition+person.diligence>=100))||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
  return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(terms.rewardShare||terms.expenseShare?terms:{})});
 }
 // Only companions actually present at a leader's movement or combat contact

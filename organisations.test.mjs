@@ -192,6 +192,11 @@ test('closed guild recruitment preserves independent consent, negotiated role an
  const outsider=inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'player','a');assert.deepEqual(outsider.recruitment,[]);
  const unwilling=structuredClone(s);unwilling.actors.c.agency.personality.ambition=0;unwilling.actors.c.agency.personality.sociability=0;unwilling.actors.c.agency.personality.caution=100;
  const refusal=resolve(unwilling,nextNpcTurn(unwilling,'world'),'world');assert.equal(refusal.result.institution.status,'declined');assert.equal(refusal.state.organisations.guild.members.c,undefined);assert.equal(refusal.state.economy.balances.guild,7);
+ const contextual=req(unwilling,'accept-recruitment',key+'-accept-recruitment','c');
+ assert.equal(resolve(unwilling,contextual,'player').result.reason,'unauthorized');assert.equal(resolve(unwilling,contextual,'world').result.reason,'npc-autonomous');
+ const gmAccept=resolve(unwilling,contextual,'gm');assert.equal(gmAccept.result.institution.status,'accepted');assert.equal(gmAccept.state.economy.balances.c,3);assert.deepEqual(resolve(gmAccept.state,contextual,'gm'),gmAccept);validate(gmAccept.state);
+ const lack=structuredClone(unwilling);lack.economy.balances.guild=2;assert.equal(resolve(lack,contextual,'gm').result.reason,'funds');
+ const gmDecline=resolve(s,req(s,'decline-recruitment',key+'-decline-recruitment','c'),'gm');assert.equal(gmDecline.result.institution.status,'declined');
  const revoked=resolve(s,req(s,'revoke-recruitment',key+'-revoke-recruitment','b'),'manager');assert.equal(revoked.result.institution.status,'revoked');assert.equal(nextNpcTurn(revoked.state,'world'),null);
  const poor=structuredClone(s);poor.economy.balances.guild=2;const noFunds=resolve(poor,nextNpcTurn(poor,'world'),'world');assert.equal(noFunds.result.institution.status,'declined');
  const acceptRequest=nextNpcTurn(s,'world'),accepted=resolve(s,acceptRequest,'world');assert.equal(accepted.result.institution.status,'accepted',JSON.stringify(accepted.result));s=accepted.state;validate(s);
@@ -288,6 +293,12 @@ test('headquarters and branches require actual institution-owned local premises 
  const offerTarget=record().controls.find(x=>x.intent==='offer-freight').targetId;
  const offer=managed('offer-freight',offerTarget,{from:hq,to:branch,item:'metal',quantity:1,courier:'a',wage:1}).institution;
  assert.equal(s.goods.stocks.guild.metal,1);
+ const npcCourier=structuredClone(s);npcCourier.actors.a.controller='world';npcCourier.actors.a.agency=npc().agency;npcCourier.actors.a.agency.personality.ambition=0;npcCourier.actors.a.agency.personality.diligence=0;npcCourier.actors.a.agency.personality.caution=100;
+ const acceptFreight=req(npcCourier,'accept-freight',offer.offer+'-accept-freight');
+ assert.equal(resolve(s,acceptFreight,'gm').result.reason,'unauthorized');assert.equal(resolve(npcCourier,acceptFreight,'world').result.reason,'npc-autonomous');
+ const freightAccepted=resolve(npcCourier,acceptFreight,'gm');assert.equal(freightAccepted.result.institution.kind,'accept-freight',JSON.stringify(freightAccepted.result));assert.equal(freightAccepted.state.organisations.guild.logistics.offers[offer.offer].status,'accepted');validate(freightAccepted.state);assert.deepEqual(resolve(freightAccepted.state,acceptFreight,'gm'),freightAccepted);
+ const emptyStock=structuredClone(npcCourier);delete emptyStock.goods.stocks.guild.metal;assert.equal(resolve(emptyStock,acceptFreight,'gm').result.reason,'freight-unavailable');
+ assert.equal(resolve(npcCourier,req(npcCourier,'decline-freight',offer.offer+'-decline-freight'),'gm').result.institution.status,'declined');
  const respond=(intent,target)=>{const q=req(s,intent,target),out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,'player'),out);return out.result;};
  const refusal=respond('decline-freight',offer.offer+'-decline-freight');assert.equal(refusal.institution.status,'declined');assert.equal(s.goods.stocks.guild.metal,1);
  const next=managed('offer-freight',offerTarget,{from:hq,to:branch,item:'metal',quantity:1,courier:'a',wage:1}).institution;

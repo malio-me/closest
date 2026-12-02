@@ -6,7 +6,7 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 // A contextual judgement is accepted only from the authenticated GM by the shared resolver.
-const contextualPurposes=new Set(['converse','ask','apologise','offer-friendship','request-loan','request-household-aid','request-service','promise-service','request-mentorship']);
+const contextualPurposes=new Set(['converse','ask','apologise','offer-friendship','request-loan','request-household-aid','request-service','promise-service','request-mentorship','invite-party','share-party-expense','request-expedition']);
 export function contextualDialogue(s,q,principal){return q?.intent==='interact'&&typeof q.inputs?.npcDecision==='boolean'&&contextualPurposes.has(q.inputs.purpose)&&id(principal)&&s.world?.gm===principal&&!!s.actors[q.actorId]&&!s.actors[q.actorId].agency;}
 export function ordinaryDialogue(p){return !p||['converse','ask','thank','apologise','offer-friendship','end-friendship'].includes(p.purpose);}
 export function validDialogue(p){
@@ -29,7 +29,7 @@ export function validDialogue(p){
  if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30);
  if(['withdraw-promise','release-promise'].includes(p.purpose))return id(p.promise);
  if(p.purpose==='ask')return id(p.topic)&&(!own(p,'withhold')||typeof p.withhold==='boolean');
- return ['converse','thank','apologise','withdraw-expedition','offer-friendship','propose-household','invite-party','bond-beast','read-beast-signals'].includes(p.purpose);
+ return ['converse','thank','apologise','withdraw-expedition','request-expedition','offer-friendship','propose-household','invite-party','bond-beast','read-beast-signals'].includes(p.purpose);
 }
 // The already committed conversation receipts are the obligation record.
 // No separately mutable debt balance, currency or scheduler is introduced.
