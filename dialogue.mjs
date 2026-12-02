@@ -1,14 +1,18 @@
-import {populationAdult} from './population.mjs';
+import {populationAdult,populationCanConverse} from './population.mjs';
 import {householdPartners} from './families.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
 import {localExpeditionOptions,partyView,partyExpenseOptions} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+// A contextual judgement is accepted only from the authenticated GM by the shared resolver.
+const contextualPurposes=new Set(['converse','ask','apologise','offer-friendship','request-loan','request-household-aid','request-service','promise-service','request-mentorship']);
+export function contextualDialogue(s,q,principal){return q?.intent==='interact'&&typeof q.inputs?.npcDecision==='boolean'&&contextualPurposes.has(q.inputs.purpose)&&id(principal)&&s.world?.gm===principal&&!!s.actors[q.actorId]&&!s.actors[q.actorId].agency;}
+export function ordinaryDialogue(p){return !p||['converse','ask','thank','apologise','offer-friendship','end-friendship'].includes(p.purpose);}
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
  const fields=p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic','withhold']:[];
- if(!Object.keys(p).every(k=>['utterance','purpose',...fields].includes(k)))return false;
+ if(!Object.keys(p).every(k=>['utterance','purpose',...fields,'npcDecision'].includes(k))||own(p,'npcDecision')&&(!contextualPurposes.has(p.purpose)||typeof p.npcDecision!=='boolean'))return false;
  if(p.purpose==='invite-party')return ['rewardShare','expenseShare'].every(k=>!own(p,k)||bounded(p[k],0,100));
  if(p.purpose==='share-party-expense')return id(p.agreement)&&id(p.receipt);
  if(p.purpose==='plan-beast-breeding')return id(p.partner);
@@ -46,7 +50,7 @@ export function prepareLoanDialogue(s,q,npcId,disposition,seconds){
  const dialogue=(outcome,reply,loan,delta)=>({outcome,dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply},...(loan?{loan}:{}),...(delta?{delta}:{})});
  if(p.purpose==='request-household-aid'){
   if(!householdPartners(s,a,npcId))return {reason:'household-capability'};
-  if(disposition<35||person.compassion<50||!canTransfer(s,npcId,a,p.amount,n.livelihood?.coinReserve??0))return dialogue('declined','I cannot spare that amount.');
+  if(!(p.npcDecision??(disposition>=35&&person.compassion>=50))||!canTransfer(s,npcId,a,p.amount,n.livelihood?.coinReserve??0))return dialogue('declined','I cannot spare that amount.');
   return {...dialogue('accepted','I can spare that. You need not repay me.'),support:{from:npcId,to:a,amount:p.amount}};
  }
  if(p.purpose==='request-loan'){
@@ -54,7 +58,7 @@ export function prepareLoanDialogue(s,q,npcId,disposition,seconds){
   if(!Number.isSafeInteger(due))return {reason:'overflow'};
   if(outstanding.some(l=>l.borrower===a&&l.lender===npcId))return dialogue('declined','We still have an outstanding agreement. Settle that first.');
   const reserve=n.livelihood?.coinReserve??0;
-  if(disposition<25+Math.floor(person.caution/4)||person.compassion+person.sociability<70||!canTransfer(s,npcId,a,p.amount,reserve))return dialogue('declined','I cannot agree to those terms.');
+  if(!(p.npcDecision??(disposition>=25+Math.floor(person.caution/4)&&person.compassion+person.sociability>=70))||!canTransfer(s,npcId,a,p.amount,reserve))return dialogue('declined','I cannot agree to those terms.');
   return dialogue('accepted','Agreed. Return the full amount by the agreed day.',{kind:'issued',id:q.requestId,borrower:a,lender:npcId,amount:p.amount,due});
  }
  const l=outstanding.find(x=>x.id===p.loan&&x.borrower===a&&x.lender===npcId);
@@ -106,7 +110,7 @@ export function prepareServiceDialogue(s,q,npcId,disposition,seconds){
  const terms=serviceTerms(s,p,promisor,beneficiary);
  if(!terms||!living(s,promisor)||!living(s,beneficiary))return {reason:'promise-capability'};
  if(open.some(x=>x.promisor===promisor&&x.target===p.target))return reply('declined','There is already a commitment for that work.');
- if(disposition<15+Math.floor(person.caution/4)||requesting&&person.compassion+person.diligence<80)return reply('declined','I cannot agree to that commitment.');
+ if(!(p.npcDecision??(disposition>=15+Math.floor(person.caution/4)&&(!requesting||person.compassion+person.diligence>=80))))return reply('declined','I cannot agree to that commitment.');
  const due=s.time+seconds+p.days*86400;
  if(!Number.isSafeInteger(due))return {reason:'overflow'};
  return reply('accepted',requesting?'I will undertake the agreed work.':'I accept your offer of assistance.',{kind:'promised',id:q.requestId,promisor,beneficiary,target:p.target,fact:p.fact,due,...terms});
@@ -148,7 +152,7 @@ export function dialogueDecision(s,q,npcId,disposition){
  if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
  if(p.purpose==='ask'){
   // The GM interprets willingness in context; withhold can only restrict disclosure.
-  if(!p.withhold&&n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&own(s.world?.facts,p.topic)){
+  if(p.npcDecision!==false&&!p.withhold&&n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&own(s.world?.facts,p.topic)){
    outcome='shared';topic=p.topic;reply=(career.includes('scholarship')?'The records establish this: ':career.includes('governance')?'What I can tell you is this: ':'Here is what I know: ')+s.world.facts[topic].text;
   }else{outcome='declined';reply=person.caution>=60?'I cannot speak to that.':'I have nothing to tell you about that.';}
  }else if(p.purpose==='thank'){
@@ -156,10 +160,10 @@ export function dialogueDecision(s,q,npcId,disposition){
   if(mem.some(m=>m.outcome==='shared')&&!mem.some(m=>m.outcome==='acknowledged'))delta={trust:1,respect:1};
  }else if(p.purpose==='apologise'){
   const last=mem.findLastIndex(m=>['attacked-hit','attacked-miss'].includes(m.outcome)),previous=mem.findLastIndex(m=>m.outcome==='accepted-apology');
-  if(last>previous&&person.compassion>=40&&disposition>=-40){outcome='accepted-apology';reply='I hear your apology. What happens next matters more.';delta={trust:2,resentment:-2};}
+  if(p.npcDecision??(last>previous&&person.compassion>=40&&disposition>=-40)){outcome='accepted-apology';reply='I hear your apology. What happens next matters more.';if(last>previous)delta={trust:2,resentment:-2};}
   else{outcome='declined';reply='I have nothing more to say about that.';}
  }else{
-  outcome=disposition+person.sociability>=25?'welcomed':'reserved';
+  outcome=(p.npcDecision??(disposition+person.sociability>=25))?'welcomed':'reserved';
   if(outcome==='reserved')reply='I would rather keep to myself.';
   else if(knownParent(s,q.actorId,npcId))reply=person.compassion>=55?'Come, '+s.actors[q.actorId].living.name+'. Tell me how you have been.':'What is on your mind, '+s.actors[q.actorId].living.name+'?';
   else if(knownParent(s,npcId,q.actorId))reply=person.sociability>=55?'I am glad to see you. How have you been?':'I am listening.';
@@ -173,9 +177,9 @@ export function dialogueDecision(s,q,npcId,disposition){
 }
 export function dialogueView(s,a){
  const recent=Object.values(s.history).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome,...(h.result.social.support?.partyExpense&&[h.result.social.support.from,h.result.social.support.to].includes(a)?{partyExpense:{amount:h.result.social.support.amount,from:h.result.social.support.from,to:h.result.social.support.to}}:{})}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
- const local=Object.entries(s.targets).filter(([,t])=>t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationAdult(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:s.actors[t.social.npc].living.name}));
+ const local=Object.entries(s.targets).filter(([,t])=>t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationCanConverse(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:s.actors[t.social.npc].living.name}));
  const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a),obligations=[...loans(s,a),...promises(s,a)];
  // A conversation opportunity is not a prediction of private willingness.
- const invitations=s.actors[a].living?.origin==='mortal'&&s.actors[a].living.health.hp>0&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>s.actors[x.npcId].living.origin==='mortal'||s.actors[x.npcId].wildlife).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
+ const invitations=s.actors[a].living?.origin==='mortal'&&s.actors[a].living.health.hp>0&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(s.actors[x.npcId].living.origin==='mortal'||s.actors[x.npcId].wildlife)).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
  return {...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(invitations.length?{partyInvitations:invitations}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }

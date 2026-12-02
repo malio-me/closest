@@ -572,3 +572,27 @@ test('accepted general companion independently establishes paid cover after witn
  assert.equal(leave.result.social.party.kind,'left');assert.equal(view(leave.state,'b','world').combatTeam,undefined);
  const unprotected=attack(leave.state);assert.equal(unprotected.result.combat.coordination?.cover,undefined);
 });
+
+
+// Contextual judgement is separate from mechanical eligibility and player authority.
+test('authenticated GM contextual dialogue preserves independent fallback and exact receipts',()=>{
+ const s=setup();s.world={gm:'gm',entities:{},facts:{}};s.actors.b.agency.relationships.a.trust=-90;
+ const request={...q(s,'interact','greet'),inputs:{purpose:'converse',utterance:'Good morning.',npcDecision:true}};
+ assert.equal(resolve(s,request,'player').result.reason,'unauthorized');
+ const yes=resolve(s,request,'gm');assert.equal(yes.result.social.outcome,'welcomed');assert.equal(yes.state.time,s.time+2);assert.deepEqual(resolve(yes.state,request,'gm'),yes);
+ const neutral=structuredClone(s);neutral.actors.b.agency.relationships.a.trust=90;
+ assert.equal(resolve(neutral,{...request,inputs:{...request.inputs,npcDecision:false}},'gm').result.social.outcome,'reserved');
+ assert.equal(resolve(neutral,{...request,inputs:{purpose:'offer-friendship',utterance:'Friends?',npcDecision:true}},'gm').result.social.bond.kind,'friendship');
+ const apology=resolve(s,{...request,inputs:{purpose:'apologise',utterance:'I am sorry.',npcDecision:true}},'gm');assert.equal(apology.result.social.outcome,'accepted-apology');assert.deepEqual(apology.state.actors.b.agency.relationships,s.actors.b.agency.relationships);
+ const absent=structuredClone(s);absent.actors.b.location='away';assert.equal(resolve(absent,request,'gm').result.reason,'access');
+ const result=lockedGameplayOperation(s,request,'gm',{worldTurns:0});assert.equal(result.result.status,'committed');assert.equal(result.result.social.outcome,'welcomed');assert.equal(result.result.current.actorId,'a');
+});
+test('contextual financial and service decisions never waive resources or authority',()=>{
+ const s=loanFixture();s.world={gm:'gm',entities:{},facts:{}};s.actors.b.agency.relationships.a.trust=-90;
+ const request={...q(s,'interact','greet'),inputs:{...terms,npcDecision:true}};
+ const accepted=resolve(s,request,'gm');assert.equal(accepted.result.social.outcome,'accepted');assert.equal(accepted.state.economy.balances.b,22);
+ const excessive=resolve(s,{...request,inputs:{...request.inputs,amount:31}},'gm');assert.equal(excessive.result.social.outcome,'declined');assert.deepEqual(excessive.state.economy,s.economy);
+ const p=promiseFixture();p.actors.b.agency.relationships.a.trust=-90;
+ const work={...q(p,'interact','greet'),inputs:{...service,npcDecision:true}};
+ assert.equal(resolve(p,work,'gm').result.social.commitment.kind,'promised');p.actors.a.knowledge=[];assert.equal(resolve(p,work,'gm').result.reason,'promise-capability');
+});

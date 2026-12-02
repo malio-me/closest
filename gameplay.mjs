@@ -5,12 +5,12 @@ import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitD
 import {reconcileState} from './bridge.mjs';
 import {careerView} from './professions.mjs';
 import {familyDependents,personalBonds,familyPlans} from './families.mjs';
-import {validDialogue} from './dialogue.mjs';
+import {validDialogue,contextualDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
 import {contextualWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function eligible(s,q,principal){
- return q&&typeof q==='object'&&own(s.actors,q.actorId)&&s.actors[q.actorId].controller===principal&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn'].includes(q.intent);
+ return q&&typeof q==='object'&&own(s.actors,q.actorId)&&(q.inputs?.npcDecision!==undefined?contextualDialogue(s,q,principal):s.actors[q.actorId].controller===principal)&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn'].includes(q.intent);
 }
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
 function projection(s,actorId,principal,selection={}){
@@ -270,7 +270,7 @@ function reconcileGameplayState(s,q,principal,options){
   if(!activityMatches(receipt,plan.count,worldTurns,maxSeconds,activityDigest(plan.sequence)))throw Error('activity-conflict');
  }
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or

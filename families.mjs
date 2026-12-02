@@ -255,7 +255,7 @@ export function prepareFamilyDialogue(s,q,b,disposition,seconds){
   if(friend)return {reason:'bond-unavailable'};
   // A genuine prior interaction, not a repeated greeting counter.
   const familiar=n.memory.some(m=>m.actorId===a&&['shared','treated','fulfilled-promise','repaid'].includes(m.outcome));
-  if(!familiar||disposition<20+Math.floor(person.caution/4))return reply('declined','I am not ready to call us friends.');
+  if(!(p.npcDecision??(familiar&&disposition>=20+Math.floor(person.caution/4))))return reply('declined','I am not ready to call us friends.');
   return reply('accepted','I would be glad to count you as a friend.',{kind:'friendship',id:q.requestId,parties:[a,b],revision:s.revision+1});
  }
  if(p.purpose==='end-friendship'||p.purpose==='leave-household'||p.purpose==='cancel-household'){

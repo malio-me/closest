@@ -248,7 +248,7 @@ export function prepareMentorshipDialogue(s,q,b,disposition,seconds){
  if(mentorships(s,a).some(x=>x.target===p.target&&x.status==='active'))return {reason:'mentorship-unavailable'};
  const f=t.affiliation,member=f&&s.organisations?.[f.id]?.members[a];
  if(f&&(!member||!f.roles.includes(member.role)||member.standing<(f.minimumStanding??-100)))return {reason:'organisation-access'};
- if(disposition<0||disposition+facultyConfidence(s,t,a,b)<15+Math.floor(person.caution/4)||person.compassion+person.diligence<80)return reply('declined','I cannot offer that lesson.');
+ if(!(p.npcDecision??(disposition>=0&&disposition+facultyConfidence(s,t,a,b)>=15+Math.floor(person.caution/4)&&person.compassion+person.diligence>=80)))return reply('declined','I cannot offer that lesson.');
  const until=s.time+seconds+86400;if(!uint(until))return {reason:'overflow'};
  return reply('accepted','I will teach you this lesson. Come prepared.',{kind:'accepted',id:q.requestId,student:a,mentor:b,target:p.target,until});
 }

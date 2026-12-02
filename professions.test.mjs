@@ -138,6 +138,7 @@ test('voluntary mentorship gates actual apprenticeship without awarding unearned
  reject(s,'apprentice','learn','mentorship-consent');
  const hostile=structuredClone(s);hostile.actors.master.agency.relationships.a.trust=-50;
  assert.equal(talk(hostile,'request-mentorship',{target:'learn'}).result.social.outcome,'declined');
+ const contextual={...q(hostile,'interact','greetMaster'),inputs:{purpose:'request-mentorship',utterance:'Will you supervise my lesson?',target:'learn',npcDecision:true}};assert.equal(resolve(hostile,contextual,'gm').result.social.mentorship.kind,'accepted');assert.equal(resolve(hostile,contextual,'player').result.reason,'unauthorized');
  const unqualified=structuredClone(s);unqualified.actors.master.career.smith.mastery.temper=20;assert.equal(talk(unqualified,'request-mentorship',{target:'learn'}).result.reason,'mentorship-capability');
  const consent=talk(s,'request-mentorship',{target:'learn'});assert.equal(consent.result.status,'committed',JSON.stringify(consent.result));const agreement=consent.result.social.mentorship.id;
  assert.deepEqual(consent.state.economy,s.economy);assert.equal(consent.state.actors.a.career,undefined);s=consent.state;

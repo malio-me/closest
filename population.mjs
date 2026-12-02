@@ -66,6 +66,8 @@ const formatPopulationName=(givenRoll,familyRoll,familyName)=>{
 export const populationName=s=>formatPopulationName(nameRoll(s,20),nameRoll(s,16));
 const age=(s,a)=>{const l=s.lifecycles?.[a];return l?BigInt(l.ageSeconds)+BigInt((l.death?.time??s.time)-l.registeredAt):null;};
 export function populationAdult(s,a){return !s.populationOrigins?.[a]||age(s,a)>=BigInt(adultFor(s.actors[a].living,s));}
+// Generated newborns do not speak; older children can participate in ordinary conversation.
+export function populationCanConverse(s,a){return populationAdult(s,a)||age(s,a)>=3n*BigInt(YEAR);}
 export function populationInputs(s,p){
  if(!only(p,['location','count','birth','discipline','pools','race','subtype','mixedHeritage'])||p.race!==undefined&&p.race!=='random'&&!racialProfile(p.race,s)||p.race==='random'&&(p.birth!==undefined||p.subtype!==undefined||p.mixedHeritage!==undefined)||!id(p.location)||!['city','estate','settlement','village','town'].includes(s.world?.entities[p.location]?.kind)||!int(p.count,1,5)||p.discipline!==undefined&&!mortalDisciplines.includes(p.discipline)||p.pools!==undefined&&(!Array.isArray(p.pools)||!p.pools.length||p.pools.length>4||new Set(p.pools).size!==p.pools.length||p.pools.some(k=>!own(s.inheritancePools,k)))||s.time>Number.MAX_SAFE_INTEGER-3600)throw Error('invalid population introduction');
  let parents=[],houses=[],birthOrder=0,race=p.race??'human',subtype=p.subtype,mixedHeritage=p.mixedHeritage;

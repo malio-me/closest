@@ -181,6 +181,7 @@ test('local marriage customs and voluntary family planning connect to actual rec
  assert.equal(resolve(separatedBirth,req(separatedBirth,'interact','greet-'+child,child),'world').result.reason,'npc-autonomous');
  assert.equal(resolve(separatedBirth,req(separatedBirth,'npc-turn',child,child),'world').result.reason,'population-minor');
  assert.equal(act(separatedBirth,'interact','greet-'+child).result.reason,'population-minor');
+ const olderChild=structuredClone(separatedBirth);olderChild.time+=5*31536000;assert.ok(view(olderChild,'a','player').localConversation.some(x=>x.npcId===child));assert.equal(act(olderChild,'interact','greet-'+child).result.status,'committed');assert.equal(resolve(olderChild,{...req(olderChild,'interact','greet-'+child),inputs:{purpose:'request-loan',utterance:'A loan?',amount:1,days:1}},'player').result.reason,'population-minor');
  // The same provision is available when the other parent is absent.
  const sole=structuredClone(separatedBirth);sole.actors.b.location='away';
  const targetId=view(sole,'a','player').familyDependents[0].supportTarget;assert.equal(targetId,'greet-'+child);
