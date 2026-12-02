@@ -3,7 +3,7 @@ import {biologicalForm,speciesBiologicalForms,innateBeastAbility} from './biolog
 // Author innate and evolved powers through the same actor-owned context and
 // combat actions. Every morph still requires its own native evidence.
 export function installBeastPowers(b,{actor,species,scope,place,opponents,attack,potential,heritage,innatePriority=96}){
- const beast=b.actors[actor],base=innateBeastAbility(species);
+ const beast=b.actors[actor],base=innateBeastAbility(species,b);
  function ability(key,p,priority){
   for(const opponent of opponents){
    const targetId=scope+'-ability-'+key+'-'+opponent,t=attack(actor,opponent,p.damage,[]);
@@ -14,7 +14,7 @@ export function installBeastPowers(b,{actor,species,scope,place,opponents,attack
  if(base)ability(base.key,base,innatePriority);
  const forms=speciesBiologicalForms(species);
  if(forms.length)beast.wildlife.potential=potential;
- if(heritage!==undefined){const h=heritageDefinition(heritage);if(!h||h.species!==species)throw Error('invalid authored beast heritage');beast.wildlife.heritage=heritage;beast.wildlife.potential=h.aptitude;ability('heritage-'+heritage,h.ability,99);}
+ if(heritage!==undefined){const h=heritageDefinition(heritage,b);if(!h||h.species!==species)throw Error('invalid authored beast heritage');beast.wildlife.heritage=heritage;if(h.aptitude)beast.wildlife.potential=h.aptitude;ability('heritage-'+heritage,h.ability,99);}
  for(const [branch,form] of forms.entries()){
   const f=biologicalForm(form),tag={actor,form};
   for(const [i,capability] of f.proofs.entries()){

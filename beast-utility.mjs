@@ -2,6 +2,7 @@
 // recovery receipt. No timed ecology, second health owner or status engine.
 import {supernaturalUtilities} from './supernatural-creatures.mjs';
 import {combatAwareness} from './npc-combat.mjs';
+import {speciesDefinitionOwner,speciesDefinitionKey,heritageDefinition} from './beast-heritage.mjs';
 const catalog={
  ...supernaturalUtilities,
  'ashglass-hide':{species:'species-ashglass-basilisk',name:'Ashglass Hide',kind:'guard',part:'scales',cost:5,seconds:5,recovery:45,mode:'brace'},
@@ -33,19 +34,29 @@ const catalog={
  'heartwood-deep-renewal':{species:'species-elderwood-treant',form:'heartwood-warden',name:'Deep Heartwood Renewal',kind:'rest',part:'roots',cost:13,seconds:40,recovery:120,hp:55}
 };
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
-export const utilitySpec=k=>own(catalog,k)?structuredClone(catalog[k]):undefined;
-export const repeatableBeastManifestation=t=>utilitySpec(t.beastUtility?.key)?.kind==='manifest';
+const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+export function validSpeciesManifestations(species,d,s){
+ if(!own(d,'manifestations'))return true;
+ return rec(d.manifestations)&&Object.keys(d.manifestations).length<=24&&!!d.naturalAbility&&!['plant','frontier-producer'].includes(d.family)&&Object.entries(d.manifestations).every(([key,p])=>
+  speciesDefinitionKey(key,species)&&!own(catalog,key)&&!own(d.heritages,key)&&only(p,['species','kind','name','part','proof','heritage','cost','seconds','recovery','duration','channel','attackBonus','resistance','environment'])&&p.species===species&&p.kind==='manifest'&&typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=160&&typeof p.part==='string'&&/^[a-zA-Z0-9_-]{1,70}$/.test(p.part)&&typeof p.proof==='string'&&/^[a-zA-Z0-9_-]{1,70}$/.test(p.proof)&&(!own(p,'heritage')||heritageDefinition(p.heritage,s)?.species===species)&&['kinetic','magical','spiritual'].includes(p.channel)&&int(p.cost,1,1000000)&&int(p.seconds,1,3600)&&int(p.recovery,1,86400)&&int(p.duration,p.recovery+1,86400)&&int(p.attackBonus,1,1000000)&&int(p.resistance,0,90)&&(!own(p,'environment')||int(p.environment,0,90)));
+}
+export function utilitySpec(k,s){
+ const generated=s?.wildSpecies?.[speciesDefinitionOwner(k)]?.manifestations,p=own(catalog,k)?catalog[k]:own(generated,k)?generated[k]:undefined;
+ return p?structuredClone(p):undefined;
+}
+export const repeatableBeastManifestation=(t,s)=>utilitySpec(t.beastUtility?.key,s)?.kind==='manifest';
 const samePart=(a,p)=>Array.isArray(a)&&a.length===1&&a[0]===p.part;
 const matching=(s,a,p)=>!!p&&s.actors[a]?.wildlife?.species===p.species&&s.actors[a]?.living?.origin==='wildlife'&&s.actors[a].wildlife.anatomy.includes(p.part)&&(!p.heritage||s.actors[a].wildlife.heritage===p.heritage);
 // Actual attained lineage, not potential or a sibling branch, grants access.
 function attained(s,a,p,revision=s.revision){
+ if(p.proof&&!s.actors[a]?.living?.evidence?.some(e=>e.kind==='demonstrate'&&e.law==='guided-practice-v1'&&e.discipline==='biology-'+p.species&&e.capability===p.proof&&e.revision<=revision&&s.targets[e.targetId]?.nativeChallenge?.capability===p.proof))return false;
  if(!p.form)return true;
  for(let f=s.biologicalForms?.[a];f;f=f.prior)if(f.form===p.form&&f.revision<=revision)return true;
  return false;
 }
 export function validateBeastUtility(s,t){
  if(!own(t,'beastUtility'))return;
- const z=t.beastUtility,p=utilitySpec(z?.key),a=z?.actor;
+ const z=t.beastUtility,p=utilitySpec(z?.key,s),a=z?.actor;
  const base=['location','progress','beastUtility'];
  if(!only(z,['actor','key'])||!p||!matching(s,a,p)||!s.worldScopes?.[s.actors[a].wildlife.region]?.locations?.includes(t.location))throw Error('invalid beast utility');
  const c=t.context,h=t.healthCare,r=t.travel,b=t.combat;
@@ -68,7 +79,7 @@ export function validateBeastUtility(s,t){
 // A pointer to the actual activation receipt lives in the existing natural
 // ability recovery record. Subsequent natural abilities preserve that pointer.
 export function manifestationReceipt(s,a,receipt){
- const r=s.history?.[receipt]?.result,e=r?.evolvedAbility,p=utilitySpec(e?.form);
+ const r=s.history?.[receipt]?.result,e=r?.evolvedAbility,p=utilitySpec(e?.form,s);
  if(p?.kind!=='manifest'||e.actor!==a||!utilityReceipt(s,a,e.form,r)||!Number.isSafeInteger(e.readyAt)||!Number.isSafeInteger(e.until)||e.until!==e.readyAt-p.recovery+p.duration||e.readyAt-p.recovery>s.time)return null;
  return {...p,key:e.form,receipt,until:e.until};
 }
@@ -81,7 +92,7 @@ function encounterVisitors(s,actorId,location){
  return Object.entries(s.actors).filter(([id,b])=>id!==actorId&&b.location===location&&b.living?.health.hp>0&&!s.lifecycles?.[id]?.death&&(!b.wildlife||attacked.has(id))).map(([id])=>id);
 }
 export function prepareBeastUtility(s,q,t){
- const z=t.beastUtility;if(!z)return null;const p=utilitySpec(z.key),a=s.actors[q.actorId];
+ const z=t.beastUtility;if(!z)return null;const p=utilitySpec(z.key,s),a=s.actors[q.actorId];
  if(!p||z.actor!==q.actorId||!matching(s,q.actorId,p))return {reason:'beast-utility-owner'};
  if(!attained(s,q.actorId,p))return {reason:'biological-capability'};
  if(!a.living.health.hp||s.lifecycles?.[q.actorId]?.death||a.living.health.injuries.some(i=>i.blocks?.includes(p.part)))return {reason:'physical-capability'};
@@ -112,15 +123,15 @@ export function prepareBeastUtility(s,q,t){
 }
 export function utilityOutcome(p,r){if(r?.success!==true)return false;if(p.kind==='rest')return r.health?.hpDelta>0;if(p.kind==='guard')return r.combat?.kind==='guard'&&r.combat.established===true;if(p.kind==='move')return r.movement?.from===p.from&&r.movement?.to===p.to;if(p.kind==='manifest')return true;return r.discovery?.learned?.includes(p.fact)===true;}
 export function utilityReceipt(s,a,key,r){
- const p=utilitySpec(key),t=s.targets[r?.npcAction?.targetId];return !!p&&matching(s,a,p)&&attained(s,a,p,r?.revision)&&t?.beastUtility?.actor===a&&t.beastUtility.key===key&&utilityOutcome(p,r);
+ const p=utilitySpec(key,s),t=s.targets[r?.npcAction?.targetId];return !!p&&matching(s,a,p)&&attained(s,a,p,r?.revision)&&t?.beastUtility?.actor===a&&t.beastUtility.key===key&&utilityOutcome(p,r);
 }
 export function utilityView(s,a){
  const keys=[...new Set(Object.values(s.targets).filter(t=>t.beastUtility?.actor===a).map(t=>t.beastUtility.key))];
- return keys.filter(key=>{const p=utilitySpec(key);return matching(s,a,p)&&attained(s,a,p);}).map(key=>({key,...utilitySpec(key),readyAt:s.evolvedAbilities?.[a]?.readyAt??0}));
+ return keys.filter(key=>{const p=utilitySpec(key,s);return matching(s,a,p)&&attained(s,a,p);}).map(key=>({key,...utilitySpec(key,s),readyAt:s.evolvedAbilities?.[a]?.readyAt??0}));
 }
 export function installBeastUtility(b,actor,prefix,place){
  const a=b.actors[actor];
- for(const [key,p] of Object.entries(catalog)){
+ for(const [key,p] of Object.entries({...catalog,...b.wildSpecies?.[a.wildlife.species]?.manifestations})){
   if(p.species!==a.wildlife.species||!a.wildlife.anatomy.includes(p.part)||p.heritage&&p.heritage!==a.wildlife.heritage)continue;
   const id=prefix+'-utility-'+key,tag={actor,key};
   const t={location:p.from??place,progress:0,beastUtility:tag};let intent='attempt',priority=89,repeat=true;

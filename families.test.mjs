@@ -199,8 +199,8 @@ test('local marriage customs and voluntary family planning connect to actual rec
 
 // Actual world registration, existing genealogy and shared combat, without
 // constructing the entire opening civilisation for a local hereditary law.
-function wildKinFixture(){
- const s=initial(),species='species-thornstag',region='wood-region';
+function wildKinFixture(generated=false){
+ const s=initial(),species=generated?'species-lanternhart':'species-thornstag',region='wood-region';
  const beast=name=>{const x=npc(name);x.living.origin='wildlife';x.wildlife={species,region,anatomy:['head','torso','legs','antlers'],aggressive:false,potential:'thornstag-versatile'};return x;};
  const parent=beast('Moonroot parent');parent.wildlife.heritage='moonroot-thornstag';parent.wildlife.potential='thornstag-moon';
  const ally=beast('Trusted herd member');ally.agency.relationships.parent={trust:30,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
@@ -208,6 +208,17 @@ function wildKinFixture(){
  const facts=Object.fromEntries(Object.keys(entities).map(id=>['fact-'+id,{entityId:id,text:id,kind:'fact',discovery:'narrative'}]));
  const scope=(kind,parent,extra={})=>({kind,...(parent?{parent}:{}),fact:'fact-wood-'+kind,resistance:1,...extra});
  const d={entities,facts,actors:{parent,ally},lifecycles:{parent:{ageSeconds:100000000},ally:{ageSeconds:100000000}},kinship:{parent:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-parent-record'},ally:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-ally-record'}},worldScopes:{'wood-realm':scope('realm'),'wood-world':scope('world','wood-realm'),[region]:scope('region','wood-world',{locations:['yard']})},wildSpecies:{[species]:{fact:'fact-'+species,family:'stag',fieldProfile:{niche:'grazer',social:'herd',hazards:{force:2,mobility:2,special:2,temperament:0,reach:1}}}},biospheres:{[region]:{capacity:20,populations:{[species]:5},abstract:true}},targets:{'attack-parent':{location:'yard',progress:0,context:{actorId:'a',description:'Strike the adult stag.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'parent',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}}}};
+ if(generated){
+  const heritage=species+'--ember',manifest=species+'--halo';
+  for(const x of [parent,ally])delete x.wildlife.potential;
+  parent.wildlife.heritage=heritage;
+  d.wildSpecies[species].naturalAbility={name:'Lantern Pulse',damage:12,channel:'magical',cost:3,recovery:15,part:'antlers'};
+  d.wildSpecies[species].heritages={[heritage]:{species,bloodline:'Ember Crown',constitution:'Living Lantern',talent:4,magical:30,hazards:{special:2},ability:{name:'Crown Flare',damage:26,channel:'magical',cost:7,recovery:25,part:'antlers'}}};
+  d.wildSpecies[species].manifestations={[manifest]:{species,kind:'manifest',name:'Ember Halo',part:'antlers',proof:'lantern-focus',heritage,cost:9,seconds:5,recovery:5,duration:60,channel:'magical',attackBonus:11,resistance:45}};
+  d.targets['lantern-focus']={location:'yard',progress:0,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',discipline:'biology-'+species,capability:'lantern-focus',minimumCP:0,cost:2,seconds:5,dc:1}};
+  d.targets['ember-halo']={location:'yard',progress:0,beastUtility:{actor:'parent',key:manifest},context:{actorId:'parent',description:'Ember Halo',dc:1,cost:9,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]}};
+  d.targets['crown-flare']={location:'yard',progress:0,context:{actorId:'parent',description:'Crown Flare',dc:1,cost:7,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:26,damageKind:'magical',requires:['antlers'],naturalForm:'heritage-'+heritage,repeatable:true,fatal:false}};
+ }
  const r=author(s,d);assert.equal(r.result.status,'committed',JSON.stringify(r.result));return {s:r.state,beast,species,region};
 }
 test('recorded wildlife offspring inherits coherent heritage once through shared genealogy and population capacity',()=>{
@@ -243,4 +254,28 @@ test('a trusted local herd member witnesses real attack and independently uses a
  const turn=resolve(n,req(n,'npc-turn','ally','ally'),'world');assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.equal(turn.result.combat.kind,'strike');assert.equal(turn.result.evolvedAbility.name,'Briar Antler');assert.equal(turn.state.actors.ally.mana,n.actors.ally.mana-5);
  const cautious=structuredClone(n);cautious.actors.ally.living.health.hp=10;assert.equal(resolve(cautious,req(cautious,'npc-turn','ally','ally'),'world').result.reason,'no-feasible-goal');
  const unrelated=structuredClone(s);delete unrelated.actors.ally.agency.relationships.parent;const x=act(unrelated,'attempt','attack-parent');assert.equal(x.result.status,'committed');assert.equal(x.state.actors.ally.agency.memory.length,0);
+});
+
+import {prepareBeastUtility} from './beast-utility.mjs';
+import {evolvedProtection,evolvedAttack} from './biological-evolution.mjs';
+test('registered species owns a new inherited power and earned manifestation through existing genealogy and natural action owners',()=>{
+ let {s,beast,species,region}=wildKinFixture(true);
+ const heritage=species+'--ember',key=species+'--halo',a='parent';
+ assert.equal(view(s,a,'world').beastPower.heritage.bloodline,'Ember Crown');
+ assert.equal(view(s,'ally','world').beastPower.heritage,undefined);
+ assert.equal(evolvedProtection(s,a,{onSuccess:{damage:20,damageKind:'magical'}},true).report.absorbed,6);
+ assert.equal(prepareBeastUtility(s,{actorId:a,intent:'attempt'},s.targets['ember-halo']).reason,'biological-capability');
+ function turn(targetId,intent){
+  s.actors[a].agency.goals=[{id:'chosen',intent,targetId,motive:'growth',priority:100,repeat:false,done:false}];s.actors[a].agency.routine.nextAt=s.time;
+  const q=req(s,'npc-turn',a,a),r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,targetId);s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);return r.result;
+ }
+ assert.equal(turn('lantern-focus','demonstrate').success,true);assert.equal(prepareBeastUtility(s,{actorId:a,intent:'attempt'},s.targets['ember-halo']).reason,'beast-manifestation-unneeded');
+ const strike=act(s,'attempt','attack-parent');assert.equal(strike.result.status,'committed');s=strike.state;
+ const mana=s.actors[a].mana;const release=turn('ember-halo','attempt');assert.equal(release.evolvedAbility.form,key);assert.equal(s.actors[a].mana,mana-9);assert.equal(s.targets['ember-halo'].context.uses,1);assert.equal(view(s,a,'world').beastPower.manifestation.name,'Ember Halo');
+ assert.equal(evolvedAttack(s,a,s.targets['crown-flare']),11);assert.equal(evolvedProtection(s,a,{onSuccess:{damage:20,damageKind:'magical'}},true).report.absorbed,9);
+ s.time=s.evolvedAbilities[a].readyAt;assert.equal(turn('crown-flare','attempt').evolvedAbility.name,'Crown Flare');assert.equal(view(s,a,'world').beastPower.manifestation.name,'Ember Halo');
+ s.time=release.evolvedAbility.until;assert.equal(view(s,a,'world').beastPower.manifestation,undefined);
+ const newborn=beast('Newborn Lanternhart');delete newborn.wildlife.potential;s.rng=2;
+ const q=gm(s,{actors:{calf:newborn},entities:{calf:{kind:'person',name:'Calf',summary:'Newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:[a],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}}),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.actors.calf.wildlife.heritage,heritage);assert.equal(r.state.actors.calf.living.evidence,undefined);assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(resolve(r.state,q,'gm').result,r.result);
+ const bad=structuredClone(r.state);bad.wildSpecies[species].manifestations[key].heritage='moonroot-thornstag';assert.throws(()=>validate(bad),/invalid wild species/);
 });

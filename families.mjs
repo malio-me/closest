@@ -58,9 +58,9 @@ function transmitWildlifeBirth(s,a,k,inputs){
   // Provisional family-level 50% chance, once even for two matching parents.
   const roll=hereditaryRoll(s);
   if(roll<5000){
-   const key=candidates[Math.floor(roll*candidates.length/5000)],h=heritageDefinition(key);
+   const key=candidates[Math.floor(roll*candidates.length/5000)],h=heritageDefinition(key,s);
    if(!h||h.species!==w.species||!w.anatomy.includes(h.ability.part))throw Error('incompatible wildlife birth heritage');
-   w.heritage=key;w.potential=h.aptitude;
+   w.heritage=key;if(h.aptitude)w.potential=h.aptitude;
   }
  }
  // Ordinary biological aptitude is inherited as one coherent species-bound
