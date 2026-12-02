@@ -167,8 +167,15 @@ test('ordinary handling earns familiarity and coaching offers an independent bio
   const r=act('apprentice',handling);assert.equal(r.success,true,JSON.stringify(r));assert.equal(r.occupation.beastTraining.actor,b);lessons++;
  }
  assert.ok(lessons>1);assert.equal(s.actors.a.career['beast-training'].cp,lessons);assert.equal(s.actors.a.mana,initial-lessons);assert.equal(s.actors[b].mana,before);assert.equal(s.biologicalForms?.[b],undefined);
- assert.equal(act('interact',greeting,bondTerms).social.outcome,'accepted');
- const bond=partyAgreements(s,'a')[0];assert.equal(bond.beastBond,true);
+ // An ordinary travelling relationship can mature without dismissing the
+ // creature or losing its history. The same independent acceptance gates apply.
+ const invitation=act('interact',greeting,terms);assert.equal(invitation.social.outcome,'accepted');
+ const ordinary=partyAgreements(s,'a')[0];assert.equal(ordinary.beastBond,undefined);
+ const afraid=structuredClone(s);afraid.actors[b].agency.relationships.a.fear=35;
+ const unwilling=resolve(afraid,req('a','interact',greeting,bondTerms),'player');assert.equal(unwilling.result.social.outcome,'declined');assert.equal(partyAgreements(unwilling.state,'a')[0].id,ordinary.id);
+ const upgrade=req('a','interact',greeting,bondTerms),accepted=resolve(s,upgrade,'player');assert.equal(accepted.result.social.outcome,'accepted');s=accepted.state;
+ const bond=partyAgreements(s,'a')[0];assert.equal(bond.beastBond,true);assert.equal(bond.supersedes,ordinary.id);assert.equal(partyAgreements(s,'a').length,1);assert.equal(s.history[ordinary.id].result.social.party.beastBond,undefined);assert.deepEqual(resolve(s,upgrade,'player').result,accepted.result);
+ assert.equal(act('interact',greeting,bondTerms).social.outcome,'declined');assert.equal(partyAgreements(s,'a')[0].id,bond.id);
  const injured=structuredClone(s);injured.actors[b].living.health.hp=1;assert.equal(partyAgreements(injured,'a')[0].id,bond.id);assert.equal(partyCanSupport(injured,bond.id),undefined);
  // Local combat evidence fixture exercises the existing group-action planner.
  // A witnessed attack is required; neither membership nor the cue grants cover.

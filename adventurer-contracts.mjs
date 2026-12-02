@@ -231,7 +231,16 @@ export function partyAgreements(s,a){
  const active=[],ended=new Set();
  for(const [id,h] of Object.entries(s.history??{})){
   const p=h.result?.social?.party;if(h.result?.success!==true||!p||![p.leader,p.companion].includes(a))continue;
-  if(p.kind==='accepted'&&p.id===id&&p.revision===h.result.revision)active.push(p);
+  if(p.kind==='accepted'&&p.id===id&&p.revision===h.result.revision){
+   if(p.supersedes!==undefined){
+    // A voluntary enduring bond replaces the same pair's active ordinary
+    // agreement. Historical receipts stay intact; no duplicate party slot.
+    const prior=partyEntry(s,p.supersedes);
+    if(!prior||prior.beastBond||!p.beastBond||prior.leader!==p.leader||prior.companion!==p.companion||prior.revision>=p.revision||ended.has(prior.id)||!active.some(x=>x.id===prior.id))continue;
+    ended.add(prior.id);
+   }
+   active.push(p);
+  }
   else if(p.kind==='left'){const entry=partyEntry(s,p.id);if(entry?.leader===p.leader&&entry.companion===p.companion&&h.result.revision>entry.revision&&[p.leader,p.companion].includes(p.by))ended.add(p.id);}
  }
  return active.filter(p=>!ended.has(p.id)&&activePerson(s,p.leader)&&activePerson(s,p.companion));
@@ -290,7 +299,8 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  }
  if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||s.actors[a].living.origin!=='mortal'||s.actors[a].wildlife||!b.wildlife&&b.living.origin!=='mortal'||s.actors[a].location!==b.location)return {reason:'party-capability'};
  if(p.purpose==='bond-beast'&&(!b.wildlife||!s.actors[a].career?.['beast-training']?.skills.includes('handling')))return {reason:'beast-bond-capability'};
- if(partyAgreements(s,a).some(x=>x.companion===a)||partyAgreements(s,npcId).length)return reply('declined',b.wildlife?undefined:'I already have a travelling commitment.');
+ const existing=partyAgreements(s,npcId),prior=p.purpose==='bond-beast'&&b.wildlife&&existing.length===1&&existing[0].leader===a&&existing[0].companion===npcId&&!existing[0].beastBond?existing[0]:null;
+ if(partyAgreements(s,a).some(x=>x.companion===a)||existing.length&&!prior)return reply('declined',b.wildlife?undefined:'I already have a travelling commitment.');
  const terms={rewardShare:p.rewardShare??0,expenseShare:p.expenseShare??0};
  const active=partyAgreements(s,a).filter(x=>x.leader===a);
  if(['rewardShare','expenseShare'].some(k=>active.reduce((sum,x)=>sum+(x[k]??0),0)+terms[k]>100))return {reason:'party-terms'};
@@ -302,7 +312,7 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   if(terms.rewardShare||terms.expenseShare)return {reason:'party-terms'};
   const r=n.relationships[a];
   if(disposition<40+Math.floor(person.caution/4)||(r?.fear??0)>20||h.hp*2<h.maxHp)return reply('declined');
-  return reply('accepted',undefined,{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(p.purpose==='bond-beast'?{beastBond:true}:{})});
+  return reply('accepted',undefined,{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(p.purpose==='bond-beast'?{beastBond:true,...(prior?{supersedes:prior.id}:{})}:{})});
  }
  if(disposition< -20||disposition+fieldConfidence(s,a,npcId)<25+Math.floor(person.caution/4)||person.ambition+person.diligence<100||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
  return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(terms.rewardShare||terms.expenseShare?terms:{})});

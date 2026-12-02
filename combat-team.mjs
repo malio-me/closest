@@ -11,7 +11,7 @@ const other=(s,a,b)=>typeof b==='string'&&b!==a&&own(s.actors,b)&&!!s.actors[b].
 // Accepted fieldwork is the existing source of cooperation. Never infer
 // permanent allegiance or compel an independent companion to fight.
 function expeditionCoverActive(s,a,leader,agreement){
- if(agreement.startsWith('party:')){const p=partyCanSupport(s,agreement.slice(6));return p?.companion===a&&p.leader===leader&&local(s,a,leader);}
+ if(agreement.startsWith('party:')){const p=partyCanSupport(s,agreement.slice(6));return p?.companion===a&&p.leader===leader&&(!s.actors[a].wildlife||p.beastBond===true)&&local(s,a,leader);}
  const p=s.targets[agreement]?.social;
  return p?.kind==='expedition-agreement'&&p.npc===a&&p.leader===leader&&local(s,a,leader)&&s.targets[p.report]?.profession?.uses>0&&expeditionDecision(s,agreement)?.outcome==='accepted';
 }
@@ -71,7 +71,7 @@ export function groupDefinition(s,t){
   if(c.mode==='cover'&&only(c,['kind','mode','ally','against','requires','agreement','repeatable'])&&other(s,a,c.ally)&&kinds.includes(c.against)){
    if(own(c,'agreement')||own(c,'repeatable')){
     const p=typeof c.agreement==='string'&&c.agreement.startsWith('party:')?partyEntry(s,c.agreement.slice(6)):s.targets[c.agreement]?.social;
-    if(!p||!(p.kind==='expedition-agreement'&&p.npc===a||p.kind==='accepted'&&p.companion===a)||p.leader!==c.ally||c.repeatable!==true||t.context.cost!==1||t.context.seconds!==3||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement']))return null;
+    if(!p||s.actors[a].wildlife&&(p.kind!=='accepted'||!p.beastBond)||!(p.kind==='expedition-agreement'&&p.npc===a||p.kind==='accepted'&&p.companion===a)||p.leader!==c.ally||c.repeatable!==true||t.context.cost!==1||t.context.seconds!==3||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement']))return null;
    }
    return {kind:'team',mode:c.mode,ally:c.ally,against:c.against,...(c.agreement?{agreement:c.agreement}:{})};
   }
