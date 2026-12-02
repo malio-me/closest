@@ -276,7 +276,7 @@ function fieldConfidence(s,leader,companion){
 }
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
- if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals','request-mount','plan-beast-breeding'].includes(p?.purpose))return null;
+ if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals','request-mount','request-combat-mount','plan-beast-breeding'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
  if(p.purpose==='plan-beast-breeding'){
   const other=s.actors[p.partner],law=s.wildSpecies?.[b.wildlife?.species]?.breeding;
@@ -286,13 +286,14 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   if(s.time>Number.MAX_SAFE_INTEGER-seconds)return {reason:'overflow'};
   return {...reply('accepted'),beastBreeding:{trainer:a,parent:npcId,partner:p.partner,nursery:law.nursery,species:b.wildlife.species,at:s.time+seconds}};
  }
- if(p.purpose==='request-mount'){
+ if(['request-mount','request-combat-mount'].includes(p.purpose)){
   const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
   if(!bond||!trainedInterpreter(s.actors[a]))return {reason:'mount-capability'};
-  const plan=mountFeasibility(s,a,bond,p.route);
-  if(plan.reason)return reply('declined');
+  const tactical=p.purpose==='request-combat-mount';
+  const plan=tactical?combatMountFeasibility(s,a,bond,p.route):mountFeasibility(s,a,bond,p.route);
+  if(plan.reason||tactical&&(disposition<45||(b.agency.relationships[a]?.fear??0)>20))return reply('declined');
   if(s.time>Number.MAX_SAFE_INTEGER-seconds-120)return {reason:'overflow'};
-  return {...reply('accepted'),mount:{agreement:bond.id,beast:npcId,rider:a,route:p.route,expiresAt:s.time+seconds+120}};
+  return {...reply('accepted'),mount:{agreement:bond.id,beast:npcId,rider:a,route:p.route,expiresAt:s.time+seconds+120,...(tactical?{mode:'combat'}:{})}};
  }
  if(p.purpose==='read-beast-signals'){
   const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
@@ -404,9 +405,13 @@ export function beastConditioningBonus(s,a,t){
 const trainedInterpreter=a=>a?.career?.['beast-training']?.skills.includes('handling')&&(a.career['beast-training'].mastery?.handling??10)>=20;
 // Mounted travel is an ordinary route, explicitly permitted for this leg
 // by the independently willing companion. No new mount state or currency.
-function mountFeasibility(s,rider,bond,routeId){
- const b=s.actors[bond.companion],a=s.actors[rider],t=s.targets[routeId],p=s.wildSpecies?.[b?.wildlife?.species]?.mount;
+function mountCapability(s,rider,bond){
+ const b=s.actors[bond.companion],a=s.actors[rider],p=s.wildSpecies?.[b?.wildlife?.species]?.mount;
  if(!p||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
+ return p;
+}
+function mountFeasibility(s,rider,bond,routeId){
+ const b=s.actors[bond.companion],a=s.actors[rider],t=s.targets[routeId],p=mountCapability(s,rider,bond);if(p.reason)return p;
  if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length||prepareTravel(a,t,s).reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
  const relocation=wildlifeRelocation(s,bond.companion,t.travel.to);if(relocation?.reason)return relocation;
  const seconds=Number((BigInt(t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
@@ -421,10 +426,24 @@ export function prepareBondedRelocation(s,q,t){
  if(!bond)return {reason:'wildlife-region'};
  return wildlifeRelocation(s,q.actorId,r.to);
 }
+// A combat manoeuvre is a distinct, explicitly accepted local movement.
+// It is not permission to attack, a permanent mount state or a control transfer.
+function combatMountFeasibility(s,rider,bond,routeId){
+ const a=s.actors[rider],b=s.actors[bond.companion],p=mountCapability(s,rider,bond),t=s.targets[routeId],c=t?.combat,x=a.combatCoordinates,y=b.combatCoordinates;
+ if(p.reason)return p;
+ if(!t||t.secret||t.location!==a.location||t.context?.actorId!==rider||c?.kind!=='reposition'||!c.repeatable||Object.keys(t).some(k=>!['location','progress','context','combat'].includes(k))||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k))||t.context.successFacts.length||!x||!y||x.x!==y.x||x.y!==y.y||x.x!==c.from.x||x.y!==c.from.y||b.living.health.injuries.some(i=>i.blocks?.some(k=>['movement',...(c.requires??[])].includes(k))))return {reason:'mount-combat-route'};
+ return {beast:bond.companion,agreement:bond.id,cost:p.manaCost,seconds:Math.max(1,Math.ceil(t.context.seconds*p.secondsPercent/100))};
+}
+export function prepareCombatMount(s,q){
+ const permission=q.inputs?.mount,r=s.history?.[permission]?.result,m=r?.social?.mount,bond=m&&partyCanSupport(s,m.agreement);
+ if(r?.success!==true||r.social.outcome!=='accepted'||m?.mode!=='combat'||!bond?.beastBond||m.rider!==q.actorId||m.beast!==bond.companion||bond.leader!==q.actorId||m.route!==q.targetId||m.expiresAt<s.time||Object.values(s.history).some(h=>h.result?.combat?.mount?.permission===permission))return {reason:'mount-permission'};
+ const p=combatMountFeasibility(s,q.actorId,bond,q.targetId);
+ return p.reason?p:{...p,permission,expiresAt:m.expiresAt};
+}
 export function prepareMountedTravel(s,q){
  if(!q.inputs?.mount)return null;
  const r=s.history?.[q.inputs.mount]?.result,m=r?.social?.mount,bond=m&&partyCanSupport(s,m.agreement);
- if(r?.success!==true||r.social.outcome!=='accepted'||!bond?.beastBond||m.rider!==q.actorId||m.beast!==bond.companion||bond.leader!==q.actorId||m.route!==q.targetId||m.expiresAt<s.time||Object.values(s.history).some(h=>h.result?.movement?.mount?.permission===q.inputs.mount))return {reason:'mount-permission'};
+ if(r?.success!==true||r.social.outcome!=='accepted'||m?.mode||!bond?.beastBond||m.rider!==q.actorId||m.beast!==bond.companion||bond.leader!==q.actorId||m.route!==q.targetId||m.expiresAt<s.time||Object.values(s.history).some(h=>h.result?.movement?.mount?.permission===q.inputs.mount))return {reason:'mount-permission'};
  const plan=mountFeasibility(s,q.actorId,bond,q.targetId);
  return plan.reason?plan:{...plan,permission:q.inputs.mount};
 }

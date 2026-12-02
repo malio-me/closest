@@ -17,7 +17,7 @@ import {deliveryPrecision,nativeEvasion,refinedNative} from './native-combat-del
 import {authorityContest} from './combat-authority.mjs';
 import {tacticalBreach,supportedPressure} from './combat-survival.mjs';
 import {domainContest,combinedAuthorityPressure} from './combat-domains.mjs';
-import {validateHunterCounter,prepareHunterCounter} from './adventurer-contracts.mjs';
+import {validateHunterCounter,prepareHunterCounter,prepareCombatMount} from './adventurer-contracts.mjs';
 import {weaponDelivery,armorDelivery,spendEquipmentWear} from './crafted-equipment.mjs';
 import {validInvestment} from './combat-investment.mjs';
 import {trackingDefinition,prepareTracking} from './combat-pursuit.mjs';
@@ -147,7 +147,12 @@ export function applyReposition(s,q,p,success){
  if(!success)return {kind:'reposition',moved:false};
  const a=s.actors[q.actorId];a.combatCoordinates={location:a.location,...p.to};
  delete a.combatGuard;clearGroupMovement(s,q.actorId);
- return {kind:'reposition',moved:true,from:p.from,to:p.to,distance:p.distance,arrivedAt:s.time,...(p.reinforcement?{reinforcement:p.reinforcement}:{})};
+ const m=p.mount;
+ if(m){
+  const b=s.actors[m.beast];b.mana-=m.cost;if(m.staminaCost)b.living.health.stamina-=m.staminaCost;
+  b.combatCoordinates={location:b.location,...p.to};delete b.combatGuard;clearGroupMovement(s,m.beast);
+ }
+ return {kind:'reposition',moved:true,from:p.from,to:p.to,distance:p.distance,arrivedAt:s.time,...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
 }
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
@@ -338,7 +343,19 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   plans.technique.cost=cost;
   return {kind:'reinforce',until:s.time+seconds+SUSTAIN_WINDOW,condition:architectureCondition(s,a,'martial'),reinforcement:{...reinforcement,vitalCost:cost}};
  }
- if(c.kind==='reposition')return prepareReposition(s,a,t,seconds,reinforcement);
+ if(c.kind==='reposition'){
+  if(!q.inputs?.mount)return prepareReposition(s,a,t,seconds,reinforcement);
+  const m=prepareCombatMount(s,q);if(m.reason)return m;
+  if(!live(s,m.beast)||activeControl(s,m.beast)||activeRecovery(s,m.beast)||activeSurrender(s,m.beast)||activeSurrender(s,a))return {reason:'mount-combat-capability'};
+  const carried=prepareReposition(s,m.beast,t,m.seconds,null);if(carried.reason)return carried;
+  // Do not borrow a mount's native reinforcement or claim more speed than
+  // its own existing physical movement planner can actually deliver.
+  if(carried.reinforcement)return {reason:'mount-combat-reinforcement'};
+  const h=s.actors[m.beast].living.health,staminaCost=Object.hasOwn(h,'stamina')?carried.staminaCost:0;
+  if(staminaCost&&h.stamina<staminaCost)return {reason:'mount-stamina'};
+  if(carried.seconds>m.expiresAt-s.time)return {reason:'mount-permission'};
+  return {...carried,staminaCost:1,mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,cost:m.cost,staminaCost}};
+ }
  if(c.kind==='track')return prepareTracking(s,q,t,plans);
  if(c.kind==='battlefield'){const field=prepareBattlefield(s,q,t,seconds,plans);return field.reason?field:{...field,precision:deliveryPrecision(s,a,t,field.power.system,plans)};}
  if(['team','position'].includes(c.kind))return prepareGroup(s,q,t,seconds);

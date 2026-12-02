@@ -357,3 +357,29 @@ test('willing mounted relocation transfers a counted beast into compatible habit
  assert.equal(action('move','ride-home',{mount:back.q.requestId}).r.result.status,'committed');
  assert.equal(s.biospheres[region].populations[species],5);assert.equal(s.biospheres[other].populations[species],2);assert.equal(s.actors.parent.wildlife.region,region);
 });
+
+test('combat-specific mount permission moves both independent actors through actual tactical reach once',()=>{
+ let {s,species}=wildKinFixture(true,false,true);
+ (s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};
+ s.wildSpecies[species].mount={part:'legs',minimumHp:1,secondsPercent:50,manaCost:2};
+ for(const id of ['a','parent','ally'])s.actors[id].combatCoordinates={location:'yard',x:id==='ally'?8:0,y:0};
+ const path={location:'yard',progress:0,context:{actorId:'a',description:'Advance along a clear field',dc:1,cost:1,seconds:20,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:7,y:0},requires:[],repeatable:true}};
+ const attack={location:'yard',progress:0,context:{actorId:'a',description:'Close strike',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'ally',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}};
+ const registration=author(s,{targets:{'tactical-ride':path,'close-strike':attack}});assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));s=registration.state;
+ function action(intent,target,inputs){const q={...req(s,intent,target),...(inputs?{inputs}:{})},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').state,s);}return {q,r};}
+ assert.equal(action('attempt','close-strike').r.result.reason,'combat-out-of-reach');
+ assert.equal(action('interact','greet-parent',{purpose:'bond-beast',utterance:'I offer a willing partnership.'}).r.result.social.outcome,'accepted');
+ const offer={purpose:'request-combat-mount',route:'tactical-ride',utterance:'Will you carry me across this battlefield?'};
+ assert.equal(action('interact','greet-parent',{...offer,purpose:'request-mount'}).r.result.social.outcome,'declined');
+ const p=action('interact','greet-parent',offer);assert.equal(p.r.result.social.outcome,'accepted',JSON.stringify(p.r.result));assert.equal(p.r.result.social.mount.mode,'combat');
+ const q={...req(s,'attempt','tactical-ride'),inputs:{mount:p.q.requestId}};
+ const afraid=structuredClone(s);afraid.actors.parent.agency.relationships.a.fear=60;assert.equal(resolve(afraid,q,'player').result.status,'rejected');
+ const separated=structuredClone(s);separated.actors.parent.combatCoordinates.x=1;assert.equal(resolve(separated,q,'player').result.reason,'mount-combat-route');
+ const expired=structuredClone(s);expired.time=p.r.result.social.mount.expiresAt+1;assert.equal(resolve(expired,q,'player').result.reason,'mount-permission');
+ assert.equal(action('attempt','close-strike',{mount:p.q.requestId}).r.result.reason,'mount-combat-route');
+ const mana=s.actors.parent.mana,control=s.actors.parent.controller,before=s.biospheres['wood-region'].populations[species];
+ const r=action('attempt','tactical-ride',{mount:p.q.requestId}).r.result;assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.combat.mount.beast,'parent');assert.equal(r.combat.mount.manaDelta,-2);assert.equal(s.actors.parent.mana,mana-2);
+ assert.deepEqual(s.actors.a.combatCoordinates,s.actors.parent.combatCoordinates);assert.equal(s.actors.a.combatCoordinates.x,7);assert.equal(s.actors.parent.controller,control);assert.equal(s.biospheres['wood-region'].populations[species],before);
+ assert.equal(action('attempt','tactical-ride',{mount:p.q.requestId}).r.result.reason,'mount-permission');
+ assert.equal(action('attempt','close-strike').r.result.status,'committed');
+});
