@@ -12,7 +12,7 @@ import {validateCreatureTerritories,prepareCreatureTerritory,applyCreatureTerrit
 import {fieldGuideView} from './wildlife-field-guide.mjs';
 import {beastTalent} from './beast-heritage.mjs';
 import {validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection,naturalEncounterAttacks} from './biological-evolution.mjs';
-import {racialProtection,validateMortalSpecies} from './species.mjs';
+import {racialProtection,validateMortalSpecies,racialAdultYears} from './species.mjs';
 import {validateAcademicAssessments,assessmentView} from './academy-assessments.mjs';
 import {validateCircleContests,prepareCirclePrize,applyCirclePrize,recordCircleFinish,circleContestView} from './academy-circle-contests.mjs';
 import {circleView} from './academy-circles.mjs';
@@ -97,7 +97,7 @@ import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-cr
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView} from './crafted-equipment.mjs';
 import {reconcileRunicHosts} from './runic-host.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {validDialogue,dialogueView} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
@@ -133,7 +133,13 @@ function quietPeriod(s,a,seconds){
  for(const t of Object.values(s.targets))if(t.location===actor.location&&!t.secret&&t.opportunity?.uses&&known.has(t.opportunity.knowledge)){consider(t.opportunity.opensAt);consider(t.opportunity.closesAt);}
  for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
  for(const o of dialogueView(s,a).socialObligations??[])if(o.status==='outstanding')consider(o.due);
- for(const b of familyView(s,a).personalBonds??[])if(b.status==='proposed')consider(b.until);
+ const family=familyView(s,a);
+ for(const b of family.personalBonds??[])if(b.status==='proposed')consider(b.until);
+ // The family owner's disclosed dependency records determine which
+ // maturations matter. Use the same racial adulthood and lifecycle clock.
+ for(const d of family.familyDependents??[]){const l=s.lifecycles[d.child],age=BigInt(racialAdultYears(s.actors[d.child].living,s))*31536000n+BigInt(l.registeredAt)-BigInt(l.ageSeconds);if(age<=BigInt(Number.MAX_SAFE_INTEGER))consider(Number(age));}
+ for(const m of mentorships(s,a))if(m.status==='active')consider(m.until);
+ const petition=s.mysticismRequests?.[a];if(['pending','approved'].includes(petition?.status))consider(petition.until);
  // A registered, still-pending assault is not an uneventful interval.
  // Do not disclose the hidden attacker or assume their attack succeeds.
  const until=Math.min(end,boundary);
@@ -3013,7 +3019,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
 // Gameplay only calls this for its own explicitly authorised routine steps.
 export function routineActionDuration(s,q,principal){
  if(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency)return {reason:'unauthorized'};
- if(q.inputs!==undefined||q.campaignId!==s.campaignId||q.rulesVersion!==s.rulesVersion)return {reason:'scope'};
+ if(q.inputs!==undefined&&!(q.intent==='interact'&&q.inputs?.purpose==='support-child'&&validDialogue(q.inputs))||q.campaignId!==s.campaignId||q.rulesVersion!==s.rulesVersion)return {reason:'scope'};
  const planned=planAction(s,q,principal);
  return planned.reason?{reason:planned.reason}:{seconds:planned.action.seconds};
 }

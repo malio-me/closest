@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {fixture,resolve,validate,view,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 const setup=()=>{
  const s=fixture();s.actors.a.living=ordinaryHuman('Worker');s.economy={balances:{a:10,guild:100},professions:{smith:{skills:['temper'],qualifications:['license'],levels:[{cp:0,title:'Apprentice'},{cp:4,title:'Journeyman'}]},alchemy:{skills:['distill'],qualifications:['permit'],levels:[{cp:0,title:'Novice'},{cp:10,title:'Practitioner'}]}}};
  const job=(kind,extra={})=>({location:'yard',progress:0,profession:{kind,profession:'smith',minimumCP:0,cost:1,seconds:5,dc:1,cp:4,uses:3,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer:'guild',reputation:1,...extra}});
@@ -291,4 +292,12 @@ test('training accumulates experience without a fixed variety gate or an automat
  const req=q(s,'apprentice','method-0'),success=resolve(s,req,'player');assert.equal(success.result.success,true);s=success.state;
  assert.equal(s.actors.a.career.smith.mastery.temper,100);assert.equal(s.actors.a.career.smith.masteryExperience,undefined);assert.equal(s.actors.a.career.smith.masteryApplications,undefined);assert.equal(view(s,'a','player').skillAttainments,undefined);
  assert.deepEqual(resolve(s,req,'player'),success);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('recurring paid work consumes actual finite slots and payroll across months',()=>{
+ const s=qualified(setup()),month=30*86400,request=q(s,'work','job'),options={repeat:4,sequence:[{intent:'wait',targetId:'wait-period-'+month}],maxSeconds:4*(month+5),worldTurns:1};
+ const r=lockedGameplayOperation(s,request,'player',options);assert.equal(r.result.activity.completed,6);assert.equal(r.result.activity.stop,'job-unavailable');assert.equal(r.result.activity.elapsed,3*(month+5));
+ assert.equal(r.state.economy.balances.a,32);assert.equal(r.state.economy.balances.guild,78);assert.equal(r.state.targets.job.profession.uses,0);assert.equal(r.state.actors.a.career.smith.cp,16);
+ assert.deepEqual(lockedGameplayOperation(r.state,request,'player',options),r);
 });

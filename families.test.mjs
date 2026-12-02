@@ -5,6 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 const law={constitution:'ember',lineage:'ash',nativeLaw:'guided-practice-v1',parentExpression:'any',transmission:'certain'};
 const trait=(expression='expressed',origin='inherited')=>({id:'ember',nativeLaw:law.nativeLaw,origin,...(origin==='inherited'?{lineage:'ash'}:{}),expression});
 const developmental=c=>({ancestry:{lineages:['ash']},constitutions:[c],potential:[]});
@@ -179,6 +180,14 @@ test('local marriage customs and voluntary family planning connect to actual rec
  const direct={...req(sole,'interact',targetId),inputs:{purpose:'support-child',child,amount:1,utterance:'I set this aside for my child.'}};
  const directGift=resolve(sole,direct,'player');assert.equal(directGift.result.status,'committed',JSON.stringify(directGift.result));assert.equal(directGift.result.social.support.to,child);assert.equal(directGift.result.social.dialogue,undefined);
  assert.deepEqual(directGift.state.actors[child].agency,sole.actors[child].agency);assert.equal(directGift.state.economy.balances[child],1);assert.equal(directGift.state.economy.balances.a,0);assert.equal(directGift.state.economy.balances.b,20);assert.deepEqual(resolve(directGift.state,direct,'player'),directGift);
+ // Explicit recurring direct provision and waiting; funds and child age
+ // remain governed by the family owner, without invented upkeep or consent.
+ const funded=structuredClone(sole);funded.economy.balances.a=5;
+ const provisionPlan={repeat:3,sequence:[{intent:'wait',targetId:'wait-60'}],maxSeconds:360,worldTurns:0};
+ const routine=lockedGameplayOperation(funded,direct,'player',provisionPlan);assert.equal(routine.result.activity.completed,6);assert.equal(routine.state.economy.balances.a,2);assert.equal(routine.state.economy.balances[child],3);assert.equal(routine.result.activity.elapsed,360);assert.deepEqual(lockedGameplayOperation(routine.state,direct,'player',provisionPlan),routine);
+ const later=structuredClone(funded);later.time=later.lifecycles[child].registeredAt+18*31536000-7200;
+ const quiet={...req(later,'wait','wait-period-86400'),requestId:'child-majority'};
+ const matured=lockedGameplayOperation(later,quiet,'player',{maxSeconds:86400,worldTurns:1});assert.equal(matured.result.activity.stop,'period-boundary');assert.equal(matured.result.activity.elapsed,7200);assert.equal(view(matured.state,'a','player').familyDependents,undefined);assert.equal(matured.state.economy.balances.a,5);
  const unknownChild=structuredClone(sole);unknownChild.actors.a.knowledge=unknownChild.actors.a.knowledge.filter(k=>k!==unknownChild.kinship[child].fact);assert.equal(resolve(unknownChild,direct,'player').result.reason,'family-dependent');
  const forgedParentage=structuredClone(sole);forgedParentage.kinship[child].parents=['b'];assert.throws(()=>resolve(forgedParentage,direct,'player'),/invalid population family plan/);
  // A genuinely unrelated dependent is created through the existing owner,
