@@ -479,6 +479,10 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  train('channel',96);train('node',96);train('link',96);train('chamber',10);learn('network');ready(30);
  until(()=>h.state.covenantNetworks[network].state?.joined['root-player-pact'],spirit);
  until(()=>h.state.covenantNetworks[network].state?.joined[secondPact],second);
+ // Waiting for two independently chosen memberships can consume our
+ // previously prepared reserve through real pact maintenance. Fund the
+ // formation again after both joins, before any short-lived permissions.
+ fundTimed(30);
  raw('root-network-form');assert.equal(m().proofs.length,11);learn('integration');ready(34);
  const pairs=[[spirit,'root-player-pact'],[second,secondPact]];
  function bothPermissions(permissions,target,seconds,need){
