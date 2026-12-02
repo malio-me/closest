@@ -419,3 +419,18 @@ test('wide seeded naming vocabulary preserves existing mechanical random stream'
  }
  assert.ok(given.size>7500);assert.ok(family.size>6500);assert.ok(full.size>19900);
 });
+
+test('contextual household willingness preserves adult eligibility and separate confirmation',()=>{
+ const s=householdFixture();s.actors.b.agency.relationships.a.trust=-90;
+ const propose={...req(s,'interact','greet'),inputs:{purpose:'propose-household',utterance:'Would you consider a household together?',npcDecision:true}};
+ assert.equal(resolve(s,propose,'player').result.reason,'unauthorized');
+ const under=structuredClone(s);under.lifecycles.a.ageSeconds=10*31536000;assert.equal(resolve(under,propose,'gm').result.reason,'household-capability');
+ const offered=resolve(s,propose,'gm');assert.equal(offered.result.social.bond.kind,'proposed');
+ const n=offered.state,bond=offered.result.social.bond.id,confirm={...req(n,'interact','greet'),inputs:{purpose:'confirm-household',bond,utterance:'I confirm.',npcDecision:true}};
+ const refusal=resolve(n,{...confirm,inputs:{...confirm.inputs,npcDecision:false}},'gm');assert.equal(refusal.result.social.bond.kind,'cancelled');
+ const accepted=resolve(n,confirm,'gm');assert.equal(accepted.result.social.bond.kind,'confirmed');assert.deepEqual(resolve(accepted.state,confirm,'gm'),accepted);validate(accepted.state);
+ const content=structuredClone(accepted.state);content.actors.b.agency.relationships.a.trust=90;
+ const departure={...req(content,'interact','greet','b'),inputs:{purpose:'leave-household',bond,utterance:'I have decided to leave.',npcDecision:true}};
+ assert.equal(resolve(content,departure,'world').result.reason,'unauthorized');assert.equal(resolve(content,{...departure,actorId:'a'},'gm').result.reason,'unauthorized');
+ const left=resolve(content,departure,'gm');assert.equal(left.result.social.bond.kind,'separated');assert.deepEqual(left.state.economy,content.economy);assert.deepEqual(resolve(left.state,departure,'gm'),left);validate(left.state);
+});

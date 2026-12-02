@@ -206,14 +206,15 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
  advanceRoutine(a,g,s.time,traveling);
  remember(s,n,actorId,targetId,intent,(n.combatTactics&&!traveling?tacticalOutcome(result):null)??result.social?.outcome??(result.success?'success':'failure'));
 }
+function carePossible(patient){const n=patient.agency,h=patient.living.health;return h.hp>0&&n.carePolicy!=='never'&&(h.hp<h.maxHp||h.injuries.length>0);}
 function willingCare(patient,actorId){
- const n=patient.agency,h=patient.living.health,r=relation(n,actorId);
- if(h.hp===0||n.carePolicy==='never'||h.hp===h.maxHp&&!h.injuries.length)return false;
+ const n=patient.agency,r=relation(n,actorId);
+ if(!carePossible(patient))return false;
  const disposition=r.trust-r.resentment;
  return disposition>=(n.carePolicy==='trusted'?20+Math.floor(n.personality.caution/4):-20);
 }
 export function hasCareConsent(s,patientId,actorId,targetId){
- const p=s.actors[patientId];return willingCare(p,actorId)&&p.agency.consents.some(c=>c.actorId===actorId&&c.targetId===targetId&&c.expiresAt>=s.time);
+ const p=s.actors[patientId];return carePossible(p)&&p.agency.consents.some(c=>c.actorId===actorId&&c.targetId===targetId&&c.expiresAt>=s.time);
 }
 export function completeCare(s,patientId,actorId,targetId){
  if(patientId===actorId)return;
@@ -243,7 +244,7 @@ export function prepareInteraction(s,a,t,q){
  if(consent&&(!p.uses||s.time>Number.MAX_SAFE_INTEGER-seconds-p.consentWindow))return {reason:!p.uses?'supplies':'overflow'};
  const n=npc.agency,r=relation(n,q.actorId),disposition=r.trust-r.resentment;
  const contextualExpedition=!consent&&p.kind==='expedition-agreement'&&q.inputs?.purpose==='request-expedition';
- if(q.inputs&&!contextualExpedition){
+ if(q.inputs&&!contextualExpedition&&!consent){
   if(!consent&&p.kind==='expedition-agreement'&&q.inputs.purpose==='withdraw-expedition'){
    if(q.actorId!==p.leader||!s.targets[p.report].profession.uses||expeditionDecision(s,q.targetId)?.outcome!=='accepted')return {reason:'expedition-agreement'};
    return {npcId,outcome:'withdrawn',expedition:true,window:0,action:{cost:0,seconds,dc:0}};
@@ -251,7 +252,7 @@ export function prepareInteraction(s,a,t,q){
   if(consent||p.kind!=='greet'||['withdraw-expedition','request-expedition'].includes(q.inputs.purpose))return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??prepareMentorshipDialogue(s,q,npcId,disposition,seconds)??preparePartyDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
  }
  let outcome,topic;
- if(consent)outcome=willingCare(npc,q.actorId)?'accepted':'declined';
+ if(consent)outcome=carePossible(npc)&&(q.inputs?.npcDecision??willingCare(npc,q.actorId))?'accepted':'declined';
  else if(p.kind==='expedition-agreement'){
   const job=s.targets[p.report],r=job.profession.surveyReport;
   if(q.actorId!==p.leader||a.location!==job.location||!job.profession.uses)return {reason:'expedition-agreement'};
@@ -283,7 +284,7 @@ export function applyInteraction(s,q,p){
 
 // An observed assault changes the defender's own disposition, not its decisions.
 export function observePartyDeparture(s,n,leader,targetId){for(const a of partyWitnesses(s,leader))remember(n,n.actors[a].agency,leader,targetId,'move','party-departure');}
-export function observeCombat(s,defender,attacker,targetId,hit,health){for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss');for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
+export function observeCombat(s,defender,attacker,targetId,hit,health){for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss');for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
 
 // Observable service outcomes affect only the beneficiary's own relationship.
 export function completeSocialCommitment(s,q,result){

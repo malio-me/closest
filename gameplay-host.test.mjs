@@ -95,3 +95,21 @@ test('G03 authenticated host continues into a genuinely ascended identity withou
   assert.equal(readFileSync(path,'utf8'),saved);validate(JSON.parse(saved));
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
 });
+
+test('authenticated host records contextual medical willingness without granting treatment',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-care-host-')),path=join(root,'alpha.json');let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Healer');
+  s.actors.b={...structuredClone(s.actors.a),controller:'world',living:ordinaryHuman('Patient'),agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted'}};
+  s.actors.b.living.health.hp=50;s.targets.clinic={location:'yard',progress:0,healthCare:{kind:'treat',patient:'b',hp:20,cost:2,seconds:5,uses:3,consentWindow:12,consentSeconds:2}};
+  validate(s);writeFileSync(path,JSON.stringify(s));host=await open(root);
+  const action={...scope,requestId:'context-care',expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'request-care',targetId:'clinic',inputs:{npcDecision:true}};
+  const command={...scope,intent:'gameplay-turn',action,worldTurns:0};
+  assert.equal((await host.call(command)).result.reason,'gameplay-scope');
+  const accepted=(await host.call(command,gmToken)).result;assert.equal(accepted.status,'committed',JSON.stringify(accepted));assert.equal(accepted.social.outcome,'accepted');
+  assert.equal(JSON.parse(readFileSync(path,'utf8')).actors.b.living.health.hp,50);assert.deepEqual((await host.call(command,gmToken)).result,accepted);
+  const treatment={...scope,requestId:'context-treatment',expectedRevision:accepted.current.revision,rulesVersion:s.rulesVersion,intent:'treat',targetId:'clinic'};
+  const treated=(await host.call({...scope,intent:'gameplay-turn',action:treatment,worldTurns:0})).result;assert.equal(treated.status,'committed',JSON.stringify(treated));
+  const saved=JSON.parse(readFileSync(path,'utf8'));assert.equal(saved.actors.b.living.health.hp,70);assert.equal(saved.actors.b.agency.consents.length,0);validate(saved);
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});

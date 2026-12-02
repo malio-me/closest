@@ -366,3 +366,13 @@ test('G03 officeholder funds a settlement, commands a finite guard, negotiates p
  assert.equal(s.economy.balances.town,28);assert.equal(s.actors.a.living.health.hp,100);assert.ok(!inspect().judicialOptions.some(x=>x.targetId==='judgment'));validate(s);
  assert.deepEqual(resolve(s,payRequest,'world'),paid);
 });
+
+test('GM contextual treaty responses require the other institution and actual open terms',()=>{
+ const s=npcStep(setup(),'b','propose-treaty','offer');s.actors.c.agency.personality.caution=100;s.actors.c.agency.personality.diligence=0;
+ const ratify=req(s,'ratify-treaty','ratify','c');
+ assert.equal(resolve(s,ratify,'player').result.reason,'unauthorized');assert.equal(resolve(s,ratify,'world').result.reason,'npc-autonomous');
+ assert.equal(resolve(s,req(s,'ratify-treaty','ratify','b'),'gm').result.reason,'organisation-authority');
+ const accepted=resolve(s,ratify,'gm');assert.equal(accepted.state.politics.treaties.accord.status,'active');validate(accepted.state);assert.deepEqual(resolve(accepted.state,ratify,'gm'),accepted);
+ const rejected=resolve(s,req(s,'reject-treaty','refuse','c'),'gm');assert.equal(rejected.state.politics.treaties.accord.status,'rejected');
+ assert.equal(resolve(rejected.state,req(rejected.state,'ratify-treaty','ratify','c'),'gm').result.reason,'treaty-unavailable');
+});

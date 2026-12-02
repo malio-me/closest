@@ -239,18 +239,18 @@ export function prepareFamilyDialogue(s,q,b,disposition,seconds){
   if(p.purpose==='marry'){
    const m=family.marriage;
    if(!m||household.marriage||s.actors[a].location!==m.location||![a,b].every(x=>s.actors[x].knowledge.includes(m.fact)))return {reason:'family-custom'};
-   if(disposition<45+Math.floor(person.caution/5)||person.compassion+person.sociability<90)return reply('declined','I am not willing to make those vows.');
+   if(!(p.npcDecision??(disposition>=45+Math.floor(person.caution/5)&&person.compassion+person.sociability>=90)))return reply('declined','I am not willing to make those vows.');
    const payer=s.economy?.balances?.[a],recipient=s.economy?.balances?.[family.organisation];
    if(m.fee&&(!uint(payer)||payer<m.fee||!uint(recipient)||!Number.isSafeInteger(recipient+m.fee)||family.organisation===a))return {reason:'marriage-funds'};
    return {...reply('accepted','I freely agree to these vows.'),marriage:{household:household.id,house:p.house,parties:[a,b],revision:s.revision+1,fee:m.fee,...(m.fee?{payer:a,recipient:family.organisation}:{})}};
   }
   if(!s.kinship?.[a]||!s.kinship?.[b]||![a,b].every(x=>s.actors[x].knowledge.includes(s.kinship[x===a?b:a].fact)))return {reason:'family-plan-capability'};
   if(plans.length)return {reason:'family-plan-unavailable'};
-  if(disposition<45+Math.floor(person.caution/5)||person.compassion+person.diligence<100)return reply('declined','I am not ready to make that family commitment.');
+  if(!(p.npcDecision??(disposition>=45+Math.floor(person.caution/5)&&person.compassion+person.diligence>=100)))return reply('declined','I am not ready to make that family commitment.');
   return {...reply('accepted','I agree to plan a family together. We can reconsider before a birth is recorded.'),familyPlan:{kind:'agreed',id:q.requestId,house:p.house,household:household.id,parties:[a,b],revision:s.revision+1}};
  }
  const ready=()=>adult(s,a)&&adult(s,b)&&!related(s,a,b)&&!activeHousehold(s,a)&&!activeHousehold(s,b);
- const willing=()=>disposition>=45+Math.floor(person.caution/5)&&person.compassion+person.sociability>=90&&(rel.respect??0)>=10&&!!friend;
+ const willing=()=>p.npcDecision??(disposition>=45+Math.floor(person.caution/5)&&person.compassion+person.sociability>=90&&(rel.respect??0)>=10&&!!friend);
  if(p.purpose==='offer-friendship'){
   if(friend)return {reason:'bond-unavailable'};
   // A genuine prior interaction, not a repeated greeting counter.
@@ -288,14 +288,14 @@ export function prepareOwnBondExit(s,q,t){
   const plan=familyPlans(s,a).find(x=>x.id===p.plan&&x.status==='agreed');
   if(!plan)return {reason:'family-plan-unavailable'};
   const partner=plan.parties.find(x=>x!==a),rel=s.actors[a].agency.relationships[partner]??{};
-  if((rel.trust??0)-(rel.resentment??0)>=30)return {reason:'bond-willingness'};
+  if(p.npcDecision!==true&&(rel.trust??0)-(rel.resentment??0)>=30)return {reason:'bond-willingness'};
   const {status,...record}=plan;
   return {npcId:a,decisionActor:partner,outcome:'withdrawn',familyPlan:{...record,kind:'withdrawn'},dialogue:{speaker:a,npc:partner,utterance:p.utterance,purpose:p.purpose},window:0,action:{cost:0,seconds:t.social.seconds,dc:0}};
  }
  const l=personalBonds(s,a).find(x=>x.id===p.bond&&x.kind==='confirmed'&&x.status==='active');
  if(!l)return {reason:'bond-unavailable'};
  const n=s.actors[a].agency,rel=n.relationships[l.partner]??{};
- if((rel.trust??0)-(rel.resentment??0)>=-20)return {reason:'bond-willingness'};
+ if(p.npcDecision!==true&&(rel.trust??0)-(rel.resentment??0)>=-20)return {reason:'bond-willingness'};
  return {npcId:a,decisionActor:l.partner,outcome:'withdrawn',bond:{kind:'separated',id:l.id,parties:[...l.parties],revision:s.revision+1},dialogue:{speaker:a,npc:l.partner,utterance:p.utterance,purpose:p.purpose},window:0,action:{cost:0,seconds:t.social.seconds,dc:0}};
 }
 export function familyBondGoals(s,a){

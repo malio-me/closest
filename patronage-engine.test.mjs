@@ -37,6 +37,10 @@ test('independent divine and institutional NPCs establish patronage; shared cloc
  commit(gm('gm-register',{actors:{follower}}));
  const neutral=structuredClone(s);neutral.actors.follower.agency.relationships={};
  assert.equal(resolve(neutral,q('npc-turn','follower','follower'),'world').result.status,'rejected');
+ const contextualFaith=q('patronage','faith','follower');assert.equal(resolve(neutral,contextualFaith,'player').result.reason,'unauthorized');
+ const willing=resolve(neutral,contextualFaith,'gm');assert.equal(willing.state.patronageFaith.follower,'god');validate(willing.state);assert.deepEqual(resolve(willing.state,contextualFaith,'gm'),willing);
+ assert.equal(resolve(neutral,q('patronage','faith'),'gm').result.reason,'unauthorized');
+ const departure={...q('patronage','renounce','follower'),expectedRevision:willing.state.revision,requestId:'contextual-renounce'};assert.equal(resolve(willing.state,departure,'gm').state.patronageFaith.follower,undefined);
  const faithRequest=q('npc-turn','follower','follower'),faithResult=commit(resolve(s,faithRequest,'world'));assert.equal(faithResult.result.npcAction.targetId,'faith');assert.equal(s.patronageFaith.follower,'god');assert.deepEqual(resolve(s,faithRequest,'world').result,faithResult.result);
  assert.equal(view(s,'god','world').patronage.rate.faith,2);assert.equal(s.organisations.church.members.follower,undefined);
  assert.equal(s.divinities.god.dp,701);

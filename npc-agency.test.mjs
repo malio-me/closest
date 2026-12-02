@@ -596,3 +596,17 @@ test('contextual financial and service decisions never waive resources or author
  const work={...q(p,'interact','greet'),inputs:{...service,npcDecision:true}};
  assert.equal(resolve(p,work,'gm').result.social.commitment.kind,'promised');p.actors.a.knowledge=[];assert.equal(resolve(p,work,'gm').result.reason,'promise-capability');
 });
+
+test('GM contextual care consent is explicit, revocable and not a trust threshold',()=>{
+ const s=setup();s.world={gm:'gm',entities:{},facts:{}};s.actors.b.agency.relationships.a.trust=-90;
+ const request={...q(s,'request-care','clinic'),inputs:{npcDecision:true}};
+ assert.equal(resolve(s,request,'player').result.reason,'unauthorized');
+ assert.equal(act(s,'request-care','clinic').result.social.outcome,'declined');
+ const accepted=resolve(s,request,'gm');assert.equal(accepted.result.social.outcome,'accepted');validate(accepted.state);
+ assert.deepEqual(resolve(accepted.state,request,'gm'),accepted);
+ assert.equal(act(accepted.state,'treat','clinic').state.actors.b.living.health.hp,70);
+ const declined=resolve(accepted.state,{...q(accepted.state,'request-care','clinic'),inputs:{npcDecision:false}},'gm');assert.equal(declined.result.social.outcome,'declined');reject(declined.state,'treat','clinic','patient-consent-required');
+ const never=structuredClone(s);never.actors.b.agency.carePolicy='never';assert.equal(resolve(never,request,'gm').result.social.outcome,'declined');
+ const absent=structuredClone(s);absent.actors.b.location='elsewhere';assert.equal(resolve(absent,request,'gm').result.reason,'access');
+ assert.equal(resolve(s,{...request,inputs:{npcDecision:true,extra:1}},'gm').result.reason,'request');
+});

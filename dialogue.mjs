@@ -6,13 +6,14 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 // A contextual judgement is accepted only from the authenticated GM by the shared resolver.
-const contextualPurposes=new Set(['converse','ask','apologise','offer-friendship','request-loan','request-household-aid','request-service','promise-service','request-mentorship','invite-party','share-party-expense','request-expedition']);
-export function contextualDialogue(s,q,principal){return q?.intent==='interact'&&typeof q.inputs?.npcDecision==='boolean'&&contextualPurposes.has(q.inputs.purpose)&&id(principal)&&s.world?.gm===principal&&!!s.actors[q.actorId]&&!s.actors[q.actorId].agency;}
+const contextualPurposes=new Set(['converse','ask','apologise','offer-friendship','request-loan','request-household-aid','request-service','promise-service','request-mentorship','invite-party','share-party-expense','request-expedition','propose-household','confirm-household','marry','plan-family']);
+export function validContextualCare(q){return q?.intent==='request-care'&&rec(q.inputs)&&Object.keys(q.inputs).length===1&&typeof q.inputs.npcDecision==='boolean';}
+export function contextualDialogue(s,q,principal){return (validContextualCare(q)||q?.intent==='interact'&&typeof q.inputs?.npcDecision==='boolean'&&contextualPurposes.has(q.inputs.purpose))&&id(principal)&&s.world?.gm===principal&&!!s.actors[q.actorId]&&!s.actors[q.actorId].agency;}
 export function ordinaryDialogue(p){return !p||['converse','ask','thank','apologise','offer-friendship','end-friendship'].includes(p.purpose);}
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
  const fields=p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic','withhold']:[];
- if(!Object.keys(p).every(k=>['utterance','purpose',...fields,'npcDecision'].includes(k))||own(p,'npcDecision')&&(!contextualPurposes.has(p.purpose)||typeof p.npcDecision!=='boolean'))return false;
+ if(!Object.keys(p).every(k=>['utterance','purpose',...fields,'npcDecision'].includes(k))||own(p,'npcDecision')&&((!contextualPurposes.has(p.purpose)&&!(['leave-household','withdraw-family-plan'].includes(p.purpose)&&p.npcDecision===true))||typeof p.npcDecision!=='boolean'))return false;
  if(p.purpose==='invite-party')return ['rewardShare','expenseShare'].every(k=>!own(p,k)||bounded(p[k],0,100));
  if(p.purpose==='share-party-expense')return id(p.agreement)&&id(p.receipt);
  if(p.purpose==='plan-beast-breeding')return id(p.partner);

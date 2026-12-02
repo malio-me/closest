@@ -159,3 +159,12 @@ test('sustained rite preparation fills only the attained vessel and spends ordin
  const request={...q(s,'cultivate-mysticism','prepare'),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};const out=lockedGameplayOperation(s,request,'player',opts);assert.equal(out.result.status,'committed',JSON.stringify(out.result));const count=out.state.history[request.requestId].result.sustained.sessions;assert.ok(count>1);
  let ordinary=s;for(let i=0;i<count;i++)ordinary=step(ordinary,'prepare');assert.deepEqual(out.state.mysticism,ordinary.mysticism);assert.deepEqual(out.state.actors,ordinary.actors);assert.deepEqual(out.state.targets,ordinary.targets);assert.equal(out.state.time,ordinary.time);assert.equal(out.state.rng,ordinary.rng);assert.deepEqual(out.state.mysticismRequests,s.mysticismRequests);assert.deepEqual(out.state.divinities,s.divinities);validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
 });
+
+test('authenticated GM can choose a patron petition response without taking over cultivation',()=>{
+ const s=step(setup(),'petition');
+ const request=q(s,'cultivate-mysticism','answer','god');
+ assert.equal(resolve(s,request,'player').result.reason,'unauthorized');assert.equal(resolve(s,request,'world').result.reason,'npc-autonomous');
+ assert.equal(resolve(s,q(s,'cultivate-mysticism','commune'),'gm').result.reason,'unauthorized');
+ const approved=resolve(s,request,'gm');assert.equal(approved.result.status,'committed',JSON.stringify(approved.result));assert.equal(approved.state.mysticismRequests.a.status,'approved');validate(approved.state);assert.deepEqual(resolve(approved.state,request,'gm'),approved);
+ assert.equal(resolve(approved.state,q(approved.state,'cultivate-mysticism','commune'),'player').result.status,'committed');
+});
