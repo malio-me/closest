@@ -216,5 +216,7 @@ test('gateway time-bounded waiting persists exact elapsed time and reconciles th
   const result=await dispatchGateway(d,'player',envelope);assert.equal(result.activity.completed,2);assert.equal(result.activity.remaining,100);assert.equal(result.current.time,1200);
   const saved=readFileSync(path,'utf8'),n=JSON.parse(saved);validate(n);assert.deepEqual(n.targets,s.targets);assert.deepEqual(n.actors,s.actors);assert.equal(n.rng,s.rng);
   assert.deepEqual(await dispatchGateway(d,'player',envelope),result);assert.deepEqual(await dispatchGateway(d,'player',{...scope,intent:'gameplay-reconcile',action}),result);assert.equal(readFileSync(path,'utf8'),saved);
+  const next={...action,requestId:'mixed-wait',expectedRevision:n.revision,targetId:'wait-300'},mixed={...scope,intent:'gameplay-turn',action:next,sequence:[{intent:'wait',targetId:'wait-60'}],maxSeconds:360,worldTurns:0};
+  const advanced=await dispatchGateway(d,'player',mixed);assert.equal(advanced.activity.completed,2);assert.equal(advanced.activity.elapsed,360);assert.equal(advanced.current.time,1560);assert.deepEqual(await dispatchGateway(d,'player',mixed),advanced);assert.deepEqual(await dispatchGateway(d,'player',{...scope,intent:'gameplay-reconcile',action:next}),advanced);assert.deepEqual(await dispatchGateway(d,'player',{...mixed,intent:'gameplay-reconcile'}),advanced);await assert.rejects(dispatchGateway(d,'player',{...mixed,intent:'gameplay-reconcile',maxSeconds:361}),/activity-conflict/);
  }finally{rmSync(d,{recursive:true,force:true});}
 });

@@ -85,17 +85,17 @@ export function inspectNativeUses(snapshot,campaignId,principal,actorId){return 
 export function inspectApplications(snapshot,campaignId,principal,actorId){return inspectSpellApplications(decode(snapshot.text,campaignId),actorId,principal);}
 export function inspectApplication(snapshot,campaignId,principal,actorId,targetId,spell){return inspectSpellApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,spell);}
 export function inspectComposition(snapshot,campaignId,principal,actorId,composition){return inspectCombatComposition(decode(snapshot.text,campaignId),actorId,principal,composition);}
-export function prepareGameplay(snapshot,q,principal,{worldTurns=1,repeat=1,maxSeconds}={}){
- budget(worldTurns);activityCount(repeat);activityDuration(maxSeconds);
+export function prepareGameplay(snapshot,q,principal,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
+ budget(worldTurns);activityDuration(maxSeconds);const count=activityCount(repeat,maxSeconds,sequence);
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
- const s=decode(snapshot.text,q.campaignId),out=applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds);
+ const s=decode(snapshot.text,q.campaignId),out=applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence);
  if(out.state===s)return {kind:'result',result:out.result};
  // Only the provider's atomic replacement can make the batch authoritative.
  return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(out.state),digest:digest(out.state)};
 }
 // Both provider and locked local transports share the same mechanical batch.
 // No serialized provider snapshot or digest is required inside the local lock.
-function applyGameplay(s,q,principal,worldTurns,completeBy){
+function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  if(!eligible(s,q,principal))return {state:s,result:{status:'rejected',reason:'gameplay-scope'}};
  // A player-authorised reflection is an existing zero-time identity
  // transaction, not an autonomous world turn or an extra opportunity.
@@ -115,7 +115,8 @@ function applyGameplay(s,q,principal,worldTurns,completeBy){
   // NPC actions, attacker statistics, private goals or unseen combatants.
   const combat=out.result.combat,impacts=combat?.kind==='area'?combat.impacts:combat?.kind==='strike'?[combat]:[];
   for(const x of impacts)if(x.opponent===q.actorId)incoming.push({revision:out.result.revision,hit:x.hit,damage:x.damage,...(x.injury?{injury:true}:{}),...(x.incapacitated?{incapacitated:true}:{}),...(x.fatal?{fatal:true}:{})});
-  n=out.state;
+  const interrupted=bounded&&activityInterruption(n,out.state,q,{gameplayIncoming:incoming});
+  n=out.state;if(interrupted)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
  // atomic write. Reconciliation cannot attach later or unrelated attacks.
@@ -125,7 +126,17 @@ function applyGameplay(s,q,principal,worldTurns,completeBy){
 // An explicitly authorised routine activity is only a bounded series of
 // ordinary transactions. Each step retains its own costs, roll, time, NPC
 // follow-up and receipt. No new action law, clock or progression owner.
-function activityCount(n){if(!Number.isSafeInteger(n)||n<1||n>5)throw Error('invalid activity count');}
+// Extended batches require an explicit elapsed-time ceiling. A sequence
+// lists the additional routine actions after the original exact request.
+// This is a transport bound, not a new time or activity owner.
+function activityCount(n,maxSeconds,sequence){
+ const limit=maxSeconds===undefined?5:24;
+ if(!Number.isSafeInteger(n)||n<1||n>limit)throw Error('invalid activity count');
+ if(sequence===undefined)return n;
+ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
+ if(maxSeconds===undefined||n!==1||!Array.isArray(sequence)||sequence.length<1||sequence.length>=limit||!Array.from(sequence).every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===2&&own(x,'intent')&&own(x,'targetId')&&id(x.intent)&&id(x.targetId)))throw Error('invalid activity sequence');
+ return sequence.length+1;
+}
 function activityDuration(n){if(n!==undefined&&(!Number.isSafeInteger(n)||n<1))throw Error('invalid activity duration');}
 function repeatableActivity(s,q){
  if(q.intent==='wait')return waitDuration(q)!==null&&!own(s.targets,q.targetId);
@@ -154,13 +165,18 @@ function activityInterruption(before,after,q,r){
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;
 }
-function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds){
+function activityDigest(sequence){return sequence===undefined?undefined:digest(sequence.map(x=>[x.intent,x.targetId]));}
+function activityMatches(r,count,worldTurns,maxSeconds,sequenceDigest){
+ const activity=r.gameplayActivity;
+ return activity?activity.requested===count&&activity.worldTurns===worldTurns&&activity.maxSeconds===maxSeconds&&activity.sequenceDigest===sequenceDigest:count===1&&maxSeconds===undefined&&sequenceDigest===undefined;
+}
+function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,sequence){
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  if(!eligible(s,q,principal))return reject('gameplay-scope');
+ const sequenceDigest=activityDigest(sequence);
  const previous=own(s.history,q.requestId)?s.history[q.requestId].result:null;
  if(previous){
-  const activity=previous.gameplayActivity;
-  if(activity?(activity.requested!==repeat||activity.worldTurns!==worldTurns||activity.maxSeconds!==maxSeconds):repeat!==1||maxSeconds!==undefined)return reject('activity-conflict');
+  if(!activityMatches(previous,repeat,worldTurns,maxSeconds,sequenceDigest))return reject('activity-conflict');
   return applyGameplay(s,q,principal,worldTurns);
  }
  if(repeat===1&&maxSeconds===undefined)return applyGameplay(s,q,principal,worldTurns);
@@ -168,12 +184,12 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds){
  if(q.expectedRevision!==s.revision)return reject('revision');
  if(maxSeconds!==undefined&&maxSeconds>Number.MAX_SAFE_INTEGER-s.time)return reject('overflow');
  const completeBy=maxSeconds===undefined?undefined:s.time+maxSeconds;
- if(!repeatableActivity(s,q))return reject('activity-not-routine');
+ if(!repeatableActivity(s,q)||sequence?.some(x=>!repeatableActivity(s,{...q,...x})))return reject('activity-not-routine');
  const ids=Array.from({length:repeat},(_,i)=>i===0?q.requestId:'activity-'+digest([q.campaignId,q.requestId,i]));
  if(ids.some(id=>own(s.history,id)))return reject('activity-conflict');
  let n=s,stop=maxSeconds===undefined?'completed':'step-limit';const steps=[];
  for(let i=0;i<repeat;i++){
-  const request={...q,requestId:ids[i],expectedRevision:i===0?q.expectedRevision:n.revision};
+  const request={...q,...(i>0&&sequence?sequence[i-1]:{}),requestId:ids[i],expectedRevision:i===0?q.expectedRevision:n.revision};
   if(!repeatableActivity(n,request)){stop='activity-unavailable';break;}
   if(completeBy!==undefined){
    if(n.time>=completeBy){stop='time-limit';break;}
@@ -181,7 +197,7 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds){
    if(plan.reason){stop=plan.reason;break;}
    if(plan.seconds>completeBy-n.time){stop='time-limit';break;}
   }
-  const out=applyGameplay(n,request,principal,worldTurns,completeBy);
+  const out=applyGameplay(n,request,principal,worldTurns,completeBy,true);
   if(out.state===n){if(!steps.length)return out;stop=out.result.reason??'activity-unavailable';break;}
   const reason=activityInterruption(n,out.state,request,out.state.history[request.requestId].result);
   n=out.state;steps.push(ids[i]);
@@ -190,7 +206,7 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds){
  }
  if(!steps.length)return reject(stop);
  const result=n.history[q.requestId].result;
- result.gameplayActivity={requested:repeat,worldTurns,...(maxSeconds!==undefined?{maxSeconds}:{}),steps,stop,elapsed:n.time-s.time,endRevision:n.revision};
+ result.gameplayActivity={requested:repeat,worldTurns,...(maxSeconds!==undefined?{maxSeconds}:{}),...(sequenceDigest!==undefined?{sequenceDigest}:{}),steps,stop,elapsed:n.time-s.time,endRevision:n.revision};
  return {state:n,result};
 }
 function activityReport(s,r){
@@ -203,29 +219,33 @@ export function dialogueRequest(q){
  if(!q||typeof q!=='object'||Object.keys(q).some(k=>!['campaignId','actorId','requestId','expectedRevision','rulesVersion','targetId','utterance','purpose','terms','worldTurns','intent'].includes(k))||q.terms!==undefined&&(!q.terms||typeof q.terms!=='object'||Array.isArray(q.terms)||Object.hasOwn(q.terms,'utterance')||Object.hasOwn(q.terms,'purpose')))throw Error('invalid dialogue request');
  return {campaignId:q.campaignId,actorId:q.actorId,requestId:q.requestId,expectedRevision:q.expectedRevision,rulesVersion:q.rulesVersion,intent:'interact',targetId:q.targetId,inputs:{...q.terms,utterance:q.utterance,purpose:q.purpose??'converse'}};
 }
-export function reconcileGameplay(snapshot,q,principal){return reconcileGameplayState(decode(snapshot.text,q.campaignId),q,principal);}
-function reconcileGameplayState(s,q,principal){
+export function reconcileGameplay(snapshot,q,principal,options){return reconcileGameplayState(decode(snapshot.text,q.campaignId),q,principal,options);}
+function reconcileGameplayState(s,q,principal,options){
  if(!eligible(s,q,principal))throw Error('gameplay-scope');
  const receipt=reconcileState(s,q,principal);
+ if(options!==undefined){
+  const {repeat=1,worldTurns=1,maxSeconds,sequence}=options;budget(worldTurns);activityDuration(maxSeconds);const count=activityCount(repeat,maxSeconds,sequence);
+  if(!activityMatches(receipt,count,worldTurns,maxSeconds,activityDigest(sequence)))throw Error('activity-conflict');
+ }
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
  return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or
 // provider protocol is needed. Return only after the owner persists state.
-export function lockedGameplayOperation(s,q,principal,{worldTurns=1,repeat=1,maxSeconds}={}){
- budget(worldTurns);activityCount(repeat);activityDuration(maxSeconds);validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
- const out=applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds);
+export function lockedGameplayOperation(s,q,principal,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
+ budget(worldTurns);activityDuration(maxSeconds);const count=activityCount(repeat,maxSeconds,sequence);validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
+ const out=applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence);
  return {state:out.state,result:out.result.status==='committed'?reconcileGameplayState(out.state,q,principal):out.result};
 }
 export async function executeGameplay(provider,q,principal,options={}){
  const snapshot=await provider.read(),plan=prepareGameplay(snapshot,q,principal,options);
  if(plan.kind==='result'){
   if(plan.result.status!=='committed')return plan.result;
-  return reconcileGameplay(snapshot,q,principal);
+  return reconcileGameplay(snapshot,q,principal,options);
  }
  try{await provider.replace(plan.revision,plan.before,plan.after);}catch{/* uncertain acknowledgement; reconcile only */}
- return reconcileGameplay(await provider.read(),q,principal);
+ return reconcileGameplay(await provider.read(),q,principal,options);
 }
 
 export function inspectSoulDesign(snapshot,campaignId,principal,actorId,design){return inspectSoulMethod(decode(snapshot.text,campaignId),actorId,principal,design);}

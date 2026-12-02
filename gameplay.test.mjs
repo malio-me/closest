@@ -64,6 +64,8 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const wait={...q,requestId:'wait-near-attack',intent:'wait',targetId:'wait-60'};
  const beforeHit=lockedGameplayOperation(s,wait,'player',{repeat:5,maxSeconds:300,worldTurns:1});
  assert.equal(beforeHit.result.activity.completed,1);assert.equal(beforeHit.result.activity.stop,'danger');assert.equal(beforeHit.result.activity.elapsed,65);assert.ok(beforeHit.state.actors.a.living.health.hp<100);
+ const moreTurns=lockedGameplayOperation(s,wait,'player',{repeat:5,maxSeconds:300,worldTurns:5});
+ assert.equal(moreTurns.result.activity.stop,'danger');assert.equal(moreTurns.state.revision,2);assert.equal(moreTurns.state.time,65);assert.equal(moreTurns.state.actors.d.living.health.hp,100);
  const boundary=lockedGameplayOperation(s,wait,'player',{maxSeconds:64,worldTurns:1});
  assert.equal(boundary.state.time,60);assert.equal(boundary.state.actors.a.living.health.hp,100);assert.equal(nextNpcTurn(boundary.state,'world',{focusActor:'a'}).actorId,'b');
  assert.equal(boundary.result.activity.remaining,4);
@@ -407,4 +409,28 @@ test('explicit time budgets and ordinary waiting use shared chronology without g
  assert.equal(lockedGameplayOperation(s,wait,'other',{worldTurns:0}).result.reason,'gameplay-scope');
  const collision=structuredClone(s);collision.targets['wait-600']={location:'yard',progress:0};assert.equal(lockedGameplayOperation(collision,wait,'player',{worldTurns:0}).result.reason,'invalid-wait');
  assert.throws(()=>lockedGameplayOperation(s,wait,'player',{maxSeconds:0}),/activity duration/);
+});
+
+test('explicit mixed routine schedules share the action owner, elapsed budget and replay contract',async()=>{
+ const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');s.actors.a.mana=20;
+ s.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ const request={...q,requestId:'scheduled-day',intent:'wait',targetId:'wait-600'},sequence=[{intent:'rest',targetId:'rest'},{intent:'wait',targetId:'wait-300'},{intent:'rest',targetId:'rest'}],options={sequence,maxSeconds:2700,worldTurns:0};
+ const p=provider(s),out=await executeGameplay(p,request,'player',options),n=JSON.parse((await p.read()).text);
+ assert.equal(out.activity.requested,4);assert.equal(out.activity.completed,3);assert.equal(out.activity.stop,'time-limit');assert.equal(out.activity.elapsed,2700);assert.equal(out.activity.remaining,0);assert.equal(n.time,2700);assert.equal(n.actors.a.mana,45);assert.equal(n.rng,s.rng);assert.equal(n.targets.rest.progress,1);assert.deepEqual(out.activity.actions.map(x=>x.receiptRevision),[1,2,3]);
+ let ordinary=s;for(const [i,step] of [request,...sequence.slice(0,2)].entries())ordinary=resolve(ordinary,{...request,...step,requestId:'individual-'+i,expectedRevision:ordinary.revision},'player').state;
+ assert.deepEqual(n.actors,ordinary.actors);assert.deepEqual(n.targets,ordinary.targets);assert.equal(n.time,ordinary.time);assert.equal(n.rng,ordinary.rng);
+ assert.deepEqual(await executeGameplay(p,request,'player',options),out);assert.equal(p.writes(),1);
+ assert.throws(()=>reconcileGameplay({text:JSON.stringify(n)},request,'player',{...options,sequence:[{intent:'wait',targetId:'wait-600'}]}),/activity-conflict/);
+ // Simulate another writer winning with the same first request but a
+ // different explicit schedule. Never accept that receipt as ours.
+ const competing=provider(s);const winner={...options,sequence:[{intent:'wait',targetId:'wait-600'}]};
+ const racing={read:()=>competing.read(),replace:async()=>{await executeGameplay(competing,request,'player',winner);throw Error('conflict');}};
+ await assert.rejects(executeGameplay(racing,request,'player',options),/activity-conflict/);assert.equal(competing.writes(),1);
+ assert.equal((await executeGameplay(p,request,'player',{...options,sequence:[...sequence.slice(0,2),{intent:'wait',targetId:'wait-1'}]})).reason,'activity-conflict');
+ assert.equal(lockedGameplayOperation(s,request,'player',{...options,sequence:[{intent:'practice',targetId:'stone'}]}).result.reason,'activity-not-routine');
+ assert.throws(()=>lockedGameplayOperation(s,request,'player',{sequence}),/activity sequence/);
+ assert.throws(()=>lockedGameplayOperation(s,request,'player',{...options,sequence:[{intent:'rest',targetId:'rest',actorId:'other'}]}),/activity sequence/);
+ assert.throws(()=>lockedGameplayOperation(s,request,'player',{repeat:25,maxSeconds:90000}),/activity count/);
+ const day=lockedGameplayOperation(s,{...request,requestId:'quiet-day',targetId:'wait-3600'},'player',{repeat:24,maxSeconds:86400,worldTurns:0});
+ assert.equal(day.result.activity.completed,24);assert.equal(day.state.time,86400);assert.equal(day.result.activity.remaining,0);assert.equal(day.state.revision,24);assert.deepEqual(day.state.actors,s.actors);assert.equal(day.state.rng,s.rng);
 });
