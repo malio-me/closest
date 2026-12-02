@@ -6,14 +6,14 @@ import {reconcile} from './bridge.mjs';
 import {contextualWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function eligible(s,q,principal){
- return q&&typeof q==='object'&&own(s.actors,q.actorId)&&s.actors[q.actorId].controller===principal&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn','persona-reflect'].includes(q.intent);
+ return q&&typeof q==='object'&&own(s.actors,q.actorId)&&s.actors[q.actorId].controller===principal&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn'].includes(q.intent);
 }
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
 function projection(s,actorId,principal,selection={}){
  const v=view(s,actorId,principal),world=worldView(s,principal,actorId);
  const noble=(v.families??[]).some(x=>s.world?.entities?.[x.id]?.kind==='noble-house');
  const academies=(v.memberships??[]).filter(x=>s.world?.entities?.[x.id]?.kind==='academy');
- return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:contextualWindows(v,{...selection,noble,academies}),facts:world.facts,conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
+ return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:contextualWindows(v,{...selection,noble,academies}),facts:world.facts,...(v.background?{background:v.background}:{}),...(v.persona?{persona:v.persona}:{}),conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
 }
 export function inspectPhysicalDesign(snapshot,campaignId,principal,actorId,design,materials){return physicalOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
 export function inspectManuscriptDesign(snapshot,campaignId,principal,actorId,design,materials){return manuscriptOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
@@ -88,6 +88,9 @@ export function prepareGameplay(snapshot,q,principal,{worldTurns=1}={}){
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
  const s=decode(snapshot.text,q.campaignId);
  if(!eligible(s,q,principal))return {kind:'result',result:{status:'rejected',reason:'gameplay-scope'}};
+ // A player-authorised reflection is an existing zero-time identity
+ // transaction, not an autonomous world turn or an extra opportunity.
+ if(q.intent==='persona-reflect')worldTurns=0;
  const first=worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
  if(first.state===s)return {kind:'result',result:first.result};
  let n=first.state;

@@ -124,7 +124,14 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
   const state=()=>JSON.parse(readFileSync(path,'utf8'));
   const initial=await call('gameplay-create',{creationOptions:{seed:2,playerName:'Mira Reed',region:'valedorn',playerAge:24,creation:{origin:'commoner',race:'human',discipline:'arcane',family:'none',possessions:'none'}}},'gm');
   assert.equal(initial.location,'valedorn-capital');assert.equal(state().actors.a.living.name,'Mira Reed');assert.equal(state().actors.a.living.race,'human');assert.equal(state().arcane.a.circle,-1);assert.ok(state().actors.a.living.health.stamina>0);
+  assert.equal(initial.persona.autonomy,'mundane');assert.ok(initial.persona.speech);assert.ok(initial.background.events.some(x=>x.fact==='fact-player-origin'&&x.text.includes('Mira Reed')));assert.ok(initial.persona.history.some(x=>x.fact==='fact-player-origin'));
+  assert.equal(initial.facts.some(x=>x.id==='fact-seeded-world-origin'),false);
   let v=initial;
+  const beforeReflection=state(),profile={traits:['Curious','Practical'],speech:'Warm and direct',autonomy:'mundane'};
+  const reflection={...scope,intent:'persona-reflect',requestId:'seeded-reflection',expectedRevision:v.revision,rulesVersion:v.rulesVersion,inputs:{fact:'fact-player-origin',profile}};
+  const reflected=await call('gameplay-turn',{action:reflection,worldTurns:5});assert.equal(reflected.status,'committed',JSON.stringify(reflected));v=reflected.current;
+  assert.equal(v.persona.speech,profile.speech);assert.equal(v.persona.reflections.length,1);assert.equal(state().time,beforeReflection.time);assert.equal(state().rng,beforeReflection.rng);assert.deepEqual(state().actors,beforeReflection.actors);
+  const reflectionSaved=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-turn',{action:reflection,worldTurns:5}),reflected);assert.equal(readFileSync(path,'utf8'),reflectionSaved);
   const request=(targetId,intent,inputs)=>({...scope,requestId:'seeded-play-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId,intent,...(inputs?{inputs}:{})});
   async function act(targetId,intent='attempt',inputs,worldTurns=0){
    const action=request(targetId,intent,inputs),envelope={action,worldTurns},out=await call('gameplay-turn',envelope);

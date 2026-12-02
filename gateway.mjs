@@ -16,7 +16,7 @@ if(q.intent==='gameplay-create'){
  if(principal!=='gm'||!q.creationOptions||typeof q.creationOptions!=='object'||Array.isArray(q.creationOptions)||Object.hasOwn(q.creationOptions,'campaignId'))throw Error('invalid campaign creation scope');
  if(existsSync(path))throw Error('campaign already exists');
  const {createStartingWorld}=await import('./starting-world.mjs');
- const initial=createStartingWorld({generatedWorld:true,physicalEndurance:true,seed:randomBytes(4).readUInt32LE(0),...q.creationOptions,campaignId:q.campaignId});
+ const initial=createStartingWorld({generatedWorld:true,physicalEndurance:true,seed:randomBytes(4).readUInt32LE(0),...q.creationOptions,creation:q.creationOptions.creation===undefined?{origin:'commoner'}:q.creationOptions.creation,campaignId:q.campaignId});
  const result=inspectGameplay({text:JSON.stringify(initial)},q.campaignId,'player','a');
  const temporary=mkdtempSync(join(directory,'.elyndra-new-'));
  try{
