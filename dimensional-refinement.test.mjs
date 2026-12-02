@@ -33,3 +33,13 @@ test('expressed inherited Absolute Boundary Body improves existing boundary stre
 
 test('high lattice aptitude opens independent positions in one paid native action; failure opens none',()=>{const s=reach(setup('SS'),4);refill(s);const target=t('open-lattice-batch',{positions:['junction-7','junction-8','junction-9','junction-10','junction-11','junction-12'],seconds:12});const p=plan(s,target);assert.equal(p.sru,12);assert.equal(p.strain,6);const before=m(s).sru;act(s,target,false);assert.equal(m(s).sru,before-12);assert.equal(m(s).open.includes('junction-7'),false);refill(s);act(s,target);assert.ok(target.dimensional.positions.every(k=>m(s).open.includes(k)));assert.equal(m(s).proofs.length,4);assert.equal(plan(s,target).reason,'dimensional-capability');validateDimensional(s);});
 test('lattice batches respect independent dependencies, aptitude and time and leave the inherited dependent-pair action distinct',()=>{const s=reach(setup('F'),4);refill(s);const target=t('open-lattice-batch',{positions:['junction-7','junction-8'],seconds:4});assert.equal(plan(s,target).reason,'dimensional-capability');const high=reach(setup('SS'),4);assert.equal(plan(high,t('open-lattice-batch',{positions:['junction-12','junction-13'],seconds:4})).reason,'dimensional-capability');assert.throws(()=>validateDimensionalTarget(high,t('open-lattice-batch',{positions:['junction-7','boundary-7'],seconds:4})),/dimensional action/);assert.throws(()=>validateDimensionalTarget(high,t('open-lattice-batch',{positions:['junction-7','junction-8'],seconds:3})),/dimensional action/);});
+
+test('refined boundary never consumes SRU or strain already committed at simultaneous contact',()=>{
+ const s=seventh(),target={location:'yard'},physical={onFailure:{damage:100,damageKind:'magical'}};
+ const ward=prepareDimensionalWard(s,'a',target,2);assert.ok(ward.refined);
+ for(const [reserve,extra,stress,expected] of [[7,0,0,0],[7,3,0,1],[7,5,0,2],[7,8,l(s).strain-m(s).strain-1,0]]){
+  const n=structuredClone(s);m(n).sru=reserve+extra;const old=m(n).strain;
+  const result=applyDimensionalWard(n,'a',{...ward,committedSru:reserve,committedStrain:stress},physical,false);
+  assert.equal(result.report?.absorbed??0,expected);assert.equal(m(n).sru,reserve+extra-(expected?Math.max(3,expected*2):0));assert.equal(m(n).strain,old+(expected?2:0));assert.ok(m(n).sru>=reserve);validateDimensional(n);
+ }
+});

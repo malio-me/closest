@@ -1,4 +1,4 @@
-import {covenantGift} from './covenant-identity.mjs';
+import {remoteCovenantNetwork} from './covenant-identity.mjs';
 // Advanced native Covenant: self-owned spirit transformations and consent-based networks.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
@@ -50,9 +50,9 @@ export function prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(k==='revoke-network')return j&&own(x?.permissions,j)?certain({networkId:key,revoke:j}):bad;
  if(k==='join-network'){if(!j||own(x?.joined,j)||rank(s,n.owner)<10||!current(s,j,end)||busy(s,a,key)||!local(s,a,n.owner)||t.location!==n.location)return bad;return spend(8,2,{networkId:key,join:j,action:{...plan.action,cost:4}});}
  if(k==='form-network'){if(a!==n.owner||r!==10||!gate(11)||x?.formed||t.location!==n.location||!n.pacts.every(j=>current(s,j,end)&&own(x?.joined,j)&&local(s,a,pact(s,j).spirit)))return bad;return spend(24,8,{networkId:key,form:true,proof:'network',action:{...plan.action,cost:12}});}
- if(k==='authorize-network'){const target=networkTarget(s,p.target,key);if(!j||!active(s,n,end)||!target||target.context.uses!==1||target.context.actorId!==n.owner||(covenantGift(s,n.owner,'network')!==3&&(!local(s,a,n.owner)||t.location!==n.location))||s.actors[n.owner].location!==n.location||x.permissions[j]?.until>s.time||s.time>MAX-plan.action.seconds-120)return bad;
+ if(k==='authorize-network'){const target=networkTarget(s,p.target,key);if(!j||!active(s,n,end)||!target||target.context.uses!==1||target.context.actorId!==n.owner||(!remoteCovenantNetwork(s,n.owner)&&(!local(s,a,n.owner)||t.location!==n.location))||s.actors[n.owner].location!==n.location||x.permissions[j]?.until>s.time||s.time>MAX-plan.action.seconds-120)return bad;
  const until=Math.min(...n.pacts.map(j=>pact(s,j).state.until),end+120);if(until<end+target.context.seconds)return bad;return spend(6,2,{networkId:key,permit:{j,target:p.target,until,source:t.location},action:{...plan.action,cost:3}});}
- if(k==='channel-harmony'&&p.mode==='network'){if(a!==n.owner||!gate(12)||typeof q.targetId!=='string'||s.targets[q.targetId]!==t||t.context.uses!==1||t.location!==n.location||!active(s,n,end)||x.uses===MAX||!n.pacts.every(j=>{const z=x.permissions[j];return z?.target===q.targetId&&z.until>=end&&z.source===s.actors[pact(s,j).spirit].location&&(covenantGift(s,a,'network')===3||local(s,a,pact(s,j).spirit));}))return bad;
+ if(k==='channel-harmony'&&p.mode==='network'){if(a!==n.owner||!gate(12)||typeof q.targetId!=='string'||s.targets[q.targetId]!==t||t.context.uses!==1||t.location!==n.location||!active(s,n,end)||x.uses===MAX||!n.pacts.every(j=>{const z=x.permissions[j];return z?.target===q.targetId&&z.until>=end&&z.source===s.actors[pact(s,j).spirit].location&&(remoteCovenantNetwork(s,a)||local(s,a,pact(s,j).spirit));}))return bad;
  const interference=Object.entries(s.covenantNetworks??{}).filter(([k,z])=>k!==key&&z.location===n.location&&active(s,z,end)&&s.actors[z.owner].location===n.location&&members(s,z).every(b=>s.actors[b].location===n.location)).length;
  return spend(28,9,{networkId:key,networkUse:true,proof:r===11?'integration':null,modifier:plan.modifier+12,action:{...plan.action,dc:plan.action.dc+2*Math.min(6,interference)}});}
  return bad;

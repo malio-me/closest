@@ -38,6 +38,9 @@ import {covenantCurriculum,playerCovenantAgreement,covenantAnnexCurriculum,coven
 import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} from './world-inheritance.mjs';
 import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
+import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
+import {seededPopulationBatches} from './seeded-population.mjs';
+import {seededCivilisation,seededAncestralHouse} from './seeded-civilisation.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
 const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
@@ -68,13 +71,28 @@ function relation(b,a,c,loyalty,respect){
  const r=(trust)=>({trust,respect,affection:loyalty,fear:0,resentment:0,loyalty,dependence:0,compatibility:20});
  b.actors[a].agency.relationships[c]=r(loyalty);b.actors[c].agency.relationships[a]=r(loyalty);
 }
+// Local legal terms for new institutions, not a universal prestige ladder.
+const charterTerms={
+ valedorn:{guild:[16,2],source:'scholars',noble:[24,3]},
+ asteria:{guild:[20,3],source:'artificers',noble:[30,4]},
+ dravaryn:{guild:[18,2],source:'adventurers',noble:[26,3]},
+ lythria:{guild:[18,3],company:[16,2],source:'merchants',noble:[32,4]},
+ elaris:{guild:[16,2],source:'healers',noble:[24,3]}
+};
+const charterRoles=(leader,officer,member)=>({...leaderRoles(leader,member),officer:role(officer,1,['treasury'])});
+function localCharter(region,kind,terms,roles,recognition){
+ return {location:region+'-capital',progress:0,organisation:{id:region,kind:'found',seconds:3600,cost:0,uses:100,founding:{kind,knowledge:'fact-'+region+'-public',minimumCapital:terms[0],fee:terms[1],roles,entryRole:'member',leaderRole:'leader',...(recognition?{recognition}:{})}}};
+}
 function politicalBatches(r){
  let b=batch();const batches=[b];const id=r.id,capital=id+'-capital',court=id+'-royal-house',king=id+'-ruler',heir=id+'-heir',ruin=id+'-ruin';
  b.entities[id]=entity('kingdom',r.name,r.summary,[link('entity',capital),link('entity',court)]);
  b.entities[capital]=entity('city',r.capital,'Royal capital of '+r.name+'; '+r.terrain+'.',[link('entity',id)]);
  b.entities[court]=entity('royal-house',r.court,'Ruling dynasty of '+r.name+'. The court recognises '+r.heir+' as the current heir.',[link('entity',id),link('actor',king),link('actor',heir)]);
  b.entities[ruin]=entity('ruin',r.ruin,r.ruinStory,[link('entity',id)]);
- b.facts['fact-'+id+'-public']=fact(id,r.summary+' The capital is '+r.capital+'; the ruling dynasty is '+r.court+'.');
+ const terms=charterTerms[id],publicLaw=' Local registered guild charters require '+terms.guild[0]+' coins of institutional capital and a '+terms.guild[1]+'-coin filing fee.'+(terms.company?' Merchant companies may instead register with '+terms.company[0]+' capital and a '+terms.company[1]+'-coin fee.':'')+' A closed noble house charter requires recorded genealogy, recognised legitimacy, completed public-service review and at least ten standing in the local '+guilds.find(g=>g[0]===terms.source)[1]+', plus '+terms.noble[0]+' capital and a '+terms.noble[1]+'-coin fee. Recognition confers no territory or offensive licence.';
+ b.facts['fact-'+id+'-public']=fact(id,r.summary+' The capital is '+r.capital+'; the ruling dynasty is '+r.court+'.'+publicLaw);
+ b.targets['charter-'+id+'-guild']=localCharter(id,'guild',terms.guild,charterRoles('Guildmaster','Guild steward','Guild member'));
+ if(terms.company)b.targets['charter-'+id+'-company']=localCharter(id,'company',terms.company,charterRoles('Company director','Factor','Associate'));
  b.facts['fact-'+id+'-issue']=fact(id,r.issue);
  b.facts['fact-'+id+'-ruin']=fact(ruin,r.ruinStory);
  b.targets['road-'+id+'-ruin']=route(capital,ruin,10800);b.targets['road-'+id+'-ruin-return']=route(ruin,capital,10800);
@@ -175,6 +193,14 @@ function guildBatch(g){
  b.organisations[id]=institution({...leaderRoles('Guild master'),...(slug==='artificers'?{quartermaster:role('Expedition quartermaster',1,['treasury'])}:{})},[[actor,'leader']]);b.organisations[id].open=true;
  work(b,id+'-duty',loc,id,'guild-service','administration',['leader']);
  b.targets['join-'+id]={location:loc,progress:0,organisation:{id,kind:'join',seconds:1200,cost:0,uses:100}};
+ if(charterTerms[region].source===slug){
+  b.organisations[id].objectives['public-service-review']={description:'Complete the local public-service register review: '+duty+'.',required:3,progress:0};
+  b.targets[id+'-public-service']={location:loc,progress:0,profession:{kind:'work',profession:'guild-service',minimumCP:0,cost:1,seconds:1800,dc:10,cp:1,uses:365,requiresSkills:[],requiresQualifications:[],skill:'administration',wage:2,fee:0,employer:id,reputation:1,development:{skills:['administration'],challenge:30}},affiliation:{id,roles:['member','leader',...(slug==='artificers'?['quartermaster']:[])],standing:5}};
+  // The same work builds personal standing after the collective review
+  // is complete. Review itself has a separate finite contribution task.
+  b.targets[id+'-public-review']={...structuredClone(b.targets[id+'-public-service']),affiliation:{...b.targets[id+'-public-service'].affiliation,objective:'public-service-review',progress:1}};
+  b.facts[info].text+=' Members may perform paid local register review and administrative service. Completed public-service review and earned standing are recognised evidence for the local noble charter.';
+ }
  return b;
 }
 // Opening residents are genuine actors with existing ordinary careers and
@@ -184,8 +210,15 @@ function communityBatch(c){
  const b=batch(),location=c.region+'-capital',org='power-'+c.institution,id='resident-'+c.id,info='fact-'+c.id;
  b.entities[c.id]=entity('community',c.name,c.summary,[link('entity',location),link('actor',id),link('entity',org)]);
  b.facts[info]=fact(c.id,c.summary);
+ // Public local customs can be learned by any visitor. Personal route lore
+ // remains held by its resident and subject to ordinary dialogue.
+ b.targets['read-'+c.id+'-customs']={location,progress:0,context:{publicNotice:true,description:'Read the local community’s account of its customs and institutions.',seconds:60,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[info]}};
  const bio=person(b,{id,...c.resident,location,story:c.resident.story+' A resident of '+c.name+'.',job:career(c.profession,[c.skill],4,2),org,share:[info,'fact-'+org,'fact-'+c.region+'-public']});
  b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:1}};
+ // Community-facing ordinary fieldwork, not a racial job or free credential.
+ const duty=c.id+'-community-duty';
+ b.targets[duty]={location,progress:0,profession:{kind:'work',profession:c.profession,minimumCP:0,cost:1,seconds:1800,dc:5,cp:1,uses:6,requiresSkills:[c.skill],requiresQualifications:[],requiresKnowledge:[info],wage:2,fee:0,employer:org,reputation:1,development:{skills:[c.skill],challenge:35}},affiliation:{id:org,roles:['member','leader'],standing:1}};
+ b.actors[id].agency.goals.push({id:'community-duty',intent:'work',targetId:duty,motive:'duty',priority:65,repeat:false,done:false,requiresKnowledge:info});
  if(c.routeLore){
   const lore=c.routeLore,topic='fact-'+c.id+'-passage',destination=c.region+'-ruin',out=c.id+'-passage',back=out+'-return';
   b.facts[topic]=fact(c.id,lore.description);
@@ -200,9 +233,35 @@ function register(s,inputs,tag){
  const q={requestId:'foundation-'+tag,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
  const r=resolve(s,q,'gm');if(r.result.status!=='committed')throw Error('Foundation '+tag+': '+JSON.stringify(r.result));return r.state;
 }
+function resolveAncestralPrelude(s,slug,helpers,z){
+  const actorId=slug+'-ancestor';
+  for(const phase of ['proof','death','ascend']){
+   const q={requestId:'foundation-ancestor-'+slug+'-'+phase,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};
+   const out=resolve(s,q,'world');if(out.result.status!=='committed'||out.result.npcAction.targetId!==slug+'-prelude-'+phase||!out.result.success)throw Error('Ancestral prelude '+slug+' '+phase+': '+JSON.stringify(out.result));s=out.state;
+   // The next routine is due one second after completion. World time advances
+   // through the next actual event; no separate backdated receipts.
+   if(phase!=='ascend')s.time=s.actors[actorId].agency.routine.nextAt;
+  }
+  const v=legacyBatch(slug,s,helpers,z);
+  // Register evidence facts first so native source/domain/site validation can
+  // see independently authored opening knowledge before registering laws.
+  const knowledge={entities:v.b.entities,facts:v.b.facts,items:v.b.items};
+  s=register(s,knowledge,'legacy-records-'+slug);
+  delete v.b.entities;delete v.b.facts;delete v.b.items;
+  for(const [actorId,facts] of Object.entries(v.knowledge)){
+   const q={requestId:'foundation-legacy-knowledge-'+slug+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+   const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;
+  }
+  s=register(s,v.b,'legacy-native-'+slug);
+  s.goods.stocks[v.house][v.material]=10;
+  for(const [actorId,goals] of Object.entries(v.goals))for(const [id,intent,priority,repeat=false,targetId=slug+'-legacy-'+id] of goals)s.actors[actorId].agency.goals.push({id:'legacy-'+slug+'-'+id,intent,targetId,motive:'growth',priority:Math.min(priority,100),repeat,done:false,...(repeat?{cooldown:30}:{})});
+ return s;
+}
 // Fresh campaign only. Opening treasury balances are genesis assets, not GM
 // patches to existing saves; subsequent finances are governed by the engine.
-export function createStartingWorld({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false}={}){
+export function createStartingWorld({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false,generatedWorld=false}={}){
+ if(typeof generatedWorld!=='boolean')throw Error('invalid world generation option');
+ const worldSeed=seed;
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
  let openingStats;({playerName,region,playerAge,seed,creation,openingStats}=resolveStartingIdentity({playerName,region,playerAge,seed,creation},regions));
  if(typeof campaignId!=='string'||typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(creation?.race??'human')?.startingAgeLimit??150)||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
@@ -210,8 +269,12 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  let s=fixture(campaignId);s.rng=seed;if(openingStats)s.actors.a.attribute=openingStats.attribute;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
  const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR};
  base.professions={governance:prof(['administration','diplomacy'],'Court assistant','Senior administrator'),scholarship:prof(['research','instruction'],'Scholar','Senior scholar'),'guild-service':prof(['administration','assessment'],'Guild assistant','Senior guild officer')};
- Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession()},huntCraftProfessions());
- base.professions.scholarship.qualifications.push('concord-742-research');base.professions.scholarship.talent={research:'academic'};
+ Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession(),'beast-training':{skills:['handling'],talent:{handling:'beast-handling'},specialisations:{'biological-conditioning':{mastery:{handling:20},precision:1,workmanship:0},'dangerous-beast-handling':{mastery:{handling:20},precision:1,workmanship:0}},qualifications:[],levels:[{cp:0,title:'Animal Handler'},{cp:6,title:'Beast Trainer',recognition:{mastery:{handling:20}}},{cp:20,title:'Experienced Beast Trainer',recognition:{mastery:{handling:40}}}]}},huntCraftProfessions());
+ base.professions.scholarship.qualifications.push('concord-742-research');base.professions.scholarship.talent={research:'academic',instruction:'instruction'};
+ base.professions.governance.talent={administration:'administration',diplomacy:'diplomacy'};
+ base.professions['guild-service'].talent={administration:'administration',assessment:'academic'};
+ base.professions.smithing.talent={forging:'metalwork',enchantment:'inscription'};
+ base.professions.alchemy.talent={preparation:'biological-craft'};
  base.entities['continental-registers']=entity('archive','Continental Register Office','Published historical assessment records from participating scholarly institutions.');
  for(const r of registerDefinitions)base.facts[r.fact]=fact('continental-registers',r.title+'. '+r.basis+' '+r.entries.map((e,i)=>(i+1)+'. '+e.name+(e.score!==undefined?' ('+e.score+'/100)':'')).join('; '));
  base.facts[CIRCLE_CONTEST_FACT]=fact('continental-registers','Opening season student circle project competition: the first circle to complete twelve verified project contributions during the season earns a 25-coin academy grant payable to its treasury.');
@@ -236,6 +299,8 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  for(const r of regions){s=register(s,nativeAcademyExtension(r),r.id+'-arcane-refinement');s=register(s,soulTraining(r,s.soulLaws['foundation-soul']),r.id+'-soul-training');}
  for(const [i,b] of arcaneHigherCurriculum(s).entries())s=register(s,b,'arcane-higher-curriculum-'+i);
  for(const g of guilds)s=register(s,guildBatch(g),'guild-'+g[0]);
+ const nobleCharters={};for(const r of regions){const terms=charterTerms[r.id];nobleCharters['charter-'+r.id+'-noble-house']=localCharter(r.id,'noble-house',terms.noble,charterRoles('Head of House','House steward','House member'),{source:'guild-'+terms.source,objective:'public-service-review',minimumStanding:10,legitimacy:['recognised']});}
+ s=register(s,{targets:nobleCharters},'regional-noble-charters');
  s=register(s,runicWorkshop({batch,entity,link}),'continental-runic-workshop');
  s=register(s,runicHigherWorkshop({entity,link,route}),'continental-runic-higher-workshop');
  s=register(s,runicApexWorkshop({entity,link,route}),'continental-runic-apex-workshop');
@@ -336,27 +401,7 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  for(const b of archaeologyBatches({...helpers,route}))s=register(s,b,'archaeology-'+Object.keys(b.actors)[0]);
  // Resolve the short pre-opening ancestral events using actual NPC requests.
  for(const slug of Object.keys(ancestralLegacies)){
-  const actorId=slug+'-ancestor';
-  for(const phase of ['proof','death','ascend']){
-   const q={requestId:'foundation-ancestor-'+slug+'-'+phase,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};
-   const out=resolve(s,q,'world');if(out.result.status!=='committed'||out.result.npcAction.targetId!==slug+'-prelude-'+phase||!out.result.success)throw Error('Ancestral prelude '+slug+' '+phase+': '+JSON.stringify(out.result));s=out.state;
-   // The next routine is due one second after completion. World time advances
-   // through the next actual event; no separate backdated receipts.
-   if(phase!=='ascend')s.time=s.actors[actorId].agency.routine.nextAt;
-  }
-  const v=legacyBatch(slug,s,helpers);
-  // Register evidence facts first so native source/domain/site validation can
-  // see independently authored opening knowledge before registering laws.
-  const knowledge={entities:v.b.entities,facts:v.b.facts,items:v.b.items};
-  s=register(s,knowledge,'legacy-records-'+slug);
-  delete v.b.entities;delete v.b.facts;delete v.b.items;
-  for(const [actorId,facts] of Object.entries(v.knowledge)){
-   const q={requestId:'foundation-legacy-knowledge-'+slug+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
-   const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;
-  }
-  s=register(s,v.b,'legacy-native-'+slug);
-  s.goods.stocks[v.house][v.material]=10;
-  for(const [actorId,goals] of Object.entries(v.goals))for(const [id,intent,priority,repeat=false,targetId=slug+'-legacy-'+id] of goals)s.actors[actorId].agency.goals.push({id:'legacy-'+slug+'-'+id,intent,targetId,motive:'growth',priority:Math.min(priority,100),repeat,done:false,...(repeat?{cooldown:30}:{})});
+  s=resolveAncestralPrelude(s,slug,helpers);
  }
  const justice=justiceBatch(helpers);s=register(s,justice.b,'justice-lythria');s.goods.stocks[justice.worker][justice.item]=1;
  for(const actorId of [justice.worker,'lythria-ruler']){const q={requestId:'foundation-customs-law-'+(actorId===justice.worker?'worker':'reviewer'),campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[justice.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}
@@ -364,6 +409,13 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  const event=eventBatch(helpers);s=register(s,event.b,'events-highmere');
  {const q={requestId:'foundation-highmere-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:event.npc,facts:[event.info]}};const out=resolve(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}
  s.actors[event.npc].agency.shareable.push(event.info);
+ if(generatedWorld){
+  s=register(s,{entities:{'seeded-world-origin':entity('archive','Campaign genesis record','Private world generation provenance.')},facts:{'fact-seeded-world-origin':fact('seeded-world-origin','World generation v1; seed '+worldSeed+'; origin '+region+'.')}},'seeded-world-origin');
+  const frontiers=seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife});
+  for(const [i,b] of frontiers.entries())s=register(s,b,'seeded-frontier-'+(i+1));
+  for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers).entries())s=register(s,b,'seeded-institution-'+(i+1));
+  s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers),'seeded-rift-sources');
+ }
  for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
  const opening=initializeCharacter(s,creation,region,playerAge,register);if(creation)s=opening.state;
@@ -423,5 +475,30 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  s.embodiedAscension=true;
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
  s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve);
+ // Generated adult populations use ordinary inheritance registration only
+ // after the player's creation history and native RNG draws are complete.
+ if(generatedWorld){
+  for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers).entries()){
+   s=register(s,b,'seeded-population-'+(i+1));
+   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
+   if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+  }
+  const civic=seededCivilisation(s,worldSeed,helpers);
+  for(const [i,b] of civic.batches.entries()){
+   s=register(s,b,'seeded-civic-'+(i+1));
+   for(const id of b.accounts??[])s.economy.balances[id]=s.civilianSettlements?.[id]?60:id.startsWith('market-')?100:10;
+   if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+  }
+  for(const [actorId,x] of Object.entries(civic.stewards)){
+   const q={requestId:'foundation-civic-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:x.facts}};
+   const r=resolve(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+   const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=[x.settlement];actor.agency.politicalStrategy=true;
+  }
+  const ancestral=seededAncestralHouse(s,worldSeed,helpers);
+  s=register(s,ancestral.batch,'seeded-ancestral-house');
+  for(const id of ancestral.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
+  s=resolveAncestralPrelude(s,ancestral.slug,helpers,ancestral.legacy);
+  if(physicalEndurance===true)for(const id of Object.keys(ancestral.batch.actors)){const a=s.actors[id];if(a.living.health.hp>0){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+ }
  validate(s);return s;
 }

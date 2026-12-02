@@ -1,11 +1,12 @@
 // Explicit authored intensity options extend a prepared native transaction.
 import {mcRealm} from './martial-mc01.mjs';
+import {supremeArcaneLimits,supremeSpellComplexity} from './arcane-identity.mjs';
 import {refinedNative} from './native-combat-delivery.mjs';
 import {offensiveSystem} from './combat-offense.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),max=BigInt(Number.MAX_SAFE_INTEGER);
 const directRunic=t=>!['network','array','construct','relay','authority'].some(k=>own(t.runicUse,k));
 const directArcane=(s,t)=>!s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&!t.arcaneUse.origin;
-const directSoul=t=>!t.soulAccess.trait&&['projection','incarnation','split','domain','world'].includes(t.soulAccess.form);
+const directSoul=t=>!t.soulAccess.trait&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess.form);
 const directDivine=t=>['domain','anchor','authority','manifestation','personal-law'].includes(t.godhoodUse.mode);
 const sacredFields={manifestation:['manifestation'],sanctified:['sanctification'],domain:['domain'],incarnation:['incarnation','domain'],sanctum:['domain']};
 export function validInvestment(s,t){
@@ -43,7 +44,11 @@ export function prepareInvestment(s,q,t,plans){
   const m=s.arcane[a],l=s.arcaneLaws[m.law],spell=s.arcaneSpells[t.arcaneUse.spell];
   const nominal=spell.components.reduce((n,k)=>n+BigInt(l.principles[k].mu),0n);
   const complexity=spell.components.reduce((n,k)=>n+l.principles[k].complexity,0);
-  if(nominal*BigInt(f)>BigInt(l.throughput[m.circle])||complexity*f>l.control[m.circle]*2)return bad;
+  // Amplification is a funded application of the same proven formula.
+  // Congenital control/throughput already governs ordinary weaving;
+  // do not revert to conventional Circle anatomy for a combat action.
+  const limits=supremeArcaneLimits(s,a,l,m),effective=supremeSpellComplexity(s,a,l,m,spell,complexity);
+  if(nominal*BigInt(f)>BigInt(limits.throughput)||effective*f>limits.control*2)return bad;
   return gate(plans.arcaneUse,['cost'],4,x=>s.actors[a].mana>=x.cost,'resource');
  }
  if(sys==='soul'){

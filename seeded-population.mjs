@@ -1,0 +1,124 @@
+// WGEN-01: generation into existing native, history, population and faith owners.
+// No generated attainment, accepted contract or divine favour is invented.
+import {drawPopulation,populationName} from './population.mjs';
+import {racialAdultYears} from './species.mjs';
+import {attachDivineTradition} from './starting-world-divine.mjs';
+import {nativePool} from './world-inheritance.mjs';
+const grades=['F','E','D','C','B','A','S','SS'],weights=[400,250,150,100,60,30,9,1];
+const races=[['human'],['elf'],['dwarf','highland-dwarf'],['beastfolk','river-beastfolk'],['halfling','marsh-halfling'],['orc'],['goblin'],['dragonkin','ridge-dragonkin']];
+const paths=[
+ ['martial','field-service','patrol','physical-architecture'],
+ ['soul','scholarship','research','spiritual-perception'],
+ ['arcane','scholarship','research','comprehension'],
+ ['runic','workshop-service','inspection','glyph-comprehension'],
+ ['dimensional','surveying','survey','perception'],
+ ['transmutation','civil-service','relief','regulation'],
+ ['covenant','archive-service','interpretation','communication']
+];
+export function seededPopulationBatches(s,seed,h){
+ const rng={rng:(seed^0x734f210b)>>>0},draw=n=>drawPopulation(rng,n),pool=races.map(x=>[...x]),{batch,entity,link,fact,person,career,institution,leaderRoles,relation}=h;
+ const towns=Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map(k=>k+'-town');
+ const out=[],year=365*86400,realm='divine-heavens';
+ const aptitude=()=>{let n=draw(1000);for(let i=0;i<grades.length;i++){if(n<weights[i])return grades[i];n-=weights[i];}};
+ const traits=()=>Array.from({length:5},()=>25+draw(51));
+ const origin=()=>pool.splice(draw(pool.length),1)[0];
+ const nativeGoal=(b,a,system,targetId,priority,repeat=false)=>b.actors[a].agency.goals.push({id:targetId,intent:'cultivate-'+system,targetId,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
+ // Copy the existing, validated native action payload only; no existing
+ // site's affiliation, target progress, stock depletion or actor access.
+ function native(b,a,system,loc,suffix,kind,extra={},priority=80,repeat=false){
+  const id=a+'-'+suffix,law='foundation-'+system;
+  b.targets[id]={location:loc,progress:0,[system]:{law,kind,seconds:300,dc:8,...extra}};
+  nativeGoal(b,a,system,id,priority,repeat);return id;
+ }
+ function fromExisting(b,a,system,loc,suffix,kind,match=()=>true,priority=80,repeat=false){
+  const t=Object.values(s.targets).find(t=>t[system]?.law==='foundation-'+system&&t[system].kind===kind&&match(t[system]));
+  if(!t)throw Error('missing native generation template '+system+' '+kind);
+  const id=a+'-'+suffix;b.targets[id]={location:loc,progress:0,[system]:structuredClone(t[system])};nativeGoal(b,a,system,id,priority,repeat);return id;
+ }
+ function history(b,a,loc,bio,job,age){
+  const f='fact-'+a+'-arrival',begin='fact-'+a+'-apprenticeship';
+  b.facts[f]=fact('person-'+a,b.actors[a].living.name+' settled in '+s.world.entities[loc].name+' after an earlier residence elsewhere.');
+  b.facts[begin]=fact('person-'+a,b.actors[a].living.name+' began learning '+job+' before the present campaign.');
+  b.actors[a].knowledge.push(f,begin);b.actors[a].agency.shareable.push(f,begin);
+  b.backgrounds[a].events=[{fact:begin,ageSeconds:(age-4)*year},{fact:f,ageSeconds:(age-3)*year},{fact:bio,ageSeconds:(age-2)*year}];
+  b.backgrounds[a].careers[job].fact=begin;
+ }
+ for(const [i,[system,job,skill,focus]] of paths.entries()){
+  const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=populationName(rng),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
+  const bio=person(b,{id,name,location:loc,age,race,subtype,story:name+' is an independent '+job+' worker pursuing '+system+' training outside hereditary political office.',traits:traits(),job:career(job,[skill],2+draw(8),2+draw(7)),share:[guildFact,'fact-'+loc.slice(0,-5)]});
+  history(b,id,loc,bio,job,age);
+  // Existing historical membership owner grants only a permissionless role.
+  b.backgrounds[id].memberships={[guild]:{fact:bio,role:'member',standing:1}};
+  const law='foundation-'+system;
+  b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
+  b.inheritanceGenerate={[id]:[nativePool(system)]};
+  if(system==='martial'){
+   fromExisting(b,id,system,loc,'assess','assess',()=>true,99);
+   for(const [j,subject] of ['flesh','tendon','bone','marrow','organ'].entries()){
+    fromExisting(b,id,system,loc,'condition-'+subject,'condition',p=>p.subject===subject,90-j*2,true);
+    fromExisting(b,id,system,loc,'prove-'+subject,'prove',p=>p.subject===subject,91-j*2);
+   }
+   fromExisting(b,id,system,loc,'awaken','awaken-vital',()=>true,98);
+  }else if(system==='soul'){
+   for(const [j,[kind,suffix,repeat]] of [['assess','assess',false],['awaken','awaken',false],['meditate','meditate',true],['study-perception','perception',true],['perceive','perceive',false],['fortify','fortify',false]].entries())fromExisting(b,id,system,loc,suffix,kind,()=>true,99-j*2,repeat);
+  }else if(system==='arcane'){
+   for(const [j,[kind,extra,repeat]] of [['ignite',{},false],['study-principle',{subject:'light',effort:1},true],['study-principle',{subject:'lance',effort:1},true],['weave-spell',{subject:'academy-luminous-lance'},false],['practice-spell',{subject:'academy-luminous-lance',effort:1},true],['prove-spell',{subject:'academy-luminous-lance'},false],['circulate',{effort:3},true]].entries())native(b,id,system,loc,'step-'+j,kind,extra,99-j*2,repeat);
+  }else if(system==='runic'){
+   for(const [j,subject] of ['structure-bind','light-illuminate'].entries())native(b,id,system,loc,'glyph-'+j,'study-glyph',{subject},99-j,true);
+  }else if(system==='dimensional'){
+   for(const [j,[kind,extra,repeat]] of [['assess',{},false],['awaken',{},false],['recover',{effort:6},true],['stabilize',{effort:6},true]].entries())native(b,id,system,loc,'step-'+j,kind,extra,99-j*2,repeat);
+  }else if(system==='transmutation'){
+   const market='market-'+id,item='genesis-nutrient-fruit',buy=id+'-buy-food';
+   b.entities[market]=entity('market','Local Genesis supply','A finite stock of existing compatible nutrient material.',[link('entity',loc)]);
+   b.accounts.push(market);b.stocks[market]={[item]:20+draw(21)};
+   b.targets[buy]={location:loc,progress:0,goods:{kind:'buy',item,vendor:market,quantity:4,price:2,cost:0,seconds:60,dc:0,uses:10}};
+   b.actors[id].agency.goals.push({id:'buy-nutrients',intent:'buy',targetId:buy,motive:'growth',priority:76,repeat:true,done:false,cooldown:86400});
+   for(const [j,[kind,extra,repeat]] of [['assess',{},false],['nourish',{amount:4},true],['generate-charge',{amount:2},true],['regulate',{amount:2},true],['open-position',{subject:'cellular-axis'},false]].entries())native(b,id,system,loc,'step-'+j,kind,extra,99-j*2,repeat);
+   const t=structuredClone(s.targets['genesis-perceive']);t.location=loc;t.context.actorId=id;b.targets[id+'-perceive']=t;
+   b.actors[id].agency.goals.push({id:'perceive',intent:'attempt',targetId:id+'-perceive',motive:'growth',priority:98,repeat:false,done:false});
+  }else if(system==='covenant'){
+   const spirit='seeded-local-spirit',spiritEntity='spirit-'+spirit,info='fact-'+spirit,song='fact-'+spirit+'-memory',name=populationName(rng)+' of the Crossing';
+   person(b,{id:spirit,name,location:loc,age:48,story:name+' is a manifested local spirit with its own wishes and recollections.',traits:traits()});
+   b.entities[spiritEntity]=entity('spirit',name,'An independent spirit presence.',[link('actor',spirit),link('entity',loc)]);
+   b.facts[info]=fact(spiritEntity,'An independent local presence. Awareness does not grant consent.');
+   b.facts[song]=fact(spiritEntity,'A remembered encounter at the local crossing.');
+   b.actors[spirit].knowledge.push(info,song);b.actors[spirit].agency.shareable.push(song);
+   b.spirits={[spirit]:{fact:info,axis:1,nature:'rootwater'}};
+   b.covenantEnroll[spirit]={law,talent:{group:'spiritual',disciplines:['covenant'],profile:aptitude()},focus:'communication'};
+   native(b,id,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
+   native(b,spirit,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
+   native(b,spirit,system,loc,'offer','offer-communion',{subject:id,fact:song},98,true);
+   native(b,id,system,loc,'receive','receive-communion',{subject:spirit},98);
+   native(b,id,system,loc,'study','study',{subject:'communication',effort:6},90,true);
+   native(b,id,system,loc,'resonate','resonate',{amount:2},89,true);
+   native(b,id,system,loc,'regulate','regulate',{amount:2},88,true);
+  }
+  out.push(b);
+ }
+ // New traditional divine inhabitants are genuinely separate from mortal
+ // ancestry. No historical ascension or family relationship is fabricated.
+ // The existing divine tradition authoring owns both sides of the relation.
+ const loc=towns[draw(towns.length)],slug='seeded-tradition',org='power-'+slug,god='deity-'+slug,leader=org+'-leader',worker=org+'-worker',b=batch(),[race,subtype]=origin(),age=racialAdultYears({race})+6+draw(25),[name,aspect,concept,custodian]=[
+  ['Elariseth','Safe crossings and returning travellers','crossings','Aven of the Threshold'],
+  ['Veylora','Remembrance and careful stewardship','remembrance','Iren of the Quiet Archive'],
+  ['Mareth','Hearths and winter provisions','provision','Saren of the Granary']
+ ][draw(3)];
+ b.entities[org]=entity('organisation',name+' Fellowship','An independent mortal tradition whose members decide whether to recognise patronage.',[link('entity',loc)]);
+ b.facts['fact-'+org]=fact(org,'A voluntary tradition associated with '+aspect+'. Its proposed patronage grants no automatic blessings.');
+ const headName=populationName(rng),workerName=populationName(rng),bio=person(b,{id:leader,name:headName,location:loc,age:38+draw(10),story:headName+' maintains the fellowship and evaluates proposed divine ties.',traits:traits(),job:career('ritual-service',['ritual'],7,8),org,share:['fact-'+org]});
+ const workerBio=person(b,{id:worker,name:workerName,location:loc,age,race,subtype,story:workerName+' studies sacred rites and independently chooses whether to profess faith.',traits:traits(),job:career('ritual-service',['ritual'],2,3),org,share:['fact-'+org]});
+ history(b,worker,loc,workerBio,'ritual-service',age);
+ b.accounts.push(org);b.stocks[org]={};b.organisations[org]=institution(leaderRoles('Fellowship steward','Attendant'),[[leader,'leader'],[worker,'member']]);b.organisations[org].open=true;b.organisations[org].entryFact='fact-'+org;
+ attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,aptitude()],focus:'legacy',mysticProfile:aptitude()});
+ b.inheritanceGenerate={[worker]:[nativePool('mysticism')],[god]:[nativePool('godhood')]};
+ // Separate public actions fit the existing atomic registration limit;
+ // no NPC goals reference these optional player-facing targets yet.
+ const publicTargets={
+  [slug+'-notice']:{location:loc,progress:0,context:{publicNotice:true,description:'Read the fellowship charter',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:['fact-'+org]}},
+  [slug+'-join']:{location:loc,progress:0,organisation:{id:org,kind:'join',seconds:120,cost:0,uses:30}}
+ };
+ for(const id of ['read-'+god,'read-sacred-site-'+slug,slug+'-assess-sacred',slug+'-prepare-rite',slug+'-petition-benediction',slug+'-benediction']){
+  publicTargets[id]=b.targets[id];delete b.targets[id];
+ }
+ out.push(b,{targets:publicTargets});return out;
+}

@@ -199,15 +199,40 @@ test('local marriage customs and voluntary family planning connect to actual rec
 
 // Actual world registration, existing genealogy and shared combat, without
 // constructing the entire opening civilisation for a local hereditary law.
-function wildKinFixture(){
- const s=initial(),species='species-thornstag',region='wood-region';
+function wildKinFixture(generated=false,graphs=false,managed=false){
+ const s=initial(),species=generated?'species-lanternhart':'species-thornstag',region='wood-region';
  const beast=name=>{const x=npc(name);x.living.origin='wildlife';x.wildlife={species,region,anatomy:['head','torso','legs','antlers'],aggressive:false,potential:'thornstag-versatile'};return x;};
  const parent=beast('Moonroot parent');parent.wildlife.heritage='moonroot-thornstag';parent.wildlife.potential='thornstag-moon';
  const ally=beast('Trusted herd member');ally.agency.relationships.parent={trust:30,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
  const entities=Object.fromEntries([['wood-realm','realm'],['wood-world','world'],[region,'region'],[species,'species'],['parent-record','person'],['ally-record','person']].map(([id,kind])=>[id,{kind,name:id,summary:'Established wildlife fixture',links:[]}]));
  const facts=Object.fromEntries(Object.keys(entities).map(id=>['fact-'+id,{entityId:id,text:id,kind:'fact',discovery:'narrative'}]));
  const scope=(kind,parent,extra={})=>({kind,...(parent?{parent}:{}),fact:'fact-wood-'+kind,resistance:1,...extra});
- const d={entities,facts,actors:{parent,ally},lifecycles:{parent:{ageSeconds:100000000},ally:{ageSeconds:100000000}},kinship:{parent:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-parent-record'}},worldScopes:{'wood-realm':scope('realm'),'wood-world':scope('world','wood-realm'),[region]:scope('region','wood-world',{locations:['yard']})},wildSpecies:{[species]:{fact:'fact-'+species,family:'stag',fieldProfile:{niche:'grazer',social:'herd',hazards:{force:2,mobility:2,special:2,temperament:0,reach:1}}}},biospheres:{[region]:{capacity:20,populations:{[species]:5},abstract:true}},targets:{'attack-parent':{location:'yard',progress:0,context:{actorId:'a',description:'Strike the adult stag.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'parent',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}}}};
+ const d={entities,facts,actors:{parent,ally},lifecycles:{parent:{ageSeconds:100000000},ally:{ageSeconds:100000000}},kinship:{parent:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-parent-record'},ally:{houses:[],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-ally-record'}},worldScopes:{'wood-realm':scope('realm'),'wood-world':scope('world','wood-realm'),[region]:scope('region','wood-world',{locations:['yard']})},wildSpecies:{[species]:{fact:'fact-'+species,family:'stag',fieldProfile:{niche:'grazer',social:'herd',hazards:{force:2,mobility:2,special:2,temperament:0,reach:1}}}},biospheres:{[region]:{capacity:20,populations:{[species]:5},abstract:true}},targets:{'attack-parent':{location:'yard',progress:0,context:{actorId:'a',description:'Strike the adult stag.',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'parent',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}}}};
+ if(generated){
+  const heritage=species+'--ember',manifest=species+'--halo';
+  for(const x of [parent,ally])delete x.wildlife.potential;
+  parent.wildlife.heritage=heritage;
+  d.wildSpecies[species].naturalAbility={name:'Lantern Pulse',damage:12,channel:'magical',cost:3,recovery:15,part:'antlers'};
+  d.wildSpecies[species].heritages={[heritage]:{species,bloodline:'Ember Crown',constitution:'Living Lantern',talent:4,magical:30,hazards:{special:2},ability:{name:'Crown Flare',damage:26,channel:'magical',cost:7,recovery:25,part:'antlers'}}};
+  d.wildSpecies[species].manifestations={[manifest]:{species,kind:'manifest',name:'Ember Halo',part:'antlers',proof:'lantern-focus',heritage,cost:9,seconds:5,recovery:5,duration:60,channel:'magical',attackBonus:11,resistance:45}};
+  if(graphs){
+   const key=x=>species+'--'+x, ability=(name,damage)=>({name,damage,channel:'magical',cost:3,recovery:10,part:'antlers'});
+   const form=(name,proof,damage,parent)=>({species,name,proofs:[proof],hp:5,attack:1,minimumHp:20,cost:3,seconds:10,ability:ability(name+' Pulse',damage),...(parent?{parent:key(parent)}:{})});
+   d.wildSpecies[species].evolutionForms={[key('bright')]:form('Bright Lanternhart','bright-proof',16),[key('crown')]:form('Crown Lanternhart','crown-proof',22,'bright'),[key('sun')]:form('Sun Lanternhart','sun-proof',30,'crown'),[key('shade')]:form('Shade Lanternhart','shade-proof',18)};
+   d.wildSpecies[species].potentialGroups={[key('light')]:{species,forms:[key('bright')]},[key('shadow')]:{species,forms:[key('shade')]}};
+   parent.wildlife.potential=key('light');ally.wildlife.potential=key('shadow');d.wildSpecies[species].heritages[heritage].aptitude=key('light');
+   d.wildSpecies[species].manifestations[manifest].form=key('sun');
+   for(const [k,x] of Object.entries(d.wildSpecies[species].evolutionForms)){
+    const suffix=k.split('--')[1],tag={actor:'parent',form:k};
+    d.targets['proof-'+suffix]={location:'yard',progress:0,biologicalTrial:tag,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',discipline:'biology-'+k,capability:x.proofs[0],minimumCP:0,cost:2,seconds:5,dc:1},physical:{onFailure:{damage:1,damageKind:'environment'}}};
+    d.targets['evolve-'+suffix]={location:'yard',progress:0,biologicalEvolution:tag,context:{actorId:'parent',description:'Transform the Lanternhart.',dc:1,cost:x.cost,seconds:x.seconds,uses:1,requiresKnowledge:[],successFacts:[]},physical:{onFailure:{damage:1,damageKind:'environment'}}};
+   }
+  }
+  d.targets['lantern-focus']={location:'yard',progress:0,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',discipline:'biology-'+species,capability:'lantern-focus',minimumCP:0,cost:2,seconds:5,dc:1}};
+  d.targets['ember-halo']={location:'yard',progress:0,beastUtility:{actor:'parent',key:manifest},context:{actorId:'parent',description:'Ember Halo',dc:1,cost:9,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]}};
+  d.targets['crown-flare']={location:'yard',progress:0,context:{actorId:'parent',description:'Crown Flare',dc:1,cost:7,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:26,damageKind:'magical',requires:['antlers'],naturalForm:'heritage-'+heritage,repeatable:true,fatal:false}};
+ }
+ if(managed){d.wildSpecies[species].breeding={nursery:'yard',minimumAge:1000,gestation:60,recovery:120};d.accounts=['a'];d.professions={'beast-training':{skills:['handling'],qualifications:[],levels:[{cp:0,title:'Handler'}]}};for(const id of ['parent','ally']){d.targets['greet-'+id]={location:'yard',progress:0,social:{kind:'greet',npc:id,seconds:3}};d.actors[id].agency.relationships.a={trust:85,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};}}
  const r=author(s,d);assert.equal(r.result.status,'committed',JSON.stringify(r.result));return {s:r.state,beast,species,region};
 }
 test('recorded wildlife offspring inherits coherent heritage once through shared genealogy and population capacity',()=>{
@@ -215,9 +240,27 @@ test('recorded wildlife offspring inherits coherent heritage once through shared
  const inputs={actors:{calf:child},entities:{calf:{kind:'person',name:'Calf',summary:'Newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:['parent'],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}};
  s.rng=2;const request=gm(s,inputs),r=resolve(s,request,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
  assert.equal(r.state.actors.calf.wildlife.heritage,'moonroot-thornstag');assert.equal(r.state.actors.calf.wildlife.potential,'thornstag-moon');assert.equal(r.state.biologicalForms?.calf,undefined);assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(resolve(r.state,request,'gm').state,r.state);
- const miss=structuredClone(s);miss.rng=1;const m=resolve(miss,gm(miss,inputs),'gm');assert.equal(m.result.status,'committed',JSON.stringify(m.result));assert.equal(m.state.actors.calf.wildlife.heritage,undefined);
+ const miss=structuredClone(s);miss.rng=1;const m=resolve(miss,gm(miss,inputs),'gm');assert.equal(m.result.status,'committed',JSON.stringify(m.result));assert.equal(m.state.actors.calf.wildlife.heritage,undefined);assert.equal(m.state.actors.calf.wildlife.potential,'thornstag-moon');
  const forged=structuredClone(inputs);forged.actors.calf.wildlife.heritage='moonroot-thornstag';assert.equal(author(s,forged).result.reason,'world-definition');
  const full=structuredClone(s);full.biospheres[region].populations[species]=2;assert.equal(author(full,inputs).result.reason,'world-definition');
+});
+test('ordinary beast offspring receives a coherent parental potential group rather than an authored favourable branch',()=>{
+ const {s,beast,species,region}=wildKinFixture();
+ // Distinct ordinary parental profiles; no exceptional bloodline to override.
+ delete s.actors.parent.wildlife.heritage;s.actors.parent.wildlife.potential='thornstag-moon';s.actors.ally.wildlife.potential='thornstag-briar';
+ validate(s);
+ const newborn=beast('Newborn stag');newborn.wildlife.potential='thornstag-versatile';
+ const inputs={actors:{calf:newborn},entities:{calf:{kind:'person',name:'Calf',summary:'Recorded newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:['parent','ally'],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}};
+ const groups=new Set();
+ for(const seed of [1,2]){
+  const before=structuredClone(s);before.rng=seed;
+  const q=gm(before,inputs),r=resolve(before,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+  const child=r.state.actors.calf;groups.add(child.wildlife.potential);
+  assert.equal(child.wildlife.heritage,undefined);assert.equal(r.state.biologicalForms?.calf,undefined);
+  assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(r.state.kinship.calf.parents,['parent','ally']);
+  assert.deepEqual(resolve(r.state,q,'gm').state,r.state);validate(r.state);
+ }
+ assert.deepEqual([...groups].sort(),['thornstag-briar','thornstag-moon']);
 });
 test('a trusted local herd member witnesses real attack and independently uses an existing natural attack',()=>{
  const {s}=wildKinFixture();const r=act(s,'attempt','attack-parent');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;
@@ -225,4 +268,118 @@ test('a trusted local herd member witnesses real attack and independently uses a
  const turn=resolve(n,req(n,'npc-turn','ally','ally'),'world');assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.equal(turn.result.combat.kind,'strike');assert.equal(turn.result.evolvedAbility.name,'Briar Antler');assert.equal(turn.state.actors.ally.mana,n.actors.ally.mana-5);
  const cautious=structuredClone(n);cautious.actors.ally.living.health.hp=10;assert.equal(resolve(cautious,req(cautious,'npc-turn','ally','ally'),'world').result.reason,'no-feasible-goal');
  const unrelated=structuredClone(s);delete unrelated.actors.ally.agency.relationships.parent;const x=act(unrelated,'attempt','attack-parent');assert.equal(x.result.status,'committed');assert.equal(x.state.actors.ally.agency.memory.length,0);
+});
+
+import {prepareBeastUtility} from './beast-utility.mjs';
+import {evolvedProtection,evolvedAttack} from './biological-evolution.mjs';
+test('registered species owns a new inherited power and earned manifestation through existing genealogy and natural action owners',()=>{
+ let {s,beast,species,region}=wildKinFixture(true);
+ const heritage=species+'--ember',key=species+'--halo',a='parent';
+ assert.equal(view(s,a,'world').beastPower.heritage.bloodline,'Ember Crown');
+ assert.equal(view(s,'ally','world').beastPower.heritage,undefined);
+ assert.equal(evolvedProtection(s,a,{onSuccess:{damage:20,damageKind:'magical'}},true).report.absorbed,6);
+ assert.equal(prepareBeastUtility(s,{actorId:a,intent:'attempt'},s.targets['ember-halo']).reason,'biological-capability');
+ function turn(targetId,intent){
+  s.actors[a].agency.goals=[{id:'chosen',intent,targetId,motive:'growth',priority:100,repeat:false,done:false}];s.actors[a].agency.routine.nextAt=s.time;
+  const q=req(s,'npc-turn',a,a),r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,targetId);s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);return r.result;
+ }
+ assert.equal(turn('lantern-focus','demonstrate').success,true);assert.equal(prepareBeastUtility(s,{actorId:a,intent:'attempt'},s.targets['ember-halo']).reason,'beast-manifestation-unneeded');
+ const strike=act(s,'attempt','attack-parent');assert.equal(strike.result.status,'committed');s=strike.state;
+ const mana=s.actors[a].mana;const release=turn('ember-halo','attempt');assert.equal(release.evolvedAbility.form,key);assert.equal(s.actors[a].mana,mana-9);assert.equal(s.targets['ember-halo'].context.uses,1);assert.equal(view(s,a,'world').beastPower.manifestation.name,'Ember Halo');
+ assert.equal(evolvedAttack(s,a,s.targets['crown-flare']),11);assert.equal(evolvedProtection(s,a,{onSuccess:{damage:20,damageKind:'magical'}},true).report.absorbed,9);
+ s.time=s.evolvedAbilities[a].readyAt;assert.equal(turn('crown-flare','attempt').evolvedAbility.name,'Crown Flare');assert.equal(view(s,a,'world').beastPower.manifestation.name,'Ember Halo');
+ s.time=release.evolvedAbility.until;assert.equal(view(s,a,'world').beastPower.manifestation,undefined);
+ const newborn=beast('Newborn Lanternhart');delete newborn.wildlife.potential;s.rng=2;
+ const q=gm(s,{actors:{calf:newborn},entities:{calf:{kind:'person',name:'Calf',summary:'Newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:[a],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}}),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.actors.calf.wildlife.heritage,heritage);assert.equal(r.state.actors.calf.living.evidence,undefined);assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(resolve(r.state,q,'gm').result,r.result);
+ const bad=structuredClone(r.state);bad.wildSpecies[species].manifestations[key].heritage='moonroot-thornstag';assert.throws(()=>validate(bad),/invalid (wild species|beast utility)/);
+});
+
+
+test('generated species supports coherent branching aptitude and a three-deep earned evolution lineage',()=>{
+ let {s,species,region}=wildKinFixture(true,true),a='parent';const key=x=>species+'--'+x;
+ assert.deepEqual(view(s,a,'world').biologicalPotential.possibleForms,[key('bright')]);
+ const count=s.biospheres[region].populations[species],hp=s.actors[a].living.health.maxHp,mana=s.actors[a].mana;
+ assert.equal(turn(s,a,'demonstrate','proof-shade').result.status,'rejected');assert.equal(turn(s,a,'demonstrate','proof-crown').result.status,'rejected');assert.equal(turn(s,a,'attempt','evolve-bright').result.status,'rejected');
+ for(const name of ['bright','crown','sun']){
+  const proof=turn(s,a,'demonstrate','proof-'+name);assert.equal(proof.result.status,'committed',JSON.stringify(proof.result));s=proof.state;
+  const r=turn(s,a,'attempt','evolve-'+name);assert.equal(r.result.evolution?.form,key(name),JSON.stringify(r.result));s=r.state;validate(s);
+ }
+ assert.equal(s.actors[a].living.health.maxHp,hp+15);assert.equal(s.actors[a].mana,mana-15);assert.equal(s.biospheres[region].populations[species],count);assert.equal(s.biologicalForms[a].prior.prior.form,key('bright'));assert.equal(view(s,a,'world').biologicalForm.name,'Sun Lanternhart');assert.equal(view(s,a,'world').beastPower.ability.name,'Sun Lanternhart Pulse');assert.deepEqual(view(s,a,'world').biologicalForm.nextForms,[]);
+ const cycle=structuredClone(s);cycle.wildSpecies[species].evolutionForms[key('bright')].parent=key('sun');assert.throws(()=>validate(cycle),/invalid (wild species|biological evolution receipt)/);
+ const foreign=structuredClone(s);foreign.wildSpecies[species].potentialGroups[key('light')].forms=[key('crown')];assert.throws(()=>validate(foreign),/invalid (wild species|individual wildlife|biological evolution receipt)/);
+});
+
+
+test('managed nursery requires independently accepted compatible parents, gestation and one-use genealogy permissions',()=>{
+ let {s,beast,species,region}=wildKinFixture(true,false,true);
+ (s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};validate(s);
+ function speak(parent,purpose,partner){const q={...req(s,'interact','greet-'+parent),inputs:{purpose,utterance:'I offer a willing arrangement.',...(partner?{partner}:{})}},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return {q,r};}
+ for(const id of ['parent','ally'])assert.equal(speak(id,'bond-beast').r.result.social.outcome,'accepted');
+ const first=speak('parent','plan-beast-breeding','ally');assert.equal(first.r.result.social.outcome,'accepted');
+ s.actors.ally.agency.relationships.a.fear=60;assert.equal(speak('ally','plan-beast-breeding','parent').r.result.social.outcome,'declined');s.actors.ally.agency.relationships.a.fear=0;
+ const second=speak('ally','plan-beast-breeding','parent');assert.equal(second.r.result.social.outcome,'accepted');
+ const birth=(id,consents)=>{const child=beast('Newborn Lanternhart');delete child.wildlife.potential;return {actors:{[id]:child},entities:{[id]:{kind:'person',name:id,summary:'Newborn',links:[]}},facts:{['fact-'+id]:{entityId:id,text:'Recorded nursery birth.',kind:'fact',discovery:'narrative'}},kinship:{[id]:{houses:[],parents:['parent','ally'],birthOrder:1,legitimacy:'recognized',fact:'fact-'+id,...(consents?{breedingConsents:consents}:{})}},lifecycles:{[id]:{ageSeconds:0}}};};
+ const receipts=[first.q.requestId,second.q.requestId];
+ assert.equal(author(s,birth('calf',receipts)).result.reason,'world-definition');
+ s.time=second.r.result.social.beastBreeding.at+60;assert.equal(author(s,birth('calf')).result.reason,'world-definition');
+ const full=structuredClone(s);full.biospheres[region].capacity=5;assert.equal(author(full,birth('calf',receipts)).result.detail,'wildlife birth capacity');
+ s.rng=2;const q=gm(s,birth('calf',receipts)),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'gm').state,s);
+ assert.equal(s.actors.calf.wildlife.heritage,species+'--ember');assert.equal(s.biologicalForms?.calf,undefined);assert.deepEqual(s.kinship.calf.parents,['parent','ally']);assert.equal(s.biospheres[region].populations[species],6);assert.deepEqual(r.result.world.wildlifeBirths,[{actor:'calf',region,species,populationDelta:1}]);
+ assert.equal(author(s,birth('second-calf',receipts)).result.reason,'world-definition');
+ assert.equal(speak('parent','plan-beast-breeding','ally').r.result.reason,'breeding-capability');
+});
+
+test('willing mounted relocation transfers a counted beast into compatible habitat once and preserves its existing records',()=>{
+ let {s,species,region}=wildKinFixture(true,false,true);
+ (s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};
+ s.wildSpecies[species].mount={part:'legs',minimumHp:1,secondsPercent:75,manaCost:2};
+ const plant='species-meadow-herb',food='meadow-herb-ration';
+ const plantRegistration=author(s,{entities:{[plant]:{kind:'species',name:'Meadow herb',summary:'Edible forage',links:[]}},facts:{'fact-species-meadow-herb':{entityId:plant,text:'Edible herb',kind:'fact',discovery:'narrative'}},wildSpecies:{[plant]:{fact:'fact-species-meadow-herb',family:'plant'}},items:{[food]:{name:'Herb ration',kind:'material'}},stocks:{a:{}},accounts:['wood-world']});
+ assert.equal(plantRegistration.result.status,'committed',JSON.stringify(plantRegistration.result));s=plantRegistration.state;s.wildSpecies[species].provisionPrey=plant;delete s.biospheres[region].abstract;s.biospheres[region].populations[plant]=4;
+ s=reveal(s,['fact-'+species,'fact-'+plant]).state;validate(s);
+ const other='meadow-region',r=author(s,{entities:{[other]:{kind:'region',name:'Meadow',summary:'Neighbouring habitat',links:[]}},facts:{'fact-meadow-region':{entityId:other,text:'Meadow habitat',kind:'fact',discovery:'narrative'}},worldScopes:{[other]:{kind:'region',parent:'wood-world',locations:['watch'],fact:'fact-meadow-region',resistance:1}},biospheres:{[other]:{capacity:3,populations:{[species]:2},abstract:true}},targets:{'ride-meadow':{location:'yard',progress:0,travel:{to:'watch',cost:1,seconds:8,requires:[]}},'ride-home':{location:'watch',progress:0,travel:{to:'yard',cost:1,seconds:8,requires:[]}},'greet-meadow-parent':{location:'watch',progress:0,social:{kind:'greet',npc:'parent',seconds:3}},'gather-ration':{location:'yard',progress:0,goods:{kind:'gather',cost:0,seconds:2,dc:1,uses:10,item:food,quantity:1,harvest:{species:plant,individuals:1},requiresKnowledge:['fact-'+plant]}},'feed-parent':{location:'watch',progress:0,profession:{kind:'work',profession:'beast-training',minimumCP:0,cost:0,seconds:2,dc:1,cp:0,uses:10,requiresSkills:['handling'],requiresQualifications:[],requiresKnowledge:['fact-'+species,'fact-'+plant],wage:0,fee:0,employer:'wood-world',reputation:0,development:{skills:['handling'],challenge:40},beastTraining:{actor:'parent',material:food,feeding:true}}}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ function action(intent,target,inputs){const q={...req(s,intent,target),...(inputs?{inputs}:{})},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').state,s);}return {q,r};}
+ assert.equal(action('interact','greet-parent',{purpose:'bond-beast',utterance:'I offer companionship.'}).r.result.social.outcome,'accepted');
+ assert.equal(action('gather','gather-ration').r.result.success,true);assert.equal(s.goods.stocks.a[food],1);assert.equal(s.biospheres[region].populations[plant],3);
+ const offer={purpose:'request-mount',route:'ride-meadow',utterance:'May we travel together?'};
+ const permission=action('interact','greet-parent',offer);assert.equal(permission.r.result.social.outcome,'accepted');
+ const full=structuredClone(s);full.biospheres[other].capacity=2;
+ const q={...req(s,'move','ride-meadow'),inputs:{mount:permission.q.requestId}};
+ assert.equal(resolve(full,q,'player').result.reason,'wildlife-capacity');
+ const mana=s.actors.parent.mana,heritage=s.actors.parent.wildlife.heritage;
+ const move=action('move','ride-meadow',{mount:permission.q.requestId}).r.result;
+ assert.equal(move.status,'committed',JSON.stringify(move));assert.deepEqual(move.movement.relocation,{from:region,to:other,species});
+ assert.equal(s.biospheres[region].populations[species],4);assert.equal(s.biospheres[other].populations[species],3);
+ assert.equal(s.actors.parent.wildlife.region,other);assert.equal(s.actors.parent.location,'watch');assert.equal(s.actors.parent.mana,mana-2);assert.equal(s.actors.parent.wildlife.heritage,heritage);assert.equal(s.actors.parent.controller,'world');
+ const feed=action('work','feed-parent').r.result;assert.equal(feed.success,true,JSON.stringify(feed));assert.equal(feed.wildlifeMeal.source,'provision');assert.equal(feed.wildlifeMeal.actor,'parent');assert.equal(feed.occupation.materials[food],-1);assert.equal(s.goods.stocks.a[food],undefined);assert.equal(s.biospheres[region].populations[plant],3);assert.equal(view(s,'parent','world').wildlifeSurvival.hungry,false);assert.equal(action('work','feed-parent').r.result.reason,'wildlife-not-hungry');
+ const back=action('interact','greet-meadow-parent',{...offer,route:'ride-home'});assert.equal(back.r.result.social.outcome,'accepted');
+ assert.equal(action('move','ride-home',{mount:back.q.requestId}).r.result.status,'committed');
+ assert.equal(s.biospheres[region].populations[species],5);assert.equal(s.biospheres[other].populations[species],2);assert.equal(s.actors.parent.wildlife.region,region);
+});
+
+test('combat-specific mount permission moves both independent actors through actual tactical reach once',()=>{
+ let {s,species}=wildKinFixture(true,false,true);
+ (s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};
+ s.wildSpecies[species].mount={part:'legs',minimumHp:1,secondsPercent:50,manaCost:2};
+ for(const id of ['a','parent','ally'])s.actors[id].combatCoordinates={location:'yard',x:id==='ally'?8:0,y:0};
+ const path={location:'yard',progress:0,context:{actorId:'a',description:'Advance along a clear field',dc:1,cost:1,seconds:20,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:7,y:0},requires:[],repeatable:true}};
+ const attack={location:'yard',progress:0,context:{actorId:'a',description:'Close strike',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'ally',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}};
+ const registration=author(s,{targets:{'tactical-ride':path,'close-strike':attack}});assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));s=registration.state;
+ function action(intent,target,inputs){const q={...req(s,intent,target),...(inputs?{inputs}:{})},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').state,s);}return {q,r};}
+ assert.equal(action('attempt','close-strike').r.result.reason,'combat-out-of-reach');
+ assert.equal(action('interact','greet-parent',{purpose:'bond-beast',utterance:'I offer a willing partnership.'}).r.result.social.outcome,'accepted');
+ const offer={purpose:'request-combat-mount',route:'tactical-ride',utterance:'Will you carry me across this battlefield?'};
+ assert.equal(action('interact','greet-parent',{...offer,purpose:'request-mount'}).r.result.social.outcome,'declined');
+ const p=action('interact','greet-parent',offer);assert.equal(p.r.result.social.outcome,'accepted',JSON.stringify(p.r.result));assert.equal(p.r.result.social.mount.mode,'combat');
+ const q={...req(s,'attempt','tactical-ride'),inputs:{mount:p.q.requestId}};
+ const afraid=structuredClone(s);afraid.actors.parent.agency.relationships.a.fear=60;assert.equal(resolve(afraid,q,'player').result.status,'rejected');
+ const separated=structuredClone(s);separated.actors.parent.combatCoordinates.x=1;assert.equal(resolve(separated,q,'player').result.reason,'mount-combat-route');
+ const expired=structuredClone(s);expired.time=p.r.result.social.mount.expiresAt+1;assert.equal(resolve(expired,q,'player').result.reason,'mount-permission');
+ assert.equal(action('attempt','close-strike',{mount:p.q.requestId}).r.result.reason,'mount-combat-route');
+ const mana=s.actors.parent.mana,control=s.actors.parent.controller,before=s.biospheres['wood-region'].populations[species];
+ const r=action('attempt','tactical-ride',{mount:p.q.requestId}).r.result;assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.combat.mount.beast,'parent');assert.equal(r.combat.mount.manaDelta,-2);assert.equal(s.actors.parent.mana,mana-2);
+ assert.deepEqual(s.actors.a.combatCoordinates,s.actors.parent.combatCoordinates);assert.equal(s.actors.a.combatCoordinates.x,7);assert.equal(s.actors.parent.controller,control);assert.equal(s.biospheres['wood-region'].populations[species],before);
+ assert.equal(action('attempt','tactical-ride',{mount:p.q.requestId}).r.result.reason,'mount-permission');
+ assert.equal(action('attempt','close-strike').r.result.status,'committed');
 });

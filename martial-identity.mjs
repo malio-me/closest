@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 import {architectureLawActive} from './martial-architecture.mjs';
 import {supremeKind,validSupremeGift,validSupremeState,prepareSupreme,applySupreme,supremeView} from './martial-supreme.mjs';
 // MC-01 aptitude families, functional anatomy and distinct constitution gifts.
@@ -14,6 +15,23 @@ const potential=(s,a)=>s.actors[a].living.development.potential;
 const find=(s,a,k)=>potential(s,a).find(g=>g.disciplines.includes(key(k)));
 const base=(s,a)=>grades.indexOf(potential(s,a).find(g=>g.disciplines.includes('martial'))?.profile);
 const expressed=(s,a,k)=>s.actors[a].living.development?.constitutions.some(c=>c.id===k&&c.nativeLaw==='martial-v1'&&c.expression==='expressed');
+// All native applications share the same expressed-constitution benefits.
+export const martialTraitBonuses=(s,a,law,p)=>Object.entries(law.traits??{}).filter(([k])=>expressed(s,a,k)).reduce((b,[,v])=>({learning:b.learning+(v.learning??0)+(v.specialties?.[p?.kind]?.learning??0),control:b.control+(v.control??0)+(v.specialties?.[p?.kind]?.control??0),reserve:b.reserve+(v.reserve??0)}),{learning:0,control:0,reserve:0});
+// Congenital chambers and parallel meridians modify the existing native
+// reserve/flow rather than create a second resource or count as rank proof.
+export function innateMartialGift(s,a,l,id){
+ return s.embodiedAscension===true&&!!l.mc01&&!!l.traits[id]&&bornSupreme(s,a,'martial-v1',id);
+}
+export function supremeMartialReserve(s,a,l,m,base){
+ if(!innateMartialGift(s,a,l,'nine-heavenly-dantian'))return base;
+ const formed=m.gifts?.['nine-heavenly-dantian']?.formed??0;
+ return base*(3+formed);
+}
+export function supremeMartialFlow(s,a,l,m){
+ if(!innateMartialGift(s,a,l,'thousandfold-heavenly-meridian'))return {batch:0,factor:1};
+ const stage=m.architecture?.['thousandfold-heavenly-meridian']??0;
+ return {batch:16,factor:3+stage};
+}
 export function validateIdentityLaw(l){
  if(l.aptitudes!==undefined&&(l.aptitudes!==true||!l.mc01))throw Error('invalid martial aptitude law');
  if(l.anatomyFunctions!==undefined&&(!l.mc01||!rec(l.anatomyFunctions)||Object.keys(l.anatomyFunctions).length>100))throw Error('invalid functional anatomy');
@@ -34,15 +52,15 @@ export function aptitudeGrade(s,a,p){const l=s.martialLaws[s.martial[a].law];if(
 export function activeFunctions(l,m){return Object.entries(l.anatomyFunctions??{}).filter(([,f])=>f.pathways.every(k=>m.open.includes(k))&&f.refined.every(k=>m.depth?.refined[k]===l.depth.refinement[k])).map(([k])=>k);}
 export const circulationBonus=(l,m)=>activeFunctions(l,m).reduce((n,k)=>n+l.anatomyFunctions[k].circulation,0);
 export function validateIdentityActor(s,a,l,m,rank){if(l.aptitudes)validateAptitudes(s,a);if(m.gifts!==undefined&&!rec(m.gifts))throw Error('invalid constitution gift state');
- for(const [k,v] of Object.entries(m.gifts??{})){const g=l.traits[k]?.gift;if(!g||!expressed(s,a,k)||rank<g.realm||!(supremeKind(g)?validSupremeState(s,g,v):g.kind==='chambers'?only(v,['formed'])&&int(v.formed,1,g.count):g.kind==='renewal'?only(v,['readyAt'])&&int(v.readyAt,1,Number.MAX_SAFE_INTEGER)&&v.readyAt-s.time<=g.cooldown:only(v,['until','remaining'])&&int(v.until,1,Number.MAX_SAFE_INTEGER)&&v.until-s.time<=g.duration&&int(v.remaining,0,1)))throw Error('invalid constitution gift state');}
+ for(const [k,v] of Object.entries(m.gifts??{})){const g=l.traits[k]?.gift,natural=v?.natural===true&&k==='primordial-adaptive-war-body'&&g?.kind==='adaptive-body'&&innateMartialGift(s,a,l,k);if(!g||v?.natural===true&&!natural||!natural&&(!expressed(s,a,k)||rank<g.realm)||!(supremeKind(g)?validSupremeState(s,g,v):g.kind==='chambers'?only(v,['formed'])&&int(v.formed,1,g.count):g.kind==='renewal'?only(v,['readyAt'])&&int(v.readyAt,1,Number.MAX_SAFE_INTEGER)&&v.readyAt-s.time<=g.cooldown:only(v,['until','remaining'])&&int(v.until,1,Number.MAX_SAFE_INTEGER)&&v.until-s.time<=g.duration&&int(v.remaining,0,1)))throw Error('invalid constitution gift state');}
 }
 export function validateGiftTarget(l,p){const g=l.traits[p.subject]?.gift;if(!g||p.vitalCost!==g.cost||own(p,'effort'))throw Error('invalid constitution gift target');}
 export function prepareGift(s,a,l,m,p,rank){const g=l.traits[p.subject].gift,v=m.gifts?.[p.subject];if(!expressed(s,a,p.subject)||rank<g.realm)return {reason:'martial-capability'};
  if(supremeKind(g))return prepareSupreme(s,g,v,p);
  if(g.kind==='chambers'){if((v?.formed??0)>=g.count)return {reason:'gift-complete'};}else if(g.kind==='integrity'){if(v?.remaining&&v.until>s.time)return {reason:'gift-active'};if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-g.duration)return {reason:'overflow'};}else{if(v?.readyAt>s.time)return {reason:'gift-recovering'};const h=s.actors[a].living.health;if(h.hp===0||h.hp===h.maxHp)return {reason:'no-recovery-needed'};if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-g.cooldown)return {reason:'overflow'};}return null;}
-export function applyGift(s,a,l,m,p){const g=l.traits[p.subject].gift,vs=m.gifts??={};if(supremeKind(g)){const adapted=vs[p.subject]?.adapted;vs[p.subject]=applySupreme(s,g);if(g.kind==='adaptive-body'&&adapted&&architectureLawActive(l,m,p.subject))vs[p.subject].adapted=adapted;return {constitution:p.subject,...vs[p.subject]};}if(g.kind==='chambers'){const v=vs[p.subject]??={formed:0};v.formed++;return {constitution:p.subject,formed:v.formed,total:g.count};}if(g.kind==='integrity'){vs[p.subject]={until:s.time+g.duration,remaining:1};return {constitution:p.subject,...vs[p.subject]};}const h=s.actors[a].living.health,hpDelta=Math.min(g.hp,h.maxHp-h.hp);h.hp+=hpDelta;vs[p.subject]={readyAt:s.time+g.cooldown};return {constitution:p.subject,hpDelta,hp:h.hp,readyAt:vs[p.subject].readyAt};}
+export function applyGift(s,a,l,m,p){const g=l.traits[p.subject].gift,vs=m.gifts??={};if(supremeKind(g)){const prior=vs[p.subject],adapted=prior?.adapted;vs[p.subject]=applySupreme(s,g);if(g.kind==='adaptive-body'&&adapted&&(architectureLawActive(l,m,p.subject)||prior.natural===true&&prior.until>=s.time))vs[p.subject].adapted=adapted;return {constitution:p.subject,...vs[p.subject]};}if(g.kind==='chambers'){const v=vs[p.subject]??={formed:0};v.formed++;return {constitution:p.subject,formed:v.formed,total:g.count};}if(g.kind==='integrity'){vs[p.subject]={until:s.time+g.duration,remaining:1};return {constitution:p.subject,...vs[p.subject]};}const h=s.actors[a].living.health,hpDelta=Math.min(g.hp,h.maxHp-h.hp);h.hp+=hpDelta;vs[p.subject]={readyAt:s.time+g.cooldown};return {constitution:p.subject,hpDelta,hp:h.hp,readyAt:vs[p.subject].readyAt};}
 export const giftReserve=(l,m)=>Object.entries(m.gifts??{}).reduce((n,[k,v])=>n+(l.traits[k]?.gift?.kind==='chambers'?v.formed*l.traits[k].gift.reserve:0),0);
 export function identityView(s,a,l,m){return {...(l.aptitudes&&m.assessed?{aptitudes:Object.fromEntries(aptitudeFamilies.map(k=>[k,find(s,a,k).profile]))}:{}),...(l.anatomyFunctions?{functions:activeFunctions(l,m)}:{}),...(Object.values(l.traits).some(t=>t.gift)?{constitutionGifts:Object.entries(l.traits).filter(([k,t])=>t.gift&&expressed(s,a,k)).map(([k,t])=>({id:k,kind:t.gift.kind,...(supremeKind(t.gift)?supremeView(s,t.gift,m.gifts?.[k]):t.gift.kind==='chambers'?{formed:m.gifts?.[k]?.formed??0,total:t.gift.count}:t.gift.kind==='integrity'?{until:m.gifts?.[k]?.until??0,remaining:m.gifts?.[k]?.until>s.time?m.gifts[k].remaining:0}:{readyAt:m.gifts?.[k]?.readyAt??0})}))}:{})};}
 
 // A deliberately activated structural ward prevents one bounded kinetic injury, not HP loss.
-export function integrityProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!e?.injury||e.damageKind!=='kinetic')return {plan};const l=s.martialLaws?.[m?.law];for(const [k,t] of Object.entries(l?.traits??{})){const g=t.gift;if(g?.kind==='integrity'&&architectureLawActive(l,m,k)&&e.damage<=g.limit&&m.vital>=g.cost){m.vital-=g.cost;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:k,vitalDelta:-g.cost};}}for(const [k,v] of Object.entries(m?.gifts??{}).sort(([a],[b])=>a<b?-1:a>b?1:0)){const g=l.traits[k]?.gift;if(g?.kind!=='integrity'||!v.remaining||v.until<s.time||e.damage>g.limit)continue;v.remaining=0;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:k};}return {plan};}
+export function integrityProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!e?.injury||e.damageKind!=='kinetic')return {plan};const l=s.martialLaws?.[m?.law];const unbroken='heavens-unbroken-body';if(s.embodiedAscension===true&&bornSupreme(s,a,'martial-v1',unbroken)&&!e.fatal&&e.damage< s.actors[a].living.health.hp&&e.damage<=25)return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:unbroken};for(const [k,t] of Object.entries(l?.traits??{})){const g=t.gift;if(g?.kind==='integrity'&&architectureLawActive(l,m,k)&&e.damage<=g.limit&&m.vital>=g.cost){m.vital-=g.cost;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:k,vitalDelta:-g.cost};}}for(const [k,v] of Object.entries(m?.gifts??{}).sort(([a],[b])=>a<b?-1:a>b?1:0)){const g=l.traits[k]?.gift;if(g?.kind!=='integrity'||!v.remaining||v.until<s.time||e.damage>g.limit)continue;v.remaining=0;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:k};}return {plan};}

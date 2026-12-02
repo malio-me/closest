@@ -1,3 +1,4 @@
+import {patronageKinds} from './patronage-kinds.mjs';
 import {legacyInvestmentIncome,legacyHallPrice} from './patronage-refinement.mjs';
 // DP accounting is attached to existing divine identities; never an alternative DEU balance.
 import {divineWorldKinds,registerDivineWorlds,validateDivineWorlds,divineWorldSpending,validDivineWorldTarget,prepareDivineWorld,applyDivineWorld,endDivineWorldOffers,divineWorldView} from './divine-worlds.mjs';
@@ -25,7 +26,7 @@ export function legacyHallAccess(s,a,t){
  return z.status==='built'&&active(s,g)&&site(s,z.site)?.status==='built'&&live(s,a)&&s.actors[a].location===v.location&&known(s,a,v.fact)&&known(s,a,d.fact)&&own(s.organisations[d.organisation]?.members,a)&&(lineage(s,a,g)||believer(s,a,g))&&Object.keys(s.actors).some(teacher=>teacher!==a&&teacher!==g&&s.actors[teacher].location===v.location&&known(s,teacher,v.fact)&&officer(s,teacher,d.organisation,'treasury'));
 }
 export const patronageIntent='patronage';
-export const patronageKinds=['offer-patronage','recognise-patronage','end-patronage','profess-faith','renounce-faith','fund-shrine','build-shrine','offer-warning','receive-warning','decline-warning','revoke-warning','offer-dream','receive-dream','decline-dream','revoke-dream',...['offer-blessing','accept-blessing','decline-blessing','revoke-blessing'],'fund-investment','build-investment',...kingdomKinds,...seaKinds,...divinePoliticsKinds,...divineWorldKinds];
+export {patronageKinds} from './patronage-kinds.mjs';
 export function incomeRate(s,p){if(!active(s,p))return {lineage:0,territory:0,faith:0,total:0};const n=Object.keys(s.actors).filter(a=>lineage(s,a,p)).length,f=Object.keys(s.patronageFaith??{}).filter(a=>believer(s,a,p)).length,m=firm(s,p),t=territoryIncome(s,p)??new Set([m?.domain,m?.satellite].filter(k=>s.divineDomains?.[k]?.location).map(k=>s.divineDomains[k].location)).size;const investments=legacyInvestmentIncome(s,p,lineage,believer,officer);return {lineage:n,territory:t,faith:f,...(acct(s,p).refinement?{investments}:{}),total:n+10*t+f+investments.total};}
 const room=p=>MAX-p.opening-p.passive-p.events;
 function credit(s,a,kind,n){const p=acct(s,a),v=Math.min(room(p),n);p[kind]+=v;s.divinities[a].dp+=v;return v;}

@@ -1,5 +1,5 @@
 import {refinedStore} from './godhood-refinement.mjs';
-import {divineOpeningCost,divineContinuityCapacity,divineRecovery} from './godhood-identity.mjs';
+import {divineOpeningCost,divineContinuityCapacity,divineRecovery,innateDivineContinuity} from './godhood-identity.mjs';
 // Reconstructed conventional Firmament completion and ranks XIII–XVI.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
@@ -10,6 +10,9 @@ export const apexGroups=groups.map(g=>g[0]);
 const edge=(g,r)=>g[1]+Math.floor((g[2]-g[1])*(r-11)/4);
 export const apexPositions=(()=>{const p={};for(let r=12;r<=15;r++)for(const [i,g] of groups.entries()){const [name,start,,parent,weight]=g;for(let j=edge(g,r-1)+1;j<=edge(g,r);j++){const deps=[name+'-'+(j-1),i===0?parent:parent+'-'+edge(groups[i-1],r)];p[name+'-'+j]=[r,1000000*4**(r-12)*weight,deps];}}p.sovereignty=[15,1000000000,groups.map(g=>g[0]+'-'+g[2])];return p;})();
 const ready=(m,r)=>{const open=new Set(m.open);return Object.entries(apexPositions).every(([k,v])=>v[0]>r||open.has(k));};
+// An anchored and manifested divine origin can bind its own finite reserve
+// before the conventional apex constellation is complete.
+const nativeContinuity=(s,a,m)=>rank(m)>=7&&innateDivineContinuity(s,a,m);
 export function withApexGodhood(l){if(l.maxRank!==12||own(l,'apex'))throw Error('invalid Godhood apex builder');return {...structuredClone(l),name:'Divine Firmament complete candidate',maxRank:16,sourceDrawMax:10000000000,apex:{continuityCapacity:1000000000,recoveryCost:10000000,recoveryHP:40,accordSeconds:300,batchMax:64}};}
 export function validApexLaw(l){return l.maxRank!==16?!own(l,'apex'):only(l.apex,['continuityCapacity','recoveryCost','recoveryHP','accordSeconds','batchMax'])&&int(l.apex.continuityCapacity,10000000,100000000000)&&int(l.apex.recoveryCost,1,l.apex.continuityCapacity)&&int(l.apex.recoveryHP,1,1000)&&int(l.apex.accordSeconds,10,3600)&&int(l.apex.batchMax,1,64);}
 export const apexKinds=['open-constellation','bind-continuity','deposit-continuity','restore-continuity','restore-essence-source','offer-accord','accept-accord','decline-accord','revoke-accord','deliver-accord','integrate-sovereignty'];
@@ -18,7 +21,7 @@ const compatible=(s,m,x,from,to)=>holds(m,from)&&holds(x,to)&&m!==x&&m.law===x.l
 const accordActive=(s,c,n=0)=>!!c&&['offered','accepted'].includes(c.status)&&c.until>s.time&&c.until-s.time>=n;
 const proofTarget=(s,id,k)=>s.targets[id]?.godhood?.kind===k?s.targets[id].godhood:null;
 export function validApexActor(s,a,m,l){const r=rank(m),z=m.continuity,c=m.accord;if(!l.apex)return !['continuity','primordial','accord','reciprocity','sovereigntyProof'].some(k=>own(m,k));
- if(own(m,'continuity')?(!only(z,['balance','restored'])||r<12||!ready(m,12)||!int(z.balance,0,refinedStore(s,a,l,m,'continuity',divineContinuityCapacity(m,l.apex.continuityCapacity)))||z.restored!==(r>=13)):r>=13)return false;
+ if(own(m,'continuity')?(!only(z,['balance','restored'])||!(r>=12&&ready(m,12)||nativeContinuity(s,a,m))||!int(z.balance,0,refinedStore(s,a,l,m,'continuity',divineContinuityCapacity(m,l.apex.continuityCapacity,s,a)))||z.restored!==(r>=13)):r>=13)return false;
  const p=m.primordial,t=proofTarget(s,p?.mission,'restore-essence-source');if(r>=14?(!only(p,['mission','source'])||t?.source!==p.source||!sourceAt(s,m,p.source,t.subject)):own(m,'primordial'))return false;
  if(own(m,'accord')&&(!only(c,['recipient','from','to','amount','status','until'])||r<14||!ready(m,14)||!compatible(s,m,mFor(s,c.recipient),c.from,c.to)||!int(c.amount,1,1000000000)||!['offered','accepted','declined','revoked','spent'].includes(c.status)||!int(c.until,1,MAX)||c.until-s.time>l.apex.accordSeconds))return false;
  const v=m.reciprocity,u=proofTarget(s,v?.mission,'deliver-accord');if(r>=15?(!only(v,['mission','recipient'])||u?.recipient!==v.recipient||!compatible(s,m,mFor(s,v.recipient),u.subject,u.destination)):own(m,'reciprocity'))return false;
@@ -26,6 +29,7 @@ export function validApexActor(s,a,m,l){const r=rank(m),z=m.continuity,c=m.accor
 export function validApexTarget(s,l,t,p,fields){if(!l.apex)return false;
  if(p.kind==='open-constellation')return fields(['subject','amount'])&&apexGroups.includes(p.subject)&&int(p.amount,1,l.apex.batchMax);
  const d=domain(s,p.subject);if(d?.law!==p.law||d.location!==t.location)return false;
+ if(p.kind==='restore-continuity'&&own(p,'amount'))return fields(['subject','amount'])&&int(p.amount,2,64)&&p.seconds>=12;
  if(p.kind==='deposit-continuity')return fields(['subject','amount'])&&int(p.amount,1,(l.identity?3:1)*l.apex.continuityCapacity);
  if(p.kind==='restore-essence-source')return fields(['subject','source','amount'])&&source(s,p.source)?.law===p.law&&source(s,p.source).location===t.location&&int(p.amount,1,1000000000);
  if(['offer-accord','deliver-accord'].includes(p.kind))return fields(['subject','recipient','destination','amount'])&&mFor(s,p.recipient)?.law===p.law&&domain(s,p.destination)?.law===p.law&&int(p.amount,1,1000000000);
@@ -37,9 +41,9 @@ export function prepareApex(s,q,t,m,l,plan,pay,certain,capacity){const a=q.actor
  const d=domain(s,p.subject);if(!d||!local(s,a,p.subject)||!known(s,a,d.fact))return bad;
  if(['accept-accord','decline-accord'].includes(k)){const x=mFor(s,p.source),c=x?.accord;if(!compatible(s,x,m,c?.from,p.subject)||c?.recipient!==a||c.to!==p.subject||!live(s,p.source)||!accordActive(s,c,n))return bad;if(k==='accept-accord'&&(c.status!=='offered'||m.deu>capacity(a,m)-c.amount))return bad;return certain({source:p.source});}
  if(!m||!l?.apex||m.law!==p.law||!holds(m,p.subject))return bad;const z=m.continuity,c=m.accord;
- if(k==='bind-continuity')return r===12&&ready(m,12)&&!z?pay(20000000):bad;
- if(k==='deposit-continuity')return z&&p.amount<=refinedStore(s,a,l,m,'continuity',divineContinuityCapacity(m,l.apex.continuityCapacity))-z.balance?pay(p.amount,{action:{...plan.action,dc:0}}):bad;
- if(k==='restore-continuity'){const h=s.actors[a].living.health,heal=Math.min(divineRecovery(m,l.apex.recoveryHP),h.maxHp-h.hp);return z&&heal>0&&z.balance>=l.apex.recoveryCost?{...plan,heal,reserveSpent:l.apex.recoveryCost}:bad;}
+ if(k==='bind-continuity')return !z&&(r===12&&ready(m,12)||nativeContinuity(s,a,m))?pay(20000000):bad;
+ if(k==='deposit-continuity')return z&&p.amount<=refinedStore(s,a,l,m,'continuity',divineContinuityCapacity(m,l.apex.continuityCapacity,s,a))-z.balance?pay(p.amount,{action:{...plan.action,dc:0}}):bad;
+ if(k==='restore-continuity'){const h=s.actors[a].living.health,units=p.amount??1;if(own(p,'amount')&&(s.embodiedAscension!==true||r<13||!z?.restored||units>4*(r-12)))return bad;const per=divineRecovery(m,l.apex.recoveryHP,s,a),heal=Math.min(per*units,h.maxHp-h.hp),reserveSpent=l.apex.recoveryCost*units;return z&&heal>0&&z.balance>=reserveSpent&&(!own(p,'amount')||Math.ceil(heal/per)===units)?{...plan,heal,reserveSpent}:bad;}
  if(k==='restore-essence-source'){const x=source(s,p.source);return r>=13&&ready(m,13)&&sourceAt(s,m,p.source,p.subject)&&known(s,a,x.fact)&&p.amount<=x.capacity-x.remaining&&s.targets[q.targetId]===t?pay(p.amount,{mission:q.targetId}):bad;}
  if(k==='offer-accord'||k==='deliver-accord'){const x=mFor(s,p.recipient);if(r<14||!ready(m,14)||!compatible(s,m,x,p.subject,p.destination)||!local(s,p.recipient,p.destination)||!known(s,a,domain(s,p.destination).fact)||!known(s,p.recipient,domain(s,p.destination).fact)||x.deu>capacity(p.recipient,x)-p.amount)return bad;if(k==='offer-accord')return !accordActive(s,c)&&m.deu>=p.amount+1000000&&s.time<=MAX-n-l.apex.accordSeconds?pay(1000000):bad;return c?.status==='accepted'&&c.recipient===p.recipient&&c.from===p.subject&&c.to===p.destination&&c.amount===p.amount&&accordActive(s,c,n)&&s.targets[q.targetId]===t?pay(p.amount,{mission:q.targetId}):bad;}
  if(k==='revoke-accord')return c?.from===p.subject&&accordActive(s,c,n)?certain({}):bad;
@@ -50,7 +54,7 @@ export function applyApex(s,q,m,l,plan,success,earn){const {kind:k,p}=plan;if(k=
  if(k==='open-constellation')m.open.push(...plan.positions);
  else if(k==='bind-continuity')m.continuity={balance:0,restored:false};
  else if(k==='deposit-continuity')m.continuity.balance+=p.amount;
- else if(k==='restore-continuity'){s.actors[q.actorId].living.health.hp+=plan.heal;if(rank(m)===12){m.continuity.restored=true;earn(13);}}
+ else if(k==='restore-continuity'){s.actors[q.actorId].living.health.hp+=plan.heal;if(rank(m)===12&&ready(m,12)){m.continuity.restored=true;earn(13);}}
  else if(k==='restore-essence-source'){source(s,p.source).remaining+=p.amount;if(rank(m)===13){m.primordial={mission:plan.mission,source:p.source};earn(14);}}
  else if(k==='offer-accord')m.accord={recipient:p.recipient,from:p.subject,to:p.destination,amount:p.amount,status:'offered',until:s.time+l.apex.accordSeconds};
  else if(k==='accept-accord'||k==='decline-accord')mFor(s,plan.source).accord.status=k==='accept-accord'?'accepted':'declined';

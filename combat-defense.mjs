@@ -2,13 +2,13 @@
 import {offensiveSystem,nativeOffense} from './combat-offense.mjs';
 import {blessingCapacity} from './patronage.mjs';
 import {refinedNative} from './native-combat-delivery.mjs';
-import {embodiedDevelopment} from './native-durability.mjs';
+import {embodiedDevelopment,embodiedCapability} from './native-durability.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),positive=x=>Number.isSafeInteger(x)&&x>0;
 // Maximum interception fraction, by actual kind of incoming harm, rather than
 // a shared rank comparison. Native delivery is bounded independently by capacity.
 const affinities=Object.freeze({
- martial:{kinetic:65}, soul:{spiritual:70}, arcane:{magical:70},
+ martial:{kinetic:65,magical:40}, soul:{spiritual:70}, arcane:{magical:70},
  runic:{magical:65,kinetic:40}, dimensional:{kinetic:45,magical:65},
  transmutation:{kinetic:70}, covenant:{spiritual:65},
  mysticism:{magical:55,spiritual:65}, godhood:{kinetic:40,magical:75,spiritual:75},
@@ -20,17 +20,25 @@ export function counterDefinition(t){
  const c=t.combat;if(c?.kind!=='guard'||c.mode!=='counter'||!kinds.includes(c.against))return null;
  if(c.scaling==='patronage')return {system:'patronage',against:c.against};
  if(c.scaling!=='native')return null;
- for(const channel of kinds){const system=offensiveSystem(asApplication(t,channel));if(system&&own(affinities[system],c.against))return {system,against:c.against,channel};}
+ for(const channel of kinds){const system=offensiveSystem(asApplication(t,channel));if(system&&own(affinities[system],c.against)){if(system==='martial'&&c.against==='magical'&&!(c.embodiedWard===true&&!t.martialUse?.scope&&['worldborne','primordial'].includes(t.martialUse?.application)))continue;return {system,against:c.against,channel};}}
  return null;
 }
 // A deliberately embodied counter is still one paid, typed interception.
 // Inscribed structural braces, sacred vessels and divine anchors do not
 // share a currency, grant invulnerability, or change permanent anatomy.
+// Mastered world-adapted bodily technique can physically oppose a magical
+// impact. It is neither innate magical immunity nor a free generic counter.
+export function martialWardForce(s,a,t,plans){
+ const u=t.martialUse,m=s.martial?.[a],l=s.martialLaws?.[m?.law],h=s.actors[a]?.living?.health;
+ if(s.embodiedAscension!==true||t.combat?.embodiedWard!==true||t.combat.against!=='magical'||u?.scope||!['worldborne','primordial'].includes(u?.application)||l?.mc01?.apex?.[u.application]?.technique!==u.technique||!m.mc01?.apex?.completed.includes(u.application)||!m.depth?.techniques[u.technique]?.proven||!positive(plans.technique?.cost)||!Number.isSafeInteger(h?.stamina)||!h.hp)return 0;
+ return embodiedCapability(s,a).force;
+}
 function embodiedWardCapacity(s,a,t,plans,system,capacity){
  if(s.embodiedAscension!==true)return 0;
  const depth=embodiedDevelopment(s,a).find(([id])=>id===system)?.[1]??0;
  if(!depth||!s.actors[a]?.living?.health.hp)return 0;
  let extra=0;
+ if(system==='martial')return martialWardForce(s,a,t,plans);
  if(system==='runic'){
   const u=t.runicUse,p=plans.runicUse,site=s.runicSites?.[u?.site],artifact=s.runicArtifacts?.[u?.site],pattern=s.runicPatterns?.[site?.pattern],law=s.runicLaws?.[pattern?.law];
   if(!site?.portable||site.host||!artifact?.proven||artifact.owner!==a||!pattern?.core||!p?.charge||u.application!=='brace'||!pattern.glyphs.some(k=>law.glyphs[k].family==='structure'&&law.glyphs[k].application==='brace')||t.combat.against!=='kinetic'||Object.keys(u).length!==2)return 0;
@@ -59,13 +67,13 @@ export function prepareCounter(s,a,t,plans){
   // an extra roll, deal an attack or charge an additional cost.
   const power=nativeOffense(s,a,asApplication(t,d.channel),plans);
   if(power.reason)return power;
-  capacity=Math.max(1,power.bonus);
+  capacity=plans.technique?.geography?.guard?plans.technique.geography.output:Math.max(1,power.bonus);
   reinforced=!!refinedNative(s,a,asApplication(t,d.channel),d.system,plans);
  }
  if(t.combat.embodiedWard){
   const extra=embodiedWardCapacity(s,a,t,plans,d.system,capacity);
   if(!extra)return bad;
-  capacity=Math.min(Number.MAX_SAFE_INTEGER,capacity+extra);
+  capacity=Math.min(Number.MAX_SAFE_INTEGER,capacity+extra);if(d.system==='martial')reinforced=true;
  }
  return {system:d.system,against:d.against,capacity,...(reinforced?{reinforced:true}:{})};
 }

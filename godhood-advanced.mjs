@@ -23,7 +23,7 @@ export function validAdvancedActor(s,a,m,l){const r=rank(m),j=m.jurisdiction,n=m
  if(!l.advanced)return !['jurisdiction','satellite','network','kingdom','personalLaw'].some(x=>own(m,x));
  if(own(m,'jurisdiction')&&(!only(j,['domain','until','status'])||r<8||!ready(m,8)||!compatible(s,m,j.domain)||domain(s,j.domain).custodian===a||!int(j.until,1,MAX)||j.until-s.time>l.claimSeconds||!['pending','acknowledged','declined','spent'].includes(j.status)||(r>=9)!==(j.status==='spent')))return false;
  if(r>=9?(!j||m.satellite!==j.domain):own(m,'satellite'))return false;
- if(own(m,'network')?(!only(n,['balance','routed'])||r<9||!ready(m,9)||!int(n.balance,0,refinedStore(s,a,l,m,'network',divineNetworkCapacity(m,l.advanced.networkCapacity)))||typeof n.routed!=='boolean'||n.routed!==(r>=10)):r>=10)return false;
+ if(own(m,'network')?(!only(n,['balance','routed'])||r<9||!ready(m,9)||!int(n.balance,0,refinedStore(s,a,l,m,'network',divineNetworkCapacity(m,l.advanced.networkCapacity,s,a)))||typeof n.routed!=='boolean'||n.routed!==(r>=10)):r>=10)return false;
  if(r>=11?(!only(k,['site','grant'])||k.site!==m.satellite||!ready(m,10)):own(m,'kingdom'))return false;
  if(own(k,'grant')&&(!only(g,['recipient','mission','until','status'])||!s.actors[g.recipient]?.living||g.recipient===a||!mission(s,g.mission,g.recipient,m.satellite,'kingdom',a)||!int(g.until,1,MAX)||g.until-s.time>l.advanced.grantSeconds||!['ready','revoked','spent'].includes(g.status)))return false;
  if(r>=12?(!only(m.personalLaw,['mission','concept'])||m.personalLaw.concept!==domain(s,m.domain)?.concept||!mission(s,m.personalLaw.mission,a,m.satellite,'personal-law')):own(m,'personalLaw'))return false;return true;}
@@ -36,13 +36,13 @@ export function validAdvancedUse(s,l,t,p){return !!l?.advanced&&advancedModes.in
 export function prepareAdvanced(s,q,t,m,l,plan,pay,certain,cap){const a=q.actorId,p=plan.p,k=plan.kind,key=p.subject??p.domain,d=domain(s,key),seconds=plan.action.seconds,bad={reason:'divine-capability'};
  if(!d||!local(s,a,key)||!known(s,a,d.fact))return bad;
  if(['acknowledge-jurisdiction','decline-jurisdiction'].includes(k)){const x=mFor(s,p.claimant),j=x?.jurisdiction;if(a!==d.custodian||!live(s,p.claimant)||j?.domain!==key||j.until<=s.time||j.until-s.time<seconds||!['pending','acknowledged'].includes(j.status)||k==='acknowledge-jurisdiction'&&(j.status!=='pending'||domainOccupied(s,key,p.claimant)))return bad;return certain({claimant:p.claimant});}
- if(k==='use-kingdom'){const x=mFor(s,p.source),g=x?.kingdom?.grant,cost=divineGrantCost(x,rank(x)>=12?25000:50000);return live(s,p.source)&&x?.satellite===key&&g?.recipient===a&&g.mission===q.targetId&&t.context.actorId===a&&t.context.uses===1&&grantActive(s,g,seconds)&&x.network.balance>=cost?{...plan,source:p.source,reserveSpent:cost,modifier:rank(x)>=12?12:9}:bad;}
+ if(k==='use-kingdom'){const x=mFor(s,p.source),g=x?.kingdom?.grant,cost=divineGrantCost(x,rank(x)>=12?25000:50000,s,p.source);return live(s,p.source)&&x?.satellite===key&&g?.recipient===a&&g.mission===q.targetId&&t.context.actorId===a&&t.context.uses===1&&grantActive(s,g,seconds)&&x.network.balance>=cost?{...plan,source:p.source,reserveSpent:cost,modifier:rank(x)>=12?12:9}:bad;}
  if(!m||!l?.advanced||m.law!==p.law)return bad;const r=rank(m),j=m.jurisdiction,n=m.network;
  if(k==='petition-jurisdiction')return r===8&&ready(m,8)&&compatible(s,m,key)&&d.custodian!==a&&live(s,d.custodian)&&!domainOccupied(s,key,a)&&(!j||j.until<=s.time||j.status==='declined')&&s.time<=MAX-seconds-l.claimSeconds?pay(100000):bad;
  if(k==='use-jurisdiction')return r===8&&j?.domain===key&&j.status==='acknowledged'&&j.until>s.time&&j.until-s.time>=seconds&&live(s,d.custodian)&&!domainOccupied(s,key,a)&&t.context.actorId===a&&t.context.uses===1?pay(1000000,{modifier:plan.modifier+10}):bad;
  if(key!==m.satellite)return bad;
  if(k==='form-network')return r===9&&ready(m,9)&&!n?pay(2000000):bad;
- if(k==='deposit-network')return n&&p.amount<=refinedStore(s,a,l,m,'network',divineNetworkCapacity(m,l.advanced.networkCapacity))-n.balance?pay(p.amount,{action:{...plan.action,dc:0}}):bad;
+ if(k==='deposit-network')return n&&p.amount<=refinedStore(s,a,l,m,'network',divineNetworkCapacity(m,l.advanced.networkCapacity,s,a))-n.balance?pay(p.amount,{action:{...plan.action,dc:0}}):bad;
  if(k==='withdraw-network')return n&&p.amount<=n.balance&&p.amount<=cap-m.deu?certain({gain:p.amount}):bad;
  if(k==='route-essence')return n&&p.amount<=n.balance&&p.amount<=refinedStore(s,a,l,m,'reservoir',l.middle.reserveCapacity)-m.reservoir.balance?certain({}):bad;
  if(k==='found-kingdom')return r===10&&ready(m,10)&&!m.kingdom?pay(10000000):bad;

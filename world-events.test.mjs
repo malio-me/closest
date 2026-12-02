@@ -111,3 +111,38 @@ test('resolved military pressure opens distinct material reconstruction and disp
  assert.deepEqual(advanceEvents(restored,q('a','other'),{success:true}),[]);
  restored.worldEvents.recovery.openingInfrastructure=81;assert.throws(()=>validateEvents(restored),/invalid world event/);
 });
+
+
+test('settlement provisioning notices follow actual food stocks and ordinary relief rather than an exclusive quest action',()=>{
+ let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Steward');s.actors.a.attribute=50;
+ const entity=name=>({kind:'institution',name,summary:'Local provision authority',links:[]});
+ const official={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Founder'),agency:{personality:{ambition:50,diligence:80,caution:50,compassion:70,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
+ const order=(amount)=>({location:'yard',progress:0,context:{actorId:'a',description:'Provide actual food relief',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:['fact-relief'],successFacts:[]},militaryRoutine:true,warfare:{kind:'relief',settlement:'town',org:'council',amount}});
+ const gm=(intent,inputs)=>{const r=resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;};
+ gm('gm-register',{entities:{council:entity('Council'),town:entity('Town')},facts:{'fact-relief':{entityId:'town',text:'The council issues a call for food relief when supplies are low.',kind:'fact',discovery:'narrative'}},actors:{founder:official},accounts:['council','town','a'],organisations:{council:{entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},steward:{title:'Steward',rank:1,permissions:['treasury']},leader:{title:'Founder',rank:2,permissions:['appoint','treasury']}},members:{founder:{role:'leader'}},objectives:{}}},items:{grain:{name:'Grain',kind:'food'}},stocks:{town:{grain:5},council:{grain:30}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'council',food:'grain',population:100,storage:100,productivity:20,governance:true}},targets:{join:{location:'yard',progress:0,organisation:{id:'council',kind:'join',seconds:1,cost:0,uses:1}},appoint:{location:'yard',progress:0,organisation:{id:'council',kind:'appoint',subject:'a',role:'steward',seconds:1,cost:0,uses:1}},relief:order(8),alternative:order(12),wait:{location:'yard',progress:0,context:{actorId:'a',description:'Continue ordinary activity until the following day',dc:1,cost:0,seconds:86400,uses:1,requiresKnowledge:[],successFacts:[]}}},worldEventLaws:{provisions:{name:'Provision call',location:'yard',fact:'fact-relief',settlement:'town',condition:'provisions',threshold:5,duration:3*86400,response:'relief'}}});
+ gm('gm-reveal',{actorId:'a',facts:['fact-relief']});
+ const request=(intent,targetId)=>({requestId:'p-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
+ const step=(intent,targetId)=>{const q=request(intent,targetId),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return {q,result:r.result};};
+ assert.equal(resolve(s,request('attempt','relief'),'player').result.reason,'civilian-capability');
+ step('join','join');assert.equal(s.worldEvents.provisions.status,'open');assert.equal(s.worldEvents.provisions.openingProvisions,5);
+ assert.equal(resolve(s,request('attempt','relief'),'player').result.reason,'civilian-capability');
+ s.actors.founder.agency.goals=[{id:'appoint-steward',intent:'appoint',targetId:'appoint',motive:'duty',priority:50,repeat:false,done:false}];
+ const appointed=resolve(s,{...request('npc-turn','founder'),actorId:'founder'},'world');assert.equal(appointed.result.status,'committed',JSON.stringify(appointed.result));s=appointed.state;assert.equal(s.organisations.council.members.a.role,'steward');
+ const notice=view(s,'a','player').worldEvents.find(x=>x.id==='provisions');assert.equal(notice.condition,'provisions');assert.equal(Object.hasOwn(notice,'current'),false);
+ const distant=structuredClone(s);distant.actors.a.location='elsewhere';assert.equal(eventView(distant,'a').worldEvents,undefined);
+ const opening=structuredClone(s);
+ const {q:delivery,result}=step('attempt','alternative');assert.equal(result.military.transferred,12);assert.equal(s.goods.stocks.town.grain,17);assert.equal(s.goods.stocks.council.grain,18);assert.equal(s.worldEvents.provisions.status,'resolved');assert.equal(result.worldEvents[0].status,'resolved');assert.deepEqual(resolve(s,delivery,'player'),{state:s,result});validate(s);
+ const forged=structuredClone(s);forged.history[delivery.requestId].result.military.transferred=0;assert.throws(()=>validateEvents(forged),/delivery receipt/);
+ s=opening;step('attempt','wait');assert.equal(s.goods.stocks.town.grain,15);assert.equal(s.worldEvents.provisions.status,'recovered');assert.equal(s.worldEvents.provisions.closingProvisions,15);assert.equal(s.worldEvents.provisions.actor,undefined);assert.equal(eventGoals(s,s.actors.a).length,0);validate(s);
+ assert.equal(prepareEvent(s,request('attempt','relief')),null);step('attempt','relief');assert.equal(s.worldEvents.provisions.status,'recovered');assert.equal(s.goods.stocks.town.grain,23);
+});
+
+test('a provisioning crisis can depend on a genuine local supply-route disruption, and a real inbound convoy may answer it',()=>{
+ const s=setup();s.actors.a.location='port';s.goods.stocks.town={grain:2};s.civilianSettlements={town:{location:'port',food:'grain',storage:100,resident:100,displaced:0,governance:{grievances:0}}};
+ s.targets.relief={location:'port',progress:0,context:{actorId:'a',seconds:60,uses:1,requiresKnowledge:['notice']},warfare:{kind:'relief',settlement:'town'}};
+ s.dimensionalRifts={route:{opensAt:0,closesAt:100,period:300}};
+ registerEvents(s,{worldEventLaws:{provisions:{name:'Rift supply emergency',location:'port',fact:'notice',settlement:'town',condition:'provisions',threshold:3,duration:200,response:'relief',disruptionRift:'route'}}});
+ s.time=50;s.revision++;assert.deepEqual(advanceEvents(s,q('a','other'),{success:true}),[]);s.time=100;s.revision++;assert.equal(advanceEvents(s,q('a','other'),{success:true})[0].id,'provisions');validateEvents(s);
+ s.time=160;s.revision++;s.goods.stocks.town.grain=12;
+ const result={success:true,revision:s.revision,military:{kind:'civilian-convoy',settlement:'source',destination:'town',transferred:10}};const arrival={...q('a','convoy'),requestId:'arrival',intent:'attempt'};result.worldEvents=advanceEvents(s,arrival,result);s.history.arrival={result};assert.equal(s.worldEvents.provisions.status,'resolved');validateEvents(s);
+});

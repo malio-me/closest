@@ -9,16 +9,21 @@ const responseKind=l=>civic(l)?'attempt':'sell';
 // Recovery notices describe one finite contribution, not a promise to
 // erase every consequence of a conflict. The civilian owner resolves it.
 const condition=l=>l.condition??'grievances';
-const measure=(s,l)=>{const c=s.civilianSettlements[l.settlement];return condition(l)==='infrastructure'?c.infrastructure:condition(l)==='displacement'?c.displaced:c.governance.grievances;};
-const openingField=l=>condition(l)==='infrastructure'?'openingInfrastructure':condition(l)==='displacement'?'openingDisplaced':'openingGrievances';
+const provisions=l=>civic(l)&&condition(l)==='provisions';
+const provisioningKinds=['relief','purchase-provisions'];
+const provisionCount=(s,l)=>s.goods.stocks[l.settlement][s.civilianSettlements[l.settlement].food]??0;
+const measure=(s,l)=>{const c=s.civilianSettlements[l.settlement];return provisions(l)?provisionCount(s,l):condition(l)==='infrastructure'?c.infrastructure:condition(l)==='displacement'?c.displaced:c.governance.grievances;};
+const openingField=l=>provisions(l)?'openingProvisions':condition(l)==='infrastructure'?'openingInfrastructure':condition(l)==='displacement'?'openingDisplaced':'openingGrievances';
 const serviceKind=l=>condition(l)==='infrastructure'?'rebuild':condition(l)==='displacement'?'resettle':'civic-service';
-const qualifies=(l,level)=>condition(l)==='infrastructure'?level<=l.threshold:level>=l.threshold;
-const validOpening=(l,e)=>{const field=openingField(l),value=e[field];return !own(e,'openingStock')&&['openingGrievances','openingInfrastructure','openingDisplaced'].every(k=>k===field||!own(e,k))&&int(value,0,condition(l)==='displacement'?1000000:100)&&qualifies(l,value);};
+const qualifies=(l,level)=>provisions(l)||condition(l)==='infrastructure'?level<=l.threshold:level>=l.threshold;
+const validOpening=(l,e)=>{const field=openingField(l),value=e[field];return !own(e,'openingStock')&&['openingGrievances','openingInfrastructure','openingDisplaced','openingProvisions'].every(k=>k===field||!own(e,k))&&int(value,0,provisions(l)?1000000000:condition(l)==='displacement'?1000000:100)&&qualifies(l,value);};
 const responseSeconds=(s,l)=>civic(l)?s.targets[l.response].context.seconds:s.targets[l.response].goods.seconds;
 function delivered(l,result,actor){
  if(result.success!==true)return false;
  if(!civic(l))return result.inventory?.kind==='sell';
- const m=result.military;if(m?.kind!==serviceKind(l)||m.settlement!==l.settlement)return false;
+ const m=result.military;
+ if(provisions(l))return !!m&&int(m.transferred,1,1000000000)&&(provisioningKinds.includes(m.kind)&&m.settlement===l.settlement||m.kind==='civilian-convoy'&&m.destination===l.settlement);
+ if(m?.kind!==serviceKind(l)||m.settlement!==l.settlement)return false;
  if(condition(l)==='infrastructure')return int(m.rebuilt,1,100);
  if(condition(l)==='displacement')return int(m.resettled,1,1000000);
  return m.worker===actor;
@@ -35,15 +40,16 @@ export function validateEvents(s){
   const base=['name','location','fact','threshold','duration','response'];
   if(civic(l)){
    const c=s.civilianSettlements?.[l.settlement],p=t.warfare;
-   if(!only(l,[...base,'settlement','condition'])||!c?.governance||c.location!==l.location||!['grievances','infrastructure','displacement'].includes(condition(l))||!int(l.threshold,condition(l)==='infrastructure'?0:1,condition(l)==='displacement'?1000000:condition(l)==='infrastructure'?99:100)||p?.kind!==serviceKind(l)||p.settlement!==l.settlement||!t.context?.requiresKnowledge.includes(l.fact))throw Error('invalid civic event law');
+   if(!only(l,[...base,'settlement','condition','disruptionRift'])||!c?.governance||c.location!==l.location||!['grievances','infrastructure','displacement','provisions'].includes(condition(l))||!int(l.threshold,provisions(l)||condition(l)==='infrastructure'?0:1,provisions(l)?c.storage-1:condition(l)==='displacement'?1000000:condition(l)==='infrastructure'?99:100)||(provisions(l)?!provisioningKinds.includes(p?.kind):p?.kind!==serviceKind(l))||p.settlement!==l.settlement||!t.context?.requiresKnowledge.includes(l.fact))throw Error('invalid civic event law');
   }else if(!only(l,[...base,'stockOwner','item','disruptionRift'])||!own(s.goods?.stocks,l.stockOwner)||!own(s.goods?.items,l.item)||!int(l.threshold,0,1000000)||!g||g.kind!=='sell'||g.vendor!==l.stockOwner||g.item!==l.item||!g.requiresKnowledge?.includes(l.fact)||g.uses>1)throw Error('invalid world event law');
   if(own(l,'disruptionRift')&&(!id(l.disruptionRift)||!own(s.dimensionalRifts,l.disruptionRift)))throw Error('invalid event rift dependency');
   targets.add(l.response);
  }
  for(const [key,e] of Object.entries(s.worldEvents??{})){
-  const l=s.worldEventLaws?.[key];if(!l||!only(e,['status','openedAt','closesAt','openedRevision','openingStock','openingGrievances','openingInfrastructure','openingDisplaced','closedAt','closedRevision','actor','receipt'])||!['open','resolved','expired'].includes(e.status)||!int(e.openedAt,0,s.time)||!int(e.openedRevision,1,s.revision)||(civic(l)?!validOpening(l,e):['openingGrievances','openingInfrastructure','openingDisplaced'].some(k=>own(e,k))||!int(e.openingStock,0,l.threshold))||e.closesAt!==e.openedAt+l.duration||!int(e.closesAt,1,MAX)||!disrupted(s,l,e.openedAt))throw Error('invalid world event');
+  const l=s.worldEventLaws?.[key];if(!l||!only(e,['status','openedAt','closesAt','openedRevision','openingStock','openingGrievances','openingInfrastructure','openingDisplaced','openingProvisions','closingProvisions','closedAt','closedRevision','actor','receipt'])||!['open','resolved','expired','recovered'].includes(e.status)||own(e,'closingProvisions')!==(e.status==='recovered')||!int(e.openedAt,0,s.time)||!int(e.openedRevision,1,s.revision)||(civic(l)?!validOpening(l,e):['openingGrievances','openingInfrastructure','openingDisplaced','openingProvisions'].some(k=>own(e,k))||!int(e.openingStock,0,l.threshold))||e.closesAt!==e.openedAt+l.duration||!int(e.closesAt,1,MAX)||!disrupted(s,l,e.openedAt))throw Error('invalid world event');
   if(e.status==='open'){if(Object.keys(e).length!==5||(!civic(l)&&s.targets[l.response].goods.uses!==1))throw Error('invalid open event');continue;}
   if(!int(e.closedAt,e.openedAt,s.time)||!int(e.closedRevision,e.openedRevision+1,s.revision))throw Error('invalid event closure');
+  if(e.status==='recovered'){if(!provisions(l)||e.closedAt>=e.closesAt||!int(e.closingProvisions,l.threshold+1,1000000000)||own(e,'actor')||own(e,'receipt'))throw Error('invalid event recovery');continue;}
   if(e.status==='expired'){if(e.closedAt<e.closesAt||own(e,'actor')||own(e,'receipt'))throw Error('invalid event expiration');continue;}
   const receipt=s.history?.[e.receipt]?.result;
   if(e.closedAt>e.closesAt||!own(s.actors,e.actor)||!id(e.receipt)||receipt?.revision!==e.closedRevision||!delivered(l,receipt,e.actor)||!receipt.worldEvents?.some(x=>x.id===key&&x.status==='resolved'&&x.actor===e.actor)||(!civic(l)&&s.targets[l.response].goods.uses!==0))throw Error('invalid event delivery receipt');
@@ -62,9 +68,10 @@ export function advanceEvents(s,q,result){
  for(const [key,l] of Object.entries(s.worldEventLaws??{})){
   const e=s.worldEvents?.[key],level=civic(l)?measure(s,l):s.goods.stocks[l.stockOwner][l.item]??0;
   if(e?.status==='open'){
-   if(q.targetId===l.response&&s.time<=e.closesAt&&delivered(l,result,q.actorId)){Object.assign(e,{status:'resolved',closedAt:s.time,closedRevision:s.revision,actor:q.actorId,receipt:q.requestId});changed.push({id:key,status:'resolved',actor:q.actorId});}
+   if((provisions(l)?s.actors[q.actorId]?.knowledge.includes(l.fact):q.targetId===l.response)&&s.time<=e.closesAt&&delivered(l,result,q.actorId)){Object.assign(e,{status:'resolved',closedAt:s.time,closedRevision:s.revision,actor:q.actorId,receipt:q.requestId});changed.push({id:key,status:'resolved',actor:q.actorId});}
    else if(s.time>=e.closesAt){Object.assign(e,{status:'expired',closedAt:s.time,closedRevision:s.revision});changed.push({id:key,status:'expired'});}
-  }else if(!e&&(civic(l)?qualifies(l,level)&&s.targets[l.response].context.uses===1:level<=l.threshold&&disrupted(s,l))&&s.time<=MAX-l.duration){(s.worldEvents??={})[key]={status:'open',openedAt:s.time,closesAt:s.time+l.duration,openedRevision:s.revision,...(civic(l)?{[openingField(l)]:level}:{openingStock:level})};changed.push({id:key,status:'open'});}
+   else if(provisions(l)&&!qualifies(l,level)){Object.assign(e,{status:'recovered',closedAt:s.time,closedRevision:s.revision,closingProvisions:level});changed.push({id:key,status:'recovered'});}
+  }else if(!e&&(civic(l)?qualifies(l,level)&&s.targets[l.response].context.uses===1&&(!provisions(l)||s.civilianSettlements[l.settlement].resident+s.civilianSettlements[l.settlement].displaced>0):level<=l.threshold)&&disrupted(s,l)&&s.time<=MAX-l.duration){(s.worldEvents??={})[key]={status:'open',openedAt:s.time,closesAt:s.time+l.duration,openedRevision:s.revision,...(civic(l)?{[openingField(l)]:level}:{openingStock:level})};changed.push({id:key,status:'open'});}
  }
  return changed;
 }
@@ -80,5 +87,5 @@ export function eventGoals(s,a){
  }).map(([key,l])=>({id:'event-'+key,source:'event',targetId:l.response,intent:responseKind(l),motive:civic(l)?'aid':'growth',priority:85,repeat:true,done:false}));
 }
 export function eventView(s,a){
- const actor=s.actors[a],items=Object.entries(s.worldEventLaws??{}).filter(([key,l])=>s.worldEvents?.[key]&&actor.knowledge.includes(l.fact)).map(([id,l])=>{const e=s.worldEvents[id];return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='open'&&s.time<e.closesAt?{response:l.response,intent:responseKind(l),...(civic(l)?{settlement:l.settlement,...(condition(l)==='grievances'?{service:s.targets[l.response].warfare.service,wage:s.targets[l.response].warfare.wage}:{recovery:serviceKind(l),condition:condition(l),opening:e[openingField(l)],current:measure(s,l)})}:{quantity:s.targets[l.response].goods.quantity,price:s.targets[l.response].goods.price})}:{}),...(e.actor===a?{completedByYou:true}:{})};});return items.length?{worldEvents:items}:{};
+ const actor=s.actors[a],items=Object.entries(s.worldEventLaws??{}).filter(([key,l])=>s.worldEvents?.[key]&&actor.knowledge.includes(l.fact)&&(!provisions(l)||actor.location===l.location)).map(([id,l])=>{const e=s.worldEvents[id];return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='open'&&s.time<e.closesAt?{response:l.response,intent:responseKind(l),...(civic(l)?{settlement:l.settlement,...(condition(l)==='grievances'?{service:s.targets[l.response].warfare.service,wage:s.targets[l.response].warfare.wage}:provisions(l)?{recovery:s.targets[l.response].warfare.kind,condition:condition(l)}:{recovery:serviceKind(l),condition:condition(l),opening:e[openingField(l)],current:measure(s,l)})}:{quantity:s.targets[l.response].goods.quantity,price:s.targets[l.response].goods.price})}:{}),...(e.actor===a?{completedByYou:true}:{})};});return items.length?{worldEvents:items}:{};
 }

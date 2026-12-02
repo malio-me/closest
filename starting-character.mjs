@@ -11,6 +11,7 @@ import {academyPolicies} from './starting-world-academy-prestige.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const origins=['commoner','prospective-scholar','noble-descendant','experienced-worker'];
 const disciplines=['none','arcane','runic','soul','dimensional','transmutation','covenant','martial','mysticism'];
+const randomPersona=choose=>({traits:[choose(['curious','reserved','outgoing','patient']),choose(['practical','idealistic','cautious','determined'])],speech:choose(['Direct','Measured','Warm']),autonomy:'mundane'});
 // Fresh identity choices use the existing saved RNG, before world registration.
 const localInstitutions=region=>regionalPowers.filter(p=>p[1]===region).map(p=>({id:'power-'+p[0],region:p[1],profession:p[6],skill:p[7]}));
 const localCareers=region=>[...new Map([{profession:'scholarship',skill:'research'},...localInstitutions(region).map(({profession,skill})=>({profession,skill}))].map(x=>[x.profession+':'+x.skill,x])).values()];
@@ -76,7 +77,7 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
  if(creation?.origin==='noble-descendant'&&creation.house===undefined)creation.house='house-'+choose(regions.find(r=>r.id===region).houses)[0];
  if(creation?.discipline==='random')creation.discipline=creation.origin==='noble-descendant'?'none':choose(randomAll?['none','none','none',...disciplines]:disciplines);
  if(creation?.gender==='random')creation.gender=choose(['woman','man','nonbinary']);
- if(creation?.persona==='random')creation.persona={traits:[choose(['curious','reserved','outgoing','patient']),choose(['practical','idealistic','cautious','determined'])],speech:choose(['Direct','Measured','Warm']),autonomy:'manual'};
+ if(creation?.persona==='random')creation.persona=randomPersona(choose);
  if(creation?.upbringing==='random')creation.upbringing=choose(regions).id;
  if(creation?.origin==='experienced-worker'&&(creation.profession===undefined||creation.profession==='random')){const jobs=localCareers(region).filter(j=>!creation.skill||j.skill===creation.skill);if(!jobs.length)throw Error('no compatible starting profession');const job=choose(jobs);creation.profession=job.profession;creation.skill??=job.skill;}
  if(creation?.origin==='experienced-worker'&&creation.skill===undefined)creation.skill=localCareers(region).find(x=>x.profession===creation.profession)?.skill;
@@ -97,6 +98,10 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
  if(creation?.possessions==='random')creation.possessions=choose(['none','provisions']);
  if(creation?.family==='local'&&creation.parentNames===undefined){const count=creation.mixedHeritage?2:randomAll?1+drawPopulation(rng,2):1;creation.parentNames=Array.from({length:count},()=>populationName(rng));}
  const openingStats=randomAll?{attribute:10+drawPopulation(rng,7),coins:6+drawPopulation(rng,19)}:undefined;
+ // A selected identity still needs a narrative voice. Use a local copy of
+ // the completed identity RNG for the default so it cannot change the
+ // established mechanical opening draws; explicit manual profiles remain valid.
+ if(creation&&creation.persona===undefined){const voice={rng:rng.rng};creation.persona=randomPersona(xs=>xs[drawPopulation(voice,xs.length)]);}
  return {playerName,region,playerAge,seed:rng.rng,creation,openingStats};
 }
 export function validateCreation(creation,region,age,regions){
@@ -161,7 +166,7 @@ export function initializeCharacter(s,creation,region,age,register){
   const fact='fact-player-possessions';batch.facts[fact]={entityId:person,text:a.living.name+' carries two portions of grain from earlier household supplies.',kind:'fact',discovery:'narrative'};historyFacts.push(fact);
  }
  if(parent){batch.kinship={a:{houses:[house],parents:[parent],birthOrder:1+Math.max(0,...Object.values(s.kinship).filter(k=>k.parents.includes(parent)).map(k=>k.birthOrder)),legitimacy:'recognised',fact:bio}};}
- if(creation.persona!==undefined)batch.personas={a:{profile:creation.persona,historyFacts:[bio]}};
+ if(creation.persona!==undefined)batch.personas={a:{profile:creation.persona,historyFacts:[...new Set([bio,...historyFacts])]}};
  if(discipline==='arcane')batch.arcaneEnroll={a:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane']}}};
  for(const system of ['dimensional','transmutation','covenant'])if(discipline===system)batch[system+'Enroll']={a:{law:'foundation-'+system,talent:{group:system,disciplines:[system]}}};
  if(discipline==='covenant')batch.targets={...batch.targets,'root-offer-player-song':{location:'elaris-capital',progress:0,covenant:{law:'foundation-covenant',kind:'offer-communion',seconds:30,dc:1,subject:'a',fact:'fact-root-echo-observance'}}};
@@ -176,7 +181,7 @@ export function initializeCharacter(s,creation,region,age,register){
  // This constructor is the only special case: the fixture actor is new to
  // this campaign but already registered. Use the same historical owner as
  // new NPCs, without exposing an existing-actor GM history overwrite.
- if(job||historyFacts.length){s.actors.a.knowledge.push(bio,...historyFacts);const events=[...(job?[{fact:bio,ageSeconds:(age-job.years)*YEAR}]:[{fact:bio,ageSeconds:age*YEAR}]),...careerEvents,...historyFacts.filter(k=>k==='fact-player-family'||k==='fact-player-possessions').map(fact=>({fact,ageSeconds:fact==='fact-player-family'?0:age*YEAR}))].sort((a,b)=>a.ageSeconds-b.ageSeconds);registerBackgrounds(s,{actors:{a:s.actors.a},backgrounds:{a:{events,careers:job?{[job.profession]:{fact:bio,record:{cp:Math.min(job.years,12),skills:[job.skill],qualifications:[],reputation:0,...(skilled?{mastery:{[job.skill]:20}}:{})}}}:{},proofs:[],memberships}}});}
+ {s.actors.a.knowledge=[...new Set([...s.actors.a.knowledge,bio,...historyFacts])];const events=[...(job?[{fact:bio,ageSeconds:(age-job.years)*YEAR}]:[{fact:bio,ageSeconds:age*YEAR}]),...careerEvents,...historyFacts.filter(k=>k==='fact-player-family'||k==='fact-player-possessions').map(fact=>({fact,ageSeconds:fact==='fact-player-family'?0:age*YEAR}))].sort((a,b)=>a.ageSeconds-b.ageSeconds);registerBackgrounds(s,{actors:{a:s.actors.a},backgrounds:{a:{events,careers:job?{[job.profession]:{fact:bio,record:{cp:Math.min(job.years,12),skills:[job.skill],qualifications:[],reputation:0,...(skilled?{mastery:{[job.skill]:20}}:{})}}}:{},proofs:[],memberships}}});}
  if(institution){
   // Genesis establishes only the NPC's prior acquaintance, never the player's feelings or future assent.
   const colleague=s.actors[institution+'-worker'];colleague.knowledge=[...new Set([...colleague.knowledge,bio,'fact-player-affiliation'])];colleague.agency.relationships.a={trust:15,respect:15,affection:5,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};

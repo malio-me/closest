@@ -1,8 +1,12 @@
+import {scopeContains,scopeLeaves,terrainCondition,changeTerrain,terrainImpact,worldAnnihilated,annihilateWorld} from './world-scope.mjs';
+import {applyManaBarrier} from './arcane-refinement.mjs';
+import {protectTerrainDominion} from './dimensional-advanced.mjs';
+import {protectRunicTerrain} from './runic.mjs';
 // Arcane apex candidates: realm-bound authority and scoped Personal Law, not unrestricted world creation.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,ks)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
-export const apexKinds=['raise-world','trace-astral','bind-realm','forge-personal-law','unify-law'];
+export const apexKinds=['raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','fracture-terrain','reconstruct-terrain','annihilate-world'];
 export const apexForms=['world','astral','personal'];
 export const apexConfig=()=>({worldCost:40,worldDuration:240,astralCost:20,realmCost:35,lawCost:45,unifyCost:60,worldBonus:12,personalBonus:16,astralSurcharge:8,lawEfficiency:3});
 export function validateApexLaw(l){if(l.apex===undefined)return;const d=l.apex;if(!l.advanced||!only(d,Object.keys(apexConfig()))||!Object.keys(apexConfig()).every(k=>int(d[k],1,k.endsWith('Bonus')?100:1000000))||d.worldBonus<l.advanced.domainBonus||d.personalBonus<d.worldBonus)throw Error('invalid arcane apex law');}
@@ -12,7 +16,8 @@ const integrated=(s,m,k)=>own(s.arcaneSpells,k)&&s.arcaneSpells[k].law===m.law&&
 const timed=(s,v,seconds=0)=>!!v&&v.until>s.time&&v.until-s.time>=seconds;
 const local=(s,a,v,seconds=0)=>timed(s,v,seconds)&&s.actors[a].location===v.location;
 const pure=t=>only(t,['location','progress','context','arcaneUse'])&&t.context?.cost===0&&t.context.requiresKnowledge?.length>0&&t.context.successFacts?.length>0&&!t.arcaneUse.field;
-export function validateApexTarget(s,l,p){if(!l.apex||own(p,'effort')||(p.kind==='trace-astral'?(!own(s.world?.facts,p.subject)||own(p,'application')):!own(s.arcaneSpells,p.subject)||s.arcaneSpells[p.subject].law!==p.law|| (p.kind==='forge-personal-law'?typeof p.application!=='string'||!s.arcaneSpells[p.subject].components.some(k=>l.principles[k].applications?.includes(p.application)):own(p,'application'))))throw Error('invalid arcane apex target');}
+export function validateApexTarget(s,l,p){if(['fracture-terrain','reconstruct-terrain','annihilate-world'].includes(p.kind)){const spell=s.arcaneSpells?.[p.subject],scope=s.worldScopes?.[p.scope],application=p.application;if(!l.apex||!only(p,['law','kind','seconds','dc','subject','scope','application'])||spell?.law!==p.law||spell.sustained||!scope||p.seconds<12||(p.kind==='annihilate-world'&&scope.kind!=='world')||!(p.kind!=='reconstruct-terrain'?['heat','move'].includes(application):application==='move')||!spell.components.some(k=>l.principles[k].applications?.includes(application)))throw Error('invalid geographical arcane action');return;}
+ if(own(p,'scope')||!l.apex||own(p,'effort')||(p.kind==='trace-astral'?(!own(s.world?.facts,p.subject)||own(p,'application')):!own(s.arcaneSpells,p.subject)||s.arcaneSpells[p.subject].law!==p.law|| (p.kind==='forge-personal-law'?typeof p.application!=='string'||!s.arcaneSpells[p.subject].components.some(k=>l.principles[k].applications?.includes(p.application)):own(p,'application'))))throw Error('invalid arcane apex target');}
 export function validateApexState(s,a,l,m,metrics){const d=m.apex;if(d===undefined){if(m.circle>=16)throw Error('missing arcane apex evidence');return;}if(!l.apex||!only(d,['world','link','worldProofs','astralProofs','bond','personal','personalProofs','unified']))throw Error('invalid arcane apex state');const w=d.world,check=(k,min)=>{const p=integrated(s,m,k);return !!p&&metrics(l,p).complexity>=min;};if(!only(w,['spell','location','until'])||m.circle<15||!m.open.includes('formation-16')||!realm(s,w.location)||!check(w.spell,17)||!int(w.until,1,Number.MAX_SAFE_INTEGER)||w.until-s.time>l.apex.worldDuration)throw Error('invalid arcane world manifestation');
  if(own(d,'link')&&(!only(d.link,['fact','location'])||m.circle<16||!m.open.includes('formation-17')||!knows(s,a,d.link.fact)||!realm(s,d.link.location)||d.link.location===w.location||s.world.facts[d.link.fact].entityId!==d.link.location))throw Error('invalid arcane astral link');
  for(const [key,c,min] of [['worldProofs',15,17],['astralProofs',16,18],['personalProofs',18,20]])if(own(d,key)&&(!Array.isArray(d[key])||!d[key].length||new Set(d[key]).size!==d[key].length||m.circle<c||!d[key].every(k=>check(k,min))||(key==='astralProofs'&&!d.link)||(key==='personalProofs'&&(!d.personal||!d[key].every(k=>metrics(l,s.arcaneSpells[k]).applications.includes(d.personal.application))))))throw Error('invalid arcane apex proof');
@@ -22,11 +27,33 @@ export function validateApexState(s,a,l,m,metrics){const d=m.apex;if(d===undefin
 export function prepareApex(s,a,l,m,p,metrics){const d=m.apex??{},w=d.world,c=l.apex,k=p.kind,bad={reason:'arcane-capability'},location=s.actors[a].location,sp=integrated(s,m,p.subject),complexity=sp?metrics(l,sp).complexity:0;
  if(k==='raise-world'){if(m.circle<15||!realm(s,location)||!m.open.includes('formation-16')||!(local(s,a,m.advanced?.domain,p.seconds)||m.circle>=18&&d.bond&&w?.location===location)||complexity<17||w&&(w.location!==location||w.spell!==p.subject||timed(s,w))||s.time>Number.MAX_SAFE_INTEGER-p.seconds-c.worldDuration)return bad;return {cost:c.worldCost};}
  if(!local(s,a,w,p.seconds))return bad;
+ if(['fracture-terrain','reconstruct-terrain','annihilate-world'].includes(k)){
+  const repair=k==='reconstruct-terrain',annihilation=k==='annihilate-world',scope=s.worldScopes?.[p.scope],minimum=annihilation||scope?.kind==='realm'?20:scope?.kind==='world'?19:18;
+  if(s.embodiedAscension!==true||!scope||!d.bond||m.circle<minimum||!sp||sp.sustained||complexity<minimum||!metrics(l,sp).applications.includes(p.application)||!knows(s,a,scope.fact)||!scopeContains(s,p.scope,location)||!repair&&(d.personal?.application!==p.application||minimum===20&&!d.unified)||repair&&!sp.components.includes('shape'))return bad;
+  const leaves=scopeLeaves(s,p.scope),regions=leaves.filter(j=>!worldAnnihilated(s,j)&&knows(s,a,s.worldScopes[j].fact)&&(annihilation||(repair?terrainCondition(s,j)<100:terrainCondition(s,j)>0)));
+  if(!regions.length||annihilation&&(scope.kind!=='world'||regions.length!==leaves.length||d.unified!==p.subject))return bad;
+  const energy=metrics(l,sp).mu,output=energy*complexity*(annihilation?2:1),cost=(annihilation?8:4)*energy*regions.length;
+  // Material annihilation must overcome the complete actual world structure.
+  if(annihilation&&regions.some(j=>Math.floor(output/(8+s.worldScopes[j].resistance))<200+20*scope.resistance))return bad;
+  if(!Number.isSafeInteger(cost)||!Number.isSafeInteger(output))return bad;
+  return {cost,geography:{scope:p.scope,repair,output,regions,...(annihilation?{annihilation:true}:{})}};
+ }
  if(k==='trace-astral'){const destination=s.world.facts[p.subject]?.entityId;if(m.circle<16||d.link||!m.open.includes('formation-17')||!knows(s,a,p.subject)||!realm(s,destination)||destination===w.location)return bad;return {cost:c.astralCost};}
  if(k==='bind-realm'){if(m.circle<17||d.bond||!d.astralProofs?.length||!m.open.includes('formation-18')||complexity<19)return bad;return {cost:c.realmCost};}
  if(k==='forge-personal-law'){if(m.circle<18||!d.bond||d.personal||!m.open.includes('formation-19')||complexity<20||!metrics(l,sp).applications.includes(p.application)||!metrics(l,s.arcaneSpells[w.spell]).applications.includes(p.application))return bad;return {cost:c.lawCost};}
  if(m.circle<19||!d.personalProofs?.length||d.unified||!m.open.includes('formation-20')||complexity<21||!metrics(l,sp).applications.includes(d.personal.application))return bad;return {cost:c.unifyCost};}
-export function applyApex(s,a,l,m,p){const d=m.apex??={};switch(p.kind){case 'raise-world':d.world={spell:p.subject,location:s.actors[a].location,until:s.time+l.apex.worldDuration};break;case 'trace-astral':d.link={fact:p.subject,location:s.world.facts[p.subject].entityId};break;case 'bind-realm':d.bond=p.subject;break;case 'forge-personal-law':d.personal={spell:p.subject,application:p.application};break;case 'unify-law':d.unified=p.subject;}}
+export function applyApex(s,a,l,m,p,geography){
+ if(geography){const changes=[],defences=[],contacts=[],structural=geography.annihilation===true;let breached=0;for(const region of geography.regions){let output=geography.output;if(!geography.repair){
+  // Only an independently active local Arcane world can extend its paid
+  // existing magical barrier to regional protection. Debit its real mana.
+  for(const [owner,peer] of Object.entries(s.arcane??{}).sort(([a],[b])=>a.localeCompare(b))){if(owner===a||peer.circle<18||!peer.apex?.bond||!local(s,owner,peer.apex.world)||!scopeContains(s,region,s.actors[owner].location)||!output)continue;
+   const response=applyManaBarrier(s,owner,{combatImpact:true},{onSuccess:{damage:output,damageKind:'magical'}},true);if(response.report){output=response.plan.onSuccess.damage;defences.push({region,owner,...response.report});}
+  }}
+  const amount=Math.floor(output/(8+s.worldScopes[region].resistance));
+  if(geography.repair){const change=changeTerrain(s,region,amount);if(change?.change)changes.push(change);}
+  else {const defended=protectTerrainDominion(s,a,region,amount,structural),formed=protectRunicTerrain(s,a,region,defended.amount,structural);defences.push(...defended.defences,...formed.defences);if(structural&&formed.amount>=200+20*s.worldScopes[geography.scope].resistance)breached++;const impact=terrainImpact(s,region,formed.amount,output,'magical',structural);if(impact){changes.push(impact.change);contacts.push(impact.contact);}}
+ }const annihilated=structural&&breached===geography.regions.length&&annihilateWorld(s,geography.scope);return {scope:geography.scope,kind:p.kind,changes,defences,contacts,...(structural?{annihilated:!!annihilated,regions:geography.regions}: {})};}
+ const d=m.apex??={};switch(p.kind){case 'raise-world':d.world={spell:p.subject,location:s.actors[a].location,until:s.time+l.apex.worldDuration};break;case 'trace-astral':d.link={fact:p.subject,location:s.world.facts[p.subject].entityId};break;case 'bind-realm':d.bond=p.subject;break;case 'forge-personal-law':d.personal={spell:p.subject,application:p.application};break;case 'unify-law':d.unified=p.subject;}}
 export function apexEvidence(s,l,m,c,metrics,eligible){const d=m.apex??{},has=ids=>!!ids?.length&&ids.some(k=>{const p=integrated(s,m,k);return p&&metrics(l,p).complexity>=c+1&&eligible(l,{...m,circle:c-1},p);});switch(c){case 16:return has(d.worldProofs);case 17:return has(d.astralProofs);case 18:return has(d.bond?[d.bond]:[]);case 19:return has(d.personalProofs);case 20:return has(d.unified?[d.unified]:[]);default:return false;}}
 export function validateApexAccess(p,t){if(t.arcaneUse.manifestation==='astral'&&(!pure(t)||p.sustained))throw Error('invalid astral arcane use');}
 export function remoteArcaneAction(s,q,t){const a=q.actorId,m=s.arcane?.[a],d=m?.apex,r=t.arcaneUse;if(q.intent!=='attempt'||r?.manifestation!=='astral'||!m||m.circle<16||!m.stability||!d?.link||!local(s,a,d.world,t.context?.seconds)||!pure(t)||t.location!==d.link.location||!knows(s,a,d.link.fact)||!t.context.requiresKnowledge.includes(d.link.fact)||!integrated(s,m,r.spell)||s.arcaneSpells[r.spell].sustained)return false;return true;}

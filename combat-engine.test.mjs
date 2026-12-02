@@ -760,6 +760,13 @@ test('earned Arcane application composes a paid strike without gaining a new spe
  const remote=structuredClone(s);remote.actors.c.location='elsewhere';assert.equal(inspect(remote).ready,false);
  const fatal=structuredClone(s);fatal.lifecycles={a:{ageSeconds:0,registeredAt:0}};fatal.targets['native-lance'].combat.fatal=true;assert.equal(inspect(fatal).ready,false);
  const injured=structuredClone(s);injured.targets['native-lance'].combat.injury={site:'arm',description:'Bruised arm',blocks:['grip']};assert.equal(inspect(injured).ready,false);
+ // Direct formula use needs no pre-authored attack or counter template.
+ const free=structuredClone(s);delete free.targets['native-lance'];const cast={arcaneCast:{spell:'flame',application:'heat',opponent:'c',tempo:'heavy',investment:1}},ward={arcaneCast:{spell:'flame',application:'heat',investment:1}};
+ const castPlan=inspect(free,cast),wardPlan=inspect(free,ward);assert.equal(castPlan.ready,true,JSON.stringify(castPlan));assert.equal(wardPlan.ready,true,JSON.stringify(wardPlan));assert.equal(castPlan.seconds,8);assert.equal(wardPlan.seconds,2);assert.equal(inspect(free,{arcaneCast:{...cast.arcaneCast,opponent:'a'}}).ready,false);assert.equal(inspect(free,{arcaneCast:{...cast.arcaneCast,application:'move'}}).ready,false);assert.equal(inspect(free,{arcaneCast:{...cast.arcaneCast,spell:'unknown'}}).ready,false);
+ const drained=structuredClone(free);drained.actors.b.mana=0;assert.equal(inspect(drained,cast).reason,'resource');assert.equal(inspect(drained,ward).reason,'resource');
+ const directReq={...req(free,castPlan.targetId,'b'),inputs:castPlan.inputs},direct=resolve(free,directReq,'defender');commit(direct);assert.equal(direct.result.success,true);assert.equal(direct.result.manaDelta,-castPlan.expenditure.find(e=>e.resource==='mana').amount);assert.equal(direct.result.combat.opponent,'c');assert.ok(direct.result.combat.damage>0);assert.equal(direct.state.arcane.b.circle,free.arcane.b.circle);assert.deepEqual(resolve(direct.state,directReq,'defender'),direct);
+ const wardReq={...req(free,wardPlan.targetId,'b'),inputs:wardPlan.inputs},prepared=resolve(free,wardReq,'defender');commit(prepared);assert.equal(prepared.result.success,true);assert.equal(prepared.result.manaDelta,-wardPlan.expenditure.find(e=>e.resource==='mana').amount);assert.equal(prepared.state.actors.b.combatGuard.counter.against,'magical');assert.deepEqual(resolve(prepared.state,wardReq,'defender'),prepared);
+ const attack=state=>{const n=structuredClone(state);n.actors.a.attribute=1000;strike(n,'incoming-magic',{damage:30,damageKind:'magical',repeatable:true});return act(n,'incoming-magic');};const raw=attack(free),defended=attack(prepared.state);commit(raw);commit(defended);assert.equal(raw.result.success,true);assert.equal(defended.result.success,true);assert.ok(defended.result.combat.damage<raw.result.combat.damage);assert.ok(defended.result.combat.counter.absorbed>0);assert.equal(defended.state.actors.b.combatGuard,undefined);
  const p=inspect(s);
  assert.equal(p.ready,true);assert.equal(p.seconds,8);const cost=p.expenditure.find(e=>e.resource==='mana').amount,rank=s.arcane.b.circle,mana=s.actors.b.mana;
  const q={...req(s,p.targetId,'b'),inputs:p.inputs},out=resolve(s,q,'defender');s=commit(out);
@@ -1105,4 +1112,79 @@ test('a restrained autonomous opponent may complete a paid escape before an atte
   assert.deepEqual(resolveEncounter(after,request,'player'),{state:after,result:out.result});
  }
  assert.ok(escaped&&failed);
+});
+
+function congenitalDelivery(s,heritage,id){
+ s.embodiedAscension=true;s.supremeInheritances=heritage.supremeInheritances;
+ setGift(s,'a',id,'dormant');s.actors.a.living.development.constitutions[0].lineage=id;
+ return s;
+}
+test('congenital Arcane sight and circuit improve actual channel precision without increasing energy; eye injury removes innate perception',()=>{
+ const h=arcaneHeritage(),s=deliveryFixture('arcane','arcaneLaws',h),m=s.arcane.a,l=s.arcaneLaws.l;
+ Object.assign(m,{circle:3,stability:100,architecture:{}});l.stability=100;l.principles={fire:{kind:'essence'}};s.arcaneSpells={fire:{components:['fire']}};
+ const t={arcaneUse:{spell:'fire'}},plans={arcaneUse:{}},p=()=>refinedNative(s,'a',t,'arcane',plans),precision=()=>deliveryPrecision(s,'a',t,'arcane',plans),plain=precision(),power=scaleNativeBonus(100n,p()),evasion=nativeEvasion(s,'a','magical');
+ congenitalDelivery(s,h,'eyes-first-arcana');assert.equal(precision(),plain+6);assert.equal(nativeEvasion(s,'a','magical'),evasion+6);assert.equal(scaleNativeBonus(100n,p()),power);assert.equal(nativeEvasion(s,'a','spiritual'),0);
+ s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),plain);assert.equal(nativeEvasion(s,'a','magical'),evasion);
+ s.actors.a.living.development.constitutions[0].expression='expressed';assert.equal(precision(),plain);assert.equal(nativeEvasion(s,'a','magical'),evasion);
+ s.actors.a.living.health.injuries=[];congenitalDelivery(s,h,'heavens-perfect-circuit');assert.equal(precision(),plain+6);assert.equal(nativeEvasion(s,'a','magical'),evasion);assert.equal(scaleNativeBonus(100n,p()),power);
+ m.stability=50;assert.equal(precision(),Math.floor((plain+6)/2));s.actors.a.living.development.constitutions[0].lineage='forged';m.stability=100;assert.equal(precision(),plain);
+});
+test('congenital spatial sight aids actual Dimensional delivery before expression but not raw output',()=>{
+ const h=dimensionalHeritage(),s=deliveryFixture('dimensional','dimensionalLaws',h),m=s.dimensional.a,l=s.dimensionalLaws.l;
+ Object.assign(m,{proofs:['awaken'],integrity:100,strain:0});Object.assign(l,{integrity:100,strain:100});
+ const t={dimensionalUse:{application:'fold'}},p=()=>refinedNative(s,'a',t,'dimensional',{}),precision=()=>deliveryPrecision(s,'a',t,'dimensional',{}),base=precision(),power=scaleNativeBonus(100n,p());
+ congenitalDelivery(s,h,'heavens-spatial-eye');assert.equal(precision(),base+6);assert.equal(scaleNativeBonus(100n,p()),power);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional'),6);
+ for(const source of [undefined,'arcane','runic','mysticism','godhood'])assert.equal(nativeEvasion(s,'a','magical',source),0);
+ assert.equal(nativeEvasion(s,'a','kinetic','dimensional'),0);
+ m.integrity=50;assert.equal(precision(),Math.floor((base+6)/2));assert.equal(nativeEvasion(s,'a','magical','dimensional'),3);
+ m.strain=50;assert.equal(nativeEvasion(s,'a','magical','dimensional'),1);
+ m.integrity=100;m.strain=0;m.sru=0;assert.equal(nativeEvasion(s,'a','magical','dimensional'),6);
+ s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);assert.equal(nativeEvasion(s,'a','magical','dimensional'),0);
+ s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(nativeEvasion(s,'a','magical','dimensional'),0);
+});
+test('congenital Eternal Soul Eyes aid native spiritual perception without adding raw spiritual output',()=>{
+ const h=soulHeritage(true),s=deliveryFixture('souls','soulLaws',h),m=s.souls.a;
+ s.soulLaws.l.traits=h.traits;Object.assign(m,{proofs:['awaken'],perception:0,coherence:100,integrity:100,consciousness:100});
+ const t={soulAccess:{form:'projection'}},p=()=>refinedNative(s,'a',t,'soul',{}),precision=()=>deliveryPrecision(s,'a',t,'soul',{}),plain=precision(),power=scaleNativeBonus(100n,p()),evade=nativeEvasion(s,'a','spiritual');
+ congenitalDelivery(s,h,'eternal-eyes');assert.equal(precision(),plain+5);assert.ok(nativeEvasion(s,'a','spiritual')>evade);assert.equal(scaleNativeBonus(100n,p()),power);m.coherence=50;assert.equal(precision(),Math.floor((plain+5)/2));
+ m.coherence=100;s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),plain+5);assert.ok(nativeEvasion(s,'a','spiritual')>evade);
+ s.actors.a.living.health.injuries=[{site:'soul-anchor',blocks:['perception']}];assert.equal(p().precisionGift,undefined);assert.ok(nativeEvasion(s,'a','spiritual')<=evade);
+});
+
+
+test('independent Arcane practitioner uses an earned formula without authored combat and recovers its actual casting opening',()=>{
+ let s=setup();s.actors.a.attribute=14;s.actors.b.attribute=220;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
+ train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ for(let i=0;s.actors.b.mana<arcaneView(s,'b').arcane.capacity&&i<100;i++)train('circulate',{effort:100});
+ delete s.targets.train;
+ s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',combatTactics:true,routine:{interval:1,nextAt:0}};
+ assert.equal(Object.hasOwn(s.actors.b.living.health,'stamina'),false);
+ assert.equal(act(s,'b','b','npc-turn').result.status,'rejected');
+ strike(s,'incoming',{damage:5,repeatable:true});s=commit(act(s,'incoming'));
+ // A separate disposable opening starts empty, before this practitioner
+ // has ever registered or used a direct combat spell. Existing local
+ // circulation supplies the actual mana, not a free refill.
+ {
+  let empty=structuredClone(s);empty.actors.b.mana=0;
+  empty.targets.circulate={location:'yard',progress:0,arcane:{law:'ac',kind:'circulate',effort:100,seconds:2,dc:1}};
+  assert.ok(!Object.values(empty.targets).some(t=>t.context?.actorId==='b'&&t.combat));
+  const q=req(empty,'b','b','npc-turn'),restored=resolve(empty,q,'world');empty=commit(restored);
+  assert.equal(restored.result.npcAction.targetId,'circulate');assert.ok(empty.actors.b.mana>0);assert.equal(restored.result.elapsed,2);
+  assert.ok(!Object.values(empty.targets).some(t=>t.context?.actorId==='b'&&t.combat));
+  assert.deepEqual(resolve(empty,q,'world'),{state:empty,result:restored.result});
+  empty.targets.observe={location:'yard',progress:0,context:{actorId:'a',description:'Observe',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
+  empty=commit(act(empty,'observe'));
+  const funded=empty.actors.b.mana,cast=resolve(empty,req(empty,'b','b','npc-turn'),'world');empty=commit(cast);
+  assert.equal(cast.result.combat.kind,'strike');assert.equal(empty.targets[cast.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(empty.actors.b.mana<funded);
+ }
+ const before=s.actors.b.mana,request=req(s,'b','b','npc-turn'),out=resolve(s,request,'world');s=commit(out);
+ assert.equal(out.result.combat.kind,'strike');assert.equal(out.result.combat.opponent,'a');assert.equal(s.targets[out.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(out.result.manaDelta<0);assert.equal(s.actors.b.mana,before+out.result.manaDelta);assert.deepEqual(resolve(s,request,'world'),{state:s,result:out.result});
+ target(s,'observe','a',{kind:'recover',repeatable:true});delete s.targets.observe.combat;Object.assign(s.targets.observe.context,{cost:0,seconds:1});
+ s=commit(act(s,'observe'));assert.ok(s.actors.b.combatRecovery.until>s.time);
+ const recovery=req(s,'b','b','npc-turn'),mana=s.actors.b.mana,clock=s.time,rest=resolve(s,recovery,'world');s=commit(rest);
+ assert.equal(rest.result.combat.kind,'recover');assert.equal(s.time,clock+10);assert.equal(s.actors.b.mana,mana);assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,recovery,'world'),{state:s,result:rest.result});
 });

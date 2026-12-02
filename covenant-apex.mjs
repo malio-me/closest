@@ -82,3 +82,19 @@ export function sovereignConsentRelevant(s,authorization){
  if(!silent&&r>=g&&leaves.every(k=>s.covenantFields?.[k]?.owner===n.owner&&s.covenantFields[k].mode==='resonant'))return false;
  return !silent||leaves.some(k=>s.covenantFields?.[k]?.mode!=='silent');
 }
+
+
+// An earned, jointly established field supports the wielder's own
+// defensive resonance. This spends only personal CRU and strain; it
+// does not invoke a spirit, debit a pact or reuse a sovereign permission.
+export function protectCovenantExposure(s,a,t,physical,success){
+ const key=success?'onSuccess':'onFailure',e=physical?.[key],m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],loc=s.actors[a]?.location,f=covenantField(s,loc);
+ if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||e?.damageKind!=='spiritual'||!e.damage||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time)||m.integration!==f.network)return {plan:physical};
+ const links=m.open.filter(k=>l.positions[k]?.group==='link').length;
+ const available=Math.max(0,m.cru-(t.committedContactCRU??0)),strain=Math.max(0,l.maxStrain-m.strain-(t.committedContactCovenantStrain??0));
+ const absorbed=Math.min(e.damage,Math.floor(links/4),available*2,strain*12);
+ if(!absorbed)return {plan:physical};
+ const cru=Math.ceil(absorbed/2),stress=Math.ceil(absorbed/12);
+ m.cru-=cru;m.strain+=stress;
+ return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:cru,strain:stress,scope:f.scope}};
+}

@@ -24,8 +24,8 @@ export function regionalMarketBatch(h){
   b.items[x.item]={name:x.name,kind:x.kind};b.stocks[source][x.item]=24;
   b.facts[info]=fact(source,x.name+' is offered in lots of two for '+x.buy+' coins at '+markets[x.from][0]+'. '+markets[x.to][0]+' posts a '+x.sell+'-coin purchase order per lot. Actual stock and available funds can change before arrival.');
   const location=x.from+'-capital',base={cost:0,seconds:300,dc:0,uses:12,item:x.item,quantity:2};
-  b.targets[buy]={location,progress:0,goods:{...base,kind:'buy',vendor:source,price:x.buy}};
-  b.targets[sell]={location:x.to+'-capital',progress:0,goods:{...base,kind:'sell',vendor:dest,price:x.sell}};
+  b.targets[buy]={location,progress:0,goods:{...base,kind:'buy',vendor:source,price:x.buy,tradeStudy:{profession:'commerce',skill:'accounting',challenge:30}}};
+  b.targets[sell]={location:x.to+'-capital',progress:0,goods:{...base,kind:'sell',vendor:dest,price:x.sell,tradeStudy:{profession:'commerce',skill:'accounting',challenge:40}}};
   person(b,{id:actor,name:x.merchant,location,age:32,story:x.merchant+' is an independent travelling merchant who knows the published '+x.name+' quotations.',traits:x.traits,job:career('commerce',['accounting'],9,8),org:source,share:[info]});
   b.actors[actor].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:info,[sell]:info},commerce:[{buy,sell,margin:2}]};
   b.targets['read-'+x.id]={location,progress:0,social:{npc:actor,kind:'request-knowledge',topic:info,seconds:300}};

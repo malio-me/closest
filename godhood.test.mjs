@@ -51,3 +51,133 @@ test('earned divine anchor funds bounded embodied kinetic ward with DEU and no p
  const health=applyPhysical(s.actors.god,incomingCombat(s,impact,true),true);assert.ok(health.hpDelta>-100);assert.equal(s.actors.god.combatGuard,undefined);assert.equal(m(s).deu,prior-2000);assert.equal(s.divinities.god.dp,dp);
  const empty=structuredClone(s);m(empty).deu=0;assert.equal(plan(empty,x).reason,'divine-essence');
 });
+
+import {fixture,resolve,validate,inspectDivineMethod,inspectDivineMethodApplication,inspectFormulaShare,inspectFormulaOffers,inspectCombatComposition} from './engine.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+
+test('independent divinities transmit shaping knowledge and adapt it through their own earned anchors',async()=>{
+ const first=established(),second=established();
+ assert.equal(first.time,second.time);
+ const s={...fixture('divine-transmission'),revision:1,time:first.time,actors:{},targets:{},divinities:{},divineFirmamentLaws:first.divineFirmamentLaws,divineFirmaments:{},divineDomains:{},divineEssenceSources:{},world:{gm:'gm',entities:{},facts:{}}};
+ // Distinct domains and finite essence sources; each compact native
+ // fixture has genuinely earned its rank and paid its own anchor cost.
+ const install=(native,prefix,controller)=>{
+  const names={god:prefix+'god',custodian:prefix+'custodian',hearth:prefix+'hearth',spring:prefix+'spring','spring-fact':'fact-'+prefix+'spring','domain-fact':'fact-'+prefix+'domain'};
+  const map=x=>names[x]??x,remap=x=>typeof x==='string'?map(x):Array.isArray(x)?x.map(remap):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,remap(v)])):x;
+  for(const id of ['god','custodian']){
+   const actor=remap(native.actors[id]),who=map(id);
+   s.actors[who]={...actor,controller:id==='god'?controller:prefix+'custodian-player',attribute:100,proficiency:2,living:{...ordinaryHuman(who),...actor.living,...(id==='god'?{origin:'divine'}:{})}};
+  }
+  const who=map('god');
+  s.divinities[who]={...native.divinities.god,origin:'traditional',revision:1};
+  s.divineFirmaments[who]=remap(native.divineFirmaments.god);
+  s.divineDomains[map('hearth')]=remap(native.divineDomains.hearth);
+  s.divineEssenceSources[map('spring')]=remap(native.divineEssenceSources.spring);
+  for(const [id,f] of Object.entries(native.world.facts)){
+   s.world.entities[map(f.entityId)]={kind:'object',name:map(f.entityId),summary:'Established native source or domain',links:[],revision:1};
+   s.world.facts[map(id)]={...remap(f),text:map(id),discovery:'narrative',revision:1};
+  }
+  for(const key of ['practice','application'])s.targets[prefix+key]=remap(use('god','anchor'));
+ };
+ install(first,'','player');install(second,'other-','learner');
+ s.world.entities.peer={kind:'person',name:'Other god',summary:'Known local peer',links:[{kind:'actor',id:'other-god'}],revision:1};
+ s.world.facts['fact-peer']={entityId:'peer',kind:'fact',text:'A known independent divinity is present.',discovery:'narrative',revision:1};s.actors.god.knowledge.push('fact-peer');
+ let state=s;validate(state);
+ const run=(actorId,targetId,intent='attempt',inputs,ok=true)=>{
+  const q={requestId:'divine-integration-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId,targetId,intent,...(inputs?{inputs}:{})};
+  const out=resolve(state,q,state.actors[actorId].controller);
+  if(!ok){assert.equal(out.result.status,'rejected',JSON.stringify(out.result));assert.equal(out.state,state);return out.result;}
+  assert.equal(out.result.status,'committed',JSON.stringify({actorId,targetId,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));state=out.state;validate(state);
+  assert.deepEqual(resolve(state,q,state.actors[actorId].controller),out);return out.result;
+ };
+ // A separate manufacturing branch spends the earned native capacity,
+ // not patron DP, and records the exact native work in the unique item.
+ {
+  let n=structuredClone(state);
+  n.economy={balances:{god:0},professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}}};
+  n.actors.god.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
+  const reg=resolve(n,{requestId:'native-forge-definition',campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,intent:'gm-register',inputs:{entities:{forgeSource:{kind:'site',name:'Forge stock',summary:'Finite stock',links:[]}},items:{ore:{name:'Ore',kind:'material',material:{grade:4,rarity:'uncommon',purity:90,condition:100,origin:'Local ore',form:'refined',properties:{hardness:90},traits:[]}},blade:{name:'Worked blade',kind:'weapon'},scrap:{name:'Scrap',kind:'material'}},stocks:{god:{},forgeSource:{ore:2}},recipes:{nativeForge:{inputs:{ore:1},outputs:{blade:1},tools:{},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:['ore']},native:[{system:'godhood',subject:'hearth',minimum:4,application:'anchor'}]}}},targets:{gatherOre:{location:'realm',progress:0,goods:{kind:'gather',item:'ore',vendor:'forgeSource',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},forgeNative:{location:'realm',progress:0,goods:{kind:'craft',recipe:'nativeForge',cost:2,seconds:5,dc:1,uses:2}}}}},'gm');assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
+  const req=(x,targetId,intent)=>({requestId:'native-forge-'+x.revision,campaignId:x.campaignId,rulesVersion:x.rulesVersion,expectedRevision:x.revision,actorId:'god',targetId,intent});
+  const gather=resolve(n,req(n,'gatherOre','gather'),'player');assert.equal(gather.result.status,'committed',JSON.stringify(gather.result));n=gather.state;
+  const drained=structuredClone(n);drained.divineFirmaments.god.deu=0;const rejected=resolve(drained,req(drained,'forgeNative','craft'),'player');assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,drained);
+  const q=req(n,'forgeNative','craft'),out=resolve(n,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.manaDelta,-2);assert.equal(out.state.goods.stocks.god.ore,1);assert.equal(out.state.divineFirmaments.god.deu,n.divineFirmaments.god.deu-2000);assert.deepEqual(out.state.divineFirmaments.god.proofs,n.divineFirmaments.god.proofs);assert.deepEqual(out.state.divinities,n.divinities);
+  const made=out.result.inventory.creation;assert.deepEqual(made.nativeWork,{receipt:q.requestId,application:'anchor',domain:'hearth',deu:2000});validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);const forged=structuredClone(out.state);forged.goods.items[made.item].creationRecord.nativeWork.deu++;assert.throws(()=>validate(forged),/crafted item provenance/);
+ }
+ run('god','practice');run('other-god','other-practice');
+ // The same earned anchor can be composed directly for a known opponent
+ // or for an actual paid personal counter, without authored attack targets.
+ {
+  const initial=structuredClone(state);initial.divineFirmaments.god.deu=2000;
+  const attempt=(choice)=>{const p=inspectCombatComposition(initial,'god','player',choice);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(initial.targets[p.targetId],undefined);const q={requestId:'direct-divine-'+initial.revision,campaignId:initial.campaignId,expectedRevision:initial.revision,rulesVersion:initial.rulesVersion,actorId:'god',targetId:p.targetId,intent:'attempt',inputs:p.inputs},out=resolve(initial,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.divineFirmaments.god.deu,0);assert.equal(out.state.actors.god.mana,initial.actors.god.mana-2);assert.deepEqual(out.state.divineFirmaments.god.proofs,initial.divineFirmaments.god.proofs);assert.deepEqual(out.state.divinities,initial.divinities);assert.deepEqual(out.state.divineEssenceSources,initial.divineEssenceSources);validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);return out;};
+  const choice={divineCast:{domain:'hearth',opponent:'other-god',tempo:'quick',damageKind:'magical',investment:1}},out=attempt(choice);assert.equal(out.result.combat.opponent,'other-god');
+  const guard=attempt({divineCast:{domain:'hearth',against:'kinetic',investment:1}});assert.ok(guard.state.actors.god.combatGuard);
+  assert.equal(inspectCombatComposition(out.state,'god','player',choice).ready,false);
+ }
+
+ // On a disposable branch, the same independently earned anchors are
+ // competing rather than teaching. No source, DP or claim can fund combat.
+ const {resolveEncounter}=await import('./engine.mjs');
+ let combat=structuredClone(state);
+ const peers=['god','other-god'];
+ for(const [i,id] of peers.entries())combat.actors[id].combatCoordinates={location:'realm',x:i,y:0};
+ combat.actors['other-god'].controller='world';combat.actors['other-god'].agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ const request=(n,targetId)=>({requestId:'divine-contact-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'god',targetId,intent:'attempt'});
+ combat.targets.probe={location:'realm',progress:0,context:{actorId:'god',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'other-god',damage:1,damageKind:'kinetic',repeatable:true,reach:2}};
+ const opening=resolve(combat,request(combat,'probe'),'player');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));combat=opening.state;
+ // Without authored defence the observed attacker can be opposed by
+ // an independently established anchor. The defender pays its own DEU.
+ {
+  const independent=structuredClone(combat),id='other-god';
+  independent.actors[id].agency.personality.ambition=0;independent.actors[id].agency.personality.caution=100;independent.divineFirmaments[id].deu=2000;
+  const q={...request(independent,id),actorId:id,intent:'npc-turn'},out=resolve(independent,q,'world');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.kind,'guard');assert.equal(out.state.actors[id].combatGuard.counter.system,'godhood');assert.equal(out.state.actors[id].combatGuard.counter.against,'kinetic');
+  assert.equal(out.state.divineFirmaments[id].deu,0);assert.equal(out.state.actors[id].mana,independent.actors[id].mana-2);assert.deepEqual(out.state.divinities,independent.divinities);assert.deepEqual(out.state.divineEssenceSources,independent.divineEssenceSources);validate(out.state);assert.deepEqual(resolve(out.state,q,'world'),out);
+ }
+ for(const [i,id] of peers.entries()){
+  const domain=combat.divineFirmaments[id].domain;
+  combat.targets[i?'reply':'strike']={location:'realm',progress:0,context:{actorId:id,description:'Direct anchored divine contact',dc:1,cost:2,seconds:5,uses:1,requiresKnowledge:[combat.divineDomains[domain].fact],successFacts:[]},godhoodUse:{law:'firm',domain,mode:'anchor'},combat:{kind:'strike',opponent:peers[1-i],damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};
+  combat.divineFirmaments[id].deu=2000;
+ }
+ combat.actors['other-god'].agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];validate(combat);
+ const contactReq=request(combat,'strike'),contact=resolveEncounter(combat,contactReq,'player');assert.equal(contact.result.status,'committed',JSON.stringify(contact.result));assert.equal(contact.result.combat.exchange?.simultaneous,true,JSON.stringify(contact.result));
+ assert.equal(contact.state.time,combat.time+5);assert.equal(contact.state.revision,combat.revision+2);
+ for(const id of peers){assert.equal(contact.state.divineFirmaments[id].deu,0);assert.equal(contact.state.actors[id].mana,combat.actors[id].mana-2);assert.deepEqual(contact.state.divineFirmaments[id].proofs,combat.divineFirmaments[id].proofs);}
+ assert.deepEqual(contact.state.divinities,combat.divinities);assert.deepEqual(contact.state.divineEssenceSources,combat.divineEssenceSources);validate(contact.state);assert.deepEqual(resolveEncounter(contact.state,contactReq,'player'),{state:contact.state,result:contact.result});
+ const design={name:'Hearth shaping',template:'practice',shaping:2},original=inspectDivineMethod(state,'god','player',design);
+ assert.ok(original.ready,JSON.stringify(original));assert.equal(original.deuCost,4000);
+ const share=()=>inspectFormulaShare(state,'god','player',{method:original.methodId,recipient:'other-god'});
+ assert.equal(share().ready,false);
+ const teacherBefore=state.divineFirmaments.god.deu;run('god',original.targetId,original.intent,original.inputs);
+ assert.equal(state.divineFirmaments.god.deu,teacherBefore-4000);
+ const adapt={name:'Independent shaping',template:'other-practice',shaping:2,source:original.methodId},adaptation=()=>inspectDivineMethod(state,'other-god','learner',adapt);
+ assert.equal(adaptation().ready,false);
+ const offer=share();assert.ok(offer.ready);const learnerBefore=structuredClone(state.divineFirmaments['other-god']),teacherAfter=structuredClone(state.divineFirmaments.god),dp=structuredClone(state.divinities),sources=structuredClone(state.divineEssenceSources);
+ run('god',offer.targetId,offer.intent,offer.inputs);
+ const manual='fact-'+original.methodId;assert.ok(!state.actors['other-god'].knowledge.includes(manual));
+ const reads=inspectFormulaOffers(state,'other-god','learner');assert.equal(reads.length,1);run('other-god',reads[0].targetId);
+ assert.ok(state.actors['other-god'].knowledge.includes(manual));assert.ok(!state.actors['other-god'].knowledge.includes(manual+'-proven'));
+ assert.deepEqual(state.divineFirmaments['other-god'],learnerBefore);
+ assert.equal(inspectDivineMethodApplication(state,'other-god','learner','other-application',original.methodId).ready,false);
+ assert.equal(inspectDivineMethod(state,'other-god','learner',{...adapt,shaping:3}).ready,false);
+ // The autonomous branch uses actual existing motives and the same planner.
+ let autonomous=structuredClone(state);
+ autonomous.actors['other-god'].controller='world';autonomous.actors['other-god'].agency={personality:{ambition:90,diligence:80,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+ const npc={requestId:'divine-npc-adapt',campaignId:autonomous.campaignId,rulesVersion:autonomous.rulesVersion,expectedRevision:autonomous.revision,actorId:'other-god',targetId:'other-god',intent:'npc-turn'};
+ const out=resolve(autonomous,npc,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ const npcMethod=out.result.npcAction.targetId.slice(0,-6);
+ assert.ok(out.state.world.entities[npcMethod].links.some(x=>x.kind==='entity'&&x.id===original.methodId));assert.ok(out.state.actors['other-god'].knowledge.includes('fact-'+npcMethod+'-proven'));assert.equal(out.state.divineFirmaments['other-god'].deu,learnerBefore.deu-4000);validate(out.state);
+ // Explicit adaptation produces a new personal method, not borrowed power.
+ const own=adaptation();assert.ok(own.ready,JSON.stringify(own));assert.notEqual(own.methodId,original.methodId);
+ run('other-god',own.targetId,own.intent,own.inputs);
+ assert.ok(state.world.entities[own.methodId].links.some(x=>x.kind==='entity'&&x.id===original.methodId));
+ assert.ok(state.actors['other-god'].knowledge.includes('fact-'+own.methodId+'-proven'));assert.equal(state.divineFirmaments['other-god'].domain,'other-hearth');
+ // The personally shaped anchor can also examine a finite sample.
+ const registered=resolve(state,{requestId:'divine-lab-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs:{entities:{lab:{kind:'site',name:'Divine laboratory',summary:'A finite sample source',links:[]}},facts:{'fact-divine-lab-result':{entityId:'lab',kind:'fact',text:'The material responds to the anchor.',discovery:'resolved'}},items:{sample:{name:'Test mineral',kind:'material'}},stocks:{"other-god":{},lab:{sample:2}},targets:{sampleGather:{location:'realm',progress:0,goods:{kind:'gather',item:'sample',vendor:'lab',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}}}}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));state=registered.state;
+ run('other-god','sampleGather','gather');
+ state.targets['other-application'].context.research={tools:{},samples:{sample:1}};state.targets['other-application'].context.successFacts=['fact-divine-lab-result'];
+ state.targets['other-application'].physical={requires:['focus'],onSuccess:{damage:3,damageKind:'backlash'},onFailure:{damage:9,damageKind:'backlash'}};
+ const hp=state.actors['other-god'].living.health.hp;
+ const app=inspectDivineMethodApplication(state,'other-god','learner','other-application',own.methodId);assert.ok(app.ready,JSON.stringify(app));const applied=run('other-god',app.targetId,app.intent,app.inputs);
+ assert.equal(applied.health.hpDelta,-3);assert.equal(state.goods.stocks['other-god'].sample,1);assert.ok(state.actors['other-god'].knowledge.includes('fact-divine-lab-result'));assert.equal(state.actors['other-god'].living.health.hp,hp-3);assert.equal(state.targets['other-application'].physical.onFailure.damage,9);
+ assert.equal(state.divineFirmaments['other-god'].deu,learnerBefore.deu-8000);assert.deepEqual(state.divineFirmaments.god,teacherAfter);assert.deepEqual(state.divinities,dp);assert.deepEqual(state.divineEssenceSources,sources);validate(state);
+});

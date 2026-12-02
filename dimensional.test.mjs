@@ -61,6 +61,16 @@ test('original anchored spatial routing is earned through native lattice actions
  action('awaken');open('axis',6);open('facet',6);refill();action('orientation');action('orient','attempt');open('pathway',6);open('anchor',4);refill();action('anchoring');action('attune');open('facet',12);open('pathway',12);open('junction',6);refill();action('fabric');
  const design={name:'Twin Junction Weave',template:'weave',junctions:['junction-1','junction-2']},snapshot=()=>({text:JSON.stringify(s)}),inspect=x=>inspectSpatialDesign(snapshot(),s.campaignId,'player','a',x);
  assert.equal(inspect(design).ready,false);refill();action('weave','attempt');assert.equal(s.dimensional.a.proofs.length,4);refill();
+ // Direct combat of an already proven spatial weave, without an authored
+ // offensive application. The known local anchor remains authoritative.
+ {
+  const b=structuredClone(s);b.actors.a.attribute=1000;b.actors.b={controller:'defender',location:'yard',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Local opponent')};b.world.entities.opponent={kind:'person',name:'Local opponent',summary:'Known local opponent',links:[{kind:'actor',id:'b'}],revision:b.revision};b.world.facts['fact-opponent']={entityId:'opponent',kind:'fact',text:'Recognized opponent',discovery:'narrative',revision:b.revision};b.actors.a.knowledge.push('fact-opponent');validate(b);
+  const {inspectCombatComposition}=await import('./engine.mjs');const cast={spatialCast:{anchor:'west',application:'weave',opponent:'b',tempo:'quick',investment:1}},ward={spatialCast:{anchor:'west',application:'weave',against:'kinetic',investment:1}},inspect=(state,choice)=>inspectCombatComposition(state,'a','player',choice);
+  const cp=inspect(b,cast),wp=inspect(b,ward);assert.equal(cp.ready,true,JSON.stringify(cp));assert.equal(wp.ready,true,JSON.stringify(wp));assert.equal(cp.seconds,3);assert.equal(wp.seconds,3);assert.equal(inspect(b,{spatialCast:{...cast.spatialCast,application:'fold'}}).ready,false);assert.equal(inspect(b,{spatialCast:{...cast.spatialCast,anchor:'unknown'}}).ready,false);assert.equal(inspect(b,{spatialCast:{...cast.spatialCast,opponent:'unknown'}}).ready,false);
+  const drained=structuredClone(b);drained.dimensional.a.sru=0;assert.equal(inspect(drained,cast).reason,'spatial-resonance');assert.equal(inspect(drained,ward).ready,false);
+  const rq=p=>({...request('attempt',p.targetId,p.inputs),expectedRevision:b.revision}),req=rq(cp),out=resolve(b,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.dimensional.sruDelta,-5);assert.equal(out.result.dimensional.strainDelta,2);assert.equal(out.result.combat.opponent,'b');assert.equal(out.state.dimensional.a.proofs.length,4);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+  const guardReq=rq(wp),guard=resolve(b,guardReq,'player');assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.result.success,true);assert.equal(guard.state.actors.a.combatGuard.counter.system,'dimensional');assert.equal(guard.state.actors.a.combatGuard.counter.against,'kinetic');assert.equal(guard.result.dimensional.sruDelta,-5);assert.equal(guard.result.dimensional.strainDelta,2);assert.deepEqual(resolve(guard.state,guardReq,'player'),guard);validate(guard.state);
+ }
  // Disposable branch of the actually earned weave opening: spatial
  // compression uses existing SRU/strain rather than bodily force.
  {
@@ -70,8 +80,23 @@ test('original anchored spatial routing is earned through native lattice actions
   validate(b);const rq=k=>({...request('attempt',k),expectedRevision:b.revision});
   const ordinary=resolve(b,rq('walk'),'player'),out=resolve(b,rq('compress'),'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
   assert.ok(out.result.elapsed<ordinary.result.elapsed);assert.equal(out.result.combat.reinforcement.compression,2);assert.equal(out.result.dimensional.sruDelta,-5);assert.equal(out.result.dimensional.strainDelta,2);assert.equal(out.result.staminaDelta,-8);assert.equal(out.state.actors.a.combatCoordinates.x,60);assert.equal(out.state.dimensional.a.proofs.length,4);validate(out.state);assert.deepEqual(resolve(out.state,rq('compress'),'player'),out);
+  const {inspectCombatComposition}=await import('./engine.mjs');
+  const design={movement:{template:'walk',to:{x:30,y:0},nativeApplication:'weave'}};
+  const inspect=(state,spec=design)=>inspectCombatComposition(state,'a','player',spec);
+  const before=JSON.stringify(b),preview=inspect(b);
+  assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(b),before);
+  assert.equal(inspect(b,{movement:{...design.movement,nativeApplication:'orient'}}).ready,false);
+  assert.equal(inspect(b,{movement:{...design.movement,to:{x:30,y:1}}}).ready,false);
+  assert.equal(inspect(b,{movement:{...design.movement,template:'compress'}}).ready,false);
+  const partialRequest={...rq(preview.targetId),inputs:preview.inputs},part=resolve(b,partialRequest,'player');
+  assert.equal(part.result.status,'committed',JSON.stringify(part.result));assert.equal(part.result.success,true);
+  assert.equal(part.result.combat.reinforcement.compression,2);assert.equal(part.result.dimensional.sruDelta,-5);
+  assert.equal(part.result.dimensional.strainDelta,2);assert.equal(part.state.actors.a.combatCoordinates.x,30);
+  assert.equal(part.state.dimensional.a.proofs.length,4);assert.deepEqual(part.state.targets.weave,b.targets.weave);
+  assert.deepEqual(part.state.targets.walk,b.targets.walk);validate(part.state);assert.deepEqual(resolve(part.state,partialRequest,'player'),part);
   const empty=structuredClone(b);empty.dimensional.a.sru=0;assert.equal(resolve(empty,rq('compress'),'player').result.reason,'spatial-resonance');
-  const unanchored=structuredClone(b);unanchored.dimensional.a.anchors=[];assert.equal(resolve(unanchored,rq('compress'),'player').result.reason,'dimensional-capability');
+  assert.equal(inspect(empty).ready,false);
+  const unanchored=structuredClone(b);unanchored.dimensional.a.anchors=[];assert.equal(resolve(unanchored,rq('compress'),'player').result.reason,'dimensional-capability');assert.equal(inspect(unanchored).ready,false);
  }
  assert.equal(inspect({...design,junctions:['junction-1','junction-7']}).ready,false);
  const before=JSON.stringify(s),p=inspect(design);assert.ok(p.ready);assert.equal(JSON.stringify(s),before);assert.equal(p.sruCost,7);assert.equal(p.strain,1);

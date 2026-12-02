@@ -1,19 +1,19 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,nextNpcTurn,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectCivicOrders,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {resolve,resolveEncounter,nextNpcTurn,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {reconcile} from './bridge.mjs';
 import {contextualWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function eligible(s,q,principal){
- return q&&typeof q==='object'&&own(s.actors,q.actorId)&&s.actors[q.actorId].controller===principal&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn','persona-reflect'].includes(q.intent);
+ return q&&typeof q==='object'&&own(s.actors,q.actorId)&&s.actors[q.actorId].controller===principal&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn'].includes(q.intent);
 }
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
 function projection(s,actorId,principal,selection={}){
  const v=view(s,actorId,principal),world=worldView(s,principal,actorId);
  const noble=(v.families??[]).some(x=>s.world?.entities?.[x.id]?.kind==='noble-house');
  const academies=(v.memberships??[]).filter(x=>s.world?.entities?.[x.id]?.kind==='academy');
- return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:contextualWindows(v,{...selection,noble,academies}),facts:world.facts,conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
+ return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:contextualWindows(v,{...selection,noble,academies}),facts:world.facts,...(v.background?{background:v.background}:{}),...(v.persona?{persona:v.persona}:{}),conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
 }
 export function inspectPhysicalDesign(snapshot,campaignId,principal,actorId,design,materials){return physicalOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
 export function inspectManuscriptDesign(snapshot,campaignId,principal,actorId,design,materials){return manuscriptOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
@@ -21,6 +21,8 @@ export function inspectWorkshop(snapshot,campaignId,principal,actorId,targetId,m
 export function inspectCivic(snapshot,campaignId,principal,actorId){return inspectCivicOrders(decode(snapshot.text,campaignId),actorId,principal);}
 // Same read-only local record for civic and institutional responsibilities.
 export const inspectInstitutions=inspectCivic;
+export function inspectOrganisation(snapshot,campaignId,principal,actorId,targetId,intent,inputs){return inspectOrganisationAction(decode(snapshot.text,campaignId),actorId,principal,targetId,intent,inputs);}
+export function inspectPatronage(snapshot,campaignId,principal,actorId){return inspectPatronageActions(decode(snapshot.text,campaignId),actorId,principal);}
 export function inspectContinuity(snapshot,campaignId,principal,actorId){
  const s=decode(snapshot.text,campaignId);return {revision:s.revision,time:s.time,...continuityOptions(s,actorId,principal)};
 }
@@ -32,6 +34,34 @@ export function selectContinuityPerspective(snapshot,campaignId,principal,actorI
  return {actorId:destination,...projection(s,destination,principal),continuity:continuityOptions(s,destination,principal)};
 }
 export function inspectLocalGameplay(snapshot,campaignId,principal,actorId){return inspectLocalActions(decode(snapshot.text,campaignId),actorId,principal);}
+// One coherent player-scoped snapshot for a freeform narrative turn.
+export function inspectScene(snapshot,campaignId,principal,actorId,selection){
+ const s=decode(snapshot.text,campaignId);
+ if(!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
+ const current=projection(s,actorId,principal,selection);
+ const local=inspectLocalActions(s,actorId,principal);
+ // The divine context selects existing specialised inspectors rather than
+ // creating a second action catalogue or exposing all hidden world targets.
+ if(selection?.scene==='training'){
+  const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
+  for(const x of nativeProgressionOptions(s,actorId,principal)){
+   const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
+   const method=x.kind.replaceAll('-',' '),subject=x.subject===undefined?'':' · '+String(x.subject).replaceAll('-',' ');
+   options.push({...x,name:x.label??method[0].toUpperCase()+method.slice(1)+subject});
+  }
+  return {...current,options};
+ }
+ if(selection?.scene==='divine'){
+  const patronage=inspectPatronageActions(s,actorId,principal),continuity=continuityOptions(s,actorId,principal);
+  const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
+  for(const x of [...patronage.options,...continuity.options]){
+   const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
+   const name=x.kind.replaceAll('-',' ');options.push({...x,name:name[0].toUpperCase()+name.slice(1)});
+  }
+  return {...current,options,continuity:{links:continuity.links}};
+ }
+ return {...current,options:local.options};
+}
 export function inspectGameplay(snapshot,campaignId,principal,actorId,selection){
  return projection(decode(snapshot.text,campaignId),actorId,principal,selection);
 }
@@ -49,6 +79,7 @@ export function inspectShareFormula(snapshot,campaignId,principal,actorId,share)
 export function inspectOfferedFormulas(snapshot,campaignId,principal,actorId){return inspectFormulaOffers(decode(snapshot.text,campaignId),actorId,principal);}
 export function inspectMartialApplication(snapshot,campaignId,principal,actorId,targetId,techniqueId){return inspectTechniqueApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,techniqueId);}
 export function inspectInscriptionApplication(snapshot,campaignId,principal,actorId,targetId,siteId){return inspectRunicApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,siteId);}
+export function inspectNativeUses(snapshot,campaignId,principal,actorId){return inspectNativeApplications(decode(snapshot.text,campaignId),actorId,principal);}
 export function inspectApplications(snapshot,campaignId,principal,actorId){return inspectSpellApplications(decode(snapshot.text,campaignId),actorId,principal);}
 export function inspectApplication(snapshot,campaignId,principal,actorId,targetId,spell){return inspectSpellApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,spell);}
 export function inspectComposition(snapshot,campaignId,principal,actorId,composition){return inspectCombatComposition(decode(snapshot.text,campaignId),actorId,principal,composition);}
@@ -57,15 +88,28 @@ export function prepareGameplay(snapshot,q,principal,{worldTurns=1}={}){
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
  const s=decode(snapshot.text,q.campaignId);
  if(!eligible(s,q,principal))return {kind:'result',result:{status:'rejected',reason:'gameplay-scope'}};
+ // A player-authorised reflection is an existing zero-time identity
+ // transaction, not an autonomous world turn or an extra opportunity.
+ if(q.intent==='persona-reflect')worldTurns=0;
  const first=worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
  if(first.state===s)return {kind:'result',result:first.result};
  let n=first.state;
+ const incoming=[];
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
-  const turn=nextNpcTurn(n,'world');if(!turn)break;
+  // The first available follow-up serves the present scene; any extra
+  // budget remains in global due order. No second world clock or queue.
+  const turn=nextNpcTurn(n,'world',i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{});if(!turn)break;
   const out=resolve(n,turn,'world');
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
+  // Only impacts on the player are observable here. Do not expose remote
+  // NPC actions, attacker statistics, private goals or unseen combatants.
+  const combat=out.result.combat,impacts=combat?.kind==='area'?combat.impacts:combat?.kind==='strike'?[combat]:[];
+  for(const x of impacts)if(x.opponent===q.actorId)incoming.push({revision:out.result.revision,hit:x.hit,damage:x.damage,...(x.injury?{injury:true}:{}),...(x.incapacitated?{incapacitated:true}:{}),...(x.fatal?{fatal:true}:{})});
   n=out.state;
  }
+ // Persist the scoped follow-up on the original receipt inside the same
+ // atomic write. Reconciliation cannot attach later or unrelated attacks.
+ if(incoming.length)n.history[q.requestId].result.gameplayIncoming=incoming;
  // No speculative outcomes are returned to the narrative host. Only the
  // provider's atomic replacement can make the entire batch authoritative.
  return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(n),digest:digest(n)};
@@ -81,7 +125,7 @@ export function reconcileGameplay(snapshot,q,principal){
  if(!eligible(s,q,principal))throw Error('gameplay-scope');
  const receipt=reconcile(snapshot,q,principal);
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or
@@ -124,3 +168,7 @@ export function inspectMysticLearning(snapshot,campaignId,principal,actorId,stud
 
 export function inspectDivineDesign(snapshot,campaignId,principal,actorId,design){return inspectDivineMethod(decode(snapshot.text,campaignId),actorId,principal,design);}
 export function inspectDivineApplication(snapshot,campaignId,principal,actorId,targetId,methodId){return inspectDivineMethodApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,methodId);}
+
+export function inspectCovenantDesign(snapshot,campaignId,principal,actorId,design){return inspectCovenantMethod(decode(snapshot.text,campaignId),actorId,principal,design);}
+
+export function inspectCovenantApplication(snapshot,campaignId,principal,actorId,design){return inspectCovenantReuse(decode(snapshot.text,campaignId),actorId,principal,design);}

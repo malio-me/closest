@@ -9,7 +9,7 @@ const panel=(kind,title,rows=[],meters=[],extra={})=>({kind,title,rows:rows.filt
 const rank=(x)=>x?.name??(num(x?.number)?'Unawakened / not attained':undefined);
 const pair=(label,x,unit)=>meter(label,x?.current,x?.capacity,unit);
 const systems=[
- ['arcane','Arcane','circle','Circle',v=>[meter('Mana',v.mana,v.capacity,'MU'),meter('Stability',v.stability,v.maxStability)],v=>[row('Throughput',v.throughput),row('Control',v.control)]],
+ ['arcane','Arcane','circle','Circle',v=>[meter('Mana',v.mana,v.capacity,'MU'),meter('Stability',v.stability,v.maxStability)],v=>[row('Throughput',v.throughput),row('Control',v.control),row('Opened structures',v.structures?.length),...['release','domain','world'].flatMap(k=>{const x=k==='world'?v.apex?.world:v.advanced?.[k];return x?.spell?[row(label(k)+' manifestation',x.active?'Active':'Inactive'),row(label(k)+' formula',v.spells?.[x.spell]?.name??label(x.spell)),row(label(k)+' expires at',x.active?x.until:undefined)]:[];}),row('Bound realm formula',v.apex?.bond?v.spells?.[v.apex.bond]?.name??label(v.apex.bond):undefined),row('Personal law',v.apex?.personal? v.spells?.[v.apex.personal.spell]?.name??label(v.apex.personal.spell):undefined),row('Unified law',v.apex?.unified?v.spells?.[v.apex.unified]?.name??label(v.apex.unified):undefined)]],
  ['runic','Runic','order','Order',()=>[],v=>[row('Known glyph studies',Object.keys(v.study??{}).length),row('Registered patterns',Object.keys(v.patterns??{}).length)]],
  ['soul','Soul','transformation','Transformation',v=>[meter('Soul units',v.su,v.capacity,'SU'),meter('Essence',v.essence,v.essenceCapacity),meter('Coherence',v.coherence,v.maxCoherence)],()=>[]],
  ['dimensional','Dimensional','attainment','Attainment',v=>[pair('Spatial resonance',v.resonance,'SRU'),meter('Strain',v.strain?.current,v.strain?.maximum),meter('Integrity',v.integrity?.current,v.integrity?.maximum)],()=>[]],
@@ -27,16 +27,17 @@ export function statusWindows(v){
   out.push(panel(key,title,[row(rankLabel,rank(x[field])),row('Next',x[field]?.next),row('Assessed potential',typeof x.potential==='string'?x.potential:undefined),...rows(x)],meters(x)));
  }
  if(v.martial)out.push(panel('martial','Martial',[row('Awakening',typeof v.martial.awake==='boolean'?(v.martial.awake?'Awakened':'Unawakened'):undefined),row('Opened pathways',v.martial.open?.length),row('Assessed potential',typeof v.martial.potential==='string'?v.martial.potential:undefined)],[]));
- if(v.beastPower)out.push(panel('beast-power','Beast power',[row('Current stage',v.beastPower.stage),row('Threat assessment',v.beastPower.threat?.rank),row('Assessment basis',v.beastPower.threat?.assessment),row('Native ability',v.beastPower.ability?.name),row('Mana cost',v.beastPower.ability?.cost),row('Recovery until',v.beastPower.ability?.readyAt)]));
+ if(v.beastPower)out.push(panel('beast-power','Beast power',[row('Current stage',v.beastPower.stage),row('Power assessment',v.beastPower.powerRank),row('Threat assessment',v.beastPower.threat?.rank),row('Assessment basis',v.beastPower.threat?.assessment),row('Native ability',v.beastPower.ability?.name),row('Mana cost',v.beastPower.ability?.cost),row('Recovery until',v.beastPower.ability?.readyAt)]));
  if(v.beastPower?.nature){const n=v.beastPower.nature;out.push(panel('creature-nature',n.existence,[row('Manifestation anchor',n.anchor),...Object.entries(n.resistances).map(([k,v])=>row(k+' resistance',v,'%')),...Object.entries(n.vulnerabilities).map(([k,v])=>row(k+' vulnerability',v,'%'))]));}
- if(v.beastPower?.utilities?.length)out.push(panel('beast-utilities','Natural utility powers',v.beastPower.utilities.map(p=>row(p.name,p.kind==='rest'?p.hp+' HP':p.kind==='guard'?'30s '+p.mode:p.kind==='move'?p.seconds+'s flight':'Scent discovery'))));
+ if(v.beastPower?.utilities?.length)out.push(panel('beast-utilities','Natural utility powers',v.beastPower.utilities.map(p=>row(p.name,p.kind==='rest'?p.hp+' HP':p.kind==='guard'?'30s '+p.mode:p.kind==='move'?p.seconds+'s flight':p.kind==='manifest'?p.duration+'s primordial release':'Scent discovery'))));
+ if(v.beastPower?.manifestation){const m=v.beastPower.manifestation;out.push(panel('beast-manifestation',m.name,[row('Active until',m.until),row('Natural '+m.channel+' damage bonus',m.attackBonus),row('Magical resistance',m.resistance,'%'),row('Environmental resistance',m.environment,'%')]));}
  if(v.beastPower?.heritage){const h=v.beastPower.heritage;out.push(panel('beast-heritage',h.bloodline+' bloodline',[row('Constitution',h.constitution),row('Biological aptitude',h.aptitude),row('Capability trial bonus',h.talent),row('Inherited power',h.ability.name),row('Damage',h.ability.damage),row('Mana cost',h.ability.cost),row('Recovery until',h.ability.readyAt),...Object.entries(h.resistances).map(([k,n])=>row(k+' resistance',n,'%'))]));}
  if(v.biologicalForm)out.push(panel('biological-form',v.biologicalForm.name,[row('Natural attack bonus',v.biologicalForm.naturalAttackBonus),row('Kinetic resistance',v.biologicalForm.kineticResistance,'%'),row('Environmental resistance',v.biologicalForm.environmentResistance,'%'),row('Previous form',v.biologicalForm.previousForm),row('Natural ability',v.biologicalForm.ability?.name),row('Ability ready at',v.biologicalForm.ability?.readyAt)]));
  if(v.wildlifeSurvival)out.push(panel('wildlife-survival','Wildlife survival',[row('Hunger',v.wildlifeSurvival.hungry?'Hungry':'Fed'),row('Location',v.wildlifeSurvival.inRefuge?'Refuge':'Range'),row('Last meal at',v.wildlifeSurvival.lastMealAt)]));
  if(v.localNaturalRoutes?.length)out.push(panel('natural-routes','Known physical passages',v.localNaturalRoutes.flatMap(x=>[row('Destination',label(x.to)),row('Required anatomy',x.natural.map(label).join(', ')),row('Journey',x.seconds,'seconds'),row('Access',x.available?'Available':label(x.reason))]),[],{options:v.localNaturalRoutes.filter(x=>x.available).map(x=>({targetId:x.targetId,intent:'move'}))}));
  if(v.creatureTerritories?.length)out.push(panel('creature-territories','Known territorial accords',v.creatureTerritories.flatMap(x=>[row(x.name,x.safeConduct?'Safe conduct granted':x.peaceful?'Negotiable sanctuary':'Territorial warning'),row('Permission expires',x.until)]),[],{options:v.creatureTerritories.flatMap(x=>[...(x.request?[{targetId:x.request,intent:'interact'}]:[]),...(x.survey?[{targetId:x.survey,intent:'attempt'}]:[])])}));
- if(v.fieldGuide?.length)out.push(panel('field-guide','Known creature assessments',v.fieldGuide.map(x=>row(x.name,x.rank+' · '+x.niche))));
- if(v.divine)out.push(panel('divinity','Divine legacy',[row('Origin',label(v.divine.origin)),row('Divinity points',v.divine.dp,'DP'),row('Daily income',v.patronage?.rate?.total,'DP/day'),row('Recognition',v.patronage?.status)]));
+ if(v.fieldGuide?.length)out.push(panel('field-guide','Known creature assessments',v.fieldGuide.map(x=>row(x.name,x.rank+' threat'+(x.powerRank?' · '+x.powerRank+' power':'')+' · '+x.niche))));
+ if(v.divine)out.push(panel('divinity','Divine legacy',[row('Origin',label(v.divine.origin)),row('Divinity points',v.divine.dp,'DP'),row('Daily income',v.patronage?.rate?.total,'DP/day'),row('Recognition',v.patronage?.status),row('Lineage income',v.patronage?.rate?.lineage,'DP/day'),row('Territorial income',v.patronage?.rate?10*v.patronage.rate.territory:undefined,'DP/day'),row('Faith income',v.patronage?.rate?.faith,'DP/day'),row('Investment income',v.patronage?.rate?.investments?.total,'DP/day'),row('Accrued passive income',v.patronage?.passive,'DP'),row('Achievement income',v.patronage?.events,'DP'),row('Lifetime expenditure',v.patronage?.spent,'DP')]));
  if(v.inheritances?.length)out.push(panel('inheritance','Expressed inheritances',v.inheritances.map(x=>row(x.name,x.grade))));
  if(v.inheritanceTraining?.length)out.push(panel('inheritance-training','Available inherited training',v.inheritanceTraining.map(x=>row(x.label,x.targetId))));
  const ordinaryRest=(v.combatRecoveryOptions??[]).filter(x=>x.system==='ordinary'&&x.ready);
@@ -44,7 +45,7 @@ export function statusWindows(v){
  if(v.genesisRestoration?.length)out.push(panel('genesis-restoration','Genesis restoration',v.genesisRestoration.map(x=>row(x.organ?label(x.organ)+' · '+x.injuryId:'Tissue reconstruction',x.ready?x.gcu+' GCU · '+x.metabolic+' metabolic · '+x.substrate+' substrate':'Requirements not met')),[],{options:v.genesisRestoration.filter(x=>x.ready).map(x=>({targetId:x.targetId,intent:x.intent}))}));
  const nativeCombat=(v.combatOptions??[]).filter(x=>x.system&&x.ready);
  if(nativeCombat.length)out.push(panel('native-combat','Ready native combat applications',nativeCombat.map(x=>row(x.description,[x.delivery?x.delivery.amount+' '+label(x.delivery.kind):null,x.seconds+'s',...(x.expenditure??[]).map(e=>e.amount+' '+label(e.resource))].filter(Boolean).join(' · '))),[],{options:nativeCombat.map(x=>({targetId:x.targetId,intent:'attempt',system:x.system,...(x.delivery?{delivery:x.delivery}:{}),...(x.funding?{funding:x.funding}:{}),...(x.renewalRequired?{renewalRequired:x.renewalRequired}:{})}))}));
- if(v.party?.length)out.push(panel('party','Travelling companions',v.party.flatMap(x=>[row(x.name,x.together?'Present':'Separated'),...(x.rewardShare||x.expenseShare?[row('Reward share',x.rewardShare,'%'),row('Field expense share',x.expenseShare,'%')]:[])]),[],{options:v.party.filter(x=>x.intent).map(x=>({targetId:x.targetId,intent:x.intent,inputs:x.inputs}))}));
+ if(v.party?.length)out.push(panel('party','Travelling companions',v.party.flatMap(x=>[row(x.name,(x.beastBond?'Taming bond · ':'')+(x.together?(x.ready===false?'Recovering or unwilling':'Present'):'Separated')),...(x.rewardShare||x.expenseShare?[row('Reward share',x.rewardShare,'%'),row('Field expense share',x.expenseShare,'%')]:[])]),[],{options:v.party.flatMap(x=>[...(x.intent?[{targetId:x.targetId,intent:x.intent,inputs:x.inputs}]:[]),...(x.senseRequest?[x.senseRequest]:[])])}));
  if(v.partyExpenses?.length)out.push(panel('party-expenses','Unsettled field expenses',v.partyExpenses.map(x=>row(label(x.item),x.amount,'coins')),[],{options:v.partyExpenses.map(x=>({targetId:x.targetId,intent:x.intent,inputs:x.inputs}))}));
  if(v.localExpeditions?.length)out.push(panel('expeditions','Local expedition agreements',v.localExpeditions.flatMap(x=>[row(x.name,label(x.status)),row('Companion wage share',x.wageShare,'coins'),row('Companion expense share',x.feeShare,'coins'),...(x.personalCoinDelta!==undefined?[row('Your settled coin change',x.personalCoinDelta,'coins')]:[])]),[],{options:v.localExpeditions.filter(x=>x.intent).map(x=>({targetId:x.targetId,intent:x.intent,...(x.inputs?{inputs:x.inputs}:{})}))}));
  if(v.career?.length)out.push(panel('career','Professions',v.career.map(x=>row(x.title,x.cp,'CP'))));
@@ -56,18 +57,20 @@ export function statusWindows(v){
 }
 // LC-01 presentation selection. The older complete projection remains
 // available to existing callers; the live host chooses only relevant records.
-const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','genesis-restoration','sustained-reinforcement']);
+const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','genesis-restoration','sustained-reinforcement','martial-techniques','arcane-principles','runic-patterns']);
 // All specialised records consume the existing actor-scoped view. No raw
 // foreign account, undisclosed route, opponent state or private NPC goal.
 function specialisedRecords(v,academies){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
  const amounts=(o)=>Object.entries(o??{}).map(([k,n])=>label(k)+': '+n).join(' · ')||undefined;
- add('skills','Skills and qualifications',(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))]));
+ add('skills','Skills and qualifications',(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.skillDegrees??{}).flatMap(([k,d])=>[row(label(k),d.name),...(d.experience?[row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP')]:[])]),...(!c.skillDegrees?Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)):[]),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))]));
+ add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Professional reputation',(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...(c.distinctions??[]).map(x=>row('Distinction',x.name??x.title??(typeof x==='string'?x:undefined)))]));
  add('academy','Academy record',[...academies.flatMap(x=>[row(x.name,x.title),row('Standing',x.standing)]),...(v.academicAssessments??[]).flatMap(x=>[row(label(x.edition),x.success?'Passed':'Unsuccessful'),row('Assessed score',x.score)]),...(v.studentCircles??[]).flatMap(x=>[row(x.name,label(x.role)??'Disclosed circle'),row('Membership',x.members+' / '+x.capacity)])]);
  add('academic-register','Published academic results',(v.academicBoards??[]).flatMap(b=>[row('Edition',label(b.edition)),row('Basis',b.basis),...b.entries.map(x=>row('#'+x.rank+' '+x.name,x.score))]));
- add('arena','Known arena contests',(v.arenaContests??[]).flatMap(x=>[row(x.participants.map(p=>p.name).join(' / '),label(x.status)),row('Winner',label(x.winner))]));
+ add('arena','Known arena contests',(v.arenaContests??[]).flatMap(x=>[row(x.participants.map(p=>p.name).join(' / '),label(x.status)),row('Winner',x.winner==='draw'?'Draw':x.participants.find(p=>p.id===x.winner)?.name)]),{options:options(v.arenaOptions??[],'attempt')});
+ add('arena-ranking','Published arena standings',(v.arenaBoards??[]).flatMap(b=>[row('Season',label(b.season)),...b.entries.map(x=>row('#'+x.rank+' '+x.name,x.points,'points'))]));
  add('commerce','Commerce and exchange',[...(v.career??[]).filter(c=>['commerce','workshop-service'].includes(c.profession)).map(c=>row(c.title,c.reputation,'reputation')),...(v.settlements??[]).filter(x=>x.exchange).flatMap(x=>[row(x.name,label(x.type)),row('Available '+label(x.item),x.stock)])]);
  add('commissions','Workshop commissions',(v.commissions??[]).flatMap(x=>[row(label(x.id),label(x.status)),row('Agreed price',x.price,'coins'),row('Minimum quality',x.minimumQuality,'%')]));
  add('artifacts','Crafted works and facilities',[...(v.inventory??[]).filter(x=>x.creation||x.inscriptions?.length||x.integrity).flatMap(x=>[row(x.name,x.creation?.gradeName??x.creation?.grade??x.quantity),row('Workmanship',x.creation?.quality,'%')]),...(v.facilities??[]).flatMap(x=>[row(x.name,x.gradeName??x.grade),row('Workmanship',x.quality,'%'),row('Location',label(x.location))])]);
@@ -77,14 +80,16 @@ function specialisedRecords(v,academies){
  add('exploration','Exploration and local passages',[...(v.localSurveys??[]).map(x=>row(x.description,x.seconds,'seconds')),...(v.localPassages??[]).flatMap(x=>[row('Passage to '+label(x.to),x.available?'Available':label(x.reason)),row('Journey',x.seconds,'seconds')]),...(v.frontierOptions??[]).map(x=>row(label(x.intent)+(x.to?' · '+label(x.to):x.item?' · '+label(x.item):''),x.seconds,'seconds')),...(v.frontierEncounters??[]).map(x=>row(x.name,label(x.disposition)))],{options:[...options(v.localSurveys??[],'attempt'),...options((v.localPassages??[]).filter(x=>x.available),'move'),...options(v.frontierOptions??[])]});
  add('politics','Political relationships',[...(v.treaties??[]).map(x=>row(label(x.from)+' / '+label(x.to),label(x.status))),...(v.rivalries??[]).map(x=>row(label(x.from)+' / '+label(x.to),'Rivalry')),...(v.nominations??[]).map(x=>row(label(x.org),'Succession nomination'))]);
  add('domain','Settlement administration',(v.civilianSettlements??[]).flatMap(x=>[row(x.name,label(x.owner)),row('Residents',x.resident),row('Displaced',x.displaced),row('Infrastructure',x.infrastructure),row('Stability',x.stability),row('Confidence',x.governance?.confidence),row('Grievances',x.governance?.grievances),row('Food stock',x.food),row('Daily food requirement',x.need),row('Food reserve',x.foodReserveDays,'days')]));
- add('treasury','Authorised fiscal records',(v.civilianSettlements??[]).filter(x=>x.fiscal).flatMap(x=>[row(x.name,x.fiscal.coins,'coins'),row('Protected reserve',x.fiscal.reserveCoins,'coins'),row('Levy',x.fiscal.levyPercent,'%'),row('Daily cap',x.fiscal.dailyCap,'coins')]));
+ add('treasury','Authorised fiscal records',[...(v.institutionalTreasuries??[]).flatMap(x=>[row(x.name,x.coins,'coins'),row('Institutional reserve',x.reserveCoins,'coins')]),...(v.civilianSettlements??[]).filter(x=>x.fiscal).flatMap(x=>[row(x.name,x.fiscal.coins,'coins'),row('Protected reserve',x.fiscal.reserveCoins,'coins'),row('Levy',x.fiscal.levyPercent,'%'),row('Daily cap',x.fiscal.dailyCap,'coins')])]);
  add('military','Military dispatches',[...(v.military?.units??[]).flatMap(x=>[row(x.name,label(x.location)),row('Active',x.active),row('Reserve',x.reserve),row('Wounded',x.wounded),row('Morale',x.morale),row('Supplies',x.supplies)]),...(v.military?.campaigns??[]).flatMap(x=>[row(x.name,label(x.status)),...x.fronts.map(f=>row(label(f.location),label(f.terrain)))]),...(v.military?.depots??[]).map(x=>row('Depot '+label(x.id),amounts(x.stock)))]);
  add('agreements','Personal commitments',(v.socialObligations??[]).flatMap(x=>[row(x.kind?label(x.kind):'Agreement',label(x.status)),row('Due at',x.due),row('Amount',x.amount,'coins'),row('Service',label(x.target))]));
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-export function contextualWindows(v,{noble=false,records,scene='ordinary',academies=[]}={}){
- if(!['ordinary','combat','aftermath'].includes(scene)||records!==undefined&&(!Array.isArray(records)||records.length>40||records.some(x=>typeof x!=='string')))throw Error('invalid record selection');
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:[],combat:['resources','native-combat','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice']};
+const validSelection=x=>x===undefined||Array.isArray(x)&&x.length<=40&&x.every(k=>typeof k==='string');
+export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[]}={}){
+ if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
  if(base){
   const rows=base.rows.filter(x=>!['Mana','Coins','Injuries','Attained lifespan expectancy'].includes(x.label));
@@ -105,10 +110,14 @@ export function contextualWindows(v,{noble=false,records,scene='ordinary',academ
  if(v.families?.length||v.relatives?.length)all.push(panel('family','Family record',[...(v.families??[]).map(f=>row('Family',f.name)),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy))]));
  if(v.personalBonds?.length||v.familyPlans?.length||v.familyDependents?.length)all.push(panel('relationships','Personal relationships',[...(v.personalBonds??[]).map(x=>row(x.name,label(x.kind??x.status))),...(v.familyPlans??[]).map(x=>row('Family agreement',label(x.status??x.kind))),...(v.familyDependents??[]).map(x=>row(x.name??'Dependent',label(x.status??x.kind)))]));
  if(!noble&&Object.keys(v.arcane?.spells??{}).length)all.push(panel('arcane-spells','Personal spell repertoire',Object.values(v.arcane.spells).flatMap(x=>[row(x.name,x.proven?'Proven':'Unproven'),row('Principles',x.components?.map(label).join(' · ')),row('Practice',x.practice),row('Mana cost',x.mu,'MU'),row('Complexity',x.complexity),row('Casting time',x.seconds,'seconds')])));
+ if(!noble&&v.martial?.techniqueMastery?.length)all.push(panel('martial-techniques','Applied technique mastery',v.martial.techniqueMastery.flatMap(x=>[row(label(x.technique)+' · '+label(x.application),x.stage),row('Demonstrated mastery',x.points),row('Next benchmark',x.next),row('Training experience',x.training?.experience),row('Inherited mastery',x.inherited)])));
+ if(!noble&&Object.keys(v.arcane?.principles??{}).length)all.push(panel('arcane-principles','Studied magical principles',Object.entries(v.arcane.principles).map(([k,n])=>row(label(k),n))));
+ if(!noble&&Object.keys(v.runic?.patterns??{}).length)all.push(panel('runic-patterns','Inscription practice',Object.entries(v.runic.patterns).flatMap(([k,x])=>[row(label(k),x.practice),row('Minimum order',x.minimum)])));
  all.push(...specialisedRecords(v,academies));
- const available=all.map(x=>({kind:x.kind,title:x.title}));
- const selected=records??(scene==='combat'?['resources','native-combat','sustained-reinforcement']:scene==='aftermath'?[]:['character']);
- return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:all.filter(x=>selected.includes(x.kind))};
+ const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue);
+ const available=usable.map(x=>({kind:x.kind,title:x.title}));
+ const selected=records??sceneRecords[scene];
+ return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:usable.filter(x=>selected.includes(x.kind)&&!hidden?.includes(x.kind))};
 }
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
@@ -117,17 +126,35 @@ export function actionWindows(r){
  if(num(r.staminaDelta)&&r.staminaDelta)rows.push(row('Stamina',signed(r.staminaDelta)));
  if(num(r.maxStaminaDelta)&&r.maxStaminaDelta)rows.push(row('Stamina capacity',signed(r.maxStaminaDelta)));
  if(num(r.maxHpDelta)&&r.maxHpDelta)rows.push(row('Health capacity',signed(r.maxHpDelta),'HP'));
- if(num(r.health?.hpDelta)&&r.health.hpDelta)rows.push(row('Health',signed(r.health.hpDelta),'HP'));
+ if(num(r.health?.hpDelta)&&r.health.hpDelta&&!r.health.medicineConsumed)rows.push(row('Health',signed(r.health.hpDelta),'HP'));
  if(num(r.occupation?.coinDelta)&&r.occupation.coinDelta)rows.push(row('Coins',signed(r.occupation.coinDelta)));
  if(num(r.occupation?.cpDelta)&&r.occupation.cpDelta)rows.push(row('Professional progress',signed(r.occupation.cpDelta),'CP'));
+ if(r.occupation?.materials)for(const [item,n] of Object.entries(r.occupation.materials))rows.push(row(label(item),signed(n)));
  if(r.occupation?.skill)rows.push(row('Skill',label(r.occupation.skill)));
  if(r.occupation?.qualification)rows.push(row('Qualification',label(r.occupation.qualification)));
+ const learning=r.occupation?.mastery??r.inventory?.mastery??r.health?.mastery;
+ if(learning)for(const [k,x] of Object.entries(learning)){
+  if(x.after>x.before)rows.push(row(label(k)+' mastery',signed(x.after-x.before)));
+  if(x.experience?.earned)rows.push(row(label(k)+(r.success===false?' · learning from failure':' · experience'),signed(x.experience.earned),'SXP'));
+ }
+ for(const [skill,x] of Object.entries(r.occupation?.skillDegrees??{}))rows.push(row(label(skill)+' · attained degree',x.after));
+ if(r.discovery?.skillAttainment)rows.push(row('Exceptional skill attainment','Demonstrated'));
  if(r.movement)rows.push(row('Arrived',label(r.movement.to)));
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));
+ // Native applications expend their own resources, not another copy of mana.
+ for(const [source,key,name,unit] of [[r.techniqueUse,'vitalDelta','Vital Force'],[r.soulUse,'suDelta','Soul units','SU'],[r.soulUse,'coherenceDelta','Soul coherence'],[r.runeUse,'chargeDelta','Runic charge'],[r.runeUse,'integrityDelta','Runic integrity'],[r.runeUse,'donorChargeDelta','Linked core charge'],[r.runeUse,'donorIntegrityDelta','Linked core integrity']]){
+  const delta=source?.[key];if(num(delta)&&delta)rows.push(row(name,signed(delta),unit));
+ }
  if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral'}));
- if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
- if(r.social?.party)out.push(panel('party-agreement','Travelling agreement',[row('Decision',label(r.social.party.kind)),row('Companion',label(r.social.party.companion))]));
+ if(r.martialMastery){const x=r.martialMastery;out.push(panel('martial-techniques','Technique refinement',[row('Technique',label(x.technique)),row('Application',label(x.application)),row('Mastery',x.stage),row('Mastery points',x.points),row('Practice gain',x.practice?.gain?signed(x.practice.gain):undefined),row('Training experience',x.practice?.experience),row('Learning from failure',x.practice?.learnedFromFailure?'Yes':undefined)]));}
+ if(r.formulaInsight){const x=r.formulaInsight;out.push(panel('arcane-principles','Principle comprehension',[row('Principle',label(x.principle)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
+ if(r.glyphInsight){const x=r.glyphInsight;out.push(panel('runic-patterns','Glyph comprehension',[row('Glyph',label(x.glyph)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
+ if(r.nativeEnrollment)out.push(panel('native-enrollment','Native study commenced',[row('Discipline',label(r.nativeEnrollment.discipline)),row('Academy',label(r.nativeEnrollment.academy)),row('Location',label(r.nativeEnrollment.location))]));
+ if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Manifestation',label(r.spellUse.manifestation)),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
+ if(r.divine)out.push(panel('divinity','Divine identity attained',[row('Origin',label(r.divine.origin)),row('Linked identity',label(r.divine.divineId))]));
+ if(r.arena)out.push(panel('arena-update','Supervised contest',[row('Action',label(r.arena.kind)),row('Status',label(r.arena.status)),row('Scored damage',r.arena.damage),row('Winner',label(r.arena.winner)),row('Standing gained',r.arena.standingAwards?.[r.arena.actor])]));
+ if(r.social?.party)out.push(panel('party-agreement',r.social.party.beastBond?'Taming bond':'Travelling agreement',[row('Decision',label(r.social.party.kind)),row('Companion',label(r.social.party.companion))]));
  if(r.social?.expedition)out.push(panel('expedition-decision','Expedition agreement',[row('Companion',label(r.social.npcId)),row('Decision',label(r.social.outcome))]));
  if(r.commitment||r.social?.commitment){const c=r.commitment??r.social.commitment;out.push(panel('service-promise','Service commitment',[row('Status',label(c.kind)),row('Service',label(c.target)),row('Due at',c.due),row('Late fulfilment',c.late===undefined?undefined:c.late?'Yes':'No')]));}
  if(r.social?.marriage){const m=r.social.marriage;out.push(panel('marriage','Marriage vows',[row('Custom',label(m.house)),row('Ceremony fee',m.fee,'coins')]));}
@@ -139,13 +166,22 @@ export function actionWindows(r){
  if(r.social?.loan){const l=r.social.loan;out.push(panel('social-obligation','Personal agreement',[row('Decision',label(l.kind)),row('Principal',l.amount,'coins'),row('Due at',l.due),row('Late settlement',l.late===undefined?undefined:l.late?'Yes':'No')]));}
  if(r.social?.dialogue)out.push(panel('dialogue','Conversation',[],[],{dialogue:structuredClone(r.social.dialogue)}));
  else if(r.social?.topic)out.push(panel('knowledge','Information shared',[row('Fact',r.social.topic)]));
- if(r.health?.medicineConsumed)out.push(panel('field-medicine','Medicine used',[row('Item',label(r.health.medicineConsumed.item)),row('HP recovered',r.health.hpDelta),row('Injury treated',r.health.treatedInjury)]));
+ if(r.health?.medicineConsumed)out.push(panel('field-medicine','Medicine used',[row('Patient',label(r.health.patientId)),row('Item',label(r.health.medicineConsumed.item)),row('HP recovered',r.health.hpDelta,'HP'),row('Injury treated',r.health.treatedInjury)]));
  if(r.inventory?.huntContract)out.push(panel('hunt-contract','Verified hunt completed',[row('Creature',label(r.inventory.huntContract.creature)),row('Guild reward',r.inventory.coinDelta,'coins')]));
  if(r.occupation?.surveyReport)out.push(panel('survey-report','Field report accepted',[row('Survey',label(r.occupation.surveyReport.survey)),row('Sample',label(r.occupation.surveyReport.sample)),row('Wages',r.occupation.coinDelta,'coins'),row('Career progress',r.occupation.cpDelta,'CP'),row('Reputation',r.occupation.reputation)]));
  if(r.occupation?.huntReport)out.push(panel('hunt-report','Hunt assessed',[row('Career progress',r.occupation.cpDelta),row('Reputation',r.occupation.reputation)]));
  if(r.combat?.kind==='reinforce')out.push(panel('sustained-reinforcement','Circulating reinforcement',[row('Result',r.combat.established?'Established':'Failed'),row('Vital Force spent',r.techniqueUse?.vitalDelta),row('Until',r.combat.until)]));
  if(r.combat?.kind==='control')out.push(panel('combat-control','Physical control',[row('Action',label(r.combat.mode)),row('Result',r.combat.established?'Succeeded':'Failed'),row('Condition',r.combat.phase?label(r.combat.phase):undefined),row('Until',r.combat.until),row('Surrender accepted',r.combat.acceptedSurrender?'Yes':undefined),row('Weapon unready',r.combat.disarmed)]));
  if(r.combat?.exchange){const x=r.combat.exchange,y=x.reaction;out.push(panel('combat-exchange','Combat exchange',[row('Opponent response',label(y.kind)),row(x.simultaneous?'Simultaneous contact':'Response after',y.at-x.startedAt,'s'),row('Your action',r.combat.interrupted?'Interrupted: '+label(r.combat.interrupted):r.combat.hit?'Contact made':'Missed'),row('Exchange duration',x.endedAt-x.startedAt,'s'),row('Incoming damage',y.kind==='strike'?y.damage:undefined,'HP'),row('Outgoing damage',r.combat.damage,'HP'),row('Mana during response',y.ownManaDelta?signed(y.ownManaDelta):undefined),row('Stamina during response',y.ownStaminaDelta?signed(y.ownStaminaDelta):undefined)]));}
+ // Plain strikes and area impacts have real receipts even without an
+ // opponent reaction. Only report contact outcomes, not hidden defences.
+ if(r.combat?.kind==='strike'&&!r.combat.exchange){
+  const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
+ }
+ if(r.combat?.kind==='area'){
+  const x=r.combat;out.push(panel('combat-area','Area combat result',x.impacts.flatMap(v=>[row(label(v.opponent),v.hit?'Contact made':'Missed'),row('Damage',v.damage,'HP'),row('Injury',v.injury?'Inflicted':undefined),row('Condition',v.fatal?'Fatal':v.incapacitated?'Incapacitated':undefined)])));
+ }
+ if(r.gameplayIncoming?.length)out.push(panel('incoming-combat','Incoming attacks',r.gameplayIncoming.flatMap((x,i)=>[row('Attack '+(i+1),x.hit?'Contact made':'Missed'),row('Damage received',x.damage,'HP'),row('Injury',x.injury?'Sustained':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)]),[],{tone:'warning'}));
  if(r.combat?.hunterKit)out.push(panel('hunter-kit',r.combat.hunterKit.name,[row('Channel',r.combat.hunterKit.channel),row('Consumed',r.combat.hunterKit.consumed)]));
  if(r.inventory){
   const x=r.inventory,c=x.creation,m=x.appraisal?.material;
@@ -160,16 +196,32 @@ export function actionWindows(r){
   const x=r[key];if(!rec(x))continue;
   const changes=Object.entries(x).filter(([k,v])=>k.endsWith('Delta')&&num(v)&&v!==0).map(([k,v])=>row(label(k.replace(/Delta$/,'').replace(/([a-z])([A-Z])/g,'$1 $2')),signed(v)));
   if(typeof x.kind==='string')changes.unshift(row('Action',label(x.kind)));
+  if(key==='patronage'){
+   if(x.dpSpent>0)changes.push(row('Divinity points spent',x.dpSpent,'DP'));
+   if(x.deuSpent>0)changes.push(row('Divine essence spent',x.deuSpent,'DEU'));
+   if(x.learned)changes.push(row('Fact received',x.learned));
+  }
+  if(key==='godhood'){
+   if(x.deuSpent>0)changes.push(row('Divine essence spent',x.deuSpent,'DEU'));
+   if(x.deuGained>0)changes.push(row('Divine essence gained',x.deuGained,'DEU'));
+   if(num(x.rank))changes.push(row('Firmament rank',x.rank));
+  }
+  if(key==='arcaneCultivation'&&r.success===true){
+   if(['ignite','advance-circle'].includes(x.kind))changes.push(row('Attained circle',rank(x.circle)));
+   const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[x.kind];
+   if(form){const active=form==='world'?x.apex?.world:x.advanced?.[form];if(active?.active)changes.push(row('Manifestation',label(form)),row('Expires at',active.until));}
+  }
   if(changes.length)out.push(panel(key,title,changes));
  }
  if(r.transmutation?.scopeEffect){const x=r.transmutation.scopeEffect;out.push(panel('ecological-consequence','Ecological consequence',[row('Scope',label(x.scope)),row('Effect',label(x.kind)),row('Affected population',x.affected),row('Population before',x.populationBefore),row('Population after',x.populationAfter),row('Regions affected',x.regions?.length)]));}
  if(r.wildlifeMeal)out.push(panel('wildlife-meal','Foraging resolved',[row('Prey',label(r.wildlifeMeal.prey)),row('Consumed',r.wildlifeMeal.consumed)]));
- if(r.evolvedAbility)out.push(panel('natural-ability',r.evolvedAbility.name,[row('Manifestation',r.evolvedAbility.utility),row('Recovery until',r.evolvedAbility.readyAt)]));
+ if(r.evolvedAbility)out.push(panel('natural-ability',r.evolvedAbility.name,[row('Manifestation',r.evolvedAbility.utility),row('Recovery until',r.evolvedAbility.readyAt),row('Active until',r.evolvedAbility.until)]));
  if(r.evolution)out.push(panel('evolution',r.evolution.name,[row('Previous form',r.evolution.previousForm),row('Maximum health',signed(r.evolution.maxHpDelta),'HP'),row('Natural attack bonus',r.evolution.naturalAttackBonus)]));
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
+ if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
  if(r.institution){const x=r.institution;out.push(panel('institution-update','Institutional record',[row('Institution',label(x.id)),row('Action',label(x.kind)),row('Role',label(x.role)),row('Coins',x.coinDelta?signed(x.coinDelta):undefined),row('Appointed role',label(x.appointedRole))]));}
  if(r.political){const x=r.political;out.push(panel('political-update','Political record',[row('Institution',label(x.org)),row('Decision',label(x.kind)),row('Treaty',label(x.treaty)),row('Status',label(x.status)),row('Successor',label(x.successor)),row('Declined by',label(x.declined))]));}
- if(r.justice)out.push(panel('justice','Judicial update',[row('Status',r.justice.status),row('Fine',r.justice.fine,'coins'),...(r.justice.kind==='collect-fine'?[row('Collected from',label(r.justice.collectedFrom))]:[]),...(r.justice.dueAt!==undefined&&r.justice.status==='assessed'?[row('Payment deadline',r.justice.dueAt)]:[])]));
+ if(r.justice)out.push(panel('justice','Judicial update',[row('Case',label(r.justice.caseId)),row('Procedure',label(r.justice.kind)),row('Status',r.justice.status),row('Fine',r.justice.fine,'coins'),...(r.justice.kind==='collect-fine'?[row('Collected from',label(r.justice.collectedFrom))]:[]),...(r.justice.dueAt!==undefined&&r.justice.status==='assessed'?[row('Payment deadline',r.justice.dueAt)]:[])]));
  for(const x of r.worldEvents??[])out.push(panel('event','World event',[row('Event',label(x.id)),row('Status',x.status)]));
  // The receipt's elapsed value is its own clock increment. The host
  // presents the whole committed exchange, including the earlier action.

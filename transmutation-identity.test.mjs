@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateTransmutationLaw,genesisStages,genesisAxes,registerTransmutation,validateTransmutation,validateTransmutationTarget,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
 import {validateGoods} from './goods.mjs';
-function setup(profile='F'){
+function setup(profile='F',focus='perception'){
  const s={time:0,rng:1234,actors:{a:{location:'garden',mana:100000,knowledge:[],living:{health:{hp:60,maxHp:100,injuries:[{id:'wound-heart',site:'heart',description:'Damaged heart',blocks:['exertion']},{id:'wound-arm',site:'arm',description:'Cut'}]}}}},targets:{},goods:{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},recipes:{},stocks:{a:{fruit:10000,biomass:1000}}}};
- registerTransmutation(s,{transmutationLaws:{lt:withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass')))))},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile},focus:'perception'}}});validateTransmutation(s);validateGoods(s);return s;
+ registerTransmutation(s,{transmutationLaws:{lt:withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass')))))},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile},focus}}});validateTransmutation(s);validateGoods(s);return s;
 }
 const t=(kind,extra={})=>({location:'garden',progress:0,transmutation:{law:'lt',kind,seconds:8,dc:1,...extra}});
 const use=application=>({location:'garden',progress:0,context:{actorId:'a',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:'lt',application}});
@@ -132,4 +132,46 @@ test('attained Genesis architecture delivers a finite paid metamorphic attack an
  assert.equal(n.proofs.length,13);assert.equal(s.actors.b.living.health.hp,100);
  refill(s);if(n.form.until-s.time<4||!n.form.remaining)act(s,t('activate-metamorphosis',{subject:'resilience'}));
  assert.ok(measure().precision>=strained.precision);assert.equal(n.proofs.length,13);
+});
+
+test('Genesis study follows the relevant correlated regulation aptitude, not broad grade alone',()=>{
+ for(const [focus,gain] of [['regulation',6],['perception',4],['architecture',3]]){
+  const s=reach(setup('C',focus),1);refill(s);const before=m(s).gcu,clock=s.time;
+  act(s,t('study',{subject:'vital',effort:1}));
+  assert.equal(m(s).study.vital,Math.min(l(s).study,gain));assert.equal(m(s).gcu,before-1);assert.equal(s.time,clock+8);
+  assert.equal(plan(s,t('attune')).reason,'genesis-capability');assert.equal(v(s).aptitudes,undefined);
+ }
+});
+
+test('Origin Genesis Body has a genuinely expanded biological reserve and ordered dependent alignment before expression',()=>{
+ const s=heritage(setup(),'origin-genesis-body'),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;reach(s,1);reach(ordinary,1);
+ assert.equal(v(s).charge.capacity,3*v(ordinary).charge.capacity);assert.equal(v(s).metabolic.capacity,3*v(ordinary).metabolic.capacity);assert.equal(m(s).gcu,m(ordinary).gcu);
+ refill(s);const x=t('align-genesis-pair',{subject:'cellular-axis',other:'cellular-channel-1'});assert.equal(plan(s,t('align-genesis-pair',{subject:'cellular-channel-1',other:'cellular-axis'})).reason,'genesis-capability');const p=plan(s,x),before=m(s).gcu;act(s,x,false);assert.equal(m(s).gcu,before-p.gcu);assert.ok(!m(s).open.includes('cellular-axis'));refill(s);act(s,x);assert.ok(m(s).open.includes('cellular-channel-1'));assert.equal(v(s).stage.number,1);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
+});
+test('congenital Living Codex completes eligible biological principle study without granting structure or knowledge',()=>{
+ const s=heritage(setup(),'eyes-of-the-eternal-living-codex');s.embodiedAscension=true;reach(s,1);refill(s);const knowledge=[...s.actors.a.knowledge],before=m(s).gcu;act(s,t('study',{subject:'vital',effort:1}));assert.equal(m(s).study.vital,l(s).study);assert.equal(m(s).gcu,before-1);assert.equal(plan(s,t('attune')).reason,'genesis-capability');assert.equal(plan(s,t('study',{subject:'cellular',effort:1})).reason,'genesis-capability');assert.deepEqual(s.actors.a.knowledge,knowledge);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
+});
+test('Heart of Unending Renewal reconstructs actual damaged tissue at stage two using finite substrate',()=>{
+ const s=heritage(setup(),'heart-of-unending-renewal');s.embodiedAscension=true;reach(s,2);refill(s);const x=t('renew-tissue',{subject:'heart-of-unending-renewal',amount:1}),hp=s.actors.a.living.health.hp,stock=s.goods.stocks.a.biomass,p=plan(s,x);assert.equal(p.heal,20);assert.equal(p.consume.amount,1);act(s,x);assert.equal(s.actors.a.living.health.hp,hp+20);assert.equal(s.goods.stocks.a.biomass,stock-1);assert.equal(s.actors.a.living.health.injuries.length,2);assert.equal(v(s).stage.number,2);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
+});
+test('congenital Adaptive Bloodline responds to genuine environmental harm before integrated adaptation proof',()=>{
+ const s=heritage(setup(),'primordial-adaptive-bloodline');s.embodiedAscension=true;ready4(ready3(ready2(s)));refill(s);
+ const before=m(s).gcu,met=m(s).metabolic;const y=hazard(s,'environment',20);assert.equal(y.result.report.absorbed,9);assert.equal(m(s).gcu,before-3);assert.equal(m(s).metabolic,met-2);assert.equal(v(s).stage.number,3);assert.equal(m(s).adaptationProof,undefined);assert.equal(m(s).adaptation,undefined);assert.deepEqual(v(s).inheritedArchitectures,[]);validateTransmutation(s);
+});
+
+
+test('congenital Adaptive Bloodline can pay for distinct physical and magical responses without conventional proof',()=>{
+ function make(trait){const s=trait?heritage(setup(),trait):setup();s.embodiedAscension=true;reach(s,3);refill(s);return s;}
+ for(const channel of ['kinetic','magical']){
+  const ordinary=make(),s=make('primordial-adaptive-bloodline'),n=m(s),before=n.gcu,met=n.metabolic,strain=n.strain;
+  const plain=hazard(ordinary,channel,20);assert.equal(plain.health.hpDelta,-20);
+  const actual=hazard(s,channel,20);assert.equal(actual.result.report.absorbed,9);assert.equal(actual.result.report.natural,true);assert.equal(actual.health.hpDelta,-11);
+  assert.equal(n.gcu,before-3);assert.equal(n.metabolic,met-2);assert.equal(n.strain,strain+1);assert.equal(n.proofs.length,3);assert.equal(n.adaptationProof,undefined);assert.equal(n.adaptation,undefined);
+  const injured=make('primordial-adaptive-bloodline');injured.actors.a.living.health.injuries.push({id:'blocked-organ',site:channel==='kinetic'?'muscle':'brain',description:'Damaged organ'});
+  assert.equal(hazard(injured,channel,20).health.hpDelta,-20);
+  const empty=make('primordial-adaptive-bloodline');m(empty).gcu=0;assert.equal(hazard(empty,channel,20).health.hpDelta,-20);
+  const reserved=make('primordial-adaptive-bloodline'),target={location:'garden',physical:{onSuccess:{damage:20,damageKind:channel}}},p=prepareBiologicalProtection(reserved,'a',target,2),physical=preparePhysical(reserved.actors.a,target,reserved.time,'hazard');
+  assert.equal(applyBiologicalProtection(reserved,'a',{...p,committedGcu:m(reserved).gcu},physical,true).report,undefined);
+ }
+ const spiritual=make('primordial-adaptive-bloodline');assert.equal(hazard(spiritual,'spiritual',20).health.hpDelta,-20);
 });

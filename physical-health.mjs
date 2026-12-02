@@ -2,7 +2,8 @@ import {embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability}
 import {mcRealm} from './martial-mc01.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
-import {hasCredential} from './professions.mjs';
+import {hasCredential,advanceMastery} from './professions.mjs';
+import {naturalAccess,validNaturalRequirement} from './species.mjs';
 import {hasCareConsent,completeCare} from './npc-agency.mjs';
 // Trusted scenario definitions supply consequences; players cannot choose damage or recovery.
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
@@ -15,7 +16,7 @@ export function validateInjuryEffects(i){
 }
 export function validatePhysical(t){
  const p=t.physical;
- if(!record(p)||!optionalTags(p.requires))throw Error('invalid physical action');
+ if(!record(p)||!optionalTags(p.requires)||p.natural!==undefined&&(!tags(p.natural)||!p.natural.length||!p.natural.every(validNaturalRequirement)||!t.context||t.healthCare||t.social||t.travel||t.combat))throw Error('invalid physical action');
  if(p.feat!==undefined){
   const f=p.feat,keys=['loadKg','speed','reflexes','perception','stamina'];
   if(!record(f)||Object.keys(f).some(k=>!keys.includes(k))||!keys.slice(0,4).some(k=>Object.hasOwn(f,k))||Object.values(f).some(x=>!uint(x)||x===0)||!uint(f.stamina)||!f.stamina||t.combat||(!t.context&&t.martial?.kind!=='reinforce')||(t.martial&&t.martial.kind!=='reinforce')||['arcaneUse','martialUse','martialIntentUse','runicUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse','godhoodUse','goods','healthCare','travel','social','nativePractice','nativeChallenge'].some(k=>Object.hasOwn(t,k)))throw Error('invalid embodied feat');
@@ -43,6 +44,10 @@ export function validateCare(t,s){
   else if(m.minimumPotency!==undefined||m.institution!==undefined)throw Error('invalid medicinal treatment');
   if(m.institution!==undefined&&(!label(m.institution)||t.affiliation?.id!==m.institution||s&&(!Object.hasOwn(s.organisations??{},m.institution)||!Object.hasOwn(s.goods?.stocks??{},m.institution))))throw Error('invalid clinical stock owner');
  }
+ if(c.study!==undefined){
+  const x=c.study,d=s?.economy?.professions?.[c.credential?.profession];
+  if(!record(x)||Object.keys(x).some(k=>!['skill','challenge'].includes(k))||c.kind!=='treat'||t.portableItem||!c.patient||!c.credential||!c.medicine||!label(x.skill)||!uint(x.challenge)||x.challenge<10||x.challenge>100||s&&!d?.skills.includes(x.skill))throw Error('invalid clinical study');
+ }
  if(t.physical||t.nativePractice||t.nativeChallenge)throw Error('care target cannot be a training target');
 }
 function blocked(l,requires=[]){return l.health.injuries.some(i=>i.blocks?.some(k=>requires.includes(k)));}
@@ -68,9 +73,10 @@ export function prepareEmbodiedFeat(s,q,t,martial){
  if(!Object.hasOwn(h,'stamina')||h.stamina<f.stamina)return {reason:'stamina'};
  return {requirements:{...f},...(reinforcement?{reinforcement:{system:'martial',vitalCost:martial.p.vitalCost,addedLoadKg:reinforcement}}:{})};
 }
-export function preparePhysical(a,t,revision,targetId){
+export function preparePhysical(a,t,revision,targetId,s){
  const p=t.physical;if(!p)return null;
  if(!a.living||blocked(a.living,p.requires))return {reason:'physical-capability'};
+ if(p.natural?.length&&!naturalAccess(a.living,p.natural,s))return {reason:'racial-capability'};
  const id=`wound-${revision+1}-${targetId}`;
  if([p.onSuccess,p.onFailure].some(e=>e?.injury)&&a.living.health.injuries.some(i=>i.id===id))return {reason:'injury-conflict'};
  return {id,onSuccess:p.onSuccess,onFailure:p.onFailure};
@@ -100,6 +106,7 @@ export function prepareCare(s,a,t,q,principal){
  if(!a.living||!patient.living||blocked(a.living,c.requires))return {reason:'physical-capability'};
  if(c.knowledge&&!a.knowledge.includes(c.knowledge))return {reason:'care-unknown'};
  if(c.credential&&!hasCredential(a,c.credential))return {reason:'professional-capability'};
+ if(c.study&&(!a.career?.[c.credential.profession]?.skills.includes(c.study.skill)||patientId===q.actorId))return {reason:'professional-capability'};
  if(!c.uses)return {reason:'supplies'};
  const medicine=careMedicine(s,q.actorId,t);if(c.medicine&&!medicine)return {reason:'medicine-stock'};
  const h=patient.living.health;
@@ -127,17 +134,24 @@ export function applyCare(s,targetId,p){
  if(p.medicine){const stock=s.goods.stocks[p.medicine.owner??p.actorId],{item,amount}=p.medicine;stock[item]-=amount;if(!stock[item])delete stock[item];}
  s.targets[targetId].healthCare.uses--;
  completeCare(s,p.patientId,p.actorId,targetId);
- return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,...(p.injuryId?{treatedInjury:p.injuryId}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
+ const c=s.targets[targetId].healthCare,a=s.actors[p.actorId],study=c.study;
+ const mastery=study?advanceMastery(a.career[c.credential.profession],[study.skill],study.challenge,a,s.economy.professions[c.credential.profession],s,{seconds:c.seconds,application:'work:clinical-'+(c.medicine.design??c.medicine.item)}):null;
+ return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,...(mastery&&Object.keys(mastery).length?{mastery}:{}),...(p.injuryId?{treatedInjury:p.injuryId}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
 }
 
 // Physical endurance belongs to living health. Existing snapshots without
 // stamina retain their previous costs. No implied conversion of native units.
-export function preparePhysicalExertion(a,t,combat,action){
+export function preparePhysicalExertion(a,t,combat,action,technique){
  const h=a.living?.health,c=t.combat;
+ if(technique?.geography)return h?.stamina>=technique.geography.stamina?{cost:technique.geography.stamina,mana:action.cost}:{reason:'stamina'};
  if(t.physical?.feat)return h?.stamina>=t.physical.feat.stamina?{cost:t.physical.feat.stamina,mana:t.martial?action.cost:0}:{reason:'stamina'};
  if(!h||!Object.hasOwn(h,'stamina')||!combat||!c)return {cost:0,mana:action.cost};
  if(c.kind==='control'&&['release','surrender'].includes(c.mode))return {cost:0,mana:0};
- const bodily=c.kind==='control'||c.kind==='strike'&&c.damageKind==='kinetic'||c.kind==='guard'&&c.mode!=='counter'||['team','position','reposition','reinforce'].includes(c.kind);
+ // Kinetic area delivery is one bodily action, not free exertion or a
+ // separate stamina debit for each recipient. Native kinetic counters
+ // expressed through Martial or Genesis anatomy also require bodily effort.
+ const bodilyCounter=c.kind==='guard'&&c.mode==='counter'&&c.against==='kinetic'&&['martial','transmutation'].includes(combat.counter?.system);
+ const bodily=c.kind==='battlefield'&&combat.bodilyForce>1||c.kind==='control'||['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'||c.kind==='guard'&&(c.mode!=='counter'||combat.bodilyForce>1||bodilyCounter)||['team','position','reposition','reinforce'].includes(c.kind);
  if(!bodily)return {cost:0,mana:action.cost};
  const native=!!c.scaling||!!t.martialUse||!!t.martialIntentUse||!!t.arcaneUse||!!t.runicUse||!!t.soulAccess||!!t.dimensionalUse||!!t.transmutationUse||!!t.covenantUse||!!t.mysticismUse||!!t.godhoodUse||!!c.weaponPower||!!combat.weapon?.activation;
  const tempo=c.tempo==='heavy'?8:c.tempo==='quick'?2:5;

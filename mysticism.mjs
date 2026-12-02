@@ -64,7 +64,7 @@ export function validateMysticismTarget(s,t){
  else if(p.kind==='prepare-rite')ok=fields(['site','amount'])&&int(p.amount,1,6)&&p.seconds>=p.amount;
  else ok=fields(['site']);
  if(!ok||!['answer','decline','accept-intercession','decline-intercession'].includes(p.kind)&&site.location!==t.location)throw Error('invalid Mysticism action');}
- if(own(t,'mysticismUse')){const p=t.mysticismUse;if(!only(t,['location','progress','context','secret','mysticismUse','combat'])||!only(p,['law','site','mode','focus'])||own(p,'focus')&&(p.mode!=='manifestation'||!int(p.focus,1,3)||own(t,'combat')||!only(t,['location','progress','context','mysticismUse']))||s.mysticismSites?.[p.site]?.law!==p.law||!t.context||own(p,'mode')&&!validMiddleUse(s,p,t)&&!validAdvancedUse(s,p,t)&&!validApexUse(s,p,t)&&!validTranscendentUse(s,p,t))throw Error('invalid Mysticism use');}
+ if(own(t,'mysticismUse')){const p=t.mysticismUse;if(!only(t,['location','progress','context','secret','mysticismUse','combat','physical'])||own(t,'physical')&&(p.mode!=='manifestation'||!only(t,['location','progress','context','mysticismUse','physical']))||!only(p,['law','site','mode','focus'])||own(p,'focus')&&(p.mode!=='manifestation'||!int(p.focus,1,3)||own(t,'combat')||!only(t,['location','progress','context','mysticismUse','physical']))||s.mysticismSites?.[p.site]?.law!==p.law||!t.context||own(p,'mode')&&!validMiddleUse(s,p,t)&&!validAdvancedUse(s,p,t)&&!validApexUse(s,p,t)&&!validTranscendentUse(s,p,t))throw Error('invalid Mysticism use');}
 }
 export function prepareMysticism(s,q,t){const plan=prepareNativeMysticism(s,q,t),a=q.actorId,m=mFor(s,a),l=lawFor(s,a);if(plan&&!plan.reason&&plan.action.dc!==0&&m)plan.modifier+=mysticIdentityModifier(s,a,l,m,plan.kind,plan.p);return plan;}
 function prepareNativeMysticism(s,q,t){
@@ -91,7 +91,7 @@ function prepareNativeMysticism(s,q,t){
  if(k==='petition'){const b=p.beneficiary??a;return (!active(req,s)||['declined','spent'].includes(req.status))&&(infrastructurePurposes.includes(p.purpose)?infrastructurePetition(s,a,m,l,p):transcendentPurposes.includes(p.purpose)?transcendentPetition(s,a,m,l,p):apexPurposes.includes(p.purpose)?apexPetition(s,a,m,l,p):advancedPurposes.includes(p.purpose)?advancedPetition(s,a,m,l,p):middlePurposes.includes(p.purpose)?middlePetition(s,a,m,l,p):p.purpose==='communion'?!r:p.purpose==='benediction'?r>=2:r>=3&&a!==b&&local(s,a,b))&&s.time<=MAX-p.seconds-l.permissionSeconds?cost(2,{beneficiary:b}):bad;}
  if(k==='commune')return !r&&approved('communion')?cost(3):bad;
  if(k==='consecrate')return r===1?cost(6):bad;
- if(k==='prepare-rite'){const gain=Math.min(cap(s,a,l,m)-m.charge,ritePreparation(s,a,l,m,(efficiency+mysticRiteGain(s,a,l,m))*p.amount,cap(s,a,l,m)));return r>=2&&gain>0?cost(2*p.amount,{gain}):bad;}
+ if(k==='prepare-rite'){const gain=Math.min(cap(s,a,l,m)-m.charge,ritePreparation(s,a,l,m,((profiles[s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('mysticism-vessel'))?.profile]?.[0]??efficiency)+mysticRiteGain(s,a,l,m))*p.amount,cap(s,a,l,m)));return r>=2&&gain>0?cost(2*p.amount,{gain}):bad;}
  if(k==='benediction')return r>=2&&approved('benediction')&&free(a)&&s.time<=MAX-p.seconds-l.blessingSeconds?spend(4,{beneficiary:a,blessingModifier:Math.min(6,2+Math.floor(modifier/3))}):bad;
  if(k==='offer-intercession'){const b=req?.beneficiary;return r>=3&&approved('intercession')&&local(s,a,b)&&free(b)&&s.time<=MAX-p.seconds-l.blessingSeconds?spend(6,{beneficiary:b,blessingModifier:Math.min(6,2+Math.floor(modifier/3))}):bad;}
  return bad;

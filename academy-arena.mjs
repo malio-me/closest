@@ -66,12 +66,33 @@ export function applyArena(s,q,p,combat,success){
  if(p.kind==='strike'&&status(m)==='complete'){const winner=outcome(m),o=s.organisations[m.academy];for(const a of m.participants){const member=o.members[a],before=member.standing;member.standing=Math.min(100,before+(winner==='draw'?2:winner===a?5:1));standings[a]=member.standing-before;}}
  return {match:p.id,actor:p.actor,kind:p.kind,status:status(m),...(p.kind==='strike'?{damage:combat.damage}:{}),...(status(m)==='complete'?{winner:outcome(m),standingAwards:standings}:{})};
 }
-export function arenaView(s,a){
+// Registered bouts are actual opportunities, not scripts requiring a new
+// goal for every participant. Explicit character plans still take precedence.
+export function arenaGoals(s,a){
+ const actor=s.actors[a],n=actor?.agency;if(!n||!alive(s,a))return [];
+ const out=[],p=n.personality,h=actor.living.health;
+ for(const [match,m] of Object.entries(s.arenaMatches??{})){
+  const actions=m.actions[a],state=status(m);
+  if(!actions||actor.location!==m.academy||!actor.knowledge.includes(m.fact)||s.time<m.opensAt||s.time>=m.closesAt||!['offered','ready'].includes(state)||n.goals.some(g=>Object.values(actions).includes(g.targetId)))continue;
+  const willing=p.ambition+p.diligence>=100&&p.ambition>=p.caution&&h.hp*2>=h.maxHp;
+  let kind,motive,priority;
+  if(own(m.accepted,a)&&!willing){kind='withdraw';motive='survival';priority=95;}
+  else if(!willing)continue;
+  else if(!own(m.accepted,a)){kind='accept';motive='growth';priority=80;}
+  else if(state==='ready'&&!own(m.exchanges,a)){kind='strike';motive='growth';priority=79;}
+  else continue;
+  const targetId=actions[kind],t=s.targets[targetId];if(!t||own(t,'secret'))continue;
+  out.push({id:targetId,source:'arena-competition',targetId,intent:'attempt',motive,priority,repeat:false,done:false});
+ }
+ return out;
+}
+export function arenaView(s,a,ready=()=>false){
  const actor=s.actors[a],matches=Object.entries(s.arenaMatches??{}).filter(([,m])=>actor.knowledge.includes(m.fact)&&actor.location===m.academy);
  if(!matches.length)return {};
  const contests=matches.map(([id,m])=>({id,season:m.season,participants:m.participants.map(a=>({id:a,name:s.actors[a].living.name})),status:status(m)==='offered'||status(m)==='ready'?s.time>=m.closesAt?'expired':status(m):status(m),...(status(m)==='complete'?{winner:outcome(m)}:{}),...(m.participants.includes(a)?{actions:{...m.actions[a]},accepted:own(m.accepted,a),exchanged:own(m.exchanges,a)}:{})}));
  const boards=[];for(const season of new Set(matches.map(([,m])=>m.season))){const rows=new Map();
  for(const [,m] of matches)if(m.season===season&&status(m)==='complete')for(const a of m.participants){const r=rows.get(a)??{actor:a,name:s.actors[a].living.name,wins:0,draws:0,losses:0,damage:0,points:0};const w=outcome(m);if(w==='draw'){r.draws++;r.points++;}else if(w===a){r.wins++;r.points+=3;}else r.losses++;r.damage+=m.exchanges[a].damage;rows.set(a,r);}
  boards.push({season,entries:[...rows.values()].sort((a,b)=>b.points-a.points||b.damage-a.damage||(a.actor<b.actor?-1:1)).map((r,i)=>({...r,rank:i+1}))});}
- return {arenaContests:contests,arenaBoards:boards,...(boards.length===1?{arenaRanking:boards[0].entries}:{})};
+ const options=matches.flatMap(([match,m])=>m.participants.includes(a)?Object.entries(m.actions[a]).flatMap(([kind,targetId])=>!own(s.targets[targetId],'secret')&&ready(targetId)?[{match,kind,targetId,intent:'attempt'}]:[]):[]);
+ return {arenaContests:contests,arenaBoards:boards,...(boards.length===1?{arenaRanking:boards[0].entries}:{}),...(options.length?{arenaOptions:options}:{})};
 }

@@ -91,13 +91,18 @@ test('strategic commander independently prioritises recurrent supply and reconna
  assert.equal(s.militaryUnits.eastUnit.intel.estimate,'none');assert.equal(s.militaryUnits.eastUnit.intel.front,'front');assert.equal(s.targets.recon.context.uses,1);assert.equal(view(s,'a','player').military,undefined);validate(s);
 });
 
-test('voluntary military surrender requires separate acceptance, preserves captives and allows release and demobilisation after peace',()=>{
+test('voluntary military surrender requires separate acceptance, preserves captives and allows release and demobilisation after peace',async()=>{
  let s=setup();s.economy.balances.east=1000;s.economy.balances.west=1000;s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:200},west:{rations:200}}};
  const order=(actorId,warfare)=>({location:'yard',progress:0,context:{actorId,description:'Military settlement',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
  const unit=(org,commander)=>({org,commander,name:org,kind:'mixed',location:'yard',capacity:100,training:50,supplyItem:'rations'});
  const r=author(s,{militaryCampaigns:{war:{name:'Settlement campaign',sides:['east','west']}},militaryUnits:{eastUnit:unit('east','b'),westUnit:unit('west','c')},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'west'}},entities:{depot:entity('Western depot')},stocks:{depot:{rations:30}},militaryDepots:{depot:{org:'west',location:'yard',capacity:100}},targets:{declare:order('b',{kind:'declare',org:'east'}),musterE:order('b',{kind:'muster',unit:'eastUnit',count:100,coins:100}),musterW:order('c',{kind:'muster',unit:'westUnit',count:100,coins:100}),supplyE:order('b',{kind:'resupply',unit:'eastUnit',amount:100}),offerS:order('c',{kind:'offer-surrender',unit:'westUnit',opponent:'eastUnit',front:'front'}),acceptS:order('b',{kind:'accept-surrender',unit:'eastUnit',opponent:'westUnit',front:'front'}),capture:order('b',{kind:'capture',unit:'eastUnit',front:'front'}),requisition:order('b',{kind:'requisition',unit:'eastUnit',front:'front',depot:'depot',amount:20}),careCaptives:order('b',{kind:'supply-prisoners',unit:'westUnit',front:'front',org:'east',source:'eastUnit',amount:20}),day:{location:'yard',progress:0,context:{actorId:'a',description:'World day passes',dc:1,cost:0,seconds:86400,uses:1,requiresKnowledge:[],successFacts:[]}},release:order('b',{kind:'release-prisoners',unit:'westUnit',front:'front',org:'east'}),demobilize:order('b',{kind:'demobilize',unit:'eastUnit'})}});
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;s=npcStep(s,'b','declare-rivalry','rival');s=npcStep(s,'b','attempt','declare');s=npcStep(s,'b','attempt','musterE');s=npcStep(s,'c','attempt','musterW');s=npcStep(s,'b','attempt','supplyE');
  assert.equal(turn(s,'b','attempt','acceptS').result.reason,'no-feasible-goal');s=npcStep(s,'c','attempt','offerS');assert.equal(s.militaryUnits.westUnit.active,100);s=npcStep(s,'b','attempt','acceptS');assert.equal(s.militaryUnits.westUnit.custody.active,100);assert.equal(s.militaryUnits.westUnit.active,0);assert.equal(s.actors.c.living.health.hp,100);assert.equal(view(s,'b','world').military.prisoners[0].count,100);
+ const {unmakeMilitaryResidents,militaryPresentInScope}=await import('./military-native.mjs');const branch=structuredClone(s);branch.embodiedAscension=true;
+ const geo=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Known geography',kind:'fact',discovery:'narrative'});
+ const g=author(branch,{entities:{realm:geo('realm','Realm'),world:geo('world','World'),region:geo('region','Region')},facts:{'fact-realm':fact('realm'),'fact-world':fact('world'),'fact-region':fact('region')},worldScopes:{realm:{kind:'realm',fact:'fact-realm',resistance:0},world:{kind:'world',parent:'realm',fact:'fact-world',resistance:0},region:{kind:'region',parent:'world',fact:'fact-region',resistance:0,locations:['yard']}},biospheres:{region:{capacity:100,populations:{}}}});assert.equal(g.result.status,'committed',JSON.stringify(g.result));const struck=g.state;
+ assert.equal(militaryPresentInScope(struck,'world'),true);const intact=structuredClone(struck);assert.deepEqual(unmakeMilitaryResidents(struck,'region',99,'yard'),[]);assert.deepEqual(struck,intact);
+ assert.deepEqual(unmakeMilitaryResidents(struck,'region',100,'yard'),[{unit:'eastUnit',region:'region',deceased:100},{unit:'westUnit',region:'region',deceased:100,captives:true}]);assert.equal(struck.militaryUnits.eastUnit.dead,100);assert.equal(struck.militaryUnits.westUnit.dead,100);assert.equal(struck.militaryUnits.westUnit.custody.losses,100);assert.equal(struck.militaryUnits.westUnit.custody.active,0);assert.equal(struck.militaryUnits.westUnit.custody.wounded,0);assert.equal(militaryPresentInScope(struck,'world'),false);assert.deepEqual(struck.actors,intact.actors);assert.deepEqual(unmakeMilitaryResidents(struck,'region',100,'yard'),[]);validate(struck);assert.deepEqual(decode(JSON.stringify(struck),struck.campaignId),struck);
  s=npcStep(s,'b','attempt','capture');assert.equal(s.militaryFronts.front.owner,'east');assert.equal(s.militaryFronts.front.occupations[0].from,'west');s=npcStep(s,'b','attempt','requisition');assert.equal(s.goods.stocks.depot.rations,10);assert.equal(s.militaryUnits.eastUnit.supplies,110);
  s=npcStep(s,'b','attempt','careCaptives');assert.equal(s.militaryUnits.eastUnit.supplies,90);assert.equal(s.militaryUnits.westUnit.custody.supplies,20);s=step(s,'attempt','day');assert.equal(s.militaryUnits.westUnit.custody.supplies,10);assert.equal(s.militaryUnits.eastUnit.supplies,80);assert.equal(s.militaryUnits.westUnit.custody.active,100);
  s=npcStep(s,'b','propose-treaty','peace');s=npcStep(s,'c','ratify-treaty','ratifyPeace');assert.equal(s.militaryCampaigns.war.status,'ended');s=npcStep(s,'b','attempt','release');assert.equal(s.militaryUnits.westUnit.reserve,100);assert.equal(s.militaryUnits.westUnit.custody,undefined);s=npcStep(s,'b','attempt','demobilize');assert.equal(s.militaryUnits.eastUnit.reserve,100);assert.equal(s.militaryFronts.front.owner,'east');validate(s);
@@ -205,4 +210,156 @@ test('constructed settlement facilities improve real food production, suffer civ
  const fixed=turn(s,'b','repair','maintainWaterworks');assert.equal(fixed.result.success,true);s=fixed.state;
  const restored=view(s,'b','world').civilianSettlements[0];assert.equal(restored.facilityProductionBonus,bonus);assert.ok(restored.production>damaged.production);assert.equal(s.goods.stocks.east.stone,1);assert.equal(s.goods.items[item].creationRecord.grade,x.grade);
  const stock=s.goods.stocks.town.food;s=step(s,'attempt','dayAfterRepair');assert.equal(s.goods.stocks.town.food,Math.max(0,stock+restored.production-restored.need));assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('damaged habitat cuts actual settlement food output, causing chronological shortages until paid-world restoration can restore capacity',async()=>{
+ const {collapseHabitat,restoreHabitat}=await import('./world-scope.mjs');
+ let s=setup();s.goods={items:{food:{name:'Rations',kind:'food'}},stocks:{},recipes:{}};
+ const geo=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Known local geography',kind:'fact',discovery:'narrative'});
+ const wait=seconds=>({location:'yard',progress:0,context:{actorId:'a',description:'Observe elapsed days',dc:1,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]}});
+ const r=author(s,{entities:{town:entity('Town'),realm:geo('realm','Realm'),world:geo('world','World'),region:geo('region','Region')},facts:{'fact-realm':fact('realm'),'fact-world':fact('world'),'fact-region':fact('region')},worldScopes:{realm:{kind:'realm',fact:'fact-realm',resistance:0},world:{kind:'world',parent:'realm',fact:'fact-world',resistance:0},region:{kind:'region',parent:'world',fact:'fact-region',resistance:0,locations:['yard']}},biospheres:{region:{capacity:100,populations:{}}},stocks:{town:{food:150}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'east',food:'food',population:1000,storage:500,productivity:10}},targets:{long:wait(3*86400),later:wait(86400)}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,100);
+ // Exercise the authoritative collapse/repair helpers used by successful
+ // Genesis. A separate native regression covers the paid casting itself.
+ collapseHabitat(s.biospheres.region);validate(s);
+ assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,0);
+ const before=s.civilianSettlements.town.shortageDays,q=req(s,'attempt','long'),out=resolve(s,q,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ assert.equal(s.goods.stocks.town.food,undefined);assert.equal(s.civilianSettlements.town.shortageDays,before+2);
+ assert.equal(s.civilianSettlements.town.infrastructure,100);assert.equal(s.civilianSettlements.town.resident,1000);assert.deepEqual(resolve(s,q,'player'),out);validate(s);
+ restoreHabitat(s.biospheres.region,50);assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,50);
+ restoreHabitat(s.biospheres.region,50);assert.equal(dailyCivilian(s.civilianSettlements.town,s).production,100);
+ s=step(s,'attempt','later');assert.equal(s.civilianSettlements.town.shortageDays,before+2);assert.equal(s.civilianSettlements.town.resident,1000);validate(s);
+});
+
+
+test('lethal Genesis contact affects only actually resident anonymous civilians and conserves displaced and allocated people',async()=>{
+ const {unmakeCivilianResidents,civilianPressureAt}=await import('./civilian-economy.mjs');
+ let s=setup();s.embodiedAscension=true;s.goods={items:{food:{name:'Rations',kind:'food'}},recipes:{},stocks:{}};
+ const geo=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Known geography',kind:'fact',discovery:'narrative'});
+ const r=author(s,{entities:{town:entity('Town'),realm:geo('realm','Realm'),world:geo('world','World'),region:geo('region','Region')},facts:{'fact-realm':fact('realm'),'fact-world':fact('world'),'fact-region':fact('region')},worldScopes:{realm:{kind:'realm',fact:'fact-realm',resistance:0},world:{kind:'world',parent:'realm',fact:'fact-world',resistance:0},region:{kind:'region',parent:'world',fact:'fact-region',resistance:0,locations:['yard']}},biospheres:{region:{capacity:100,populations:{}}},stocks:{town:{food:150}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'east',food:'food',population:1000,storage:500,productivity:10}},militaryUnits:{guard:{org:'east',commander:'b',name:'Town guard',kind:'guardian',location:'yard',capacity:100,training:50,supplyItem:'food',sourceSettlement:'town'}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const pressure=civilianPressureAt(s,'yard',50);assert.equal(pressure.displaced,225);validate(s);
+ const intact=structuredClone(s);assert.deepEqual(unmakeCivilianResidents(s,'region',99,'yard'),[]);assert.deepEqual(s,intact);
+ const report=unmakeCivilianResidents(s,'region',100,'yard');assert.deepEqual(report,[{settlement:'town',region:'region',deceased:675}]);
+ const c=s.civilianSettlements.town;assert.equal(c.resident,0);assert.equal(c.displaced,225);assert.equal(c.allocated,100);assert.equal(c.deceased,675);assert.equal(c.population,1000);assert.deepEqual(s.militaryUnits,intact.militaryUnits);assert.deepEqual(s.goods.stocks,intact.goods.stocks);assert.deepEqual(s.actors,intact.actors);assert.equal(dailyCivilian(c,s).production,0);assert.equal(dailyCivilian(c,s).need,23);assert.equal(view(s,'a','player').civilianSettlements[0].deceased,675);
+ assert.deepEqual(unmakeCivilianResidents(s,'region',100,'yard'),[]);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ const forged=structuredClone(s);forged.civilianSettlements.town.deceased++;assert.throws(()=>validate(forged),/invalid civilian settlement/);
+});
+
+
+test('earned institutional recognition is issued by an independent authority and gates subsequent negotiated access',()=>{
+ let s=joined();
+ s=npcStep(s,'b','set-objective','objective');
+ const reg=author(s,{facts:{'fact-west-recognition':{entityId:'west',text:'Western Guild may recognise completed research and demonstrated standing.',kind:'fact',discovery:'narrative'}},targets:{study:{location:'yard',progress:0,affiliation:{id:'east',roles:['leader'],objective:'research',progress:2,standing:10}},petition:target('east','petition-recognition',{recognition:'research-honour',issuer:'west',objective:'research',minimumStanding:10,title:'Recognised Research Partner',knowledge:'fact-west-recognition'}),qualifiedOffer:target('east','propose-treaty',{other:'west',treaty:'qualified-accord',type:'trade',terms:'Negotiated access for recognised partners',requiresRecognition:'research-honour'}),publish:target('west','publish-prestige',{category:'guild',knowledge:'fact-west-recognition'})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const reveal=resolve(s,{requestId:'recognition-law',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-west-recognition']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ assert.equal(turn(s,'b','petition-recognition','petition').result.reason,'no-feasible-goal');
+ assert.equal(turn(s,'b','propose-treaty','qualifiedOffer').result.reason,'no-feasible-goal');
+ s=npcStep(s,'b','practice','study');
+ assert.equal(s.organisations.east.objectives.research.progress,2);assert.equal(s.organisations.east.members.b.standing,10);
+ s=npcStep(s,'b','petition-recognition','petition');
+ const key='research-honour',x=()=>s.politics.recognitions[key];
+ assert.equal(x().status,'pending');assert.equal(x().fact,null);
+ const grant=Object.keys(s.targets).find(k=>s.targets[k].political?.recognition===key&&s.targets[k].political.kind==='grant-recognition');
+ assert.ok(grant);assert.equal(turn(s,'b','grant-recognition',grant).result.reason,'no-feasible-goal');
+ assert.equal(turn(s,'b','propose-treaty','qualifiedOffer').result.reason,'no-feasible-goal');
+ s.actors.c.agency.politicalStrategy=true;s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const q=req(s,'npc-turn','c','c'),out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.political.kind,'grant-recognition');s=out.state;validate(s);assert.deepEqual(resolve(s,q,'world'),out);
+ assert.equal(x().status,'granted');assert.ok(s.actors.b.knowledge.includes(x().fact));assert.ok(s.actors.c.knowledge.includes(x().fact));
+ assert.equal(view(s,'a','player').recognitions[0].title,'Recognised Research Partner');
+ const revoke=Object.keys(s.targets).find(k=>s.targets[k].political?.recognition===key&&s.targets[k].political.kind==='revoke-recognition');
+ const rules=resolve(s,{requestId:'publisher-rules',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'c',facts:['fact-west-recognition']}},'gm');assert.equal(rules.result.status,'committed');s=rules.state;
+ assert.equal(view(s,'a','player').institutionalPrestige,undefined);
+ s=npcStep(s,'c','publish-prestige','publish');
+ const edition=Object.keys(s.politics.prestigeEditions)[0];assert.equal(view(s,'a','player').institutionalPrestige,undefined);
+ s=step(s,'attempt',edition+'-read');
+ assert.equal(view(s,'a','player').institutionalPrestige[0].entries[0].rank,1);assert.equal(view(s,'a','player').institutionalPrestige[0].entries[0].institution,'east');
+ assert.equal(turn(s,'c','publish-prestige','publish').result.reason,'no-feasible-goal');
+ let revoked=npcStep(s,'c','revoke-recognition',revoke);assert.equal(revoked.politics.recognitions[key].status,'revoked');assert.equal(turn(revoked,'b','propose-treaty','qualifiedOffer').result.reason,'no-feasible-goal');
+ assert.equal(view(revoked,'a','player').institutionalPrestige[0].entries.length,1);
+ revoked=npcStep(revoked,'c','publish-prestige','publish');
+ const second=Object.keys(revoked.politics.prestigeEditions).find(k=>k!==edition);
+ assert.equal(view(revoked,'a','player').institutionalPrestige[0].id,edition);
+ revoked=step(revoked,'attempt',second+'-read');assert.deepEqual(view(revoked,'a','player').institutionalPrestige[0].entries,[]);assert.deepEqual(decode(JSON.stringify(revoked),revoked.campaignId),revoked);
+ s=npcStep(s,'b','propose-treaty','qualifiedOffer');assert.equal(s.politics.treaties['qualified-accord'].status,'offered');assert.equal(s.politics.recognitions[key].status,'granted');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+test('public institutional competition requires voluntary entry and actual completed objectives; winner receives one treasury prize',()=>{
+ let s=joined();
+ const reg=author(s,{entities:{crown:{kind:'kingdom',name:'Local Crown',summary:'Public commission authority',links:[]}},actors:{regent:npc('Crown Regent')},accounts:['crown'],organisations:{crown:institution('regent')},facts:{'fact-crown-contest':{entityId:'crown',text:'Public research competition terms.',kind:'fact',discovery:'narrative'}},targets:{westObjective:target('west','set-objective',{objective:'research',description:'Complete research',required:2})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.economy.balances.crown=20;
+ s=npcStep(s,'b','set-objective','objective');s=npcStep(s,'c','set-objective','westObjective');
+ const setup=author(s,{targets:{openContest:target('crown','open-institutional-contract',{contract:'research-prize',type:'competition',title:'Royal research prize',reward:5,opensAt:s.time+30,closesAt:s.time+1000,knowledge:'fact-crown-contest',entries:{east:{objective:'research'},west:{objective:'research'}}}),eastWork:{location:'yard',progress:0,affiliation:{id:'east',roles:['leader'],objective:'research',progress:2}},westWork:{location:'yard',progress:0,affiliation:{id:'west',roles:['leader'],objective:'research',progress:2}},waitContest:{location:'yard',progress:0,context:{actorId:'a',description:'Wait for the announced competition opening',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[],successFacts:[]}}}});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));s=setup.state;
+ for(const a of ['a','b','c','regent']){const r=resolve(s,{requestId:'contest-notice-'+a,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:a,facts:['fact-crown-contest']}},'gm');assert.equal(r.result.status,'committed');s=r.state;}
+ s=npcStep(s,'regent','open-institutional-contract','openContest');
+ const key='research-prize',control=(org,kind)=>Object.keys(s.targets).find(k=>s.targets[k].political?.contract===key&&s.targets[k].political.org===org&&s.targets[k].political.kind===kind);
+ assert.equal(view(s,'a','player').institutionalContracts[0].status,'scheduled');
+ const eastEnter=control('east','enter-institutional-contract'),westEnter=control('west','enter-institutional-contract'),claim=control('east','claim-institutional-contract');
+ assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');
+ s=npcStep(s,'b','enter-institutional-contract',eastEnter);s=npcStep(s,'c','enter-institutional-contract',westEnter);
+ const early=turn(s,'b','practice','eastWork');assert.equal(early.result.reason,'no-feasible-goal');assert.equal(s.organisations.east.objectives.research.progress,0);
+ s=step(s,'attempt','waitContest');assert.equal(view(s,'a','player').institutionalContracts[0].status,'open');
+ let late=structuredClone(s);const lateSetup=author(late,{targets:{waitClose:{location:'yard',progress:0,context:{actorId:'a',description:'Wait until just before closing',dc:1,cost:0,seconds:late.politics.contracts[key].closesAt-late.time-1,uses:1,requiresKnowledge:[],successFacts:[]}}}});assert.equal(lateSetup.result.status,'committed',JSON.stringify(lateSetup.result));late=step(lateSetup.state,'attempt','waitClose');assert.equal(turn(late,'b','practice','eastWork').result.reason,'no-feasible-goal');assert.equal(late.organisations.east.objectives.research.progress,0);
+ s=npcStep(s,'b','practice','eastWork');assert.equal(s.politics.contracts[key].finish.institution,'east');validate(s);
+ s=npcStep(s,'c','practice','westWork');assert.equal(s.politics.contracts[key].finish.institution,'east');
+ const entries=view(s,'a','player').institutionalContracts[0].entries;assert.equal(entries.find(x=>x.institution==='east').progress,2);assert.equal(Object.hasOwn(entries.find(x=>x.institution==='west'),'progress'),false);
+ assert.equal(turn(s,'c','claim-institutional-contract',control('west','claim-institutional-contract')).result.reason,'no-feasible-goal');
+ const prior=s.economy.balances.east;
+ const paid=turn(s,'b','claim-institutional-contract',claim);assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));s=paid.state;validate(s);
+ assert.equal(s.economy.balances.crown,15);assert.equal(s.economy.balances.east,prior+5);assert.equal(view(s,'a','player').institutionalContracts[0].status,'paid');assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+
+// The entire officeholder journey uses real existing transactions. Initial
+// assets are small and finite; no resources are granted during play.
+test('G03 officeholder funds a settlement, commands a finite guard, negotiates peace and rules on an independently investigated case',async()=>{
+ let s=setup();
+ s.economy.balances.east=40;s.economy.balances.west=12;s.economy.balances.c=12;
+ // Entry membership must remain unprivileged. Succession transfers the
+ // treasury and command office; the outgoing master retains a separate
+ // investigator role without treasury or appointment authority.
+ s.organisations.east.roles.leader.permissions.push('command');
+ s.organisations.east.roles.investigator={title:'Investigator',rank:1,permissions:['command']};
+ s.targets.nominate.political.fallback='investigator';
+ s.goods={items:{food:{name:'Grain',kind:'food'},token:{name:'Restricted cargo',kind:'material'}},recipes:{},stocks:{east:{food:16,token:1},west:{},a:{},b:{},c:{}}};
+ const order=(warfare,shared=false)=>({location:'yard',progress:0,context:{...(shared?{}:{actorId:'a'}),description:'Local '+warfare.kind,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},...(shared?{militaryRoutine:true}:{}),warfare});
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-local-law'],successFacts:[]}});
+ const out=author(s,{entities:{town:entity('Border town')},accounts:['town'],stocks:{town:{food:400}},facts:{'fact-local-law':{entityId:'east',kind:'fact',discovery:'narrative',text:'Restricted cargo purchases carry a four-coin fine after independent investigation and judgment.'},'fact-audit':{entityId:'east',kind:'fact',discovery:'narrative',text:'The restricted cargo register may warrant investigation.'}},civilianSettlements:{town:{name:'Border town',location:'yard',founder:'east',food:'food',population:1000,storage:1000,productivity:10,governance:true,fiscal:{reserveCoins:20,levyPercent:25,dailyCap:20}}},militaryCampaigns:{war:{name:'Border dispute',sides:['east','west']}},militaryUnits:{guard:{org:'east',commander:'a',name:'Town guard',kind:'guardian',location:'yard',capacity:6,training:50,supplyItem:'food'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'east'}},targets:{fund:order({kind:'fund-settlement',settlement:'town',org:'east',amount:30},true),levy:order({kind:'collect-levy',settlement:'town',org:'east',amount:2},true),declare:order({kind:'declare',campaign:'war',org:'east'}),muster:order({kind:'muster',campaign:'war',unit:'guard',count:4,coins:4}),supply:order({kind:'resupply',campaign:'war',unit:'guard',amount:8}),cargo:{location:'yard',progress:0,goods:{kind:'buy',cost:0,seconds:5,dc:0,uses:1,item:'token',quantity:1,vendor:'east',price:3}},audit:procedure('Investigate the cargo register'),judgment:procedure('Review the independent evidence'),pay:procedure('Settle the assessed fine')},justiceLaws:{law:{jurisdiction:'east',location:'yard',fact:'fact-local-law',fine:4}},justiceActions:{cargo:{law:'law',kind:'offense',lead:'fact-audit'},audit:{law:'law',kind:'investigate'},judgment:{law:'law',kind:'adjudicate'},pay:{law:'law',kind:'pay'}}});
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ for(const [actorId,facts] of [['a',['fact-local-law']],['b',['fact-local-law','fact-audit']],['c',['fact-local-law']]]){
+  const r=resolve(s,{requestId:'law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}},'gm');
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ }
+ s=step(s,'join','join');
+ const snap=()=>({revision:String(s.revision),text:JSON.stringify(s)}),inspect=()=>inspectCivic(snap(),s.campaignId,'player','a');
+ assert.equal(view(s,'a','player').institutionalTreasuries,undefined);assert.equal(inspect().options.some(x=>x.targetId==='fund'),false);assert.equal(inspect().militaryOptions.some(x=>x.targetId==='muster'),false);
+ s=npcStep(s,'b','nominate-successor','nominate');
+ const player=async(intent,targetId,inputs)=>{const request={...req(s,intent,targetId),...(inputs?{inputs}:{})},before=snap(),plan=prepareGameplay(before,request,'player',{worldTurns:0});assert.equal(plan.kind,'write',JSON.stringify(plan));s=decode(plan.after,s.campaignId);const receipt=reconcileGameplay(snap(),request,'player');assert.equal(receipt.success,true);assert.equal(prepareGameplay(snap(),request,'player',{worldTurns:5}).kind,'result');return receipt;};
+ await player('accept-succession','accept');assert.equal(view(s,'a','player').institutionalTreasuries[0].coins,40);assert.equal(view(s,'b','world').institutionalTreasuries,undefined);
+ assert.ok(inspect().options.some(x=>x.targetId==='fund'));await player('attempt','fund');assert.equal(s.economy.balances.east,10);assert.equal(s.economy.balances.town,30);
+ await player('attempt','levy');assert.equal(s.economy.balances.east,12);assert.equal(s.economy.balances.town,28);assert.equal(s.civilianSettlements.town.governance.grievances,1);
+ await player('declare-rivalry','rival');assert.ok(inspect().militaryOptions.some(x=>x.targetId==='declare'));await player('attempt','declare');
+ const muster=await player('attempt','muster');assert.equal(s.economy.balances.east,8);assert.equal(s.militaryUnits.guard.active,4);assert.equal(s.militaryUnits.guard.reserve,2);
+ assert.ok(muster.action.windows.some(x=>x.kind==='military-update'&&x.rows.some(y=>y.label==='Treasury spent'&&y.value===4)));
+ await player('attempt','supply');assert.equal(s.goods.stocks.east.food,8);assert.equal(s.militaryUnits.guard.supplies,8);
+ assert.ok(!inspect().militaryOptions.some(x=>x.targetId==='muster'));
+ await player('propose-treaty','peace');assert.equal(s.militaryCampaigns.war.status,'active');
+ s=npcStep(s,'c','ratify-treaty','ratifyPeace');assert.equal(s.militaryCampaigns.war.status,'ended');
+ s=npcStep(s,'c','buy','cargo');assert.equal(s.justiceCases.cargo.status,'uninvestigated');assert.equal(view(s,'a','player').justiceCases,undefined);assert.equal(inspect().judicialOptions.some(x=>x.targetId==='judgment'),false);
+ // The inspector knows the lead and can choose the existing shared
+ // investigation. The judge cannot replace the independent investigator.
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const investigation=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(investigation.result.status,'committed',JSON.stringify(investigation.result));s=investigation.state;assert.equal(s.justiceCases.cargo.investigator,'b');
+ const option=inspect().judicialOptions.find(x=>x.targetId==='judgment');assert.ok(option);
+ const verdict=await player(option.intent,option.targetId,option.inputs);assert.equal(s.justiceCases.cargo.judge,'a');assert.equal(s.justiceCases.cargo.status,'assessed');assert.equal(s.economy.balances.c,9);
+ assert.ok(verdict.action.windows.some(x=>x.kind==='justice'&&x.rows.some(y=>y.label==='Fine'&&y.value===4)));
+ s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const payRequest=req(s,'npc-turn','c','c'),paid=resolve(s,payRequest,'world');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));s=paid.state;assert.equal(s.justiceCases.cargo.status,'paid');assert.equal(s.economy.balances.c,5);assert.equal(s.economy.balances.east,15);
+ assert.equal(s.economy.balances.town,28);assert.equal(s.actors.a.living.health.hp,100);assert.ok(!inspect().judicialOptions.some(x=>x.targetId==='judgment'));validate(s);
+ assert.deepEqual(resolve(s,payRequest,'world'),paid);
 });

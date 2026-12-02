@@ -1,3 +1,4 @@
+import {divinePoliticsKinds} from './patronage-kinds.mjs';
 import {refinedDivineCapacity} from './godhood-refinement.mjs';
 // Divine political institutions build on existing organisations, actors and reserves.
 import {hasCredential} from './professions.mjs';
@@ -14,7 +15,7 @@ const polity=(s,z)=>own(s.organisations,z.organisation)&&s.world?.entities?.[z.e
 const occupied=(s,z)=>Object.values(s.divineTerritories??{}).some(x=>x!==z&&x.status==='recognised'&&(x.location===z.location||x.entity===z.entity));
 const pending=(s,k,map,n=0)=>{const v=s[map]?.[k];return v?.status==='offered'&&v.until>s.time&&v.until-s.time>=n;};
 const recipientCapacity=(s,a)=>refinedDivineCapacity(s,a,s.divineFirmamentLaws?.[firm(s,a)?.law],firm(s,a),godhoodCapacity(s,firm(s,a),divineReferenceDEU[Math.max(0,rank(s,a)-1)]));
-export const divinePoliticsKinds=['offer-territory','recognise-territory','reject-territory','release-territory','offer-pantheon','ratify-pantheon','dissolve-pantheon','invite-deity','accept-pantheon','decline-pantheon','leave-pantheon','offer-pantheon-aid','accept-pantheon-aid','decline-pantheon-aid','revoke-pantheon-aid'];
+export {divinePoliticsKinds} from './patronage-kinds.mjs';
 export function registerDivinePolitics(s,inputs){for(const [key,fields] of [['divineTerritorialPolicies',['mode']],['divineTerritories',['patron','domain','entity','organisation','location','fact']],['divinePantheons',['founder','location','fact']]])for(const [k,v] of Object.entries(inputs[key]??{})){const d=s[key]??={};if(!id(k)||own(d,k)||!only(v,fields))throw Error('invalid divine political registration');d[k]={...structuredClone(v),...(key==='divineTerritories'?{status:'unclaimed'}:key==='divinePantheons'?{status:'unchartered',members:{}}:{})};}}
 export function territoryIncome(s,a){if(!own(s.divineTerritorialPolicies,a))return null;return new Set(Object.values(s.divineTerritories??{}).filter(z=>z.patron===a&&z.status==='recognised'&&held(s,z)).map(z=>z.location)).size;}
 export function validateDivinePolitics(s){for(const k of ['divineTerritorialPolicies','divineTerritories','divinePantheons','divineInvitations','divineAidOffers'])if(own(s,k)&&!rec(s[k]))throw Error('invalid divine political registry');

@@ -11,6 +11,7 @@ export function validRiftWindow(r){
   (!Object.hasOwn(r,'stability')||validStability(r.stability));
 }
 export function riftWindow(r,time){
+ if(r.severedAt!==undefined&&r.severedAt<=time)return {schedule:'closed',windowOpensAt:null,windowClosesAt:r.severedAt,nextOpensAt:null};
  const {opensAt,closesAt,period}=r;
  if(time<opensAt)return {schedule:'not-yet-open',windowOpensAt:null,windowClosesAt:null,nextOpensAt:opensAt};
  const duration=openDuration(r);
@@ -26,7 +27,7 @@ export function canCrossRift(r,time,seconds){
  return w.schedule==='open'&&int(seconds,1,MAX)&&seconds<=w.windowClosesAt-time;
 }
 export function riftDisrupted(r,time){
- return time>=r.opensAt+openDuration(r)&&riftWindow(r,time).schedule==='closed';
+ return r.severedAt!==undefined&&r.severedAt<=time||time>=r.opensAt+openDuration(r)&&riftWindow(r,time).schedule==='closed';
 }
 
 // Compute stability from the actual phase; a closed rift has no traversable

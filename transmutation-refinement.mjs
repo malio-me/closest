@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 // Opt-in Genesis endurance; existing native resource owners remain authoritative.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const values={F:[100,1],E:[110,1],D:[125,1],C:[145,1],B:[170,2],A:[200,3],S:[250,5],SS:[300,8]};
@@ -7,8 +8,10 @@ const rank=m=>m.proofs.length;
 export const genesisBand=r=>r<4?1:r<7?2:r<10?3:r<13?5:r<16?8:r<17?12:16;
 export function withGenesisRefinement(l){if(l.maxStage!==17||!l.identity||own(l,'refinementLaw'))throw Error('Genesis refinement requires a fresh complete identity law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateGenesisRefinement(l){if(own(l,'refinementLaw')&&(l.maxStage!==17||!l.identity||!l.refinementLaw||Object.keys(l.refinementLaw).length!==1||l.refinementLaw.version!==1))throw Error('invalid Genesis refinement law');}
-export function genesisCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.charge+r*l.chargeGain;return l.refinementLaw?Math.floor(n*genesisBand(r)*p(s,a,'regulation')[0]/100):n;}
-export function metabolicCapacity(s,a,l,m){return l.refinementLaw&&rank(m)?Math.floor(l.metabolic*genesisBand(rank(m))*p(s,a,'integration')[0]/100):l.metabolic;}
+export function innateGenesis(s,a,l,id,g){return s.embodiedAscension===true&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'transmutation-v1',id);}
+const originScale=(s,a,l,m)=>rank(m)&&innateGenesis(s,a,l,'origin-genesis-body','architecture')?3+(m.evolutions?.['origin-genesis-body']?.length??0):1;
+export function genesisCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.charge+r*l.chargeGain;return (l.refinementLaw?Math.floor(n*genesisBand(r)*p(s,a,'regulation')[0]/100):n)*originScale(s,a,l,m);}
+export function metabolicCapacity(s,a,l,m){return (l.refinementLaw&&rank(m)?Math.floor(l.metabolic*genesisBand(rank(m))*p(s,a,'integration')[0]/100):l.metabolic)*originScale(s,a,l,m);}
 export function genesisGain(s,a,l,m,kind,base){if(!l.refinementLaw)return base;const band=genesisBand(rank(m));if(kind==='nutrition')return Math.floor(base*Math.max(1,Math.ceil(band/2))*p(s,a,'integration')[0]/100);if(kind==='regulation')return Math.floor(base*Math.max(1,Math.ceil(band/2))*p(s,a,'regulation')[0]/100);if(kind==='charge')return Math.min(Math.floor(base*band*p(s,a,'regulation')[0]/100),rank(m)>=7?Math.max(1,Math.floor(genesisCapacity(s,a,l,m)/6)):genesisCapacity(s,a,l,m));return base;}
 export function tissueYield(s,a,l,m,base){if(!l.refinementLaw||rank(m)<4)return base;return Math.floor(base*Math.max(1,Math.ceil(genesisBand(rank(m))/2))*p(s,a,'regeneration')[0]/100);}
 export function validateGenesisBatch(l,t){const x=t.positions;return !!l.refinementLaw&&Object.keys(t).every(k=>['law','kind','seconds','dc','positions'].includes(k))&&Array.isArray(x)&&x.length>=2&&x.length<=8&&new Set(x).size===x.length&&t.seconds>=2*x.length&&x.every(k=>own(l.positions,k)&&l.positions[k].axis!=='core'&&l.positions[k].axis===l.positions[x[0]].axis);}

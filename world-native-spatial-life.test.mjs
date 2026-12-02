@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
 const fresh=(discipline,region)=>createStartingWorld({campaignId:'native-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
 function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId,allowIdle=false){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');if(allowIdle&&r.result.reason==='no-feasible-goal'){assert.equal(r.state,s);return r.result;}assert.equal(r.result.status,'committed',JSON.stringify({result:r.result,actorId,time:s.time,actor:s.actors[actorId],covenant:s.covenant?.[actorId],pacts:s.covenantPacts}));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);return r.result;},learn(facts){if(!facts.length)return;const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 test('ordinary dimensional enrollment starts unawakened and requires native evidence before orientation',()=>{
@@ -10,6 +10,22 @@ test('ordinary dimensional enrollment starts unawakened and requires native evid
  assert.deepEqual(h.state.dimensional.a.open,['nucleus-1']);assert.equal(h.state.dimensional.a.proofs.length,1);
  h.step('cultivate-dimensional','spatial-axis-1');assert.ok(h.state.dimensional.a.open.includes('axis-1'));assert.equal(h.act('attempt','spatial-orient').status,'rejected');
  h.step('attempt','survey-spatial-asteria');assert.ok(h.state.actors.a.knowledge.includes('fact-continental-spatial-anchor-asteria'));assert.equal(h.act('cultivate-dimensional','spatial-attune-asteria').status,'rejected');
+});
+test('a travelling Spatial practitioner continues personal lattice training at an established recovery site',()=>{
+ const h=harness(fresh('dimensional','asteria'));h.step('cultivate-dimensional','spatial-awaken');h.step('cultivate-dimensional','spatial-axis-1');
+ h.step('move','road-asteria-valedorn');h.step('cultivate-dimensional','spatial-recover-valedorn');
+ const original=h.state.targets['spatial-axis-2'],before=JSON.stringify(h.state),options=nativeProgressionOptions(h.state,'a','player'),axis=options.find(x=>x.intent==='cultivate-dimensional'&&x.kind==='open-position'&&x.subject==='axis-2');
+ assert.equal(JSON.stringify(h.state),before);assert.ok(axis,JSON.stringify(options.filter(x=>x.intent==='cultivate-dimensional')));assert.equal(axis.source,'contextual');assert.equal(h.state.targets[axis.targetId],undefined);
+ assert.ok(!options.some(x=>x.intent==='cultivate-dimensional'&&x.kind==='attune-anchor'));
+ // Removing the local practice context cannot make remote anatomy training
+ // available everywhere. No travel, survey or external permission is copied.
+ const unsuitable=structuredClone(h.state);
+ for(const [id,t] of Object.entries(unsuitable.targets))if(t.location===unsuitable.actors.a.location&&t.dimensional?.kind==='recover')delete unsuitable.targets[id];
+ assert.ok(!nativeProgressionOptions(unsuitable,'a','player').some(x=>x.intent==='cultivate-dimensional'&&x.kind==='open-position'&&x.subject==='axis-2'));
+ const sru=h.state.dimensional.a.sru,strain=h.state.dimensional.a.strain,rank=h.state.dimensional.a.proofs.length,clock=h.state.time;
+ h.step(axis.intent,axis.targetId);
+ assert.ok(h.state.dimensional.a.open.includes('axis-2'));assert.equal(h.state.dimensional.a.sru,sru-h.state.dimensionalLaws['foundation-dimensional'].openCost);assert.equal(h.state.dimensional.a.strain,strain+1);assert.equal(h.state.dimensional.a.proofs.length,rank);assert.equal(h.state.time,clock+axis.seconds);assert.deepEqual(h.state.targets['spatial-axis-2'],original);
+ assert.ok(!nativeProgressionOptions(h.state,'a','player').some(x=>x.kind==='open-position'&&x.subject==='axis-2'&&x.intent==='cultivate-dimensional'));
 });
 test('Genesis perception and nutrient-backed charge use the real native resource and stock owners',()=>{
  const h=harness(fresh('transmutation','elaris'));assert.equal(h.state.transmutationLaws['foundation-transmutation'].maxStage,17);assert.equal(h.state.transmutationLaws['foundation-transmutation'].refinementLaw.version,1);

@@ -12,7 +12,8 @@ const definition=(s,k)=>{const g=s.dimensionalGates?.[k],m=g&&s.dimensional?.[g.
 const route=(s,z)=>{const {g,x,y}=z;if(own(g,'route')){const t=s.targets[g.route];return t&&only(t,['location','progress','travel','secret'])&&t.location===x.location&&t.travel?.to===y.location?t.travel:null;}
  const r=s.dimensionalRifts?.[g.rift];return r?.law===g.law&&r.from===g.from&&r.to===g.to?{to:y.location,cost:r.mana,seconds:6,knowledge:r.fact,requires:r.requires}:null;};
 const attuned=(s,z)=>z.m.anchors.includes(z.g.from)&&z.m.anchors.includes(z.g.to)&&known(s,z.g.owner,z.x.fact)&&known(s,z.g.owner,z.y.fact);
-const active=(s,z,seconds)=>z.g.supply&&z.g.supply.until>s.time&&seconds<=z.g.supply.until-s.time&&z.g.supply.remaining>0;
+const severed=(s,z)=>own(s.dimensionalRifts?.[z.g.rift],'severedAt');
+const active=(s,z,seconds)=>!severed(s,z)&&z.g.supply&&z.g.supply.until>s.time&&seconds<=z.g.supply.until-s.time&&z.g.supply.remaining>0;
 const warehouse=(s,k,org,loc)=>{const site=s.runicSites?.[k],v=s.runicArtifacts?.[k],p=site&&s.runicPatterns?.[site.pattern],l=p&&s.runicLaws?.[p.law];return site&&!site.portable&&site.location===loc&&p?.core&&l?.enterprise===true&&v?.proven&&v.apex?.construct&&v.enterprise?.accepted&&v.enterprise.organisation===org&&v.integrity>0&&stock(s,k);};
 export function withDimensionalInfrastructure(l){if(l.maxAttainment!==19||own(l,'infrastructure'))throw Error('invalid dimensional infrastructure builder');return {...structuredClone(l),infrastructure:true};}
 // An engineered brace sustains the gate's independent aperture rather than
@@ -36,6 +37,7 @@ export function prepareGateAction(s,q,t,l,m,plan,spend){const p=t.dimensional,z=
  if(!z||z.l!==l||z.g.owner!==a||z.x.location!==t.location||!manager(s,z.g,a)||m.proofs.length<12||!attuned(s,z)||!known(s,a,z.g.fact))return bad;
  const r=route(s,z);if(!r||r.knowledge&&!known(s,a,r.knowledge)||own(z.g,'rift')&&!m.riftHistory?.includes(z.g.rift))return bad;
  if(p.kind==='close-transit-gate')return z.g.supply?{...plan,action:{...plan.action,dc:0}}:bad;
+ if(severed(s,z))return bad;
  if(p.kind==='gate-freight'){
  if(!active(s,z,p.seconds)||!warehouse(s,p.fromSite,z.g.organisation,z.x.location)||!warehouse(s,p.toSite,z.g.organisation,z.y.location))return bad;
  if((stock(s,p.fromSite)[p.item]??0)<p.amount||(stock(s,p.toSite)[p.item]??0)>MAX-p.amount)return {reason:'stock'};

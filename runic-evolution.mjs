@@ -1,3 +1,5 @@
+import {bornSupreme} from './inheritance.mjs';
+import {prepareInscriptionMaterials,inscriptionMaterials} from './runic-materials.mjs';
 import {lesserArchitecture,lesserManualGain} from './runic-lesser.mjs';
 // Opt-in constitutional architecture and Eternal Foundry candidates.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -12,6 +14,11 @@ const specs={
  'primordial-construct-matrix':['construct','Living Assembly Matrix','Foundry of Ten Thousand Forms',10,13,'expanded','construct'],
  'first-architect-sigil':['authority','First Authority Lattice','Everlasting Architect Seal',14,15,'realm','authority']
 };
+export function innateRunicGift(s,a,l,g){
+ if(s.embodiedAscension!==true||s.runicLaws?.[s.runic?.[a]?.law]!==l)return false;
+ const id=Object.keys(specs).find(k=>specs[k][0]===g);
+ return !!id&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'runic-v1',id);
+}
 const definition=([gift,first,last,a,b,x,y])=>({stages:[{name:first,minimum:a,proof:x,cost:12},{name:last,minimum:b,proof:y,cost:20}]});
 export function deepenRunicLaw(l,upperGrades=false){if(!l.identity||l.identity.foundry||Object.values(l.identity.traits).some(t=>t.architecture))throw Error('invalid runic evolution builder');const n=structuredClone(l);n.identity.foundry=true;for(const [k,v] of Object.entries(specs))if(n.identity.traits[k]?.gift===v[0])n.identity.traits[k].architecture=definition(v);if(upperGrades)for(const [k,t] of Object.entries(n.identity.traits)){const d=lesserArchitecture(k,t);if(d)t.architecture=d;}return n;}
 export function validArchitecture(k,t){const d=own(specs,k)&&t.gift===specs[k][0]?definition(specs[k]):lesserArchitecture(k,t);return t.architecture===undefined||!!d&&JSON.stringify(t.architecture)===JSON.stringify(d);}
@@ -31,28 +38,53 @@ export function prepareEvolution(s,q,t,l,m,metrics,capacity){const a=q.actorId,p
  if(k==='study-manual-glyph'){const sp=pattern(s,p,p.subject),g=l.glyphs[p.other];return sp?.manual&&sp.glyphs.includes(p.other)&&s.actors[a].knowledge.includes(sp.manual)&&g.minimum<=m.order&&(m.study[p.other]??0)<g.study&&lesserManualGain(s,a,l,g)>0?pay(2):bad;}
  if(k==='interpret-codex')return evolvedGift(s,a,l,'codex')&&parts(s,a,l,m,p).length>=2?pay(6):bad;
  if(k==='imprint-pattern'){const src=pattern(s,p,p.other),dst=pattern(s,p,p.subject);return evolvedGift(s,a,l,'precision')&&m.patterns[p.other]===l.mastery&&own(m.patterns,p.subject)&&m.patterns[p.subject]<l.mastery-1&&src.material===dst.material&&src.glyphs.some(x=>l.glyphs[x].kind==='root'&&dst.glyphs.includes(x))?pay(6):bad;}
- if(k==='bridge-charge'){const dst=at(p.subject),src=at(p.other);if(!evolvedGift(s,a,l,'network')||!dst?.p.core||!src?.p.core||!dst.v.proven||!src.v.proven||!dst.v.integrity||!src.v.integrity||src.v.charge<p.amount||p.amount>l.cores[dst.p.core].throughput||p.amount>l.cores[src.p.core].throughput||p.amount>capacity(l,dst.p)-dst.v.charge)return bad;return pay(3,{wear:[p.subject,p.other]});}
+ if(k==='bridge-charge'){const dst=at(p.subject),src=at(p.other);if(!(evolvedGift(s,a,l,'network')||innateRunicGift(s,a,l,'network'))||!dst?.p.core||!src?.p.core||!dst.v.proven||!src.v.proven||!dst.v.integrity||!src.v.integrity||src.v.charge<p.amount||p.amount>l.cores[dst.p.core].throughput||p.amount>l.cores[src.p.core].throughput||p.amount>capacity(l,dst.p)-dst.v.charge)return bad;return pay(3,{wear:[p.subject,p.other]});}
  if(k==='renew-authority'){const z=at(p.subject),v=z?.v.apex?.authority;if(!evolvedGift(s,a,l,'authority')||!v||!z.v.integrity||z.v.charge<4||v.until<=s.time+p.seconds||v.until>=s.time+180||s.time>Number.MAX_SAFE_INTEGER-p.seconds-180)return bad;return pay(8,{core:{site:p.subject,charge:4}});}
  if(k==='raise-foundry'){const z=at(p.subject);if(m.order<13||!z?.v.apex?.construct||!z.p.core||!z.v.integrity||z.v.charge<6||m.foundry?.until>s.time||s.time>Number.MAX_SAFE_INTEGER-p.seconds-60)return bad;return pay(12,{core:{site:p.subject,charge:6}});}
- const f=m.foundry,z=f&&at(f.site);if(!z?.v.integrity||z.v.charge<4||f.until<=s.time||f.until-s.time<p.seconds||p.seconds<2)return bad;
+ const f=m.foundry,z=f&&at(f.site),natural=k==='foundry-inscribe'&&innateRunicGift(s,a,l,'construct'),workshop=!!z?.v.integrity&&z.v.charge>=4&&f.until>s.time&&f.until-s.time>=p.seconds;if((!workshop&&!natural)||p.seconds<2)return bad;
  const ids=[p.subject,p.other],items=[];let cost=4;
  if(k==='foundry-repair'){for(const id of ids){const v=at(id);if(!v?.v.proven||m.patterns[v.site.pattern]!==l.mastery||v.v.integrity>=l.materials[v.p.material].durability)return bad;items.push(v.p.material);}}
- else {if(!evolvedGift(s,a,l,'construct'))return bad;for(const id of ids){const site=s.runicSites[id],sp=pattern(s,p,site.pattern);if(site.location!==loc||s.runicArtifacts?.[id]||m.patterns[site.pattern]!==l.mastery)return bad;items.push(sp.material,...(sp.core?[sp.core]:[]));cost+=metrics(l,sp).mu;}}
- if(!stocks(s,a,items))return {reason:'materials-or-tools'};return pay(cost,{consume:items,core:{site:f.site,charge:4}});
+ else {if(!evolvedGift(s,a,l,'construct')&&!natural)return bad;for(const id of ids){const site=s.runicSites[id],sp=pattern(s,p,site.pattern);if(!site||!sp||site.location!==loc||site.portable||site.host||s.runicArtifacts?.[id]||m.patterns[site.pattern]!==l.mastery)return bad;const selected=prepareInscriptionMaterials(s,a,site);if(!selected)return {reason:'materials-or-tools'};items.push(...selected);cost+=metrics(l,sp).mu;}}
+ if(!stocks(s,a,items))return {reason:'materials-or-tools'};return pay(cost,{consume:items,...(workshop?{core:{site:f.site,charge:4}}:{})});
 }
-export function applyEvolution(s,q,plan,success){const a=q.actorId,p=plan.p,k=p.kind,m=s.runic[a],l=s.runicLaws[m.law];for(const item of plan.consume){if(--s.goods.stocks[a][item]===0)delete s.goods.stocks[a][item];}if(plan.core){const v=s.runicArtifacts[plan.core.site];v.charge-=plan.core.charge;v.integrity--;}if(plan.wear)for(const id of plan.wear)s.runicArtifacts[id].integrity--;if(success){switch(k){case 'evolve-runic-trait':((m.architecture??={})[p.subject]??=[]).push(p.other);break;case 'study-manual-glyph':{const g=l.glyphs[p.other];m.study[p.other]=Math.min(g.study,(m.study[p.other]??0)+lesserManualGain(s,a,l,g));break;}case 'interpret-codex':for(const g of parts(s,a,l,m,p))m.study[g]=l.glyphs[g].study;break;case 'imprint-pattern':m.patterns[p.subject]=l.mastery-1;break;case 'bridge-charge':s.runicArtifacts[p.other].charge-=p.amount;s.runicArtifacts[p.subject].charge+=p.amount;break;case 'renew-authority':{const v=s.runicArtifacts[p.subject].apex.authority;v.until=Math.min(s.time+180,v.until+60);break;}case 'raise-foundry':m.foundry={site:p.subject,until:s.time+60};break;case 'foundry-repair':for(const id of [p.subject,p.other]){const v=s.runicArtifacts[id],sp=s.runicPatterns[s.runicSites[id].pattern];v.integrity=Math.min(l.materials[sp.material].durability,v.integrity+5);}break;case 'foundry-inscribe':for(const id of [p.subject,p.other]){const sp=s.runicPatterns[s.runicSites[id].pattern];s.runicArtifacts[id]={owner:a,creator:a,integrity:l.materials[sp.material].durability,charge:0,proven:false};}break;}}
+export function applyEvolution(s,q,plan,success){const a=q.actorId,p=plan.p,k=p.kind,m=s.runic[a],l=s.runicLaws[m.law];for(const item of plan.consume){if(--s.goods.stocks[a][item]===0)delete s.goods.stocks[a][item];}if(plan.core){const v=s.runicArtifacts[plan.core.site];v.charge-=plan.core.charge;v.integrity--;}if(plan.wear)for(const id of plan.wear)s.runicArtifacts[id].integrity--;if(success){switch(k){case 'evolve-runic-trait':((m.architecture??={})[p.subject]??=[]).push(p.other);break;case 'study-manual-glyph':{const g=l.glyphs[p.other];m.study[p.other]=Math.min(g.study,(m.study[p.other]??0)+lesserManualGain(s,a,l,g));break;}case 'interpret-codex':for(const g of parts(s,a,l,m,p))m.study[g]=l.glyphs[g].study;break;case 'imprint-pattern':m.patterns[p.subject]=l.mastery-1;break;case 'bridge-charge':s.runicArtifacts[p.other].charge-=p.amount;s.runicArtifacts[p.subject].charge+=p.amount;break;case 'renew-authority':{const v=s.runicArtifacts[p.subject].apex.authority;v.until=Math.min(s.time+180,v.until+60);break;}case 'raise-foundry':m.foundry={site:p.subject,until:s.time+60};break;case 'foundry-repair':for(const id of [p.subject,p.other]){const v=s.runicArtifacts[id],sp=s.runicPatterns[s.runicSites[id].pattern];v.integrity=Math.min(l.materials[sp.material].durability,v.integrity+5);}break;case 'foundry-inscribe':for(const id of [p.subject,p.other]){const sp=s.runicPatterns[s.runicSites[id].pattern];(s.runicArtifacts??={})[id]={owner:a,creator:a,integrity:l.materials[sp.material].durability,charge:0,proven:false,...(s.runicSites[id].components?{components:inscriptionMaterials(s,s.runicSites[id])}:{})};}break;}}
  return {kind:k,success,order:m.order,consumed:plan.consume,...(plan.core?{core:plan.core.site,chargeDelta:-plan.core.charge,integrityDelta:-1}:{}),...(plan.wear?{sites:plan.wear,chargeTransferred:success?p.amount:0}:{})};}
 export function architectureView(m,id,t){const d=t.architecture;if(!d)return {};const stage=m.architecture?.[id]?.length??0;return {architecture:{stage,formed:d.stages.slice(0,stage).map(x=>x.name),next:d.stages[stage]?.name??null}};}
 export function foundryView(s,a,m){if(!m.foundry)return {};const f=m.foundry,v=s.runicArtifacts[f.site];return {foundry:{...f,active:f.until>s.time&&s.runicSites[f.site].location===s.actors[a].location&&v.integrity>0}};}
 
-// Contextual candidates use only an expressed architecture and the next
-// exact native proof. No artefact, mastery or evolution is created here.
+// Contextual candidates use existing inherited study, practice and exact
+// native proof laws. No artefact, mastery or evolution is created here.
 // A fixed local workpiece must still be owned by its original creator;
 // portable objects are considered only through their original authored rites.
-export function runicEvolutionCandidates(s,a){
+export function runicEvolutionCandidates(s,a,metrics,capacity,{physical=true}={}){
  const m=s.runic?.[a],l=s.runicLaws?.[m?.law],actor=s.actors[a];
  if(!l?.identity?.foundry||!actor?.living?.health.hp)return [];
  const options=[];
+ // Existing personal study and pattern-transfer laws work wherever the
+ // practitioner can actually exercise their own knowledge. No new manual,
+ // pattern mastery or physical workpiece is created by discovery.
+ const offer=(kind,subject,other)=>{
+  if(Object.values(s.targets).some(t=>t.location===actor.location&&Object.keys(t).every(k=>['location','progress','runic'].includes(k))&&t.runic?.law===m.law&&t.runic.kind===kind&&t.runic.subject===subject&&t.runic.other===other))return;
+  options.push({location:actor.location,progress:0,runic:{law:m.law,kind,subject,seconds:8,dc:8,...(other!==undefined?{other}:{})}});
+ };
+ const codex=evolvedGift(s,a,l,'codex'),precision=evolvedGift(s,a,l,'precision');
+ for(const [id,p] of Object.entries(s.runicPatterns??{})){
+  if(p.law!==m.law||!p.manual||!actor.knowledge.includes(p.manual))continue;
+  const eligible=parts(s,a,l,m,{law:m.law,subject:id});
+  if(codex&&eligible.length>=2)offer('interpret-codex',id);
+  for(const glyph of eligible)if(lesserManualGain(s,a,l,l.glyphs[glyph])>0)offer('study-manual-glyph',id,glyph);
+ }
+ if(precision){
+  const mastered=Object.keys(m.patterns).filter(id=>m.patterns[id]===l.mastery);
+  for(const [id,n] of Object.entries(m.patterns)){
+   if(n>=l.mastery-1)continue;
+   const dst=s.runicPatterns[id],source=mastered.find(k=>{
+    const src=s.runicPatterns[k];
+    return src.material===dst.material&&src.glyphs.some(g=>l.glyphs[g].kind==='root'&&dst.glyphs.includes(g));
+   });
+   if(source)offer('imprint-pattern',id,source);
+  }
+ }
  for(const c of actor.living.development.constitutions){
   if(c.nativeLaw!=='runic-v1'||c.expression!=='expressed')continue;
   const stage=(m.architecture?.[c.id]?.length??0)+1,d=l.identity.traits[c.id]?.architecture?.stages[stage-1];
@@ -60,6 +92,41 @@ export function runicEvolutionCandidates(s,a){
   for(const [site,v] of Object.entries(s.runicArtifacts??{})){
    if(v.owner!==a||v.creator!==a||!local(s,a,site,m.law,actor.location)||!v.integrity||!earned(s,a,l,site,d.proof))continue;
    options.push({location:actor.location,progress:0,runic:{law:m.law,kind:'evolve-runic-trait',subject:c.id,amount:stage,other:site,seconds:60,dc:8}});
+  }
+ }
+ // Physical gifts are explicit applications, not automatic peaceful
+ // training. Use only actual owned local artifacts or disclosed ordinary
+ // inscription contexts; the existing native planner decides feasibility.
+ if(physical){
+  const loc=actor.location;
+  const fixed=Object.entries(s.runicArtifacts??{}).flatMap(([id])=>{
+   const z=local(s,a,id,m.law,loc);return z&&!z.site.host&&z.v.integrity?[[id,z]]:[];
+  });
+  const cores=fixed.filter(([,z])=>z.p.core&&z.v.proven);
+  const make=(kind,subject,extra={})=>({location:loc,progress:0,runic:{law:m.law,kind,subject,seconds:8,dc:8,...extra}});
+  const feasible=t=>!prepareEvolution(s,{actorId:a},t,l,m,metrics,capacity).reason;
+  const add=t=>{if(!feasible(t))return false;const p=t.runic;if(!Object.values(s.targets).some(x=>x.location===loc&&Object.keys(x).every(k=>['location','progress','runic'].includes(k))&&x.runic?.law===p.law&&x.runic.kind===p.kind&&x.runic.subject===p.subject&&x.runic.other===p.other&&x.runic.amount===p.amount))options.push(t);return true;};
+  if(evolvedGift(s,a,l,'network')||innateRunicGift(s,a,l,'network'))for(const [dest,z] of cores){
+   for(const [src,y] of cores){
+    if(src===dest)continue;
+    const amount=Math.min(8,y.v.charge,l.cores[y.p.core].throughput,l.cores[z.p.core].throughput,capacity(l,z.p)-z.v.charge);
+    if(amount>0&&add(make('bridge-charge',dest,{other:src,amount})))break;
+   }
+  }
+  if(evolvedGift(s,a,l,'authority'))for(const [id] of fixed)add(make('renew-authority',id));
+  const naturalConstruct=innateRunicGift(s,a,l,'construct');
+  if(m.order>=13||naturalConstruct){
+   if(m.order>=13)for(const [id] of fixed)add(make('raise-foundry',id));
+   if(m.foundry?.until>s.time||naturalConstruct){
+    const damaged=fixed.filter(([,z])=>z.v.proven&&m.patterns[z.site.pattern]===l.mastery&&z.v.integrity<l.materials[z.p.material].durability).map(([id])=>id);
+    const blanks=[...new Set(Object.values(s.targets).filter(t=>t.location===loc&&Object.keys(t).every(k=>['location','progress','runic'].includes(k))&&t.runic?.law===m.law&&t.runic.kind==='inscribe').map(t=>t.runic.subject))].filter(id=>{
+     const site=s.runicSites[id];return site&&!site.portable&&!site.host&&!s.runicArtifacts?.[id]&&m.patterns[site.pattern]===l.mastery;
+    });
+    // Offer one viable partner per workpiece, not every permutation.
+    const pair=(kind,ids)=>{for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++)if(add(make(kind,ids[i],{other:ids[j]})))break;};
+    pair('foundry-repair',damaged);
+    if(evolvedGift(s,a,l,'construct')||naturalConstruct)pair('foundry-inscribe',blanks);
+   }
   }
  }
  return options;

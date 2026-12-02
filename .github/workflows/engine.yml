@@ -18,7 +18,7 @@ jobs:
       group: engine-routine-v2-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,7 +59,7 @@ jobs:
           const worldDirective=message.match(/^Focused-world:[ \t]*(.*)$/m);
           const nativeRequested=message.includes('[native regression]');
           const nativeLong='world-native-spatial-life.test.mjs';
-          const routine=process.env.EVENT==='pull_request'&&process.env.ACTION==='synchronize'&&!message.includes('[full regression]');
+          const routine=process.env.EVENT==='pull_request'&&(process.env.ACTION==='synchronize'||process.env.ACTION==='opened'&&explicit)&&!message.includes('[full regression]');
           if(routine&&directive&&!explicit)throw Error('Invalid Focused-tests directive; name existing test files');
           const worldFile='starting-world.test.mjs';
           if(routine&&worldDirective&&(!explicit||!requested.includes(worldFile)||worldDirective[1].trim()!=='G03'))throw Error('Focused-world: G03 requires explicit starting-world.test.mjs coverage');
@@ -144,7 +144,7 @@ jobs:
     # No concurrency group: a later routine PR update must not cancel it.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:

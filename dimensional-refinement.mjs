@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 // DA-01 refinement: spatial resonance remains separate from shared mana and lattice integrity.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
 const grades={F:[100,100,0,0],E:[110,110,3,2],D:[125,125,5,4],C:[145,145,8,6],B:[170,170,12,9],A:[200,200,16,12],S:[250,250,20,16],SS:[300,300,25,20]};
@@ -6,14 +7,18 @@ const profile=(s,a,k)=>grades[grade(s,a,k)]??grades.F;
 const rank=m=>m.proofs.length,band=r=>r<4?1:r<7?2:r<10?3:r<13?5:r<16?8:r<19?12:16;
 export function withDimensionalRefinement(l){if(l.maxAttainment!==19||!l.identity||own(l,'refinementLaw'))throw Error('Dimensional refinement requires a fresh complete identity law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateDimensionalRefinementLaw(l){if(own(l,'refinementLaw')&&(l.maxAttainment!==19||!l.identity||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid dimensional refinement law');}
-export function spatialCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.reserve+r*l.reserveGain+m.open.filter(k=>l.positions[k].group==='chamber').length*4+(m.inner?.primordial?36:0);return l.refinementLaw?Math.floor(n*band(r)*profile(s,a,'resonance')[0]/100):n;}
-export function spatialRecovery(s,a,l,m,gain){if(!l.refinementLaw)return gain;const cap=spatialCapacity(s,a,l,m);return Math.min(Math.floor(gain*band(rank(m))*profile(s,a,'resonance')[1]/100),rank(m)>=7?Math.max(1,Math.floor(cap/6)):cap);}
+// Congenital spatial anatomy uses the existing resonance balance.
+export function innateDimensional(s,a,l,id,g){
+ return s.embodiedAscension===true&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'dimensional-v1',id);
+}
+export function spatialCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.reserve+r*l.reserveGain+m.open.filter(k=>l.positions[k].group==='chamber').length*4+(m.inner?.primordial?36:0);const base=l.refinementLaw?Math.floor(n*band(r)*profile(s,a,'resonance')[0]/100):n;return innateDimensional(s,a,l,'origin-resonance-vessel','resonance')?base*(3+Math.floor(r/5)+(m.architecture?.['origin-resonance-vessel']?.length??0)):base;}
+export function spatialRecovery(s,a,l,m,gain){const natural=innateDimensional(s,a,l,'origin-resonance-vessel','resonance')?3:1;if(!l.refinementLaw)return gain*natural;const cap=spatialCapacity(s,a,l,m);return Math.min(Math.floor(gain*natural*band(rank(m))*profile(s,a,'resonance')[1]/100),rank(m)>=7?Math.max(1,Math.floor(cap/6)):cap);}
 export function spatialStabilization(s,a,l,m,relief,repair){if(!l.refinementLaw)return {relief,repair};const scale=Math.max(1,Math.ceil(band(rank(m))/2)),apt=profile(s,a,'lattice')[1];return {relief:Math.floor(relief*scale*apt/100),repair:Math.floor(repair*scale*apt/100)};}
 // Only already-earned, ordinary local passage and navigation receive this discount.
 // Rift crossing, institutional gates, world corridors and advancement keep native prices.
 export function refinedPassage(s,a,l,m,k,sru,proof){return l.refinementLaw&&!proof&&['traverse','navigate'].includes(k)?Math.max(1,Math.ceil(sru*(100-profile(s,a,'anchoring')[2])/100)):sru;}
 export function refinedBoundary(s,a,l,m,strength){if(!l.refinementLaw)return {strength};return {strength:strength*Math.max(1,Math.floor(band(rank(m))/2)),refined:true,percent:Math.min(80,35+rank(m)*2+profile(s,a,'boundary')[3])};}
-export function resolveRefinedBoundary(s,a,l,m,p,physical,success){const k=success?'onSuccess':'onFailure',e=physical?.[k];if(!p?.refined||!l.refinementLaw||!m.boundary||m.boundary.until<s.time||!m.integrity||m.sru<3||m.strain+2>l.strain||!(s.actors[a]?.living?.health.hp>0)||s.lifecycles?.[a]?.death||!e?.damage||!['kinetic','environment','magical'].includes(e.damageKind))return {plan:physical};const absorbed=Math.min(e.damage-1,p.strength,Math.floor(e.damage*p.percent/100),Math.floor(m.sru/2));if(absorbed<=0)return {plan:physical};const spent=Math.max(3,2*absorbed);m.sru-=spent;m.strain+=2;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed}},report:{absorbed,sruDelta:-spent,strainDelta:2}};}
+export function resolveRefinedBoundary(s,a,l,m,p,physical,success){const k=success?'onSuccess':'onFailure',e=physical?.[k];if(!p?.refined||!l.refinementLaw||!m.boundary||m.boundary.until<s.time||!m.integrity||m.sru-(p.committedSru??0)<3||m.strain+(p.committedStrain??0)+2>l.strain||!(s.actors[a]?.living?.health.hp>0)||s.lifecycles?.[a]?.death||!e?.damage||!['kinetic','environment','magical'].includes(e.damageKind))return {plan:physical};const absorbed=Math.min(e.damage-1,p.strength,Math.floor(e.damage*p.percent/100),Math.floor((m.sru-(p.committedSru??0))/2));if(absorbed<=0)return {plan:physical};const spent=Math.max(3,2*absorbed);m.sru-=spent;m.strain+=2;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed}},report:{absorbed,sruDelta:-spent,strainDelta:2}};}
 export function refinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{reserveBand:band(rank(m)),...(m.assessed?{reservePotentialPercent:profile(s,a,'resonance')[0],establishedPassageDiscount:profile(s,a,'anchoring')[2]}:{})}}:{};}
 
 // Ordinary multi-position alignment is limited to independent positions of one lattice group.

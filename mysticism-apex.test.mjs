@@ -68,3 +68,18 @@ test('contextual restoration binds the existing injury and never grants consent'
  assert.equal(grade(s),13);assert.deepEqual(s.actors.b.living.health.injuries,[]);
  assert.ok(plan(s,s.targets[mission]).reason);
 });
+
+
+test('patron-approved World Sanctum defends its owner at the linked shrine using finite original domain uses',async()=>{
+ const {protectSacredExposure}=await import('./mysticism-apex.mjs');
+ const s=sixteen();s.embodiedAscension=true;s.actors.a.location='hill';s.actors.b.location='hill';
+ const scene={location:'hill',combatImpact:true},hit={onSuccess:{damage:100,damageKind:'environment'}},remaining=m(s).domain.remaining,charge=m(s).charge;
+ assert.equal(protectSacredExposure(s,b,scene,hit,true).report,undefined);assert.equal(protectSacredExposure(s,a,{...scene,committedContactSacredUses:remaining},hit,true).report,undefined);assert.equal(m(s).domain.remaining,remaining);
+ const out=protectSacredExposure(s,a,scene,hit,true);assert.equal(out.report.absorbed,80);assert.equal(out.report.site,'other-shrine');assert.equal(out.plan.onSuccess.damage,20);assert.equal(m(s).domain.remaining,remaining-1);assert.equal(m(s).charge,charge);assert.equal(grade(s),16);
+ const remote=structuredClone(s);remote.actors.a.location='elsewhere';assert.equal(protectSacredExposure(remote,a,scene,hit,true).report,undefined);
+ const revoked=structuredClone(s);revoked.mysticism.a.sanctum.revoked=true;assert.equal(protectSacredExposure(revoked,a,scene,hit,true).report,undefined);
+ const expired=structuredClone(s);expired.time=m(s).domain.until;assert.equal(protectSacredExposure(expired,a,scene,hit,true).report,undefined);
+ const kinetic={onSuccess:{damage:100,damageKind:'kinetic'}};assert.equal(protectSacredExposure(s,a,scene,kinetic,true).report,undefined);
+ while(m(s).domain.remaining)protectSacredExposure(s,a,scene,hit,true);
+ assert.equal(protectSacredExposure(s,a,scene,hit,true).report,undefined);validateMysticism(s);
+});

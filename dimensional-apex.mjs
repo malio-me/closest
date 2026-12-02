@@ -1,6 +1,7 @@
 import {dimensionalIdentityEffects,dimensionalWardBonus} from './dimensional-identity.mjs';
 // DA-01 apex: persistent private spatial locations, real material investment and earned creation.
 import {prepareTravel} from './travel-law.mjs';
+import {scopeContains} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,MAX=Number.MAX_SAFE_INTEGER;
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
@@ -15,7 +16,7 @@ const matches=(s,a,k,name,kind)=>{const x=s.world?.entities[k];return x?.kind===
 const seed=(s,k,a,law)=>{const d=s.dimensionalWorldSeeds?.[k];return d?.owner===a&&d.law===law?d:null;};
 const available=(s,a,d,n)=>s.goods?.stocks[a]?.[d.substrate]>=n;
 const consume=(s,a,d,n)=>{const stock=s.goods.stocks[a];stock[d.substrate]-=n;if(!stock[d.substrate])delete stock[d.substrate];};
-export const apexKinds=['form-inner-world','enter-inner-world','leave-inner-world','raise-world-boundary','weave-world-corridor','cross-world-corridor','genesis-space','enter-genesis','leave-genesis','unify-space'];
+export const apexKinds=['form-inner-world','enter-inner-world','leave-inner-world','raise-world-boundary','weave-world-corridor','cross-world-corridor','genesis-space','enter-genesis','leave-genesis','unify-space','sever-rift','rejoin-rift','sever-scope-rifts'];
 export function validateApexRegistry(s){
  if(own(s,'dimensionalWorldSeeds')&&!rec(s.dimensionalWorldSeeds))throw Error('invalid dimensional world registry');
  const owners=new Set(),locations=new Set();
@@ -43,6 +44,11 @@ export function validApexActor(s,a,l,m){
  return true;
 }
 export function validateApexTarget(s,l,t){const p=t.dimensional,k=p.kind,d=s.dimensionalWorldSeeds?.[p.subject],base=['law','kind','seconds','dc','subject'],fields=xs=>only(p,[...base,...xs]);let ok=false;
+ if(['sever-rift','rejoin-rift','sever-scope-rifts'].includes(k)){
+  const r=s.dimensionalRifts?.[p.subject],scope=s.worldScopes?.[p.subject];
+  const target=k==='sever-scope-rifts'?scope&&['world','realm'].includes(scope.kind)&&scopeContains(s,p.subject,t.location):r?.law===p.law&&[r.from,r.to].some(j=>anchor(s,j,p.law)?.location===t.location);
+  if(l.maxAttainment!==19||!fields([])||!target||p.seconds<12)throw Error('invalid spatial severance target');return;
+ }
  if(l.maxAttainment!==19||d?.law!==p.law)throw Error('invalid apex dimensional law');
  const outside=anchor(s,d.anchor,d.law)?.location;
  if(k==='form-inner-world'||k==='enter-inner-world')ok=fields([])&&t.location===outside&&p.seconds>=4;
@@ -52,6 +58,22 @@ export function validateApexTarget(s,l,t){const p=t.dimensional,k=p.kind,d=s.dim
  if(!ok)throw Error('invalid apex dimensional action');
 }
 export function prepareApex(s,q,t,l,m,plan,spend,ready,loadCapacity){const a=q.actorId,p=t.dimensional,k=p.kind,r=m.proofs.length,loc=t.location,d=seed(s,p.subject,a,m.law),i=m.inner,bad={reason:'dimensional-capability'},gate=n=>r>=n-1&&(r>=n||ready(l,m,n)),load=n=>loadCapacity(l,m)>=n;
+ if(['sever-rift','rejoin-rift','sever-scope-rifts'].includes(k)){
+  if(s.embodiedAscension!==true||l.maxAttainment!==19||!i?.corridor?.used||r<(k==='sever-rift'?17:19))return bad;
+  const scoped=k==='sever-scope-rifts',repair=k==='rejoin-rift',scope=s.worldScopes?.[p.subject];
+  if(scoped&&(!i.primordial||!scope||!s.actors[a].knowledge.includes(scope.fact)||!scopeContains(s,p.subject,loc)||!m.anchors.some(j=>local(s,a,m,j,loc))))return bad;
+  const candidates=(scoped?Object.entries(s.dimensionalRifts??{}):[[p.subject,s.dimensionalRifts?.[p.subject]]]).filter(([j,x])=>x?.law===m.law&&s.actors[a].knowledge.includes(x.fact)&&known(s,a,m,x.from)&&known(s,a,m,x.to)&&(repair?own(x,'severedAt'):!own(x,'severedAt'))&&(scoped?[x.from,x.to].some(v=>scopeContains(s,p.subject,anchor(s,v,m.law).location)):[x.from,x.to].some(v=>local(s,a,m,v,loc)))).sort(([a],[b])=>a.localeCompare(b));
+  if(!candidates.length||!load(16+candidates.length))return bad;
+  // Existing funded dominion can preserve connections at its endpoint.
+  // Each connection spends one distinct available ward use; no rank conversion.
+  const wards=[],protectedRifts=[],used=new Map();
+  if(!repair)for(const [j,x] of candidates){
+   const protector=Object.entries(s.dimensional??{}).sort(([a],[b])=>a.localeCompare(b)).find(([owner,n])=>owner!==a&&n.law===m.law&&n.proofs.length>=r&&n.sanctuary?.mode==='dominion'&&[x.from,x.to].includes(n.sanctuary.anchor)&&window(s,n.sanctuary,p.seconds)&&n.sanctuary.remaining>(used.get(owner)??0)&&s.actors[owner]?.living?.health.hp>0&&!s.lifecycles?.[owner]?.death&&local(s,owner,n,n.sanctuary.anchor,s.actors[owner].location));
+   if(protector){const owner=protector[0];used.set(owner,(used.get(owner)??0)+1);wards.push(owner);protectedRifts.push(j);}
+  }
+  const count=candidates.length;
+  return spend((repair?48:30)+10*count,10+4*count,{wear:4,riftEffect:{kind:k,rifts:candidates.map(([j])=>j).filter(j=>!protectedRifts.includes(j)),protectedRifts},severanceWards:wards,action:{...plan.action,cost:12+4*count,dc:Math.max(plan.action.dc,10+count)}});
+ }
  if(l.maxAttainment!==19||!d)return bad;
  const out=anchor(s,d.anchor,m.law).location;
  const move=(to,cost,requires=[])=>{const leg=prepareTravel(s.actors[a],{travel:{to,cost,seconds:p.seconds,requires}});return leg.reason?leg:{travel:{to},action:{...plan.action,cost}};};
@@ -70,7 +92,7 @@ export function prepareApex(s,q,t,l,m,plan,spend,ready,loadCapacity){const a=q.a
  return spend(30,15,{proof:r===15?'world-boundary':null,wear:4,boundary:{until:s.time+p.seconds+180,remaining:4}});}
  if(k==='weave-world-corridor'||k==='cross-world-corridor'){
  const rift=s.dimensionalRifts?.[p.rift],dest=known(s,a,m,p.anchor);
- if(!gate(17)||!rift||!dest||!m.riftHistory?.includes(p.rift)||!s.actors[a].knowledge.includes(rift.fact)||!load(16))return bad;
+ if(!gate(17)||!rift||own(rift,'severedAt')||!dest||!m.riftHistory?.includes(p.rift)||!s.actors[a].knowledge.includes(rift.fact)||!load(16))return bad;
  if(k==='weave-world-corridor'){
  if(i.corridor||loc!==d.entry||!window(s,i.boundary,p.seconds))return bad;
  return spend(32,16,{wear:4,corridor:{rift:p.rift,anchor:p.anchor,used:false}});}
@@ -86,7 +108,9 @@ export function prepareApex(s,q,t,l,m,plan,spend,ready,loadCapacity){const a=q.a
  return spend(50,20,{proof:'primordial',wear:6,action:{...plan.action,cost:20}});}
  return bad;
 }
-export function applyApex(s,a,m,p,success){const d=seed(s,p.p.subject,a,m.law);if(p.consume)consume(s,a,d,p.consume);if(!success)return;
+export function applyApex(s,a,m,p,success){
+ if(p.riftEffect){for(const owner of p.severanceWards??[])s.dimensional[owner].sanctuary.remaining--;if(success){let interruptedGates=0;for(const j of p.riftEffect.rifts){const x=s.dimensionalRifts[j];if(p.kind==='rejoin-rift')delete x.severedAt;else {x.severedAt=s.time;for(const g of Object.values(s.dimensionalGates??{}))if(g.rift===j&&g.supply){delete g.supply;interruptedGates++;}}}p.riftEffect.interruptedGates=interruptedGates;}return;}
+ const d=seed(s,p.p.subject,a,m.law);if(p.consume)consume(s,a,d,p.consume);if(!success)return;
  const k=p.kind;
  if(k==='form-inner-world'){s.world.entities[d.entry]=entity(s,a,d.entry,d.name,'inner-world');m.inner={seed:p.seed};}
  else if(k==='raise-world-boundary')m.inner.boundary={...p.boundary};
@@ -99,5 +123,5 @@ export function applyApex(s,a,m,p,success){const d=seed(s,p.p.subject,a,m.law);i
 export function apexAnchorFree(s,m,k){const i=m.inner,d=i&&s.dimensionalWorldSeeds?.[i.seed];return !i||d?.anchor!==k&&i.corridor?.anchor!==k;}
 export function spatialTravelAllowed(s,a,from,to,plan){for(const [k,d] of Object.entries(s.dimensionalWorldSeeds??{}))if(inside(d,from)||inside(d,to)){if(d.owner!==a||plan?.p?.subject!==k||!['enter-inner-world','leave-inner-world','cross-world-corridor','enter-genesis','leave-genesis'].includes(plan.kind)||plan.travel?.to!==to)return false;}return true;}
 export function apexView(s,a,m){const i=m.inner,d=i&&seed(s,i.seed,a,m.law);return d?{innerWorld:{seed:i.seed,location:d.entry,name:d.name,...(i.genesis?{region:d.region,regionName:d.regionName}:{}),...(i.boundary?{boundary:{...i.boundary,active:window(s,i.boundary,0)&&i.boundary.remaining>0}}:{}),...(i.corridor?{corridor:{...i.corridor}}:{}),primordial:!!i.primordial}}:{};}
-export function prepareWorldWard(s,a,t,seconds){const m=s.dimensional?.[a],i=m?.inner,d=i&&seed(s,i.seed,a,m.law);if(!d||!inside(d,t.location)||s.actors[a].location!==t.location||!window(s,i.boundary,seconds)||!i.boundary.remaining)return null;return {worldBoundary:true,strength:(i.primordial?16:12)+dimensionalWardBonus(s,a)};}
-export function applyWorldWard(s,a,p,physical,success){const k=success?'onSuccess':'onFailure',e=physical?.[k],b=s.dimensional?.[a]?.inner?.boundary;if(!b?.remaining||!e?.damage||!['kinetic','environment','magical'].includes(e.damageKind))return {plan:physical};const absorbed=Math.min(p.strength,e.damage);b.remaining--;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed}},report:{worldBoundary:true,absorbed,remaining:b.remaining}};}
+export function prepareWorldWard(s,a,t,seconds){const m=s.dimensional?.[a],i=m?.inner,d=i&&seed(s,i.seed,a,m.law);if(!d||!inside(d,t.location)||s.actors[a].location!==t.location||!window(s,i.boundary,seconds)||!i.boundary.remaining)return null;return {worldBoundary:true,owner:a,seed:i.seed,location:t.location,until:i.boundary.until,strength:(i.primordial?16:12)+dimensionalWardBonus(s,a)};}
+export function applyWorldWard(s,a,p,physical,success){const k=success?'onSuccess':'onFailure',e=physical?.[k],m=s.dimensional?.[a],i=m?.inner,b=i?.boundary,d=i&&seed(s,i.seed,a,m.law);if(!b?.remaining||p.owner!==a||p.seed!==i.seed||b.until!==p.until||b.until<s.time||!d||!inside(d,p.location)||s.actors[a]?.location!==p.location||!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||!e?.damage||!['kinetic','environment','magical'].includes(e.damageKind))return {plan:physical};const absorbed=Math.min(p.strength,e.damage);b.remaining--;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed}},report:{worldBoundary:true,absorbed,remaining:b.remaining}};}

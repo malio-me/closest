@@ -49,3 +49,99 @@ test('all conventional positions and later realm actions are reachable through r
  assert.equal(s.targets['mc-advance-worldborne'].location,'martial-stillstone-realm');assert.equal(s.targets['road-stillstone'].martialAccess.realm,22);assert.equal(s.martial.a.mc01.core,false);
  assert.ok(s.actors.a.living.development.constitutions.every(c=>c.expression==='dormant'));validate(s);
 });
+
+import {prepareMartial} from './martial.mjs';
+function inheritedFixture(id){
+ const s=fresh(),d=s.actors.a.living.development;
+ if(!d.ancestry.lineages.includes(id))d.ancestry.lineages.push(id);
+ if(!d.constitutions.some(c=>c.id===id))d.constitutions.push({id,nativeLaw:'martial-v1',origin:'inherited',lineage:id,expression:'dormant'});
+ validate(s);return s;
+}
+function awakenFixture(s){
+ const h=harness(s),l=h.state.martialLaws[martialWorldLaw];
+ for(const tissue of ['flesh','tendon','bone','marrow','organ']){
+  while(h.state.martial.a.training[tissue]<l.benchmarks[tissue])h.step('mc-condition-'+tissue);
+  h.step('mc-prove-'+tissue);
+ }
+ h.step('mc-awaken');return h;
+}
+test('Nine Heavenly Dantian creates threefold real reserve immediately upon earned awakening without filling it',()=>{
+ const ordinary=awakenFixture(fresh()),born=awakenFixture(inheritedFixture('nine-heavenly-dantian'));
+ const a=view(ordinary.state,'a','player').martial,b=view(born.state,'a','player').martial;
+ assert.equal(b.capacity,a.capacity*3);assert.equal(b.vital,0);assert.equal(b.realm.number,6);assert.equal(born.state.martial.a.gifts,undefined);
+ assert.equal(view(born.state,'a','player').inheritances,undefined);
+ const original=born.state.martial.a.vital;born.step('mc-circulate');assert.ok(born.state.martial.a.vital>original);assert.ok(born.state.martial.a.vital<=b.capacity);validate(born.state);
+});
+test('Thousandfold Heavenly Meridian supports parallel conventional openings before expression while retaining dependencies and individual costs',()=>{
+ const h=awakenFixture(inheritedFixture('thousandfold-heavenly-meridian')),ordinary=awakenFixture(fresh());
+ const s=h.state,n=ordinary.state,actorId='a',q={actorId},p={...structuredClone(s.targets['mc-circulate']),martial:{...structuredClone(s.targets['mc-circulate'].martial),effort:1}};
+ const base=prepareMartial(n,q,p),innate=prepareMartial(s,q,p);assert.equal(innate.gain,base.gain*3);assert.deepEqual(innate.action,base.action);
+ h.step('mc-circulate');while(h.state.martial.a.vital<24)h.step('mc-circulate');
+ const target={location:h.state.targets['mc-open-meridian-primary-1'].location,progress:0,martial:{law:martialWorldLaw,kind:'open-linked-pathways',seconds:12,cost:0,dc:1,vitalCost:2,pathways:Array.from({length:12},(_,i)=>'meridian-primary-'+(i+1))}};
+ const rejected=prepareMartial(n,q,target);assert.ok(rejected.reason);
+ const missing=structuredClone(target);missing.martial.pathways.reverse();assert.equal(prepareMartial(h.state,q,missing).reason,'martial-capability');
+ const plan=prepareMartial(h.state,q,target);assert.equal(plan.p.vitalCost,24);assert.equal(plan.opened.length,12);assert.deepEqual(h.state.martial.a.open,[]);
+ const before=h.state,registered=resolve(before,{requestId:'register-thousandfold',campaignId:before.campaignId,expectedRevision:before.revision,rulesVersion:before.rulesVersion,intent:'gm-register',inputs:{targets:{'thousandfold-open':target}}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ const next=harness(registered.state),v=next.state.martial.a.vital;next.step('thousandfold-open');assert.equal(next.state.martial.a.vital,v-24);assert.equal(view(next.state,'a','player').martial.anatomy.meridians,12);assert.equal(view(next.state,'a','player').martial.realm.number,6);assert.equal(view(next.state,'a','player').inheritances,undefined);validate(next.state);
+});
+
+import {supremeAfter,supremeAccess} from './martial-supreme.mjs';
+import {integrityProtection} from './martial-identity.mjs';
+test('Unbroken Body naturally prevents bounded kinetic structural injury without negating HP damage or fatal impacts',()=>{
+ const s=inheritedFixture('heavens-unbroken-body'),p={onSuccess:{damage:20,damageKind:'kinetic',injury:{site:'arm',description:'Impact'}}};
+ const n=integrityProtection(s,'a',{},p,true);assert.equal(n.constitution,'heavens-unbroken-body');assert.equal(n.plan.onSuccess.damage,20);assert.equal(n.plan.onSuccess.injury,undefined);assert.ok(p.onSuccess.injury);assert.equal(s.martial.a.vital,0);
+ for(const patch of [{damage:26},{fatal:true},{damageKind:'magical'}]){const x={onSuccess:{...p.onSuccess,...patch}};assert.equal(integrityProtection(s,'a',{},x,true).constitution,undefined);}
+ assert.equal(integrityProtection(fresh(),'a',{},p,true).constitution,undefined);validate(s);
+});
+test('War Body converts actual surviving kinetic loss into existing Vital Force without active furnace',()=>{
+ const h=awakenFixture(inheritedFixture('primordial-heavenly-war-body')),s=h.state,cap=view(s,'a','player').martial.capacity;
+ const impact={onSuccess:{damage:8,damageKind:'kinetic'}};
+ assert.deepEqual(supremeAfter(s,'a',{},impact,true,{hp:0,hpDelta:-8},cap),[]);assert.equal(s.martial.a.vital,0);
+ assert.deepEqual(supremeAfter(s,'a',{},impact,true,{hp:80,hpDelta:0},cap),[]);
+ assert.deepEqual(supremeAfter(s,'a',{},impact,true,{hp:80,hpDelta:-8},cap),[{constitution:'primordial-heavenly-war-body',vitalDelta:4}]);assert.equal(s.martial.a.vital,4);assert.equal(s.martial.a.gifts,undefined);validate(s);
+});
+test('Origin Eyes permit native analysis without activating a timed gift but respect sensory injury',()=>{
+ const s=awakenFixture(inheritedFixture('eyes-of-martial-origin')).state,t={context:{seconds:2,requiresKnowledge:['observed'],successFacts:['inferred']},martialAccess:{law:martialWorldLaw,supreme:{trait:'eyes-of-martial-origin'}}};
+ assert.equal(supremeAccess(s,t,'a'),true);assert.equal(s.martial.a.gifts,undefined);
+ const n=structuredClone(s);n.actors.a.living.health.injuries.push({id:'blind',site:'eye',description:'Obscured vision',blocks:['sight']});assert.equal(supremeAccess(n,t,'a'),false);
+ assert.equal(supremeAccess(awakenFixture(fresh()).state,t,'a'),false);
+});
+test('Myriad Weapon Sovereign realizes compatible proven technique relationships in one paid practice without granting proof',()=>{
+ let h=awakenFixture(inheritedFixture('myriad-weapon-sovereign'));h.step('mc-circulate');h.step('mc-open-meridian-primary-1');
+ const s=h.state,base={law:martialWorldLaw,pathways:['meridian-primary-1'],sea:false,benchmark:40,vitalCost:1,modifier:1};
+ const martialTechniques={sword:{...base,name:'Sword form',applications:['cut']},blade:{...base,name:'Blade form',applications:['cut']},spear:{...base,name:'Spear form',applications:['thrust']}},targets={};
+ for(const id of Object.keys(martialTechniques))for(const kind of ['study-technique','prove-technique'])targets[kind+'-'+id]={location:s.targets['mc-circulate'].location,progress:0,martial:{law:martialWorldLaw,kind,subject:id,seconds:2,dc:1,cost:0,vitalCost:1,...(kind==='study-technique'?{effort:1}:{})}};
+ const r=resolve(s,{requestId:'weapon-register',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{martialTechniques,targets}},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));h=harness(r.state);
+ while((h.state.martial.a.depth?.techniques.sword?.practice??0)<40){if(!h.state.martial.a.vital)h.step('mc-circulate');h.step('study-technique-sword');}h.step('prove-technique-sword');
+ if(h.state.martial.a.vital<2)h.step('mc-circulate');
+ const v=h.state.martial.a.vital;h.step('study-technique-blade');assert.equal(h.state.martial.a.vital,v-1);assert.deepEqual(h.state.martial.a.depth.techniques.blade,{practice:40,proven:false});h.step('study-technique-spear');assert.ok(h.state.martial.a.depth.techniques.spear.practice<40);assert.equal(h.state.martial.a.gifts,undefined);validate(h.state);
+});
+
+import {supremeProtection} from './martial-supreme.mjs';
+test('Void Emperor Physique naturally disperses magical delivery and converts a portion into awakened Vital Force',()=>{
+ const h=awakenFixture(inheritedFixture('void-emperor-physique')),s=h.state,cap=view(s,'a','player').martial.capacity;
+ const impact={onSuccess:{damage:24,damageKind:'magical'}},p=supremeProtection(s,'a',{},impact,true);
+ assert.equal(p.absorbed,12);assert.equal(p.plan.onSuccess.damage,12);assert.equal(s.martial.a.vital,0);
+ const events=supremeAfter(s,'a',{},p.plan,true,{hp:80,hpDelta:-12,supremeProtection:p.effects},cap);
+ assert.deepEqual(events,[{constitution:'void-emperor-physique',vitalDelta:6,source:'absorbed-magic'}]);assert.equal(s.martial.a.vital,6);
+ assert.equal(supremeProtection(s,'a',{}, {onSuccess:{damage:24,damageKind:'kinetic'}},true).absorbed,0);
+ assert.equal(supremeProtection(fresh(),'a',{},impact,true).absorbed,0);
+ const unenrolled=structuredClone(s);delete unenrolled.martial.a;assert.equal(supremeProtection(unenrolled,'a',{},impact,true).absorbed,12);
+ assert.equal(s.martial.a.gifts,undefined);validate(s);
+});
+test('Adaptive War Body develops a bounded natural resistance only after actual survived exposure',()=>{
+ const h=awakenFixture(inheritedFixture('primordial-adaptive-war-body')),s=h.state,cap=view(s,'a','player').martial.capacity,id='primordial-adaptive-war-body';
+ const hazard={onSuccess:{damage:20,damageKind:'environment'}},spirit={onSuccess:{damage:20,damageKind:'spiritual'}};
+ assert.equal(supremeProtection(s,'a',{},hazard,true).absorbed,0);
+ assert.deepEqual(supremeAfter(s,'a',{},hazard,true,{hp:80,hpDelta:0},cap),[]);
+ assert.deepEqual(supremeAfter(s,'a',{},hazard,true,{hp:0,hpDelta:-20},cap),[]);
+ assert.equal(s.martial.a.gifts,undefined);
+ assert.deepEqual(supremeAfter(s,'a',{},hazard,true,{hp:80,hpDelta:-20},cap),[{constitution:id,adapted:'environment',natural:true}]);validate(s);
+ assert.equal(view(s,'a','player').martial.gifts,undefined);assert.equal(supremeProtection(s,'a',{},hazard,true).absorbed,10);
+ assert.equal(supremeProtection(s,'a',{},spirit,true).absorbed,0);
+ const other=supremeAfter(s,'a',{},spirit,true,{hp:60,hpDelta:-20},cap);assert.deepEqual(other,[]);assert.equal(s.martial.a.gifts[id].adapted,'environment');
+ const expired=structuredClone(s);expired.time=expired.martial.a.gifts[id].until+1;assert.equal(supremeProtection(expired,'a',{},hazard,true).absorbed,0);
+ assert.equal(supremeAfter(expired,'a',{},spirit,true,{hp:60,hpDelta:-20},cap)[0].adapted,'spiritual');assert.equal(supremeProtection(expired,'a',{},spirit,true).absorbed,10);
+ const forged=structuredClone(s);forged.actors.a.living.development.constitutions=forged.actors.a.living.development.constitutions.filter(c=>c.id!==id);assert.throws(()=>validate(forged),/constitution gift state/);
+ assert.equal(s.martial.a.vital,0);assert.equal(view(s,'a','player').martial.realm.number,6);validate(expired);
+});

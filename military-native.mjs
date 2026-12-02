@@ -1,9 +1,10 @@
 // Elyndra's native actions are the only power/resource owner. A battlefield
 // application converts their already prepared output, never pays or rolls twice.
-import {offensiveSystem,nativeOffense} from './combat-offense.mjs';
+import {offensiveSystem,nativeOffense,martialStructureForce} from './combat-offense.mjs';
 import {counterDefinition,prepareCounter,validCounter,counterAbsorption} from './combat-defense.mjs';
 import {projectedMilitary} from './military-logistics.mjs';
-import {civilianPressure} from './civilian-economy.mjs';
+import {civilianPressure,lethalOrdinaryContact} from './civilian-economy.mjs';
+import {regionAt,damageHabitatCapacity,scopeContains} from './world-scope.mjs';
 import {resistancePerPerson} from './military-balance.mjs';
 import {completedCombat} from './combat-routine.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),int=(x,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -47,8 +48,13 @@ export function prepareBattlefield(s,q,t,seconds,plans){
  if(['protect','empower'].includes(c.mode)&&fieldEffect(projected,u,c.mode,c.front))return {reason:'battlefield-effect-active'};
  const power=c.mode==='protect'?prepareCounter(s,a,synthetic(t),plans):nativeOffense(s,a,t,plans);
  if(power.reason)return power;
+ const force=martialStructureForce(s,a,t);
+ if(force>1){
+  if(!int(s.actors[a].living.health.stamina,0))return {reason:'stamina'};
+  if(c.mode==='protect')power.capacity=Math.min(Number.MAX_SAFE_INTEGER,power.capacity+force);
+ }
  const dc=['disrupt','breach'].includes(c.mode)?Math.max(1,10+Math.floor(u.training/10)+(c.mode==='breach'?Math.ceil(f.fortification/25):0)):t.context.dc;
- return {kind:'battlefield',mode:c.mode,unit:c.unit,front:c.front,damageKind:c.damageKind,power,dc};
+ return {kind:'battlefield',mode:c.mode,unit:c.unit,front:c.front,damageKind:c.damageKind,power,dc,...(force>1?{bodilyForce:force}:{})};
 }
 export function applyBattlefield(s,q,p,success){
  const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front],r={kind:'battlefield',mode:p.mode,unit:p.unit,front:p.front,targetId:q.targetId,hit:success};
@@ -61,10 +67,16 @@ export function applyBattlefield(s,q,p,success){
  const ward=fieldEffect(s,u,'protect',p.front);
  if(ward?.power.against===p.damageKind)delete u.nativeWard;
  if(!success)return r;
- const gross=p.power.potentialDamage,absorbed=counterAbsorption(ward?.power,gross,p.damageKind),net=gross-absorbed;
+ const gross=p.power.potentialDamage,wardTarget=s.targets[ward?.target],direct=p.mode==='breach'&&p.bodilyForce>1;
+ // A prepaid mastered opposing body can meet a direct structural impact
+ // with its funded carrier capacity. Other channels retain normal affinity.
+ const opposingBody=direct&&ward?.power.system==='martial'&&ward.power.against===p.damageKind&&['worldborne','primordial'].includes(wardTarget?.martialUse?.application);
+ const absorbed=opposingBody?Math.min(gross,ward.power.capacity):counterAbsorption(ward?.power,gross,p.damageKind),net=gross-absorbed;
  if(p.mode==='breach'){
   const change=Math.min(f.fortification,Math.floor(net/10));f.fortification-=change;f.revision=s.revision;
-  const civilian=change?civilianPressure(s,p.front,1):null;return {...r,power:p.power,absorbed,fortification:f.fortification,change:-change,...(civilian?{civilian}:{})};
+  const civilian=change?civilianPressure(s,p.front,direct?change:1):null;
+  const habitat=direct&&change?damageHabitatCapacity(s,regionAt(s,f.location),change):null;
+  return {...r,power:p.power,absorbed,fortification:f.fortification,change:-change,...(civilian?{civilian}:{}),...(habitat?{habitat}:{})};
  }
  // Anonymous formation disruption is deliberately not one personal HP per
  // soldier. Native output provides bounded pressure on a conserved roster.
@@ -89,4 +101,31 @@ export function protectFormationImpact(s,u,front,count,kind){
  const resistance=resistancePerPerson(u,kind),absorbed=counterAbsorption(ward.power,count*resistance,kind),prevented=Math.min(count,Math.floor(absorbed/resistance));
  delete u.nativeWard;
  return {count:count-prevented,prevented};
+}
+
+// Deployed anonymous troops have a known location. Captives are at the
+// recorded custody front, not wherever the original unit later moves.
+// Unmustered reserves and deserters have no individual positions; never
+// assume them present. Named commanders resolve their own personal contact.
+const custodyLocation=(s,u)=>s.militaryFronts?.[u.custody?.front]?.location;
+export function militaryPresentInScope(s,scope){
+ return Object.values(s.militaryUnits??{}).some(u=>((u.active||u.wounded)&&scopeContains(s,scope,u.location))||((u.custody?.active||u.custody?.wounded)&&scopeContains(s,scope,custodyLocation(s,u))));
+}
+export function unmakeMilitaryResidents(s,region,damage,observerLocation){
+ if(s.embodiedAscension!==true||!s.worldScopes?.[region]?.locations||!lethalOrdinaryContact(damage))return [];
+ const local=[],remote={region,deceased:0};
+ const report=(unit,location,deceased,captive)=>{if(location===observerLocation)local.push({unit,region,deceased,...(captive?{captives:true}:{})});else remote.deceased+=deceased;};
+ for(const [unit,u] of Object.entries(s.militaryUnits??{})){
+  if((u.active||u.wounded)&&scopeContains(s,region,u.location)){
+   const deceased=u.active+u.wounded;u.active=0;u.wounded=0;u.dead+=deceased;u.morale=0;u.revision=s.revision;
+   delete u.assembly;delete u.surrenderOffer;clearNativeField(u);report(unit,u.location,deceased,false);
+  }
+  const c=u.custody,location=custodyLocation(s,u);
+  if((c?.active||c?.wounded)&&scopeContains(s,region,location)){
+   const deceased=c.active+c.wounded;c.active=0;c.wounded=0;c.losses=(c.losses??0)+deceased;u.dead+=deceased;u.revision=s.revision;
+   report(unit,location,deceased,true);
+  }
+ }
+ if(remote.deceased)local.push(remote);
+ return local;
 }

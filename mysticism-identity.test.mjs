@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,mysticismHeritage,mysticismTotal,registerMysticism,validateMysticism,validateMysticismTarget,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 const a='a',g='god',b='b',site='shrine';
-function setup(profile='F'){const actor=(location,knowledge=[])=>({location,mana:1000,knowledge,living:{health:{hp:10,maxHp:10,injuries:[]}}});const s={time:0,rng:1234,actors:{a:actor('temple',['shrine-fact']),god:actor('heaven',['shrine-fact']),b:actor('temple'),other:actor('heaven')},targets:{},divinities:{god:{dp:7}},world:{facts:{'shrine-fact':{kind:'fact',entityId:site}}}};registerMysticism(s,{mysticismLaws:{my:withMysticismIdentity(withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw())))))},mysticismSites:{[site]:{law:'my',patron:g,location:'temple',fact:'shrine-fact'}},mysticismEnroll:{a:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile}}}});validateMysticism(s);return s;}
+function setup(profile='F',focus){const actor=(location,knowledge=[])=>({location,mana:1000,knowledge,living:{health:{hp:10,maxHp:10,injuries:[]}}});const s={time:0,rng:1234,actors:{a:actor('temple',['shrine-fact']),god:actor('heaven',['shrine-fact']),b:actor('temple'),other:actor('heaven')},targets:{},divinities:{god:{dp:7}},world:{facts:{'shrine-fact':{kind:'fact',entityId:site}}}};registerMysticism(s,{mysticismLaws:{my:withMysticismIdentity(withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw())))))},mysticismSites:{[site]:{law:'my',patron:g,location:'temple',fact:'shrine-fact'}},mysticismEnroll:{a:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile},...(focus?{focus}:{})}}});validateMysticism(s);return s;}
 const t=(kind,extra={},location='temple')=>({location,progress:0,mysticism:{law:'my',kind,seconds:3,dc:12,...(['assess','awaken-mysticism-trait','evolve-mysticism-trait'].includes(kind)?{}:{site}),...extra}});
 const petition=(purpose,beneficiary)=>t('petition',{purpose,...(beneficiary?{beneficiary}:{})});const answer=(kind='answer')=>t(kind,{subject:a},'heaven');
 const plan=(s,x,who=a)=>prepareMysticism(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},x);
@@ -77,4 +77,39 @@ test('attained sacred incarnation spends both independently finite manifestation
  const d=m(s).domain.remaining,i=m(s).incarnation.remaining,charge=m(s).charge;
  assert.equal(fundingCeiling(s,a,{action:p.action,mysticism:p}).uses,Math.min(d,i,Math.floor(s.actors.a.mana/p.action.cost)));
  act(s,x,a,false);assert.equal(m(s).domain.remaining,d-1);assert.equal(m(s).incarnation.remaining,i-1);assert.equal(m(s).charge,charge);assert.equal(grade(s),14);
+});
+
+test('earned sacred preparation uses the relevant vessel aptitude without changing patron authority',()=>{for(const [focus,gain] of [['vessel',5],['mercy',4],['concord',3]]){const s=consecrate(setup('A',focus)),mana=s.actors.a.mana,dp=s.divinities.god.dp,clock=s.time;act(s,t('prepare-rite',{amount:1}));assert.equal(m(s).charge,gain);assert.equal(s.actors.a.mana,mana-2);assert.equal(s.divinities.god.dp,dp);assert.equal(s.time,clock+3);assert.equal(grade(s),2);}});
+
+test('congenital Living Reliquary expands actual sacred charge from consecration without granting patron permission or charge',()=>{
+ const s=grant(setup('F'),heart);s.embodiedAscension=true;const ordinary=setup('F');consecrate(s);consecrate(ordinary);assert.equal(mysticismView(s,a).mysticism.charge.capacity,54);assert.equal(m(s).charge,m(ordinary).charge);const mana=s.actors.a.mana,dp=s.divinities.god.dp;act(s,t('prepare-rite',{amount:1}));assert.equal(m(s).charge,5);assert.equal(s.actors.a.mana,mana-2);assert.equal(s.divinities.god.dp,dp);assert.equal(grade(s),2);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
+});
+test('congenital Sacred Word discerns local shrine before consecration but cannot confer patron approval',()=>{
+ const s=grant(setup(),eyes);s.embodiedAscension=true;s.actors.a.knowledge=[];s.actors.a.location='hill';assert.ok(plan(s,t('discern-sanctum')).reason);s.actors.a.location='temple';act(s,t('discern-sanctum'),a,false);assert.deepEqual(s.actors.a.knowledge,[]);act(s,t('discern-sanctum'));assert.deepEqual(s.actors.a.knowledge,['shrine-fact']);assert.ok(plan(s,t('commune')).reason);assert.equal(grade(s),0);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
+});
+test('congenital Merciful Origin triples actual consented healing before expression',()=>{
+ const s=grant(sanctified(),mercy);s.embodiedAscension=true;const x=healMission(s);s.actors.b.living.health.maxHp=100;fill(s);approveMission(s,'miracle','heal');offer(s);assert.ok(plan(s,x).reason);accept(s);assert.equal(act(s,x).hpRestored,60);assert.equal(s.actors.b.living.health.hp,62);assert.deepEqual(s.actors.b.living.health.injuries,[{id:'scar'}]);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
+});
+test('congenital Seraphic and Sanctuary architectures increase finite approved grants without refilling existing grants',()=>{
+ const s=grant(vessel(),wings);s.embodiedAscension=true;charge(s);assert.ok(plan(s,t('manifest')).reason);rite(s,'manifestation','manifest');assert.equal(m(s).manifestation.remaining,9);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);const remaining=m(s).manifestation.remaining;act(s,awaken(wings));assert.equal(m(s).manifestation.remaining,remaining);validateMysticism(s);
+ const z=grant(ninth(),crown);z.embodiedAscension=true;fill(z);assert.ok(plan(z,t('establish-domain')).reason);approve(z,'domain');act(z,t('establish-domain'));assert.equal(m(z).domain.remaining,14);const x=mission(z,'domain','domain');act(z,x,a,false);assert.equal(m(z).domain.remaining,13);assert.deepEqual(mysticismView(z,a).mysticism.inheritedArchitectures,[]);validateMysticism(z);
+});
+test('congenital Concord Throne pays half personal concord price without waiving independent partner approval or cost',()=>{
+ const s=grant(peer(sixteen()),throne);s.embodiedAscension=true;const x=concord(s);assert.ok(plan(s,x).reason);act(s,respond(),b);const n=m(s).charge;act(s,x);assert.equal(m(s).charge,n-8);assert.equal(s.mysticism.b.charge,6);assert.equal(grade(s),17);assert.deepEqual(mysticismView(s,a).mysticism.inheritedArchitectures,[]);validateMysticism(s);
+});
+
+
+test('congenital Sanctuary Crown establishes an early finite approved field without Legate or Sanctification proof',async()=>{
+ const s=grant(manifest(),crown);s.embodiedAscension=true;const x=t('sanctify');assert.equal(grade(s),6);charge(s);
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(plan(ordinary,petition('sanctification')).reason,'mysticism-capability');
+ assert.equal(plan(s,x).reason,'mysticism-capability');act(s,petition('sanctification'));assert.equal(plan(s,x).reason,'mysticism-capability');act(s,answer(),g);
+ const before=m(s).charge,uses=m(s).manifestation.remaining;act(s,x);
+ assert.equal(m(s).charge,before-12);assert.equal(m(s).manifestation.remaining,uses-1);assert.equal(grade(s),6);assert.ok(m(s).sanctification.remaining>4);assert.equal(m(s).legate,undefined);
+ const {protectSacredExposure}=await import('./mysticism-apex.mjs');
+ const defended=structuredClone(s),scene={location:s.actors.a.location,combatImpact:true},hit={onSuccess:{damage:100,damageKind:'environment'}},available=m(s).sanctification.remaining;
+ assert.equal(protectSacredExposure(defended,b,scene,hit,true).report,undefined);assert.equal(protectSacredExposure(defended,a,{...scene,committedContactSanctificationUses:available},hit,true).report,undefined);assert.equal(m(defended).sanctification.remaining,available);
+ const protectedContact=protectSacredExposure(defended,a,scene,hit,true);assert.equal(protectedContact.report.field,'sanctification');assert.equal(protectedContact.report.absorbed,30);assert.equal(protectedContact.plan.onSuccess.damage,70);assert.equal(m(defended).sanctification.remaining,available-1);assert.equal(m(defended).charge,m(s).charge);assert.equal(grade(defended),6);validateMysticism(defended);
+ const revoked=structuredClone(s);act(revoked,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(protectSacredExposure(revoked,a,scene,hit,true).report,undefined);
+ const field=mission(s,'early-field','sanctified'),remaining=m(s).sanctification.remaining;act(s,field,a,false);assert.equal(m(s).sanctification.remaining,remaining-1);
+ act(s,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(m(s).sanctification.remaining,0);assert.equal(plan(s,field).reason,'mysticism-capability');validateMysticism(s);
 });

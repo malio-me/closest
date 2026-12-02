@@ -46,13 +46,14 @@ export function wildernessBatches(h){
   b.entities[place]=entity('wilderness',name+' trail','A known access route into the wilderness district.',[link('entity',scope)]);
   b.facts[info]=fact(scope,'The '+name+' trail provides access to local wilderness resources and the neighbouring ruin. Population numbers are not automatically public.');
   for(const [species,label,fam,description] of [[animal,animalName,family,'A local wild animal; hunting depends on a viable population.'],[plant,plantName,plantFamily,'A local living plant resource; collection removes actual specimens.']]){
-   const id='species-'+species,f='fact-'+id;b.entities[id]=entity('species',label,description,[link('entity',scope)]);b.facts[f]=fact(id,label+': '+description);b.wildSpecies[id]={fact:f,family:fam,...(fieldProfiles[species]?{fieldProfile:fieldProfiles[species]}:{})};
+   const id='species-'+species,f='fact-'+id;b.entities[id]=entity('species',label,description,[link('entity',scope)]);b.facts[f]=fact(id,label+': '+description);b.wildSpecies[id]={fact:f,family:fam,...(fieldProfiles[species]?{fieldProfile:fieldProfiles[species]}:{}),...(species==='reedhart'?{mount:{part:'legs',minimumHp:30,secondsPercent:65,manaCost:4}}:species==='thornstag'?{mount:{part:'legs',minimumHp:45,secondsPercent:55,manaCost:5}}:{})};
   }
   b.worldScopes[scope]={kind:'region',parent:'elyndra-world',locations:[place,region+'-ruin'],fact:info,resistance:2};
   b.biospheres[scope]={capacity:n+m+cap,populations:{['species-'+animal]:n,['species-'+plant]:m},reproduction:{['species-'+animal]:1,['species-'+plant]:2}};
   const sp='species-'+animal,plantSp='species-'+plant,creature='wildlife-'+region,prey=region==='asteria'?'species-glass-hare':region==='dravaryn'?'species-snow-hare':plantSp;
   if(prey!==plantSp){const label=region==='asteria'?'Glass hare':'Snow hare',f='fact-'+prey;b.entities[prey]=entity('species',label,'Small native prey animal.',[link('entity',scope)]);b.facts[f]=fact(prey,label+' is a local prey species.');b.wildSpecies[prey]={fact:f,family:'hare'};b.biospheres[scope].populations[prey]=12;b.biospheres[scope].reproduction[prey]=2;b.biospheres[scope].diet={[prey]:{prey:plantSp,daily:1}};}
   b.biospheres[scope].diet={...b.biospheres[scope].diet,[sp]:{prey,daily:1}};
+  b.wildSpecies[sp].provisionPrey=prey;
   const [hp,attribute,proficiency,damage,parts,aggressive]=anatomy[animal];
   person(b,{id:creature,name:animalName+' of '+name,location:place,age:4,story:'An individually embodied '+animalName+' inhabiting '+name+'.',traits:[45,65,80,30,15],share:[animalFact]});
   const beast=b.actors[creature];beast.living.origin='wildlife';beast.living.health={hp,maxHp:hp,injuries:[]};beast.attribute=attribute;beast.proficiency=proficiency;beast.wildlife={species:sp,region:scope,anatomy:parts,aggressive};
@@ -64,6 +65,16 @@ export function wildernessBatches(h){
    beast.agency.goals.push({id:'defend-'+hunter,intent:'attempt',targetId:scope+'-retaliate-'+hunter,motive:'survival',priority:95,repeat:true,done:false,cooldown:5});
   }
   installBeastPowers(b,{actor:creature,species:sp,scope,place,opponents:['a',guideId],attack,potential:animal+'-versatile',heritage:h.beastHeritages?.[creature],innatePriority:h.detailedWildlife?94:96});
+  // Ordinary local handling and coaching reuse finite professional actions.
+  // An opportunity to approach is not consent or safety. Dangerous beasts
+  // require established specialist familiarity before accepting a bond.
+  b.targets['greet-'+creature]={location:place,progress:0,social:{npc:creature,kind:'greet',seconds:3}};
+  const training=(trial)=>({location:place,progress:0,profession:{kind:trial?'work':'apprentice',profession:'beast-training',minimumCP:0,cost:1,seconds:300,dc:1,cp:1,uses:trial?6:24,requiresSkills:trial?['handling']:[],requiresQualifications:[],...(!trial?{skill:'handling'}:{}),requiresKnowledge:[animalFact],wage:0,fee:0,employer:'guild-adventurers',reputation:0,development:{skills:['handling'],challenge:40},beastTraining:{actor:creature,...(trial?{trial}:{})}}});
+  if(!aggressive)b.targets[scope+'-handling']=training();
+  for(const [targetId,t] of Object.entries(b.targets))if(t.biologicalTrial?.actor===creature){
+   b.targets[targetId+'-coaching']=training(targetId);
+   if(!aggressive){const session=training(targetId);session.profession={...session.profession,specialisation:'biological-conditioning',minimumMastery:{handling:20},development:{skills:['handling'],challenge:60},beastTraining:{actor:creature,trial:targetId,material:plant}};b.targets[targetId+'-conditioning']=session;}
+  }
   if(!h.detailedWildlife){
    if(animal==='frostmaw')b.facts['fact-frostmaw-scent-trail']={...fact(scope,'A hidden animal trail runs beneath the wind-scoured ledge; scent reveals the passage.'),discovery:'resolved'};
    installBeastUtility(b,creature,scope,place);
@@ -79,6 +90,19 @@ export function wildernessBatches(h){
   b.items[drop]={name:dropName,kind:'material',...beastMaterial(drop)};b.items[plant]={name:plantName,kind:'material',...beastMaterial(plant)};
   const harvest=(id,species,item,dc)=>({location:place,progress:0,goods:{kind:'gather',cost:2,seconds:1800,dc,uses:100,item,quantity:1,harvest:{species:'species-'+species,individuals:1},requiresKnowledge:['fact-species-'+species]}});
   b.targets[scope+'-hunt']=harvest(scope+'-hunt',animal,drop,12);b.targets[scope+'-forage']=harvest(scope+'-forage',plant,plant,8);
+  if(aggressive&&prey!==plantSp){
+   const provision=prey.slice(8)+'-provision';
+   b.items[provision]={name:(region==='asteria'?'Glass hare':'Snow hare')+' food portions',kind:'material'};
+   // One harvested animal supplies two portions; retain a living prey reserve.
+   b.targets[scope+'-provision']={location:place,progress:0,goods:{kind:'gather',cost:2,seconds:900,dc:10,uses:100,item:provision,quantity:2,harvest:{species:prey,individuals:1,...(h.detailedWildlife?{reserve:2}:{})},requiresKnowledge:['fact-'+prey]}};
+   const session=training();
+   session.profession={...session.profession,kind:'work',cost:0,seconds:600,dc:12,requiresSkills:['handling'],minimumMastery:{handling:20},specialisation:'dangerous-beast-handling',requiresKnowledge:[animalFact,'fact-'+prey],development:{skills:['handling'],challenge:65},beastTraining:{actor:creature,material:provision}};
+   delete session.profession.skill;
+   b.targets[scope+'-approach']=session;
+  }
+  const feeding=training();
+  feeding.profession={...feeding.profession,kind:'work',cost:0,seconds:120,cp:0,uses:100,requiresSkills:['handling'],requiresKnowledge:[animalFact,'fact-'+prey],beastTraining:{actor:creature,material:prey===plantSp?plant:prey.slice(8)+'-provision',feeding:true}};
+  delete feeding.profession.skill;b.targets[scope+'-feed-companion']=feeding;
   const sell=(item,price)=>({location:capital,progress:0,goods:{kind:'sell',cost:0,seconds:300,dc:0,uses:100,item,quantity:1,vendor:market,price}});
   b.targets[scope+'-sell-hide']=sell(drop,5);b.targets[scope+'-sell-plant']=sell(plant,2);
   b.targets['road-'+scope]=route(capital,place,3600);b.targets['road-'+scope+'-return']=route(place,capital,3600);

@@ -1,6 +1,7 @@
 import {domainKinds,domainCompatible,validDomain,domainEffect,domainCosts,domainDuration} from './runic-domain.mjs';
 // Coordinated territorial engineering, using real institutional nodes and the shared action owner.
 import {hasCredential} from './professions.mjs';
+import {scopeContains,terrainCondition} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,ks)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
@@ -138,4 +139,30 @@ function prepareDomain(s,q,p,z,zs,f,plan,metrics){
  if(!canPay(s,zs,cs,true))return {reason:'formation-energy'};
  if(zs.some(n=>material(s,n)<1))return {reason:'materials-or-tools'};
  return {...plan,until,costs:cs,materials:zs.map(n=>({site:n.key,item:n.p.material})),modifier:Math.min(6,cs.reduce((n,c)=>n+c.bonus,0)),action:{...plan.action,cost:12,dc:Math.max(p.dc,16+zs.length)}};
+}
+
+// An institution which deliberately fortified a ward formation can hold
+// the surrounding charted terrain against a real incoming fracture.
+// One contact consumes its prepared guard and every actual node debit;
+// this never creates a new regional ward or converts operator rank.
+// Keep the residual incoming pressure until the actual terrain mutation.
+export function protectFormationTerrain(s,a,region,amount,metrics,structural=false){
+ let remaining=structural||terrainCondition(s,region)>0?amount:0;const defences=[];
+ if(s.embodiedAscension!==true||remaining<=0)return {amount:remaining,defences};
+ for(const key of Object.keys(s.runicArtifacts??{}).sort()){
+  if(!remaining)break;
+  const z=node(s,key),f=z?.v.formation;
+  if(!z?.l.formationWarfare||f?.mode!=='ward'||f.guard!==true||operator(s,z,a)||!scopeContains(s,region,z.site.location)||suppressed(s,f))continue;
+  const zs=network(s,key,f.nodes,f.mode);if(!online(s,zs,f))continue;
+  const d=domainEffect(s,z),base=costs(zs,metrics),cs=d?domainCosts(base,d):base;
+  if(!canPay(s,zs,cs))continue;
+  const capacity=Math.min(17,Math.min(12,2*zs.length+cs.reduce((n,c)=>n+c.bonus,0))+(d?.absorb??0));
+  // Native authority anchors a stronger territorial application than a
+  // simple ward; its active state is already independently funded.
+  const absorbed=Math.min(remaining,capacity+(activeAuthority(s,z,0)?capacity:0));
+  if(!absorbed)continue;
+  const nodes=debit(s,cs);delete f.guard;remaining-=absorbed;
+  defences.push({region,site:key,system:'runic',terrainPrevented:absorbed,nodes,...(d?{domain:d.kind}:{})});
+ }
+ return {amount:remaining,defences};
 }

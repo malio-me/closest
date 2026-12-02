@@ -2,6 +2,7 @@
 // This final intrinsic resistance is applied to combat impacts only, after
 // existing typed active protections, never to cultivation trials or training.
 import {mcRealm} from './martial-mc01.mjs';
+import {bornSupreme} from './inheritance.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {breachResistance} from './combat-survival.mjs';
 import {architectureCondition} from './native-trauma.mjs';
@@ -9,6 +10,10 @@ const int=x=>Number.isSafeInteger(x)&&x>=0;
 const profiles={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
 const potential=(s,a,f,b)=>{const v=s.actors[a]?.living?.development?.potential??[];return profiles[v.find(x=>x.disciplines.includes(f))?.profile??v.find(x=>x.disciplines.includes(b))?.profile]??100;};
 const expressed=(s,a,native)=>(s.actors[a]?.living?.development?.constitutions??[]).filter(c=>c.nativeLaw===native&&c.expression==='expressed');
+// Natural Supreme physiology does not confer a native technique, resource,
+// active manifestation or proof. Only these canonical inherited identities
+// receive the corresponding passive function under embodied ascension.
+const bornMartial=(s,a,id)=>bornSupreme(s,a,'martial-v1',id);
 function martialStructure(s,a){
  const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
  if(!l?.refinementLaw||!m.mc01||!m.awake)return 0;
@@ -31,7 +36,10 @@ function soulStructure(s,a){
   const t=l.traits?.[c.id];return t?.specialties?.['spiritual-adaptation']??t?.specialties?.['adaptation']??t?.specialties?.['soul-adaptation']??0;
  }));
  const stability=Math.min(100,m.coherence,m.integrity,m.consciousness);
- return Math.floor((extra*(extra+1)+Math.floor(anchors/6)+heritage)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ // Realm-integrated Soul anchors reinforce the whole native spiritual
+ // structure; this is permanent anatomy, not SU-funded ward capacity.
+ const integration=s.embodiedAscension===true&&rank>=14?1+Math.floor(anchors/6):1;
+ return Math.floor(((extra*(extra+1)+Math.floor(anchors/6))*integration+heritage)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
 }
 // A stable, advanced mana circuit can disperse hostile magical delivery
 // through its own architecture. This is not a prepaid mana barrier and
@@ -46,7 +54,10 @@ function arcaneStructure(s,a){
   return (t.specialties?.resilience??0)*(1+(m.architecture?.[c.id]??0));
  }));
  const condition=Math.min(100,Math.floor(100*m.stability/l.stability));
- return Math.floor((depth*(depth+1)+Math.floor(formed/4)+resilience)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ // Completed high-circle formations disperse output collectively.
+ // No additional barrier, mana debit or free replenishment is implied.
+ const integration=s.embodiedAscension===true&&m.circle>=15?1+Math.floor(formed/5):1;
+ return Math.floor(((depth*(depth+1)+Math.floor(formed/4))*integration+resilience)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
 }
 // Advanced Genesis integrates actual healthy organs; an inactive temporary
 // adaptation does not confer its paid protection. Acquired refinement
@@ -140,7 +151,27 @@ export function embodiedCapability(s,a){
  // the calibrated force/resistance curves; separate sensory and movement
  // contributions are strongest-per-property, never multiplied together.
  const differentiated=s.embodiedAscension===true;
- if(differentiated)Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
+ if(differentiated){
+  Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
+  const blocked=(...functions)=>h.injuries.some(i=>i.blocks?.some(k=>functions.includes(k)));
+  if(bornMartial(s,a,'world-bearing-titan-body')){
+   // The Titan frame grows with its own actual martial embodiment, not
+   // another discipline's rank. Active load gifts remain separate.
+   const depth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
+   const scale=2**depth,condition=architectureCondition(s,a,'martial');
+   const functional=n=>Math.floor(n*condition/100);
+   best.resistance=functional(40*scale);best.system='martial';
+   if(!blocked('grip','movement','exertion')){
+    best.force=Math.max(1,functional(8*scale));
+    best.loadKg=Math.max(50,functional(1000*scale));
+   }
+  }
+  if(bornMartial(s,a,'eyes-of-martial-origin')&&!blocked('sight','vision','perception')){
+   best.perception=4;
+   if(!blocked('movement','reflexes'))best.reflexes=2;
+   best.system??='martial';
+  }
+ }
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
   const scale=2**depth,condition=architectureCondition(s,a,system);
@@ -174,7 +205,12 @@ export function embodiedCapability(s,a){
 export function embodiedVitality(s,a){
  const actor=s.actors[a],h=actor?.living?.health;
  if(s.embodiedAscension!==true||!h||!h.hp)return {recoveryPerHour:0,longevityFactor:1};
- let recoveryPerHour=0,longevityFactor=1;
+ // The Phoenix constitution has natural recuperation even while latent.
+ // The existing rest owner applies HP recovery; no automatic injury repair,
+ // passive combat regeneration or creation of Vital Force.
+ const phoenix=bornMartial(s,a,'eternal-phoenix-marrow');
+ const martialDepth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
+ let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);

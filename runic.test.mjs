@@ -76,13 +76,13 @@ function addRunic(s,targets,rest={}){const r=gm(s,{...rest,targets});assert.equa
 function evolutionTargets(s,k,first,second){return addRunic(s,{evolve1:t('evolve-runic-trait',k,{amount:1,other:first}),evolve2:t('evolve-runic-trait',k,{amount:2,other:second})});}
 function evolve(s,k,first,second){s=evolutionTargets(step(s,'express'),k,first,second);reject(s,'evolve2');return step(step(s,'evolve1'),'evolve2');}
 test('six opt-in architectures require expressed inheritance, ordered paid native proofs and retain grade',()=>{const old=withRunicIdentity(candidateRunicLaw(2)),l=deepenRunicLaw(old),k='living-codex-of-creation';assert.equal(Object.values(l.identity.traits).filter(t=>t.architecture).length,6);assert.equal(Object.values(old.identity.traits).filter(t=>t.architecture).length,0);let s=evolutionTargets(through(3,setup(2,evo(k))),k,'site-1','site-3');reject(s,'evolve1');s=step(s,'express');reject(s,'evolve2');const mana=s.actors.a.mana;s=step(s,'evolve1');assert.equal(s.actors.a.mana,mana-12);assert.equal(rv(s).constitutions[0].architecture.stage,1);s=step(s,'evolve2');assert.equal(s.actors.a.mana,mana-32);assert.equal(rv(s).constitutions[0].architecture.stage,2);assert.equal(rv(s).order.number,3);assert.equal(view(s,'a','player').inheritances[0].grade,'supreme');reject(s,'evolve2');const n=structuredClone(s);n.runic.a.architecture[k][1]='site-1';assert.throws(()=>validate(n),/invalid runic architecture evidence/);});
-test('Living Codex Constellation completes multiple eligible glyph studies from known manual but not mastery',()=>{const k='living-codex-of-creation';let s=evolve(through(3,setup(2,evo(k))),k,'site-1','site-3');const p={law:'ra',name:'New cooling lamp',glyphs:['thermal-cool','light-dim'],material:'plate',manual:'fact-manual'};s=addRunic(s,{interpret:t('interpret-codex','new'),draftNew:t('draft-pattern','new')},{entities:{manual:entity('Manual')},facts:{'fact-manual':{entityId:'manual',text:'Known design',kind:'fact',discovery:'narrative'}},runicPatterns:{new:p}});reject(s,'interpret');const r=resolve(s,{requestId:'known-design',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-manual']}},'gm');assert.equal(r.result.status,'committed');s=r.state;const mana=s.actors.a.mana;s=step(s,'interpret');assert.equal(s.actors.a.mana,mana-6);assert.equal(rv(s).study['thermal-cool'],2);assert.equal(rv(s).study['light-dim'],2);assert.equal(rv(s).patterns.new,undefined);s=step(s,'draftNew');assert.equal(rv(s).patterns.new.practice,0);});
+test('Living Codex Constellation completes multiple eligible glyph studies from known manual but not mastery',async()=>{const {nativeProgressionOptions}=await import('./engine.mjs');const k='living-codex-of-creation';let s=evolve(through(3,setup(2,evo(k))),k,'site-1','site-3');const p={law:'ra',name:'New cooling lamp',glyphs:['thermal-cool','light-dim'],material:'plate',manual:'fact-manual'};s=addRunic(s,{draftNew:t('draft-pattern','new')},{entities:{manual:entity('Manual')},facts:{'fact-manual':{entityId:'manual',text:'Known design',kind:'fact',discovery:'narrative'}},runicPatterns:{new:p}});assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='interpret-codex'&&x.subject==='new'));const r=resolve(s,{requestId:'known-design',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-manual']}},'gm');assert.equal(r.result.status,'committed');s=r.state;const before=JSON.stringify(s),option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='interpret-codex'&&x.subject==='new');assert.ok(option);assert.equal(option.manaCost,6);assert.equal(JSON.stringify(s),before);const mana=s.actors.a.mana,req=q(s,option.targetId),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;assert.deepEqual(resolve(s,req,'player').state,s);assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='interpret-codex'&&x.subject==='new'));assert.equal(s.actors.a.mana,mana-6);assert.equal(rv(s).study['thermal-cool'],2);assert.equal(rv(s).study['light-dim'],2);assert.equal(rv(s).patterns.new,undefined);s=step(s,'draftNew');assert.equal(rv(s).patterns.new.practice,0);});
 test('Myriad Material Crucible permits two adapted root families with explicit additional load and wear',()=>{const k='origin-material-vessel';let s=through(3,setup(2,evo(k)));s=step(s,'express');const patterns={adapted:{law:'ra',name:'Wood heat',glyphs:['thermal-warm'],material:'wood',adapted:true},dual:{law:'ra',name:'Wood lamp and heater',glyphs:['thermal-warm','light-illuminate'],material:'wood',adapted:2}};s=addRunic(s,{draftAdapt:t('draft-pattern','adapted'),practiceAdapt:t('practice-pattern','adapted'),buildAdapt:t('inscribe','adapted'),useAdapt:context('adapted','warm'),draftDual:t('draft-pattern','dual'),practiceDual:t('practice-pattern','dual'),buildDual:t('inscribe','dual')},{runicPatterns:patterns,entities:{adapted:entity('Adapted blank'),dual:entity('Dual blank')},runicSites:{adapted:{location:'yard',pattern:'adapted'},dual:{location:'yard',pattern:'dual'}}});reject(s,'draftDual');s=step(s,'draftAdapt');for(let i=0;i<4;i++)s=step(s,'practiceAdapt');s=step(step(s,'buildAdapt'),'useAdapt','attempt');s=evolutionTargets(s,k,'site-1','adapted');s=step(step(s,'evolve1'),'evolve2');s=step(s,'draftDual');assert.equal(rv(s).patterns.dual.load,8);assert.equal(rv(s).patterns.dual.wear,4);for(let i=0;i<4;i++)s=step(s,'practiceDual');const wood=s.goods.stocks.a.wood;s=step(s,'buildDual');assert.equal(s.goods.stocks.a.wood,wood-1);assert.equal(s.runicArtifacts.dual.proven,false);});
-test('Perfect Inscription Loom transfers compatible practice but requires actual final practice and construction',()=>{const k='heavens-inscription-hand';let s=evolve(through(5,setup(2,evo(k))),k,'site-2','site-5');const p={law:'ra',name:'Runtime heat circuit',glyphs:['thermal-warm','reinforcement-1'],material:'plate'};s=addRunic(s,{draftNew:t('draft-pattern','new'),imprint:t('imprint-pattern','new',{other:'pattern-2'}),practiceNew:t('practice-pattern','new'),buildNew:t('inscribe','new')},{runicPatterns:{new:p},entities:{new:entity('New plate')},runicSites:{new:{location:'yard',pattern:'new'}}});reject(s,'imprint');s=step(s,'draftNew');s=step(s,'imprint');assert.equal(rv(s).patterns.new.practice,3);reject(s,'buildNew');reject(s,'imprint');s=step(step(s,'practiceNew'),'buildNew');assert.equal(s.runicArtifacts.new.proven,false);});
-test('Boundless Resonance Bridge transfers finite local charge without requiring an installed link or earning network proof',()=>{const k='infinite-resonance-network';let s=evolve(midThrough(10,middleSetup(2,evo(k))),k,'site-5','triple');s=addRunic(s,{bridge:t('bridge-charge','site-4',{other:'triple',amount:5})});const a=s.runicArtifacts['site-4'],b=s.runicArtifacts.triple,r=act(s,'bridge');assert.equal(r.result.success,true);assert.equal(r.result.manaDelta,-3);assert.equal(r.state.runicArtifacts['site-4'].charge,a.charge+5);assert.equal(r.state.runicArtifacts.triple.charge,b.charge-5);assert.equal(r.state.runicArtifacts['site-4'].integrity,a.integrity-1);assert.equal(r.state.runicArtifacts['site-4'].donor,undefined);assert.equal(r.state.runicArtifacts['site-4'].networked,undefined);const n=structuredClone(s);n.runicArtifacts.triple.charge=4;reject(n,'bridge');});
-test('Eternal Foundry is an earned local workshop available without Supreme inheritance, repairs two artifacts using real materials and charge',()=>{let s=apexThrough(13,readyRoute(apexSetup({evolution:true})));s=addRunic(s,{foundry:t('raise-foundry','triple'),batch:t('foundry-repair','site-2',{other:'site-3'})});reject(s,'batch');s=step(s,'foundry');assert.equal(rv(s).foundry.active,true);const v=s.goods.stocks.a.plate,charge=s.runicArtifacts.triple.charge;s=step(s,'batch');assert.equal(s.goods.stocks.a.plate,v-2);assert.equal(s.runicArtifacts.triple.charge,charge-4);assert.equal(s.runicArtifacts['site-2'].integrity,20);assert.equal(s.runicArtifacts['site-3'].integrity,20);reject(s,'batch');const n=structuredClone(s);n.time=n.runic.a.foundry.until;reject(n,'batch');});
+test('Perfect Inscription Loom transfers compatible practice but requires actual final practice and construction',async()=>{const {nativeProgressionOptions}=await import('./engine.mjs');const k='heavens-inscription-hand';let s=evolve(through(5,setup(2,evo(k))),k,'site-2','site-5');const p={law:'ra',name:'Runtime heat circuit',glyphs:['thermal-warm','reinforcement-1'],material:'plate'};s=addRunic(s,{draftNew:t('draft-pattern','new'),practiceNew:t('practice-pattern','new'),buildNew:t('inscribe','new')},{runicPatterns:{new:p},entities:{new:entity('New plate')},runicSites:{new:{location:'yard',pattern:'new'}}});const choice=()=>nativeProgressionOptions(s,'a','player').find(x=>x.kind==='imprint-pattern'&&x.subject==='new');assert.equal(choice(),undefined);s=step(s,'draftNew');const option=choice();assert.ok(option);assert.equal(option.manaCost,6);assert.equal(option.other,'pattern-1');s=step(s,option.targetId);assert.equal(rv(s).patterns.new.practice,3);reject(s,'buildNew');assert.equal(choice(),undefined);s=step(step(s,'practiceNew'),'buildNew');assert.equal(s.runicArtifacts.new.proven,false);});
+test('Boundless Resonance Bridge transfers finite local charge without requiring an installed link or earning network proof',async()=>{const {nativeProgressionOptions}=await import('./engine.mjs');const k='infinite-resonance-network';let s=evolve(midThrough(10,middleSetup(2,evo(k))),k,'site-5','triple');const before=JSON.stringify(s),option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='bridge-charge'&&x.subject==='site-4');assert.ok(option);assert.equal(JSON.stringify(s),before);const a=s.runicArtifacts['site-4'],b=s.runicArtifacts[option.other],req=q(s,option.targetId),r=resolve(s,req,'player');assert.equal(r.result.success,true);assert.equal(r.result.manaDelta,-3);assert.equal(r.state.runicArtifacts['site-4'].charge,a.charge+option.amount);assert.equal(r.state.runicArtifacts[option.other].charge,b.charge-option.amount);assert.equal(r.state.runicArtifacts['site-4'].integrity,a.integrity-1);assert.equal(r.state.runicArtifacts['site-4'].donor,undefined);assert.equal(r.state.runicArtifacts['site-4'].networked,undefined);assert.deepEqual(resolve(r.state,req,'player').state,r.state);const n=structuredClone(s);n.runicArtifacts[option.other].charge=0;assert.ok(!nativeProgressionOptions(n,'a','player').some(x=>x.targetId===option.targetId));});
+test('Eternal Foundry is an earned local workshop available without Supreme inheritance, repairs two artifacts using real materials and charge',async()=>{const {nativeProgressionOptions}=await import('./engine.mjs');let s=apexThrough(13,readyRoute(apexSetup({evolution:true})));s=addRunic(s,{batch:t('foundry-repair','site-2',{other:'site-3'})});reject(s,'batch');const foundry=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-foundry'&&x.subject==='triple');assert.ok(foundry);s=step(s,foundry.targetId);assert.equal(rv(s).foundry.active,true);const v=s.goods.stocks.a.plate,charge=s.runicArtifacts.triple.charge;s=step(s,'batch');assert.equal(s.goods.stocks.a.plate,v-2);assert.equal(s.runicArtifacts.triple.charge,charge-4);assert.equal(s.runicArtifacts['site-2'].integrity,20);assert.equal(s.runicArtifacts['site-3'].integrity,20);reject(s,'batch');const n=structuredClone(s);n.time=n.runic.a.foundry.until;reject(n,'batch');});
 test('Foundry of Ten Thousand Forms constructs two mastered runtime patterns in one paid workshop action, with no automatic proof',()=>{const k='primordial-construct-matrix';let s=evolve(apexThrough(13,readyRoute(apexSetup(evo(k)))),k,'triple','triple');const sites={one:{location:'yard',pattern:'pattern-1'},two:{location:'yard',pattern:'pattern-4'}};s=addRunic(s,{foundry:t('raise-foundry','triple'),batchBuild:t('foundry-inscribe','one',{other:'two'})},{entities:{one:entity('First blank'),two:entity('Second blank')},runicSites:sites});s=step(s,'foundry');const plate=s.goods.stocks.a.plate,crystal=s.goods.stocks.a.crystal,v=s.runicArtifacts.triple.charge,mana=s.actors.a.mana;const poor=structuredClone(s);poor.goods.stocks.a.plate=1;reject(poor,'batchBuild','materials-or-tools');s=step(s,'batchBuild');assert.equal(s.goods.stocks.a.plate,plate-2);assert.equal(s.goods.stocks.a.crystal,crystal-1);assert.equal(s.runicArtifacts.triple.charge,v-4);assert.equal(s.actors.a.mana,mana-11);for(const id of ['one','two']){assert.equal(s.runicArtifacts[id].charge,0);assert.equal(s.runicArtifacts[id].proven,false);}reject(s,'batchBuild');});
-test('Everlasting Architect Seal renews active scoped authority with paid mana and core wear, never revives expired authority',()=>{const k='first-architect-sigil';let s=evolve(apexThrough(15,readyRoute(apexSetup(evo(k)))),k,'triple','triple');s=addRunic(s,{renew:t('renew-authority','triple')});const v=s.runicArtifacts.triple.apex.authority.until;s.time=v-20;const charge=s.runicArtifacts.triple.charge,mana=s.actors.a.mana;s=step(s,'renew');assert.equal(s.runicArtifacts.triple.apex.authority.until,v+60);assert.equal(s.runicArtifacts.triple.apex.authority.application,'warm');assert.equal(s.runicArtifacts.triple.charge,charge-4);assert.equal(s.actors.a.mana,mana-8);const n=structuredClone(s);n.time=n.runicArtifacts.triple.apex.authority.until;reject(n,'renew');});
+test('Everlasting Architect Seal renews active scoped authority with paid mana and core wear, never revives expired authority',async()=>{const {nativeProgressionOptions}=await import('./engine.mjs');const k='first-architect-sigil';let s=evolve(apexThrough(15,readyRoute(apexSetup(evo(k)))),k,'triple','triple');const v=s.runicArtifacts.triple.apex.authority.until;s.time=v-20;const charge=s.runicArtifacts.triple.charge,mana=s.actors.a.mana,option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='renew-authority'&&x.subject==='triple');assert.ok(option);s=step(s,option.targetId);assert.equal(s.runicArtifacts.triple.apex.authority.until,v+60);assert.equal(s.runicArtifacts.triple.apex.authority.application,'warm');assert.equal(s.runicArtifacts.triple.charge,charge-4);assert.equal(s.actors.a.mana,mana-8);const n=structuredClone(s);n.time=n.runicArtifacts.triple.apex.authority.until;assert.ok(!nativeProgressionOptions(n,'a','player').some(x=>x.kind==='renew-authority'&&x.subject==='triple'));});
 test('failed evolution pays mana without stage and replay is idempotent; earlier identity law cannot register evolution',()=>{const k='living-codex-of-creation';let s=evolutionTargets(step(through(3,setup(2,evo(k))),'express'),k,'site-1','site-3');const n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets.evolve1.runic.dc=20;n.rng=0;const r=act(n,'evolve1');assert.equal(r.result.success,false);assert.equal(r.result.manaDelta,-12);assert.equal(r.state.runic.a.architecture,undefined);const req=q(s,'evolve1'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const after=decode(p.after,'disposable');assert.deepEqual(resolve(after,req,'player').state,after);assert.equal(gm(identitySetup(k),{targets:{bad:t('evolve-runic-trait',k,{amount:1,other:'site-1'})}}).result.reason,'world-definition');});
 test('failed workshop construction spends both materials and core energy, expiration or travel prevents operation',()=>{const k='primordial-construct-matrix';let s=evolve(apexThrough(13,readyRoute(apexSetup(evo(k)))),k,'triple','triple');s=addRunic(s,{foundry:t('raise-foundry','triple'),buildBoth:t('foundry-inscribe','one',{other:'two'})},{entities:{one:entity('First blank'),two:entity('Second blank')},runicSites:{one:{location:'yard',pattern:'pattern-1'},two:{location:'yard',pattern:'pattern-4'}}});s=step(s,'foundry');const expired=structuredClone(s);expired.time=expired.runic.a.foundry.until;reject(expired,'buildBoth');const remote=step(s,'out','move');assert.equal(rv(remote).foundry.active,false);const n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets.buildBoth.runic.dc=20;n.rng=0;const r=act(n,'buildBoth');assert.equal(r.result.success,false);assert.equal(r.result.manaDelta,-11);assert.equal(r.state.goods.stocks.a.plate,n.goods.stocks.a.plate-2);assert.equal(r.state.goods.stocks.a.crystal,n.goods.stocks.a.crystal-1);assert.equal(r.state.runicArtifacts.triple.charge,n.runicArtifacts.triple.charge-4);assert.equal(r.state.runicArtifacts.one,undefined);assert.equal(r.state.runicArtifacts.two,undefined);});
 
@@ -244,7 +244,7 @@ test('Runic enrollment honours an existing coherent hybrid group and does not re
 });
 
 test('an independent Runic design is drafted, practised, built from stock, charged and demonstrated',async()=>{
- const {inspectRunicDesign,inspectInscriptionApplication}=await import('./gameplay.mjs');
+ const {inspectRunicDesign,inspectInscriptionApplication,inspectNativeUses}=await import('./gameplay.mjs');
  let s=through(5),inspect=x=>inspectRunicDesign({text:JSON.stringify(s)},s.campaignId,'player','a',x);
  const design={name:'Reinforced thermal circuit',glyphs:['thermal-warm','reinforcement-1'],material:'plate',core:'crystal'};
  assert.equal(inspect({...design,glyphs:['reinforcement-1','thermal-warm']}).ready,false);
@@ -270,13 +270,16 @@ test('an independent Runic design is drafted, practised, built from stock, charg
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const application=(target,siteId=site)=>inspectInscriptionApplication({text:JSON.stringify(s)},s.campaignId,'player','a',target,siteId);
  assert.equal(application('mechanism').ready,false);
+ const local=()=>inspectNativeUses({text:JSON.stringify(s)},s.campaignId,'player','a').options;
+ assert.ok(!local().some(x=>x.targetId==='mechanism'&&x.inputs.runicApplication===site));
  s=step(s,id+'-charge');assert.equal(application('lamp').ready,false);assert.equal(application('mechanism','unknown').ready,false);
  const original=structuredClone(s.targets.mechanism),oldSite=structuredClone(s.runicArtifacts['site-4']),app=application('mechanism');assert.ok(app.ready);
+ const beforeOptions=JSON.stringify(s),discovered=local().find(x=>x.discipline==='runic'&&x.targetId==='mechanism'&&x.inputs.runicApplication===site);assert.ok(discovered);assert.equal(discovered.chargeCost,app.chargeCost);assert.equal(discovered.integrityCost,app.integrityCost);assert.deepEqual(discovered.inputs,app.inputs);assert.equal(JSON.stringify(s),beforeOptions);
  const req2={...q(s,app.targetId,app.intent),inputs:app.inputs},result=resolve(s,req2,'player');
  assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
  assert.equal(result.result.runeUse.site,site);assert.equal(result.result.runeUse.chargeDelta,-app.chargeCost);assert.equal(result.result.runeUse.integrityDelta,-app.integrityCost);
  assert.deepEqual(result.state.runicArtifacts['site-4'],oldSite);assert.equal(result.state.targets.mechanism.runicUse.site,original.runicUse.site);assert.equal(result.state.targets.mechanism.context.uses,0);
- assert.ok(result.state.actors.a.knowledge.includes('fact-opened'));assert.deepEqual(resolve(result.state,req2,'player'),result);validate(result.state);
+ assert.ok(result.state.actors.a.knowledge.includes('fact-opened'));assert.deepEqual(resolve(result.state,req2,'player'),result);validate(result.state);s=result.state;assert.ok(!local().some(x=>x.targetId==='mechanism'));
 });
 
 test('an interrupted direct charged Runic application pays actual core and wear without delivering its effect',async()=>{
@@ -296,6 +299,102 @@ test('an interrupted direct charged Runic application pays actual core and wear 
  assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp);assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').status,'committed');
 });
 
+test('two independently constructed and charged Runic inscriptions resolve equal-time reciprocal contact once',async()=>{
+ const {resolveEncounter}=await import('./engine.mjs');
+ let s=through(4,setup(2));
+ const peer={controller:'buyer',location:'yard',mana:5000,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Peer artificer')};
+ const sites={},entities={},targets={};
+ for(let i=1;i<=4;i++){
+  const id='peer-site-'+i;sites[id]={location:'yard',pattern:'pattern-'+i};entities[id]=entity(id);
+  targets['peer-build-'+i]=t('inscribe',id);targets['peer-use-'+i]=context(id,'warm',{actorId:'b'});
+ }
+ targets['peer-charge']=t('charge-core','peer-site-4',{amount:20});
+ s.actors.b=peer; // Disposable second controlled actor, as in middleSetup.
+ entities['peer-supplier']=entity('Second supply depot');
+ for(const [item,quantity] of [['plate',4],['crystal',1]])targets['peer-get-'+item]={location:'yard',progress:0,goods:{kind:'gather',item,vendor:'peer-supplier',quantity,price:0,cost:0,seconds:1,dc:0,uses:1}};
+ const registered=gm(s,{runicEnroll:{b:{law:'ra'}},stocks:{b:{},'peer-supplier':{plate:4,crystal:1}},entities,runicSites:sites,targets});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ s=buyer(s,'peer-get-plate','gather');s=buyer(s,'peer-get-crystal','gather');
+ for(let i=1;i<=4;i++){
+  for(const k of s.runicPatterns['pattern-'+i].glyphs)while((s.runic.b.study[k]??0)<s.runicLaws.ra.glyphs[k].study)s=buyer(s,'study-'+k);
+  s=buyer(s,'draft-'+i);for(let j=0;j<4;j++)s=buyer(s,'practice-'+i);
+  s=buyer(s,'peer-build-'+i);if(i===4)s=buyer(s,'peer-charge');
+  s=buyer(s,'peer-use-'+i,'attempt');s=buyer(s,'order-'+i);
+ }
+ assert.equal(s.runic.a.order,4);assert.equal(s.runic.b.order,4);
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:2,y:0};
+ s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',reach:2,repeatable:true}};
+ const opening=act(s,'probe','attempt');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));s=opening.state;
+ const attack=(actorId,opponent,site)=>({...context(site,'warm',{actorId,seconds:2}),combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2}});
+ s.targets.strike=attack('a','b','site-4');s.targets.reply=attack('b','a','peer-site-4');
+ s.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
+ validate(s);
+ // The same established offensive use can be delivered through another
+ // personally demonstrated inscription. A depleted core does not prevent
+ // using a compatible direct-mana inscription, nor fund a foreign one.
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const alternative=structuredClone(s);alternative.runicArtifacts['site-4'].charge=0;
+ const spec={template:'strike',opponent:'b',tempo:'quick',investment:1,inscription:'site-1'};
+ const inspect=(state,composition=spec)=>inspectCombatComposition(state,'a','player',composition);
+ const beforeAlternative=JSON.stringify(alternative),preview=inspect(alternative);
+ assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(alternative),beforeAlternative);
+ assert.equal(inspect(alternative,{...spec,inscription:'peer-site-4'}).ready,false);
+ assert.equal(inspect(alternative,{...spec,spell:'unrelated'}).ready,false);
+ const spent=structuredClone(alternative);spent.runicArtifacts['site-1'].integrity=0;
+ assert.equal(inspect(spent).ready,false);
+ const attempt={...q(alternative,preview.targetId,'attempt'),inputs:preview.inputs},composed=resolve(alternative,attempt,'player');
+ assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));
+ assert.equal(composed.result.runeUse.site,'site-1');
+ assert.ok(composed.result.manaDelta<0);assert.ok(composed.result.runeUse.integrityDelta<0);
+ assert.equal(composed.state.runicArtifacts['site-1'].integrity,alternative.runicArtifacts['site-1'].integrity+composed.result.runeUse.integrityDelta);
+ assert.deepEqual(composed.state.runicArtifacts['site-4'],alternative.runicArtifacts['site-4']);
+ assert.deepEqual(composed.state.runicArtifacts['peer-site-4'],alternative.runicArtifacts['peer-site-4']);
+ assert.deepEqual(composed.state.targets.strike,alternative.targets.strike);validate(composed.state);
+ assert.deepEqual(resolve(composed.state,attempt,'player'),composed);
+ // A proven inscription also supplies a direct application without an
+ // offensive template. Keep only the independently disclosed opponent.
+ // Use a reliably skilled operator in this independent capability branch;
+ // the original equal-peer encounter below still exercises contested rolls.
+ const free=structuredClone(s);delete free.targets.strike;free.actors.a.attribute=1000;
+ const cast={runicCast:{site:'site-4',application:'warm',opponent:'b',tempo:'quick',investment:1}},counter={runicCast:{site:'site-4',application:'warm',against:'magical',investment:1}};
+ const cp=inspect(free,cast),wp=inspect(free,counter);assert.equal(cp.ready,true,JSON.stringify(cp));assert.equal(wp.ready,true,JSON.stringify(wp));assert.equal(inspect(free,{runicCast:{...cast.runicCast,site:'peer-site-4'}}).ready,false);assert.equal(inspect(free,{runicCast:{...cast.runicCast,application:'illuminate'}}).ready,false);assert.equal(inspect(free,{runicCast:{...counter.runicCast,against:'kinetic'}}).ready,false);
+ const drained=structuredClone(free);drained.runicArtifacts['site-4'].charge=0;assert.equal(inspect(drained,cast).ready,false);assert.equal(inspect(drained,counter).ready,false);const brokenCore=structuredClone(free);brokenCore.runicArtifacts['site-4'].integrity=0;assert.equal(inspect(brokenCore,cast).ready,false);
+ const directReq={...q(free,cp.targetId,'attempt'),inputs:cp.inputs},direct=resolve(free,directReq,'player');assert.equal(direct.result.status,'committed',JSON.stringify(direct.result));assert.equal(direct.result.success,true,JSON.stringify(direct.result));assert.equal(direct.result.combat.opponent,'b');assert.ok(direct.result.runeUse.chargeDelta<0);assert.ok(direct.result.runeUse.integrityDelta<0);assert.equal(direct.state.runicArtifacts['site-4'].charge,free.runicArtifacts['site-4'].charge+direct.result.runeUse.chargeDelta);assert.deepEqual(resolve(direct.state,directReq,'player'),direct);validate(direct.state);
+ const guardReq={...q(free,wp.targetId,'attempt'),inputs:wp.inputs},guard=resolve(free,guardReq,'player');assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.result.success,true);assert.equal(guard.state.actors.a.combatGuard.counter.system,'runic');assert.equal(guard.state.actors.a.combatGuard.counter.against,'magical');assert.ok(guard.result.runeUse.chargeDelta<0);assert.ok(guard.result.runeUse.integrityDelta<0);validate(guard.state);assert.deepEqual(resolve(guard.state,guardReq,'player'),guard);
+ // A directly powered coreless alternative still spends mana and wear.
+ const fallback=inspect(drained,{runicCast:{...cast.runicCast,site:'site-1'}});assert.equal(fallback.ready,true,JSON.stringify(fallback));assert.ok(fallback.expenditure.some(e=>e.resource==='mana'&&e.amount>0));
+ // The independent peer can make the equivalent decision without a
+ // player issuing its action or registering another attack for it.
+ const autonomous=structuredClone(s);
+ autonomous.runicArtifacts['peer-site-4'].charge=0;
+ for(const id of ['peer-site-2','peer-site-3'])autonomous.runicArtifacts[id].integrity=0;
+ const npcBefore=JSON.stringify(autonomous),turn=nextNpcTurn(autonomous,'world');
+ assert.equal(turn?.actorId,'b');assert.equal(JSON.stringify(autonomous),npcBefore);
+ const npc=resolve(autonomous,turn,'world');
+ assert.equal(npc.result.status,'committed',JSON.stringify(npc.result));
+ assert.equal(npc.result.runeUse?.site,'peer-site-1',JSON.stringify(npc.result));
+ assert.ok(npc.result.npcAction.targetId.startsWith('composed-combat-'));
+ assert.equal(npc.result.combat.opponent,'a');
+ assert.ok(npc.result.manaDelta<0);assert.ok(npc.result.runeUse.integrityDelta<0);
+ assert.deepEqual(npc.state.runicArtifacts['peer-site-4'],autonomous.runicArtifacts['peer-site-4']);
+ assert.deepEqual(npc.state.runicArtifacts['site-1'],autonomous.runicArtifacts['site-1']);
+ assert.deepEqual(npc.state.actors.b.agency.goals,autonomous.actors.b.agency.goals);
+ validate(npc.state);assert.deepEqual(resolve(npc.state,turn,'world'),npc);
+ // The exact remaining reserve must suffice for the committed delivery;
+ // neither participant can draw on the other's artifact.
+ const scarce=structuredClone(s);for(const id of ['site-4','peer-site-4'])scarce.runicArtifacts[id].charge=4;
+ const req=q(s,'strike','attempt'),before=s.time,out=resolveEncounter(scarce,req,'player'),n=out.state;
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(n);
+ assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));assert.equal(out.result.combat.exchange.reaction.kind,'strike');
+ assert.equal(n.time,before+2);assert.equal(n.revision,s.revision+2);
+ for(const id of ['site-4','peer-site-4']){
+  assert.equal(n.runicArtifacts[id].charge,0);
+  assert.equal(n.runicArtifacts[id].integrity,s.runicArtifacts[id].integrity-2);
+ }
+ assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:out.result});
+});
+ 
 test('a demonstrated original Runic manual can be offered and independently read without transferring mastery or artifacts',async()=>{
  const {inspectRunicDesign,inspectShareFormula,inspectOfferedFormulas}=await import('./gameplay.mjs');
  let s=through(5);
@@ -357,4 +456,86 @@ test('earned Runic structural brace pays actual core and wear for a bounded kine
  const before=s.runicArtifacts.brace,plain=act(s,'plainWard','attempt'),req=q(s,'braceWard','attempt'),out=resolve(s,req,'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.ok(out.result.combat.counter.capacity>plain.result.combat.counter.capacity);assert.equal(out.result.combat.counter.system,'runic');assert.ok(out.state.runicArtifacts.brace.charge<before.charge);assert.ok(out.state.runicArtifacts.brace.integrity<before.integrity);assert.equal(out.result.manaDelta,0);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
  const empty=structuredClone(s);empty.runicArtifacts.brace.charge=0;assert.equal(act(empty,'braceWard','attempt').result.status,'rejected');
+});
+
+test('expressed glyph heritage improves real study independently of aptitude without granting inscription proof',()=>{const k='runic-heritage-glyph-comprehension-divine';let s=identitySetup(k,'F');const glyph='thermal-warm',before=s.actors.a.mana;const latent=step(s,'study-'+glyph);assert.equal(rv(latent).study[glyph],1);s=step(s,'express');const learned=step(s,'study-'+glyph);assert.equal(rv(learned).study[glyph],s.runicLaws.ra.glyphs[glyph].study);assert.equal(rv(learned).order.number,0);assert.deepEqual(rv(learned).patterns,{});assert.ok(learned.actors.a.mana<before);validate(learned);});
+
+test('congenital Living Codex accelerates ordinary eligible glyph study without expression or inscription proof',()=>{for(const [id,expected] of [[undefined,1],['living-codex-of-creation',2]]){let s=identitySetup(id);s.embodiedAscension=true;const before=s.actors.a.mana;s=step(s,'study-thermal-warm');assert.equal(rv(s).study['thermal-warm'],Math.min(expected===1?1:4,s.runicLaws.ra.glyphs['thermal-warm'].study));assert.equal(rv(s).order.number,0);assert.deepEqual(rv(s).patterns,{});assert.deepEqual(rv(s).constitutions,[]);assert.ok(s.actors.a.mana<before);validate(s);}});
+
+test('congenital Living Codex reads complete eligible glyph relationships in one known-manual action',()=>{
+ for(const trait of ['living-codex-of-creation',undefined]){
+  let s=through(1,identitySetup(trait));s.embodiedAscension=true;
+  const p={law:'ra',name:'New lamp diagram',glyphs:['light-illuminate','thermal-cool'],material:'plate',manual:'fact-codex'};
+  const r=gm(s,{entities:{codex:entity('Diagram')},facts:{'fact-codex':{entityId:'codex',text:'Known lamp design',kind:'fact',discovery:'narrative'}},runicPatterns:{lamp:p},targets:{readCodex:t('study-codex','lamp'),draftCodex:t('draft-pattern','lamp')}});
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;reject(s,'readCodex');
+  const reveal=resolve(s,{requestId:'known-codex',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-codex']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+  if(!trait){reject(s,'readCodex');continue;}
+  const mana=s.actors.a.mana;s=step(s,'readCodex');assert.equal(s.actors.a.mana,mana-3);for(const k of p.glyphs)assert.equal(rv(s).study[k],s.runicLaws.ra.glyphs[k].study);
+  assert.equal(rv(s).patterns.lamp,undefined);assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);reject(s,'draftCodex');s=throughRemainingToSecond(s);s=step(s,'draftCodex');assert.equal(rv(s).patterns.lamp.practice,0);validate(s);
+ }
+});
+test('Origin Material Vessel can inscribe otherwise incompatible native substrates before expression with actual material limits',()=>{
+ for(const trait of ['origin-material-vessel',undefined]){
+  let s=identitySetup(trait);s.embodiedAscension=true;s=study(s,'thermal-warm');
+  const p={law:'ra',name:'Adapted wood inscription',glyphs:['thermal-warm'],material:'wood',adapted:true};
+  const r=gm(s,{entities:{adapted:entity('Adapted blank')},runicPatterns:{adapted:p},runicSites:{adapted:{location:'yard',pattern:'adapted'}},targets:{draftNatural:t('draft-pattern','adapted'),practiceNatural:t('practice-pattern','adapted'),buildNatural:t('inscribe','adapted'),useNatural:context('adapted','warm')}});
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+  if(!trait){reject(s,'draftNatural');continue;}
+  s=step(s,'draftNatural');reject(s,'buildNatural');while(s.runic.a.patterns.adapted<s.runicLaws.ra.mastery)s=step(s,'practiceNatural');const stock=s.goods.stocks.a.wood;s=step(s,'buildNatural');assert.equal(s.goods.stocks.a.wood,stock-1);assert.equal(s.runicArtifacts.adapted.proven,false);s=step(s,'useNatural','attempt');assert.equal(s.runicArtifacts.adapted.integrity,2);assert.equal(s.runicArtifacts.adapted.proven,true);assert.equal(rv(s).order.number,0);assert.deepEqual(rv(s).constitutions,[]);validate(s);
+ }
+});
+test('Heavens Inscription Hand realizes a learned design in one successful practice and reduces inscription loss, but still pays materials and must demonstrate use',()=>{
+ let s=identitySetup('heavens-inscription-hand');s.embodiedAscension=true;s=study(s,'thermal-warm');s=step(s,'draft-1');reject(s,'inscribe-1');s=step(s,'practice-1');assert.equal(s.runic.a.patterns['pattern-1'],s.runicLaws.ra.mastery);const stock=s.goods.stocks.a.plate,mana=s.actors.a.mana;s=step(s,'inscribe-1');assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.actors.a.mana,mana-2);assert.equal(s.runicArtifacts['site-1'].proven,false);reject(s,'order-1');s=step(s,'use-1','attempt');s=step(s,'order-1');assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);validate(s);
+});
+
+function throughRemainingToSecond(s){s=mastered(s,2);s=step(s,'inscribe-2');s=step(s,'use-2','attempt');return step(s,'order-2');}
+
+test('congenital Infinite Resonance Network bridges genuinely proven local cores before ordinary network initiation',()=>{
+ let s=middleSetup(2,evo('infinite-resonance-network'));s.embodiedAscension=true;
+ s=addRunic(s,{naturalBridge:t('bridge-charge','site-5',{other:'site-4',amount:3})});
+ const a=s.runicArtifacts['site-4'].charge,b=s.runicArtifacts['site-5'].charge,mana=s.actors.a.mana;
+ s=step(s,'naturalBridge');assert.equal(s.runicArtifacts['site-4'].charge,a-3);assert.equal(s.runicArtifacts['site-5'].charge,b+3);assert.equal(s.actors.a.mana,mana-3);assert.equal(s.runicArtifacts['site-5'].donor,undefined);assert.equal(s.runicArtifacts['site-5'].networked,undefined);assert.equal(rv(s).order.number,5);assert.deepEqual(rv(s).constitutions,[]);validate(s);
+ const poor=structuredClone(s);poor.runicArtifacts['site-4'].charge=0;reject(poor,'naturalBridge');
+});
+test('congenital Construct Matrix can realize two mastered local inscriptions without a constructed foundry',()=>{
+ let s=mastered(setup(2,evo('primordial-construct-matrix')),1);s.embodiedAscension=true;
+ s=addRunic(s,{batch:t('foundry-inscribe','one',{other:'two'})},{entities:{one:entity('First blank'),two:entity('Second blank')},runicSites:{one:{location:'yard',pattern:'pattern-1'},two:{location:'yard',pattern:'pattern-1'}}});
+ const poor=structuredClone(s);poor.goods.stocks.a.plate=1;reject(poor,'batch','materials-or-tools');
+ const mana=s.actors.a.mana,plate=s.goods.stocks.a.plate;
+ s=step(s,'batch');assert.equal(s.actors.a.mana,mana-10);assert.equal(s.goods.stocks.a.plate,plate-2);for(const id of ['one','two']){assert.equal(s.runicArtifacts[id].proven,false);assert.equal(s.runicArtifacts[id].charge,0);}assert.equal(s.runic.a.foundry,undefined);assert.equal(rv(s).order.number,0);reject(s,'order-1');validate(s);
+});
+test('congenital First Architect Sigil raises a scoped early authority field without awarding conventional Order evidence',()=>{
+ let s=apexSetup(evo('first-architect-sigil'));s.embodiedAscension=true;
+ const charge=s.runicArtifacts.triple.charge; s=step(s,'authority');assert.equal(s.runicArtifacts.triple.apex.authority.until,s.time+360);
+ const a=act(s,'authorityUse','attempt');assert.equal(a.result.success,true,JSON.stringify(a.result));assert.equal(a.state.runicArtifacts.triple.charge,charge-13);assert.equal(a.state.runicArtifacts.triple.apex.authorityUsed,undefined);assert.equal(rv(a.state).order.number,10);assert.deepEqual(rv(a.state).constitutions,[]);validate(a.state);
+});
+
+
+test('Heavens Inscription Hand enables early paid calibration of a proven artifact without advancing Order',async()=>{
+ const {withRunicRefinement,calibratedMetrics}=await import('./runic-refinement.mjs');
+ function initial(trait){
+  let s=setup(2,{trait,focus:'glyph-comprehension'});s.embodiedAscension=true;s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);validate(s);
+  s=study(s,'thermal-warm');s=step(s,'draft-1');while(s.runic.a.patterns['pattern-1']<s.runicLaws.ra.mastery)s=step(s,'practice-1');
+  s=step(s,'inscribe-1');const r=gm(s,{targets:{calibrate:t('calibrate-artifact','site-1')}});assert.equal(r.result.status,'committed',r.result.detail);return r.state;
+ }
+ let s=initial('heavens-inscription-hand');reject(s,'calibrate');s=step(s,'use-1','attempt');reject(s,'calibrate');s=step(s,'order-1');
+ let ordinary=initial(undefined);ordinary=step(step(ordinary,'use-1','attempt'),'order-1');reject(ordinary,'calibrate');
+ const before=s.actors.a.mana,stock=s.goods.stocks.a.plate,req=q(s,'calibrate'),r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;
+ assert.equal(s.actors.a.mana,before-4);assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.runicArtifacts['site-1'].calibration.level,1);assert.deepEqual(resolve(s,req,'player'),r);validate(s);
+ s=step(s,'calibrate');assert.equal(s.actors.a.mana,before-12);assert.equal(s.goods.stocks.a.plate,stock-2);assert.equal(s.runicArtifacts['site-1'].calibration.level,2);reject(s,'calibrate');
+ const d={mu:20,wear:10};assert.deepEqual(calibratedMetrics(s.runicLaws.ra,s.runicArtifacts['site-1'],d),{mu:18,wear:9});assert.equal(rv(s).order.number,1);assert.deepEqual(rv(s).constitutions,[]);
+ const forged=structuredClone(ordinary);forged.runicArtifacts['site-1'].calibration={level:2,energy:0,wear:0};assert.throws(()=>validate(forged),/invalid runic artifact/);
+});
+
+
+test('a proven alternative inscription performs material research with real sample and core expenditure',async()=>{
+ const {inspectRunicApplication}=await import('./engine.mjs');
+ let s=through(4);
+ const r=gm(s,{entities:{lab:entity('Heating bench')},facts:{'fact-lab-method':{entityId:'lab',kind:'fact',text:'Heat a metal sample using a known inscription.',discovery:'narrative'},'fact-lab-result':{entityId:'lab',kind:'fact',text:'The sample responds to heating.',discovery:'resolved'}},targets:{assay:{...context('site-1','warm',{requiresKnowledge:['fact-lab-method'],successFacts:['fact-lab-result'],research:{tools:{wood:1},samples:{plate:1}}})}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const reveal=resolve(s,{requestId:'read-lab-method',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-lab-method']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const inspect=n=>inspectRunicApplication(n,'a','player','assay','site-4'),p=inspect(s);assert.ok(p.ready,JSON.stringify(p));assert.ok(p.chargeCost>0);assert.ok(p.integrityCost>0);
+ const empty=structuredClone(s);delete empty.goods.stocks.a.plate;assert.equal(inspect(empty).reason,'research-materials');
+ const drained=structuredClone(s);drained.runicArtifacts['site-4'].charge=0;assert.equal(inspect(drained).ready,false);
+ const req={...q(s,'assay','attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.goods.stocks.a.plate,s.goods.stocks.a.plate-1);assert.equal(out.state.goods.stocks.a.wood,s.goods.stocks.a.wood);assert.equal(out.state.runicArtifacts['site-4'].charge,s.runicArtifacts['site-4'].charge-p.chargeCost);assert.equal(out.state.runicArtifacts['site-4'].integrity,s.runicArtifacts['site-4'].integrity-p.integrityCost);assert.deepEqual(out.state.runicArtifacts['site-1'],s.runicArtifacts['site-1']);assert.ok(out.state.actors.a.knowledge.includes('fact-lab-result'));assert.equal(out.state.targets.assay.runicUse.site,'site-1');validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
 });

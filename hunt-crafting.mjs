@@ -45,19 +45,20 @@ export function installHuntEquipmentTargets(s,q,made,location){
 export function huntCraftFoundation(h){
  const {batch,entity,link,fact}=h,b=batch(),store='hunt-craft-supplies';
  b.entities[store]=entity('shop','Artificers and alchemists supply exchange','Finite supplies of tools, backing metal and field medicine ingredients.',[link('entity',artificers),link('entity',alchemists)]);
- b.accounts.push(store);b.stocks[store]={'forge-backing':24,'hunt-smith-tools':8,'hunt-alchemy-tools':8,'medicine-solvent':24};b.items={
+ b.accounts.push(store);b.stocks[store]={'forge-backing':24,'hunt-smith-tools':8,'hunt-alchemy-tools':8,'medicine-solvent':24,moonleaf:6};b.items={
  'forge-backing':{name:'Tempered backing metal',kind:'material',material:material(3,'common',90,100,'Artificers supply exchange','ingot',{toughness:180},['tempered'])},
  'hunt-smith-tools':{name:'Portable smithing tools',kind:'tool'},
  'hunt-alchemy-tools':{name:'Alchemical preparation tools',kind:'tool'},
  'medicine-solvent':{name:'Purified medicine solvent',kind:'material'},
  'hunt-scrap':{name:'Spoiled crafting residue',kind:'material'},
  'moonleaf-draught':{name:'Moonleaf restorative draught',kind:'medicine'},
+ 'measured-moonleaf-draught':{name:'Prepared Moonleaf restorative',kind:'medicine'},
  'wintermoss-salve':{name:'Wintermoss restorative salve',kind:'medicine'},
  'stonebreak-elixir':{name:'Stonebreak Elixir',kind:'medicine'},
  'venomclearing-tonic':{name:'Venomclearing Tonic',kind:'medicine'}
  };b.recipes={};
  const goods=(location,p)=>({location,progress:0,goods:{cost:0,seconds:60,dc:0,uses:100,...p}});
- for(const [id,location,price] of [['forge-backing',forge,2],['hunt-smith-tools',forge,3],['hunt-alchemy-tools',lab,3],['medicine-solvent',lab,1]])b.targets['buy-'+id]=goods(location,{kind:'buy',vendor:store,item:id,quantity:1,price,uses:b.stocks[store][id]});
+ for(const [id,location,price] of [['forge-backing',forge,2],['hunt-smith-tools',forge,3],['hunt-alchemy-tools',lab,3],['medicine-solvent',lab,1],['moonleaf',lab,2]])b.targets['buy-'+id]=goods(location,{kind:'buy',vendor:store,item:id,quantity:1,price,uses:b.stocks[store][id]});
  const training=(location,profession,employer,kind,extra)=>({location,progress:0,profession:{kind,profession,minimumCP:0,cost:1,seconds:600,dc:1,cp:0,uses:100,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer,reputation:0,...extra}});
  b.targets['hunt-forging-training']=training(forge,smith,artificers,'apprentice',{skill:'forging',cp:1,development:{skills:['forging'],challenge:45}});
  b.targets['hunt-enchantment-training']=training(forge,smith,artificers,'apprentice',{skill:'enchantment',cp:1,requiresSkills:['forging'],development:{skills:['enchantment'],challenge:55}});
@@ -78,6 +79,14 @@ export function huntCraftFoundation(h){
   b.targets[recipe]=goods(lab,{kind:'craft',recipe,cost:2,seconds:600,dc:8,uses:50});
   b.targets['use-'+out]={location:lab,progress:0,portableItem:true,healthCare:{kind:'treat',hp,cost:0,seconds:30,uses:100,medicine:{item:out,amount:1}}};
  }
+ // A second, component-derived formulation leaves the established fixed
+ // field medicines compatible. Real market stock, tools and solvent are
+ // sufficient for an ordinary apprentice to begin earning through craft.
+ const measured='brew-measured-moonleaf',dose='measured-moonleaf-draught';
+ b.recipes[measured]={inputs:{moonleaf:1,'medicine-solvent':1},outputs:{[dose]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification:'field-alchemy'},creation:{profession:alchemy,skills:['preparation'],properties:{medicine:['moonleaf']},challenge:45,medicine:{property:'medicine',divisor:3,maximum:25,seconds:30}}};
+ b.targets[measured]=goods(lab,{kind:'craft',recipe:measured,cost:2,seconds:600,dc:8,uses:30});
+ b.targets['sell-measured-moonleaf']=goods(lab,{kind:'sell',vendor:store,item:dose,quantity:1,price:5,uses:30,medicineSupply:{design:measured,minimumPotency:1}});
+ b.targets['buy-measured-moonleaf']=goods(lab,{kind:'buy',vendor:store,item:dose,quantity:1,price:6,uses:30,medicineSupply:{design:measured,minimumPotency:1}});
  b.targets['hunt-remedy-exam']=training(lab,alchemy,alchemists,'qualify',{minimumCP:6,requiresSkills:['preparation'],requiresQualifications:['field-alchemy'],minimumMastery:{preparation:35},qualification:'remedy-alchemy',fee:2});
  for(const [out,inputs] of [['stonebreak-elixir',{'glasswing-scale':1,'moonleaf':1,'medicine-solvent':1}],['venomclearing-tonic',{'thornstag-antler':1,'winter-moss':1,'medicine-solvent':1}]]){
   const recipe='brew-'+out,m=fieldMedicines[out];b.recipes[recipe]={inputs,outputs:{[out]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification:'remedy-alchemy'}};

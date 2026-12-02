@@ -1,3 +1,8 @@
+import {contractIntents,validContractTarget,validateInstitutionalContracts,prepareContract,applyContract,contractView,institutionalContractGoals} from './institutional-contracts.mjs';
+export {institutionalContractGoals};
+import {recognitionIntents,validRecognitionTarget,validateRecognitions,recognised,prepareRecognition,applyRecognition,recognitionView,recognitionGoals,validatePrestigeEditions} from './institutional-recognition.mjs';
+export {recognitionGoals};
+import {createHash} from 'node:crypto';
 import {deceased} from './lifecycle.mjs';
 import {familyEligible,familyVacancyOrder,personalBonds} from './families.mjs';
 import {populationAdult} from './population.mjs';
@@ -10,7 +15,8 @@ const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const positive=x=>uint(x)&&x>0;
 const text=x=>typeof x==='string'&&x.trim().length>0;
 const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
-export const politicalIntents=['propose-treaty','ratify-treaty','reject-treaty','end-treaty','declare-rivalry','end-rivalry','set-objective','nominate-successor','accept-succession','reject-succession','cancel-succession'];
+// Resolve the combined catalogue at call time: native/lifecycle imports may load politics before recognition or contracts have initialised.
+export const politicalIntents=()=>['propose-treaty','ratify-treaty','reject-treaty','end-treaty','declare-rivalry','end-rivalry','set-objective','nominate-successor','accept-succession','reject-succession','cancel-succession',...recognitionIntents,...contractIntents];
 const treatyKinds=['alliance','trade','truce'];
 const role=(o,a)=>o.roles[o.members[a]?.role];
 const authority=(o,a)=>role(o,a)?.permissions.includes('appoint')??false;
@@ -28,16 +34,19 @@ function validTreaty(s,r){return rec(r)&&org(s,r.from)&&org(s,r.to)&&r.from!==r.
 export function validatePolitics(s){
  const d=s.politics;
  if(d!==undefined){
-  if(!only(d,['treaties','rivalries','nominations'])||!rec(d.treaties)||!Array.isArray(d.rivalries)||!rec(d.nominations))throw Error('invalid politics');
+  if(!only(d,['treaties','rivalries','nominations','recognitions','prestigeEditions','contracts'])||!rec(d.treaties)||!Array.isArray(d.rivalries)||!rec(d.nominations))throw Error('invalid politics');
   for(const [k,r] of Object.entries(d.treaties))if(!id(k)||!validTreaty(s,r)||!only(r,['from','to','kind','terms','status','revision','changed','proposedBy','dynasticPartner','household'])||!own(s.actors,r.proposedBy)||own(r,'dynasticPartner')!==own(r,'household')||own(r,'dynasticPartner')&&(!own(s.actors,r.dynasticPartner)||r.dynasticPartner===r.proposedBy||!id(r.household))||!['offered','active','rejected','ended'].includes(r.status)||!stamp(s,r.revision)||!stamp(s,r.changed)||r.changed<r.revision)throw Error('invalid treaty');
+  validateRecognitions(s,d);validatePrestigeEditions(s,d);validateInstitutionalContracts(s,d);
   const seen=new Set();for(const r of d.rivalries){if(!only(r,['from','to','revision'])||!org(s,r.from)||!org(s,r.to)||r.from===r.to||!stamp(s,r.revision)||seen.has(pair(r.from,r.to)))throw Error('invalid rivalry');seen.add(pair(r.from,r.to));}
   for(const [k,n] of Object.entries(d.nominations)){const o=s.organisations?.[k];if(!org(s,k)||!only(n,['outgoing','incoming','leadRole','oldRole','fallback','revision'])||!own(s.actors,n.outgoing)||!own(s.actors,n.incoming)||n.outgoing===n.incoming||![n.leadRole,n.oldRole,n.fallback].every(r=>own(o.roles,r))||!stamp(s,n.revision))throw Error('invalid nomination');}
  }
  for(const t of Object.values(s.targets)){
   if(own(t,'political')){
-   const p=t.political;if(!rec(p)||!org(s,p.org)||!politicalIntents.includes(p.kind)||!positive(p.seconds)||!uint(p.cost)||!uint(p.uses)||['organisation','goods','context','profession','travel','social','healthCare','nativePractice','nativeChallenge','affiliation','treatyAccess'].some(k=>own(t,k)))throw Error('invalid political target');
+   const p=t.political;if(!rec(p)||!org(s,p.org)||!politicalIntents().includes(p.kind)||!positive(p.seconds)||!uint(p.cost)||!uint(p.uses)||['organisation','goods','context','profession','travel','social','healthCare','nativePractice','nativeChallenge','affiliation','treatyAccess'].some(k=>own(t,k)))throw Error('invalid political target');
    let fields=[];
-   if(p.kind==='propose-treaty'){fields=['treaty','other','type','terms','dynasticPartner'];if(own(p,'dynasticPartner')&&(!own(s.actors,p.dynasticPartner)||p.type!=='alliance')||!id(p.treaty)||!validTreaty(s,{from:p.org,to:p.other,kind:p.type,terms:p.terms}))throw Error('invalid treaty proposal');}
+   if(p.kind==='propose-treaty'){fields=['treaty','other','type','terms','dynasticPartner','requiresRecognition'];if(p.requiresRecognition!==undefined&&!id(p.requiresRecognition))throw Error('invalid recognition requirement');if(own(p,'dynasticPartner')&&(!own(s.actors,p.dynasticPartner)||p.type!=='alliance')||!id(p.treaty)||!validTreaty(s,{from:p.org,to:p.other,kind:p.type,terms:p.terms}))throw Error('invalid treaty proposal');}
+   else if(contractIntents.includes(p.kind)){fields=p.kind==='open-institutional-contract'?['contract','type','title','reward','opensAt','closesAt','knowledge','entries']:['contract'];if(!validContractTarget(s,p,t))throw Error('invalid institutional contract target');}
+   else if(recognitionIntents.includes(p.kind)){fields=p.kind==='publish-prestige'?['category','knowledge']:p.kind==='petition-recognition'?['recognition','issuer','objective','minimumStanding','title','knowledge']:['recognition'];if(!validRecognitionTarget(s,p,t))throw Error('invalid recognition target');}
    else if(['ratify-treaty','reject-treaty','end-treaty'].includes(p.kind)){fields=['treaty'];if(!id(p.treaty))throw Error('invalid treaty reference');}
    else if(['declare-rivalry','end-rivalry'].includes(p.kind)){fields=['other'];if(!org(s,p.other)||p.org===p.other)throw Error('invalid rivalry target');}
    else if(p.kind==='set-objective'){fields=['objective','description','required'];if(!id(p.objective)||!text(p.description)||!positive(p.required))throw Error('invalid objective proposal');}
@@ -68,10 +77,39 @@ function vacancySuccessor(s,p){
  }));
  return familyVacancyOrder(s,p.org,Object.keys(o.members).filter(a=>!declined.has(a)&&live(a)&&populationAdult(s,a)&&role(o,a).rank<lead.rank&&credential(s,a,lead)));
 }
+// Publish ordinary political response targets after a real death. The
+// vacancy planner still decides the eligible heir; no office is awarded
+// merely because a death occurred.
+export function publishHouseVacancies(s,previousRevision){
+ for(const [prior,l] of Object.entries(s.lifecycles??{})){
+  if(!l.death||l.death.revision<=previousRevision)continue;
+  for(const [org,o] of Object.entries(s.organisations??{})){
+   if(s.world?.entities[org]?.kind!=='noble-house'||s.families?.[org]?.succession?.vacancy!=='seniority'||!authority(o,prior)||!o.entryFact)continue;
+   const lead=role(o,prior);
+   if(Object.values(o.roles).some(r=>r.permissions.includes('appoint')&&r.rank>lead.rank))continue;
+   const base=s.targets[org+'-join'];
+   if(!base||base.organisation?.id!==org)continue;
+   const headquarters=Object.values(o.offices??{}).find(x=>x.office==='headquarters');
+   const location=headquarters?.location??base.location;
+   const key='house-vacancy-'+createHash('sha256').update(JSON.stringify([org,prior,l.death.revision])).digest('hex').slice(0,32);
+   for(const kind of ['accept-succession','reject-succession']){
+    const id=key+'-'+kind;
+    if(!own(s.targets,id))s.targets[id]={location,progress:0,political:{org,kind,vacancy:prior,knowledge:o.entryFact,seconds:3,cost:0,uses:1}};
+   }
+  }
+ }
+}
+export function houseSuccessionGoals(s,a){
+ const actor=s.actors[a],n=actor.agency;if(!n||!actor.living?.health.hp||deceased(s,a))return [];
+ const willing=n.personality.ambition+n.personality.diligence>=n.personality.caution+40,intent=willing?'accept-succession':'reject-succession';
+ return Object.entries(s.targets).filter(([id,t])=>id.startsWith('house-vacancy-')&&!t.secret&&t.location===actor.location&&t.political?.kind===intent&&t.political.uses&&actor.knowledge.includes(t.political.knowledge)&&vacancySuccessor(s,t.political)===a&&!n.goals.some(g=>!g.done&&g.targetId===id)).map(([targetId])=>({id:targetId,targetId,intent,source:'house-succession',motive:'duty',priority:75,repeat:false,done:false}));
+}
 export function preparePolitics(s,a,t,q){
  const p=t.political;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
  const o=s.organisations[p.org],d=s.politics??empty(),actor=q.actorId,r=own(d.treaties,p.treaty)?d.treaties[p.treaty]:null,n=d.nominations[p.org];
  if(!a.living||!p.uses)return {reason:'political-unavailable'};
+ if(contractIntents.includes(p.kind))return prepareContract(s,a,t,q,p);
+ if(recognitionIntents.includes(p.kind))return prepareRecognition(s,a,t,q,p);
  if(p.kind==='accept-succession'){
   if(p.vacancy!==undefined){if(!a.knowledge.includes(p.knowledge)||vacancySuccessor(s,p)!==actor)return {reason:'succession-unavailable'};}
   else if(!n||n.incoming!==actor||!successionValid(s,o,n)||!familyEligible(s,p.org,actor))return {reason:'succession-unavailable'};
@@ -84,6 +122,7 @@ export function preparePolitics(s,a,t,q){
  const active=(x,y)=>Object.values(d.treaties).some(v=>v.status==='active'&&parties(v,x,y));
  switch(p.kind){
  case 'propose-treaty':
+  if(p.requiresRecognition&&!recognised(s,p.requiresRecognition,p.org,p.other))return {reason:'recognition-required'};
   if(p.dynasticPartner!==undefined){
    const partner=p.dynasticPartner,bond=marriageBasis(s,actor,partner);
    if(!bond||!dynasticHouse(s,p.org,actor)||!dynasticHouse(s,p.other,partner)||!authority(s.organisations[p.other],partner)||deceased(s,partner)||!s.actors[partner].living?.health.hp)return {reason:'dynastic-basis'};
@@ -111,6 +150,8 @@ export function applyPolitics(s,q,{p,dynastic}){
  // The shared hereditary response remains available to the next heir.
  // Eligibility and the durable refusal receipt prevent repeated rejection.
  if(!(p.kind==='reject-succession'&&p.vacancy!==undefined))s.targets[q.targetId].political.uses--;
+ if(contractIntents.includes(p.kind))return applyContract(s,q,p);
+ if(recognitionIntents.includes(p.kind))return applyRecognition(s,q,p);
  const result={kind:p.kind,org:p.org};
  if(p.kind==='propose-treaty')d.treaties[p.treaty]={from:p.org,to:p.other,kind:p.type,terms:p.terms,proposedBy:actor,status:'offered',revision:s.revision,changed:s.revision,...(dynastic??{})};
  else if(['ratify-treaty','reject-treaty','end-treaty'].includes(p.kind)){
@@ -153,4 +194,4 @@ export function politicalOpportunityAllowed(s,a,t){
  return true;
 }
 // Treaties remain private to their parties unless the GM reveals a world fact.
-export function politicsView(s,a){if(!s.politics)return {};const belongs=o=>own(s.organisations[o].members,a);return {treaties:Object.entries(s.politics.treaties).filter(([,r])=>belongs(r.from)||belongs(r.to)).map(([id,r])=>({id,...r})),rivalries:s.politics.rivalries.filter(r=>belongs(r.from)||belongs(r.to)).map(r=>({...r})),nominations:Object.entries(s.politics.nominations).filter(([,n])=>[n.outgoing,n.incoming].includes(a)).map(([org,n])=>({org,...n}))};}
+export function politicsView(s,a){if(!s.politics)return {};const belongs=o=>own(s.organisations[o].members,a);return {...recognitionView(s,a),...contractView(s,a),treaties:Object.entries(s.politics.treaties).filter(([,r])=>belongs(r.from)||belongs(r.to)).map(([id,r])=>({id,...r})),rivalries:s.politics.rivalries.filter(r=>belongs(r.from)||belongs(r.to)).map(r=>({...r})),nominations:Object.entries(s.politics.nominations).filter(([,n])=>[n.outgoing,n.incoming].includes(a)).map(([org,n])=>({org,...n}))};}

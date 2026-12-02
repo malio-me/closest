@@ -23,7 +23,7 @@ export function greatBestiary(h,encounters=bestiaryEncounters){
   b.entities[place]=entity('wilderness',place.split('-').map(w=>w[0].toUpperCase()+w.slice(1)).join(' '),publicDescription,[link('entity',region)]);
   b.entities[species]=entity('species',x.name,x.description,[link('entity',region)]);
   b.facts[info]=fact(region,publicDescription);b.facts[spFact]={...fact(species,x.description),...(x.disguised?{discovery:'resolved'}:{})};
-  b.facts[warning]={...fact(region,publicDescription+' '+(x.legendary?'Only prepared adventurers should approach this legendary threat.':'The local approach is marked on the adventurers’ notice.')),discovery:'resolved'};
+  b.facts[warning]=fact(region,publicDescription+' '+(x.legendary?'Only prepared adventurers should approach this legendary threat.':'The local approach is marked on the adventurers’ notice.'));
   b.worldScopes[region]={kind:'region',parent:'elyndra-world',locations:[place],fact:info,resistance:x.legendary?5:3};
   b.wildSpecies[species]={fact:spFact,family:x.family,fieldProfile:fieldProfile(x.niche,x.social,...x.hazards)};
   b.biospheres[region]={capacity:20,populations:{[species]:x.legendary||x.family==='elemental'||x.family==='spirit-beast'||x.family==='undead'||x.family==='mimic'?1:3},abstract:true};
@@ -47,7 +47,7 @@ export function greatBestiary(h,encounters=bestiaryEncounters){
     b.creatureTerritories={[actor]:{location:place,warning,permission,request,peaceful:true,survey,grace:300,duration:7200}};
    }
   }
-  b.targets['notice-'+key]={location:capital,progress:0,context:{actorId:'a',description:'Read the local adventurers’ encounter notice.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[],successFacts:x.disguised?[info,warning]:[info,spFact,warning]}};
+  b.targets['notice-'+key]={location:capital,progress:0,context:{publicNotice:true,description:'Read the local adventurers’ encounter notice.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[],successFacts:x.disguised?[info,warning]:[info,spFact,warning]}};
   if(x.disguised)b.targets['inspect-'+key+'-coffer']={location:place,progress:0,context:{actorId:'a',description:'Examine the coffer for living seams without touching it.',dc:1,cost:1,seconds:15,uses:1,requiresKnowledge:[warning],successFacts:[spFact]}};
   b.targets['road-'+key]={...route(capital,place,x.travel)};b.targets['road-'+key].travel.knowledge=warning;
   b.targets['road-'+key+'-return']=route(place,capital,x.travel);
