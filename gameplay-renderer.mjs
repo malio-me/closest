@@ -37,8 +37,10 @@ const css=`
 function duration(seconds){return [Math.floor(seconds/86400)?Math.floor(seconds/86400)+'d':null,Math.floor(seconds%86400/3600)?Math.floor(seconds%86400/3600)+'h':null,Math.floor(seconds%3600/60)?Math.floor(seconds%3600/60)+'m':null,seconds%60?seconds%60+'s':null].filter(Boolean).join(' ')||'0s';}
 function renderActivity(a,steps){
  const rows=[{label:'Actions completed',value:a.completed+' / '+a.requested},{label:'World time elapsed',value:duration(a.elapsed)},...(a.remaining!==undefined?[{label:'Authorised time remaining',value:duration(a.remaining)}]:[]),{label:'Stopped',value:a.stop.replaceAll('-',' ')}];
+ if(a.totals&&steps.length===a.completed){rows.push({label:'Successful actions',value:a.totals.successful});if(a.totals.failed)rows.push({label:'Failed actions',value:a.totals.failed});}
+ const totals=steps.length===a.completed&&a.totals?.rows.length?renderRecord({kind:'activity-totals',title:'Recorded activity changes',rows:a.totals.rows}):'';
  const details=steps.map(x=>'<div data-receipt-revision="'+esc(x.receiptRevision)+'">'+x.action.windows.map(renderRecord).join('')+'</div>').join('');
- return renderRecord({kind:'activity',title:'Activity record',rows})+(details?'<details><summary>Action records</summary>'+details+'</details>':'');
+ return renderRecord({kind:'activity',title:'Activity record',rows})+totals+(details?'<details><summary>Action records</summary>'+details+'</details>':'');
 }
 // The caller can suppress a previously presented receipt by revision;
 // this is presentation only. Reconciliation still returns the full JSON.

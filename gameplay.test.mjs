@@ -409,7 +409,7 @@ test('explicit time budgets and ordinary waiting use shared chronology without g
  const html=renderGameplay(out);assert.match(html,/Activity record/);assert.match(html,/20m/);assert.match(html,/5m/);assert.doesNotMatch(renderGameplay(out,{afterReceiptRevision:out.activity.endRevision}),/Activity record/);
  const rest={...q,requestId:'limited-rest',intent:'rest',targetId:'rest'};
  assert.equal(lockedGameplayOperation(s,rest,'player',{maxSeconds:1799,worldTurns:0}).result.reason,'time-limit');
- const rested=lockedGameplayOperation(s,rest,'player',{repeat:5,maxSeconds:3601,worldTurns:0});assert.equal(rested.result.activity.completed,2);assert.equal(rested.result.activity.remaining,1);assert.equal(rested.state.time,3600);assert.equal(rested.state.actors.a.mana,70);
+ const rested=lockedGameplayOperation(s,rest,'player',{repeat:5,maxSeconds:3601,worldTurns:0});assert.equal(rested.result.activity.completed,2);assert.equal(rested.result.activity.remaining,1);assert.equal(rested.state.time,3600);assert.equal(rested.state.actors.a.mana,70);assert.equal(rested.result.activity.totals.rows.find(x=>x.label==='Mana').value,'+50');assert.match(renderGameplay(rested.result),/Recorded activity changes/);
  const short=lockedGameplayOperation(s,wait,'player',{repeat:1,maxSeconds:1800,worldTurns:0});assert.equal(short.result.activity.stop,'step-limit');assert.equal(short.result.activity.remaining,1200);
  const exact=lockedGameplayOperation(s,wait,'player',{maxSeconds:600,worldTurns:0});assert.equal(exact.result.activity.stop,'time-limit');assert.equal(exact.result.activity.remaining,0);
  assert.equal(lockedGameplayOperation(s,{...wait,targetId:'wait-3601'},'player',{worldTurns:0}).result.reason,'invalid-wait');

@@ -322,7 +322,7 @@ test('delegated conditioning completes actual individual exercises but never pro
 test('recurring weekly cultivation uses actual native exercises and elapsed-day owners without free proofs',()=>{
  const s=setup(),week=7*86400,request=q(s,'train-flesh'),sequence=[{intent:'wait',targetId:'wait-period-'+week}],options={repeat:4,sequence,maxSeconds:4*(week+3),worldTurns:1};
  const r=lockedGameplayOperation(s,request,'player',options);
- assert.equal(r.result.activity.completed,8);assert.equal(r.result.activity.elapsed,4*(week+3));assert.equal(r.state.martial.a.training.flesh,8);assert.deepEqual(r.state.martial.a.proofs,[]);
+ assert.equal(r.result.activity.completed,8);assert.equal(r.result.activity.elapsed,4*(week+3));assert.equal(r.state.martial.a.training.flesh,8);assert.deepEqual(r.state.martial.a.proofs,[]);assert.equal(r.result.activity.totals.rows.find(x=>x.label==='Martial · flesh conditioning').value,'+8');
  let individual=s;for(let i=0;i<4;i++){individual=step(individual,'train-flesh');individual=resolve(individual,q(individual,'wait-period-'+week,'wait'),'player').state;}
  assert.deepEqual(r.state.martial,individual.martial);assert.equal(r.state.time,individual.time);assert.equal(r.state.rng,individual.rng);assert.deepEqual(lockedGameplayOperation(r.state,request,'player',options),r);
  assert.equal(lockedGameplayOperation(r.state,request,'player',{...options,repeat:3}).result.reason,'activity-conflict');

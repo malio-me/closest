@@ -1,7 +1,7 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,validate,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validate,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {reconcileState} from './bridge.mjs';
 import {careerView} from './professions.mjs';
 import {familyDependents,personalBonds,familyPlans} from './families.mjs';
@@ -105,9 +105,10 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  const first=completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,worldTurns>0):worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
  if(first.state===s)return first;
  let n=first.state;
- // A coarse quiet interval may itself open a material event. Do not
- // advance another autonomous action after reaching that interruption.
- if(first.result.waiting?.period&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
+ // An authorised skip ends at its first actual material interruption,
+ // including one caused by the player's own action. Ordinary interactive
+ // actions retain their established autonomous follow-up cadence.
+ if((bounded||first.result.waiting?.period)&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
  const incoming=[];
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
@@ -150,7 +151,7 @@ function routineRequest(q,step){if(!step)return q;const {inputs,...base}=q;retur
 function activityDuration(n){if(n!==undefined&&(!Number.isSafeInteger(n)||n<1))throw Error('invalid activity duration');}
 function repeatableActivity(s,q){
  if(q.intent==='wait')return waitDuration(q)!==null&&!own(s.targets,q.targetId);
- const t=s.targets[q.targetId];if(!t||t.location!==s.actors[q.actorId].location)return false;
+ const t=s.targets[q.targetId]??contextualRoutineTarget(s,q);if(!t||t.location!==s.actors[q.actorId].location)return false;
  // Only direct, explicitly funded child provision is a repeatable social
  // action. The family owner rechecks parentage, age, knowledge and funds.
  if(supportInputs(q.intent,q.inputs))return t.social?.kind==='greet'&&t.social.npc===q.inputs.child&&Object.keys(t).every(k=>['location','progress','social'].includes(k));
@@ -159,14 +160,14 @@ function repeatableActivity(s,q){
  // Only established, ordinary internal exercises. The native owner still
  // checks each cost, capacity, proof and prerequisite. No automatic proofs,
  // enrollments, openings, petitions, external applications or breakthroughs.
- const native={martial:['condition','circulate'],soul:['meditate','stabilize','study-perception','study-resonance','study-refinement'],arcane:['study-principle','circulate','stabilize'],runic:['study-glyph'],dimensional:['study','recover','stabilize'],transmutation:['study','nourish','generate-charge','regulate'],covenant:['study','resonate','regulate'],mysticism:['prepare-rite'],godhood:['draw-essence']};
+ const native={martial:['condition','circulate','refine-pathway','study-technique'],soul:['meditate','stabilize','study-perception','study-resonance','study-refinement'],arcane:['study-principle','practice-spell','circulate','stabilize'],runic:['study-glyph','study-manual-glyph'],dimensional:['study','recover','stabilize'],transmutation:['study','nourish','generate-charge','regulate'],covenant:['study','resonate','regulate'],mysticism:['prepare-rite'],godhood:['draw-essence']};
  if(typeof q.intent==='string'&&q.intent.startsWith('cultivate-')){
   const key=q.intent.slice(10);if(!own(native,key))return false;
   const p=t[key],m=s[key==='soul'?'souls':key==='godhood'?'divineFirmaments':key]?.[q.actorId];
   return !!p&&!!m&&p.law===m.law&&native[key].includes(p.kind)&&Object.keys(t).every(k=>['location','progress',key].includes(k));
  }
  const p=t.profession;
- return ['work','apprentice'].includes(q.intent)&&p?.kind===q.intent&&Object.keys(t).every(k=>['location','progress','profession','affiliation'].includes(k))&&Object.keys(p).every(k=>['kind','profession','minimumCP','cost','seconds','dc','cp','uses','requiresSkills','requiresQualifications','requiresKnowledge','wage','fee','employer','reputation','skill','minimumMastery','development','minimumReputation','specialisation'].includes(k))&&!t.affiliation?.objective;
+ return ['work','apprentice'].includes(q.intent)&&p?.kind===q.intent&&Object.keys(t).every(k=>['location','progress','profession','affiliation'].includes(k))&&Object.keys(p).every(k=>['kind','profession','minimumCP','cost','seconds','dc','cp','uses','requiresSkills','requiresQualifications','requiresKnowledge','wage','fee','employer','reputation','skill','minimumMastery','development','minimumReputation','specialisation','mentor','recognition','legacyHall'].includes(k))&&!t.affiliation?.objective;
 }
 function recognition(s,a){return JSON.stringify(careerView(s,a).career?.map(c=>[c.profession,c.title,c.skills,c.qualifications])??[]);}
 // Only statuses known to this character and relevant to their location
@@ -181,6 +182,7 @@ function activityInterruption(before,after,q,r){
  if(r.gameplayIncoming?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary)return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
+ if(r.occupation?.mentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;
 }
@@ -226,9 +228,28 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
  result.gameplayActivity={requested:repeat,worldTurns,...(maxSeconds!==undefined?{maxSeconds}:{}),...(sequenceDigest!==undefined?{sequenceDigest}:{}),steps,stop,elapsed:n.time-s.time,endRevision:n.revision};
  return {state:n,result};
 }
-function activityReport(s,r){
+// Derive the chronicle from the existing committed player receipts. These
+// are recorded action deltas, not the final balance or every NPC effect.
+function activityTotals(receipts,actorId){
+ const sums=new Map();let successful=0,failed=0;
+ const add=(key,amount)=>{if(Number.isSafeInteger(amount)&&amount!==0)sums.set(key,(sums.get(key)??0n)+BigInt(amount));};
+ for(const r of receipts){
+  if(r.success===true)successful++;else if(r.success===false)failed++;
+  add('Mana',r.manaDelta);add('Stamina',r.staminaDelta);add('Stamina capacity',r.maxStaminaDelta);add('Health capacity',r.maxHpDelta);
+  if(r.occupation){const p=r.occupation;add('Coins',p.coinDelta);add(p.profession+' · professional progress',p.cpDelta);
+   for(const [skill,x] of Object.entries(p.mastery??{}))add(p.profession+' · '+skill+' mastery',x.after-x.before);
+  }
+  const gift=r.social?.support;if(gift?.dependent&&gift.from===actorId){add('Coins',-gift.amount);add('Child provision',gift.amount);}
+  const m=r.cultivation;if(m){add('Martial · '+m.subject+' conditioning',m.trainingDelta);add('Martial · '+m.subject+' refinement',m.refinementDelta);add('Martial · '+m.subject+' practice',m.practiceDelta);add('Vital Force',m.vitalDelta);}
+  const arcane=r.arcaneCultivation;if(arcane){add('Arcane · '+arcane.subject+' study',arcane.studyDelta);add('Arcane · '+arcane.subject+' practice',arcane.practiceDelta);}
+  add('Soul units',r.soulCultivation?.suDelta);add('Soul essence',r.soulCultivation?.essenceDelta);
+ }
+ return {successful,failed,rows:[...sums].filter(([,n])=>n!==0n).map(([label,n])=>({label,value:(n>0n?'+':'')+String(n)}))};
+}
+function activityReport(s,r,actorId){
  const a=r.gameplayActivity;if(!a)return {};
- return {activity:{requested:a.requested,completed:a.steps.length,stop:a.stop,elapsed:a.elapsed,...(a.maxSeconds!==undefined?{maxSeconds:a.maxSeconds,remaining:a.maxSeconds-a.elapsed}:{}),endRevision:a.endRevision,actions:a.steps.map(id=>{const step=s.history[id].result;return {receiptRevision:step.revision,success:step.success,action:actionWindows(step)};})}};
+ const receipts=a.steps.map(id=>s.history[id].result);
+ return {activity:{requested:a.requested,completed:a.steps.length,stop:a.stop,elapsed:a.elapsed,...(a.maxSeconds!==undefined?{maxSeconds:a.maxSeconds,remaining:a.maxSeconds-a.elapsed}:{}),endRevision:a.endRevision,totals:activityTotals(receipts,actorId),actions:receipts.map(step=>({receiptRevision:step.revision,success:step.success,action:actionWindows(step)}))}};
 }
 // The host supplies the chosen disclosed conversation target and explicit
 // mechanical purpose. Text is never parsed as commands or used to infer assent.
@@ -245,7 +266,7 @@ function reconcileGameplayState(s,q,principal,options){
   if(!activityMatches(receipt,plan.count,worldTurns,maxSeconds,activityDigest(plan.sequence)))throw Error('activity-conflict');
  }
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or

@@ -336,6 +336,13 @@ function contextualTraining(s,actorId){
  for(const {key,target} of personalGiftCandidates(s,actorId))add(key,target);
  return result;
 }
+// A trusted activity host may inspect the exact contextual training target
+// without making a new target or bypassing the existing execution planner.
+export function contextualRoutineTarget(s,q){
+ if(typeof q.targetId!=='string'||!q.targetId.startsWith('native-training-')||typeof q.intent!=='string'||!q.intent.startsWith('cultivate-')||q.inputs!==undefined)return null;
+ const x=contextualTraining(s,q.actorId)[q.targetId];
+ return x&&q.intent==='cultivate-'+x.key?x.target:null;
+}
 // A read-only, actor-authorized view of presently feasible self-training.
 // Use the exact same planner as execution. No hidden traits, approvals,
 // other actors' plans, raw definitions or speculative rolls are returned.

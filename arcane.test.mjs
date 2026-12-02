@@ -10,8 +10,19 @@ import {candidateArcaneLaw,circles} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 test('recovered twenty-one Circle names and six implemented capability stages',()=>{assert.equal(circles.length,21);assert.equal(circles[20],'Absolute Magus');let s=ready();for(let i=1;i<=5;i++){s=fill(s);if(i>1){s=step(s,'study-'+['focus','extend','shape','stabilize'][i-2]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);}for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);s=step(s,'circle-'+i);}assert.equal(av(s).circle.number,5);assert.equal(av(s).circle.name,'High Magister');assert.equal(av(s).circle.next,'Grand Magister');assert.equal(av(s).capacity,300);assert.equal(av(s).structures.length,26);});
 test('Circle advancement requires anatomy and proven complexity, not time or generic mastery',()=>{let s=setup();s.time=100000;reject(s,'circle-1');s=step(s,'ignite');reject(s,'node-1');reject(s,'circle-1');reject(s,'study-extend');for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-1');reject(s,'circle-1');reject(s,'weave-1');s=know(s);for(const k of ['flame','lance'])s=step(s,'study-'+k);s=step(s,'weave-1');reject(s,'prove-1');s=step(s,'practice-1');s=step(s,'prove-1');const before=s.actors.a.mana;s=step(s,'circle-1');assert.equal(s.actors.a.mana,before-4);assert.equal(av(s).capacity,120);reject(s,'circle-3');});
+test('authorised repeated spell practice preserves preparation, resource cost and separate proof',()=>{
+ let s=step(setup('F'),'ignite');s=know(s);for(const k of ['flame','lance'])s=step(s,'study-'+k);s=step(s,'weave-1');
+ s.targets['practice-1'].arcane.effort=1;
+ const request=q(s,'practice-1'),opts={repeat:5,worldTurns:0};const batch=lockedGameplayOperation(s,request,'player',opts);
+ assert.equal(batch.result.status,'committed');assert.equal(batch.state.arcane.a.spells['spell-1'].proven,false);
+ let individual=s;for(let i=0;i<batch.result.activity.completed;i++)individual=step(individual,'practice-1');
+ assert.deepEqual(batch.state.arcane,individual.arcane);assert.equal(batch.state.rng,individual.rng);assert.equal(batch.state.time,individual.time);assert.equal(batch.state.actors.a.mana,individual.actors.a.mana);
+ assert.equal(batch.result.activity.totals.rows.find(x=>x.label==='Arcane · spell-1 practice').value,'+'+batch.state.arcane.a.spells['spell-1'].practice);
+ assert.equal(lockedGameplayOperation(batch.state,q(batch.state,'prove-1'),'player',{repeat:2,worldTurns:0}).result.reason,'activity-not-routine');
+});
 test('spell composition derives cost, complexity, application and native feasibility',()=>{let s=ready();assert.equal(av(s).spells['spell-1'].mu,6);assert.equal(av(s).spells['spell-1'].complexity,2);reject(s,'weave-2');const bad={...s.arcaneSpells['spell-1'],components:['flame','light']};assert.equal(gm(s,{arcaneSpells:{bad}}).result.reason,'world-definition');const access=structuredClone(s.targets.cast);access.arcaneUse.application='illuminate';assert.equal(gm(s,{targets:{bad:access}}).result.reason,'world-definition');});
 test('actual spell use charges shared mana, respects context and journals knowledge',()=>{let s=ready();const v=s.actors.a.mana,r=act(s,'cast','attempt');assert.equal(r.result.success,true);assert.equal(r.result.manaDelta,-6);assert.equal(r.result.spellUse.manaDelta,-6);assert.equal(r.state.actors.a.mana,v-6);assert.deepEqual(r.result.discovery.learned,['fact-opened']);reject(r.state,'cast','attempt-exhausted','attempt');const n=structuredClone(s);n.actors.a.mana=5;reject(n,'cast','resource','attempt');});
 test('independent arcanist can solve a known local problem using a proven alternative to an unlearned formula',()=>{
@@ -445,6 +456,9 @@ test('original manuscript offer requires earned proof and independent reading an
  const weave=available().find(x=>x.kind==='weave-spell');assert.ok(weave);assert.ok(!available().some(x=>x.kind==='prove-spell'));
  const cast=resolve(s,{...q(s,weave.targetId,weave.intent),actorId:'b'},'learner');assert.equal(cast.result.status,'committed',JSON.stringify(cast.result));assert.equal(cast.result.success,true);assert.ok(cast.result.manaDelta<0);s=cast.state;
  assert.equal(s.arcane.b.spells[p.spellId].proven,false);assert.equal(s.arcane.a.spells[p.spellId].proven,true);validate(s);
+ const practice=available().find(x=>x.kind==='practice-spell');assert.ok(practice);assert.equal(practice.source,'contextual');
+ const repeated={...q(s,practice.targetId,practice.intent),actorId:'b'},routine=lockedGameplayOperation(s,repeated,'learner',{repeat:3,worldTurns:0});
+ assert.equal(routine.result.status,'committed',JSON.stringify(routine.result));assert.ok(routine.result.activity.completed>=1);assert.ok(routine.state.arcane.b.spells[p.spellId].practice>0);assert.equal(routine.state.arcane.b.spells[p.spellId].proven,false);assert.deepEqual(routine.state.arcane.a,s.arcane.a);assert.deepEqual(lockedGameplayOperation(routine.state,repeated,'learner',{repeat:3,worldTurns:0}),routine);validate(routine.state);
 });
 
 test('motivated independent arcanist originates and masters a genuinely new formula through ordinary turns',()=>{
