@@ -127,6 +127,15 @@ function activityCount(n){if(!Number.isSafeInteger(n)||n<1||n>5)throw Error('inv
 function repeatableActivity(s,q){
  const t=s.targets[q.targetId];if(!t||q.inputs!==undefined||t.location!==s.actors[q.actorId].location)return false;
  if(q.intent==='rest')return t.healthCare?.kind==='rest'&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k));
+ // Only established, ordinary internal exercises. The native owner still
+ // checks each cost, capacity, proof and prerequisite. No automatic proofs,
+ // enrollments, openings, petitions, external applications or breakthroughs.
+ const native={martial:['condition','circulate'],soul:['meditate','stabilize','study-perception','study-resonance','study-refinement'],arcane:['study-principle','circulate','stabilize'],runic:['study-glyph'],dimensional:['study','recover','stabilize']};
+ if(typeof q.intent==='string'&&q.intent.startsWith('cultivate-')){
+  const key=q.intent.slice(10);if(!own(native,key))return false;
+  const p=t[key],m=s[key==='soul'?'souls':key]?.[q.actorId];
+  return !!p&&!!m&&p.law===m.law&&native[key].includes(p.kind)&&Object.keys(t).every(k=>['location','progress',key].includes(k));
+ }
  const p=t.profession;
  return ['work','apprentice'].includes(q.intent)&&p?.kind===q.intent&&Object.keys(t).every(k=>['location','progress','profession','affiliation'].includes(k))&&Object.keys(p).every(k=>['kind','profession','minimumCP','cost','seconds','dc','cp','uses','requiresSkills','requiresQualifications','requiresKnowledge','wage','fee','employer','reputation','skill','minimumMastery','development','minimumReputation','specialisation'].includes(k))&&!t.affiliation?.objective;
 }

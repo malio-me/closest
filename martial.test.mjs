@@ -5,6 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 const tissues=['flesh','tendon','bone','marrow','organ'];
 const law={name:'Test martial anatomy',benchmarks:Object.fromEntries(tissues.map(k=>[k,8])),healthGains:Object.fromEntries(tissues.map(k=>[k,2])),baseReserve:10,pathways:{root:{requires:[],capacity:5},branch:{requires:['root'],capacity:10},special:{requires:['root'],capacity:20,trait:'infinite'}},traits:{infinite:{learning:4,control:4,reserve:15,requires:['flesh']}}};
 const t=(kind,extra={})=>({location:'yard',progress:0,martial:{law:'human',kind,seconds:3,cost:0,dc:1,vitalCost:0,...extra}});
@@ -307,4 +308,12 @@ test('earned Martial focus supports paid composite workshop design without free 
  assert.equal(offer.nativeWork.vital,item.nativeWork.vital);assert.equal(out.state.martial.a.vital,s.martial.a.vital-item.nativeWork.vital);assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);assert.equal(out.state.goods.stocks.a.stone,undefined);assert.equal(out.state.goods.stocks.a.lens,undefined);validate(out.state);
  const forged=structuredClone(out.state);forged.goods.items[item.item].creationRecord.nativeWork.vital++;assert.throws(()=>validate(forged),/crafted item provenance/);
  assert.deepEqual(resolve(out.state,req,'player'),out);
+});
+
+test('delegated conditioning completes actual individual exercises but never proves a tissue',()=>{
+ const s=setup(),request=q(s,'train-flesh'),out=lockedGameplayOperation(s,request,'player',{repeat:5,worldTurns:0});
+ assert.equal(out.result.activity.completed,4);assert.equal(out.result.activity.stop,'benchmark-ready');assert.equal(out.result.activity.elapsed,12);assert.equal(out.state.martial.a.training.flesh,8);assert.deepEqual(out.state.martial.a.proofs,[]);assert.equal(out.state.actors.a.living.health.maxHp,s.actors.a.living.health.maxHp);
+ let individual=s;for(let i=0;i<4;i++)individual=step(individual,'train-flesh');assert.deepEqual(out.state.martial,individual.martial);assert.equal(out.state.time,individual.time);assert.equal(out.state.rng,individual.rng);
+ assert.deepEqual(lockedGameplayOperation(out.state,request,'player',{repeat:5,worldTurns:0}),out);
+ assert.equal(lockedGameplayOperation(out.state,q(out.state,'prove-flesh'),'player',{repeat:2,worldTurns:0}).result.reason,'activity-not-routine');
 });

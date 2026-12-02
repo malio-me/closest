@@ -383,3 +383,11 @@ test('combat-specific mount permission moves both independent actors through act
  assert.equal(action('attempt','tactical-ride',{mount:p.q.requestId}).r.result.reason,'mount-permission');
  assert.equal(action('attempt','close-strike').r.result.status,'committed');
 });
+
+test('known parenthood changes conversation without revealing unknown kinship or compelling warmth',()=>{
+ const d=definition();d.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:2}};d.actors.b.knowledge=['fact-a'];d.actors.b.agency.personality.compassion=65;d.actors.b.agency.relationships.a={trust:60,respect:0,affection:20,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
+ const s=setup(d),say=x=>({...req(x,'interact','greet'),inputs:{purpose:'converse',utterance:'How are you?'}}),unknown=resolve(s,say(s),'player');
+ assert.equal(unknown.result.social.outcome,'welcomed');assert.doesNotMatch(unknown.result.social.dialogue.reply,/Player/);assert.deepEqual(unknown.state.actors.a.knowledge,s.actors.a.knowledge);
+ const known=reveal(s,['fact-a','fact-b']).state,request=say(known),r=resolve(known,request,'player');assert.equal(r.result.social.outcome,'welcomed');assert.match(r.result.social.dialogue.reply,/Player/);assert.deepEqual(r.state.actors.a.knowledge,known.actors.a.knowledge);assert.deepEqual(resolve(r.state,request,'player'),r);
+ const cold=structuredClone(known);cold.actors.b.agency.relationships.a.trust=-100;cold.actors.b.agency.relationships.a.affection=0;cold.actors.b.agency.relationships.a.resentment=100;const refusal=resolve(cold,say(cold),'player');assert.equal(refusal.result.social.outcome,'reserved');assert.doesNotMatch(refusal.result.social.dialogue.reply,/Player/);
+});
