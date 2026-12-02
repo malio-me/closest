@@ -56,6 +56,9 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const later=structuredClone(n);later.actors.a.living.health.hp=50;
  const historical=reconcileGameplay({text:JSON.stringify(later)},q,'player');assert.deepEqual(historical.action,out.action);
  const ordinary=await executeGameplay(provider(s),q,'player',{worldTurns:0});assert.ok(!ordinary.action.windows.some(x=>x.kind==='incoming-combat'));
+ const resting=structuredClone(s);resting.actors.a.mana=50;resting.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ const interrupted=await executeGameplay(provider(resting),{...q,requestId:'interrupted-rest',intent:'rest',targetId:'rest'},'player',{repeat:5,worldTurns:1});
+ assert.equal(interrupted.activity.completed,1);assert.equal(interrupted.activity.stop,'danger');assert.ok(interrupted.activity.actions[0].action.windows.some(x=>x.kind==='incoming-combat'));
 });
 
 test('ordinary freeform attack needs no authored strike and commits exactly once through the gameplay host',async()=>{
@@ -355,4 +358,21 @@ test('G03 high-level cultivator: earned Dominion Magus funds World manifestation
  assert.ok(advanced.out.action.windows.some(x=>x.kind==='arcaneCultivation'&&x.rows.some(y=>y.label==='Attained circle'&&y.value==='Sovereign Magus')));
  const committed=await p.read(),writes=p.writes();assert.deepEqual(await executeGameplay(p,advanced.request,'player',{worldTurns:5}),advanced.out);assert.deepEqual(await p.read(),committed);assert.equal(p.writes(),writes);
  assert.equal((await inspect()).rows.find(x=>x.label==='Circle').value,'Sovereign Magus');
+});
+
+test('authorised routine rest uses actual individual receipts and stops when recovery is complete',async()=>{
+ const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');s.actors.a.mana=0;
+ s.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ const request={...q,requestId:'routine-rest',intent:'rest',targetId:'rest'},options={repeat:5,worldTurns:0};
+ const expected=lockedGameplayOperation(s,request,'player',options),p=provider(s),actual=await executeGameplay(p,request,'player',options);
+ assert.deepEqual(actual,expected.result);assert.deepEqual(JSON.parse((await p.read()).text),expected.state);assert.equal(p.writes(),1);
+ assert.equal(actual.activity.completed,4);assert.equal(actual.activity.stop,'no-recovery-needed');assert.equal(actual.activity.elapsed,7200);assert.equal(actual.current.revision,4);assert.equal(expected.state.actors.a.mana,100);
+ assert.deepEqual(actual.activity.actions.map(x=>x.receiptRevision),[1,2,3,4]);assert.ok(actual.activity.actions.every(x=>x.success));
+ assert.deepEqual(await executeGameplay(p,request,'player',options),actual);assert.equal(p.writes(),1);
+ assert.equal((await executeGameplay(p,request,'player',{...options,repeat:3})).reason,'activity-conflict');
+ assert.equal((await executeGameplay(p,{...request,requestId:'different'},'player',options)).reason,'revision');
+ assert.equal((await executeGameplay(p,{...request,requestId:'wrong',expectedRevision:4},'other',options)).reason,'gameplay-scope');
+ assert.throws(()=>lockedGameplayOperation(s,request,'player',{repeat:6}),/activity count/);
+ assert.equal(lockedGameplayOperation(s,q,'player',{repeat:2}).result.reason,'activity-not-routine');
+ assert.deepEqual(reconcileGameplay(await p.read(),request,'player'),actual);
 });
