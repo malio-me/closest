@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,validate,resolve,nextNpcTurn} from './engine.mjs';
-import {executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
+import {lockedGameplayOperation,executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
@@ -15,6 +15,18 @@ test('gameplay resolves one action with atomic provider commit and never repeats
  const p=provider();const first=await executeGameplay(p,q,'player',{worldTurns:0});assert.equal(first.status,'committed');assert.equal(first.receiptRevision,1);assert.equal(first.action.windows[0].rows[0].value,'-10');assert.equal(first.current.revision,1);const after=await p.read();
  assert.deepEqual(await executeGameplay(p,q,'player',{worldTurns:5}),first);assert.deepEqual(await p.read(),after);assert.equal(p.writes(),1);
  assert.equal((await executeGameplay(p,{...q,requestId:'different'},'player')).reason,'revision');assert.equal(p.writes(),1);
+});
+test('locked local gameplay and provider gameplay share exact state, receipt and replay',async()=>{
+ const s=fixture('alpha'),p=provider(structuredClone(s));
+ const local=lockedGameplayOperation(s,q,'player',{worldTurns:0});
+ const remote=await executeGameplay(p,q,'player',{worldTurns:0});
+ assert.deepEqual(JSON.parse(JSON.stringify(local.state)),JSON.parse((await p.read()).text));
+ assert.deepEqual(local.result,remote);assert.equal(s.revision,0);
+ const replay=lockedGameplayOperation(local.state,q,'player',{worldTurns:5});
+ assert.equal(replay.state,local.state);assert.deepEqual(replay.result,local.result);
+ const stale=lockedGameplayOperation(local.state,{...q,requestId:'stale'},'player');
+ assert.equal(stale.state,local.state);assert.equal(stale.result.reason,'revision');
+ assert.throws(()=>lockedGameplayOperation(s,{...q,campaignId:'other'},'player'),/campaign mismatch/);
 });
 test('gameplay reconciles lost acknowledgement and fails closed on absent commit',async()=>{
  const after=provider(fixture('alpha'),'after'),before=provider(fixture('alpha'),'before');

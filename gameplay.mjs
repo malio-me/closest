@@ -1,8 +1,8 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,nextNpcTurn,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
-import {reconcile} from './bridge.mjs';
+import {resolve,resolveEncounter,nextNpcTurn,validate,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {reconcileState} from './bridge.mjs';
 import {contextualWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function eligible(s,q,principal){
@@ -86,13 +86,20 @@ export function inspectComposition(snapshot,campaignId,principal,actorId,composi
 export function prepareGameplay(snapshot,q,principal,{worldTurns=1}={}){
  budget(worldTurns);
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
- const s=decode(snapshot.text,q.campaignId);
- if(!eligible(s,q,principal))return {kind:'result',result:{status:'rejected',reason:'gameplay-scope'}};
+ const s=decode(snapshot.text,q.campaignId),out=applyGameplay(s,q,principal,worldTurns);
+ if(out.state===s)return {kind:'result',result:out.result};
+ // Only the provider's atomic replacement can make the batch authoritative.
+ return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(out.state),digest:digest(out.state)};
+}
+// Both provider and locked local transports share the same mechanical batch.
+// No serialized provider snapshot or digest is required inside the local lock.
+function applyGameplay(s,q,principal,worldTurns){
+ if(!eligible(s,q,principal))return {state:s,result:{status:'rejected',reason:'gameplay-scope'}};
  // A player-authorised reflection is an existing zero-time identity
  // transaction, not an autonomous world turn or an extra opportunity.
  if(q.intent==='persona-reflect')worldTurns=0;
  const first=worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
- if(first.state===s)return {kind:'result',result:first.result};
+ if(first.state===s)return first;
  let n=first.state;
  const incoming=[];
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
@@ -110,9 +117,7 @@ export function prepareGameplay(snapshot,q,principal,{worldTurns=1}={}){
  // Persist the scoped follow-up on the original receipt inside the same
  // atomic write. Reconciliation cannot attach later or unrelated attacks.
  if(incoming.length)n.history[q.requestId].result.gameplayIncoming=incoming;
- // No speculative outcomes are returned to the narrative host. Only the
- // provider's atomic replacement can make the entire batch authoritative.
- return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(n),digest:digest(n)};
+ return {state:n,result:first.result};
 }
 // The host supplies the chosen disclosed conversation target and explicit
 // mechanical purpose. Text is never parsed as commands or used to infer assent.
@@ -120,21 +125,20 @@ export function dialogueRequest(q){
  if(!q||typeof q!=='object'||Object.keys(q).some(k=>!['campaignId','actorId','requestId','expectedRevision','rulesVersion','targetId','utterance','purpose','terms','worldTurns','intent'].includes(k))||q.terms!==undefined&&(!q.terms||typeof q.terms!=='object'||Array.isArray(q.terms)||Object.hasOwn(q.terms,'utterance')||Object.hasOwn(q.terms,'purpose')))throw Error('invalid dialogue request');
  return {campaignId:q.campaignId,actorId:q.actorId,requestId:q.requestId,expectedRevision:q.expectedRevision,rulesVersion:q.rulesVersion,intent:'interact',targetId:q.targetId,inputs:{...q.terms,utterance:q.utterance,purpose:q.purpose??'converse'}};
 }
-export function reconcileGameplay(snapshot,q,principal){
- const s=decode(snapshot.text,q.campaignId);
+export function reconcileGameplay(snapshot,q,principal){return reconcileGameplayState(decode(snapshot.text,q.campaignId),q,principal);}
+function reconcileGameplayState(s,q,principal){
  if(!eligible(s,q,principal))throw Error('gameplay-scope');
- const receipt=reconcile(snapshot,q,principal);
+ const receipt=reconcileState(s,q,principal);
  const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
  return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,principal,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'}),...(destination&&continuityOptions(s,q.actorId,principal).links.some(x=>x.actorId===destination)?{continuation:{actorId:destination,kind:receipt.divine?'divine':'incarnation'}}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or
 // provider protocol is needed. Return only after the owner persists state.
-export function lockedGameplayOperation(s,q,principal,options={}){
- const snapshot={revision:String(s.revision),text:JSON.stringify(s)},plan=prepareGameplay(snapshot,q,principal,options);
- if(plan.kind==='result')return {state:s,result:plan.result.status==='committed'?reconcileGameplay(snapshot,q,principal):plan.result};
- const n=JSON.parse(plan.after);
- return {state:n,result:reconcileGameplay({revision:String(n.revision),text:plan.after},q,principal)};
+export function lockedGameplayOperation(s,q,principal,{worldTurns=1}={}){
+ budget(worldTurns);validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
+ const out=applyGameplay(s,q,principal,worldTurns);
+ return {state:out.state,result:out.result.status==='committed'?reconcileGameplayState(out.state,q,principal):out.result};
 }
 export async function executeGameplay(provider,q,principal,options={}){
  const snapshot=await provider.read(),plan=prepareGameplay(snapshot,q,principal,options);
