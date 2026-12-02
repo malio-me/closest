@@ -123,7 +123,7 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
   const call=(intent,extra={},principal='player')=>dispatchGateway(d,principal,{...scope,intent,...extra});
   const state=()=>JSON.parse(readFileSync(path,'utf8'));
   const initial=await call('gameplay-create',{creationOptions:{seed:2,playerName:'Mira Reed',region:'valedorn',playerAge:24,creation:{origin:'commoner',race:'human',discipline:'arcane',family:'none',possessions:'none'}}},'gm');
-  assert.equal(initial.location,'valedorn-capital');assert.equal(state().actors.a.living.name,'Mira Reed');assert.equal(state().actors.a.living.race,'human');assert.equal(state().arcane.a.circle,-1);
+  assert.equal(initial.location,'valedorn-capital');assert.equal(state().actors.a.living.name,'Mira Reed');assert.equal(state().actors.a.living.race,'human');assert.equal(state().arcane.a.circle,-1);assert.ok(state().actors.a.living.health.stamina>0);
   let v=initial;
   const request=(targetId,intent,inputs)=>({...scope,requestId:'seeded-play-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId,intent,...(inputs?{inputs}:{})});
   async function act(targetId,intent='attempt',inputs,worldTurns=0){
@@ -148,7 +148,7 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
   for(let n=0;n<12;n++){
    await act(id+'-handling','apprentice');
    const b=state().actors[beast].agency.relationships.a;
-   if((b?.trust??0)+(b?.respect??0)-(b?.resentment??0)>=60)break;
+   if((b?.trust??0)-(b?.resentment??0)>=60)break;
   }
   assert.ok(state().actors.a.career['beast-training'].skills.includes('handling'));
   const bond=await act(localBeast.targetId,'interact',{purpose:'bond-beast',utterance:'Would you travel with me, if you wish?'});
@@ -177,6 +177,26 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
   const progression=await call('gameplay-progression');const ignition=progression.options.find(x=>x.intent==='cultivate-arcane'&&x.kind==='ignite');
   assert.ok(ignition,'local native ignition opportunity');
   const awakened=await act(ignition.targetId,ignition.intent);assert.equal(state().arcane.a.circle,awakened.out.success?0:-1);validate(state());
+  // The GM authors an independently motivated assailant and discloses
+  // its visible presence, not its private goals or the outcome of combat.
+  const attacker='road-assailant',threat='road-assailant-threat',attack='road-assailant-attack',where=v.location;
+  const gm=(intent,inputs)=>dispatchGateway(d,'gm',{campaignId,intent,requestId:'seeded-gm-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,inputs});
+  const npc={controller:'world',location:where,mana:100,attribute:18,proficiency:1,knowledge:[],living:ordinaryHuman('Road assailant'),agency:{personality:{ambition:70,diligence:55,caution:30,compassion:15,sociability:15},relationships:{},goals:[{id:'attack',intent:'attempt',targetId:attack,motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:30,nextAt:v.time}}};
+  Object.assign(npc.living.health,{stamina:100,maxStamina:100});
+  const registered=await gm('gm-register',{actors:{[attacker]:npc},lifecycles:{[attacker]:{ageSeconds:28*365*86400}},entities:{[threat]:{kind:'person',name:'Road assailant',summary:'An armed threat confronting the traveller.',links:[{kind:'actor',id:attacker},{kind:'entity',id:where}]}},facts:{['fact-'+threat]:{entityId:threat,text:'The traveller sees an assailant threatening them.',kind:'fact',discovery:'narrative'}},targets:{[attack]:{location:where,progress:0,context:{actorId:attacker,description:'An attempted strike against the traveller.',cost:1,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:6,damageKind:'kinetic',repeatable:true,fatal:false}}}});
+  assert.equal(registered.status,'committed',JSON.stringify(registered));v=await call('gameplay-view');
+  const revealed=await gm('gm-reveal',{actorId:'a',facts:['fact-'+threat]});assert.equal(revealed.status,'committed',JSON.stringify(revealed));v=await call('gameplay-view');
+  const beforeAttack=state(),npcRequest={campaignId,actorId:attacker,requestId:'seeded-attack-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,intent:'npc-turn',targetId:attacker};
+  const assault=await dispatchGateway(d,'world',npcRequest);assert.equal(assault.status,'committed',JSON.stringify(assault));assert.equal(assault.npcAction.targetId,attack);
+  assert.equal(state().actors.a.living.health.hp,beforeAttack.actors.a.living.health.hp-(assault.combat.damage??0));
+  assert.equal(state().actors[attacker].controller,'world');
+  v=await call('gameplay-view');
+  const plan=await call('gameplay-composition',{composition:{unarmed:{opponent:attacker,tempo:'quick'}}});
+  assert.equal(plan.ready,true,JSON.stringify(plan));const opening=state(),counter=await act(plan.targetId,plan.intent,plan.inputs);
+  const receipt=state().history[counter.action.requestId].result;
+  assert.equal(receipt.combat.opponent,attacker);assert.equal(state().actors[attacker].living.health.hp,opening.actors[attacker].living.health.hp-(receipt.combat.damage??0));
+  assert.ok(state().actors.a.living.health.stamina<opening.actors.a.living.health.stamina);
+  const combatSaved=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-turn',counter.envelope),counter.out);assert.equal(readFileSync(path,'utf8'),combatSaved);validate(state());
   assert.equal((await call('gameplay-view')).revision,state().revision);
  }finally{rmSync(d,{recursive:true,force:true});}
 });

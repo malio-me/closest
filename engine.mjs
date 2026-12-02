@@ -2968,7 +2968,11 @@ export function nextNpcTurn(s,principal,{focusActor}={}){
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
  const relevance=id=>!focus?0:companions.has(id)?2:s.actors[id].location===focus.location?1:0;
- const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)).sort((a,b)=>relevance(b)-relevance(a)||s.actors[a].agency.routine.nextAt-s.actors[b].agency.routine.nextAt||(a<b?-1:a>b?1:0));
+ // Scene priority is a bounded preference in the existing due order.
+ // With a one-turn budget, sufficiently overdue distant actors must still
+ // be able to act. No new queue, saved cursor or extra elapsed time.
+ const dueOrder=id=>s.actors[id].agency.routine.nextAt-300*relevance(id);
+ const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
  for(const actorId of ids){
   let requestId=`routine-${s.revision}`,i=0;
   while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;

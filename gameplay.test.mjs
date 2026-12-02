@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,validate,resolve} from './engine.mjs';
+import {fixture,validate,resolve,nextNpcTurn} from './engine.mjs';
 import {executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
@@ -31,7 +31,11 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const attack=(actorId,opponent,location,damage)=>({location,progress:0,context:{actorId,description:'An assault',cost:1,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true,fatal:false}});
  s.targets.localAttack=attack('b','a','yard',24);s.targets.remoteAttack=attack('c','d','elsewhere',12);
  for(const [actorId,targetId] of [['b','localAttack'],['c','remoteAttack']])s.actors[actorId].agency.goals.push({id:'attack',targetId,intent:'attempt',motive:'survival',priority:100,repeat:true,done:false});
- validate(s);const local=provider(s),one=await executeGameplay(local,q,'player',{worldTurns:1});assert.equal(one.status,'committed');const focused=JSON.parse((await local.read()).text);assert.ok(focused.actors.a.living.health.hp<100);assert.equal(focused.actors.d.living.health.hp,100);assert.equal(focused.revision,2);
+ validate(s);
+ const overdue=structuredClone(s);overdue.time=1200;overdue.actors.b.agency.routine.nextAt=1200;
+ assert.equal(nextNpcTurn(overdue,'world',{focusActor:'a'}).actorId,'c');
+ assert.equal(nextNpcTurn(s,'world').actorId,'c');
+ const local=provider(s),one=await executeGameplay(local,q,'player',{worldTurns:1});assert.equal(one.status,'committed');const focused=JSON.parse((await local.read()).text);assert.ok(focused.actors.a.living.health.hp<100);assert.equal(focused.actors.d.living.health.hp,100);assert.equal(focused.revision,2);
  const p=provider(s,'after'),out=await executeGameplay(p,q,'player',{worldTurns:2});assert.equal(out.status,'committed');
  const saved=await p.read(),n=JSON.parse(saved.text);assert.equal(n.revision,3);assert.ok(n.actors.a.living.health.hp<100);assert.ok(n.actors.d.living.health.hp<100);
  const panel=out.action.windows.find(x=>x.kind==='incoming-combat');assert.ok(panel);assert.equal(panel.rows.filter(x=>x.label==='Damage received').length,1);assert.equal(panel.rows.find(x=>x.label==='Damage received').value,100-n.actors.a.living.health.hp);
