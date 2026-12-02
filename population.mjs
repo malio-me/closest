@@ -5,10 +5,65 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {mortalDisciplines,nativePool} from './world-inheritance.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
 const YEAR=365*86400,adultFor=(l,s)=>racialAdultYears(l,s)*YEAR;
-const names=['Aren','Bryn','Celia','Daren','Eira','Fen','Hale','Iona','Joren','Kael','Liora','Maren','Neris','Orin','Rhea','Sera','Tavin','Vera','Wren','Ysra'];
-const surnames=['Ash','Briar','Cross','Dale','Fen','Hale','Linn','Marr','Pike','Reed','Rill','Rook','Shore','Vale','Voss','Ward'];
+// Open-ended authored naming traditions; these are examples, not cultural or racial restrictions.
+// Keep personal and family names stylistically compatible, without assigning a race, gender or status.
+const words=s=>s.trim().split(/\s+/),combine=(a,b)=>words(a).flatMap(x=>words(b).map(y=>x+y));
+const nameTraditions=[
+ ['Aren Bryn Celia Daren Eira Fen Hale Iona Joren Kael Liora Maren Neris Orin Rhea Sera Tavin Vera Wren Ysra Alden Ansel Briallen Carys Corin Edith Elowen Gareth Hester Isolde Jasper Kellan Lark Maeve Niall Oona Rowan Selby Tansy Una Vesper Wynn',
+ 'Ad Al An Ar Ash Av Ba Bel Ber Bran Bre Cal Car Ced Col Cor Dar Del Ed El En Er Ev Fa Fen Gal Gar Hal Har Iver Len Mer Nor Os Ren Ros Sel Tor Val Wen',
+ 'a ach ain an ard as ath ed el en er es eth ia ian ic id in is lyn on or os ric rin wen',
+ 'Ash Briar Cross Dale Fen Hale Linn Marr Pike Reed Rill Rook Shore Vale Voss Ward',
+ 'Ash Alder Amber Barrow Birch Black Bracken Briar Brook Cedar Clay Cloud Copper Elm Fern Flint Fox Frost Green Hazel Hawthorn Heather High Holly Iron Lark Low Meadow Moss Oak Pine Red River Rowan Silver Stone Thorn White Willow Wind Winter Yew',
+ 'bank beck borne brook burg by cliff court croft dale dell field ford grove hall haven hill holm land ley mere mill moor ridge shaw stead stone thorne wick wood worth'],
+ ['Aelis Ameliane Anouk Aveline Bastien Benoit Camille Celeste Clovis Delphine Eliane Emeric Estelle Florent Gaspard Genevieve Heloise Iseult Jessamine Leonie Lucien Maelle Mireille Noemie Odette Pascal Perrin Remy Rosalie Sabine Severin Solene Sylvain Thibault Ysabeau',
+ 'Adel Alis Amel Ancel Armel Aub Aur Bell Bri Cami Cel Cer Clar Cor Da Del El Em Es Est Ev Flor Ga Is La Le Li Lo Lu Ma Mar Mel Mir No Odel Ori Per Ros Sel Sol Val Ys',
+ 'aire ais ale an ane ant ard ault e eau el elle en enne ent ette ien ienne ile in ine ion is ois on or ys',
+ 'Beaumont Bellecour Clairmont Delaunay Desrosiers Fontaine Lacroix Lavelle Montclair Moreau Renard Rivelle Rochefort Valcour',
+ 'Aube Belle Blanc Bois Bon Brise Clair Cour Croix Dore Fleur Font Garde Grand Lune Lys Mer Mont Noble Or Petit Pierre Pont Rive Roche Rose Saint Serein Soleil Tour Val Ver Verne Ville',
+ 'ac ail aine an ard ault aux beau bois chant clerc court eau el elle et ier in lier mon mont on or ot reau roche rosier val ville'],
+ ['Aurelia Cassia Cato Claudia Dalia Decimus Enea Fabia Fausta Flavia Hadrian Helia Ilaria Julius Lavinia Leto Livia Lucia Maia Marcellus Mira Octavia Ovidia Petra Quintus Raffaela Remus Renata Salvia Sienna Silvana Tullia Valeria Vito Zeno',
+ 'Ael Aem Agn Alb Ambr Ant Aqu Ar Ast Aur Bal Cael Cass Cel Cla Cor Crisp Da Dec Dom El En Fab Fel Flor Gal Hon Ilar Jul Lael Laur Liv Luc Mar Max Ner Oct Pal Quint Ren Sab Sal Ser Sil Tar Ter Val Var Vit',
+ 'a acia alia ana ania aria ella ena ia ian iana iano ias iel ilia ina io ion is ius ona ora oris os ula us',
+ 'Alberti Aquila Bellaro Caruso Corvino Dangelo Ferrara Fiora Leone Marino Rossi Salvi Serra Valente Verri',
+ 'Alba Alber Alt Ambr Aquil Argent Bell Cael Camp Car Cast Cava Cel Cer Col Cor Cort Costa Dalm Del Ferr Fior Font Fort Luc Mal Mar Mont Ner Nov Pal Pian Pont Ros Sal Ser Sil Sol Terr Val Verd Vit',
+ 'aldi ano anti ara ari aro ati ello eni ero etti iani icci ini ino ioli is io olo one oni oro oso otti ucci'],
+ ['Agnar Alfhild Alva Arvid Astrid Bjorn Dagmar Edda Einar Elin Freya Frida Gerd Gudrun Hakon Helga Hilde Ingrid Ivar Jarl Kari Leif Liv Mikkel Nanna Oskar Ragnhild Rune Sigrid Solveig Sten Svan Tora Trygve Vigdis Ylva',
+ 'Alf Arn As Aud Berg Bjorn Bod Brand Dag Eir Eld Er Fen Fjall Fol Frey Frid Geir Grim Gud Gunn Hald Hall Hel Holm Hraf Ing Ivar Jor Ket Kjel Knut Leif Lind Mjol Njord Odd Ragn Ran Sig Skar Sol Sten Sven Thal Thor Tor Ulf Vig Yng',
+ 'a ald ar as bert bjorn brand dis frid gar geir grim hild ild ing is ka leif lind na nar ne rik run sven tilda ulf unn vard veig vin y',
+ 'Ahl Bergson Eik Eklund Fjell Frostgard Haldorsen Holm Isaksen Lund Nord Skog Solberg Strand Vinter',
+ 'Aas Alder Berg Bjorn Bjor Bod Dal Eik Eld Falk Fjall Fjord Foss Frost Gran Grim Hall Haug Heim Holm Horn Hraf Hvid Is Jern Kald Klint Lind Lund Mo Nord Ravne Rime Sand Skar Skog Sol Sten Storm Strand Sund Svarth Tor Varg Vester Vinter',
+ 'berg bro by dal eide fall fjell foss gard heim holm land lid lund mark nes ro sen skog stad stein strand sund torp vaag vik voll'],
+ ['Adara Aisha Akram Amara Anisa Arman Azra Bahram Basim Darya Farah Farid Hadi Idris Ilyas Jamil Kamila Karim Kian Laleh Leila Malik Meryem Mina Nadim Nasrin Navid Noor Omid Parisa Ramin Rana Reza Rima Roya Samir Soraya Tahir Yasmin Zahir Zayn',
+ 'Ad Af Al Am An Ar Az Bah Bar Bas Dal Dar Dil Esh Far Fer Gul Ham Har Hay Hil Il Is Jal Jam Jas Kam Kar Khai Khal Lah Lay Mah Mar Mehr Mir Mur Nad Nah Nas Nav Ne Nil Nur Om Par Rah Ram Ray Reh Ros Sah Sam Sar Shah Sir Tah Tar Yas Zah Zar Zay',
+ 'ad ah air al am an ara arin as at aya az dain elan esha ia il im in ir ish iya iz la lan man mir na nar nez ra rin sah yar yas',
+ 'Alami Ardashir Azadi Bahri Darvish Farzan Ghadir Hakimi Jamali Karimi Kaveh Mehran Navari Rahimi Sadeqi Shirin Zafari',
+ 'Adal Ahm Alim Amar Anvar Aram Arash Azad Bahar Baran Darya Del Ehsan Farah Farid Feroz Firuz Gul Hadi Hamid Hayat Idris Iman Jalal Jamil Karim Kashan Kavir Mahin Malik Marjan Mehr Mirza Nadir Nasim Navid Nur Omid Parvan Qamar Rahim Ramin Ravan Rayhan Roshan Sabir Sahar Samir Shah Shirin Tahir Zafar Zarin',
+ 'abad ad af ari as avi dar dian far gari i ian in ish iz khan lini mand mir nad nam nia par pur rah ran shad tan var zad zan'],
+ ['Aki Amaya Anzu Asami Daichi Emi Hana Haru Hikari Hiro Hotaru Iori Isamu Jun Kaori Kenta Kiri Kohana Kyo Mai Mako Mariko Masao Mei Michi Mina Nao Natsuki Ren Riku Rin Saki Sora Suzu Taiki Toma Yori Yuki',
+ 'Ai Aka Aki Ama Ao Asa Aya Chi Dai E Haru Haya Hina Hiro Hoshi Ichi Iro Isa Itsu Kae Kaho Kai Kana Kazu Kei Kiri Kiyo Koh Koto Kyo Mai Masa Matsu Mi Mina Mio Miyo Nao Natsu No Rei Ren Ryo Saki Sana Shi Shino Sora Suzu Taka Tama Tera Toki Tomo Toyo Tsuki Yori Yoshi Yu Yuki',
+ 'a aki ame chi e ha hikari ho i ka ki ko ma mi mino na ne nori o ra ri ro sa se shi so ta to ya yo',
+ 'Amano Araki Endo Fujino Hayashi Hoshino Ishida Kagawa Kaneda Kimura Kuroda Matsui Morita Nakano Ogawa Sano Shimizu Takeda Yamane',
+ 'Abe Aki Ama Ao Asa Chiba Ena Fuji Hama Hara Haya Hira Hoshi Ichi Ike Ishi Ito Kawa Kiri Kita Kiyo Ko Kubo Kuro Matsu Mi Mina Mori Mura Naka Nishi O Oka Ono Ota Saka Sato Shima Shino Shira Sugi Taka Take Tani Tera Toki Tomi Ume Waka Yama Yana Yoshi Yuki',
+ 'bara bashi da gami gawa hara hashi i ichi kawa ki mata mi moto mura naka nami nishi no o oka saki sawa shima ta tani yama zaki'],
+ ['Abeni Abioye Adeola Adjoa Akachi Amadi Amara Amina Anaya Asante Ayana Chidi Dara Ebele Efe Enitan Folami Imani Jabari Kato Kesi Kwame Lela Makena Malaika Mandla Nala Nia Nuru Obi Osei Sefu Simi Tari Tayo Thandi Uzoma Zola Zuri',
+ 'Aba Abe Abi Ada Ade Afi Aja Aka Ama Amani Anu Ari Asa Ayo Ba Beka Chi Dala Dara Ebe Efi Emi Eni Fara Fola Ife Ima Jaba Jali Kalu Kani Kato Kena Kesi Kofi Kola Lami Lani Lela Mala Mari Mena Moyo Nala Nami Nia Nuru Obi Oka Ola Omi Ona Osa Sefu Sira Tali Tari Tayo Temi Udo Uma Zala Zani Zola',
+ 'ba be bi da de di fa fi ga ha i ka ke ki la le li ma mi na ne ni ra re ri sa se ta te ti ya ye zi',
+ 'Abara Adeyemi Akande Anane Asare Ayele Dlamini Eze Fofana Kamara Keita Mensah Ndlovu Njeri Okafor Okeke Osei Owusu Sissoko Toure',
+ 'Aba Abi Ada Ade Afi Aka Aku Ala Ama Amani Anane Asa Ayo Badu Bafo Banda Chika Dala Dara Ebe Eze Fara Fola Gama Ibe Ife Ima Juma Kaba Kalu Kande Kani Kasa Kato Keita Kendi Kofi Kola Lami Langa Lela Maba Madi Mala Mansa Mari Mba Mena Moyo Nala Nami Nde Nia Nuru Obi Oda Oka Ola Omi Ona Osa Sali Seka Sira Tali Tari Tayo Temi Udo Uma Zala Zani',
+ 'ba da de di fa ga ha ka ki ko la le li lo ma mi na nde ne ni ra ri sa se si ta te wa ya ye zi']
+].map(([given,roots,ends,family,familyRoots,familyEnds])=>({given:[...new Set([...words(given),...combine(roots,ends)])],family:[...new Set([...words(family),...combine(familyRoots,familyEnds)])]}));
+const givenNames=[...new Map(nameTraditions.flatMap(t=>t.given.map(name=>[name,{name,tradition:t}]))).values()];
 export function drawPopulation(s,n){const limit=Math.floor(4294967296/n)*n;let x;do{x=s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(x>=limit);return x%n;}
-export const populationName=s=>names[drawPopulation(s,names.length)]+' '+surnames[drawPopulation(s,surnames.length)];
+// Preserve the established RNG consumption (including rejection) of the old name draws;
+// use the full unsigned result rather than the low-bit modulo to select the larger vocabulary.
+const nameRoll=(s,legacyBound)=>{drawPopulation(s,legacyBound);return s.rng;};
+const nameAt=(items,roll)=>items[Math.floor(roll*items.length/4294967296)];
+const formatPopulationName=(givenRoll,familyRoll,familyName)=>{
+ const matching=familyName&&nameTraditions.find(t=>t.family.includes(familyName));
+ const entry=matching?{name:nameAt(matching.given,givenRoll),tradition:matching}:nameAt(givenNames,givenRoll);
+ return entry.name+' '+(familyName??nameAt(entry.tradition.family,familyRoll));
+};
+export const populationName=s=>formatPopulationName(nameRoll(s,20),nameRoll(s,16));
 const age=(s,a)=>{const l=s.lifecycles?.[a];return l?BigInt(l.ageSeconds)+BigInt((l.death?.time??s.time)-l.registeredAt):null;};
 export function populationAdult(s,a){return !s.populationOrigins?.[a]||age(s,a)>=BigInt(adultFor(s.actors[a].living,s));}
 export function populationInputs(s,p){
@@ -31,8 +86,8 @@ export function populationInputs(s,p){
   if(local){let roll=drawPopulation(s,local.reduce((n,[,w])=>n+w,0));for(const [key,w] of local){if(roll<w){race=key;break;}roll-=w;}const variants=Object.entries(localMortalSubtypeWeights(s,p.location,race)).sort(([a],[b])=>a<b?-1:a>b?1:0);let variant=variants.length===1?0:drawPopulation(s,variants.reduce((n,[,w])=>n+w,0));for(const [key,w] of variants){if(variant<w){subtype=key||undefined;break;}variant-=w;}}
   const a='resident-'+s.revision+'-'+(i+1),entity='person-'+a,bio='fact-'+a+'-biography';
   if(own(s.actors,a))throw Error('population identity collision');
-  const surname=p.birth?s.world.entities[p.birth.house].name.replace(/^House /,''):surnames[drawPopulation(s,surnames.length)];
-  const name=names[drawPopulation(s,names.length)]+' '+surname,years=p.birth?0:adultFor({race},s)/YEAR+drawPopulation(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.';
+  const surname=p.birth?s.world.entities[p.birth.house].name.replace(/^House /,''):undefined,familyRoll=p.birth?undefined:nameRoll(s,16);
+  const name=formatPopulationName(nameRoll(s,20),familyRoll,surname),years=p.birth?0:adultFor({race},s)/YEAR+drawPopulation(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.';
   b.entities[entity]={kind:'person',name,summary:story,links:[{kind:'actor',id:a},{kind:'entity',id:p.location}]};
   b.facts[bio]={entityId:entity,text:story,kind:'fact',discovery:'narrative'};
   b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+drawPopulation(s,41),attribute:p.birth?10:10+drawPopulation(s,13),proficiency:0,knowledge:[bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[])],living:race==='human'&&p.race===undefined&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+drawPopulation(s,61)])),relationships:{},goals:[],memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};

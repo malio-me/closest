@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {populationName,drawPopulation} from './population.mjs';
 import assert from 'node:assert/strict';
 import {fixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -405,4 +406,15 @@ test('known parenthood changes conversation without revealing unknown kinship or
  assert.equal(unknown.result.social.outcome,'welcomed');assert.doesNotMatch(unknown.result.social.dialogue.reply,/Player/);assert.deepEqual(unknown.state.actors.a.knowledge,s.actors.a.knowledge);
  const known=reveal(s,['fact-a','fact-b']).state,request=say(known),r=resolve(known,request,'player');assert.equal(r.result.social.outcome,'welcomed');assert.match(r.result.social.dialogue.reply,/Player/);assert.deepEqual(r.state.actors.a.knowledge,known.actors.a.knowledge);assert.deepEqual(resolve(r.state,request,'player'),r);
  const cold=structuredClone(known);cold.actors.b.agency.relationships.a.trust=-100;cold.actors.b.agency.relationships.a.affection=0;cold.actors.b.agency.relationships.a.resentment=100;const refusal=resolve(cold,say(cold),'player');assert.equal(refusal.result.social.outcome,'reserved');assert.doesNotMatch(refusal.result.social.dialogue.reply,/Player/);
+});
+
+
+test('wide seeded naming vocabulary preserves existing mechanical random stream',()=>{
+ const a={rng:1234},b={rng:1234},repeat={rng:1234},full=new Set(),given=new Set(),family=new Set();
+ for(let i=0;i<20000;i++){
+  const name=populationName(a);assert.equal(name,populationName(repeat));
+  drawPopulation(b,20);drawPopulation(b,16);assert.equal(a.rng,b.rng);
+  const [g,f]=name.split(' ');assert.ok(g&&f);given.add(g);family.add(f);full.add(name);
+ }
+ assert.ok(given.size>7500);assert.ok(family.size>6500);assert.ok(full.size>19900);
 });
