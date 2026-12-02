@@ -26,11 +26,13 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
  const npc=(name,location)=>({controller:'world',location,mana:100,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:60,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:100,nextAt:0}}});
  s.actors.b=npc('Unidentified attacker','yard');s.actors.c=npc('Remote attacker','elsewhere');
+ s.actors.b.agency.routine.nextAt=1; // remote is older but not scene-relevant
  s.actors.d={controller:'other',location:'elsewhere',mana:100,attribute:14,proficiency:2,knowledge:[],living:ordinaryHuman('Remote victim')};
  const attack=(actorId,opponent,location,damage)=>({location,progress:0,context:{actorId,description:'An assault',cost:1,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true,fatal:false}});
  s.targets.localAttack=attack('b','a','yard',24);s.targets.remoteAttack=attack('c','d','elsewhere',12);
  for(const [actorId,targetId] of [['b','localAttack'],['c','remoteAttack']])s.actors[actorId].agency.goals.push({id:'attack',targetId,intent:'attempt',motive:'survival',priority:100,repeat:true,done:false});
- validate(s);const p=provider(s,'after'),out=await executeGameplay(p,q,'player',{worldTurns:2});assert.equal(out.status,'committed');
+ validate(s);const local=provider(s),one=await executeGameplay(local,q,'player',{worldTurns:1});assert.equal(one.status,'committed');const focused=JSON.parse((await local.read()).text);assert.ok(focused.actors.a.living.health.hp<100);assert.equal(focused.actors.d.living.health.hp,100);assert.equal(focused.revision,2);
+ const p=provider(s,'after'),out=await executeGameplay(p,q,'player',{worldTurns:2});assert.equal(out.status,'committed');
  const saved=await p.read(),n=JSON.parse(saved.text);assert.equal(n.revision,3);assert.ok(n.actors.a.living.health.hp<100);assert.ok(n.actors.d.living.health.hp<100);
  const panel=out.action.windows.find(x=>x.kind==='incoming-combat');assert.ok(panel);assert.equal(panel.rows.filter(x=>x.label==='Damage received').length,1);assert.equal(panel.rows.find(x=>x.label==='Damage received').value,100-n.actors.a.living.health.hp);
  assert.ok(!JSON.stringify(panel).includes('Remote'));assert.ok(!JSON.stringify(panel).includes('Unidentified attacker'));assert.ok(out.current.status.windows.some(x=>x.kind==='resources'));

@@ -140,7 +140,7 @@ export function dialogueDecision(s,q,npcId,disposition){
  let outcome,reply,topic,delta;
  // The ordinary opening wilderness animals have no authored speech. This
  // does not replace the separate intelligent-creature negotiation owner.
- if(npc.wildlife&&['species-reedhart','species-glasswing','species-frostmaw','species-tideclaw','species-thornstag'].includes(npc.wildlife.species))return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
+ if(npc.wildlife)return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
  if(p.purpose==='ask'){
   if(n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&disposition>=20+Math.floor(person.caution/4)&&own(s.world?.facts,p.topic)){
    outcome='shared';topic=p.topic;reply=(career.includes('scholarship')?'The records establish this: ':career.includes('governance')?'What I can tell you is this: ':'Here is what I know: ')+s.world.facts[topic].text;

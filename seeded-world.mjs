@@ -98,6 +98,9 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   b.items[food]={name:a.plant+' forage',kind:'material'};
   b.targets[id+'-road']=route(parent,town,roadTime);b.targets[id+'-return']=route(town,parent,roadTime);
   b.targets[id+'-trail']=route(town,range,localTime);b.targets[id+'-trail-return']=route(range,town,localTime);
+  // Settled recovery uses the same bounded ordinary mana rest as the
+  // founding capitals. No wilderness sanctuary or native reserve grant.
+  b.targets['mana-rest-'+town]={location:town,progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
   for(const [suffix,location] of [['approach',parent],['town',town]]){
    b.targets[id+'-notice-'+suffix]={location,progress:0,context:{publicNotice:true,description:'Read the local frontier notice',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[regionalFact,...(suffix==='town'?[plantFact,beastFact,councilFact,predFact]:[])]}};
   }
@@ -107,6 +110,7 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   // fauna remain in the shared aggregate until an actual encounter is needed.
   if(i===1){
    person(b,{id:beast,name:name+' '+a.beast,location:range,age:4,story:'A native individual in its grazing grounds.',traits:[45,65,65,35,30]});
+   b.targets['greet-'+beast].social.seconds=3;
    const x=b.actors[beast];x.living.origin='wildlife';x.wildlife={species:sp,region:id,anatomy:['head','torso','legs',a.part],aggressive:false,potential};x.agency.shareable=[];x.agency.carePolicy='never';
    // All eligible branches use existing proof, evolution and natural combat
    // authoring. A trainer cannot execute these independent world actions.

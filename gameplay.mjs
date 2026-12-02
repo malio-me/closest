@@ -93,7 +93,9 @@ export function prepareGameplay(snapshot,q,principal,{worldTurns=1}={}){
  let n=first.state;
  const incoming=[];
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
-  const turn=nextNpcTurn(n,'world');if(!turn)break;
+  // The first available follow-up serves the present scene; any extra
+  // budget remains in global due order. No second world clock or queue.
+  const turn=nextNpcTurn(n,'world',i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{});if(!turn)break;
   const out=resolve(n,turn,'world');
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
   // Only impacts on the player are observable here. Do not expose remote

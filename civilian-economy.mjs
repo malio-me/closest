@@ -276,7 +276,12 @@ export function civilianGoals(s,a){
   else if(p.kind==='purchase-service-supplies'&&c.governance&&(confidence(s,c)<80||c.governance.grievances>0)){const order=s.targets[p.serviceOrder];if(order.context.uses&&(stockAmount(s,p.settlement,order.warfare.item)<order.warfare.amount))priority=40;}
   else if(p.kind==='collect-levy'&&c.fiscal&&count>=need*3&&c.stability>=50&&c.lastLevyDay!==Math.floor(s.time/DAY))priority=20;
   else if(p.kind==='fund-settlement'&&c.fiscal&&s.economy.balances[p.settlement]<c.fiscal.reserveCoins)priority=50;
-  else if(p.kind==='sell-provisions'&&count>need*6&&s.economy.balances[p.settlement]<c.fiscal.reserveCoins)priority=55;
+  else if(p.kind==='sell-provisions'&&count>need*6){
+   const quote=s.targets[p.purchase]?.goods;
+   // Solvent producing settlements may replenish a depleted local exchange,
+   // but never sell protected subsistence stock or invent market inventory.
+   if(s.economy.balances[p.settlement]<c.fiscal.reserveCoins||quote&&(s.goods.stocks[quote.vendor][quote.item]??0)<quote.quantity)priority=55;
+  }
   else if(p.kind==='purchase-provisions'&&count<need*3){priority=65;motive='aid';}
   else if(p.kind==='relief'&&count<need*3){priority=60+Math.floor(20*(need*3-count)/Math.max(1,need*3));motive='aid';}
   else if(p.kind==='rebuild'&&c.infrastructure<100)priority=30+Math.floor((100-c.infrastructure)/2);

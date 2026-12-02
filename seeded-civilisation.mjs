@@ -21,6 +21,9 @@ export function seededCivilisation(s,seed,h){
   const order=(kind,fields,description)=>({location,progress:0,militaryRoutine:true,context:{description,seconds:300,cost:0,dc:1,uses:1,requiresKnowledge:[info],successFacts:[]},warfare:{kind,settlement,org,...fields}});
   b.targets[id+'-civic-buy']=order('purchase-provisions',{purchase:id+'-grain-buy'},'Purchase grain for the public granary.');
   b.targets[id+'-civic-sell']=order('sell-provisions',{purchase:id+'-grain-sell'},'Sell only grain above the protected reserve.');
+  // A producer must be able to replenish its exchange even when the
+  // district is solvent. Preserve the existing protected surplus floor.
+  if(i===0)b.targets[id+'-civic-sell'].context.uses=100;
   b.targets[id+'-civic-fund']=order('fund-settlement',{amount:30},'Fund the public treasury.');
   b.targets[id+'-civic-levy']=order('collect-levy',{amount:2},'Collect a limited levy when reserves and confidence permit.');
   b.targets[id+'-civic-notice']={location,progress:0,context:{publicNotice:true,description:'Read the public granary and historical charter notice.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info,history]}};

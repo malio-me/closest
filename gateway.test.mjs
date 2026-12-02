@@ -8,6 +8,7 @@ import {fixture,resolve,validate} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {dialogueRequest} from './gameplay.mjs';
+import {dispatchGateway} from './gateway.mjs';
 import {setup as arcaneSetup} from './arcane-test-fixture.mjs';
 test('gateway separate processes, campaign isolation and backup restoration',()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-gateway-'));try{for(const id of ['alpha','beta'])writeFileSync(join(d,id+'.json'),JSON.stringify(fixture(id)),{mode:0o600});const call=(q,principal='player')=>spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,principal],{input:JSON.stringify(q),encoding:'utf8'});const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};const b=readFileSync(join(d,'beta.json'),'utf8');const first=call(q);assert.equal(first.status,0,first.stderr);assert.equal(JSON.parse(first.stdout).status,'committed');assert.equal(readFileSync(join(d,'beta.json'),'utf8'),b);copyFileSync(join(d,'alpha.json'),join(d,'backup.json'));rmSync(join(d,'alpha.json'));copyFileSync(join(d,'backup.json'),join(d,'alpha.json'));assert.deepEqual(JSON.parse(call(q).stdout),JSON.parse(first.stdout));assert.equal(JSON.parse(call(q,'other').stdout).reason,'unauthorized');assert.notEqual(call({...q,campaignId:'../alpha'}).status,0);assert.equal(JSON.parse(call({campaignId:'alpha',actorId:'a',intent:'view'}).stdout).mana,90);}finally{rmSync(d,{recursive:true,force:true});}});
 
@@ -112,5 +113,70 @@ test('H local gateway supports original physical and written creation with no in
  const last=readFileSync(path,'utf8');assert.deepEqual(query('gameplay-formula-offers'),[]);assert.equal(query('gameplay-formula-share',{share:{}}).ready,false);
  for(const intent of ['gameplay-native-design','gameplay-native-application'])assert.equal(query(intent,{discipline:'covenant',design:{}}).ready,false);
  assert.equal(readFileSync(path,'utf8'),last);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+test('WGEN seeded campaign: ordinary character creation, discovered opportunities, beast relationship and native practice persist through actual gameplay gateway',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-seeded-play-'));
+ try{
+  const campaignId='seeded-play',scope={campaignId,actorId:'a'},path=join(d,campaignId+'.json'),id='seeded-frontier-1',beast=id+'-beast';
+  const call=(intent,extra={},principal='player')=>dispatchGateway(d,principal,{...scope,intent,...extra});
+  const state=()=>JSON.parse(readFileSync(path,'utf8'));
+  const initial=await call('gameplay-create',{creationOptions:{seed:2,playerName:'Mira Reed',region:'valedorn',playerAge:24,creation:{origin:'commoner',race:'human',discipline:'arcane',family:'none',possessions:'none'}}},'gm');
+  assert.equal(initial.location,'valedorn-capital');assert.equal(state().actors.a.living.name,'Mira Reed');assert.equal(state().actors.a.living.race,'human');assert.equal(state().arcane.a.circle,-1);
+  let v=initial;
+  const request=(targetId,intent,inputs)=>({...scope,requestId:'seeded-play-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId,intent,...(inputs?{inputs}:{})});
+  async function act(targetId,intent='attempt',inputs,worldTurns=0){
+   const action=request(targetId,intent,inputs),envelope={action,worldTurns},out=await call('gameplay-turn',envelope);
+   assert.equal(out.status,'committed',JSON.stringify(out));v=out.current;return {out,action,envelope};
+  }
+  const inspectBefore=readFileSync(path,'utf8'),local=await call('gameplay-options');
+  assert.ok(local.options.some(x=>x.targetId===id+'-notice-approach'));assert.equal(readFileSync(path,'utf8'),inspectBefore);
+  await act(id+'-notice-approach');await act(id+'-road','move');
+  assert.equal(v.location,id+'-town');await act(id+'-notice-town');
+  const options=await call('gameplay-options');assert.ok(options.options.some(x=>x.targetId===id+'-buy'));
+  const price=options.options.find(x=>x.targetId===id+'-buy').price,coins=state().economy.balances.a;
+  await act(id+'-buy','buy');assert.equal(state().economy.balances.a,coins-price);assert.equal(state().goods.stocks.a[id+'-forage'],1);
+  await act(id+'-trail','move');
+  const localBeast=v.conversation.find(x=>x.npcId===beast);assert.ok(localBeast);
+  // GM maps the player's ordinary intent onto a disclosed conversation
+  // and real handling action; no invented trust or success.
+  const utterance='I approach quietly and hold out my empty hands.';
+  const talk={requestId:'seeded-greeting',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:localBeast.targetId,utterance,worldTurns:0};
+  const response=await call('gameplay-say',talk);assert.equal(response.status,'committed',JSON.stringify(response));assert.equal(response.social.dialogue.utterance,utterance);assert.equal(response.social.dialogue.reply,undefined);v=response.current;
+  const before=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-say',talk),response);assert.equal(readFileSync(path,'utf8'),before);
+  for(let n=0;n<12;n++){
+   await act(id+'-handling','apprentice');
+   const b=state().actors[beast].agency.relationships.a;
+   if((b?.trust??0)+(b?.respect??0)-(b?.resentment??0)>=60)break;
+  }
+  assert.ok(state().actors.a.career['beast-training'].skills.includes('handling'));
+  const bond=await act(localBeast.targetId,'interact',{purpose:'bond-beast',utterance:'Would you travel with me, if you wish?'});
+  assert.equal(bond.out.social.outcome,'accepted',JSON.stringify(bond.out));assert.ok(v.party.some(x=>x.other===beast&&x.beastBond));assert.equal(state().actors[beast].controller,'world');
+  const meal=await act(id+'-feeding','work');assert.equal(meal.out.success,true);assert.equal(state().goods.stocks.a[id+'-forage'],undefined);assert.ok(state().actors[beast].wildlife.meal);
+  const persisted=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-turn',meal.envelope),meal.out);assert.equal(readFileSync(path,'utf8'),persisted);validate(state());
+  // A paid, nonlethal freeform combat preview remains available for a
+  // disclosed target but is read-only. No attack on the bonded creature.
+  const combat=await call('gameplay-composition',{composition:{unarmed:{opponent:beast,tempo:'committed'}}});
+  assert.equal(typeof combat.ready,'boolean');assert.equal(readFileSync(path,'utf8'),persisted);
+  await act(id+'-trail-return','move');
+  const recovery=await call('gameplay-options');assert.ok(recovery.options.some(x=>x.targetId==='mana-rest-'+id+'-town'));
+  await act('mana-rest-'+id+'-town','rest');
+  // Travel to the actual generated Arcane instruction site if this
+  // settlement does not contain it. Discover every leg normally.
+  const home=state().actors['seeded-native-arcane'].location;
+  if(v.location!==home){
+   const legs=[];
+   const current=state(),roads=Object.entries(current.targets).filter(([key,t])=>/^seeded-frontier-[123]-(road|return)$/.test(key)&&t.travel);
+   const seen=new Set([v.location]),queue=[{location:v.location,legs:[]}];
+   while(queue.length){const p=queue.shift();if(p.location===home){legs.push(...p.legs);break;}for(const [key,t] of roads)if(t.location===p.location&&!seen.has(t.travel.to)){seen.add(t.travel.to);queue.push({location:t.travel.to,legs:[...p.legs,key]});}}
+   assert.ok(legs.length,'known geographical connection');
+   for(const leg of legs){if(leg.endsWith('-road'))await act(leg.replace('-road','-notice-approach'));await act(leg,'move');}
+   assert.equal(v.location,home);
+  }
+  const progression=await call('gameplay-progression');const ignition=progression.options.find(x=>x.intent==='cultivate-arcane'&&x.kind==='ignite');
+  assert.ok(ignition,'local native ignition opportunity');
+  const awakened=await act(ignition.targetId,ignition.intent);assert.equal(state().arcane.a.circle,awakened.out.success?0:-1);validate(state());
+  assert.equal((await call('gameplay-view')).revision,state().revision);
  }finally{rmSync(d,{recursive:true,force:true});}
 });
