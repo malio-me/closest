@@ -72,9 +72,9 @@ function remember(s,n,actorId,targetId,intent,outcome){n.memory.push({revision:s
 export function recordBeastTraining(s,q,training){
  const n=s.actors[training.actor].agency;
  const provision=training.material&&!training.trial,r=relation(n,q.actorId);
- adjust(n,q.actorId,{trust:6,respect:1,...(provision?{fear:-Math.min(4,Math.max(0,r.fear))}:{})});
+ adjust(n,q.actorId,training.feeding?{trust:1}:{trust:6,respect:1,...(provision?{fear:-Math.min(4,Math.max(0,r.fear))}:{})});
  remember(s,n,q.actorId,q.targetId,q.intent,'trained');
- return {actor:training.actor,trainer:q.actorId,...(training.trial?{trial:training.trial}:{}),...(training.material?{material:training.material}:{})};
+ return {actor:training.actor,trainer:q.actorId,...(training.trial?{trial:training.trial}:{}),...(training.material?{material:training.material}:{}),...(training.feeding?{feeding:true}:{})};
 }
 export function goalScore(s,actorId,g){
  const a=s.actors[actorId],p=a.agency.personality,h=a.living.health;

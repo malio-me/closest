@@ -125,12 +125,12 @@ export function applyRegistration(s,inputs){
  });
  add(s.targets,inputs.targets,v=>{if(!rec(v)||v.progress!==0||v.context&&v.context.uses!==1||v.healthCare?.patient!==undefined&&!own(s.actors,v.healthCare.patient))throw Error('invalid new target');return copy(v);});
  for(const k of inputs.accounts??[]){if(own(s.economy.balances,k)||!own(s.actors,k)&&!own(s.world.entities,k))throw Error('invalid new account');s.economy.balances[k]=0;}
- registerGoods(s,inputs);registerOrganisations(s,inputs);registerFamilies(s,inputs);registerInheritance(s,inputs);registerLifecycles(s,inputs);registerDivinities(s,inputs);registerBackgrounds(s,inputs);registerImmersion(s,inputs);registerMartial(s,inputs);registerTechniques(s,inputs);registerHigh(s,inputs);registerSoul(s,inputs);registerArcane(s,inputs);registerRunic(s,inputs);registerDimensional(s,inputs);registerTransmutation(s,inputs);registerCovenant(s,inputs);registerMysticism(s,inputs);registerGodhood(s,inputs);registerPatronage(s,inputs);registerWarfare(s,inputs);registerJustice(s,inputs);registerEvents(s,inputs);registerCreatureTerritories(s,inputs);
+ registerGoods(s,inputs);registerOrganisations(s,inputs);const wildlifeBirths=registerFamilies(s,inputs);registerInheritance(s,inputs);registerLifecycles(s,inputs);registerDivinities(s,inputs);registerBackgrounds(s,inputs);registerImmersion(s,inputs);registerMartial(s,inputs);registerTechniques(s,inputs);registerHigh(s,inputs);registerSoul(s,inputs);registerArcane(s,inputs);registerRunic(s,inputs);registerDimensional(s,inputs);registerTransmutation(s,inputs);registerCovenant(s,inputs);registerMysticism(s,inputs);registerGodhood(s,inputs);registerPatronage(s,inputs);registerWarfare(s,inputs);registerJustice(s,inputs);registerEvents(s,inputs);registerCreatureTerritories(s,inputs);
  registerArenaMatches(s,inputs);registerSponsorships(s,inputs);registerCircleContests(s,inputs);
  const births=registerSupremeBirths(s,inputs);
  const training=inheritanceTrainingTargets(s,Object.keys(inputs.actors??{}));
  add(s.targets,training,copy);
- return {...(births.length?{births}:{}),registered:Object.fromEntries(maps.map(k=>[k,(k==='targets'?[...Object.keys(inputs[k]??{}),...Object.keys(training)]:Object.keys(inputs[k]??{}))])),accounts:[...(inputs.accounts??[])]};
+ return {...(births.length?{births}:{}),...(wildlifeBirths.length?{wildlifeBirths}:{}),registered:Object.fromEntries(maps.map(k=>[k,(k==='targets'?[...Object.keys(inputs[k]??{}),...Object.keys(training)]:Object.keys(inputs[k]??{}))])),accounts:[...(inputs.accounts??[])]};
 }
 // Narratively established observations only; not an alternative to resolving uncertainty.
 export function applyReveal(s,inputs){

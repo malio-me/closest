@@ -34,16 +34,17 @@ export function validateFamilies(s){
 // Existing actors may receive additive biographical records, never new power or
 // assets through registration. New NPCs inherit only explicitly configured laws.
 export function registerFamilies(s,inputs){
- if(!own(inputs,'families')&&!own(inputs,'kinship'))return;
- const f=s.families??={},k=s.kinship??={};
+ if(!own(inputs,'families')&&!own(inputs,'kinship'))return [];
+ const f=s.families??={},k=s.kinship??={},wildlifeBirths=[];
  for(const [key,v] of Object.entries(inputs.families??{})){if(!id(key)||own(f,key)||!own(inputs.entities,key))throw Error('invalid new family');f[key]=structuredClone(v);}
  for(const [a,v] of Object.entries(inputs.kinship??{})){if(!actor(s,a)||own(k,a)||!rec(v)||own(v,'revision'))throw Error('invalid new kinship');k[a]={...structuredClone(v),revision:s.revision};}
  validateFamilies(s);
  // A newly embodied wildlife birth uses this genealogy and the existing
  // encounter population. It cannot inherit an already acquired form.
- for(const a of Object.keys(inputs.kinship??{}))if(own(inputs.actors,a)&&s.actors[a].wildlife&&k[a].parents.length)transmitWildlifeBirth(s,a,k[a],inputs);
+ for(const a of Object.keys(inputs.kinship??{}))if(own(inputs.actors,a)&&s.actors[a].wildlife&&k[a].parents.length){const birth=transmitWildlifeBirth(s,a,k[a],inputs);if(birth)wildlifeBirths.push(birth);}
  // Parent-first ordering also permits several new generations in one atomic batch.
  transmitNewDescendants(s,Object.keys(inputs.kinship??{}).filter(a=>own(inputs.actors,a)));
+ return wildlifeBirths;
 }
 // Managed nursery permission is recorded in the existing action journal and
 // consumed by an actual genealogy entry, not by a parallel breeding ledger.
@@ -90,8 +91,9 @@ function transmitWildlifeBirth(s,a,k,inputs){
   const groups=[...new Set(parents.map(({actor})=>actor.wildlife.potential).filter(Boolean))].sort();
   if(groups.length)w.potential=groups.length===1?groups[0]:groups[Math.floor(hereditaryRoll(s)*groups.length/10000)];
  }
- // The final existing scope validator enforces available aggregate population.
- // No separate wildlife ledger and no free increment for embodied births.
+ // An ordinary recorded birth embodies an already abstracted animal. A
+ // consent-backed managed birth actually adds one new individual, once.
+ if(law){if(Object.values(b.populations).reduce((sum,n)=>sum+n,0)>=b.capacity)throw Error('wildlife birth capacity');b.populations[w.species]++;return {actor:a,region:w.region,species:w.species,populationDelta:1};}
 }
 // Shared hereditary resolution; the fresh-campaign constructor also uses this
 // before exposing the initial player. No runtime request can invoke it directly.

@@ -149,7 +149,8 @@ export function wildlifeRelocation(s,a,to){
  const b=s.biospheres?.[region],source=s.biospheres?.[from],species=w.species;
  if(!b||!source||s.lifecycles?.[a]?.death||!s.actors[a].living.health.hp||s.worldScopes[from].parent!==s.worldScopes[region].parent||worldAnnihilated(s,region)||terrainCondition(s,region)===0||!(source.populations[species]>0))return {reason:'wildlife-habitat'};
  const nursery=s.wildSpecies[species]?.breeding?.nursery;
- if(!(b.populations[species]>0||b.reproduction?.[species]||b.diet?.[species]||nursery&&regionAt(s,nursery)===region))return {reason:'wildlife-habitat'};
+ const knownHabitat=Object.values(s.history??{}).some(h=>{const r=h.result,m=r?.movement;return r?.success===true&&m?.relocation?.species===species&&(m.mount?.beast===a||r.departure?.actorId===a&&!m.mount)&&m.relocation.from===region;});
+ if(!(b.populations[species]>0||b.reproduction?.[species]||b.diet?.[species]||nursery&&regionAt(s,nursery)===region||knownHabitat))return {reason:'wildlife-habitat'};
  if(Object.values(b.populations).reduce((n,x)=>n+x,0)>=b.capacity)return {reason:'wildlife-capacity'};
  return {from,to:region,species};
 }

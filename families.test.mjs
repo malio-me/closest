@@ -322,8 +322,9 @@ test('managed nursery requires independently accepted compatible parents, gestat
  const receipts=[first.q.requestId,second.q.requestId];
  assert.equal(author(s,birth('calf',receipts)).result.reason,'world-definition');
  s.time=second.r.result.social.beastBreeding.at+60;assert.equal(author(s,birth('calf')).result.reason,'world-definition');
+ const full=structuredClone(s);full.biospheres[region].capacity=5;assert.equal(author(full,birth('calf',receipts)).result.detail,'wildlife birth capacity');
  s.rng=2;const q=gm(s,birth('calf',receipts)),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'gm').state,s);
- assert.equal(s.actors.calf.wildlife.heritage,species+'--ember');assert.equal(s.biologicalForms?.calf,undefined);assert.deepEqual(s.kinship.calf.parents,['parent','ally']);assert.equal(s.biospheres[region].populations[species],5);
+ assert.equal(s.actors.calf.wildlife.heritage,species+'--ember');assert.equal(s.biologicalForms?.calf,undefined);assert.deepEqual(s.kinship.calf.parents,['parent','ally']);assert.equal(s.biospheres[region].populations[species],6);assert.deepEqual(r.result.world.wildlifeBirths,[{actor:'calf',region,species,populationDelta:1}]);
  assert.equal(author(s,birth('second-calf',receipts)).result.reason,'world-definition');
  assert.equal(speak('parent','plan-beast-breeding','ally').r.result.reason,'breeding-capability');
 });
@@ -332,10 +333,15 @@ test('willing mounted relocation transfers a counted beast into compatible habit
  let {s,species,region}=wildKinFixture(true,false,true);
  (s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};
  s.wildSpecies[species].mount={part:'legs',minimumHp:1,secondsPercent:75,manaCost:2};
- const other='meadow-region',r=author(s,{entities:{[other]:{kind:'region',name:'Meadow',summary:'Neighbouring habitat',links:[]}},facts:{'fact-meadow-region':{entityId:other,text:'Meadow habitat',kind:'fact',discovery:'narrative'}},worldScopes:{[other]:{kind:'region',parent:'wood-world',locations:['watch'],fact:'fact-meadow-region',resistance:1}},biospheres:{[other]:{capacity:3,populations:{[species]:2},abstract:true}},targets:{'ride-meadow':{location:'yard',progress:0,travel:{to:'watch',cost:1,seconds:8,requires:[]}},'ride-home':{location:'watch',progress:0,travel:{to:'yard',cost:1,seconds:8,requires:[]}},'greet-meadow-parent':{location:'watch',progress:0,social:{kind:'greet',npc:'parent',seconds:3}}}});
+ const plant='species-meadow-herb',food='meadow-herb-ration';
+ const plantRegistration=author(s,{entities:{[plant]:{kind:'species',name:'Meadow herb',summary:'Edible forage',links:[]}},facts:{'fact-species-meadow-herb':{entityId:plant,text:'Edible herb',kind:'fact',discovery:'narrative'}},wildSpecies:{[plant]:{fact:'fact-species-meadow-herb',family:'plant'}},items:{[food]:{name:'Herb ration',kind:'material'}},stocks:{a:{}},accounts:['wood-world']});
+ assert.equal(plantRegistration.result.status,'committed',JSON.stringify(plantRegistration.result));s=plantRegistration.state;s.wildSpecies[species].provisionPrey=plant;delete s.biospheres[region].abstract;s.biospheres[region].populations[plant]=4;
+ s=reveal(s,['fact-'+species,'fact-'+plant]).state;validate(s);
+ const other='meadow-region',r=author(s,{entities:{[other]:{kind:'region',name:'Meadow',summary:'Neighbouring habitat',links:[]}},facts:{'fact-meadow-region':{entityId:other,text:'Meadow habitat',kind:'fact',discovery:'narrative'}},worldScopes:{[other]:{kind:'region',parent:'wood-world',locations:['watch'],fact:'fact-meadow-region',resistance:1}},biospheres:{[other]:{capacity:3,populations:{[species]:2},abstract:true}},targets:{'ride-meadow':{location:'yard',progress:0,travel:{to:'watch',cost:1,seconds:8,requires:[]}},'ride-home':{location:'watch',progress:0,travel:{to:'yard',cost:1,seconds:8,requires:[]}},'greet-meadow-parent':{location:'watch',progress:0,social:{kind:'greet',npc:'parent',seconds:3}},'gather-ration':{location:'yard',progress:0,goods:{kind:'gather',cost:0,seconds:2,dc:1,uses:10,item:food,quantity:1,harvest:{species:plant,individuals:1},requiresKnowledge:['fact-'+plant]}},'feed-parent':{location:'watch',progress:0,profession:{kind:'work',profession:'beast-training',minimumCP:0,cost:0,seconds:2,dc:1,cp:0,uses:10,requiresSkills:['handling'],requiresQualifications:[],requiresKnowledge:['fact-'+species,'fact-'+plant],wage:0,fee:0,employer:'wood-world',reputation:0,development:{skills:['handling'],challenge:40},beastTraining:{actor:'parent',material:food,feeding:true}}}}});
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
  function action(intent,target,inputs){const q={...req(s,intent,target),...(inputs?{inputs}:{})},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').state,s);}return {q,r};}
  assert.equal(action('interact','greet-parent',{purpose:'bond-beast',utterance:'I offer companionship.'}).r.result.social.outcome,'accepted');
+ assert.equal(action('gather','gather-ration').r.result.success,true);assert.equal(s.goods.stocks.a[food],1);assert.equal(s.biospheres[region].populations[plant],3);
  const offer={purpose:'request-mount',route:'ride-meadow',utterance:'May we travel together?'};
  const permission=action('interact','greet-parent',offer);assert.equal(permission.r.result.social.outcome,'accepted');
  const full=structuredClone(s);full.biospheres[other].capacity=2;
@@ -346,6 +352,7 @@ test('willing mounted relocation transfers a counted beast into compatible habit
  assert.equal(move.status,'committed',JSON.stringify(move));assert.deepEqual(move.movement.relocation,{from:region,to:other,species});
  assert.equal(s.biospheres[region].populations[species],4);assert.equal(s.biospheres[other].populations[species],3);
  assert.equal(s.actors.parent.wildlife.region,other);assert.equal(s.actors.parent.location,'watch');assert.equal(s.actors.parent.mana,mana-2);assert.equal(s.actors.parent.wildlife.heritage,heritage);assert.equal(s.actors.parent.controller,'world');
+ const feed=action('work','feed-parent').r.result;assert.equal(feed.success,true,JSON.stringify(feed));assert.equal(feed.wildlifeMeal.source,'provision');assert.equal(feed.wildlifeMeal.actor,'parent');assert.equal(feed.occupation.materials[food],-1);assert.equal(s.goods.stocks.a[food],undefined);assert.equal(s.biospheres[region].populations[plant],3);assert.equal(view(s,'parent','world').wildlifeSurvival.hungry,false);assert.equal(action('work','feed-parent').r.result.reason,'wildlife-not-hungry');
  const back=action('interact','greet-meadow-parent',{...offer,route:'ride-home'});assert.equal(back.r.result.social.outcome,'accepted');
  assert.equal(action('move','ride-home',{mount:back.q.requestId}).r.result.status,'committed');
  assert.equal(s.biospheres[region].populations[species],5);assert.equal(s.biospheres[other].populations[species],2);assert.equal(s.actors.parent.wildlife.region,region);

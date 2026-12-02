@@ -53,6 +53,7 @@ export function wildernessBatches(h){
   const sp='species-'+animal,plantSp='species-'+plant,creature='wildlife-'+region,prey=region==='asteria'?'species-glass-hare':region==='dravaryn'?'species-snow-hare':plantSp;
   if(prey!==plantSp){const label=region==='asteria'?'Glass hare':'Snow hare',f='fact-'+prey;b.entities[prey]=entity('species',label,'Small native prey animal.',[link('entity',scope)]);b.facts[f]=fact(prey,label+' is a local prey species.');b.wildSpecies[prey]={fact:f,family:'hare'};b.biospheres[scope].populations[prey]=12;b.biospheres[scope].reproduction[prey]=2;b.biospheres[scope].diet={[prey]:{prey:plantSp,daily:1}};}
   b.biospheres[scope].diet={...b.biospheres[scope].diet,[sp]:{prey,daily:1}};
+  b.wildSpecies[sp].provisionPrey=prey;
   const [hp,attribute,proficiency,damage,parts,aggressive]=anatomy[animal];
   person(b,{id:creature,name:animalName+' of '+name,location:place,age:4,story:'An individually embodied '+animalName+' inhabiting '+name+'.',traits:[45,65,80,30,15],share:[animalFact]});
   const beast=b.actors[creature];beast.living.origin='wildlife';beast.living.health={hp,maxHp:hp,injuries:[]};beast.attribute=attribute;beast.proficiency=proficiency;beast.wildlife={species:sp,region:scope,anatomy:parts,aggressive};
@@ -90,7 +91,6 @@ export function wildernessBatches(h){
   const harvest=(id,species,item,dc)=>({location:place,progress:0,goods:{kind:'gather',cost:2,seconds:1800,dc,uses:100,item,quantity:1,harvest:{species:'species-'+species,individuals:1},requiresKnowledge:['fact-species-'+species]}});
   b.targets[scope+'-hunt']=harvest(scope+'-hunt',animal,drop,12);b.targets[scope+'-forage']=harvest(scope+'-forage',plant,plant,8);
   if(aggressive&&prey!==plantSp){
-   b.wildSpecies[sp].provisionPrey=prey;
    const provision=prey.slice(8)+'-provision';
    b.items[provision]={name:(region==='asteria'?'Glass hare':'Snow hare')+' food portions',kind:'material'};
    // One harvested animal supplies two portions; retain a living prey reserve.
@@ -100,6 +100,9 @@ export function wildernessBatches(h){
    delete session.profession.skill;
    b.targets[scope+'-approach']=session;
   }
+  const feeding=training();
+  feeding.profession={...feeding.profession,kind:'work',cost:0,seconds:120,cp:0,uses:100,requiresSkills:['handling'],requiresKnowledge:[animalFact,'fact-'+prey],beastTraining:{actor:creature,material:prey===plantSp?plant:prey.slice(8)+'-provision',feeding:true}};
+  delete feeding.profession.skill;b.targets[scope+'-feed-companion']=feeding;
   const sell=(item,price)=>({location:capital,progress:0,goods:{kind:'sell',cost:0,seconds:300,dc:0,uses:100,item,quantity:1,vendor:market,price}});
   b.targets[scope+'-sell-hide']=sell(drop,5);b.targets[scope+'-sell-plant']=sell(plant,2);
   b.targets['road-'+scope]=route(capital,place,3600);b.targets['road-'+scope+'-return']=route(place,capital,3600);
