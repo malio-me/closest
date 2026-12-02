@@ -59,6 +59,15 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const resting=structuredClone(s);resting.actors.a.mana=50;resting.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
  const interrupted=await executeGameplay(provider(resting),{...q,requestId:'interrupted-rest',intent:'rest',targetId:'rest'},'player',{repeat:5,worldTurns:1});
  assert.equal(interrupted.activity.completed,1);assert.equal(interrupted.activity.stop,'danger');assert.ok(interrupted.activity.actions[0].action.windows.some(x=>x.kind==='incoming-combat'));
+ // A bounded interval includes actual autonomous elapsed time. The same
+ // chosen goal remains due if it cannot finish inside that interval.
+ const wait={...q,requestId:'wait-near-attack',intent:'wait',targetId:'wait-60'};
+ const beforeHit=lockedGameplayOperation(s,wait,'player',{repeat:5,maxSeconds:300,worldTurns:1});
+ assert.equal(beforeHit.result.activity.completed,1);assert.equal(beforeHit.result.activity.stop,'danger');assert.equal(beforeHit.result.activity.elapsed,65);assert.ok(beforeHit.state.actors.a.living.health.hp<100);
+ const boundary=lockedGameplayOperation(s,wait,'player',{maxSeconds:64,worldTurns:1});
+ assert.equal(boundary.state.time,60);assert.equal(boundary.state.actors.a.living.health.hp,100);assert.equal(nextNpcTurn(boundary.state,'world',{focusActor:'a'}).actorId,'b');
+ assert.equal(boundary.result.activity.remaining,4);
+
 });
 
 test('ordinary freeform attack needs no authored strike and commits exactly once through the gameplay host',async()=>{
@@ -375,4 +384,27 @@ test('authorised routine rest uses actual individual receipts and stops when rec
  assert.throws(()=>lockedGameplayOperation(s,request,'player',{repeat:6}),/activity count/);
  assert.equal(lockedGameplayOperation(s,q,'player',{repeat:2}).result.reason,'activity-not-routine');
  assert.deepEqual(reconcileGameplay(await p.read(),request,'player'),actual);
+});
+
+
+test('explicit time budgets and ordinary waiting use shared chronology without granting recovery or progression',async()=>{
+ const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');s.actors.a.mana=20;s.actors.a.living.health.hp=80;
+ s.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ const wait={...q,requestId:'free-time',intent:'wait',targetId:'wait-600'},opts={repeat:5,maxSeconds:1500,worldTurns:0};
+ const p=provider(s),out=await executeGameplay(p,wait,'player',opts),n=JSON.parse((await p.read()).text);
+ assert.equal(out.activity.completed,2);assert.equal(out.activity.stop,'time-limit');assert.equal(out.activity.elapsed,1200);assert.equal(out.activity.remaining,300);assert.equal(n.time,1200);assert.equal(n.revision,2);assert.equal(n.rng,s.rng);assert.deepEqual(n.actors,s.actors);assert.deepEqual(n.targets,s.targets);
+ assert.equal(n.history[wait.requestId].result.observedProgress,0);assert.equal(n.history[wait.requestId].result.roll,null);
+ assert.deepEqual(await executeGameplay(p,wait,'player',opts),out);assert.equal(p.writes(),1);
+ assert.equal((await executeGameplay(p,wait,'player',{...opts,maxSeconds:1501})).reason,'activity-conflict');
+ assert.deepEqual(reconcileGameplay(await p.read(),wait,'player'),out);
+ const html=renderGameplay(out);assert.match(html,/Activity record/);assert.match(html,/20m/);assert.match(html,/5m/);assert.doesNotMatch(renderGameplay(out,{afterReceiptRevision:out.activity.endRevision}),/Activity record/);
+ const rest={...q,requestId:'limited-rest',intent:'rest',targetId:'rest'};
+ assert.equal(lockedGameplayOperation(s,rest,'player',{maxSeconds:1799,worldTurns:0}).result.reason,'time-limit');
+ const rested=lockedGameplayOperation(s,rest,'player',{repeat:5,maxSeconds:3601,worldTurns:0});assert.equal(rested.result.activity.completed,2);assert.equal(rested.result.activity.remaining,1);assert.equal(rested.state.time,3600);assert.equal(rested.state.actors.a.mana,70);
+ const short=lockedGameplayOperation(s,wait,'player',{repeat:1,maxSeconds:1800,worldTurns:0});assert.equal(short.result.activity.stop,'step-limit');assert.equal(short.result.activity.remaining,1200);
+ const exact=lockedGameplayOperation(s,wait,'player',{maxSeconds:600,worldTurns:0});assert.equal(exact.result.activity.stop,'time-limit');assert.equal(exact.result.activity.remaining,0);
+ assert.equal(lockedGameplayOperation(s,{...wait,targetId:'wait-3601'},'player',{worldTurns:0}).result.reason,'invalid-wait');
+ assert.equal(lockedGameplayOperation(s,wait,'other',{worldTurns:0}).result.reason,'gameplay-scope');
+ const collision=structuredClone(s);collision.targets['wait-600']={location:'yard',progress:0};assert.equal(lockedGameplayOperation(collision,wait,'player',{worldTurns:0}).result.reason,'invalid-wait');
+ assert.throws(()=>lockedGameplayOperation(s,wait,'player',{maxSeconds:0}),/activity duration/);
 });

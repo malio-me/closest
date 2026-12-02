@@ -207,3 +207,14 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
   assert.equal((await call('gameplay-view')).revision,state().revision);
  }finally{rmSync(d,{recursive:true,force:true});}
 });
+
+
+test('gateway time-bounded waiting persists exact elapsed time and reconciles the same request',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-wait-'));try{
+  const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');const path=join(d,'alpha.json');writeFileSync(path,JSON.stringify(s));
+  const scope={campaignId:'alpha',actorId:'a'},action={...scope,requestId:'ordinary-wait',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'wait',targetId:'wait-600'},envelope={...scope,intent:'gameplay-turn',action,repeat:5,maxSeconds:1300,worldTurns:0};
+  const result=await dispatchGateway(d,'player',envelope);assert.equal(result.activity.completed,2);assert.equal(result.activity.remaining,100);assert.equal(result.current.time,1200);
+  const saved=readFileSync(path,'utf8'),n=JSON.parse(saved);validate(n);assert.deepEqual(n.targets,s.targets);assert.deepEqual(n.actors,s.actors);assert.equal(n.rng,s.rng);
+  assert.deepEqual(await dispatchGateway(d,'player',envelope),result);assert.deepEqual(await dispatchGateway(d,'player',{...scope,intent:'gameplay-reconcile',action}),result);assert.equal(readFileSync(path,'utf8'),saved);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});

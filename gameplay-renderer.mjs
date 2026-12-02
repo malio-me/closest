@@ -34,6 +34,12 @@ function renderRecord(p){
 const css=`
 :root{color-scheme:dark;background:#121120;color:#e8e2ec;font-family:system-ui,sans-serif}body{margin:0}main{max-width:46rem;margin:auto;padding:1.1rem}header{color:#cfb982;border-bottom:1px solid #8e7950;padding:.4rem 0 .9rem;letter-spacing:.16em;font-size:.78rem}header span{display:block;color:#b9b2c5;letter-spacing:0;margin-top:.4rem}.record{--accent:#c7ad77;background:#1a172b;border:1px solid #766446;border-radius:.65rem;margin:1rem 0;padding:1rem;overflow-wrap:anywhere}.record h2{display:flex;align-items:center;gap:.7rem;margin:0 0 .8rem;padding-bottom:.65rem;border-bottom:1px solid #68583f;color:var(--accent);font:600 1.18rem Georgia,serif}.academy{--accent:#c4b2ef}.military{--accent:#e0ad94;border-color:#946654}.noble{--accent:#e5c88d}.temple{--accent:#eee2bc}.artisan{--accent:#d3c09d}.travel{--accent:#b8c5ac}.warning h2{color:#efbbab}.motif{width:1.6rem;height:1.6rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round}.record dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem 1rem;margin:0}.record dt{color:#bdb5cc}.record dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.record small{color:#bdb5cc}.measure{margin-top:.85rem}.measure div{display:flex;justify-content:space-between;gap:.6rem;font-size:.85rem}.measure meter{width:100%;height:.7rem;accent-color:var(--accent)}.speech{border-left:2px solid #9a855b;padding:.4rem 1rem;margin:1rem 0;color:#ede4d3;white-space:pre-wrap;overflow-wrap:anywhere}.notice{color:#d7b3a7}.meta{font-size:.82rem;color:#bdb5cc}.catalogue{font-size:.86rem;color:#c7becf}details{margin:1rem 0}summary{cursor:pointer;color:#d8c391}li{padding:.2rem 0}@media(max-width:380px){main{padding:.75rem}.record{padding:.8rem}.record dl{gap:.55rem}.record h2{font-size:1.05rem}}
 `;
+function duration(seconds){return [Math.floor(seconds/86400)?Math.floor(seconds/86400)+'d':null,Math.floor(seconds%86400/3600)?Math.floor(seconds%86400/3600)+'h':null,Math.floor(seconds%3600/60)?Math.floor(seconds%3600/60)+'m':null,seconds%60?seconds%60+'s':null].filter(Boolean).join(' ')||'0s';}
+function renderActivity(a,steps){
+ const rows=[{label:'Actions completed',value:a.completed+' / '+a.requested},{label:'World time elapsed',value:duration(a.elapsed)},...(a.remaining!==undefined?[{label:'Authorised time remaining',value:duration(a.remaining)}]:[]),{label:'Stopped',value:a.stop.replaceAll('-',' ')}];
+ const details=steps.map(x=>'<div data-receipt-revision="'+esc(x.receiptRevision)+'">'+x.action.windows.map(renderRecord).join('')+'</div>').join('');
+ return renderRecord({kind:'activity',title:'Activity record',rows})+(details?'<details><summary>Action records</summary>'+details+'</details>':'');
+}
 // The caller can suppress a previously presented receipt by revision;
 // this is presentation only. Reconciliation still returns the full JSON.
 export function renderGameplay(result,{afterReceiptRevision=-1}={}){
@@ -41,7 +47,8 @@ export function renderGameplay(result,{afterReceiptRevision=-1}={}){
  const current=committed?result.current:result?.status?.windows?result:null;
  if(!current&&!['rejected','unconfirmed'].includes(result?.status))throw Error('unsupported gameplay presentation');
  const already=committed&&Number.isSafeInteger(afterReceiptRevision)&&afterReceiptRevision>=result.receiptRevision;
- const action=committed&&!already?'<div data-receipt-revision="'+esc(result.receiptRevision)+'">'+result.action.windows.map(renderRecord).join('')+'</div>':'';
+ const pending=committed?result.activity?.actions.filter(x=>x.receiptRevision>afterReceiptRevision):null;
+ const action=pending?.length?renderActivity(result.activity,pending):committed&&!result.activity&&!already?'<div data-receipt-revision="'+esc(result.receiptRevision)+'">'+result.action.windows.map(renderRecord).join('')+'</div>':'';
  const selected=current?.status?.windows??[];
  const available=current?.status?.available??[];
  const choices=current?.options??[];
