@@ -2,6 +2,7 @@
 // combat. No separate quest ledger, experience pool or encounter simulator.
 import {beastSenseSignal} from './beast-utility.mjs';
 import {prepareTravel} from './travel-law.mjs';
+import {managedBreedingReady} from './families.mjs';
 export const guild='guild-adventurers';
 export const license={profession:'adventuring',qualification:'field-license'};
 export const advancedLicense={profession:'adventuring',qualification:'hazard-license'};
@@ -274,8 +275,16 @@ function fieldConfidence(s,leader,companion){
 }
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
- if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals','request-mount'].includes(p?.purpose))return null;
+ if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals','request-mount','plan-beast-breeding'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
+ if(p.purpose==='plan-beast-breeding'){
+  const other=s.actors[p.partner],law=s.wildSpecies?.[b.wildlife?.species]?.breeding;
+  if(!law||!trainedInterpreter(s.actors[a])||!other?.wildlife||!managedBreedingReady(s,npcId,p.partner,law)||s.actors[a].location!==law.nursery)return {reason:'breeding-capability'};
+  const willing=partyAgreements(s,a).some(x=>x.beastBond&&x.leader===a&&x.companion===npcId&&partyCanSupport(s,x.id));
+  if(!willing||disposition<55||(b.agency.relationships[a]?.fear??0)>15)return reply('declined');
+  if(s.time>Number.MAX_SAFE_INTEGER-seconds)return {reason:'overflow'};
+  return {...reply('accepted'),beastBreeding:{trainer:a,parent:npcId,partner:p.partner,nursery:law.nursery,species:b.wildlife.species,at:s.time+seconds}};
+ }
  if(p.purpose==='request-mount'){
   const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
   if(!bond||!trainedInterpreter(s.actors[a]))return {reason:'mount-capability'};

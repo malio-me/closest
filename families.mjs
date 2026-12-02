@@ -25,8 +25,9 @@ export function validateFamilies(s){
   if(v.succession!==undefined){const p=v.succession;if(!v.organisation||!only(p,['legitimacy','descendantOf','vacancy'])||p.legitimacy!==undefined&&!list(p.legitimacy,label)||p.descendantOf!==undefined&&!actor(s,p.descendantOf)||p.vacancy!==undefined&&(p.vacancy!=='seniority'||!actor(s,p.descendantOf)))throw Error('invalid family succession');}
  }
  for(const [a,v] of Object.entries(k??{})){
-  if(!actor(s,a)||!only(v,['houses','parents','birthOrder','legitimacy','fact','revision'])||!list(v.houses,h=>own(f,h))||!list(v.parents,p=>actor(s,p)&&p!==a&&own(k,p))||!uint(v.birthOrder)||v.birthOrder===0||!label(v.legitimacy)||!known(s,v.fact)||s.world.facts[v.fact].kind!=='fact'||!uint(v.revision)||v.revision>s.revision)throw Error('invalid kinship');
+  if(!actor(s,a)||!only(v,['houses','parents','birthOrder','legitimacy','fact','revision','breedingConsents'])||!list(v.houses,h=>own(f,h))||!list(v.parents,p=>actor(s,p)&&p!==a&&own(k,p))||!uint(v.birthOrder)||v.birthOrder===0||!label(v.legitimacy)||!known(s,v.fact)||s.world.facts[v.fact].kind!=='fact'||!uint(v.revision)||v.revision>s.revision)throw Error('invalid kinship');
   if(ancestry(s,a,a))throw Error('cyclic genealogy');
+  if(own(v,'breedingConsents')&&(!s.actors[a].wildlife||!list(v.breedingConsents)||v.breedingConsents.length!==2||v.parents.length!==2||!managedBirthReceipts(s,a,v)))throw Error('invalid managed wildlife birth');
  }
  for(const t of Object.values(s.targets))if(own(t,'kinshipAccess')){const r=t.kinshipAccess;if(!only(r,['family'])||!own(f,r.family))throw Error('invalid kinship access');}
 }
@@ -44,6 +45,18 @@ export function registerFamilies(s,inputs){
  // Parent-first ordering also permits several new generations in one atomic batch.
  transmitNewDescendants(s,Object.keys(inputs.kinship??{}).filter(a=>own(inputs.actors,a)));
 }
+// Managed nursery permission is recorded in the existing action journal and
+// consumed by an actual genealogy entry, not by a parallel breeding ledger.
+function managedBirthReceipts(s,a,k){
+ const records=k.breedingConsents?.map(id=>{const r=s.history?.[id]?.result;return r?.success===true&&r.social?.outcome==='accepted'?r.social.beastBreeding:null;});
+ if(records?.length!==2||records.some(x=>!x)||!k.parents.every(p=>records.some(x=>x.parent===p&&k.parents.includes(x.partner)&&x.partner!==p))||records[0].trainer!==records[1].trainer||records[0].nursery!==records[1].nursery||records[0].species!==s.actors[a].wildlife.species||records[1].species!==records[0].species||Math.abs(records[0].at-records[1].at)>3600)return null;
+ return records;
+}
+export function managedBreedingReady(s,parent,partner,law){
+ const a=s.actors[parent],b=s.actors[partner],l=s.lifecycles?.[parent],m=s.lifecycles?.[partner];
+ if(parent===partner||!a?.wildlife||!b?.wildlife||!l||!m||l.death||m.death||!s.kinship?.[parent]||!s.kinship?.[partner]||a.wildlife.species!==b.wildlife.species||a.wildlife.region!==b.wildlife.region||a.location!==law.nursery||b.location!==law.nursery||l.ageSeconds+s.time-l.registeredAt<law.minimumAge||m.ageSeconds+s.time-m.registeredAt<law.minimumAge||a.living.health.hp*4<a.living.health.maxHp*3||b.living.health.hp*4<b.living.health.maxHp*3||ancestry(s,parent,partner)||ancestry(s,partner,parent)||s.kinship[parent].parents.some(p=>s.kinship[partner].parents.includes(p)))return false;
+ return !Object.entries(s.kinship).some(([id,k])=>k.breedingConsents&&k.parents.some(p=>p===parent||p===partner)&&s.lifecycles?.[id]&&s.time-s.lifecycles[id].registeredAt<law.recovery);
+}
 // Same campaign RNG and rejection sampling as mortal hereditary transmission.
 function hereditaryRoll(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294960000);return x%10000;}
 function transmitWildlifeBirth(s,a,k,inputs){
@@ -53,6 +66,11 @@ function transmitWildlifeBirth(s,a,k,inputs){
  if(parents.some(({id,actor,life})=>own(inputs.actors,id)||!life||life.death||life.ageSeconds+s.time-life.registeredAt<=0||!actor.living.health.hp||actor.living.origin!=='wildlife'||actor.wildlife?.species!==w.species||actor.wildlife.region!==w.region||actor.location!==child.location))throw Error('invalid wildlife birth parents');
  // Non-biological manifestations are not given ordinary reproductive laws.
  if(['undead','elemental','spirit-beast'].includes(s.wildSpecies?.[w.species]?.family))throw Error('wildlife birth requires a biological species');
+ const law=s.wildSpecies?.[w.species]?.breeding;
+ if(law){
+  const records=managedBirthReceipts(s,a,k);
+  if(k.parents.length!==2||!records||child.location!==law.nursery||records.some(r=>r.nursery!==law.nursery)||!managedBreedingReady(s,...k.parents,law)||s.time-Math.max(...records.map(r=>r.at))<law.gestation||Object.entries(s.kinship).some(([id,v])=>id!==a&&v.breedingConsents?.some(x=>k.breedingConsents.includes(x))))throw Error('invalid managed wildlife birth');
+ }else if(own(k,'breedingConsents'))throw Error('invalid managed wildlife birth');
  const candidates=[...new Set(parents.map(({actor})=>actor.wildlife.heritage).filter(Boolean))].sort();
  if(candidates.length){
   // Provisional family-level 50% chance, once even for two matching parents.

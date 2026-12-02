@@ -199,7 +199,7 @@ test('local marriage customs and voluntary family planning connect to actual rec
 
 // Actual world registration, existing genealogy and shared combat, without
 // constructing the entire opening civilisation for a local hereditary law.
-function wildKinFixture(generated=false,graphs=false){
+function wildKinFixture(generated=false,graphs=false,managed=false){
  const s=initial(),species=generated?'species-lanternhart':'species-thornstag',region='wood-region';
  const beast=name=>{const x=npc(name);x.living.origin='wildlife';x.wildlife={species,region,anatomy:['head','torso','legs','antlers'],aggressive:false,potential:'thornstag-versatile'};return x;};
  const parent=beast('Moonroot parent');parent.wildlife.heritage='moonroot-thornstag';parent.wildlife.potential='thornstag-moon';
@@ -232,6 +232,7 @@ function wildKinFixture(generated=false,graphs=false){
   d.targets['ember-halo']={location:'yard',progress:0,beastUtility:{actor:'parent',key:manifest},context:{actorId:'parent',description:'Ember Halo',dc:1,cost:9,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]}};
   d.targets['crown-flare']={location:'yard',progress:0,context:{actorId:'parent',description:'Crown Flare',dc:1,cost:7,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:26,damageKind:'magical',requires:['antlers'],naturalForm:'heritage-'+heritage,repeatable:true,fatal:false}};
  }
+ if(managed){d.wildSpecies[species].breeding={nursery:'yard',minimumAge:1000,gestation:60,recovery:120};d.accounts=['a'];d.professions={'beast-training':{skills:['handling'],qualifications:[],levels:[{cp:0,title:'Handler'}]}};for(const id of ['parent','ally']){d.targets['greet-'+id]={location:'yard',progress:0,social:{kind:'greet',npc:id,seconds:3}};d.actors[id].agency.relationships.a={trust:85,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};}}
  const r=author(s,d);assert.equal(r.result.status,'committed',JSON.stringify(r.result));return {s:r.state,beast,species,region};
 }
 test('recorded wildlife offspring inherits coherent heritage once through shared genealogy and population capacity',()=>{
@@ -306,4 +307,23 @@ test('generated species supports coherent branching aptitude and a three-deep ea
  assert.equal(s.actors[a].living.health.maxHp,hp+15);assert.equal(s.actors[a].mana,mana-15);assert.equal(s.biospheres[region].populations[species],count);assert.equal(s.biologicalForms[a].prior.prior.form,key('bright'));assert.equal(view(s,a,'world').biologicalForm.name,'Sun Lanternhart');assert.equal(view(s,a,'world').beastPower.ability.name,'Sun Lanternhart Pulse');assert.deepEqual(view(s,a,'world').biologicalForm.nextForms,[]);
  const cycle=structuredClone(s);cycle.wildSpecies[species].evolutionForms[key('bright')].parent=key('sun');assert.throws(()=>validate(cycle),/invalid wild species/);
  const foreign=structuredClone(s);foreign.wildSpecies[species].potentialGroups[key('light')].forms=[key('crown')];assert.throws(()=>validate(foreign),/invalid wild species/);
+});
+
+
+test('managed nursery requires independently accepted compatible parents, gestation and one-use genealogy permissions',()=>{
+ let {s,beast,species,region}=wildKinFixture(true,false,true);
+ (s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};validate(s);
+ function speak(parent,purpose,partner){const q={...req(s,'interact','greet-'+parent),inputs:{purpose,utterance:'I offer a willing arrangement.',...(partner?{partner}:{})}},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return {q,r};}
+ for(const id of ['parent','ally'])assert.equal(speak(id,'bond-beast').r.result.social.outcome,'accepted');
+ const first=speak('parent','plan-beast-breeding','ally');assert.equal(first.r.result.social.outcome,'accepted');
+ s.actors.ally.agency.relationships.a.fear=60;assert.equal(speak('ally','plan-beast-breeding','parent').r.result.social.outcome,'declined');s.actors.ally.agency.relationships.a.fear=0;
+ const second=speak('ally','plan-beast-breeding','parent');assert.equal(second.r.result.social.outcome,'accepted');
+ const birth=(id,consents)=>{const child=beast('Newborn Lanternhart');delete child.wildlife.potential;return {actors:{[id]:child},entities:{[id]:{kind:'person',name:id,summary:'Newborn',links:[]}},facts:{['fact-'+id]:{entityId:id,text:'Recorded nursery birth.',kind:'fact',discovery:'narrative'}},kinship:{[id]:{houses:[],parents:['parent','ally'],birthOrder:1,legitimacy:'recognized',fact:'fact-'+id,...(consents?{breedingConsents:consents}:{})}},lifecycles:{[id]:{ageSeconds:0}}};};
+ const receipts=[first.q.requestId,second.q.requestId];
+ assert.equal(author(s,birth('calf',receipts)).result.reason,'world-definition');
+ s.time=second.r.result.social.beastBreeding.at+60;assert.equal(author(s,birth('calf')).result.reason,'world-definition');
+ s.rng=2;const q=gm(s,birth('calf',receipts)),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'gm').state,s);
+ assert.equal(s.actors.calf.wildlife.heritage,species+'--ember');assert.equal(s.biologicalForms?.calf,undefined);assert.deepEqual(s.kinship.calf.parents,['parent','ally']);assert.equal(s.biospheres[region].populations[species],5);
+ assert.equal(author(s,birth('second-calf',receipts)).result.reason,'world-definition');
+ assert.equal(speak('parent','plan-beast-breeding','ally').r.result.reason,'breeding-capability');
 });
