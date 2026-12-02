@@ -17,3 +17,24 @@ test('evolved expressed Weapon Memory shares bounded practical expertise only in
 test('dormant or unevolved inheritance, incorrect cost, incompatible path, no destination trial and unearned source reject',()=>{const s=inherited();m(s).architecture.memory=1;assert.equal(prepareMemoryTransfer(s,a,m(s),transfer).reason,'martial-capability');m(s).architecture.memory=2;s.actors.a.living.development.constitutions[0].expression='dormant';assert.equal(prepareMemoryTransfer(s,a,m(s),transfer).reason,'martial-capability');s.actors.a.living.development.constitutions[0].expression='expressed';assert.equal(prepareMemoryTransfer(s,a,m(s),{...transfer,vitalCost:1}).reason,'martial-capability');assert.throws(()=>validateMemoryTarget(s,{...transfer,subject:'fist'}),/target/);delete m(s).appliedMastery.spear;assert.equal(prepareMemoryTransfer(s,a,m(s),transfer).reason,'martial-capability');});
 test('trial definitions require real risk, exact actor enrollment and cannot double award physical conditioning',()=>{const s=setup();s.targets.trial=t();delete s.targets.trial.physical;assert.throws(()=>validateAppliedMastery(s),/trial/);s.targets.trial=t();s.targets.trial.martialFeat={};assert.throws(()=>validateAppliedMastery(s),/trial/);s.targets.trial=t();s.targets.trial.context.actorId='b';assert.throws(()=>validateAppliedMastery(s),/trial/);});
 test('legacy technique benefits remain unchanged and no mastery can be injected into old law',()=>{const s=setup();delete s.martialLaws.mc.refinementLaw;assert.deepEqual(benefit(s),{modifier:0,discount:0});s.targets.trial=t();assert.throws(()=>validateAppliedMastery(s),/trial/);});
+
+import {prepareMartialTrial} from './martial.mjs';
+test('expressed learning constitution improves applied mastery with the same evidence and cap',()=>{const s=setup('F');s.martialLaws.mc.traits.learn={learning:3,control:0,reserve:0,specialties:{'study-technique':{learning:2}}};const d=s.actors.a.living.development;d.constitutions=[{id:'learn',nativeLaw:'martial-v1',origin:'inherited',lineage:'learn',expression:'dormant'}];const x=s.targets.one=t();assert.equal(prepareMartialTrial(s,q('one'),x).points,1);d.constitutions[0].expression='expressed';const p=prepareMartialTrial(s,q('one'),x);assert.equal(p.points,6);assert.equal(applyMasteryTrial(s,q('one'),p,false),null);x.context.uses=0;x.progress=1;assert.equal(applyMasteryTrial(s,q('one'),p,true).points,6);validateAppliedMastery(s);assert.equal(prepareMartialTrial(s,q('two'),t('blade','strike',10)).points,32);});
+
+test('repeatable technique training builds application-specific learning without requiring injury or a new cultivation stage',()=>{
+ const s=setup('SS'),x=s.targets.training=t('blade','strike',2);x.martialTrial.training=true;x.context.successFacts=[];delete x.physical;
+ validateAppliedMastery(s);
+ const drill=(success=true,resolution={})=>{const p=prepareMasteryTrial(s,q('training'),x);assert.equal(p.reason,undefined);if(success)x.progress++;const r=applyMasteryTrial(s,q('training'),p,success,resolution);validateAppliedMastery(s);return r;};
+ assert.equal(drill(false,{total:1,dc:20}),null);assert.equal(m(s).appliedMastery,undefined);
+ const failure=drill(false,{total:18,dc:20});assert.equal(failure.points,0);assert.equal(failure.practice.learnedFromFailure,true);assert.ok(failure.practice.experience>0);
+ for(let i=0;i<8;i++)drill();assert.equal(masteryPoints(m(s).appliedMastery.blade.strike),12);assert.equal(benefit(s).modifier,2);assert.equal(benefit(s,'blade','parry').modifier,0);
+ assert.ok(m(s).appliedMastery.blade.strike.practice.experience>0);assert.equal(x.context.uses,1);
+ x.martialTrial.intensity=10;for(let i=0;i<30&&masteryPoints(m(s).appliedMastery.blade.strike)<60;i++)drill();
+ assert.equal(benefit(s).modifier,8);assert.equal(masteryPoints(m(s).appliedMastery.blade.strike),60);assert.equal(prepareMasteryTrial(s,q('training'),x).reason,'technique-capability');
+ validateAppliedMastery(JSON.parse(JSON.stringify(s)));
+});
+test('repeatable training cannot carry world success facts, scoped powers or other reward actions',()=>{
+ const s=setup(),x=s.targets.training=t();x.martialTrial.training=true;x.context.successFacts=['fact-free'];assert.throws(()=>validateAppliedMastery(s),/trial/);
+ x.context.successFacts=[];x.martialUse.scope='world';assert.throws(()=>validateAppliedMastery(s),/trial/);
+ delete x.martialUse.scope;x.context.uses=0;assert.throws(()=>validateAppliedMastery(s),/trial/);
+});

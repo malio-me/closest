@@ -30,8 +30,9 @@ test('heritage profiles are species-bound coherent packages and cannot be paired
 test('inherited ability shares natural recovery, survives evolution and remains distinct from a normal innate power',()=>{
  const s=fresh({beastHeritages:{[actor]:'starblood-glasswing'}}),h=harness(s,actor);
  h.act('move','road-'+prefix);const inherited=prefix+'-ability-heritage-starblood-glasswing-a',normal=prefix+'-ability-innate-glasswing-a';
+ assert.ok(view(h.state,actor,'world').beastPower.utilities.some(x=>x.key==='starblood-refraction'));assert.ok(!view(h.state,actor,'world').beastPower.utilities.some(x=>x.key==='prismatic-reconstitution'));
  const before=h.state.actors[actor].mana,r=h.turn(inherited);assert.equal(r.evolvedAbility.name,'Starlight Fracture');assert.equal(h.state.actors[actor].mana,before-12);
- assert.equal(h.turn(normal).status,'rejected');h.act('move','road-'+prefix+'-return');
+ assert.equal(h.turn(normal).status,'rejected');assert.equal(h.turn(prefix+'-utility-starblood-refraction').status,'rejected');h.act('move','road-'+prefix+'-return');
  assert.equal(h.turn(prefix+'-biology-impact-bracing','demonstrate').status,'rejected');
  for(const cap of ['wing-load','scale-resonance'])assert.equal(h.turn(prefix+'-biology-'+cap,'demonstrate').success,true);
  assert.equal(h.turn(prefix+'-evolve').evolution.form,'prismatic-glasswing');
@@ -39,4 +40,9 @@ test('inherited ability shares natural recovery, survives evolution and remains 
  h.act('move','road-'+prefix);assert.equal(h.turn(normal).status,'rejected');
  const second=h.turn(inherited);assert.equal(second.evolvedAbility.name,'Starlight Fracture');
  assert.equal(h.turn(prefix+'-ability-prismatic-glasswing-a').status,'rejected');
+ assert.ok(view(h.state,actor,'world').beastPower.utilities.some(x=>x.key==='starblood-refraction'));
+ h.act('move','road-'+prefix+'-return');h.state.actors[actor].living.health.hp-=20;
+ const mana=h.state.actors[actor].mana,renewed=h.turn(prefix+'-utility-prismatic-reconstitution','rest');assert.equal(renewed.status,'committed',JSON.stringify(renewed));assert.equal(renewed.health.hpDelta,20);assert.equal(h.state.actors[actor].mana,mana-9);assert.equal(renewed.evolvedAbility.readyAt,h.state.time+75);
+ assert.equal(h.turn(prefix+'-utility-basalt-reconstitution','rest').status,'rejected');assert.equal(h.turn(prefix+'-utility-starblood-refraction').status,'rejected');
+ const damaged=structuredClone(h.state);delete damaged.history[damaged.evolvedAbilities[actor].receipt];assert.throws(()=>validate(damaged),/evolved ability receipt/);
 });

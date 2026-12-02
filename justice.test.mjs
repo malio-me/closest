@@ -155,3 +155,45 @@ test('optional overdue collection requires real judgment, local independent auth
  assert.equal(prepareJustice(s,request('inspector','collect')).reason,'justice-capability');assert.equal(prepareJustice(s,q('seller','pay')).reason,'justice-capability');validateJustice(JSON.parse(JSON.stringify(s)));
  const invalid=structuredClone(s);invalid.justiceCases.sale.collection.actor='outsider';assert.throws(()=>validateJustice(invalid),/collection receipt/);
 });
+
+
+import {fixture,resolve,validate,view} from './engine.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {decode} from './cloud-adapter.mjs';
+
+test('real protected-site extraction and contextual trespass use the same local evidence, independent courts and treasury',()=>{
+ let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');s.actors.a.attribute=50;
+ const entity=(kind,name)=>({kind,name,summary:'Local protected site and justice',links:[]});
+ const fact=(entityId,text,discovery='narrative')=>({entityId,text,kind:'fact',discovery});
+ const npc=name=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['fact-law'],living:ordinaryHuman(name),agency:{personality:{ambition:40,diligence:90,caution:60,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}});
+ const request=(intent,targetId,actorId='a',inputs)=>({requestId:actorId+'-'+s.revision+'-'+intent,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId,intent,targetId,...(inputs?{inputs}:{})});
+ const gm=(intent,inputs)=>{const r=resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent,inputs},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;};
+ const contextual=(description,extra={})=>({location:'yard',progress:0,context:{actorId:'a',description,seconds:5,cost:1,dc:1,uses:1,requiresKnowledge:['fact-law'],successFacts:[],...extra}});
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,seconds:3,cost:0,dc:1,uses:1,requiresKnowledge:['fact-law'],successFacts:[]}});
+ gm('gm-register',{entities:{court:entity('guild','Local court'),quarry:entity('site','Protected quarry'),archive:entity('site','Closed archive')},facts:{'fact-law':fact('court','Taking protected ore or entering the closed archive incurs a fine.'),'fact-lead':fact('court','The protected site access and extraction records warrant inspection.'),'fact-inscription':fact('archive','An old inscription lies inside.','resolved')},actors:{inspector:npc('Inspector'),judge:npc('Magistrate')},accounts:['a','court'],organisations:{court:{entryRole:'member',open:false,roles:{member:{title:'Clerk',rank:0,permissions:[]},inspector:{title:'Inspector',rank:1,permissions:['command']},judge:{title:'Magistrate',rank:2,permissions:['appoint','treasury']}},members:{inspector:{role:'inspector'},judge:{role:'judge'}},objectives:{}}},items:{ore:{name:'Protected ore',kind:'material'}},stocks:{a:{},quarry:{ore:2}},targets:{extract:{location:'yard',progress:0,goods:{kind:'gather',item:'ore',vendor:'quarry',quantity:1,price:0,cost:0,dc:0,seconds:5,uses:1,requiresKnowledge:['fact-law']}},enter:contextual('Enter a restricted archive',{successFacts:['fact-inscription']}),blocked:contextual('Attempt a blocked entrance',{minimumAttribute:1000}),investigate:procedure('Inspect the actual offense record'),adjudicate:procedure('Review the independent investigation'),pay:procedure('Settle the assessed fine')},justiceLaws:{law:{jurisdiction:'court',location:'yard',fact:'fact-law',fine:6}},justiceActions:{extract:{law:'law',kind:'offense',lead:'fact-lead'},enter:{law:'law',kind:'offense',lead:'fact-lead'},blocked:{law:'law',kind:'offense',lead:'fact-lead'},investigate:{law:'law',kind:'investigate'},adjudicate:{law:'law',kind:'adjudicate'},pay:{law:'law',kind:'pay'}}});
+ s.economy.balances.a=20; // ordinary disposable opening purse
+ gm('gm-reveal',{actorId:'a',facts:['fact-law']});
+ const act=(q,principal='player')=>{const r=resolve(s,q,principal);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
+ assert.equal(resolve(s,request('attempt','blocked'),'player').result.status,'rejected');assert.equal(s.justiceCases,undefined);
+ assert.deepEqual(justiceOptions(s,'inspector'),[]);
+ const extraction=request('gather','extract'),taken=act(extraction);assert.equal(taken.justice.kind,'offense');assert.equal(s.goods.stocks.quarry.ore,1);assert.equal(s.goods.stocks.a.ore,1);
+ assert.deepEqual(resolve(s,extraction,'player'),{state:s,result:taken});
+ const entered=act(request('attempt','enter'));assert.equal(entered.justice.kind,'offense');assert.deepEqual(entered.discovery.learned,['fact-inscription']);
+ assert.equal(view(s,'inspector','world').justiceCases,undefined);assert.deepEqual(justiceOptions(s,'inspector'),[]);assert.deepEqual(justiceOptions(s,'judge'),[]);
+ gm('gm-reveal',{actorId:'inspector',facts:['fact-lead']});
+ assert.equal(justiceOptions(s,'inspector').length,2);
+ for(const key of ['extract','enter']){
+  // Select from real existing procedure options; the NPC still executes
+  // its own ordinary scheduled decision and must meet the authority gates.
+  const inspect=act(request('npc-turn','inspector','inspector'),'world');assert.equal(inspect.justice.kind,'investigate');
+  const investigated=inspect.justice.caseId;
+  const judgment=act(request('npc-turn','judge','judge'),'world');assert.equal(judgment.justice.caseId,investigated);assert.equal(judgment.justice.kind,'adjudicate');
+  const payment=request('attempt','pay','a',{justiceCase:investigated});const paid=act(payment);assert.equal(paid.justice.status,'paid');assert.deepEqual(resolve(s,payment,'player'),{state:s,result:paid});
+ }
+ assert.equal(s.economy.balances.a,8);assert.equal(s.economy.balances.court,12);assert.equal(s.goods.stocks.a.ore,1);
+ assert.equal(s.justiceCases.extract.status,'paid');assert.equal(s.justiceCases.enter.status,'paid');assert.equal(s.justiceCases.blocked,undefined);
+ validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ const forged=structuredClone(s);delete forged.history[forged.justiceCases.enter.receipt].result.discovery;assert.throws(()=>validate(forged),/offense receipt/);
+ const forgedGather=structuredClone(s);forgedGather.history[forgedGather.justiceCases.extract.receipt].result.inventory.items.ore=0;assert.throws(()=>validate(forgedGather),/offense receipt/);
+});

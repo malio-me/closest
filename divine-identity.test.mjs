@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView,nextNpcTurn,inspectDivineMethod,inspectDivineMethodApplication} from './engine.mjs';
+import {fixture,resolve,validate,view,worldView,nextNpcTurn,inspectDivineMethod,inspectDivineMethodApplication,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -28,7 +28,7 @@ test('invalid transitions, mismatched controller and malformed link are rejected
 
 import {candidateGodhoodLaw} from './godhood.mjs';
 test('ascended identity independently cultivates native Firmament, resolves custodian NPC recognition and persists exact-once anchor',async()=>{
- const {prepareGameplay}=await import('./gameplay.mjs');
+ const {prepareGameplay,executeGameplay,inspectPatronage,inspectGameplay,inspectScene,inspectProgression}=await import('./gameplay.mjs');
  let s=step(proven(),'ascend','living');const a='divine-a',b='custodian',loc='firmament',law='firm';
  const t=(kind,extra={})=>({location:loc,progress:0,godhood:{law,kind,seconds:3,dc:1,...extra}});
  const ctx=mode=>({location:loc,progress:0,context:{actorId:a,description:'Demonstrate a registered hearth capability',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-hearth'],successFacts:[]},godhoodUse:{law,domain:'hearth',mode}});
@@ -41,6 +41,53 @@ test('ascended identity independently cultivates native Firmament, resolves cust
  assert.equal(run('spark').result.reason,'divine-essence');take('draw');take('spark');for(const k of one)take('open-'+k);take('circulation');take('draw');for(const k of two)take('open-'+k);take('petition');
  assert.equal(run('domain','attempt').result.reason,'divine-capability');assert.equal(view(s,b,'world').divineDomainPetitions[0].claimant,a);assert.equal(resolve(s,q(s,'npc-turn',b,b),'player').result.reason,'unauthorized');const recognized=resolve(s,q(s,'npc-turn',b,b),'world');assert.equal(recognized.result.status,'committed',JSON.stringify(recognized.result));s=recognized.state;
  take('domain','attempt');assert.equal(view(s,a,'player').godhood.rank.number,3);for(let i=0;i<5;i++)take('draw');for(const k of three)take('open-'+k);const request=q(s,'cultivate-godhood','anchor',a),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(view(r.state,a,'player').godhood.rank.number,4);assert.equal(r.state.divinities[a].dp,0);assert.equal(r.state.actors[a].mana,0);assert.deepEqual(resolve(r.state,request,'player'),r);assert.deepEqual(decode(JSON.stringify(r.state),s.campaignId),r.state);s=r.state;const design={name:'Hearth of Stillness',template:'anchorUse',shaping:2};assert.equal(inspectDivineMethod(s,a,'player',design).ready,false);take('anchorUse','attempt');assert.equal(worldView(s,'gm').divineFirmaments[a].domain,'hearth');assert.equal(worldView(s,'player',a).divineFirmaments,undefined);validate(s);
+ // The same actually earned rank-four identity can become a patron via
+ // independent institutional recognition. Test a separate disposable branch
+ // so subsequent invention and combat tests retain their original context.
+ {
+  let ps=structuredClone(s),writes=0;
+  const shrine='hearth-shrine',church='hearth-council',elder='hearth-elder',fact='fact-hearth-council',siteFact='fact-hearth-shrine';
+  const pt=(kind,location,extra={},seconds=3)=>({location,progress:0,patronage:{patron:a,kind,seconds,...extra}});
+  const register=inputs=>{const z=gm(ps,inputs);assert.equal(z.result.status,'committed',JSON.stringify(z.result));ps=z.state;};
+  const reveal=(actorId,facts)=>{const z=resolve(ps,{requestId:'patron-reveal-'+ps.revision,campaignId:ps.campaignId,expectedRevision:ps.revision,rulesVersion:ps.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}},'gm');assert.equal(z.result.status,'committed',JSON.stringify(z.result));ps=z.state;};
+  register({actors:{[elder]:npc()},entities:{[church]:{kind:'organisation',name:'Hearth Council',summary:'Independent local council.',links:[]},[shrine]:{kind:'site',name:'Hearth Shrine',summary:'A proposed sanctuary.',links:[]}},facts:{[fact]:{kind:'fact',entityId:church,text:'The council may independently recognise a patron.',discovery:'narrative'},[siteFact]:{kind:'fact',entityId:shrine,text:'A proposed shrine requiring actual materials and labour.',discovery:'narrative'}},accounts:[church],organisations:{[church]:{roles:{leader:{title:'Elder',rank:1,permissions:['appoint','treasury']},member:{title:'Member',rank:0,permissions:[]}},entryRole:'member',open:true,members:{[elder]:{role:'leader'}},objectives:{}}},items:{stone:{name:'Stone',kind:'material'}},stocks:{[church]:{stone:4}}});
+  for(const who of [a,'a',elder])reveal(who,[fact,siteFact]);
+  const {candidateMysticismLaw}=await import('./mysticism.mjs');
+  register({mysticismLaws:{mystic:candidateMysticismLaw()},mysticismSites:{[shrine]:{law:'mystic',patron:a,location:'yard',fact:siteFact}},patronages:{[a]:{organisation:church,location:'yard',fact,strategy:true}},patronageShrines:{[shrine]:{patron:a,materials:{stone:4},labour:60}},targets:{offerPatron:pt('offer-patronage',loc),recognisePatron:pt('recognise-patronage','yard'),faithPatron:pt('profess-faith','yard'),fundShrine:pt('fund-shrine',loc,{site:shrine}),buildShrine:pt('build-shrine','yard',{site:shrine},60),pilgrimage:{location:'yard',progress:0,context:{actorId:'a',description:'Complete a day of voluntary public service',dc:1,cost:0,seconds:86400,uses:1,requiresKnowledge:[fact],successFacts:[]}}},patronageAchievements:{pilgrimage:{actor:'a',shares:{[a]:500}}}});
+  const provider={read:async()=>({revision:String(writes),text:JSON.stringify(ps)}),replace:async(rev,before,after)=>{assert.equal(rev,String(writes));assert.equal(before,JSON.stringify(ps));ps=decode(after,ps.campaignId);writes++;}};
+  const available=async who=>inspectPatronage(await provider.read(),ps.campaignId,'player',who).options;
+  const divineScene=async who=>inspectScene(await provider.read(),ps.campaignId,'player',who,{scene:'divine'});
+  const player=async(who,intent,targetId)=>{const request=q(ps,intent,targetId,who),out=await executeGameplay(provider,request,'player',{worldTurns:0});assert.equal(out.status,'committed',JSON.stringify(out));assert.equal(out.success,true,JSON.stringify(out));return {request,out};};
+  const npcStep=targetId=>{ps.actors[elder].agency.goals=[{id:'patron-duty',intent:'patronage',targetId,motive:'duty',priority:100,repeat:false,done:false}];ps.actors[elder].agency.routine.nextAt=ps.time;const z=resolve(ps,q(ps,'npc-turn',elder,elder),'world');assert.equal(z.result.status,'committed',JSON.stringify(z.result));assert.equal(z.result.npcAction.targetId,targetId);ps=z.state;};
+  assert.ok((await available(a)).some(x=>x.targetId==='offerPatron'));assert.ok(!(await available(a)).some(x=>x.targetId==='fundShrine'));assert.ok(!(await available('a')).some(x=>x.targetId==='faithPatron'));
+  const beforeScene=await provider.read(),local=await divineScene(a);assert.ok(local.options.some(x=>x.targetId==='offerPatron'&&x.intent==='patronage'));assert.ok(!local.options.some(x=>x.targetId==='fundShrine'));assert.deepEqual(local.continuity.links,[{actorId:'a',kind:'mortal'}]);assert.deepEqual(await provider.read(),beforeScene);
+  await player(a,'patronage','offerPatron');assert.equal(ps.patronages[a].status,'offered');npcStep('recognisePatron');assert.equal(ps.patronages[a].status,'recognised');
+  await player('a','patronage','faithPatron');assert.equal(ps.patronageFaith.a,a);
+  await player('a','attempt','pilgrimage');assert.equal(ps.patronages[a].events,500);assert.ok(ps.divinities[a].dp>=500);
+  assert.ok(!(await available(a)).some(x=>x.targetId==='buildShrine'));
+  // Replenish through the already registered, finite essence source.
+  if(ps.divineFirmaments[a].deu<1000)await player(a,'cultivate-godhood','draw');
+  const funding=(await available(a)).find(x=>x.targetId==='fundShrine');assert.equal(funding.dpCost,500);assert.equal(funding.deuCost,1000);
+  const localFunding=(await divineScene(a)).options.find(x=>x.targetId==='fundShrine');assert.equal(localFunding.dpCost,funding.dpCost);assert.equal(localFunding.deuCost,funding.deuCost);assert.equal(localFunding.name,'Fund shrine');
+  const progression=inspectProgression(await provider.read(),ps.campaignId,'player',a).options;assert.ok(progression.some(x=>x.intent==='cultivate-godhood'&&x.kind==='draw-essence'&&x.deuGain>0));for(const x of progression.filter(x=>x.intent==='cultivate-godhood'))assert.ok(Number.isSafeInteger(x.deuCost)&&x.deuCost>=0);
+  const dp=ps.divinities[a].dp,deu=ps.divineFirmaments[a].deu,paid=await player(a,'patronage','fundShrine');
+  assert.equal(ps.divinities[a].dp,dp-500);assert.equal(ps.divineFirmaments[a].deu,deu-1000);assert.equal(ps.patronageShrines[shrine].status,'funded');assert.equal(ps.goods.stocks[church].stone,4);
+  const panel=paid.out.action.windows.find(x=>x.kind==='patronage');assert.ok(panel.rows.some(x=>x.label==='Divinity points spent'&&x.value===500));assert.ok(panel.rows.some(x=>x.label==='Divine essence spent'&&x.value===1000));
+  const beforeReplay=await provider.read();assert.deepEqual(await executeGameplay(provider,paid.request,'player',{worldTurns:5}),paid.out);assert.deepEqual(await provider.read(),beforeReplay);
+  npcStep('buildShrine');assert.equal(ps.patronageShrines[shrine].status,'built');assert.equal(ps.goods.stocks[church].stone,undefined);assert.ok(!(await available(a)).some(x=>x.targetId==='fundShrine'));assert.ok(!(await divineScene(a)).options.some(x=>x.targetId==='fundShrine'));
+  const projection=inspectGameplay(await provider.read(),ps.campaignId,'player',a,{scene:'divine'});assert.ok(projection.status.windows.some(x=>x.kind==='divinity'&&x.rows.some(y=>y.label==='Lifetime expenditure'&&y.value===500)));validate(ps);
+ }
+ // An independently acting version of this earned identity can choose
+ // invention without an authored goal or new power. The linked mortal and
+ // god remain same-controller in this disposable test state.
+ let independent=structuredClone(s);
+ for(const id of ['a',a]){independent.actors[id].controller='world';independent.actors[id].agency=structuredClone(npc().agency);independent.actors[id].agency.personality={ambition:90,diligence:80,caution:20,compassion:20,sociability:20};}
+ const invReq=q(independent,'npc-turn',a,a),invented=resolve(independent,invReq,'world');
+ assert.equal(invented.result.status,'committed',JSON.stringify(invented.result));assert.equal(invented.result.success,true,JSON.stringify(invented.result));
+ assert.ok(invented.result.npcAction.targetId.startsWith('original-divine-'));assert.equal(invented.result.godhood.deuSpent,3000);
+ const created=invented.result.npcAction.targetId.slice(0,-6);
+ assert.ok(invented.state.actors[a].knowledge.includes('fact-'+created+'-proven'));assert.equal(invented.state.divinities[a].dp,0);
+ assert.deepEqual(resolve(invented.state,invReq,'world'),invented);validate(invented.state);
  // Actual original method and practical reuse, without a new domain or DP.
  const preview=inspectDivineMethod(s,a,'player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(preview.deuCost,4000);
  assert.equal(inspectDivineMethod(s,a,'player',{...design,shaping:4}).ready,false);
@@ -48,6 +95,19 @@ test('ascended identity independently cultivates native Firmament, resolves cust
  const proofReq={...q(s,'attempt',preview.targetId,a),inputs:preview.inputs},reserve=s.divineFirmaments[a].deu;
  const proofResult=resolve(s,proofReq,'player');assert.equal(proofResult.result.status,'committed',JSON.stringify(proofResult.result));assert.equal(proofResult.result.success,true);assert.equal(proofResult.result.godhood.deuSpent,4000);assert.equal(proofResult.result.godhood.modifier,10);assert.equal(proofResult.state.divineFirmaments[a].deu,reserve-4000);assert.ok(proofResult.state.actors[a].knowledge.includes('fact-'+preview.methodId+'-proven'));assert.deepEqual(resolve(proofResult.state,proofReq,'player'),proofResult);s=proofResult.state;
  assert.equal(inspectDivineMethod(s,a,'player',{...design,name:'Duplicate'}).ready,false);
+ // A local known custodian may read the manuscript, but cannot gain
+ // the author's demonstrated power, anchor or divine identity.
+ let manuscript=structuredClone(s);
+ manuscript.actors[b].controller='reader';delete manuscript.actors[b].agency;
+ const offer=inspectFormulaShare(manuscript,a,'player',{method:preview.methodId,recipient:b});
+ assert.ok(offer.ready,JSON.stringify(offer));const offerReq={...q(manuscript,offer.intent,offer.targetId,a),inputs:offer.inputs},offered=resolve(manuscript,offerReq,'player');
+ assert.equal(offered.result.status,'committed',JSON.stringify(offered.result));assert.equal(offered.result.success,true);manuscript=offered.state;
+ const manual='fact-'+preview.methodId;
+ assert.ok(!manuscript.actors[b].knowledge.includes(manual));const options=inspectFormulaOffers(manuscript,b,'reader');assert.equal(options.length,1);
+ const read=resolve(manuscript,q(manuscript,options[0].intent,options[0].targetId,b),'reader');assert.equal(read.result.status,'committed',JSON.stringify(read.result));assert.equal(read.result.success,true);
+ assert.ok(read.state.actors[b].knowledge.includes(manual));assert.ok(!read.state.actors[b].knowledge.includes(manual+'-proven'));assert.equal(read.state.divineFirmaments[b],undefined);
+ assert.equal(inspectDivineMethod(read.state,b,'reader',{name:'Borrowed hearth',template:'anchorUse',shaping:2,source:preview.methodId}).ready,false);
+ assert.deepEqual(read.state.divineFirmaments[a],s.divineFirmaments[a]);validate(read.state);
  const app=inspectDivineMethodApplication(s,a,'player','secondAnchorUse',preview.methodId);assert.equal(app.ready,true,JSON.stringify(app));
  const dry=structuredClone(s);dry.divineFirmaments[a].deu=3999;assert.equal(inspectDivineMethodApplication(dry,a,'player','secondAnchorUse',preview.methodId).ready,false);
  const useReq={...q(s,'attempt',app.targetId,a),inputs:app.inputs},used=resolve(s,useReq,'player');assert.equal(used.result.status,'committed',JSON.stringify(used.result));assert.equal(used.result.godhood.deuSpent,4000);assert.equal(used.state.targets.secondAnchorUse.context.uses,0);assert.equal(used.state.targets.secondAnchorUse.godhoodUse.shaping,undefined);assert.equal(used.state.divineFirmaments[a].proofs.length,4);assert.equal(used.state.divinities[a].dp,0);assert.deepEqual(resolve(used.state,useReq,'player'),used);s=used.state;

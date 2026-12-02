@@ -2,8 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view} from './engine.mjs';
+import {executeGameplay,inspectGameplay} from './gameplay.mjs';
 const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'native-world-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
-function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
+function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},async hostStep(intent,targetId){let writes=0;const provider={read:async()=>({revision:String(writes),text:JSON.stringify(s)}),replace:async(rev,before,after)=>{assert.equal(rev,String(writes));assert.equal(before,JSON.stringify(s));s=JSON.parse(after);validate(s);writes++;}};const q={requestId:'native-host-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const out=await executeGameplay(provider,q,'player',{worldTurns:0});assert.equal(out.status,'committed',JSON.stringify(out));assert.equal(out.success,true,JSON.stringify(out));const saved=await provider.read();assert.deepEqual(await executeGameplay(provider,q,'player',{worldTurns:5}),out);assert.deepEqual(await provider.read(),saved);assert.equal(writes,1);return {receipt:s.history[q.requestId].result,out,record:inspectGameplay(saved,s.campaignId,'player','a',{records:['arcane']}).status.windows.find(x=>x.kind==='arcane')};},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 function earnArcaneV(){
  const s=fresh('arcane');s.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0}};
  const h=harness(s),m=()=>h.state.arcane.a,l=s.arcaneLaws['foundation-arcane'],step=k=>{while(h.state.actors.a.mana<40)h.step('rest','mana-rest-asteria-academy');return h.step('cultivate-arcane','asteria-arcane-'+k);};
@@ -20,7 +21,7 @@ function earnArcaneV(){
  }
  return h;
 }
-test('Arcane practitioner earns Circles VI–XX with local Domain, World, Astral and unified Personal Law proofs',ctx=>{
+test('Arcane practitioner earns Circles VI–XX with local Domain, World, Astral and unified Personal Law proofs',async ctx=>{
  const h=earnArcaneV(),m=()=>h.state.arcane.a,l=h.state.arcaneLaws['foundation-arcane'],p='asteria-arcane-';
  const step=k=>h.step('cultivate-arcane',p+k),refill=n=>{for(let i=0;h.state.actors.a.mana<n&&i<60;i++)step('deep-circulate');assert.ok(h.state.actors.a.mana>=n,'native circulation funds the required proof');};
  const paid=k=>{refill(100);return step(k);};
@@ -89,10 +90,11 @@ test('Arcane practitioner earns Circles VI–XX with local Domain, World, Astral
   if(i===18)doA('bond');
   if(i===19){doA('personal');apply('personal-proof');}
   if(i===20)doA('unify');
-  doA('circle-'+i);assert.equal(m().circle,i);
+  if(i===16){const host=await h.hostStep('cultivate-arcane',ap+'circle-'+i);assert.ok(host.out.action.windows.some(x=>x.kind==='arcaneCultivation'&&x.rows.some(y=>y.label==='Attained circle'&&y.value==='Sovereign Magus')));}else doA('circle-'+i);assert.equal(m().circle,i);
  }
  assert.equal(m().open.length,101);assert.equal(m().apex.unified,'academy-circuit-20');assert.equal(m().apex.personal.application,'heat');
- renew();const mana=h.state.actors.a.mana,used=apply('unified-use');
+ renew();const mana=h.state.actors.a.mana,host=await h.hostStep('attempt',ap+'unified-use'),used=host.receipt;
+ assert.ok(host.out.action.windows.some(x=>x.kind==='spell-application'&&x.rows.some(y=>y.label==='Manifestation'&&y.value==='personal')));assert.ok(host.record.rows.some(x=>x.label==='Unified law'));
  assert.equal(used.spellUse.manifestation,'personal');assert.ok(h.state.actors.a.knowledge.includes('fact-arcane-law-demonstration'));assert.ok(h.state.actors.a.mana<mana);
  const guardOpt=view(h.state,'a','player').combatOptions.find(x=>x.targetId===ap+'personal-counter');
  assert.ok(guardOpt.ready);const defended=apply('personal-counter');assert.ok(defended.combat.counter.capacity>0);

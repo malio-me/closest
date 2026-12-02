@@ -1,0 +1,104 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createStartingWorld} from './starting-world.mjs';
+import {generatedBeastDefinition} from './seeded-world.mjs';
+import {drawPopulation} from './population.mjs';
+import {validSpeciesEvolution} from './biological-evolution.mjs';
+import {validSpeciesHeritages} from './beast-heritage.mjs';
+import {resolve,validate,worldView} from './engine.mjs';
+const options={campaignId:'seeded-world-test',playerName:'Mira',region:'valedorn',generatedWorld:true};
+const ids=s=>Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort();
+const signature=s=>ids(s).map(id=>({id,name:s.world.entities[id].name,terrain:s.world.entities[id].summary,route:s.targets[id+'-road'].location,seconds:s.targets[id+'-road'].travel.seconds,biosphere:s.biospheres[id],species:s.wildSpecies['species-'+id+'-beast']}));
+test('seeded frontiers are reproducible, materially distinct and connected to actual playable owners',()=>{
+ const a=createStartingWorld({...options,seed:2}),same=createStartingWorld({...options,campaignId:'same-seed-other-id',seed:2}),b=createStartingWorld({...options,seed:3});
+ assert.deepEqual(signature(a),signature(same));assert.notDeepEqual(signature(a),signature(b));assert.notEqual(ids(a).length,ids(b).length);
+ const sources=s=>Object.fromEntries(Object.entries(s.dimensionalAnchors).filter(([k])=>k.startsWith('seeded-lattice-')));assert.deepEqual(sources(a),sources(same));assert.notDeepEqual(sources(a),sources(b));
+ assert.equal(Object.keys(sources(a)).length,3);assert.equal(sources(a)['seeded-lattice-local'].emergence.destination,'seeded-lattice-2');
+ const nativeSystems=['martial','soul','arcane','runic','dimensional','transmutation','covenant'];
+ const nativeIds=[...nativeSystems.map(k=>'seeded-native-'+k),'power-seeded-tradition-worker'];
+ const popSignature=s=>nativeIds.map(id=>({id,name:s.actors[id].living.name,race:s.actors[id].living.race,subtype:s.actors[id].living.subtype,background:s.backgrounds[id].events,potential:s.actors[id].living.development.potential,inheritance:s.inheritanceDraws[id].map(({pool,trait})=>({pool,trait}))}));
+ assert.deepEqual(popSignature(a),popSignature(same));assert.notDeepEqual(popSignature(a),popSignature(b));
+ for(const s of [a,b]){
+  validate(s);
+  const races=new Set(nativeIds.map(id=>s.actors[id].living.race));assert.equal(races.size,8);
+  for(const system of nativeSystems){
+   const id='seeded-native-'+system,registry=system==='soul'?'souls':system;
+   assert.ok(s[registry][id]);assert.equal(s.actors[id].controller,'world');
+   assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='cultivate-'+system));
+   assert.equal(s.backgrounds[id].events.length,3);assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
+   assert.equal((s.actors[id].living.evidence??[]).length,0);
+  }
+  const god='deity-seeded-tradition',worker='power-seeded-tradition-worker';
+  assert.ok(s.mysticism[worker]);assert.ok(s.divineFirmaments[god]);assert.equal(s.actors[god].controller,'world');assert.equal(s.divinities[god].origin,'traditional');
+  assert.equal(s.patronages[god].status,'unrecognised');assert.equal(s.patronageFaith?.[worker],undefined);assert.equal(s.divineFirmaments[god].proofs.length,0);
+  assert.ok(s.actors['seeded-local-spirit'].agency.goals.some(g=>g.intent==='cultivate-covenant'));
+  assert.equal(s.actors.a.knowledge.includes('fact-'+god),false);
+  const elder='seeded-lineage-ancestor',patron='seeded-lineage-patron',house='house-seeded-lineage';
+  assert.ok(s.lifecycles[elder].death);assert.equal(s.actors[elder].living.health.hp,0);assert.equal(s.divinities[patron].origin,'postmortem');assert.equal(s.divinities[patron].mortal,elder);
+  assert.equal(s.kinship['seeded-lineage-head'].parents[0],elder);assert.equal(s.patronages[patron].family,house);assert.equal(s.patronages[patron].status,'unrecognised');assert.equal(s.divinities[patron].dp,0);
+  assert.equal(s.divineFirmaments[patron].proofs.length,0);assert.equal(s.patronageShrines['seeded-lineage-ancestor-sanctuary'].status,'unfunded');
+  for(const phase of ['proof','death','ascend'])assert.ok(s.history['foundation-ancestor-seeded-lineage-'+phase]);
+  assert.equal(s.politics?.treaties?.['seeded-provision-charter'],undefined);
+  assert.equal(s.actors['seeded-grain-merchant'].controller,'world');
+  assert.equal(s.actors.a.location,'valedorn-capital');assert.equal(s.world.entities.valedorn.name,'Valedorn');
+  assert.equal(s.actors.a.knowledge.includes('fact-seeded-world-origin'),false);
+  for(const id of ids(s)){
+   const scope=s.worldScopes[id],route=s.targets[id+'-road'],town=id+'-town',sp='species-'+id+'-beast';
+   assert.equal(scope.parent,'elyndra-world');assert.equal(route.travel.to,town);assert.equal(s.targets[id+'-return'].travel.to,route.location);
+   const d=s.wildSpecies[sp],pred='species-'+id+'-predator';assert.equal(Object.keys(d.evolutionForms).length,5);assert.equal(Object.keys(d.potentialGroups).length,3);assert.equal(s.wildSpecies[pred].fieldProfile.niche,'predator');assert.equal(s.wildSpecies[pred].provisionPrey,sp);assert.ok(s.biospheres[id].populations[pred]>0);assert.ok(s.organisations[id+'-guild'].members[id+'-student']);assert.ok(s.backgrounds[id+'-student']);assert.ok(s.arcane?.[id+'-student']||s.runic?.[id+'-student']);assert.equal(s.politics?.treaties?.[id+'-charter'],undefined);assert.ok(s.organisations[id+'-council'].members[id+'-steward']);assert.deepEqual(s.kinship[id+'-apprentice'].parents,[id+'-steward']);
+   assert.ok(s.goods.stocks['market-'+id][id+'-forage']>0);
+   const c=s.civilianSettlements[id+'-civilian'];assert.equal(c.location,town);assert.equal(c.founder,id+'-council');assert.equal(c.resident,c.population);assert.ok(c.fiscal);assert.ok(c.governance);assert.ok(s.actors[id+'-steward'].agency.civilianStewardship.includes(id+'-civilian'));
+  }
+  assert.equal(s.actors['seeded-frontier-1-beast'].controller,'world');assert.equal(s.actors['seeded-frontier-2-beast'],undefined);
+ }
+ let s=structuredClone(a),id='seeded-frontier-1',plant='species-'+id+'-plant';
+ const act=(intent,targetId)=>{const q={requestId:'seed-test-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').state,s);return r.result;};
+ assert.equal(s.actors.a.knowledge.includes('fact-'+id),false);
+ act('attempt',id+'-notice-approach');assert.ok(s.actors.a.knowledge.includes('fact-'+id));
+ act('move',id+'-road');assert.equal(s.actors.a.location,id+'-town');
+ const practitioner='seeded-native-martial',request={requestId:'seeded-martial-turn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:practitioner,intent:'npc-turn',targetId:practitioner};
+ const independent=resolve(s,request,'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.deepEqual(resolve(independent.state,request,'world').state,independent.state);s=independent.state;validate(s);
+ assert.equal(s.actors[practitioner].controller,'world');
+
+ act('attempt',id+'-notice-town');assert.ok(s.actors.a.knowledge.includes('fact-'+plant));
+ act('attempt',id+'-guild-notice');act('join',id+'-guild-join');assert.equal(s.organisations[id+'-guild'].members.a.role,'member');
+ const native=s.actors[id+'-student'];assert.equal(native.controller,'world');assert.ok(native.agency.goals.some(g=>g.intent.startsWith('cultivate-')));
+ act('buy',id+'-buy');assert.equal(s.goods.stocks.a[id+'-forage'],1);
+ act('move',id+'-trail');
+ const before=s.biospheres[id].populations[plant],harvest=act('gather',id+'-forage');assert.equal(harvest.success,true);assert.equal(s.biospheres[id].populations[plant],before-1);assert.equal(s.goods.stocks.a[id+'-forage'],2);
+ act('move',id+'-trail-return');
+ const source=s.dimensionalAnchors['seeded-lattice-1'].emergence,base='natural-'+source.key;
+ // Normal elapsed travel must form the scheduled aperture; no artificial
+ // discovery, seed reroll, direct time write or free crossing.
+ if(s.time<source.opensAt){act('move',id+'-trail');act('move',id+'-trail-return');}
+ while(s.time<source.opensAt){act('move',id+'-return');act('move',id+'-road');}
+ assert.ok(s.dimensionalRifts[base+'-out']);assert.equal(s.worldScopes[base+'-realm'].realmProfile.category,source.profile.category);
+ assert.equal(s.worldScopes[base+'-world'].parent,base+'-realm');assert.equal(s.actors.a.knowledge.includes('fact-'+base+'-region'),false);
+ assert.equal(s.actors[base+'-steward'].controller,'world');assert.ok(s.civilianSettlements[base+'-town'].resident>0);
+ const q={requestId:'unknown-aperture',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'move',targetId:base+'-pass-out'};assert.equal(resolve(s,q,'player').result.reason,'route-unknown');
+ function survey(target){for(let n=0;n<4;n++)if(act('attempt',target).success)return;assert.fail('survey failed after four actual attempts');}
+ survey(base+'-survey-out');act('move',base+'-pass-out');assert.equal(s.actors.a.location,base+'-landing');
+ survey(base+'-survey-site');act('gather',base+'-gather');assert.ok(s.goods.stocks.a[base+'-ore']>0);
+ act('move',base+'-enter-town');survey(base+'-survey-town');act('buy',base+'-buy-grain');act('sell',base+'-sell-mineral');
+ assert.equal(s.goods.stocks[base+'-council'][base+'-ore'],1);
+ act('move',base+'-leave-town');survey(base+'-survey-back');act('move',base+'-pass-back');assert.equal(s.actors.a.location,id+'-town');
+ const saved=JSON.parse(JSON.stringify(s));validate(saved);assert.deepEqual(saved,s);
+ assert.equal(worldView(saved,'player','a').actors,undefined);
+ // Separate journey from the same opening: real stock and coin settlement
+ // across two independently administered towns, plus replay.
+ s=structuredClone(a);
+ const first='seeded-frontier-1',second='seeded-frontier-2',grain='highmere-grain',sourceMarket='market-'+first+'-grain',destMarket='market-'+second+'-grain';
+ const stock=s.goods.stocks[sourceMarket][grain],coins=s.economy.balances.a;
+ act('attempt',first+'-notice-approach');act('move',first+'-road');act('attempt',first+'-grain-road-notice');act('buy','seeded-grain-road-buy');
+ assert.equal(s.goods.stocks[sourceMarket][grain],stock-4);assert.equal(s.goods.stocks.a[grain],4);assert.equal(s.economy.balances.a,coins-4);
+ if(s.targets[second+'-road'].location!==s.actors.a.location){act('move',first+'-return');}
+ act('attempt',second+'-notice-approach');act('move',second+'-road');act('sell','seeded-grain-road-sell');
+ assert.equal(s.goods.stocks.a[grain],undefined);assert.equal(s.goods.stocks[destMarket][grain],4);assert.equal(s.economy.balances.a,coins+2);
+ assert.equal(s.politics?.treaties?.['seeded-provision-charter'],undefined);
+});
+
+test('generated species definitions retain connected evolution graphs and coherent rare inherited groups',()=>{
+ const archetype={name:'Test hornback',family:'grazer',part:'horns',ability:'Horn resonance',channel:'magical',forms:['Mistcrest','Stonecrest'],hazards:[2,3,2,1,1]},sp='species-test-hornback';let exceptional=0;const seen=new Set();
+ for(let seed=0;seed<256;seed++){const rng={rng:seed},draw=n=>drawPopulation(rng,n),g=generatedBeastDefinition(sp,archetype,draw,{prey:'species-test-grass',mount:true});assert.ok(validSpeciesEvolution(sp,g.definition));assert.ok(validSpeciesHeritages(sp,g.definition));assert.ok(g.definition.potentialGroups[g.potential]);seen.add(g.potential);if(g.heritage){exceptional++;assert.equal(g.definition.heritages[g.heritage].aptitude,g.potential);assert.equal(Object.values(g.definition.manifestations)[0].heritage,g.heritage);}}
+ assert.equal(seen.size,3);assert.ok(exceptional>0&&exceptional<30);
+});

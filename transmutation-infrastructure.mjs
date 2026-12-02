@@ -1,5 +1,5 @@
 // Genesis Sanctuary, patient-owned native care authorisation, institutional living production.
-import {regionAt,scopeLeaves,scopeTotals,ecologyDepleted} from './world-scope.mjs';
+import {regionAt,scopeLeaves,scopeTotals,ecologyDepleted,habitatMaximum,restoreHabitat,worldAnnihilated} from './world-scope.mjs';
 import {hasCredential} from './professions.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -62,7 +62,7 @@ export function prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume){const
  const dst=enterprise&&stock(s,enterprise.organisation),src=stock(s,p.subject);if(!enterprise||!genesisEnterpriseManager(s,a,enterprise.organisation)||!dst)return bad;
  if((src[d.output]??0)<p.amount||(dst[d.output]??0)>MAX-p.amount)return {reason:'stock'};
  return {...plan,dispatch:{organisation:enterprise.organisation,item:d.output,amount:p.amount},action:{...plan.action,dc:0}};}
- const region=regionAt(s,d.location);if(r<16||!m.open.includes('sanctuary-seed')||!region||!known(s,a,s.worldScopes[region].fact))return bad;
+ const region=regionAt(s,d.location);if(r<16||!m.open.includes('sanctuary-seed')||!region||worldAnnihilated(s,region)||!known(s,a,s.worldScopes[region].fact))return bad;
  if(k==='form-genesis-sanctuary'){
  if(x)return bad;const item=consume(l.substrate,20);return !item?{reason:'substrate'}:spend(56,10,16,{consume:item,sanctuary:{region},action:{...plan.action,cost:28}});}
  if(!x)return bad;
@@ -70,8 +70,8 @@ export function prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume){const
  if(s.time>MAX-p.seconds-180||x.ward?.until>s.time&&x.ward.remaining>0)return bad;
  return spend(32,6,8,{ward:{until:s.time+p.seconds+180,remaining:3},action:{...plan.action,cost:16}});}
  if(k==='restore-sanctuary-life'){
- if(!known(s,a,s.wildSpecies[p.species].fact))return bad;const b=s.biospheres[region],gap=b.capacity-scopeTotals(s,region).population,amount=Math.min(gap,Math.max(1,Math.floor(b.capacity/10)));
- if(!amount)return bad;const item=consume(l.substrate,12);return !item?{reason:'substrate'}:spend(36,8,10,{consume:item,restore:{region,species:p.species,amount},action:{...plan.action,cost:18}});}
+ if(!known(s,a,s.wildSpecies[p.species].fact))return bad;const b=s.biospheres[region],maximum=habitatMaximum(b),step=Math.max(1,Math.floor(maximum/10)),capacityGain=Math.min(step,maximum-b.capacity),gap=b.capacity+capacityGain-scopeTotals(s,region).population,amount=Math.min(gap,step);
+ if(!amount)return bad;const item=consume(l.substrate,12);return !item?{reason:'substrate'}:spend(36,8,10,{consume:item,restore:{region,species:p.species,amount,...(capacityGain?{capacityGain}:{})},action:{...plan.action,cost:18}});}
  return bad;
 }
 export function consumeGenesisConsent(s,p){if(p.treatment)delete s.genesisCare[p.treatment.patient];}
@@ -81,7 +81,7 @@ export function applyGenesisInfrastructure(s,a,p){const k=p.p.subject;
  if(p.dispatch){const x=stock(s,k),y=stock(s,p.dispatch.organisation),i=p.dispatch.item,n=p.dispatch.amount;x[i]-=n;if(!x[i])delete x[i];y[i]=(y[i]??0)+n;}
  if(p.sanctuary)(s.genesisSanctuaries??={})[k]={...p.sanctuary};
  if(p.ward)s.genesisSanctuaries[k].ward={...p.ward};
- if(p.restore){const v=s.biospheres[p.restore.region].populations,i=p.restore.species;v[i]=(v[i]??0)+p.restore.amount;}
+ if(p.restore){const b=s.biospheres[p.restore.region];if(p.restore.capacityGain)restoreHabitat(b,p.restore.capacityGain);const v=b.populations,i=p.restore.species;v[i]=(v[i]??0)+p.restore.amount;}
 }
 export function sanctuaryResistance(s,a,scope,seconds){const leaves=new Set(scopeLeaves(s,scope)),sites=[];
  for(const [k,x] of Object.entries(s.genesisSanctuaries??{}).sort(([a],[b])=>a.localeCompare(b))){const d=s.genesisSites[k];if(d.owner!==a&&live(s,d.owner)&&leaves.has(x.region)&&x.ward?.remaining>0&&x.ward.until>=s.time+seconds)sites.push(k);}

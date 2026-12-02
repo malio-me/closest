@@ -1,5 +1,5 @@
 import {sacredUses} from './mysticism-refinement.mjs';
-import {mysticCapacityBonus} from './mysticism-identity.mjs';
+import {innateMystic,mysticCapacityBonus} from './mysticism-identity.mjs';
 import {linkedSanctumAt} from './mysticism-apex.mjs';
 import {domainAt} from './mysticism-advanced.mjs';
 // Candidate middle Consecrations: finite sacred embodiment, scoped authority and local sanctification.
@@ -16,14 +16,16 @@ export function withMiddleMysticism(l){if(l.maxConsecration!==4||own(l,'middle')
 export function validMiddleLaw(l){return l.maxConsecration===4?!own(l,'middle'):[8,12,16,18].includes(l.maxConsecration)&&only(l.middle,['manifestSeconds','manifestUses','sanctifySeconds','sanctifyUses'])&&int(l.middle.manifestSeconds,10,3600)&&int(l.middle.manifestUses,1,12)&&int(l.middle.sanctifySeconds,10,3600)&&int(l.middle.sanctifyUses,1,12)&&l.capacity>=12;}
 const siteMatches=(s,m,k)=>{const v=siteFor(s,k);return !!v&&v.law===m.law&&v.patron===m.patron;};
 function missionMatches(s,a,site,target){const t=s.targets[target];return !!t&&t.context?.actorId===a&&t.mysticismUse?.site===site&&t.mysticismUse?.mode==='legate';}
-export function validMiddleRequest(s,a,r,m,l){return middlePurposes.includes(r.purpose)?!!l.middle&&r.beneficiary===a&&siteMatches(s,m,r.site)&&grade(m)>={vessel:4,manifestation:5,legate:6,sanctification:7}[r.purpose]&&(r.purpose==='legate'?missionMatches(s,a,r.site,r.mission):!own(r,'mission')):!own(r,'mission');}
+const naturalSanctuary=(s,a,l,m)=>grade(m)>=6&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
+const middleMinimum=(s,a,l,m,purpose)=>purpose==='sanctification'&&naturalSanctuary(s,a,l,m)?6:{vessel:4,manifestation:5,legate:6,sanctification:7}[purpose];
+export function validMiddleRequest(s,a,r,m,l){return middlePurposes.includes(r.purpose)?!!l.middle&&r.beneficiary===a&&siteMatches(s,m,r.site)&&grade(m)>=middleMinimum(s,a,l,m,r.purpose)&&(r.purpose==='legate'?missionMatches(s,a,r.site,r.mission):!own(r,'mission')):!own(r,'mission');}
 export function validMiddleActor(s,a,m,l){
  const n=grade(m);if(!l.middle)return !['vessel','manifestation','legate','sanctification'].some(k=>own(m,k));
  if(n>=5?(!only(m.vessel,['site'])||!siteMatches(s,m,m.vessel.site)):own(m,'vessel'))return false;
  const finite=(x,duration,uses)=>only(x,['site','until','remaining'])&&siteMatches(s,m,x.site)&&int(x.until,1,MAX)&&x.until-s.time<=duration&&int(x.remaining,0,uses);
  if(n>=6?!finite(m.manifestation,l.middle.manifestSeconds,sacredUses(s,a,l,m,'manifestation',l.middle.manifestUses,mysticCapacityBonus(s,a,l,m,'manifestation'))):own(m,'manifestation'))return false;
  if(n>=7?(!only(m.legate,['site','mission'])||!siteMatches(s,m,m.legate.site)||!missionMatches(s,a,m.legate.site,m.legate.mission)):own(m,'legate'))return false;
- if(n>=8?!finite(m.sanctification,l.middle.sanctifySeconds,sacredUses(s,a,l,m,'sanctification',l.middle.sanctifyUses,mysticCapacityBonus(s,a,l,m,'sanctuary'))):own(m,'sanctification'))return false;
+ if(own(m,'sanctification')?(!naturalSanctuary(s,a,l,m)&&n<8||!finite(m.sanctification,l.middle.sanctifySeconds,sacredUses(s,a,l,m,'sanctification',l.middle.sanctifyUses,mysticCapacityBonus(s,a,l,m,'sanctuary')))):n>=8)return false;
  return true;
 }
 export function validateMiddleWorld(s){const sites=new Set();for(const m of Object.values(s.mysticism??{})){const x=m.sanctification;if(active(x,s)){if(sites.has(x.site))throw Error('overlapping Mysticism sanctification');sites.add(x.site);}}}
@@ -33,7 +35,7 @@ export function validMiddleTarget(s,l,t,p,fields){if(!l.middle)return false;
  return fields(['site'])&&siteFor(s,p.site).location===t.location;
 }
 export function validMiddleUse(s,p,t){const l=s.mysticismLaws?.[p.law];return !!l?.middle&&middleModes.includes(p.mode)&&!!t.context&&(p.mode!=='sanctified'||siteFor(s,p.site)?.location===t.location);}
-export function middlePetition(s,a,m,l,p){if(!middlePurposes.includes(p.purpose)||!l.middle)return false;return grade(m)>={vessel:4,manifestation:5,legate:6,sanctification:7}[p.purpose]&&siteMatches(s,m,p.site)&&(p.purpose!=='legate'||missionMatches(s,a,p.site,p.mission));}
+export function middlePetition(s,a,m,l,p){if(!middlePurposes.includes(p.purpose)||!l.middle)return false;return grade(m)>=middleMinimum(s,a,l,m,p.purpose)&&siteMatches(s,m,p.site)&&(p.purpose!=='legate'||missionMatches(s,a,p.site,p.mission));}
 const field=(s,k)=>Object.entries(s.mysticism??{}).find(([,m])=>m.sanctification?.site===k&&active(m.sanctification,s));
 export function prepareMiddle(s,q,t,m,l,plan,spend,certain,approved){
  const a=q.actorId,p=plan.p,k=plan.kind,site=siteFor(s,p.site),bad={reason:'mysticism-capability'};
@@ -43,7 +45,7 @@ export function prepareMiddle(s,q,t,m,l,plan,spend,certain,approved){
  const n=grade(m),seconds=plan.action.seconds;
  if(k==='form-vessel')return n===4&&approved('vessel')?spend(10):bad;
  if(k==='manifest')return n>=5&&m.vessel.site===p.site&&approved('manifestation')&&!active(m.manifestation,s)&&s.time<=MAX-seconds-l.middle.manifestSeconds?spend(8):bad;
- if(k==='sanctify')return n>=7&&approved('sanctification')&&active(m.manifestation,s,seconds)&&m.manifestation.site===p.site&&!field(s,p.site)&&!domainAt(s,p.site)&&!linkedSanctumAt(s,p.site)&&!active(m.sanctification,s)&&s.time<=MAX-seconds-l.middle.sanctifySeconds?spend(12):bad;
+ if(k==='sanctify')return (n>=7||naturalSanctuary(s,a,l,m))&&approved('sanctification')&&active(m.manifestation,s,seconds)&&m.manifestation.site===p.site&&!field(s,p.site)&&!domainAt(s,p.site)&&!linkedSanctumAt(s,p.site)&&!active(m.sanctification,s)&&s.time<=MAX-seconds-l.middle.sanctifySeconds?spend(12):bad;
  if(t.mysticismUse?.mode){if(t.context.actorId!==a)return bad;
   if(p.mode==='sanctified'){const f=field(s,p.site);return n>=2&&f&&live(s,f[0])&&active(f[1].sanctification,s,seconds)?{...plan,kind:'use-sanctified',source:f[0],modifier:3}:bad;}
   if(n<6||m.manifestation.site!==p.site||!active(m.manifestation,s,seconds))return bad;

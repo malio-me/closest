@@ -1,3 +1,4 @@
+import {kingdomKinds} from './patronage-kinds.mjs';
 // Paid Smite reuses native opposition; kingdom services use the existing network and health owners.
 import {prepareGodhood,applyGodhood} from './godhood.mjs';
 import {hasCredential} from './professions.mjs';
@@ -11,7 +12,7 @@ const operating=(s,z)=>!!z&&z.status==='built'&&active(s,z.patron)&&kingdom(s,z)
 const staff=(s,a,z)=>local(s,a,z)&&a!==z.patron&&member(s,a,acct(s,z.patron).organisation)&&qualified(s,a,z.credential);
 const pending=(s,c,n)=>['offered','accepted'].includes(c.status)&&c.until>s.time&&c.until-s.time>=n;
 const smiteTarget=(s,k)=>s.targets[k]?.godhood;
-export const kingdomKinds=['smite-manifestation','fund-sanctuary','build-sanctuary','offer-kingdom-care','accept-kingdom-care','cancel-kingdom-care','deliver-kingdom-care'];
+export {kingdomKinds} from './patronage-kinds.mjs';
 export function registerKingdomServices(s,inputs){for(const [key,fields] of [['patronageSanctuaries',['patron','site','materials','labour','credential']],['patronageCare',['sanctuary','provider','patient']]])for(const [k,v] of Object.entries(inputs[key]??{})){const d=s[key]??={};if(!id(k)||own(d,k)||!only(v,fields))throw Error('invalid kingdom service registration');d[k]={...structuredClone(v),status:key==='patronageCare'?'unoffered':'unfunded'};}}
 export function validateKingdomServices(s){for(const k of ['patronageSanctuaries','patronageCare','patronageSmites'])if(own(s,k)&&!rec(s[k]))throw Error('invalid kingdom service registry');
  const sites=new Set();for(const [k,z] of Object.entries(s.patronageSanctuaries??{})){const p=acct(s,z?.patron);if(!id(k)||!p||!only(z,['patron','site','materials','labour','credential','status','builder'])||!kingdom(s,z)||sites.has(z.site)||!own(s.goods?.stocks,p.organisation)||!credential(s,z.credential)||!rec(z.materials)||!Object.keys(z.materials).length||!Object.entries(z.materials).every(([i,n])=>own(s.goods.items,i)&&int(n,1,1000000))||!int(z.labour,60,86400)||!['unfunded','funded','built'].includes(z.status)||(z.status==='built'?(!actor(s,z.builder)?.living||z.builder===z.patron):own(z,'builder')))throw Error('invalid kingdom sanctuary');sites.add(z.site);}

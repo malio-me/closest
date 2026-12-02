@@ -2,10 +2,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional,attainments,latticeCounts,registerDimensional,validateDimensional,validateDimensionalTarget,prepareDimensional,applyDimensional,dimensionalView} from './dimensional.mjs';
 import {prepareTravel} from './travel-law.mjs';
-function setup(profile='F'){
+function setup(profile='F',focus='perception'){
  const actor={location:'yard',mana:50000,knowledge:['fact-west','fact-east','fact-road'],living:{health:{hp:100,injuries:[]}}};
  const s={time:0,rng:123456789,actors:{a:actor},targets:{road:{location:'yard',progress:0,travel:{to:'east',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}},back:{location:'east',progress:0,travel:{to:'yard',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}}},world:{entities:{west:{},east:{},road:{}},facts:{'fact-west':{entityId:'west',kind:'fact'},'fact-east':{entityId:'east',kind:'fact'},'fact-road':{entityId:'road',kind:'fact'}}}};
- registerDimensional(s,{dimensionalLaws:{da:withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw()))))},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'},east:{law:'da',location:'east',fact:'fact-east'}},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile},focus:'perception'}}});
+ registerDimensional(s,{dimensionalLaws:{da:withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw()))))},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'},east:{law:'da',location:'east',fact:'fact-east'}},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile},focus}}});
  validateDimensional(s);return s;
 }
 const t=(kind,extra={},location='yard')=>({location,progress:0,dimensional:{law:'da',kind,seconds:2,dc:1,...extra}});
@@ -132,4 +132,68 @@ test('attained spatial folding loses delivery and precision with lattice injury 
  assert.equal(s.actors.a.mana,mana-impaired.native.action.cost);
  refill(s);const restored=compare();assert.equal(restored.power.bonus,healthy.power.bonus);assert.equal(restored.precision,healthy.precision);
  assert.equal(m(s).proofs.length,5);
+});
+
+test('correlated spatial comprehension uses the actual family learning curve',()=>{
+ for(const [focus,gain] of [['perception',6],['resonance',4],['authority',3]]){
+  const s=reach(setup('C',focus),1),target=t('study',{subject:'orientation',effort:1});
+  const before=m(s).sru,clock=s.time;act(s,target);
+  assert.equal(m(s).study.orientation,Math.min(l(s).study,gain));assert.equal(m(s).sru,before-1);assert.equal(s.time,clock+2);
+  assert.equal(plan(s,use('orient')).reason,'dimensional-capability');assert.equal(v(s).aptitudes,undefined);
+ }
+});
+
+test('congenital Origin Resonance Vessel grows the actual native reservoir and recovery without granting resonance or attainment',()=>{
+ const s=heritage(setup(),'origin-resonance-vessel'),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;
+ reach(s,1);reach(ordinary,1);assert.equal(v(s).resonance.capacity,3*v(ordinary).resonance.capacity);assert.equal(m(s).sru,m(ordinary).sru);
+ m(ordinary).sru=0;m(s).sru=0;const r=t('recover',{effort:1,seconds:2});const gain=plan(ordinary,r).gain;act(s,r);assert.equal(m(s).sru,gain*3);
+ m(s).strain=4;const before=m(s).sru,mana=s.actors.a.mana,h=t('harmonize-resonance',{subject:'origin-resonance-vessel',amount:1});act(s,h);assert.ok(m(s).sru>before);assert.equal(m(s).strain,0);assert.equal(s.actors.a.mana,mana-4);assert.equal(v(s).attainment.number,1);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+test('congenital Infinite Lattice Body opens two eligible dependent positions before expression and pays once',()=>{
+ const s=heritage(setup(),'infinite-lattice-body');s.embodiedAscension=true;reach(s,1);refill(s);
+ const entries=Object.entries(l(s).positions).filter(([k,d])=>k!=='nucleus-1'&&d.minimum<=1&&!m(s).open.includes(k));
+ const pair=entries.flatMap(([k,d])=>d.requires.every(x=>m(s).open.includes(x))?entries.filter(([j,e])=>j!==k&&e.requires.includes(k)&&e.requires.every(x=>x===k||m(s).open.includes(x))).map(([j])=>[k,j]):[])[0];assert.ok(pair);
+ const [subject,other]=pair,x=t('align-lattice-pair',{subject,other,seconds:4});assert.equal(plan(s,t('align-lattice-pair',{subject:other,other:subject,seconds:4})).reason,'dimensional-capability');
+ const p=plan(s,x),before=m(s).sru;act(s,x,false);assert.equal(m(s).sru,before-p.sru);assert.ok(!m(s).open.includes(subject));refill(s);act(s,x);assert.ok(pair.every(k=>m(s).open.includes(k)));assert.equal(v(s).attainment.number,1);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+test('Heaven Spatial Eye comprehends an eligible native principle in one paid study but cannot grant structural evidence',()=>{
+ const s=heritage(setup(),'heavens-spatial-eye');s.embodiedAscension=true;reach(s,1);refill(s);
+ const before=m(s).sru;act(s,t('study',{subject:'orientation',effort:1}));assert.equal(m(s).study.orientation,l(s).study);assert.equal(m(s).sru,before-1);assert.equal(plan(s,use('orient')).reason,'dimensional-capability');assert.equal(plan(s,t('study',{subject:'anchoring',effort:1})).reason,'dimensional-capability');assert.equal(v(s).attainment.number,1);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+
+test('congenital Riftborn Traveller substantially reduces actual known-rift passage costs but never bypasses traversal gates',()=>{
+ const s=heritage(apex(),'riftborn-traveller');reachAdv(s,12);refill(s);const x=realm(s,'west'),normal=plan(s,x);assert.equal(normal.reason,undefined);
+ s.embodiedAscension=true;const p=plan(s,x);assert.equal(p.reason,undefined);assert.equal(p.sru,normal.sru-11);assert.equal(p.strain,normal.strain-4);assert.equal(p.wear,normal.wear-2);assert.equal(p.action.cost,normal.action.cost);
+ const before=m(s).sru,now=s.time;act(s,x);assert.equal(m(s).sru,before-p.sru);assert.equal(s.time,now+p.action.seconds);assert.equal(s.actors.a.location,p.travel.to);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+test('congenital Primordial World Seed forms a real inner world with reduced physical substrate and native expenditure',()=>{
+ const s=heritage(apex(),'primordial-world-seed');prepareXV(s);renewDominion(s);s.embodiedAscension=true;
+ s.goods.stocks.a.ore=3;assert.equal(plan(s,formWorld(s)).reason,'materials-or-tools');s.goods.stocks.a.ore=4;const p=plan(s,formWorld(s));assert.equal(p.consume,4);assert.equal(p.sru,23);assert.equal(p.strain,10);assert.equal(p.wear,2);
+ act(s,formWorld(s));assert.equal(s.goods.stocks.a.ore,undefined);assert.equal(v(s).attainment.number,15);assert.deepEqual(v(s).constitutions,[]);validateDimensional(s);
+});
+test('congenital Absolute Boundary Body reinforces an actual paid ward and First Space Sigil grants substantial scoped authority',()=>{
+ const s=heritage(apex(),'absolute-boundary-body');reachAdv(s,14);renewDominion(s);s.actors.b.location='yard';const x=hazard('a','west','yard'),plain=prepareDimensionalWard(s,'b',x,2);
+ s.embodiedAscension=true;const p=prepareDimensionalWard(s,'b',x,2);assert.equal(p.strength,plain.strength+12);
+ const other=heritage(apex(),'first-space-sigil');reachAdv(other,13);refill(other);if(m(other).authority.until<=other.time)act(other,sovereign(other,'west'));
+ const normal=plan(other,channel(other));other.embodiedAscension=true;const native=plan(other,channel(other));assert.equal(native.modifier,normal.modifier+11);assert.equal(native.sru,normal.sru);assert.equal(native.strain,normal.strain);act(other,channel(other));assert.equal(v(other).attainment.number,13);assert.deepEqual(v(other).constitutions,[]);validateDimensional(other);
+});
+
+
+test('Absolute Boundary Body raises a real early anchored ward without awarding conventional boundary proof',()=>{
+ const s=heritage(setup(),'absolute-boundary-body'),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;
+ reach(s,3);reach(ordinary,3);refill(s);refill(ordinary);
+ const x=localRaise(s,'west');assert.equal(plan(ordinary,x).reason,'dimensional-capability');
+ assert.equal(plan(s,localRaise(s,'east')).reason,'dimensional-capability');
+ const p=plan(s,x),before=m(s).sru,clock=s.time;assert.equal(p.reason,undefined);assert.equal(p.proof,null);
+ act(s,x);assert.equal(m(s).sru,before-p.sru);assert.equal(s.time,clock+p.action.seconds);assert.equal(m(s).proofs.length,3);
+ assert.equal(m(s).boundary.anchor,'west');assert.equal(plan(s,x).reason,'dimensional-capability');
+ const physical={onSuccess:{damage:20,damageKind:'magical'}},target={location:'yard',physical},ward=prepareDimensionalWard(s,'a',target,2);
+ assert.ok(ward);const reserve=m(s).sru,stress=m(s).strain;
+ const blocked=applyDimensionalWard(s,'a',ward,physical,true);assert.ok(blocked.report.absorbed>0);assert.ok(blocked.plan.onSuccess.damage<20);
+ assert.equal(m(s).sru,reserve+blocked.report.sruDelta);assert.equal(m(s).strain,stress+2);assert.equal(m(s).proofs.length,3);
+ assert.deepEqual(applyDimensionalWard(s,'a',ward,{onSuccess:{damage:20,damageKind:'spiritual'}},true),{plan:{onSuccess:{damage:20,damageKind:'spiritual'}}});
+ validateDimensional(s);m(s).sru=0;assert.equal(prepareDimensionalWard(s,'a',target,2),null);refill(s);
+ act(s,here(s,'release-boundary',{subject:'west'}));assert.equal(m(s).boundary,undefined);
+ // Conventional boundary evidence still has to be earned through the ordinary route.
+ const later=heritage(extended(),'absolute-boundary-body');later.embodiedAscension=true;boundaryReady(later);act(later,raise(later));assert.equal(m(later).proofs.length,7);assert.equal(m(later).proofs.at(-1),'boundary');
 });

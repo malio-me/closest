@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateGodhoodLaw,withMiddleGodhood,withAdvancedGodhood,withApexGodhood,withGodhoodIdentity,godhoodHeritage,divineRanks,divineReferenceDEU,firmamentCounts,firmamentPositions,registerGodhood,validateGodhood,validateGodhoodTarget,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 const a='god',b='custodian',c='rival';
-function setup(profile='F'){const actor=(knowledge=[])=>({location:'realm',mana:1000,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});const s={time:0,rng:1234,actors:{god:actor(['spring-fact','domain-fact']),rival:actor(['spring-fact','domain-fact']),custodian:actor(['domain-fact']),other:actor()},divinities:{god:{dp:75},rival:{dp:20}},targets:{},world:{facts:{'spring-fact':{kind:'fact',entityId:'spring'},'domain-fact':{kind:'fact',entityId:'hearth'}}}};registerGodhood(s,{divineFirmamentLaws:{firm:withGodhoodIdentity(withApexGodhood(withAdvancedGodhood(withMiddleGodhood(candidateGodhoodLaw()))))},divineFirmamentEnroll:{god:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile},focus:'origin'},rival:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile:'F'},focus:'origin'}},divineEssenceSources:{spring:{law:'firm',location:'realm',fact:'spring-fact',capacity:10000000000000}},divineDomains:{hearth:{law:'firm',location:'realm',fact:'domain-fact',concept:'hearth',custodian:b}}});validateGodhood(s);return s;}
+function setup(profile='F',focus='origin'){const actor=(knowledge=[])=>({location:'realm',mana:1000,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});const s={time:0,rng:1234,actors:{god:actor(['spring-fact','domain-fact']),rival:actor(['spring-fact','domain-fact']),custodian:actor(['domain-fact']),other:actor()},divinities:{god:{dp:75},rival:{dp:20}},targets:{},world:{facts:{'spring-fact':{kind:'fact',entityId:'spring'},'domain-fact':{kind:'fact',entityId:'hearth'}}}};registerGodhood(s,{divineFirmamentLaws:{firm:withGodhoodIdentity(withApexGodhood(withAdvancedGodhood(withMiddleGodhood(candidateGodhoodLaw()))))},divineFirmamentEnroll:{god:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile},focus},rival:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile:'F'},focus:'origin'}},divineEssenceSources:{spring:{law:'firm',location:'realm',fact:'spring-fact',capacity:10000000000000}},divineDomains:{hearth:{law:'firm',location:'realm',fact:'domain-fact',concept:'hearth',custodian:b}}});validateGodhood(s);return s;}
 const t=(kind,extra={},location='realm')=>({location,progress:0,godhood:{law:'firm',kind,seconds:3,dc:12,...extra}});
 const gather=(amount=10000000000)=>t('draw-essence',{subject:'spring',amount}),open=subject=>t('open-position',{subject}),petition=t('petition-domain',{subject:'hearth'}),accept=(claimant=a,kind='acknowledge-domain')=>t(kind,{subject:'hearth',claimant}),anchor=t('anchor-existence',{subject:'hearth'});
 const use=(actorId=a,mode='domain')=>({location:'realm',progress:0,context:{actorId,description:'Demonstrate a bounded hearth capability',dc:12,seconds:5,cost:2,uses:1,requiresKnowledge:['domain-fact'],successFacts:[]},godhoodUse:{law:'firm',domain:'hearth',mode}});
@@ -90,4 +90,44 @@ test('attained delegated divine attack spends the granting deity rather than the
  const costs=combatExpenditure({action:p.action,godhood:p});assert.ok(costs.some(x=>x.resource==='DEU'&&x.owner===a&&x.amount===p.sourceDeu));assert.ok(costs.some(x=>x.resource==='divine-grant'&&x.owner===a));
  const owned=fundingCeiling(s,'other',{action:p.action,godhood:p});assert.ok(!owned||owned.limitedBy.every(x=>x.resource!=='DEU'&&x.resource!=='divine-manifestation-uses'));
  act(s,x,'other',false);assert.equal(m(s).deu,before-p.sourceDeu);assert.equal(m(s).manifestation.remaining,remaining-1);assert.equal(m(s).delegation.status,'spent');assert.equal(s.divinities.god.dp,dp);assert.ok(plan(s,x,'other').reason);
+});
+
+test('divine essence draw uses correlated source affinity and conserves finite essence',()=>{for(const [focus,gain] of [['affinity',50000],['origin',40000],['essence',30000]]){const s=lesser(setup('A',focus));m(s).deu=0;validateGodhood(s);const before=stock(s),dp=s.divinities.god.dp,clock=s.time;act(s,gather());assert.equal(m(s).deu,gain);assert.equal(stock(s),before-gain);assert.equal(s.divinities.god.dp,dp);assert.equal(s.time,clock+3);assert.equal(r(s),3);}});
+
+test('congenital Origin Firmament expands actual divine reserve and finite intake only after spark ignition',()=>{
+ const s=grant(setup(),origin),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;
+ assert.equal(godhoodView(s,a).godhood.essence.capacity,godhoodView(ordinary,a).godhood.essence.capacity);spark(s);spark(ordinary);
+ assert.equal(godhoodView(s,a).godhood.essence.capacity,3*godhoodView(ordinary,a).godhood.essence.capacity);assert.equal(m(s).deu,m(ordinary).deu);m(s).deu=0;m(ordinary).deu=0;
+ const n=stock(s);const ordinaryGain=plan(ordinary,gather()).gain,actual=act(s,gather()).deuGained;assert.equal(actual,3*ordinaryGain);assert.equal(stock(s),n-actual);assert.equal(m(s).proofs.length,1);assert.equal(m(s).inheritedOpen,undefined);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
+});
+test('congenital Eternal Jurisdiction discerns real local evidence before expression without assigning a domain',()=>{
+ const s=grant(spark(),eyes);s.embodiedAscension=true;s.actors.god.knowledge=s.actors.god.knowledge.filter(k=>k!=='domain-fact');const x=t('discern-jurisdiction',{subject:'hearth'});act(s,x,a,false);assert.ok(!s.actors.god.knowledge.includes('domain-fact'));act(s,x);assert.ok(s.actors.god.knowledge.includes('domain-fact'));assert.equal(m(s).domain,undefined);assert.equal(m(s).proofs.length,1);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
+});
+test('congenital Unbroken Origin triples existing paid continuity recovery without reviving a dead actor',()=>{
+ const s=grant(continuity(),unbroken);s.embodiedAscension=true;s.actors.god.living.health.maxHp=200;s.actors.god.living.health.hp=50;const x=at('restore-continuity'),p=plan(s,x),balance=m(s).continuity.balance;assert.equal(p.heal,120);act(s,x);assert.equal(s.actors.god.living.health.hp,170);assert.equal(m(s).continuity.balance,balance-s.divineFirmamentLaws.firm.apex.recoveryCost);s.actors.god.living.health.hp=0;assert.ok(plan(s,x).reason);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
+});
+test('congenital Celestial Dynasty enlarges existing network storage and conserves actual delegated charge',()=>{
+ const s=grant(twelve(),blood);s.embodiedAscension=true;act(s,at('deposit-network',{amount:2000000}));const {x}=guest(s),n=m(s).network.balance;act(s,x,'other');assert.equal(m(s).network.balance,n-12500);assert.equal(s.divineFirmaments.other,undefined);assert.deepEqual(godhoodView(s,a).godhood.inheritedArchitectures,[]);validateGodhood(s);
+});
+
+
+test('Unbroken Divine Origin binds a finite early continuity reserve without granting apex attainment',()=>{
+ const s=grant(seventh(),unbroken);s.embodiedAscension=true;fill(s);const x=op('bind-continuity'),ordinary=structuredClone(s);delete ordinary.embodiedAscension;
+ assert.equal(plan(ordinary,x).reason,'divine-capability');const before=m(s).deu;act(s,x);assert.equal(m(s).deu,before-20000000);assert.deepEqual(m(s).continuity,{balance:0,restored:false});
+ assert.equal(plan(s,op('restore-continuity')).reason,'divine-capability');act(s,op('deposit-continuity','hearth',{amount:20000000}));assert.equal(m(s).deu,before-40000000);
+ s.actors.god.living.health.maxHp=200;s.actors.god.living.health.hp=50;const recovery=op('restore-continuity');act(s,recovery,a,false);assert.equal(m(s).continuity.balance,10000000);assert.equal(s.actors.god.living.health.hp,50);
+ assert.equal(act(s,recovery).hpRestored,120);assert.equal(s.actors.god.living.health.hp,170);assert.equal(m(s).continuity.balance,0);assert.equal(m(s).continuity.restored,false);assert.equal(r(s),7);
+ assert.equal(plan(s,recovery).reason,'divine-capability');s.actors.god.living.health.hp=0;assert.ok(plan(s,recovery).reason);validateGodhood(s);
+});
+
+
+test('earned continuity can deliberately restore multiple funded portions in a single apex recovery, without advancing or reviving',()=>{
+ const s=thirteen();s.embodiedAscension=true;const h=s.actors.god.living.health;h.maxHp=1000;h.hp=100;
+ const x=at('restore-continuity',{amount:3});x.godhood.seconds=12;
+ const before=m(s).continuity.balance,rank=r(s),reserve=m(s).deu;assert.ok(before>=30000000);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;assert.equal(plan(legacy,x).reason,'divine-capability');
+ const empty=structuredClone(s);empty.divineFirmaments.god.continuity.balance=29999999;assert.equal(plan(empty,x).reason,'divine-capability');
+ const failed=structuredClone(s);const failedHealth=failed.actors.god.living.health.hp;assert.equal(act(failed,x,a,false).reserveSpent,30000000);assert.equal(failed.actors.god.living.health.hp,failedHealth);
+ const out=act(s,x);assert.equal(out.hpRestored,120);assert.equal(h.hp,220);assert.equal(m(s).continuity.balance,before-30000000);assert.equal(m(s).deu,reserve);assert.equal(r(s),rank);
+ h.hp=0;assert.equal(plan(s,x).reason,'divine-capability');
 });

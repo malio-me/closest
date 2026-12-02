@@ -1,3 +1,4 @@
+import {seaKinds} from './patronage-kinds.mjs';
 // Sea of Souls: finite discoveries, retained actor identity, and nonconscious material only.
 import {developmentKinds,registerSeaDevelopment,validateSeaDevelopment,preservedBySea,effectiveSeaKind,validDevelopmentTarget,independentSeaAction,prepareDevelopment,applyDevelopment,endDevelopmentOffers,developmentView} from './sea-development.mjs';
 import {reincarnated,registerSeaBodies,compatibleBody,incarnationEligible,validateReincarnations,applyReincarnation,reincarnationView} from './reincarnation.mjs';
@@ -5,7 +6,7 @@ import {prepareAscension} from './divine-identity.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),MAX=Number.MAX_SAFE_INTEGER,int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
 const actor=(s,a)=>s.actors[a],known=(s,a,f)=>actor(s,a)?.knowledge.includes(f),live=(s,a)=>!!actor(s,a)?.living&&actor(s,a).living.health.hp>0&&!s.lifecycles?.[a]?.death,region=(s,k)=>s.seaRegions?.[k],entry=(s,k)=>s.seaEntries?.[k],account=(s,a)=>s.patronages?.[a],active=(s,a)=>live(s,a)&&account(s,a)?.status==='recognised',rank=(s,a)=>s.divineFirmaments?.[a]?.proofs.length??0,linked=(s,a)=>Object.values(s.divinities??{}).some(d=>d.mortal===a);
 const grades=['F','E','D','C','B','A','S','SS'],classes=['unformed','nascent','dormant','departed','preserved','echo','fragmented'];
-export const seaKinds=['search-sea','fuse-essence','recycle-essence','offer-transition','accept-transition','decline-transition','revoke-transition','complete-reincarnation',...developmentKinds];
+export {seaKinds} from './patronage-kinds.mjs';
 const local=(s,a,k)=>actor(s,a)?.location===region(s,k)?.location&&known(s,a,region(s,k)?.fact);
 export function retained(s,a,n=0){const d=s.lifecycles?.[a]?.death,m=s.souls?.[a],c=s.covenantContinuity?.[a],loc=actor(s,a)?.location;if(!d||!actor(s,a)?.living||actor(s,a).living.health.hp!==0||linked(s,a)||reincarnated(s,a))return false;return preservedBySea(s,a,n)||!!(m?.coherence>0&&m.integrity>0&&m.consciousness>0&&(m.apex?.survival?.revision===d.revision&&m.apex.survival.location===loc||Object.values(m.origins??{}).some(v=>v.deathRevision===d.revision&&v.location===loc))||c?.survival?.revision===d.revision&&c.survival.remaining>0&&c.location===loc&&s.covenant?.[a]?.aspect);}
 const searchable=(s,z)=>z.kind==='unformed'?z.remaining>0:z.kind==='preserved'?retained(s,z.actor):z.kind==='departed'?!linked(s,z.actor)&&!reincarnated(s,z.actor):true;

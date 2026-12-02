@@ -1,3 +1,4 @@
+import {publishedPrestige} from './institutional-recognition.mjs';
 import {academyRegister} from './academy-admission.mjs';
 import {registerDefinitions,YEAR} from './starting-world-data.mjs';
 // Published snapshots are knowledge-gated. Aging does not rewrite the historical
@@ -11,5 +12,6 @@ export function publishedRegisters(s,a){
    return entry;
   })
  }));
- return registers.length?{publishedRegisters:registers}:{};
+ const prestige=publishedPrestige(s,a);
+ return {...(registers.length?{publishedRegisters:registers}:{}),...(prestige.length?{institutionalPrestige:prestige}:{})};
 }

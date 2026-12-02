@@ -1,4 +1,4 @@
-import {scopeLeaves} from './world-scope.mjs';
+import {scopeLeaves,scopeContains} from './world-scope.mjs';
 import {racialProfile,raceOf} from './species.mjs';
 import {embodiedVitality} from './native-durability.mjs';
 import {inheritableRunes,inheritRunes} from './runic-industry.mjs';
@@ -11,12 +11,20 @@ const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const actor=(s,a)=>typeof a==='string'&&own(s.actors,a)&&!!s.actors[a].living;
 export const deceased=(s,a)=>!!s.lifecycles?.[a]?.death;
 export const estateIntents=['bequeath','inherit'];
+// A geographic death must arise from a committed successful native terrain
+// collapse at the actual leaf, not a generic lethal flag or a forged target.
+function geographicDeath(s,a,d){
+ const t=s.targets[d.targetId],genesis=t?.transmutation?.kind==='unmake-biosphere',scope=genesis?t.transmutation.subject:['fracture-terrain','annihilate-world'].includes(t?.arcane?.kind)?t.arcane.scope:t?.martialUse?.scope&&!t.combat?t.martialUse.scope:null;
+ if(!scope||!scopeContains(s,scope,s.actors[a].location))return false;
+ return Object.values(s.history??{}).some(h=>{const r=h.result,e=genesis?r.transmutation?.scopeEffect:r.arcaneCultivation?.terrainEffect??r.techniqueUse?.terrainEffect;
+  return r.revision===d.revision&&r.success===true&&e?.scope===scope&&(genesis?e.contacts?.some(x=>x.damage>0&&scopeContains(s,x.region,s.actors[a].location)):e.changes.some(x=>(x.change<0||['annihilate-world','martial-world-annihilation'].includes(e.kind)&&e.contacts?.some(c=>c.region===x.region&&c.damage>0))&&x.after===0&&scopeContains(s,x.region,s.actors[a].location)))&&e.inhabitants?.some(x=>x.actor===a&&x.death?.targetId===d.targetId||!x.actor&&x.deceased>0&&scopeContains(s,x.region,s.actors[a].location));});
+}
 export function validateLifecycles(s){
  if(s.lifecycles!==undefined&&!rec(s.lifecycles))throw Error('invalid lifecycle registry');
  for(const [a,l] of Object.entries(s.lifecycles??{})){
   if(!actor(s,a)||!only(l,['ageSeconds','registeredAt','will','death','settlement'])||!uint(l.ageSeconds)||!uint(l.registeredAt)||l.registeredAt>s.time)throw Error('invalid lifecycle');
   if(l.will!==undefined&&(!only(l.will,['beneficiary','revision'])||!actor(s,l.will.beneficiary)||l.will.beneficiary===a||!uint(l.will.revision)||!l.will.revision||l.will.revision>s.revision))throw Error('invalid will');
-  if(l.death!==undefined&&(!only(l.death,['time','revision','targetId'])||!uint(l.death.time)||l.death.time<l.registeredAt||l.death.time>s.time||!uint(l.death.revision)||!l.death.revision||l.death.revision>s.revision||!own(s.targets,l.death.targetId)||!(s.targets[l.death.targetId].transmutation?.kind==='unmake-biosphere'&&s.actors[a].wildlife&&scopeLeaves(s,s.targets[l.death.targetId].transmutation.subject).includes(s.actors[a].wildlife.region)||[s.targets[l.death.targetId].physical?.onSuccess,s.targets[l.death.targetId].physical?.onFailure].some(e=>e?.fatal)||s.targets[l.death.targetId].combat?.fatal===true&&(s.targets[l.death.targetId].combat.kind==='strike'&&s.targets[l.death.targetId].combat.opponent===a||s.targets[l.death.targetId].combat.kind==='area'&&s.targets[l.death.targetId].combat.opponents.includes(a)))||s.actors[a].living.health.hp!==0||l.will?.revision>l.death.revision))throw Error('invalid death');
+  if(l.death!==undefined&&(!only(l.death,['time','revision','targetId'])||!uint(l.death.time)||l.death.time<l.registeredAt||l.death.time>s.time||!uint(l.death.revision)||!l.death.revision||l.death.revision>s.revision||!own(s.targets,l.death.targetId)||!(geographicDeath(s,a,l.death)||s.targets[l.death.targetId].transmutation?.kind==='unmake-biosphere'&&s.actors[a].wildlife&&scopeLeaves(s,s.targets[l.death.targetId].transmutation.subject).includes(s.actors[a].wildlife.region)||[s.targets[l.death.targetId].physical?.onSuccess,s.targets[l.death.targetId].physical?.onFailure].some(e=>e?.fatal)||s.targets[l.death.targetId].combat?.fatal===true&&(s.targets[l.death.targetId].combat.kind==='strike'&&s.targets[l.death.targetId].combat.opponent===a||s.targets[l.death.targetId].combat.kind==='area'&&s.targets[l.death.targetId].combat.opponents.includes(a)))||s.actors[a].living.health.hp!==0||l.will?.revision>l.death.revision))throw Error('invalid death');
   if(l.settlement!==undefined&&(!l.death||!l.will||!only(l.settlement,['beneficiary','revision'])||l.settlement.beneficiary!==l.will.beneficiary||!uint(l.settlement.revision)||l.settlement.revision<=l.death.revision||l.settlement.revision>s.revision||count(s.economy?.balances,a)!==0||Object.keys(s.goods?.stocks[a]??{}).length))throw Error('invalid estate settlement');
  }
  for(const t of Object.values(s.targets))if(own(t,'estate')){

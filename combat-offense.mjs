@@ -2,6 +2,7 @@
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
+import {embodiedCapability} from './native-durability.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const baseGrade=(s,a,discipline)=>s.actors[a].living.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile??'F';
 const motor={F:100,E:108,D:118,C:132,B:150,A:175,S:210,SS:260};
@@ -25,6 +26,20 @@ export function offensiveSystem(t){
  if(own(t,'mysticismUse')&&['spiritual','magical'].includes(t.combat.damageKind)&&[undefined,'manifestation','legate','sanctified','domain','mandate','incarnation','sovereign','sanctum','concord','theophany'].includes(t.mysticismUse?.mode))return 'mysticism';
  if(own(t,'godhoodUse')&&['spiritual','magical'].includes(t.combat.damageKind)&&['domain','anchor','authority','manifestation','delegated','jurisdiction','kingdom','personal-law'].includes(t.godhoodUse?.mode))return 'godhood';
  return null;
+}
+// A direct bodily technique still delivers through the actual attained
+// body. A projected/area/weapon attack has its own delivery apparatus.
+// Actual mastered apex bodily techniques can deliver a direct structural
+// application through the same carrier. Intent and projected attacks do not.
+export function martialStructureForce(s,a,t){
+ const c=t.combat,u=t.martialUse,m=s.martial?.[a],completed=m?.mc01?.apex?.completed;
+ if(s.embodiedAscension!==true||c.kind!=='battlefield'||!['breach','protect'].includes(c.mode)||c.damageKind!=='kinetic'||!['worldborne','primordial'].includes(u?.application)||!completed?.includes(u.application)||!m.depth?.techniques[u.technique]?.proven)return 1;
+ return embodiedCapability(s,a).force;
+}
+export function nativeBodilyForce(s,a,t,system){
+ if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
+ const c=t.combat;
+ return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&t.martialUse.application!=='projection'||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
 }
 export function nativeOffense(s,a,t,plans={}){
  const system=offensiveSystem(t),bad={reason:'combat-native-capability'};
@@ -147,7 +162,10 @@ export function nativeOffense(s,a,t,plans={}){
  // grant unlimited supernatural output to a refined native application.
  // Legacy and unscaled actions retain their original authored magnitude.
  const base=refined&&n(t.combat.damage)>bonus+1n?bonus+1n:n(t.combat.damage);
- const total=base+bonus;
+ // Permanent carrier force and paid native output are additive, not
+ // mutually exclusive and not multiplied into one another. The prepared
+ // strike charges the corresponding physical exertion separately.
+ const total=base*n(nativeBodilyForce(s,a,t,system))+bonus;
  if(total>max||bonus>max)return {reason:'overflow'};
  return {system,bonus:Number(bonus),potentialDamage:Number(total)};
 }

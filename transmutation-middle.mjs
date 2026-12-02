@@ -1,4 +1,4 @@
-import {refinedAdaptation} from './transmutation-refinement.mjs';
+import {innateGenesis,refinedAdaptation} from './transmutation-refinement.mjs';
 import {genesisAdaptationBonus} from './transmutation-identity.mjs';
 // Acquired biological architectures. All consequences use the existing actor health and reserves.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -72,20 +72,31 @@ export function biologicalEffects(s,a,m){const h=s.actors[a].living.health,has=k
 export function prepareBiologicalProtection(s,a,t,seconds){const m=s.transmutation?.[a],l=m&&s.transmutationLaws[m.law];
  if(!l||l.maxStage<9||!s.actors[a]?.living||s.actors[a].living.health.hp===0||s.actors[a].location!==t.location)return null;
  const x=m.adaptation,adapt=x&&x.uses>0&&x.until>s.time&&seconds<=x.until-s.time&&modes[x.mode].every(k=>!s.actors[a].living.health.injuries.some(i=>i.site===k))&&m.gcu>=2&&m.metabolic>=1&&m.strain<l.strain?x.mode:null;
- const b=biologicalEffects(s,a,m);return adapt||b.kinetic||b.resilience?{adapt,kinetic:b.kinetic,resilience:b.resilience}:null;
+ const b=biologicalEffects(s,a,m),natural=m.proofs.length>=3&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation');return adapt||b.kinetic||b.resilience||natural?{adapt,kinetic:b.kinetic,resilience:b.resilience,...(natural?{natural:true}:{})}:null;
 }
 export function applyBiologicalProtection(s,a,p,physical,success){if(!p||!physical)return {plan:physical};const k=success?'onSuccess':'onFailure',e=physical[k],m=s.transmutation[a],l=s.transmutationLaws[m.law];if(!e?.damage)return {plan:physical};
  // Prepared protection is an upper bound, not a promise that damaged
  // organs or an expired adaptation are still functional at contact.
  const current=biologicalEffects(s,a,m),h=s.actors[a].living.health;
+ const available={...m,gcu:m.gcu-(p.committedGcu??0),metabolic:m.metabolic-(p.committedMetabolic??0),strain:m.strain+(p.committedStrain??0)};
  let absorb=e.damageKind==='kinetic'?Math.min(e.damage,Math.min(p.kinetic,current.kinetic)+Math.min(p.resilience,current.resilience)):0,adapted=false,cost={gcu:2,metabolic:1,strain:1};
- if(p.adapt===e.damageKind&&e.damage>absorb&&m.adaptation?.uses>0&&m.adaptation.mode===p.adapt&&m.adaptation.until>=s.time&&h.hp>0&&!s.lifecycles?.[a]?.death&&modes[p.adapt].every(k=>!h.injuries.some(i=>i.site===k))&&m.gcu>=2&&m.metabolic>=1&&m.strain<l.strain){
- const base=8+genesisAdaptationBonus(s,a,l,m),refined=refinedAdaptation(s,a,l,m,e.damage-absorb,base);
+ if(p.adapt===e.damageKind&&e.damage>absorb&&m.adaptation?.uses>0&&m.adaptation.mode===p.adapt&&m.adaptation.until>=s.time&&h.hp>0&&!s.lifecycles?.[a]?.death&&modes[p.adapt].every(k=>!h.injuries.some(i=>i.site===k))&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
+ const base=8+genesisAdaptationBonus(s,a,l,m),refined=refinedAdaptation(s,a,l,available,e.damage-absorb,base);
  if(refined&&(!refined.absorbed||m.adaptation.until<s.time||s.lifecycles?.[a]?.death||s.actors[a].living.health.hp<=0))return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb}},report:{absorbed:absorb}}:{plan:physical};
  if(refined)cost=refined;
  absorb+=refined?refined.absorbed:Math.min(e.damage-absorb,base);m.gcu-=cost.gcu;m.metabolic-=cost.metabolic;m.strain+=cost.strain;m.adaptation.uses--;adapted=true;
  if(m.proofs.length===7&&intermediateReady(l,m,8)&&m.study.adaptation===l.study){m.proofs.push('adaptation');m.adaptationProof=p.adapt;}
  }
- return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb}},report:{absorbed:absorb,...(adapted?{adaptation:p.adapt,gcuDelta:-cost.gcu,metabolicDelta:-cost.metabolic,strainDelta:cost.strain,remaining:m.adaptation.uses,stage:m.proofs.length}:{})}}:{plan:physical};
+ // A congenital response to actual contact spends existing native resources,
+ // without recording conventional integrated adaptation proof. Kinetic and
+ // magical responses require the corresponding functional ordinary organs;
+ // environmental adaptation retains its original cellular response.
+ let naturalReport;
+ const channel=e.damageKind,congenitalChannel=channel==='environment'||(['kinetic','magical'].includes(channel)&&modes[channel].every(k=>!h.injuries.some(i=>i.site===k)));
+ if(!adapted&&p.natural&&congenitalChannel&&h.hp>0&&!s.lifecycles?.[a]?.death&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')&&m.proofs.length>=3&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
+  const n=Math.min(Math.floor((e.damage-absorb)/2),8+Math.floor(m.proofs.length/3),available.gcu*4,available.metabolic*8);
+  if(n>0){const gcu=Math.max(2,Math.ceil(n/4)),metabolic=Math.ceil(n/8);m.gcu-=gcu;m.metabolic-=metabolic;m.strain++;absorb+=n;naturalReport={natural:true,gcuDelta:-gcu,metabolicDelta:-metabolic,strainDelta:1};}
+ }
+ return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb}},report:{absorbed:absorb,...naturalReport,...(adapted?{adaptation:p.adapt,gcuDelta:-cost.gcu,metabolicDelta:-cost.metabolic,strainDelta:cost.strain,remaining:m.adaptation.uses,stage:m.proofs.length}:{})}}:{plan:physical};
 }
 export function intermediateTransmutationView(s,a,l,m){return l.maxStage>=9?{modifications:[...(m.modifications??[])],integrated:[...(m.integrated??[])],...(m.adaptation?{adaptation:{...m.adaptation,active:m.adaptation.until>s.time&&m.adaptation.uses>0}}:{}),...(m.adaptationProof?{adaptationProof:m.adaptationProof}:{}),...(m.refinement?{acquiredRefinement:m.refinement}:{}),biologicalEffects:biologicalEffects(s,a,m)}:{};}

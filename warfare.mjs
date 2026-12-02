@@ -86,7 +86,9 @@ const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const strength=u=>Math.max(1,Math.floor(u.active*(50+u.training)*(50+u.morale)/10000));
 export function prepareWarfare(s,q,t){
  const p=t.warfare;if(!p)return null;
- s=projectedMilitary(s,t.context.seconds);
+ // Logistics must be affordable at arrival, but the directed passage
+ // must actually be open at departure for the full crossing duration.
+ const departure=s;s=projectedMilitary(s,t.context.seconds);
  const a=q.actorId,w=s.militaryCampaigns?.[p.campaign],u=s.militaryUnits?.[p.unit],bad={reason:'military-authority'};
  if(q.intent!=='attempt'||!live(s,a)||(!sharedCivicOrder(t)&&t.context.actorId!==a))return bad;
  if(p.kind==='declare'){
@@ -94,9 +96,9 @@ export function prepareWarfare(s,q,t){
   if(w.status!=='planned'||!rivalry(s,w)||truce(s,w))return {reason:'military-diplomacy'};
   return {p,certain:true};
  }
- if(civilianKinds.includes(p.kind))return prepareCivilian(s,q,t);
+ if(civilianKinds.includes(p.kind))return prepareCivilian(s,q,t,departure);
  if(settlementKinds.includes(p.kind))return prepareSettlement(s,q,t);
- if(p.kind==='convoy')return prepareConvoy(s,q,t);
+ if(p.kind==='convoy')return prepareConvoy(s,q,t,departure);
  if(u.commander!==a||!command(s,u.org,a)||u.location!==t.location)return bad;
  if(u.custody||activeSurrender(s,u))return {reason:'military-settlement-unavailable'};
  if(w.status==='ended'&&!['withdraw','rally','recover-wounded','resupply','stock-depot','draw-depot','repair-wall'].includes(p.kind))return {reason:'military-diplomacy'};
@@ -111,7 +113,7 @@ export function prepareWarfare(s,q,t){
   if(!treasury(s,u.org,a))return bad;
   if((s.goods?.stocks[u.org]?.[u.supplyItem]??0)<p.amount||u.supplies>STOCK-p.amount)return {reason:'military-supply'};
  }else if(['march','withdraw'].includes(p.kind)){
-  const route=s.targets[p.route],travel=prepareTravel(s.actors[a],route);
+  const route=s.targets[p.route],travel=prepareTravel(s.actors[a],route,departure);
   if(travel.reason)return travel;
   if(p.kind==='withdraw'){
    const owner=ownerAt(s,travel.to);

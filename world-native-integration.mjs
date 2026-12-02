@@ -2,9 +2,10 @@
  // proofs, health, resource and action ownership remain in the native engine.
 import {candidateSoulLaw,soulStructures} from './soul.mjs';
 import {soulHeritage} from './soul-identity.mjs';
+import {deepenSoulLaw} from './soul-architecture.mjs';
 import {withSoulRefinement} from './soul-refinement.mjs';
 export function soulFoundation(){
- const h=soulHeritage(2),law=withSoulRefinement({...candidateSoulLaw(2),name:'Continental Soul Cultivation',aptitudes:true,traits:h.traits});
+ const h=soulHeritage(2),law=withSoulRefinement(deepenSoulLaw({...candidateSoulLaw(2),name:'Continental Soul Cultivation',aptitudes:true,traits:h.traits},3));
  return [{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances},{soulLaws:{'foundation-soul':law}}];
 }
 export function advancedArcaneSpells(){

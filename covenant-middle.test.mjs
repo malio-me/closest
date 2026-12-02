@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {covenantMethodProven} from './covenant-middle.mjs';
 import assert from 'node:assert/strict';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 const a='a',b='spirit';
@@ -84,4 +85,219 @@ test('earned Covenant embodiment enhances one consented physical contact and con
  validateCombat(s);assert.equal(getPlan(s,target,a,'union').reason,'covenant-capability');act(s,auth('union'),b);
  const native=getPlan(s,target,a,'union'),p=prepareCombat(s,req,target,4,{covenant:native});assert.equal(p.reason,undefined);assert.equal(p.reinforcement.system,'covenant');assert.ok(p.reinforcement.addedForce>0);
  const prior=m(s).cru,peer=m(s,b).cru;act(s,target);const damage=applyPhysical(s.actors.foe,incomingCombat(s,p,true),true);assert.ok(damage.hpDelta<0);assert.equal(m(s).cru,prior-native.cru);assert.equal(m(s,b).cru,peer);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(getPlan(s,target,a,'union').reason,'covenant-capability');validateCovenant(s);
+});
+
+test('earned cooperative invention requires independent paid permission for each exact concentrated use',()=>{
+ const s=readyVII(ext());act(s,auth(),b);act(s,s.targets.cooperative);assert.equal(v(s).grade.number,7);refill(s);refill(s,b);
+ const id='original-covenant-'+'a'.repeat(32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
+ s.world.entities[id]={kind:'manual'};s.world.facts[manual]={entityId:id,kind:'fact'};s.world.facts[proof]={entityId:id,kind:'fact'};
+ const base={...structuredClone(cooperative),covenantUse:{...cooperative.covenantUse,method:id,focus:2}};
+ s.targets[first]={...base,context:{...base.context,requiresKnowledge:[manual],successFacts:[proof]}};
+ s.targets.reuse={...structuredClone(base),context:{...base.context,requiresKnowledge:[manual,proof],successFacts:[]}};
+ validateCovenantTarget(s,s.targets[first]);validateCovenantTarget(s,s.targets.reuse);
+ assert.equal(getPlan(s,s.targets[first],a,first).reason,'covenant-capability');assert.equal(plan(s,auth(first),b).reason,'covenant-capability');
+ // The ordinary drafting owner learns the manual; a draft is not proof.
+ s.actors.a.knowledge.push(manual);assert.equal(covenantMethodProven(s,a,id),false);assert.equal(plan(s,auth('reuse'),b).reason,'covenant-capability');
+ const spirit=m(s,b).cru,own=m(s).cru;act(s,auth(first),b);assert.equal(m(s,b).cru,spirit-8);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');assert.equal(getPlan(s,s.targets[first],a,first).modifier,10);
+ act(s,s.targets[first],a,false);assert.equal(m(s).cru,own-14);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(plan(s,auth('reuse'),b).reason,'covenant-capability');
+ refill(s);refill(s,b);act(s,auth(first),b);act(s,s.targets[first]);
+ // The existing ordinary context resolver records success/progress and
+ // grants its declared discovery fact after the native transaction.
+ s.targets[first].progress=1;s.targets[first].context.uses=0;s.actors.a.knowledge.push(proof);assert.equal(covenantMethodProven(s,a,id),true);s.actors.spirit.knowledge.push(manual);assert.equal(covenantMethodProven(s,b,id),false);refill(s);refill(s,b);
+ assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');act(s,auth('reuse'),b);act(s,amend('revoke-technique'),b);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').reason,'covenant-capability');refill(s,b);act(s,auth('reuse'),b);assert.equal(getPlan(s,s.targets.reuse,a,'reuse').modifier,10);act(s,s.targets.reuse);
+ // A new application uses the original finite opportunity, even when it
+ // is exercised by the newly concentrated method.
+ refill(s);refill(s,b);
+ s.targets.source={...structuredClone(cooperative),context:{...cooperative.context,successFacts:['fact-private']}};
+ const alias='cooperative-use-test';
+ s.targets[alias]={...structuredClone(s.targets.source),context:{...s.targets.source.context,requiresKnowledge:[manual,proof]},covenantUse:{...s.targets.source.covenantUse,method:id,focus:2,source:'source'}};
+ s.targets[alias+'-prepare']={location:'grove',progress:0};
+ validateCovenantTarget(s,s.targets[alias]);assert.equal(plan(s,auth(alias),b).reason,'covenant-capability');
+ s.targets[alias+'-prepare'].progress=1;act(s,auth(alias),b);assert.equal(getPlan(s,s.targets[alias],a,alias).reason,undefined);
+ const q={actorId:a,targetId:alias,intent:'attempt'},context=prepareContext(s.actors.a,s.targets[alias],q,s);
+ act(s,s.targets[alias]);applyContext(s,q,context,true);assert.equal(s.targets.source.context.uses,0);assert.equal(s.targets.source.progress,1);assert.equal(s.targets[alias].context.uses,0);assert.ok(s.actors.a.knowledge.includes('fact-private'));assert.equal(plan(s,auth(alias),b).reason,'covenant-capability');
+ const forged=structuredClone(s.targets.reuse);forged.covenantUse.focus=3;assert.throws(()=>validateCovenantTarget(s,forged),/Covenant use/);validateCovenant(s);
+});
+
+import {applyContext,prepareContext} from './world-registry.mjs';
+
+import {fixture,resolve,resolveEncounter,validate,inspectCovenantMethod,inspectFormulaShare,inspectFormulaOffers,inspectCombatComposition} from './engine.mjs';
+
+// The existing native test helpers earn the two practitioners' anatomy and
+// pacts separately. The integration starts before coordination and uses
+// ordinary engine actions for all cooperative uses, teaching and adaptation.
+test('two independent Covenant practitioners transmit a demonstrated method and earn a separate adapted proof',()=>{
+ const first=readyVII(ext()),second=readyVII(ext());
+ const s={...fixture('cooperative-transmission'),...first,history:{},revision:0};
+ s.targets={};s.world={gm:'gm',entities:{},facts:{}};
+ s.actors={};s.covenant={};s.spirits={};s.covenantPacts={};
+ const install=(native,prefix,controller,spiritController)=>{
+  const ids=Object.fromEntries([...Object.keys(native.actors),...Object.keys(native.covenantPacts),...Object.keys(native.world.facts)].map(k=>[k,prefix?(k.startsWith('fact-')?'fact-'+prefix+k.slice(5):prefix+k):k]));
+  const map=k=>ids[k]??k;
+  const values=x=>typeof x==='string'?map(x):Array.isArray(x)?x.map(values):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,values(v)])):x;
+  for(const [id,actor] of Object.entries(native.actors)){
+   const who=map(id),copy=values(actor);delete copy.agency;
+   s.actors[who]={...copy,controller:id===a?controller:spiritController,attribute:100,proficiency:2,living:{name:who,origin:'mortal',...copy.living}};
+  }
+  for(const key of ['covenant','spirits','covenantPacts'])for(const [id,v] of Object.entries(native[key]))s[key][map(id)]=values(v);
+  for(const [id,v] of Object.entries(native.world.entities))s.world.entities[map(id)]={...values(v),kind:v.kind,name:map(id),summary:'Local known participant or agreement',links:values(v.links??[]),revision:0};
+  for(const [id,v] of Object.entries(native.world.facts))s.world.facts[map(id)]={...values(v),text:map(id),discovery:'narrative',revision:0};
+  const target=values(cooperative);target.context.description='Demonstrate ordinary cooperative resonance';s.targets[prefix+'cooperative']=target;
+  s.targets[prefix+'authorize']={...values(auth()),covenant:{...values(auth().covenant),target:prefix+'cooperative'}};
+ };
+ install(first,'','player','spirit-player');install(second,'other-','learner','other-spirit-player');
+ // Both separately earned fixtures reach the same chronological point.
+ assert.equal(first.time,second.time);
+ s.world.entities['other-a']={kind:'person',name:'Other practitioner',summary:'Known local practitioner',links:[{kind:'actor',id:'other-a'}],revision:0};
+ s.world.facts['fact-other-person']={entityId:'other-a',text:'The other practitioner is here.',kind:'fact',discovery:'narrative',revision:0};
+ s.actors.a.knowledge.push('fact-other-person');
+ for(const n of [1,2,3,4]){
+  s.targets['regulate-'+n]=t('regulate',{amount:n});
+  s.targets['resonate-'+n]=t('resonate',{amount:n});
+ }
+ validate(s);let state=s;
+ const run=(who,targetId,intent='attempt',inputs,ok=true)=>{
+  const req={requestId:'integration-'+state.revision,campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,actorId:who,targetId,intent,...(inputs?{inputs}:{})};
+  const out=resolve(state,req,state.actors[who].controller);
+  if(!ok){assert.equal(out.result.status,'rejected',JSON.stringify(out.result));assert.equal(out.state,state);return out.result;}
+  assert.equal(out.result.status,'committed',JSON.stringify({who,targetId,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));state=out.state;validate(state);
+  assert.deepEqual(resolve(state,req,state.actors[who].controller),out);return out.result;
+ };
+ const recover=who=>{
+  while(state.covenant[who].strain)run(who,'regulate-'+Math.min(4,Math.ceil(state.covenant[who].strain/3)),'cultivate-covenant');
+  while(state.covenant[who].cru<covenantView(state,who).covenant.resonance.capacity)run(who,'resonate-4','cultivate-covenant');
+  while(state.covenant[who].strain)run(who,'regulate-'+Math.min(4,Math.ceil(state.covenant[who].strain/3)),'cultivate-covenant');
+ };
+ for(const prefix of ['','other-']){
+  run(prefix+'spirit',prefix+'authorize','cultivate-covenant');run(prefix+'a',prefix+'cooperative');recover(prefix+'a');recover(prefix+'spirit');
+ }
+ // Paid cooperative crafting reuses the same spirit permission owner.
+ {
+  let n=structuredClone(state);n.economy={balances:{a:0},professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}}};n.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
+  const request=(who,id,intent)=>({requestId:'forge-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent});
+  const reg=resolve(n,{requestId:'forge-definition',campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,intent:'gm-register',inputs:{entities:{forgeSource:{kind:'site',name:'Forge stock',summary:'Finite local ore',links:[]}},items:{ore:{name:'Ore',kind:'material',material:{grade:4,rarity:'uncommon',purity:90,condition:100,origin:'Local ore',form:'refined',properties:{hardness:90},traits:[]}},blade:{name:'Worked blade',kind:'weapon'},scrap:{name:'Scrap',kind:'material'}},stocks:{a:{},forgeSource:{ore:2}},recipes:{nativeForge:{inputs:{ore:1},outputs:{blade:1},tools:{},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:['ore']},native:[{system:'covenant',subject:'pact2',minimum:7,application:'cooperative'}]}}},targets:{gatherOre:{location:'grove',progress:0,goods:{kind:'gather',item:'ore',vendor:'forgeSource',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},forgeNative:{location:'grove',progress:0,goods:{kind:'craft',recipe:'nativeForge',cost:2,seconds:5,dc:1,uses:1}},forgeOther:{location:'grove',progress:0,goods:{kind:'craft',recipe:'nativeForge',cost:2,seconds:5,dc:1,uses:1}},forgeGrant:{...structuredClone(n.targets.authorize),progress:0,covenant:{...n.targets.authorize.covenant,target:'forgeNative'}}}}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
+  const gathered=resolve(n,request('a','gatherOre','gather'),'player');assert.equal(gathered.result.status,'committed',JSON.stringify(gathered.result));n=gathered.state;
+  const blocked=resolve(n,request('a','forgeNative','craft'),'player');assert.equal(blocked.result.reason,'covenant-capability');assert.equal(blocked.state,n);
+  const spirit=n.covenant.spirit.cru,grant=resolve(n,request('spirit','forgeGrant','cultivate-covenant'),n.actors.spirit.controller);assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,spirit-6);n=grant.state;
+  const other=resolve(n,request('a','forgeOther','craft'),'player');assert.equal(other.result.reason,'covenant-capability');assert.equal(other.state,n);
+  const depleted=structuredClone(n);depleted.covenant.a.cru=0;const denied=resolve(depleted,request('a','forgeNative','craft'),'player');assert.equal(denied.result.reason,'covenant-resonance');assert.equal(denied.state,depleted);
+  const q=request('a','forgeNative','craft'),out=resolve(n,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.manaDelta,-2);assert.equal(out.state.goods.stocks.a.ore,1);assert.equal(out.state.covenant.a.cru,n.covenant.a.cru-10);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);
+  const made=out.result.inventory.creation;assert.deepEqual(made.nativeWork,{receipt:q.requestId,application:'cooperative',pact:'pact2',cru:10});validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);const forged=structuredClone(out.state);forged.goods.items[made.item].creationRecord.nativeWork.cru++;assert.throws(()=>validate(forged),/crafted item provenance/);
+ }
+ // A cooperative material experiment requires a new exact authorization,
+ // and consumes the research sample only when the actual attempt executes.
+ {
+  let n=structuredClone(state);
+  const source=n.targets.cooperative,experiment={...structuredClone(source),progress:0,context:{...source.context,description:'Examine a mineral through cooperative resonance',dc:1,uses:1,requiresKnowledge:['fact-other-person'],successFacts:['fact-resonance-assay'],research:{tools:{},samples:{mineral:1}}}};
+  const request=(who,id,intent='attempt')=>({requestId:'research-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent});
+  const reg=resolve(n,{requestId:'cooperative-lab-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,intent:'gm-register',inputs:{entities:{lab:{kind:'site',name:'Resonance laboratory',summary:'Local mineral samples',links:[]}},facts:{'fact-resonance-assay':{entityId:'lab',kind:'fact',text:'The mineral responds to cooperative resonance.',discovery:'resolved'}},items:{mineral:{name:'Resonance mineral',kind:'material'}},stocks:{a:{},lab:{mineral:2}},targets:{assay:experiment,assayGrant:{...structuredClone(n.targets.authorize),progress:0,covenant:{...n.targets.authorize.covenant,target:'assay'}},collectMineral:{location:'grove',progress:0,goods:{kind:'gather',item:'mineral',vendor:'lab',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}}}}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
+  const gathered=resolve(n,request('a','collectMineral','gather'),'player');assert.equal(gathered.result.status,'committed',JSON.stringify(gathered.result));n=gathered.state;
+  const blocked=resolve(n,request('a','assay'),'player');assert.equal(blocked.result.reason,'covenant-capability');assert.equal(blocked.state,n);
+  const beforeSpirit=n.covenant.spirit.cru,grant=resolve(n,request('spirit','assayGrant','cultivate-covenant'),n.actors.spirit.controller);assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,beforeSpirit-6);n=grant.state;assert.equal(n.covenantPacts.pact2.state.permission.target,'assay');assert.equal(n.goods.stocks.a.mineral,2);
+  const before=n.covenant.a.cru,req=request('a','assay'),out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.goods.stocks.a.mineral,1);assert.ok(out.state.actors.a.knowledge.includes('fact-resonance-assay'));assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ }
+ // Draft an exact local combat request without pre-authored combat targets;
+ // independent permission must be issued before the proposed application.
+ {
+  let n=structuredClone(state);n.actors.a.attribute=1000;
+  const choice={covenantCombat:{pact:'pact2',mode:'cooperative',opponent:'other-a',tempo:'quick',investment:1}},p=inspectCombatComposition(n,'a','player',choice);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(p.requiresIndependentPermission,true);assert.equal(n.targets[p.applicationId],undefined);
+  const rq=(who,id,intent='attempt',inputs)=>({requestId:'direct-covenant-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent,...(inputs?{inputs}:{})});
+  const draft=rq('a',p.targetId,'attempt',p.inputs),d=resolve(n,draft,'player');assert.equal(d.result.status,'committed',JSON.stringify(d.result));assert.equal(d.result.success,true);assert.deepEqual(resolve(d.state,draft,'player'),d);n=d.state;assert.equal(n.covenantPacts.pact2.state.permission,undefined);assert.equal(resolve(n,rq('a',p.applicationId),'player').result.reason,'covenant-capability');
+  const prior=n.covenant.spirit.cru,grant=resolve(n,rq('spirit',p.authorizationId,'cultivate-covenant'),n.actors.spirit.controller);assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,prior-6);n=grant.state;assert.equal(n.covenantPacts.pact2.state.permission.target,p.applicationId);
+  const before=n.covenant.a.cru,req=rq('a',p.applicationId),out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.combat.opponent,'other-a');assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ }
+ // Reuse the separately earned Grade VII trajectories. Consent is
+ // issued for each new combat target, not copied from the earlier proof.
+ let combat=structuredClone(state);
+ const peers=['a','other-a'];
+ const request=(n,actorId,targetId,intent='attempt')=>({requestId:'contact-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId,targetId,intent});
+ const perform=(actorId,targetId,intent='attempt')=>{
+  const out=resolve(combat,request(combat,actorId,targetId,intent),combat.actors[actorId].controller);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);combat=out.state;validate(combat);
+ };
+ for(const [i,id] of peers.entries()){
+  combat.actors[id].combatCoordinates={location:'grove',x:i,y:0};
+  const prefix=i?'other-':'',key=prefix+'strike',source=combat.targets[prefix+'cooperative'];
+  combat.targets[key]={...structuredClone(source),context:{...source.context,seconds:4,uses:1},combat:{kind:'strike',opponent:peers[1-i],damage:1,damageKind:'spiritual',scaling:'native',repeatable:true,reach:2}};
+  combat.targets[prefix+'grant']={...structuredClone(combat.targets[prefix+'authorize']),covenant:{...combat.targets[prefix+'authorize'].covenant,target:key}};
+  perform(prefix+'spirit',prefix+'grant','cultivate-covenant');
+ }
+ combat.actors['other-a'].controller='world';
+ combat.actors['other-a'].agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ combat.targets.probe={location:'grove',progress:0,context:{actorId:'a',description:'Opening contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'other-a',damage:1,damageKind:'kinetic',repeatable:true,reach:2}};
+ perform('a','probe');
+ combat.actors['other-a'].agency.goals=[{id:'reply',targetId:'other-strike',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+ const plans=peers.map((id,i)=>prepareCovenant(combat,{actorId:id,targetId:i?'other-strike':'strike'},combat.targets[i?'other-strike':'strike']));
+ assert.ok(plans.every(p=>!p.reason));validate(combat);
+ const contactRequest=request(combat,'a','strike'),contact=resolveEncounter(combat,contactRequest,'player');
+ assert.equal(contact.result.status,'committed',JSON.stringify(contact.result));assert.equal(contact.result.combat.exchange?.simultaneous,true,JSON.stringify(contact.result));
+ assert.equal(contact.state.time,combat.time+4);assert.equal(contact.state.revision,combat.revision+2);
+ for(const [i,id] of peers.entries()){
+  assert.equal(contact.state.covenant[id].cru,combat.covenant[id].cru-plans[i].cru);
+  assert.equal(contact.state.covenant[id].strain,combat.covenant[id].strain+plans[i].strain);
+  assert.deepEqual(contact.state.covenant[id].proofs,combat.covenant[id].proofs);
+  assert.equal(contact.state.covenantPacts[(i?'other-':'')+'pact2'].state.permission,undefined);
+  assert.deepEqual(contact.state.covenant[(i?'other-':'')+'spirit'],combat.covenant[(i?'other-':'')+'spirit']);
+ }
+ validate(contact.state);
+ assert.deepEqual(resolveEncounter(contact.state,contactRequest,'player'),{state:contact.state,result:contact.result});
+ const design={name:'Concentrated harmony',template:'cooperative',focus:2},offer=()=>inspectCovenantMethod(state,'a','player',design);
+ const original=offer();assert.ok(original.ready,JSON.stringify(original));
+ run('a',original.targetId,original.intent,original.inputs);
+ const share=()=>inspectFormulaShare(state,'a','player',{method:original.methodId,recipient:'other-a'});
+ assert.equal(share().ready,false);
+ run('a',original.prototypeId,'attempt',undefined,false);
+ run('spirit',original.authorizationId,'cultivate-covenant');run('a',original.prototypeId);
+ assert.equal(covenantMethodProven(state,'a',original.methodId),true);
+ const adapted={name:'Independent harmony',template:'other-cooperative',focus:2,source:original.methodId},adapt=()=>inspectCovenantMethod(state,'other-a','learner',adapted);
+ assert.equal(adapt().ready,false);
+ // Voluntary teaching and independent study use the same scheduler as
+ // the subsequent adaptation. Neither action can grant the proof fact.
+ let taught=structuredClone(state);
+ const teacherAgency={personality:{ambition:20,diligence:60,caution:20,compassion:90,sociability:60},relationships:{'other-a':{trust:80,respect:40,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+ taught.actors.a.controller='world';taught.actors.a.agency=teacherAgency;
+ taught.actors['other-a'].controller='world';taught.actors['other-a'].agency={...structuredClone(teacherAgency),personality:{...teacherAgency.personality,ambition:90,diligence:80,compassion:20},relationships:{}};
+ const teachTurn=who=>{const q={requestId:'teach-'+taught.revision,campaignId:taught.campaignId,rulesVersion:taught.rulesVersion,expectedRevision:taught.revision,actorId:who,targetId:who,intent:'npc-turn'};const out=resolve(taught,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));taught=out.state;validate(taught);return out.result;};
+ const offered=teachTurn('a');assert.ok(offered.npcAction.targetId.startsWith('formula-share-'),JSON.stringify(offered));assert.ok(!taught.actors['other-a'].knowledge.includes('fact-'+original.methodId));
+ const read=teachTurn('other-a');assert.ok(read.npcAction.targetId.startsWith('formula-read-'),JSON.stringify(read));assert.ok(taught.actors['other-a'].knowledge.includes('fact-'+original.methodId));assert.equal(covenantMethodProven(taught,'other-a',original.methodId),false);
+ const teaching=share();assert.ok(teaching.ready);run('a',teaching.targetId,teaching.intent,teaching.inputs);
+ const manual='fact-'+original.methodId,proof=manual+'-proven';
+ assert.ok(!state.actors['other-a'].knowledge.includes(manual));
+ const options=inspectFormulaOffers(state,'other-a','learner');assert.equal(options.length,1);run('other-a',options[0].targetId);
+ assert.ok(state.actors['other-a'].knowledge.includes(manual));assert.ok(!state.actors['other-a'].knowledge.includes(proof));
+ assert.equal(covenantMethodProven(state,'other-a',original.methodId),false);
+ // On a disposable branch of the same earned state, let an independent
+ // practitioner choose the adaptation and a separately motivated spirit
+ // choose whether to issue its exact grant. The ordinary scheduler owns
+ // both choices; the human-controlled trajectory below is unchanged.
+ let autonomous=structuredClone(state);
+ const agency=(ambition,diligence,goals=[])=>({personality:{ambition,diligence,caution:20,compassion:20,sociability:20},relationships:{},goals,memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}});
+ autonomous.actors['other-a'].controller='world';autonomous.actors['other-a'].agency=agency(90,80);
+ autonomous.actors['other-spirit'].controller='world';autonomous.actors['other-spirit'].agency=agency(20,60,[{id:'consider-consent',intent:'cultivate-covenant',targetId:'other-authorize',motive:'aid',priority:100,repeat:true,done:false}]);
+ const turn=who=>{
+  const q={requestId:'autonomous-'+autonomous.revision,campaignId:autonomous.campaignId,rulesVersion:autonomous.rulesVersion,expectedRevision:autonomous.revision,actorId:who,targetId:who,intent:'npc-turn'};
+  const out=resolve(autonomous,q,'world');assert.equal(out.result.status,'committed',JSON.stringify({who,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));autonomous=out.state;validate(autonomous);assert.deepEqual(resolve(autonomous,q,'world'),out);return out.result;
+ };
+ const draft=turn('other-a');assert.ok(draft.npcAction.targetId.endsWith('-draft'),JSON.stringify(draft));
+ const child=draft.npcAction.targetId.slice(0,-6),childProof=child+'-prove';
+ assert.ok(autonomous.world.entities[child].links.some(x=>x.kind==='entity'&&x.id===original.methodId));
+ assert.equal(covenantMethodProven(autonomous,'other-a',child),false);assert.equal(autonomous.covenantPacts['other-pact2'].state.permission,undefined);
+ const grant=turn('other-spirit');assert.equal(grant.npcAction.targetId,childProof+'-authorize');
+ assert.equal(autonomous.covenantPacts['other-pact2'].state.permission.target,childProof);
+ const proofTurn=turn('other-a');assert.equal(proofTurn.npcAction.targetId,childProof);
+ assert.equal(covenantMethodProven(autonomous,'other-a',child),true);assert.equal(autonomous.covenantPacts['other-pact2'].state.permission,undefined);
+ const learner=adapt();assert.ok(learner.ready,JSON.stringify(learner));assert.notEqual(learner.methodId,original.methodId);
+ run('other-a',learner.targetId,learner.intent,learner.inputs);
+ assert.ok(state.world.entities[learner.methodId].links.some(x=>x.kind==='entity'&&x.id===original.methodId));
+ run('other-a',learner.prototypeId,'attempt',undefined,false);
+ run('spirit',learner.authorizationId,'cultivate-covenant',undefined,false);
+ const teacherPact=structuredClone(state.covenantPacts.pact2);
+ run('other-spirit',learner.authorizationId,'cultivate-covenant');run('other-a',learner.prototypeId);
+ assert.equal(covenantMethodProven(state,'other-a',learner.methodId),true);
+ assert.deepEqual(state.covenantPacts.pact2,teacherPact);
+ assert.equal(state.covenantPacts['other-pact2'].state.permission,undefined);
+ assert.equal(state.covenant['other-a'].proofs.length,7);
+ validate(state);
 });

@@ -6,6 +6,13 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const label=x=>typeof x==='string'&&x.trim().length>0;
 const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export const inheritanceGrades=Object.freeze(['common','uncommon','rare','exceptional','legendary','heavenly','divine','supreme']);
+// A native owner may use this identity predicate for congenital functions.
+ // Expression, cultivation, known identity and earned evolution are distinct.
+export function bornSupreme(s,a,nativeLaw,id){
+ const d=s.inheritanceCatalog?.[id],supreme=s.supremeInheritances?.[id];
+ return d?.nativeLaw===nativeLaw&&d.grade==='supreme'&&d.lineage===id&&supreme?.nativeLaw===nativeLaw&&
+  (s.actors[a]?.living?.development?.constitutions??[]).some(c=>c.id===id&&c.nativeLaw===nativeLaw&&c.origin==='inherited'&&c.lineage===id);
+}
 const bands=['ordinary',...inheritanceGrades];
 export const populationWeights=Object.freeze(Object.fromEntries(bands.map((k,i)=>[k,[900000,70000,20000,8000,1500,400,90,9,1][i]])));
 function draw(s,total){const bound=Math.floor(4294967296/total)*total;let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=bound);return x%total;}

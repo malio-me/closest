@@ -94,3 +94,23 @@ test('contextual constellation discovery uses native dependencies and affordable
  const selected=divineTrainingAction(s,{actorId:a,kind:'open-constellation',subject:'facet',amount:x.positions.length});Object.assign(s.targets,selected.inputs.targets);
  const balance=m(s).deu;act(s,s.targets[selected.targetId]);assert.equal(m(s).deu,balance-x.deuCost);assert.ok(x.positions.every(k=>m(s).open.includes(k)));validateGodhood(s);
 });
+
+
+test('paid fortified divine manifestation intercepts contact once at its own domain without spending DP or continuity',async()=>{
+ const {protectDivineManifestation}=await import('./godhood-middle.mjs');
+ const s=seventh();s.embodiedAscension=true;const scene={location:'realm',combatImpact:true},hit={onSuccess:{damage:100,damageKind:'spiritual'}};
+ assert.equal(protectDivineManifestation(s,a,scene,hit,true).report,undefined);
+ const before=m(s).deu;act(s,op('fortify-manifestation'));assert.equal(m(s).deu,before-25000);
+ const uses=m(s).manifestation.remaining,paid=structuredClone(s);
+ for(const [who,place,extra,damageKind] of [['other','realm',{},'spiritual'],[a,'elsewhere',{},'spiritual'],[a,'realm',{committedContactDivineUses:uses},'spiritual'],[a,'realm',{},'kinetic']]){const copy=structuredClone(s);copy.actors[who].location=place;assert.equal(protectDivineManifestation(copy,who,{...scene,location:place,...extra},{onSuccess:{damage:100,damageKind}},true).report,undefined);assert.deepEqual(m(copy),m(s));}
+ const expiry=structuredClone(s);expiry.time=m(s).manifestation.until;assert.equal(protectDivineManifestation(expiry,a,scene,hit,true).report,undefined);
+ const out=protectDivineManifestation(s,a,scene,hit,true);assert.equal(out.report.absorbed,45);assert.equal(out.plan.onSuccess.damage,55);assert.equal(m(s).manifestation.guard,false);assert.equal(m(s).manifestation.remaining,uses-1);assert.equal(m(s).deu,paid.divineFirmaments.god.deu);assert.deepEqual(s.divinities,paid.divinities);assert.deepEqual(s.divineEssenceSources,paid.divineEssenceSources);assert.equal(protectDivineManifestation(s,a,scene,hit,true).report,undefined);validateGodhood(s);
+ const full=protectDivineManifestation(paid,a,scene,{onSuccess:{damage:5,damageKind:'magical',fatal:true}},true);assert.equal(full.plan.onSuccess.damage,0);assert.equal(full.plan.onSuccess.fatal,false);assert.equal(r(paid),7);validateGodhood(paid);
+});
+
+test('earned Supreme Divinity extends the same prepaid manifestation through its actual opened anchor architecture',async()=>{
+ const {protectDivineManifestation}=await import('./godhood-middle.mjs');
+ const s=fundedFinal();act(s,final(s));assert.equal(r(s),16);s.embodiedAscension=true;s.actors.god.location='realm';fill(s);if(m(s).manifestation.remaining>0&&m(s).manifestation.until>s.time)act(s,op('dismiss-authority'));act(s,op('manifest-authority'));act(s,op('fortify-manifestation'));
+ const before=structuredClone(m(s)),out=protectDivineManifestation(s,a,{location:'realm',combatImpact:true},{onSuccess:{damage:1000,damageKind:'magical'}},true);
+ assert.equal(out.report.absorbed,312);assert.equal(out.plan.onSuccess.damage,688);assert.deepEqual(m(s).continuity,before.continuity);assert.deepEqual(m(s).network,before.network);assert.deepEqual(m(s).proofs,before.proofs);assert.equal(m(s).deu,before.deu);assert.equal(m(s).manifestation.remaining,before.manifestation.remaining-1);validateGodhood(s);
+});

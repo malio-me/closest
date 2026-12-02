@@ -81,10 +81,10 @@ export function validConvoy(s,t){
  const p=t.warfare,a=s.militaryDepots?.[p.source],b=s.militaryDepots?.[p.destination],r=s.targets[p.route];
  return only(p,['kind','campaign','source','destination','route','item','amount'])&&own(s.militaryDepots,p.source)&&own(s.militaryDepots,p.destination)&&p.source!==p.destination&&a.org===b.org&&s.militaryCampaigns[p.campaign].sides.includes(a.org)&&r?.travel&&!r.dimensionalGateAccess&&r.location===a.location&&t.location===a.location&&r.travel.to===b.location&&t.context.seconds>=r.travel.seconds&&t.context.cost>=r.travel.cost&&s.goods?.items[p.item]?.kind==='food'&&int(p.amount,1,STOCK);
 }
-export function prepareConvoy(s,q,t){
+export function prepareConvoy(s,q,t,departure=s){
  const p=t.warfare,a=s.militaryDepots[p.source],b=s.militaryDepots[p.destination],actor=s.actors[q.actorId],route=s.targets[p.route];
  if(!permitted(s,a.org,q.actorId,'treasury')||actor.location!==a.location||[a,b].some(d=>ownerAt(s,d.location)&&ownerAt(s,d.location)!==d.org))return {reason:'military-depot-access'};
- const travel=prepareTravel(actor,route);if(travel.reason)return travel;
+ const travel=prepareTravel(actor,route,departure);if(travel.reason)return travel;
  const from=s.goods.stocks[p.source],to=s.goods.stocks[p.destination],used=Object.values(to).reduce((x,y)=>x+y,0);
  if((from[p.item]??0)<p.amount||used>b.capacity-p.amount)return {reason:'military-supply'};
  return {p,certain:true,travel};

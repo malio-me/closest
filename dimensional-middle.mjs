@@ -1,7 +1,7 @@
 import {dimensionalWardBonus} from './dimensional-identity.mjs';
 import {prepareWorldWard,applyWorldWard} from './dimensional-apex.mjs';
 import {prepareSanctuaryWard,applySanctuaryWard} from './dimensional-advanced.mjs';
-import {refinedBoundary,resolveRefinedBoundary} from './dimensional-refinement.mjs';
+import {innateDimensional,refinedBoundary,resolveRefinedBoundary} from './dimensional-refinement.mjs';
 // DA-01 intermediate structures: anchored wards, shared-ledger pockets, directed spatial journeys.
 import {prepareTravel} from './travel-law.mjs';
 import {validRiftWindow,canCrossRift,riftStress} from './rift-window.mjs';
@@ -30,12 +30,15 @@ export function validateIntermediateRegistry(s){
  }
  for(const [k,r] of Object.entries(s.dimensionalRifts??{})){
   const x=anchor(s,r?.from,r?.law),y=anchor(s,r?.to,r?.law),f=s.world?.facts[r?.fact];
-  if(!id(k)||!only(r,['law','from','to','fact','opensAt','closesAt','period','stability','requires','mana'])||!((s.dimensionalLaws?.[r.law]?.maxAttainment??0)>=10)||!x||!y||x.location===y.location||!own(s.world?.entities,k)||!f||f.entityId!==k||f.kind!=='fact'||!validRiftWindow(r)||!Array.isArray(r.requires)||!r.requires.every(id)||new Set(r.requires).size!==r.requires.length||!int(r.mana,0,1000))throw Error('invalid dimensional rift');
+  if(!id(k)||!only(r,['law','from','to','fact','opensAt','closesAt','period','stability','requires','mana','severedAt'])||own(r,'severedAt')&&!int(r.severedAt,0,s.time)||!((s.dimensionalLaws?.[r.law]?.maxAttainment??0)>=10)||!x||!y||x.location===y.location||!own(s.world?.entities,k)||!f||f.entityId!==k||f.kind!=='fact'||!validRiftWindow(r)||!Array.isArray(r.requires)||!r.requires.every(id)||new Set(r.requires).size!==r.requires.length||!int(r.mana,0,1000))throw Error('invalid dimensional rift');
  }
 }
+// A native boundary constitution can stabilize a small anchored ward before
+// conventional boundary attainment. Its ordinary advancement evidence is separate.
+const congenitalBoundary=(s,a,l,m)=>m.proofs.length>=3&&innateDimensional(s,a,l,'absolute-boundary-body','boundary');
 export function validIntermediateActor(s,a,l,m){
  const r=m.proofs.length;
- if(own(m,'boundary')){const b=m.boundary;if(l.maxAttainment<10||r<7||!only(b,['anchor','until','strength'])||!m.anchors.includes(b.anchor)||!anchor(s,b.anchor,m.law)||!int(b.until,1,MAX)||b.until-s.time>60||!int(b.strength,1,6))return false;}
+ if(own(m,'boundary')){const b=m.boundary;if(l.maxAttainment<10||r<7&&!congenitalBoundary(s,a,l,m)||!only(b,['anchor','until','strength'])||!m.anchors.includes(b.anchor)||!anchor(s,b.anchor,m.law)||!int(b.until,1,MAX)||b.until-s.time>60||!int(b.strength,1,6))return false;}
  if(own(m,'pocket')){if(l.maxAttainment<10||r<8||!pocket(s,m.pocket,a,m.law)||!stock(s,m.pocket)||!Number.isSafeInteger(total(stock(s,m.pocket)))||total(stock(s,m.pocket))>pocketCapacity(l,m))return false;}
  if(r>=8&&!m.pocket)return false;
  return true;
@@ -58,8 +61,9 @@ export function validateIntermediateTarget(s,l,t){const p=t.dimensional,k=p.kind
 export function prepareIntermediate(s,q,t,l,m,plan,spend,ready,loadCapacity){const a=q.actorId,p=t.dimensional,k=p.kind,r=m.proofs.length,loc=t.location,bad={reason:'dimensional-capability'},gate=(n)=>r>=n-1&&(r>=n||ready(l,m,n)),load=n=>loadCapacity(l,m)>=n;
  if(l.maxAttainment<10)return bad;
  if(k==='raise-boundary'){
-  if(!gate(7)||!local(s,a,p.subject,m,loc)||!load(5)||m.boundary?.until>s.time||s.time>MAX-p.seconds-60)return bad;
-  return spend(12,5,{proof:r===6?'boundary':null,wear:2,boundary:{anchor:p.subject,until:s.time+p.seconds+60,strength:6}});
+  const conventional=gate(7)&&load(5),natural=congenitalBoundary(s,a,l,m)&&load(4);
+  if(!conventional&&!natural||!local(s,a,p.subject,m,loc)||m.boundary?.until>s.time||s.time>MAX-p.seconds-60)return bad;
+  return spend(12,5,{proof:conventional&&r===6?'boundary':null,wear:2,boundary:{anchor:p.subject,until:s.time+p.seconds+60,strength:6}});
  }
  if(k==='release-boundary')return m.boundary?.anchor===p.subject&&local(s,a,p.subject,m,loc)?{...plan,action:{...plan.action,dc:0}}:bad;
  if(k==='form-pocket'){
@@ -99,8 +103,12 @@ export function prepareDimensionalWard(s,a,t,seconds){const world=prepareWorldWa
  if(!l||!m.boundary||!activeBoundary(s,m,t.location,seconds)||s.actors[a].location!==t.location||!s.actors[a].knowledge.includes(anchor(s,m.boundary.anchor,m.law).fact)||m.integrity<=0||m.sru<3||m.strain+2>l.strain)return null;
  return refinedBoundary(s,a,l,m,m.boundary.strength+dimensionalWardBonus(s,a));
 }
-export function applyDimensionalWard(s,a,p,physical,success){if(p?.worldBoundary)return applyWorldWard(s,a,p,physical,success);if(p?.sanctuary)return applySanctuaryWard(s,p,physical,success);if(!p||!physical)return {plan:physical};const k=success?'onSuccess':'onFailure',effect=physical[k];
+export function applyDimensionalWard(s,a,p,physical,success){if(p?.worldBoundary)return applyWorldWard(s,a,p,physical,success);if(p?.sanctuary)return p.beneficiary===a?applySanctuaryWard(s,p,physical,success):{plan:physical};if(!p||!physical)return {plan:physical};const k=success?'onSuccess':'onFailure',effect=physical[k];
  if(!effect||!['kinetic','environment','magical'].includes(effect.damageKind)||!effect.damage)return {plan:physical};
- const m=s.dimensional[a];if(p.refined)return resolveRefinedBoundary(s,a,s.dimensionalLaws[m.law],m,p,physical,success);const absorbed=Math.min(p.strength,effect.damage);m.sru-=3;m.strain+=2;
+ const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law];
+ // A prepared ward is not a prepaid defence. Recheck at actual contact,
+ // reserving any already committed simultaneous personal application.
+ if(!l||!m.boundary||m.boundary.until<s.time||!m.integrity||!s.actors[a]?.living?.health.hp||m.sru-(p.committedSru??0)<3||m.strain+(p.committedStrain??0)+2>l.strain)return {plan:physical};
+ if(p.refined)return resolveRefinedBoundary(s,a,l,m,p,physical,success);const absorbed=Math.min(p.strength,effect.damage);m.sru-=3;m.strain+=2;
  return {plan:{...physical,[k]:{...effect,damage:effect.damage-absorbed}},report:{absorbed,sruDelta:-3,strainDelta:2}};
 }

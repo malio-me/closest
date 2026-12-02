@@ -27,7 +27,7 @@ function reach(s,n){if(n===1){act(s,use('perceive'));return s;}ready2(s);if(n===
 
 import {withIntermediateTransmutation,prepareBiologicalProtection,applyBiologicalProtection} from './transmutation-middle.mjs';
 import {preparePhysical,applyPhysical,growEndurance,growEmbodiedHealth} from './physical-health.mjs';
-import {fixture,resolve,resolveEncounter,validate} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,validate,inspectCombatComposition} from './engine.mjs';
 import {middleSetup as arcaneSetup,midReady as arcaneReady,midProof as arcaneProof,step as arcaneStep,fill as arcaneFill} from './arcane-test-fixture.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -135,11 +135,72 @@ const combatAct=(s,id,k,intent='attempt')=>resolve(s,combatReq(s,id,k,intent),s.
 function committed(s,id,k,intent='attempt'){
  const req=combatReq(s,id,k,intent),out=resolve(s,req,s.actors[id].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,req,s.actors[id].controller),out);return out;
 }
+test('earned Genesis endurance can enhance an ordinary known route through freeform composition',async()=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ let s=earnedCombatOpening('environment');
+ s.actors.a.combatCoordinates={location:'garden',x:0,y:0};
+ const context={actorId:'a',description:'Known corridor',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]};
+ s.targets.walk={location:'garden',progress:0,context,combat:{kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement'],repeatable:true}};
+ s.targets.formUse={location:'garden',progress:0,context:structuredClone(context),transmutationUse:{law:'lt',application:'metamorphic'}};
+ const composition={movement:{template:'walk',to:{x:30,y:0},nativeApplication:'formUse'}};
+ const inspect=(state,spec=composition)=>inspectCombatComposition(state,'a','player',spec);
+ validate(s);assert.equal(inspect(s).ready,false);
+ const activated=committed(s,'a','activate-a','cultivate-transmutation');assert.equal(activated.result.success,true);s=activated.state;
+ const snapshot=JSON.stringify(s),preview=inspect(s);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(inspect(s,{movement:{...composition.movement,to:{x:30,y:1}}}).ready,false);
+ const drained=structuredClone(s);drained.transmutation.a.gcu=0;assert.equal(inspect(drained).ready,false);
+ const expired=structuredClone(s);expired.time=expired.transmutation.a.form.until;assert.equal(inspect(expired).ready,false);
+ const req={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.result.combat.reinforcement.form,'endurance');assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);
+ assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.equal(out.state.actors.a.combatCoordinates.x,30);assert.equal(out.state.transmutation.a.proofs.length,12);
+ assert.deepEqual(out.state.targets.walk,s.targets.walk);assert.deepEqual(out.state.targets.formUse,s.targets.formUse);
+ validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+});
+
+test('direct earned Genesis combat consumes the active form and native reserves without authored metamorphic combat',async()=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');let s=earnedCombatOpening('kinetic');delete s.targets['powered-a'];delete s.targets.mortal;s.actors.a.attribute=1000;
+ const strike={genesisCombat:{opponent:'c',tempo:'quick',investment:1}},ward={genesisCombat:{investment:1}},inspect=(state,choice)=>inspectCombatComposition(state,'a','player',choice);
+ assert.equal(inspect(s,strike).ready,false);assert.equal(inspect(s,ward).ready,false);
+ s=committed(s,'a','activate-a','cultivate-transmutation').state;
+ const cp=inspect(s,strike),wp=inspect(s,ward);assert.equal(cp.ready,true,JSON.stringify(cp));assert.equal(wp.ready,true,JSON.stringify(wp));assert.equal(inspect(s,{genesisCombat:{...strike.genesisCombat,opponent:'unknown'}}).ready,false);
+ const breathless=structuredClone(s);breathless.actors.a.living.health.stamina=0;assert.equal(inspect(breathless,ward).reason,'stamina');assert.equal(inspect(breathless,strike).reason,'stamina');
+ const depleted=structuredClone(s);depleted.transmutation.a.gcu=0;assert.equal(inspect(depleted,strike).reason,'genesis-charge');const exhausted=structuredClone(s);exhausted.transmutation.a.metabolic=0;assert.equal(inspect(exhausted,ward).reason,'metabolic-reserve');const expired=structuredClone(s);expired.time=expired.transmutation.a.form.until;assert.equal(inspect(expired,strike).ready,false);
+ for(const [p,isGuard] of [[cp,false],[wp,true]]){const req={...combatReq(s,'a',p.targetId),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);assert.equal(out.state.transmutation.a.proofs.length,12);assert.equal(out.result.staminaDelta,-Math.ceil((isGuard?5:2)*(embodiedCapability(s,'a').force+9)/10));assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina+out.result.staminaDelta);if(isGuard){assert.equal(out.state.actors.a.combatGuard.counter.system,'transmutation');assert.equal(out.state.actors.a.combatGuard.counter.against,'kinetic');}else assert.equal(out.result.combat.opponent,'c');validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);}
+});
+
+test('one earned Genesis kinetic area application pays body effort and native reserves once across two opponents',()=>{
+ let s=earnedCombatOpening('kinetic');s=committed(s,'a','activate-a','cultivate-transmutation').state;s.actors.a.attribute=1000;
+ const source=s.targets['plain-a'];
+ s.targets.sweep={location:source.location,progress:0,context:{...source.context,seconds:5},transmutationUse:{law:'lt',application:'metamorphic'},combat:{kind:'area',opponents:['c','d'],damage:2,damageKind:'kinetic',scaling:'native',tempo:'committed',repeatable:true}};
+ validate(s);
+ const empty=structuredClone(s);empty.actors.a.living.health.stamina=0;const blocked=combatAct(empty,'a','sweep');assert.equal(blocked.result.reason,'stamina');assert.equal(blocked.state,empty);
+ const out=committed(s,'a','sweep');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.impacts.length,2);
+ assert.equal(out.result.staminaDelta,-5);assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina-5);assert.equal(out.state.time,s.time+5);
+ for(const hit of out.result.combat.impacts)assert.equal(out.state.actors[hit.opponent].living.health.hp,s.actors[hit.opponent].living.health.hp-hit.damage);
+});
+
 for(const mode of ['kinetic','magical'])test('earned Genesis '+forms[mode]+' resolves matched and unequal combat, spends form capacity and retains exhausted anatomy',ctx=>{
  let s=earnedCombatOpening(mode);
  for(const id of ['a','c']){const o=committed(s,id,'activate-'+id,'cultivate-transmutation');assert.equal(o.result.success,true);s=o.state;}
  const opening=structuredClone(s),body=embodiedCapability(s,'a'),hp=s.actors.a.living.health.maxHp;
  assert.ok(hp>100);assert.equal(body.force,embodiedCapability(s,'c').force);
+ // Compose the same personally established native reinforcement into
+ // an ordinary strike without authoring a separate action per opponent.
+ const composition={unarmed:{opponent:'c',tempo:'quick',nativeApplication:'powered-a'}};
+ const inspect=(state,spec=composition)=>inspectCombatComposition(state,'a','player',spec);
+ const snapshot=JSON.stringify(s),preview=inspect(s);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(inspect(s,{unarmed:{...composition.unarmed,nativeApplication:'powered-c'}}).ready,false);
+ assert.equal(inspect(s,{unarmed:{...composition.unarmed,forceCap:1}}).ready,false);
+ const drained=structuredClone(s);drained.transmutation.a.gcu=0;assert.equal(inspect(drained).ready,false);
+ const composedRequest={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},composed=resolve(s,composedRequest,'player');
+ assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));
+ assert.equal(composed.result.combat.reinforcement.form,forms[mode]);
+ assert.equal(composed.result.transmutation.gcuDelta,-6);assert.equal(composed.result.transmutation.metabolicDelta,-2);
+ assert.equal(composed.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.deepEqual(composed.state.targets['powered-a'],s.targets['powered-a']);validate(composed.state);assert.deepEqual(resolve(composed.state,composedRequest,'player'),composed);
  const ordinary=committed(s,'a','plain-a'),powered=committed(s,'a','powered-a'),effect=powered.result.combat.reinforcement;
  assert.equal(effect.form,forms[mode]);assert.equal(powered.result.transmutation.gcuDelta,-effect.gcuCost);assert.equal(powered.result.transmutation.metabolicDelta,-effect.metabolicCost);assert.equal(powered.state.transmutation.a.form.remaining,2);
  assert.equal(powered.result.combat.impact?.output??0,powered.result.combat.hit?12*(body.force+(effect.addedForce??0)):0);
@@ -229,4 +290,38 @@ test('independently earned High Sage and Genesis regulation exchange native atta
  const req=combatReq(interrupted,'d','cast'),out=resolveEncounter(interrupted,req,'mage');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.interrupted,'incapacitated');assert.equal(out.result.roll,null);assert.equal(out.result.combat.damage,0);assert.equal(out.state.actors.d.living.health.hp,0);assert.ok(out.result.manaDelta<0);const replay=resolveEncounter(out.state,req,'mage');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);assert.equal(replay.worldTurnsUsed??0,0);validate(out.state);
  ctx.diagnostic('High Sage vs Genesis regulation '+JSON.stringify({exchanges,adaptations,damage,elapsed:s.time-start,hp:{sage:s.actors.d.living.health.hp,genesis:s.actors.a.living.health.hp},remainingForm:s.transmutation.a.form.remaining,remainingAdaptation:s.transmutation.a.adaptation.uses,interruption:out.result.combat.interrupted}));
+});
+
+test('earned Genesis peers settle simultaneous metamorphic strikes and reactive adaptation without spending committed reserve',()=>{
+ let s=earnedCombatOpening('kinetic');
+ for(const id of ['a','c']){
+  s=committed(s,id,'activate-'+id,'cultivate-transmutation').state;
+  s=committed(s,id,'adapt-'+id,'cultivate-transmutation').state;
+  s.actors[id].attribute=100;s.actors[id].combatCoordinates={location:'garden',x:id==='a'?0:1,y:0};
+ }
+ s.actors.c.controller='world';s.actors.c.agency={personality:{ambition:40,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ // Observe actual earlier contact before an equal-time response.
+ s=committed(s,'a','plain-a').state;
+ s.actors.c.agency.goals=[{id:'reply',intent:'attempt',targetId:'powered-c',motive:'survival',priority:100,repeat:true,done:false}];
+ for(const mode of ['funded','charge-limited','metabolic-limited','strain-limited']){
+  const n=structuredClone(s),plans={};
+  for(const id of ['a','c']){
+   const native=n.transmutation[id],law=n.transmutationLaws[native.law],p=prepareTransmutation(n,{actorId:id},n.targets['powered-'+id]);assert.equal(p.reason,undefined);
+   plans[id]=p;native.gcu=p.gcu+(mode==='charge-limited'?0:2);native.metabolic=p.metabolic+(mode==='metabolic-limited'?0:1);
+   if(mode==='strain-limited')native.strain=law.strain-p.strain;
+   assert.ok(prepareBiologicalProtection(n,id,{location:'garden'},2)?.adapt);
+  }
+  validate(n);const req=combatReq(n,'a','powered-a'),out=resolveEncounter(n,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
+  const after=out.state;validate(after);assert.equal(after.time,n.time+2);assert.equal(after.revision,n.revision+2);
+  for(const id of ['a','c']){
+   const p=plans[id],before=n.transmutation[id],next=after.transmutation[id],hit=id==='a'?out.result.combat.exchange.reaction.hit:out.result.combat.hit;
+   const defensive=before.adaptation.uses-next.adaptation.uses;
+   assert.ok(defensive===0||defensive===1);if(mode!=='funded'||!hit)assert.equal(defensive,0,mode+' '+id);
+   assert.equal(next.gcu,before.gcu-p.gcu-2*defensive);assert.equal(next.metabolic,before.metabolic-p.metabolic-defensive);assert.equal(next.strain,before.strain+p.strain+defensive);
+   assert.equal(next.form.remaining,before.form.remaining-1);assert.deepEqual(next.proofs,before.proofs);
+  }
+  if(mode==='funded')assert.ok(['a','c'].some(id=>after.transmutation[id].adaptation.uses<n.transmutation[id].adaptation.uses));
+  assert.deepEqual(resolveEncounter(after,req,'player'),{state:after,result:out.result});
+ }
 });

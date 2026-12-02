@@ -33,3 +33,15 @@ test('refined native delivery follows proven circles and correlated talent witho
  const plan={arcaneUse:p};const result=prepareInvestment(higher,request,t,plan);assert.equal(result.reason,undefined);assert.equal(p.cost,base*2);assert.equal(higher.actors[a].mana,before);assert.ok(nativeOffense(higher,a,t,{...plan,investment:2}).bonus>normal.bonus);
  higher.actors[a].mana=base;const short={arcaneUse:prepareArcaneUse(higher,request,t)};assert.equal(prepareInvestment(higher,request,t,short).reason,'resource');assert.equal(short.arcaneUse.cost,base);
 });
+
+import {arcaneFamily} from './arcane-identity.mjs';
+test('paid barrier repair and circuit restoration use resilience rather than casting aptitude',()=>{const l=candidateArcaneLaw(3);for(const kind of ['form-mana-barrier','reweave-mana-barrier','restore-circuit','stabilize'])assert.equal(arcaneFamily(l,{kind}),'resilience');assert.equal(arcaneFamily(l,{kind:'cast'}),'magical-control');});
+
+test('a meaningful failed Arcane experiment teaches partial principle understanding without a completed benchmark',()=>{
+ const s=advance(setup('F'),1),t=s.targets.cast=cast({arcaneExperiment:{principle:'extend',intensity:2}}),p=prepareArcaneExperiment(s,request,t),u=prepareArcaneUse(s,request,t);
+ const mana=s.actors[a].mana,stability=m(s).stability;s.actors[a].mana-=u.cost;applyArcaneUse(s,request,u,false);t.context.uses=0;
+ assert.equal(applyExperiment(s,request,p,false,{total:1,dc:10}),null);
+ const learned=applyExperiment(s,request,p,false,{total:8,dc:10});assert.equal(learned.gain,1);assert.equal(learned.learnedFromFailure,true);
+ assert.equal(s.actors[a].mana,mana-u.cost);assert.equal(m(s).stability,stability-1);assert.equal(m(s).circle,1);assert.equal(t.progress,0);
+ m(s).study.extend=s.arcaneLaws.ac.principles.extend.study-1;assert.equal(applyExperiment(s,request,p,false,{total:8,dc:10}),null);validateArcane(s);
+});

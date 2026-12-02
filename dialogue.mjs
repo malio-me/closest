@@ -7,10 +7,12 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
- const fields=p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
+ const fields=p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic']:[];
  if(!Object.keys(p).every(k=>['utterance','purpose',...fields].includes(k)))return false;
  if(p.purpose==='invite-party')return ['rewardShare','expenseShare'].every(k=>!own(p,k)||bounded(p[k],0,100));
  if(p.purpose==='share-party-expense')return id(p.agreement)&&id(p.receipt);
+ if(p.purpose==='plan-beast-breeding')return id(p.partner);
+ if(['request-mount','request-combat-mount'].includes(p.purpose))return id(p.route);
  if(p.purpose==='request-mentorship')return id(p.target);
  if(['withdraw-mentorship','leave-party'].includes(p.purpose))return id(p.agreement);
  if(p.purpose==='support-child')return id(p.child)&&bounded(p.amount,1,1000);
@@ -23,7 +25,7 @@ export function validDialogue(p){
  if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30);
  if(['withdraw-promise','release-promise'].includes(p.purpose))return id(p.promise);
  if(p.purpose==='ask')return id(p.topic);
- return ['converse','thank','apologise','withdraw-expedition','offer-friendship','propose-household','invite-party'].includes(p.purpose);
+ return ['converse','thank','apologise','withdraw-expedition','offer-friendship','propose-household','invite-party','bond-beast','read-beast-signals'].includes(p.purpose);
 }
 // The already committed conversation receipts are the obligation record.
 // No separately mutable debt balance, currency or scheduler is introduced.
@@ -133,9 +135,17 @@ export function obligationGoals(s,a){
   return targetId?[{id:'repay-'+l.id,source:'social-obligation',targetId,intent:'interact',inputs:{purpose:'repay-loan',loan:l.id,utterance:'I have come to settle our agreement.'},motive:'duty',priority:90,repeat:false,done:false}]:[];
  })];
 }
+// Kinship is established fact, not inferred from a surname or an NPC's
+// hidden ancestry. Both participants must actually know the relationship.
+function knownParent(s,child,parent){
+ const k=s.kinship?.[child];return k?.parents.includes(parent)&&[child,parent].every(a=>s.actors[a].knowledge.includes(k.fact));
+}
 export function dialogueDecision(s,q,npcId,disposition){
  const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{}),familiar=mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
  let outcome,reply,topic,delta;
+ // Ordinary wildlife has no authored speech. Registered intelligent
+ // territorial creatures retain their independent conversation capability.
+ if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
  if(p.purpose==='ask'){
   if(n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&disposition>=20+Math.floor(person.caution/4)&&own(s.world?.facts,p.topic)){
    outcome='shared';topic=p.topic;reply=(career.includes('scholarship')?'The records establish this: ':career.includes('governance')?'What I can tell you is this: ':'Here is what I know: ')+s.world.facts[topic].text;
@@ -150,6 +160,8 @@ export function dialogueDecision(s,q,npcId,disposition){
  }else{
   outcome=disposition+person.sociability>=25?'welcomed':'reserved';
   if(outcome==='reserved')reply='I would rather keep to myself.';
+  else if(knownParent(s,q.actorId,npcId))reply=person.compassion>=55?'Come, '+s.actors[q.actorId].living.name+'. Tell me how you have been.':'What is on your mind, '+s.actors[q.actorId].living.name+'?';
+  else if(knownParent(s,npcId,q.actorId))reply=person.sociability>=55?'I am glad to see you. How have you been?':'I am listening.';
   else if(familiar)reply=person.sociability>=55?'Good to see you again. What is on your mind?':'We have met before. What brings you here?';
   else if(career.includes('scholarship'))reply='Good day. What subject brings you here?';
   else if(career.includes('commerce'))reply='Good day. Are you here on business?';
@@ -159,8 +171,10 @@ export function dialogueDecision(s,q,npcId,disposition){
  return {outcome,topic,delta,dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply}};
 }
 export function dialogueView(s,a){
- const recent=Object.values(s.history).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
+ const recent=Object.values(s.history).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome,...(h.result.social.support?.partyExpense&&[h.result.social.support.from,h.result.social.support.to].includes(a)?{partyExpense:{amount:h.result.social.support.amount,from:h.result.social.support.from,to:h.result.social.support.to}}:{})}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
  const local=Object.entries(s.targets).filter(([,t])=>t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationAdult(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:s.actors[t.social.npc].living.name}));
  const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a),obligations=[...loans(s,a),...promises(s,a)];
- return {...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
+ // A conversation opportunity is not a prediction of private willingness.
+ const invitations=s.actors[a].living?.origin==='mortal'&&s.actors[a].living.health.hp>0&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>s.actors[x.npcId].living.origin==='mortal'||s.actors[x.npcId].wildlife).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
+ return {...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(invitations.length?{partyInvitations:invitations}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }

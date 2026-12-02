@@ -1,3 +1,4 @@
+import {bornSupreme} from './inheritance.mjs';
 // Recovered Godhood aptitude families and Supreme anatomy; candidate operational effects.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const grades=['F','E','D','C','B','A','S','SS'],tiers=['common','uncommon','rare','exceptional','legendary','heavenly','divine'],mods=[0,0,1,2,3,5,8,12],native='godhood-v1';
@@ -23,18 +24,20 @@ export function validGodhoodIdentity(s,a,l,m){const cs=(dev(s,a)?.constitutions?
 const count=(m,k,g)=>m?.inheritedOpen?.[k]?.[g]??0;
 const gift=(s,a,m,k)=>m&&trait(s,a,k)?.expression==='expressed'?stage(m,k)+1:0;
 const origin=supreme[0][0],eyes=supreme[1][0],unbroken=supreme[2][0],blood=supreme[3][0];
-export function godhoodCapacity(s,m,base){return base+Math.floor(base*count(m,origin,'essence')/24);}
-export function divineOpeningCost(s,a,m,n){return Math.max(Math.ceil(n/2),n-Math.floor(n*count(m,origin,'channel')/576));}
-export function divineDrawFactor(m){return 1+Math.floor(count(m,origin,'axis')/8);}
-export function divineContinuityCapacity(m,base){return base+Math.floor(base*count(m,unbroken,'anchor')/324);}
-export function divineRecovery(m,base){return base+5*count(m,unbroken,'layer');}
-export function divineNetworkCapacity(m,base){return base+Math.floor(base*count(m,blood,'legacy')/36);}
-export function divineGrantCost(m,base){return Math.max(Math.ceil(base/2),base-Math.floor(base*count(m,blood,'lineage')/864));}
+const innate=(s,a,m,k)=>!!s&&!!a&&!!m&&s.embodiedAscension===true&&rank(m)>0&&!!s.divineFirmamentLaws?.[m.law]?.identity?.traits[k]?.anatomy&&bornSupreme(s,a,native,k);
+export function godhoodCapacity(s,m,base,a){return base*(innate(s,a,m,origin)?3:1)+Math.floor(base*count(m,origin,'essence')/24);}
+export function divineOpeningCost(s,a,m,n){return Math.max(Math.ceil(n/2),n-Math.max(innate(s,a,m,origin)?Math.floor(n/4):0,Math.floor(n*count(m,origin,'channel')/576)));}
+export function divineDrawFactor(m,s,a){return (innate(s,a,m,origin)?3:1)+Math.floor(count(m,origin,'axis')/8);}
+export function innateDivineContinuity(s,a,m){return innate(s,a,m,unbroken);}
+export function divineContinuityCapacity(m,base,s,a){return base*(innate(s,a,m,unbroken)?3:1)+Math.floor(base*count(m,unbroken,'anchor')/324);}
+export function divineRecovery(m,base,s,a){return base*(innate(s,a,m,unbroken)?3:1)+5*count(m,unbroken,'layer');}
+export function divineNetworkCapacity(m,base,s,a){return base*(innate(s,a,m,blood)?3:1)+Math.floor(base*count(m,blood,'legacy')/36);}
+export function divineGrantCost(m,base,s,a){return Math.max(Math.ceil(base/2),base-Math.max(innate(s,a,m,blood)?Math.floor(base/2):0,Math.floor(base*count(m,blood,'lineage')/864)));}
 const family=(k,p)=>k.includes('oppose')||k.includes('fortify')?'opposition':k.includes('manifest')?'manifestation':k.includes('kingdom')||k.includes('accord')||k.includes('delegat')?'legacy':k.includes('sovereignty')||k.includes('personal-law')?'sovereignty':k.includes('open')||k.includes('form')||k.includes('anchor')?'construction':k.includes('domain')||k.includes('jurisdiction')?'affinity':k.includes('essence')||k.includes('continuity')?'essence':k.includes('authority')?'authority':'origin';
-export function godhoodIdentityModifier(s,a,m,l,k,p){if(!l?.identity||!m)return 0;const f=family(k,p);let strength=0;for(const c of dev(s,a).constitutions){const t=defs.traits[c.id];if(c.nativeLaw===native&&c.expression==='expressed'&&t?.family===f)strength=Math.max(strength,t.strength+2*stage(m,c.id));}return mods[grades.indexOf(profile(s,a,key(f)))]-mods[grades.indexOf(profile(s,a,'godhood'))]+Math.ceil(strength/2)+(['affinity','authority','opposition'].includes(f)?Math.floor(count(m,eyes,'analysis')/144)+Math.floor(count(m,eyes,'facet')/12)+Math.floor(count(m,origin,'facet')/8):0);}
+export function godhoodIdentityModifier(s,a,m,l,k,p){if(!l?.identity||!m)return 0;const f=family(k,p);let strength=0;for(const c of dev(s,a).constitutions){const t=defs.traits[c.id];if(c.nativeLaw===native&&c.expression==='expressed'&&t?.family===f)strength=Math.max(strength,t.strength+2*stage(m,c.id));}return mods[grades.indexOf(profile(s,a,key(f)))]-mods[grades.indexOf(profile(s,a,'godhood'))]+Math.ceil(strength/2)+(['affinity','authority','opposition'].includes(f)?(innate(s,a,m,eyes)?8+Math.floor(rank(m)/4):0)+Math.floor(count(m,eyes,'analysis')/144)+Math.floor(count(m,eyes,'facet')/12)+Math.floor(count(m,origin,'facet')/8):0);}
 export const identityKinds=['awaken-divine-trait','evolve-divine-trait','open-inherited-anatomy','discern-jurisdiction'];
 export function validIdentityTarget(s,l,t,p,fields){if(!l.identity)return false;if(p.kind==='discern-jurisdiction')return fields(['subject'])&&s.divineDomains?.[p.subject]?.law===p.law&&s.divineDomains[p.subject].location===t.location;const d=defs.traits[p.subject];if(!d)return false;if(p.kind==='awaken-divine-trait')return fields(['subject']);if(p.kind==='evolve-divine-trait')return fields(['subject','stage'])&&[1,2].includes(p.stage)&&!!d.stages?.[p.stage-1];return fields(['subject','group','amount'])&&own(d.anatomy,p.group)&&Number.isSafeInteger(p.amount)&&p.amount>=1&&p.amount<=64;}
-export function prepareIdentity(s,a,m,l,plan,pay){const p=plan.p,bad={reason:'divine-capability'};if(!m||!l?.identity||m.law!==p.law)return bad;if(p.kind==='discern-jurisdiction'){const d=s.divineDomains[p.subject];return gift(s,a,m,eyes)&&d?.location===s.actors[a].location&&!s.actors[a].knowledge.includes(d.fact)?pay(1000,{fact:d.fact}):bad;}
+export function prepareIdentity(s,a,m,l,plan,pay){const p=plan.p,bad={reason:'divine-capability'};if(!m||!l?.identity||m.law!==p.law)return bad;if(p.kind==='discern-jurisdiction'){const d=s.divineDomains[p.subject];return (gift(s,a,m,eyes)||innate(s,a,m,eyes))&&d?.location===s.actors[a].location&&!s.actors[a].knowledge.includes(d.fact)?pay(1000,{fact:d.fact}):bad;}
  const d=defs.traits[p.subject],c=trait(s,a,p.subject);if(!d||!c||rank(m)<d.minimum)return bad;if(p.kind==='awaken-divine-trait')return c.expression==='dormant'?pay(1000):bad;if(c.expression!=='expressed')return bad;if(p.kind==='evolve-divine-trait'){const e=d.stages?.[p.stage-1];return e&&p.stage===stage(m,p.subject)+1&&rank(m)>=e.minimum?pay(e.cost):bad;}
  return own(d.anatomy,p.group)&&count(m,p.subject,p.group)+p.amount<=limit(m,p.subject,p.group)?pay(p.amount*10000):bad;}
 export function applyIdentity(s,a,m,plan,success){if(!success)return {};const p=plan.p;if(p.kind==='discern-jurisdiction'){s.actors[a].knowledge.push(plan.fact);return {learned:plan.fact};}if(p.kind==='awaken-divine-trait')trait(s,a,p.subject).expression='expressed';else if(p.kind==='evolve-divine-trait')(m.evolutions??={})[p.subject]=p.stage;else {const g=(m.inheritedOpen??={})[p.subject]??={};g[p.group]=(g[p.group]??0)+p.amount;}return {trait:p.subject,...(p.kind==='open-inherited-anatomy'?{group:p.group,opened:p.amount}:{})};}

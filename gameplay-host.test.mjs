@@ -1,0 +1,97 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fixture,validate,resolve} from './engine.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {createGameplayHost} from './gameplay-host.mjs';
+import {dialogueRequest} from './gameplay.mjs';
+const playerToken='local-player-test-credential-00001',gmToken='local-gm-test-credential-00000001';
+const scope={campaignId:'alpha',actorId:'a'};
+async function open(root){
+ const server=createGameplayHost({root,...scope,playerToken,gmToken});
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ const url='http://127.0.0.1:'+server.address().port;
+ return {close:()=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve())),visual:async(q,cursor)=>{const r=await fetch(url+'/command',{method:'POST',headers:{Authorization:'Bearer '+playerToken,'Content-Type':'application/json',Accept:'text/html',...(cursor===undefined?{}:{'X-Elyndra-After-Receipt':String(cursor)})},body:JSON.stringify(q)});return {code:r.status,type:r.headers.get('content-type'),csp:r.headers.get('content-security-policy'),html:await r.text()};},call:async(q,credential=playerToken)=>{
+  const r=await fetch(url+(q===undefined?'/scene':'/command'),{method:q===undefined?'GET':'POST',headers:{Authorization:'Bearer '+credential,...(q===undefined?{}:{'Content-Type':'application/json'})},...(q===undefined?{}:{body:JSON.stringify(q)})});
+  return {code:r.status,result:await r.json()};
+ }};
+}
+test('G01 actual HTTP scene, natural dialogue, atomic action, persistence and scoped reconciliation',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-host-')),path=join(root,'alpha.json');
+ let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  s.actors.b={...structuredClone(s.actors.a),controller:'world',living:ordinaryHuman('Neighbour'),agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  s.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}};
+  s.world.entities.secret={kind:'site',name:'Hidden cellar',summary:'Unknown place',links:[],revision:0};
+  s.world.facts['fact-hidden']={entityId:'secret',text:'Private secret',kind:'fact',discovery:'narrative',revision:0};
+  validate(s);writeFileSync(path,JSON.stringify(s));writeFileSync(join(root,'beta.json'),JSON.stringify(fixture('beta')));
+  const original=readFileSync(path,'utf8'),other=readFileSync(join(root,'beta.json'),'utf8');
+  host=await open(root);
+  assert.equal((await host.call(undefined,'wrong')).code,401);
+  const scene=(await host.call()).result;assert.equal(scene.revision,0);assert.equal(scene.time,0);assert.equal(scene.location,'yard');
+  assert.deepEqual(scene.conversation,[{targetId:'greet',npcId:'b',name:'Neighbour'}]);assert.ok(!JSON.stringify(scene).includes('Private secret'));assert.ok(Array.isArray(scene.options));
+  const visual=await host.visual({intent:'gameplay-scene',records:['character','resources'],hidden:['resources']});
+  assert.equal(visual.code,200);assert.match(visual.type,/text\/html/);assert.match(visual.csp,/default-src 'none'/);assert.match(visual.html,/Traveller/);assert.doesNotMatch(visual.html,/data-kind="resources"|Private secret/);assert.match(visual.html,/<li>Personal resources<\/li>/);
+  assert.equal(readFileSync(path,'utf8'),original);
+  for(const q of [{intent:'view'},{intent:'gm-reveal'},{intent:'gameplay-view',campaignId:'beta'},{intent:'gameplay-view',actorId:'b'},{intent:'gameplay-create',creationOptions:{}}])assert.equal((await host.call(q)).code,403);
+  assert.equal((await host.call({intent:'gameplay-turn'},gmToken)).code,403);
+  const say={...scope,intent:'gameplay-say',requestId:'hello',expectedRevision:scene.revision,rulesVersion:scene.rulesVersion,targetId:'greet',utterance:'Good morning. How are you?',worldTurns:0};
+  const first=(await host.call(say)).result;assert.equal(first.status,'committed',JSON.stringify(first));assert.equal(first.social.dialogue.utterance,say.utterance);assert.ok(first.social.dialogue.reply);assert.equal(first.current.time,60);
+  const after=readFileSync(path,'utf8');const shown=await host.visual({intent:'gameplay-reconcile',action:dialogueRequest(say)});
+  assert.match(shown.html,/data-receipt-revision="1"/);assert.match(shown.html,/class="speech"/);
+  assert.doesNotMatch((await host.visual({intent:'gameplay-reconcile',action:dialogueRequest(say)},first.receiptRevision)).html,/class="speech"|data-receipt-revision/);
+  assert.deepEqual((await host.call(say)).result,first);assert.equal(readFileSync(path,'utf8'),after);
+  await host.close();host=await open(root);
+  assert.deepEqual((await host.call({intent:'gameplay-reconcile',action:dialogueRequest(say)})).result,first);
+  const current=(await host.call()).result;
+  const action={...scope,requestId:'practice-one',expectedRevision:current.revision,rulesVersion:current.rulesVersion,intent:'practice',targetId:'stone'};
+  const envelope={intent:'gameplay-turn',action,worldTurns:0};
+  const committed=(await host.call(envelope)).result;assert.equal(committed.status,'committed',JSON.stringify(committed));assert.equal(committed.receiptRevision,current.revision+1);
+  const saved=readFileSync(path,'utf8'),state=JSON.parse(saved);assert.equal(state.actors.a.mana,s.actors.a.mana-10);validate(state);
+  assert.deepEqual((await host.call(envelope)).result,committed);
+  const stale=(await host.call({...envelope,action:{...action,requestId:'stale'}})).result;assert.equal(stale.reason,'revision');
+  assert.equal((await host.call({...envelope,action:{...action,campaignId:'beta'}})).code,403);
+  assert.equal((await host.call({intent:'gameplay-reconcile',action:{...action,requestId:'absent'}})).code,400);
+  assert.equal(readFileSync(path,'utf8'),saved);assert.equal(readFileSync(join(root,'beta.json'),'utf8'),other);
+  // GM authoring uses a separate configured credential. Revelation remains
+  // an ordinary engine transaction, not a fabricated scene detail.
+  const revealed=(await host.call({intent:'gm-reveal',requestId:'reveal',expectedRevision:state.revision,rulesVersion:state.rulesVersion,inputs:{actorId:'a',facts:['fact-hidden']}},gmToken)).result;
+  assert.equal(revealed.status,'committed',JSON.stringify(revealed));assert.ok(JSON.stringify((await host.call()).result).includes('Private secret'));
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('G03 authenticated host continues into a genuinely ascended identity without granting unrelated actor access',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-divine-host-')),path=join(root,'alpha.json');let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Mortal');s.actors.a.attribute=50;
+  s.actors.other={...structuredClone(s.actors.a),living:ordinaryHuman('Unrelated player-controlled person')};
+  const proof={law:'guided-practice-v1',discipline:'soul',capability:'stability'};
+  const registered=resolve(s,{requestId:'register',campaignId:'alpha',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{lifecycles:{a:{ageSeconds:100}},targets:{proof:{location:'yard',progress:0,nativeChallenge:{kind:'demonstrate',...proof,minimumCP:0,cost:1,seconds:2,dc:1}},ascend:{location:'yard',progress:0,ascension:{mortal:'a',divineId:'divine-a',mode:'living',name:'Awakened identity',realm:'firmament',maxHp:120,seconds:4,cost:3,proof}}}}},'gm');
+  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));writeFileSync(path,JSON.stringify(registered.state));host=await open(root);
+  const scene=(await host.call()).result;
+  const action=(current,intent,targetId,actorId='a')=>({campaignId:'alpha',actorId,requestId:'host-'+current.revision+'-'+targetId,expectedRevision:current.revision,rulesVersion:current.rulesVersion,intent,targetId});
+  const turn=async a=>(await host.call({intent:'gameplay-turn',action:a,worldTurns:0})).result;
+  assert.equal((await host.call({intent:'gameplay-view',actorId:'divine-a'})).code,403);
+  assert.equal((await host.call({intent:'gameplay-view',actorId:'other'})).code,403);
+  assert.equal((await turn(action(scene,'ascend','ascend'))).reason,'ascension-capability');
+  const earned=await turn(action(scene,'demonstrate','proof'));assert.equal(earned.status,'committed',JSON.stringify(earned));
+  const req=action(earned.current,'ascend','ascend'),ascended=await turn(req);assert.equal(ascended.status,'committed',JSON.stringify(ascended));assert.deepEqual(ascended.continuation,{actorId:'divine-a',kind:'divine'});
+  assert.ok(ascended.action.windows.some(x=>x.kind==='divinity'));
+  const selection=(await host.call({intent:'gameplay-perspective',destination:'divine-a'})).result;assert.equal(selection.actorId,'divine-a');
+  const divine=await host.call({intent:'gameplay-record',actorId:'divine-a',scene:'divine'});assert.equal(divine.code,200);assert.equal(divine.result.location,'firmament');assert.ok(divine.result.status.windows.some(x=>x.kind==='divinity'&&x.rows.some(y=>y.label==='Divinity points'&&y.value===0)));
+  assert.equal((await host.call({intent:'gameplay-patronage',actorId:'divine-a'})).code,200);
+  const divineScene=await host.call({intent:'gameplay-scene',actorId:'divine-a',scene:'divine'});assert.equal(divineScene.code,200);assert.deepEqual(divineScene.result.continuity.links,[{actorId:'a',kind:'mortal'}]);assert.ok(Array.isArray(divineScene.result.options));
+  assert.match((await host.visual({intent:'gameplay-scene',actorId:'divine-a',scene:'divine'})).html,/Divine legacy/);
+  const saved=readFileSync(path,'utf8');assert.deepEqual(await turn(req),ascended);assert.equal(readFileSync(path,'utf8'),saved);
+  await host.close();host=await open(root);assert.equal((await host.call({intent:'gameplay-view',actorId:'divine-a'})).code,200);
+  assert.equal((await host.call({intent:'gameplay-perspective',actorId:'divine-a',destination:'a'})).result.actorId,'a');
+  assert.equal((await host.call({intent:'gameplay-turn',action:action(divine.result,'practice','stone','other'),worldTurns:0})).code,403);
+  assert.equal((await host.call({intent:'gameplay-turn',actorId:'a',action:action(divine.result,'practice','stone','divine-a'),worldTurns:0})).code,403);
+  assert.equal(readFileSync(path,'utf8'),saved);validate(JSON.parse(saved));
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});

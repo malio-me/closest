@@ -33,7 +33,7 @@ test('MC-01 progression persists through bridge and rejects fabricated network e
 
 const embodiment={physique:{cost:5,hp:20,reserve:30},golden:{cost:6,resistance:10},external:{cost:7,technique:'external'},intent:{cost:8,technique:'intent'},manifestation:{cost:9,technique:'manifestation'}};
 const stages=Object.keys(embodiment);
-const techniques=Object.fromEntries(stages.slice(2).map((k,i)=>[k,{law:'mc',name:k,pathways:[root],sea:true,benchmark:2,vitalCost:3+i,modifier:5+i,applications:[k]}]));
+const techniques=Object.fromEntries(stages.slice(2).map((k,i)=>[k,{law:'mc',name:k,pathways:[root],sea:true,benchmark:2,vitalCost:3+i,modifier:5+i,applications:[k,...(k==='external'?['projection']:[])]}]));
 function coreReady(advanced=true,embodied=false){let s=unified(advanced,null,embodied);for(const k of ['lower','sea','condense','core','fill','middle','upper'])s=step(s,k);const targets={};for(const k of stages)targets[k]=t('advance-embodiment',{subject:k,vitalCost:embodiment[k].cost});for(const k of stages.slice(2)){targets['study-'+k]=t('study-technique',{subject:k,effort:2,vitalCost:techniques[k].vitalCost});targets['prove-'+k]=t('prove-technique',{subject:k,vitalCost:techniques[k].vitalCost});targets['use-'+k]={location:'yard',progress:0,context:{actorId:'a',description:'Apply '+k+' to a seal',dc:26,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:['fact-success']},martialUse:{law:'mc',technique:k,application:k}};}for(const [k,damage,damageKind] of [['hit',8,'kinetic'],['heavy',18,'kinetic'],['spell',8,'magical']])targets[k]={location:'yard',progress:0,physical:{onSuccess:{damage,damageKind,injury:{site:'arm',description:'Impact'}},onFailure:{damage,damageKind,injury:{site:'arm',description:'Impact'}}}};const r=gm(s,{targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
 // Seed only conventional opened anatomy in an isolated test fixture to exercise the
 // recovered high count minima without hundreds of repetitive opening transactions.
@@ -211,6 +211,8 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  const make=(actorId,combat,paid=false,seconds=5)=>({location:'yard',progress:0,context:{actorId,description:'Local physical action',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true},...(paid?{martialUse:use}:{})});
  const blow={kind:'strike',opponent:'b',damage:12,damageKind:'kinetic',requires:['grip','movement']};
  s.targets.normal=make('a',blow);s.targets.reinforced=make('a',{...blow,reinforcement:true},true);
+ s.targets.nativeBlow=make('a',{...blow,scaling:'native'},true);
+ s.targets.nativeRange=make('a',{...blow,scaling:'native',reach:10},true);
  const move={kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement']};
  s.targets.walk=make('a',move,false,1);s.targets.dash=make('a',{...move,reinforcement:true},true,1);
  s.targets.counter=make('b',{kind:'guard',mode:'counter',against:'kinetic',scaling:'native'},true,2);
@@ -220,6 +222,19 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(act(empty,'reinforced','attempt').result.reason,'vital-force');
  const known=view(s,'a','player').combatOptions,ordinary=known.find(x=>x.targetId==='normal'),paid=known.find(x=>x.targetId==='reinforced');
  assert.ok(ordinary.ready&&paid.ready);assert.equal(paid.delivery.amount,ordinary.delivery.amount+48);assert.equal(paid.reinforcement.vitalCost,4);
+ // The native strike delivers the same attained bodily carrier plus its
+ // separately paid technique. It cannot be used as a cheap ordinary blow.
+ const native=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeBlow');
+ assert.ok(native.ready,JSON.stringify(native));assert.ok(native.delivery.amount>ordinary.delivery.amount);
+ const ranged=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeRange');assert.ok(ranged.ready,JSON.stringify(ranged));assert.equal(native.delivery.amount-ranged.delivery.amount,12*(body.force-1));assert.equal(ranged.expenditure.find(x=>x.resource==='stamina').amount,5);
+ assert.equal(native.expenditure.find(x=>x.resource==='stamina').amount,ordinary.expenditure.find(x=>x.resource==='stamina').amount);
+ const nativeReq=q(s,'nativeBlow','attempt'),nativeOut=resolve(s,nativeReq,'player');
+ assert.equal(nativeOut.result.status,'committed',JSON.stringify(nativeOut.result));assert.equal(nativeOut.result.success,true);
+ assert.equal(nativeOut.state.martial.a.vital,vital-4);assert.equal(nativeOut.result.staminaDelta,-ordinary.expenditure.find(x=>x.resource==='stamina').amount);
+ assert.equal(nativeOut.result.combat.offense.potentialDamage,native.delivery.amount);
+ assert.deepEqual(embodiedCapability(nativeOut.state,'a'),body);assert.deepEqual(resolve(nativeOut.state,nativeReq,'player'),nativeOut);validate(nativeOut.state);
+ assert.equal(act(empty,'nativeBlow','attempt').result.reason,'vital-force');
+ const tired=structuredClone(s);tired.actors.a.living.health.stamina=1;assert.equal(act(tired,'nativeBlow','attempt').result.reason,'stamina');
  const req=q(s,'reinforced','attempt'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.state.martial.a.vital,vital-4);assert.equal(out.result.combat.reinforcement.addedForce,4);assert.deepEqual(embodiedCapability(out.state,'a'),body);assert.deepEqual(resolve(out.state,req,'player'),out);
  const walk=act(s,'walk','attempt'),dash=act(s,'dash','attempt');assert.equal(dash.result.status,'committed',JSON.stringify(dash.result));assert.ok(dash.result.elapsed<walk.result.elapsed);assert.equal(dash.state.martial.a.vital,vital-4);assert.equal(dash.state.actors.a.combatCoordinates.x,60);assert.deepEqual(embodiedCapability(dash.state,'a'),body);validate(dash.state);
  const guard=resolve(s,{...q(s,'counter','attempt'),actorId:'b'},'defender');assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.result.success,true);assert.equal(guard.state.martial.b.vital,vital-4);assert.equal(guard.result.combat.counter.system,'martial');
@@ -320,4 +335,159 @@ test('independently invented Martial routing is demonstrated, taught and applied
  assert.equal(receipt.damage,s.actors.b.living.health.hp-state.actors.b.living.health.hp);
  assert.equal(impact.delivered,receipt.damage+impact.excess);assert.equal(state.targets[combat.targetId].martialUse.technique,id);
  assert.deepEqual(await executeGameplay(provider,request,'player',{worldTurns:0}),out);assert.equal(writes,1);
+});
+
+
+test('Primordial Physique delivers a funded direct fortress breach and a peer can preserve the settlement with its own paid ward',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ let s=worldReady();s.embodiedAscension=true;s=step(s,'fill');s=learn(s,'primordial');for(const k of meridians)s.martial.a.depth.refined[k]=2;s=step(s,'primordial');s=step(s,'fill');
+ assert.equal(rank(s),24);s.actors.a.attribute=1000;const health=s.actors.a.living.health;health.stamina=health.maxStamina;
+ const org=founder=>({entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Leader',rank:2,permissions:['appoint','treasury']}},members:{[founder]:{role:'leader'}},objectives:{}});
+ const entity=name=>({kind:'guild',name,summary:'Independent fixture institution',links:[]});
+ const context=actorId=>({actorId,description:'Local deliberate fortress engagement',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]});
+ const order=(actorId,warfare)=>({location:'yard',progress:0,context:context(actorId),warfare:{campaign:'war',...warfare}});
+ const npc={controller:'world',location:'yard',mana:100,attribute:1000,proficiency:0,knowledge:[],living:ordinaryHuman('Defending practitioner'),agency:{personality:{ambition:50,diligence:80,caution:70,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
+ const x=gm(s,{entities:{east:entity('Eastern institution'),west:entity('Western institution'),town:entity('Town')},actors:{b:npc,c:{...structuredClone(npc),living:ordinaryHuman('Eastern founder')}},accounts:['east','west'],organisations:{east:org('c'),west:org('b')},items:{rations:{name:'Rations',kind:'food'}},stocks:{east:{rations:100},west:{rations:100},town:{rations:100}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'west',food:'rations',population:1000,storage:500,productivity:10}},militaryCampaigns:{war:{name:'Fortress conflict',sides:['east','west']}},militaryUnits:{guard:{org:'west',commander:'b',name:'West Guard',kind:'guardian',location:'yard',capacity:100,training:20,supplyItem:'rations'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'fortified',owner:'west'}},targets:{rival:{location:'yard',progress:0,political:{org:'east',kind:'declare-rivalry',other:'west',cost:0,seconds:3,uses:1}},joinEast:{location:'yard',progress:0,organisation:{id:'east',kind:'join',seconds:1,cost:0,uses:1}},declare:order('c',{kind:'declare',org:'east'}),muster:order('b',{kind:'muster',unit:'guard',count:100,coins:100})}});
+ assert.equal(x.result.status,'committed',JSON.stringify(x.result));s=x.state;s.economy.balances.west=200;s=step(s,'joinEast','join');
+ const npcAction=(state,id,actor='b',intent='attempt')=>{state.actors[actor].agency.goals=[{id:'goal',intent,targetId:id,motive:'duty',priority:100,repeat:false,done:false}];state.actors[actor].agency.routine.nextAt=state.time;return resolve(state,{...q(state,actor,'npc-turn'),actorId:actor},'world');};
+ for(const [id,intent] of [['rival','declare-rivalry'],['declare','attempt']]){const out=npcAction(s,id,'c',intent);assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;}
+ const muster=npcAction(s,'muster');assert.equal(muster.result.status,'committed',JSON.stringify(muster.result));s=muster.state;assert.equal(s.militaryUnits.guard.active,100);
+ // A separate peer fixture possesses the same actually advanced technique.
+ s.actors.b.living=structuredClone(s.actors.a.living);s.actors.b.living.name='Peer defender';s.martial.b=structuredClone(s.martial.a);
+ const target=(actorId,mode,org)=>({location:'yard',progress:0,context:context(actorId),martialUse:{law:'mc',technique:'primordial',application:'primordial'},combat:{kind:'battlefield',mode,campaign:'war',front:'front',unit:'guard',org,damageKind:'kinetic',scaling:'native',damage:1}});
+ const z=gm(s,{targets:{breachApex:target('a','breach','east'),wardApex:target('b','protect','west')}});assert.equal(z.result.status,'committed',JSON.stringify(z.result));s=z.state;validate(s);
+ const force=embodiedCapability(s,'a').force,vital=s.martial.a.vital,stamina=s.actors.a.living.health.stamina;
+ assert.ok(force>1000);const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(act(empty,'breachApex','attempt').result.reason,'vital-force');const tired=structuredClone(s);tired.actors.a.living.health.stamina=0;assert.equal(act(tired,'breachApex','attempt').result.reason,'stamina');
+ const req=q(s,'breachApex','attempt'),hit=resolve(s,req,'player');assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);
+ assert.equal(hit.state.militaryFronts.front.fortification,0);assert.equal(hit.state.civilianSettlements.town.infrastructure,0);assert.equal(hit.state.civilianSettlements.town.displaced,500);assert.equal(hit.state.militaryUnits.guard.active,100);
+ assert.equal(hit.state.martial.a.vital,vital-3);assert.ok(hit.state.actors.a.living.health.stamina<stamina);assert.equal(hit.result.manaDelta,0);assert.deepEqual(resolve(hit.state,req,'player'),hit);validate(hit.state);
+ const ward=npcAction(structuredClone(s),'wardApex');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.equal(ward.result.success,true);assert.ok(ward.state.martial.b.vital<s.martial.b.vital);assert.ok(ward.state.actors.b.living.health.stamina<s.actors.b.living.health.stamina);
+ const guarded=act(ward.state,'breachApex','attempt');assert.equal(guarded.result.status,'committed',JSON.stringify(guarded.result));assert.equal(guarded.result.success,true);assert.equal(guarded.state.militaryFronts.front.fortification,100);assert.equal(guarded.state.civilianSettlements.town.infrastructure,100);assert.equal(guarded.state.militaryUnits.guard.nativeWard,undefined);validate(guarded.state);
+
+ // Geography is not a war-only target. Use the same living settlement,
+ // actual native technique and independent defender in a new branch.
+ const fact=entityId=>({entityId,text:'Observed geography',kind:'fact',discovery:'narrative'}),geoEntity=(kind,name)=>({kind,name,summary:name,links:[]});
+ const scopeTarget=(actorId,scope,guard=false)=>({location:'yard',progress:0,context:{...context(actorId),seconds:12,requiresKnowledge:['fact-'+scope]},martialUse:{law:'mc',technique:'primordial',application:'primordial',scope},...(guard?{combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native'}}:{})});
+ const geo=gm(s,{entities:{worldGeo:geoEntity('world','World'),regionGeo:geoEntity('region','Local terrain'),remoteGeo:geoEntity('region','Remote terrain')},facts:{'fact-realmGeo':fact('yard'),'fact-worldGeo':fact('worldGeo'),'fact-regionGeo':fact('regionGeo'),'fact-remoteGeo':fact('remoteGeo')},worldScopes:{yard:{kind:'realm',fact:'fact-realmGeo',resistance:0},worldGeo:{kind:'world',parent:'yard',fact:'fact-worldGeo',resistance:0},regionGeo:{kind:'region',parent:'worldGeo',fact:'fact-regionGeo',resistance:0,locations:['yard']},remoteGeo:{kind:'region',parent:'worldGeo',fact:'fact-remoteGeo',resistance:0,locations:['elsewhere']}},biospheres:{regionGeo:{capacity:100,populations:{}},remoteGeo:{capacity:100,populations:{}}},targets:{fractureEarth:scopeTarget('a','worldGeo'),holdEarth:scopeTarget('b','regionGeo',true),annihilateEarth:{...scopeTarget('a','worldGeo'),martialUse:{...scopeTarget('a','worldGeo').martialUse,annihilate:true}}}});
+ assert.equal(geo.result.status,'committed',JSON.stringify(geo.result));let earth=geo.state;
+ for(const actorId of ['a','b']){const reveal=resolve(earth,{requestId:'reveal-'+actorId,campaignId:earth.campaignId,expectedRevision:earth.revision,rulesVersion:earth.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-realmGeo','fact-worldGeo','fact-regionGeo']}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));earth=reveal.state;}
+ const exhausted=structuredClone(earth);exhausted.actors.a.living.health.stamina=0;assert.equal(act(exhausted,'fractureEarth','attempt').result.reason,'stamina');
+ const cast=q(earth,'fractureEarth','attempt'),broken=resolve(earth,cast,'player');assert.equal(broken.result.status,'committed',JSON.stringify(broken.result));assert.equal(broken.result.success,true);
+ const geographyOutput=embodiedCapability(earth,'a').force+120,contactDamage=Math.min(geographyOutput,Math.floor(geographyOutput/100)*10);assert.deepEqual(broken.result.techniqueUse.terrainEffect.contacts,[{region:'regionGeo',damage:contactDamage,damageKind:'kinetic'}]);assert.ok(contactDamage>=1000);
+ assert.equal(broken.state.worldScopes.regionGeo.terrainIntegrity,0);assert.equal(broken.state.biospheres.regionGeo.capacity,0);assert.equal(broken.state.biospheres.regionGeo.habitatMaximum,100);assert.equal(broken.state.biospheres.remoteGeo.capacity,100);assert.equal(broken.state.worldScopes.remoteGeo.terrainIntegrity,undefined);assert.equal(broken.state.civilianSettlements.town.infrastructure,0);assert.equal(broken.state.civilianSettlements.town.displaced,500);assert.equal(broken.state.actors.b.living.health.hp,earth.actors.b.living.health.hp);assert.equal(broken.result.techniqueUse.terrainEffect.inhabitants.find(x=>x.actor==='b').damage,0);assert.equal(broken.result.techniqueUse.vitalDelta,-12);assert.ok(broken.result.staminaDelta<0);assert.deepEqual(resolve(broken.state,cast,'player'),broken);validate(broken.state);
+ const held=npcAction(structuredClone(earth),'holdEarth');assert.equal(held.result.status,'committed',JSON.stringify(held.result));assert.equal(held.result.success,true);assert.ok(held.result.staminaDelta<0);assert.ok(held.state.actors.b.combatGuard.counter.capacity>1000);
+ const heldAttack=act(held.state,'fractureEarth','attempt');assert.equal(heldAttack.result.status,'committed',JSON.stringify(heldAttack.result));assert.equal(heldAttack.result.success,true);
+ assert.equal(heldAttack.state.worldScopes.regionGeo.terrainIntegrity,undefined);assert.equal(heldAttack.state.biospheres.regionGeo.capacity,100);assert.deepEqual(heldAttack.result.techniqueUse.terrainEffect.inhabitants,[]);assert.equal(heldAttack.state.civilianSettlements.town.infrastructure,100);assert.equal(heldAttack.state.actors.b.combatGuard,undefined);assert.equal(heldAttack.result.techniqueUse.terrainEffect.defences[0].owner,'b');validate(heldAttack.state);
+ assert.equal(act(earth,'annihilateEarth','attempt').result.reason,'technique-capability');
+ const known=resolve(earth,{requestId:'whole-world-reveal',campaignId:earth.campaignId,expectedRevision:earth.revision,rulesVersion:earth.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-remoteGeo']}},'gm');assert.equal(known.result.status,'committed');let whole=known.state;whole.worldScopes.regionGeo.terrainIntegrity=0;validate(whole);
+ const drained=structuredClone(whole);drained.martial.a.vital=0;assert.equal(act(drained,'annihilateEarth','attempt').result.reason,'vital-force');const tiredWorld=structuredClone(whole);tiredWorld.actors.a.living.health.stamina=0;assert.equal(act(tiredWorld,'annihilateEarth','attempt').result.reason,'stamina');
+ const request=q(whole,'annihilateEarth','attempt'),gone=resolve(whole,request,'player');assert.equal(gone.result.status,'committed',JSON.stringify(gone.result));assert.equal(gone.result.success,true);const effect=gone.result.techniqueUse.terrainEffect;assert.equal(effect.annihilated,true);assert.equal(gone.state.worldScopes.worldGeo.annihilated,true);assert.equal(gone.state.worldScopes.remoteGeo.terrainIntegrity,0);assert.equal(effect.habitatCapacityAfter,0);assert.equal(gone.state.civilianSettlements.town.deceased,1000);assert.equal(gone.state.militaryUnits.guard.dead,100);assert.equal(gone.result.techniqueUse.vitalDelta,-48);assert.ok(gone.result.staminaDelta<0);assert.equal(gone.result.manaDelta,0);validate(gone.state);assert.deepEqual(resolve(gone.state,request,'player'),gone);
+});
+
+
+test('earned Primordial Physique and Absolute Magus exchange funded native attacks and a separately paid cross-channel interception',async ctx=>{
+ const {apexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ const {withArcaneRefinement}=await import('./arcane-refinement.mjs');
+ // Both participants train with the same embodied campaign rule. Enabling
+ // it after the mage's advancement would omit the actually earned HP.
+ const mageStart=apexSetup();mageStart.embodiedAscension=true;
+ let mage=renewWorld(apexReady(20,mageStart));mage=arcStep(arcStep(mage,'unity'),'circle-20');assert.ok(mage.actors.a.living.health.maxHp>100);assert.ok(mage.actors.a.living.health.maxStamina>100);mage.arcaneLaws.ac=withArcaneRefinement(mage.arcaneLaws.ac);mage=arcFill(mage);
+ let s=worldReady();s.embodiedAscension=true;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s=step(s,'fill');s=learn(s,'primordial');for(const k of meridians)s.martial.a.depth.refined[k]=2;s=step(s,'primordial');s=step(s,'fill');
+ // Join the two independently advanced disposable participants, retaining
+ // their earned structures, definitions, knowledge and resources. No rank
+ // is inferred from the other discipline; copied timestamps cannot be future.
+ const entities={},facts={};for(const [k,v] of Object.entries(mage.world.entities))if(!s.world.entities[k]){const {revision,...rest}=v;entities[k]=rest;}
+ for(const [k,v] of Object.entries(mage.world.facts))if(!s.world.facts[k]){const {revision,...rest}=v;facts[k]=rest;}
+ const reg=gm(s,{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.time=Math.max(s.time,mage.time);
+ s.actors.b={...structuredClone(mage.actors.a),controller:'defender',attribute:1000};s.arcane={b:structuredClone(mage.arcane.a)};
+ s.actors.a.attribute=1000;s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
+ const ctxFor=actorId=>({actorId,description:'Deliberate native exchange',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]});
+ const martialUse={law:'mc',technique:'primordial',application:'primordial'};
+ const target=(actorId,combat,use)=>({location:'yard',progress:0,context:ctxFor(actorId),combat,...use});
+ s.targets.bodyStrike=target('a',{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',scaling:'native',repeatable:true},{martialUse});
+ s.targets.mageStrike=target('b',{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true},{arcaneUse:{spell:'spell-20',application:'heat'}});
+ s.targets.intercept=target('a',{kind:'guard',mode:'counter',against:'magical',scaling:'native',embodiedWard:true,repeatable:true},{martialUse});
+ validate(s);assert.equal(view(s,'a','player').martial.realm.number,24);assert.equal(view(s,'b','defender').arcane.circle.number,20);
+ const mageStrike=state=>resolve(state,{...q(state,'mageStrike','attempt'),actorId:'b'},'defender');
+ const raw=mageStrike(s);assert.equal(raw.result.status,'committed',JSON.stringify(raw.result));assert.equal(raw.result.success,true);assert.ok(raw.result.combat.damage>0);
+ const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(act(empty,'intercept','attempt').result.reason,'vital-force');
+ const tired=structuredClone(s);tired.actors.a.living.health.stamina=0;assert.equal(act(tired,'intercept','attempt').result.reason,'stamina');
+ const ward=act(s,'intercept','attempt');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.equal(ward.result.success,true);assert.equal(ward.state.martial.a.vital,s.martial.a.vital-3);assert.ok(ward.result.staminaDelta<0);
+ const guarded=mageStrike(ward.state);assert.equal(guarded.result.status,'committed',JSON.stringify(guarded.result));assert.ok(guarded.result.combat.damage<raw.result.combat.damage);assert.ok(guarded.result.combat.counter.absorbed>0);assert.equal(guarded.state.actors.a.combatGuard,undefined);assert.equal(guarded.result.manaDelta,raw.result.manaDelta);validate(guarded.state);
+ // A GM can now request the same proven native defence without a bespoke
+ // counter target. Check preview, actual expenditure and exact replay.
+ const {inspectComposition}=await import('./gameplay.mjs');const free=structuredClone(s);delete free.targets.intercept;const inspect=(state,composition)=>inspectComposition({text:JSON.stringify(state)},state.campaignId,'player','a',composition),choice={martialCounter:{technique:'primordial',against:'magical'}};
+ const plan=inspect(free,choice);assert.equal(plan.ready,true,JSON.stringify(plan));assert.equal(plan.seconds,5);assert.ok(plan.expenditure.some(x=>x.resource==='vital-force'&&x.amount===3)||plan.expenditure.some(x=>x.resource==='vital'&&x.amount===3));assert.equal(inspect(free,{martialCounter:{technique:'unknown',against:'magical'}}).ready,false);assert.equal(inspect(free,{martialCounter:{technique:'primordial',against:'spiritual'}}).ready,false);
+ // The direct attack uses the same proven technique, not a copied
+ // authored combat target. The mage is explicitly known locally.
+ {
+  const direct=structuredClone(free);delete direct.targets.bodyStrike;
+  direct.world.entities['local-mage']={kind:'person',name:'Local Magus',summary:'A known opponent',links:[{kind:'actor',id:'b'}],revision:direct.revision};
+  direct.world.facts['fact-local-mage']={entityId:'local-mage',kind:'fact',text:'The local mage is present.',discovery:'narrative',revision:direct.revision};direct.actors.a.knowledge.push('fact-local-mage');
+  const choice={martialStrike:{technique:'primordial',application:'primordial',opponent:'b',tempo:'committed',investment:1}};
+  assert.equal(inspect(direct,choice).reason,'combat-position-unknown');
+  direct.actors.a.combatCoordinates={location:'yard',x:0,y:0};direct.actors.b.combatCoordinates={location:'yard',x:3,y:0};
+  assert.equal(inspect(direct,choice).reason,'combat-out-of-reach');
+  direct.actors.b.combatCoordinates.x=1;
+  const p=inspect(direct,choice);
+  assert.equal(p.ready,true,JSON.stringify(p));assert.equal(direct.targets[p.targetId],undefined);
+  assert.equal(inspect(direct,{martialStrike:{...choice.martialStrike,application:'worldborne'}}).ready,false);
+  const empty=structuredClone(direct);empty.martial.a.vital=0;assert.equal(inspect(empty,choice).reason,'vital-force');
+  const tired=structuredClone(direct);tired.actors.a.living.health.stamina=0;assert.equal(inspect(tired,choice).reason,'stamina');
+  const req={...q(direct,p.targetId,'attempt'),inputs:p.inputs},out=resolve(direct,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.opponent,'b');assert.equal(out.state.martial.a.vital,direct.martial.a.vital-3);assert.ok(out.result.staminaDelta<0);assert.equal(out.state.actors.b.living.health.hp,direct.actors.b.living.health.hp-out.result.combat.damage);assert.deepEqual(out.state.martial.a.mc01,direct.martial.a.mc01);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ }
+ const kinetic={martialCounter:{technique:'primordial',against:'kinetic'}},kineticPlan=inspect(free,kinetic);
+ assert.equal(kineticPlan.ready,true,JSON.stringify(kineticPlan));assert.ok(kineticPlan.expenditure.some(x=>x.resource==='stamina'&&x.amount>0));
+ const exhausted=structuredClone(free);exhausted.actors.a.living.health.stamina=0;assert.equal(inspect(exhausted,kinetic).reason,'stamina');
+ const kineticReq={...q(free,kineticPlan.targetId,'attempt'),inputs:kineticPlan.inputs},kineticOut=resolve(free,kineticReq,'player');assert.equal(kineticOut.result.status,'committed',JSON.stringify(kineticOut.result));assert.equal(kineticOut.result.success,true);assert.equal(kineticOut.result.staminaDelta,ward.result.staminaDelta);assert.equal(kineticOut.state.martial.a.vital,free.martial.a.vital-3);assert.equal(kineticOut.state.actors.a.combatGuard.counter.against,'kinetic');validate(kineticOut.state);assert.deepEqual(resolve(kineticOut.state,kineticReq,'player'),kineticOut);
+ const unfunded=structuredClone(free);unfunded.martial.a.vital=0;assert.equal(inspect(unfunded,choice).reason,'vital-force');const outOfBreath=structuredClone(free);outOfBreath.actors.a.living.health.stamina=0;assert.equal(inspect(outOfBreath,choice).reason,'stamina');
+ const directReq={...q(free,plan.targetId,'attempt'),inputs:plan.inputs},direct=resolve(free,directReq,'player');assert.equal(direct.result.status,'committed',JSON.stringify(direct.result));assert.equal(direct.result.success,true);assert.equal(direct.state.martial.a.vital,ward.state.martial.a.vital);assert.equal(direct.result.staminaDelta,ward.result.staminaDelta);assert.deepEqual(direct.state.actors.a.combatGuard.counter,ward.state.actors.a.combatGuard.counter);const directHit=mageStrike(direct.state);assert.equal(directHit.result.combat.damage,guarded.result.combat.damage);assert.equal(directHit.state.actors.a.combatGuard,undefined);validate(directHit.state);assert.deepEqual(resolve(direct.state,directReq,'player'),direct);
+ // No authored Martial attack or counter remains on this independent
+ // branch. An observed magical assault justifies an actual native ward.
+ {
+  let independent=structuredClone(s);delete independent.targets.bodyStrike;delete independent.targets.intercept;
+  independent.actors.a.controller='world';independent.actors.a.agency={personality:{ambition:0,diligence:50,caution:100,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+  const attack=mageStrike(independent);assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));independent=attack.state;
+  const request={...q(independent,'a','npc-turn'),actorId:'a'},before=independent.martial.a.vital;
+  const defended=resolve(independent,request,'world');assert.equal(defended.result.status,'committed',JSON.stringify(defended.result));assert.equal(defended.result.success,true,JSON.stringify(defended.result));
+  assert.equal(defended.result.combat.kind,'guard');assert.equal(defended.state.actors.a.combatGuard.counter.system,'martial');assert.equal(defended.state.actors.a.combatGuard.counter.against,'magical');assert.equal(defended.state.martial.a.vital,before-3);assert.ok(defended.result.staminaDelta<0);
+  validate(defended.state);assert.deepEqual(resolve(defended.state,request,'world'),defended);
+  const next=mageStrike(defended.state);assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.ok(next.result.combat.counter.absorbed>0);assert.equal(next.state.actors.a.combatGuard,undefined);validate(next.state);
+ }
+ let encounter=structuredClone(s),damage={a:0,b:0};
+ for(let i=0;i<4;i++){const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',req={...q(encounter,actorId==='a'?'bodyStrike':'mageStrike','attempt'),actorId},out=resolve(encounter,req,encounter.actors[actorId].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);damage[opponent]+=out.result.combat.damage;assert.equal(out.state.actors[opponent].living.health.hp,encounter.actors[opponent].living.health.hp-out.result.combat.damage);assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);assert.deepEqual(resolve(out.state,req,encounter.actors[actorId].controller),out);encounter=out.state;validate(encounter);}
+ assert.ok(damage.a>0&&damage.b>0);assert.equal(encounter.time-s.time,20);assert.equal(encounter.martial.a.vital,s.martial.a.vital-6);assert.ok(encounter.actors.a.living.health.stamina<s.actors.a.living.health.stamina);assert.ok(encounter.actors.b.mana<s.actors.b.mana);
+ ctx.diagnostic('Cross-native apex contact '+JSON.stringify({damage,rawMagical:raw.result.combat.damage,intercepted:guarded.result.combat.counter.absorbed,initialHp:{martial:s.actors.a.living.health.hp,arcane:s.actors.b.living.health.hp},remaining:{martial:encounter.actors.a.living.health.hp,arcane:encounter.actors.b.living.health.hp},staminaSpent:s.actors.a.living.health.stamina-encounter.actors.a.living.health.stamina,manaSpent:s.actors.b.mana-encounter.actors.b.mana,elapsed:encounter.time-s.time}));
+});
+
+
+test('earned External Force projects a bounded kinetic release without multiplying contact strength',async()=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ let s=anatomy(coreReady(true,true),216,360);s.embodiedAscension=true;s=step(step(s,'physique'),'golden');s=learn(s,'external');
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:10,living:ordinaryHuman('Known opponent'),knowledge:[]};
+ s.actors.a.attribute=1000;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:6,y:0};
+ s.world.entities['projection-peer']={kind:'person',name:'Known opponent',summary:'Local opponent',links:[{kind:'actor',id:'b'}],revision:s.revision};
+ s.world.facts['fact-projection-peer']={entityId:'projection-peer',kind:'fact',text:'Known local opponent',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-projection-peer');
+ const choice={martialStrike:{technique:'external',application:'projection',opponent:'b',tempo:'quick',investment:1}},inspect=n=>inspectCombatComposition(n,'a','player',choice);
+ assert.equal(inspect(s).ready,false);s=step(s,'external');s=step(s,'fill');
+ const far=structuredClone(s);far.actors.b.combatCoordinates.x=11;assert.equal(inspect(far).reason,'combat-out-of-reach');
+ const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(inspect(empty).reason,'vital-force');
+ const p=inspect(s);assert.equal(p.ready,true,JSON.stringify(p));assert.equal(p.expenditure.find(x=>x.resource==='stamina').amount,2);
+ const req={...q(s,p.targetId,'attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.techniqueUse.vitalDelta,-3);assert.equal(out.result.staminaDelta,-2);assert.equal(out.state.actors.b.living.health.hp,s.actors.b.living.health.hp-out.result.combat.damage);assert.equal(rank(out.state),16);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ // Projection remains a release even when the recipient is adjacent.
+ const close=structuredClone(s);close.actors.b.combatCoordinates.x=1;const cp=inspect(close);assert.equal(cp.ready,true);assert.equal(cp.expenditure.find(x=>x.resource==='stamina').amount,2);
+ const near=resolve(close,{...q(close,cp.targetId,'attempt'),inputs:cp.inputs},'player');assert.equal(near.result.status,'committed',JSON.stringify(near.result));assert.equal(near.result.combat.damage,out.result.combat.damage);assert.equal(near.result.staminaDelta,-2);
+});
+
+
+test('earned External Force can test a material using a learned technique without granting advancement',async()=>{
+ const {inspectTechniqueApplication}=await import('./engine.mjs');
+ let s=step(step(learn(goldenReady(),'external'),'external'),'fill');
+ const r=gm(s,{entities:{lab:{kind:'site',name:'Force testing bench',summary:'A local material experiment.',links:[]}},facts:{'fact-force-method':{entityId:'lab',kind:'fact',text:'Apply controlled force to the sample.',discovery:'narrative'},'fact-force-result':{entityId:'lab',kind:'fact',text:'The sample resists the tested force.',discovery:'resolved'}},items:{sample:{name:'Test mineral',kind:'material'}},stocks:{"a":{},lab:{sample:2}},targets:{sampleGather:{location:'yard',progress:0,goods:{kind:'gather',item:'sample',vendor:'lab',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},assay:{location:'yard',progress:0,context:{actorId:'a',description:'Test a mineral using External Force',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-force-method'],successFacts:['fact-force-result'],research:{tools:{},samples:{sample:1}}},martialUse:{law:'mc',technique:'external',application:'external'}}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;s=step(s,'sampleGather','gather');
+ const reveal=resolve(s,{requestId:'read-force-method',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-force-method']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const inspect=n=>inspectTechniqueApplication(n,'a','player','assay','external'),p=inspect(s);assert.ok(p.ready,JSON.stringify(p));assert.ok(p.vitalCost>0);
+ const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(inspect(empty).ready,false);
+ const req={...q(s,'assay','attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.goods.stocks.a.sample,1);assert.equal(out.state.martial.a.vital,s.martial.a.vital-p.vitalCost);assert.equal(rank(out.state),rank(s));assert.ok(out.state.actors.a.knowledge.includes('fact-force-result'));validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
 });

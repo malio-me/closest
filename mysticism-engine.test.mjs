@@ -5,6 +5,7 @@ import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,mysticismHeritage} from './mysticism.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 const t=(kind,extra={},location='yard')=>({location,progress:0,mysticism:{law:'my',kind,seconds:3,dc:1,...(kind==='assess'?{}:{site:'shrine'}),...extra}});
 const q=(s,intent,targetId,actorId='a')=>({requestId:actorId+'-'+s.revision+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId});
 const gm=(s,intent,inputs)=>resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs},'gm');
@@ -151,4 +152,10 @@ test('an original concentrated manifestation is demonstrated and reused under ac
  assert.equal(invented.result.status,'committed',JSON.stringify(invented.result));assert.equal(invented.result.success,true);
  const newId=Object.keys(invented.state.world.entities).find(k=>k.startsWith('original-mystic-')&&!prior.includes(k));assert.ok(newId);assert.ok(invented.state.actors.c.knowledge.includes('fact-'+newId+'-proven'));
  assert.equal(invented.result.mysticism.chargeSpent,1);assert.equal(invented.state.mysticism.c.manifestation.remaining,2);assert.equal(invented.state.mysticism.c.proofs.length,6);assert.equal(invented.state.divinities.god.dp,0);assert.deepEqual(resolve(invented.state,inventReq,'world'),invented);validate(invented.state);
+});
+
+test('sustained rite preparation fills only the attained vessel and spends ordinary mana',()=>{
+ const s=ready();s.targets.prepare.mysticism.seconds=600;
+ const request={...q(s,'cultivate-mysticism','prepare'),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};const out=lockedGameplayOperation(s,request,'player',opts);assert.equal(out.result.status,'committed',JSON.stringify(out.result));const count=out.state.history[request.requestId].result.sustained.sessions;assert.ok(count>1);
+ let ordinary=s;for(let i=0;i<count;i++)ordinary=step(ordinary,'prepare');assert.deepEqual(out.state.mysticism,ordinary.mysticism);assert.deepEqual(out.state.actors,ordinary.actors);assert.deepEqual(out.state.targets,ordinary.targets);assert.equal(out.state.time,ordinary.time);assert.equal(out.state.rng,ordinary.rng);assert.deepEqual(out.state.mysticismRequests,s.mysticismRequests);assert.deepEqual(out.state.divinities,s.divinities);validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
 });

@@ -2,12 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 const a='a',b='spirit';
-function setup(){
+function setup(profile='F',focus='perception'){
  const actor=(knowledge)=>({location:'grove',mana:100000,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});
  const s={time:0,rng:1234,actors:{a:actor(['fact-pact','fact-pact2']),spirit:actor(['fact-spirit','fact-song','fact-private','fact-pact','fact-pact2'])},targets:{},world:{entities:{spirit:{kind:'spirit',links:[{kind:'actor',id:b}]},pact:{kind:'covenant'},pact2:{kind:'covenant'}},facts:{'fact-spirit':{entityId:'spirit',kind:'fact'},'fact-song':{entityId:'spirit',kind:'fact'},'fact-private':{entityId:'spirit',kind:'fact'},'fact-pact':{entityId:'pact',kind:'fact'},'fact-pact2':{entityId:'pact2',kind:'fact'}}}};
  s.actors.spirit.agency={shareable:['fact-song','fact-spirit']};
  const pact={law:'cv',initiator:a,spirit:b,fact:'fact-pact',duration:3600,terms:{initiator:3,spirit:4}};
- registerCovenant(s,{covenantLaws:{cv:withCovenantIdentity(withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))))},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile:'F'},focus:'perception'},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'}}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
+ registerCovenant(s,{covenantLaws:{cv:withCovenantIdentity(withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))))},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile},focus},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'}}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
 }
 const t=(kind,extra={})=>({location:'grove',progress:0,covenant:{law:'cv',kind,seconds:8,dc:1,...extra}});
 const p=(kind,subject='pact')=>t(kind,{subject});
@@ -112,4 +112,51 @@ test('attained Covenant projection consumes renewed spirit permission even on a 
  assert.equal(s.covenantPacts.pact2.state.permission,undefined);
  s.targets.strike={...strike,context:{...strike.context,uses:1}};
  assert.ok(getPlan(s,s.targets.strike,a,'strike').reason);assert.equal(s.actors.opponent.living.health.hp,100);
+});
+
+test('Covenant learning uses relevant communication aptitude without borrowing spirit capability',()=>{
+ for(const [focus,gain] of [['communication',6],['flexibility',4],['perception',3]]){
+  const s=perception(setup('C',focus));refill(s);const before=m(s).cru,peer=m(s,b).cru,clock=s.time;
+  act(s,t('study',{subject:'communication',effort:1}));
+  assert.equal(m(s).study.communication,Math.min(s.covenantLaws.cv.study,gain));assert.equal(m(s).cru,before-1);assert.equal(m(s,b).cru,peer);assert.equal(s.time,clock+8);
+  assert.equal(v(s).grade.number,1);assert.equal(v(s).aptitudes,undefined);
+ }
+});
+
+test('congenital Harmonic Heart enlarges real resonance capacity and paid recovery without affecting another actor',()=>{
+ const s=heritage(setup(),heart),ordinary=setup();s.embodiedAscension=true;ordinary.embodiedAscension=true;perception(s);perception(ordinary);
+ assert.equal(v(s).resonance.capacity,3*v(ordinary).resonance.capacity);assert.equal(v(s,b).resonance.capacity,v(ordinary,b).resonance.capacity);
+ m(s).cru=0;m(s).strain=10;const mana=s.actors.a.mana,peer=m(s,b).cru;act(s,t('resonate',{amount:1}));assert.equal(m(s).cru,12);assert.equal(s.actors.a.mana,mana-2);act(s,t('regulate',{amount:1}));assert.equal(m(s).strain,2);assert.equal(m(s,b).cru,peer);assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
+});
+test('congenital Primordial Eyes complete eligible principles but cannot manufacture knowledge or consent',()=>{
+ const s=heritage(setup(),eye);s.embodiedAscension=true;perception(s);refill(s);const known=[...s.actors.a.knowledge],before=m(s).cru;act(s,t('study',{subject:'communication',effort:1}));assert.equal(m(s).study.communication,s.covenantLaws.cv.study);assert.equal(m(s).cru,before-1);assert.deepEqual(s.actors.a.knowledge,known);assert.equal(v(s).grade.number,1);assert.deepEqual(v(s).inheritedArchitectures,[]);assert.equal(plan(s,p('seal-pact')).reason,'covenant-capability');validateCovenant(s);
+});
+test('congenital Elemental Bloodline discounts own projection only after independent authorization',()=>{
+ const s=heritage(universe(),element);readyVIII(s);s.embodiedAscension=true;assert.equal(getPlan(s,s.targets.projection,a,'projection').reason,'covenant-capability');act(s,auth('projection','project-spirit','hill'),b);const pp=getPlan(s,s.targets.projection,a,'projection');assert.equal(pp.cru,8);act(s,s.targets.projection);assert.equal(v(s).grade.number,8);assert.equal(s.actors.spirit.location,'hill');assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
+});
+test('congenital Throne permits remote network operation only with every current location-bound independent permission',()=>{
+ const s=heritage(universe(),throne);readyXII(s);s.embodiedAscension=true;s.actors.fire.location='hill';const remote={...permit,location:'hill'};act(s,permit,b);assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').reason,'covenant-capability');act(s,remote,'fire');s.actors.fire.location='far';assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').reason,'covenant-capability');s.actors.fire.location='hill';assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').cru,22);act(s,s.targets.chorusUse);assert.equal(v(s).grade.number,12);assert.equal(s.actors.fire.location,'hill');assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
+});
+test('congenital Worldbound Soul resists sovereign interference while preserving actual native advancement',()=>{
+ const s=heritage(setup(),worldbound);s.embodiedAscension=true;bindingReady(s);assert.equal(covenantAuthorityResistance(s,a),9);assert.equal(v(s).grade.number,3);assert.deepEqual(v(s).inheritedArchitectures,[]);validateCovenant(s);
+});
+
+
+test('congenital Elemental Bloodline projects through a refined pact early with independently granted permission and no conventional proof',()=>{
+ const s=heritage(universe(),element);s.embodiedAscension=true;readyVII(s);assert.equal(v(s).grade.number,6);
+ s.actors.spirit.location='hill';const permit=auth('projection','project-spirit','hill'),target=s.targets.projection;
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;
+ assert.equal(plan(ordinary,permit,b).reason,'covenant-capability');
+ assert.equal(getPlan(s,target,a,'projection').reason,'covenant-capability');
+ const peer=m(s,b).cru;act(s,permit,b);assert.ok(m(s,b).cru<peer);
+ s.actors.spirit.location='far';assert.equal(getPlan(s,target,a,'projection').reason,'covenant-capability');s.actors.spirit.location='hill';
+ const pp=getPlan(s,target,a,'projection');assert.equal(pp.cru,8);assert.equal(pp.proof,null);const reserve=m(s).cru,other=m(s,b).cru;
+ act(s,target,a,false);assert.equal(m(s).cru,reserve-8);assert.equal(m(s,b).cru,other);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(s.covenantPacts.pact2.state.projected,undefined);
+ refill(s);s.actors.spirit.location='grove';refill(s,b);s.actors.spirit.location='hill';s.targets.projection=structuredClone(projection);act(s,permit,b);act(s,s.targets.projection);
+ assert.equal(v(s).grade.number,6);assert.equal(s.covenantPacts.pact2.state.projected,undefined);assert.equal(m(s).projection,undefined);assert.equal(s.actors.spirit.location,'hill');validateCovenant(s);
+ // The earlier inherited application does not prevent earning the same
+ // ordinary progression later through coordination and its own proof.
+ s.actors.spirit.location='grove';refill(s);refill(s,b);act(s,auth(),b);act(s,s.targets.cooperative);learn(s,'projection');refill(s);refill(s,b);
+ s.actors.spirit.location='hill';s.targets.projection=structuredClone(projection);act(s,permit,b);act(s,s.targets.projection);
+ assert.equal(v(s).grade.number,8);assert.equal(m(s).projection,'pact2');assert.equal(s.covenantPacts.pact2.state.projected,true);validateCovenant(s);
 });

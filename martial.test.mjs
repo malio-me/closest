@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,nextNpcTurn,worldView} from './engine.mjs';
+import {fixture,resolve,validate,view,nextNpcTurn,worldView,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 const tissues=['flesh','tendon','bone','marrow','organ'];
 const law={name:'Test martial anatomy',benchmarks:Object.fromEntries(tissues.map(k=>[k,8])),healthGains:Object.fromEntries(tissues.map(k=>[k,2])),baseReserve:10,pathways:{root:{requires:[],capacity:5},branch:{requires:['root'],capacity:10},special:{requires:['root'],capacity:20,trait:'infinite'}},traits:{infinite:{learning:4,control:4,reserve:15,requires:['flesh']}}};
 const t=(kind,extra={})=>({location:'yard',progress:0,martial:{law:'human',kind,seconds:3,cost:0,dc:1,vitalCost:0,...extra}});
@@ -179,4 +180,182 @@ test('martial academy admission recognizes earned tissue proofs without confusin
  const t={location:'academy',affiliation:{id:'academy'},martial:{law:'human',kind:'condition'},sponsorshipAccess:{academy:'academy',sponsor:'academy'}};
  s.targets.sponsored=t;validateSponsoredTraining(s);assert.equal(prepareSponsoredTraining(s,'a',t,1).reason,'sponsorship-access');
  const invalid=structuredClone(o);invalid.academy.paths[0].proofs=['unknown'];assert.throws(()=>validateAcademy(s,'academy',invalid),/martial path/);
+});
+
+import {candidateSoulLaw} from './soul.mjs';
+import {candidateDimensionalLaw} from './dimensional.mjs';
+test('local native entry earns Martial, Soul and Dimensional access through existing actions',()=>{
+ let s=fixture('local-native-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Disciple');s.actors.a.attribute=50;
+ const soul=candidateSoulLaw(),spatial=candidateDimensionalLaw();
+ const r=author(s,{martialLaws:{'foundation-martial':law},soulLaws:{'foundation-soul':soul},dimensionalLaws:{'foundation-dimensional':spatial},targets:{
+  'local-condition':{location:'yard',progress:0,martial:{...t('condition',{subject:'flesh',effort:2}).martial,law:'foundation-martial'}},
+  'local-soul':{location:'yard',progress:0,soul:{law:'foundation-soul',kind:'awaken',seconds:3,cost:0,dc:1,su:0}},
+  'local-spatial':{location:'yard',progress:0,dimensional:{law:'foundation-dimensional',kind:'awaken',seconds:3,dc:1}},
+  'premature-martial':{location:'yard',progress:0,martial:{...t('awaken-vital').martial,law:'foundation-martial'}}
+ }});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;
+ const before=structuredClone(s),options=nativeProgressionOptions(s,'a','player');
+ assert.deepEqual(s,before);assert.ok(options.some(x=>x.targetId==='local-condition'&&x.source==='local-enrollment'));
+ assert.ok(options.some(x=>x.targetId==='local-soul'));assert.ok(options.some(x=>x.targetId==='local-spatial'));
+ assert.ok(!options.some(x=>x.targetId==='premature-martial'));
+ const invalid=act(s,'premature-martial');assert.equal(invalid.result.status,'rejected');assert.deepEqual(invalid.state,s);
+ const first=q(s,'local-condition'),m=resolve(s,first,'player');
+ assert.equal(m.result.status,'committed',JSON.stringify(m.result));assert.equal(m.result.success,true);assert.equal(m.result.nativeEnrollment.discipline,'martial');s=m.state;
+ assert.deepEqual(resolve(s,first,'player'),{state:s,result:m.result});assert.ok(s.martial.a.training.flesh>0);assert.equal(s.martial.a.awake,false);
+ const native=structuredClone(s.martial.a),group=structuredClone(s.actors.a.living.development.potential.find(g=>g.disciplines.includes('martial')));
+ const sr=act(s,'local-soul','cultivate-soul');assert.equal(sr.result.status,'committed',JSON.stringify(sr.result));assert.equal(sr.result.success,true);s=sr.state;
+ assert.equal(view(s,'a','player').soul.transformation.number,1);
+ const dr=act(s,'local-spatial','cultivate-dimensional');assert.equal(dr.result.status,'committed',JSON.stringify(dr.result));assert.equal(dr.result.success,true);s=dr.state;
+ assert.equal(view(s,'a','player').dimensional.attainment.number,1);
+ assert.deepEqual(s.martial.a,native);assert.deepEqual(s.actors.a.living.development.potential.find(g=>g.group===group.group),group);
+ assert.equal(s.actors.a.living.development.potential.filter(g=>g.disciplines.some(k=>['martial','soul','dimensional'].includes(k))).length,3);
+ assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.source==='local-enrollment'));validate(s);
+});
+
+import {candidateTransmutationLaw} from './transmutation.mjs';
+import {candidateCovenantLaw} from './covenant.mjs';
+import {candidateMysticismLaw} from './mysticism.mjs';
+test('native Genesis perception, Covenant contact and sacred petition use distinct first proofs and independent responses',()=>{
+ let s=fixture('native-contact-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Seeker');s.actors.a.attribute=50;
+ const lawC='foundation-covenant',lawM='foundation-mysticism',lawG='foundation-transmutation';
+ const goal=(id,intent,targetId)=>({id,intent,targetId,motive:'social',priority:80,repeat:true,done:false});
+ const person=(name,location,knowledge,goals,divine=false)=>({controller:'world',location,mana:100,attribute:50,proficiency:2,knowledge,living:{...ordinaryHuman(name),...(divine?{origin:'divine'}:{})},agency:{personality:{ambition:50,diligence:50,caution:20,compassion:50,sociability:50},relationships:{},goals,memory:[],consents:[],shareable:knowledge,carePolicy:'open'}});
+ const cv=(kind,subject,extra={})=>({location:'yard',progress:0,covenant:{law:lawC,kind,subject,seconds:8,dc:1,...extra}});
+ const my=(kind,extra={},location='yard')=>({location,progress:0,mysticism:{law:lawM,kind,site:'shrine',seconds:8,dc:1,...extra}});
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ const targets={
+  see:cv('perceive-spirit','spirit'),
+  song:cv('offer-communion','b',{fact:'fact-song'}),
+  petition:my('petition',{purpose:'communion'}),
+  answer:my('answer',{subject:'b'},'firmament'),
+  commune:my('commune'),
+  genesis:{location:'yard',progress:0,context:{actorId:'a',description:'Observe living cells',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:lawG,application:'perceive'}}
+ };
+ const r=author(s,{actors:{spirit:person('Spirit','yard',['fact-spirit','fact-song'],[goal('share','cultivate-covenant','song')]),god:person('Patron','firmament',['fact-shrine'],[goal('answer','cultivate-mysticism','answer')],true),b:person('Other student','yard',[],[])},divinities:{god:{origin:'traditional'}},entities:{spirit:{kind:'spirit',name:'Spirit',summary:'Local independent spirit',links:[{kind:'actor',id:'spirit'}]},shrine:{kind:'site',name:'Shrine',summary:'Known sacred site',links:[{kind:'actor',id:'god'}]}},facts:{'fact-spirit':fact('spirit','A local spirit.'),'fact-song':fact('spirit','A shareable observance.'),'fact-shrine':fact('shrine','A patron accepts petitions here.')},items:{fruit:{name:'Fruit',kind:'food'},substrate:{name:'Substrate',kind:'material'}},transmutationLaws:{[lawG]:candidateTransmutationLaw('fruit','substrate')},covenantLaws:{[lawC]:candidateCovenantLaw()},mysticismLaws:{[lawM]:candidateMysticismLaw()},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},mysticismSites:{shrine:{law:lawM,patron:'god',location:'yard',fact:'fact-shrine'}},covenantEnroll:{spirit:{law:lawC,talent:{group:'spirit',disciplines:['covenant'],profile:'F'}},b:{law:lawC,talent:{group:'covenant',disciplines:['covenant'],profile:'F'}}},mysticismEnroll:{b:{law:lawM,talent:{group:'sacred',disciplines:['mysticism'],profile:'F'}}},targets});
+ assert.equal(r.result.status,'committed',r.result.detail);s=r.state;
+ const before=structuredClone(s),options=nativeProgressionOptions(s,'a','player');
+ assert.deepEqual(s,before);assert.ok(options.some(x=>x.targetId==='genesis'&&x.intent==='attempt'));assert.ok(options.some(x=>x.targetId==='see'&&x.subject===undefined));assert.ok(!options.some(x=>x.targetId==='petition'));
+ const rejected=act(s,'petition','cultivate-mysticism');assert.equal(rejected.result.status,'rejected');assert.deepEqual(rejected.state,s);
+ let a=act(s,'genesis','attempt');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.deepEqual(s.transmutation.a.proofs,['perception']);
+ a=act(s,'see','cultivate-covenant');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.deepEqual(s.covenant.a.proofs,['perception']);assert.equal(s.spiritMessages?.a,undefined);
+ assert.ok(s.actors.spirit.agency.goals.some(g=>s.targets[g.targetId].covenant?.subject==='a'));
+ const reveal=resolve(s,{requestId:'reveal-site',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-shrine']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ assert.ok(nativeProgressionOptions(s,'a','player').some(x=>x.targetId==='petition'));
+ a=act(s,'petition','cultivate-mysticism');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.equal(s.mysticismRequests.a.status,'pending');assert.deepEqual(s.mysticism.a.proofs,[]);
+ assert.equal(act(s,'commune','cultivate-mysticism').result.status,'rejected');
+ const response=resolve(s,q(s,'god','npc-turn','god'),'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));s=response.state;assert.equal(s.mysticismRequests.a.status,'approved');
+ a=act(s,'commune','cultivate-mysticism');assert.equal(a.result.status,'committed',JSON.stringify(a.result));assert.equal(a.result.success,true);s=a.state;assert.equal(s.mysticism.a.proofs.length,1);
+ assert.equal(s.actors.a.living.development.potential.length,3);validate(s);
+});
+
+// The hybrid route must use actual earned Vital Force rather than injecting
+// native state or inventing a new common resource.
+test('earned Martial and Genesis hybrid converts real Vital Force through a local charge exercise',()=>{
+ let s=awake(setup('SS'));s=step(s,'circulate');
+ const oldMartial=structuredClone(s.martial.a),oldPotential=structuredClone(s.actors.a.living.development.potential);
+ const lawG='foundation-transmutation';
+ const r=author(s,{items:{fruit:{name:'Fruit',kind:'food'},substrate:{name:'Substrate',kind:'material'}},transmutationLaws:{[lawG]:candidateTransmutationLaw('fruit','substrate')},targets:{
+  perceive:{location:'yard',progress:0,context:{actorId:'a',description:'Observe living cells',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:lawG,application:'perceive'}},
+  charge:{location:'yard',progress:0,transmutation:{law:lawG,kind:'generate-charge',amount:3,seconds:8,dc:1}},
+  hardCharge:{location:'yard',progress:0,transmutation:{law:lawG,kind:'generate-charge',amount:1,seconds:8,dc:42}}
+ }});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;
+ const first=act(s,'perceive','attempt');assert.equal(first.result.success,true);s=first.state;
+ assert.equal(s.transmutation.a.gcu,0);assert.equal(s.transmutation.a.metabolic,0);
+ const before=structuredClone(s),options=nativeProgressionOptions(s,'a','player'),x=options.find(x=>x.kind==='convert-vital'&&x.amount===3),hard=options.find(x=>x.kind==='convert-vital'&&x.amount===1);
+ assert.deepEqual(s,before);assert.ok(x);assert.ok(hard);assert.equal(x.source,'contextual');assert.equal(x.possibleChargeGain,6);assert.equal(x.manaCost,3);assert.ok(x.expenditure.some(e=>e.resource==='vital'&&e.amount===3));
+ const req=q(s,x.targetId,x.intent),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ assert.equal(s.martial.a.vital,oldMartial.vital-3);assert.equal(s.transmutation.a.gcu,6);assert.equal(s.transmutation.a.metabolic,0);assert.equal(s.transmutation.a.strain,1);assert.equal(s.actors.a.mana,before.actors.a.mana-3);
+ assert.deepEqual(resolve(s,req,'player'),out);assert.deepEqual(s.martial.a.proofs,oldMartial.proofs);
+ for(const g of oldPotential)assert.deepEqual(s.actors.a.living.development.potential.find(x=>x.group===g.group),g);
+ // A deterministic disposable RNG fixture exercises a feasible failed roll;
+ // an impossible DC is correctly rejected before any expenditure.
+ const failureFixture={...s,rng:0};const failed=resolve(failureFixture,q(failureFixture,hard.targetId,hard.intent),'player');assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);assert.equal(failed.state.martial.a.vital,s.martial.a.vital-1);assert.equal(failed.state.transmutation.a.gcu,s.transmutation.a.gcu);assert.equal(failed.state.transmutation.a.strain,2);s=failed.state;
+ const depleted=structuredClone(s);depleted.martial.a.vital=0;const blocked=resolve(depleted,q(depleted,x.targetId,x.intent),'player');assert.equal(blocked.result.reason,'vital-force');assert.deepEqual(blocked.state,depleted);
+ assert.equal(nativeProgressionOptions(depleted,'a','player').some(x=>x.kind==='convert-vital'),false);validate(s);
+});
+
+test('earned Martial focus supports paid composite workshop design without free Vital Force or item powers',async()=>{
+ const {inspectOriginalPhysical}=await import('./engine.mjs');
+ let s=highSetup();s=recharge(s);
+ const material={name:'Workshop stone',kind:'material',material:{grade:3,rarity:'common',purity:90,condition:100,origin:'yard',form:'stone',unit:'piece',properties:{hardness:80},traits:[]}};
+ const craft={inputs:{stone:1},outputs:{tool:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['stone']}}};
+ const registration=author(s,{entities:{quarry:{kind:'site',name:'Workshop seam',summary:'Finite material stock',links:[]}},professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},accounts:['a'],items:{stone:material,lens:{...material,name:'Lens',material:{...material.material,properties:{light:80}}},tool:{name:'Shaping instrument',kind:'tool'}},stocks:{a:{},quarry:{stone:2,lens:1}},recipes:{tool:craft},targets:{gatherStone:{location:'yard',progress:0,goods:{kind:'gather',item:'stone',vendor:'quarry',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:2}},lens:{location:'yard',progress:0,goods:{kind:'gather',item:'lens',vendor:'quarry',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:1}},forge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'tool',cost:1,seconds:20,dc:1,uses:2}}}});
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));s=registration.state;
+ s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
+ s=step(s,'gatherStone','gather');s=step(s,'forge','craft');s=step(s,'gatherStone','gather');s=step(s,'lens','gather');
+ const spec={workshop:'forge',name:'Focused optical instrument',material:'lens',property:'light',quantity:1,native:{system:'martial',subject:'focus',minimum:1,application:'focus'}};
+ const inspect=(n,x=spec)=>inspectOriginalPhysical(n,'a','player',x);
+ assert.equal(inspect(s).ready,false);s=recharge(s);s=step(s,'focusStudy');s=step(s,'focusProof');
+ assert.equal(inspect(s,{...spec,native:{...spec.native,application:'projection'}}).ready,false);
+ const before=JSON.stringify(s),offer=inspect(s);assert.ok(offer.ready,JSON.stringify(offer));assert.equal(JSON.stringify(s),before);
+ const dry=structuredClone(s);dry.martial.a.vital=0;assert.equal(inspect(dry).reason,'vital-force');
+ // A genuine manufacturing process can be invented without adding an
+ // unrelated material or claiming a new supernatural item property.
+ const process={workshop:spec.workshop,name:'Focused shaping',native:spec.native};
+ const processPlan=inspect(s,process);assert.equal(processPlan.ready,true,JSON.stringify(processPlan));
+ assert.equal(inspect(dry,process).reason,'vital-force');
+ assert.equal(inspect(s,{workshop:spec.workshop,name:'Renamed instrument'}).ready,false);
+ const processRequest={...q(s,processPlan.targetId,'craft'),inputs:processPlan.inputs},processResult=resolve(s,processRequest,'player');
+ assert.equal(processResult.result.success,true,JSON.stringify(processResult.result));validate(processResult.state);
+ const processItem=processResult.result.inventory.creation;
+ assert.deepEqual(processItem.components,{stone:1});assert.deepEqual(Object.keys(processItem.properties),['hardness']);
+ assert.equal(processResult.state.goods.stocks.a.lens,1);
+ assert.equal(processResult.state.martial.a.vital,s.martial.a.vital-processItem.nativeWork.vital);
+ assert.deepEqual(resolve(processResult.state,processRequest,'player'),processResult);
+
+ const req={...q(s,offer.targetId,'craft'),inputs:offer.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));
+ const item=out.result.inventory.creation;assert.deepEqual(item.components,{stone:1,lens:1});assert.deepEqual(item.nativeWork,{receipt:req.requestId,application:'focus',technique:'focus',vital:-out.result.techniqueUse.vitalDelta});
+ assert.equal(offer.nativeWork.vital,item.nativeWork.vital);assert.equal(out.state.martial.a.vital,s.martial.a.vital-item.nativeWork.vital);assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);assert.equal(out.state.goods.stocks.a.stone,undefined);assert.equal(out.state.goods.stocks.a.lens,undefined);validate(out.state);
+ const forged=structuredClone(out.state);forged.goods.items[item.item].creationRecord.nativeWork.vital++;assert.throws(()=>validate(forged),/crafted item provenance/);
+ assert.deepEqual(resolve(out.state,req,'player'),out);
+});
+
+test('delegated conditioning completes actual individual exercises but never proves a tissue',()=>{
+ const s=setup(),request=q(s,'train-flesh'),out=lockedGameplayOperation(s,request,'player',{repeat:5,worldTurns:0});
+ assert.equal(out.result.activity.completed,4);assert.equal(out.result.activity.stop,'benchmark-ready');assert.equal(out.result.activity.elapsed,12);assert.equal(out.state.martial.a.training.flesh,8);assert.deepEqual(out.state.martial.a.proofs,[]);assert.equal(out.state.actors.a.living.health.maxHp,s.actors.a.living.health.maxHp);
+ let individual=s;for(let i=0;i<4;i++)individual=step(individual,'train-flesh');assert.deepEqual(out.state.martial,individual.martial);assert.equal(out.state.time,individual.time);assert.equal(out.state.rng,individual.rng);
+ assert.deepEqual(lockedGameplayOperation(out.state,request,'player',{repeat:5,worldTurns:0}),out);
+ assert.equal(lockedGameplayOperation(out.state,q(out.state,'prove-flesh'),'player',{repeat:2,worldTurns:0}).result.reason,'activity-not-routine');
+});
+
+
+test('recurring weekly cultivation uses actual native exercises and elapsed-day owners without free proofs',()=>{
+ const s=setup(),week=7*86400,request=q(s,'train-flesh'),sequence=[{intent:'wait',targetId:'wait-period-'+week}],options={repeat:4,sequence,maxSeconds:4*(week+3),worldTurns:1};
+ const r=lockedGameplayOperation(s,request,'player',options);
+ assert.equal(r.result.activity.completed,8);assert.equal(r.result.activity.elapsed,4*(week+3));assert.equal(r.state.martial.a.training.flesh,8);assert.deepEqual(r.state.martial.a.proofs,[]);assert.equal(r.result.activity.totals.rows.find(x=>x.label==='Martial · flesh conditioning').value,'+8');
+ let individual=s;for(let i=0;i<4;i++){individual=step(individual,'train-flesh');individual=resolve(individual,q(individual,'wait-period-'+week,'wait'),'player').state;}
+ assert.deepEqual(r.state.martial,individual.martial);assert.equal(r.state.time,individual.time);assert.equal(r.state.rng,individual.rng);assert.deepEqual(lockedGameplayOperation(r.state,request,'player',options),r);
+ assert.equal(lockedGameplayOperation(r.state,request,'player',{...options,repeat:3}).result.reason,'activity-conflict');
+});
+
+test('sustained certain conditioning pays all sessions and caps native progress without proof',()=>{
+ const s=setup();s.targets['train-flesh'].martial.cost=3;s.targets['train-flesh'].martial.seconds=3600;
+ const request={...q(s,'train-flesh'),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};
+ const r=lockedGameplayOperation(s,request,'player',opts);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.activity.stop,'benchmark-ready');assert.equal(r.state.time-s.time,14400);assert.equal(r.state.martial.a.training.flesh,8);assert.equal(r.state.actors.a.mana,88);assert.equal(r.state.targets['train-flesh'].progress,4);assert.equal(r.state.rng,s.rng);assert.deepEqual(r.state.martial.a.proofs,[]);assert.equal(r.state.history[request.requestId].result.sustained.sessions,4);
+ let individual=s;for(let i=0;i<4;i++)individual=step(individual,'train-flesh');assert.deepEqual(r.state.martial,individual.martial);assert.deepEqual(r.state.actors,individual.actors);assert.deepEqual(r.state.targets,individual.targets);assert.equal(r.state.time,individual.time);validate(r.state);assert.deepEqual(lockedGameplayOperation(r.state,request,'player',opts),r);
+ const limited=lockedGameplayOperation(s,request,'player',{...opts,maxSeconds:7199});assert.equal(limited.state.time-s.time,3600);assert.equal(limited.state.martial.a.training.flesh,2);assert.equal(limited.result.activity.stop,'time-limit');
+ const poor=structuredClone(s);poor.actors.a.mana=7;const funded=lockedGameplayOperation(poor,request,'player',opts);assert.equal(funded.state.actors.a.mana,1);assert.equal(funded.state.martial.a.training.flesh,4);assert.equal(funded.result.activity.stop,'resource');
+ const uncertain=structuredClone(s);uncertain.actors.a.attribute=10;uncertain.actors.a.proficiency=0;uncertain.targets['train-flesh'].martial.dc=10;assert.equal(lockedGameplayOperation(uncertain,request,'player',opts).result.reason,'sustained-not-safe');assert.equal(resolve(s,request,'player').result.reason,'sustained-budget');
+ const ready=r.state;assert.equal(lockedGameplayOperation(ready,{...q(ready,'prove-flesh'),inputs:{sustainedSessions:2}},'player',opts).result.reason,'sustained-not-safe');
+});
+
+test('sustained conditioning can consolidate hundreds of funded exercises without crossing a disclosed deadline',()=>{
+ const s=setup();s.martialLaws.human.benchmarks.flesh=1000;s.targets['train-flesh'].martial.cost=1;s.targets['train-flesh'].martial.seconds=600;s.actors.a.mana=600;validate(s);
+ const request={...q(s,'train-flesh'),inputs:{sustainedSessions:500}},opts={maxSeconds:600*500,worldTurns:1};
+ const batch=lockedGameplayOperation(s,request,'player',opts);assert.equal(batch.result.status,'committed',JSON.stringify(batch.result));assert.equal(batch.state.time-s.time,300000);assert.equal(batch.state.revision,s.revision+1);assert.equal(batch.state.martial.a.training.flesh,1000);assert.equal(batch.state.actors.a.mana,100);assert.equal(batch.state.targets['train-flesh'].progress,500);assert.equal(batch.state.history[request.requestId].result.sustained.sessions,500);assert.deepEqual(batch.state.martial.a.proofs,[]);validate(batch.state);
+ const registered=author(s,{entities:{notice:{kind:'archive',name:'Notice',summary:'Local work',links:[]}},facts:{'fact-notice':{kind:'fact',entityId:'notice',text:'Work opens shortly.',discovery:'narrative'}},targets:{job:{location:'yard',progress:0,opportunity:{intent:'practice',motive:'growth',priority:10,knowledge:'fact-notice',opensAt:s.time+1900,closesAt:s.time+4000,uses:1}}}});assert.equal(registered.result.status,'committed',registered.result.detail);const known=registered.state;known.actors.a.knowledge.push('fact-notice');validate(known);
+ const stopped=lockedGameplayOperation(known,{...request,requestId:'sustained-deadline',expectedRevision:known.revision},'player',opts);assert.equal(stopped.result.activity.stop,'period-boundary');assert.equal(stopped.state.time-known.time,1800);assert.equal(stopped.state.martial.a.training.flesh,6);assert.equal(stopped.state.actors.a.mana,597);
+});
+
+
+test('coarse gameplay permits an independently chosen recurring native exercise to become one funded sustained NPC session',()=>{
+ let s=setup();s.targets['train-flesh'].martial.cost=3;s.targets['train-flesh'].martial.seconds=600;
+ const b={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Rival'),agency:{personality:{ambition:80,diligence:70,caution:20,compassion:50,sociability:20},relationships:{},goals:[{id:'train',intent:'cultivate-martial',targetId:'train-flesh',motive:'growth',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:3600,nextAt:0}}};
+ const registered=author(s,{actors:{b},martialEnroll:{b:{law:'human',talent:talent('F')}}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const request=q(s,'wait-period-86400','wait'),opts={maxSeconds:90000,worldTurns:1};
+ const coarse=lockedGameplayOperation(s,request,'player',opts);assert.equal(coarse.result.status,'committed',JSON.stringify(coarse.result));assert.equal(coarse.state.martial.b.training.flesh,8);assert.equal(coarse.state.actors.b.mana,88);assert.equal(coarse.state.actors.b.agency.routine.nextAt,s.time+86400+2400+3600);assert.equal(coarse.state.time,s.time+88800);assert.equal(coarse.state.revision,s.revision+2);assert.equal(coarse.state.targets['train-flesh'].progress,4);assert.deepEqual(coarse.state.martial.b.proofs,[]);assert.deepEqual(coarse.state.martial.a,s.martial.a);assert.equal(coarse.state.rng,s.rng);
+ const npcReceipt=Object.values(coarse.state.history).find(x=>x.result.revision===coarse.state.revision).result;assert.equal(npcReceipt.sustained.sessions,4);assert.equal(npcReceipt.npcAction.targetId,'train-flesh');assert.equal(coarse.state.actors.b.agency.memory.length,1);validate(coarse.state);assert.deepEqual(lockedGameplayOperation(coarse.state,request,'player',opts),coarse);
+ const short=lockedGameplayOperation(s,request,'player',{...opts,maxSeconds:87400});assert.equal(short.state.martial.b.training.flesh,2);assert.equal(short.state.time,s.time+87000);
+ const normal=lockedGameplayOperation(s,q(s,'wait-60','wait'),'player',{worldTurns:1});assert.equal(normal.state.martial.b.training.flesh,2);assert.equal(normal.state.actors.b.mana,97);
+ const single=structuredClone(s);single.actors.b.agency.goals[0].repeat=false;const one=lockedGameplayOperation(single,request,'player',opts);assert.equal(one.state.martial.b.training.flesh,2);assert.equal(one.state.actors.b.agency.goals[0].done,true);
 });

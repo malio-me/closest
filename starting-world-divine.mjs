@@ -19,10 +19,10 @@ export function divineFoundation(h){
  b.mysticismLaws={[mystic]:{...withMysticismRefinement(withMysticismInfrastructure(withMysticismIdentity(withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw()))))))),name:'Divine Mysticism',permissionSeconds:3600,blessingSeconds:120}};
  return b;
 }
-export function attachDivineTradition(b,spec,h){
- const [slug,region]=spec,data=divineTraditions[slug];if(!data)return b;
+export function attachDivineTradition(b,spec,h,options={}){
+ const [slug,region]=spec,data=options.tradition??divineTraditions[slug];if(!data)return b;
  const [name,aspect,concept,custodianName,profile]=data,{entity,link,fact,person,institution,leaderRoles}=h;
- const realm='divine-heavens',org='power-'+slug,god='deity-'+slug,custodian='custodian-'+slug,leader=org+'-leader',worker=org+'-worker',location=region+'-capital',charter='fact-'+org,source='essence-'+slug,sourceFact='fact-'+source,domain='domain-'+slug,domainFact='fact-'+domain,site='sacred-site-'+slug,siteFact='fact-'+site,identityFact='fact-'+god,pantheon='pantheon-'+slug,pantheonFact='fact-'+pantheon;
+ const realm='divine-heavens',org='power-'+slug,god='deity-'+slug,custodian='custodian-'+slug,leader=org+'-leader',worker=org+'-worker',location=options.location??region+'-capital',charter='fact-'+org,source='essence-'+slug,sourceFact='fact-'+source,domain='domain-'+slug,domainFact='fact-'+domain,site='sacred-site-'+slug,siteFact='fact-'+site,identityFact='fact-'+god,pantheon='pantheon-'+slug,pantheonFact='fact-'+pantheon;
  b.entities[source]=entity('divine-source',name+' essence well','A finite Divine Essence source.',[link('entity',realm)]);
  b.entities[domain]=entity('divine-domain',aspect,'A potential domain, not a pre-granted divine authority.',[link('entity',realm)]);
  b.entities[site]=entity('sacred-site',name+' communion site','A site of petition and independent divine response.',[link('entity',org),link('entity',location)]);
@@ -37,12 +37,12 @@ export function attachDivineTradition(b,spec,h){
  for(const a of [god,custodian]){b.actors[a].living.origin='divine';b.actors[a].agency.routine={interval:30,nextAt:30};}
  b.actors[god].attribute=26;b.actors[god].proficiency=3;
  b.divinities={[god]:{origin:'traditional'},[custodian]:{origin:'traditional'}};
- b.divineFirmamentEnroll={[god]:{law,talent:{group:'divine',disciplines:['godhood'],profile},focus:{hearth:'legacy',stars:'affinity',tides:'construction'}[slug]}};
+ b.divineFirmamentEnroll={[god]:{law,talent:{group:'divine',disciplines:['godhood'],profile},focus:options.focus??{hearth:'legacy',stars:'affinity',tides:'construction'}[slug]}};
  b.divineEssenceSources={[source]:{law,location:realm,fact:sourceFact,capacity:1000000}};
  b.divineDomains={[domain]:{law,location:realm,fact:domainFact,concept,custodian}};
  b.patronages={[god]:{organisation:org,location,fact:charter,refinement:true}};
  b.mysticismSites={[site]:{law:mystic,patron:god,location,fact:siteFact}};
- b.mysticismEnroll={[worker]:{law:mystic,talent:{group:'sacred',disciplines:['mysticism'],profile:'A'},focus:'liturgy'}};
+ b.mysticismEnroll={[worker]:{law:mystic,talent:{group:'sacred',disciplines:['mysticism'],profile:options.mysticProfile??'A'},focus:'liturgy'}};
  b.accounts.push(pantheon);b.stocks[pantheon]={};b.organisations[pantheon]=institution(leaderRoles('Charter custodian','Council observer'),[[custodian,'leader'],[god,'member']]);
  b.divinePantheons={[pantheon]:{founder:god,location:realm,fact:pantheonFact}};
  for(const a of [leader,worker]){b.actors[a].knowledge.push(siteFact,identityFact);b.actors[a].agency.shareable.push(siteFact,identityFact);}

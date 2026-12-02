@@ -30,18 +30,33 @@ export function validateMortalSpecies(s){
  const species=s.mortalSpecies??{},variants=s.mortalSubtypes??{};
  if(!rec(species)||!rec(variants)||(!s.world&&(Object.keys(species).length||Object.keys(variants).length)))throw Error('invalid mortal species catalogue');
  const funcs=x=>Array.isArray(x)&&new Set(x).size===x.length&&x.every(validNaturalRequirement);
+ const settlements=x=>rec(x)&&Object.entries(x).every(([loc,w])=>['city','estate','settlement','village','town'].includes(s.world.entities[loc]?.kind)&&int(w,1,10000));
  for(const [k,p] of Object.entries(species)){
-  if(!id(k)||own(profiles,k)||!only(p,['name','adultYears','typicalLifespan','startingAgeLimit','baseHP','kinetic','environment','functions','nativeWorld','fact','settlements'])||!label(p.name)||!int(p.adultYears,1,10000)||!int(p.typicalLifespan,p.adultYears+1,1000000)||!int(p.startingAgeLimit,p.typicalLifespan,1000000)||!int(p.baseHP,1,1000000)||!int(p.kinetic,0,99)||!int(p.environment,0,99)||!funcs(p.functions)||s.world.entities[k]?.kind!=='species'||s.world.facts[p.fact]?.entityId!==k||s.world.facts[p.fact]?.kind!=='fact'||s.worldScopes?.[p.nativeWorld]?.kind!=='world'||!rec(p.settlements)||Object.entries(p.settlements).some(([loc,w])=>!['city','estate','settlement','village','town'].includes(s.world.entities[loc]?.kind)||!int(w,1,10000)))throw Error('invalid mortal species definition');
+  if(!id(k)||own(profiles,k)||!only(p,['name','adultYears','typicalLifespan','startingAgeLimit','baseHP','kinetic','environment','functions','nativeWorld','fact','settlements'])||!label(p.name)||!int(p.adultYears,1,10000)||!int(p.typicalLifespan,p.adultYears+1,1000000)||!int(p.startingAgeLimit,p.typicalLifespan,1000000)||!int(p.baseHP,1,1000000)||!int(p.kinetic,0,99)||!int(p.environment,0,99)||!funcs(p.functions)||s.world.entities[k]?.kind!=='species'||s.world.facts[p.fact]?.entityId!==k||s.world.facts[p.fact]?.kind!=='fact'||s.worldScopes?.[p.nativeWorld]?.kind!=='world'||!settlements(p.settlements))throw Error('invalid mortal species definition');
  }
- for(const [k,p] of Object.entries(variants))if(!id(k)||own(subtypes,k)||!only(p,['race','name','functions'])||!racialProfile(p.race,s)||!label(p.name)||!funcs(p.functions))throw Error('invalid mortal subtype definition');
+ for(const [k,p] of Object.entries(variants))if(!id(k)||own(subtypes,k)||!only(p,['race','name','functions','settlements'])||!racialProfile(p.race,s)||!label(p.name)||!funcs(p.functions)||p.settlements!==undefined&&!settlements(p.settlements))throw Error('invalid mortal subtype definition');
 }
 // Local population counts and explicitly established communities determine
 // the distribution. Absent peoples are not sampled merely because they exist.
+function localLivingMortals(s,location){
+ return Object.entries(s.actors).filter(([id,a])=>a.location===location&&a.living?.origin==='mortal'&&a.living.health.hp>0&&!s.lifecycles?.[id]?.death).map(([,a])=>a.living);
+}
+// Declared weights describe additional community presence, not counted individuals.
+// A subtype contributes to its parent race's local weight; its distribution is
+// conditional on that race. An untyped resident represents the base profile.
+function localMortalDistribution(s,location){
+ const distribution={};
+ const add=(race,subtype,n)=>{const row=distribution[race]??={};row[subtype??'']=(row[subtype??'']??0)+n;};
+ for(const l of localLivingMortals(s,location))add(raceOf(l),l.subtype,1);
+ for(const [race,p] of Object.entries(s.mortalSpecies??{}))if(own(p.settlements,location))add(race,undefined,p.settlements[location]);
+ for(const [subtype,p] of Object.entries(s.mortalSubtypes??{}))if(own(p.settlements,location))add(p.race,subtype,p.settlements[location]);
+ return Object.keys(distribution).length?distribution:{human:{'':1}};
+}
 export function localMortalWeights(s,location){
- const weights={};
- for(const [actorId,a] of Object.entries(s.actors))if(a.location===location&&a.living?.origin==='mortal'&&a.living.health.hp>0&&!s.lifecycles?.[actorId]?.death){const race=raceOf(a.living);weights[race]=(weights[race]??0)+1;}
- for(const [race,p] of Object.entries(s.mortalSpecies??{}))if(own(p.settlements,location))weights[race]=(weights[race]??0)+p.settlements[location];
- return Object.keys(weights).length?weights:{human:1};
+ return Object.fromEntries(Object.entries(localMortalDistribution(s,location)).map(([race,variants])=>[race,Object.values(variants).reduce((n,w)=>n+w,0)]));
+}
+export function localMortalSubtypeWeights(s,location,race){
+ return localMortalDistribution(s,location)[race]??{'':1};
 }
 // Secondary ancestry is a bounded anatomical expression, not a second
 // health pool, a native constitution, a personality, or a talent package.
@@ -68,7 +83,10 @@ export function mortalDescent(parents,s){
  return {race,...(subtype?{subtype}:{}),...(mixedHeritage?{mixedHeritage}:{})};
 }
 export const validNaturalRequirement=k=>['low-light-vision','compact-frame','swim-current','climb-rock'].includes(k);
-export const naturalAccess=(l,required,s)=>required.every(k=>naturalCapabilities(l,s).includes(k)&&!l.health.injuries.some(i=>i.blocks?.includes(k)));
+// An anatomical route or task cannot be attempted without a functioning
+// body. General organ injuries also disable the relevant specialised function.
+const anatomyBlocks={'low-light-vision':['sight','vision','perception'],'compact-frame':['movement'],'swim-current':['movement','exertion'],'climb-rock':['movement','grip','exertion']};
+export const naturalAccess=(l,required,s)=>!!l?.health?.hp&&required.every(k=>naturalCapabilities(l,s).includes(k)&&!l.health.injuries.some(i=>i.blocks?.some(b=>b===k||anatomyBlocks[k]?.includes(b))));
 export const YEAR=31536000;
 export const racialProfile=(id,s)=>own(profiles,id)?{...profiles[id]}:own(s?.mortalSpecies,id)?{...s.mortalSpecies[id]}:undefined;
 export const raceOf=l=>l?.race??(l?.origin==='mortal'?'human':undefined);

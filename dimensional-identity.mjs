@@ -1,4 +1,4 @@
-import {spatialCapacity,spatialRecovery} from './dimensional-refinement.mjs';
+import {spatialCapacity,spatialRecovery,innateDimensional} from './dimensional-refinement.mjs';
 // DA-01 identity: correlated aptitude, inherited native architecture, and earned evolution.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const grades=['F','E','D','C','B','A','S','SS'],tiers=['common','uncommon','rare','exceptional','legendary','heavenly','divine'];
@@ -60,14 +60,19 @@ export function dimensionalIdentityEffects(s,a,l,m,k,p){
  const f=family(k,p),base=grades.indexOf(profile(s,a,'dimensional')),apt=grades.indexOf(profile(s,a,key(f))),mods=[0,0,1,2,3,5,8,12];
  const strength=expressed(s,a,l).reduce((n,[id,t])=>n+(t.family===f&&t.strength?t.strength+(m.architecture?.[id]?.length??0)*2:0),0);
  const g=gift(s,a,l,m,f);
- return {modifier:mods[apt]-mods[base]+Math.min(6,Math.ceil(strength/2))+(g&&!(p?.authority&&f==='authority')?2*g:0),learning:k==='study'?(apt-base)+Math.min(3,Math.floor(strength/3))+2*g:0,recovery:k==='recover'||k==='stabilize'?g:0,
- sru:g&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor','form-inner-world','genesis-space'].includes(k)?g+(g===3?2:0):0,
- strain:g>=2&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor'].includes(k)?g-1:0,
- wear:g>=2&&['traverse','navigate','cross-rift','realmwalk','cross-world-corridor','form-inner-world','genesis-space'].includes(k)?g-1:0,
- material:g&&['form-inner-world','genesis-space'].includes(k)?g:0};
+ const r=m.proofs.length,natural=(id,g)=>r>0&&innateDimensional(s,a,l,id,g);
+ const rift=natural('riftborn-traveller','realmwalking')&&['cross-rift','realmwalk','cross-world-corridor'].includes(k),
+ seed=natural('primordial-world-seed','worldmaking')&&['form-inner-world','genesis-space'].includes(k);
+ const travelCost=rift?8+Math.floor(r/4):0,worldCost=seed?10+Math.floor(r/4):0;
+ const normalCost=g&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor','form-inner-world','genesis-space'].includes(k)?g+(g===3?2:0):0;
+ return {modifier:mods[apt]-mods[base]+Math.min(6,Math.ceil(strength/2))+(g&&!(p?.authority&&f==='authority')?2*g:0),studyProfile:k==='study'?grades[apt]:undefined,learning:k==='study'?Math.min(3,Math.floor(strength/3))+2*g:0,recovery:k==='recover'||k==='stabilize'?g:0,
+ sru:Math.max(normalCost,travelCost,worldCost),
+ strain:Math.max(rift?4:0,seed?4:0,g>=2&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor'].includes(k)?g-1:0),
+ wear:Math.max(rift||seed?2:0,g>=2&&['traverse','navigate','cross-rift','realmwalk','cross-world-corridor','form-inner-world','genesis-space'].includes(k)?g-1:0),
+ material:Math.max(seed?4:0,g&&['form-inner-world','genesis-space'].includes(k)?g:0)};
 }
-export function dimensionalWardBonus(s,a){const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law];return l?2*gift(s,a,l,m,'boundary'):0;}
-export function dimensionalAuthorityBonus(s,a,l,m){return 2*gift(s,a,l,m,'authority');}
+export function dimensionalWardBonus(s,a){const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law];return l?Math.max(2*gift(s,a,l,m,'boundary'),innateDimensional(s,a,l,'absolute-boundary-body','boundary')?8+Math.floor(m.proofs.length/3):0):0;}
+export function dimensionalAuthorityBonus(s,a,l,m){return Math.max(2*gift(s,a,l,m,'authority'),innateDimensional(s,a,l,'first-space-sigil','authority')?8+Math.floor(m.proofs.length/4):0);}
 export const dimensionalIdentityKinds=['awaken-dimensional-trait','evolve-dimensional-trait','align-lattice-pair','echo-attune','replenish-sanctuary','harmonize-resonance','renew-spatial-authority'];
 export function validateDimensionalIdentityTarget(s,l,tgt){const p=tgt.dimensional,base=['law','kind','seconds','dc','subject'];if(!l.identity)throw Error('invalid dimensional identity target');
  if(p.kind==='harmonize-resonance'){if(!only(p,[...base,'amount'])||p.subject!=='origin-resonance-vessel'||![1,2,3,4].includes(p.amount)||p.seconds<2*p.amount)throw Error('invalid dimensional identity target');return;}
@@ -79,11 +84,11 @@ export function validateDimensionalIdentityTarget(s,l,tgt){const p=tgt.dimension
 export function prepareDimensionalIdentity(s,q,l,m,plan,spend){
  const p=plan.p,c=trait(s,q.actorId,p.subject),t=l.identity?.traits[p.subject],r=m.proofs.length,bad={reason:'dimensional-capability'};
  const a=q.actorId,loc=s.actors[a].location;
- if(p.kind==='harmonize-resonance'){if(gift(s,a,l,m,'resonance')!==3||m.integrity<=0||!m.strain||!m.proofs.length)return bad;const capacity=spatialCapacity(s,a,l,m),gain=Math.min(capacity-m.sru,spatialRecovery(s,a,l,m,6*p.amount)),relief=Math.min(m.strain,4*p.amount);if(!gain||!relief)return bad;return {...plan,harmony:{gain,relief},action:{...plan.action,cost:4*p.amount}};}
- if(p.kind==='renew-spatial-authority'){const b=m.authority;if(gift(s,a,l,m,'authority')!==3||!b?.used||b.anchor!==p.subject||!m.anchors.includes(p.subject)||!s.actors[a].knowledge.includes(s.dimensionalAnchors[p.subject]?.fact)||b.until<=s.time+p.seconds||s.time>Number.MAX_SAFE_INTEGER-p.seconds-120)return bad;const until=Math.min(b.until+60,s.time+p.seconds+120);if(until<=b.until)return bad;return spend(12,4,{renew:until});}
- if(p.kind==='align-lattice-pair'){const x=l.positions[p.subject],y=l.positions[p.other],opened=m.open;if(gift(s,a,l,m,'lattice')!==3||!x||!y||p.subject===p.other||opened.includes(p.subject)||opened.includes(p.other)||r<x.minimum||r<y.minimum||!x.requires.every(k=>opened.includes(k))||!y.requires.every(k=>k===p.subject||opened.includes(k)))return bad;return spend(Math.max(1,2*l.openCost-1),1,{pair:[p.subject,p.other]});}
- if(p.kind==='echo-attune'){const rift=s.dimensionalRifts?.[p.subject],dest=s.dimensionalAnchors?.[p.other],src=rift&&s.dimensionalAnchors[rift.from===p.other?rift.to:rift.from],source=rift&&(rift.from===p.other?rift.to:rift.from);const knowledge=s.actors[a].knowledge;if(gift(s,a,l,m,'anchoring')!==3||!rift||rift.law!==m.law||!m.riftHistory?.includes(p.subject)||![rift.from,rift.to].includes(p.other)||!src||!dest||src.location!==loc||!m.anchors.includes(source)||m.anchors.includes(p.other)||![src.fact,dest.fact,rift.fact].every(k=>knowledge.includes(k))||m.anchors.length>=Math.floor(m.open.filter(k=>l.positions[k].group==='anchor').length/2))return bad;return spend(8,3,{echo:p.other});}
- if(p.kind==='replenish-sanctuary'){const b=m.sanctuary,d=s.dimensionalAnchors?.[p.subject];if(gift(s,a,l,m,'boundary')!==3||!b||b.anchor!==p.subject||!m.anchors.includes(p.subject)||!s.actors[a].knowledge.includes(d?.fact)||d.location!==loc||b.until<=s.time+p.seconds||b.remaining+p.amount>(b.mode==='dominion'?6:4))return bad;return spend(8*p.amount,3*p.amount,{replenish:p.amount});}
+ if(p.kind==='harmonize-resonance'){if(gift(s,a,l,m,'resonance')!==3&&!innateDimensional(s,a,l,'origin-resonance-vessel','resonance')||m.integrity<=0||!m.strain||!m.proofs.length)return bad;const capacity=spatialCapacity(s,a,l,m),gain=Math.min(capacity-m.sru,spatialRecovery(s,a,l,m,6*p.amount)),relief=Math.min(m.strain,4*p.amount);if(!gain||!relief)return bad;return {...plan,harmony:{gain,relief},action:{...plan.action,cost:4*p.amount}};}
+ if(p.kind==='renew-spatial-authority'){const b=m.authority;if(gift(s,a,l,m,'authority')!==3&&!innateDimensional(s,a,l,'first-space-sigil','authority')||!b?.used||b.anchor!==p.subject||!m.anchors.includes(p.subject)||!s.actors[a].knowledge.includes(s.dimensionalAnchors[p.subject]?.fact)||b.until<=s.time+p.seconds||s.time>Number.MAX_SAFE_INTEGER-p.seconds-120)return bad;const until=Math.min(b.until+60,s.time+p.seconds+120);if(until<=b.until)return bad;return spend(12,4,{renew:until});}
+ if(p.kind==='align-lattice-pair'){const x=l.positions[p.subject],y=l.positions[p.other],opened=m.open;if(gift(s,a,l,m,'lattice')!==3&&!innateDimensional(s,a,l,'infinite-lattice-body','lattice')||!x||!y||p.subject===p.other||opened.includes(p.subject)||opened.includes(p.other)||r<x.minimum||r<y.minimum||!x.requires.every(k=>opened.includes(k))||!y.requires.every(k=>k===p.subject||opened.includes(k)))return bad;return spend(Math.max(1,2*l.openCost-1),1,{pair:[p.subject,p.other]});}
+ if(p.kind==='echo-attune'){const rift=s.dimensionalRifts?.[p.subject],dest=s.dimensionalAnchors?.[p.other],src=rift&&s.dimensionalAnchors[rift.from===p.other?rift.to:rift.from],source=rift&&(rift.from===p.other?rift.to:rift.from);const knowledge=s.actors[a].knowledge;if(gift(s,a,l,m,'anchoring')!==3&&!innateDimensional(s,a,l,'eternal-anchor-heart','anchoring')||!rift||rift.law!==m.law||!m.riftHistory?.includes(p.subject)||![rift.from,rift.to].includes(p.other)||!src||!dest||src.location!==loc||!m.anchors.includes(source)||m.anchors.includes(p.other)||![src.fact,dest.fact,rift.fact].every(k=>knowledge.includes(k))||m.anchors.length>=Math.floor(m.open.filter(k=>l.positions[k].group==='anchor').length/2))return bad;return spend(8,3,{echo:p.other});}
+ if(p.kind==='replenish-sanctuary'){const b=m.sanctuary,d=s.dimensionalAnchors?.[p.subject];if(gift(s,a,l,m,'boundary')!==3&&!innateDimensional(s,a,l,'absolute-boundary-body','boundary')||!b||b.anchor!==p.subject||!m.anchors.includes(p.subject)||!s.actors[a].knowledge.includes(d?.fact)||d.location!==loc||b.until<=s.time+p.seconds||b.remaining+p.amount>(b.mode==='dominion'?6:4))return bad;return spend(8*p.amount,3*p.amount,{replenish:p.amount});}
  if(!t||!c||r<t.minimum)return bad;
  if(p.kind==='awaken-dimensional-trait')return c.expression==='dormant'?spend(2,1,{action:{...plan.action,cost:4}}):bad;
  const stage=t.stages?.[p.stage-1];if(c.expression!=='expressed'||!stage||p.stage!==(m.architecture?.[p.subject]?.length??0)+1||r<stage.minimum||!m.proofs.includes(stage.proof))return bad;

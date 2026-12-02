@@ -1,5 +1,6 @@
 import {naturalAccess} from './species.mjs';
 import {canCrossRift} from './rift-window.mjs';
+import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
 // Natural public passage is opt-in at the originating source. Bind the
 // route to its real directed endpoints, disclosure, cost and duration.
 // A route cannot turn a native-only or private spatial law into free travel.
@@ -16,7 +17,9 @@ export function validNaturalPassage(s,t){
 export function prepareTravel(a,t,s){
  const r=t.travel;if(!r)return {reason:'unsupported'};
  if(r.knowledge&&!a.knowledge.includes(r.knowledge))return {reason:'route-unknown'};
+ if(s&&(annihilatedLocation(s,r.to)||annihilatedLocation(s,t.location)&&!r.rift&&!t.dimensionalGateAccess&&!r.natural?.includes('flight')))return {reason:'world-annihilated'};
  if(r.rift!==undefined&&(!validNaturalPassage(s,t)||!canCrossRift(s.dimensionalRifts[r.rift],s.time,r.seconds)))return {reason:'rift-closed'};
+ if(s&&!r.rift&&!t.dimensionalGateAccess&&!r.natural?.includes('flight')&&[t.location,r.to].some(loc=>terrainCondition(s,regionAt(s,loc))===0))return {reason:'terrain-collapsed'};
  if(r.natural?.length&&!naturalAccess(a.living,r.natural,s))return {reason:'racial-capability'};
  if(a.living?.health.hp===0||r.requires?.length&&(!a.living||a.living.health.injuries.some(i=>i.blocks?.some(k=>r.requires.includes(k)))))return {reason:'physical-capability'};
  return {to:r.to,action:{cost:r.cost,seconds:r.seconds,dc:0}};

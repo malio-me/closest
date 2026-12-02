@@ -91,3 +91,65 @@ test('primordial proof requires all 473 positions and actual genesis visit; no r
 test('primordial state improves actual authority and internal protection, without granting unlimited resources',()=>{const s=reachApex(apex(),19);const p=prepareWorldWard(s,'a',{location:'inner-region'},2);assert.equal(p.strength,16);const r=applyDimensionalWard(s,'a',p,{onSuccess:{damage:25,damageKind:'kinetic'}},true);assert.equal(r.plan.onSuccess.damage,9);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);act(s,here(s,'release-spatial-authority',{subject:'west'}));act(s,sovereign(s,'west'));const ordinary=plan(s,use('weave','west')),boosted=plan(s,channel(s));assert.equal(boosted.modifier,ordinary.modifier+8);assert.equal(boosted.sru,ordinary.sru+2);});
 test('persistent location identity and permanent endpoint references cannot be falsified',()=>{const s=reachApex(apex(),19);s.world.entities['inner-region'].links=[];assert.throws(()=>validateDimensional(s),/reserved spatial location/);s.world.entities['inner-region'].links=[{kind:'actor',id:'a'}];m(s).anchors=m(s).anchors.filter(k=>k!=='far');assert.throws(()=>validateDimensional(s),/dimensional actor/);});
 test('complete nineteen-Attainment trajectory from enrollment uses all conventional lattice positions and material-backed regions',()=>{const s=reachApex(apex(),19);assert.equal(v(s).attainment.number,19);assert.equal(v(s).attainment.next,null);assert.equal(m(s).open.length,473);assert.equal(s.goods.stocks.a.ore,30);assert.equal(s.actors.a.location,'inner-region');assert.deepEqual(m(s).proofs.slice(-5),['inner-world','world-boundary','worldweaver','genesis','primordial']);validateDimensional(s);});
+
+test('prepared apex world boundary cannot protect a moved actor or consume a replacement after expiry',()=>{
+ const s=reachApex(apex(),16),p=prepareWorldWard(s,'a',{location:'inner-entry'},2),physical={onSuccess:{damage:20,damageKind:'magical'}};
+ assert.ok(p);const initial=m(s).inner.boundary.remaining,before=m(s).sru;
+ const moved=structuredClone(s);moved.actors.a.location='yard';assert.equal(applyDimensionalWard(moved,'a',p,physical,true).report,undefined);
+ const expired=structuredClone(s);expired.time=m(s).inner.boundary.until+1;assert.equal(applyDimensionalWard(expired,'a',p,physical,true).report,undefined);
+ const renewed=structuredClone(s);m(renewed).inner.boundary.until++;assert.equal(applyDimensionalWard(renewed,'a',p,physical,true).report,undefined);
+ for(const n of [moved,expired,renewed])assert.equal(m(n).inner.boundary.remaining,initial);
+ m(s).inner.boundary.remaining=1;s.time+=2;assert.equal(applyDimensionalWard(s,'a',p,physical,true).report.remaining,0);
+ assert.equal(applyDimensionalWard(s,'a',p,physical,true).report,undefined);assert.equal(m(s).sru,before);validateDimensional(s);
+});
+
+
+test('earned Primordial Space permanently severs and reconstructs known rift connections without rewriting history or moving residents',async()=>{
+ const {canCrossRift,riftDisrupted,riftWindow}=await import('./rift-window.mjs');
+ const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
+ const cut=here(s,'sever-rift',{subject:'rift',seconds:12}),restore=here(s,'rejoin-rift',{subject:'rift',seconds:12});
+ const r=s.dimensionalRifts.rift;r.closesAt=s.time+100;r.period=1000000;
+ const old=structuredClone(r),history=[...m(s).riftHistory],resident=structuredClone(s.actors.b),before=m(s).sru;
+ act(s,cut,false);assert.deepEqual(r,old);assert.equal(m(s).sru,before-40);refill(s);
+ const hit=act(s,cut);assert.deepEqual(hit.riftEffect.rifts,['rift']);assert.equal(r.severedAt,s.time);assert.equal(riftDisrupted(r,s.time),true);
+ assert.equal(canCrossRift(r,r.opensAt+r.period*2,6),false);assert.equal(riftWindow(r,s.time).nextOpensAt,null);
+ assert.deepEqual(m(s).riftHistory,history);assert.deepEqual(s.actors.b,resident);
+ assert.equal(plan(s,here(s,'realmwalk',{subject:'rift',anchor:'west',seconds:6})).reason,'dimensional-capability');
+ assert.equal(plan(s,cut).reason,'dimensional-capability');refill(s);
+ act(s,restore,false);assert.ok(r.severedAt!==undefined);refill(s);const rebuilt=act(s,restore);assert.deepEqual(rebuilt.riftEffect.rifts,['rift']);assert.deepEqual(r,old);
+ assert.equal(canCrossRift(r,r.opensAt+r.period*2,6),true);assert.deepEqual(m(s).riftHistory,history);assert.equal(v(s).attainment.number,19);validateDimensional(s);
+});
+
+
+test('Primordial Space severs multiple known attuned connections in an actual registered world without discovering unknown links',async()=>{
+ const {registerWorldScopes}=await import('./world-scope.mjs');
+ const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
+ for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
+ registerWorldScopes(s,{worldScopes:{'realm-scope':{kind:'realm',fact:'fact-realm-scope',resistance:0},'world-scope':{kind:'world',parent:'realm-scope',fact:'fact-world-scope',resistance:0},'region-scope':{kind:'region',parent:'world-scope',fact:'fact-region-scope',resistance:0,locations:['yard']}},biospheres:{'region-scope':{capacity:100,populations:{}}}});
+ for(const k of ['rift2','unknown-rift']){s.world.entities[k]={};s.world.facts['fact-'+k]={entityId:k,kind:'fact'};registerDimensional(s,{dimensionalRifts:{[k]:{law:'da',from:'west',to:'east',fact:'fact-'+k,opensAt:0,closesAt:1000000,requires:['walk'],mana:5}}});}
+ s.actors.a.knowledge.push('fact-rift2');const before=m(s).sru,scope=here(s,'sever-scope-rifts',{subject:'realm-scope',seconds:12}),result=act(s,scope);
+ assert.deepEqual(result.riftEffect.rifts,['rift','rift2']);assert.equal(m(s).sru,before-50);assert.equal(s.dimensionalRifts.rift.severedAt,s.time);assert.equal(s.dimensionalRifts.rift2.severedAt,s.time);assert.equal(s.dimensionalRifts['unknown-rift'].severedAt,undefined);
+ assert.equal(s.actors.a.knowledge.includes('fact-unknown-rift'),false);validateDimensional(s);
+});
+
+
+test('earned spatial dominion spends finite local ward uses to preserve geographical integrity without changing native reserves',async()=>{
+ const {protectTerrainDominion}=await import('./dimensional-advanced.mjs');
+ const {registerWorldScopes,damageHabitatCapacity,changeTerrain}=await import('./world-scope.mjs');
+ const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));renewDominion(s);
+ for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region'],['remote-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
+ registerWorldScopes(s,{worldScopes:{'realm-scope':{kind:'realm',fact:'fact-realm-scope',resistance:0},'world-scope':{kind:'world',parent:'realm-scope',fact:'fact-world-scope',resistance:0},'region-scope':{kind:'region',parent:'world-scope',fact:'fact-region-scope',resistance:0,locations:['yard']},'remote-scope':{kind:'region',parent:'world-scope',fact:'fact-remote-scope',resistance:0,locations:['east']}},biospheres:{'region-scope':{capacity:100,populations:{}},'remote-scope':{capacity:100,populations:{}}}});
+ const uses=m(s).sanctuary.remaining,reserve=m(s).sru;
+ assert.equal(protectTerrainDominion(s,'a','region-scope',100).amount,100);
+ assert.equal(protectTerrainDominion(s,'b','remote-scope',100).amount,100);
+ assert.equal(m(s).sanctuary.remaining,uses);
+ const damaged=structuredClone(s);damaged.worldScopes['region-scope'].terrainIntegrity=5;const pressure=protectTerrainDominion(damaged,'b','region-scope',200);assert.ok(pressure.amount>=100);assert.equal(pressure.amount+pressure.defences[0].terrainPrevented,200);assert.equal(changeTerrain(damaged,'region-scope',-pressure.amount).after,0);assert.equal(damaged.dimensional.a.sanctuary.remaining,uses-1);
+ const guard=protectTerrainDominion(s,'b','region-scope',100);
+ assert.equal(guard.defences.length,1);assert.ok(guard.defences[0].terrainPrevented>0);assert.equal(guard.amount+guard.defences[0].terrainPrevented,100);assert.equal(m(s).sanctuary.remaining,uses-1);assert.equal(m(s).sru,reserve);
+ const expired=structuredClone(s);expired.time=m(s).sanctuary.until;assert.equal(protectTerrainDominion(expired,'b','region-scope',100).amount,100);
+ while(m(s).sanctuary.remaining)protectTerrainDominion(s,'b','region-scope',100);
+ assert.equal(protectTerrainDominion(s,'b','region-scope',100).amount,100);validateDimensional(s);
+ const b=s.biospheres['region-scope'];s.world.entities.test={kind:'species'};s.world.facts['fact-test']={kind:'fact',entityId:'test'};s.wildSpecies={test:{fact:'fact-test',family:'test-family'}};b.populations={test:60};
+ assert.deepEqual(damageHabitatCapacity(s,'region-scope',100),{region:'region-scope',before:100,after:60,loss:40});
+ assert.deepEqual(b.populations,{test:60});assert.equal(damageHabitatCapacity(s,'region-scope',100),null);const {validateWorldScopes}=await import('./world-scope.mjs');validateWorldScopes(s);
+});

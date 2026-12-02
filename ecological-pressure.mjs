@@ -9,7 +9,7 @@ export function validatePressure(s){
  for(const [region,b] of entries(s.biospheres)){
   if(!own(b,'pressure')){if(own(b,'shortages'))throw Error('invalid ecological shortages');continue;}
   const p=b.pressure;
-  if(!only(p,['cohorts','starveAfter','loss','migration'])||b.capacity>1000||!rec(p.cohorts)||!int(p.starveAfter,1,30)||!int(p.loss,1,100)||!Array.isArray(p.migration)||p.migration.length>12||Object.keys(b.diet??{}).length>12||Object.keys(p.cohorts).length!==Object.keys(b.diet??{}).length||Object.entries(p.cohorts).some(([k,v])=>!own(b.diet,k)||!int(v,1,100)))throw Error('invalid ecological pressure policy');
+  if(!only(p,['cohorts','starveAfter','loss','migration'])||(b.habitatMaximum??b.capacity)>1000||!rec(p.cohorts)||!int(p.starveAfter,1,30)||!int(p.loss,1,100)||!Array.isArray(p.migration)||p.migration.length>12||Object.keys(b.diet??{}).length>12||Object.keys(p.cohorts).length!==Object.keys(b.diet??{}).length||Object.entries(p.cohorts).some(([k,v])=>!own(b.diet,k)||!int(v,1,100)))throw Error('invalid ecological pressure policy');
   const seen=new Set();
   for(const x of p.migration){
    const dst=s.biospheres[x?.to],key=x?.species+'|'+x?.to;

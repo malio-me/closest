@@ -8,8 +8,10 @@ export function prepare(snapshot,q,principal){
  if(out.state===s)return {kind:'result',result:out.result};
  return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(out.state),digest:digest(out.state)};
 }
-export function reconcile(snapshot,q,principal){
- const s=decode(snapshot.text,q.campaignId);
+export function reconcile(snapshot,q,principal){return reconcileState(decode(snapshot.text,q.campaignId),q,principal);}
+// Trusted caller already decoded the same state. The resolver checks its
+// validity and exact request fingerprint before returning the committed receipt.
+export function reconcileState(s,q,principal){
  // Never call resolver for an absent request: no speculative second roll.
  if(!Object.hasOwn(s.history,q.requestId))throw Error('commit unconfirmed');
  const out=resolve(s,q,principal);
