@@ -290,7 +290,7 @@ test('registered species owns a new inherited power and earned manifestation thr
  s.time=release.evolvedAbility.until;assert.equal(view(s,a,'world').beastPower.manifestation,undefined);
  const newborn=beast('Newborn Lanternhart');delete newborn.wildlife.potential;s.rng=2;
  const q=gm(s,{actors:{calf:newborn},entities:{calf:{kind:'person',name:'Calf',summary:'Newborn',links:[]}},facts:{'fact-calf':{entityId:'calf',text:'A recorded newborn.',kind:'fact',discovery:'narrative'}},kinship:{calf:{houses:[],parents:[a],birthOrder:1,legitimacy:'recognized',fact:'fact-calf'}},lifecycles:{calf:{ageSeconds:0}}}),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.actors.calf.wildlife.heritage,heritage);assert.equal(r.state.actors.calf.living.evidence,undefined);assert.equal(r.state.biospheres[region].populations[species],5);assert.deepEqual(resolve(r.state,q,'gm').result,r.result);
- const bad=structuredClone(r.state);bad.wildSpecies[species].manifestations[key].heritage='moonroot-thornstag';assert.throws(()=>validate(bad),/invalid wild species/);
+ const bad=structuredClone(r.state);bad.wildSpecies[species].manifestations[key].heritage='moonroot-thornstag';assert.throws(()=>validate(bad),/invalid (wild species|beast utility)/);
 });
 
 

@@ -277,7 +277,7 @@ export function applyInteraction(s,q,p){
  if(p.marriage?.fee){s.economy.balances[p.marriage.payer]-=p.marriage.fee;s.economy.balances[p.marriage.recipient]+=p.marriage.fee;}
  if(p.delta)adjust(n,q.actorId,p.delta);
  if(!p.directProvision)remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
- return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true,expeditionRecord:{agreement:q.targetId,leader:s.targets[q.targetId].social.leader,companion:p.npcId,time:s.time}}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{}),...(p.party?{party:p.party}:{})};
+ return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true,expeditionRecord:{agreement:q.targetId,leader:s.targets[q.targetId].social.leader,companion:p.npcId,time:s.time}}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{}),...(p.party?{party:p.party}:{}),...(p.mount?{mount:p.mount}:{})};
 }
 
 // An observed assault changes the defender's own disposition, not its decisions.

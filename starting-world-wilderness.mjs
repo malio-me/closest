@@ -46,7 +46,7 @@ export function wildernessBatches(h){
   b.entities[place]=entity('wilderness',name+' trail','A known access route into the wilderness district.',[link('entity',scope)]);
   b.facts[info]=fact(scope,'The '+name+' trail provides access to local wilderness resources and the neighbouring ruin. Population numbers are not automatically public.');
   for(const [species,label,fam,description] of [[animal,animalName,family,'A local wild animal; hunting depends on a viable population.'],[plant,plantName,plantFamily,'A local living plant resource; collection removes actual specimens.']]){
-   const id='species-'+species,f='fact-'+id;b.entities[id]=entity('species',label,description,[link('entity',scope)]);b.facts[f]=fact(id,label+': '+description);b.wildSpecies[id]={fact:f,family:fam,...(fieldProfiles[species]?{fieldProfile:fieldProfiles[species]}:{})};
+   const id='species-'+species,f='fact-'+id;b.entities[id]=entity('species',label,description,[link('entity',scope)]);b.facts[f]=fact(id,label+': '+description);b.wildSpecies[id]={fact:f,family:fam,...(fieldProfiles[species]?{fieldProfile:fieldProfiles[species]}:{}),...(species==='reedhart'?{mount:{part:'legs',minimumHp:30,secondsPercent:65,manaCost:4}}:species==='thornstag'?{mount:{part:'legs',minimumHp:45,secondsPercent:55,manaCost:5}}:{})};
   }
   b.worldScopes[scope]={kind:'region',parent:'elyndra-world',locations:[place,region+'-ruin'],fact:info,resistance:2};
   b.biospheres[scope]={capacity:n+m+cap,populations:{['species-'+animal]:n,['species-'+plant]:m},reproduction:{['species-'+animal]:1,['species-'+plant]:2}};

@@ -263,3 +263,18 @@ test('bonded trained handler interprets actual local Frostmaw sensory discovery 
  const trainerMana=s.actors.a.mana,beastMana=s.actors[b].mana,shared=act('interact',greet,signal);assert.equal(shared.social.outcome,'shared');assert.equal(shared.social.topic,fact);assert.equal(shared.social.dialogue.reply,undefined);assert.ok(s.actors.a.knowledge.includes(fact));assert.equal(s.actors.a.mana,trainerMana);assert.equal(s.actors[b].mana,beastMana);assert.equal(s.actors[b].controller,control);
  assert.equal(act('interact',greet,signal).social.outcome,'declined');validate(s);
 });
+
+
+test('a willing bonded Reedhart carries its trained companion on one specifically permitted local route',()=>{
+ let s=createStartingWorld({campaignId:'mounted-reedhart',playerName:'Mira',region:'valedorn'}),b='wildlife-valedorn',scope='wild-valedorn',greet='greet-'+b,road='road-'+scope+'-ruin';
+ const req=(intent,targetId,inputs)=>({requestId:'mount-'+s.revision+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
+ const act=(intent,targetId,inputs)=>{const q=req(intent,targetId,inputs),r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;};
+ assert.equal(act('move','road-'+scope).status,'committed');(s.actors.a.career??={})['beast-training']={cp:6,skills:['handling'],qualifications:[],reputation:0,mastery:{handling:20}};s.actors[b].agency.relationships.a={trust:85,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};validate(s);
+ const offer={purpose:'request-mount',route:road,utterance:'May I ride with you along this trail?'};
+ assert.equal(act('interact',greet,offer).reason,'mount-capability');assert.equal(act('interact',greet,{purpose:'bond-beast',utterance:'I offer a willing partnership.'}).social.outcome,'accepted');
+ assert.equal(act('interact',greet,{...offer,route:'road-'+scope+'-return'}).social.outcome,'declined');
+ const q=req('interact',greet,offer),r=resolve(s,q,'player');assert.equal(r.result.social?.outcome,'accepted',JSON.stringify(r.result));s=r.state;validate(s);
+ assert.equal(act('move',road,{mount:'missing-permission'}).reason,'mount-permission');const afraid=structuredClone(s);afraid.actors[b].agency.relationships.a.fear=60;assert.equal(resolve(afraid,req('move',road,{mount:q.requestId}),'player').result.status,'rejected');
+ const expired=structuredClone(s);expired.time=r.result.social.mount.expiresAt+1;assert.equal(resolve(expired,req('move',road,{mount:q.requestId}),'player').result.reason,'mount-permission');
+ const before=s.actors[b].mana,control=s.actors[b].controller,pop=s.biospheres[scope].populations['species-reedhart'];const move=act('move',road,{mount:q.requestId});assert.equal(move.status,'committed',JSON.stringify(move));assert.equal(move.elapsed,1170);assert.equal(move.movement.mount.beast,b);assert.equal(move.movement.mount.manaDelta,-4);assert.equal(s.actors[b].mana,before-4);assert.equal(s.actors[b].location,s.actors.a.location);assert.equal(s.actors[b].controller,control);assert.equal(s.biospheres[scope].populations['species-reedhart'],pop);assert.equal(act('move','road-'+scope+'-ruin-return',{mount:q.requestId}).reason,'mount-permission');validate(s);
+});

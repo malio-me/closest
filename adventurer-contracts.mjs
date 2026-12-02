@@ -1,6 +1,7 @@
 // Guild fieldwork uses existing careers, inventory, payment, knowledge and
 // combat. No separate quest ledger, experience pool or encounter simulator.
 import {beastSenseSignal} from './beast-utility.mjs';
+import {prepareTravel} from './travel-law.mjs';
 export const guild='guild-adventurers';
 export const license={profession:'adventuring',qualification:'field-license'};
 export const advancedLicense={profession:'adventuring',qualification:'hazard-license'};
@@ -273,8 +274,16 @@ function fieldConfidence(s,leader,companion){
 }
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
- if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals'].includes(p?.purpose))return null;
+ if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals','request-mount'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
+ if(p.purpose==='request-mount'){
+  const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
+  if(!bond||!trainedInterpreter(s.actors[a]))return {reason:'mount-capability'};
+  const plan=mountFeasibility(s,a,bond,p.route);
+  if(plan.reason)return reply('declined');
+  if(s.time>Number.MAX_SAFE_INTEGER-seconds-120)return {reason:'overflow'};
+  return {...reply('accepted'),mount:{agreement:bond.id,beast:npcId,rider:a,route:p.route,expiresAt:s.time+seconds+120}};
+ }
  if(p.purpose==='read-beast-signals'){
   const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
   if(!bond||!together(s,bond)||!trainedInterpreter(s.actors[a]))return {reason:'beast-sense-capability'};
@@ -383,6 +392,22 @@ export function beastConditioningBonus(s,a,t){
  return 0;
 }
 const trainedInterpreter=a=>a?.career?.['beast-training']?.skills.includes('handling')&&(a.career['beast-training'].mastery?.handling??10)>=20;
+// Mounted travel is an ordinary route, explicitly permitted for this leg
+// by the independently willing companion. No new mount state or currency.
+function mountFeasibility(s,rider,bond,routeId){
+ const b=s.actors[bond.companion],a=s.actors[rider],t=s.targets[routeId],p=s.wildSpecies?.[b?.wildlife?.species]?.mount;
+ if(!p||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
+ if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length||!s.worldScopes?.[b.wildlife.region]?.locations.includes(t.travel.to)||prepareTravel(a,t,s).reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
+ const seconds=Number((BigInt(t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
+ return {beast:bond.companion,cost:p.manaCost,seconds:Math.max(1,seconds),agreement:bond.id};
+}
+export function prepareMountedTravel(s,q){
+ if(!q.inputs?.mount)return null;
+ const r=s.history?.[q.inputs.mount]?.result,m=r?.social?.mount,bond=m&&partyCanSupport(s,m.agreement);
+ if(r?.success!==true||r.social.outcome!=='accepted'||!bond?.beastBond||m.rider!==q.actorId||m.beast!==bond.companion||bond.leader!==q.actorId||m.route!==q.targetId||m.expiresAt<s.time||Object.values(s.history).some(h=>h.result?.movement?.mount?.permission===q.inputs.mount))return {reason:'mount-permission'};
+ const plan=mountFeasibility(s,q.actorId,bond,q.targetId);
+ return plan.reason?plan:{...plan,permission:q.inputs.mount};
+}
 export function partyView(s,a){
  return partyAgreements(s,a).map(p=>{
   const other=p.leader===a?p.companion:p.leader,together=s.actors[other].location===s.actors[a].location;
