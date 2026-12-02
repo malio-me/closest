@@ -1,6 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
+import {generatedBeastDefinition} from './seeded-world.mjs';
+import {drawPopulation} from './population.mjs';
+import {validSpeciesEvolution} from './biological-evolution.mjs';
+import {validSpeciesHeritages} from './beast-heritage.mjs';
 import {resolve,validate,worldView} from './engine.mjs';
 const options={campaignId:'seeded-world-test',playerName:'Mira',region:'valedorn',generatedWorld:true};
 const ids=s=>Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort();
@@ -17,7 +21,7 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
   for(const id of ids(s)){
    const scope=s.worldScopes[id],route=s.targets[id+'-road'],town=id+'-town',sp='species-'+id+'-beast';
    assert.equal(scope.parent,'elyndra-world');assert.equal(route.travel.to,town);assert.equal(s.targets[id+'-return'].travel.to,route.location);
-   assert.ok(s.wildSpecies[sp].potentialGroups);assert.ok(s.organisations[id+'-council'].members[id+'-steward']);assert.deepEqual(s.kinship[id+'-apprentice'].parents,[id+'-steward']);
+   const d=s.wildSpecies[sp],pred='species-'+id+'-predator';assert.equal(Object.keys(d.evolutionForms).length,5);assert.equal(Object.keys(d.potentialGroups).length,3);assert.equal(s.wildSpecies[pred].fieldProfile.niche,'predator');assert.equal(s.wildSpecies[pred].provisionPrey,sp);assert.ok(s.biospheres[id].populations[pred]>0);assert.ok(s.organisations[id+'-guild'].members[id+'-student']);assert.ok(s.backgrounds[id+'-student']);assert.ok(s.arcane?.[id+'-student']||s.runic?.[id+'-student']);assert.equal(s.politics?.treaties?.[id+'-charter'],undefined);assert.ok(s.organisations[id+'-council'].members[id+'-steward']);assert.deepEqual(s.kinship[id+'-apprentice'].parents,[id+'-steward']);
    assert.ok(s.goods.stocks['market-'+id][id+'-forage']>0);
   }
   assert.equal(s.actors['seeded-frontier-1-beast'].controller,'world');assert.equal(s.actors['seeded-frontier-2-beast'],undefined);
@@ -28,6 +32,8 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  act('attempt',id+'-notice-approach');assert.ok(s.actors.a.knowledge.includes('fact-'+id));
  act('move',id+'-road');assert.equal(s.actors.a.location,id+'-town');
  act('attempt',id+'-notice-town');assert.ok(s.actors.a.knowledge.includes('fact-'+plant));
+ act('attempt',id+'-guild-notice');act('join',id+'-guild-join');assert.equal(s.organisations[id+'-guild'].members.a.role,'member');
+ const native=s.actors[id+'-student'];assert.equal(native.controller,'world');assert.ok(native.agency.goals.some(g=>g.intent.startsWith('cultivate-')));
  act('buy',id+'-buy');assert.equal(s.goods.stocks.a[id+'-forage'],1);
  act('move',id+'-trail');
  const before=s.biospheres[id].populations[plant],harvest=act('gather',id+'-forage');assert.equal(harvest.success,true);assert.equal(s.biospheres[id].populations[plant],before-1);assert.equal(s.goods.stocks.a[id+'-forage'],2);
@@ -49,4 +55,10 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  act('move',base+'-leave-town');survey(base+'-survey-back');act('move',base+'-pass-back');assert.equal(s.actors.a.location,id+'-town');
  const saved=JSON.parse(JSON.stringify(s));validate(saved);assert.deepEqual(saved,s);
  assert.equal(worldView(saved,'player','a').actors,undefined);
+});
+
+test('generated species definitions retain connected evolution graphs and coherent rare inherited groups',()=>{
+ const archetype={name:'Test hornback',family:'grazer',part:'horns',ability:'Horn resonance',channel:'magical',forms:['Mistcrest','Stonecrest'],hazards:[2,3,2,1,1]},sp='species-test-hornback';let exceptional=0;const seen=new Set();
+ for(let seed=0;seed<256;seed++){const rng={rng:seed},draw=n=>drawPopulation(rng,n),g=generatedBeastDefinition(sp,archetype,draw,{prey:'species-test-grass',mount:true});assert.ok(validSpeciesEvolution(sp,g.definition));assert.ok(validSpeciesHeritages(sp,g.definition));assert.ok(g.definition.potentialGroups[g.potential]);seen.add(g.potential);if(g.heritage){exceptional++;assert.equal(g.definition.heritages[g.heritage].aptitude,g.potential);assert.equal(Object.values(g.definition.manifestations)[0].heritage,g.heritage);}}
+ assert.equal(seen.size,3);assert.ok(exceptional>0&&exceptional<30);
 });
