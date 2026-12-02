@@ -79,7 +79,12 @@ export function recordBeastTraining(s,q,training){
 export function goalScore(s,actorId,g){
  const a=s.actors[actorId],p=a.agency.personality,h=a.living.health;
  const score={growth:p.ambition+p.diligence,survival:p.caution+Math.floor(100*(h.maxHp-h.hp)/h.maxHp),duty:p.diligence,aid:p.compassion,social:p.sociability};
- return g.priority+score[g.motive]+pactRecoveryPriority(s,actorId,g);
+ // Optional study competes with duties rather than requiring a personality cutoff.
+ // Existing commitments and urgent survival retain their independently scored motives.
+ const voluntary=g.motive==='growth'&&['research','native-development'].includes(g.source);
+ const motivation=voluntary?Math.max(score.growth,Math.floor((p.diligence+p.caution)/2),Math.floor((p.diligence+p.compassion)/2)):score[g.motive];
+ const opportunityCost=voluntary?Math.floor(Math.max(0,130-score.growth)/2):0;
+ return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g);
 }
 // A spirit with a live local agreement can prepare its own reserves without
 // borrowing the other participant's mana or granting permission. Prefer a

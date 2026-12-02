@@ -461,11 +461,11 @@ test('original manuscript offer requires earned proof and independent reading an
  assert.equal(routine.result.status,'committed',JSON.stringify(routine.result));assert.ok(routine.result.activity.completed>=1);assert.ok(routine.state.arcane.b.spells[p.spellId].practice>0);assert.equal(routine.state.arcane.b.spells[p.spellId].proven,false);assert.deepEqual(routine.state.arcane.a,s.arcane.a);assert.deepEqual(lockedGameplayOperation(routine.state,repeated,'learner',{repeat:3,worldTurns:0}),routine);validate(routine.state);
 });
 
-test('motivated independent arcanist originates and masters a genuinely new formula through ordinary turns',()=>{
+for(const quiet of [false,true])test('motivated independent arcanist originates and masters a genuinely new formula through ordinary turns'+(quiet?' (low ambition and diligence)':''),()=>{
  let s=fill(firstFive());
  // Prior attained capability comes from the real trajectory above. This
  // disposable fixture changes controller only to exercise NPC choices.
- s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:90,diligence:90,caution:30,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0}};
+ s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:quiet?15:90,diligence:quiet?35:90,caution:30,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0}};
  s.actors.b={controller:'player',location:'yard',attribute:50,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Another resident')};
  const prior=new Set(Object.keys(s.arcaneSpells)),circle=s.arcane.a.circle,before=JSON.stringify(s);
  const turn=nextNpcTurn(s,'world');assert.ok(turn);assert.equal(JSON.stringify(s),before);
@@ -929,4 +929,13 @@ test('sustained certain Arcane study and spell practice reuse native caps, costs
  const request={...q(s,'study-flame'),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};const batch=lockedGameplayOperation(s,request,'player',opts);assert.equal(batch.result.status,'committed',JSON.stringify(batch.result));const sessions=batch.state.history[request.requestId].result.sustained.sessions;
  let ordinary=s;for(let i=0;i<sessions;i++)ordinary=step(ordinary,'study-flame');assert.deepEqual(batch.state.arcane,ordinary.arcane);assert.deepEqual(batch.state.actors,ordinary.actors);assert.deepEqual(batch.state.targets,ordinary.targets);assert.equal(batch.state.time,ordinary.time);assert.equal(batch.state.rng,ordinary.rng);validate(batch.state);assert.deepEqual(lockedGameplayOperation(batch.state,request,'player',opts),batch);
  s=step(batch.state,'study-lance');s=step(s,'weave-1');s.targets['practice-1'].arcane.effort=1;const practice={...q(s,'practice-1'),inputs:{sustainedSessions:100}};const p=lockedGameplayOperation(s,practice,'player',opts);assert.equal(p.result.status,'committed',JSON.stringify(p.result));let repeated=s;for(let i=0;i<p.state.history[practice.requestId].result.sustained.sessions;i++)repeated=step(repeated,'practice-1');assert.deepEqual(p.state.arcane,repeated.arcane);assert.deepEqual(p.state.actors,repeated.actors);assert.equal(p.state.arcane.a.spells['spell-1'].proven,false);assert.equal(p.state.rng,repeated.rng);validate(p.state);
+});
+
+test('contextual GM native study remains local, funded, and restricted to independent NPCs',()=>{
+ const s=setup();s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:10,diligence:20,caution:75,compassion:70,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ const request=q(s,'ignite');assert.equal(resolve(s,request,'player').result.reason,'unauthorized');assert.equal(resolve(s,request,'world').result.reason,'npc-autonomous');
+ const remote=structuredClone(s);remote.actors.a.location='away';assert.equal(resolve(remote,request,'gm').result.reason,'unauthorized');
+ assert.equal(resolve(s,q(s,'circle-1'),'gm').result.reason,'arcane-capability');
+ const awake=resolve(s,request,'gm');assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));assert.equal(awake.state.arcane.a.circle,0);assert.ok(awake.state.time>s.time);assert.deepEqual(resolve(awake.state,request,'gm'),awake);validate(awake.state);
+ const controlled=setup();assert.equal(resolve(controlled,q(controlled,'ignite'),'gm').result.reason,'unauthorized');
 });

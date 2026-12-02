@@ -1883,6 +1883,11 @@ function contextualInstitution(s,q,principal){
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
  if(q.intent==='interact'&&q.inputs?.npcDecision===true&&['leave-household','withdraw-family-plan'].includes(q.inputs.purpose)&&t?.social?.kind==='greet'&&t.social.npc===q.actorId)return 'social-obligation';
  if(q.inputs!=null)return null;
+ if(t?.location===a.location&&!t.secret){
+  if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
+  if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
+  if(Object.keys(trainingOwners).some(key=>q.intent==='cultivate-'+key&&plainTraining(t,key)))return 'native-development';
+ }
  if(Object.hasOwn(contextualInstitutionSources,q.intent)&&(t?.organisation?.kind===q.intent||t?.political?.kind===q.intent))return contextualInstitutionSources[q.intent];
  if(q.intent===patronageIntent&&contextualPatronageKinds.has(t?.patronage?.kind))return 'patronage-strategy';
  if(q.intent===mysticismIntent&&contextualSacredKinds.has(t?.mysticism?.kind))return 'rehabilitation';
@@ -1913,7 +1918,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare}=selected);
  }else if(institutionalDecision){
   if(!populationAdult(s,q.actorId))return reject('population-minor');
-  goal={id:q.targetId,targetId:q.targetId,intent:q.intent,source:institutionalDecision,motive:'duty',priority:60,repeat:false,done:false};
+  goal={id:q.targetId,targetId:q.targetId,intent:q.intent,source:institutionalDecision,motive:['research','native-development'].includes(institutionalDecision)?'growth':'duty',priority:60,repeat:false,done:false};
   planned=planAction(s,q,principal);if(planned.reason)return reject(planned.reason);
   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
  }else{
@@ -2393,13 +2398,13 @@ function planAction(s,q,principal,remaining){
 }
 // Shared selection for explicit turns and the trusted scheduling query.
 // Contextual growth is an ordinary local NPC goal, not a separate scheduler.
-// Only motivated practitioners consider it; no extra turn or automatic gift.
+// Feasible development competes by motive and priority; no extra turn or automatic gift.
 // One plausible self-directed experiment competes with existing NPC goals.
 // Recombine actually mastered grammar and a studied modifier, without
 // peeking at another practitioner's secret formulas or granting mastery.
 function npcOriginalFormula(s,a){
- const actor=s.actors[a],m=s.arcane?.[a],law=s.arcaneLaws?.[m?.law],traits=actor.agency.personality;
- if(!law||traits.ambition<70||traits.diligence<60)return null;
+ const actor=s.actors[a],m=s.arcane?.[a],law=s.arcaneLaws?.[m?.law];
+ if(!law)return null;
  const known=actor.knowledge;
  if(Object.entries(s.arcaneSpells??{}).some(([id,p])=>id.startsWith('original-spell-')&&p.law===m.law&&known.includes(p.manual)&&!m.spells[id]?.proven))return null;
  const modifiers=Object.keys(law.principles).filter(k=>law.principles[k].kind==='modifier'&&m.study[k]===law.principles[k].study).sort();
@@ -2418,8 +2423,8 @@ function npcOriginalFormula(s,a){
 // Start from a personally demonstrated pattern and studied modifier;
 // existing grammar, materials and native planning remain authoritative.
 function npcOriginalRunic(s,a){
- const m=s.runic?.[a],l=s.runicLaws?.[m?.law],actor=s.actors[a];
- if(!l||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ const m=s.runic?.[a],l=s.runicLaws?.[m?.law];
+ if(!l)return null;
  const ownPattern=id=>s.world?.entities[id]?.links.some(x=>x.kind==='actor'&&x.id===a);
  const demonstrated=id=>Object.entries(s.runicArtifacts??{}).some(([site,v])=>s.runicSites[site]?.pattern===id&&(v.creator??v.owner)===a&&v.proven);
  if(Object.keys(s.runicPatterns??{}).some(id=>id.startsWith('original-pattern-')&&ownPattern(id)&&!demonstrated(id)))return null;
@@ -2436,8 +2441,8 @@ function npcOriginalRunic(s,a){
  return null;
 }
 function npcOriginalMartial(s,a){
- const m=s.martial?.[a],l=s.martialLaws?.[m?.law],actor=s.actors[a];
- if(!l?.depth||!m.depth||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
+ if(!l?.depth||!m.depth)return null;
  if(Object.entries(s.martialTechniques??{}).some(([id,t])=>id.startsWith('original-technique-')&&t.law===m.law&&s.world?.entities[id]?.links.some(x=>x.kind==='actor'&&x.id===a)&&!m.depth.techniques[id]?.proven))return null;
  for(const id of Object.keys(m.depth.techniques).sort()){
   if(!m.depth.techniques[id].proven)continue;
@@ -2460,7 +2465,7 @@ function npcOriginalMartial(s,a){
 }
 function npcOriginalSoul(s,a,principal){
  const m=s.souls?.[a],actor=s.actors[a];
- if(!m||m.proofs.length<3||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ if(!m||m.proofs.length<3)return null;
  const sources=Object.entries(s.targets).filter(([,t])=>ordinarySoulObservation(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
@@ -2482,7 +2487,7 @@ function npcOriginalSoul(s,a,principal){
 }
 function npcOriginalSpatial(s,a,principal){
  const m=s.dimensional?.[a],actor=s.actors[a];
- if(!m||m.proofs.length<4||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ if(!m||m.proofs.length<4)return null;
  const sources=Object.entries(s.targets).filter(([,t])=>ordinarySpatialApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0&&m.proofs.includes(t.dimensionalUse.application));
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
@@ -2503,7 +2508,7 @@ function npcOriginalSpatial(s,a,principal){
 }
 function npcOriginalGenesis(s,a,principal){
  const m=s.transmutation?.[a],actor=s.actors[a];
- if(!m?.proofs.includes('cellular')||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ if(!m?.proofs.includes('cellular'))return null;
  const sources=Object.entries(s.targets).filter(([,t])=>ordinaryGenesisApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
@@ -2524,7 +2529,7 @@ function npcOriginalGenesis(s,a,principal){
 }
 function npcOriginalMystic(s,a,principal){
  const m=s.mysticism?.[a],actor=s.actors[a];
- if(!m?.proofs.includes('Divine Manifestation')||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ if(!m?.proofs.includes('Divine Manifestation'))return null;
  const sources=Object.entries(s.targets).filter(([,t])=>ordinaryMysticApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
@@ -2548,7 +2553,7 @@ function npcOriginalMystic(s,a,principal){
 // ordinary independent growth choices. A draft is not spirit assent.
 function npcOriginalCovenant(s,a,principal){
  const m=s.covenant?.[a],actor=s.actors[a];
- if(!m?.proofs.includes('coordination')||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ if(!m?.proofs.includes('coordination'))return null;
  const sources=Object.entries(s.targets).filter(([,t])=>ordinaryCovenantApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
  const roots=Object.entries(s.targets).filter(([id,t])=>id.startsWith('original-covenant-')&&id.endsWith('-prove')&&t.covenantUse?.method);
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
@@ -2583,7 +2588,7 @@ function npcOriginalCovenant(s,a,principal){
 // automatic domain grant. Select at most one unfinished/new expression.
 function npcOriginalDivine(s,a,principal){
  const m=s.divineFirmaments?.[a],actor=s.actors[a];
- if(!m?.proofs.includes('Established Divinity')||actor.agency.personality.ambition<70||actor.agency.personality.diligence<60)return null;
+ if(!m?.proofs.includes('Established Divinity'))return null;
  const sources=Object.entries(s.targets).filter(([,t])=>ordinaryDivineApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0&&t.godhoodUse.domain===m.domain);
  const roots=Object.entries(s.targets).filter(([id,t])=>id.startsWith('original-divine-')&&id.endsWith('-prove')&&t.godhoodUse?.shaping);
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
@@ -2625,8 +2630,8 @@ function knownPersonalMethods(s,a){
 // Only demonstrated work, known local production needs and held materials
 // can support an automatic candidate. The shared craft planner decides.
 function npcWorkshopInvention(s,a,principal){
- const actor=s.actors[a],traits=actor.agency.personality,stock=s.goods?.stocks[a],reserve=actor.agency.livelihood?.stock??{};
- if(traits.ambition<70||traits.diligence<60||!stock||!actor.career||!s.world)return null;
+ const actor=s.actors[a],stock=s.goods?.stocks[a],reserve=actor.agency.livelihood?.stock??{};
+ if(!stock||!actor.career||!s.world)return null;
  const known=k=>actor.knowledge.includes(k),recipes=s.goods.recipes,items=s.goods.items;
  const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
  const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
@@ -2728,7 +2733,7 @@ function npcApplicationAlternative(s,actorId,targetId,principal,methods){
 function npcDevelopmentChoices(s,actorId,principal){
  const a=s.actors[actorId],n=a.agency,choices=[],targets={},shares={},applications={};
  if(!a.living?.health.hp)return {choices,targets,shares};
- if(n.personality.ambition>=65&&n.personality.diligence>=60)for(const option of researchOptions(s,actorId))if(!n.goals.some(g=>!g.done&&g.targetId===option.targetId))choices.push({id:option.targetId,source:'research',targetId:option.targetId,intent:'attempt',motive:'growth',priority:30,repeat:false,done:false});
+ for(const option of researchOptions(s,actorId))if(!n.goals.some(g=>!g.done&&g.targetId===option.targetId))choices.push({id:option.targetId,source:'research',targetId:option.targetId,intent:'attempt',motive:'growth',priority:30,repeat:false,done:false});
  // Teaching is a voluntary ordinary aid goal, not a forced transfer.
  // Limit to one locally known trusted compatible recipient per decision.
  if(n.personality.compassion>=65){
@@ -2755,7 +2760,8 @@ function npcDevelopmentChoices(s,actorId,principal){
   if(!policy||n.goals.some(g=>!g.done&&g.targetId===id))continue;
   choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
  }
- if(n.personality.ambition+n.personality.diligence<120)return {choices,targets,shares,applications};
+ // Avoid expensive native planning for actors with neither a native discipline nor a workshop career.
+ if(!Object.values(trainingOwners).some(owner=>s[owner]?.[actorId])&&(!Object.keys(a.career??{}).length||!s.goods?.stocks[actorId]))return {choices,targets,shares,applications};
  // Actual useful tasks compete with invention. Select only a known local
  // unfinished observation with a genuine new finding; never fabricate a
  // context, reward, resource or result to exercise a personal method.
@@ -2800,7 +2806,7 @@ function npcDevelopmentChoices(s,actorId,principal){
  // Self-practice is an optional low-priority growth activity, not a
  // mandatory routine or a substitute for advancement proofs. Reuse a
  // previously registered contextual exercise when another actor opened it.
- if(n.personality.ambition>=65&&n.personality.diligence>=60){
+ if(Object.values(trainingOwners).some(owner=>s[owner]?.[actorId])){
   const local=Object.entries(s.targets).filter(([,t])=>t.location===a.location).flatMap(([id,t])=>Object.entries(internalTraining).filter(([key,rule])=>{
    const m=s[trainingOwners[key]]?.[actorId];return m?.law==='foundation-'+key&&plainTraining(t,key)&&t[key].law===m.law&&rule.kinds.includes(t[key].kind)&&(id.startsWith('native-training-')||Object.values(s.targets).some(r=>r.location===a.location&&plainTraining(r,key)&&r[key].law===m.law&&r[key].kind===rule.recovery));
   }).map(([key])=>[id,{key,target:t}]));
@@ -2949,6 +2955,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  }
  const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].sort((x,y)=>goalScore(s,q.actorId,y)-goalScore(s,q.actorId,x)||(x.id<y.id?-1:x.id>y.id?1:0));
  for(const goal of goals){
+  // Optional growth must be worthwhile compared with doing nothing; no individual trait is a gate.
+  if(goal.motive==='growth'&&['research','native-development'].includes(goal.source)&&goalScore(s,q.actorId,goal)<=0)continue;
   if(!runicRoutineRelevant(s,goal))continue;
   if(tactical&&!tacticalAllowed(growth.targets[goal.targetId]?{...s,targets:{...s.targets,[goal.targetId]:growth.targets[goal.targetId]}}:s,q.actorId,goal,awareness))continue;
   const invention=growth.invention?.targetId===goal.targetId?growth.invention:null;

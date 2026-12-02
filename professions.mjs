@@ -255,7 +255,7 @@ export function prepareMentorshipDialogue(s,q,b,disposition,seconds){
 export function mentorshipGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n)return [];
  return mentorships(s,a).flatMap(x=>{
-  if(x.status!=='active'||x.student!==a||n.personality.ambition+n.personality.diligence<100||s.targets[x.target]?.location!==actor.location)return [];
+  if(x.status!=='active'||x.student!==a||s.targets[x.target]?.location!==actor.location)return [];
   return [{id:'lesson-'+x.id,source:'social-obligation',intent:'apprentice',targetId:x.target,motive:'growth',priority:85,repeat:false,done:false}];
  });
 }

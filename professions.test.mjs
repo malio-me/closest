@@ -305,3 +305,13 @@ test('recurring paid work consumes actual finite slots and payroll across months
  assert.equal(r.state.economy.balances.a,32);assert.equal(r.state.economy.balances.guild,78);assert.equal(r.state.targets.job.profession.uses,0);assert.equal(r.state.actors.a.career.smith.cp,16);assert.equal(r.result.activity.totals.rows.find(x=>x.label==='Coins').value,'+24');assert.equal(r.result.activity.totals.rows.find(x=>x.label==='smith · professional progress').value,'+12');
  assert.deepEqual(lockedGameplayOperation(r.state,request,'player',options),r);
 });
+
+test('contextual GM education respects actual skills, fees, authority and exact-once receipts',()=>{
+ const s=setup();s.world={gm:'gm',entities:{},facts:{}};
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',agency:{personality:{ambition:10,diligence:25,caution:70,compassion:80,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};s.economy.balances.b=10;
+ const lesson=q(s,'apprentice','learn','b'),exam=q(s,'qualify','exam','b');
+ assert.equal(resolve(s,lesson,'player').result.reason,'unauthorized');assert.equal(resolve(s,lesson,'world').result.reason,'npc-autonomous');assert.equal(resolve(s,exam,'gm').result.reason,'professional-capability');
+ assert.equal(resolve(s,q(s,'apprentice','learn'),'gm').result.reason,'unauthorized');
+ const learned=resolve(s,lesson,'gm');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.deepEqual(learned.state.actors.b.career.smith.skills,['temper']);assert.deepEqual(resolve(learned.state,lesson,'gm'),learned);
+ const qualified=resolve(learned.state,q(learned.state,'qualify','exam','b'),'gm');assert.equal(qualified.result.occupation.qualification,'license');assert.equal(qualified.state.economy.balances.b,8);assert.equal(qualified.state.time,s.time+10);validate(qualified.state);
+});

@@ -147,10 +147,10 @@ test('a Martial practitioner develops a personal refined-pathway technique and p
  assert.equal(read.state.martial.a.depth.techniques[id].proven,true);s=read.state;assert.equal(share().ready,false);validate(s);
 });
 
-test('an independent Martial practitioner invents, studies and proves a personally refined technique with real vital expenditure',()=>{
+for(const quiet of [false,true])test('an independent Martial practitioner invents, studies and proves a personally refined technique with real vital expenditure'+(quiet?' (low ambition and diligence)':''),()=>{
  let s=trained();s=step(s,'circulate');
  s.actors.a.controller='world';
- s.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ s.actors.a.agency={personality:{ambition:quiet?15:90,diligence:quiet?35:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
  const before=Object.keys(s.martialTechniques),start=s.time;
  const turn=()=>{const out=resolve(s,q(s,'a','npc-turn'),'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);return out.result;};
  turn();const id=Object.keys(s.martialTechniques).find(k=>!before.includes(k));assert.ok(id?.startsWith('original-technique-'));

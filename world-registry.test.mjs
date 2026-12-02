@@ -51,6 +51,17 @@ test('contextual experiments consume real samples, retain tools, and allow indep
  assert.equal(act(s,'attempt','experiment').result.reason,'already-researched');assert.equal(s.actors.b.knowledge.includes('fact-result'),false);
  s=reveal(s,'b',['fact-method']).state;
  s.actors.b.agency.goals=[{id:'get-sample',targetId:'sample',intent:'gather',motive:'duty',priority:99,repeat:false,done:false},{id:'get-lens',targetId:'lens',intent:'gather',motive:'duty',priority:98,repeat:false,done:false}];
- for(let i=0;i<3;i++){s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);o=resolve(s,{...q(s,'npc-turn','b','b'),requestId:'research-npc-'+i},'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);s=o.state;}
+ // Low personal ambition is not a prohibition on learning. Existing supply duties still come first.
+ Object.assign(s.actors.b.agency.personality,{ambition:15,diligence:35,caution:70,compassion:80});
+ for(let i=0;i<3;i++){
+  s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);
+  if(i===2){
+   const disinclined=structuredClone(s);for(const k of Object.keys(disinclined.actors.b.agency.personality))disinclined.actors.b.agency.personality[k]=0;assert.equal(nextNpcTurn(disinclined,'world'),null);
+   const contextual=q(s,'attempt','experiment','b');assert.equal(resolve(s,contextual,'player').result.reason,'unauthorized');assert.equal(resolve(s,contextual,'world').result.reason,'npc-autonomous');
+   const noMaterials=structuredClone(s);delete noMaterials.goods.stocks.b.sample;assert.equal(resolve(noMaterials,contextual,'gm').result.reason,'research-materials');
+   const direct=resolve(s,contextual,'gm');assert.equal(direct.result.status,'committed',JSON.stringify(direct.result));assert.equal(direct.result.success,true);assert.deepEqual(resolve(direct.state,contextual,'gm'),direct);assert.equal(direct.state.goods.stocks.b.sample,1);
+  }
+  o=resolve(s,{...q(s,'npc-turn','b','b'),requestId:'research-npc-'+i},'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.equal(o.result.npcAction.targetId,['sample','lens','experiment'][i]);s=o.state;
+ }
  assert.ok(s.actors.b.knowledge.includes('fact-result'));assert.equal(s.goods.stocks.b.sample,1);assert.equal(s.goods.stocks.b.lens,1);assert.equal(s.targets.experiment.context.uses,1);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

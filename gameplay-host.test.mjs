@@ -113,3 +113,17 @@ test('authenticated host records contextual medical willingness without granting
   const saved=JSON.parse(readFileSync(path,'utf8'));assert.equal(saved.actors.b.living.health.hp,70);assert.equal(saved.actors.b.agency.consents.length,0);validate(saved);
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
 });
+
+test('authenticated GM selects local NPC research through the existing action gateway',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-research-host-')),path=join(root,'alpha.json');let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  const researcher={...structuredClone(s.actors.a),controller:'world',attribute:50,knowledge:['fact-method'],living:ordinaryHuman('Researcher'),agency:{personality:{ambition:10,diligence:30,caution:70,compassion:80,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  const reg=resolve(s,{campaignId:'alpha',requestId:'research-register',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{b:researcher},entities:{lab:{kind:'site',name:'Laboratory',summary:'Known laboratory',links:[]}},facts:{'fact-method':{entityId:'lab',kind:'fact',text:'Known measurement method',discovery:'narrative'},'fact-finding':{entityId:'lab',kind:'fact',text:'Measured response',discovery:'resolved'}},items:{sample:{name:'Sample',kind:'material'}},stocks:{b:{},lab:{sample:1}},targets:{experiment:{location:'yard',progress:0,context:{description:'Measure the sample',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:['fact-method'],successFacts:['fact-finding'],research:{tools:{},samples:{sample:1}}}}}}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));reg.state.goods.stocks.b.sample=1;delete reg.state.goods.stocks.lab.sample;validate(reg.state);writeFileSync(path,JSON.stringify(reg.state));host=await open(root);
+  const action={campaignId:'alpha',actorId:'b',requestId:'research-host-action',expectedRevision:reg.state.revision,rulesVersion:s.rulesVersion,intent:'attempt',targetId:'experiment'};
+  assert.equal((await host.call(action)).code,403);
+  const result=(await host.call(action,gmToken)).result;assert.equal(result.status,'committed',JSON.stringify(result));assert.equal(result.success,true);assert.deepEqual((await host.call(action,gmToken)).result,result);
+  const saved=JSON.parse(readFileSync(path,'utf8'));assert.ok(saved.actors.b.knowledge.includes('fact-finding'));assert.equal(saved.goods.stocks.b.sample,undefined);assert.equal(saved.time,5);validate(saved);
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});

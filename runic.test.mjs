@@ -415,9 +415,9 @@ test('a demonstrated original Runic manual can be offered and independently read
  assert.ok(s.actors.b.knowledge.includes(manual));assert.equal(read.result.elapsed,12);assert.equal(s.runic.b.order,0);assert.equal(s.runic.b.patterns[id],undefined);assert.deepEqual(s.runicArtifacts[site],before);assert.equal(share().ready,false);validate(s);
 });
 
-test('motivated independent artificer originates and demonstrates a personal Runic design through ordinary native actions',()=>{
+for(const quiet of [false,true])test('motivated independent artificer originates and demonstrates a personal Runic design through ordinary native actions'+(quiet?' (low ambition and diligence)':''),()=>{
  let s=through(5);s.actors.a.controller='world';
- s.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ s.actors.a.agency={personality:{ambition:quiet?15:90,diligence:quiet?35:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
  const turn=()=>{const out=resolve(s,{...q(s,'a','npc-turn')},'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);return out.result;};
  const before=Object.keys(s.runicPatterns),start=s.time,stock={...s.goods.stocks.a};
  turn();const id=Object.keys(s.runicPatterns).find(k=>!before.includes(k));assert.ok(id?.startsWith('original-pattern-'));assert.equal(s.runic.a.patterns[id],0);

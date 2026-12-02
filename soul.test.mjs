@@ -390,10 +390,10 @@ test('a shared Soul method requires an independently earned demonstration before
  const application=app();assert.ok(application.ready);b(application.targetId,application.intent,application.inputs);assert.ok(s.actors.b.knowledge.includes('fact-other-echo'));assert.equal(s.souls.b.proofs.length,3);assert.equal(s.targets['b-apply'].context.uses,0);
 });
 
-test('an independent Soul cultivator originates and proves a focus method from earned observation and anatomy',()=>{
+for(const quiet of [false,true])test('an independent Soul cultivator originates and proves a focus method from earned observation and anatomy'+(quiet?' (low ambition and diligence)':''),()=>{
  let s=fill(fortified());
  const reveal=resolve(s,{requestId:'observe-npc-method',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-echo']}},'gm');assert.equal(reveal.result.status,'committed');s=fill(step(reveal.state,'analyse','attempt'));
- s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:quiet?15:90,diligence:quiet?35:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
  const before=s.souls.a.su,time=s.time,o=resolve(s,q(s,'a','npc-turn'),'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);s=o.state;
  const id=Object.keys(s.world.entities).find(k=>k.startsWith('original-soul-'));assert.ok(id);assert.ok(s.actors.a.knowledge.includes('fact-'+id+'-proven'));assert.equal(s.souls.a.su,before-5);assert.equal(s.time,time+8);assert.equal(s.souls.a.proofs.length,3);validate(s);
 });
