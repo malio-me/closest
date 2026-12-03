@@ -109,7 +109,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
  if((bounded||first.result.waiting?.period)&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
- const incoming=[],control=[],partyChanges=[],deferred=new Map(),occupied=new Map();
+ const incoming=[],control=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
@@ -131,7 +131,12 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   // Report only established agreements and locally observable transitions.
   if(out.result.movement||out.result.social?.party||out.result.death||combat)
    partyChanges.push(...localPartyChanges(n,out.state,q.actorId,out.result.revision));
-  const interrupted=(bounded||first.result.waiting?.period)&&activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges});
+  // An actual completed personal commitment can be observed by its local
+  // beneficiary. Never announce a remote service or another person's promise.
+  const service=out.result.commitment;
+  if(service?.kind==='fulfilled'&&service.beneficiary===q.actorId&&out.state.actors[service.promisor]?.location===out.state.actors[q.actorId].location)
+   services.push({revision:out.result.revision,name:out.state.actors[service.promisor].living.name,target:service.target,intent:service.intent,late:service.late});
+  const interrupted=(bounded||first.result.waiting?.period)&&activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services});
   n=out.state;if(interrupted)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
@@ -147,6 +152,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  if(incoming.length)n.history[q.requestId].result.gameplayIncoming=incoming;
  if(control.length)n.history[q.requestId].result.gameplayControl=control;
  if(partyChanges.length)n.history[q.requestId].result.gameplayParty=partyChanges;
+ if(services.length)n.history[q.requestId].result.gameplayService=services;
  return {state:n,result:first.result};
 }
 // An explicitly authorised routine activity is only a bounded series of
@@ -214,7 +220,7 @@ function activityInterruption(before,after,q,r){
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
- if(r.gameplayParty?.length)return 'changed-circumstances';
+ if(r.gameplayParty?.length||r.gameplayService?.length)return 'changed-circumstances';
  if(r.occupation?.mentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;

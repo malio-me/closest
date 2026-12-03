@@ -620,3 +620,18 @@ test('optional development is worthwhile for curious modest personalities but co
  Object.assign(p,{ambition:10,diligence:10,caution:80,compassion:40});assert.ok(goalScore(s,'b',{...study,priority:45})<=0);
  Object.assign(p,{ambition:100,diligence:100,caution:20,compassion:40});assert.ok(goalScore(s,'b',study)>0);assert.ok(goalScore(s,'b',duty)>goalScore(s,'b',study));
 });
+
+test('a local promised service fulfilled independently stops a bounded player routine and retains its actual receipt',()=>{
+ const s=promiseFixture();s.organisations.guild.members.a.role='master';s.actors.b.agency.goals=[];
+ s.actors.b.agency.personality={ambition:0,diligence:90,caution:70,compassion:80,sociability:60};
+ const requested=dialogue(s,{...service,purpose:'request-service',utterance:'Will you weave the guild a batch of cloth?'});
+ assert.equal(requested.result.social.outcome,'accepted');
+ const n=requested.state;n.actors.b.agency.routine={interval:60,nextAt:n.time};
+ const request=q(n,'wait','wait-1'),opts={repeat:3,worldTurns:1,maxSeconds:3600};
+ const out=lockedGameplayOperation(n,request,'player',opts),receipt=out.state.history[request.requestId].result;
+ assert.equal(out.result.status,'committed');assert.equal(out.result.activity.completed,1);assert.equal(out.result.activity.stop,'changed-circumstances');
+ assert.equal(out.state.goods.stocks.guild.cloth,2);assert.equal(out.state.economy.balances.b,3);
+ assert.deepEqual(receipt.gameplayService,[{revision:n.revision+2,name:n.actors.b.living.name,target:'weave',intent:'craft',late:false}]);
+ assert.ok(out.result.action.windows.some(x=>x.kind==='service-fulfilled'));assert.equal(view(out.state,'a','player').socialObligations,undefined);
+ assert.equal(lockedGameplayOperation(out.state,request,'player',opts).state,out.state);validate(out.state);
+});
