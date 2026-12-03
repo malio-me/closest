@@ -3126,7 +3126,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  const offer=q.intent==='patronage'&&p.patronage?.p.kind==='offer-patronage'&&p.patronage.p.patron===actorId&&Object.keys(t).every(k=>['location','progress','patronage'].includes(k));
  // Ordinary affiliated work and institutional manufacturing use the same
  // membership, standing, objective, treasury and local depot checks as
- // personal work. Ecological harvest uses the native population reserve.
+ // personal work. Ecological harvest uses actual untracked population.
  // Already accepted freight may be delivered, but no new agreement is
  // inferred from elapsed time. Joint lessons, combat and new offers stay
  // on the ordinary path.
