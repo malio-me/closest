@@ -479,3 +479,31 @@ for(const practiceFirst of [false,true])test('unrelated residents can practice d
  assert.equal(out.state.time,60);assert.equal(out.state.revision,3);assert.equal(r.length,2);assert.equal(r[0].npcAction.targetId,practiceFirst?'d-practice':'strike');assert.ok(r.every(x=>x.concurrent.worldElapsed===0));
  assert.equal(out.state.actors.b.mana,97);assert.equal(out.state.actors.c.living.health.hp,70);assert.equal(out.state.actors.d.mana,90);assert.equal(out.state.actors.d.living.health.hp,100);assert.equal(out.state.actors.d.agency.goals[0].done,true);assert.equal(out.result.gameplayIncoming,undefined);validate(out.state);
 });
+
+function mixedDurationWorld(){
+ const s=world();s.world={gm:'gm',entities:{},facts:{}};
+ for(const id of ['b','c'])s.actors[id].location='yard';
+ s.targets['b-practice'].location='yard';
+ s.targets['c-short']={location:'yard',progress:0,context:{actorId:'c',description:'Complete a brief personal task',dc:1,cost:2,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]}};
+ s.actors.c.agency.goals=[{id:'short',targetId:'c-short',intent:'attempt',motive:'growth',priority:100,repeat:false,done:false}];
+ // The first actor could choose a shorter task but actually prefers practice.
+ s.targets['b-short']={location:'yard',progress:0,context:{...s.targets['c-short'].context,actorId:'b'}};
+ s.actors.b.agency.goals.push({id:'short',targetId:'b-short',intent:'attempt',motive:'growth',priority:1,repeat:false,done:false});
+ return s;
+}
+test('a due but overlong goal cannot block another autonomous actor whose chosen action fits the ceiling',()=>{
+ const s=mixedDurationWorld(),before=JSON.stringify(s);
+ const ordinary=resolveScheduledNpcTurn(s,'world');assert.equal(ordinary.result.npcAction.targetId,'b-practice');
+ const out=resolveScheduledNpcTurn(s,'world',{completeBy:2});assert.equal(out.result.status,'committed');assert.equal(out.result.npcAction.targetId,'c-short');assert.equal(out.state.time,2);
+ assert.deepEqual(out.state.actors.b,s.actors.b);assert.deepEqual(out.state.targets['b-short'],s.targets['b-short']);
+ assert.equal(out.state.actors.c.mana,98);assert.equal(out.state.targets['c-short'].context.uses,0);assert.equal(JSON.stringify(s),before);validate(out.state);
+ assert.equal(resolveScheduledNpcTurn(out.state,'world',{completeBy:3}),null);
+ const resumed=resolveScheduledNpcTurn(out.state,'world',{completeBy:8});assert.equal(resumed.result.npcAction.targetId,'b-practice');assert.equal(resumed.state.time,8);validate(resumed.state);
+});
+test('bounded player activity leaves room for an independently fitting local NPC action',()=>{
+ const s=mixedDurationWorld(),q=wait(s,1),opts={worldTurns:2,maxSeconds:3},out=lockedGameplayOperation(s,q,'player',opts);
+ assert.equal(out.state.time,3);assert.equal(out.state.revision,2);assert.equal(out.result.activity.remaining,0);
+ assert.deepEqual(out.state.actors.b,s.actors.b);assert.equal(out.state.actors.c.mana,98);
+ const r=receipts(out.state)[0];assert.equal(r.npcAction.targetId,'c-short');assert.equal(r.concurrent,undefined);
+ assert.equal(lockedGameplayOperation(out.state,q,'player',opts).state,out.state);validate(out.state);
+});

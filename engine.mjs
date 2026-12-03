@@ -3340,7 +3340,11 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
    if(parallelStart===null)continue;
    if(parallelStart!==undefined)return typeof parallelStart==='object'?{q,selected,parallelStart:parallelStart.start,parallelEnd:parallelStart.end,participant:parallelStart.participant}:{q,selected,parallelStart};
    if(completeBy!==undefined&&s.time>=completeBy&&parallelBefore)continue;
-   return completeBy!==undefined&&selected.planned.action.seconds>completeBy-s.time?null:{q,selected};
+   // A long chosen action must not block all other due actors. Keep it
+   // unchanged and due, then look for a different actor whose own choice
+   // actually fits. Never substitute a lower-ranked goal for this actor.
+   if(completeBy!==undefined&&selected.planned.action.seconds>completeBy-s.time)continue;
+   return {q,selected};
   }
  }
  return null;
