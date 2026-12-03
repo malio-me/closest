@@ -70,3 +70,29 @@ test('a changed actor or training target cannot inherit old routine credit',()=>
  for(const id of ['b','c']){assert.equal(out.state.actors[id].mana,100);assert.equal(out.state.actors[id].agency.routine.pending.startedAt,3);}
  validate(out.state);
 });
+
+import {createStartingWorld} from './starting-world.mjs';
+function divineWorld(){
+ const s=createStartingWorld({campaignId:'divine-clock',playerName:'Traveller'});
+ const gods=['deity-hearth','deity-stars'];
+ for(const [id,a] of Object.entries(s.actors))if(a.agency?.routine)a.agency.routine.nextAt=gods.includes(id)?s.time:s.time+3600;
+ return {s,gods};
+}
+test('remote gods draw from one finite source without extending mortal time',()=>{
+ const {s,gods}=divineWorld(),targetId='draw-essence-heavens-deep',sourceId='essence-heavens-deep';
+ for(const id of gods)s.actors[id].agency.goals=[{id:'draw',intent:'cultivate-godhood',targetId,motive:'growth',priority:100,repeat:true,done:false}];
+ const before=s.divineEssenceSources[sourceId].remaining,out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2});
+ assert.equal(out.state.time,s.time+60);assert.equal(out.state.revision,s.revision+3);
+ const receipts=Object.values(out.state.history).map(x=>x.result).filter(r=>r.revision>s.revision&&r.npcAction);
+ assert.equal(receipts.length,2);for(const r of receipts){assert.equal(r.npcAction.targetId,targetId);assert.equal(r.concurrent.worldElapsed,0);assert.ok(r.godhood.deuGained>0);}
+ const gain=gods.reduce((n,id)=>n+out.state.divineFirmaments[id].deu-s.divineFirmaments[id].deu,0);
+ assert.equal(before-out.state.divineEssenceSources[sourceId].remaining,gain);assert.ok(gain>0);validate(out.state);
+});
+test('independent remote patronage offers preserve recognition and income boundaries',()=>{
+ const {s,gods}=divineWorld(),out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2});
+ assert.equal(out.state.time,s.time+60);assert.equal(out.state.revision,s.revision+3);
+ for(const id of gods){assert.equal(out.state.patronages[id].status,'offered');assert.equal(out.state.divinities[id].dp,s.divinities[id].dp);}
+ const receipts=Object.values(out.state.history).map(x=>x.result).filter(r=>r.revision>s.revision&&r.npcAction);
+ assert.equal(receipts.length,2);for(const r of receipts){assert.equal(r.patronage.kind,'offer-patronage');assert.equal(r.concurrent.worldElapsed,0);}
+ validate(out.state);
+});
