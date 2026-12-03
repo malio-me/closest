@@ -6,7 +6,7 @@ import {freightGoals} from './institutional-freight.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
-import {inspectInstitutions,inspectOrganisation,executeGameplay} from './gameplay.mjs';
+import {inspectInstitutions,inspectOrganisation,executeGameplay,lockedGameplayOperation} from './gameplay.mjs';
 const npc=()=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['notice'],living:ordinaryHuman('Founder'),agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:5,nextAt:0}}});
 const entity={kind:'guild',name:'Ashen Guild',summary:'A guild with shared goals.',links:[]};
 const target=(kind,extra={})=>({location:'yard',progress:0,organisation:{id:'guild',kind,seconds:3,cost:0,uses:5,...extra}});
@@ -304,7 +304,18 @@ test('headquarters and branches require actual institution-owned local premises 
  const next=managed('offer-freight',offerTarget,{from:hq,to:branch,item:'metal',quantity:1,courier:'a',wage:1}).institution;
  const before=s.economy.balances.a,treasury=s.economy.balances.guild;
  const hired=respond('accept-freight',next.offer+'-accept-freight').institution;assert.equal(s.goods.stocks.guild.metal,undefined);assert.equal(s.economy.balances.a,before);
- respond('move','toAnnex');respond('deliver-freight',hired.shipment+'-deliver');assert.equal(s.goods.stocks[depot].metal,1);assert.equal(s.economy.balances.a,before+1);assert.equal(s.economy.balances.guild,treasury-1);
+ respond('move','toAnnex');
+ // Exercise the same already-accepted shipment under remote autonomous
+ // scheduling, leaving the ordinary player delivery test unchanged.
+ const parallel=structuredClone(s);parallel.actors.a.controller='world';parallel.actors.a.agency=npc().agency;parallel.actors.a.agency.routine.nextAt=parallel.time;
+ parallel.actors.b.location='yard';const q={...req(parallel,'wait','wait-60','b')};
+ const concurrent=lockedGameplayOperation(parallel,q,'manager',{worldTurns:1}).state;
+ assert.equal(concurrent.time,parallel.time+60);assert.equal(concurrent.organisations.guild.logistics.shipments[hired.shipment].status,'delivered');
+ assert.equal(concurrent.goods.stocks[depot].metal,1);assert.deepEqual(concurrent.goods.stocks[hired.shipment],{});
+ assert.equal(concurrent.economy.balances.a,before+1);assert.equal(concurrent.economy.balances.guild,treasury-1);
+ const delivered=Object.values(concurrent.history).find(h=>h.result.revision>parallel.revision&&h.result.institution?.shipment===hired.shipment).result;
+ assert.equal(delivered.concurrent.worldElapsed,0);validate(concurrent);
+ respond('deliver-freight',hired.shipment+'-deliver');assert.equal(s.goods.stocks[depot].metal,1);assert.equal(s.economy.balances.a,before+1);assert.equal(s.economy.balances.guild,treasury-1);
  managed('move','toAnnex');
  const pending=managed('dispatch-freight',record().controls.find(x=>x.intent==='dispatch-freight').targetId,{from:branch,to:hq,item:'metal',quantity:1}).institution;
  managed('recover-freight',record().controls.find(x=>x.intent==='recover-freight').targetId,{shipment:pending.shipment});
