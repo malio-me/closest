@@ -51,3 +51,22 @@ test('a gap in evaluated intervals cannot be credited retroactively',()=>{
  const out=lockedGameplayOperation(gap.state,{...wait(gap.state,3),requestId:'after-gap'},'player',{worldTurns:2});
  assert.equal(out.state.time,7);assert.equal(out.state.actors.b.mana,100);assert.equal(out.state.actors.b.agency.routine.pending.startedAt,4);validate(out.state);
 });
+
+test('a routine becoming due during an elapsed interval uses only its available time',()=>{
+ const s=world();s.actors.b.agency.routine.nextAt=4;s.actors.c.agency.routine.nextAt=20;
+ const first=lockedGameplayOperation(s,wait(s,6),'player',{worldTurns:2});
+ assert.equal(first.state.time,6);assert.equal(first.state.revision,1);
+ assert.equal(first.state.actors.b.agency.routine.pending.startedAt,4);assert.equal(first.state.actors.b.mana,100);
+ const out=lockedGameplayOperation(first.state,{...wait(first.state,4),requestId:'finish'},'player',{worldTurns:2});
+ assert.equal(out.state.time,10);assert.equal(out.state.revision,3);assert.equal(out.state.actors.b.mana,90);assert.equal(out.state.actors.c.mana,100);
+ const r=Object.values(out.state.history).find(x=>x.result.npcAction).result;
+ assert.deepEqual(r.concurrent,{startedAt:4,completedAt:10,worldElapsed:0});validate(out.state);
+});
+test('a changed actor or training target cannot inherit old routine credit',()=>{
+ const s=world(),first=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:2});
+ const altered=structuredClone(first.state);altered.actors.b.attribute++;altered.targets['c-practice'].progress++;
+ const out=lockedGameplayOperation(altered,{...wait(altered,3),requestId:'changed'},'player',{worldTurns:2});
+ assert.equal(out.state.time,6);assert.equal(out.state.revision,2);
+ for(const id of ['b','c']){assert.equal(out.state.actors[id].mana,100);assert.equal(out.state.actors[id].agency.routine.pending.startedAt,3);}
+ validate(out.state);
+});
