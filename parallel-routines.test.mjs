@@ -259,3 +259,61 @@ test('repeatable statutory overharvesting creates separate hidden cases only on 
  function procedure(actor,kind){const a=n.actors[actor];a.agency.goals=[];a.agency.routine.nextAt=n.time;a.agency.personality.diligence=100;const q={campaignId:n.campaignId,actorId:actor,requestId:'legal-'+kind,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:'npc-turn',targetId:actor};const r=resolve(n,q,a.controller);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);assert.equal(r.result.justice?.kind,kind,JSON.stringify(r.result));assert.equal(r.result.justice.caseId,caseId);n=r.state;validate(n);}
  procedure(investigator,'investigate');procedure(judge,'adjudicate');assert.equal(n.justiceCases[caseId].status,'assessed');assert.equal(n.economy.balances[who],balance);assert.equal(n.justiceCases[cases[1][0]].status,'uninvestigated');
 });
+
+function cooperativeWorld(){
+ const s=world();for(const id of ['b','c']){s.actors[id].location='town';s.actors[id].agency.goals=[];s.actors[id].agency.personality.compassion=80;}
+ s.actors.d={...structuredClone(s.actors.c),living:ordinaryHuman('Third participant')};s.actors.d.agency.goals=[];
+ s.targets.greeting={location:'town',progress:0,social:{npc:'c',kind:'greet',seconds:6}};
+ return s;
+}
+test('one remote conversation occupies both participants without consuming their independent resources',()=>{
+ const s=cooperativeWorld();s.actors.b.agency.goals=[{id:'chat',intent:'interact',targetId:'greeting',motive:'social',priority:100,repeat:false,done:false}];
+ s.targets['c-practice'].location='town';s.actors.c.agency.goals=[{id:'practice',intent:'practice',targetId:'c-practice',motive:'growth',priority:100,repeat:false,done:false}];
+ const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+ assert.equal(out.time,60);assert.equal(receipts(out).length,1);assert.equal(receipts(out)[0].social.npcId,'c');assert.equal(receipts(out)[0].concurrent.worldElapsed,0);
+ assert.equal(out.actors.c.mana,100);assert.equal(out.actors.c.agency.goals[0].done,false);assert.equal(out.actors.c.agency.routine.nextAt,61);validate(out);
+});
+test('remote consented treatment uses actual healing and supplies and occupies the patient',()=>{
+ const s=cooperativeWorld();s.actors.c.living.health.hp=50;
+ s.targets.aid={location:'town',progress:0,healthCare:{kind:'treat',patient:'c',hp:10,cost:2,seconds:6,uses:1,consentWindow:100,consentSeconds:1}};
+ s.actors.b.agency.goals=[{id:'heal',intent:'treat',targetId:'aid',motive:'aid',priority:100,repeat:false,done:false}];
+ // Establish consent by the actual autonomous request, not a synthetic grant.
+ const consent=resolveScheduledNpcTurn(s,'world');assert.equal(consent.result.social.outcome,'accepted');assert.equal(consent.result.npcAction.intent,'request-care');
+ const n=consent.state;n.actors.b.agency.routine.nextAt=n.time;
+ const out=lockedGameplayOperation(n,wait(n,60),'player',{worldTurns:2}).state;
+ assert.equal(out.time,n.time+60);assert.equal(out.actors.c.living.health.hp,60);assert.equal(out.targets.aid.healthCare.uses,0);assert.equal(out.actors.b.mana,98);assert.equal(out.actors.c.agency.consents.length,0);
+ assert.equal(receipts(out).at(-1).concurrent.worldElapsed,0);validate(out);
+});
+function lessonWorld(){
+ let s=cooperativeWorld();
+ s.world={gm:'gm',entities:{guild:{kind:'guild',name:'Smiths Guild',summary:'Local training',links:[],revision:0}},facts:{'fact-lesson':{entityId:'guild',kind:'fact',text:'A master offers supervised tempering.',discovery:'narrative',revision:0}}};
+ s.economy={balances:{a:10,b:10,c:0,d:10,guild:100},professions:{smith:{skills:['temper'],qualifications:['license'],levels:[{cp:0,title:'Apprentice'}]}}};
+ s.actors.c.career={smith:{cp:20,skills:['temper'],qualifications:['license'],reputation:5,mastery:{temper:60}}};
+ for(const id of ['b','c','d']){s.actors[id].knowledge.push('fact-lesson');s.actors[id].attribute=100;}
+ s.actors.c.agency.relationships=Object.fromEntries(['b','d'].map(id=>[id,{trust:60,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0}]));
+ s.targets.lesson={location:'town',progress:0,profession:{kind:'apprentice',profession:'smith',minimumCP:0,cost:1,seconds:6,dc:1,cp:4,uses:3,requiresSkills:[],requiresQualifications:[],wage:0,fee:3,employer:'guild',reputation:1,skill:'temper',mentor:{actor:'c',fact:'fact-lesson',mastery:{temper:50},qualification:'license'}}};
+ for(const id of ['b','d']){
+  const a=s.actors[id];a.agency.goals=[{id:'ask',intent:'interact',targetId:'greeting',motive:'growth',priority:100,repeat:false,done:false,inputs:{purpose:'request-mentorship',target:'lesson',utterance:'Will you teach me?'}}];
+ }
+ const first=resolveScheduledNpcTurn(s,'world');assert.equal(first.result.social.mentorship.kind,'accepted');
+ const second=resolveScheduledNpcTurn(first.state,'world');assert.equal(second.result.social.mentorship.kind,'accepted');
+ s=second.state;for(const id of ['b','d'])s.actors[id].agency.routine.nextAt=s.time;
+ return s;
+}
+test('two independently accepted lessons cannot occupy the same teacher in one elapsed interval',()=>{
+ const s=lessonWorld(),out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:4}).state;
+ assert.equal(out.time,s.time+60);assert.equal(out.targets.lesson.profession.uses,2);assert.equal(out.economy.balances.b,7);assert.equal(out.economy.balances.d,10);
+ assert.equal(out.actors.c.agency.memory.at(-1).outcome,'lesson-taught');assert.equal(out.actors.c.agency.routine.nextAt,out.time+1);
+ const next=lockedGameplayOperation(out,{...wait(out,60),requestId:'second-lesson'},'player',{worldTurns:4}).state;
+ assert.equal(next.time,s.time+120);assert.equal(next.targets.lesson.profession.uses,1);assert.equal(next.economy.balances.d,7);assert.deepEqual(next.actors.d.career.smith.skills,['temper']);validate(next);
+});
+test('cooperative lesson accumulates short turns but a changed teacher invalidates old credit',()=>{
+ const s=lessonWorld();s.actors.d.agency.routine.nextAt=s.time+120;
+ const first=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:1}).state;
+ assert.equal(first.actors.b.agency.routine.pending.startedAt,s.time);assert.equal(first.economy.balances.b,10);
+ const next=lockedGameplayOperation(first,{...wait(first,3),requestId:'lesson-end'},'player',{worldTurns:1}).state;
+ assert.equal(next.time,s.time+6);assert.equal(next.economy.balances.b,7);assert.equal(next.actors.c.agency.memory.at(-1).outcome,'lesson-taught');validate(next);
+ const changed=structuredClone(first);changed.actors.c.attribute++;
+ const deferred=lockedGameplayOperation(changed,{...wait(changed,3),requestId:'changed-teacher'},'player',{worldTurns:1}).state;
+ assert.equal(deferred.economy.balances.b,10);assert.equal(deferred.actors.b.agency.routine.pending.startedAt,first.time);validate(deferred);
+});
