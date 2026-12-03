@@ -284,7 +284,7 @@ test('remote consented treatment uses actual healing and supplies and occupies t
  assert.equal(out.time,n.time+60);assert.equal(out.actors.c.living.health.hp,60);assert.equal(out.targets.aid.healthCare.uses,0);assert.equal(out.actors.b.mana,98);assert.equal(out.actors.c.agency.consents.length,0);
  assert.equal(receipts(out).at(-1).concurrent.worldElapsed,0);validate(out);
 });
-function lessonWorld(){
+function lessonWorld(accept=true){
  let s=cooperativeWorld();
  s.world={gm:'gm',entities:{guild:{kind:'guild',name:'Smiths Guild',summary:'Local training',links:[],revision:0}},facts:{'fact-lesson':{entityId:'guild',kind:'fact',text:'A master offers supervised tempering.',discovery:'narrative',revision:0}}};
  s.economy={balances:{a:10,b:10,c:0,d:10,guild:100},professions:{smith:{skills:['temper'],qualifications:['license'],levels:[{cp:0,title:'Apprentice'}]}}};
@@ -295,6 +295,7 @@ function lessonWorld(){
  for(const id of ['b','d']){
   const a=s.actors[id];a.agency.goals=[{id:'ask',intent:'interact',targetId:'greeting',motive:'growth',priority:100,repeat:false,done:false,inputs:{purpose:'request-mentorship',target:'lesson',utterance:'Will you teach me?'}}];
  }
+ if(!accept)return s;
  const first=resolveScheduledNpcTurn(s,'world');assert.equal(first.result.social.mentorship.kind,'accepted');
  const second=resolveScheduledNpcTurn(first.state,'world');assert.equal(second.result.social.mentorship.kind,'accepted');
  s=second.state;for(const id of ['b','d'])s.actors[id].agency.routine.nextAt=s.time;
@@ -323,4 +324,42 @@ test('cooperative lesson accumulates short turns but a changed teacher invalidat
  const changed=structuredClone(first);changed.actors.c.attribute++;
  const deferred=lockedGameplayOperation(changed,{...wait(changed,3),requestId:'changed-teacher'},'player',{worldTurns:1}).state;
  assert.equal(deferred.economy.balances.b,10);assert.equal(deferred.actors.b.agency.routine.pending.startedAt,first.time);validate(deferred);
+});
+
+function remoteLoanWorld(){
+ const s=cooperativeWorld();s.economy={balances:{a:0,b:0,c:10,d:0},professions:{}};
+ s.actors.c.agency.relationships.b={trust:80,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
+ s.actors.b.agency.goals=[{id:'borrow',intent:'interact',targetId:'greeting',motive:'growth',priority:100,repeat:false,done:false,inputs:{purpose:'request-loan',amount:4,days:2,utterance:'Can you lend me four coins?'}}];return s;
+}
+test('remote loan negotiation accumulates time and issues only one real loan with a settlement-relative deadline',()=>{
+ const s=remoteLoanWorld(),first=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:1}).state;
+ assert.equal(first.time,3);assert.equal(first.economy.balances.b,0);assert.equal(first.actors.b.agency.routine.pending.startedAt,0);
+ const next=lockedGameplayOperation(first,{...wait(first,3),requestId:'finish-loan'},'player',{worldTurns:1}).state;
+ assert.equal(next.time,6);assert.equal(next.economy.balances.b,4);assert.equal(next.economy.balances.c,6);const r=receipts(next)[0];assert.equal(r.social.loan.due,6+2*86400);assert.equal(r.concurrent.worldElapsed,0);validate(next);
+});
+test('remote loan refusal is an actual response with no transfer or artificial time',()=>{
+ const s=remoteLoanWorld();s.actors.c.agency.relationships.b.trust=-50;const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1}).state;
+ assert.equal(out.time,60);assert.equal(out.economy.balances.b,0);assert.equal(out.economy.balances.c,10);assert.equal(receipts(out)[0].social.outcome,'declined');assert.equal(receipts(out)[0].social.loan,undefined);validate(out);
+});
+test('autonomous remote care requests grant consent without granting treatment or advancing the clock',()=>{
+ const s=cooperativeWorld();s.actors.c.living.health.hp=50;s.targets.aid={location:'town',progress:0,healthCare:{kind:'treat',patient:'c',hp:10,cost:2,seconds:6,uses:1,consentWindow:100,consentSeconds:1}};
+ s.actors.b.agency.goals=[{id:'heal',intent:'treat',targetId:'aid',motive:'aid',priority:100,repeat:false,done:false}];
+ const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1}).state;assert.equal(out.time,60);assert.equal(out.actors.c.living.health.hp,50);assert.equal(out.targets.aid.healthCare.uses,1);assert.equal(out.actors.c.agency.consents[0].expiresAt,160);assert.equal(receipts(out)[0].social.outcome,'accepted');validate(out);
+});
+test('remote party invitations use independent acceptance and members follow a witnessed route on their own time',()=>{
+ let s=remoteLoanWorld();s.actors.c.agency.personality.diligence=80;
+ s.actors.b.agency.goals[0].inputs={purpose:'invite-party',rewardShare:25,expenseShare:25,utterance:'Shall we travel together?'};
+ s=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1}).state;
+ const invite=receipts(s)[0];assert.equal(invite.social.party.kind,'accepted');assert.equal(invite.concurrent.worldElapsed,0);assert.equal(invite.social.party.revision,invite.revision);assert.equal(s.time,60);
+ s.targets.road={location:'town',progress:0,travel:{to:'village',cost:3,seconds:6,requires:['walk']}};
+ s.actors.b.agency.goals=[{id:'walk',targetId:'road',intent:'move',motive:'duty',priority:100,repeat:false,done:false}];s.actors.b.agency.routine.nextAt=s.time;
+ s=lockedGameplayOperation(s,{...wait(s,60),requestId:'leader-travel'},'player',{worldTurns:1}).state;
+ assert.equal(s.time,120);assert.equal(s.actors.b.location,'village');assert.equal(s.actors.c.location,'town');assert.equal(s.actors.b.mana,97);assert.equal(s.actors.c.mana,100);
+ s=lockedGameplayOperation(s,{...wait(s,60),requestId:'follower-travel'},'player',{worldTurns:1}).state;
+ assert.equal(s.time,180);assert.equal(s.actors.c.location,'village');assert.equal(s.actors.c.mana,97);assert.equal(receipts(s).at(-1).concurrent.worldElapsed,0);validate(s);
+});
+test('remote mentorship request creates a real agreement with no premature lesson or fee',()=>{
+ const s=lessonWorld(false),out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+ const rs=receipts(out);assert.equal(out.time,60);assert.equal(rs.length,2);assert.ok(rs.every(r=>r.social.mentorship.kind==='accepted'&&r.social.mentorship.until===60+86400&&r.concurrent.worldElapsed===0));
+ assert.equal(out.targets.lesson.profession.uses,3);assert.equal(out.economy.balances.b,10);assert.equal(out.economy.balances.d,10);validate(out);
 });
