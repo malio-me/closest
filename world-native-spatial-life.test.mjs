@@ -411,13 +411,17 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  const chargeId=()=>annex()?'root-annex-resonate':'root-resonate-deep',regId=()=>annex()?'root-annex-regulate':'root-regulate-deep';
  let busy=false;
  function reserve(need){for(let i=0;m().strain>=10&&i<10;i++){if(h.state.actors.a.mana<4)throw Error('not enough mana to regulate before a time-bound operation');raw(regId());}for(let i=0;m().cru<need&&i<30;i++){if(h.state.actors.a.mana<8)throw Error('not enough mana to replenish before a time-bound operation');raw(chargeId());if(m().strain>=10)raw(regId());}assert.ok(m().cru>=need);}
- const restLocal=()=>h.step('rest','mana-rest-'+local()+(annex()?'-brief':''));
+ const restLocal=()=>h.step('rest','mana-rest-'+local()+(annex()?'-short':''));
  function renewPact(id,who,prefix,force=false){
   const p=stateOf(id),partner=h.state.actors[who];if(p?.status!=='fulfilled'||!p.channeled||partner.location!==local())return;
-  const fundingNeeded=h.state.actors.a.mana<24||partner.mana<4||sm(who).cru<4||sm(who).strain>20;
-  // Do not renew a well-funded pact every time its clock drops below 2400.
-  // A ready annex renewal takes three short transactions, not a long rest.
-  if(!force&&p.until-h.state.time>=(fundingNeeded?3000:annex()?1000:2400))return;
+  const partnerNeeds=partner.mana<4||sm(who).cru<4||sm(who).strain>20;
+  // The initiator's low mana is a reason to rest, not to renew an
+  // otherwise fresh pact. In the annex each short rest really takes
+  // 360 seconds and returns five mana. Leave enough room for multiple
+  // net recovery actions between renewals, while allowing extra time
+  // for an independently underfunded spirit to prepare.
+  const lead=annex()?(partnerNeeds?1800:1000):partnerNeeds||h.state.actors.a.mana<24?3000:2400;
+  if(!force&&p.until-h.state.time>=lead)return;
   const check=phase=>assert.ok(stateOf(id).until>h.state.time+60&&h.state.actors[who].location===local(),JSON.stringify({id,phase,time:h.state.time,until:stateOf(id).until,location:local(),partnerLocation:h.state.actors[who].location,playerMana:h.state.actors.a.mana,partnerMana:h.state.actors[who].mana,recentGoals:h.state.actors[who].agency.memory.slice(-8)}));
   // Plan recovery before a short renewal is opened, and recheck after real
   // world actions rather than relying on a deadline snapshot from earlier.
@@ -444,14 +448,14 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
    const both=annex()&&p?.status==='fulfilled'&&p.channeled&&o?.status==='fulfilled'&&o.channeled;
    const otherNeeds=both&&(h.state.actors[other[1]].mana<4||sm(other[1]).cru<4||sm(other[1]).strain>20);
    const ready=h.state.actors[who].mana>=2&&sm(who).cru>=4&&sm(who).strain<=20&&h.state.actors.a.mana>=20&&m().cru>=14&&m().strain<10;
-   renewPact(id,who,prefix,!!(otherNeeds&&ready&&p.until-h.state.time<3000&&o.until-h.state.time<3000));
+   renewPact(id,who,prefix,!!(otherNeeds&&ready&&p.until-h.state.time<1800&&o.until-h.state.time<1800));
   }
  }finally{busy=false;}};
  const restFund=()=>{maintain();for(let i=0;h.state.actors.a.mana<24&&i<30;i++){restLocal();maintain();}assert.ok(h.state.actors.a.mana>=24,JSON.stringify({reason:'Covenant upkeep prevents net mana recovery',time:h.state.time,mana:h.state.actors.a.mana,location:local(),pacts:h.state.covenantPacts}));};
  function train(group,n){for(let i=1;i<=n;i++){const k=group+'-'+i;if(m().open.includes(k))continue;restFund();if(m().cru<12||m().strain>=10)reserve(12);raw((annex()?'annex-':'')+'root-'+k);}}
  function learn(k){restFund();reserve(8);raw((annex()?'annex-':'')+'root-study-'+k);}
  const ready=(need=24)=>{restFund();reserve(need);};
- function fundTimed(need){maintain();for(let i=0;h.state.actors.a.mana<85&&i<12;i++){restLocal();maintain();}assert.ok(h.state.actors.a.mana>=85);reserve(need);}
+ function fundTimed(need){maintain();for(let i=0;h.state.actors.a.mana<85&&i<(annex()?40:12);i++){restLocal();maintain();}assert.ok(h.state.actors.a.mana>=85,JSON.stringify({reason:'timed Covenant funding stalled',mana:h.state.actors.a.mana,time:h.state.time,pacts:h.state.covenantPacts}));reserve(need);}
  train('chamber',4);learn('projection');fundTimed(32);
  // Remote training cannot renew a local agreement. Fund the independent
  // spirit before leaving and renew the actual pact while both are present.
