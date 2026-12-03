@@ -311,7 +311,9 @@ test('independently invented Martial routing is demonstrated, taught and applied
  const turn=nextNpcTurn(autonomous,'world');assert.ok(turn);const taught=resolve(autonomous,turn,'world');assert.equal(taught.result.formulaShare?.offered,true,JSON.stringify(taught.result));validate(taught.state);
  assert.equal(inspectOfferedFormulas(snap(taught.state),s.campaignId,'player','b').length,1);
  assert.ok(!taught.state.actors.b.knowledge.includes(method.knowledge));
- const distrust=structuredClone(autonomous);distrust.actors.a.agency.relationships.b.trust=0;assert.equal(nextNpcTurn(distrust,'world'),null);
+ const distrust=structuredClone(autonomous);distrust.actors.a.agency.relationships.b.trust=0;
+ // Refusing to share is not a refusal to pursue unrelated personal study.
+ const independent=nextNpcTurn(distrust,'world');if(independent){const response=resolve(distrust,independent,'world');assert.equal(response.result.status,'committed');assert.equal(response.result.formulaShare,undefined);assert.equal(inspectOfferedFormulas(snap(response.state),s.campaignId,'player','b').length,0);assert.deepEqual(response.state.actors.b.knowledge,distrust.actors.b.knowledge);validate(response.state);}
  // Reuse the invented route as a sustained capability; no authored
  // reinforcement target and no new expenditure on each prepaid use.
  const ready=step(s,'fill'),sustain=inspectComposition(snap(ready),s.campaignId,'player','a',{reinforce:id});assert.ok(sustain.ready,JSON.stringify(sustain));
