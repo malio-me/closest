@@ -470,3 +470,12 @@ test('remote voluntary surrender is a separate paid-time choice and does not imp
  const out=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:1}).state,r=receipts(out)[0];
  assert.equal(out.time,3);assert.equal(r.combat.established,true);assert.equal(r.combat.until,18);assert.equal(out.actors.b.combatSurrender.recipient,'c');assert.equal(out.actors.b.combatHold,undefined);assert.equal(out.actors.c.combatHold,undefined);assert.equal(out.actors.b.mana,100);validate(out);
 });
+
+for(const practiceFirst of [false,true])test('unrelated residents can practice during a separate remote fight'+(practiceFirst?' even when scheduled first':''),()=>{
+ const s=remoteFight();s.actors.d=structuredClone(s.actors.c);s.actors.d.living=ordinaryHuman('Independent resident');
+ s.targets['d-practice']={location:'battlefield',progress:0};s.actors.d.agency.goals=[{id:'practice',targetId:'d-practice',intent:'practice',motive:'growth',priority:100,repeat:false,done:false}];
+ if(practiceFirst)s.actors.b.agency.routine.nextAt=1;
+ const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}),r=receipts(out.state);
+ assert.equal(out.state.time,60);assert.equal(out.state.revision,3);assert.equal(r.length,2);assert.equal(r[0].npcAction.targetId,practiceFirst?'d-practice':'strike');assert.ok(r.every(x=>x.concurrent.worldElapsed===0));
+ assert.equal(out.state.actors.b.mana,97);assert.equal(out.state.actors.c.living.health.hp,70);assert.equal(out.state.actors.d.mana,90);assert.equal(out.state.actors.d.living.health.hp,100);assert.equal(out.state.actors.d.agency.goals[0].done,true);assert.equal(out.result.gameplayIncoming,undefined);validate(out.state);
+});

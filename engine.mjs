@@ -3153,16 +3153,22 @@ function parallelEncounter(s,before,focusActor,actorId,selected,occupied,deferre
  if(!p.combat||q.intent!=='attempt'||!t||selected.creationState||!['strike','guard','recover','team','position','control','reposition'].includes(p.combat.kind)||p.combat.mount||!Object.keys(t).every(k=>['location','progress','context','combat'].includes(k)))return undefined;
  if(!prior?.agency?.routine||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.agency.militaryStrategy||p.combat.authoritySupport)return undefined;
  const local=state=>Object.keys(state.actors).filter(id=>state.actors[id].location===a.location).sort();
- const participants=local(s);
+ const residents=local(s),previousResidents=local(before);
  // Registered group actions and support providers must remain inside the
  // same encounter. Compare the ordinary prepared group effect at both
  // boundaries; an expired opening or cover is not recreated by elapsed time.
- const group=p.combat.group;
- if([p.combat.ally,p.combat.opponent,group?.opening,group?.cover].some(id=>id!==undefined&&!participants.includes(id)))return undefined;
- // Only wholly autonomous, stable, remote encounters are eligible. The
- // ordinary planner still owns attack reach, protection, costs and rolls.
- if(participants.some(id=>!s.actors[id].agency||s.actors[id].controller!=='world'||partyAgreements(s,id).length||partyAgreements(before,id).length))return undefined;
- if(JSON.stringify(local(before))!==JSON.stringify(participants)||participants.some(id=>occupied.has(id)||JSON.stringify(before.actors[id])!==JSON.stringify(s.actors[id])))return null;
+ const group=p.combat.group, involved=[...new Set([actorId,p.combat.ally,p.combat.opponent,group?.opening,group?.cover].filter(id=>id!==undefined))].sort();
+ if(involved.some(id=>!residents.includes(id)))return undefined;
+ // Only wholly autonomous remote scenes are eligible. Retain the wider
+ // reservation for physical control, movement and wildlife, which can
+ // alter third-party support, restraint or witness records.
+ if(residents.some(id=>!s.actors[id].agency||s.actors[id].controller!=='world'||partyAgreements(s,id).length||partyAgreements(before,id).length))return undefined;
+ if(JSON.stringify(previousResidents)!==JSON.stringify(residents))return null;
+ const complex=['control','reposition'].includes(p.combat.kind)||residents.some(id=>s.actors[id].wildlife||before.actors[id].wildlife||s.actors[id].combatHold||before.actors[id].combatHold);
+ const participants=complex?residents:involved;
+ // Unrelated residents retain their own available time. All direct
+ // participants and consumed support providers still require stable plans.
+ if(participants.some(id=>occupied.has(id)||JSON.stringify(before.actors[id])!==JSON.stringify(s.actors[id])))return null;
  const availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
  if(availableFrom>=s.time)return null;
  for(const id of participants){const quiet=quietPeriod(before,id,s.time-before.time,{encounter:true});if(quiet.reason||quiet.boundary)return null;}
