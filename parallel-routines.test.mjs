@@ -148,3 +148,24 @@ test('remote travel accumulates across turns and preserves the destination goal'
  const out=lockedGameplayOperation(first,{...wait(first,3),requestId:'arrive'},'player',{worldTurns:1}).state;
  assert.equal(out.time,6);assert.equal(out.actors.b.location,'town');assert.equal(out.actors.b.mana,97);assert.equal(out.actors.b.agency.goals[0].done,false);assert.equal(receipts(out)[0].movement.to,'town');validate(out);
 });
+test('a stock-driven price change defers the second purchase instead of applying a stale quote',()=>{
+ const s=assign(economicWorld(),'purchase','buy');s.targets.purchase.goods.market={stockTarget:2,minPercent:50,maxPercent:200};
+ const first=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+ assert.equal(first.time,60);assert.equal(receipts(first).length,1);assert.equal(first.economy.balances.b,6);assert.equal(first.economy.balances.c,10);
+ const out=lockedGameplayOperation(first,{...wait(first,60),requestId:'repriced'},'player',{worldTurns:2}).state;
+ assert.equal(out.time,120);assert.equal(out.economy.balances.c,4);assert.equal(out.goods.stocks.market.cloth,undefined);assert.equal(receipts(out)[1].inventory.price,6);validate(out);
+});
+test('uncertain remote work uses ordinary rolls and fees rather than invented guaranteed progress',()=>{
+ const s=assign(economicWorld(),'job','work');s.actors.c.agency.goals=[];s.actors.b.attribute=0;s.actors.b.proficiency=0;s.targets.job.profession.dc=15;s.targets.job.profession.fee=1;
+ const standalone=resolveScheduledNpcTurn(s,'world'),out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1}).state,r=receipts(out)[0];
+ assert.equal(out.time,60);assert.equal(r.roll,standalone.result.roll);assert.equal(r.success,false);assert.equal(r.occupation.cpDelta,0);assert.equal(r.occupation.coinDelta,-1);assert.equal(out.rng,standalone.state.rng);assert.deepEqual(out.economy,standalone.state.economy);validate(out);
+});
+test('independent paid study retains real skill acquisition and qualification gates',()=>{
+ let s=assign(economicWorld(),'lesson','apprentice');s.actors.c.agency.goals=[];s.economy.professions.weaving.skills=['weaving'];s.economy.professions.weaving.qualifications=['journeyman'];
+ s.targets.lesson={...structuredClone(s.targets.job),profession:{...s.targets.job.profession,kind:'apprentice',wage:0,fee:1,skill:'weaving'}};
+ s.targets.exam={...structuredClone(s.targets.job),profession:{...s.targets.job.profession,kind:'qualify',wage:0,fee:1,cp:0,qualification:'journeyman',minimumCP:1,requiresSkills:['weaving']}};
+ s=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1}).state;
+ assert.deepEqual(s.actors.b.career.weaving.skills,['weaving']);assert.equal(s.economy.balances.b,9);
+ assign(s,'exam','qualify');s.actors.c.agency.goals=[];s=lockedGameplayOperation(s,{...wait(s,60),requestId:'exam'},'player',{worldTurns:1}).state;
+ assert.deepEqual(s.actors.b.career.weaving.qualifications,['journeyman']);assert.equal(s.economy.balances.b,8);assert.equal(s.time,120);validate(s);
+});
