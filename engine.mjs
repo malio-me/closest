@@ -3113,7 +3113,7 @@ export function routineActionDuration(s,q,principal){
 function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
- if(!prior||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.traveling||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
+ if(!prior||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
  if(JSON.stringify(prior)!==JSON.stringify(a)||!prior.agency.routine)return undefined;
  const availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
  if(availableFrom>=s.time)return null;
@@ -3124,13 +3124,26 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  // is not a change to its definition. An offer is not recognition.
  const draw=key==='godhood'&&p.godhood?.kind==='draw-essence'&&Object.keys(t).every(k=>['location','progress','godhood'].includes(k));
  const offer=q.intent==='patronage'&&p.patronage?.p.kind==='offer-patronage'&&p.patronage.p.patron===actorId&&Object.keys(t).every(k=>['location','progress','patronage'].includes(k));
- const target=x=>draw?{...x,progress:0}:x;
- const plan=x=>({...x,t:target(x.t)});
- if(JSON.stringify(target(t))!==JSON.stringify(target(p.t)))return undefined;
+ // Ordinary employment, independent training, simple manufacture and trade
+ // retain the original owner's costs, rolls, supply and capability checks.
+ // Joint obligations, timed opportunities and native machinery stay on the
+ // ordinary path until their participants can be scheduled together.
+ const job=p.profession&&['work','qualify','apprentice'].includes(q.intent)&&Object.keys(t).every(k=>['location','progress','profession'].includes(k))&&!p.profession.mentorship&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
+ const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&Object.keys(t).every(k=>['location','progress','goods'].includes(k))&&!t.goods.institution&&!t.goods.rift&&!t.goods.harvest&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation;
+ const move=q.intent==='move'&&p.travel&&Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&!p.screen&&!p.interception&&!p.combat&&![before.actors[focusActor]?.location,s.actors[focusActor]?.location].includes(p.travel.to);
+ const economic=job||trade;
+ if((economic||move)&&(partyAgreements(s,actorId).length||partyAgreements(before,actorId).length))return undefined;
  const pure=q.intent==='practice'&&Object.keys(t).every(k=>['location','progress','nativePractice'].includes(k))||q.intent==='rest'&&p.care?.ordinaryRest&&p.care.patientId===actorId&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k))||key&&p.certain&&p[key]?.sustainedRemaining>0&&Object.keys(t).every(k=>['location','progress',key].includes(k));
- if(!pure&&!draw&&!offer)return undefined;
+ if(!pure&&!draw&&!offer&&!economic&&!move)return undefined;
+ // Usage counters are not changes to action definitions. Both original
+ // and current owner preparation must succeed, with identical terms.
+ // Settlement always consumes the current plan, never the earlier quote.
+ const terms=x=>({...x,uses:0});
+ const target=x=>draw||economic||move?{...x,progress:0,...(job?{profession:terms(x.profession)}:{}),...(trade?{goods:terms(x.goods)}:{})}:x;
+ const plan=x=>({...x,t:target(x.t),...(job?{profession:{...x.profession,p:terms(x.profession.p)}}:{})});
+ if(JSON.stringify(target(t))!==JSON.stringify(target(p.t)))return economic||move?null:undefined;
  const initial=planAction(before,q,a.controller);
- if(initial.reason||JSON.stringify(plan(initial))!==JSON.stringify(plan(p)))return undefined;
+ if(initial.reason||JSON.stringify(plan(initial))!==JSON.stringify(plan(p)))return economic||move?null:undefined;
  const ledger=key==='soul'?'souls':key==='godhood'?'divineFirmaments':key;
  const owned=x=>offer?[x.patronages?.[actorId],x.divinities?.[actorId]]:key?x[ledger]?.[actorId]:null;
  if(JSON.stringify(owned(before))!==JSON.stringify(owned(s)))return undefined;
