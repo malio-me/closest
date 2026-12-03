@@ -414,3 +414,25 @@ test('remote attack can occupy contiguous short intervals but no premature damag
  const next=lockedGameplayOperation(JSON.parse(JSON.stringify(first)),{...wait(first,2),requestId:'strike-complete'},'player',{worldTurns:1}).state;
  assert.equal(next.time,5);assert.equal(next.actors.c.living.health.hp,70);assert.equal(next.actors.b.mana,97);assert.equal(next.actors.b.agency.routine.pending,undefined);validate(next);
 });
+
+function remoteGroupFight(mode='cover'){
+ const s=remoteFight();
+ const provider=structuredClone(s.actors.c);provider.living=ordinaryHuman('Supporter');provider.attribute=200;provider.agency.goals=[{id:'support',targetId:'support',intent:'attempt',motive:'aid',priority:100,repeat:false,done:false}];s.actors.d=provider;
+ s.actors.b.agency.routine.nextAt=1;
+ s.targets.support={location:'battlefield',progress:0,context:{actorId:'d',description:'Registered remote support',dc:1,cost:2,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},combat:mode==='cover'?{kind:'team',mode:'cover',ally:'c',against:'kinetic'}:{kind:'team',mode:'opening',mission:'strike'}};
+ return s;
+}
+for(const mode of ['cover','opening'])test('remote '+mode+' is established and consumed by a separately resolved strike in elapsed time',()=>{
+ const s=remoteGroupFight(mode),first=lockedGameplayOperation(s,wait(s,5),'player',{worldTurns:2});
+ assert.equal(first.state.time,5);assert.equal(first.state.revision,2);assert.equal(first.state.actors.d.mana,98);assert.equal(first.state.actors.c.living.health.hp,100);assert.equal(first.state.actors.b.mana,100);assert.ok(first.state.actors.d.combatTeam);assert.equal(receipts(first.state)[0].combat.mode,mode);validate(first.state);
+ const direct=resolveScheduledNpcTurn(first.state,'world'),q={...wait(first.state,5),requestId:'group-strike'},out=lockedGameplayOperation(first.state,q,'player',{worldTurns:2}),r=receipts(out.state).at(-1);
+ assert.equal(out.state.time,10);assert.equal(out.state.revision,4);assert.equal(r.roll,direct.result.roll);assert.deepEqual(r.combat.coordination,direct.result.combat.coordination);assert.equal(r.combat.coordination[mode],'d');assert.equal(r.combat.damage,mode==='cover'?23:30);assert.equal(out.state.actors.d.combatTeam,undefined);assert.equal(out.state.actors.d.mana,98);assert.equal(out.state.actors.b.mana,97);assert.equal(out.result.gameplayIncoming,undefined);assert.equal(lockedGameplayOperation(out.state,q,'player',{worldTurns:2}).state,out.state);validate(out.state);
+});
+test('remote flanking is an actual paid positioning action, not an automatic bonus',()=>{
+ const s=remoteFight(),attack=s.actors.b.agency.goals[0];s.targets.flank={location:'battlefield',progress:0,context:{actorId:'b',description:'Take a flanking position',dc:1,cost:2,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'position',mode:'flanking',opponent:'c'}};
+ s.actors.b.agency.goals=[{...attack,id:'flank',targetId:'flank'},attack];s.actors.b.agency.routine.interval=1;
+ const first=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:1}).state;
+ assert.equal(first.time,3);assert.equal(first.actors.b.mana,98);assert.equal(first.actors.b.combatPosition.targetId,'flank');assert.equal(first.actors.c.living.health.hp,100);validate(first);
+ const out=lockedGameplayOperation(first,{...wait(first,6),requestId:'flanked-strike'},'player',{worldTurns:1}).state,r=receipts(out).at(-1);
+ assert.equal(out.time,9);assert.equal(r.combat.coordination.attackerPosition,'flanking');assert.equal(r.combat.coordination.adjustment,-2);assert.equal(out.actors.b.mana,95);assert.equal(out.actors.c.living.health.hp,70);validate(out);
+});
