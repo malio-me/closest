@@ -6,6 +6,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {adventurerProfession} from './adventurer-contracts.mjs';
+import {runGmBatch} from './gm-turn.mjs';
 const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
 function provider(s=fixture('alpha'),mode='normal'){
  let state=s,revision=0,writes=0;
@@ -190,6 +191,11 @@ test('G03 independent travelling companion follows a witnessed known passage, no
  assert.deepEqual(departure.state.history[wait.requestId].result.gameplayParty,[{revision:departing.revision+2,name:'Guide',status:'departed'}]);
  assert.ok(departure.result.action.windows.some(x=>x.kind==='party-change'));assert.equal(departure.result.current.party[0].together,false);
  assert.equal(lockedGameplayOperation(departure.state,wait,'player',opts).state,departure.state);validate(departure.state);
+ // The trusted GM batch must also stop on an ordinary single-step
+ // witnessed departure, not just an extended gameplay activity.
+ const batch=runGmBatch(departing,{campaignId:departing.campaignId,actorId:'a',expectedRevision:departing.revision,steps:[{principal:'player',action:wait,options:{worldTurns:1}},{principal:'player',action:{...wait,requestId:'after-departure'},options:{worldTurns:0}}]});
+ assert.equal(batch.result.stop,'interruption');assert.equal(batch.result.steps.length,1);assert.equal(batch.state.history['after-departure'],undefined);assert.equal(batch.state.actors.b.location,'chamber');
+ assert.deepEqual(batch.state.history[wait.requestId].result.gameplayParty,departure.state.history[wait.requestId].result.gameplayParty);validate(batch.state);
  // An actual later withdrawal from a present agreement must stop a
  // routine even when there is no player damage, transfer or movement.
  const leaving=structuredClone(before);leaving.actors.b.agency.relationships.a.trust=-90;

@@ -6,6 +6,7 @@ import {goalScore} from './npc-agency.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {prepare,reconcile} from './bridge.mjs';
+import {runGmBatch} from './gm-turn.mjs';
 const relation=(trust=0)=>({trust,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0});
 const goal=(id,intent,targetId,motive,extra={})=>({id,intent,targetId,motive,priority:0,repeat:false,done:false,...extra});
 function setup(){
@@ -634,4 +635,8 @@ test('a local promised service fulfilled independently stops a bounded player ro
  assert.deepEqual(receipt.gameplayService,[{revision:n.revision+2,name:n.actors.b.living.name,target:'weave',intent:'craft',late:false}]);
  assert.ok(out.result.action.windows.some(x=>x.kind==='service-fulfilled'));assert.equal(view(out.state,'a','player').socialObligations,undefined);
  assert.equal(lockedGameplayOperation(out.state,request,'player',opts).state,out.state);validate(out.state);
+ const batch=runGmBatch(n,{campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'player',action:request,options:{worldTurns:1}},{principal:'player',action:{...request,requestId:'after-service'},options:{worldTurns:0}}]});
+ assert.equal(batch.result.stop,'interruption');assert.equal(batch.result.steps.length,1);assert.equal(batch.state.history['after-service'],undefined);
+ assert.deepEqual(batch.state.history[request.requestId].result.gameplayService,receipt.gameplayService);
+ assert.equal(batch.state.goods.stocks.guild.cloth,2);assert.equal(batch.state.economy.balances.b,3);validate(batch.state);
 });

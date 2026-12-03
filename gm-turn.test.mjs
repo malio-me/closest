@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {emptyWorld} from './world-registry.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {runGmBatch,compactScene,executeGmBatch} from './gm-turn.mjs';
 const world=()=>{const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');return s;};
@@ -45,7 +46,7 @@ test('failed conditional publication never reports an unpersisted mechanical res
 });
 
 for(const mode of ['grapple','surrender'])test('GM batch stops on an independent '+mode+' and retains a live physical encounter in the compact scene',async()=>{
- const s=world();
+ const s=world();s.world=emptyWorld('gm');
  const npc={controller:'world',location:'yard',mana:100,attribute:200,proficiency:2,knowledge:[],living:ordinaryHuman('Opponent'),agency:{personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[{id:'control',targetId:'control',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}};
  s.actors.b=npc;
  for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});}
