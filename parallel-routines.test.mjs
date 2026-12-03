@@ -384,3 +384,33 @@ test('group travel cannot bypass an independently chosen alternative or an unaff
   assert.equal(out.actors.b.location,'village');assert.equal(out.actors.c.location,'town');assert.equal(receipts(out).filter(r=>r.movement).length,1);validate(out);
  }
 });
+function remoteFight(){
+ const s=world();s.world={gm:'gm',entities:{},facts:{}};s.actors.b.location=s.actors.c.location='battlefield';s.actors.b.attribute=200;
+ for(const id of ['b','c'])s.actors[id].agency.goals=[];
+ s.targets.strike={location:'battlefield',progress:0,context:{actorId:'b',description:'Registered remote attack',dc:1,cost:3,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'c',damage:30,damageKind:'kinetic',tempo:'committed'}};
+ s.actors.b.agency.goals=[{id:'strike',targetId:'strike',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
+ return s;
+}
+test('remote registered combat settles the actual roll, cost, injury and recovery without additional time',()=>{
+ const s=remoteFight(),direct=resolveScheduledNpcTurn(s,'world'),out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2});
+ const r=receipts(out.state)[0];assert.equal(out.state.time,60);assert.equal(out.state.revision,2);assert.equal(r.roll,direct.result.roll);assert.equal(r.combat.damage,direct.result.combat.damage);assert.equal(out.state.actors.c.living.health.hp,direct.state.actors.c.living.health.hp);assert.equal(out.state.actors.b.mana,97);assert.equal(out.state.actors.b.combatRecovery.until,65);assert.equal(out.state.targets.strike.context.uses,0);assert.equal(out.result.gameplayIncoming,undefined);assert.deepEqual(r.concurrent,{startedAt:55,completedAt:60,worldElapsed:0});assert.equal(out.state.rng,direct.state.rng);validate(out.state);
+});
+test('a remote strike cannot run ahead of available time, and an injured target cannot execute a second overlapping routine',()=>{
+ const s=remoteFight();s.actors.c.agency.goals=[{id:'practice',intent:'practice',targetId:'c-practice',motive:'growth',priority:100,repeat:false,done:false}];s.targets['c-practice'].location='battlefield';
+ const short=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:1,maxSeconds:3}).state;assert.equal(short.time,3);assert.equal(short.actors.c.living.health.hp,100);assert.equal(short.actors.b.mana,100);assert.equal(short.targets.strike.context.uses,1);validate(short);
+ const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;assert.equal(out.time,60);assert.equal(out.actors.c.mana,100);assert.equal(out.targets['c-practice'].progress,0);assert.equal(out.actors.c.agency.goals[0].done,false);assert.equal(out.actors.c.agency.memory.at(-1).outcome,'attacked-hit');validate(out);
+});
+test('lethal remote attack uses the actual lifecycle and does not expose private combat to the player',()=>{
+ const s=remoteFight();s.targets.strike.combat.damage=200;s.targets.strike.combat.fatal=true;s.lifecycles={c:{ageSeconds:30*31536000,registeredAt:0}};
+ const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1});assert.equal(out.state.time,60);assert.equal(out.state.actors.c.living.health.hp,0);assert.equal(out.state.lifecycles.c.death.targetId,'strike');assert.equal(out.result.combat,undefined);assert.equal(out.result.gameplayIncoming,undefined);validate(out.state);
+});
+test('opposed remote attack uses the same actual random roll and failed costs as the ordinary resolver',()=>{
+ const s=remoteFight();s.actors.b.attribute=10;s.actors.c.attribute=100;const direct=resolveScheduledNpcTurn(s,'world'),out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1}).state,r=receipts(out)[0];
+ assert.equal(out.time,60);assert.ok(Number.isInteger(r.roll));assert.equal(r.roll,direct.result.roll);assert.equal(r.success,false);assert.equal(r.combat.damage,0);assert.equal(out.actors.b.mana,97);assert.equal(out.actors.c.living.health.hp,100);assert.equal(out.rng,direct.state.rng);validate(out);
+});
+test('remote attack can occupy contiguous short intervals but no premature damage or expenditure',()=>{
+ const s=remoteFight(),first=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:1}).state;
+ assert.equal(first.time,3);assert.equal(first.actors.b.agency.routine.pending.startedAt,0);assert.equal(first.actors.b.mana,100);assert.equal(first.actors.c.living.health.hp,100);validate(first);
+ const next=lockedGameplayOperation(JSON.parse(JSON.stringify(first)),{...wait(first,2),requestId:'strike-complete'},'player',{worldTurns:1}).state;
+ assert.equal(next.time,5);assert.equal(next.actors.c.living.health.hp,70);assert.equal(next.actors.b.mana,97);assert.equal(next.actors.b.agency.routine.pending,undefined);validate(next);
+});
