@@ -523,6 +523,13 @@ test('an NPC physical restraint interrupts bounded player activity and is report
  assert.equal(out.state.actors.a.living.health.hp,100);assert.equal(out.state.actors.a.combatHold.holder,'b');assert.equal(out.state.actors.b.mana,99);assert.equal(receipt.gameplayIncoming,undefined);
  assert.deepEqual(receipt.gameplayControl,[{revision:2,mode:'grapple',established:true,phase:'grappled',until:18}]);
  assert.ok(out.result.action.windows.some(x=>x.kind==='incoming-control'));assert.ok(out.result.activity.actions[0].action.windows.some(x=>x.kind==='incoming-control'));
+ const condition=out.result.current.status.windows.find(x=>x.kind==='combat-condition');assert.ok(condition);assert.equal(condition.rows.find(x=>x.label==='Restraint').value,'Grappled');assert.equal(condition.rows.find(x=>x.label==='Hold remaining').value,12);
+ const snap={text:JSON.stringify(out.state)},ordinary=inspectGameplay(snap,'alpha','player','a');assert.deepEqual(ordinary.status.windows.find(x=>x.kind==='combat-condition'),condition);
+ const releasing=structuredClone(out.state);Object.assign(releasing.actors.b.agency.personality,{ambition:0,compassion:100});releasing.actors.b.agency.routine.nextAt=releasing.time;
+ const released=resolveScheduledNpcTurn(releasing,'world');assert.equal(released.result.combat.mode,'release');assert.equal(released.result.combat.established,true);assert.equal(released.state.actors.a.combatHold,undefined);validate(released.state);
+ assert.ok(!inspectGameplay({text:JSON.stringify(released.state)},'alpha','player','a').status.windows.some(x=>x.kind==='combat-condition'));
+ assert.equal(out.state.actors.a.combatHold.holder,'b');
+
  validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
  const p=provider(s);assert.deepEqual(await executeGameplay(p,request,'player',opts),out.result);assert.equal(p.writes(),1);
 });
