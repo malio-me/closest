@@ -515,7 +515,7 @@ test('generated botanical material shares a sustainable harvest reserve, require
  s=act(s,'attempt',base+'-survey-site').state;s=act(s,'attempt',base+'-survey-back').state;
  assert.ok(view(s,'a','player').frontierOptions.some(x=>x.targetId===g));assert.equal(resolve(s,q(s,'appraise',appraise),'player').result.reason,'materials-or-tools');
  const depleted=structuredClone(s);depleted.biospheres[region].populations[plant]=reserve+1;
- for(const target of [g,base+'-forage'])assert.equal(resolve(depleted,q(depleted,'gather',target),'player').result.reason,'harvest-reserve');
+ for(const target of [g,base+'-forage']){const r=resolve(depleted,q(depleted,'gather',target),'player');assert.equal(r.result.status,'committed');assert.equal(r.result.success,true);assert.deepEqual(r.result.inventory.harvest.conservation,{reserve,before:reserve+1,remaining:reserve-1});validate(r.state);}
  const initial=s.biospheres[region].populations[plant];s=act(s,'gather',g).state;assert.equal(s.biospheres[region].populations[plant],initial-2);assert.equal(s.goods.stocks.a[item],2);
  assert.equal(view(s,'a','player').inventory.find(x=>x.item===item).material.properties,undefined);
  const early=structuredClone(s);early.actors.a.location='yard';const earlyRequest={...q(early,'craft','weave'),inputs:{materials:{fibre:item}}};assert.equal(resolve(early,earlyRequest,'player').result.reason,'material-unappraised');
