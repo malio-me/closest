@@ -3,6 +3,7 @@
 import {decode,digest} from './cloud-adapter.mjs';
 import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
+import {partyView} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans} from './families.mjs';
 import {validDialogue,contextualDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
@@ -108,7 +109,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
  if((bounded||first.result.waiting?.period)&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
- const incoming=[],control=[],deferred=new Map(),occupied=new Map();
+ const incoming=[],control=[],partyChanges=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
@@ -125,7 +126,12 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   // no HP is lost. Preserve the original receipt without revealing the
   // assailant's private goals, rolls, reserves or remote actions.
   if(combat?.kind==='control'&&combat.opponent===q.actorId)control.push({revision:out.result.revision,mode:combat.mode,established:combat.established,...(combat.phase?{phase:combat.phase}:{}),...(combat.until!==undefined?{until:combat.until}:{}),...(combat.acceptedSurrender?{acceptedSurrender:true}:{}),...(combat.disarmed?{disarmed:combat.disarmed}:{})});
-  const interrupted=(bounded||first.result.waiting?.period)&&activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control});
+  // A witnessed companion departure, arrival or withdrawal can change
+  // the player's intended activity without changing their own location.
+  // Report only established agreements and locally observable transitions.
+  if(out.result.movement||out.result.social?.party||out.result.death||combat)
+   partyChanges.push(...localPartyChanges(n,out.state,q.actorId,out.result.revision));
+  const interrupted=(bounded||first.result.waiting?.period)&&activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges});
   n=out.state;if(interrupted)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
@@ -140,6 +146,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  }
  if(incoming.length)n.history[q.requestId].result.gameplayIncoming=incoming;
  if(control.length)n.history[q.requestId].result.gameplayControl=control;
+ if(partyChanges.length)n.history[q.requestId].result.gameplayParty=partyChanges;
  return {state:n,result:first.result};
 }
 // An explicitly authorised routine activity is only a bounded series of
@@ -191,12 +198,23 @@ function localEvents(s,a){return JSON.stringify((eventView(s,a).worldEvents??[])
 function personalMilestones(s,a){
  return JSON.stringify({dependents:familyDependents(s,a).map(x=>x.child),bonds:personalBonds(s,a).map(x=>[x.id,x.status]),plans:familyPlans(s,a).map(x=>[x.id,x.status])});
 }
+function localPartyChanges(before,after,a,revision){
+ const prior=partyView(before,a),current=partyView(after,a),changes=[];
+ for(const p of prior){
+  const x=current.find(x=>x.agreement===p.agreement);
+  const status=!x&&p.together?'agreement-ended':x&&p.together!==x.together?(x.together?'arrived':'departed'):null;
+  if(status)changes.push({revision,name:p.name,status});
+ }
+ for(const x of current)if(x.together&&!prior.some(p=>p.agreement===x.agreement))changes.push({revision,name:x.name,status:'agreement-established'});
+ return changes;
+}
 function activityInterruption(before,after,q,r){
  const a=before.actors[q.actorId],b=after.actors[q.actorId];
  if(r.success===false)return 'failed-action';
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
+ if(r.gameplayParty?.length)return 'changed-circumstances';
  if(r.occupation?.mentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;

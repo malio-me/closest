@@ -173,6 +173,23 @@ test('G03 independent travelling companion follows a witnessed known passage, no
  const accepted=await act(p,'interact','greet',{purpose:'invite-party',utterance:'Shall we explore the chamber together?'});
  assert.equal(accepted.out.social.outcome,'accepted');
  const before=await state(p),unaware=structuredClone(before);unaware.actors.b.knowledge=[];
+ // An independently departing companion changes the intended quiet
+ // activity. A bounded routine stops on the actual committed departure.
+ const departing=structuredClone(before);departing.actors.b.agency.goals=[{id:'visit',targetId:'enter',intent:'move',motive:'duty',priority:100,repeat:false,done:false}];
+ const wait={...q,requestId:'wait-with-companion',expectedRevision:departing.revision,intent:'wait',targetId:'wait-1'},opts={repeat:3,maxSeconds:180,worldTurns:2};
+ const departure=lockedGameplayOperation(departing,wait,'player',opts);
+ assert.equal(departure.result.activity.completed,1);assert.equal(departure.result.activity.stop,'changed-circumstances');assert.equal(departure.state.time,departing.time+61);
+ assert.equal(departure.state.actors.a.location,'yard');assert.equal(departure.state.actors.b.location,'chamber');assert.equal(departure.state.actors.b.mana,98);
+ assert.deepEqual(departure.state.history[wait.requestId].result.gameplayParty,[{revision:departing.revision+2,name:'Guide',status:'departed'}]);
+ assert.ok(departure.result.action.windows.some(x=>x.kind==='party-change'));assert.equal(departure.result.current.party[0].together,false);
+ assert.equal(lockedGameplayOperation(departure.state,wait,'player',opts).state,departure.state);validate(departure.state);
+ // An actual later withdrawal from a present agreement must stop a
+ // routine even when there is no player damage, transfer or movement.
+ const leaving=structuredClone(before);leaving.actors.b.agency.relationships.a.trust=-90;
+ const withdrawn=lockedGameplayOperation(leaving,{...wait,requestId:'withdrawal'},'player',opts);
+ assert.equal(withdrawn.result.activity.completed,1);assert.equal(withdrawn.result.activity.stop,'changed-circumstances');assert.equal(withdrawn.result.current.party,undefined);
+ assert.deepEqual(withdrawn.state.history.withdrawal.result.gameplayParty,[{revision:leaving.revision+2,name:'Guide',status:'agreement-ended'}]);validate(withdrawn.state);
+
  const unknown=provider(unaware);const alone=await act(unknown,'move','enter',undefined,1);
  assert.equal(alone.out.current.party[0].together,false);assert.equal((await state(unknown)).actors.b.location,'yard');assert.deepEqual((await state(unknown)).actors.b.knowledge,[]);
  const tired=structuredClone(before);tired.actors.b.mana=1;const low=provider(tired);assert.equal((await act(low,'move','enter',undefined,1)).out.current.party[0].together,false);
