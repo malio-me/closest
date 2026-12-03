@@ -2124,7 +2124,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  if(exchange)combatResult.exchange={...exchange,endedAt:n.time};
  if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned).filter(x=>!interrupted||x.resource!=='equipment-integrity')};
- const interaction=social?applyInteraction(n,q,social):null;
+ const interaction=social?applyInteraction(n,q,parallelStart===undefined?social:settledSocialPlan(social,action.seconds)):null;
  const movement=travel&&(!(dimensional?.travel||covenant?.travel)||success)?{from:a.location,to:travel.to}:null;
  const withdrawal=movement&&moveIntent?screen:null;
  const departure=movement&&moveIntent?{actorId:q.actorId,targetId:q.targetId,time:n.time,screened:!!withdrawal}:null;
@@ -3115,6 +3115,24 @@ export function routineActionDuration(s,q,principal){
 // interval. Never backdate the clock or replay passive daily owners.
 // Only explicitly checked native actions can share resources at settlement;
 // travel, combat and other noneligible actions retain their existing timing.
+// Only newly created receipt identities and relative deadlines vary with the
+// planning clock. Existing obligations, late payments and terms stay exact.
+function relativeSocialPlan(p,s){
+ if(!p)return p;
+ const x={...p};
+ if(p.loan?.kind==='issued')x.loan={...p.loan,id:'new',due:p.loan.due-s.time};
+ if(p.commitment?.kind==='promised')x.commitment={...p.commitment,id:'new',due:p.commitment.due-s.time};
+ if(p.mentorship?.kind==='accepted')x.mentorship={...p.mentorship,id:'new',until:p.mentorship.until-s.time};
+ if(p.party?.kind==='accepted')x.party={...p.party,id:'new',revision:p.party.revision-s.revision};
+ return x;
+}
+function settledSocialPlan(p,seconds){
+ const x={...p};
+ if(p.loan?.kind==='issued')x.loan={...p.loan,due:p.loan.due-seconds};
+ if(p.commitment?.kind==='promised')x.commitment={...p.commitment,due:p.commitment.due-seconds};
+ if(p.mentorship?.kind==='accepted')x.mentorship={...p.mentorship,until:p.mentorship.until-seconds};
+ return x;
+}
 function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
@@ -3144,8 +3162,11 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  // A named lesson or treatment uses the existing agreement/consent owner.
  // A simple conversation has an actual independently prepared response.
  const treatment=q.intent==='treat'&&p.care?.patientId!==actorId&&keys('healthCare');
- const conversation=q.intent==='interact'&&p.social&&['greet','request-knowledge'].includes(t.social?.kind)&&!q.inputs&&keys('social');
- const participant=job&&p.profession.mentorship?p.profession.p.mentor.actor:treatment?p.care.patientId:conversation?p.social.npcId:null;
+ const purpose=q.inputs?.purpose;
+ const dialoguePurposes=['converse','ask','thank','apologise','offer-friendship','request-loan','repay-loan','request-household-aid','request-service','promise-service','request-mentorship','invite-party','request-expedition'];
+ const conversation=q.intent==='interact'&&p.social&&keys('social')&&(!q.inputs&&['greet','request-knowledge','expedition-agreement'].includes(t.social?.kind)||dialoguePurposes.includes(purpose)&&q.inputs.npcDecision===undefined);
+ const careRequest=q.intent==='request-care'&&p.social&&keys('healthCare')&&!q.inputs;
+ const participant=job&&p.profession.mentorship?p.profession.p.mentor.actor:treatment?p.care.patientId:(conversation||careRequest)?p.social.npcId:null;
  const other=participant?s.actors[participant]:null,slot=participant?occupied?.get(participant):undefined;
  if(participant){
   const previous=before.actors[participant];
@@ -3158,7 +3179,14 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
   if(quiet.reason||quiet.boundary)return null;
  }
  const economic=job||trade||freight||affiliatedPractice;
- if((economic||move)&&(partyAgreements(s,actorId).length||partyAgreements(before,actorId).length))return undefined;
+ if(economic||move){
+  const agreements=partyAgreements(s,actorId),priorAgreements=partyAgreements(before,actorId);
+  if(agreements.length||priorAgreements.length){
+   // Ordinary members move independently, following actual witnessed routes.
+   // Do not infer group movement, move a mount, or settle player-party travel.
+   if(!move||JSON.stringify(agreements)!==JSON.stringify(priorAgreements)||agreements.some(x=>x.beastBond||[x.leader,x.companion].some(id=>id===focusActor||!s.actors[id]?.agency||s.actors[id]?.wildlife)))return undefined;
+  }
+ }
  const pure=q.intent==='practice'&&keys('nativePractice')||q.intent==='rest'&&p.care?.ordinaryRest&&p.care.patientId===actorId&&keys('healthCare')||key&&p.certain&&p[key]?.sustainedRemaining>0&&keys(key);
  if(!pure&&!draw&&!offer&&!economic&&!move&&!participant)return undefined;
  // Do not carry a harvesting interval across a daily ecology transition:
@@ -3168,9 +3196,9 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  // and current owner preparation must succeed, with identical terms.
  // Settlement always consumes the current plan, never the earlier quote.
  const terms=x=>({...x,uses:0});
- const target=x=>draw||economic||move?{...x,progress:0,...(job?{profession:terms(x.profession)}:{}),...(trade?{goods:terms(x.goods)}:{}),...(freight?{organisation:terms(x.organisation)}:{})}:x;
- const plan=x=>({...x,t:target(x.t),...(job?{profession:{...x.profession,p:terms(x.profession.p)}}:{}),...(freight?{organisation:{...x.organisation,p:terms(x.organisation.p)}}:{})});
- if(JSON.stringify(target(t))!==JSON.stringify(target(p.t)))return economic||move?null:undefined;
+ const target=x=>draw||economic||move||participant?{...x,progress:0,...(job?{profession:terms(x.profession)}:{}),...(trade?{goods:terms(x.goods)}:{}),...(freight?{organisation:terms(x.organisation)}:{})}:x;
+ const plan=(x,at=s)=>({...x,t:target(x.t),...(conversation?{social:relativeSocialPlan(x.social,at)}:{}),...(job?{profession:{...x.profession,p:terms(x.profession.p)}}:{}),...(freight?{organisation:{...x.organisation,p:terms(x.organisation.p)}}:{})});
+ if(JSON.stringify(target(t))!==JSON.stringify(target(p.t)))return economic||move||participant?null:undefined;
  // An existing shipment is an accepted commitment, not permission to
  // invent a new cargo or wage. Its complete terms must be unchanged.
  if(freight){const org=t.organisation.id,k=t.organisation.shipment;
@@ -3180,7 +3208,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
   if(JSON.stringify(before.organisations?.[org]?.members[actorId])!==JSON.stringify(s.organisations?.[org]?.members[actorId]))return null;
  }
  const initial=planAction(before,q,a.controller);
- if(initial.reason||JSON.stringify(plan(initial))!==JSON.stringify(plan(p)))return economic||move||participant?null:undefined;
+ if(initial.reason||JSON.stringify(plan(initial,before))!==JSON.stringify(plan(p)))return economic||move||participant?null:undefined;
  const ledger=key==='soul'?'souls':key==='godhood'?'divineFirmaments':key;
  const owned=x=>offer?[x.patronages?.[actorId],x.divinities?.[actorId]]:key?x[ledger]?.[actorId]:null;
  if(JSON.stringify(owned(before))!==JSON.stringify(owned(s)))return undefined;
