@@ -1893,7 +1893,7 @@ function contextualInstitution(s,q,principal){
  if(q.intent===mysticismIntent&&contextualSacredKinds.has(t?.mysticism?.kind))return 'rehabilitation';
  return null;
 }
-function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart) {
+function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd) {
  if(!validated)validate(s);
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  if (!record(q) || typeof q.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(q.requestId) || ['__proto__','constructor','prototype'].includes(q.requestId)) return reject('request');
@@ -2176,7 +2176,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    }
   }
  }
- const result={status:'committed',revision:n.revision,roll,total,dc:action.dc,success,manaDelta:n.actors[q.actorId].mana-a.mana,...(maxStaminaDelta?{maxStaminaDelta}:{}),...(maxHpDelta?{maxHpDelta}:{}),...(exertion.cost||care?.staminaGain||combat?.staminaGain?{staminaDelta:n.actors[q.actorId].living.health.stamina-a.living.health.stamina}:{}),elapsed:action.seconds,...(parallelStart!==undefined?{concurrent:{startedAt:parallelStart,completedAt:n.time,worldElapsed:0}}:{}),observedProgress:success&&!waiting?(action.sustained?.sessions??1):0,...(action.sustained?{sustained:action.sustained}:{}),...(waiting?{waiting:{seconds:action.seconds,...(action.period?{period:action.period}: {})}}:{}),...(nativeEnrollment?{nativeEnrollment}:{}),...(certain?{resolution:'certain'}:{}),...(development?{development}:{}),...(health?{health}:{}),...(physical?.feat?{embodiedFeat:{...physical.feat,success}}:{}),...(combatResult?{combat:combatResult}:{}),...(arenaResult?{arena:arenaResult}:{}),...(sponsorshipResult?{sponsorship:sponsorshipResult}:{}),...(interaction?{social:interaction}:{}),...(movement?{movement}:{}),...(departure?{departure}:{}),...(movement&&interception?{interception}:{}),...(withdrawal?{withdrawal:{provider:withdrawal.provider}}:{}),...(transit?{transit}:{}),...(occupation?{occupation}:{}),...(discovery?{discovery}:{}),...(formulaShare&&success?{formulaShare:{offered:true}}:{}),...(inventory?{inventory}:{}),...(partyReward?{partyReward}:{}),...(partyExpense?{partyExpense}:{}),...(publicService?{publicService}:{}),...(formationEffect?.report?{formation:formationEffect.report}:{}),...(institution?{institution}:{}),...(political?{political}:{}),...(military?{military}:{}),...(legacy?{legacy}:{}),...(death?{death}:{}),...(survivingSoul?{survivingSoul}:{}),...(survivingSpirit?{survivingSpirit}:{}),...(divine?{divine}:{}),...(cultivation?{cultivation}:{}),...(martialConditioning?{martialConditioning}:{}),...(martialMastery?{martialMastery}:{}),...(arcaneCultivation?{arcaneCultivation}:{}),...(spellUse?{spellUse}:{}),...(formulaInsight?{formulaInsight}:{}),...(runicCultivation?{runicCultivation}:{}),...(dimensionalResult?{dimensional:dimensionalResult}:{}),...(transmutationResult?{transmutation:transmutationResult}:{}),...(covenantResult?{covenant:covenantResult}:{}),...(mysticismResult?{mysticism:mysticismResult}:{}),...(godhoodResult?{godhood:godhoodResult}:{}),...(patronageResult?{patronage:patronageResult}:{}),...(divineProtection.report?{patronageEffect:divineProtection.report}:{}),...(runeUse?{runeUse}:{}),...(glyphInsight?{glyphInsight}:{}),...(soulCultivation?{soulCultivation}:{}),...(spiritualInsight?{spiritualInsight}:{}),...(soulUse?{soulUse}:{}),...(techniqueUse?{techniqueUse}:{}),...(goal?{npcAction:{intent:q.intent,targetId:q.targetId}}:{})};
+ const result={status:'committed',revision:n.revision,roll,total,dc:action.dc,success,manaDelta:n.actors[q.actorId].mana-a.mana,...(maxStaminaDelta?{maxStaminaDelta}:{}),...(maxHpDelta?{maxHpDelta}:{}),...(exertion.cost||care?.staminaGain||combat?.staminaGain?{staminaDelta:n.actors[q.actorId].living.health.stamina-a.living.health.stamina}:{}),elapsed:action.seconds,...(parallelStart!==undefined?{concurrent:{startedAt:parallelStart,completedAt:parallelEnd??n.time,worldElapsed:0,...(parallelEnd!==undefined&&parallelEnd!==n.time?{settledAt:n.time}:{})}}:{}),observedProgress:success&&!waiting?(action.sustained?.sessions??1):0,...(action.sustained?{sustained:action.sustained}:{}),...(waiting?{waiting:{seconds:action.seconds,...(action.period?{period:action.period}: {})}}:{}),...(nativeEnrollment?{nativeEnrollment}:{}),...(certain?{resolution:'certain'}:{}),...(development?{development}:{}),...(health?{health}:{}),...(physical?.feat?{embodiedFeat:{...physical.feat,success}}:{}),...(combatResult?{combat:combatResult}:{}),...(arenaResult?{arena:arenaResult}:{}),...(sponsorshipResult?{sponsorship:sponsorshipResult}:{}),...(interaction?{social:interaction}:{}),...(movement?{movement}:{}),...(departure?{departure}:{}),...(movement&&interception?{interception}:{}),...(withdrawal?{withdrawal:{provider:withdrawal.provider}}:{}),...(transit?{transit}:{}),...(occupation?{occupation}:{}),...(discovery?{discovery}:{}),...(formulaShare&&success?{formulaShare:{offered:true}}:{}),...(inventory?{inventory}:{}),...(partyReward?{partyReward}:{}),...(partyExpense?{partyExpense}:{}),...(publicService?{publicService}:{}),...(formationEffect?.report?{formation:formationEffect.report}:{}),...(institution?{institution}:{}),...(political?{political}:{}),...(military?{military}:{}),...(legacy?{legacy}:{}),...(death?{death}:{}),...(survivingSoul?{survivingSoul}:{}),...(survivingSpirit?{survivingSpirit}:{}),...(divine?{divine}:{}),...(cultivation?{cultivation}:{}),...(martialConditioning?{martialConditioning}:{}),...(martialMastery?{martialMastery}:{}),...(arcaneCultivation?{arcaneCultivation}:{}),...(spellUse?{spellUse}:{}),...(formulaInsight?{formulaInsight}:{}),...(runicCultivation?{runicCultivation}:{}),...(dimensionalResult?{dimensional:dimensionalResult}:{}),...(transmutationResult?{transmutation:transmutationResult}:{}),...(covenantResult?{covenant:covenantResult}:{}),...(mysticismResult?{mysticism:mysticismResult}:{}),...(godhoodResult?{godhood:godhoodResult}:{}),...(patronageResult?{patronage:patronageResult}:{}),...(divineProtection.report?{patronageEffect:divineProtection.report}:{}),...(runeUse?{runeUse}:{}),...(glyphInsight?{glyphInsight}:{}),...(soulCultivation?{soulCultivation}:{}),...(spiritualInsight?{spiritualInsight}:{}),...(soulUse?{soulUse}:{}),...(techniqueUse?{techniqueUse}:{}),...(goal?{npcAction:{intent:q.intent,targetId:q.targetId}}:{})};
  recordHuntContribution(s,q,t,result);
  if(affiliation&&q.intent!=='request-care'&&achieved(result))result.affiliation=applyAffiliation(n,q.actorId,affiliation);
  const circleContest=applyCirclePrize(n,q,circlePrize,success)??recordCircleFinish(n,q,result);if(circleContest)result.circleContest=circleContest;
@@ -3115,12 +3115,12 @@ export function routineActionDuration(s,q,principal){
 // interval. Never backdate the clock or replay passive daily owners.
 // Only explicitly checked native actions can share resources at settlement;
 // travel, combat and other noneligible actions retain their existing timing.
-function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
+function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
  if(!prior||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
  if(JSON.stringify(prior)!==JSON.stringify(a)||!prior.agency.routine)return undefined;
- const availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
+ let availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
  if(availableFrom>=s.time)return null;
  const t=before.targets[q.targetId];if(!t)return undefined;
  const key=q.intent.startsWith('cultivate-')?q.intent.slice(10):null;
@@ -3146,13 +3146,14 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  const treatment=q.intent==='treat'&&p.care?.patientId!==actorId&&keys('healthCare');
  const conversation=q.intent==='interact'&&p.social&&['greet','request-knowledge'].includes(t.social?.kind)&&!q.inputs&&keys('social');
  const participant=job&&p.profession.mentorship?p.profession.p.mentor.actor:treatment?p.care.patientId:conversation?p.social.npcId:null;
- const other=participant?s.actors[participant]:null;
+ const other=participant?s.actors[participant]:null,slot=participant?occupied?.get(participant):undefined;
  if(participant){
   const previous=before.actors[participant];
   // Both autonomous participants must have been present and available.
   // Never fold a player, a controlled actor, or an actual encounter into remote time.
   if(!other?.agency||!previous||participant===focusActor||other.location!==a.location||!other.living?.health.hp||activeControl(s,participant)||other.agency.combatTactics||other.agency.militaryStrategy)return undefined;
-  if(JSON.stringify(previous)!==JSON.stringify(other)||partyAgreements(s,participant).length||partyAgreements(before,participant).length)return null;
+  if(JSON.stringify(slot?.actor??previous)!==JSON.stringify(other)||partyAgreements(s,participant).length||partyAgreements(before,participant).length)return null;
+  if(slot)availableFrom=Math.max(availableFrom,slot.through);
   const quiet=quietPeriod(before,participant,s.time-before.time);
   if(quiet.reason||quiet.boundary)return null;
  }
@@ -3190,15 +3191,17 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  const routine=a.agency.routine,{pending,...base}=routine;
  const actor={...a,agency:{...a.agency,routine:base}};
  const signature=hash([actor,goal,q.intent,q.targetId,{...plan(p),a:undefined},owned(s),...(other?[other]:[])]);
- const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
+ const earliest=!slot&&pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
+ // Cooperative slots are allocated forward within the elapsed window.
+ // Effects still settle on the authoritative current clock, never backdated.
  const start=s.time-p.action.seconds;
  if(start<earliest){
-  deferred?.set(actorId,{startedAt:earliest,through:s.time,signature,nextAt:routine.nextAt});
+  if(earliest<s.time)deferred?.set(actorId,{startedAt:earliest,through:s.time,signature,nextAt:routine.nextAt});
   return null;
  }
- return start;
+ return participant&&occupied?{start:earliest,end:earliest+p.action.seconds,participant}:start;
 }
-function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred}={}){
+function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied}={}){
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
@@ -3216,9 +3219,9 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
   if(selected){
-   const parallelStart=parallelRoutine(s,parallelBefore,parallelFocus,actorId,selected,deferred);
+   const parallelStart=parallelRoutine(s,parallelBefore,parallelFocus,actorId,selected,deferred,occupied);
    if(parallelStart===null)continue;
-   if(parallelStart!==undefined)return {q,selected,parallelStart};
+   if(parallelStart!==undefined)return typeof parallelStart==='object'?{q,selected,parallelStart:parallelStart.start,parallelEnd:parallelStart.end,participant:parallelStart.participant}:{q,selected,parallelStart};
    if(completeBy!==undefined&&s.time>=completeBy&&parallelBefore)continue;
    return completeBy!==undefined&&selected.planned.action.seconds>completeBy-s.time?null:{q,selected};
   }
@@ -3249,7 +3252,12 @@ export function resolveScheduledNpcTurn(s,principal,options){
    if(!extended.reason&&extended.action.sustained.sessions>1&&routineFits(a,goal,s.time+extended.action.seconds,false))selected.planned=extended;
   }
  }
- return resolveAction(s,next.q,principal,false,selected,true,undefined,next.parallelStart);
+ const out=resolveAction(s,next.q,principal,false,selected,true,undefined,next.parallelStart,next.parallelEnd);
+ if(next.participant&&out.result.status==='committed'){
+  options.occupied.set(next.participant,{through:next.parallelEnd,actor:out.state.actors[next.participant]});
+  options.deferred?.delete(next.participant);
+ }
+ return out;
 }
 // Linux local-filesystem lock: kernel releases it when the worker exits.
 export function transact(path,q,principal,options) {
