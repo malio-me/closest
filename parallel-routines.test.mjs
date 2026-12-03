@@ -34,3 +34,20 @@ test('the actor must have been due and the action feasible at the beginning of t
  const s=world();s.actors.b.agency.routine.nextAt=59;s.actors.c.agency.routine.nextAt=120;
  const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1,maxSeconds:60});assert.equal(out.state.time,60);assert.equal(out.state.revision,1);assert.equal(out.state.actors.b.mana,100);validate(out.state);
 });
+
+test('short consecutive turns accumulate private activity without extra time or early gains',()=>{
+ const s=world(),first=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:2});
+ assert.equal(first.state.actors.b.agency.routine.pending.startedAt,0);
+ assert.equal(first.state.actors.b.mana,100);validate(first.state);
+ const q={...wait(first.state,3),requestId:'second'};
+ const out=lockedGameplayOperation(JSON.parse(JSON.stringify(first.state)),q,'player',{worldTurns:2});
+ assert.equal(out.state.time,6);assert.equal(out.state.revision,4);
+ assert.equal(out.state.actors.b.mana,90);assert.equal(out.state.actors.c.mana,90);
+ assert.equal(out.state.actors.b.agency.routine.pending,undefined);validate(out.state);
+});
+test('a gap in evaluated intervals cannot be credited retroactively',()=>{
+ const s=world(),first=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:2});
+ const gap=lockedGameplayOperation(first.state,{...wait(first.state,1),requestId:'gap'},'player',{worldTurns:0});
+ const out=lockedGameplayOperation(gap.state,{...wait(gap.state,3),requestId:'after-gap'},'player',{worldTurns:2});
+ assert.equal(out.state.time,7);assert.equal(out.state.actors.b.mana,100);assert.equal(out.state.actors.b.agency.routine.pending.startedAt,4);validate(out.state);
+});
