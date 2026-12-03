@@ -212,13 +212,50 @@ function ecologicalWorld(population){
  s.targets[target].goods.harvest.reserve=1;s.biospheres[region].populations[species]=population;
  return {s,ids,target,region,species};
 }
-test('ecological harvests share one population and protect embodied animals and sustainable reserves',()=>{
- for(const population of [4,3]){
+test('ecological harvests may breach reserves but cannot erase embodied animals',()=>{
+ for(const population of [4,3,2,1]){
   const {s,ids,region,species}=ecologicalWorld(population);validate(s);
   const out=lockedGameplayOperation(s,wait(s,1800),'player',{worldTurns:2}).state;
   const rs=receipts(out).filter(r=>r.revision>s.revision);
-  assert.equal(out.time,s.time+1800);assert.equal(rs.length,population-2);assert.equal(out.biospheres[region].populations[species],2);
+  assert.equal(out.time,s.time+1800);const takes=Math.min(2,population-1);assert.equal(rs.length,takes);assert.equal(out.biospheres[region].populations[species],population-takes);
   assert.ok(rs.every(r=>r.concurrent.worldElapsed===0&&r.inventory.harvest.individuals===1));assert.equal(out.actors['wildlife-valedorn'].living.health.hp,s.actors['wildlife-valedorn'].living.health.hp);
-  assert.equal(ids.reduce((n,id)=>n+(out.goods.stocks[id]['reedhart-hide']??0),0),population-2);validate(out);
+  assert.equal(ids.reduce((n,id)=>n+(out.goods.stocks[id]['reedhart-hide']??0),0),takes);if(population===3)assert.deepEqual(rs[1].inventory.harvest.conservation,{reserve:1,before:1,remaining:0});validate(out);
  }
+});
+
+import {goalScore} from './npc-agency.mjs';
+import {justiceOptions,justiceView,registerJustice} from './justice.mjs';
+test('known conservation risks change preferences, not the physical harvest capability',()=>{
+ const {s,ids,target}=ecologicalWorld(2),[careful,bold]=ids;
+ for(const id of ids){const a=s.actors[id],g=a.agency.goals[0];a.agency.personality.caution=id===careful?100:0;a.agency.personality.compassion=id===careful?100:0;
+  const alt=id+'-alternative';s.targets[alt]={location:a.location,progress:0};a.agency.goals.push({...g,id:'alternative',targetId:alt,intent:'practice',priority:60});
+ }
+ assert.ok(goalScore(s,careful,s.actors[careful].agency.goals[0])<goalScore(s,careful,s.actors[careful].agency.goals[1]));
+ assert.ok(goalScore(s,bold,s.actors[bold].agency.goals[0])>goalScore(s,bold,s.actors[bold].agency.goals[1]));
+ const out=lockedGameplayOperation(s,wait(s,1800),'player',{worldTurns:2}).state;
+ assert.equal(out.time,s.time+1800);assert.equal(out.targets[careful+'-alternative'].progress,1);assert.equal(out.goods.stocks[bold]['reedhart-hide'],1);assert.equal(out.goods.stocks[careful]['reedhart-hide'],undefined);validate(out);
+});
+test('repeatable statutory overharvesting creates separate hidden cases only on successful breaches',()=>{
+ const {s,ids,target,region,species}=ecologicalWorld(5),[who,other]=ids,loc=s.targets[target].location,law='local-harvest-law',fact='fact-local-harvest-law',lead='fact-local-harvest-lead',court='lythria-customs',investigator='customs-inspector',judge='customs-magistrate';
+ s.actors[other].agency.routine.nextAt=s.time+86400;
+ s.targets[target].goods.harvest.reserve=3;
+ for(const [id,text] of [[fact,'Taking reedharts below the local reserve of three is prohibited.'],[lead,'A local trail of harvest evidence may be investigated.']])s.world.facts[id]={entityId:court,text,kind:'fact',discovery:'narrative',revision:s.revision};
+ const actions={[target]:{law,kind:'offense',lead,reserveOnly:true}};
+ for(const kind of ['investigate','adjudicate','pay']){const id='harvest-'+kind;s.targets[id]={...structuredClone(s.targets['customs-'+kind]),location:loc};s.targets[id].context.requiresKnowledge=[fact];actions[id]={law,kind};}
+ registerJustice(s,{justiceLaws:{[law]:{jurisdiction:court,location:loc,fact,fine:3}},justiceActions:actions});
+ s.actors[who].agency.goals[0].repeat=true;s.actors[who].knowledge.push(fact);
+ for(const id of [investigator,judge]){s.actors[id].location=loc;s.actors[id].knowledge.push(fact);s.actors[id].attribute=100;}
+ validate(s);
+ const balance=s.economy.balances[who];let n=s;
+ for(let i=0;i<3;i++){
+  n.actors[who].agency.routine.nextAt=n.time;
+  n=lockedGameplayOperation(n,{...wait(n,1800),requestId:'harvest-player-'+i},'player',{worldTurns:1}).state;
+  assert.equal(n.biospheres[region].populations[species],4-i);assert.equal(n.economy.balances[who],balance);validate(n);
+ }
+ const cases=Object.entries(n.justiceCases).filter(([,c])=>c.offenseTarget===target);assert.equal(cases.length,2);assert.ok(cases.every(([,c])=>c.status==='uninvestigated'&&c.suspect===who));
+ assert.equal(justiceView(n,investigator).justiceCases,undefined);assert.equal(justiceOptions(n,investigator).length,0);
+ n.actors[investigator].knowledge.push(lead);assert.equal(justiceOptions(n,investigator).length,2);
+ const [caseId]=cases[0];
+ function procedure(actor,kind){const a=n.actors[actor];a.agency.goals=[];a.agency.routine.nextAt=n.time;a.agency.personality.diligence=100;const q={campaignId:n.campaignId,actorId:actor,requestId:'legal-'+kind,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:'npc-turn',targetId:actor};const r=resolve(n,q,a.controller);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);assert.equal(r.result.justice?.kind,kind,JSON.stringify(r.result));assert.equal(r.result.justice.caseId,caseId);n=r.state;validate(n);}
+ procedure(investigator,'investigate');procedure(judge,'adjudicate');assert.equal(n.justiceCases[caseId].status,'assessed');assert.equal(n.economy.balances[who],balance);assert.equal(n.justiceCases[cases[1][0]].status,'uninvestigated');
 });
