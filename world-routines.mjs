@@ -24,7 +24,7 @@ export function validateWorldTarget(t,s){
  }
 }
 export function validateRoutine(n){
- if(Object.hasOwn(n,'routine')){const r=n.routine;if(!rec(r)||!uint(r.interval)||!r.interval||!uint(r.nextAt))throw Error('invalid NPC routine');}
+ if(Object.hasOwn(n,'routine')){const r=n.routine;if(!rec(r)||!uint(r.interval)||!r.interval||!uint(r.nextAt))throw Error('invalid NPC routine');const p=r.pending;if(p!==undefined&&(!rec(p)||!uint(p.startedAt)||!uint(p.through)||p.startedAt>=p.through||p.startedAt<r.nextAt||typeof p.signature!=='string'||! /^[a-f0-9]{64}$/.test(p.signature)))throw Error('invalid pending routine');}
  for(const g of n.goals){if(!rec(g)||Object.hasOwn(g,'source'))throw Error('invalid NPC goal');if(g.cooldown!==undefined&&(!uint(g.cooldown)||!g.cooldown)||g.nextAt!==undefined&&(!uint(g.nextAt)||!g.cooldown))throw Error('invalid goal cooldown');}
 }
 export function targetLocation(s,t){return t.social?s.actors[t.social.npc].location:t.location;}
@@ -49,4 +49,4 @@ export function routeToward(s,a,destination){
 export function achieved(result){return result.success&&(!result.social||['welcomed','shared','accepted'].includes(result.social.outcome));}
 export function due(a,time){return !a.agency.routine||a.agency.routine.nextAt<=time;}
 export function routineFits(a,g,end,traveling){return end<=Number.MAX_SAFE_INTEGER-(a.agency.routine?.interval??0)&&end<=Number.MAX_SAFE_INTEGER-(traveling?0:g.cooldown??0);}
-export function advanceRoutine(a,g,time,traveling){if(a.agency.routine)a.agency.routine.nextAt=time+a.agency.routine.interval;if(!traveling&&g.source!=='opportunity'&&g.cooldown)g.nextAt=time+g.cooldown;}
+export function advanceRoutine(a,g,time,traveling){if(a.agency.routine){delete a.agency.routine.pending;a.agency.routine.nextAt=time+a.agency.routine.interval;}if(!traveling&&g.source!=='opportunity'&&g.cooldown)g.nextAt=time+g.cooldown;}
