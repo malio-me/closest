@@ -3113,7 +3113,9 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
  if(!prior||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.traveling||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
- if(JSON.stringify(prior)!==JSON.stringify(a)||!prior.agency.routine||prior.agency.routine.nextAt>before.time||goal.nextAt>before.time)return undefined;
+ if(JSON.stringify(prior)!==JSON.stringify(a)||!prior.agency.routine)return undefined;
+ const availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
+ if(availableFrom>=s.time)return null;
  const t=before.targets[q.targetId];if(!t||JSON.stringify(t)!==JSON.stringify(p.t))return undefined;
  // Only ordinary private practice/rest and native pure study already
  // identified by the native owner as eligible for sustained progress.
@@ -3130,7 +3132,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  const routine=a.agency.routine,{pending,...base}=routine;
  const actor={...a,agency:{...a.agency,routine:base}};
  const signature=hash([actor,goal,q.intent,q.targetId,{...p,a:undefined},key? s[key==='soul'?'souls':key]?.[actorId]:null]);
- const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:before.time;
+ const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
  const start=s.time-p.action.seconds;
  if(start<earliest){
   deferred?.set(actorId,{startedAt:earliest,through:s.time,signature,nextAt:routine.nextAt});
