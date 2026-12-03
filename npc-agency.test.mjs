@@ -640,3 +640,21 @@ test('a local promised service fulfilled independently stops a bounded player ro
  assert.deepEqual(batch.state.history[request.requestId].result.gameplayService,receipt.gameplayService);
  assert.equal(batch.state.goods.stocks.guild.cloth,2);assert.equal(batch.state.economy.balances.b,3);validate(batch.state);
 });
+
+test('a committed refusal returns the conversation to the GM rather than executing a preplanned dependent action',()=>{
+ const s=setup();s.actors.b.agency.carePolicy='never';
+ const ask=q(s,'request-care','clinic'),later={...q(s,'practice','stone'),requestId:'after-request'};
+ const batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'player',action:ask,options:{worldTurns:0}},{principal:'player',action:later,options:{worldTurns:0}}]};
+ const declined=runGmBatch(s,batch);
+ assert.equal(declined.result.status,'committed');assert.equal(declined.result.stop,'interruption');assert.equal(declined.result.steps.length,1);
+ assert.equal(declined.result.steps[0].success,true);assert.equal(declined.result.steps[0].social.outcome,'declined');
+ assert.equal(declined.state.time,2);assert.equal(declined.state.actors.a.mana,100);assert.equal(declined.state.actors.b.living.health.hp,50);
+ assert.equal(declined.state.actors.b.agency.consents.length,0);assert.equal(declined.state.history[later.requestId],undefined);validate(declined.state);
+ assert.equal(runGmBatch(declined.state,batch).state,declined.state);
+ // An independent affirmative decision still permits the explicitly
+ // planned treatment, through the same consent and expenditure checks.
+ const willing=setup(),treat=q(willing,'treat','clinic');
+ const accepted=runGmBatch(willing,{...batch,steps:[batch.steps[0],{principal:'player',action:treat,options:{worldTurns:0}}]});
+ assert.equal(accepted.result.stop,'complete');assert.equal(accepted.result.steps.length,2);assert.equal(accepted.result.steps[0].social.outcome,'accepted');
+ assert.equal(accepted.state.actors.b.living.health.hp,70);assert.equal(accepted.state.actors.a.mana,98);assert.equal(accepted.state.actors.b.agency.consents.length,0);assert.equal(accepted.state.time,7);validate(accepted.state);
+});
