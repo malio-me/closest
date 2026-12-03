@@ -96,3 +96,55 @@ test('independent remote patronage offers preserve recognition and income bounda
  assert.equal(receipts.length,2);for(const r of receipts){assert.equal(r.patronage.kind,'offer-patronage');assert.equal(r.concurrent.worldElapsed,0);}
  validate(out.state);
 });
+
+function economicWorld(){
+ const s=world();
+ s.world={gm:'gm',entities:{mill:{kind:'building',name:'Mill',summary:'Remote mill',links:[],revision:s.revision},market:{kind:'building',name:'Market',summary:'Remote market',links:[],revision:s.revision}},facts:{}};
+ s.economy={balances:{b:10,c:10,mill:10,market:10},professions:{weaving:{skills:[],qualifications:[],levels:[{cp:0,title:'Weaver'}]}}};
+ s.goods={items:{fiber:{name:'Fiber',kind:'material'},cloth:{name:'Cloth',kind:'material'},tool:{name:'Loom',kind:'tool'}},recipes:{cloth:{inputs:{fiber:2},outputs:{cloth:2},failure:{},tools:{tool:1}}},stocks:{b:{tool:1},c:{tool:1},mill:{fiber:4},market:{cloth:2}}};
+ for(const id of ['b','c']){s.actors[id].location='town';s.actors[id].attribute=100;s.actors[id].agency.routine.interval=1;}
+ s.targets.job={location:'town',progress:0,profession:{kind:'work',profession:'weaving',employer:'mill',minimumCP:0,requiresSkills:[],requiresQualifications:[],cost:1,seconds:6,dc:1,cp:1,uses:2,wage:5,fee:0,reputation:1}};
+ s.targets.purchase={location:'town',progress:0,goods:{kind:'buy',vendor:'market',item:'cloth',quantity:1,price:4,cost:1,seconds:6,dc:0,uses:2}};
+ s.targets.gather={location:'town',progress:0,goods:{kind:'gather',vendor:'mill',item:'fiber',quantity:2,price:0,cost:1,seconds:6,dc:0,uses:2}};
+ s.targets.weave={location:'town',progress:0,goods:{kind:'craft',recipe:'cloth',cost:2,seconds:6,dc:1,uses:2}};
+ s.targets.sale={location:'town',progress:0,goods:{kind:'sell',vendor:'market',item:'cloth',quantity:1,price:4,cost:1,seconds:6,dc:0,uses:2}};
+ return s;
+}
+function assign(s,targetId,intent){for(const id of ['b','c'])s.actors[id].agency.goals=[{id:'job',targetId,intent,motive:'duty',priority:100,repeat:false,done:false}];return s;}
+const receipts=s=>Object.values(s.history).map(x=>x.result).filter(r=>r.npcAction);
+test('remote workers share finite employer funds and job uses with ordinary career results',()=>{
+ const s=assign(economicWorld(),'job','work');validate(s);
+ const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+ assert.equal(out.time,60);assert.equal(out.revision,3);assert.equal(out.economy.balances.mill,0);assert.equal(out.targets.job.profession.uses,0);
+ for(const id of ['b','c']){assert.equal(out.economy.balances[id],15);assert.equal(out.actors[id].career.weaving.cp,1);assert.equal(out.actors[id].mana,99);}
+ assert.ok(receipts(out).every(r=>r.concurrent.worldElapsed===0&&r.occupation.coinDelta===5&&r.success));validate(out);
+});
+test('workers cannot claim exhausted wages or a single remaining job use twice',()=>{
+ for(const kind of ['funds','uses']){const s=assign(economicWorld(),'job','work');if(kind==='funds')s.economy.balances.mill=5;else s.targets.job.profession.uses=1;
+ const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+ assert.equal(out.time,60);assert.equal(receipts(out).length,1);assert.equal(out.economy.balances.b,15);assert.equal(out.economy.balances.c,10);assert.equal(out.actors.c.agency.goals[0].done,false);validate(out);}
+});
+test('two remote purchases settle once against real stock, price and funds',()=>{
+ const s=assign(economicWorld(),'purchase','buy');const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+ assert.equal(out.time,60);assert.equal(out.goods.stocks.market.cloth,undefined);assert.equal(out.economy.balances.market,18);
+ for(const id of ['b','c']){assert.equal(out.goods.stocks[id].cloth,1);assert.equal(out.economy.balances[id],6);}
+ assert.ok(receipts(out).every(r=>r.concurrent.worldElapsed===0&&r.inventory.coinDelta===-4));validate(out);
+});
+test('scarce stock is sold only once and the unserved NPC retains funds',()=>{
+ const s=assign(economicWorld(),'purchase','buy');s.goods.stocks.market.cloth=1;const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+ assert.equal(out.time,60);assert.equal(receipts(out).length,1);assert.equal(out.goods.stocks.b.cloth,1);assert.equal(out.goods.stocks.c.cloth,undefined);assert.equal(out.economy.balances.c,10);validate(out);
+});
+test('gather, manufacture and sell use existing recipes and preserve conservation',()=>{
+ let s=assign(economicWorld(),'gather','gather');s=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;assert.equal(s.goods.stocks.mill.fiber,undefined);
+ assign(s,'weave','craft');s=lockedGameplayOperation(s,{...wait(s,60),requestId:'manufacture'},'player',{worldTurns:2}).state;
+ for(const id of ['b','c']){assert.equal(s.goods.stocks[id].fiber,undefined);assert.equal(s.goods.stocks[id].cloth,2);assert.equal(s.goods.stocks[id].tool,1);}
+ assign(s,'sale','sell');s=lockedGameplayOperation(s,{...wait(s,60),requestId:'sell'},'player',{worldTurns:2}).state;
+ assert.equal(s.time,180);assert.equal(s.goods.stocks.market.cloth,4);assert.equal(s.economy.balances.market,2);for(const id of ['b','c']){assert.equal(s.goods.stocks[id].cloth,1);assert.equal(s.economy.balances[id],14);}assert.equal(receipts(s).length,6);validate(s);
+});
+test('remote travel accumulates across turns and preserves the destination goal',()=>{
+ const s=assign(world(),'destination','practice');s.actors.c.agency.goals=[];s.targets.destination={location:'town',progress:0};s.targets.road={location:'b-town',progress:0,travel:{to:'town',cost:3,seconds:6,requires:['walk']}};
+ const first=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:1}).state;
+ assert.equal(first.actors.b.location,'b-town');assert.equal(first.actors.b.mana,100);assert.equal(first.actors.b.agency.routine.pending.startedAt,0);
+ const out=lockedGameplayOperation(first,{...wait(first,3),requestId:'arrive'},'player',{worldTurns:1}).state;
+ assert.equal(out.time,6);assert.equal(out.actors.b.location,'town');assert.equal(out.actors.b.mana,97);assert.equal(out.actors.b.agency.goals[0].done,false);assert.equal(receipts(out)[0].movement.to,'town');validate(out);
+});
