@@ -436,3 +436,37 @@ test('remote flanking is an actual paid positioning action, not an automatic bon
  const out=lockedGameplayOperation(first,{...wait(first,6),requestId:'flanked-strike'},'player',{worldTurns:1}).state,r=receipts(out).at(-1);
  assert.equal(out.time,9);assert.equal(r.combat.coordination.attackerPosition,'flanking');assert.equal(r.combat.coordination.adjustment,-2);assert.equal(out.actors.b.mana,95);assert.equal(out.actors.c.living.health.hp,70);validate(out);
 });
+
+function remoteControlFight(){
+ const s=remoteFight();
+ for(const [id,x] of [['b',0],['c',1]]){
+  s.actors[id].combatCoordinates={location:'battlefield',x,y:0};
+  Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});
+ }
+ s.actors.b.agency.routine.interval=1;
+ s.actors.c.agency.routine.nextAt=100;
+ Object.assign(s.actors.b.agency.personality,{ambition:20,compassion:90});
+ s.targets.grapple={location:'battlefield',progress:0,context:{actorId:'b',description:'Contested physical hold',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'grapple',opponent:'c',requires:['grip','movement'],repeatable:true}};
+ s.actors.b.agency.goals=[{id:'grapple',targetId:'grapple',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
+ return s;
+}
+test('remote contested restraint uses the original roll and contact deadline, and permits independent release',()=>{
+ const s=remoteControlFight(),direct=resolveScheduledNpcTurn(s,'world'),q=wait(s,5),first=lockedGameplayOperation(s,q,'player',{worldTurns:2}).state,r=receipts(first)[0];
+ assert.equal(first.time,5);assert.equal(first.revision,2);assert.equal(r.roll,direct.result.roll);assert.equal(r.success,true);assert.equal(r.combat.until,17);assert.equal(first.actors.c.combatHold.until,17);assert.equal(first.actors.c.combatHold.holder,'b');assert.equal(first.actors.b.mana,99);assert.equal(first.actors.b.living.health.stamina,direct.state.actors.b.living.health.stamina);assert.equal(first.actors.c.living.health.hp,100);validate(first);
+ const next={...wait(first,2),requestId:'remote-release'},out=lockedGameplayOperation(first,next,'player',{worldTurns:1}),release=receipts(out.state).at(-1);
+ assert.equal(out.state.time,7);assert.equal(release.combat.mode,'release');assert.equal(release.combat.established,true);assert.equal(out.state.actors.c.combatHold,undefined);assert.equal(out.state.actors.b.mana,99);assert.equal(out.result.gameplayIncoming,undefined);assert.equal(lockedGameplayOperation(out.state,next,'player',{worldTurns:1}).state,out.state);validate(out.state);
+});
+test('remote movement changes actual combat coordinates and respects available duration',()=>{
+ const s=remoteControlFight();s.targets.step={location:'battlefield',progress:0,context:{actorId:'b',description:'Move to another position',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:1,y:1},requires:['movement']}};
+ s.actors.b.agency.goals=[{id:'step',targetId:'step',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
+ const direct=resolveScheduledNpcTurn(s,'world');assert.ok(direct.result.combat.moved);
+ const short=lockedGameplayOperation(s,wait(s,1),'player',{worldTurns:1}).state;assert.equal(short.time,1);assert.equal(short.actors.b.combatCoordinates.x,0);assert.equal(short.actors.b.mana,100);validate(short);
+ const out=lockedGameplayOperation(s,wait(s,direct.result.elapsed),'player',{worldTurns:1}).state,r=receipts(out)[0];
+ assert.equal(out.time,direct.result.elapsed);assert.deepEqual(out.actors.b.combatCoordinates,direct.state.actors.b.combatCoordinates);assert.equal(r.combat.arrivedAt,out.time);assert.equal(out.actors.b.mana,direct.state.actors.b.mana);assert.equal(out.actors.b.living.health.stamina,direct.state.actors.b.living.health.stamina);validate(out);
+});
+test('remote voluntary surrender is a separate paid-time choice and does not imply capture',()=>{
+ const s=remoteControlFight();s.targets.surrender={location:'battlefield',progress:0,context:{actorId:'b',description:'Choose to yield',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'surrender',opponent:'c',requires:[],repeatable:true}};
+ s.actors.b.agency.goals=[{id:'yield',targetId:'surrender',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
+ const out=lockedGameplayOperation(s,wait(s,3),'player',{worldTurns:1}).state,r=receipts(out)[0];
+ assert.equal(out.time,3);assert.equal(r.combat.established,true);assert.equal(r.combat.until,18);assert.equal(out.actors.b.combatSurrender.recipient,'c');assert.equal(out.actors.b.combatHold,undefined);assert.equal(out.actors.c.combatHold,undefined);assert.equal(out.actors.b.mana,100);validate(out);
+});
