@@ -109,14 +109,14 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
  if((bounded||first.result.waiting?.period)&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
- const incoming=[];
+ const incoming=[],deferred=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
   const parallel=n.time===first.state.time&&n.time>s.time;
   if(n.history[q.requestId].result.waiting?.period?.boundary||completeBy!==undefined&&n.time>=completeBy&&!parallel)break;
   const coarse=first.result.waiting?.period||first.result.sustained;
-  const out=resolveScheduledNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});if(!out)break;
+  const out=resolveScheduledNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});if(!out)break;
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
   // Only impacts on the player are observable here. Do not expose remote
   // NPC actions, attacker statistics, private goals or unseen combatants.
@@ -127,6 +127,14 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  }
  // Persist the scoped follow-up on the original receipt inside the same
  // atomic write. Reconciliation cannot attach later or unrelated attacks.
+ // The player transaction already owns this elapsed time. Persist only
+ // unfinished scheduler credit, never a second receipt, cost or roll.
+ for(const [id,credit] of deferred){
+  const routine=n.actors[id]?.agency?.routine;
+  if(routine?.nextAt===credit.nextAt&&n.time===credit.through){
+   const {nextAt,...pending}=credit;routine.pending=pending;
+  }
+ }
  if(incoming.length)n.history[q.requestId].result.gameplayIncoming=incoming;
  return {state:n,result:first.result};
 }
