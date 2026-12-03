@@ -512,3 +512,17 @@ test('combined receipt and scene reconciliation verifies exact history and never
  const malformed=structuredClone(state);malformed.rng=-1;
  assert.throws(()=>gameplayReceiptData(malformed,q,'player'),/invalid save/);
 });
+
+test('an NPC physical restraint interrupts bounded player activity and is reported without inventing damage',async()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+ s.actors.b={controller:'world',location:'yard',mana:100,attribute:200,proficiency:2,knowledge:[],living:ordinaryHuman('Opponent'),agency:{personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[{id:'grapple',targetId:'grapple',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});}
+ s.targets.grapple={location:'yard',progress:0,context:{actorId:'b',description:'Attempt a physical restraint',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'grapple',opponent:'a',requires:['grip','movement'],repeatable:true}};
+ const request={...q,intent:'wait',targetId:'wait-1'},opts={repeat:3,maxSeconds:30,worldTurns:2},out=lockedGameplayOperation(s,request,'player',opts),receipt=out.state.history[request.requestId].result;
+ assert.equal(out.result.status,'committed');assert.equal(out.result.activity.completed,1);assert.equal(out.result.activity.stop,'danger');assert.equal(out.state.time,6);assert.equal(out.state.revision,2);
+ assert.equal(out.state.actors.a.living.health.hp,100);assert.equal(out.state.actors.a.combatHold.holder,'b');assert.equal(out.state.actors.b.mana,99);assert.equal(receipt.gameplayIncoming,undefined);
+ assert.deepEqual(receipt.gameplayControl,[{revision:2,mode:'grapple',established:true,phase:'grappled',until:18}]);
+ assert.ok(out.result.action.windows.some(x=>x.kind==='incoming-control'));assert.ok(out.result.activity.actions[0].action.windows.some(x=>x.kind==='incoming-control'));
+ validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
+ const p=provider(s);assert.deepEqual(await executeGameplay(p,request,'player',opts),out.result);assert.equal(p.writes(),1);
+});

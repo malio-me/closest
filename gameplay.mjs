@@ -108,7 +108,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
  if((bounded||first.result.waiting?.period)&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
- const incoming=[],deferred=new Map(),occupied=new Map();
+ const incoming=[],control=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
@@ -121,7 +121,11 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   // NPC actions, attacker statistics, private goals or unseen combatants.
   const combat=out.result.combat,impacts=combat?.kind==='area'?combat.impacts:combat?.kind==='strike'?[combat]:[];
   for(const x of impacts)if(x.opponent===q.actorId)incoming.push({revision:out.result.revision,hit:x.hit,damage:x.damage,...(x.injury?{injury:true}:{}),...(x.incapacitated?{incapacitated:true}:{}),...(x.fatal?{fatal:true}:{})});
-  const interrupted=bounded&&activityInterruption(n,out.state,q,{gameplayIncoming:incoming});
+  // A physical contest directed at the player is observable even when
+  // no HP is lost. Preserve the original receipt without revealing the
+  // assailant's private goals, rolls, reserves or remote actions.
+  if(combat?.kind==='control'&&combat.opponent===q.actorId)control.push({revision:out.result.revision,mode:combat.mode,established:combat.established,...(combat.phase?{phase:combat.phase}:{}),...(combat.until!==undefined?{until:combat.until}:{}),...(combat.acceptedSurrender?{acceptedSurrender:true}:{}),...(combat.disarmed?{disarmed:combat.disarmed}:{})});
+  const interrupted=(bounded||first.result.waiting?.period)&&activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control});
   n=out.state;if(interrupted)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
@@ -135,6 +139,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   }
  }
  if(incoming.length)n.history[q.requestId].result.gameplayIncoming=incoming;
+ if(control.length)n.history[q.requestId].result.gameplayControl=control;
  return {state:n,result:first.result};
 }
 // An explicitly authorised routine activity is only a bounded series of
@@ -189,7 +194,7 @@ function personalMilestones(s,a){
 function activityInterruption(before,after,q,r){
  const a=before.actors[q.actorId],b=after.actors[q.actorId];
  if(r.success===false)return 'failed-action';
- if(r.gameplayIncoming?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
+ if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
  if(r.occupation?.mentorship)return 'mentorship-completed';
@@ -277,7 +282,7 @@ function reconcileGameplayState(s,q,principal,options){
   const {repeat=1,worldTurns=1,maxSeconds,sequence}=options;budget(worldTurns);activityDuration(maxSeconds);const plan=activityPlan(q,repeat,maxSeconds,sequence);
   if(!activityMatches(receipt,plan.count,worldTurns,maxSeconds,activityDigest(plan.sequence)))throw Error('activity-conflict');
  }
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.gameplayIncoming?.length?'combat':'aftermath'},data),...(continuation?{continuation}:{})};
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length?'combat':'aftermath'},data),...(continuation?{continuation}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or
