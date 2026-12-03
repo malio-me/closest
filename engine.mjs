@@ -127,7 +127,7 @@ export function waitDuration(q){
 // coarse interval at disclosed local opportunities and existing personal
 // deadlines; hidden facts are never exposed by this query. Passive world
 // owners still receive the actual elapsed duration, not fictional actions.
-function quietPeriod(s,a,seconds){
+function quietPeriod(s,a,seconds,{encounter=false}={}){
  const actor=s.actors[a],known=new Set(actor.knowledge),end=s.time+seconds;
  let boundary=Infinity;
  const consider=t=>{if(Number.isSafeInteger(t)&&t>s.time&&t<=end)boundary=Math.min(boundary,t);};
@@ -148,7 +148,7 @@ function quietPeriod(s,a,seconds){
  // A registered, still-pending assault is not an uneventful interval.
  // Do not disclose the hidden attacker or assume their attack succeeds.
  const until=Math.min(end,boundary);
- for(const [id,n] of Object.entries(s.actors))if(n.agency&&n.living?.health.hp&&n.location===actor.location&&populationAdult(s,id)){
+ if(!encounter)for(const [id,n] of Object.entries(s.actors))if(n.agency&&n.living?.health.hp&&n.location===actor.location&&populationAdult(s,id)){
   if(n.agency.combatTactics&&combatAwareness(s,id).threats.has(a))return {reason:'period-not-quiet'};
   if((n.agency.routine?.nextAt??s.time)>until)continue;
   for(const g of n.agency.goals){const t=s.targets[g.targetId],c=t?.combat;if(g.done||(g.nextAt??s.time)>until||t?.location!==actor.location||!c)continue;
@@ -3133,6 +3133,38 @@ function settledSocialPlan(p,seconds){
  if(p.mentorship?.kind==='accepted')x.mentorship={...p.mentorship,until:p.mentorship.until-seconds};
  return x;
 }
+// A registered remote encounter can settle one ordinary combat action at
+// the elapsed boundary. Do not reconstruct a fight, backdate recovery, or
+// turn a player's absence into automatic victory. An involved actor may
+// not perform a second overlapping action in that same interval.
+function parallelEncounter(s,before,focusActor,actorId,selected,occupied,deferred){
+ if(!before||!focusActor||!occupied||s.time<=before.time)return undefined;
+ const {q,planned:p,goal}=selected,a=s.actors[actorId],prior=before.actors[actorId],t=before.targets[q.targetId];
+ if(!p.combat||q.intent!=='attempt'||!t||selected.contextualTarget||selected.creationState||!['strike','guard','recover'].includes(p.combat.kind)||!Object.keys(t).every(k=>['location','progress','context','combat'].includes(k)))return undefined;
+ if(!prior?.agency?.routine||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.agency.militaryStrategy||p.combat.group||p.combat.authoritySupport)return undefined;
+ const local=state=>Object.keys(state.actors).filter(id=>state.actors[id].location===a.location).sort();
+ const participants=local(s);
+ // Only wholly autonomous, stable, remote encounters are eligible. The
+ // ordinary planner still owns attack reach, protection, costs and rolls.
+ if(participants.some(id=>!s.actors[id].agency||s.actors[id].controller!=='world'||partyAgreements(s,id).length||partyAgreements(before,id).length))return undefined;
+ if(JSON.stringify(local(before))!==JSON.stringify(participants)||participants.some(id=>occupied.has(id)||JSON.stringify(before.actors[id])!==JSON.stringify(s.actors[id])))return null;
+ const availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
+ if(availableFrom>=s.time)return null;
+ for(const id of participants){const quiet=quietPeriod(before,id,s.time-before.time,{encounter:true});if(quiet.reason||quiet.boundary)return null;}
+ const initial=planAction(before,q,a.controller);
+ // A fresh wound identity is derived from the committing revision.
+ const comparable=x=>x.combat?.physical?{...x,combat:{...x.combat,physical:{...x.combat.physical,id:"fresh-wound"}}}:x;
+ if(initial.reason||JSON.stringify(comparable(initial))!==JSON.stringify(comparable(p)))return null;
+ const {pending,...routine}=a.agency.routine;
+ const signature=hash([goal,q.intent,q.targetId,comparable({...p,a:undefined}),participants.map(id=>id===actorId?{...a,agency:{...a.agency,routine}}:s.actors[id])]);
+ const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
+ const start=s.time-p.action.seconds;
+ if(start<earliest){
+  deferred?.set(actorId,{startedAt:earliest,through:s.time,signature,nextAt:routine.nextAt});
+  return null;
+ }
+ return {start,encounter:participants};
+}
 function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
@@ -3255,11 +3287,15 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
  let requestId=`routine-${s.revision}`,i=0;
  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
+  if(occupied?.get(actorId)?.encounter)continue;
   const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,actorId,intent:'npc-turn',targetId:actorId,rulesVersion:s.rulesVersion};
   const selected=selectNpc(s,q,principal);
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
   if(selected){
+   const encounter=parallelEncounter(s,parallelBefore,parallelFocus,actorId,selected,occupied,deferred);
+   if(encounter===null)continue;
+   if(encounter!==undefined)return {q,selected,parallelStart:encounter.start,encounter:encounter.encounter};
    const parallelStart=parallelRoutine(s,parallelBefore,parallelFocus,actorId,selected,deferred,occupied);
    if(parallelStart===null)continue;
    if(parallelStart!==undefined)return typeof parallelStart==='object'?{q,selected,parallelStart:parallelStart.start,parallelEnd:parallelStart.end,participant:parallelStart.participant}:{q,selected,parallelStart};
@@ -3294,6 +3330,10 @@ export function resolveScheduledNpcTurn(s,principal,options){
   }
  }
  const out=resolveAction(s,next.q,principal,false,selected,true,undefined,next.parallelStart,next.parallelEnd);
+ if(next.encounter&&out.result.status==='committed')for(const id of next.encounter){
+  options.occupied.set(id,{encounter:true,through:out.state.time,actor:out.state.actors[id]});
+  options.deferred?.delete(id);
+ }
  if(next.participant&&out.result.status==='committed'){
   options.occupied.set(next.participant,{through:next.parallelEnd,actor:out.state.actors[next.participant]});
   options.deferred?.delete(next.participant);
