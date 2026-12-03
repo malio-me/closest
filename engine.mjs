@@ -3109,7 +3109,7 @@ export function routineActionDuration(s,q,principal){
 // Independent, self-contained routines may complete inside a player's elapsed
 // interval. Never backdate the clock or replay passive daily owners. Other
 // actions (including shared resources, travel and combat) keep their timing.
-function parallelRoutine(s,before,focusActor,actorId,selected){
+function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
  if(!prior||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.traveling||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
@@ -3123,14 +3123,22 @@ function parallelRoutine(s,before,focusActor,actorId,selected){
  const initial=planAction(before,q,a.controller);
  if(initial.reason||JSON.stringify(initial)!==JSON.stringify(p))return undefined;
  if(key){const ledger=key==='soul'?'souls':key;if(JSON.stringify(before[ledger]?.[actorId])!==JSON.stringify(s[ledger]?.[actorId]))return undefined;}
- const start=s.time-p.action.seconds;
- // A private routine that cannot fit remains due; no invented partial gain.
- if(start<before.time)return null;
  const quiet=quietPeriod(before,actorId,s.time-before.time);
  if(quiet.reason||quiet.boundary)return undefined;
+ // Credit only intervals actually checked by this scheduler. A changed
+ // actor, goal, target, native plan or a gap in observation breaks continuity.
+ const routine=a.agency.routine,{pending,...base}=routine;
+ const actor={...a,agency:{...a.agency,routine:base}};
+ const signature=hash([actor,goal,q.intent,q.targetId,{...p,a:undefined},key? s[key==='soul'?'souls':key]?.[actorId]:null]);
+ const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:before.time;
+ const start=s.time-p.action.seconds;
+ if(start<earliest){
+  deferred?.set(actorId,{startedAt:earliest,through:s.time,signature,nextAt:routine.nextAt});
+  return null;
+ }
  return start;
 }
-function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus}={}){
+function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred}={}){
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
@@ -3148,7 +3156,7 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
   if(selected){
-   const parallelStart=parallelRoutine(s,parallelBefore,parallelFocus,actorId,selected);
+   const parallelStart=parallelRoutine(s,parallelBefore,parallelFocus,actorId,selected,deferred);
    if(parallelStart===null)continue;
    if(parallelStart!==undefined)return {q,selected,parallelStart};
    if(completeBy!==undefined&&s.time>=completeBy&&parallelBefore)continue;
