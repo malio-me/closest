@@ -3140,10 +3140,15 @@ function settledSocialPlan(p,seconds){
 function parallelEncounter(s,before,focusActor,actorId,selected,occupied,deferred){
  if(!before||!focusActor||!occupied||s.time<=before.time)return undefined;
  const {q,planned:p,goal}=selected,a=s.actors[actorId],prior=before.actors[actorId],t=before.targets[q.targetId];
- if(!p.combat||q.intent!=='attempt'||!t||selected.contextualTarget||selected.creationState||!['strike','guard','recover'].includes(p.combat.kind)||!Object.keys(t).every(k=>['location','progress','context','combat'].includes(k)))return undefined;
- if(!prior?.agency?.routine||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.agency.militaryStrategy||p.combat.group||p.combat.authoritySupport)return undefined;
+ if(!p.combat||q.intent!=='attempt'||!t||selected.contextualTarget||selected.creationState||!['strike','guard','recover','team','position'].includes(p.combat.kind)||!Object.keys(t).every(k=>['location','progress','context','combat'].includes(k)))return undefined;
+ if(!prior?.agency?.routine||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.agency.militaryStrategy||p.combat.authoritySupport)return undefined;
  const local=state=>Object.keys(state.actors).filter(id=>state.actors[id].location===a.location).sort();
  const participants=local(s);
+ // Registered group actions and support providers must remain inside the
+ // same encounter. Compare the ordinary prepared group effect at both
+ // boundaries; an expired opening or cover is not recreated by elapsed time.
+ const group=p.combat.group;
+ if([p.combat.ally,p.combat.opponent,group?.opening,group?.cover].some(id=>id!==undefined&&!participants.includes(id)))return undefined;
  // Only wholly autonomous, stable, remote encounters are eligible. The
  // ordinary planner still owns attack reach, protection, costs and rolls.
  if(participants.some(id=>!s.actors[id].agency||s.actors[id].controller!=='world'||partyAgreements(s,id).length||partyAgreements(before,id).length))return undefined;
