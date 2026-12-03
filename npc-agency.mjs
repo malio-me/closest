@@ -83,15 +83,26 @@ export function goalScore(s,actorId,g){
  // Optional study competes with duties rather than requiring a personality cutoff.
  // Existing commitments and urgent survival retain their independently scored motives.
  const voluntary=g.motive==='growth'&&['research','native-development'].includes(g.source);
- const motivation=voluntary?Math.max(score.growth,Math.floor((p.diligence+p.caution)/2),Math.floor((p.diligence+p.compassion)/2)):score[g.motive];
- const opportunityCost=voluntary?Math.floor(Math.max(0,130-score.growth)/2):0;
+ // Uncommitted development has a bounded attraction: two growth traits
+ // should not automatically outweigh every other motive or existing duty.
+ // Small secondary motives still support curiosity without a trait gate.
+ const motivation=voluntary?Math.min(100,Math.max(score.growth,Math.floor((p.diligence+p.caution)/4),Math.floor((p.diligence+p.compassion)/4))):score[g.motive];
+ const opportunityCost=voluntary?Math.max(0,100-score.growth):0;
  // Known conservation risk and laws influence preference, not permission.
  const t=s.targets[g.targetId],harvest=t?.goods?.harvest,law=s.justiceLaws?.[s.justiceActions?.[g.targetId]?.law];
  const region=harvest&&t.location===a.location?regionAt(s,t.location):undefined;
  const depleted=region&&harvest.reserve!==undefined&&a.knowledge.includes(s.wildSpecies?.[harvest.species]?.fact)&&untrackedPopulation(s,region,harvest.species)-harvest.individuals<harvest.reserve;
  const legalAction=s.justiceActions?.[g.targetId],knownOffense=legalAction?.kind==='offense'&&a.knowledge.includes(law?.fact)&&(!legalAction.reserveOnly||depleted);
  const risk=(depleted?Math.floor((p.caution+p.compassion)/2):0)+(knownOffense?Math.floor((p.caution+p.diligence)/2):0);
- return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g)-risk;
+ // Only an already chosen response to a real pending pact competes with
+ // personal practice as an urgent social commitment. This does not create
+ // a goal, decide acceptance, or bypass the native pact planner.
+ const covenant=t?.covenant,pact=s.covenantPacts?.[covenant?.subject],pending=pact?.state;
+ const response=g.intent==='cultivate-covenant'&&pact&&pending?.status==='fulfilled'&&pending.channeled&&pending.until>s.time&&[pact.initiator,pact.spirit].includes(actorId)&&a.knowledge.includes(pact.fact)&&t.location===a.location&&s.actors[actorId===pact.spirit?pact.initiator:pact.spirit]?.location===a.location;
+ const amendment=response&&['accept-amendment','reject-amendment'].includes(covenant.kind)&&pending.amendment&&!pending.amendment.accepted&&pending.amendment.proposer!==actorId;
+ const renewal=response&&['accept-renewal','reject-renewal'].includes(covenant.kind)&&pending.renewal&&!pending.renewal.accepted&&pending.renewal.proposer!==actorId&&pending.renewal.until>s.time;
+ const commitment=amendment||renewal?100:0;
+ return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g)+commitment-risk;
 }
 // A spirit with a live local agreement can prepare its own reserves without
 // borrowing the other participant's mana or granting permission. Prefer a
