@@ -3129,7 +3129,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  // Joint obligations, timed opportunities and native machinery stay on the
  // ordinary path until their participants can be scheduled together.
  const job=p.profession&&['work','qualify','apprentice'].includes(q.intent)&&Object.keys(t).every(k=>['location','progress','profession'].includes(k))&&!p.profession.mentorship&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
- const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&Object.keys(t).every(k=>['location','progress','goods'].includes(k))&&!t.goods.institution&&!t.goods.rift&&!t.goods.harvest&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation;
+ const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&Object.keys(t).every(k=>['location','progress','goods'].includes(k))&&!t.goods.institution&&!t.goods.rift&&!t.goods.harvest&&!t.goods.carcass&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation&&!p.goods.hunt&&!p.goods.commissionSale;
  const move=q.intent==='move'&&p.travel&&Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&!p.screen&&!p.interception&&!p.combat&&![before.actors[focusActor]?.location,s.actors[focusActor]?.location].includes(p.travel.to);
  const economic=job||trade;
  if((economic||move)&&(partyAgreements(s,actorId).length||partyAgreements(before,actorId).length))return undefined;
