@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,resolve,validate,view} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {goalScore} from './npc-agency.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -609,4 +610,13 @@ test('GM contextual care consent is explicit, revocable and not a trust threshol
  const never=structuredClone(s);never.actors.b.agency.carePolicy='never';assert.equal(resolve(never,request,'gm').result.social.outcome,'declined');
  const absent=structuredClone(s);absent.actors.b.location='elsewhere';assert.equal(resolve(absent,request,'gm').result.reason,'access');
  assert.equal(resolve(s,{...request,inputs:{npcDecision:true,extra:1}},'gm').result.reason,'request');
+});
+
+
+test('optional development is worthwhile for curious modest personalities but competes with duties and genuine disinterest',()=>{
+ const s=setup(),p=s.actors.b.agency.personality;
+ const study=goal('study','practice','stone','growth',{source:'native-development',priority:25}),duty=goal('duty','rest','bed','duty',{priority:100});
+ Object.assign(p,{ambition:15,diligence:35,caution:30,compassion:40});assert.ok(goalScore(s,'b',study)>0);assert.ok(goalScore(s,'b',duty)>goalScore(s,'b',study));
+ Object.assign(p,{ambition:10,diligence:10,caution:80,compassion:40});assert.ok(goalScore(s,'b',{...study,priority:45})<=0);
+ Object.assign(p,{ambition:100,diligence:100,caution:20,compassion:40});assert.ok(goalScore(s,'b',study)>0);assert.ok(goalScore(s,'b',duty)>goalScore(s,'b',study));
 });
