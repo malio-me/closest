@@ -32,7 +32,7 @@ import {inheritanceTrainingView,personalGiftCandidates} from './inheritance-trai
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
 import {recoveryCatalogue,recoveryDefinition} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
-import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard} from './combat.mjs';
+import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
@@ -129,6 +129,10 @@ export function waitDuration(q){
 // owners still receive the actual elapsed duration, not fictional actions.
 function quietPeriod(s,a,seconds,{encounter=false}={}){
  const actor=s.actors[a],known=new Set(actor.knowledge),end=s.time+seconds;
+ // A live surrender is a pending encounter decision, not quiet passage.
+ // Do not assume a response or let a calendar action erase the opportunity.
+ // Concurrent encounter settlement retains its own contact checks.
+ if(!encounter&&(activeSurrender(s,a)||surrenderOffers(s,a).length))return {reason:'period-not-quiet'};
  let boundary=Infinity;
  const consider=t=>{if(Number.isSafeInteger(t)&&t>s.time&&t<=end)boundary=Math.min(boundary,t);};
  for(const t of Object.values(s.targets))if(t.location===actor.location&&!t.secret&&t.opportunity?.uses&&known.has(t.opportunity.knowledge)){consider(t.opportunity.opensAt);consider(t.opportunity.closesAt);}

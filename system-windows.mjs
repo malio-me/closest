@@ -23,10 +23,11 @@ export function statusWindows(v){
  if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',label(v.living.race?.mixedHeritage?.expression)),row('Location',label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP')]));
  // Live physical conditions come from the authorised combat view, not
  // a remembered attack receipt: expired or released holds disappear.
- const hold=v.combatHold,surrender=v.combatSurrender,recovery=v.combatRecovery;
- if(hold||surrender||recovery)out.push(panel('combat-condition','Physical condition',[
+ const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
+ if(hold||surrender||offers.length||recovery)out.push(panel('combat-condition','Physical condition',[
   ...(hold?[row('Restraint',hold.role==='holder'?'Holding an opponent':hold.phase==='captured'?'Captured':hold.phase==='pinned'?'Pinned':'Grappled'),row('Hold remaining',Math.max(0,hold.until-v.time),'s')]:[]),
   ...(surrender?[row('Surrender','Yielded'),row('Surrender remaining',Math.max(0,surrender.until-v.time),'s')]:[]),
+  ...offers.flatMap(x=>[row('Surrender offered by',label(x.opponent)),row('Response remaining',Math.max(0,x.until-v.time),'s')]),
   ...(recovery?[row('Recovery',recovery.cause==='stagger'?'Staggered':'Recovering from exertion'),row('Recovery remaining',recovery.remaining,'s')]:[])
  ],[],{tone:hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Circulating reinforcement',[row('Technique',label(x.technique)),row('Force bonus',x.addedForce),row('Movement bonus',x.addedSpeed),row('Until',x.until)]));}

@@ -167,6 +167,15 @@ export function activeSurrender(s,a){
  const x=s.actors[a]?.combatSurrender;
  return x&&x.until>s.time&&live(s,a)&&live(s,x.recipient)&&s.actors[a].location===s.actors[x.recipient].location?x:null;
 }
+// A surrender addressed to this actor is an observable live offer, not
+// acceptance or access to the surrendering actor's private record.
+export function surrenderOffers(s,a){
+ const offers=[];
+ for(const [id,x] of Object.entries(s.actors))if(x.combatSurrender?.recipient===a){
+  const offer=activeSurrender(s,id);if(offer)offers.push({opponent:id,until:offer.until});
+ }
+ return offers;
+}
 const blockedGrip=x=>x.living.health.injuries.some(i=>i.blocks?.some(k=>['grip','movement'].includes(k)));
 function activeHold(s,victim){
  const x=s.actors[victim]?.combatHold,h=x&&s.actors[x.holder],v=s.actors[victim];
@@ -419,4 +428,4 @@ export function applyCombatGuard(s,q,p,success){if(!success)return {kind:'guard'
 export function incomingCombat(s,p,success){const b=s.actors[p.opponent];if(p.guard)delete b.combatGuard;consumeGroup(s,p.group);if(!success)return null;
  const raw=p.physical.onSuccess,absorbed=p.guard==='brace'?Math.floor(raw.damage/3):counterAbsorption(p.counter,raw.damage,raw.damageKind);const cover=coverAbsorption(p.group,raw.damage-absorbed);const armor=armorDelivery(s,p.opponent,raw.damageKind,raw.damage-absorbed-cover),damage=raw.damage-absorbed-cover-(armor?.absorbed??0);return {...p.physical,onSuccess:{...raw,damage,...(!damage?{injury:undefined,fatal:false}:{})},...(cover?{groupAbsorbed:cover}:{}),...(armor?{armor:{item:armor.item,absorbed:armor.absorbed,...(armor.wear?{integrity:spendEquipmentWear(s,armor)}:{})}}:{})};
 }
-export function combatView(s,a){const g=activeAnyGuard(s,a);const hold=activeControl(s,a),surrender=activeSurrender(s,a),reinforcement=activeReinforcement(s,a);return {...(reinforcement?{combatReinforcement:reinforcement}:{}),...(surrender?{combatSurrender:{recipient:surrender.recipient,until:surrender.until}}:{}),...(hold?{combatHold:{role:hold.role,opponent:hold.role==='held'?hold.holder:hold.victim,until:hold.until,...(hold.phase?{phase:hold.phase}:{})}}:{}),...recoveryView(s,a),...groupView(s,a),...(position(s,a)?{combatCoordinates:{...position(s,a)}}:{}),...(g?{combatGuard:{mode:g.mode,until:g.until,...(s.targets[g.targetId].martialUse?.scope?{scope:s.targets[g.targetId].martialUse.scope}:{}),...(g.counter?{counter:{...g.counter}}:{})}}:{})};}
+export function combatView(s,a){const g=activeAnyGuard(s,a);const hold=activeControl(s,a),surrender=activeSurrender(s,a),offers=surrenderOffers(s,a),reinforcement=activeReinforcement(s,a);return {...(offers.length?{combatSurrenderOffers:offers}:{}),...(reinforcement?{combatReinforcement:reinforcement}:{}),...(surrender?{combatSurrender:{recipient:surrender.recipient,until:surrender.until}}:{}),...(hold?{combatHold:{role:hold.role,opponent:hold.role==='held'?hold.holder:hold.victim,until:hold.until,...(hold.phase?{phase:hold.phase}:{})}}:{}),...recoveryView(s,a),...groupView(s,a),...(position(s,a)?{combatCoordinates:{...position(s,a)}}:{}),...(g?{combatGuard:{mode:g.mode,until:g.until,...(s.targets[g.targetId].martialUse?.scope?{scope:s.targets[g.targetId].martialUse.scope}:{}),...(g.counter?{counter:{...g.counter}}:{})}}:{})};}

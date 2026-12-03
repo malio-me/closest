@@ -567,3 +567,24 @@ test('an NPC physical restraint interrupts bounded player activity and is report
  validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
  const p=provider(s);assert.deepEqual(await executeGameplay(p,request,'player',opts),out.result);assert.equal(p.writes(),1);
 });
+
+test('an independent surrender returns a live decision to its recipient without consuming it in unrelated turns',()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+ const npc=(name,location)=>({controller:'world',location,mana:100,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:20,diligence:60,caution:80,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}});
+ s.actors.b=npc('Opponent','yard');s.actors.c=npc('Unrelated resident','elsewhere');
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});}
+ s.targets.yield={location:'yard',progress:0,context:{actorId:'b',description:'Offer surrender',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'surrender',opponent:'a',requires:[],repeatable:true}};
+ s.targets.remote={location:'elsewhere',progress:0};
+ for(const [id,targetId,intent] of [['b','yield','attempt'],['c','remote','practice']])s.actors[id].agency.goals=[{id:'goal',targetId,intent,motive:'survival',priority:100,repeat:false,done:false}];
+ const request={...q,intent:'wait',targetId:'wait-1'},out=lockedGameplayOperation(s,request,'player',{worldTurns:2}),n=out.state;
+ assert.equal(out.result.status,'committed');assert.equal(n.revision,2);assert.equal(n.time,2);
+ assert.equal(n.actors.c.mana,100);assert.equal(n.actors.b.combatSurrender.recipient,'a');assert.equal(n.actors.b.combatSurrender.until,17);assert.equal(n.actors.b.combatHold,undefined);
+ const panel=out.result.current.status.windows.find(x=>x.kind==='combat-condition');assert.ok(panel);assert.equal(panel.rows.find(x=>x.label==='Response remaining').value,15);
+ assert.equal(inspectGameplay({text:JSON.stringify(n)},'alpha','player','a').status.windows.find(x=>x.kind==='combat-condition').rows.find(x=>x.label==='Surrender offered by').value,'b');
+ const skip={...request,requestId:'skip-yield',expectedRevision:n.revision,targetId:'wait-period-86400'};
+ const blocked=lockedGameplayOperation(n,skip,'player',{worldTurns:1,maxSeconds:86400});assert.equal(blocked.state,n);assert.equal(blocked.result.reason,'period-not-quiet');
+ const plan=inspectComposition({text:JSON.stringify(n)},'alpha','player','a',{control:{mode:'capture',opponent:'b'}});assert.ok(plan.ready,JSON.stringify(plan));
+ const accept={...request,requestId:'accept-yield',expectedRevision:n.revision,targetId:plan.targetId,intent:plan.intent,inputs:plan.inputs};
+ const captured=lockedGameplayOperation(n,accept,'player',{worldTurns:0});assert.equal(captured.result.status,'committed');assert.equal(captured.state.history[accept.requestId].result.combat.acceptedSurrender,true);assert.equal(captured.state.actors.b.combatHold.phase,'captured');assert.equal(captured.state.actors.b.combatSurrender,undefined);validate(captured.state);
+ assert.equal(lockedGameplayOperation(n,request,'player',{worldTurns:5}).state,n);validate(n);
+});
