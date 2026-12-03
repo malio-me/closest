@@ -363,3 +363,24 @@ test('remote mentorship request creates a real agreement with no premature lesso
  const rs=receipts(out);assert.equal(out.time,60);assert.equal(rs.length,2);assert.ok(rs.every(r=>r.social.mentorship.kind==='accepted'&&r.social.mentorship.until===60+86400&&r.concurrent.worldElapsed===0));
  assert.equal(out.targets.lesson.profession.uses,3);assert.equal(out.economy.balances.b,10);assert.equal(out.economy.balances.d,10);validate(out);
 });
+function remotePartyReady(){
+ let s=remoteLoanWorld();s.actors.c.agency.personality.diligence=80;
+ s.actors.b.agency.goals[0].inputs={purpose:'invite-party',rewardShare:25,expenseShare:25,utterance:'Shall we travel together?'};
+ s=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:1}).state;
+ s.targets.road={location:'town',progress:0,travel:{to:'village',cost:3,seconds:6,requires:['walk']}};
+ s.actors.b.agency.goals=[{id:'walk',targetId:'road',intent:'move',motive:'duty',priority:100,repeat:false,done:false}];s.actors.b.agency.routine.nextAt=s.time;
+ return s;
+}
+test('a remote willing companion can independently follow a witnessed departure in the same interval',()=>{
+ const s=remotePartyReady(),out=lockedGameplayOperation(s,{...wait(s,60),requestId:'together'},'player',{worldTurns:2}).state;
+ assert.equal(out.time,s.time+60);assert.equal(out.actors.b.location,'village');assert.equal(out.actors.c.location,'village');
+ assert.equal(out.actors.b.mana,97);assert.equal(out.actors.c.mana,97);
+ const moves=receipts(out).filter(r=>r.movement);assert.equal(moves.length,2);assert.deepEqual(moves[0].concurrent,moves[1].concurrent);validate(out);
+});
+test('group travel cannot bypass an independently chosen alternative or an unaffordable route',()=>{
+ for(const mode of ['cost','alternative']){
+  const s=remotePartyReady();if(mode==='cost')s.actors.c.mana=0;else{s.actors.c.agency.personality.ambition=100;s.actors.c.agency.personality.diligence=0;s.targets.study={location:'town',progress:0};s.actors.c.agency.goals=[{id:'study',intent:'practice',targetId:'study',motive:'growth',priority:100,repeat:false,done:false}];}
+  const out=lockedGameplayOperation(s,{...wait(s,60),requestId:'independent-'+mode},'player',{worldTurns:2}).state;
+  assert.equal(out.actors.b.location,'village');assert.equal(out.actors.c.location,'town');assert.equal(receipts(out).filter(r=>r.movement).length,1);validate(out);
+ }
+});
