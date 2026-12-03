@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {lockedTransaction, resolve} from './engine.mjs';
 import {inspectScene, lockedGameplayOperation} from './gameplay.mjs';
+import {decode,digest} from './cloud-adapter.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
@@ -47,6 +48,20 @@ export function runGmBatch(s,batch){
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
  return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts}};
+}
+// Conditional durable providers use the existing snapshot/replace contract.
+// One mechanical batch, one replacement, and no second resolution even if
+// the provider loses its acknowledgement. No new journal or save owner.
+export async function executeGmBatch(provider,batch){
+ const snapshot=await provider.read();
+ if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
+ const s=decode(snapshot.text,batch.campaignId),out=runGmBatch(s,batch);
+ if(out.state===s)return out.result;
+ const after=JSON.stringify(out.state),expected=digest(out.state);
+ try{await provider.replace(snapshot.revision,snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after);}catch{/* reconcile the prepared state, never reroll */}
+ const latest=decode((await provider.read()).text,batch.campaignId);
+ if(digest(latest)!==expected)throw Error('batch publication unconfirmed; retain original requests and reconcile');
+ return out.result;
 }
 // Reuse the existing kernel guard and lockedTransaction publication. A batch
 // publishes once, and the same journal contains every ordinary action receipt.
