@@ -2183,6 +2183,11 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const institutionalContract=recordInstitutionalContract(n,q,result);if(institutionalContract)result.institutionalContract=institutionalContract;
  if(t.opportunity&&q.intent===t.opportunity.intent&&achieved(result))n.targets[q.targetId].opportunity.uses--;
  if(goal)finishGoal(n,q.actorId,goal,q.targetId,q.intent,result,traveling);
+ if(parallelStart!==undefined){
+  const participant=profession?.mentorship?profession.p.mentor.actor:care&&care.patientId!==q.actorId?care.patientId:social?.npcId;
+  const routine=n.actors[participant]?.agency?.routine;
+  if(routine){delete routine.pending;routine.nextAt=Math.max(routine.nextAt,n.time+1);}
+ }
  applyCreatureTerritory(n,q,result);applyEvolvedAbility(n,q,t,result);applyInstinct(n,q,t,result);
  const evolved=applyEvolution(n,q,t,success);if(evolved)result.evolution=evolved;
  const justiceResult=applyJustice(n,q,result);if(justiceResult)result.justice=justiceResult;
@@ -3128,18 +3133,33 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  // membership, standing, objective, treasury and local depot checks as
  // personal work. Ecological harvest uses actual untracked population.
  // Already accepted freight may be delivered, but no new agreement is
- // inferred from elapsed time. Joint lessons, combat and new offers stay
- // on the ordinary path.
+ // inferred from elapsed time. Named cooperative activities require both
+ // participants; combat and new offers stay on the ordinary path.
  const keys=(...allowed)=>Object.keys(t).every(k=>['location','progress',...allowed].includes(k));
- const job=p.profession&&['work','qualify','apprentice'].includes(q.intent)&&keys('profession','affiliation')&&!p.profession.mentorship&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
+ const job=p.profession&&['work','qualify','apprentice'].includes(q.intent)&&keys('profession','affiliation')&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
  const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&keys('goods','affiliation')&&!t.goods.rift&&!t.goods.carcass&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation&&!p.goods.hunt&&!p.goods.commissionSale;
  const freight=q.intent==='deliver-freight'&&p.organisation?.freight?.kind==='deliver-freight'&&keys('organisation');
  const move=q.intent==='move'&&p.travel&&keys('travel')&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&!p.screen&&!p.interception&&!p.combat&&![before.actors[focusActor]?.location,s.actors[focusActor]?.location].includes(p.travel.to);
  const affiliatedPractice=q.intent==='practice'&&!!p.affiliation&&keys('affiliation');
+ // A named lesson or treatment uses the existing agreement/consent owner.
+ // A simple conversation has an actual independently prepared response.
+ const treatment=q.intent==='treat'&&p.care?.patientId!==actorId&&keys('healthCare');
+ const conversation=q.intent==='interact'&&p.social&&['greet','request-knowledge'].includes(t.social?.kind)&&!q.inputs&&keys('social');
+ const participant=job&&p.profession.mentorship?p.profession.p.mentor.actor:treatment?p.care.patientId:conversation?p.social.npcId:null;
+ const other=participant?s.actors[participant]:null;
+ if(participant){
+  const previous=before.actors[participant];
+  // Both autonomous participants must have been present and available.
+  // Never fold a player, a controlled actor, or an actual encounter into remote time.
+  if(!other?.agency||!previous||participant===focusActor||other.location!==a.location||!other.living?.health.hp||activeControl(s,participant)||other.agency.combatTactics||other.agency.militaryStrategy)return undefined;
+  if(JSON.stringify(previous)!==JSON.stringify(other)||partyAgreements(s,participant).length||partyAgreements(before,participant).length)return null;
+  const quiet=quietPeriod(before,participant,s.time-before.time);
+  if(quiet.reason||quiet.boundary)return null;
+ }
  const economic=job||trade||freight||affiliatedPractice;
  if((economic||move)&&(partyAgreements(s,actorId).length||partyAgreements(before,actorId).length))return undefined;
  const pure=q.intent==='practice'&&keys('nativePractice')||q.intent==='rest'&&p.care?.ordinaryRest&&p.care.patientId===actorId&&keys('healthCare')||key&&p.certain&&p[key]?.sustainedRemaining>0&&keys(key);
- if(!pure&&!draw&&!offer&&!economic&&!move)return undefined;
+ if(!pure&&!draw&&!offer&&!economic&&!move&&!participant)return undefined;
  // Do not carry a harvesting interval across a daily ecology transition:
  // its cohort may have migrated, starved or reproduced in the meantime.
  if(p.goods?.harvest&&Math.floor(before.time/86400)!==Math.floor(s.time/86400))return null;
@@ -3159,7 +3179,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
   if(JSON.stringify(before.organisations?.[org]?.members[actorId])!==JSON.stringify(s.organisations?.[org]?.members[actorId]))return null;
  }
  const initial=planAction(before,q,a.controller);
- if(initial.reason||JSON.stringify(plan(initial))!==JSON.stringify(plan(p)))return economic||move?null:undefined;
+ if(initial.reason||JSON.stringify(plan(initial))!==JSON.stringify(plan(p)))return economic||move||participant?null:undefined;
  const ledger=key==='soul'?'souls':key==='godhood'?'divineFirmaments':key;
  const owned=x=>offer?[x.patronages?.[actorId],x.divinities?.[actorId]]:key?x[ledger]?.[actorId]:null;
  if(JSON.stringify(owned(before))!==JSON.stringify(owned(s)))return undefined;
@@ -3169,7 +3189,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  // actor, goal, target, native plan or a gap in observation breaks continuity.
  const routine=a.agency.routine,{pending,...base}=routine;
  const actor={...a,agency:{...a.agency,routine:base}};
- const signature=hash([actor,goal,q.intent,q.targetId,{...plan(p),a:undefined},owned(s)]);
+ const signature=hash([actor,goal,q.intent,q.targetId,{...plan(p),a:undefined},owned(s),...(other?[other]:[])]);
  const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
  const start=s.time-p.action.seconds;
  if(start<earliest){
