@@ -109,14 +109,14 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
  if((bounded||first.result.waiting?.period)&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
- const incoming=[],deferred=new Map();
+ const incoming=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
   const parallel=n.time===first.state.time&&n.time>s.time;
   if(n.history[q.requestId].result.waiting?.period?.boundary||completeBy!==undefined&&n.time>=completeBy&&!parallel)break;
   const coarse=first.result.waiting?.period||first.result.sustained;
-  const out=resolveScheduledNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});if(!out)break;
+  const out=resolveScheduledNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred,occupied}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});if(!out)break;
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
   // Only impacts on the player are observable here. Do not expose remote
   // NPC actions, attacker statistics, private goals or unseen combatants.
