@@ -43,3 +43,26 @@ test('failed conditional publication never reports an unpersisted mechanical res
  const p=durable('before');await assert.rejects(executeGmBatch(p,batch([step('one','wait-60')])),/publication unconfirmed/);
  assert.equal(p.writes(),1);assert.equal(JSON.parse((await p.read()).text).revision,0);
 });
+
+for(const mode of ['grapple','surrender'])test('GM batch stops on an independent '+mode+' and retains a live physical encounter in the compact scene',async()=>{
+ const s=world();
+ const npc={controller:'world',location:'yard',mana:100,attribute:200,proficiency:2,knowledge:[],living:ordinaryHuman('Opponent'),agency:{personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[{id:'control',targetId:'control',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+ s.actors.b=npc;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});}
+ const grapple=mode==='grapple';
+ s.targets.control={location:'yard',progress:0,context:{actorId:'b',description:'Physical encounter',dc:1,cost:grapple?1:0,seconds:grapple?5:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode,opponent:'a',requires:grapple?['grip','movement']:[],repeatable:true}};
+ const first=step('one','wait-1');first.options.worldTurns=1;
+ // Without the batch interruption, this later action would at best reject
+ // on the restraint, or advance beyond the live surrender response.
+ const b=batch([first,step('later','wait-60')]),out=runGmBatch(s,b);
+ assert.equal(out.result.status,'committed');assert.equal(out.result.stop,'interruption');assert.equal(out.result.steps.length,1);
+ assert.equal(out.state.revision,2);assert.equal(out.state.time,grapple?6:2);assert.equal(out.state.history.later,undefined);
+ assert.equal(out.state.actors.a.living.health.hp,100);assert.equal(out.state.history.one.result.gameplayControl[0].mode,mode);
+ const v=compactScene(out.state,'a');assert.deepEqual(v.status.windows.map(x=>x.kind),['combat-condition']);
+ const full=compactScene(out.state,'a',{status:true});assert.deepEqual(v.status.windows[0],full.status.windows.find(x=>x.kind==='combat-condition'));
+ validate(out.state);
+ let text=JSON.stringify(s),revision=0,writes=0;
+ const provider={read:async()=>({text,revision:String(revision)}),replace:async(r,b,a)=>{assert.equal(r,String(revision));assert.equal(b,text);text=a;revision++;writes++;}};
+ assert.deepEqual(await executeGmBatch(provider,b),out.result);assert.deepEqual(JSON.parse(text),out.state);assert.equal(writes,1);
+ assert.equal((await executeGmBatch(provider,b)).reason,'revision-or-replay');assert.equal(writes,1);
+});
