@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fixture,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {lockedGameplayOperation} from './gameplay.mjs';
+import {lockedGameplayOperation,inspectScene} from './gameplay.mjs';
 import {runGmBatch,compactScene,executeGmBatch} from './gm-turn.mjs';
 const world=()=>{const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');return s;};
 const step=(id,targetId)=>({principal:'player',action:{requestId:id,campaignId:'alpha',actorId:'a',rulesVersion:'b02b',intent:'wait',targetId},options:{worldTurns:0}});
@@ -21,7 +21,7 @@ test('rejection retains committed prefix, never runs later steps',()=>{
 test('wrong actor and duplicate IDs fail before any action',()=>{
  const s=world(),a=step('one','wait-60');assert.throws(()=>runGmBatch(s,batch([a,a])),/invalid GM step/);assert.throws(()=>runGmBatch(s,batch([a,{...step('two','wait-60'),principal:'other'}])),/invalid player scope/);assert.equal(s.revision,0);
 });
-test('scene returns current location, options and explicit full status only on request',()=>{
+test('scene returns current location, options and status only when explicitly requested or materially necessary',()=>{
  const s=world(),v=compactScene(s,'a');assert.equal(v.location,'yard');assert.equal(v.revision,0);assert.ok(Array.isArray(v.options));assert.equal(v.status,undefined);assert.ok(compactScene(s,'a',{status:true}).status);
 });
 
@@ -66,4 +66,18 @@ for(const mode of ['grapple','surrender'])test('GM batch stops on an independent
  const provider={read:async()=>({text,revision:String(revision)}),replace:async(r,b,a)=>{assert.equal(r,String(revision));assert.equal(b,text);text=a;revision++;writes++;}};
  assert.deepEqual(await executeGmBatch(provider,b),out.result);assert.deepEqual(JSON.parse(text),out.state);assert.equal(writes,1);
  assert.equal((await executeGmBatch(provider,b)).reason,'revision-or-replay');assert.equal(writes,1);
+});
+
+test('compact GM scenes honour requested panels and scene context without a redundant full-status flag',()=>{
+ const s=world(),opening=JSON.stringify(s),snap={text:opening};
+ for(const selection of [{records:['resources']},{records:['character','resources'],hidden:['character']},{records:[]},{scene:'combat'},{scene:'training'}]){
+  const selected=compactScene(s,'a',selection),direct=inspectScene(snap,'alpha','player','a',selection);
+  assert.deepEqual(selected.status,direct.status);assert.deepEqual(selected.options,direct.options);
+  assert.equal(selected.revision,0);assert.equal(selected.time,0);
+ }
+ assert.equal(compactScene(s,'a',{scene:'combat',status:false}).status,undefined);
+ const resources=compactScene(s,'a',{records:['resources']});
+ assert.deepEqual(resources.status.windows.map(w=>w.kind),['resources']);
+ assert.equal(resources.status.windows[0].rows.find(r=>r.label==='Mana').value,100);
+ assert.equal(JSON.stringify(s),opening);
 });

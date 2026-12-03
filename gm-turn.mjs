@@ -19,7 +19,11 @@ export function compactScene(s,actorId,selection={}){
  // Ordinary scene reads stay compact, but an active physical condition
  // is material even without a request to open the full character record.
  const conditions=status.windows.filter(w=>w.kind==='combat-condition');
- return {...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(selection.status===true?{status}:conditions.length?{status:{...status,windows:conditions}}:{})};
+ // An explicit panel or scene selection is itself a request to inspect
+ // those authorised records. Do not silently discard the engine's result
+ // merely because the caller omitted the redundant status flag.
+ const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
+ return {...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})};
 }
 export function runGmBatch(s,batch){
  if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>16)throw Error('invalid GM batch');
