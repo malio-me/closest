@@ -480,3 +480,20 @@ test('larger explicitly budgeted routine retains every ordinary resolution and e
  assert.deepEqual(lockedGameplayOperation(out.state,request,'player',options),out);
  const before=structuredClone(s);assert.equal(resolveWithinTime(s,request,'player',3599).result.reason,'time-limit');assert.deepEqual(s,before);assert.deepEqual(resolveWithinTime(s,request,'player',3600),resolve(s,request,'player'));
 });
+
+test('combined scene reads preserve individual projections, action quotes and ownership boundaries',async()=>{
+ const {gameplaySceneData,view,worldView,inspectLocalActions,nativeProgressionOptions,inspectPatronageActions,continuityOptions}=await import('./engine.mjs');
+ const {inspectScene}=await import('./gameplay.mjs');
+ const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');s.world=emptyWorld('gm');
+ const before=JSON.stringify(s),snapshot={text:before};
+ const common={view:view(s,'a','player'),world:worldView(s,'player','a')};
+ const local=inspectLocalActions(s,'a','player');
+ assert.deepEqual(gameplaySceneData(s,'a','player'),common);
+ assert.deepEqual(gameplaySceneData(s,'a','player',{local:true,scene:'training'}),{...common,local,training:nativeProgressionOptions(s,'a','player')});
+ assert.deepEqual(gameplaySceneData(s,'a','player',{local:true,scene:'divine'}),{...common,local,patronage:inspectPatronageActions(s,'a','player'),continuity:continuityOptions(s,'a','player')});
+ assert.deepEqual(inspectScene(snapshot,'alpha','player','a').options,local.options);
+ assert.equal(JSON.stringify(s),before);
+ assert.throws(()=>gameplaySceneData(s,'a','other',{local:true}),/unauthorized/);
+ const invalid=structuredClone(s);invalid.revision=-1;
+ assert.throws(()=>gameplaySceneData(invalid,'a','player',{local:true}));
+});

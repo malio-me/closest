@@ -382,7 +382,10 @@ export function contextualRoutineTarget(s,q){
 // Use the exact same planner as execution. No hidden traits, approvals,
 // other actors' plans, raw definitions or speculative rolls are returned.
 export function nativeProgressionOptions(s,actorId,principal){
- validate(s);if(!authorized(s,principal,actorId))throw Error('unauthorized');
+ validate(s);return nativeProgressionOptionsPrepared(s,actorId,principal);
+}
+function nativeProgressionOptionsPrepared(s,actorId,principal){
+if(!authorized(s,principal,actorId))throw Error('unauthorized');
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
@@ -3415,7 +3418,10 @@ function authorized(s,principal,actorId) {
 // checks all costs, access, stock, credentials and knowledge; no roll or
 // reservations. Specialised actions retain their existing inspectors.
 export function inspectLocalActions(s,actorId,principal){
- validate(s);
+ validate(s);return inspectLocalActionsPrepared(s,actorId,principal);
+}
+function inspectLocalActionsPrepared(s,actorId,principal){
+
  if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
  const a=s.actors[actorId],options=[];
  for(const [targetId,t] of Object.entries(s.targets)){
@@ -3454,7 +3460,10 @@ export function inspectLocalActions(s,actorId,principal){
 // continuation actions. Never enumerate another soul's offers or
 // display undiscovered secret opportunities.
 export function continuityOptions(s,a,principal){
- validate(s);
+ validate(s);return continuityOptionsPrepared(s,a,principal);
+}
+function continuityOptionsPrepared(s,a,principal){
+
  if(!authorized(s,principal,a)||s.actors[a].agency)throw Error('unauthorized');
  const actor=s.actors[a],options=[];
  for(const [targetId,t] of Object.entries(s.targets)){
@@ -3491,7 +3500,10 @@ export function continuityActorAllowed(s,root,actorId,principal){
 // Expose the actual proposed expenditure, not another patron's reserves,
 // undisclosed blessing facts or a speculative future approval.
 export function inspectPatronageActions(s,actorId,principal){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);return inspectPatronageActionsPrepared(s,actorId,principal);
+}
+function inspectPatronageActionsPrepared(s,actorId,principal){
+if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
  const options=[];
  for(const [targetId,t] of Object.entries(s.targets)){
   if(!t.patronage||Object.hasOwn(t,'secret')||t.location!==s.actors[actorId].location)continue;
@@ -3560,8 +3572,11 @@ export function inspectCivicOrders(s,actorId,principal){
  return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!plan(targetId,'attempt').reason),institutionalOptions:institutionalOptions(s,actorId,plan),militaryOptions,judicialOptions,...organisationAdministration(s,actorId)};
 }
 function nonemptyView(key,rows){return rows.length?{[key]:rows}:{};}
-export function view(s,actorId,principal) {
- validate(s);
+export function view(s,actorId,principal){
+ validate(s);return viewPrepared(s,actorId,principal);
+}
+function viewPrepared(s,actorId,principal){
+
  if(!authorized(s,principal,actorId)) throw Error('unauthorized');
  const a=s.actors[actorId];
  const breath=!a.agency?contextualBreathing(s,actorId):null;
@@ -3572,6 +3587,25 @@ export function view(s,actorId,principal) {
  const durability=intrinsicDurability(s,actorId),body=embodiedCapability(s,actorId);
  const inheritanceTraining=inheritanceTrainingView(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal));
  return {revision:s.revision,time:s.time,...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...skillRecognitionView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...gateView(s,actorId),...transmutationView(s,actorId),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',researchOptions(s,actorId)),...nonemptyView('localSurveys',localSurveyOptions(s,actorId)),...nonemptyView('localPassages',localPassageOptions(s,actorId)),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontierOptions(s,actorId)),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...combatView(s,actorId),...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
+}
+
+ // One validated read for the gameplay host. The component inspectors keep
+ // their existing authorization and knowledge checks, while direct public
+ // calls still validate independently. No state or planning result is cached
+ // between reads, and no caller can request an unvalidated projection.
+export function gameplaySceneData(s,actorId,principal,{local=false,scene}={}){
+ validate(s);
+ if(local&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
+ const data={view:viewPrepared(s,actorId,principal),world:registryView(s,principal,actorId)};
+ if(local){
+  data.local=inspectLocalActionsPrepared(s,actorId,principal);
+  if(scene==='training')data.training=nativeProgressionOptionsPrepared(s,actorId,principal);
+  if(scene==='divine'){
+   data.patronage=inspectPatronageActionsPrepared(s,actorId,principal);
+   data.continuity=continuityOptionsPrepared(s,actorId,principal);
+  }
+ }
+ return data;
 }
 
 import {spendHunterCounter,settlePartyProceeds,recordPartyExpense,recordHuntContribution,beastConditioningBonus} from './adventurer-contracts.mjs';

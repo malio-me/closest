@@ -1,7 +1,7 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,worldView,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {reconcileState} from './bridge.mjs';
 import {careerView} from './professions.mjs';
 import {familyDependents,personalBonds,familyPlans} from './families.mjs';
@@ -13,8 +13,8 @@ function eligible(s,q,principal){
  return q&&typeof q==='object'&&own(s.actors,q.actorId)&&(q.inputs?.npcDecision!==undefined?contextualDialogue(s,q,principal):s.actors[q.actorId].controller===principal)&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn'].includes(q.intent);
 }
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
-function projection(s,actorId,principal,selection={}){
- const v=view(s,actorId,principal),world=worldView(s,principal,actorId);
+function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,actorId,principal)){
+ const v=data.view,world=data.world;
  const noble=(v.families??[]).some(x=>s.world?.entities?.[x.id]?.kind==='noble-house');
  const academies=(v.memberships??[]).filter(x=>s.world?.entities?.[x.id]?.kind==='academy');
  return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:contextualWindows(v,{...selection,noble,academies}),facts:world.facts,...(v.background?{background:v.background}:{}),...(v.persona?{persona:v.persona}:{}),conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
@@ -42,13 +42,13 @@ export function inspectLocalGameplay(snapshot,campaignId,principal,actorId){retu
 export function inspectScene(snapshot,campaignId,principal,actorId,selection){
  const s=decode(snapshot.text,campaignId);
  if(!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
- const current=projection(s,actorId,principal,selection);
- const local=inspectLocalActions(s,actorId,principal);
+ const data=gameplaySceneData(s,actorId,principal,{local:true,scene:selection?.scene});
+ const current=projection(s,actorId,principal,selection,data),local=data.local;
  // The divine context selects existing specialised inspectors rather than
  // creating a second action catalogue or exposing all hidden world targets.
  if(selection?.scene==='training'){
   const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
-  for(const x of nativeProgressionOptions(s,actorId,principal)){
+  for(const x of data.training){
    const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
    const method=x.kind.replaceAll('-',' '),subject=x.subject===undefined?'':' · '+String(x.subject).replaceAll('-',' ');
    options.push({...x,name:x.label??method[0].toUpperCase()+method.slice(1)+subject});
@@ -56,7 +56,7 @@ export function inspectScene(snapshot,campaignId,principal,actorId,selection){
   return {...current,options};
  }
  if(selection?.scene==='divine'){
-  const patronage=inspectPatronageActions(s,actorId,principal),continuity=continuityOptions(s,actorId,principal);
+  const {patronage,continuity}=data;
   const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
   for(const x of [...patronage.options,...continuity.options]){
    const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
