@@ -3139,8 +3139,18 @@ function settledSocialPlan(p,seconds){
 // not perform a second overlapping action in that same interval.
 function parallelEncounter(s,before,focusActor,actorId,selected,occupied,deferred){
  if(!before||!focusActor||!occupied||s.time<=before.time)return undefined;
- const {q,planned:p,goal}=selected,a=s.actors[actorId],prior=before.actors[actorId],t=before.targets[q.targetId];
- if(!p.combat||q.intent!=='attempt'||!t||selected.contextualTarget||selected.creationState||!['strike','guard','recover','team','position'].includes(p.combat.kind)||!Object.keys(t).every(k=>['location','progress','context','combat'].includes(k)))return undefined;
+ const {q,planned:p,goal}=selected,a=s.actors[actorId],prior=before.actors[actorId];
+ const control=p.combat?.kind==='control';
+ // A contextual restraint response must also have been independently
+ // available at the beginning, under the very same composition contract.
+ let original=before,t=before.targets[q.targetId];
+ if(selected.contextualTarget){
+  if(!control||!prior||!activeControl(before,actorId))return undefined;
+  const x=composeCombat(before,actorId,{control:{mode:p.combat.mode,opponent:p.combat.opponent}});
+  if(!x||x.id!==q.targetId||JSON.stringify(x.target)!==JSON.stringify(selected.contextualTarget))return null;
+  t=x.target;original={...before,targets:{...before.targets,[q.targetId]:t}};
+ }
+ if(!p.combat||q.intent!=='attempt'||!t||selected.creationState||!['strike','guard','recover','team','position','control','reposition'].includes(p.combat.kind)||p.combat.mount||!Object.keys(t).every(k=>['location','progress','context','combat'].includes(k)))return undefined;
  if(!prior?.agency?.routine||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.agency.militaryStrategy||p.combat.authoritySupport)return undefined;
  const local=state=>Object.keys(state.actors).filter(id=>state.actors[id].location===a.location).sort();
  const participants=local(s);
@@ -3156,10 +3166,16 @@ function parallelEncounter(s,before,focusActor,actorId,selected,occupied,deferre
  const availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
  if(availableFrom>=s.time)return null;
  for(const id of participants){const quiet=quietPeriod(before,id,s.time-before.time,{encounter:true});if(quiet.reason||quiet.boundary)return null;}
- const initial=planAction(before,q,a.controller);
- // A fresh wound identity is derived from the committing revision.
- const comparable=x=>x.combat?.physical?{...x,combat:{...x.combat,physical:{...x.combat.physical,id:"fresh-wound"}}}:x;
- if(initial.reason||JSON.stringify(comparable(initial))!==JSON.stringify(comparable(p)))return null;
+ const initial=planAction(original,q,a.controller);
+ // A fresh wound identity and a newly prepared hold deadline are relative
+ // to the committing revision and the contact time, respectively.
+ const comparable=(x,at=s.time)=>{
+  const combat=x.combat;
+  if(combat?.physical)return {...x,combat:{...combat,physical:{...combat.physical,id:"fresh-wound"}}};
+  if(combat?.kind==='control'&&combat.until!==undefined)return {...x,combat:{...combat,until:combat.until-at}};
+  return x;
+ };
+ if(initial.reason||JSON.stringify(comparable(initial,before.time))!==JSON.stringify(comparable(p)))return null;
  const {pending,...routine}=a.agency.routine;
  const signature=hash([goal,q.intent,q.targetId,comparable({...p,a:undefined}),participants.map(id=>id===actorId?{...a,agency:{...a.agency,routine}}:s.actors[id])]);
  const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
@@ -3334,6 +3350,9 @@ export function resolveScheduledNpcTurn(s,principal,options){
    if(!extended.reason&&extended.action.sustained.sessions>1&&routineFits(a,goal,s.time+extended.action.seconds,false))selected.planned=extended;
   }
  }
+ // The ordinary control planner prepares a new deadline from its start
+ // clock. Concurrent contact settles now, not one further action later.
+ if(next.parallelStart!==undefined&&planned.combat?.kind==='control'&&planned.combat.until!==undefined)selected.planned={...planned,combat:{...planned.combat,until:planned.combat.until-planned.action.seconds}};
  const out=resolveAction(s,next.q,principal,false,selected,true,undefined,next.parallelStart,next.parallelEnd);
  if(next.encounter&&out.result.status==='committed')for(const id of next.encounter){
   options.occupied.set(id,{encounter:true,through:out.state.time,actor:out.state.actors[id]});
