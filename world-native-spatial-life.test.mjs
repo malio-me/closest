@@ -515,11 +515,17 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
   bothPermissions(scopeState,target,12,10);assert.equal(m().proofs.length,before);
   const result=raw(target);assert.equal(m().proofs.length,grade);assert.equal(scopeState(),undefined);assert.equal(JSON.stringify(h.state.biospheres),bio);return result;
  }
- train('channel',96);train('node',108);train('link',144);train('chamber',11);fundTimed(40);learn('sovereignty');
+ // The Grade XIII count threshold is 108 nodes, but each individual
+ // link still requires its corresponding node. Earn all 144 nodes
+ // before opening the first complete ring of 144 links.
+ train('channel',96);train('node',108);
+ assert.ok(!m().open.includes('node-109'));
+ assert.equal(h.act('cultivate-covenant','annex-root-link-109').reason,'covenant-capability');
+ train('node',144);train('link',144);train('chamber',11);fundTimed(40);learn('sovereignty');
  const regional=manifest('region',13,40);assert.deepEqual(regional.covenant.fieldEffect.regions,[near]);assert.equal(h.state.covenantFields[far],undefined);
- train('node',132);train('link',216);train('chamber',12);fundTimed(50);learn('world-manifestation');
+ train('link',216);train('chamber',12);fundTimed(50);learn('world-manifestation');
  const worldly=manifest('world',14,50);assert.equal(h.state.covenantFields[near].scope,'rootwater-echo-world');assert.equal(h.state.covenantFields[far],undefined);
- train('node',144);train('link',264);ready(12);raw('annex-root-sovereignty');fundTimed(64);learn('realm-manifestation');assert.equal(m().open.length,538);
+ train('link',264);ready(12);raw('annex-root-sovereignty');fundTimed(64);learn('realm-manifestation');assert.equal(m().open.length,538);
  const primordial=manifest('realm',15,64);assert.deepEqual(primordial.covenant.fieldEffect.regions,[far,near]);assert.equal(h.state.covenantFields[far].mode,'resonant');
  assert.equal(h.state.covenantFields[near].scope,'rootwater-echo-realm');
  ctx.diagnostic('Native Covenant XV '+JSON.stringify({projection:projected.covenant,embodiment:embodied.covenant,transformation:transformed.covenant,integration:integrated.covenant,regional:regional.covenant,world:worldly.covenant,realm:primordial.covenant,positions:m().open.length}));
