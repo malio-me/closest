@@ -169,3 +169,56 @@ test('independent paid study retains real skill acquisition and qualification ga
  assign(s,'exam','qualify');s.actors.c.agency.goals=[];s=lockedGameplayOperation(s,{...wait(s,60),requestId:'exam'},'player',{worldTurns:1}).state;
  assert.deepEqual(s.actors.b.career.weaving.qualifications,['journeyman']);assert.equal(s.economy.balances.b,8);assert.equal(s.time,120);validate(s);
 });
+
+function guildWorld(){
+ const s=economicWorld();s.world.entities.mill.kind='guild';
+ s.organisations={mill:{entryRole:'member',open:true,roles:{member:{title:'Worker',rank:0,permissions:[]},leader:{title:'Foreman',rank:1,permissions:['appoint','treasury']}},members:{b:{role:'leader',joinedAt:0,standing:0},c:{role:'member',joinedAt:0,standing:0}},objectives:{cloth:{description:'Supply the weaving guild',required:2,progress:0}}}};
+ s.goods.stocks.mill.tool=1;
+ s.targets.weave.goods.institution={id:'mill',wage:5};
+ const affiliation={id:'mill',roles:['leader','member'],objective:'cloth',progress:1,standing:3};
+ s.targets.weave.affiliation=structuredClone(affiliation);s.targets.job.affiliation=structuredClone(affiliation);
+ s.targets.guildTask={location:'town',progress:0,affiliation:structuredClone(affiliation)};
+ return s;
+}
+test('institutional manufacturing uses the shared stock and treasury, not workers’ inventories',()=>{
+ const s=assign(guildWorld(),'weave','craft');validate(s);
+ const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+ assert.equal(out.time,60);assert.equal(receipts(out).length,2);assert.equal(out.goods.stocks.mill.fiber,undefined);assert.equal(out.goods.stocks.mill.cloth,4);assert.equal(out.goods.stocks.mill.tool,1);assert.equal(out.economy.balances.mill,0);
+ for(const id of ['b','c']){assert.equal(out.economy.balances[id],15);assert.equal(out.goods.stocks[id].cloth,undefined);assert.equal(out.organisations.mill.members[id].standing,3);}
+ assert.equal(out.organisations.mill.objectives.cloth.progress,2);assert.ok(receipts(out).every(r=>r.concurrent.worldElapsed===0&&r.inventory.institution==='mill'));validate(out);
+});
+test('collective objectives, funds and input stocks cannot be over-consumed by concurrent members',()=>{
+ for(const limit of ['objective','funds','materials','standing']){
+  const s=assign(guildWorld(),'weave','craft');
+  if(limit==='objective')s.organisations.mill.objectives.cloth.required=1;
+  if(limit==='funds')s.economy.balances.mill=5;
+  if(limit==='materials')s.goods.stocks.mill.fiber=2;
+  if(limit==='standing'){s.targets.weave.affiliation.minimumStanding=1;s.organisations.mill.members.b.standing=1;}
+  const out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+  assert.equal(out.time,60);assert.equal(receipts(out).length,1,limit);assert.equal(out.goods.stocks.mill.cloth,2);assert.equal(out.economy.balances.c,10);assert.equal(out.actors.c.agency.goals[0].done,false);assert.equal(out.organisations.mill.objectives.cloth.progress,1);validate(out);
+ }
+});
+test('affiliated professional work and ordinary collective practice preserve member standing and objective limits',()=>{
+ for(const [intent,target] of [['work','job'],['practice','guildTask']]){
+  const s=assign(guildWorld(),target,intent),out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:2}).state;
+  assert.equal(out.time,60);assert.equal(receipts(out).length,2);assert.equal(out.organisations.mill.objectives.cloth.progress,2);assert.ok(receipts(out).every(r=>r.concurrent.worldElapsed===0&&r.affiliation.id==='mill'));validate(out);
+ }
+});
+function ecologicalWorld(population){
+ const s=createStartingWorld({campaignId:'ecological-clock',playerName:'Traveller',region:'valedorn',detailedWildlife:true});
+ const ids=['guide-valedorn','guide-elaris'],target='wild-valedorn-hunt',region='wild-valedorn',species='species-reedhart';
+ for(const [id,a] of Object.entries(s.actors))if(a.agency?.routine)a.agency.routine.nextAt=s.time+86400;
+ for(const id of ids){const a=s.actors[id];a.location=s.targets[target].location;a.attribute=100;a.agency.routine.nextAt=s.time;a.agency.goals=[{id:'harvest',intent:'gather',targetId:target,motive:'duty',priority:100,repeat:false,done:false}];if(!a.knowledge.includes('fact-'+species))a.knowledge.push('fact-'+species);}
+ s.targets[target].goods.harvest.reserve=1;s.biospheres[region].populations[species]=population;
+ return {s,ids,target,region,species};
+}
+test('ecological harvests share one population and protect embodied animals and sustainable reserves',()=>{
+ for(const population of [4,3]){
+  const {s,ids,region,species}=ecologicalWorld(population);validate(s);
+  const out=lockedGameplayOperation(s,wait(s,1800),'player',{worldTurns:2}).state;
+  const rs=receipts(out).filter(r=>r.revision>s.revision);
+  assert.equal(out.time,s.time+1800);assert.equal(rs.length,population-2);assert.equal(out.biospheres[region].populations[species],2);
+  assert.ok(rs.every(r=>r.concurrent.worldElapsed===0&&r.inventory.harvest.individuals===1));assert.equal(out.actors['wildlife-valedorn'].living.health.hp,s.actors['wildlife-valedorn'].living.health.hp);
+  assert.equal(ids.reduce((n,id)=>n+(out.goods.stocks[id]['reedhart-hide']??0),0),population-2);validate(out);
+ }
+});
