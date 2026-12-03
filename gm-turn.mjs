@@ -1,0 +1,62 @@
+// Trusted local GM batching. Existing engine remains the only resolver/save owner.
+import {readFileSync, realpathSync, lstatSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {lockedTransaction, resolve} from './engine.mjs';
+import {inspectScene, lockedGameplayOperation} from './gameplay.mjs';
+const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
+const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
+const scope=s=>({revision:s.revision,time:s.time});
+function compactScene(s,actorId,selection={}){
+ const v=inspectScene({text:JSON.stringify(s)},s.campaignId,s.actors[actorId]?.controller,actorId,selection);
+ const {facts,status,...scene}=v;
+ const requested=new Set(selection.factIds??[]);
+ // Known local facts only by default. Explicitly request any other known fact,
+ // or the entire disclosed record when the scene actually needs it.
+ return {...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(selection.status===true?{status}:{})};
+}
+export function runGmBatch(s,batch){
+ if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>16)throw Error('invalid GM batch');
+ // Validate all explicit commands before starting. No hidden choices, generated
+ // request IDs, automatic retries, or implicit time passage.
+ const ids=new Set();
+ for(const step of batch.steps){
+  if(!object(step)||!object(step.action)||!id(step.action.requestId)||ids.has(step.action.requestId)||step.action.campaignId!==s.campaignId||step.action.rulesVersion!==s.rulesVersion)throw Error('invalid GM step');
+  ids.add(step.action.requestId);
+  if(gmAuthoring.has(step.action.intent)){if(step.principal!=='gm'||step.options!==undefined)throw Error('invalid authoring scope');}
+  else if(step.action.actorId!==batch.actorId||![s.actors[batch.actorId].controller,'gm'].includes(step.principal)||step.principal==='gm'&&typeof step.action.inputs?.npcDecision!=='boolean'||step.options!==undefined&&!object(step.options))throw Error('invalid player scope');
+ }
+ if(s.revision!==batch.expectedRevision||[...ids].some(k=>Object.hasOwn(s.history,k)))return {state:s,result:{status:'rejected',reason:'revision-or-replay',...scope(s)}};
+ let n=s,stop='complete';const steps=[];const known=new Set(s.actors[batch.actorId].knowledge);
+ for(const step of batch.steps){
+  const q={...step.action,expectedRevision:n.revision};
+  const author=gmAuthoring.has(q.intent);
+  const out=author?resolve(n,q,'gm'):lockedGameplayOperation(n,q,step.principal,step.options);
+  if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason});stop='rejected';break;}
+  n=out.state;const r=out.result,receipt=n.history[q.requestId].result;
+  steps.push({requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(author?{world:r.world}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
+  // Stop before another command when player danger or a significant activity
+  // interruption is reported. Movement and discovery are explicitly batched.
+  if(!author&&(r.success===false||receipt.gameplayIncoming?.length||receipt.combat||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+ }
+ const actor=n.actors[batch.actorId];
+ const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
+ return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts}};
+}
+// Reuse the existing kernel guard and lockedTransaction publication. A batch
+// publishes once, and the same journal contains every ordinary action receipt.
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+ const [root,campaignId,mode]=process.argv.slice(2);
+ if(!id(campaignId))throw Error('invalid campaign');
+ const path=join(realpathSync(root),campaignId+'.json');if(!lstatSync(path).isFile())throw Error('invalid campaign file');
+ if(mode==='batch'){
+  const child=spawnSync('flock',['-n','-E','75',path+'.guard',process.execPath,process.argv[1],root,campaignId,'locked'],{input:readFileSync(0),encoding:'utf8',maxBuffer:16*1024*1024});
+  if(child.status!==0)throw Error(child.status===75?'transaction busy':child.stderr||'batch unconfirmed');process.stdout.write(child.stdout);
+ }else if(mode==='locked'){
+  const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(lockedTransaction(path,batch,'gm',undefined,(s,q)=>runGmBatch(s,q))));
+ }else if(mode==='scene'){
+  const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=JSON.parse(readFileSync(path,'utf8'));if(!id(actorId)||s.campaignId!==campaignId)throw Error('invalid scene');console.log(JSON.stringify(compactScene(s,actorId,selection)));
+ }else throw Error('invalid mode');
+}
