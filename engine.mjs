@@ -3593,8 +3593,10 @@ function viewPrepared(s,actorId,principal){
  // their existing authorization and knowledge checks, while direct public
  // calls still validate independently. No state or planning result is cached
  // between reads, and no caller can request an unvalidated projection.
-export function gameplaySceneData(s,actorId,principal,{local=false,scene}={}){
- validate(s);
+export function gameplaySceneData(s,actorId,principal,options){
+ validate(s);return gameplaySceneDataPrepared(s,actorId,principal,options);
+}
+function gameplaySceneDataPrepared(s,actorId,principal,{local=false,scene}={}){
  if(local&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const data={view:viewPrepared(s,actorId,principal),world:registryView(s,principal,actorId)};
  if(local){
@@ -3606,6 +3608,19 @@ export function gameplaySceneData(s,actorId,principal,{local=false,scene}={}){
   }
  }
  return data;
+}
+
+ // Reconciliation is a read of an existing exact request, never a new
+ // action. Validate the current state once for both receipt and projection.
+export function gameplayReceiptData(s,q,principal){
+ validate(s);
+ if(!q||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency||!Object.hasOwn(s.history,q.requestId))throw Error('commit unconfirmed');
+ const replay=resolveAction(s,q,principal,false,undefined,true);
+ if(replay.state!==s||replay.result.status!=='committed')throw Error('commit unconfirmed');
+ const receipt=replay.result,actor=q.actorId,destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
+ const data=gameplaySceneDataPrepared(s,actor,s.actors[actor].controller);
+ const continuation=destination&&continuityOptionsPrepared(s,actor,principal).links.some(x=>x.actorId===destination)?{actorId:destination,kind:receipt.divine?'divine':'incarnation'}:undefined;
+ return {receipt,data,continuation};
 }
 
 import {spendHunterCounter,settlePartyProceeds,recordPartyExpense,recordHuntContribution,beastConditioningBonus} from './adventurer-contracts.mjs';

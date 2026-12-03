@@ -497,3 +497,18 @@ test('combined scene reads preserve individual projections, action quotes and ow
  const invalid=structuredClone(s);invalid.revision=-1;
  assert.throws(()=>gameplaySceneData(invalid,'a','player',{local:true}));
 });
+
+test('combined receipt and scene reconciliation verifies exact history and never changes the current world',async()=>{
+ const {gameplayReceiptData,gameplaySceneData}=await import('./engine.mjs');
+ const s=fixture('alpha'),first=resolve(s,q,'player'),later=resolve(first.state,{...q,requestId:'later',expectedRevision:1},'player');
+ assert.equal(first.result.status,'committed');assert.equal(later.result.status,'committed');
+ const state=later.state,before=JSON.stringify(state),data=gameplayReceiptData(state,q,'player');
+ assert.deepEqual(data.receipt,first.result);
+ assert.deepEqual(data.data,gameplaySceneData(state,'a','player'));
+ assert.equal(data.data.view.revision,2);assert.equal(data.continuation,undefined);
+ for(const request of [{...q,requestId:'absent'},{...q,targetId:'other'},{...q,expectedRevision:1}])assert.throws(()=>gameplayReceiptData(state,request,'player'),/unconfirmed/);
+ assert.throws(()=>gameplayReceiptData(state,q,'other'),/unconfirmed/);
+ assert.equal(JSON.stringify(state),before);
+ const malformed=structuredClone(state);malformed.rng=-1;
+ assert.throws(()=>gameplayReceiptData(malformed,q,'player'),/invalid save/);
+});
