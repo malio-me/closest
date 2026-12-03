@@ -517,6 +517,19 @@ test('recognised ancestral legacy derives income from its actual living descenda
 
 test('a clandestine sale moves real stock and funds, then independent officials investigate, adjudicate and settle once',()=>{
  let s=start('lythria'),worker='power-quietledger-worker',court='lythria-customs',offense='quietledger-cargo-sale',item='sealed-cargo-token';
+ // The unmodified resident knows the law and may reasonably pursue
+ // professional advancement instead of the risky sale. Exercise that
+ // independent choice before configuring the willing offender scenario.
+ const lawful=structuredClone(s);clock(lawful,Math.max(lawful.time,lawful.actors[worker].agency.routine.nextAt));
+ const lawfulTurn=resolve(lawful,{...req(lawful,'npc-turn',worker),actorId:worker},'world');
+ assert.equal(lawfulTurn.result.status,'committed');
+ assert.notEqual(lawfulTurn.result.npcAction.targetId,offense);
+ assert.equal(lawfulTurn.state.goods.stocks[worker][item],1);
+ assert.equal(lawfulTurn.state.justiceCases?.[offense],undefined);validate(lawfulTurn.state);
+ // A different priority among real authored goals can make the same
+ // informed resident willing to risk a sale. Keep knowledge, personality,
+ // stock, legal consequences and willingness to settle the fine unchanged.
+ for(const g of s.actors[worker].agency.goals)if(g.targetId!==offense)g.priority=0;
  const turn=(actorId)=>{clock(s,Math.max(s.time,s.actors[actorId].agency.routine.nextAt));const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);}return r.result;};
  assert.equal(turn('customs-magistrate').status,'rejected');assert.equal(turn('customs-inspector').status,'rejected');
  const opening=s.economy.balances[worker],treasury=s.economy.balances[court];assert.equal(turn(worker).npcAction.targetId,offense);assert.equal(s.goods.stocks[worker][item],undefined);assert.equal(s.goods.stocks['power-quietledger'][item],1);assert.equal(s.economy.balances[worker],opening+8);assert.equal(s.justiceCases[offense].status,'uninvestigated');assert.equal(view(s,'a','player').justiceCases,undefined);
