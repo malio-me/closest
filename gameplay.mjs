@@ -108,7 +108,8 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // An authorised skip ends at its first actual material interruption,
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
- if((bounded||first.result.waiting?.period)&&activityInterruption(s,n,q,first.result))return {state:n,result:first.result};
+ let interruption=(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null;
+ if(interruption)return {state:n,result:first.result,interruption};
  const incoming=[],control=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
@@ -136,8 +137,8 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   const service=out.result.commitment;
   if(service?.kind==='fulfilled'&&service.beneficiary===q.actorId&&out.state.actors[service.promisor]?.location===out.state.actors[q.actorId].location)
    services.push({revision:out.result.revision,name:out.state.actors[service.promisor].living.name,target:service.target,intent:service.intent,late:service.late});
-  const interrupted=(bounded||first.result.waiting?.period)&&activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services});
-  n=out.state;if(interrupted)break;
+  interruption=(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
+  n=out.state;if(interruption)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
  // atomic write. Reconciliation cannot attach later or unrelated attacks.
@@ -153,7 +154,10 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  if(control.length)n.history[q.requestId].result.gameplayControl=control;
  if(partyChanges.length)n.history[q.requestId].result.gameplayParty=partyChanges;
  if(services.length)n.history[q.requestId].result.gameplayService=services;
- return {state:n,result:first.result};
+ // Carry the first material interruption to the enclosing activity. A
+ // comparison of the final state with the step's opening state may hide
+ // a change (for example, healing followed by a separate injury).
+ return {state:n,result:first.result,...(interruption?{interruption}:{})};
 }
 // An explicitly authorised routine activity is only a bounded series of
 // ordinary transactions. Each step retains its own costs, roll, time, NPC
@@ -259,7 +263,7 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
   const out=applyGameplay(n,request,principal,worldTurns,completeBy,true);
   if(out.state===n){if(!steps.length)return out;stop=out.result.reason??'activity-unavailable';break;}
   const receipt=out.state.history[request.requestId].result;
-  const reason=activityInterruption(n,out.state,request,receipt)??(receipt.sustained?.stop==='requested'?'sustained-complete':receipt.sustained?.stop);
+  const reason=out.interruption??activityInterruption(n,out.state,request,receipt)??(receipt.sustained?.stop==='requested'?'sustained-complete':receipt.sustained?.stop);
   n=out.state;steps.push(ids[i]);
   if(reason){stop=reason;break;}
   if(completeBy!==undefined&&n.time>=completeBy){stop='time-limit';break;}
