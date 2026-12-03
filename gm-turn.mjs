@@ -9,7 +9,7 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
 const scope=s=>({revision:s.revision,time:s.time});
-function compactScene(s,actorId,selection={}){
+export function compactScene(s,actorId,selection={}){
  const v=inspectScene({text:JSON.stringify(s)},s.campaignId,s.actors[actorId]?.controller,actorId,selection);
  const {facts,status,...scene}=v;
  const requested=new Set(selection.factIds??[]);
@@ -32,14 +32,17 @@ export function runGmBatch(s,batch){
  let n=s,stop='complete';const steps=[];const known=new Set(s.actors[batch.actorId].knowledge);
  for(const step of batch.steps){
   const q={...step.action,expectedRevision:n.revision};
+  if(Object.hasOwn(n.history,q.requestId)){steps.push({requestId:q.requestId,status:'rejected',reason:'request-collision'});stop='rejected';break;}
   const author=gmAuthoring.has(q.intent);
+  const before=n;
   const out=author?resolve(n,q,'gm'):lockedGameplayOperation(n,q,step.principal,step.options);
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason});stop='rejected';break;}
   n=out.state;const r=out.result,receipt=n.history[q.requestId].result;
   steps.push({requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(author?{world:r.world}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
-  if(!author&&(r.success===false||receipt.gameplayIncoming?.length||receipt.combat||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
+  if(!author&&(r.success===false||receipt.gameplayIncoming?.length||receipt.combat||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
