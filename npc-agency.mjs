@@ -1,3 +1,4 @@
+import {regionAt,untrackedPopulation} from './world-scope.mjs';
 import {wildlifeWitnesses} from './wildlife-instincts.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectChildSupport} from './families.mjs';
@@ -84,7 +85,13 @@ export function goalScore(s,actorId,g){
  const voluntary=g.motive==='growth'&&['research','native-development'].includes(g.source);
  const motivation=voluntary?Math.max(score.growth,Math.floor((p.diligence+p.caution)/2),Math.floor((p.diligence+p.compassion)/2)):score[g.motive];
  const opportunityCost=voluntary?Math.floor(Math.max(0,130-score.growth)/2):0;
- return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g);
+ // Known conservation risk and laws influence preference, not permission.
+ const t=s.targets[g.targetId],harvest=t?.goods?.harvest,law=s.justiceLaws?.[s.justiceActions?.[g.targetId]?.law];
+ const region=harvest&&t.location===a.location?regionAt(s,t.location):undefined;
+ const depleted=region&&harvest.reserve!==undefined&&a.knowledge.includes(s.wildSpecies?.[harvest.species]?.fact)&&untrackedPopulation(s,region,harvest.species)-harvest.individuals<harvest.reserve;
+ const legalAction=s.justiceActions?.[g.targetId],knownOffense=legalAction?.kind==='offense'&&a.knowledge.includes(law?.fact)&&(!legalAction.reserveOnly||depleted);
+ const risk=(depleted?Math.floor((p.caution+p.compassion)/2):0)+(knownOffense?Math.floor((p.caution+p.diligence)/2):0);
+ return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g)-risk;
 }
 // A spirit with a live local agreement can prepare its own reserves without
 // borrowing the other participant's mana or granting permission. Prefer a
