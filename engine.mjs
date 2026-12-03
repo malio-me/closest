@@ -3107,8 +3107,9 @@ export function routineActionDuration(s,q,principal){
 // Scheduler only proposes a revision-bound request for an owned, due NPC.
 // No clock jump, mutation, hidden RNG use or authority over player actors.
 // Independent, self-contained routines may complete inside a player's elapsed
-// interval. Never backdate the clock or replay passive daily owners. Other
-// actions (including shared resources, travel and combat) keep their timing.
+// interval. Never backdate the clock or replay passive daily owners.
+// Only explicitly checked native actions can share resources at settlement;
+// travel, combat and other noneligible actions retain their existing timing.
 function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
@@ -3116,22 +3117,30 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  if(JSON.stringify(prior)!==JSON.stringify(a)||!prior.agency.routine)return undefined;
  const availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
  if(availableFrom>=s.time)return null;
- const t=before.targets[q.targetId];if(!t||JSON.stringify(t)!==JSON.stringify(p.t))return undefined;
- // Only ordinary private practice/rest and native pure study already
- // identified by the native owner as eligible for sustained progress.
+ const t=before.targets[q.targetId];if(!t)return undefined;
  const key=q.intent.startsWith('cultivate-')?q.intent.slice(10):null;
+ // A finite divine source can be shared, but its native plan must still
+ // quote the same available gain at completion. The usage counter alone
+ // is not a change to its definition. An offer is not recognition.
+ const draw=key==='godhood'&&p.godhood?.kind==='draw-essence'&&Object.keys(t).every(k=>['location','progress','godhood'].includes(k));
+ const offer=q.intent==='patronage'&&p.patronage?.p.kind==='offer-patronage'&&p.patronage.p.patron===actorId&&Object.keys(t).every(k=>['location','progress','patronage'].includes(k));
+ const target=x=>draw?{...x,progress:0}:x;
+ const plan=x=>({...x,t:target(x.t)});
+ if(JSON.stringify(target(t))!==JSON.stringify(target(p.t)))return undefined;
  const pure=q.intent==='practice'&&Object.keys(t).every(k=>['location','progress','nativePractice'].includes(k))||q.intent==='rest'&&p.care?.ordinaryRest&&p.care.patientId===actorId&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k))||key&&p.certain&&p[key]?.sustainedRemaining>0&&Object.keys(t).every(k=>['location','progress',key].includes(k));
- if(!pure)return undefined;
+ if(!pure&&!draw&&!offer)return undefined;
  const initial=planAction(before,q,a.controller);
- if(initial.reason||JSON.stringify(initial)!==JSON.stringify(p))return undefined;
- if(key){const ledger=key==='soul'?'souls':key;if(JSON.stringify(before[ledger]?.[actorId])!==JSON.stringify(s[ledger]?.[actorId]))return undefined;}
+ if(initial.reason||JSON.stringify(plan(initial))!==JSON.stringify(plan(p)))return undefined;
+ const ledger=key==='soul'?'souls':key==='godhood'?'divineFirmaments':key;
+ const owned=x=>offer?[x.patronages?.[actorId],x.divinities?.[actorId]]:key?x[ledger]?.[actorId]:null;
+ if(JSON.stringify(owned(before))!==JSON.stringify(owned(s)))return undefined;
  const quiet=quietPeriod(before,actorId,s.time-before.time);
  if(quiet.reason||quiet.boundary)return undefined;
  // Credit only intervals actually checked by this scheduler. A changed
  // actor, goal, target, native plan or a gap in observation breaks continuity.
  const routine=a.agency.routine,{pending,...base}=routine;
  const actor={...a,agency:{...a.agency,routine:base}};
- const signature=hash([actor,goal,q.intent,q.targetId,{...p,a:undefined},key? s[key==='soul'?'souls':key]?.[actorId]:null]);
+ const signature=hash([actor,goal,q.intent,q.targetId,{...plan(p),a:undefined},owned(s)]);
  const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
  const start=s.time-p.action.seconds;
  if(start<earliest){
