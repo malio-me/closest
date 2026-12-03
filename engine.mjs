@@ -2953,10 +2953,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:99,repeat:true,done:false});
  }
- const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].sort((x,y)=>goalScore(s,q.actorId,y)-goalScore(s,q.actorId,x)||(x.id<y.id?-1:x.id>y.id?1:0));
- for(const goal of goals){
+ const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ for(const {goal,score} of goals){
   // Optional growth must be worthwhile compared with doing nothing; no individual trait is a gate.
-  if(goal.motive==='growth'&&['research','native-development'].includes(goal.source)&&goalScore(s,q.actorId,goal)<=0)continue;
+  if(goal.motive==='growth'&&['research','native-development'].includes(goal.source)&&score<=0)continue;
   if(!runicRoutineRelevant(s,goal))continue;
   if(tactical&&!tacticalAllowed(growth.targets[goal.targetId]?{...s,targets:{...s.targets,[goal.targetId]:growth.targets[goal.targetId]}}:s,q.actorId,goal,awareness))continue;
   const invention=growth.invention?.targetId===goal.targetId?growth.invention:null;
@@ -3124,24 +3124,40 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred){
  // is not a change to its definition. An offer is not recognition.
  const draw=key==='godhood'&&p.godhood?.kind==='draw-essence'&&Object.keys(t).every(k=>['location','progress','godhood'].includes(k));
  const offer=q.intent==='patronage'&&p.patronage?.p.kind==='offer-patronage'&&p.patronage.p.patron===actorId&&Object.keys(t).every(k=>['location','progress','patronage'].includes(k));
- // Ordinary employment, independent training, simple manufacture and trade
- // retain the original owner's costs, rolls, supply and capability checks.
- // Joint obligations, timed opportunities and native machinery stay on the
- // ordinary path until their participants can be scheduled together.
- const job=p.profession&&['work','qualify','apprentice'].includes(q.intent)&&Object.keys(t).every(k=>['location','progress','profession'].includes(k))&&!p.profession.mentorship&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
- const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&Object.keys(t).every(k=>['location','progress','goods'].includes(k))&&!t.goods.institution&&!t.goods.rift&&!t.goods.harvest&&!t.goods.carcass&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation&&!p.goods.hunt&&!p.goods.commissionSale;
- const move=q.intent==='move'&&p.travel&&Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&!p.screen&&!p.interception&&!p.combat&&![before.actors[focusActor]?.location,s.actors[focusActor]?.location].includes(p.travel.to);
- const economic=job||trade;
+ // Ordinary affiliated work and institutional manufacturing use the same
+ // membership, standing, objective, treasury and local depot checks as
+ // personal work. Ecological harvest uses the native population reserve.
+ // Already accepted freight may be delivered, but no new agreement is
+ // inferred from elapsed time. Joint lessons, combat and new offers stay
+ // on the ordinary path.
+ const keys=(...allowed)=>Object.keys(t).every(k=>['location','progress',...allowed].includes(k));
+ const job=p.profession&&['work','qualify','apprentice'].includes(q.intent)&&keys('profession','affiliation')&&!p.profession.mentorship&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
+ const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&keys('goods','affiliation')&&!t.goods.rift&&!t.goods.carcass&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation&&!p.goods.hunt&&!p.goods.commissionSale;
+ const freight=q.intent==='deliver-freight'&&p.organisation?.freight?.kind==='deliver-freight'&&keys('organisation');
+ const move=q.intent==='move'&&p.travel&&keys('travel')&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&!p.screen&&!p.interception&&!p.combat&&![before.actors[focusActor]?.location,s.actors[focusActor]?.location].includes(p.travel.to);
+ const affiliatedPractice=q.intent==='practice'&&!!p.affiliation&&keys('affiliation');
+ const economic=job||trade||freight||affiliatedPractice;
  if((economic||move)&&(partyAgreements(s,actorId).length||partyAgreements(before,actorId).length))return undefined;
- const pure=q.intent==='practice'&&Object.keys(t).every(k=>['location','progress','nativePractice'].includes(k))||q.intent==='rest'&&p.care?.ordinaryRest&&p.care.patientId===actorId&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k))||key&&p.certain&&p[key]?.sustainedRemaining>0&&Object.keys(t).every(k=>['location','progress',key].includes(k));
+ const pure=q.intent==='practice'&&keys('nativePractice')||q.intent==='rest'&&p.care?.ordinaryRest&&p.care.patientId===actorId&&keys('healthCare')||key&&p.certain&&p[key]?.sustainedRemaining>0&&keys(key);
  if(!pure&&!draw&&!offer&&!economic&&!move)return undefined;
+ // Do not carry a harvesting interval across a daily ecology transition:
+ // its cohort may have migrated, starved or reproduced in the meantime.
+ if(p.goods?.harvest&&Math.floor(before.time/86400)!==Math.floor(s.time/86400))return null;
  // Usage counters are not changes to action definitions. Both original
  // and current owner preparation must succeed, with identical terms.
  // Settlement always consumes the current plan, never the earlier quote.
  const terms=x=>({...x,uses:0});
- const target=x=>draw||economic||move?{...x,progress:0,...(job?{profession:terms(x.profession)}:{}),...(trade?{goods:terms(x.goods)}:{})}:x;
- const plan=x=>({...x,t:target(x.t),...(job?{profession:{...x.profession,p:terms(x.profession.p)}}:{})});
+ const target=x=>draw||economic||move?{...x,progress:0,...(job?{profession:terms(x.profession)}:{}),...(trade?{goods:terms(x.goods)}:{}),...(freight?{organisation:terms(x.organisation)}:{})}:x;
+ const plan=x=>({...x,t:target(x.t),...(job?{profession:{...x.profession,p:terms(x.profession.p)}}:{}),...(freight?{organisation:{...x.organisation,p:terms(x.organisation.p)}}:{})});
  if(JSON.stringify(target(t))!==JSON.stringify(target(p.t)))return economic||move?null:undefined;
+ // An existing shipment is an accepted commitment, not permission to
+ // invent a new cargo or wage. Its complete terms must be unchanged.
+ if(freight){const org=t.organisation.id,k=t.organisation.shipment;
+  if(JSON.stringify(before.organisations?.[org]?.logistics?.shipments[k])!==JSON.stringify(s.organisations?.[org]?.logistics?.shipments[k]))return null;
+ }
+ if(p.affiliation){const org=p.affiliation.id;
+  if(JSON.stringify(before.organisations?.[org]?.members[actorId])!==JSON.stringify(s.organisations?.[org]?.members[actorId]))return null;
+ }
  const initial=planAction(before,q,a.controller);
  if(initial.reason||JSON.stringify(plan(initial))!==JSON.stringify(plan(p)))return economic||move?null:undefined;
  const ledger=key==='soul'?'souls':key==='godhood'?'divineFirmaments':key;
@@ -3172,9 +3188,9 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
  // be able to act. No new queue, saved cursor or extra elapsed time.
  const dueOrder=id=>s.actors[id].agency.routine.nextAt-300*relevance(id);
  const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
+ let requestId=`routine-${s.revision}`,i=0;
+ while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
-  let requestId=`routine-${s.revision}`,i=0;
-  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
   const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,actorId,intent:'npc-turn',targetId:actorId,rulesVersion:s.rulesVersion};
   const selected=selectNpc(s,q,principal);
   // Do not change the NPC's chosen goal to fit an artificial time budget.
