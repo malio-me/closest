@@ -3137,8 +3137,20 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
  if(!prior||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
- if(JSON.stringify(prior)!==JSON.stringify(a)||!prior.agency.routine)return undefined;
- let availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0);
+ if(!prior.agency.routine)return undefined;
+ // A companion can independently choose a witnessed departure during this
+ // very interval. Accept only the exact memory appended by a committed
+ // concurrent leader movement, not arbitrary changes to the companion.
+ let joinedDeparture;
+ if(JSON.stringify(prior)!==JSON.stringify(a)){
+  if(q.intent!=='move'||goal.source!=='expedition'||!occupied)return undefined;
+  const m=a.agency.memory.at(-1),d=occupied.get(m?.actorId)?.departure;
+  if(!d||m.outcome!=='party-departure'||m.targetId!==q.targetId||d.targetId!==q.targetId||m.revision!==d.revision)return undefined;
+  if(!partyAgreements(s,actorId).some(x=>x.id===goal.id&&x.leader===m.actorId&&x.companion===actorId&&!x.beastBond))return null;
+  if(JSON.stringify({...prior,agency:{...prior.agency,memory:[...prior.agency.memory,m]}})!==JSON.stringify(a))return null;
+  joinedDeparture=d;
+ }
+ let availableFrom=Math.max(before.time,prior.agency.routine.nextAt,goal.nextAt??0,joinedDeparture?.startedAt??0);
  if(availableFrom>=s.time)return null;
  const t=before.targets[q.targetId];if(!t)return undefined;
  const key=q.intent.startsWith('cultivate-')?q.intent.slice(10):null;
@@ -3173,11 +3185,12 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
   // Both autonomous participants must have been present and available.
   // Never fold a player, a controlled actor, or an actual encounter into remote time.
   if(!other?.agency||!previous||participant===focusActor||other.location!==a.location||!other.living?.health.hp||activeControl(s,participant)||other.agency.combatTactics||other.agency.militaryStrategy)return undefined;
-  if(JSON.stringify(slot?.actor??previous)!==JSON.stringify(other)||partyAgreements(s,participant).length||partyAgreements(before,participant).length)return null;
+  if(slot?.departure||JSON.stringify(slot?.actor??previous)!==JSON.stringify(other)||partyAgreements(s,participant).length||partyAgreements(before,participant).length)return null;
   if(slot)availableFrom=Math.max(availableFrom,slot.through);
   const quiet=quietPeriod(before,participant,s.time-before.time);
   if(quiet.reason||quiet.boundary)return null;
  }
+ if(joinedDeparture&&!move)return null;
  const economic=job||trade||freight||affiliatedPractice;
  if(economic||move){
   const agreements=partyAgreements(s,actorId),priorAgreements=partyAgreements(before,actorId);
@@ -3197,7 +3210,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  // Settlement always consumes the current plan, never the earlier quote.
  const terms=x=>({...x,uses:0});
  const target=x=>draw||economic||move||participant?{...x,progress:0,...(job?{profession:terms(x.profession)}:{}),...(trade?{goods:terms(x.goods)}:{}),...(freight?{organisation:terms(x.organisation)}:{})}:x;
- const plan=(x,at=s)=>({...x,t:target(x.t),...(conversation?{social:relativeSocialPlan(x.social,at)}:{}),...(job?{profession:{...x.profession,p:terms(x.profession.p)}}:{}),...(freight?{organisation:{...x.organisation,p:terms(x.organisation.p)}}:{})});
+ const plan=(x,at=s)=>({...x,...(joinedDeparture?{a:prior}:{}),t:target(x.t),...(conversation?{social:relativeSocialPlan(x.social,at)}:{}),...(job?{profession:{...x.profession,p:terms(x.profession.p)}}:{}),...(freight?{organisation:{...x.organisation,p:terms(x.organisation.p)}}:{})});
  if(JSON.stringify(target(t))!==JSON.stringify(target(p.t)))return economic||move||participant?null:undefined;
  // An existing shipment is an accepted commitment, not permission to
  // invent a new cargo or wage. Its complete terms must be unchanged.
@@ -3284,6 +3297,10 @@ export function resolveScheduledNpcTurn(s,principal,options){
  if(next.participant&&out.result.status==='committed'){
   options.occupied.set(next.participant,{through:next.parallelEnd,actor:out.state.actors[next.participant]});
   options.deferred?.delete(next.participant);
+ }
+ if(options?.occupied&&next.parallelStart!==undefined&&out.result.success&&out.result.movement&&out.result.departure){
+  const r=out.result;
+  options.occupied.set(next.q.actorId,{through:r.concurrent.completedAt,actor:out.state.actors[next.q.actorId],departure:{targetId:r.departure.targetId,revision:r.revision,startedAt:r.concurrent.startedAt}});
  }
  return out;
 }
