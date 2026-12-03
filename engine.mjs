@@ -32,7 +32,7 @@ import {inheritanceTrainingView,personalGiftCandidates} from './inheritance-trai
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
 import {recoveryCatalogue,recoveryDefinition} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
-import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard} from './combat.mjs';
+import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
@@ -129,6 +129,10 @@ export function waitDuration(q){
 // owners still receive the actual elapsed duration, not fictional actions.
 function quietPeriod(s,a,seconds,{encounter=false}={}){
  const actor=s.actors[a],known=new Set(actor.knowledge),end=s.time+seconds;
+ // A live surrender is a pending encounter decision, not quiet passage.
+ // Do not assume a response or let a calendar action erase the opportunity.
+ // Concurrent encounter settlement retains its own contact checks.
+ if(!encounter&&(activeSurrender(s,a)||surrenderOffers(s,a).length))return {reason:'period-not-quiet'};
  let boundary=Infinity;
  const consider=t=>{if(Number.isSafeInteger(t)&&t>s.time&&t<=end)boundary=Math.min(boundary,t);};
  for(const t of Object.values(s.targets))if(t.location===actor.location&&!t.secret&&t.opportunity?.uses&&known.has(t.opportunity.knowledge)){consider(t.opportunity.opensAt);consider(t.opportunity.closesAt);}
@@ -2862,7 +2866,10 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(kind==='harmonize-resonance'&&s.dimensional[actorId].strain<8)continue;
   // Do not autonomously burn a timed manifestation in a peaceful routine.
   if(['renew-manifestation','renew-spatial-authority','replenish-sanctuary','attune-essence','prepare-supreme-origin','attune-resonance-ward'].includes(kind))continue;
-  const growth=['transmit-circuit','study-constellation','read-formula','flow-study','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','parallel-contemplation','engrave-memory','open-inherited-anatomy','discern-sanctum','discern-jurisdiction'].includes(kind);
+  // Peaceful conversion of a finite Soul essence reserve is optional
+  // personal development, not a survival emergency merely because it
+  // replenishes SU. Keep the native gift's actual costs and eligibility.
+  const growth=['devour-essence','transmit-circuit','study-constellation','read-formula','flow-study','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','parallel-contemplation','engrave-memory','open-inherited-anatomy','discern-sanctum','discern-jurisdiction'].includes(kind);
   add(key,t,undefined,growth?'growth':'survival',growth?35:55);
  }
  const arcaneInvention=npcOriginalFormula(s,actorId),runicInvention=arcaneInvention?null:npcOriginalRunic(s,actorId),martialInvention=arcaneInvention||runicInvention?null:npcOriginalMartial(s,actorId),invention=arcaneInvention??runicInvention??martialInvention??npcOriginalSoul(s,actorId,principal)??npcOriginalSpatial(s,actorId,principal)??npcOriginalGenesis(s,actorId,principal)??npcOriginalMystic(s,actorId,principal)??npcOriginalCovenant(s,actorId,principal)??npcOriginalDivine(s,actorId,principal)??npcWorkshopInvention(s,actorId,principal);
@@ -3340,7 +3347,11 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
    if(parallelStart===null)continue;
    if(parallelStart!==undefined)return typeof parallelStart==='object'?{q,selected,parallelStart:parallelStart.start,parallelEnd:parallelStart.end,participant:parallelStart.participant}:{q,selected,parallelStart};
    if(completeBy!==undefined&&s.time>=completeBy&&parallelBefore)continue;
-   return completeBy!==undefined&&selected.planned.action.seconds>completeBy-s.time?null:{q,selected};
+   // A long chosen action must not block all other due actors. Keep it
+   // unchanged and due, then look for a different actor whose own choice
+   // actually fits. Never substitute a lower-ranked goal for this actor.
+   if(completeBy!==undefined&&selected.planned.action.seconds>completeBy-s.time)continue;
+   return {q,selected};
   }
  }
  return null;

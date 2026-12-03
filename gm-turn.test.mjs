@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {lockedGameplayOperation} from './gameplay.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {lockedGameplayOperation,inspectScene} from './gameplay.mjs';
 import {runGmBatch,compactScene,executeGmBatch} from './gm-turn.mjs';
 const world=()=>{const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');return s;};
 const step=(id,targetId)=>({principal:'player',action:{requestId:id,campaignId:'alpha',actorId:'a',rulesVersion:'b02b',intent:'wait',targetId},options:{worldTurns:0}});
@@ -20,7 +21,7 @@ test('rejection retains committed prefix, never runs later steps',()=>{
 test('wrong actor and duplicate IDs fail before any action',()=>{
  const s=world(),a=step('one','wait-60');assert.throws(()=>runGmBatch(s,batch([a,a])),/invalid GM step/);assert.throws(()=>runGmBatch(s,batch([a,{...step('two','wait-60'),principal:'other'}])),/invalid player scope/);assert.equal(s.revision,0);
 });
-test('scene returns current location, options and explicit full status only on request',()=>{
+test('scene returns current location, options and status only when explicitly requested or materially necessary',()=>{
  const s=world(),v=compactScene(s,'a');assert.equal(v.location,'yard');assert.equal(v.revision,0);assert.ok(Array.isArray(v.options));assert.equal(v.status,undefined);assert.ok(compactScene(s,'a',{status:true}).status);
 });
 
@@ -42,4 +43,41 @@ test('uncertain acknowledgement is reconciled without rerunning a durable batch'
 test('failed conditional publication never reports an unpersisted mechanical result',async()=>{
  const p=durable('before');await assert.rejects(executeGmBatch(p,batch([step('one','wait-60')])),/publication unconfirmed/);
  assert.equal(p.writes(),1);assert.equal(JSON.parse((await p.read()).text).revision,0);
+});
+
+for(const mode of ['grapple','surrender'])test('GM batch stops on an independent '+mode+' and retains a live physical encounter in the compact scene',async()=>{
+ const s=world();s.world=emptyWorld('gm');
+ const npc={controller:'world',location:'yard',mana:100,attribute:200,proficiency:2,knowledge:[],living:ordinaryHuman('Opponent'),agency:{personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[{id:'control',targetId:'control',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+ s.actors.b=npc;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});}
+ const grapple=mode==='grapple';
+ s.targets.control={location:'yard',progress:0,context:{actorId:'b',description:'Physical encounter',dc:1,cost:grapple?1:0,seconds:grapple?5:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode,opponent:'a',requires:grapple?['grip','movement']:[],repeatable:true}};
+ const first=step('one','wait-1');first.options.worldTurns=1;
+ // Without the batch interruption, this later action would at best reject
+ // on the restraint, or advance beyond the live surrender response.
+ const b=batch([first,step('later','wait-60')]),out=runGmBatch(s,b);
+ assert.equal(out.result.status,'committed');assert.equal(out.result.stop,'interruption');assert.equal(out.result.steps.length,1);
+ assert.equal(out.state.revision,2);assert.equal(out.state.time,grapple?6:2);assert.equal(out.state.history.later,undefined);
+ assert.equal(out.state.actors.a.living.health.hp,100);assert.equal(out.state.history.one.result.gameplayControl[0].mode,mode);
+ const v=compactScene(out.state,'a');assert.deepEqual(v.status.windows.map(x=>x.kind),['combat-condition']);
+ const full=compactScene(out.state,'a',{status:true});assert.deepEqual(v.status.windows[0],full.status.windows.find(x=>x.kind==='combat-condition'));
+ validate(out.state);
+ let text=JSON.stringify(s),revision=0,writes=0;
+ const provider={read:async()=>({text,revision:String(revision)}),replace:async(r,b,a)=>{assert.equal(r,String(revision));assert.equal(b,text);text=a;revision++;writes++;}};
+ assert.deepEqual(await executeGmBatch(provider,b),out.result);assert.deepEqual(JSON.parse(text),out.state);assert.equal(writes,1);
+ assert.equal((await executeGmBatch(provider,b)).reason,'revision-or-replay');assert.equal(writes,1);
+});
+
+test('compact GM scenes honour requested panels and scene context without a redundant full-status flag',()=>{
+ const s=world(),opening=JSON.stringify(s),snap={text:opening};
+ for(const selection of [{records:['resources']},{records:['character','resources'],hidden:['character']},{records:[]},{scene:'combat'},{scene:'training'}]){
+  const selected=compactScene(s,'a',selection),direct=inspectScene(snap,'alpha','player','a',selection);
+  assert.deepEqual(selected.status,direct.status);assert.deepEqual(selected.options,direct.options);
+  assert.equal(selected.revision,0);assert.equal(selected.time,0);
+ }
+ assert.equal(compactScene(s,'a',{scene:'combat',status:false}).status,undefined);
+ const resources=compactScene(s,'a',{records:['resources']});
+ assert.deepEqual(resources.status.windows.map(w=>w.kind),['resources']);
+ assert.equal(resources.status.windows[0].rows.find(r=>r.label==='Mana').value,100);
+ assert.equal(JSON.stringify(s),opening);
 });

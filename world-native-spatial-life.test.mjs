@@ -2,6 +2,15 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
+// These journeys still earn every resource through real actions. A
+// replenishment loop must improve its actual reserve, or fail at the
+// stalled action instead of consuming the entire CI execution window.
+function refillUntil(read,need,act,description){
+ while(read()<need){
+  const before=read();act();
+  assert.ok(read()>before,JSON.stringify({description,before,after:read(),required:need}));
+ }
+}
 const fresh=(discipline,region)=>createStartingWorld({campaignId:'native-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
 function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId,allowIdle=false){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');if(allowIdle&&r.result.reason==='no-feasible-goal'){assert.equal(r.state,s);return r.result;}assert.equal(r.result.status,'committed',JSON.stringify({result:r.result,actorId,time:s.time,actor:s.actors[actorId],covenant:s.covenant?.[actorId],pacts:s.covenantPacts}));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);return r.result;},learn(facts){if(!facts.length)return;const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 test('ordinary dimensional enrollment starts unawakened and requires native evidence before orientation',()=>{
@@ -57,7 +66,7 @@ test('Spatial practitioner earns Passage and Boundary through local lattice proo
  // Fund only the shared mana fixture for this long trajectory. No native
  // attainment, lattice structure, knowledge, anchor or SRU is pre-seeded.
  // Restore ordinary shared mana through the actual settlement rest action.
- const h=harness(s),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{while(h.state.actors.a.mana<20)h.step('rest','mana-rest-'+h.state.actors.a.location);return h.step('cultivate-dimensional','spatial-'+k);};
+ const h=harness(s),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-dimensional','spatial-'+k);};
  const refill=(n=16)=>{if(m().strain>=12)step('stabilize-deep');for(let i=0;m().sru<n&&i<20;i++)step('recover-deep');assert.ok(m().sru>=n);};
  const opens=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill();step(g+'-'+i);}};
  const study=k=>{for(let i=0;(m().study[k]??0)<l.study&&i<10;i++){refill();step('study-'+k);}assert.equal(m().study[k],l.study);};
@@ -69,16 +78,16 @@ test('Spatial practitioner earns Passage and Boundary through local lattice proo
  opens('boundary',12);opens('chamber',1);study('passage');
  assert.equal(h.act('cultivate-dimensional','spatial-passage-asteria').status,'rejected');
  h.step('move','road-asteria-valedorn');h.step('attempt','survey-spatial-valedorn');
- if(m().strain>=12)step('stabilize-valedorn');while(m().sru<16)step('recover-valedorn');step('attune-valedorn');
+ if(m().strain>=12)step('stabilize-valedorn');refillUntil(()=>m().sru,16,()=>step('recover-valedorn'),'Valedorn SRU recovery');step('attune-valedorn');
  const before=h.state.time,passage=step('passage-valedorn');
  assert.equal(passage.dimensional.destination,'asteria-capital');assert.equal(h.state.actors.a.location,'asteria-capital');assert.equal(h.state.time-before,30);assert.equal(m().proofs.length,6);
  opens('pathway',24);opens('junction',24);opens('boundary',24);study('boundary');refill();step('boundary-asteria');
  assert.equal(m().proofs.length,7);assert.equal(m().boundary.anchor,'continental-spatial-anchor-asteria');step('release-boundary-asteria');step('release-asteria');
  // The field survey and attunement are a separate real journey.
- while(h.state.actors.a.mana<90)h.step('rest','mana-rest-asteria-capital');
+ refillUntil(()=>h.state.actors.a.mana,90,()=>h.step('rest','mana-rest-asteria-capital'),'ordinary mana recovery');
  h.step('move','road-wild-asteria');h.step('attempt','wild-asteria-field-survey');
  const field=k=>h.step('cultivate-dimensional','wild-asteria-field-'+k);
- if(m().strain>0)field('spatial-stabilize');while(m().sru<30)field('spatial-recover');field('attune');
+ if(m().strain>0)field('spatial-stabilize');refillUntil(()=>m().sru,30,()=>field('spatial-recover'),'field SRU recovery');field('attune');
  const missing=h.state.targets['wild-asteria-strike-a'].context.requiresKnowledge.filter(k=>!h.state.actors.a.knowledge.includes(k));
  h.learn(missing);
  const option=k=>view(h.state,'a','player').combatOptions.find(x=>x.targetId==='wild-asteria-native-'+k);
@@ -121,7 +130,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  // Fund only the shared mana fixture for this long trajectory. No native
  // attainment, lattice structure, knowledge, anchor or SRU is pre-seeded.
  // Restore ordinary shared mana through the actual settlement rest action.
- const h=harness(s),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{while(h.state.actors.a.mana<20)h.step('rest','mana-rest-'+h.state.actors.a.location);return h.step('cultivate-dimensional','spatial-'+k);};
+ const h=harness(s),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-dimensional','spatial-'+k);};
  const refill=(n=16)=>{if(m().strain>=12)step('stabilize-deep');for(let i=0;m().sru<n&&i<20;i++)step('recover-deep');assert.ok(m().sru>=n);};
  const opens=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill();step(g+'-'+i);}};
  const study=k=>{for(let i=0;(m().study[k]??0)<l.study&&i<10;i++){refill();step('study-'+k);}assert.equal(m().study[k],l.study);};
@@ -133,7 +142,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  opens('boundary',12);opens('chamber',1);study('passage');
  assert.equal(h.act('cultivate-dimensional','spatial-passage-asteria').status,'rejected');
  h.step('move','road-asteria-valedorn');h.step('attempt','survey-spatial-valedorn');
- if(m().strain>=12)step('stabilize-valedorn');while(m().sru<16)step('recover-valedorn');step('attune-valedorn');
+ if(m().strain>=12)step('stabilize-valedorn');refillUntil(()=>m().sru,16,()=>step('recover-valedorn'),'Valedorn SRU recovery');step('attune-valedorn');
  const before=h.state.time,passage=step('passage-valedorn');
  assert.equal(passage.dimensional.destination,'asteria-capital');assert.equal(h.state.actors.a.location,'asteria-capital');assert.equal(h.state.time-before,30);assert.equal(m().proofs.length,6);
  opens('pathway',24);opens('junction',24);opens('boundary',24);study('boundary');refill();step('boundary-asteria');
@@ -147,7 +156,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  opens('pathway',36);opens('anchor',8);opens('junction',36);study('navigation');
  assert.equal(h.act('cultivate-dimensional','spatial-navigate-dravaryn').status,'rejected');
  h.step('move','road-asteria-valedorn');h.step('move','road-valedorn-dravaryn');h.step('attempt','survey-spatial-dravaryn');
- const recoverAt=suffix=>{while(h.state.actors.a.mana<30)h.step('rest','mana-rest-'+h.state.actors.a.location);if(m().strain>0||m().integrity<l.integrity)step('stabilize-'+suffix);while(m().sru<30)step('recover-'+suffix);};
+ const recoverAt=suffix=>{refillUntil(()=>h.state.actors.a.mana,30,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');if(m().strain>0||m().integrity<l.integrity)step('stabilize-'+suffix);refillUntil(()=>m().sru,30,()=>step('recover-'+suffix),'SRU recovery at '+suffix);};
  recoverAt('dravaryn');step('attune-dravaryn');recoverAt('dravaryn');step('navigate-asteria');assert.equal(m().proofs.length,9);assert.equal(h.state.actors.a.location,'asteria-capital');
  opens('pathway',48);opens('junction',48);opens('boundary',48);opens('chamber',3);study('rift');refill(26);
  assert.equal(h.act('cultivate-dimensional','spatial-cross-glassreach').status,'rejected');
@@ -162,11 +171,11 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  assert.equal(m().proofs.length,10);validate(h.state);
  // XI: earn the anatomy at home, then prove actual protection on site.
  const home='continental-spatial-anchor-asteria',farAnchor='glassreach-lattice';
- const rapid=(suffix,need=64)=>{while(h.state.actors.a.mana<20)h.step('rest','mana-rest-'+h.state.actors.a.location);if(m().strain||m().integrity<l.integrity)step('stabilize-rapid-'+suffix);for(let i=0;m().sru<need&&i<20;i++)step('recover-rapid-'+suffix);assert.ok(m().sru>=need);};
+ const rapid=(suffix,need=64)=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');if(m().strain||m().integrity<l.integrity)step('stabilize-rapid-'+suffix);for(let i=0;m().sru<need&&i<20;i++)step('recover-rapid-'+suffix);assert.ok(m().sru>=need);};
  opens('junction',60);opens('boundary',60);opens('chamber',4);study('sanctuary');
  assert.equal(h.act('cultivate-dimensional','spatial-establish-sanctuary-asteria').status,'rejected');
  rapid('asteria');step('cross-glassreach');rapid('glassreach');
- while(h.state.actors.a.mana<80)h.step('rest','mana-rest-'+far);
+ refillUntil(()=>h.state.actors.a.mana,80,()=>h.step('rest','mana-rest-'+far),'ordinary mana recovery');
  step('boundary-glassreach');step('establish-sanctuary-glassreach');assert.equal(m().proofs.length,11);
  const prepaid=m().sanctuary.remaining,energy=m().sru,trial=h.step('attempt','spatial-sanctuary-trial');
  assert.equal(trial.health.dimensionalWard.sanctuary,'sanctuary');assert.equal(m().sanctuary.remaining,prepaid-1);assert.equal(m().sru,energy);
@@ -183,7 +192,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  h.step('attempt','spatial-survey-court-lattice');rapid('asteria');step('attune-court');
  if(m().boundary)step('release-boundary-asteria');
  step('release-spatial-authority-asteria');rapid('asteria',100);
- while(h.state.actors.a.mana<80)h.step('rest','mana-rest-asteria-capital');
+ refillUntil(()=>h.state.actors.a.mana,80,()=>h.step('rest','mana-rest-asteria-capital'),'ordinary mana recovery');
  step('assert-spatial-authority-asteria');step('boundary-rapid-asteria');step('establish-sanctuary-asteria');
  assert.equal(h.act('cultivate-dimensional','spatial-establish-dominion').status,'rejected');
  const channel=h.step('attempt','spatial-authority-weave-asteria');assert.equal(m().authority.used,true);assert.equal(m().authorityUsed,home);
@@ -199,13 +208,13 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  assert.equal(h.act('cultivate-dimensional','spatial-enter-inner-world').status,'rejected');
  opens('junction',120);opens('boundary',90);opens('chamber',7);study('inner-world');
  rapid('asteria');step('realmwalk-asteria');
- while((h.state.goods.stocks.a[ore]??0)<20)h.step('gather','gather-glassreach-quartz');
+ refillUntil(()=>h.state.goods.stocks.a[ore]??0,20,()=>h.step('gather','gather-glassreach-quartz'),'quartz gathering');
  rapid('glassreach');step('realmwalk-glassreach');
  assert.equal(h.state.goods.stocks.a[ore],20);assert.equal(h.state.goods.stocks[vein][ore],4);
  if(m().sanctuary)step('release-sanctuary-asteria');
  if(m().authority)step('release-spatial-authority-asteria');
  if(m().boundary)step('release-boundary-asteria');
- rapid('asteria',150);while(h.state.actors.a.mana<80)h.step('rest','mana-rest-asteria-capital');
+ rapid('asteria',150);refillUntil(()=>h.state.actors.a.mana,80,()=>h.step('rest','mana-rest-asteria-capital'),'ordinary mana recovery');
  step('assert-spatial-authority-asteria');step('boundary-rapid-asteria');step('establish-sanctuary-asteria');
  h.step('attempt','spatial-authority-weave-renewal');step('stabilize-rapid-asteria');step('establish-dominion');step('stabilize-rapid-asteria');
  const formation=step('form-inner-world');assert.equal(m().proofs.length,15);assert.equal(h.state.world.entities[entry].kind,'inner-world');assert.equal(h.state.world.entities[region],undefined);
@@ -220,7 +229,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  // XVII: an actual witnessed rift corridor from the private world, then return.
  opens('anchor',48);opens('junction',168);opens('chamber',8);study('worldweaving');
  rapid('asteria');step('enter-inner-world');rapid('inner',100);
- while(h.state.actors.a.mana<80)h.step('rest','mana-rest-'+entry);
+ refillUntil(()=>h.state.actors.a.mana,80,()=>h.step('rest','mana-rest-'+entry),'ordinary mana recovery');
  if(m().inner.boundary.until<=h.state.time)step('raise-world-boundary');
  step('weave-world-corridor');assert.equal(m().proofs.length,16);assert.equal(m().inner.corridor.used,false);
  rapid('inner');step('cross-world-corridor-out');assert.equal(m().proofs.length,17);assert.equal(h.state.actors.a.location,far);
@@ -228,7 +237,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  // XVIII: actual finite substrate investment creates a separate inner region.
  opens('junction',192);opens('boundary',108);opens('chamber',9);study('genesis');
  rapid('asteria');step('enter-inner-world');rapid('inner',100);
- while(h.state.actors.a.mana<80)h.step('rest','mana-rest-'+entry);
+ refillUntil(()=>h.state.actors.a.mana,80,()=>h.step('rest','mana-rest-'+entry),'ordinary mana recovery');
  if(m().inner.boundary.until<=h.state.time)step('raise-world-boundary');
  step('stabilize-rapid-inner');const genesis=step('genesis-space');assert.equal(m().proofs.length,18);
  assert.equal(h.state.world.entities[region].kind,'inner-region');assert.equal(m().inner.visited,undefined);
@@ -237,7 +246,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  // XIX: all 473 conventional positions and actual inner-region visit.
  opens('anchor',72);opens('junction',216);opens('authority',1);study('primordial');
  assert.equal(m().open.length,473);rapid('asteria');step('enter-inner-world');rapid('inner',100);
- while(h.state.actors.a.mana<80)h.step('rest','mana-rest-'+entry);
+ refillUntil(()=>h.state.actors.a.mana,80,()=>h.step('rest','mana-rest-'+entry),'ordinary mana recovery');
  if(m().inner.boundary.until<=h.state.time)step('raise-world-boundary');
  step('enter-genesis');assert.equal(h.state.actors.a.location,region);rapid('genesis-region',64);
  const unify=step('unify-space');assert.equal(m().proofs.length,19);assert.equal(m().inner.primordial,true);
@@ -251,8 +260,8 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
 test('Genesis practitioner earns I-XVII through actual healing, bilateral symbiosis and conservation-world formation',ctx=>{
  const s=fresh('transmutation','elaris');s.economy.balances.a=700;
  const h=harness(s),m=()=>h.state.transmutation.a,l=s.transmutationLaws['foundation-transmutation'],food=l.nutrient,substrate=l.substrate;
- const step=k=>{while(h.state.actors.a.mana<50)h.step('rest','mana-rest-'+h.state.actors.a.location);return h.step('cultivate-transmutation','genesis-'+k);};
- const supply=(item,n)=>{while((h.state.goods.stocks.a[item]??0)<n)h.step('buy',item===food?'buy-'+food:'buy-genesis-substrate-bulk');};
+ const step=k=>{refillUntil(()=>h.state.actors.a.mana,50,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-transmutation','genesis-'+k);};
+ const supply=(item,n)=>{refillUntil(()=>h.state.goods.stocks.a[item]??0,n,()=>h.step('buy',item===food?'buy-'+food:'buy-genesis-substrate-bulk'),'purchase '+item);};
  const reserveLoc=()=>h.state.actors.a.location==='genesis-conservation-grove',nourish=()=>{if(!reserveLoc())supply(food,4);step(reserveLoc()?'conservation-nourish':'nourish');},regulate=()=>step(reserveLoc()?'conservation-regulate':'regulate-deep'),charge=()=>step(reserveLoc()?'conservation-charge':'charge-deep');
  const refill=(g=12,met=8)=>{const regulateIfNeeded=()=>{for(let i=0;m().strain>=12&&i<20;i++){if(m().metabolic<4)nourish();regulate();}assert.ok(m().strain<12);};
   regulateIfNeeded();for(let i=0;m().gcu<g&&i<50;i++){if(m().metabolic<4)nourish();charge();regulateIfNeeded();}assert.ok(m().gcu>=g);
@@ -313,7 +322,7 @@ test('Genesis practitioner earns I-XVII through actual healing, bilateral symbio
  // The disposable campaign actually uses its earned destructive capability.
  // No residents or real-world campaign saves are involved.
  h.step('gather','genesis-harvest-moss-grove');back();
- provision(0,80,14);while(m().strain>l.strain-20)regulate();outward();
+ provision(0,80,14);refillUntil(()=>-m().strain,20-l.strain,regulate,'Genesis strain regulation');outward();
  const lost=step('unmake-conservation-realm');assert.equal(lost.transmutation.scopeEffect.populationBefore,420);assert.equal(lost.transmutation.scopeEffect.populationAfter,0);
  assert.equal(lost.transmutation.scopeEffect.affected,420);assert.deepEqual([...lost.transmutation.scopeEffect.regions].sort(),[region,other].sort());
  assert.equal(lost.transmutation.gcuDelta,-80);assert.deepEqual(h.state.biospheres[region].populations,{});assert.deepEqual(h.state.biospheres[other].populations,{});
@@ -379,14 +388,14 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
   maintain();if(!predicate())spiritTurn(who);
  }assert.ok(predicate(),JSON.stringify({who,time:h.state.time,spirit:h.state.covenant[who],pact:pact(),location:local(),partnerLocation:h.state.actors[who].location,partnerMana:h.state.actors[who].mana,playerMana:h.state.actors.a.mana,recentGoals:h.state.actors[who].agency.memory.slice(-12),transformGoal:h.state.actors[who].agency.goals.find(g=>g.targetId==='root-player-transform')}));};
  step('perceive');open('facet',12);study('communication');refill();
- while(h.state.actors.a.mana<85)h.step('rest','mana-rest-elaris-capital');until(()=>h.state.spiritMessages?.a?.spirit===spirit);step('receive-song');assert.equal(m().proofs.length,2);
+ refillUntil(()=>h.state.actors.a.mana,85,()=>h.step('rest','mana-rest-elaris-capital'),'ordinary mana recovery');until(()=>h.state.spiritMessages?.a?.spirit===spirit);step('receive-song');assert.equal(m().proofs.length,2);
  open('axis',8);open('channel',36);study('resonance-study');refill();step('attune');assert.equal(m().proofs.length,3);
  open('node',36);open('chamber',1);study('study-reciprocity');refill(16);
  // Read the actual publicly proposed terms; knowledge is not acceptance.
  h.step('attempt','root-inspect-terms');assert.ok(h.state.actors.a.knowledge.includes('fact-root-player-pact'));
  step('player-offer');assert.equal(pact().status,'offered');
  until(()=>pact().status==='accepted');
- while(h.state.actors.a.mana<90)h.step('rest','mana-rest-elaris-capital');
+ refillUntil(()=>h.state.actors.a.mana,90,()=>h.step('rest','mana-rest-elaris-capital'),'ordinary mana recovery');
  refill(16);step('player-seal');assert.equal(m().proofs.length,4);
  open('link',24);study('study-harmony');
  refill(20);until(()=>pact().paid.spirit===1);step('player-contribute');assert.equal(pact().status,'fulfilled');
@@ -402,18 +411,22 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  const chargeId=()=>annex()?'root-annex-resonate':'root-resonate-deep',regId=()=>annex()?'root-annex-regulate':'root-regulate-deep';
  let busy=false;
  function reserve(need){for(let i=0;m().strain>=10&&i<10;i++){if(h.state.actors.a.mana<4)throw Error('not enough mana to regulate before a time-bound operation');raw(regId());}for(let i=0;m().cru<need&&i<30;i++){if(h.state.actors.a.mana<8)throw Error('not enough mana to replenish before a time-bound operation');raw(chargeId());if(m().strain>=10)raw(regId());}assert.ok(m().cru>=need);}
- const restLocal=()=>h.step('rest','mana-rest-'+local()+(annex()?'-brief':''));
+ const restLocal=()=>h.step('rest','mana-rest-'+local()+(annex()?'-short':''));
  function renewPact(id,who,prefix,force=false){
   const p=stateOf(id),partner=h.state.actors[who];if(p?.status!=='fulfilled'||!p.channeled||partner.location!==local())return;
-  const fundingNeeded=h.state.actors.a.mana<24||partner.mana<4||sm(who).cru<4||sm(who).strain>20;
-  // Do not renew a well-funded pact every time its clock drops below 2400.
-  // A ready annex renewal takes three short transactions, not a long rest.
-  if(!force&&p.until-h.state.time>=(fundingNeeded?3000:annex()?1000:2400))return;
+  const partnerNeeds=partner.mana<4||sm(who).cru<4||sm(who).strain>20;
+  // The initiator's low mana is a reason to rest, not to renew an
+  // otherwise fresh pact. In the annex each short rest really takes
+  // 360 seconds and returns five mana. Leave enough room for multiple
+  // net recovery actions between renewals, while allowing extra time
+  // for an independently underfunded spirit to prepare.
+  const lead=annex()?(partnerNeeds?1800:1000):partnerNeeds||h.state.actors.a.mana<24?3000:2400;
+  if(!force&&p.until-h.state.time>=lead)return;
   const check=phase=>assert.ok(stateOf(id).until>h.state.time+60&&h.state.actors[who].location===local(),JSON.stringify({id,phase,time:h.state.time,until:stateOf(id).until,location:local(),partnerLocation:h.state.actors[who].location,playerMana:h.state.actors.a.mana,partnerMana:h.state.actors[who].mana,recentGoals:h.state.actors[who].agency.memory.slice(-8)}));
   // Plan recovery before a short renewal is opened, and recheck after real
   // world actions rather than relying on a deadline snapshot from earlier.
   check('before funding');
-  if(annex())while(h.state.actors.a.mana<20){restLocal();check('player recovery');}
+  if(annex())refillUntil(()=>h.state.actors.a.mana,20,()=>{restLocal();check('player recovery');},'annex renewal funding');
   reserve(14);
   // When waiting for the partner, check the real expiry before each
   // independently selected action rather than hiding it in a blocking wait.
@@ -435,14 +448,14 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
    const both=annex()&&p?.status==='fulfilled'&&p.channeled&&o?.status==='fulfilled'&&o.channeled;
    const otherNeeds=both&&(h.state.actors[other[1]].mana<4||sm(other[1]).cru<4||sm(other[1]).strain>20);
    const ready=h.state.actors[who].mana>=2&&sm(who).cru>=4&&sm(who).strain<=20&&h.state.actors.a.mana>=20&&m().cru>=14&&m().strain<10;
-   renewPact(id,who,prefix,!!(otherNeeds&&ready&&p.until-h.state.time<3000&&o.until-h.state.time<3000));
+   renewPact(id,who,prefix,!!(otherNeeds&&ready&&p.until-h.state.time<1800&&o.until-h.state.time<1800));
   }
  }finally{busy=false;}};
- const restFund=()=>{maintain();while(h.state.actors.a.mana<24){restLocal();maintain();}};
+ const restFund=()=>{maintain();for(let i=0;h.state.actors.a.mana<24&&i<30;i++){restLocal();maintain();}assert.ok(h.state.actors.a.mana>=24,JSON.stringify({reason:'Covenant upkeep prevents net mana recovery',time:h.state.time,mana:h.state.actors.a.mana,location:local(),pacts:h.state.covenantPacts}));};
  function train(group,n){for(let i=1;i<=n;i++){const k=group+'-'+i;if(m().open.includes(k))continue;restFund();if(m().cru<12||m().strain>=10)reserve(12);raw((annex()?'annex-':'')+'root-'+k);}}
  function learn(k){restFund();reserve(8);raw((annex()?'annex-':'')+'root-study-'+k);}
  const ready=(need=24)=>{restFund();reserve(need);};
- function fundTimed(need){maintain();for(let i=0;h.state.actors.a.mana<85&&i<12;i++){restLocal();maintain();}assert.ok(h.state.actors.a.mana>=85);reserve(need);}
+ function fundTimed(need){maintain();for(let i=0;h.state.actors.a.mana<85&&i<(annex()?40:12);i++){restLocal();maintain();}assert.ok(h.state.actors.a.mana>=85,JSON.stringify({reason:'timed Covenant funding stalled',mana:h.state.actors.a.mana,time:h.state.time,pacts:h.state.covenantPacts}));reserve(need);}
  train('chamber',4);learn('projection');fundTimed(32);
  // Remote training cannot renew a local agreement. Fund the independent
  // spirit before leaving and renew the actual pact while both are present.
@@ -502,11 +515,17 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
   bothPermissions(scopeState,target,12,10);assert.equal(m().proofs.length,before);
   const result=raw(target);assert.equal(m().proofs.length,grade);assert.equal(scopeState(),undefined);assert.equal(JSON.stringify(h.state.biospheres),bio);return result;
  }
- train('channel',96);train('node',108);train('link',144);train('chamber',11);fundTimed(40);learn('sovereignty');
+ // The Grade XIII count threshold is 108 nodes, but each individual
+ // link still requires its corresponding node. Earn all 144 nodes
+ // before opening the first complete ring of 144 links.
+ train('channel',96);train('node',108);
+ assert.ok(!m().open.includes('node-109'));
+ assert.equal(h.act('cultivate-covenant','annex-root-link-109').reason,'covenant-capability');
+ train('node',144);train('link',144);train('chamber',11);fundTimed(40);learn('sovereignty');
  const regional=manifest('region',13,40);assert.deepEqual(regional.covenant.fieldEffect.regions,[near]);assert.equal(h.state.covenantFields[far],undefined);
- train('node',132);train('link',216);train('chamber',12);fundTimed(50);learn('world-manifestation');
+ train('link',216);train('chamber',12);fundTimed(50);learn('world-manifestation');
  const worldly=manifest('world',14,50);assert.equal(h.state.covenantFields[near].scope,'rootwater-echo-world');assert.equal(h.state.covenantFields[far],undefined);
- train('node',144);train('link',264);ready(12);raw('annex-root-sovereignty');fundTimed(64);learn('realm-manifestation');assert.equal(m().open.length,538);
+ train('link',264);ready(12);raw('annex-root-sovereignty');fundTimed(64);learn('realm-manifestation');assert.equal(m().open.length,538);
  const primordial=manifest('realm',15,64);assert.deepEqual(primordial.covenant.fieldEffect.regions,[far,near]);assert.equal(h.state.covenantFields[far].mode,'resonant');
  assert.equal(h.state.covenantFields[near].scope,'rootwater-echo-realm');
  ctx.diagnostic('Native Covenant XV '+JSON.stringify({projection:projected.covenant,embodiment:embodied.covenant,transformation:transformed.covenant,integration:integrated.covenant,regional:regional.covenant,world:worldly.covenant,realm:primordial.covenant,positions:m().open.length}));

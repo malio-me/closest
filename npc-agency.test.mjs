@@ -6,6 +6,7 @@ import {goalScore} from './npc-agency.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {prepare,reconcile} from './bridge.mjs';
+import {runGmBatch} from './gm-turn.mjs';
 const relation=(trust=0)=>({trust,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0});
 const goal=(id,intent,targetId,motive,extra={})=>({id,intent,targetId,motive,priority:0,repeat:false,done:false,...extra});
 function setup(){
@@ -619,4 +620,41 @@ test('optional development is worthwhile for curious modest personalities but co
  Object.assign(p,{ambition:15,diligence:35,caution:30,compassion:40});assert.ok(goalScore(s,'b',study)>0);assert.ok(goalScore(s,'b',duty)>goalScore(s,'b',study));
  Object.assign(p,{ambition:10,diligence:10,caution:80,compassion:40});assert.ok(goalScore(s,'b',{...study,priority:45})<=0);
  Object.assign(p,{ambition:100,diligence:100,caution:20,compassion:40});assert.ok(goalScore(s,'b',study)>0);assert.ok(goalScore(s,'b',duty)>goalScore(s,'b',study));
+});
+
+test('a local promised service fulfilled independently stops a bounded player routine and retains its actual receipt',()=>{
+ const s=promiseFixture();s.organisations.guild.members.a.role='master';s.actors.b.agency.goals=[];
+ s.actors.b.agency.personality={ambition:0,diligence:90,caution:70,compassion:80,sociability:60};
+ const requested=dialogue(s,{...service,purpose:'request-service',utterance:'Will you weave the guild a batch of cloth?'});
+ assert.equal(requested.result.social.outcome,'accepted');
+ const n=requested.state;n.actors.b.agency.routine={interval:60,nextAt:n.time};
+ const request=q(n,'wait','wait-1'),opts={repeat:3,worldTurns:1,maxSeconds:3600};
+ const out=lockedGameplayOperation(n,request,'player',opts),receipt=out.state.history[request.requestId].result;
+ assert.equal(out.result.status,'committed');assert.equal(out.result.activity.completed,1);assert.equal(out.result.activity.stop,'changed-circumstances');
+ assert.equal(out.state.goods.stocks.guild.cloth,2);assert.equal(out.state.economy.balances.b,3);
+ assert.deepEqual(receipt.gameplayService,[{revision:n.revision+2,name:n.actors.b.living.name,target:'weave',intent:'craft',late:false}]);
+ assert.ok(out.result.action.windows.some(x=>x.kind==='service-fulfilled'));assert.equal(view(out.state,'a','player').socialObligations,undefined);
+ assert.equal(lockedGameplayOperation(out.state,request,'player',opts).state,out.state);validate(out.state);
+ const batch=runGmBatch(n,{campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'player',action:request,options:{worldTurns:1}},{principal:'player',action:{...request,requestId:'after-service'},options:{worldTurns:0}}]});
+ assert.equal(batch.result.stop,'interruption');assert.equal(batch.result.steps.length,1);assert.equal(batch.state.history['after-service'],undefined);
+ assert.deepEqual(batch.state.history[request.requestId].result.gameplayService,receipt.gameplayService);
+ assert.equal(batch.state.goods.stocks.guild.cloth,2);assert.equal(batch.state.economy.balances.b,3);validate(batch.state);
+});
+
+test('a committed refusal returns the conversation to the GM rather than executing a preplanned dependent action',()=>{
+ const s=setup();s.actors.b.agency.carePolicy='never';
+ const ask=q(s,'request-care','clinic'),later={...q(s,'practice','stone'),requestId:'after-request'};
+ const batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'player',action:ask,options:{worldTurns:0}},{principal:'player',action:later,options:{worldTurns:0}}]};
+ const declined=runGmBatch(s,batch);
+ assert.equal(declined.result.status,'committed');assert.equal(declined.result.stop,'interruption');assert.equal(declined.result.steps.length,1);
+ assert.equal(declined.result.steps[0].success,true);assert.equal(declined.result.steps[0].social.outcome,'declined');
+ assert.equal(declined.state.time,2);assert.equal(declined.state.actors.a.mana,100);assert.equal(declined.state.actors.b.living.health.hp,50);
+ assert.equal(declined.state.actors.b.agency.consents.length,0);assert.equal(declined.state.history[later.requestId],undefined);validate(declined.state);
+ assert.equal(runGmBatch(declined.state,batch).state,declined.state);
+ // An independent affirmative decision still permits the explicitly
+ // planned treatment, through the same consent and expenditure checks.
+ const willing=setup(),treat=q(willing,'treat','clinic');
+ const accepted=runGmBatch(willing,{...batch,steps:[batch.steps[0],{principal:'player',action:treat,options:{worldTurns:0}}]});
+ assert.equal(accepted.result.stop,'complete');assert.equal(accepted.result.steps.length,2);assert.equal(accepted.result.steps[0].social.outcome,'accepted');
+ assert.equal(accepted.state.actors.b.living.health.hp,70);assert.equal(accepted.state.actors.a.mana,98);assert.equal(accepted.state.actors.b.agency.consents.length,0);assert.equal(accepted.state.time,7);validate(accepted.state);
 });

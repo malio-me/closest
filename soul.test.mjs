@@ -307,7 +307,16 @@ test('motivated independent Soul practitioner considers its expressed gift throu
  assert.equal(r.state.souls.a.essence,essence-5);assert.ok(r.state.souls.a.su>su);
  assert.equal(r.state.actors.a.agency.routine.nextAt,r.state.time+10);assert.equal(r.state.revision,s.revision+1);
  assert.deepEqual(resolve(r.state,request,'world'),r);validate(r.state);
- const reluctant=structuredClone(s);reluctant.actors.a.agency.personality.ambition=10;reluctant.actors.a.agency.personality.diligence=10;assert.equal(nextNpcTurn(reluctant,'world'),null);
+ const reluctant=structuredClone(s);reluctant.actors.a.agency.personality.ambition=10;reluctant.actors.a.agency.personality.diligence=10;
+ const opening=JSON.stringify(reluctant);assert.equal(nextNpcTurn(reluctant,'world'),null);
+ assert.equal(JSON.stringify(reluctant),opening);assert.equal(reluctant.souls.a.essence,essence);validate(reluctant);
+ // Caution alone must not compel peaceful consumption of a finite gift.
+ // The same practitioner can later choose it when its growth motive changes.
+ reluctant.actors.a.agency.personality.ambition=90;reluctant.actors.a.agency.personality.diligence=80;
+ const chosen=nextNpcTurn(reluctant,'world');assert.ok(chosen);
+ const voluntary=resolve(reluctant,chosen,'world');assert.equal(voluntary.result.status,'committed');
+ assert.equal(voluntary.state.targets[voluntary.result.npcAction.targetId].soul.kind,'devour-essence');
+ assert.equal(voluntary.state.souls.a.essence,essence-5);validate(voluntary.state);
 });
 
 test('a paid Soul manifestation need only remain active until the original contact instant after an earlier response',async()=>{

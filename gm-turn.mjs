@@ -16,7 +16,14 @@ export function compactScene(s,actorId,selection={}){
  const requested=new Set(selection.factIds??[]);
  // Known local facts only by default. Explicitly request any other known fact,
  // or the entire disclosed record when the scene actually needs it.
- return {...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(selection.status===true?{status}:{})};
+ // Ordinary scene reads stay compact, but an active physical condition
+ // is material even without a request to open the full character record.
+ const conditions=status.windows.filter(w=>w.kind==='combat-condition');
+ // An explicit panel or scene selection is itself a request to inspect
+ // those authorised records. Do not silently discard the engine's result
+ // merely because the caller omitted the redundant status flag.
+ const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
+ return {...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})};
 }
 export function runGmBatch(s,batch){
  if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>16)throw Error('invalid GM batch');
@@ -43,7 +50,7 @@ export function runGmBatch(s,batch){
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
-  if(!author&&(r.success===false||receipt.gameplayIncoming?.length||receipt.combat||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  if(!author&&(r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));

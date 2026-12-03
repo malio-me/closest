@@ -21,6 +21,15 @@ const systems=[
 export function statusWindows(v){
  const out=[],h=v.living?.health;
  if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',label(v.living.race?.mixedHeritage?.expression)),row('Location',label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP')]));
+ // Live physical conditions come from the authorised combat view, not
+ // a remembered attack receipt: expired or released holds disappear.
+ const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
+ if(hold||surrender||offers.length||recovery)out.push(panel('combat-condition','Physical condition',[
+  ...(hold?[row('Restraint',hold.role==='holder'?'Holding an opponent':hold.phase==='captured'?'Captured':hold.phase==='pinned'?'Pinned':'Grappled'),row('Hold remaining',Math.max(0,hold.until-v.time),'s')]:[]),
+  ...(surrender?[row('Surrender','Yielded'),row('Surrender remaining',Math.max(0,surrender.until-v.time),'s')]:[]),
+  ...offers.flatMap(x=>[row('Surrender offered by',label(x.opponent)),row('Response remaining',Math.max(0,x.until-v.time),'s')]),
+  ...(recovery?[row('Recovery',recovery.cause==='stagger'?'Staggered':'Recovering from exertion'),row('Recovery remaining',recovery.remaining,'s')]:[])
+ ],[],{tone:hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Circulating reinforcement',[row('Technique',label(x.technique)),row('Force bonus',x.addedForce),row('Movement bonus',x.addedSpeed),row('Until',x.until)]));}
  for(const [key,title,field,rankLabel,meters,rows] of systems){
   const x=v[key];if(!rec(x))continue;
@@ -116,7 +125,9 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  all.push(...specialisedRecords(v,academies));
  const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue);
  const available=usable.map(x=>({kind:x.kind,title:x.title}));
- const selected=records??sceneRecords[scene];
+ // Show a live condition by default even during dialogue or aftermath.
+ // Explicit record selections retain their existing meaning.
+ const selected=records??[...sceneRecords[scene],'combat-condition'];
  return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:usable.filter(x=>selected.includes(x.kind)&&!hidden?.includes(x.kind))};
 }
 export function actionWindows(r){
@@ -182,6 +193,9 @@ export function actionWindows(r){
  if(r.combat?.kind==='area'){
   const x=r.combat;out.push(panel('combat-area','Area combat result',x.impacts.flatMap(v=>[row(label(v.opponent),v.hit?'Contact made':'Missed'),row('Damage',v.damage,'HP'),row('Injury',v.injury?'Inflicted':undefined),row('Condition',v.fatal?'Fatal':v.incapacitated?'Incapacitated':undefined)])));
  }
+ if(r.gameplayService?.length)out.push(panel('service-fulfilled','Service completed',r.gameplayService.flatMap(x=>[row('Provider',x.name),row('Service',label(x.target)),row('Settlement',x.late?'Completed late':'Completed on time')]),[],{tone:'neutral'}));
+ if(r.gameplayParty?.length)out.push(panel('party-change','Companion update',r.gameplayParty.map(x=>row(x.name,({'agreement-ended':'Travelling agreement ended','agreement-established':'Travelling agreement established',arrived:'Arrived',departed:'Departed'})[x.status])),[],{tone:'neutral'}));
+ if(r.gameplayControl?.length)out.push(panel('incoming-control','Physical encounter',r.gameplayControl.flatMap(x=>[row('Action',label(x.mode)),row('Result',x.established?'Succeeded':'Failed'),row('Condition',x.phase?label(x.phase):undefined),row('Until',x.until),row('Surrender accepted',x.acceptedSurrender?'Yes':undefined),row('Weapon unready',x.disarmed)]),[],{tone:'warning'}));
  if(r.gameplayIncoming?.length)out.push(panel('incoming-combat','Incoming attacks',r.gameplayIncoming.flatMap((x,i)=>[row('Attack '+(i+1),x.hit?'Contact made':'Missed'),row('Damage received',x.damage,'HP'),row('Injury',x.injury?'Sustained':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)]),[],{tone:'warning'}));
  if(r.combat?.hunterKit)out.push(panel('hunter-kit',r.combat.hunterKit.name,[row('Channel',r.combat.hunterKit.channel),row('Consumed',r.combat.hunterKit.consumed)]));
  if(r.inventory){

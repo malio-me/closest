@@ -6,6 +6,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {adventurerProfession} from './adventurer-contracts.mjs';
+import {runGmBatch} from './gm-turn.mjs';
 const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
 function provider(s=fixture('alpha'),mode='normal'){
  let state=s,revision=0,writes=0;
@@ -62,6 +63,13 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const later=structuredClone(n);later.actors.a.living.health.hp=50;
  const historical=reconcileGameplay({text:JSON.stringify(later)},q,'player');assert.deepEqual(historical.action,out.action);
  const ordinary=await executeGameplay(provider(s),q,'player',{worldTurns:0});assert.ok(!ordinary.action.windows.some(x=>x.kind==='incoming-combat'));
+ // A normal hit still allows the unrelated remote turn above. But losing
+ // consciousness returns the scene before that extra sequential turn.
+ const vulnerable=structuredClone(s);vulnerable.actors.a.living.health.hp=1;
+ const down=lockedGameplayOperation(vulnerable,q,'player',{worldTurns:2});
+ assert.equal(down.state.actors.a.living.health.hp,0);assert.equal(down.state.actors.d.living.health.hp,100);assert.equal(down.state.revision,2);
+ assert.ok(down.result.action.windows.some(x=>x.kind==='incoming-combat'));assert.equal(nextNpcTurn(down.state,'world').actorId,'c');
+ assert.equal(lockedGameplayOperation(down.state,q,'player',{worldTurns:5}).state,down.state);validate(down.state);
  const resting=structuredClone(s);resting.actors.a.mana=50;resting.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
  const interrupted=await executeGameplay(provider(resting),{...q,requestId:'interrupted-rest',intent:'rest',targetId:'rest'},'player',{repeat:5,worldTurns:1});
  assert.equal(interrupted.activity.completed,1);assert.equal(interrupted.activity.stop,'danger');assert.ok(interrupted.activity.actions[0].action.windows.some(x=>x.kind==='incoming-combat'));
@@ -173,6 +181,28 @@ test('G03 independent travelling companion follows a witnessed known passage, no
  const accepted=await act(p,'interact','greet',{purpose:'invite-party',utterance:'Shall we explore the chamber together?'});
  assert.equal(accepted.out.social.outcome,'accepted');
  const before=await state(p),unaware=structuredClone(before);unaware.actors.b.knowledge=[];
+ // An independently departing companion changes the intended quiet
+ // activity. A bounded routine stops on the actual committed departure.
+ const departing=structuredClone(before);departing.actors.b.agency.goals=[{id:'visit',targetId:'enter',intent:'move',motive:'duty',priority:100,repeat:false,done:false}];
+ const wait={...q,requestId:'wait-with-companion',expectedRevision:departing.revision,intent:'wait',targetId:'wait-1'},opts={repeat:3,maxSeconds:180,worldTurns:2};
+ const departure=lockedGameplayOperation(departing,wait,'player',opts);
+ assert.equal(departure.result.activity.completed,1);assert.equal(departure.result.activity.stop,'changed-circumstances');assert.equal(departure.state.time,departing.time+61);
+ assert.equal(departure.state.actors.a.location,'yard');assert.equal(departure.state.actors.b.location,'chamber');assert.equal(departure.state.actors.b.mana,98);
+ assert.deepEqual(departure.state.history[wait.requestId].result.gameplayParty,[{revision:departing.revision+2,name:'Guide',status:'departed'}]);
+ assert.ok(departure.result.action.windows.some(x=>x.kind==='party-change'));assert.equal(departure.result.current.party[0].together,false);
+ assert.equal(lockedGameplayOperation(departure.state,wait,'player',opts).state,departure.state);validate(departure.state);
+ // The trusted GM batch must also stop on an ordinary single-step
+ // witnessed departure, not just an extended gameplay activity.
+ const batch=runGmBatch(departing,{campaignId:departing.campaignId,actorId:'a',expectedRevision:departing.revision,steps:[{principal:'player',action:wait,options:{worldTurns:1}},{principal:'player',action:{...wait,requestId:'after-departure'},options:{worldTurns:0}}]});
+ assert.equal(batch.result.stop,'interruption');assert.equal(batch.result.steps.length,1);assert.equal(batch.state.history['after-departure'],undefined);assert.equal(batch.state.actors.b.location,'chamber');
+ assert.deepEqual(batch.state.history[wait.requestId].result.gameplayParty,departure.state.history[wait.requestId].result.gameplayParty);validate(batch.state);
+ // An actual later withdrawal from a present agreement must stop a
+ // routine even when there is no player damage, transfer or movement.
+ const leaving=structuredClone(before);leaving.actors.b.agency.relationships.a.trust=-90;
+ const withdrawn=lockedGameplayOperation(leaving,{...wait,requestId:'withdrawal'},'player',opts);
+ assert.equal(withdrawn.result.activity.completed,1);assert.equal(withdrawn.result.activity.stop,'changed-circumstances');assert.equal(withdrawn.result.current.party,undefined);
+ assert.deepEqual(withdrawn.state.history.withdrawal.result.gameplayParty,[{revision:leaving.revision+2,name:'Guide',status:'agreement-ended'}]);validate(withdrawn.state);
+
  const unknown=provider(unaware);const alone=await act(unknown,'move','enter',undefined,1);
  assert.equal(alone.out.current.party[0].together,false);assert.equal((await state(unknown)).actors.b.location,'yard');assert.deepEqual((await state(unknown)).actors.b.knowledge,[]);
  const tired=structuredClone(before);tired.actors.b.mana=1;const low=provider(tired);assert.equal((await act(low,'move','enter',undefined,1)).out.current.party[0].together,false);
@@ -511,4 +541,56 @@ test('combined receipt and scene reconciliation verifies exact history and never
  assert.equal(JSON.stringify(state),before);
  const malformed=structuredClone(state);malformed.rng=-1;
  assert.throws(()=>gameplayReceiptData(malformed,q,'player'),/invalid save/);
+});
+
+test('an NPC physical restraint interrupts bounded player activity and is reported without inventing damage',async()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+ s.actors.b={controller:'world',location:'yard',mana:100,attribute:200,proficiency:2,knowledge:[],living:ordinaryHuman('Opponent'),agency:{personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[{id:'grapple',targetId:'grapple',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});}
+ s.targets.grapple={location:'yard',progress:0,context:{actorId:'b',description:'Attempt a physical restraint',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'grapple',opponent:'a',requires:['grip','movement'],repeatable:true}};
+ const request={...q,intent:'wait',targetId:'wait-1'},opts={repeat:3,maxSeconds:30,worldTurns:2},out=lockedGameplayOperation(s,request,'player',opts),receipt=out.state.history[request.requestId].result;
+ assert.equal(out.result.status,'committed');assert.equal(out.result.activity.completed,1);assert.equal(out.result.activity.stop,'danger');assert.equal(out.state.time,6);assert.equal(out.state.revision,2);
+ assert.equal(out.state.actors.a.living.health.hp,100);assert.equal(out.state.actors.a.combatHold.holder,'b');assert.equal(out.state.actors.b.mana,100);assert.equal(out.state.actors.b.living.health.stamina,35);assert.equal(receipt.gameplayIncoming,undefined);
+ assert.deepEqual(receipt.gameplayControl,[{revision:2,mode:'grapple',established:true,phase:'grappled',until:18}]);
+ assert.ok(out.result.action.windows.some(x=>x.kind==='incoming-control'));assert.ok(out.result.activity.actions[0].action.windows.some(x=>x.kind==='incoming-control'));
+ // A one-step interactive wait also returns at a newly established hold,
+ // rather than using unused turn allowance to advance through its deadline.
+ const interactive=structuredClone(s);
+ interactive.actors.c=structuredClone(s.actors.b);interactive.actors.c.location='elsewhere';delete interactive.actors.c.combatCoordinates;
+ interactive.actors.c.living=ordinaryHuman('Unrelated resident');interactive.actors.c.agency.goals=[{id:'practice',targetId:'remote-practice',intent:'practice',motive:'growth',priority:100,repeat:false,done:false}];
+ interactive.targets['remote-practice']={location:'elsewhere',progress:0};
+ const held=lockedGameplayOperation(interactive,request,'player',{worldTurns:2});
+ assert.equal(held.state.revision,2);assert.equal(held.state.time,6);assert.equal(held.state.actors.a.combatHold.holder,'b');
+ assert.equal(held.state.actors.c.mana,100);assert.equal(nextNpcTurn(held.state,'world').actorId,'c');
+ assert.equal(lockedGameplayOperation(held.state,request,'player',{worldTurns:5}).state,held.state);validate(held.state);
+ const condition=out.result.current.status.windows.find(x=>x.kind==='combat-condition');assert.ok(condition);assert.equal(condition.rows.find(x=>x.label==='Restraint').value,'Grappled');assert.equal(condition.rows.find(x=>x.label==='Hold remaining').value,12);
+ const snap={text:JSON.stringify(out.state)},ordinary=inspectGameplay(snap,'alpha','player','a');assert.deepEqual(ordinary.status.windows.find(x=>x.kind==='combat-condition'),condition);
+ const releasing=structuredClone(out.state);Object.assign(releasing.actors.b.agency.personality,{ambition:0,compassion:100});releasing.actors.b.agency.routine.nextAt=releasing.time;
+ const released=resolveScheduledNpcTurn(releasing,'world');assert.equal(released.result.combat.mode,'release');assert.equal(released.result.combat.established,true);assert.equal(released.state.actors.a.combatHold,undefined);validate(released.state);
+ assert.ok(!inspectGameplay({text:JSON.stringify(released.state)},'alpha','player','a').status.windows.some(x=>x.kind==='combat-condition'));
+ assert.equal(out.state.actors.a.combatHold.holder,'b');
+
+ validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
+ const p=provider(s);assert.deepEqual(await executeGameplay(p,request,'player',opts),out.result);assert.equal(p.writes(),1);
+});
+
+test('an independent surrender returns a live decision to its recipient without consuming it in unrelated turns',()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+ const npc=(name,location)=>({controller:'world',location,mana:100,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:20,diligence:60,caution:80,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}});
+ s.actors.b=npc('Opponent','yard');s.actors.c=npc('Unrelated resident','elsewhere');
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});}
+ s.targets.yield={location:'yard',progress:0,context:{actorId:'b',description:'Offer surrender',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'surrender',opponent:'a',requires:[],repeatable:true}};
+ s.targets.remote={location:'elsewhere',progress:0};
+ for(const [id,targetId,intent] of [['b','yield','attempt'],['c','remote','practice']])s.actors[id].agency.goals=[{id:'goal',targetId,intent,motive:'survival',priority:100,repeat:false,done:false}];
+ const request={...q,intent:'wait',targetId:'wait-1'},out=lockedGameplayOperation(s,request,'player',{worldTurns:2}),n=out.state;
+ assert.equal(out.result.status,'committed');assert.equal(n.revision,2);assert.equal(n.time,2);
+ assert.equal(n.actors.c.mana,100);assert.equal(n.actors.b.combatSurrender.recipient,'a');assert.equal(n.actors.b.combatSurrender.until,17);assert.equal(n.actors.b.combatHold,undefined);
+ const panel=out.result.current.status.windows.find(x=>x.kind==='combat-condition');assert.ok(panel);assert.equal(panel.rows.find(x=>x.label==='Response remaining').value,15);
+ assert.equal(inspectGameplay({text:JSON.stringify(n)},'alpha','player','a').status.windows.find(x=>x.kind==='combat-condition').rows.find(x=>x.label==='Surrender offered by').value,'b');
+ const skip={...request,requestId:'skip-yield',expectedRevision:n.revision,targetId:'wait-period-86400'};
+ const blocked=lockedGameplayOperation(n,skip,'player',{worldTurns:1,maxSeconds:86400});assert.equal(blocked.state,n);assert.equal(blocked.result.reason,'period-not-quiet');
+ const plan=inspectComposition({text:JSON.stringify(n)},'alpha','player','a',{control:{mode:'capture',opponent:'b'}});assert.ok(plan.ready,JSON.stringify(plan));
+ const accept={...request,requestId:'accept-yield',expectedRevision:n.revision,targetId:plan.targetId,intent:plan.intent,inputs:plan.inputs};
+ const captured=lockedGameplayOperation(n,accept,'player',{worldTurns:0});assert.equal(captured.result.status,'committed');assert.equal(captured.state.history[accept.requestId].result.combat.acceptedSurrender,true);assert.equal(captured.state.actors.b.combatHold.phase,'captured');assert.equal(captured.state.actors.b.combatSurrender,undefined);validate(captured.state);
+ assert.equal(lockedGameplayOperation(n,request,'player',{worldTurns:5}).state,n);validate(n);
 });
