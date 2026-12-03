@@ -2862,7 +2862,10 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(kind==='harmonize-resonance'&&s.dimensional[actorId].strain<8)continue;
   // Do not autonomously burn a timed manifestation in a peaceful routine.
   if(['renew-manifestation','renew-spatial-authority','replenish-sanctuary','attune-essence','prepare-supreme-origin','attune-resonance-ward'].includes(kind))continue;
-  const growth=['transmit-circuit','study-constellation','read-formula','flow-study','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','parallel-contemplation','engrave-memory','open-inherited-anatomy','discern-sanctum','discern-jurisdiction'].includes(kind);
+  // Peaceful conversion of a finite Soul essence reserve is optional
+  // personal development, not a survival emergency merely because it
+  // replenishes SU. Keep the native gift's actual costs and eligibility.
+  const growth=['devour-essence','transmit-circuit','study-constellation','read-formula','flow-study','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','parallel-contemplation','engrave-memory','open-inherited-anatomy','discern-sanctum','discern-jurisdiction'].includes(kind);
   add(key,t,undefined,growth?'growth':'survival',growth?35:55);
  }
  const arcaneInvention=npcOriginalFormula(s,actorId),runicInvention=arcaneInvention?null:npcOriginalRunic(s,actorId),martialInvention=arcaneInvention||runicInvention?null:npcOriginalMartial(s,actorId),invention=arcaneInvention??runicInvention??martialInvention??npcOriginalSoul(s,actorId,principal)??npcOriginalSpatial(s,actorId,principal)??npcOriginalGenesis(s,actorId,principal)??npcOriginalMystic(s,actorId,principal)??npcOriginalCovenant(s,actorId,principal)??npcOriginalDivine(s,actorId,principal)??npcWorkshopInvention(s,actorId,principal);
