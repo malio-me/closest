@@ -62,6 +62,13 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const later=structuredClone(n);later.actors.a.living.health.hp=50;
  const historical=reconcileGameplay({text:JSON.stringify(later)},q,'player');assert.deepEqual(historical.action,out.action);
  const ordinary=await executeGameplay(provider(s),q,'player',{worldTurns:0});assert.ok(!ordinary.action.windows.some(x=>x.kind==='incoming-combat'));
+ // A normal hit still allows the unrelated remote turn above. But losing
+ // consciousness returns the scene before that extra sequential turn.
+ const vulnerable=structuredClone(s);vulnerable.actors.a.living.health.hp=1;
+ const down=lockedGameplayOperation(vulnerable,q,'player',{worldTurns:2});
+ assert.equal(down.state.actors.a.living.health.hp,0);assert.equal(down.state.actors.d.living.health.hp,100);assert.equal(down.state.revision,2);
+ assert.ok(down.result.action.windows.some(x=>x.kind==='incoming-combat'));assert.equal(nextNpcTurn(down.state,'world').actorId,'c');
+ assert.equal(lockedGameplayOperation(down.state,q,'player',{worldTurns:5}).state,down.state);validate(down.state);
  const resting=structuredClone(s);resting.actors.a.mana=50;resting.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
  const interrupted=await executeGameplay(provider(resting),{...q,requestId:'interrupted-rest',intent:'rest',targetId:'rest'},'player',{repeat:5,worldTurns:1});
  assert.equal(interrupted.activity.completed,1);assert.equal(interrupted.activity.stop,'danger');assert.ok(interrupted.activity.actions[0].action.windows.some(x=>x.kind==='incoming-combat'));
@@ -540,6 +547,16 @@ test('an NPC physical restraint interrupts bounded player activity and is report
  assert.equal(out.state.actors.a.living.health.hp,100);assert.equal(out.state.actors.a.combatHold.holder,'b');assert.equal(out.state.actors.b.mana,100);assert.equal(out.state.actors.b.living.health.stamina,35);assert.equal(receipt.gameplayIncoming,undefined);
  assert.deepEqual(receipt.gameplayControl,[{revision:2,mode:'grapple',established:true,phase:'grappled',until:18}]);
  assert.ok(out.result.action.windows.some(x=>x.kind==='incoming-control'));assert.ok(out.result.activity.actions[0].action.windows.some(x=>x.kind==='incoming-control'));
+ // A one-step interactive wait also returns at a newly established hold,
+ // rather than using unused turn allowance to advance through its deadline.
+ const interactive=structuredClone(s);
+ interactive.actors.c=structuredClone(s.actors.b);interactive.actors.c.location='elsewhere';delete interactive.actors.c.combatCoordinates;
+ interactive.actors.c.living=ordinaryHuman('Unrelated resident');interactive.actors.c.agency.goals=[{id:'practice',targetId:'remote-practice',intent:'practice',motive:'growth',priority:100,repeat:false,done:false}];
+ interactive.targets['remote-practice']={location:'elsewhere',progress:0};
+ const held=lockedGameplayOperation(interactive,request,'player',{worldTurns:2});
+ assert.equal(held.state.revision,2);assert.equal(held.state.time,6);assert.equal(held.state.actors.a.combatHold.holder,'b');
+ assert.equal(held.state.actors.c.mana,100);assert.equal(nextNpcTurn(held.state,'world').actorId,'c');
+ assert.equal(lockedGameplayOperation(held.state,request,'player',{worldTurns:5}).state,held.state);validate(held.state);
  const condition=out.result.current.status.windows.find(x=>x.kind==='combat-condition');assert.ok(condition);assert.equal(condition.rows.find(x=>x.label==='Restraint').value,'Grappled');assert.equal(condition.rows.find(x=>x.label==='Hold remaining').value,12);
  const snap={text:JSON.stringify(out.state)},ordinary=inspectGameplay(snap,'alpha','player','a');assert.deepEqual(ordinary.status.windows.find(x=>x.kind==='combat-condition'),condition);
  const releasing=structuredClone(out.state);Object.assign(releasing.actors.b.agency.personality,{ambition:0,compassion:100});releasing.actors.b.agency.routine.nextAt=releasing.time;

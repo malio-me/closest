@@ -97,6 +97,15 @@ export function prepareGameplay(snapshot,q,principal,{worldTurns=1,repeat=1,maxS
 }
 // Both provider and locked local transports share the same mechanical batch.
 // No serialized provider snapshot or digest is required inside the local lock.
+// A newly incapacitated or physically restrained player needs a fresh GM
+// decision before further sequential world turns. Existing restraints do
+// not suppress independent responses to subsequent permitted dialogue.
+function lostPhysicalFreedom(before,after,a){
+ const prior=before.actors[a],current=after.actors[a];
+ if(prior.living?.health.hp>0&&current.living?.health.hp===0)return true;
+ const old=prior.combatHold,hold=current.combatHold;
+ return !!hold&&hold.until>after.time&&(!old||old.until<=before.time||old.holder!==hold.holder||(old.phase??'grappled')!==(hold.phase??'grappled'));
+}
 function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  if(!eligible(s,q,principal))return {state:s,result:{status:'rejected',reason:'gameplay-scope'}};
  // A player-authorised reflection is an existing zero-time identity
@@ -108,7 +117,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // An authorised skip ends at its first actual material interruption,
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
- let interruption=(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null;
+ let interruption=lostPhysicalFreedom(s,n,q.actorId)?'danger':(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null;
  if(interruption)return {state:n,result:first.result,interruption};
  const incoming=[],control=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
@@ -137,7 +146,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   const service=out.result.commitment;
   if(service?.kind==='fulfilled'&&service.beneficiary===q.actorId&&out.state.actors[service.promisor]?.location===out.state.actors[q.actorId].location)
    services.push({revision:out.result.revision,name:out.state.actors[service.promisor].living.name,target:service.target,intent:service.intent,late:service.late});
-  interruption=(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
+  interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
