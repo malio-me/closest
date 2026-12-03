@@ -300,12 +300,19 @@ function lessonWorld(){
  s=second.state;for(const id of ['b','d'])s.actors[id].agency.routine.nextAt=s.time;
  return s;
 }
-test('two independently accepted lessons cannot occupy the same teacher in one elapsed interval',()=>{
+test('two independently accepted lessons fit consecutive nonoverlapping slots in one elapsed interval',()=>{
  const s=lessonWorld(),out=lockedGameplayOperation(s,wait(s,60),'player',{worldTurns:4}).state;
- assert.equal(out.time,s.time+60);assert.equal(out.targets.lesson.profession.uses,2);assert.equal(out.economy.balances.b,7);assert.equal(out.economy.balances.d,10);
- assert.equal(out.actors.c.agency.memory.at(-1).outcome,'lesson-taught');assert.equal(out.actors.c.agency.routine.nextAt,out.time+1);
- const next=lockedGameplayOperation(out,{...wait(out,60),requestId:'second-lesson'},'player',{worldTurns:4}).state;
- assert.equal(next.time,s.time+120);assert.equal(next.targets.lesson.profession.uses,1);assert.equal(next.economy.balances.d,7);assert.deepEqual(next.actors.d.career.smith.skills,['temper']);validate(next);
+ assert.equal(out.time,s.time+60);assert.equal(out.targets.lesson.profession.uses,1);assert.equal(out.economy.balances.b,7);assert.equal(out.economy.balances.d,7);
+ const lessons=receipts(out).filter(r=>r.occupation?.mentorship);assert.equal(lessons.length,2);
+ assert.deepEqual(lessons.map(r=>r.concurrent),[{startedAt:s.time,completedAt:s.time+6,worldElapsed:0,settledAt:out.time},{startedAt:s.time+6,completedAt:s.time+12,worldElapsed:0,settledAt:out.time}]);
+ assert.equal(out.actors.c.agency.memory.at(-1).outcome,'lesson-taught');assert.equal(out.actors.c.agency.routine.nextAt,out.time+1);validate(out);
+});
+test('insufficient shared time defers a second lesson without fees or premature progress',()=>{
+ const s=lessonWorld(),out=lockedGameplayOperation(s,wait(s,9),'player',{worldTurns:4}).state;
+ assert.equal(out.time,s.time+9);assert.equal(out.targets.lesson.profession.uses,2);assert.equal(out.economy.balances.b,7);assert.equal(out.economy.balances.d,10);
+ assert.equal(out.actors.d.agency.routine.pending.startedAt,s.time+6);validate(out);
+ const next=lockedGameplayOperation(out,{...wait(out,3),requestId:'second-lesson'},'player',{worldTurns:4}).state;
+ assert.equal(next.time,s.time+12);assert.equal(next.targets.lesson.profession.uses,1);assert.equal(next.economy.balances.d,7);assert.deepEqual(next.actors.d.career.smith.skills,['temper']);validate(next);
 });
 test('cooperative lesson accumulates short turns but a changed teacher invalidates old credit',()=>{
  const s=lessonWorld();s.actors.d.agency.routine.nextAt=s.time+120;
