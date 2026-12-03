@@ -311,6 +311,10 @@ export function applyProfession(s,q,plan,success,resolution={}){
  const career=a.career??={},c=career[p.profession]??=empty();
  if(success){c.cp+=p.cp;if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
  const growth=p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s,{...resolution,success,application:professionalApplication(p),seconds:p.seconds,instructed:!!plan.mentorship}):null;
+ if(plan.mentorship){
+  const mentor=s.actors[p.mentor.actor].agency;
+  mentor.memory.push({revision:s.revision,time:s.time,actorId:q.actorId,targetId:q.targetId,intent:q.intent,outcome:success?'lesson-taught':'lesson-attempted'});
+ }
  const assessment=applyAssessment(s,q,plan.assessment,success);
  const conditioning=plan.conditioning?applyRecipeBatch(s,q.actorId,plan.conditioning,success):null;
  const beastTraining=success&&p.beastTraining?recordBeastTraining(s,q,p.beastTraining):null;
