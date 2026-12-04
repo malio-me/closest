@@ -63,7 +63,7 @@ export function openingHousehold(s,creation,region,age,seed,batch){
   if(governance?.skills.includes('administration'))batch.targets[head+'-family-lesson']=homeLesson(place,head,'governance','administration',house,s.kinship[head].fact,Math.min(20,governance.mastery?.administration??10));
   const primary={race:raceOf(s.actors[head].living),...(s.actors[head].living.subtype?{subtype:s.actors[head].living.subtype}:{})},secondary=creation.mixedHeritage??primary,adult=racialProfile(primary.race,s).adultYears,otherProfile=racialProfile(secondary.race,s);
   if(creation.mixedHeritage||d(4)!==0){
-   const id='player-co-parent',name=populationName(rng),minimum=Math.max(age,heirAge)+otherProfile.adultYears,years=minimum+d(Math.max(1,Math.min(8,otherProfile.startingAgeLimit-minimum+1)));
+   const id='player-co-parent',name=populationName(rng),minimum=Math.ceil(Math.max(...['a',heir].map(k=>s.lifecycles[k].ageSeconds+s.time-s.lifecycles[k].registeredAt))/YEAR)+otherProfile.adultYears,years=minimum+d(Math.max(1,Math.min(8,otherProfile.startingAgeLimit-minimum+1)));
    const p=add(member(id,name,years,name+' is a parent of the children of '+s.world.entities[house].name+'. Their personal interests concern '+pick(rng,culture)+', rather than an automatic hereditary office.',{race:secondary.race,...(secondary.subtype?{subtype:secondary.subtype}:{}),houses:[]}));
    parents.push(id);
    const f='fact-player-co-parentage';batch.facts[f]={entityId:'person-player',text:name+' is also a parent of '+s.actors[heir].living.name+'.',kind:'fact',discovery:'narrative'};
@@ -78,18 +78,13 @@ export function openingHousehold(s,creation,region,age,seed,batch){
    add(member(id,name,years,name+' is a younger member of '+s.world.entities[house].name+' with an interest in '+pick(rng,culture)+'. No office or cultivation achievement follows from descent.',{parents:[...parents],birthOrder:i+3,...primary,...(creation.mixedHeritage?{mixedHeritage:creation.mixedHeritage}:{})}));
   }
   const extended=stream(seed,'extended-household-'+house),ed=n=>drawPopulation(extended,n);
-  // A child from an earlier relationship can share the house head without
-  // sharing the player's other parent. Never invent a marriage or a new
-  // recognised heir. Explicit birth order remains chronological.
+  // A younger child of a separate relationship may share the house head.
+  // Neither marriage nor succession follows from this historical detail.
   if(parents.length===2&&ed(3)===0){
-   const limit=Math.min(headAge-adult,Math.max(age,heirAge)+4),years=Math.max(age,heirAge)+1;
-   if(years<=limit){
+   const youngest=Math.min(age,heirAge,...members.filter(m=>m.parents?.includes(head)).map(m=>m.age)),years=youngest-1;
+   if(years>=1){
     const id='player-half-sibling',name=populationName(extended,surname);
-    const m=add(member(id,name,years,name+' is an older child of '+s.actors[head].living.name+' from an earlier relationship. Their interests concern '+pick(extended,culture)+'. The recognised successor remains '+s.actors[heir].living.name+'.',{parents:[head],...primary,birthOrder:1}));
-    // Existing heir is already registered during genesis: do not rewrite
-    // their birth order through the later historical authoring operation.
-    // The generated earlier child belongs to a different parental branch;
-    // its branch birth order is independent of the existing full siblings.
+    const m=add(member(id,name,years,name+' is a younger child of '+s.actors[head].living.name+' from a separate relationship. Their interests concern '+pick(extended,culture)+'. The recognised successor remains '+s.actors[heir].living.name+'.',{parents:[head],...primary,birthOrder:3+members.filter(m=>m.parents?.includes(head)).length}));
     m.knowledge=[s.kinship[head].fact];
    }
   }

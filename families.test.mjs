@@ -464,3 +464,10 @@ test('historical household supports parent-first racial descent and forward priv
  const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;validate(n);
  assert.equal(n.actors.child.living.race,'human');assert.equal(n.actors.child.living.mixedHeritage.race,'elf');assert.ok(n.actors.parent1.knowledge.includes('fact-child-biography'));assert.ok(n.actors.child.knowledge.includes('fact-parent2-biography'));assert.deepEqual(n.kinship.child.parents,['parent1','parent2']);
 });
+
+test('known collateral genealogy reveals relatives across houses only through disclosed shared ancestors',()=>{
+ const s=setup(),inputs={entities:{otherhouse:entity('Other House')},families:{otherhouse:{law:[]}},actors:{c:npc('Aunt'),d:npc('Cousin'),e:npc('Unrelated')},facts:{'fact-c':fact('c'),'fact-d':fact('d'),'fact-e':fact('e')},kinship:{c:kin('c',['b'],{houses:['otherhouse']}),d:kin('d',['c'],{houses:['otherhouse']}),e:kin('e',[],{houses:['otherhouse']})}};
+ const r=author(s,inputs);assert.equal(r.result.status,'committed',r.result.detail);
+ const first=reveal(r.state,['fact-a','fact-d','fact-e']).state;assert.ok(!view(first,'a','player').relatives.some(x=>x.id==='d'));
+ const next=reveal(first,['fact-b','fact-c']).state;const visible=view(next,'a','player').relatives.map(x=>x.id);assert.ok(visible.includes('c'));assert.ok(visible.includes('d'));assert.ok(!visible.includes('e'));validate(next);
+});

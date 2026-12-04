@@ -48,7 +48,7 @@ test('generated elven noble lineage uses racial chronology, real descent and ord
 });
 test('generated mixed noble lineage has two actual ancestral profiles and retains dormant house inheritance',()=>{
  const s=createStartingWorld({campaignId:'mixed-noble',generatedWorld:true,seed:19,region:'dravaryn',playerName:'Kestrel Child',playerAge:21,creation:{origin:'noble-descendant',house:'house-kestrel',race:'dwarf',subtype:'highland-dwarf',mixedHeritage:{race:'orc'},discipline:'none'}});
- validate(s);assert.equal(s.actors.a.living.race,'dwarf');assert.deepEqual(s.kinship.a.parents.map(id=>s.actors[id].living.race),['dwarf','orc']);assert.equal(s.actors['kestrel-heir'].living.mixedHeritage.race,'orc');assert.ok(s.actors.a.living.development.constitutions.some(c=>c.id==='heritage-bone-legendary'&&c.expression==='dormant'));assert.equal(s.organisations['house-kestrel'].members.a,undefined);
+ validate(s);assert.equal(s.actors.a.living.race,'dwarf');assert.deepEqual(s.kinship.a.parents.map(id=>s.actors[id].living.race),['dwarf','orc']);assert.equal(s.actors['kestrel-heir'].living.mixedHeritage.race,'orc');for(const child of ['a','kestrel-heir'])for(const p of s.kinship[child].parents){const adult=s.actors[p].living.race==='orc'?16:25;assert.ok(s.lifecycles[p].ageSeconds-s.lifecycles[p].registeredAt>=s.lifecycles[child].ageSeconds-s.lifecycles[child].registeredAt+adult*YEAR);}assert.ok(s.actors.a.living.development.constitutions.some(c=>c.id==='heritage-bone-legendary'&&c.expression==='dormant'));assert.equal(s.organisations['house-kestrel'].members.a,undefined);
 });
 
 test('generated rare heritage targets preserve their full native form identity under bounded action identifiers',()=>{
