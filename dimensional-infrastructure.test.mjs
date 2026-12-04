@@ -213,3 +213,29 @@ test('earned gate freight becomes commissioned Runic production and real institu
  assert.equal(s.economy.balances.guild,104);assert.equal(s.economy.balances.vendor,32);assert.equal(s.economy.balances.buyer,30);assert.equal(s.economy.balances.b,24);
  assert.deepEqual(JSON.parse(JSON.stringify(s)),s);
 });
+
+
+test('funded spatial freight supplies military depots without moving the practitioner or creating goods',async()=>{
+ const {validateLogistics}=await import('./military-logistics.mjs');
+ const s=readyGate();s.revision=9;
+ s.world.entities.homeDepot={};s.world.entities.fieldDepot={};
+ s.goods.items.rations={name:'Rations',kind:'food'};
+ s.goods.stocks.homeDepot={rations:20};s.goods.stocks.fieldDepot={rations:2};
+ s.militaryDepots={homeDepot:{org:'guild',location:'yard',capacity:40,revision:1},fieldDepot:{org:'guild',location:'east',capacity:10,revision:1}};
+ s.militaryFronts={front:{location:'east',owner:'guild'}};
+ validateLogistics(s);
+ const freight=(amount=5,item='rations')=>here(s,'gate-freight',{subject:'gate',fromSite:'homeDepot',toSite:'fieldDepot',item,amount,seconds:4});
+ validateDimensionalTarget(s,freight());
+ assert.equal(plan(s,freight()).reason,'dimensional-gate-access');
+ act(s,gate(s));refill(s);
+ assert.equal(plan(s,freight(5,'ore')).reason,'dimensional-gate-access');
+ s.militaryFronts.front.owner='enemy';assert.equal(plan(s,freight()).reason,'dimensional-gate-access');s.militaryFronts.front.owner='guild';
+ s.militaryDepots.fieldDepot.org='enemy';assert.equal(plan(s,freight()).reason,'dimensional-gate-access');s.militaryDepots.fieldDepot.org='guild';
+ s.goods.stocks.fieldDepot.rations=8;assert.equal(plan(s,freight()).reason,'dimensional-gate-access');s.goods.stocks.fieldDepot.rations=2;
+ const before=m(s).sru,loc=s.actors.a.location,uses=supply(s).remaining;
+ const result=act(s,freight());
+ assert.equal(result.freight.amount,5);assert.ok(m(s).sru<before);
+ assert.equal(s.goods.stocks.homeDepot.rations,15);assert.equal(s.goods.stocks.fieldDepot.rations,7);
+ assert.equal(supply(s).remaining,uses-1);assert.equal(s.actors.a.location,loc);
+ assert.equal(s.militaryDepots.fieldDepot.revision,s.revision);validateLogistics(s);
+});
