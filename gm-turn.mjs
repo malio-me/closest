@@ -78,7 +78,8 @@ export function reconcileGmBatch(s,batch,principal){
   const r=author?reconcileState(s,q,'gm'):reconcileGameplay(snapshot,q,step.principal,step.options??{});
   const receipt=s.history[q.requestId].result;
   if(receipt.revision!==revision+1)throw Error('batch receipt revision mismatch');
-  revision=author?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.revision;
+  if(!author&&!receipt.gameplayActivity&&!receipt.gameplaySpan)throw Error('legacy gameplay receipt lacks exact batch span');
+  revision=author?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.gameplaySpan.endRevision;
   steps.push({requestId:q.requestId,status:'committed',receiptRevision:receipt.revision,...(author?{world:r.world}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
  }
  return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:batch.steps.slice(steps.length).map(x=>x.action.requestId)};

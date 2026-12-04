@@ -104,3 +104,13 @@ test('exact GM batch reconciliation confirms the committed prefix, never execute
  const options=structuredClone(b);options.steps[0].options.worldTurns=1;assert.throws(()=>reconcileGmBatch(out.state,options,'gm'));
  const later=runGmBatch(out.state,{...batch([step('other','wait-60')]),expectedRevision:1});assert.equal(later.state.revision,2);const old=reconcileGmBatch(later.state,b,'gm');assert.deepEqual(old.steps,r.steps);assert.equal(old.endRevision,1);assert.equal(old.currentRevision,2);
 });
+
+test('ordinary GM batch reconciliation retains revisions of actual independent follow-ups',()=>{
+ const s=world();s.world=emptyWorld('gm');s.actors.b={controller:'world',location:'yard',mana:100,attribute:30,proficiency:1,knowledge:[],living:ordinaryHuman('Worker'),agency:{personality:{ambition:50,diligence:60,caution:50,compassion:50,sociability:50},relationships:{},goals:[{id:'work',intent:'attempt',targetId:'npc-task',motive:'duty',priority:80,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+ s.targets['npc-task']={location:'yard',progress:0,context:{actorId:'b',description:'Complete a personal task',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]}};
+ const first=step('followup','wait-60');first.options.worldTurns=1;
+ const b=batch([first,step('after-followup','wait-60')]),out=runGmBatch(s,b);
+ assert.equal(out.result.stop,'complete');assert.equal(out.state.revision,3);assert.deepEqual(out.state.history.followup.result.gameplaySpan,{worldTurns:1,endRevision:2});
+ const r=reconcileGmBatch(out.state,b,'gm');assert.equal(r.committed,2);assert.equal(r.endRevision,3);assert.deepEqual(r.steps,out.result.steps);validate(out.state);
+ const old=structuredClone(out.state);delete old.history.followup.result.gameplaySpan;validate(old);assert.throws(()=>reconcileGmBatch(old,b,'gm'),/legacy gameplay receipt/);
+});

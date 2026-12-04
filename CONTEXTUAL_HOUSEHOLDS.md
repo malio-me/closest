@@ -187,3 +187,9 @@ the latest revision as the historical end of the batch. The CLI has the
 corresponding `reconcile` mode. A confirmed prefix is not a confirmation of
 the uncommitted suffix; retain the original requests and interpret the actual
 current scene before making any new decision.
+
+New single gameplay receipts retain their authorised world-turn budget and
+actual final revision (including autonomous actions) in an optional span.
+Older saves remain valid; a legacy single-action receipt without this span
+cannot establish an exact historical GM batch boundary. Ordinary historical
+receipt reading remains available. No inferred NPC outcomes or new journal.
