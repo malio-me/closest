@@ -42,3 +42,28 @@ authoring input during fresh generation and for separately approved historical
 additions. Do not use it to invent past mechanical outcomes.
 
 Fresh seeded ancestral households now draw gender, relationships and family size independently of geographic generation, with locally grounded biographies and recognised succession where appropriate. Canonical authored houses retain their established members. For contextual historical introductions, parent-first ordering derives unspecified racial ancestry through the existing descent function; the GM may supply an established identity explicitly.
+
+## Contextual individuals and backgrounds
+Use `characters` with the same location/context/members shape as `household`,
+omitting family to introduce unrelated NPCs. Their default names are independent
+and their unspecified race/subtype follows the registered local demographics
+rather than a universal human assumption. Explicit choices and recorded
+parentage take precedence. Both forms use the same actor and history owners.
+Optional member fields:
+- `history`: up to eight {key, age, text, shareable?} events (age in years).
+  The character knows their own history; events default to private.
+- `careers`: profession ID to {event, cp?, skills, reputation?, mastery?}.
+  The event references a history key (or biography). No credential is generated.
+- `memberships`: organisation ID to {event, role, standing?}; the historical
+  owner permits only ordinary permissionless roles, not automatic authority.
+- `potential`: up to sixteen {group, disciplines, profile?} groups. An omitted
+  profile draws once from the established population aptitude distribution.
+  Overlapping disciplines are rejected; native enrollment still applies its
+  own correlated aptitude and advancement rules. Potential is not mastery.
+- `pools`: existing inheritance pool IDs (ordinary initial draw restrictions
+  still apply). `livelihood`, `carePolicy` and `goals` use the usual independent
+  agency schemas. Goals reference actual registered targets, not invented outcomes.
+
+Seeded native workers now have distinct local histories, ages of entry,
+personal motivations and real local paid work alongside native growth goals.
+Their shared campaign still resolves work, training and payments normally.

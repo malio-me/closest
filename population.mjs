@@ -64,6 +64,13 @@ const formatPopulationName=(givenRoll,familyRoll,familyName)=>{
  return entry.name+' '+(familyName??nameAt(entry.tradition.family,familyRoll));
 };
 export const populationName=(s,surname)=>formatPopulationName(nameRoll(s,20),nameRoll(s,16),surname);
+// Shared birth aptitude distribution for contextual generation. The profile
+// represents potential only; each native owner still defines its own growth.
+export function drawPopulationPotential(s){
+ let n=drawPopulation(s,1000);
+ for(const [i,w] of [400,250,150,100,60,30,9,1].entries()){if(n<w)return ['F','E','D','C','B','A','S','SS'][i];n-=w;}
+ throw Error('invalid population potential draw');
+}
 const age=(s,a)=>{const l=s.lifecycles?.[a];return l?BigInt(l.ageSeconds)+BigInt((l.death?.time??s.time)-l.registeredAt):null;};
 export function populationAdult(s,a){return !s.populationOrigins?.[a]||age(s,a)>=BigInt(adultFor(s.actors[a].living,s));}
 // Generated newborns do not speak; older children can participate in ordinary conversation.

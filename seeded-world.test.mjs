@@ -25,7 +25,7 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    const id='seeded-native-'+system,registry=system==='soul'?'souls':system;
    assert.ok(s[registry][id]);assert.equal(s.actors[id].controller,'world');
    assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='cultivate-'+system));
-   assert.equal(s.backgrounds[id].events.length,3);assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
+   assert.equal(s.backgrounds[id].events.length,3);assert.ok(s.actors[id].living.gender);const work=s.targets[id+'-livelihood'];assert.equal(work.profession.kind,'work');assert.ok(s.actors[id].career[work.profession.profession]);assert.ok(s.actors[id].agency.goals.some(g=>g.targetId===id+'-livelihood'&&g.intent==='work'));assert.equal(s.organisations[work.profession.employer].members[id].role,'member');assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
    assert.equal((s.actors[id].living.evidence??[]).length,0);
   }
   const god='deity-seeded-tradition',worker='power-seeded-tradition-worker';
