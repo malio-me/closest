@@ -36,6 +36,11 @@ export function validContractTarget(s,p,t){
 }
 function status(s,c){return c.claim?'paid':c.finish?'completed':s.time>=c.closesAt?'expired':s.time<c.opensAt?'scheduled':'open';}
 function activeEntry(s,c,org){return c.entries[org]&&own(c.enrolled,org)&&!c.finish&&s.time>=c.opensAt&&s.time<c.closesAt;}
+export function contractedBattlefieldService(s,a,t,seconds){
+ const f=t.affiliation,m=f&&role(s,f.id,a);
+ if(!f?.objective||!m||!f.roles.includes(s.organisations[f.id].members[a].role)||!live(s,a))return false;
+ return Object.values(s.politics?.contracts??{}).some(c=>c.type==='commission'&&c.issuer===t.combat?.org&&c.entries[f.id]?.objective===f.objective&&activeEntry(s,c,f.id)&&seconds<=c.closesAt-s.time&&s.actors[a].knowledge.includes(c.knowledge)&&proof(s,c,f.id));
+}
 function proof(s,c,org){const x=c.entries[org];return !x.recognition||recognised(s,x.recognition,org,c.issuer);}
 export function validateInstitutionalContracts(s,d){
  if(d.contracts===undefined)return;
@@ -133,7 +138,7 @@ export function institutionalContractGoals(s,a){
     if(c.finish?.institution===org&&!c.claim&&treasury(s,org,a))out.push({id:claim,targetId:claim,intent:'claim-institutional-contract',source:'institutional-contract',motive:'duty',priority:85,repeat:false,done:false});
    }
    if(!activeEntry(s,c,org)||!n.politicalStrategy&&!s.organisations[org].livelihood)continue;
-   for(const [targetId,t] of Object.entries(s.targets))if(t.location===actor.location&&!t.secret&&!t.opportunity&&t.affiliation?.id===org&&t.affiliation.objective===x.objective&&t.profession?.kind==='work'&&t.profession.uses)out.push({id:targetId,targetId,intent:'work',source:'institutional-contract',motive:'duty',priority:68,repeat:true,done:false});
+   for(const [targetId,t] of Object.entries(s.targets))if(t.location===actor.location&&!t.secret&&!t.opportunity&&t.affiliation?.id===org&&t.affiliation.objective===x.objective&&(t.profession?.kind==='work'&&t.profession.uses||t.combat?.kind==='battlefield'&&t.context?.actorId===a&&t.context.uses&&contractedBattlefieldService(s,a,t,t.context.seconds)))out.push({id:targetId,targetId,intent:t.combat?'attempt':'work',source:'institutional-contract',motive:'duty',priority:68,repeat:true,done:false});
   }
  }
  return out;

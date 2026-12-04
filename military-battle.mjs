@@ -1,3 +1,4 @@
+import {militaryAllied,militaryHostile} from './military-territory.mjs';
 // Fantasy formation contests. Individual actors are not members of these
 // anonymous rosters, and every offensive participant authorizes its own support.
 import {oppositionDC,impactBudget,distributeImpact,moraleImpact,formationChannel} from './military-balance.mjs';
@@ -36,14 +37,15 @@ function power(s,units,terrain,defending,front){
  return Number(power>max?max:power);
 }
 export function prepareFormationBattle(s,p,seconds){
- const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front],w=s.militaryCampaigns[p.campaign],other=w.sides.find(o=>o!==u.org);
+ const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front],w=s.militaryCampaigns[p.campaign];
  const local=Object.entries(s.militaryUnits).filter(([,v])=>v.location===f.location&&ready(v));
- const allies=local.filter(([k,v])=>v.org===u.org&&k!==p.unit&&assembled(s,k,p.front,0)).map(([k])=>k).sort();
- const attackers=[p.unit,...allies],defenders=local.filter(([,v])=>v.org===other).map(([k])=>k).sort();
+ const defenders=local.filter(([,v])=>militaryHostile(s,w,u.org,v.org)).map(([k])=>k).sort();
+ const allies=local.filter(([k,v])=>k!==p.unit&&militaryAllied(s,w,u.org,v.org)&&assembled(s,k,p.front,seconds)&&defenders.every(d=>militaryHostile(s,w,v.org,s.militaryUnits[d].org))).map(([k])=>k).sort();
+ const attackers=[p.unit,...allies];
  if(!defenders.length)return {reason:'military-opponent-unavailable'};
  if(attackers.length+defenders.length>10000)return {reason:'military-formation-limit'};
  const a=attackers.map(k=>s.militaryUnits[k]),b=defenders.map(k=>s.militaryUnits[k]),attack=power(s,a,f.terrain,false,p.front),defend=power(s,b,f.terrain,true,p.front);
- const ward=f.owner===other?Math.ceil((f.fortification??0)/25):0;
+ const ward=militaryHostile(s,w,u.org,f.owner)?Math.ceil((f.fortification??0)/25):0;
  const dc=oppositionDC(attack,defend,ward);
  const weighted=key=>Math.floor(a.reduce((v,u)=>v+u.active*u[key],0)/a.reduce((v,u)=>v+u.active,0));
  return {p,certain:false,dc,modifier:Math.floor((weighted('training')-50)/10)+Math.floor((weighted('morale')-50)/20),attackers,defenders,attack,defend};
@@ -66,7 +68,7 @@ export function prepareSiege(s,p){
   if(f.owner!==u.org||wall>=100)return {reason:'military-fortification'};
   return {p,certain:true,amount:Math.min(100-wall,10)};
  }
- if(f.owner===u.org||wall<=0)return {reason:'military-fortification'};
+ if(!militaryHostile(s,s.militaryCampaigns[p.campaign],u.org,f.owner)||wall<=0)return {reason:'military-fortification'};
  const dc=clamp(10+Math.ceil(wall/20)-Math.floor(u.training/20),3,25);
  return {p,certain:false,dc,modifier:Math.floor((u.morale-50)/20)+(u.kind==='arcane'?2:0),amount:Math.min(wall,Math.max(1,Math.floor(u.training/10)))};
 }

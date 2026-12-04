@@ -26,3 +26,7 @@ test('fatal output conserves exposed personnel and nonlethal legacy disruption',
 test('recon reports observed active native effects without revealing their owners or reserves',()=>{
  const s=state();effect(s,'empower','one',{system:'arcane',bonus:9,potentialDamage:10});effect(s,'empower','two',{system:'runic',bonus:19,potentialDamage:20});const out=prepareRecon(s,{unit:'enemy',front:'front',campaign:'war'});assert.equal(out.nativeSignals,2);assert.equal(out.estimate,'substantial');assert.equal(out.actors,undefined);
 });
+
+test('recon estimates actual observed output relative to the observer without disclosing reserves',()=>{
+ const s=state();effect(s,'empower','one',{system:'arcane',bonus:3999,potentialDamage:4000});const o=prepareRecon(s,{unit:'enemy',front:'front',campaign:'war'});assert.equal(o.nativeThreat,'overwhelming');assert.equal(o.nativeSignals,1);assert.equal(o.output,undefined);
+});

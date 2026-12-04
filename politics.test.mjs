@@ -376,3 +376,19 @@ test('GM contextual treaty responses require the other institution and actual op
  const rejected=resolve(s,req(s,'reject-treaty','refuse','c'),'gm');assert.equal(rejected.state.politics.treaties.accord.status,'rejected');
  assert.equal(resolve(rejected.state,req(rejected.state,'ratify-treaty','ratify','c'),'gm').result.reason,'treaty-unavailable');
 });
+
+test('coalition members separately enter, assemble and make bilateral peace without forcing all sides to cease',()=>{
+ let s=setup();s.economy.balances.east=2000;s.economy.balances.west=2000;s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:500},west:{rations:500}}};
+ const order=(actorId,warfare)=>({location:'yard',progress:0,context:{actorId,description:'Coalition order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
+ const unit=(org,commander)=>({org,commander,name:org,kind:'infantry',location:'yard',capacity:100,training:80,supplyItem:'rations'});
+ const extra=author(s,{entities:{north:entity('Northern Guild')},actors:{d:npc('Northern Master')},organisations:{north:institution('d')},accounts:['north'],stocks:{north:{rations:300}},militaryCampaigns:{war:{name:'Coalition war',sides:['east','north','west'],coalitions:[['east','north'],['west']]}},militaryUnits:{eastUnit:unit('east','b'),northUnit:unit('north','d'),westUnit:unit('west','c')},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'west'}},targets:{declare:order('b',{kind:'declare',org:'east'}),joinWar:order('d',{kind:'declare',org:'north'}),allianceOffer:target('east','propose-treaty',{other:'north',treaty:'northAccord',type:'alliance',terms:'Independent coalition support'}),allianceAccept:target('north','ratify-treaty',{treaty:'northAccord'}),northRival:target('north','declare-rivalry',{other:'west'}),northPeace:target('north','propose-treaty',{other:'west',treaty:'northTruce',type:'truce',terms:'Separate peace'}),northAccept:target('west','ratify-treaty',{treaty:'northTruce'}),musterE:order('b',{kind:'muster',unit:'eastUnit',count:100,coins:100}),musterN:order('d',{kind:'muster',unit:'northUnit',count:100,coins:100}),musterW:order('c',{kind:'muster',unit:'westUnit',count:100,coins:100}),supplyE:order('b',{kind:'resupply',unit:'eastUnit',amount:200}),supplyN:order('d',{kind:'resupply',unit:'northUnit',amount:200}),supplyW:order('c',{kind:'resupply',unit:'westUnit',amount:200}),assembleN:order('d',{kind:'assemble',unit:'northUnit',front:'front'}),battle:order('b',{kind:'battle',unit:'eastUnit',front:'front'})}});
+ assert.equal(extra.result.status,'committed',JSON.stringify(extra.result));s=extra.state;s.economy.balances.north=1000;
+ s=npcStep(s,'b','declare-rivalry','rival');s=npcStep(s,'b','attempt','declare');
+ assert.equal(turn(s,'d','attempt','joinWar').result.reason,'no-feasible-goal');
+ s=npcStep(s,'b','propose-treaty','allianceOffer');s=npcStep(s,'d','ratify-treaty','allianceAccept');s=npcStep(s,'d','declare-rivalry','northRival');
+ assert.deepEqual(s.militaryCampaigns.war.joined,[]);s=npcStep(s,'d','attempt','joinWar');assert.deepEqual(s.militaryCampaigns.war.joined,['north']);
+ for(const [a,m,p] of [['b','musterE','supplyE'],['d','musterN','supplyN'],['c','musterW','supplyW']]){s=npcStep(s,a,'attempt',m);s=npcStep(s,a,'attempt',p);}
+ s=npcStep(s,'d','attempt','assembleN');const fought=turn(s,'b','attempt','battle');assert.equal(fought.result.status,'committed',JSON.stringify(fought.result));s=fought.state;assert.deepEqual(fought.result.military.attackers.map(x=>x.unit),['eastUnit','northUnit']);
+ s=npcStep(s,'b','propose-treaty','peace');s=npcStep(s,'c','ratify-treaty','ratifyPeace');assert.equal(s.militaryCampaigns.war.status,'active');
+ s=npcStep(s,'d','propose-treaty','northPeace');s=npcStep(s,'c','ratify-treaty','northAccept');assert.equal(s.militaryCampaigns.war.status,'ended');validate(s);
+});

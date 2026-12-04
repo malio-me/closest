@@ -1,3 +1,5 @@
+import {contractedBattlefieldService} from './institutional-contracts.mjs';
+import {opposingSides,militaryHostile,militaryEnemies,militaryAllied,isCurrentFront} from './military-territory.mjs';
 // Elyndra's native actions are the only power/resource owner. A battlefield
 // application converts their already prepared output, never pays or rolls twice.
 import {offensiveSystem,nativeOffense,martialStructureForce} from './combat-offense.mjs';
@@ -13,16 +15,13 @@ const kinds=['kinetic','magical','spiritual'],WINDOW=86400;
 const only=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 const synthetic=(t)=>({...t,combat:{kind:'guard',mode:'counter',against:t.combat.damageKind,scaling:t.combat.scaling}});
 const compatible=(s,c,u)=>s.militaryCampaigns[c.campaign]?.sides.includes(u.org);
-const pair=(r,w)=>w.sides.includes(r.from)&&w.sides.includes(r.to)&&r.from!==r.to;
-function hostilities(s,w){
- return w.status==='active'&&(s.politics?.rivalries??[]).some(r=>pair(r,w))&&!Object.values(s.politics?.treaties??{}).some(r=>r.status==='active'&&r.kind==='truce'&&pair(r,w));
-}
 export function validBattlefield(s,t){
  const c=t.combat,w=s.militaryCampaigns?.[c.campaign],f=s.militaryFronts?.[c.front],u=s.militaryUnits?.[c.unit];
  if(!only(c,['kind','mode','campaign','front','unit','org','damageKind','scaling','damage','requires','repeatable','investment','fatal'])||!w||!f||f.campaign!==c.campaign||f.location!==t.location||!u||!compatible(s,c,u)||!w.sides.includes(c.org)||!['disrupt','protect','empower','breach'].includes(c.mode)||!kinds.includes(c.damageKind)||!['native','patronage'].includes(c.scaling)||c.damage!==1||t.context.seconds<2)return false;
  if(own(c,'fatal')&&(c.fatal!==true||c.mode!=='disrupt'||c.scaling!=='native'))return false;
  const friendly=['protect','empower'].includes(c.mode);
- if(friendly!==(u.org===c.org))return false;
+ if(friendly===opposingSides(w,u.org,c.org))return false;
+ if(t.affiliation&&(!t.affiliation.objective||t.affiliation.id===c.org||!own(s.organisations,t.affiliation.id)))return false;
  if(c.mode==='breach'&&(f.terrain!=='fortified'||c.damageKind==='spiritual'))return false;
  return c.mode==='protect'?!!counterDefinition(synthetic(t)):!!offensiveSystem(t);
 }
@@ -59,10 +58,11 @@ export function validateNativeField(s,k,u){
 }
 export function prepareBattlefield(s,q,t,seconds,plans){
  const c=t.combat,a=q.actorId;
- if(!validBattlefield(s,t)||!own(s.organisations[c.org]?.members,a)||!hostilities(s,s.militaryCampaigns[c.campaign]))return {reason:'battlefield-authority'};
+ const w=s.militaryCampaigns[c.campaign],unit=s.militaryUnits[c.unit],friendly=['protect','empower'].includes(c.mode);
+ if(!validBattlefield(s,t)||!isCurrentFront(s,c.front)||!militaryEnemies(s,w,c.org).length||!(friendly?militaryAllied(s,w,c.org,unit.org):militaryHostile(s,w,c.org,unit.org))||(t.affiliation?!contractedBattlefieldService(s,a,t,seconds):!own(s.organisations[c.org]?.members,a)))return {reason:'battlefield-authority'};
  if(!Number.isSafeInteger(s.time+seconds+WINDOW))return {reason:'overflow'};
  const projected=projectedMilitary(s,seconds),u=projected.militaryUnits[c.unit],f=projected.militaryFronts[c.front];
- if(u.location!==t.location||!u.active||u.custody||c.mode==='breach'&&(f.owner===c.org||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
+ if(u.location!==t.location||!u.active||u.custody||c.mode==='breach'&&(!militaryHostile(s,w,c.org,f.owner)||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&u.surrenderOffer?.until>projected.time)return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&fieldEffects(projected,u,c.mode,c.front).some(x=>fieldActor(s,x)===a))return {reason:'battlefield-effect-active'};
  if(c.fatal&&s.embodiedAscension!==true)return {reason:'battlefield-lethal-unavailable'};
@@ -85,7 +85,7 @@ export function applyBattlefield(s,q,p,success){
   writeFields(u,key,[...records,{front:p.front,until,target:q.targetId,receipt:q.requestId,revision:s.revision,power:{...p.power}}]);u.revision=s.revision;
   return {...r,until,power:p.power};
  }
- const gross=p.power.potentialDamage,direct=p.mode==='breach'&&p.bodilyForce>1;
+ const gross=p.power.potentialDamage,direct=(p.mode==='breach'||p.fatal===true)&&p.bodilyForce>1;
  const absorbed=spendWards(s,u,p.front,p.damageKind,gross,success,direct),net=gross-absorbed;
  if(!success)return r;
  if(p.mode==='breach'){
