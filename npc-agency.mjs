@@ -12,7 +12,7 @@ import {arenaGoals} from './academy-arena.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
 import {divineIntents} from './divine-identity.mjs';
 import {estateIntents} from './lifecycle.mjs';
-import {politicalIntents} from './politics.mjs';
+import {politicalIntents,politicalGoalAdjustment} from './politics.mjs';
 import {justiceGoals} from './justice.mjs';
 import {hasCredential,prepareMentorshipDialogue,mentorshipGoals} from './professions.mjs';
 import {validateStewardship,civilianGoals} from './civilian-economy.mjs';
@@ -102,7 +102,7 @@ export function goalScore(s,actorId,g){
  const amendment=response&&['accept-amendment','reject-amendment'].includes(covenant.kind)&&pending.amendment&&!pending.amendment.accepted&&pending.amendment.proposer!==actorId;
  const renewal=response&&['accept-renewal','reject-renewal'].includes(covenant.kind)&&pending.renewal&&!pending.renewal.accepted&&pending.renewal.proposer!==actorId&&pending.renewal.until>s.time;
  const commitment=amendment||renewal?100:0;
- return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g)+commitment-risk;
+ return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g)+commitment-risk+politicalGoalAdjustment(s,actorId,g);
 }
 // A spirit with a live local agreement can prepare its own reserves without
 // borrowing the other participant's mana or granting permission. Prefer a
