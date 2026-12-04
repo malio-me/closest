@@ -1,10 +1,9 @@
 // WGEN-01: generation into existing native, history, population and faith owners.
 // No generated attainment, accepted contract or divine favour is invented.
-import {drawPopulation,populationName} from './population.mjs';
+import {drawPopulation,populationName,drawPopulationPotential} from './population.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
-const grades=['F','E','D','C','B','A','S','SS'],weights=[400,250,150,100,60,30,9,1];
 const races=[['human'],['elf'],['dwarf','highland-dwarf'],['beastfolk','river-beastfolk'],['halfling','marsh-halfling'],['orc'],['goblin'],['dragonkin','ridge-dragonkin']];
 const paths=[
  ['martial','field-service','patrol','physical-architecture'],
@@ -16,10 +15,10 @@ const paths=[
  ['covenant','archive-service','interpretation','communication']
 ];
 export function seededPopulationBatches(s,seed,h){
- const rng={rng:(seed^0x734f210b)>>>0},draw=n=>drawPopulation(rng,n),pool=races.map(x=>[...x]),{batch,entity,link,fact,person,career,institution,leaderRoles,relation}=h;
+ const rng={rng:(seed^0x734f210b)>>>0},draw=n=>drawPopulation(rng,n),pool=races.map(x=>[...x]),{batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
  const towns=Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map(k=>k+'-town');
  const out=[],year=365*86400,realm='divine-heavens';
- const aptitude=()=>{let n=draw(1000);for(let i=0;i<grades.length;i++){if(n<weights[i])return grades[i];n-=weights[i];}};
+ const aptitude=()=>drawPopulationPotential(rng);
  const traits=()=>Array.from({length:5},()=>25+draw(51));
  const origin=()=>pool.splice(draw(pool.length),1)[0];
  const nativeGoal=(b,a,system,targetId,priority,repeat=false)=>b.actors[a].agency.goals.push({id:targetId,intent:'cultivate-'+system,targetId,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
@@ -36,17 +35,38 @@ export function seededPopulationBatches(s,seed,h){
   const id=a+'-'+suffix;b.targets[id]={location:loc,progress:0,[system]:structuredClone(t[system])};nativeGoal(b,a,system,id,priority,repeat);return id;
  }
  function history(b,a,loc,bio,job,age){
-  const f='fact-'+a+'-arrival',begin='fact-'+a+'-apprenticeship';
-  b.facts[f]=fact('person-'+a,b.actors[a].living.name+' settled in '+s.world.entities[loc].name+' after an earlier residence elsewhere.');
-  b.facts[begin]=fact('person-'+a,b.actors[a].living.name+' began learning '+job+' before the present campaign.');
-  b.actors[a].knowledge.push(f,begin);b.actors[a].agency.shareable.push(f,begin);
-  b.backgrounds[a].events=[{fact:begin,ageSeconds:(age-4)*year},{fact:f,ageSeconds:(age-3)*year},{fact:bio,ageSeconds:(age-2)*year}];
+  // Independent local context stream leaves earlier region, racial and
+  // inheritance generation intact. No profession dictates gender or motive.
+  let hash=seed^0xb745ca21;for(const c of a)hash=Math.imul(hash^c.charCodeAt(0),16777619);
+  const localRng={rng:hash>>>0},d=n=>drawPopulation(localRng,n),actor=b.actors[a],name=actor.living.name,region=loc.slice(0,-5),local=s.world.entities[region].summary,place=s.world.entities[loc].name;
+  const issue=local.includes('river marsh')?'seasonal flooding and ferry traffic':local.includes('upland woodland')?'competing commons and harvest claims':local.includes('windswept plateau')?'exposed trade routes and winter provision':'storms and harbour supplies';
+  const origins=['grew up in '+place+' among households affected by '+issue,'settled in '+place+' after moving from another community for work','came to '+place+' through an earlier local apprenticeship','returned to '+place+' after working elsewhere'];
+  const paths=['learned through a local mentor','began with ordinary paid assignments','learned alongside household duties','sought instruction to improve independent prospects'];
+  const motives=[
+   ['duty','wants to make a dependable living and fulfil local obligations'],
+   ['growth','seeks greater professional independence and technical skill'],
+   ['aid','hopes to help households dealing with '+issue],
+   ['social','values working with others and becoming trusted locally']
+  ];
+  const origin=d(origins.length),path=d(paths.length),[motive,ambition]=motives[d(motives.length)],g=d(100);
+  actor.living.gender=g<49?'woman':g<98?'man':'nonbinary';
+  const f='fact-'+a+'-arrival',begin='fact-'+a+'-apprenticeship',adult=racialAdultYears(actor.living,s),elapsed=age-adult;
+  const start=adult+d(Math.max(1,elapsed-2)),settled=origin===0?0:origin===2?start:adult+d(Math.max(1,elapsed));
+  b.facts[f]=fact('person-'+a,name+' '+origins[origin]+'.');
+  b.facts[begin]=fact('person-'+a,name+' '+paths[path]+' in '+job.replaceAll('-',' ')+'.');
+  b.facts[bio].text+=' '+name+' '+ambition+'.';
+  b.entities['person-'+a].summary=b.facts[bio].text;
+  actor.knowledge.push(f,begin);actor.agency.shareable.push(f,begin);
+  b.backgrounds[a].events=[{fact:begin,ageSeconds:start*year},{fact:f,ageSeconds:settled*year},{fact:bio,ageSeconds:age*year}].sort((x,y)=>x.ageSeconds-y.ageSeconds);
   b.backgrounds[a].careers[job].fact=begin;
+  return {motive,priority:65+d(26)};
  }
  for(const [i,[system,job,skill,focus]] of paths.entries()){
   const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=populationName(rng),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
   const bio=person(b,{id,name,location:loc,age,race,subtype,story:name+' is an independent '+job+' worker pursuing '+system+' training outside hereditary political office.',traits:traits(),job:career(job,[skill],2+draw(8),2+draw(7)),share:[guildFact,'fact-'+loc.slice(0,-5)]});
-  history(b,id,loc,bio,job,age);
+  const motivation=history(b,id,loc,bio,job,age);
+  const assignment=id+'-livelihood';work(b,assignment,loc,guild,job,skill,['member']);
+  b.actors[id].agency.goals.push({id:'earn-livelihood',intent:'work',targetId:assignment,motive:motivation.motive,priority:motivation.priority,repeat:true,done:false,cooldown:86400});
   // Existing historical membership owner grants only a permissionless role.
   b.backgrounds[id].memberships={[guild]:{fact:bio,role:'member',standing:1}};
   const law='foundation-'+system;
@@ -107,7 +127,9 @@ export function seededPopulationBatches(s,seed,h){
  b.facts['fact-'+org]=fact(org,'A voluntary tradition associated with '+aspect+'. Its proposed patronage grants no automatic blessings.');
  const headName=populationName(rng),workerName=populationName(rng),bio=person(b,{id:leader,name:headName,location:loc,age:38+draw(10),story:headName+' maintains the fellowship and evaluates proposed divine ties.',traits:traits(),job:career('ritual-service',['ritual'],7,8),org,share:['fact-'+org]});
  const workerBio=person(b,{id:worker,name:workerName,location:loc,age,race,subtype,story:workerName+' studies sacred rites and independently chooses whether to profess faith.',traits:traits(),job:career('ritual-service',['ritual'],2,3),org,share:['fact-'+org]});
- history(b,worker,loc,workerBio,'ritual-service',age);
+ const motivation=history(b,worker,loc,workerBio,'ritual-service',age);
+ const assignment=worker+'-livelihood';work(b,assignment,loc,org,'ritual-service','ritual',['member']);
+ b.actors[worker].agency.goals.push({id:'earn-livelihood',intent:'work',targetId:assignment,motive:motivation.motive,priority:motivation.priority,repeat:true,done:false,cooldown:86400});
  b.accounts.push(org);b.stocks[org]={};b.organisations[org]=institution(leaderRoles('Fellowship steward','Attendant'),[[leader,'leader'],[worker,'member']]);b.organisations[org].open=true;b.organisations[org].entryFact='fact-'+org;
  attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,aptitude()],focus:'legacy',mysticProfile:aptitude()});
  b.inheritanceGenerate={[worker]:[nativePool('mysticism')],[god]:[nativePool('godhood')]};

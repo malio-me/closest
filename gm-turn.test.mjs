@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {emptyWorld} from './world-registry.mjs';
+import {emptyWorld,gmContext} from './world-registry.mjs';
+import {inspectGmContext} from './bridge.mjs';
 import {lockedGameplayOperation,inspectScene} from './gameplay.mjs';
 import {runGmBatch,compactScene,executeGmBatch} from './gm-turn.mjs';
 const world=()=>{const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');return s;};
@@ -80,4 +81,16 @@ test('compact GM scenes honour requested panels and scene context without a redu
  assert.deepEqual(resources.status.windows.map(w=>w.kind),['resources']);
  assert.equal(resources.status.windows[0].rows.find(r=>r.label==='Mana').value,100);
  assert.equal(JSON.stringify(s),opening);
+});
+
+test('contextual GM authoring, disclosure and greeting share the ordinary batch and knowledge boundary',()=>{
+ const s=world();s.world=emptyWorld('gm');s.world.entities.yard={kind:'settlement',name:'Crossing',summary:'A river trade settlement',links:[],revision:0};s.world.facts['fact-crossing']={entityId:'yard',text:'Households maintain the ferry.',kind:'fact',discovery:'narrative',revision:0};
+ const author={principal:'gm',action:{requestId:'new-household',campaignId:'alpha',rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{reed:{kind:'family',name:'Reed family',summary:'Ferry household',links:[{kind:'entity',id:'yard'}]}},families:{reed:{law:[]}},household:{family:'reed',location:'yard',context:['fact-crossing'],members:[{id:'reed-parent',name:'Ila Reed',age:40,gender:'woman',story:'A ferry worker who supports her family.',history:[{key:'private',age:25,text:'A private disagreement about the crossing.'}],knowledge:['fact-crossing']},{id:'reed-child',age:19,parents:['reed-parent'],story:'An adult child interested in trade.'}]}}}};
+ const reveal={principal:'gm',action:{requestId:'meet-reed',campaignId:'alpha',rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-reed-parent-biography']}}};
+ const greet={principal:'player',action:{requestId:'greet-reed',campaignId:'alpha',rulesVersion:s.rulesVersion,actorId:'a',intent:'interact',targetId:'greet-reed-parent',inputs:{purpose:'converse',utterance:'Good morning.'}},options:{worldTurns:0}};
+ const b=batch([author,reveal,greet]),out=runGmBatch(s,b);
+ assert.equal(out.result.status,'committed');assert.equal(out.result.steps.length,3,JSON.stringify(out.result));assert.equal(out.state.time,60);assert.equal(out.state.revision,3);validate(out.state);
+ const context=gmContext(out.state,'gm','a'),parent=context.people.find(p=>p.id==='reed-parent'),child=context.people.find(p=>p.id==='reed-child');
+ assert.equal(parent.name,'Ila Reed');assert.deepEqual(child.kinship.parents,['reed-parent']);assert.ok(context.facts.some(f=>f.id==='fact-reed-parent-history-private'&&!f.knownToPlayer));assert.ok(context.facts.some(f=>f.id==='fact-reed-parent-biography'&&f.knownToPlayer));assert.ok(!compactScene(out.state,'a',{allFacts:true}).facts.some(f=>f.id==='fact-reed-parent-history-private'));
+ assert.deepEqual(inspectGmContext({text:JSON.stringify(out.state)},'alpha','gm','a'),context);assert.throws(()=>gmContext(out.state,'player','a'),/unauthorized/);assert.equal(runGmBatch(out.state,b).state,out.state);
 });

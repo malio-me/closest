@@ -37,6 +37,9 @@ test('G01 actual HTTP scene, natural dialogue, atomic action, persistence and sc
   const visual=await host.visual({intent:'gameplay-scene',records:['character','resources'],hidden:['resources']});
   assert.equal(visual.code,200);assert.match(visual.type,/text\/html/);assert.match(visual.csp,/default-src 'none'/);assert.match(visual.html,/Traveller/);assert.doesNotMatch(visual.html,/data-kind="resources"|Private secret/);assert.match(visual.html,/<li>Personal resources<\/li>/);
   assert.equal(readFileSync(path,'utf8'),original);
+  const privateContext=await host.call({intent:'gm-context',actorId:'a',selection:{entityIds:['secret']}},gmToken);
+  assert.equal(privateContext.code,200);assert.ok(privateContext.result.facts.some(f=>f.id==='fact-hidden'&&!f.knownToPlayer));assert.ok(privateContext.result.people.some(p=>p.id==='b'));
+  assert.equal((await host.call({intent:'gm-context',actorId:'a'})).code,403);assert.equal(readFileSync(path,'utf8'),original);
   for(const q of [{intent:'view'},{intent:'gm-reveal'},{intent:'gameplay-view',campaignId:'beta'},{intent:'gameplay-view',actorId:'b'},{intent:'gameplay-create',creationOptions:{}}])assert.equal((await host.call(q)).code,403);
   assert.equal((await host.call({intent:'gameplay-turn'},gmToken)).code,403);
   const say={...scope,intent:'gameplay-say',requestId:'hello',expectedRevision:scene.revision,rulesVersion:scene.rulesVersion,targetId:'greet',utterance:'Good morning. How are you?',worldTurns:0};

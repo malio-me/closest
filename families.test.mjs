@@ -434,3 +434,33 @@ test('contextual household willingness preserves adult eligibility and separate 
  assert.equal(resolve(content,departure,'world').result.reason,'unauthorized');assert.equal(resolve(content,{...departure,actorId:'a'},'gm').result.reason,'unauthorized');
  const left=resolve(content,departure,'gm');assert.equal(left.result.social.bond.kind,'separated');assert.deepEqual(left.state.economy,content.economy);assert.deepEqual(resolve(left.state,departure,'gm'),left);validate(left.state);
 });
+
+test('contextual historical household registers a female head and heir with a variable family and explicit local history',()=>{
+ const d=definition();d.entities.yard={kind:'settlement',name:'Ash Crossing',summary:'A ferry settlement',links:[]};d.facts['fact-charter']={entityId:'yard',text:'The ferry charter recognises stewardship by demonstrated skill.',kind:'fact',discovery:'narrative'};d.lifecycles={a:{ageSeconds:12*31536000},b:{ageSeconds:42*31536000}};
+ const s=setup(d),inputs={entities:{reedhouse:{kind:'noble-house',name:'House Reed',summary:'The chartered ferry household',links:[]}},families:{reedhouse:{law:[],organisation:'reedhouse',succession:{legitimacy:['recognised'],descendantOf:'mara'}}},accounts:['reedhouse'],organisations:{reedhouse:{roles:{leader:{title:'Lady Steward',rank:2,permissions:['appoint','treasury']},heir:{title:'Heir',rank:1,permissions:[]},member:{title:'Member',rank:0,permissions:[]}},members:{mara:{role:'leader'},iris:{role:'heir'}},entryRole:'member',open:false,objectives:{}}},household:{family:'reedhouse',location:'yard',context:['fact-charter'],members:[
+  {id:'mara',name:'Mara Reed',gender:'woman',age:46,story:'Mara holds the ferry charter after years of public service.',traits:{diligence:90},knowledge:['fact-charter'],relationships:{iris:{trust:55}}},
+  {id:'iris',name:'Iris Reed',gender:'woman',age:23,story:'Iris is the recognised heir because she rebuilt the flood damaged ferry.',parents:['mara'],birthOrder:1},
+  {id:'tavi',age:17,story:'Tavi studies river currents and has no office.',parents:['mara'],birthOrder:2},
+  {id:'orin',age:8,story:'Orin is a young sibling.',parents:['mara'],birthOrder:3}
+ ]}};
+ const q=gm(s,inputs),r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;validate(n);
+ assert.equal(n.actors.mara.living.gender,'woman');assert.equal(n.actors.iris.living.gender,'woman');assert.equal(n.organisations.reedhouse.members.mara.role,'leader');assert.equal(n.organisations.reedhouse.members.iris.role,'heir');assert.equal(n.organisations.reedhouse.members.tavi,undefined);assert.equal(n.actors.mara.agency.personality.diligence,90);assert.equal(n.actors.mara.agency.relationships.iris.trust,55);assert.deepEqual(n.kinship.orin.parents,['mara']);assert.equal(n.lifecycles.orin.ageSeconds,8*31536000);assert.ok(n.actors.tavi.living.name.endsWith(' Reed'));assert.equal(n.time,s.time);assert.deepEqual(resolve(n,q,'gm'),r);assert.deepEqual(resolve(s,q,'gm'),r);assert.notEqual(n.rng,s.rng);assert.equal(n.actors.iris.knowledge.includes('fact-charter'),false);
+ const bad=structuredClone(inputs);bad.household.members[2].age=40;assert.equal(author(s,bad).result.reason,'world-definition');assert.equal(author(s,bad).state,s);
+});
+test('historical missing parentage is additive and disclosed separately without retransmitting inheritance',()=>{
+ const d=definition();d.lifecycles={a:{ageSeconds:12*31536000},b:{ageSeconds:44*31536000}};let s=setup(d);
+ const m=npc('Mireya');m.living.gender='woman';m.living.development=developmental(trait());const out=author(s,{actors:{m},facts:{'fact-m':fact('m'),'fact-maternity':fact('maternity')},lifecycles:{m:{ageSeconds:41*31536000}},kinship:{m:kin('m')},kinshipParents:{a:{m:'fact-maternity'}}});
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));const n=out.state;validate(n);assert.deepEqual(n.kinship.a.parents,['b','m']);assert.deepEqual(n.actors.a.living,s.actors.a.living);assert.equal(n.rng,s.rng);assert.equal(n.time,s.time);assert.deepEqual(n.kinship.a.parentFacts,{m:'fact-maternity'});
+ s=reveal(n,['fact-a','fact-b','fact-m']).state;assert.deepEqual(view(s,'a','player').kinship.parents,['b']);s=reveal(s,['fact-maternity']).state;assert.deepEqual(view(s,'a','player').kinship.parents,['b','m']);assert.equal(author(s,{kinshipParents:{a:{m:'fact-maternity'}}}).state,s);
+ const young=npc('Young parent');const wrong=author(setup(d),{actors:{young},facts:{'fact-young':fact('young')},lifecycles:{young:{ageSeconds:16*31536000}},kinship:{young:kin('young')},kinshipParents:{a:{young:'fact-young'}}});assert.equal(wrong.result.reason,'world-definition');
+});
+
+test('historical household supports parent-first racial descent and forward private biography knowledge',()=>{
+ const d=definition();d.entities.yard={kind:'settlement',name:'Ash Crossing',summary:'Mixed ancestry settlement',links:[]};const s=setup(d),q=gm(s,{household:{family:'ashhouse',location:'yard',context:['fact-b'],members:[
+ {id:'child',age:9,parents:['parent1','parent2'],story:'A child of two local residents.',knowledge:['fact-parent2-biography']},
+ {id:'parent2',age:45,race:'elf',story:'An elven artisan.'},
+ {id:'parent1',age:36,race:'human',story:'A human resident.',knowledge:['fact-child-biography']}
+ ]}});
+ const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;validate(n);
+ assert.equal(n.actors.child.living.race,'human');assert.equal(n.actors.child.living.mixedHeritage.race,'elf');assert.ok(n.actors.parent1.knowledge.includes('fact-child-biography'));assert.ok(n.actors.child.knowledge.includes('fact-parent2-biography'));assert.deepEqual(n.kinship.child.parents,['parent1','parent2']);
+});

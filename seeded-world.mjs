@@ -63,7 +63,17 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   b.facts[plantFact]=fact(plant,a.plant+' feeds native '+a.beast.toLowerCase()+' herds and is locally gathered.');
   b.facts[beastFact]=fact(sp,'Typical '+a.beast+' are herd grazers, with '+a.part+' adapted to '+a.terrain+'.');
   b.facts[councilFact]=fact(council,'The council administers the settlement and its local supplies; its authority does not confer personal offensive power.');
-  b.worldScopes[id]={kind:'region',parent:'elyndra-world',locations:[town,range],fact:regionalFact,resistance:1+draw(3)};
+  // The surrounding settled countryside is part of this actual habitat.
+  // Separate local stream preserves the original geography/ecology draws.
+  const rural={rng:(seed^Math.imul(i,0x27d4eb2d))>>>0},rd=n=>drawPopulation(rural,n),village=id+'-satellite';
+  const names={'river marsh':['Ford','Mill','Banks'],'upland woodland':['Grove','Glade','Orchard'],'windswept plateau':['Post','Pass','Rest'],'coastal heath':['Landing','Cove','Haven']}[a.terrain];
+  const villageName=populationName(rural).split(' ').at(-1)+' '+names[rd(names.length)];
+  b.entities[village]=entity('settlement',villageName,'A smaller settlement connected to '+townName+' through '+a.culture+'.',[link('entity',id),link('entity',town),link('entity',origin)]);
+  b.entities[id].links.push(link('entity',village));
+  b.facts['fact-'+village]=fact(village,villageName+' is connected by a local road to '+townName+'. Residents share the region’s customs, but maintain their own households and institutions.');
+  const ruralRoad=900*(2+rd(7));
+  b.targets[id+'-satellite-road']=route(town,village,ruralRoad);b.targets[id+'-satellite-return']=route(village,town,ruralRoad);
+  b.worldScopes[id]={kind:'region',parent:'elyndra-world',locations:[town,range,village,id+'-school'],fact:regionalFact,resistance:1+draw(3)};
   b.biospheres[id]={capacity,populations:{[sp]:animals,[plant]:plants},...(i===1||detailedWildlife?{reproduction:{[sp]:1,[plant]:2},diet:{[sp]:{prey:plant,daily:1}}}:{abstract:true})};
   b.wildSpecies[plant]={fact:plantFact,family:'plant'};
   const beastRng={rng:(seed^Math.imul(i,0x9e3779b9))>>>0},beastDraw=n=>drawPopulation(beastRng,n);

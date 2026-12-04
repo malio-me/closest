@@ -110,6 +110,17 @@ export function validateWorldScopes(s){
  const reserved={};for(const [a,x] of Object.entries(s.actors??{})){if(!own(x,'wildlife'))continue;const w=x.wildlife;if(!only(w,['species','region','anatomy','aggressive','potential','instinct','meal','heritage'])||own(w,'potential')&&!validBiologicalPotential(w,s)||own(w,'heritage')&&!validBeastHeritage(w,s)||!own(species,w.species)||!own(bios,w.region)||!scopes[w.region]?.locations?.includes(x.location)||!Array.isArray(w.anatomy)||!w.anatomy.length||w.anatomy.some(k=>!id(k))||new Set(w.anatomy).size!==w.anatomy.length||species[w.species]?.naturalAbility&&!w.anatomy.includes(species[w.species].naturalAbility.part)||Object.values(species[w.species]?.evolutionForms??{}).some(f=>!w.anatomy.includes(f.ability.part))||typeof w.aggressive!=='boolean'||!x.living||!x.agency||!own(s.lifecycles,a))throw Error('invalid individual wildlife');if(!s.lifecycles[a].death){const k=w.region+'|'+w.species;reserved[k]=(reserved[k]??0)+1;if(reserved[k]>(bios[w.region].populations[w.species]??0))throw Error('wildlife exceeds population');}}
  for(const [k,x] of Object.entries(scopes))if(x.annihilated){const leaves=scopeLeaves(s,k);if(!leaves.length||leaves.some(j=>{const b=bios[j];return terrainCondition(s,j)!==0||b.capacity!==Object.values(b.populations).reduce((n,v)=>n+v,0)||Object.entries(b.populations).some(([i,n])=>n!==(reserved[j+'|'+i]??0));}))throw Error('invalid annihilated world');}
 }
+// Add a newly authored place to an existing habitat, not a new region,
+// a transfer of sovereignty, or a restoration of destroyed terrain.
+export function registerRegionalLocations(s,inputs){
+ for(const [location,region] of Object.entries(inputs.regionalLocations??{})){
+  const r=own(s.worldScopes,region)?s.worldScopes[region]:null,e=s.world.entities[location];
+  if(!id(location)||!id(region)||r?.kind!=='region'||!own(inputs.entities,location)||!e||['realm','world','region','person','species'].includes(e.kind)||regionAt(s,location)||worldAnnihilated(s,region)||terrainCondition(s,region)===0||!e.links.some(l=>l.kind==='entity'&&(l.id===region||r.locations.includes(l.id))))throw Error('invalid regional location');
+  // A new place within an existing claimed region is still part of that
+  // same region; it must not expand the scope's size or habitat capacity.
+  r.locations.push(location);
+ }
+}
 export function registerWorldScopes(s,inputs){
  for(const k of ['worldScopes','wildSpecies','biospheres'])if(own(inputs,k)){const d=s[k]??={};for(const [i,v] of Object.entries(inputs[k])){if(!id(i)||own(d,i))throw Error('duplicate scope identity');if(k==='biospheres'&&!own(inputs.worldScopes,i))throw Error('biosphere requires new scope');if(k==='worldScopes'){if(own(v,'terrainIntegrity')||own(v,'annihilated'))throw Error('terrain damage must be resolved');let parent=v.parent;for(let depth=0;parent&&depth<3;depth++){if(own(s.lifeDominions,parent))throw Error('cannot extend claimed scope');if(worldAnnihilated(s,parent))throw Error('cannot extend annihilated scope');parent=(d[parent]??inputs.worldScopes?.[parent])?.parent;}}d[i]=structuredClone(v);}}
  validateWorldScopes(s);

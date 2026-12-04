@@ -8,6 +8,7 @@ import {drawPopulation,populationName} from './population.mjs';
 import {mortalCommunities,YEAR} from './starting-world-data.mjs';
 import {regionalPowers} from './starting-world-powers.mjs';
 import {academyPolicies} from './starting-world-academy-prestige.mjs';
+import {openingHousehold} from './starting-household.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const origins=['commoner','prospective-scholar','noble-descendant','experienced-worker'];
 const disciplines=['none','arcane','runic','soul','dimensional','transmutation','covenant','martial','mysticism'];
@@ -30,10 +31,11 @@ export function openingNativeTargets(discipline,region,experienced=false){
  if(discipline==='covenant'&&region==='elaris')return ['root-perceive','root-communication','root-axis-1'];
  return [];
 }
-export function resolveStartingIdentity({playerName,region,playerAge,seed,creation},regions){
+export function resolveStartingIdentity({playerName,region,playerAge,seed,creation,generatedWorld=false},regions){
  const rng={rng:seed},choose=xs=>xs[drawPopulation(rng,xs.length)];
  if(creation!==undefined&&!rec(creation))throw Error('invalid character creation');
  if(creation)creation=structuredClone(creation);
+ if(generatedWorld&&creation===undefined)creation={origin:'commoner',discipline:'none',family:'random'};
  const randomAll=creation?.randomize===true;
  if(randomAll){
   delete creation.randomize;
@@ -94,9 +96,10 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
  }
  const secondary=creation?.mixedHeritage&&racialProfile(creation.mixedHeritage.race);
  const possibleParent=playerAge+profile.adultYears+3<=profile.typicalLifespan&&(!creation?.mixedHeritage||!!secondary&&playerAge+secondary.adultYears+3<=secondary.typicalLifespan);
- if(creation?.family==='random')creation.family=creation.parentNames!==undefined?'local':creation.origin!=='noble-descendant'&&possibleParent&&drawPopulation(rng,3)!==0?'local':'none';
+ if(generatedWorld&&creation&&creation.family===undefined&&creation.origin!=='noble-descendant')creation.family='random';
+ if(creation?.family==='random'){if(generatedWorld&&creation.origin==='noble-descendant')delete creation.family;else creation.family=creation.parentNames!==undefined?'local':creation.origin!=='noble-descendant'&&possibleParent&&drawPopulation(rng,3)!==0?'local':'none';}
  if(creation?.possessions==='random')creation.possessions=choose(['none','provisions']);
- if(creation?.family==='local'&&creation.parentNames===undefined){const count=creation.mixedHeritage?2:randomAll?1+drawPopulation(rng,2):1;creation.parentNames=Array.from({length:count},()=>populationName(rng));}
+ if(creation?.family==='local'&&creation.parentNames===undefined){const count=creation.mixedHeritage?2:randomAll||generatedWorld?1+drawPopulation(rng,2):1;creation.parentNames=Array.from({length:count},()=>populationName(rng));}
  const openingStats=randomAll?{attribute:10+drawPopulation(rng,7),coins:6+drawPopulation(rng,19)}:undefined;
  // A selected identity still needs a narrative voice. Use a local copy of
  // the completed identity RNG for the default so it cannot change the
@@ -124,12 +127,12 @@ export function validateCreation(creation,region,age,regions){
   if(creation.priorPractice!==undefined&&!['routine','skilled'].includes(creation.priorPractice))throw Error('invalid historical practice');
  }else if(['profession','skill','years','priorInstitution','priorPractice'].some(k=>own(creation,k)))throw Error('profession requires experienced background');
 }
-export function initializeCharacter(s,creation,region,age,register){
+export function initializeCharacter(s,creation,region,age,register,worldSeed){
  if(!creation)return s;
  const a=s.actors.a,origin=creation.origin,house=creation.house,slug=house?.slice(6),parent=slug?slug+'-head':null,place=parent?s.actors[parent].location:a.location,heritage=slug?houseHeritages[slug]:null,discipline=creation.discipline??heritage?.system??'none';
  const job=origin==='experienced-worker'?{profession:creation.profession,skill:creation.skill,years:creation.years??2}:null;
  if(creation.gender!==undefined)a.living.gender=creation.gender.trim();
- const bio='fact-player-origin',person='person-player',description=(job?a.living.name+' has worked for '+job.years+' years in '+job.profession.replaceAll('-',' ')+' in '+s.world.entities[place].name+', learning '+job.skill+'. No licence, office or native rank is conferred.':origin==='noble-descendant'?a.living.name+' is a recognised younger child of '+s.actors[parent].living.name+' of '+s.world.entities[house].name+'. Family descent confers no appointed office, licence or achieved cultivation rank.':origin==='prospective-scholar'?a.living.name+' arrives in '+s.world.entities[place].name+' seeking an education. Admission and training must be earned.':a.living.name+' begins as an ordinary resident of '+s.world.entities[place].name+'.')+(creation.upbringing?' Raised among the communities of '+s.world.entities[creation.upbringing].name+'.':'');
+ const bio='fact-player-origin',person='person-player',description=(job?a.living.name+' has worked for '+job.years+' years in '+job.profession.replaceAll('-',' ')+' in '+s.world.entities[place].name+', learning '+job.skill+'. No licence, office or native rank is conferred.':origin==='noble-descendant'?a.living.name+' is a recognised child of '+s.actors[parent].living.name+' of '+s.world.entities[house].name+'. Family descent confers no appointed office, licence or achieved cultivation rank.':origin==='prospective-scholar'?a.living.name+' arrives in '+s.world.entities[place].name+' seeking an education. Admission and training must be earned.':a.living.name+' begins as an ordinary resident of '+s.world.entities[place].name+'.')+(creation.upbringing?' Raised among the communities of '+s.world.entities[creation.upbringing].name+'.':'');
  const entity={kind:'person',name:a.living.name,summary:description,links:[{kind:'actor',id:'a'},{kind:'entity',id:place},...(creation.upbringing&&creation.upbringing!==place?[{kind:'entity',id:creation.upbringing}]:[]),...(house?[{kind:'entity',id:house}]:[])]};
  const batch={entities:{[person]:entity},facts:{[bio]:{entityId:person,text:description,kind:'fact',discovery:'narrative'}}};
  const historyFacts=[],careerEvents=[],memberships={};
@@ -142,7 +145,9 @@ export function initializeCharacter(s,creation,region,age,register){
   batch.facts[fact]={entityId:person,text:a.living.name+' worked as an ordinary member of '+s.world.entities[institution].name+' and knows fellow member '+colleague.living.name+'. No office, examination result or special authority is conferred.',kind:'fact',discovery:'narrative'};
   historyFacts.push(fact,info,contact);careerEvents.push({fact,ageSeconds:(age-job.years)*YEAR});memberships[institution]={fact,role:'member',standing:1};
  }
- if(creation.family==='local'){
+ const contextual=worldSeed!==undefined?openingHousehold(s,creation,region,age,worldSeed,batch):null;
+ if(contextual)historyFacts.push(...contextual.facts);
+ if(creation.family==='local'&&!contextual){
   const family='family-player',home=region+'-capital',familyFact='fact-player-family',parents=[],primary={race:creation.race??'human',subtype:creation.subtype},profiles=[primary,...(creation.mixedHeritage?[creation.mixedHeritage]:creation.parentNames.length===2?[primary]:[])];
   batch.entities[family]={kind:'family',name:a.living.name.split(' ').at(-1)+' family',summary:'An ordinary local family, with no hereditary office.',links:[{kind:'entity',id:home}]};
   batch.families={[family]:{law:[]}};batch.kinship={};batch.actors={};batch.targets={};batch.lifecycles={};batch.accounts=[];batch.stocks={};
@@ -165,7 +170,7 @@ export function initializeCharacter(s,creation,region,age,register){
   s.goods.stocks.a[item]=2;
   const fact='fact-player-possessions';batch.facts[fact]={entityId:person,text:a.living.name+' carries two portions of grain from earlier household supplies.',kind:'fact',discovery:'narrative'};historyFacts.push(fact);
  }
- if(parent){batch.kinship={a:{houses:[house],parents:[parent],birthOrder:1+Math.max(0,...Object.values(s.kinship).filter(k=>k.parents.includes(parent)).map(k=>k.birthOrder)),legitimacy:'recognised',fact:bio}};}
+ if(parent&&!contextual){batch.kinship={a:{houses:[house],parents:[parent],birthOrder:worldSeed!==undefined&&age>s.lifecycles[slug+'-heir'].ageSeconds/YEAR?1:1+Math.max(0,...Object.values(s.kinship).filter(k=>k.parents.includes(parent)).map(k=>k.birthOrder)),legitimacy:'recognised',fact:bio}};}
  if(creation.persona!==undefined)batch.personas={a:{profile:creation.persona,historyFacts:[...new Set([bio,...historyFacts])]}};
  if(discipline==='arcane')batch.arcaneEnroll={a:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane']}}};
  for(const system of ['dimensional','transmutation','covenant'])if(discipline===system)batch[system+'Enroll']={a:{law:'foundation-'+system,talent:{group:system,disciplines:[system]}}};
@@ -178,6 +183,7 @@ export function initializeCharacter(s,creation,region,age,register){
  }
  if(discipline==='runic')batch.runicEnroll={a:{law:'foundation-runic'}};
  s=register(s,batch,'player-origin');
+ if(contextual){for(const id of contextual.all){const npc=s.actors[id];npc.knowledge=[...new Set([...npc.knowledge,...contextual.known])];if(contextual.relationships[id])Object.assign(npc.agency.relationships,contextual.relationships[id]);if(!contextual.existing.includes(id))s.economy.balances[id]=10;}}
  // This constructor is the only special case: the fixture actor is new to
  // this campaign but already registered. Use the same historical owner as
  // new NPCs, without exposing an existing-actor GM history overwrite.

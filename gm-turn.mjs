@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {lockedTransaction, resolve} from './engine.mjs';
 import {inspectScene, lockedGameplayOperation} from './gameplay.mjs';
 import {decode,digest} from './cloud-adapter.mjs';
+import {gmContext} from './world-registry.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
@@ -81,6 +82,8 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   if(child.status!==0)throw Error(child.status===75?'transaction busy':child.stderr||'batch unconfirmed');process.stdout.write(child.stdout);
  }else if(mode==='locked'){
   const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(lockedTransaction(path,batch,'gm',undefined,(s,q)=>runGmBatch(s,q))));
+ }else if(mode==='context'){
+  const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=decode(readFileSync(path,'utf8'),campaignId);console.log(JSON.stringify(gmContext(s,'gm',actorId,selection)));
  }else if(mode==='scene'){
   const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=JSON.parse(readFileSync(path,'utf8'));if(!id(actorId)||s.campaignId!==campaignId)throw Error('invalid scene');console.log(JSON.stringify(compactScene(s,actorId,selection)));
  }else throw Error('invalid mode');

@@ -1,0 +1,149 @@
+# Contextual household generation (GM)
+Use established local culture, history, racial lifecycles, economy, professions,
+family circumstances and succession law as the basis for a household. Do not
+equate noble authority with male gender, or assume one heir and one parent.
+Vary family size, branches, personal ambitions, names, genders, and relationships.
+The GM chooses historically meaningful family composition; use the seeded defaults
+for unspecified identity and traits, not a random role or cultural stereotype.
+A house may have a woman, man or other eligible head or heir under its actual
+law and history. The existing organisation and political owners determine offices.
+No mandatory global inheritance-by-gender rule is introduced.
+
+`gm-register` optionally accepts one `household` object with `family`,
+`location`, `context` (registered fact IDs from the world), optional `surname`,
+and `members` (1–10). Define a new family, institution, local facts, careers,
+goals, native enrollment or inheritance pools in the same ordinary registration
+where appropriate. Each member needs a distinct `id`, positive historical
+`age` in years, and contextually authored `story`. Optional `name`, `surname`,
+`gender`, `race`, `subtype`, `mixedHeritage`, `location`, `houses`,
+`parents` (0–2), `birthOrder`, `legitimacy`, partial personality `traits`,
+partial `relationships`, `knowledge`, `shareable`, and `goals` are supported.
+Unknown names, genders and traits use the campaign RNG. No mandatory parenting,
+shared affection, marriage, profession, office or native rank is manufactured.
+Reference local context facts without automatically granting all NPCs knowledge
+of them. Each character is an actual actor with the usual life, money,
+relationship, greeting and routine owners. Use actual birth actions for newborns,
+not this historical introduction.
+
+To establish missing parentage for an already registered mortal, use
+`kinshipParents: { childId: { parentId: "fact-established-parentage" } }`
+with a registered narrative fact and actual parent and child lifecycles.
+Existing parents, house membership, legitimacy, birth order and personal powers
+remain intact. A parent may be introduced in the same transaction.
+No addition to a resolved birth, wildlife genealogy or more than two parents
+through this operation. Knowledge of the child's and parent's biographies
+and the new parentage fact controls its disclosure. No automatic inheritance
+reroll, marriage, property transfer, or office. A new relation may affect
+future ordinary descent-based eligibility.
+
+No campaign migration is required or authorised. Existing handcrafted world
+fixtures and prior campaign records remain as they are. Use this optional
+authoring input during fresh generation and for separately approved historical
+additions. Do not use it to invent past mechanical outcomes.
+
+Fresh seeded ancestral households now draw gender, relationships and family size independently of geographic generation, with locally grounded biographies and recognised succession where appropriate. Canonical authored houses retain their established members. For contextual historical introductions, parent-first ordering derives unspecified racial ancestry through the existing descent function; the GM may supply an established identity explicitly.
+
+## Contextual individuals and backgrounds
+Use `characters` with the same location/context/members shape as `household`,
+omitting family to introduce unrelated NPCs. Their default names are independent
+and their unspecified race/subtype follows the registered local demographics
+rather than a universal human assumption. Explicit choices and recorded
+parentage take precedence. Both forms use the same actor and history owners.
+Optional member fields:
+- `history`: up to eight {key, age, text, shareable?} events (age in years).
+  The character knows their own history; events default to private.
+- `careers`: profession ID to {event, cp?, skills, reputation?, mastery?}.
+  The event references a history key (or biography). No credential is generated.
+- `memberships`: organisation ID to {event, role, standing?}; the historical
+  owner permits only ordinary permissionless roles, not automatic authority.
+- `potential`: up to sixteen {group, disciplines, profile?} groups. An omitted
+  profile draws once from the established population aptitude distribution.
+  Overlapping disciplines are rejected; native enrollment still applies its
+  own correlated aptitude and advancement rules. Potential is not mastery.
+- `pools`: existing inheritance pool IDs (ordinary initial draw restrictions
+  still apply). `livelihood`, `carePolicy` and `goals` use the usual independent
+  agency schemas. Goals reference actual registered targets, not invented outcomes.
+
+Seeded native workers now have distinct local histories, ages of entry,
+personal motivations and real local paid work alongside native growth goals.
+Their shared campaign still resolves work, training and payments normally.
+
+## Fresh campaign integration
+Generated-world openings use the existing contextual authoring form for the
+player's household, and introduce a small local cast with distinct histories,
+careers, ordinary memberships and actual work or training opportunities.
+Selected noble houses preserve their established charter and inheritance laws
+but draw head/heir identity, age, gender and personality in the fresh campaign.
+The recognised heir is not automatically the eldest child. Known parents and
+siblings have chronological genealogy and independent agency; existing
+family transmission remains authoritative. Explicit parent names, mixed
+ancestry, and a deliberate no-local-family choice are respected. The fixed
+non-generated foundation remains available for deterministic authored tests.
+Only known contacts are revealed to the player; private history remains private.
+No changes are made to existing campaigns.
+
+## Regional societies
+Generated frontier regions now include a connected smaller settlement within
+ their actual world scope. Each has a historical founding cause, regionally
+appropriate economic activity, a finite civilian cohort and treasury, grain
+exchange, public notices and independent local authority. The first satellite
+has a historically recognised baronial dynasty; other satellites vary between
+noble households and non-hereditary associations. Historic charters establish
+civil office, not unrestricted combat powers, automatic recognition of future
+claimants or a military conquest. Distinct local political agreements are
+proposed and ratified or rejected by the ordinary political owner; trade
+access follows actual acceptance and available funds and stock. No extra
+population simulator or political ledger is created.
+
+## Shared histories and regional traditions
+Generated regions now have an ordinary religious observance linked to a shared
+historical episode involving their town and satellite settlement. Historical
+records, belief, and unverified rumours are distinguished by the existing fact
+kinds; public notices reveal only facts. Named custodians and attendants have
+ordinary careers, independent relationships and finite provision stores.
+Historical disputes with the local learning institution supply actual optional
+rivalry and bilateral political actions. Other regions may instead favour
+cooperation. No belief automatically establishes a deity, patron, pact, or
+native cultivation. Public authorities can purchase real grain into their
+existing granary, including in response to the existing provisioning event.
+
+## Regional schools and professional access
+Each frontier now has a school connected to its satellite settlement. Local
+livelihoods shape its profession and native curriculum, and existing academy
+admission supports open or demonstrated-capability paths. Students pay actual
+tuition, train through ordinary skill and native actions, earn standing, and
+may request faculty mentorship. Historical audits describe institutions, not
+private talent. Local authorities and faculty retain independent education
+grant budgets, and the existing sponsorship owner requires separate offers,
+acceptance and further standing before milestone payments. Sponsored lessons
+require active funding; no academy attendance grants a rank or qualification.
+
+## Informal education and independent sects
+Generated family and neighbourhood careers now provide actual consent-backed
+private apprenticeships when relevant professional competence is established.
+Noble family instruction does not grant office; ordinary household expertise
+varies with historical experience. Familiarity opens the opportunity, not
+automatic acceptance or attainment. Independent local sects offer voluntary
+membership, a separate treasury, practical work, professional mentorship and
+a native curriculum distinct from the regional school. They use existing
+native and professional laws and do not confer rank on joining.
+
+## Live GM authoring
+Use the authenticated read-only `gm-context` command with the current player
+`actorId` and optional `selection: {location, actorIds, entityIds}` to obtain
+the relevant registered local people, families, roles, histories, politics,
+routes and civic records. Facts identify whether the player already knows
+them; the GM-only view must never be shown wholesale to the player. Use the
+ordinary player scene for disclosed information and feasible actions.
+The same context is available through the trusted gm-turn CLI context mode and the existing snapshot bridge's inspectGmContext read.
+
+The GM may add a custom settlement or site with `gm-register`, using
+`regionalLocations: {newPlaceId: existingRegionId}` alongside a new location
+entity linked to that region or an existing place in it. Author the actual
+routes, local facts, institutions, residents and any ordinary economy through
+the existing maps; use `household` or `characters` for contextual individuals.
+The existing regional scope now contains the place; no habitat capacity,
+sovereignty or resource is created. The map cannot relocate an existing site
+or restore annihilated terrain. A narrative introduction can use an ordinary
+GM batch of registration, limited revelation and a real player interaction,
+with all receipts committed once and private knowledge preserved.
