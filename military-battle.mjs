@@ -1,8 +1,8 @@
 import {militaryAllied,militaryHostile} from './military-territory.mjs';
 // Fantasy formation contests. Individual actors are not members of these
 // anonymous rosters, and every offensive participant authorizes its own support.
-import {oppositionDC,impactBudget,distributeImpact,moraleImpact,formationChannel} from './military-balance.mjs';
-import {nativeFormationBonus,consumeNativeSupport,protectFormationImpact} from './military-native.mjs';
+import {oppositionDC,impactBudget,distributeImpact,moraleImpact} from './military-balance.mjs';
+import {consumeNativeSupport,formationPressure,protectFormationChannels} from './military-native.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x)),ration=u=>Math.max(1,Math.ceil(u.active/10));
 const ready=u=>u.active>0&&u.morale>=20;
@@ -21,18 +21,18 @@ function composition(units){
  const total=units.reduce((v,u)=>v+u.active,0);
  return kinds.filter(k=>k!=='mixed'&&units.filter(u=>u.kind===k).reduce((v,u)=>v+u.active,0)>=Math.max(1,Math.ceil(total/10))).length;
 }
-function power(s,units,terrain,defending,front){
- const diversity=composition(units),bonus=100+Math.min(15,Math.max(0,diversity-1)*5);
- let sum=0n;
- for(const u of units){
+function ordinaryPower(u,terrain,defending){
   // These fictional unit types express broad native roles, not real-world tactics.
   let terrainFactor=100;
   if(terrain==='fortified'&&u.kind==='guardian'&&defending)terrainFactor=115;
   if(u.kind==='arcane')terrainFactor=110;
   if(terrain==='highland'&&u.kind==='guardian')terrainFactor=110;
   if(u.supplies<ration(u))terrainFactor=Math.floor(terrainFactor*75/100);
-  sum+=BigInt(Math.max(1,Math.floor(base(u)*terrainFactor/100)))+BigInt(nativeFormationBonus(s,u,front));
- }
+ return Math.max(1,Math.floor(base(u)*terrainFactor/100));
+}
+function power(s,units,terrain,defending,front){
+ const diversity=composition(units),bonus=100+Math.min(15,Math.max(0,diversity-1)*5);
+ const sum=Object.values(formationPressure(s,units,front,u=>ordinaryPower(u,terrain,defending))).reduce((n,x)=>n+x,0n);
  const power=sum*BigInt(bonus)/100n,max=BigInt(Number.MAX_SAFE_INTEGER);
  return Number(power>max?max:power);
 }
@@ -50,16 +50,16 @@ export function prepareFormationBattle(s,p,seconds){
  const weighted=key=>Math.floor(a.reduce((v,u)=>v+u.active*u[key],0)/a.reduce((v,u)=>v+u.active,0));
  return {p,certain:false,dc,modifier:Math.floor((weighted('training')-50)/10)+Math.floor((weighted('morale')-50)/20),attackers,defenders,attack,defend};
 }
-function impact(s,k,count,morale,front,kind){
+function impact(s,k,count,morale,front,pressure){
  const u=s.militaryUnits[k],spent=Math.min(u.supplies,ration(u));u.supplies-=spent;
- const protection=protectFormationImpact(s,u,front,count,kind),total=protection.count,dead=Math.floor(total/4),wounded=total-dead;
+ const protection=protectFormationChannels(s,u,front,count,pressure),total=protection.count,dead=Math.floor(total/4),wounded=total-dead;
  morale=moraleImpact(morale,total,u.active);
  u.active-=total;u.dead+=dead;u.wounded+=wounded;u.morale=clamp(u.morale+morale,0,100);u.revision=s.revision;delete u.assembly;delete u.surrenderOffer;consumeNativeSupport(s,u,front);
- return {unit:k,dead,wounded,suppliesSpent:spent,routed:!ready(u),...(protection.prevented?{wardPrevented:protection.prevented}:{})};
+ return {unit:k,dead,wounded,suppliesSpent:spent,routed:!ready(u),...(protection.prevented?{wardPrevented:protection.prevented}:{}),...(protection.channels?{channels:protection.channels}:{})};
 }
 export function applyFormationBattle(s,z,success){
  const a=z.attackers.map(k=>s.militaryUnits[k]),b=z.defenders.map(k=>s.militaryUnits[k]),population=us=>us.reduce((n,u)=>n+u.active,0);
- const lossesA=distributeImpact(a,impactBudget(z.defend,population(a),success?4:12)),lossesB=distributeImpact(b,impactBudget(z.attack,population(b),success?14:3)),kindA=formationChannel(a),kindB=formationChannel(b);
+ const lossesA=distributeImpact(a,impactBudget(z.defend,population(a),success?4:12)),lossesB=distributeImpact(b,impactBudget(z.attack,population(b),success?14:3)),terrain=s.militaryFronts[z.p.front].terrain,kindA=formationPressure(s,a,z.p.front,u=>ordinaryPower(u,terrain,false)),kindB=formationPressure(s,b,z.p.front,u=>ordinaryPower(u,terrain,true));
  return {kind:'battle',campaign:z.p.campaign,unit:z.p.unit,front:z.p.front,victory:success,attackers:z.attackers.map((k,i)=>impact(s,k,lossesA[i],success?5:-18,z.p.front,kindB)),defenders:z.defenders.map((k,i)=>impact(s,k,lossesB[i],success?-20:4,z.p.front,kindA))};
 }
 export function prepareSiege(s,p){

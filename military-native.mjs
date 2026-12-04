@@ -136,6 +136,31 @@ export function protectFormationImpact(s,u,front,count,kind){
  return {count:count-prevented,prevented};
 }
 
+// Split one existing aggregate exposure budget by the actual contributing
+// channels. Conventional bodies and independently funded native applications
+// retain different delivery; no extra hit, roll or casualty budget is created.
+export function formationPressure(s,units,front,ordinaryPower){
+ const pressure={kinetic:0n,magical:0n,spiritual:0n};
+ for(const u of units){
+  const kind=u.kind==='arcane'?'magical':'kinetic';pressure[kind]+=BigInt(ordinaryPower(u));
+  for(const x of fieldEffects(s,u,'empower',front)){
+   const channel=s.targets[x.target]?.combat?.damageKind;
+   if(kinds.includes(channel))pressure[channel]+=BigInt(x.power.potentialDamage);
+  }
+ }
+ return pressure;
+}
+export function protectFormationChannels(s,u,front,count,pressure){
+ const parts=Object.entries(pressure).filter(([,v])=>v>0n),sum=parts.reduce((n,[,v])=>n+v,0n);
+ if(!count||!sum)return {count,prevented:0};
+ const budget=BigInt(count),shares=parts.map(([kind,weight])=>({kind,count:Number(budget*weight/sum),remainder:budget*weight%sum}));
+ let left=count-shares.reduce((n,x)=>n+x.count,0);
+ for(const x of [...shares].sort((a,b)=>a.remainder===b.remainder?kinds.indexOf(a.kind)-kinds.indexOf(b.kind):a.remainder>b.remainder?-1:1))if(left>0){x.count++;left--;}
+ const channels=shares.filter(x=>x.count>0).map(x=>{const p=protectFormationImpact(s,u,front,x.count,x.kind);return {kind:x.kind,exposed:x.count,prevented:p.prevented};});
+ const prevented=channels.reduce((n,x)=>n+x.prevented,0);
+ return {count:count-prevented,prevented,...(channels.length>1?{channels}:{})};
+}
+
 // Deployed anonymous troops have a known location. Captives are at the
 // recorded custody front, not wherever the original unit later moves.
 // Unmustered reserves and deserters have no individual positions; never

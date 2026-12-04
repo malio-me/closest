@@ -37,3 +37,21 @@ test('legacy bilateral groups distinguish own formations from enemy formations',
  assert.equal(opposingSides(w,'east','east'),false);assert.equal(militaryAllied(s,w,'east','east'),true);
  assert.equal(militaryHostile(s,w,'east','east'),false);assert.equal(militaryHostile(s,w,'east','west'),true);
 });
+
+test('mixed native contributions preserve the collective exposure budget and matching ward channels',async()=>{
+ const {formationPressure,protectFormationChannels}=await import('./military-native.mjs'),s=state(),u=s.militaryUnits.u;
+ s.targets.one.combat={damageKind:'magical'};s.targets.two.combat={damageKind:'spiritual'};
+ effect(s,'empower','one',{system:'arcane',bonus:599,potentialDamage:600});effect(s,'empower','two',{system:'soul',bonus:299,potentialDamage:300});
+ const pressure=formationPressure(s,[u],'front',()=>100);
+ assert.deepEqual(pressure,{kinetic:100n,magical:600n,spiritual:300n});
+ const v=s.militaryUnits.enemy;s.targets.three.context.actorId='guardian';s.targets.ward={location:'yard',context:{actorId:'guardian2'}};
+ for(const [target,kind,system] of [['three','magical','arcane'],['ward','spiritual','soul']])applyBattlefield(s,{actorId:s.targets[target].context.actorId,targetId:target,requestId:target},{mode:'protect',unit:'enemy',front:'front',power:{system,against:kind,capacity:10000,reinforced:true}},true);
+ const r=protectFormationChannels(s,v,'front',10,pressure);
+ assert.deepEqual(r.channels,[{kind:'kinetic',exposed:1,prevented:0},{kind:'magical',exposed:6,prevented:6},{kind:'spiritual',exposed:3,prevented:3}]);assert.equal(r.count,1);assert.equal(r.prevented,9);assert.equal(v.active,100);assert.equal(v.nativeWard,undefined);
+});
+test('native battlefield and reconnaissance receipts are projected without invented actor statistics',async()=>{
+ const {actionWindows}=await import('./system-windows.mjs');
+ const a=actionWindows({success:true,combat:{kind:'battlefield',mode:'disrupt',unit:'enemy',hit:true,disrupted:25,dead:20,wounded:5,absorbed:6,power:{system:'arcane'}}}).find(x=>x.kind==='native-battlefield');
+ assert.equal(a.rows.find(x=>x.label==='Dead').value,20);assert.equal(a.rows.find(x=>x.label==='Wounded').value,5);assert.equal(a.rows.some(x=>/rank|potential/i.test(x.label)),false);
+ const b=actionWindows({success:true,military:{kind:'recon',unit:'u',intelligence:{formations:2,nativeSignals:3,nativeThreat:'overwhelming'}}}).find(x=>x.kind==='military-update');assert.equal(b.rows.find(x=>x.label==='Assessed supernatural pressure').value,'overwhelming');
+});

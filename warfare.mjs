@@ -4,8 +4,8 @@ import {prepareTravel} from './travel-law.mjs';
 import {registerLogistics,validateLogistics,projectedMilitary,prepareDepot,applyDepot,depotView,validConvoy,prepareConvoy,applyConvoy} from './military-logistics.mjs';
 import {validateFormationSupport,prepareFormationBattle,applyFormationBattle,prepareSiege,applySiege} from './military-battle.mjs';
 import {recurringOrders,validateMilitaryIntel,prepareRecon,applyRecon} from './military-strategy.mjs';
-import {oppositionDC,impactBudget,moraleImpact,formationChannel} from './military-balance.mjs';
-import {validateNativeField,nativeFormationBonus,consumeNativeSupport,clearNativeField,protectFormationImpact} from './military-native.mjs';
+import {oppositionDC,impactBudget,moraleImpact} from './military-balance.mjs';
+import {validateNativeField,nativeFormationBonus,consumeNativeSupport,clearNativeField,formationPressure,protectFormationChannels} from './military-native.mjs';
 import {settlementKinds,captiveCount,validSettlement,validateSettlement,activeSurrender,prepareSettlement,applySettlement,recordOccupation,validateOccupation,prisonerView} from './military-settlement.mjs';
 import {registerCivilians,allocateRecruits,validateCivilians,civilianKinds,validCivilianOrder,prepareCivilian,applyCivilian,civilianPressure,civilianView,sharedCivicOrder} from './civilian-economy.mjs';
 import {newFront,validateTerritorialContinuity,ownerAt,isCurrentFront,opposingSides,validCoalitions,militaryParticipant,militaryHostile,militaryEnemies,militaryAllied,militaryCanDeclare,militaryPeace} from './military-territory.mjs';
@@ -171,8 +171,8 @@ export function applyWarfare(s,q,z,success){
   const v=s.militaryUnits[p.opponent],a=u.active,b=v.active;
   r.suppliesSpent=spend(u,ration(u));r.defenderSuppliesSpent=spend(v,ration(v));
   // Abstract fantasy formation losses. No individually simulated soldiers.
-  const pa=protectFormationImpact(s,u,p.front,impactBudget(z.defend,a,success?4:12),formationChannel([v])),pb=protectFormationImpact(s,v,p.front,impactBudget(z.attack,b,success?14:3),formationChannel([u]));
-  const attackLoss=pa.count,defendLoss=pb.count;if(pa.prevented)r.ownWardPrevented=pa.prevented;if(pb.prevented)r.opponentWardPrevented=pb.prevented;
+  const pa=protectFormationChannels(s,u,p.front,impactBudget(z.defend,a,success?4:12),formationPressure(s,[v],p.front,strength)),pb=protectFormationChannels(s,v,p.front,impactBudget(z.attack,b,success?14:3),formationPressure(s,[u],p.front,strength));
+  const attackLoss=pa.count,defendLoss=pb.count;if(pa.prevented)r.ownWardPrevented=pa.prevented;if(pb.prevented)r.opponentWardPrevented=pb.prevented;if(pa.channels)r.ownChannels=pa.channels;if(pb.channels)r.opponentChannels=pb.channels;
   r.ownLoss=loss(u,attackLoss);r.opponentLoss=loss(v,defendLoss);
   u.morale=clamp(u.morale+moraleImpact(success?5:-18,attackLoss,a),0,100);v.morale=clamp(v.morale+moraleImpact(success?-20:4,defendLoss,b),0,100);
   delete u.assembly;delete v.assembly;delete u.surrenderOffer;delete v.surrenderOffer;consumeNativeSupport(s,u,p.front);consumeNativeSupport(s,v,p.front);v.revision=s.revision;r.opponent=p.opponent;r.front=p.front;r.victory=success;r.opponentRouted=!available(v);const civilian=civilianPressure(s,p.front,1);if(civilian)r.civilian=civilian;
