@@ -49,6 +49,13 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    assert.equal(scope.parent,'elyndra-world');assert.equal(route.travel.to,town);assert.equal(s.targets[id+'-return'].travel.to,route.location);
    const d=s.wildSpecies[sp],pred='species-'+id+'-predator';assert.equal(Object.keys(d.evolutionForms).length,5);assert.equal(Object.keys(d.potentialGroups).length,3);assert.equal(s.wildSpecies[pred].fieldProfile.niche,'predator');assert.equal(s.wildSpecies[pred].provisionPrey,sp);assert.ok(s.biospheres[id].populations[pred]>0);assert.ok(s.organisations[id+'-guild'].members[id+'-student']);assert.ok(s.backgrounds[id+'-student']);assert.ok(s.arcane?.[id+'-student']||s.runic?.[id+'-student']);assert.equal(s.politics?.treaties?.[id+'-charter'],undefined);assert.ok(s.organisations[id+'-council'].members[id+'-steward']);assert.deepEqual(s.kinship[id+'-apprentice'].parents,[id+'-steward']);
    assert.ok(s.goods.stocks['market-'+id][id+'-forage']>0);
+   const village=id+'-satellite',authority=id+'-satellite-authority',leader=id+'-satellite-leader',member=id+'-satellite-member';
+   assert.ok(scope.locations.includes(village));assert.equal(s.targets[id+'-satellite-road'].travel.to,village);assert.equal(s.targets[id+'-satellite-return'].travel.to,town);
+   assert.ok(s.world.facts['fact-'+village+'-history'].text.includes(s.world.entities[village].name));assert.equal(s.civilianSettlements[village+'-civilian'].founder,authority);assert.ok(s.actors[leader].agency.civilianStewardship.includes(village+'-civilian'));
+   assert.equal(s.organisations[authority].members[leader].role,'leader');assert.ok(s.actors[member].career);
+   if(s.world.entities[authority].kind==='noble-house'){assert.deepEqual(s.kinship[member].parents,[leader]);assert.equal(s.organisations[authority].members[member].role,'heir');assert.equal(s.families[authority].succession.vacancy,'seniority');}
+   else assert.equal(s.kinship[member],undefined);
+   assert.equal(s.politics?.treaties?.[village+'-agreement'],undefined);assert.equal(s.targets[village+'-agreement-purchase'].treatyAccess.org,id+'-council');assert.ok(s.actors[id+'-steward'].knowledge.includes('fact-'+village+'-charter'));
    const c=s.civilianSettlements[id+'-civilian'];assert.equal(c.location,town);assert.equal(c.founder,id+'-council');assert.equal(c.resident,c.population);assert.ok(c.fiscal);assert.ok(c.governance);assert.ok(s.actors[id+'-steward'].agency.civilianStewardship.includes(id+'-civilian'));
   }
   assert.equal(s.actors['seeded-frontier-1-beast'].controller,'world');assert.equal(s.actors['seeded-frontier-2-beast'],undefined);
@@ -63,6 +70,14 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  assert.equal(s.actors[practitioner].controller,'world');
 
  act('attempt',id+'-notice-town');assert.ok(s.actors.a.knowledge.includes('fact-'+plant));
+ const village=id+'-satellite',history='fact-'+village+'-history';
+ assert.equal(s.actors.a.knowledge.includes(history),false);
+ act('attempt',village+'-notice-approach');assert.ok(s.actors.a.knowledge.includes(history));
+ act('move',id+'-satellite-road');assert.equal(s.actors.a.location,village);
+ assert.ok(s.civilianSettlements[village+'-civilian'].resident>0);
+ const denied={requestId:'satellite-unratified-trade',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'buy',targetId:village+'-agreement-purchase'};
+ assert.equal(resolve(s,denied,'player').result.reason,'treaty-access');
+ act('move',id+'-satellite-return');
  act('attempt',id+'-guild-notice');act('join',id+'-guild-join');assert.equal(s.organisations[id+'-guild'].members.a.role,'member');
  const native=s.actors[id+'-student'];assert.equal(native.controller,'world');assert.ok(native.agency.goals.some(g=>g.intent.startsWith('cultivate-')));
  act('buy',id+'-buy');assert.equal(s.goods.stocks.a[id+'-forage'],1);

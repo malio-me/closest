@@ -81,3 +81,16 @@ ancestry, and a deliberate no-local-family choice are respected. The fixed
 non-generated foundation remains available for deterministic authored tests.
 Only known contacts are revealed to the player; private history remains private.
 No changes are made to existing campaigns.
+
+## Regional societies
+Generated frontier regions now include a connected smaller settlement within
+ their actual world scope. Each has a historical founding cause, regionally
+appropriate economic activity, a finite civilian cohort and treasury, grain
+exchange, public notices and independent local authority. The first satellite
+has a historically recognised baronial dynasty; other satellites vary between
+noble households and non-hereditary associations. Historic charters establish
+civil office, not unrestricted combat powers, automatic recognition of future
+claimants or a military conquest. Distinct local political agreements are
+proposed and ratified or rejected by the ordinary political owner; trade
+access follows actual acceptance and available funds and stock. No extra
+population simulator or political ledger is created.

@@ -29,6 +29,11 @@ export function seededCivilisation(s,seed,h){
   b.worldEventLaws={[id+'-supply-call']:{name:name+' Provisioning Call',location,fact:info,settlement,condition:'provisions',threshold:need*2,duration:3*86400,response:id+'-civic-buy'}};
   stewards[id+'-steward']={settlement,facts:[info,history,'fact-'+id+'-charter']};
   batches.push(b);
+  // Keep each satellite registration within the existing transaction bound.
+  const satellite=seededSatellite(s,seed,id,i,h);
+  batches.push(satellite.batch);
+  stewards[satellite.leader]={settlement:satellite.settlement,facts:satellite.facts};
+  stewards[id+'-steward'].facts.push(satellite.charter);
  }
  // One real cross-regional commercial route. A merchant's existing
  // livelihood planner purchases, travels and sells only if stock and funds
@@ -105,4 +110,59 @@ export function seededAncestralHouse(s,seed,h){
 
  addAncestralPrelude(b,slug,house,location,head,h,legacy);
  return {batch:b,slug,legacy};
+}
+
+/** Contextual settlement authoring. These records describe existing societies,
+ * not pre-resolved political decisions. All subsequent acts use normal owners. */
+function seededSatellite(s,seed,id,index,h){
+ const {batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h,b=batch();
+ const rng={rng:(seed^Math.imul(index+1,0x85ebca6b)^0x4f1c89a3)>>>0},d=n=>drawPopulation(rng,n),pick=a=>a[d(a.length)];
+ const location=id+'-satellite',town=id+'-town',council=id+'-council',place=s.world.entities[location],name=place.name,local=s.world.entities[id].summary,origin=place.links[2].id,kingdom=s.world.entities[origin].name;
+ const culture=local.includes('river marsh')?{livelihood:'ferry maintenance and grain exchange',founding:['a series of washed-out ferry landings','disagreement over bridge and mill fees','the relocation of flood-prone households'],work:['commerce','accounting'],titles:['Ferry Cooperative','Mill Association'],issue:'reliable ferry supply'}:local.includes('upland woodland')?{livelihood:'herb gardens and woodland supply',founding:['a negotiated commons boundary','the relocation of families after failed harvests','a dispute over woodland access'],work:['civil-service','relief'],titles:['Commons Fellowship','Garden Cooperative'],issue:'seasonal provision and access to commons'}:local.includes('windswept plateau')?{livelihood:'caravan supply and shelter maintenance',founding:['repeated winter convoy losses','the establishment of a protected supply road','a dispute over caravan tolls'],work:['field-service','patrol'],titles:['Road Fellowship','Provision Council'],issue:'winter stores and road access'}:{livelihood:'landing repairs and coastal commerce',founding:['storm damage to earlier quays','a relocation of fishing households','a disagreement over landing fees'],work:['commerce','accounting'],titles:['Landing Cooperative','Cargo Association'],issue:'supply during storm seasons'};
+ const noble=index===0||d(3)===0,org=id+'-satellite-authority',family=org,leader=id+'-satellite-leader',member=id+'-satellite-member',surname=populationName(rng).split(' ').at(-1),orgName=noble?'House '+surname:name+' '+pick(culture.titles);
+ const headName=populationName(rng,noble?surname:undefined),memberName=populationName(rng,noble?surname:undefined),headGender=pick(['woman','man']),memberGender=pick(['woman','man']),title=noble?(headGender==='woman'?'Baroness':'Baron'):'Convenor',memberTitle=noble?'Recognised heir':'Associate';
+ const info='fact-'+org,history='fact-'+location+'-history',charter='fact-'+location+'-charter',settlement=location+'-civilian',market='market-'+location,food='highmere-grain',years=35+d(76),population=45+d(76),need=Math.ceil(population/10),productive=d(3)!==0,productivity=productive?13+d(10):4+d(5),buyPrice=productive?4:7;
+ b.entities[org]=entity(noble?'noble-house':'organisation',orgName,noble?'A locally chartered baronial household with civil responsibilities.':'An independent association administering local supplies.',[link('entity',location),link('entity',id),link('entity',origin),link('actor',leader),link('actor',member)]);
+ b.entities[settlement]=entity('settlement',name+' district','Ordinary households and finite local provisions.',[link('entity',location),link('entity',org)]);
+ b.entities[market]=entity('market',name+' Exchange','A local exchange supplied by actual regional production and trade.',[link('entity',location),link('entity',settlement)]);
+ const cause=pick(culture.founding);
+ b.facts[history]=fact(location,name+' grew around '+culture.livelihood+' '+years+' years ago following '+cause+'. '+(noble?'A historical charter recognised '+orgName+' under the civil obligations of '+kingdom+'.':'Residents established '+orgName+' to manage shared resources without hereditary office.')+' The locality now faces '+culture.issue+'.');
+ b.facts[info]=fact(org,noble?orgName+' administers the local district under an existing baronial charter. Its hereditary office does not confer an offensive cultivation licence. '+memberName+' is the currently recognised heir.':orgName+' administers local supply and civic duties through appointed members; there is no hereditary succession.');
+ b.facts[charter]=fact(org,'A proposed agreement with '+s.world.entities[council].name+' concerns '+culture.issue+' and reciprocal grain access. Neither authority has accepted the new agreement.');
+ const headAge=43+d(15),childAge=19+d(Math.min(9,headAge-36)),genderTraits=()=>Array.from({length:5},()=>25+d(51)),headWork=location+'-administration',memberWork=location+'-service';
+ const [profession,skill]=noble?['governance','administration']:culture.work;
+ const headBio=person(b,{id:leader,name:headName,location,age:headAge,story:headName+' directs '+orgName+' and considers '+culture.issue+' a priority.',traits:genderTraits(),job:career('governance',['administration'],8+d(15),8+d(14)),org,goal:headWork,share:[info,history,'fact-'+location,charter]});
+ const memberBio=person(b,{id:member,name:memberName,location,age:childAge,story:memberName+(noble?' is the recognised successor but has independent ambitions.':' joined through ordinary local work.')+' Their experience concerns '+culture.livelihood+'.',traits:genderTraits(),job:career(profession,[skill],2+d(8),2+d(6)),org,goal:memberWork,share:[info,history,'fact-'+location]});
+ b.actors[leader].living.gender=headGender;b.actors[member].living.gender=memberGender;
+ b.accounts.push(org,settlement,market);b.stocks[org]={};b.stocks[settlement]={[food]:need*(productive?6:3)};b.stocks[market]=productive?{[food]:need*2}:{};
+ b.organisations[org]=institution({...leaderRoles(title,memberTitle),...(noble?{heir:{title:memberTitle,rank:1,permissions:[]}}:{})},[[leader,'leader'],[member,noble?'heir':'member']]);
+ b.organisations[org].entryFact=info;
+ if(noble){
+  b.families[family]={law:[],organisation:org,succession:{legitimacy:['recognised'],descendantOf:leader,vacancy:'seniority'}};
+  b.kinship[leader]={houses:[family],parents:[],birthOrder:1,legitimacy:'recognised',fact:headBio};
+  b.kinship[member]={houses:[family],parents:[leader],birthOrder:1,legitimacy:'recognised',fact:memberBio};
+  relation(b,leader,member,25+d(51),25+d(51));
+ }else{b.organisations[org].open=true;relation(b,leader,member,5+d(41),15+d(41));}
+ work(b,headWork,location,org,'governance','administration',['leader']);
+ work(b,memberWork,location,org,profession,skill,[noble?'heir':'member']);
+ b.civilianSettlements={[settlement]:{name,location,founder:org,food,population,storage:need*20,productivity,governance:true,fiscal:{reserveCoins:12,levyPercent:5+d(11),dailyCap:3}}};
+ const quote=(kind,price)=>({location,progress:0,goods:{kind,item:food,quantity:4,price,vendor:market,cost:0,seconds:300,dc:0,uses:60,requiresKnowledge:[info]}});
+ b.targets[location+'-buy']=quote('buy',buyPrice);b.targets[location+'-sell']=quote('sell',buyPrice-2);
+ const order=(kind,fields,description)=>({location,progress:0,militaryRoutine:true,context:{description,seconds:300,cost:0,dc:1,uses:1,requiresKnowledge:[info],successFacts:[]},warfare:{kind,settlement,org,...fields}});
+ b.targets[location+'-civic-buy']=order('purchase-provisions',{purchase:location+'-buy'},'Buy provisions for the district.');
+ b.targets[location+'-civic-sell']=order('sell-provisions',{purchase:location+'-sell'},'Release available surplus provisions.');
+ b.targets[location+'-civic-fund']=order('fund-settlement',{amount:20},'Fund the district treasury.');
+ b.targets[location+'-civic-levy']=order('collect-levy',{amount:2},'Collect a bounded local levy.');
+ b.worldEventLaws={[location+'-supply-call']:{name:name+' Provision Call',location,fact:info,settlement,condition:'provisions',threshold:need*2,duration:3*86400,response:location+'-civic-buy'}};
+ const treaty=location+'-agreement',political=(at,owner,kind,extra={})=>({location:at,progress:0,political:{org:owner,kind,seconds:300,cost:0,uses:1,treaty,...extra},opportunity:{intent:kind,motive:'duty',priority:85,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
+ b.targets[treaty+'-propose']=political(location,org,'propose-treaty',{other:council,type:'trade',terms:'Reciprocal grain access and cooperation on '+culture.issue+'; no transfer of authority.'});
+ for(const kind of ['ratify-treaty','reject-treaty'])b.targets[treaty+'-'+kind]=political(town,council,kind);
+ b.targets[treaty+'-end-local']=political(location,org,'end-treaty');
+ b.targets[treaty+'-end-council']=political(town,council,'end-treaty');
+ // An agreement makes an actual additional quotation accessible, but only
+ // after acceptance and only for its institutional members.
+ b.targets[treaty+'-purchase']={...quote('buy',Math.max(1,buyPrice-1)),treatyAccess:{treaty,org:council}};
+ for(const [suffix,at] of [['approach',town],['local',location]])b.targets[location+'-notice-'+suffix]={location:at,progress:0,context:{publicNotice:true,description:'Read the settlement’s history and current charter notice.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:['fact-'+location,history,info,charter]}};
+ b.targets['mana-rest-'+location]={location,progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ return {batch:b,leader,settlement,charter,facts:[info,history,charter]};
 }
