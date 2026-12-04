@@ -20,6 +20,7 @@ function offenseIntent(t){
  const g=t?.goods,c=t?.context;
  if(['buy','sell'].includes(g?.kind)&&!g.institution&&g.price>0&&g.uses<=1)return g.kind;
  if(g?.kind==='gather'&&!g.institution&&id(g.item)&&int(g.quantity,1,Number.MAX_SAFE_INTEGER)&&(g.harvest||g.uses<=1&&g.price===0&&id(g.vendor)))return 'gather';
+ if(c&&id(c.actorId)&&[0,1].includes(c.uses)&&t.combat?.kind==='battlefield'&&t.combat.mode==='disrupt'&&t.combat.independent===true&&!t.combat.repeatable)return 'attempt';
  if(c&&id(c.actorId)&&[0,1].includes(c.uses)&&only(t,['location','progress','context','physical','secret'])&&only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts']))return 'attempt';
  return null;
 }
@@ -28,6 +29,7 @@ const caseLaw=(s,key)=>s.justiceActions?.[offenseTarget(s,key)]?.law;
 function offenseEvidence(t,result,actor,a){
  if(result?.success!==true)return false;
  const kind=offenseIntent(t);
+ if(kind==='attempt'&&t.combat?.independent===true){const b=result.combat;return t.context.actorId===actor&&t.context.uses===0&&t.progress===1&&b?.kind==='battlefield'&&b.independent===true&&b.actorId===actor&&b.mode==='disrupt'&&b.unit===t.combat.unit&&b.hit===true&&int(b.disrupted,1,Number.MAX_SAFE_INTEGER);}
  if(kind==='attempt')return t.context.actorId===actor&&t.context.uses===0&&t.progress===1&&Array.isArray(result.discovery?.learned)&&result.discovery.learned.every(k=>t.context.successFacts.includes(k));
  if(kind==='gather'){const g=t.goods,h=result.inventory?.harvest;return result.inventory?.kind===kind&&result.inventory.items?.[g.item]===g.quantity&&(g.harvest?h?.species===g.harvest.species&&h.individuals===g.harvest.individuals&&(!a.reserveOnly||h.conservation?.reserve===g.harvest.reserve&&h.conservation.remaining<g.harvest.reserve):g.uses===0&&t.progress===1);}
  return !!kind&&t.goods.uses===0&&result.inventory?.kind===kind;
