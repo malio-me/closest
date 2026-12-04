@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createStartingWorld} from './starting-world.mjs';
+import {validate,view} from './engine.mjs';
+import {YEAR} from './starting-world-data.mjs';
+import {variedNobleOpening} from './starting-household.mjs';
+const opt={campaignId:'contextual-opening',generatedWorld:true,region:'dravaryn',playerName:'Yuki Kestrel',playerAge:26,creation:{origin:'noble-descendant',house:'house-kestrel',discipline:'none'}};
+test('fresh noble openings vary identities and contextual household without changing hereditary law or treating age as office',()=>{
+ const variants=Array.from({length:32},(_,i)=>variedNobleOpening(i,'kestrel','House Kestrel',26));
+ assert.ok(variants.some(v=>v.headGender==='woman'));assert.ok(variants.some(v=>v.headGender==='man'));assert.ok(variants.some(v=>v.heirGender==='woman'));assert.ok(variants.some(v=>v.heirBirthOrder===2));assert.ok(variants.some(v=>v.heirBirthOrder===1));
+ const seed=variants.findIndex(v=>v.headGender==='woman'&&v.heirBirthOrder===2),s=createStartingWorld({...opt,seed});validate(s);
+ assert.equal(s.actors['kestrel-head'].living.gender,'woman');assert.equal(s.organisations['house-kestrel'].members['kestrel-head'].role,'leader');assert.equal(s.organisations['house-kestrel'].members['kestrel-heir'].role,'heir');assert.equal(s.organisations['house-kestrel'].members.a,undefined);
+ assert.equal(s.kinship.a.birthOrder,1);assert.equal(s.kinship['kestrel-heir'].birthOrder,2);assert.equal(s.kinship.a.parents[0],'kestrel-head');assert.ok(s.actors.a.living.development.constitutions.some(c=>c.id==='heritage-bone-legendary'&&c.expression==='dormant'));assert.equal(s.martial.a,undefined);
+ for(const id of s.kinship.a.parents){assert.ok(s.lifecycles[id].ageSeconds>=s.lifecycles.a.ageSeconds+18*YEAR);assert.ok(view(s,'a','player').kinship.parents.includes(id));}
+ for(const [id,k] of Object.entries(s.kinship).filter(([id])=>id.startsWith('player-sibling-'))){assert.ok(k.birthOrder>=3);assert.deepEqual(k.parents,s.kinship.a.parents);assert.ok(s.actors[id].agency);}
+ const residents=Object.keys(s.actors).filter(id=>id.startsWith('opening-neighbour-'));assert.ok(residents.length>=2);for(const id of residents){assert.equal(s.actors[id].location,'kestrel-estate');assert.ok(s.actors[id].career.governance);assert.equal(s.organisations['house-kestrel'].members[id].role,'member');assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='work'));}
+ assert.ok(s.actors.a.knowledge.includes('fact-opening-neighbour-1-biography'));assert.ok(!s.actors.a.knowledge.includes('fact-opening-neighbour-2-biography'));
+});
+test('generated commoner preserves explicit parent names and racial ancestry, varies relatives and supplies real local careers',()=>{
+ const options={campaignId:'contextual-commoner',generatedWorld:true,region:'lythria',playerName:'Aren Reed',playerAge:24,seed:17,creation:{origin:'commoner',family:'local',parentNames:['Mara Reed','Ilan Reed'],race:'human',mixedHeritage:{race:'beastfolk',subtype:'river-beastfolk',expression:'swim-current'},discipline:'none'}};
+ const s=createStartingWorld(options),same=createStartingWorld({...options,campaignId:'contextual-commoner-repeat'});validate(s);validate(same);
+ const parents=s.kinship.a.parents;assert.deepEqual(parents.map(id=>s.actors[id].living.name),options.creation.parentNames);assert.equal(s.actors[parents[1]].living.subtype,'river-beastfolk');
+ const ids=Object.keys(s.actors).filter(id=>id.startsWith('player-parent-')||id.startsWith('player-sibling-')||id.startsWith('opening-neighbour-'));
+ const signature=w=>ids.map(id=>({body:w.actors[id].living,life:w.lifecycles[id].ageSeconds,kin:w.kinship[id],career:w.actors[id].career,agency:w.actors[id].agency,background:w.backgrounds[id]}));
+ assert.deepEqual(signature(s),signature(same));
+ const children=['a',...ids.filter(id=>id.startsWith('player-sibling-'))].sort((a,b)=>s.lifecycles[b].ageSeconds-s.lifecycles[a].ageSeconds);
+ assert.deepEqual(children.map(id=>s.kinship[id].birthOrder),children.map((_,i)=>i+1));
+ for(const id of ids.filter(id=>id.startsWith('opening-neighbour-'))){assert.ok(s.actors[id].career);assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='apprentice'));assert.equal(s.actors[id].location,'lythria-capital');}
+ assert.equal(s.economy.balances.a,12);assert.equal(s.actors.a.career,undefined);assert.ok(s.actors.a.knowledge.includes('fact-player-family'));
+});
+test('explicit absence of a local family remains respected in generated worlds',()=>{
+ const s=createStartingWorld({campaignId:'contextual-alone',playerName:'Mira',region:'asteria',generatedWorld:true,seed:41,creation:{origin:'commoner',family:'none',discipline:'none'}});validate(s);assert.equal(s.kinship.a,undefined);assert.ok(!Object.keys(s.actors).some(id=>id.startsWith('player-parent-')));assert.ok(s.actors['opening-neighbour-1']);
+});

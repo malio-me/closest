@@ -67,3 +67,17 @@ Optional member fields:
 Seeded native workers now have distinct local histories, ages of entry,
 personal motivations and real local paid work alongside native growth goals.
 Their shared campaign still resolves work, training and payments normally.
+
+## Fresh campaign integration
+Generated-world openings use the existing contextual authoring form for the
+player's household, and introduce a small local cast with distinct histories,
+careers, ordinary memberships and actual work or training opportunities.
+Selected noble houses preserve their established charter and inheritance laws
+but draw head/heir identity, age, gender and personality in the fresh campaign.
+The recognised heir is not automatically the eldest child. Known parents and
+siblings have chronological genealogy and independent agency; existing
+family transmission remains authoritative. Explicit parent names, mixed
+ancestry, and a deliberate no-local-family choice are respected. The fixed
+non-generated foundation remains available for deterministic authored tests.
+Only known contacts are revealed to the player; private history remains private.
+No changes are made to existing campaigns.
