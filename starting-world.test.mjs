@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {scopeLeaves} from './world-scope.mjs';
 import assert from 'node:assert/strict';
-import {createStartingWorld} from './starting-world.mjs';
+import {createStartingWorld,prepareStartingWorld,fillStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {regions,guilds,YEAR,mortalCommunities} from './starting-world-data.mjs';
 import {resolve,validate,view,nextNpcTurn,worldView,inspectCivicOrders,inspectOrganisationAction} from './engine.mjs';
 // Build each canonical configuration once per test file. The cache is
@@ -980,4 +980,17 @@ test('G03 independent rivals: willing students choose supervised competition and
  assert.equal(s.actors[a].living.health.hp,before.actors[a].living.health.hp-second.combat.damage);assert.equal(s.actors[b].living.health.hp,before.actors[b].living.health.hp-first.combat.damage);
  const final=records(),board=final.status.windows.find(x=>x.kind==='arena-ranking');assert.ok(board);assert.ok(board.rows.some(x=>x.label.includes(s.actors[a].living.name)));assert.ok(board.rows.some(x=>x.label.includes(s.actors[b].living.name)));
  assert.equal(view(s,'a','player').arenaOptions,undefined);assert.equal(view(s,'a','player').agency,undefined);assert.equal(view(s,'a','player').arenaRanking.length,2);validate(s);
+});
+
+test('world-first opening retains a GM-filled history before any character identity is selected',()=>{
+ const draft=prepareStartingWorld({campaignId:'world-first-test',seed:489137,worldRegion:'asteria',physicalEndurance:false});
+ const s=draft.state;validate(s);assert.equal(s.actors.a.living.name,'Reserved player slot');assert.equal(s.world.entities['person-player'],undefined);assert.ok(Object.keys(s.actors).some(id=>id.startsWith('seeded-')));assert.ok(Object.keys(s.organisations).length>40);
+ const elder={controller:'world',location:'asteria-capital',mana:100,attribute:25,proficiency:2,knowledge:['fact-world-first-elder'],living:{name:'Soren',origin:'mortal',health:{hp:100,maxHp:100,injuries:[]}},agency:{personality:{ambition:80,diligence:80,caution:50,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
+ const inputs={actors:{'world-first-elder':elder},entities:{'person-world-first-elder':{kind:'person',name:'Soren',summary:'An established local cultivator',links:[{kind:'actor',id:'world-first-elder'},{kind:'entity',id:'asteria-capital'}]}},facts:{'fact-world-first-elder':{entityId:'person-world-first-elder',kind:'fact',discovery:'narrative',text:'Soren practised Arcane ignition in earlier life.'}},lifecycles:{'world-first-elder':{ageSeconds:40*31536000}},arcaneEnroll:{'world-first-elder':{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'C'}}},historicalTraining:{'world-first-elder':{fact:'fact-world-first-elder',steps:[{targetId:'asteria-arcane-ignite',attempts:4}]}}};
+ const request={requestId:'pre-character-elder',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
+ const filled=fillStartingWorld(draft,request);assert.equal(filled.result.status,'committed',JSON.stringify(filled.result));assert.equal(filled.draft.state.arcane['world-first-elder'].circle,0);assert.equal(filled.draft.state.time,s.time);assert.equal(s.actors['world-first-elder'],undefined);
+ assert.deepEqual(fillStartingWorld(filled.draft,request),filled);
+ const a=finishStartingWorld(filled.draft,{playerName:'Mira',region:'lythria',playerAge:22,creation:{origin:'commoner',race:'human',family:'none',discipline:'none'}});
+ assert.equal(a.actors.a.living.name,'Mira');assert.equal(a.actors.a.location,'lythria-capital');assert.deepEqual(a.arcane['world-first-elder'],filled.draft.state.arcane['world-first-elder']);assert.deepEqual(a.actors['world-first-elder'],filled.draft.state.actors['world-first-elder']);assert.deepEqual(a.world.facts['fact-world-first-elder'],filled.draft.state.world.facts['fact-world-first-elder']);assert.equal(a.world.facts['fact-seeded-world-origin'].text,filled.draft.state.world.facts['fact-seeded-world-origin'].text);validate(a);
+ assert.equal(filled.draft.state.world.entities['person-player'],undefined);
 });
