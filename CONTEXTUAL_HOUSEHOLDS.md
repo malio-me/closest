@@ -147,3 +147,13 @@ sovereignty or resource is created. The map cannot relocate an existing site
 or restore annihilated terrain. A narrative introduction can use an ordinary
 GM batch of registration, limited revelation and a real player interaction,
 with all receipts committed once and private knowledge preserved.
+
+## Racially coherent generated nobility
+Fresh generated noble openings accept non-human and mixed mortal ancestry;
+selected household heads, heirs and relatives follow actual racial adulthood
+and chronological parentage. Elaris has an elven court in generated worlds.
+The selected dynasty's existing charter and inherited native law are retained;
+ancestry does not create office, rank, a licence or a culture-wide personality.
+Fixed authored foundation fixtures retain their historical identity constraints.
+Existing campaigns are not rewritten. Regional cultural assignments and age
+windows are provisional, not restrictions on the wider setting or GM authorship.

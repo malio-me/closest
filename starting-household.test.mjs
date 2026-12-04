@@ -39,3 +39,14 @@ test('generated commoner preserves explicit parent names and racial ancestry, va
 test('explicit absence of a local family remains respected in generated worlds',()=>{
  const s=createStartingWorld({campaignId:'contextual-alone',playerName:'Mira',region:'asteria',generatedWorld:true,seed:41,creation:{origin:'commoner',family:'none',discipline:'none'}});validate(s);assert.equal(s.kinship.a,undefined);assert.ok(!Object.keys(s.actors).some(id=>id.startsWith('player-parent-')));assert.ok(s.actors['opening-neighbour-1']);
 });
+
+test('generated elven noble lineage uses racial chronology, real descent and ordinary office restrictions',()=>{
+ const s=createStartingWorld({campaignId:'elven-noble',generatedWorld:true,seed:13,region:'elaris',playerName:'Lethiel Moonveil',playerAge:47,creation:{origin:'noble-descendant',house:'house-moonveil',discipline:'none',race:'elf'}});
+ validate(s);assert.equal(s.actors.a.living.race,'elf');assert.equal(s.actors['elaris-ruler'].living.race,'elf');assert.equal(s.actors['moonveil-head'].living.race,'elf');assert.equal(s.actors['moonveil-heir'].living.race,'elf');assert.ok(s.lifecycles['moonveil-heir'].ageSeconds>=30*YEAR);
+ for(const id of s.kinship.a.parents){assert.equal(s.actors[id].living.race,'elf');assert.ok(s.lifecycles[id].ageSeconds>=s.lifecycles.a.ageSeconds+30*YEAR);}
+ assert.equal(s.organisations['house-moonveil'].members.a,undefined);assert.equal(s.martial?.a,undefined);assert.equal(s.arcane?.a,undefined);
+});
+test('generated mixed noble lineage has two actual ancestral profiles and retains dormant house inheritance',()=>{
+ const s=createStartingWorld({campaignId:'mixed-noble',generatedWorld:true,seed:19,region:'dravaryn',playerName:'Kestrel Child',playerAge:21,creation:{origin:'noble-descendant',house:'house-kestrel',race:'dwarf',subtype:'highland-dwarf',mixedHeritage:{race:'orc'},discipline:'none'}});
+ validate(s);assert.equal(s.actors.a.living.race,'dwarf');assert.deepEqual(s.kinship.a.parents.map(id=>s.actors[id].living.race),['dwarf','orc']);assert.equal(s.actors['kestrel-heir'].living.mixedHeritage.race,'orc');assert.ok(s.actors.a.living.development.constitutions.some(c=>c.id==='heritage-bone-legendary'&&c.expression==='dormant'));assert.equal(s.organisations['house-kestrel'].members.a,undefined);
+});
