@@ -530,8 +530,8 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  const helpers=worldHelpers();
  const opening=initializeCharacter(s,creation,region,playerAge,register,generatedWorld?worldSeed:undefined,established);if(creation)s=opening.state;
  if(generatedWorld&&creation&&!established){const local=openingCommunity(s,region,worldSeed,creation);s=register(s,local.batch,'opening-community');for(const id of local.members)s.economy.balances[id]=10;opening.facts.push(...local.facts);}
- s=registerGenesisPartner(s,worldFirst);
- const pocket=spatialPlayerPocket(s);if(pocket)s=register(s,pocket,'spatial-player-pocket');
+ if(!worldFirst||!s.transmutation?.a||s.transmutation.a.law==='foundation-transmutation')s=registerGenesisPartner(s,worldFirst);
+ const pocket=worldFirst&&s.dimensional?.a?.law!=='foundation-dimensional'?null:spatialPlayerPocket(s);if(pocket)s=register(s,pocket,'spatial-player-pocket');
  const expedition=glassreachExpeditionGates(s,helpers);
  if(expedition){
   s=register(s,expedition.batch,'glassreach-expedition-gates');
@@ -540,8 +540,8 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
   s.actors[actorId].agency.shareable.push(...expedition.facts);
   s.actors[actorId].agency.goals.push({id:'appoint-expedition-quartermaster',intent:'appoint',targetId:expedition.appointment,motive:'duty',priority:85,repeat:false,done:false});
  }
- const garden=playerGenesisGarden(s);if(garden)s=register(s,garden,'genesis-player-garden');
- const agreement=playerCovenantAgreement(s,{entity,link,route,person,batch});
+ const garden=worldFirst&&s.transmutation?.a?.law!=='foundation-transmutation'?null:playerGenesisGarden(s);if(garden)s=register(s,garden,'genesis-player-garden');
+ const agreement=worldFirst&&s.covenant?.a?.law!=='foundation-covenant'?null:playerCovenantAgreement(s,{entity,link,route,person,batch});
  if(agreement){
   s=register(s,agreement.batch,'player-covenant-agreement');
   const q={requestId:'foundation-player-covenant-terms',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:agreement.spirit,facts:[agreement.fact,...agreement.extraFacts]}};
@@ -556,7 +556,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
    s.actors[actorId].agency.goals.push(...structuredClone(apex.goals));
   }
  }
- s=registerSacredOpportunities(s,false,worldFirst);
+ if(!worldFirst||s.mysticism?.a?.law==='foundation-mysticism')s=registerSacredOpportunities(s,false,worldFirst);
  const inheritedTraining=inheritanceTrainingTargets(s,Object.keys(s.actors));if(Object.keys(inheritedTraining).length)s=register(s,{targets:inheritedTraining},'inherited-training');
  // Ordinary local knowledge only; no automatic access to the GM's facts.
  const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set([...(established?established.facts:['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...(region==='dravaryn'?[reliefInfo]:[])]),...(creation?opening.facts:[])].filter(k=>!s.actors.a.knowledge.includes(k)))]}};
@@ -566,7 +566,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  // cultivators acquire its existing reservoir at attained milestones.
  s.embodiedAscension=true;
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]&&(!worldFirst||a.living.health.maxStamina===undefined)){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
- s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve);
+ s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
  if(generatedWorld&&!worldFirst)s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers);
  validate(s);return s;
 }

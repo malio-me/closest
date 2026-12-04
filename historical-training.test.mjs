@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate} from './engine.mjs';
+import {fixture,resolve,validate,registeredOpeningTraining,openingTrainingReady} from './engine.mjs';
 import {emptyWorld,gmContext} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {candidateArcaneLaw} from './arcane.mjs';
@@ -269,4 +269,14 @@ test('historical Covenant reaches Harmonic Channeling through independent paid p
  assert.deepEqual(o.state.covenant.elder.proofs,['perception','communion','attunement','binding','harmony'],JSON.stringify({native:o.state.covenant.elder,pacts:o.state.covenantPacts,peer:o.result.world.historicalTraining.spirit.sessions,last:o.result.world.historicalTraining.elder.sessions.slice(-14)}));
  assert.equal(o.state.covenantPacts.pact1.state.status,'withdrawn');assert.equal(o.state.covenantPacts.pact2.state.status,'closed');assert.equal(o.state.covenantPacts.pact2.state.until,s.time);assert.deepEqual(o.state.covenantPacts.pact2.state.paid,{initiator:3,spirit:4});assert.equal(o.state.time,s.time);assert.deepEqual(o.state.actors.a,s.actors.a);
  const no=structuredClone(b);no.actors.spirit.agency.goals=no.actors.spirit.agency.goals.filter(g=>g.targetId!=='accept-pact-pact2');const denied=author(s,no);assert.equal(denied.result.status,'committed',JSON.stringify(denied.result));assert.equal(denied.state.covenant.elder.proofs.length,4);assert.equal(denied.state.covenantPacts.pact2.state.status,'offered');
+});
+
+test('opening curriculum discovers only actual local personal training, with ordinary prerequisites',()=>{
+ const initial=setup(),o=author(initial,arcane());assert.equal(o.result.status,'committed',JSON.stringify(o.result));const s=o.state;
+ const options=registeredOpeningTraining(s,'yard','arcane','ac');assert.ok(options.some(t=>t.targetId==='ignite'));assert.ok(options.some(t=>t.targetId==='circle-5'));
+ assert.equal(registeredOpeningTraining(s,'elsewhere','arcane','ac').length,0);
+ assert.equal(openingTrainingReady(s,'a','ignite','arcane','ac','player'),false);
+ assert.equal(openingTrainingReady(s,'elder','ignite','arcane','ac','world'),false);
+ assert.deepEqual(registeredOpeningTraining({...s,targets:{...s.targets,secret:{...s.targets.ignite,secret:'private'}}},'yard','arcane','ac'),options);
+ validate(s);
 });

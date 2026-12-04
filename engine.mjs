@@ -2233,7 +2233,29 @@ const historicalKinds={
  godhood:new Set(['assess','draw-essence','ignite-spark','open-position','open-firmament-batch','stabilize-circulation'])
 };
 
- // A shared exercise may affect only independently authored participants,
+ // Pre-character local curriculum: the same native personal training
+// vocabulary, with no shared-source consumption, artifact manufacture or
+// third-party proof. This is discovery, not a grant or a new resolver.
+export function registeredOpeningTraining(s,location,discipline,law){
+ const result=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(t.location!==location||Object.hasOwn(t,'secret'))continue;
+  for(const [key,kinds] of Object.entries(historicalKinds)){
+   if(key==='godhood'||discipline&&key!==discipline)continue;
+   const p=t[key];
+   if(!p||law&&p.law!==law||!kinds.has(p.kind)||['gather-essence','draw-essence','inscribe','charge-core','perceive-spirit','attune-anchor'].includes(p.kind)||!Object.keys(t).every(k=>['location','progress',key,'affiliation','kinshipAccess','opportunity'].includes(k)))continue;
+   result.push({targetId,discipline:key,law:p.law,kind:p.kind,seconds:p.seconds,...(p.subject!==undefined?{subject:p.subject}:{}),...(t.affiliation?{institution:t.affiliation.id}:{}),...(t.kinshipAccess?{family:t.kinshipAccess.family}:{}),...(t.opportunity?{requiresKnowledge:t.opportunity.knowledge}:{})});
+  }
+ }
+ return result;
+}
+export function openingTrainingReady(s,actorId,targetId,discipline,law,principal){
+ if(!authorized(s,principal,actorId)||s.actors[actorId].agency)return false;
+ const t=registeredOpeningTraining({targets:{[targetId]:s.targets[targetId]??{}}},s.actors[actorId].location,discipline,law)[0];
+ return !!t&&!planAction(s,{actorId,targetId,intent:'cultivate-'+discipline},principal).reason;
+}
+
+// A shared exercise may affect only independently authored participants,
  // opportunities and institutions in the same historical registration.
 function historicalSharedIntent(s,a,t,targetId,scope,response){
  if(!scope.newTargets.has(targetId))return null;
