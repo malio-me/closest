@@ -64,12 +64,45 @@ export function seededAncestralHouse(s,seed,h){
  const regions=frontiers(s),id=regions[draw(regions.length)],location=id+'-town',slug='seeded-lineage',house='house-'+slug,head=slug+'-head',heir=slug+'-heir',surname=populationName(rng).split(' ').at(-1),elder=populationName(rng).split(' ')[0]+' '+surname,adult=populationName(rng).split(' ')[0]+' '+surname,child=populationName(rng).split(' ')[0]+' '+surname,aspect=['Safe roads and returning kin','Household provision and stewardship','Memory and community service'][draw(3)],legacy={name:elder,title:elder.split(' ')[0]+' of the '+s.world.entities[id].name+' Line',age:84+draw(7),aspect,custodian:draw(2)?'custodian-hearth':'custodian-stars',profile:['C','B','A'][draw(3)]},b=batch(),charter='fact-'+house;
  b.entities[house]=entity('house','House '+surname,'A family institution distinct from the local governing council, with an elder’s closing lifetime recorded through existing ascension laws.',[link('entity',location),link('actor',head),link('actor',heir)]);
  b.facts[charter]=fact(house,'House '+surname+' traces its recorded family service to '+elder+'. The family maintains its own treasury, voluntary faith and succession; no divine office is inherited automatically.');
- const bio=person(b,{id:head,name:adult,location,age:48+draw(8),story:adult+' administers the family household after years of local public service.',traits:[65,80,60,75,55],job:career('governance',['administration'],10,12),org:house,goal:slug+'-house-duty',share:[charter]});
- const childBio=person(b,{id:heir,name:child,location,age:21+draw(6),story:child+' is a younger family member considering the household’s future independently.',traits:[80,65,55,60,70],job:career('governance',['administration'],3,4),org:house,share:[charter]});
- b.accounts.push(house);b.stocks[house]={};b.organisations[house]=institution(leaderRoles('House steward','Family member'),[[head,'leader'],[heir,'member']]);
- b.families[house]={law:[],organisation:house,succession:{legitimacy:['recognised'],descendantOf:head}};
+ const local=s.world.entities[id].summary,service=local.includes('river marsh')?'maintaining ferry schedules and flood relief':local.includes('upland woodland')?'negotiating commons and harvest claims':local.includes('windswept plateau')?'coordinating caravan passage and winter stores':'organising harbour provisions and storm relief';
+ const localHistory='fact-'+id+'-civic-history',context=[charter,'fact-'+id,...(s.world.facts[localHistory]?[localHistory]:[])];
+ const headAge=48+draw(8),heirAge=21+draw(6);
+ // Independent substream: additional family details must not change the
+ // generated geography, wildlife, existing legacy identity or other draws.
+ const familyRng={rng:(seed^0x6c8e9cf5)>>>0},fd=n=>drawPopulation(familyRng,n),gender=()=>{const x=fd(100);return x<49?'woman':x<98?'man':'nonbinary';},traits=()=>Array.from({length:5},()=>25+fd(51));
+ const bio=person(b,{id:head,name:adult,location,age:headAge,story:adult+' administers the family household after years '+service+'.',traits:traits(),job:career('governance',['administration'],10,12),org:house,goal:slug+'-house-duty',share:context});
+ const childBio=person(b,{id:heir,name:child,location,age:heirAge,story:child+' has experience '+service+' and is considering the household’s future independently.',traits:traits(),job:career('governance',['administration'],3,4),org:house,share:context});
+ b.actors[head].living.gender=gender();b.actors[heir].living.gender=gender();
+ const hereditary=local.includes('windswept plateau'),designated=hereditary||fd(3)!==0;
+ b.accounts.push(house);b.stocks[house]={};b.organisations[house]=institution({...leaderRoles('House steward','Family member'),heir:{title:'Recognised heir',rank:1,permissions:[]}},[[head,'leader'],[heir,designated?'heir':'member']]);
+ b.facts[charter].text+=' The household’s service centres on '+service+'. '+(hereditary?'The house follows recognised senior descent.':designated?'Its present heir was recognised for household service; office is not guaranteed.':'No successor is presently recognised.');
+ if(designated)b.facts[charter].text+=' '+child+' is the recognised heir.';
+ b.families[house]={law:[],organisation:house,succession:{legitimacy:['recognised'],descendantOf:head,...(hereditary?{vacancy:'seniority'}:{})}};
  b.kinship[head]={houses:[house],parents:[],birthOrder:1,legitimacy:'recognised',fact:bio};b.kinship[heir]={houses:[house],parents:[head],birthOrder:1,legitimacy:'recognised',fact:childBio};
- relation(b,head,heir,45,45);work(b,slug+'-house-duty',location,house,'governance','administration',['leader']);
+ relation(b,head,heir,35+fd(36),30+fd(36));work(b,slug+'-house-duty',location,house,'governance','administration',['leader']);
+ // A second known parent is not synonymous with marriage, office or shared
+ // ancestry. Some households have one recorded parent, others two.
+ const parents=[head];
+ if(fd(3)!==0){
+  const p=slug+'-co-parent',name=populationName(familyRng),age=heirAge+18+fd(15),story=name+' is a parent of '+child+'; their own history includes '+service+'.';
+  const pf=person(b,{id:p,name,location,age,story,traits:traits(),share:context});
+  b.actors[p].living.gender=gender();b.kinship[p]={houses:[],parents:[],birthOrder:1,legitimacy:'recognised',fact:pf};
+  parents.push(p);b.kinship[heir].parents.push(p);relation(b,p,head,10+fd(61),20+fd(61));relation(b,p,heir,25+fd(61),25+fd(51));
+ }
+ // Keep the established adult child ID; vary younger siblings, their names,
+ // age, gender, attitudes and whether their other parent is recorded.
+ const siblings=fd(3);
+ for(let i=0;i<siblings;i++){
+  const a=slug+'-sibling-'+(i+1),name=populationName(familyRng,surname),age=Math.max(4,heirAge-2-i*4-fd(3)),story=name+' is a younger member of the household living among the communities concerned with '+service+'.';
+  const af=person(b,{id:a,name,location,age,story,traits:traits(),share:context});
+  b.actors[a].living.gender=gender();b.kinship[a]={houses:[house],parents:[...parents],birthOrder:i+2,legitimacy:'recognised',fact:af};
+  relation(b,head,a,25+fd(61),20+fd(51));relation(b,heir,a,20+fd(61),20+fd(51));if(parents[1])relation(b,parents[1],a,25+fd(61),20+fd(51));
+ }
+ // The family knows its actual biographies, while outsiders still learn
+ // them through existing disclosure/dialogue.
+ const members=[head,heir,...(parents[1]?[parents[1]]:[]),...Array.from({length:siblings},(_,i)=>slug+'-sibling-'+(i+1))],bios=members.map(a=>b.kinship[a].fact);
+ for(const a of members){const npc=b.actors[a].agency;b.actors[a].knowledge=[...new Set([...b.actors[a].knowledge,...bios])];npc.shareable=[...new Set([...npc.shareable,...bios])];}
+
  addAncestralPrelude(b,slug,house,location,head,h,legacy);
  return {batch:b,slug,legacy};
 }

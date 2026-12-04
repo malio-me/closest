@@ -361,6 +361,6 @@ export function familyView(s,a){
  const knowledge=s.actors[a].knowledge,visible=(x)=>!!s.kinship[x]&&knowledge.includes(s.kinship[x].fact);
  const ownRecord=visible(a)?s.kinship[a]:null;
  const families=ownRecord?ownRecord.houses.map(id=>({id,name:s.world.entities[id].name})):[];
- const relatives=ownRecord?Object.entries(s.kinship).filter(([x,k])=>x!==a&&visible(x)&&(k.houses.some(h=>ownRecord.houses.includes(h))||disclosedAncestry(s,a,x,knowledge)||disclosedAncestry(s,x,a,knowledge)||disclosedParents(s,a,knowledge).some(p=>disclosedParents(s,x,knowledge).includes(p)))).map(([id,k])=>({id,name:s.actors[id].living.name,parents:disclosedParents(s,id,knowledge).filter(visible),birthOrder:k.birthOrder,legitimacy:k.legitimacy})):[];
+ const relatives=ownRecord?Object.entries(s.kinship).filter(([x,k])=>x!==a&&visible(x)&&(k.houses.some(h=>ownRecord.houses.includes(h))||disclosedAncestry(s,a,x,knowledge)||disclosedAncestry(s,x,a,knowledge)||disclosedParents(s,a,knowledge).some(p=>visible(p)&&disclosedParents(s,x,knowledge).includes(p)))).map(([id,k])=>({id,name:s.actors[id].living.name,parents:disclosedParents(s,id,knowledge).filter(visible),birthOrder:k.birthOrder,legitimacy:k.legitimacy})):[];
  return {families,relatives,...social,...(ownRecord?{kinship:{parents:disclosedParents(s,a,knowledge).filter(visible),birthOrder:ownRecord.birthOrder,legitimacy:ownRecord.legitimacy}}:{})};
 }

@@ -40,3 +40,5 @@ No campaign migration is required or authorised. Existing handcrafted world
 fixtures and prior campaign records remain as they are. Use this optional
 authoring input during fresh generation and for separately approved historical
 additions. Do not use it to invent past mechanical outcomes.
+
+Fresh seeded ancestral households now draw gender, relationships and family size independently of geographic generation, with locally grounded biographies and recognised succession where appropriate. Canonical authored houses retain their established members. For contextual historical introductions, parent-first ordering derives unspecified racial ancestry through the existing descent function; the GM may supply an established identity explicitly.

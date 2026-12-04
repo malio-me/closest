@@ -35,6 +35,8 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
   assert.equal(s.actors.a.knowledge.includes('fact-'+god),false);
   const elder='seeded-lineage-ancestor',patron='seeded-lineage-patron',house='house-seeded-lineage';
   assert.ok(s.lifecycles[elder].death);assert.equal(s.actors[elder].living.health.hp,0);assert.equal(s.divinities[patron].origin,'postmortem');assert.equal(s.divinities[patron].mortal,elder);
+  assert.ok(['woman','man','nonbinary'].includes(s.actors['seeded-lineage-head'].living.gender));assert.ok(['woman','man','nonbinary'].includes(s.actors['seeded-lineage-heir'].living.gender));
+  const family=Object.entries(s.kinship).filter(([k,v])=>k.startsWith('seeded-lineage-sibling-'));assert.ok(family.length<=2);for(const [k,v] of family){assert.equal(v.parents[0],'seeded-lineage-head');assert.ok(s.lifecycles[k].ageSeconds<s.lifecycles['seeded-lineage-heir'].ageSeconds);assert.ok(s.actors[k].agency);}
   assert.equal(s.kinship['seeded-lineage-head'].parents[0],elder);assert.equal(s.patronages[patron].family,house);assert.equal(s.patronages[patron].status,'unrecognised');assert.equal(s.divinities[patron].dp,0);
   assert.equal(s.divineFirmaments[patron].proofs.length,0);assert.equal(s.patronageShrines['seeded-lineage-ancestor-sanctuary'].status,'unfunded');
   for(const phase of ['proof','death','ascend'])assert.ok(s.history['foundation-ancestor-seeded-lineage-'+phase]);

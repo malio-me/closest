@@ -454,3 +454,13 @@ test('historical missing parentage is additive and disclosed separately without 
  s=reveal(n,['fact-a','fact-b','fact-m']).state;assert.deepEqual(view(s,'a','player').kinship.parents,['b']);s=reveal(s,['fact-maternity']).state;assert.deepEqual(view(s,'a','player').kinship.parents,['b','m']);assert.equal(author(s,{kinshipParents:{a:{m:'fact-maternity'}}}).state,s);
  const young=npc('Young parent');const wrong=author(setup(d),{actors:{young},facts:{'fact-young':fact('young')},lifecycles:{young:{ageSeconds:16*31536000}},kinship:{young:kin('young')},kinshipParents:{a:{young:'fact-young'}}});assert.equal(wrong.result.reason,'world-definition');
 });
+
+test('historical household supports parent-first racial descent and forward private biography knowledge',()=>{
+ const d=definition();d.entities.yard={kind:'settlement',name:'Ash Crossing',summary:'Mixed ancestry settlement',links:[]};const s=setup(d),q=gm(s,{household:{family:'ashhouse',location:'yard',context:['fact-b'],members:[
+ {id:'child',age:9,parents:['parent1','parent2'],story:'A child of two local residents.',knowledge:['fact-parent2-biography']},
+ {id:'parent2',age:45,race:'elf',story:'An elven artisan.'},
+ {id:'parent1',age:36,race:'human',story:'A human resident.',knowledge:['fact-child-biography']}
+ ]}});
+ const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));const n=r.state;validate(n);
+ assert.equal(n.actors.child.living.race,'human');assert.equal(n.actors.child.living.mixedHeritage.race,'elf');assert.ok(n.actors.parent1.knowledge.includes('fact-child-biography'));assert.ok(n.actors.child.knowledge.includes('fact-parent2-biography'));assert.deepEqual(n.kinship.child.parents,['parent1','parent2']);
+});

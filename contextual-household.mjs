@@ -3,7 +3,7 @@
 // details and personality use the same seeded campaign RNG as population.
 import {drawPopulation,populationName} from './population.mjs';
 import {historicalParentAllowed} from './families.mjs';
-import {mortalBody,racialProfile,racialAdultYears} from './species.mjs';
+import {mortalBody,racialProfile,racialAdultYears,mortalDescent} from './species.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,keys)=>rec(o)&&Object.keys(o).every(k=>keys.includes(k));
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const label=x=>typeof x==='string'&&x.trim().length>0;
@@ -23,16 +23,31 @@ export function expandHistoricalHousehold(s,inputs){
  const contextEntities=h.context.map(k=>fact(k).entityId);
  const defaultSurname=h.surname??(entity(h.family).name.startsWith('House ')?entity(h.family).name.slice(6):entity(h.family).name.endsWith(' family')?entity(h.family).name.slice(0,-7):null);
  let sharedSurname=defaultSurname;
- for(const m of h.members){
+ // Parent-first registration allows racial defaults to follow actual ancestry
+ // even when the GM lists the youngest member first. Forward biography
+ // references are allowed but still pass the ordinary registry validation.
+ if(!h.members.every(m=>rec(m)&&id(m.id)&&m.id.length<=55&&list(m.parents??[],id))||new Set(h.members.map(m=>m.id)).size!==h.members.length)throw Error('invalid household identities');
+ const pending=new Map(h.members.map(m=>[m.id,m])),ordered=[],futureFacts=new Set(h.members.map(m=>'fact-'+m.id+'-biography'));
+ while(pending.size){
+  let progress=false;
+  for(const [a,m] of pending)if(!(m.parents??[]).some(p=>pending.has(p))){ordered.push(m);pending.delete(a);progress=true;}
+  if(!progress)throw Error('cyclic contextual household');
+ }
+ for(const m of ordered){
   if(!only(m,['id','name','surname','gender','age','story','race','subtype','mixedHeritage','location','houses','parents','birthOrder','legitimacy','traits','relationships','knowledge','shareable','goals'])||!id(m.id)||m.id.length>55||own(s.actors,m.id)||!label(m.story)||m.name!==undefined&&!label(m.name)||m.surname!==undefined&&!label(m.surname)||m.gender!==undefined&&(!label(m.gender)||m.gender.length>80)||!bounded(m.birthOrder??1,1,1000)||!label(m.legitimacy??'recognised')||!list(m.parents??[],id)||(m.parents??[]).length>2||!list(m.houses??[h.family],k=>id(k)&&!!family(k))||m.traits!==undefined&&(!only(m.traits,traits)||!Object.values(m.traits).every(x=>bounded(x,0,100)))||m.relationships!==undefined&&!rec(m.relationships)||m.goals!==undefined&&!Array.isArray(m.goals))throw Error('invalid contextual family member');
-  const a=m.id,location=m.location??h.location,race=m.race??'human',profile=racialProfile(race,s);
+  const a=m.id,location=m.location??h.location,parents=(m.parents??[]).map(p=>b.actors[p]?.living??s.actors[p]?.living);
+  if(parents.some(p=>p?.origin!=='mortal'))throw Error('unknown historical parent');
+  const descent=parents.length?mortalDescent(parents,s):{},race=m.race??descent.race??'human',profile=racialProfile(race,s);
+  // The GM may specify established ancestry (including which parent is
+  // primary). Unspecified ancestry follows the ordinary racial descent law.
+  const subtype=m.subtype??(race===descent.race?descent.subtype:undefined),mixedHeritage=m.mixedHeritage??(race===descent.race?descent.mixedHeritage:undefined);
   if(!id(location)||!entity(location)||!profile||!bounded(m.age,1,profile.startingAgeLimit))throw Error('invalid historical family age or location');
   if(m.name===undefined&&m.surname===undefined&&!sharedSurname)sharedSurname=populationName(s).split(' ').at(-1);
-  const name=m.name??populationName(s,m.surname??sharedSurname),living=mortalBody(name,race,m.subtype,m.mixedHeritage,s),genderRoll=m.gender===undefined?drawPopulation(s,100):null;
+  const name=m.name??populationName(s,m.surname??sharedSurname),living=mortalBody(name,race,subtype,mixedHeritage,s),genderRoll=m.gender===undefined?drawPopulation(s,100):null;
   living.gender=m.gender??(genderRoll<49?'woman':genderRoll<98?'man':'nonbinary');
   const minor=m.age<racialAdultYears(living,s),bio='fact-'+a+'-biography',person='person-'+a,houses=m.houses??[h.family];
   const extraKnowledge=m.knowledge??[];
-  if(!list(extraKnowledge,k=>id(k)&&!!fact(k)))throw Error('invalid household knowledge');
+  if(!list(extraKnowledge,k=>id(k)&&(!!fact(k)||futureFacts.has(k))))throw Error('invalid household knowledge');
   const knowledge=[...new Set([bio,...extraKnowledge])],shareable=m.shareable??[bio];
   if(!list(shareable,k=>knowledge.includes(k)))throw Error('invalid household disclosure');
   const relationships={};
