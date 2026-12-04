@@ -41,7 +41,7 @@ import {variedNobleOpening,openingCommunity} from './starting-household.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
 import {seededPopulationBatches} from './seeded-population.mjs';
-import {seededCivilisation,seededAncestralHouse} from './seeded-civilisation.mjs';
+import {seededCivilisation,seededAncestralHouse,seededRegionalTraditions} from './seeded-civilisation.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
 const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
@@ -497,6 +497,20 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
    const q={requestId:'foundation-civic-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:x.facts}};
    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
    const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=[x.settlement];actor.agency.politicalStrategy=true;
+  }
+  for(const [i,tradition] of seededRegionalTraditions(s,worldSeed,helpers).entries()){
+   s=register(s,tradition.batch,'seeded-tradition-'+(i+1));
+   for(const id of tradition.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
+   for(const [actorId,facts] of Object.entries(tradition.contacts)){
+    const q={requestId:'foundation-tradition-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+    const actor=s.actors[actorId];actor.agency.shareable.push(...facts);
+   }
+   const peer=s.actors[tradition.counterpart],keeper=s.actors[tradition.keeper];
+   peer.agency.politicalStrategy=true;
+   const attitude=tradition.contested?{trust:-15,respect:5,affection:0,fear:0,resentment:20,loyalty:0,dependence:0,compatibility:0}:{trust:20,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:10};
+   peer.agency.relationships[tradition.keeper]={...attitude};keeper.agency.relationships[tradition.counterpart]={...attitude};
+   if(physicalEndurance===true)for(const id of Object.keys(tradition.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
   const ancestral=seededAncestralHouse(s,worldSeed,helpers);
   s=register(s,ancestral.batch,'seeded-ancestral-house');

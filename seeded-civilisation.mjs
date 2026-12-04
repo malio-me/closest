@@ -166,3 +166,54 @@ function seededSatellite(s,seed,id,index,h){
  b.targets['mana-rest-'+location]={location,progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
  return {batch:b,leader,settlement,charter,facts:[info,history,charter]};
 }
+
+// Culture is authored through existing world facts, independent people,
+// institutions, work and political opportunities. Beliefs are not facts
+// about divine existence; religious affiliation is not native enrollment.
+export function seededRegionalTraditions(s,seed,h){
+ const {batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
+ return frontiers(s).map((id,index)=>{
+  const rng={rng:(seed^Math.imul(index+1,0xd168aaad)^0x53c59a1b)>>>0},d=n=>drawPopulation(rng,n),pick=x=>x[d(x.length)],b=batch();
+  const town=id+'-town',village=id+'-satellite',council=id+'-council',guild=id+'-guild',org=id+'-observance',keeper=org+'-keeper',attendant=org+'-attendant',local=s.world.entities[id].summary,place=s.world.entities[town].name,hamlet=s.world.entities[village].name;
+  const culture=local.includes('river marsh')?{names:['Lanterns of the Ford','Remembered Crossings'],events:['a flood separated the riverside settlements','a ferry crossing was lost during high water'],customs:['leave a lantern for returning travellers','read the names of those who helped maintain the crossings'],belief:'The river carries the remembered obligations of the living.',issue:'custody of the crossing records'}:local.includes('upland woodland')?{names:['Keepers of the First Grove','Circle of the Shared Bough'],events:['a failed harvest brought the woodland households together','a dispute over a common woodland boundary divided the settlements'],customs:['share the first garden harvest with neighbours','recite the names of former commons stewards'],belief:'The living grove remembers hospitality and broken promises.',issue:'stewardship of the commons records'}:local.includes('windswept plateau')?{names:['The Returning Road','Hearths of the High Pass'],events:['a winter convoy failed to reach the upland road','an unusually severe winter cut off the settlements'],customs:['set aside a portion of grain for stranded travellers','read the names of absent household members before winter'],belief:'A traveller’s safe return honours the ancestors who kept the roads.',issue:'custody of the winter supply registers'}:{names:['Keepers of the Returning Tide','The Shore Lantern Fellowship'],events:['a storm interrupted supply between the coastal settlements','a damaged landing forced households to share their stores'],customs:['light a shore lantern in memory of absent mariners','share provisions in remembrance of storm relief'],belief:'The returning tide symbolises the obligations of those who wait.',issue:'control of the harbour memorial registers'};
+  const name=pick(culture.names),history='fact-'+id+'-shared-history',info='fact-'+org,belief=info+'-belief',rumour=info+'-rumour',dispute=info+'-dispute',charter=info+'-charter',event=pick(culture.events),custom=pick(culture.customs),years=15+d(20),contested=d(2)===0;
+  const keeperName=populationName(rng),attendantName=populationName(rng),traits=()=>Array.from({length:5},()=>25+d(51));
+  b.entities[org]=entity('religious-order',name,'A local voluntary tradition concerned with remembrance, ordinary service and household provisions.',[link('entity',town),link('entity',village),link('entity',guild),link('entity',council)]);
+  b.facts[history]=fact(id,years+' years before the current era, '+event+'. Households in '+place+' and '+hamlet+' coordinated relief. The later observance preserves this shared episode; the surviving registers are held by different institutions.');
+  b.facts[info]=fact(org,name+' maintains a voluntary communal observance: residents may '+custom+'. Membership and ceremony do not establish supernatural ability, patronage or divine favour.');
+  b.facts[belief]={entityId:org,text:culture.belief,kind:'belief',discovery:'narrative'};
+  b.facts[rumour]={entityId:org,text:'Some residents claim that an unnamed presence guided relief during the old crisis. The claim has not been verified.',kind:'rumour',discovery:'narrative'};
+  b.facts[dispute]=fact(org,contested?'The fellowship and '+s.world.entities[guild].name+' dispute '+culture.issue+'. Their current leaders may pursue a settlement or formal rivalry.':'The fellowship and '+s.world.entities[guild].name+' maintain separate copies of the old registers and are discussing cooperative access.');
+  b.facts[charter]=fact(org,'A proposed agreement concerns access to the historical registers and respect for independent observances. Neither side has accepted it.');
+  const bio=person(b,{id:keeper,name:keeperName,location:town,age:years+22+d(10),story:keeperName+' keeps the fellowship records and remembers the consequences of the old crisis through personal and household accounts.',traits:traits(),job:career('ritual-service',['ritual'],8,9),org,goal:org+'-work',share:[history,info,belief,dispute,charter]});
+  const junior=person(b,{id:attendant,name:attendantName,location:town,age:19+d(10),story:attendantName+' helps maintain the records and provision store, with an interest in the differing accounts of the past.',traits:traits(),job:career('ritual-service',['ritual'],2,3),org,goal:org+'-work',share:[info,belief,rumour]});
+  const a=b.actors[keeper],j=b.actors[attendant];
+  const gender=()=>{const n=d(100);return n<49?'woman':n<98?'man':'nonbinary';};
+  a.living.gender=gender();j.living.gender=gender();relation(b,keeper,attendant,20+d(51),25+d(51));
+  b.accounts.push(org);b.stocks[org]={'highmere-grain':12+d(13)};
+  b.organisations[org]=institution(leaderRoles('Observance keeper','Attendant'),[[keeper,'leader'],[attendant,'member']]);b.organisations[org].open=true;b.organisations[org].entryFact=info;
+  work(b,org+'-work',town,org,'ritual-service','ritual',['leader','member']);
+  b.targets[org+'-join']={location:town,progress:0,organisation:{id:org,kind:'join',seconds:120,cost:0,uses:40}};
+  for(const [suffix,at] of [['town',town],['village',village]])b.targets[org+'-notice-'+suffix]={location:at,progress:0,context:{publicNotice:true,description:'Read the local history and observance notice.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[history,info,dispute]}};
+  for(const [key,npc,topic] of [['belief',keeper,belief],['rumour',attendant,rumour]])b.targets[org+'-ask-'+key]={location:town,progress:0,social:{npc,kind:'request-knowledge',topic,seconds:180}};
+  // The fellowship's grain is an actual finite stock. A local official may
+  // purchase it into the granary in response to the existing supply call.
+  const buy=org+'-provisions',settlement=id+'-civilian',civicInfo='fact-'+settlement;
+  b.targets[buy]={location:town,progress:0,goods:{kind:'buy',item:'highmere-grain',quantity:4,price:3,vendor:org,cost:0,seconds:300,dc:0,uses:20,requiresKnowledge:[info]}};
+  b.targets[org+'-civic-purchase']={location:town,progress:0,militaryRoutine:true,context:{description:'Buy provisions from the fellowship for the public granary.',dc:1,cost:0,seconds:300,uses:1,requiresKnowledge:[info,civicInfo],successFacts:[]},warfare:{kind:'purchase-provisions',settlement,org:council,purchase:buy}};
+  const treaty=org+'-accord',political=(owner,kind,extra)=>({location:town,progress:0,political:{org:owner,kind,seconds:300,cost:0,uses:1,...extra}});
+  b.targets[treaty+'-propose']=political(org,'propose-treaty',{treaty,other:guild,type:contested?'truce':'trade',terms:'Independent access to historical records and mutual respect for local observance; no transfer of office or faith.'});
+  for(const kind of ['ratify-treaty','reject-treaty']){
+   const t=political(guild,kind,{treaty});t.opportunity={intent:kind,motive:'duty',priority:90,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1};b.targets[treaty+'-'+kind]=t;
+  }
+  if(contested){
+   b.targets[org+'-rivalry']=political(org,'declare-rivalry',{other:guild});
+   // The present keeper may prefer confrontation; this is a motive, not
+   // a pre-resolved political state or a universal cultural rule.
+   if(a.agency.personality.ambition>a.agency.personality.compassion)a.agency.goals.push({id:'record-rivalry',intent:'declare-rivalry',targetId:org+'-rivalry',motive:'growth',priority:85,repeat:false,done:false});
+  }
+  a.agency.goals.push({id:'negotiate-records',intent:'propose-treaty',targetId:treaty+'-propose',motive:'duty',priority:80,repeat:false,done:false});
+  const counterpart=id+'-guildmaster',steward=id+'-steward',villageLeader=id+'-satellite-leader';
+  return {batch:b,keeper,attendant,org,history,info,belief,rumour,dispute,charter,contested,contacts:{[counterpart]:[history,info,dispute,charter],[steward]:[history,info,dispute],[villageLeader]:[history,info]},counterpart};
+ });
+}

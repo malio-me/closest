@@ -12,6 +12,8 @@ const signature=s=>ids(s).map(id=>({id,name:s.world.entities[id].name,terrain:s.
 test('seeded frontiers are reproducible, materially distinct and connected to actual playable owners',()=>{
  const a=createStartingWorld({...options,seed:2}),same=createStartingWorld({...options,campaignId:'same-seed-other-id',seed:2}),b=createStartingWorld({...options,seed:3});
  assert.deepEqual(signature(a),signature(same));assert.notDeepEqual(signature(a),signature(b));assert.notEqual(ids(a).length,ids(b).length);
+ const traditions=s=>ids(s).map(id=>({history:s.world.facts['fact-'+id+'-shared-history'].text,belief:s.world.facts['fact-'+id+'-observance-belief'].text,name:s.world.entities[id+'-observance'].name,stock:s.goods.stocks[id+'-observance']['highmere-grain']}));
+ assert.deepEqual(traditions(a),traditions(same));assert.notDeepEqual(traditions(a),traditions(b));
  const sources=s=>Object.fromEntries(Object.entries(s.dimensionalAnchors).filter(([k])=>k.startsWith('seeded-lattice-')));assert.deepEqual(sources(a),sources(same));assert.notDeepEqual(sources(a),sources(b));
  assert.equal(Object.keys(sources(a)).length,3);assert.equal(sources(a)['seeded-lattice-local'].emergence.destination,'seeded-lattice-2');
  const nativeSystems=['martial','soul','arcane','runic','dimensional','transmutation','covenant'];
@@ -49,6 +51,12 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    assert.equal(scope.parent,'elyndra-world');assert.equal(route.travel.to,town);assert.equal(s.targets[id+'-return'].travel.to,route.location);
    const d=s.wildSpecies[sp],pred='species-'+id+'-predator';assert.equal(Object.keys(d.evolutionForms).length,5);assert.equal(Object.keys(d.potentialGroups).length,3);assert.equal(s.wildSpecies[pred].fieldProfile.niche,'predator');assert.equal(s.wildSpecies[pred].provisionPrey,sp);assert.ok(s.biospheres[id].populations[pred]>0);assert.ok(s.organisations[id+'-guild'].members[id+'-student']);assert.ok(s.backgrounds[id+'-student']);assert.ok(s.arcane?.[id+'-student']||s.runic?.[id+'-student']);assert.equal(s.politics?.treaties?.[id+'-charter'],undefined);assert.ok(s.organisations[id+'-council'].members[id+'-steward']);assert.deepEqual(s.kinship[id+'-apprentice'].parents,[id+'-steward']);
    assert.ok(s.goods.stocks['market-'+id][id+'-forage']>0);
+   const obs=id+'-observance',keeper=obs+'-keeper',attendant=obs+'-attendant',hist='fact-'+id+'-shared-history',belief='fact-'+obs+'-belief',rumour='fact-'+obs+'-rumour';
+   assert.equal(s.world.facts[belief].kind,'belief');assert.equal(s.world.facts[rumour].kind,'rumour');assert.equal(s.world.facts[hist].kind,'fact');
+   assert.ok(s.actors[id+'-steward'].knowledge.includes(hist));assert.ok(s.actors[id+'-satellite-leader'].knowledge.includes(hist));assert.ok(s.actors[id+'-guildmaster'].knowledge.includes(hist));
+   assert.ok(s.actors[keeper].knowledge.includes(belief));assert.ok(!s.actors[keeper].knowledge.includes(rumour));assert.ok(s.actors[attendant].knowledge.includes(rumour));assert.ok(!s.actors.a.knowledge.includes(hist));
+   assert.ok(s.actors[keeper].career['ritual-service']);assert.equal(s.mysticism?.[keeper],undefined);assert.equal(s.divinities?.[keeper],undefined);assert.ok(s.goods.stocks[obs]['highmere-grain']>0);assert.equal(s.politics?.treaties?.[obs+'-accord'],undefined);
+   assert.equal(s.targets[obs+'-civic-purchase'].warfare.purchase,obs+'-provisions');
    const village=id+'-satellite',authority=id+'-satellite-authority',leader=id+'-satellite-leader',member=id+'-satellite-member';
    assert.ok(scope.locations.includes(village));assert.equal(s.targets[id+'-satellite-road'].travel.to,village);assert.equal(s.targets[id+'-satellite-return'].travel.to,town);
    assert.ok(s.world.facts['fact-'+village+'-history'].text.includes(s.world.entities[village].name));assert.equal(s.civilianSettlements[village+'-civilian'].founder,authority);assert.ok(s.actors[leader].agency.civilianStewardship.includes(village+'-civilian'));
@@ -112,6 +120,22 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  act('attempt',second+'-notice-approach');act('move',second+'-road');act('sell','seeded-grain-road-sell');
  assert.equal(s.goods.stocks.a[grain],undefined);assert.equal(s.goods.stocks[destMarket][grain],4);assert.equal(s.economy.balances.a,coins+2);
  assert.equal(s.politics?.treaties?.['seeded-provision-charter'],undefined);
+ // A separate actual journey discovers the history, not the attendant's
+ // private rumour. The council can buy the fellowship's finite grain.
+ s=structuredClone(a);act('attempt',first+'-notice-approach');act('move',first+'-road');
+ const obs=first+'-observance',hist='fact-'+first+'-shared-history',rumour='fact-'+obs+'-rumour';
+ act('attempt',obs+'-notice-town');assert.ok(s.actors.a.knowledge.includes(hist));assert.ok(!s.actors.a.knowledge.includes(rumour));
+ act('join',obs+'-join');assert.equal(s.organisations[obs].members.a.role,'member');assert.equal(s.mysticism?.a,undefined);
+ const grainBefore=s.goods.stocks[obs][grain],coinsBefore=s.economy.balances.a;
+ act('buy',obs+'-provisions');assert.equal(s.goods.stocks[obs][grain],grainBefore-4);assert.equal(s.economy.balances.a,coinsBefore-3);
+ // The generated leader's ordinary proposal is separately resolved from
+ // the counterpart's response. Select just that authored goal to test it.
+ const keeper=obs+'-keeper',peer=first+'-guildmaster';
+ s.actors[keeper].agency.goals=s.actors[keeper].agency.goals.filter(g=>g.id==='negotiate-records');s.actors[keeper].agency.routine.nextAt=s.time;
+ const turn=(id)=>{const q={requestId:'tradition-turn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').state,s);return r.result;};
+ const offered=turn(keeper);assert.equal(offered.political.kind,'propose-treaty');assert.equal(s.politics.treaties[obs+'-accord'].status,'offered');
+ s.actors[peer].agency.goals=[];s.actors[peer].agency.routine.nextAt=s.time;
+ const decision=turn(peer);assert.ok(['ratify-treaty','reject-treaty'].includes(decision.political.kind));assert.ok(['active','rejected'].includes(s.politics.treaties[obs+'-accord'].status));
 });
 
 test('generated species definitions retain connected evolution graphs and coherent rare inherited groups',()=>{

@@ -94,3 +94,15 @@ claimants or a military conquest. Distinct local political agreements are
 proposed and ratified or rejected by the ordinary political owner; trade
 access follows actual acceptance and available funds and stock. No extra
 population simulator or political ledger is created.
+
+## Shared histories and regional traditions
+Generated regions now have an ordinary religious observance linked to a shared
+historical episode involving their town and satellite settlement. Historical
+records, belief, and unverified rumours are distinguished by the existing fact
+kinds; public notices reveal only facts. Named custodians and attendants have
+ordinary careers, independent relationships and finite provision stores.
+Historical disputes with the local learning institution supply actual optional
+rivalry and bilateral political actions. Other regions may instead favour
+cooperation. No belief automatically establishes a deity, patron, pact, or
+native cultivation. Public authorities can purchase real grain into their
+existing granary, including in response to the existing provisioning event.
