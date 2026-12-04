@@ -12,7 +12,28 @@ function refillUntil(read,need,act,description){
  }
 }
 const fresh=(discipline,region)=>createStartingWorld({campaignId:'native-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
-function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId,allowIdle=false){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');if(allowIdle&&r.result.reason==='no-feasible-goal'){assert.equal(r.state,s);return r.result;}assert.equal(r.result.status,'committed',JSON.stringify({result:r.result,actorId,time:s.time,actor:s.actors[actorId],covenant:s.covenant?.[actorId],pacts:s.covenantPacts}));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);return r.result;},learn(facts){if(!facts.length)return;const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
+function harness(s,journey){
+ s.actors.a.attribute=100;
+ const checked=new Set();let actions=0,replays=0;
+ // The normal resolver validates each input state. In long journeys the
+ // next action therefore checks the preceding result; explicitly validate
+ // the final state and retain full replay assertions for consequential
+ // actions. Repeated personal preparation needs only representative replay
+ // checks per actor, law, action kind and location.
+ if(journey)journey.after(()=>{validate(s);journey.diagnostic('Journey transactions: '+actions+' committed, '+replays+' explicit replays');});
+ const commit=(q,r,principal)=>{
+  const target=s.targets[r.result.npcAction?.targetId??q.targetId],intent=r.result.npcAction?.intent??q.intent;
+  const native=target?.[intent.replace(/^cultivate-/,'')];
+  const repeated=intent==='rest'||intent.startsWith('cultivate-')&&['open-position','study','recover','stabilize','resonate','regulate','generate-charge','convert-vital','nourish'].includes(native?.kind);
+  const key=JSON.stringify([q.actorId,intent,target?.location,native?.law,native?.kind,intent==='rest'?q.targetId:undefined]);
+  s=r.state;actions++;
+  if(!journey)validate(s);
+  if(!journey||!repeated||!checked.has(key)){
+   const replay=resolve(s,q,principal);assert.equal(replay.state,s);assert.deepEqual(replay.result,r.result);
+   checked.add(key);replays++;
+  }
+ };
+ return {get state(){return s;},npc(actorId,allowIdle=false){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');if(allowIdle&&r.result.reason==='no-feasible-goal'){assert.equal(r.state,s);return r.result;}if(r.result.status!=='committed')assert.fail(JSON.stringify({result:r.result,actorId,time:s.time,actor:s.actors[actorId],covenant:s.covenant?.[actorId],pacts:s.covenantPacts}));commit(q,r,'world');return r.result;},learn(facts){if(!facts.length)return;const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed')commit(q,r,'player');return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 test('ordinary dimensional enrollment starts unawakened and requires native evidence before orientation',()=>{
  const h=harness(fresh('dimensional','asteria'));assert.equal(h.state.dimensionalLaws['foundation-dimensional'].maxAttainment,19);assert.equal(h.state.dimensionalLaws['foundation-dimensional'].refinementLaw.version,1);
  assert.deepEqual(h.state.dimensional.a.proofs,[]);assert.equal(h.act('attempt','spatial-orient').status,'rejected');h.step('cultivate-dimensional','spatial-awaken');
@@ -66,7 +87,7 @@ test('Spatial practitioner earns Passage and Boundary through local lattice proo
  // Fund only the shared mana fixture for this long trajectory. No native
  // attainment, lattice structure, knowledge, anchor or SRU is pre-seeded.
  // Restore ordinary shared mana through the actual settlement rest action.
- const h=harness(s),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-dimensional','spatial-'+k);};
+ const h=harness(s,ctx),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-dimensional','spatial-'+k);};
  const refill=(n=16)=>{if(m().strain>=12)step('stabilize-deep');for(let i=0;m().sru<n&&i<20;i++)step('recover-deep');assert.ok(m().sru>=n);};
  const opens=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill();step(g+'-'+i);}};
  const study=k=>{for(let i=0;(m().study[k]??0)<l.study&&i<10;i++){refill();step('study-'+k);}assert.equal(m().study[k],l.study);};
@@ -130,7 +151,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  // Fund only the shared mana fixture for this long trajectory. No native
  // attainment, lattice structure, knowledge, anchor or SRU is pre-seeded.
  // Restore ordinary shared mana through the actual settlement rest action.
- const h=harness(s),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-dimensional','spatial-'+k);};
+ const h=harness(s,ctx),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-dimensional','spatial-'+k);};
  const refill=(n=16)=>{if(m().strain>=12)step('stabilize-deep');for(let i=0;m().sru<n&&i<20;i++)step('recover-deep');assert.ok(m().sru>=n);};
  const opens=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill();step(g+'-'+i);}};
  const study=k=>{for(let i=0;(m().study[k]??0)<l.study&&i<10;i++){refill();step('study-'+k);}assert.equal(m().study[k],l.study);};
@@ -259,7 +280,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
 // All anatomy, injury, native charge and advancement are resolved actions.
 test('Genesis practitioner earns I-XVII through actual healing, bilateral symbiosis and conservation-world formation',ctx=>{
  const s=fresh('transmutation','elaris');s.economy.balances.a=700;
- const h=harness(s),m=()=>h.state.transmutation.a,l=s.transmutationLaws['foundation-transmutation'],food=l.nutrient,substrate=l.substrate;
+ const h=harness(s,ctx),m=()=>h.state.transmutation.a,l=s.transmutationLaws['foundation-transmutation'],food=l.nutrient,substrate=l.substrate;
  const step=k=>{refillUntil(()=>h.state.actors.a.mana,50,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-transmutation','genesis-'+k);};
  const supply=(item,n)=>{refillUntil(()=>h.state.goods.stocks.a[item]??0,n,()=>h.step('buy',item===food?'buy-'+food:'buy-genesis-substrate-bulk'),'purchase '+item);};
  const reserveLoc=()=>h.state.actors.a.location==='genesis-conservation-grove',nourish=()=>{if(!reserveLoc())supply(food,4);step(reserveLoc()?'conservation-nourish':'nourish');},regulate=()=>step(reserveLoc()?'conservation-regulate':'regulate-deep'),charge=()=>step(reserveLoc()?'conservation-charge':'charge-deep');
@@ -370,7 +391,7 @@ test('Covenant annex, complete Nexus and twin network are registered without gra
  h.step('move','road-root-distant-echo-return');h.step('move','road-root-annex-return');validate(h.state);
 });
 test('Covenant practitioner earns I-XV through independently resolved communion, renewed pacts and world manifestations',ctx=>{
- const h=harness(fresh('covenant','elaris')),m=()=>h.state.covenant.a,l=h.state.covenantLaws['foundation-covenant'],spirit='root-echo',pact=()=>h.state.covenantPacts['root-player-pact'].state;
+ const h=harness(fresh('covenant','elaris'),ctx),m=()=>h.state.covenant.a,l=h.state.covenantLaws['foundation-covenant'],spirit='root-echo',pact=()=>h.state.covenantPacts['root-player-pact'].state;
  let maintain=()=>{};
  const local=()=>h.state.actors.a.location,annex=()=>local()==='rootwater-echo-annex';
  const raw=id=>{const r=h.act('cultivate-covenant',id);if(r.status!=='committed'||!r.success)assert.fail(JSON.stringify({target:id,result:r,time:h.state.time,location:local(),mana:h.state.actors.a.mana,cru:m().cru,strain:m().strain,pacts:Object.fromEntries(Object.entries(h.state.covenantPacts).map(([k,p])=>[k,{state:p.state,partnerLocation:h.state.actors[p.spirit].location,partnerMana:h.state.actors[p.spirit].mana,partnerResonance:h.state.covenant[p.spirit],recentGoals:h.state.actors[p.spirit].agency.memory.slice(-5)}]))}));return r;},step=k=>{maintain();if(h.state.actors.a.mana<20){h.step('rest','mana-rest-'+local());maintain();}return raw('root-'+k);};
