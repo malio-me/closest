@@ -583,18 +583,18 @@ function checkDraft(draft){
  if(draft?.kind!=='elyndra-world-draft'||!Number.isSafeInteger(draft.worldSeed)||draft.worldSeed<0||draft.worldSeed>4294967295||typeof draft.physicalEndurance!=='boolean'||draft.state?.actors?.a?.living?.name!=='Reserved player slot'||draft.state.world?.entities['person-player'])throw Error('invalid pre-character world draft');
  validate(draft.state);
 }
-// Ordinary GM registration only: historical training, finite treasury
+// Ordinary GM authoring only: historical training, finite treasury
 // endowment, organisations, genealogy, politics, sites and biographies
 // share the existing owner. No live turn or player generation in this phase.
 export function fillStartingWorld(draft,request){
  checkDraft(draft);
  const s=draft.state;
- if(request?.intent!=='gm-register'||request.campaignId!==s.campaignId||!request.inputs)throw Error('invalid world fill request');
+ if(!['gm-register','gm-reveal','gm-populate','gm-expand'].includes(request?.intent)||request.campaignId!==s.campaignId||!request.inputs)throw Error('invalid world fill request');
  const referencesReserved=value=>value==='a'||value&&typeof value==='object'&&Object.entries(value).some(([key,v])=>key==='a'||referencesReserved(v));
  if(referencesReserved(request.inputs))throw Error('world fill cannot refer to the reserved player');
  // Protect the reserved actor and its records from historical authoring.
  const out=resolve(s,request,'gm');
- if(out.result.status!=='committed')return {draft,result:out.result};
+ if(out.result.status!=='committed'||out.state===s)return {draft,result:out.result};
  const n=out.state;
  const reserved=x=>({actor:x.actors.a,balance:x.economy?.balances.a,stock:x.goods?.stocks.a,kinship:x.kinship?.a,life:x.lifecycles?.a,background:x.backgrounds?.a,persona:x.personas?.a,mat:x.martial?.a,arc:x.arcane?.a,soul:x.souls?.a,run:x.runic?.a,dim:x.dimensional?.a,gen:x.transmutation?.a,cov:x.covenant?.a,mys:x.mysticism?.a,god:x.divineFirmaments?.a,memberships:Object.entries(x.organisations??{}).filter(([,o])=>o.members?.a).map(([id,o])=>[id,o.members.a])});
  if(n.time!==s.time||JSON.stringify(reserved(n))!==JSON.stringify(reserved(s))||n.world.entities['person-player'])throw Error('world fill cannot initialize the reserved player');

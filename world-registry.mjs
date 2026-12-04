@@ -2,22 +2,22 @@ import {registerCreatureTerritories} from './creature-territory.mjs';
 import {registerWarfare} from './warfare.mjs';
 import {sharedCivicOrder} from './civilian-economy.mjs';
 import {registerPatronage} from './patronage.mjs';
-import {registerGodhood} from './godhood.mjs';
-import {registerMysticism} from './mysticism.mjs';
-import {registerCovenant} from './covenant.mjs';
-import {registerTransmutation} from './transmutation.mjs';
-import {registerDimensional} from './dimensional.mjs';
+import {registerGodhood,godhoodView} from './godhood.mjs';
+import {registerMysticism,mysticismView} from './mysticism.mjs';
+import {registerCovenant,covenantView} from './covenant.mjs';
+import {registerTransmutation,transmutationView} from './transmutation.mjs';
+import {registerDimensional,dimensionalView} from './dimensional.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {validateEmergences} from './rift-emergence.mjs';
-import {registerRunic} from './runic.mjs';
-import {registerArcane} from './arcane.mjs';
-import {registerSoul} from './soul.mjs';
+import {registerRunic,runicView} from './runic.mjs';
+import {registerArcane,arcaneView} from './arcane.mjs';
+import {registerSoul,soulView} from './soul.mjs';
 import {registerInheritance,validateInheritance} from './inheritance.mjs';
 import {inheritanceTrainingTargets} from './inheritance-training.mjs';
 import {registerSupremeBirths,validateSupremeBirths} from './supreme-birth.mjs';
 import {registerHigh} from './martial-high.mjs';
 import {registerTechniques} from './martial-depth.mjs';
-import {registerMartial} from './martial.mjs';
+import {registerMartial,martialView} from './martial.mjs';
 import {registerImmersion,calendarDate} from './immersion.mjs';
 import {registerBackgrounds} from './character-history.mjs';
 import {registerDivinities} from './divine-identity.mjs';
@@ -165,6 +165,23 @@ export function registryView(s,principal,actorId){
 }
 // Private working context for the narrative GM. Read the existing owners;
 // this is neither a player scene nor a second world or generation system.
+// Compact, private GM reference to the native owners. No universal rank or
+// power score: enrolment, proof and potential remain distinct.
+function gmNativeAttainments(s,a){
+ const result={};
+ for(const [system,registry,project,field] of [
+  ['martial','martial',martialView,'realm'],['arcane','arcane',arcaneView,'circle'],
+  ['soul','souls',soulView,'transformation'],['runic','runic',runicView,'order'],
+  ['dimensional','dimensional',dimensionalView,'attainment'],['transmutation','transmutation',transmutationView,'stage'],
+  ['covenant','covenant',covenantView,'grade'],['mysticism','mysticism',mysticismView,'consecration'],
+  ['godhood','divineFirmaments',godhoodView,'rank']
+ ]){
+  const state=s[registry]?.[a];if(!state)continue;
+  const v=project(s,a)[system],attainment=v?.[field];
+  result[system]={law:state.law,...(attainment?{[field]:attainment}:{}),...(state.proofs?{proofs:[...state.proofs]}:{}),...(system==='martial'&&!attainment?{awake:state.awake===true}:{}),...(system==='arcane'?{provenSpells:Object.keys(state.spells).filter(k=>state.spells[k].proven)}:{})};
+ }
+ return result;
+}
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
  if(!only(selection,['location','actorIds','entityIds'])||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
@@ -182,12 +199,12 @@ export function gmContext(s,principal,actorId,selection={}){
  const facts=Object.entries(s.world.facts).filter(([k,f])=>entities.has(f.entityId)||factIds.has(k)).map(([id,f])=>({id,...f,knownToPlayer:known.has(id)}));
  const people=actors.map(id=>{
   const a=s.actors[id],n=a.agency;
-  return {id,name:a.living?.name,location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
+  return {id,name:a.living?.name,location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
  });
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));
  const relatedPolitics={treaties:Object.fromEntries(Object.entries(s.politics?.treaties??{}).filter(([,t])=>own(organisations,t.from)||own(organisations,t.to))),rivalries:(s.politics?.rivalries??[]).filter(t=>own(organisations,t.from)||own(organisations,t.to))};
- return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,politics:relatedPolitics,routes,...(s.calendars?{date:calendarDate(s)}:{})});
+ return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,politics:relatedPolitics,routes,...(s.calendars?{date:calendarDate(s)}:{})});
 }
 // Context-specific attempts use the original hybrid d20 owner, not a generic power law.
 export function validateContext(s,t){
