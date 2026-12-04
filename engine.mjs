@@ -2289,15 +2289,10 @@ function ageHistoricalPermissions(before,after,scope,q,r){
  }
  for(const id of scope.newPacts){
   const p=after.covenantPacts[id],v=p?.state;
-  if(!v?.until)continue;
-  v.until-=seconds;
-  if(v.until<=now){
-   // An overdue pact remains an ordinary unsettled pact. At the zero
-   // epoch its positive timestamp cannot encode overdue; require its
-   // historical closure rather than invent a live second of permission.
-   if(!now&&['active','fulfilled'].includes(v.status))throw Error('close historical pact before expiry at zero campaign epoch');
-   v.until=Math.max(1,now);
-  }
+  if(v?.until===undefined)continue;
+  // Expired at the present boundary, including epoch zero. The ordinary
+  // settlement action still decides closed versus breached; no free renewal.
+  v.until=Math.max(now,v.until-seconds);
  }
 }
 function historicalIntent(s,a,targetId,scope,shared=false,response=false){

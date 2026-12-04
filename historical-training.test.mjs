@@ -219,3 +219,54 @@ test('historical divine domain recognition is a separately chosen custodian resp
  const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.equal(o.state.divineFirmaments.elder.proofs.length,4,JSON.stringify({native:o.state.divineFirmaments.elder,peer:o.result.world.historicalTraining.custodian.sessions,last:o.result.world.historicalTraining.elder.sessions.slice(-10)}));assert.equal(o.state.divineFirmaments.elder.domain,'hearth');assert.equal(o.state.divineFirmaments.elder.claim.status,'spent');assert.equal(o.state.divinities.elder.dp,0);assert.equal(o.state.time,s.time);
  const refused=structuredClone(b);refused.actors.custodian.agency.goals[0].priority=1;refused.actors.custodian.agency.goals[1].priority=99;const no=author(s,refused);assert.equal(no.result.status,'committed',JSON.stringify(no.result));assert.equal(no.state.divineFirmaments.elder.proofs.length,2);assert.equal(no.state.divineFirmaments.elder.domain,undefined);assert.equal(no.result.world.historicalTraining.custodian.sessions[0].responseGoal,'refuse');
 });
+
+test('historical intercession earns the fourth sacred proof only when the independent recipient accepts',async()=>{
+ const {candidateMysticismLaw}=await import('./mysticism.mjs'),s=setup(),b=sacredHistory(),recipient=historyPeer(b,'recipient');b.mysticismLaws={my:candidateMysticismLaw()};
+ const add=(id,kind,extra={})=>b.targets[id]={location:'yard',progress:0,mysticism:{law:'my',kind,seconds:6,dc:1,site:'shrine',...extra}};
+ add('intercession-petition','petition',{purpose:'intercession',beneficiary:'recipient'});add('intercession','offer-intercession');add('accept','accept-intercession');add('reject','decline-intercession');
+ b.historicalTraining.elder.steps.push(at('prepare',9,3),at('intercession-petition',10),at('intercession',12));b.historicalTraining.patron.steps.push(answerAt(11));
+ recipient.agency.goals=[responseGoal('accept','cultivate-mysticism',90),responseGoal('reject','cultivate-mysticism',5)];b.historicalTraining.recipient={fact:'fact-recipient',steps:[answerAt(13)]};
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.deepEqual(o.state.mysticism.elder.proofs,['Communion','Consecration','Benediction','Intercession']);assert.equal(o.state.mysticismBlessings?.recipient,undefined);assert.equal(o.state.time,s.time);
+ const refusal=structuredClone(b);refusal.actors.recipient.agency.goals[0].priority=5;refusal.actors.recipient.agency.goals[1].priority=90;const no=author(s,refusal);assert.equal(no.result.status,'committed',JSON.stringify(no.result));assert.equal(no.state.mysticism.elder.proofs.length,3);assert.equal(no.result.world.historicalTraining.recipient.sessions[0].responseGoal,'reject');
+});
+function pactHistory(law){
+ const b=person(),peer=historyPeer(b,'spirit'),targets={},steps=[],spiritSteps=[];
+ const make=(id,kind,extra={},seconds=8)=>{targets[id]??={location:'yard',progress:0,covenant:{law:'cv',kind,seconds,dc:1,...extra}};return id;};
+ targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ const step=(q,id,phase,attempts=1)=>q.push(at(id,phase,attempts));
+ const rest=(q,p)=>step(q,'rest',p,4);
+ const regulate=make('regulate','regulate',{amount:4}),resonate=make('resonate','resonate',{amount:4});
+ const refill=(q,p,restFirst=true,count=4)=>{if(restFirst)rest(q,p);step(q,regulate,p,3);step(q,resonate,p,count);step(q,regulate,p,3);};
+ const open=(k,p)=>{refill(steps,p);step(steps,make('open-'+k,'open-position',{subject:k}),p);};
+ const study=(k,p)=>{refill(steps,p);step(steps,make('study-'+k,'study',{subject:k,effort:6}),p);};
+ peer.knowledge.push('fact-song','fact-pact1','fact-pact2');peer.agency.shareable=['fact-song'];b.actors.elder.knowledge.push('fact-pact1','fact-pact2');
+ b.facts['fact-song']={entityId:'person-spirit',text:'A known spiritual teaching.',kind:'fact',discovery:'narrative'};
+ for(const id of ['pact1','pact2']){b.entities[id]={kind:'covenant',name:id,summary:'Historical mutual agreement',links:[]};b.facts['fact-'+id]={entityId:id,text:'The actual known terms.',kind:'fact',discovery:'narrative'};}
+ const perceive=make('perceive','perceive-spirit',{subject:'spirit'});step(steps,perceive,0);step(spiritSteps,perceive,0);
+ for(let i=1;i<=8;i++)open('facet-'+i,0);study('communication',0);refill(steps,0);
+ make('offer','offer-communion',{subject:'elder',fact:'fact-song'});peer.agency.goals.push(responseGoal('offer','cultivate-covenant',100));spiritSteps.push(answerAt(1));
+ step(steps,make('receive','receive-communion',{subject:'spirit'}),2);
+ for(let i=1;i<=8;i++)open('axis-'+i,3);for(const j of [1,2,3,4,5,6,7,8,13])open('channel-'+j,3);
+ study('resonance',3);refill(steps,3);step(steps,make('attune','attune-spirit',{subject:'spirit'}),3);
+ for(const j of [1,2,3,4,5,6,7,8,13])open('node-'+j,3);open('chamber-1',3);study('reciprocity',3);refill(steps,3);
+ for(const id of ['pact1','pact2']){
+  for(const kind of ['offer-pact','accept-pact','seal-pact','withdraw-pact','contribute-resonance','settle-pact'])make(kind+'-'+id,kind,{subject:id});
+  peer.agency.goals.push(responseGoal('accept-pact-'+id,'cultivate-covenant',80),responseGoal('contribute-resonance-'+id,'cultivate-covenant',70));
+ }
+ step(steps,'offer-pact-pact1',4);spiritSteps.push(answerAt(5));step(steps,'seal-pact-pact1',6);step(steps,'withdraw-pact-pact1',6);
+ for(let i=1;i<=8;i++)open('link-'+i,7);study('harmony',7);refill(steps,7);refill(spiritSteps,7);
+ // Both reserves need room for incoming resonance. Pay the seal first,
+ // transfer to the spirit only after it has made its own contribution.
+ step(steps,'offer-pact-pact2',8);spiritSteps.push(answerAt(9));step(steps,'seal-pact-pact2',10);spiritSteps.push(answerAt(11));step(steps,'contribute-resonance-pact2',12);
+ targets.harmony={location:'yard',progress:0,context:{actorId:'elder',description:'Demonstrate fulfilled mutual resonance.',seconds:4,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},covenantUse:{law:'cv',pact:'pact2'}};
+ step(steps,'harmony',12);rest(steps,13);step(steps,'settle-pact-pact2',14);
+ Object.assign(b,{targets,spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantLaws:{cv:law},covenantEnroll:Object.fromEntries(['elder','spirit'].map(id=>[id,{law:'cv',talent:{group:'covenant',disciplines:['covenant'],profile:'C'}}])),covenantPacts:Object.fromEntries(['pact1','pact2'].map(id=>[id,{law:'cv',initiator:'elder',spirit:'spirit',fact:'fact-'+id,duration:240,terms:{initiator:3,spirit:4}}])),historicalTraining:{elder:{fact:'fact-elder',steps},spirit:{fact:'fact-spirit',steps:spiritSteps}}});
+ return b;
+}
+test('historical Covenant reaches Harmonic Channeling through independent paid pacts and closes the expired agreement at epoch zero',async()=>{
+ const {candidateCovenantLaw}=await import('./covenant.mjs'),s=setup(),b=pactHistory(candidateCovenantLaw());
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);
+ assert.deepEqual(o.state.covenant.elder.proofs,['perception','communion','attunement','binding','harmony'],JSON.stringify({native:o.state.covenant.elder,pacts:o.state.covenantPacts,peer:o.result.world.historicalTraining.spirit.sessions,last:o.result.world.historicalTraining.elder.sessions.slice(-14)}));
+ assert.equal(o.state.covenantPacts.pact1.state.status,'withdrawn');assert.equal(o.state.covenantPacts.pact2.state.status,'closed');assert.equal(o.state.covenantPacts.pact2.state.until,s.time);assert.deepEqual(o.state.covenantPacts.pact2.state.paid,{initiator:3,spirit:4});assert.equal(o.state.time,s.time);assert.deepEqual(o.state.actors.a,s.actors.a);
+ const no=structuredClone(b);no.actors.spirit.agency.goals=no.actors.spirit.agency.goals.filter(g=>g.targetId!=='accept-pact-pact2');const denied=author(s,no);assert.equal(denied.result.status,'committed',JSON.stringify(denied.result));assert.equal(denied.state.covenant.elder.proofs.length,4);assert.equal(denied.state.covenantPacts.pact2.state.status,'offered');
+});
