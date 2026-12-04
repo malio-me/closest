@@ -146,13 +146,20 @@ export function establishedOpeningOptions(s){
  const where=new Set(locations.map(x=>x.id)),jobs=new Map();
  for(const t of Object.values(s.targets)){
   const p=t.profession,org=p&&s.organisations?.[p.employer],role=org?.entryRole;
-  if(!where.has(t.location)||p?.kind!=='work'||!s.economy?.professions[p.profession]?.skills.includes(p.skill)||!org||!role||org.roles[role]?.permissions.length!==0||org.roles[role].credential||t.affiliation&&!t.affiliation.roles.includes(role)||org.academy)continue;
+  if(!where.has(t.location)||p?.kind!=='work'||!org||!role||org.roles[role]?.permissions.length!==0||org.roles[role].credential||t.affiliation&&!t.affiliation.roles.includes(role)||org.academy)continue;
   const info=[org.entryFact,'fact-'+p.employer,...Object.keys(s.world.facts).filter(k=>s.world.facts[k].entityId===p.employer)].find(k=>narrative(s,k));
-  const colleague=Object.keys(org.members).find(id=>resident(s,id)&&s.actors[id].agency&&s.actors[id].location===t.location&&s.actors[id].career?.[p.profession]?.skills.includes(p.skill)&&s.actors[id].knowledge.some(k=>narrative(s,k)&&s.world.entities[s.world.facts[k].entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)));
-  if(!info||!colleague)continue;
-  const contact=s.actors[colleague].knowledge.find(k=>narrative(s,k)&&s.world.entities[s.world.facts[k].entityId]?.links.some(l=>l.kind==='actor'&&l.id===colleague));
-  const x={location:t.location,id:p.employer,profession:p.profession,skill:p.skill,role,info,colleague,contact};
-  jobs.set([x.location,x.id,x.profession,x.skill].join(':'),x);
+  if(!info)continue;
+  // Ordinary work records name skills in requiresSkills/development; a
+  // single skill field is optional. A background with one skill must
+  // cover every mandatory skill of the particular work opportunity.
+  const required=p.requiresSkills??[],skills=[...new Set([...(p.skill?[p.skill]:[]),...required,...(p.development?.skills??[])])].filter(k=>s.economy?.professions[p.profession]?.skills.includes(k)&&required.every(r=>r===k));
+  for(const skill of skills){
+   const colleague=Object.keys(org.members).find(id=>resident(s,id)&&s.actors[id].agency&&s.actors[id].location===t.location&&s.actors[id].career?.[p.profession]?.skills.includes(skill)&&s.actors[id].knowledge.some(k=>narrative(s,k)&&s.world.entities[s.world.facts[k].entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)));
+   if(!colleague)continue;
+   const contact=s.actors[colleague].knowledge.find(k=>narrative(s,k)&&s.world.entities[s.world.facts[k].entityId]?.links.some(l=>l.kind==='actor'&&l.id===colleague));
+   const x={location:t.location,id:p.employer,profession:p.profession,skill,role,info,colleague,contact};
+   jobs.set([x.location,x.id,x.profession,x.skill].join(':'),x);
+  }
  }
  const families=[];
  for(const [id,f] of Object.entries(s.families??{})){
