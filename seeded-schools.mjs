@@ -107,7 +107,7 @@ export function seededIndependentOrders(s,seed,h){
   // Use already authored ordinary native exercises, preserving all native
   // prerequisites, resource charges and demonstration requirements.
   const source='seeded-native-'+system;
-  const candidates=s.actors[source].agency.goals.filter(g=>g.intent==='cultivate-'+system&&s.targets[g.targetId]?.[system]).slice(0,9);
+  const candidates=s.actors[source].agency.goals.filter(g=>g.intent==='cultivate-'+system&&s.targets[g.targetId]?.[system]);
   for(const [i,g] of candidates.entries()){
    const targetId=org+'-native-'+i;
    b.targets[targetId]={location,progress:0,[system]:structuredClone(s.targets[g.targetId][system]),affiliation};

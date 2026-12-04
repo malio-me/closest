@@ -39,6 +39,7 @@ export function openingHousehold(s,creation,region,age,seed,batch){
  const a=s.actors.a,house=creation.house,noble=!!house,place=noble?s.actors[house.slice(6)+'-head'].location:region+'-capital',family=house??'family-player',rng=stream(seed,'opening-family-'+region+'-'+(house??'ordinary')),d=n=>drawPopulation(rng,n),surname=noble?s.world.entities[house].name.replace(/^House /,''):a.living.name.split(' ').at(-1),culture=setting[region],bio='fact-player-origin',familyFact='fact-player-family',publicFact='fact-'+region+'-public',members=[],parents=[],facts=[],existing=[];
  if(!noble&&creation.family!=='local')return null;
  if(noble&&creation.family==='none')return null;
+ batch.targets??={};
  const add=m=>{members.push(m);facts.push('fact-'+m.id+'-biography');return m;};
  const member=(id,name,years,story,extra={})=>({id,name,age:years,story,gender:gender(rng),traits:traits(rng),relationships:{a:dimensions(rng,true)},...extra});
  const livelihood=(m,p)=>{
