@@ -36,7 +36,7 @@ import {nativeFieldBatches} from './world-native-combat.mjs';
 import {expandedFieldBatches,sacredFieldDefinitions,sacredFieldActions,divineDefences} from './world-native-field-expansion.mjs';
 import {covenantCurriculum,playerCovenantAgreement,covenantAnnexCurriculum,covenantApexGrounds} from './world-covenant-combat.mjs';
 import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} from './world-inheritance.mjs';
-import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
+import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory,resolveEstablishedIdentity} from './starting-character.mjs';
 import {variedNobleOpening,openingCommunity} from './starting-household.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
@@ -267,11 +267,74 @@ function resolveAncestralPrelude(s,slug,helpers,z){
 }
 // Fresh campaign only. Opening treasury balances are genesis assets, not GM
 // patches to existing saves; subsequent finances are governed by the engine.
-export function createStartingWorld({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false,generatedWorld=false}={}){
+const worldHelpers=()=>({batch,entity,link,fact,person,career,institution,leaderRoles,work,relation});
+function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers){
+  for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers).entries()){
+   s=register(s,b,'seeded-population-'+(i+1));
+   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
+   if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+  }
+  const civic=seededCivilisation(s,worldSeed,helpers);
+  for(const [i,b] of civic.batches.entries()){
+   s=register(s,b,'seeded-civic-'+(i+1));
+   for(const id of b.accounts??[])s.economy.balances[id]=s.civilianSettlements?.[id]?60:id.startsWith('market-')?100:s.organisations[id]?100:10;
+   if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+  }
+  for(const [actorId,x] of Object.entries(civic.stewards)){
+   const q={requestId:'foundation-civic-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:x.facts}};
+   const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+   const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=[x.settlement];actor.agency.politicalStrategy=true;
+  }
+  for(const [i,tradition] of seededRegionalTraditions(s,worldSeed,helpers).entries()){
+   s=register(s,tradition.batch,'seeded-tradition-'+(i+1));
+   for(const id of tradition.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
+   for(const [actorId,facts] of Object.entries(tradition.contacts)){
+    const q={requestId:'foundation-tradition-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+    const actor=s.actors[actorId];actor.agency.shareable.push(...facts);
+   }
+   const peer=s.actors[tradition.counterpart],keeper=s.actors[tradition.keeper];
+   peer.agency.politicalStrategy=true;
+   const attitude=tradition.contested?{trust:-15,respect:5,affection:0,fear:0,resentment:20,loyalty:0,dependence:0,compatibility:0}:{trust:20,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:10};
+   peer.agency.relationships[tradition.keeper]={...attitude};keeper.agency.relationships[tradition.counterpart]={...attitude};
+   if(physicalEndurance===true)for(const id of Object.keys(tradition.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+  }
+  for(const [i,school] of seededSchools(s,worldSeed,{...helpers,route}).entries()){
+   s=register(s,school.batch,'seeded-school-'+(i+1));
+   for(const id of school.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
+   for(const actorId of school.contacts){
+    const facts=[school.info,school.history],q={requestId:'school-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;s.actors[actorId].agency.shareable.push(...facts);
+   }
+   if(physicalEndurance===true)for(const id of Object.keys(school.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+  }
+  for(const [i,order] of seededIndependentOrders(s,worldSeed,helpers).entries()){
+   s=register(s,order.batch,'seeded-sect-'+(i+1));
+   for(const id of order.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
+   for(const actorId of order.contacts){
+    const facts=[order.info],q={requestId:'sect-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;s.actors[actorId].agency.shareable.push(...facts);
+   }
+   if(physicalEndurance===true)for(const id of Object.keys(order.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+  }
+  const ancestral=seededAncestralHouse(s,worldSeed,helpers);
+  s=register(s,ancestral.batch,'seeded-ancestral-house');
+  for(const id of ancestral.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
+  s=resolveAncestralPrelude(s,ancestral.slug,helpers,ancestral.legacy);
+  if(physicalEndurance===true)for(const id of Object.keys(ancestral.batch.actors)){const a=s.actors[id];if(a.living.health.hp>0){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+ return s;
+}
+function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false,generatedWorld=false}={},worldFirst=false){
  if(typeof generatedWorld!=='boolean')throw Error('invalid world generation option');
  const worldSeed=seed;
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
- let openingStats;({playerName,region,playerAge,seed,creation,openingStats}=resolveStartingIdentity({playerName,region,playerAge,seed,creation,generatedWorld},regions));
+ let openingStats;
+ if(worldFirst){
+  // The fixture's actor key is referenced by some neutral world targets.
+  // Reserve that slot only; do not draw an identity, family or potential.
+  if(!generatedWorld||playerName!==undefined||playerAge!==undefined||creation!==undefined)throw Error('world preparation precedes character selection');
+  region??=regions[(worldSeed>>>0)%regions.length].id;playerName='Reserved player slot';playerAge=18;
+ }else ({playerName,region,playerAge,seed,creation,openingStats}=resolveStartingIdentity({playerName,region,playerAge,seed,creation,generatedWorld},regions));
  if(typeof campaignId!=='string'||typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(creation?.race??'human')?.startingAgeLimit??150)||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
  validateCreation(creation,region,playerAge,regions,generatedWorld);
  let s=fixture(campaignId);s.rng=seed;if(openingStats)s.actors.a.attribute=openingStats.attribute;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
@@ -337,7 +400,7 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  s=register(s,genesisTraining({batch,entity,link}),'genesis-training');
  for(const [i,b] of genesisAdvancedTraining(s).entries())s=register(s,b,'genesis-advanced-'+i);
  s=register(s,regionalMarketBatch({batch,entity,link,fact,person,career}),'regional-markets');
- const helpers={batch,entity,link,fact,person,career,institution,leaderRoles,work,relation};
+ const helpers=worldHelpers();
  const relief=stonepineServiceBatch(helpers);s=register(s,relief.inputs,'ironwatch-relief-district');
  for(const actorId of relief.actors){
   const q={requestId:'foundation-relief-notice-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[relief.info]}};
@@ -418,7 +481,7 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  {const q={requestId:'foundation-highmere-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:event.npc,facts:[event.info]}};const out=resolveGenesisDefinition(s,q,'gm');if(out.result.status!=='committed')throw Error(JSON.stringify(out.result));s=out.state;}
  s.actors[event.npc].agency.shareable.push(event.info);
  if(generatedWorld){
-  s=register(s,{entities:{'seeded-world-origin':entity('archive','Campaign genesis record','Private world generation provenance.')},facts:{'fact-seeded-world-origin':fact('seeded-world-origin','World generation v1; seed '+worldSeed+'; origin '+region+'.')}},'seeded-world-origin');
+  s=register(s,{entities:{'seeded-world-origin':entity('archive','Campaign genesis record','Private world generation provenance.')},facts:{'fact-seeded-world-origin':fact('seeded-world-origin','World generation v1; seed '+worldSeed+'; '+(worldFirst?'frontier connection ':'origin ')+region+'.')}},'seeded-world-origin');
   const frontiers=seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife});
   for(const [i,b] of frontiers.entries())s=register(s,b,'seeded-frontier-'+(i+1));
   for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers).entries())s=register(s,b,'seeded-institution-'+(i+1));
@@ -426,15 +489,49 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  }
  for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
- const opening=initializeCharacter(s,creation,region,playerAge,register,generatedWorld?worldSeed:undefined);if(creation)s=opening.state;
- if(generatedWorld&&creation){const local=openingCommunity(s,region,worldSeed,creation);s=register(s,local.batch,'opening-community');for(const id of local.members)s.economy.balances[id]=10;opening.facts.push(...local.facts);}
- s=register(s,genesisConservationGrounds({entity,link,route}),'genesis-conservation-grounds');
- const partner=genesisPartnerTraining(s);
+ if(worldFirst){
+  s.embodiedAscension=true;
+  if(physicalEndurance)for(const [id,a] of Object.entries(s.actors))if(id!=='a'&&a.living?.origin==='mortal'&&a.living.health.hp&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+  s=registerGenesisPartner(s);
+  s=registerSacredOpportunities(s,true);
+  s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers);
+ }
+ return {state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo:relief.info,worldFirst};
+}
+function registerGenesisPartner(s,playerOnly=false){
+ if(!playerOnly)s=register(s,genesisConservationGrounds({entity,link,route}),'genesis-conservation-grounds');
+ const partner=genesisPartnerTraining(s,{playerOnly});
+ if(playerOnly){if(Object.keys(partner.batch.targets).length){s=register(s,partner.batch,'genesis-player-partner');s.actors[partner.actor].agency.goals.push(...partner.goals);}return s;}
  s=register(s,partner.batch,'genesis-partner-training');
  const partnerKnowledge={requestId:'foundation-genesis-partner-interest',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:partner.actor,facts:[partner.fact]}};
  const partnerResult=resolveGenesisDefinition(s,partnerKnowledge,'gm');if(partnerResult.result.status!=='committed')throw Error(JSON.stringify(partnerResult.result));s=partnerResult.state;
  s.actors[partner.actor].agency.shareable.push(partner.fact);s.actors[partner.actor].agency.goals.push(...partner.goals);
- const pocket=spatialPlayerPocket(s);if(pocket)s=register(s,pocket,'spatial-player-pocket');
+ return s;
+}
+function registerSacredOpportunities(s,all=false,playerOnly=false){
+ // Attach sacred opportunities after actors, sites, accounts and the player
+ // have been enrolled. Definitions and missions register atomically.
+ if(!playerOnly)for(const chapel of sacredChapelDefinitions(s,{entity,link,fact,route},all)){
+  s=register(s,chapel.definition,'sacred-chapel-'+chapel.slug);
+  for(const actorId of [chapel.patron,chapel.worker]){
+   const q={requestId:'foundation-chapel-'+chapel.slug+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[chapel.fact]}};
+   const result=resolveGenesisDefinition(s,q,'gm');if(result.result.status!=='committed')throw Error(JSON.stringify(result.result));s=result.state;
+  }
+  s=register(s,chapel.registration,'sacred-chapel-site-'+chapel.slug);
+ }
+ for(const player of playerOnly?[true]:all?[false]:[false,true])for(const curriculum of sacredCurriculum(s,player)){
+  s=register(s,curriculum.batch,'sacred-curriculum-'+curriculum.slug+'-'+(player?'player':'worker'));
+  for(const [actorId,goals] of Object.entries(curriculum.goals))s.actors[actorId].agency.goals.push(...goals);
+  if(!player)s.actors[curriculum.actor].agency.routine={interval:30,nextAt:Math.max(s.time,30)};
+ }
+ return s;
+}
+function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo,worldFirst,established}){
+ const helpers=worldHelpers();
+ const opening=initializeCharacter(s,creation,region,playerAge,register,generatedWorld?worldSeed:undefined,established);if(creation)s=opening.state;
+ if(generatedWorld&&creation&&!established){const local=openingCommunity(s,region,worldSeed,creation);s=register(s,local.batch,'opening-community');for(const id of local.members)s.economy.balances[id]=10;opening.facts.push(...local.facts);}
+ if(!worldFirst||!s.transmutation?.a||s.transmutation.a.law==='foundation-transmutation')s=registerGenesisPartner(s,worldFirst);
+ const pocket=worldFirst&&s.dimensional?.a?.law!=='foundation-dimensional'?null:spatialPlayerPocket(s);if(pocket)s=register(s,pocket,'spatial-player-pocket');
  const expedition=glassreachExpeditionGates(s,helpers);
  if(expedition){
   s=register(s,expedition.batch,'glassreach-expedition-gates');
@@ -443,8 +540,8 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
   s.actors[actorId].agency.shareable.push(...expedition.facts);
   s.actors[actorId].agency.goals.push({id:'appoint-expedition-quartermaster',intent:'appoint',targetId:expedition.appointment,motive:'duty',priority:85,repeat:false,done:false});
  }
- const garden=playerGenesisGarden(s);if(garden)s=register(s,garden,'genesis-player-garden');
- const agreement=playerCovenantAgreement(s,{entity,link,route,person,batch});
+ const garden=worldFirst&&s.transmutation?.a?.law!=='foundation-transmutation'?null:playerGenesisGarden(s);if(garden)s=register(s,garden,'genesis-player-garden');
+ const agreement=worldFirst&&s.covenant?.a?.law!=='foundation-covenant'?null:playerCovenantAgreement(s,{entity,link,route,person,batch});
  if(agreement){
   s=register(s,agreement.batch,'player-covenant-agreement');
   const q={requestId:'foundation-player-covenant-terms',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:agreement.spirit,facts:[agreement.fact,...agreement.extraFacts]}};
@@ -459,87 +556,55 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
    s.actors[actorId].agency.goals.push(...structuredClone(apex.goals));
   }
  }
- // Attach sacred opportunities after actors, sites, accounts and the player
- // have been enrolled. Definitions and missions register atomically.
- for(const chapel of sacredChapelDefinitions(s,{entity,link,fact,route})){
-  s=register(s,chapel.definition,'sacred-chapel-'+chapel.slug);
-  for(const actorId of [chapel.patron,chapel.worker]){
-   const q={requestId:'foundation-chapel-'+chapel.slug+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[chapel.fact]}};
-   const result=resolveGenesisDefinition(s,q,'gm');if(result.result.status!=='committed')throw Error(JSON.stringify(result.result));s=result.state;
-  }
-  s=register(s,chapel.registration,'sacred-chapel-site-'+chapel.slug);
- }
- for(const player of [false,true])for(const curriculum of sacredCurriculum(s,player)){
-  s=register(s,curriculum.batch,'sacred-curriculum-'+curriculum.slug+'-'+(player?'player':'worker'));
-  for(const [actorId,goals] of Object.entries(curriculum.goals))s.actors[actorId].agency.goals.push(...goals);
-  if(!player)s.actors[curriculum.actor].agency.routine={interval:30,nextAt:Math.max(s.time,30)};
- }
+ if(!worldFirst||s.mysticism?.a?.law==='foundation-mysticism')s=registerSacredOpportunities(s,false,worldFirst);
  const inheritedTraining=inheritanceTrainingTargets(s,Object.keys(s.actors));if(Object.keys(inheritedTraining).length)s=register(s,{targets:inheritedTraining},'inherited-training');
  // Ordinary local knowledge only; no automatic access to the GM's facts.
- const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set(['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...(region==='dravaryn'?[relief.info]:[]),...(creation?opening.facts:[])])]}};
- const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+ const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set([...(established?established.facts:['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...(region==='dravaryn'?[reliefInfo]:[])]),...(creation?opening.facts:[])].filter(k=>!s.actors.a.knowledge.includes(k)))]}};
+ if(q.inputs.facts.length){const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;}
  // New campaigns always have permanent native bodily development.
  // The ordinary mortal stamina pilot remains independently opt-in;
  // cultivators acquire its existing reservoir at attained milestones.
  s.embodiedAscension=true;
- if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
- s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve);
- // Generated adult populations use ordinary inheritance registration only
- // after the player's creation history and native RNG draws are complete.
- if(generatedWorld){
-  for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers).entries()){
-   s=register(s,b,'seeded-population-'+(i+1));
-   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
-   if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
-  }
-  const civic=seededCivilisation(s,worldSeed,helpers);
-  for(const [i,b] of civic.batches.entries()){
-   s=register(s,b,'seeded-civic-'+(i+1));
-   for(const id of b.accounts??[])s.economy.balances[id]=s.civilianSettlements?.[id]?60:id.startsWith('market-')?100:s.organisations[id]?100:10;
-   if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
-  }
-  for(const [actorId,x] of Object.entries(civic.stewards)){
-   const q={requestId:'foundation-civic-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:x.facts}};
-   const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
-   const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=[x.settlement];actor.agency.politicalStrategy=true;
-  }
-  for(const [i,tradition] of seededRegionalTraditions(s,worldSeed,helpers).entries()){
-   s=register(s,tradition.batch,'seeded-tradition-'+(i+1));
-   for(const id of tradition.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
-   for(const [actorId,facts] of Object.entries(tradition.contacts)){
-    const q={requestId:'foundation-tradition-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
-    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
-    const actor=s.actors[actorId];actor.agency.shareable.push(...facts);
-   }
-   const peer=s.actors[tradition.counterpart],keeper=s.actors[tradition.keeper];
-   peer.agency.politicalStrategy=true;
-   const attitude=tradition.contested?{trust:-15,respect:5,affection:0,fear:0,resentment:20,loyalty:0,dependence:0,compatibility:0}:{trust:20,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:10};
-   peer.agency.relationships[tradition.keeper]={...attitude};keeper.agency.relationships[tradition.counterpart]={...attitude};
-   if(physicalEndurance===true)for(const id of Object.keys(tradition.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
-  }
-  for(const [i,school] of seededSchools(s,worldSeed,{...helpers,route}).entries()){
-   s=register(s,school.batch,'seeded-school-'+(i+1));
-   for(const id of school.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
-   for(const actorId of school.contacts){
-    const facts=[school.info,school.history],q={requestId:'school-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
-    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;s.actors[actorId].agency.shareable.push(...facts);
-   }
-   if(physicalEndurance===true)for(const id of Object.keys(school.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
-  }
-  for(const [i,order] of seededIndependentOrders(s,worldSeed,helpers).entries()){
-   s=register(s,order.batch,'seeded-sect-'+(i+1));
-   for(const id of order.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
-   for(const actorId of order.contacts){
-    const facts=[order.info],q={requestId:'sect-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
-    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;s.actors[actorId].agency.shareable.push(...facts);
-   }
-   if(physicalEndurance===true)for(const id of Object.keys(order.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
-  }
-  const ancestral=seededAncestralHouse(s,worldSeed,helpers);
-  s=register(s,ancestral.batch,'seeded-ancestral-house');
-  for(const id of ancestral.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
-  s=resolveAncestralPrelude(s,ancestral.slug,helpers,ancestral.legacy);
-  if(physicalEndurance===true)for(const id of Object.keys(ancestral.batch.actors)){const a=s.actors[id];if(a.living.health.hp>0){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
- }
+ if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]&&(!worldFirst||a.living.health.maxStamina===undefined)){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+ s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
+ if(generatedWorld&&!worldFirst)s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers);
  validate(s);return s;
+}
+
+// A fresh world is an unpublished draft, not a playable campaign. The
+// reserved fixture slot remains uninitialized until the final selection.
+export function createStartingWorld(options={}){return finishFoundation(buildFoundation(options));}
+export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true}={}){
+ const foundation=buildFoundation({campaignId,seed,region:worldRegion,detailedWildlife,beastHeritages,physicalEndurance,generatedWorld:true},true);
+ validate(foundation.state);
+ return {kind:'elyndra-world-draft',worldSeed:foundation.worldSeed,physicalEndurance,reliefInfo:foundation.reliefInfo,state:foundation.state};
+}
+function checkDraft(draft){
+ if(draft?.kind!=='elyndra-world-draft'||!Number.isSafeInteger(draft.worldSeed)||draft.worldSeed<0||draft.worldSeed>4294967295||typeof draft.physicalEndurance!=='boolean'||draft.state?.actors?.a?.living?.name!=='Reserved player slot'||draft.state.world?.entities['person-player'])throw Error('invalid pre-character world draft');
+ validate(draft.state);
+}
+// Ordinary GM authoring only: historical training, finite treasury
+// endowment, organisations, genealogy, politics, sites and biographies
+// share the existing owner. No live turn or player generation in this phase.
+export function fillStartingWorld(draft,request){
+ checkDraft(draft);
+ const s=draft.state;
+ if(!['gm-register','gm-reveal','gm-populate','gm-expand'].includes(request?.intent)||request.campaignId!==s.campaignId||!request.inputs)throw Error('invalid world fill request');
+ const referencesReserved=value=>value==='a'||value&&typeof value==='object'&&Object.entries(value).some(([key,v])=>key==='a'||referencesReserved(v));
+ if(referencesReserved(request.inputs))throw Error('world fill cannot refer to the reserved player');
+ // Protect the reserved actor and its records from historical authoring.
+ const out=resolve(s,request,'gm');
+ if(out.result.status!=='committed'||out.state===s)return {draft,result:out.result};
+ const n=out.state;
+ const reserved=x=>({actor:x.actors.a,balance:x.economy?.balances.a,stock:x.goods?.stocks.a,kinship:x.kinship?.a,life:x.lifecycles?.a,background:x.backgrounds?.a,persona:x.personas?.a,mat:x.martial?.a,arc:x.arcane?.a,soul:x.souls?.a,run:x.runic?.a,dim:x.dimensional?.a,gen:x.transmutation?.a,cov:x.covenant?.a,mys:x.mysticism?.a,god:x.divineFirmaments?.a,memberships:Object.entries(x.organisations??{}).filter(([,o])=>o.members?.a).map(([id,o])=>[id,o.members.a])});
+ if(n.time!==s.time||JSON.stringify(reserved(n))!==JSON.stringify(reserved(s))||n.world.entities['person-player'])throw Error('world fill cannot initialize the reserved player');
+ if(draft.physicalEndurance)for(const [id,actor] of Object.entries(n.actors))if(!s.actors[id]&&actor.living?.origin==='mortal'&&!n.spirits?.[id]&&actor.living.health.hp&&actor.living.health.maxStamina===undefined){const capacity=100+enduranceDevelopment(n,id);Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
+ validate(n);return {draft:{...draft,state:n},result:out.result};
+}
+export function finishStartingWorld(draft,options={}){
+ checkDraft(draft);let s=structuredClone(draft.state);
+ const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions);
+ const a=s.actors.a;a.location=context.location;a.living=mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage,s);if(openingStats)a.attribute=openingStats.attribute;
+ s.lifecycles.a={ageSeconds:playerAge*YEAR,registeredAt:s.time};s.economy.balances.a=openingStats?.coins??12;
+ return finishFoundation({state:s,worldSeed:draft.worldSeed,region,playerAge,creation,openingStats,physicalEndurance:draft.physicalEndurance,generatedWorld:true,reliefInfo:draft.reliefInfo,worldFirst:true,established:context});
 }

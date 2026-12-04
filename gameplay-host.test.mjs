@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fixture,validate,resolve} from './engine.mjs';
@@ -156,5 +156,30 @@ test('GM transport registers a contextual person, reveals a known fact and resol
   const retry=await host.call(envelope,gmToken);assert.equal(retry.result.reason,'revision-or-replay');assert.equal(readFileSync(path,'utf8'),bytes);
   const reconcile={...envelope,intent:'gm-batch-reconcile'};assert.equal((await host.call(reconcile)).code,403);const confirmed=await host.call(reconcile,gmToken);assert.equal(confirmed.code,200,JSON.stringify(confirmed));assert.equal(confirmed.result.committed,3);assert.deepEqual(confirmed.result.steps,reply.result.steps.slice(0,3));assert.deepEqual(confirmed.result.unconfirmedRequests,['host-invalid-wait','host-later-wait']);assert.equal(readFileSync(path,'utf8'),bytes);
   const context=await host.call({intent:'gm-context',actorId:'a'},gmToken);assert.ok(context.result.facts.some(f=>f.id==='fact-ferry-worker-history-private'&&!f.knownToPlayer));
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});
+
+test('authenticated GM prepares, fills and finalizes an established world before player access',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-world-first-host-')),path=join(root,'alpha.json'),draftPath=join(root,'alpha.world-draft.json');let host;
+ try{
+  const other=JSON.stringify(fixture('beta'));writeFileSync(join(root,'beta.json'),other);host=await open(root);
+  const gm=q=>host.call(q,gmToken),prepare={intent:'gameplay-world-prepare',worldOptions:{seed:489137,worldRegion:'asteria',physicalEndurance:false}};
+  for(const intent of ['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gameplay-world-finalize'])assert.equal((await host.call({intent})).code,403);
+  assert.equal((await gm({...prepare,campaignId:'beta'})).code,403);
+  assert.equal((await gm({...prepare,actorId:'a'})).code,403);
+  const prepared=await gm(prepare);assert.equal(prepared.code,200,JSON.stringify(prepared.result));assert.equal(prepared.result.stage,'world-before-character');assert.equal(existsSync(path),false);
+  const first=readFileSync(draftPath,'utf8');assert.equal((await host.call()).code,400);assert.equal((await gm(prepare)).code,503);assert.equal(readFileSync(draftPath,'utf8'),first);
+  const inspected=await gm({intent:'gameplay-world-view',selection:{location:'asteria-capital'}});assert.equal(inspected.code,200,JSON.stringify(inspected.result));assert.ok(inspected.result.characterOptions.locations.some(x=>x.id==='asteria-capital'));assert.ok(inspected.result.characterOptions.training.length);assert.equal(inspected.result.revision,prepared.result.revision);
+  assert.equal(readFileSync(draftPath,'utf8'),first);
+  const registration={campaignId:'alpha',requestId:'world-first-public-history',intent:'gm-register',expectedRevision:inspected.result.revision,rulesVersion:inspected.result.rulesVersion,inputs:{entities:{'new-world-archive':{kind:'institution',name:'An established archive',summary:'A regional record of previous generations.',links:[{kind:'entity',id:'asteria-capital'}]}},facts:{'fact-new-world-archive':{entityId:'new-world-archive',kind:'fact',discovery:'narrative',text:'A private historical record awaiting discovery.'}}}};
+  const fill={intent:'gameplay-world-fill',registration},added=await gm(fill);assert.equal(added.code,200,JSON.stringify(added.result));assert.equal(added.result.result.status,'committed',JSON.stringify(added.result));const second=readFileSync(draftPath,'utf8');
+  assert.equal((await gm(fill)).result.result.status,'committed');assert.equal(readFileSync(draftPath,'utf8'),second);
+  const finalize={intent:'gameplay-world-finalize',expectedRevision:added.result.revision,creationOptions:{playerName:'Mira',region:'lythria',playerAge:22,creation:{origin:'commoner',race:'human',family:'none',discipline:'none'}}};
+  assert.equal((await gm({...finalize,expectedRevision:prepared.result.revision})).code,503);assert.equal(readFileSync(draftPath,'utf8'),second);assert.equal(existsSync(path),false);
+  await host.close();host=await open(root);
+  const done=await gm(finalize);assert.equal(done.code,200,JSON.stringify(done.result));assert.equal(done.result.location,'lythria-capital');assert.equal(existsSync(draftPath),false);
+  const saved=readFileSync(path,'utf8'),state=JSON.parse(saved);validate(state);assert.equal(state.actors.a.living.name,'Mira');assert.ok(state.world.facts['fact-new-world-archive']);assert.equal(state.time,prepared.result.time);
+  const scene=await host.call();assert.equal(scene.code,200);assert.equal(scene.result.location,'lythria-capital');assert.ok(!JSON.stringify(scene.result).includes('A private historical record awaiting discovery.'));
+  assert.equal((await gm(finalize)).code,503);assert.equal((await gm({intent:'gameplay-world-view'})).code,400);assert.equal(readFileSync(path,'utf8'),saved);assert.equal(readFileSync(join(root,'beta.json'),'utf8'),other);
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
 });

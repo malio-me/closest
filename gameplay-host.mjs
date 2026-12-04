@@ -12,8 +12,9 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const token=x=>typeof x==='string'&&x.length>=32&&x.length<=256&&!/\s/.test(x);
 const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
-const gmIntents=new Set(['gm-batch','gm-batch-reconcile','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','world-view','gm-context','gameplay-say','gameplay-turn','gameplay-reconcile','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition','propose-treaty','ratify-treaty','reject-treaty','end-treaty','accept-succession','reject-succession','enter-institutional-contract','patronage','cultivate-mysticism','interact','attempt','apprentice','qualify','cultivate-martial','cultivate-arcane','cultivate-runic','cultivate-soul','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-godhood']);
-const writes=new Set(['gm-batch','gameplay-turn','gameplay-say','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition','propose-treaty','ratify-treaty','reject-treaty','end-treaty','accept-succession','reject-succession','enter-institutional-contract','patronage','cultivate-mysticism','interact','attempt','apprentice','qualify','cultivate-martial','cultivate-arcane','cultivate-runic','cultivate-soul','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-godhood']);
+const draftIntents=new Set(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gameplay-world-finalize']);
+const gmIntents=new Set([...draftIntents,'gm-batch','gm-batch-reconcile','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','world-view','gm-context','gameplay-say','gameplay-turn','gameplay-reconcile','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition','propose-treaty','ratify-treaty','reject-treaty','end-treaty','accept-succession','reject-succession','enter-institutional-contract','patronage','cultivate-mysticism','interact','attempt','apprentice','qualify','cultivate-martial','cultivate-arcane','cultivate-runic','cultivate-soul','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-godhood']);
+const writes=new Set(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-finalize','gm-batch','gameplay-turn','gameplay-say','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition','propose-treaty','ratify-treaty','reject-treaty','end-treaty','accept-succession','reject-succession','enter-institutional-contract','patronage','cultivate-mysticism','interact','attempt','apprentice','qualify','cultivate-martial','cultivate-arcane','cultivate-runic','cultivate-soul','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-godhood']);
 function failure(status,reason){return {status,reason};}
 function send(res,code,result){
  const body=JSON.stringify(result);
@@ -43,10 +44,10 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
   if(own(q,'campaignId')&&q.campaignId!==campaignId||own(q,'principal')||typeof q.intent!=='string')return send(res,403,failure('rejected','host-scope'));
   if(role==='player'){
    const selected=own(q,'actorId')?q.actorId:q.action?.actorId??actorId;
-   if(!q.intent.startsWith('gameplay-')||q.intent==='gameplay-create'||!id(selected)||q.action&&(!object(q.action)||q.action.campaignId!==campaignId||q.action.actorId!==selected))return send(res,403,failure('rejected','host-scope'));
+   if(!q.intent.startsWith('gameplay-')||(q.intent==='gameplay-create'||draftIntents.has(q.intent))||!id(selected)||q.action&&(!object(q.action)||q.action.campaignId!==campaignId||q.action.actorId!==selected))return send(res,403,failure('rejected','host-scope'));
    q={...q,campaignId,actorId:selected};
   }else{
-   if(!gmIntents.has(q.intent)||(['gameplay-turn','gameplay-reconcile'].includes(q.intent)&&typeof q.action?.inputs?.npcDecision!=='boolean')||q.intent==='gameplay-say'&&typeof q.terms?.npcDecision!=='boolean')return send(res,403,failure('rejected','host-scope'));
+   if(!gmIntents.has(q.intent)||draftIntents.has(q.intent)&&own(q,'actorId')||(['gameplay-turn','gameplay-reconcile'].includes(q.intent)&&typeof q.action?.inputs?.npcDecision!=='boolean')||q.intent==='gameplay-say'&&typeof q.terms?.npcDecision!=='boolean')return send(res,403,failure('rejected','host-scope'));
    q={...q,campaignId};
   }
   try{

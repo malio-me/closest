@@ -1,4 +1,6 @@
-import {racialProfile,validSubtype,validMixedHeritage,mortalBody} from './species.mjs';
+import {racialProfile,validSubtype,validMixedHeritage,mortalBody,mortalDescent,raceOf,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
+import {regionAt} from './world-scope.mjs';
+import {registeredOpeningTraining,openingTrainingReady} from './engine.mjs';
 import {houseHeritages} from './starting-world-heritage.mjs';
 import {transmitNewDescendants} from './families.mjs';
 import {generateInitialInheritance} from './inheritance.mjs';
@@ -132,9 +134,133 @@ export function validateCreation(creation,region,age,regions,generatedWorld=fals
   if(creation.priorPractice!==undefined&&!['routine','skilled'].includes(creation.priorPractice))throw Error('invalid historical practice');
  }else if(['profession','skill','years','priorInstitution','priorPractice'].some(k=>own(creation,k)))throw Error('profession requires experienced background');
 }
-export function initializeCharacter(s,creation,region,age,register,worldSeed){
+// Staged creation derives its options from the already registered campaign,
+// not from the representative opening catalogue. These are choices, not
+// newly generated institutions or substituted relatives.
+const ageAt=(s,id)=>{const l=s.lifecycles?.[id];return l?Math.floor((l.ageSeconds+s.time-l.registeredAt)/YEAR):0;};
+const resident=(s,id)=>s.actors[id]?.living?.origin==='mortal'&&s.actors[id].living.health.hp>0&&!s.lifecycles?.[id]?.death;
+const narrative=(s,id)=>s.world.facts[id]?.kind==='fact'&&s.world.facts[id].discovery==='narrative';
+const placeKinds=new Set(['city','settlement','estate','village','town']);
+export function establishedOpeningOptions(s){
+ const locations=Object.entries(s.world.entities).filter(([id,e])=>placeKinds.has(e.kind)&&Object.values(s.actors).some(a=>a.location===id&&a.agency&&a.living?.origin==='mortal')).map(([id,e])=>({id,name:e.name,region:regionAt(s,id)??s.expandedSettlements?.[id]?.region??id.replace(/-capital$/,''),ancestry:localMortalWeights(s,id)}));
+ const where=new Set(locations.map(x=>x.id)),jobs=new Map();
+ for(const t of Object.values(s.targets)){
+  const p=t.profession,org=p&&s.organisations?.[p.employer],role=org?.entryRole;
+  if(!where.has(t.location)||p?.kind!=='work'||!org||!role||org.roles[role]?.permissions.length!==0||org.roles[role].credential||t.affiliation&&!t.affiliation.roles.includes(role)||org.academy)continue;
+  const info=[org.entryFact,'fact-'+p.employer,...Object.keys(s.world.facts).filter(k=>s.world.facts[k].entityId===p.employer)].find(k=>narrative(s,k));
+  if(!info)continue;
+  // Ordinary work records name skills in requiresSkills/development; a
+  // single skill field is optional. A background with one skill must
+  // cover every mandatory skill of the particular work opportunity.
+  const required=p.requiresSkills??[],skills=[...new Set([...(p.skill?[p.skill]:[]),...required,...(p.development?.skills??[])])].filter(k=>s.economy?.professions[p.profession]?.skills.includes(k)&&required.every(r=>r===k));
+  for(const skill of skills){
+   const colleague=Object.keys(org.members).find(id=>resident(s,id)&&s.actors[id].agency&&s.actors[id].location===t.location&&s.actors[id].career?.[p.profession]?.skills.includes(skill)&&s.actors[id].knowledge.some(k=>narrative(s,k)&&s.world.entities[s.world.facts[k].entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)));
+   if(!colleague)continue;
+   const contact=s.actors[colleague].knowledge.find(k=>narrative(s,k)&&s.world.entities[s.world.facts[k].entityId]?.links.some(l=>l.kind==='actor'&&l.id===colleague));
+   const x={location:t.location,id:p.employer,profession:p.profession,skill,role,info,colleague,contact};
+   jobs.set([x.location,x.id,x.profession,x.skill].join(':'),x);
+  }
+ }
+ const families=[];
+ for(const [id,f] of Object.entries(s.families??{})){
+  const candidates=Object.keys(s.kinship??{}).filter(a=>resident(s,a)&&s.kinship[a].houses.includes(id)&&where.has(s.actors[a].location)&&ageAt(s,a)>=racialProfile(raceOf(s.actors[a].living),s).adultYears+1);
+  if(!candidates.length)continue;
+  families.push({id,name:s.world.entities[id].name,noble:['house','noble-house','royal-house'].includes(s.world.entities[id].kind)&&!!f.succession,parents:candidates.map(a=>({id:a,name:s.actors[a].living.name,location:s.actors[a].location,age:ageAt(s,a),race:raceOf(s.actors[a].living)}))});
+ }
+ return {locations,jobs:[...jobs.values()],families,training:locations.flatMap(x=>registeredOpeningTraining(s,x.id).map(t=>({...t,location:x.id})))};
+}
+export function resolveEstablishedIdentity(s,{playerName,region,location,playerAge,creation}={},seed,canonicalRegions){
+ if(creation!==undefined&&!rec(creation))throw Error('invalid character creation');
+ const o=structuredClone(creation??{origin:'commoner',discipline:'none',family:'random'}),rng={rng:seed},draw=n=>drawPopulation(rng,n),choose=xs=>{if(!xs.length)throw Error('no compatible established opening options');return xs[draw(xs.length)];},randomAll=o.randomize===true;
+ delete o.randomize;
+ if(Object.keys(o).some(k=>!['origin','house','familyId','parents','discipline','persona','race','subtype','mixedHeritage','upbringing','profession','skill','gender','years','family','possessions','parentNames','priorInstitution','priorPractice','nativeHistory','nativeLaw','nativeTraining'].includes(k)))throw Error('invalid established character options');
+ const catalog=establishedOpeningOptions(s);
+ if(randomAll){playerName??='random';region??='random';playerAge??='random';for(const k of ['origin','race','discipline','gender','persona','family','possessions'])o[k]??='random';}
+ if(playerName==='random'||playerName===undefined)playerName=populationName(rng);
+ if(typeof playerName!=='string'||!playerName.trim())throw Error('invalid character name');
+ // A region may be given as an actual inhabited settlement ID for
+ // convenience. A separately specified location must agree with region.
+ if(region&&region!=='random'&&catalog.locations.some(x=>x.id===region)){if(location&&location!==region)throw Error('conflicting opening location');location=region;region=undefined;}
+ const familyId=o.house??o.familyId;
+ if(o.house&&o.familyId||o.parents!==undefined&&(!Array.isArray(o.parents)||!o.parents.length||o.parents.length>2||new Set(o.parents).size!==o.parents.length)||o.parents&&!familyId)throw Error('invalid established family selection');
+ const family=familyId?catalog.families.find(f=>f.id===familyId):null;
+ if(familyId&&!family||o.house&&!family.noble)throw Error('unknown established family');
+ if(family){if(o.origin&&o.origin!=='random'&&((o.origin==='noble-descendant')!==!!o.house))throw Error('incompatible established origin');o.origin=o.house?'noble-descendant':o.origin==='random'||!o.origin?'commoner':o.origin;}
+ if(o.priorInstitution&& !['random','none'].includes(o.priorInstitution)||o.profession&&o.profession!=='random'||o.years!==undefined){if(o.origin&& !['random','experienced-worker'].includes(o.origin))throw Error('profession requires experienced background');o.origin='experienced-worker';}
+ const jobsAt=loc=>catalog.jobs.filter(j=>j.location===loc&&(!o.priorInstitution||['random','none'].includes(o.priorInstitution)||j.id===o.priorInstitution)&&(!o.profession||o.profession==='random'||j.profession===o.profession)&&(!o.skill||o.skill==='random'||j.skill===o.skill));
+ let places=catalog.locations.filter(x=>(!location||location==='random'||x.id===location)&&(!region||region==='random'||x.region===region||x.id===region+'-capital')&&(!family||family.parents.some(p=>p.location===x.id&&(!o.parents||o.parents.includes(p.id))))&&(o.origin!=='experienced-worker'||jobsAt(x.id).length));
+ if(!places.length)throw Error('no compatible established settlement');
+ // Preserve the customary explicit kingdom-capital selection; random or
+ // family/occupation-constrained selection may use all actual settlements.
+ const fixed=places.find(x=>x.id===(region&&region!=='random'?region+'-capital':'valedorn-capital'));
+ const place=location&&location!=='random'?places[0]:(!randomAll&&region!=='random'&&!family&&!o.priorInstitution&&fixed?fixed:choose(places));
+ const loc=place.id;region=place.region;
+ let parents=[],ancestry,chosenFamily=family;
+ if(!chosenFamily&&o.origin==='noble-descendant'){
+  const available=catalog.families.filter(f=>f.noble&&f.parents.some(p=>p.location===loc));chosenFamily=choose(available);o.house=chosenFamily.id;
+ }
+ if(chosenFamily){
+  const local=chosenFamily.parents.filter(p=>p.location===loc),selected=o.parents??[local.find(p=>p.id===s.families[chosenFamily.id].succession?.descendantOf)?.id??local[0]?.id];
+  if(selected.some(p=>!resident(s,p)||s.actors[p].location!==loc||!s.kinship[p]||!s.kinship[p].houses.includes(chosenFamily.id)&&!selected.some(q=>s.kinship[q]?.houses.includes(chosenFamily.id)))||!selected.some(p=>s.kinship[p]?.houses.includes(chosenFamily.id)))throw Error('incompatible established parents');
+  parents=selected;
+  ancestry=mortalDescent(parents.map(p=>s.actors[p].living),s);
+  if(o.race&&o.race!=='random'&&o.race!==ancestry.race||o.subtype!==undefined&&o.subtype!==ancestry.subtype||o.mixedHeritage!==undefined&&JSON.stringify(o.mixedHeritage)!==JSON.stringify(ancestry.mixedHeritage))throw Error('ancestry conflicts with established parents');
+  Object.assign(o,ancestry);delete o.parents;delete o.familyId;
+  if(o.family==='local'||o.parentNames)throw Error('established parents cannot be regenerated');
+  o.family='none';
+ }else if(o.race==='random'){
+  const weighted=entries=>{const pairs=Object.entries(entries).filter(([,v])=>v>0);let n=draw(pairs.reduce((a,[,v])=>a+v,0));for(const [k,v] of pairs){if(n<v)return k;n-=v;}};
+  const weights=Object.fromEntries(Object.entries(place.ancestry).filter(([race])=>{const p=racialProfile(race,s);return p&&(!Number.isSafeInteger(playerAge)||playerAge<=p.startingAgeLimit)&&(!o.mixedHeritage||validMixedHeritage(race,undefined,o.mixedHeritage,s));}));
+  if(!Object.keys(weights).length)throw Error('no compatible local ancestry');
+  o.race=weighted(weights);const subtype=weighted(localMortalSubtypeWeights(s,loc,o.race));if(subtype)o.subtype=subtype;
+ }
+ o.race??='human';
+ const profile=racialProfile(o.race,s);if(!profile||o.subtype!==undefined&&!validSubtype(o.race,o.subtype,s)||o.mixedHeritage&&!validMixedHeritage(o.race,o.subtype,o.mixedHeritage,s))throw Error('invalid established ancestry');
+ const siblings=Object.entries(s.kinship??{}).filter(([,k])=>k.parents.some(p=>parents.includes(p))).map(([id,k])=>({id,age:ageAt(s,id),birthOrder:k.birthOrder}));
+ const maxAge=parents.length?Math.min(profile.startingAgeLimit,...parents.map(p=>ageAt(s,p)-racialProfile(raceOf(s.actors[p].living),s).adultYears),...siblings.map(k=>k.age-1)):profile.startingAgeLimit;
+ if(playerAge==='random'){const min=parents.length?1:profile.adultYears+(o.origin==='experienced-worker'?(o.years??2):0),max=Math.min(maxAge,min+30);if(max<min)throw Error('no compatible starting age');playerAge=min+draw(max-min+1);}
+ playerAge??=profile.adultYears;
+ if(!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>maxAge)throw Error('invalid established lineage or age');
+ if(o.origin==='random')o.origin=choose(['commoner','prospective-scholar',...(playerAge>=profile.adultYears+2&&jobsAt(loc).length?['experienced-worker']:[])]);
+ o.origin??='commoner';if(!origins.includes(o.origin)||o.origin==='noble-descendant'&&!chosenFamily)throw Error('invalid established origin');
+ let institution,job;
+ if(o.origin==='experienced-worker'){
+  if(playerAge<profile.adultYears+2)throw Error('invalid experienced background');
+  job=choose(jobsAt(loc));o.profession=job.profession;o.skill=job.skill;
+  if(randomAll&&o.years===undefined)o.years=2+draw(Math.min(11,playerAge-profile.adultYears-1));o.years??=2;
+  if(!Number.isSafeInteger(o.years)||o.years<2||o.years>playerAge-profile.adultYears)throw Error('invalid experienced years');
+  if(o.priorInstitution!=='none'&&(o.priorInstitution!=='random'&&o.priorInstitution!==undefined||randomAll&&draw(2)===0||o.priorInstitution==='random'&&draw(2)===0)){institution=job;o.priorInstitution=job.id;}else o.priorInstitution='none';
+  if(o.priorPractice==='random'||randomAll&&o.priorPractice===undefined)o.priorPractice=choose(['routine','skilled']);
+  if(o.priorPractice!==undefined&&!['routine','skilled'].includes(o.priorPractice))throw Error('invalid historical practice');
+ }else if(['profession','skill','years','priorInstitution','priorPractice'].some(k=>own(o,k)))throw Error('profession requires experienced background');
+ if(o.discipline==='random')o.discipline=o.origin==='noble-descendant'?'none':choose(['none','none',...disciplines]);if(o.discipline!==undefined&&!disciplines.includes(o.discipline))throw Error('invalid discipline');
+ if(o.gender==='random')o.gender=choose(['woman','man','nonbinary']);if(o.gender!==undefined&&(typeof o.gender!=='string'||!o.gender.trim()||o.gender.length>80))throw Error('invalid gender');
+ if(o.persona==='random'||o.persona===undefined)o.persona=randomPersona(choose);
+ if(o.upbringing==='random')o.upbringing=choose(catalog.locations).id;
+ if(o.upbringing!==undefined&&!s.world.entities[o.upbringing])throw Error('invalid upbringing');
+ if(o.possessions==='random')o.possessions=choose(['none','provisions']);if(o.possessions!==undefined&&!['none','provisions'].includes(o.possessions))throw Error('invalid possessions');
+ const secondary=o.mixedHeritage&&racialProfile(o.mixedHeritage.race,s),possible=[profile,...(secondary?[secondary]:[])].every(p=>playerAge+p.adultYears+3<=p.typicalLifespan);
+ if(o.family==='random')o.family=possible&&draw(3)!==0?'local':'none';
+ if(o.family==='local'){if(!possible)throw Error('invalid living parent history');o.parentNames??=Array.from({length:secondary?2:1+draw(2)},()=>populationName(rng));if(!Array.isArray(o.parentNames)||(secondary?o.parentNames.length!==2:![1,2].includes(o.parentNames.length))||o.parentNames.some(n=>typeof n!=='string'||!n.trim()))throw Error('invalid parent names');}
+ else if(o.parentNames!==undefined||o.family!==undefined&&o.family!=='none')throw Error('invalid family choice');
+ const canonical=canonicalRegions.some(r=>r.id===region)&&loc===region+'-capital';
+ const localTraining=catalog.training.filter(t=>t.location===loc&&t.discipline===o.discipline&&(!t.institution||institution?.id===t.institution)&&(!t.family||chosenFamily?.id===t.family));
+ if(o.nativeTraining!==undefined&&(!Array.isArray(o.nativeTraining)||!o.nativeTraining.length||o.nativeTraining.length>12||o.nativeTraining.some(id=>typeof id!=='string'||!localTraining.some(t=>t.targetId===id))))throw Error('invalid established training sequence');
+ const nativeLaw=o.nativeLaw??(o.nativeTraining?localTraining.find(t=>t.targetId===o.nativeTraining[0]).law:'foundation-'+o.discipline);
+ if(o.nativeLaw!==undefined&&!localTraining.some(t=>t.law===nativeLaw)||o.nativeTraining?.some(id=>!localTraining.some(t=>t.targetId===id&&t.law===nativeLaw)))throw Error('invalid local native law');
+ const available=localTraining.filter(t=>t.law===nativeLaw);
+ const legacy=canonical&&!chosenFamily&&!o.nativeLaw&&!o.nativeTraining&&openingNativeTargets(o.discipline,region).length>0;
+ if(o.nativeTraining&&o.nativeHistory===undefined)o.nativeHistory=o.nativeTraining.length>3?'experienced':'introductory';
+ if(o.nativeHistory==='random')o.nativeHistory=playerAge>=profile.adultYears&&(available.length||legacy)?choose(['none','introductory','experienced']):'none';
+ if(o.nativeHistory!==undefined&&(!['none','introductory','experienced'].includes(o.nativeHistory)||o.nativeHistory!=='none'&&(playerAge<profile.adultYears||!available.length&&!legacy))||o.nativeTraining&&o.nativeHistory==='none'||o.nativeTraining&&o.nativeHistory==='introductory'&&o.nativeTraining.length>3)throw Error('invalid local native history');
+ const training=o.nativeHistory&&o.nativeHistory!=='none'&&(o.nativeTraining||!legacy)?{law:nativeLaw,targets:available.map(t=>t.targetId),sequence:o.nativeTraining}:undefined;
+ const facts=[...new Set([...Object.values(s.targets).filter(t=>t.location===loc&&t.context?.publicNotice).flatMap(t=>t.context.successFacts),s.expandedSettlements?.[loc]?.fact,s.worldScopes?.[region]?.fact,'fact-'+region+'-public',...(canonical?['fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id)]:[])].filter(k=>narrative(s,k)))];
+ const familyFact=chosenFamily?[...Object.keys(s.world.facts).filter(k=>s.world.facts[k].entityId===chosenFamily.id&&narrative(s,k))][0]:undefined;
+ return {playerName,region,playerAge,creation:o,openingStats:randomAll?{attribute:10+draw(7),coins:6+draw(19)}:undefined,context:{location:loc,parents,family:chosenFamily?.id,familyFact,birthOrder:1+Math.max(0,...siblings.map(k=>k.birthOrder)),institution,facts,training,...(o.nativeLaw||training?{nativeLaw}:{})}};
+}
+export function initializeCharacter(s,creation,region,age,register,worldSeed,established){
  if(!creation)return s;
- const a=s.actors.a,origin=creation.origin,house=creation.house,slug=house?.slice(6),parent=slug?slug+'-head':null,place=parent?s.actors[parent].location:a.location,heritage=slug?houseHeritages[slug]:null,discipline=creation.discipline??heritage?.system??'none';
+ const a=s.actors.a,origin=creation.origin,house=creation.house??established?.family,slug=house?.startsWith('house-')?house.slice(6):null,parent=established?established.parents[0]:slug?slug+'-head':null,place=established?.location??(parent?s.actors[parent].location:a.location),heritage=slug?houseHeritages[slug]:null,discipline=creation.discipline??heritage?.system??'none',nativeLaw=established?.nativeLaw??'foundation-'+discipline;
  const job=origin==='experienced-worker'?{profession:creation.profession,skill:creation.skill,years:creation.years??2}:null;
  if(creation.gender!==undefined)a.living.gender=creation.gender.trim();
  const bio='fact-player-origin',person='person-player',description=(job?a.living.name+' has worked for '+job.years+' years in '+job.profession.replaceAll('-',' ')+' in '+s.world.entities[place].name+', learning '+job.skill+'. No licence, office or native rank is conferred.':origin==='noble-descendant'?a.living.name+' is a recognised child of '+s.actors[parent].living.name+' of '+s.world.entities[house].name+'. Family descent confers no appointed office, licence or achieved cultivation rank.':origin==='prospective-scholar'?a.living.name+' arrives in '+s.world.entities[place].name+' seeking an education. Admission and training must be earned.':a.living.name+' begins as an ordinary resident of '+s.world.entities[place].name+'.')+(creation.upbringing?' Raised among the communities of '+s.world.entities[creation.upbringing].name+'.':'');
@@ -145,15 +271,15 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed){
  const skilled=job&&creation.priorPractice==='skilled';
  if(skilled){const fact='fact-player-practice';batch.facts[fact]={entityId:person,text:a.living.name+' demonstrated reliable ordinary '+job.skill+' through earlier practical work. This is not a professional examination or native attainment.',kind:'fact',discovery:'narrative'};historyFacts.push(fact);careerEvents.push({fact,ageSeconds:age*YEAR});}
  if(institution){
-  const org=s.organisations[institution],colleague=s.actors[institution+'-worker'],info='fact-'+institution,contact='fact-'+institution+'-worker-biography',fact='fact-player-affiliation';
+  const org=s.organisations[institution],colleague=s.actors[established?.institution?.colleague??institution+'-worker'],info=established?.institution?.info??'fact-'+institution,contact=established?.institution?.contact??'fact-'+institution+'-worker-biography',fact='fact-player-affiliation';
   if(!org||!colleague||!s.world.facts[info]||!s.world.facts[contact])throw Error('historical institution unavailable');
   batch.facts[fact]={entityId:person,text:a.living.name+' worked as an ordinary member of '+s.world.entities[institution].name+' and knows fellow member '+colleague.living.name+'. No office, examination result or special authority is conferred.',kind:'fact',discovery:'narrative'};
-  historyFacts.push(fact,info,contact);careerEvents.push({fact,ageSeconds:(age-job.years)*YEAR});memberships[institution]={fact,role:'member',standing:1};
+  historyFacts.push(fact,info,contact);careerEvents.push({fact,ageSeconds:(age-job.years)*YEAR});memberships[institution]={fact,role:established?.institution?.role??'member',standing:1};
  }
- const contextual=worldSeed!==undefined?openingHousehold(s,creation,region,age,worldSeed,batch):null;
+ const contextual=!established&&worldSeed!==undefined?openingHousehold(s,creation,region,age,worldSeed,batch):null;
  if(contextual)historyFacts.push(...contextual.facts);
  if(creation.family==='local'&&!contextual){
-  const family='family-player',home=region+'-capital',familyFact='fact-player-family',parents=[],primary={race:creation.race??'human',subtype:creation.subtype},profiles=[primary,...(creation.mixedHeritage?[creation.mixedHeritage]:creation.parentNames.length===2?[primary]:[])];
+  const family='family-player',home=established?.location??region+'-capital',familyFact='fact-player-family',parents=[],primary={race:creation.race??'human',subtype:creation.subtype},profiles=[primary,...(creation.mixedHeritage?[creation.mixedHeritage]:creation.parentNames.length===2?[primary]:[])];
   batch.entities[family]={kind:'family',name:a.living.name.split(' ').at(-1)+' family',summary:'An ordinary local family, with no hereditary office.',links:[{kind:'entity',id:home}]};
   batch.families={[family]:{law:[]}};batch.kinship={};batch.actors={};batch.targets={};batch.lifecycles={};batch.accounts=[];batch.stocks={};
   for(const [i,p] of profiles.entries()){
@@ -161,8 +287,8 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed){
    parents.push(id);historyFacts.push(fact);
    batch.entities[key]={kind:'person',name,summary:story,links:[{kind:'actor',id},{kind:'entity',id:home},{kind:'entity',id:family}]};
    batch.facts[fact]={entityId:key,text:story,kind:'fact',discovery:'narrative'};
-   batch.actors[id]={controller:'world',location:home,mana:60,attribute:14,proficiency:1,knowledge:[fact,bio,familyFact],living:mortalBody(name,p.race,p.subtype),agency:{personality:{ambition:40,diligence:65,caution:60,compassion:65,sociability:50},relationships:{a:{trust:35,respect:15,affection:35,fear:0,resentment:0,loyalty:15,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[fact,familyFact],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
-   batch.accounts.push(id);batch.stocks[id]={};batch.lifecycles[id]={ageSeconds:(age+racialProfile(p.race).adultYears+3)*YEAR};
+   batch.actors[id]={controller:'world',location:home,mana:60,attribute:14,proficiency:1,knowledge:[fact,bio,familyFact],living:mortalBody(name,p.race,p.subtype,undefined,s),agency:{personality:{ambition:40,diligence:65,caution:60,compassion:65,sociability:50},relationships:{a:{trust:35,respect:15,affection:35,fear:0,resentment:0,loyalty:15,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[fact,familyFact],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
+   batch.accounts.push(id);batch.stocks[id]={};batch.lifecycles[id]={ageSeconds:(age+racialProfile(p.race,s).adultYears+3)*YEAR};
    batch.kinship[id]={houses:[family],parents:[],birthOrder:1,legitimacy:'recognised',fact};
    batch.targets['greet-'+id]={location:home,progress:0,social:{npc:id,kind:'greet',seconds:60}};
   }
@@ -175,18 +301,19 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed){
   s.goods.stocks.a[item]=2;
   const fact='fact-player-possessions';batch.facts[fact]={entityId:person,text:a.living.name+' carries two portions of grain from earlier household supplies.',kind:'fact',discovery:'narrative'};historyFacts.push(fact);
  }
- if(parent&&!contextual){batch.kinship={a:{houses:[house],parents:[parent],birthOrder:worldSeed!==undefined&&age>s.lifecycles[slug+'-heir'].ageSeconds/YEAR?1:1+Math.max(0,...Object.values(s.kinship).filter(k=>k.parents.includes(parent)).map(k=>k.birthOrder)),legitimacy:'recognised',fact:bio}};}
+ if(established?.parents.length){const familyFact='fact-player-family';batch.facts[familyFact]={entityId:person,text:a.living.name+' belongs to '+s.world.entities[house].name+'. Recorded parents: '+established.parents.map(id=>s.actors[id].living.name).join(' and ')+'. No office follows automatically.',kind:'fact',discovery:'narrative'};batch.kinship={a:{houses:[house],parents:established.parents,birthOrder:established.birthOrder,legitimacy:'recognised',fact:familyFact}};historyFacts.push(familyFact,...established.parents.map(id=>s.kinship[id].fact),...(established.familyFact?[established.familyFact]:[]));}
+ else if(parent&&!contextual){batch.kinship={a:{houses:[house],parents:[parent],birthOrder:worldSeed!==undefined&&age>s.lifecycles[slug+'-heir'].ageSeconds/YEAR?1:1+Math.max(0,...Object.values(s.kinship).filter(k=>k.parents.includes(parent)).map(k=>k.birthOrder)),legitimacy:'recognised',fact:bio}};}
  if(creation.persona!==undefined)batch.personas={a:{profile:creation.persona,historyFacts:[...new Set([bio,...historyFacts])]}};
- if(discipline==='arcane')batch.arcaneEnroll={a:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane']}}};
- for(const system of ['dimensional','transmutation','covenant'])if(discipline===system)batch[system+'Enroll']={a:{law:'foundation-'+system,talent:{group:system,disciplines:[system]}}};
- if(discipline==='covenant')batch.targets={...batch.targets,'root-offer-player-song':{location:'elaris-capital',progress:0,covenant:{law:'foundation-covenant',kind:'offer-communion',seconds:30,dc:1,subject:'a',fact:'fact-root-echo-observance'}}};
- if(discipline==='martial')batch.martialEnroll={a:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial']}}};
- if(discipline==='soul')batch.soulEnroll={a:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul']}}};
+ if(discipline==='arcane')batch.arcaneEnroll={a:{law:nativeLaw,talent:{group:'arcane',disciplines:['arcane']}}};
+ for(const system of ['dimensional','transmutation','covenant'])if(discipline===system)batch[system+'Enroll']={a:{law:nativeLaw,talent:{group:system,disciplines:[system]}}};
+ if(discipline==='covenant'&&nativeLaw==='foundation-covenant')batch.targets={...batch.targets,'root-offer-player-song':{location:'elaris-capital',progress:0,covenant:{law:'foundation-covenant',kind:'offer-communion',seconds:30,dc:1,subject:'a',fact:'fact-root-echo-observance'}}};
+ if(discipline==='martial')batch.martialEnroll={a:{law:nativeLaw,talent:{group:'martial',disciplines:['martial']}}};
+ if(discipline==='soul')batch.soulEnroll={a:{law:nativeLaw,talent:{group:'soul',disciplines:['soul']}}};
  if(discipline==='mysticism'){
-  batch.mysticismEnroll={a:{law:'foundation-mysticism',talent:{group:'sacred',disciplines:['mysticism']}}};
-  batch.targets??={};for(const [slug,region] of [['hearth','valedorn'],['stars','asteria'],['tides','lythria']])for(const [suffix,site] of [['','sacred-site-'+slug],['-field','wild-'+region+'-sacred-site']])batch.targets[slug+'-answer-player'+suffix]={location:'divine-heavens',progress:0,mysticism:{law:'foundation-mysticism',kind:'answer',seconds:30,dc:1,site,subject:'a'}};
+  batch.mysticismEnroll={a:{law:nativeLaw,talent:{group:'sacred',disciplines:['mysticism']}}};
+  if(nativeLaw==='foundation-mysticism'){batch.targets??={};for(const [slug,region] of [['hearth','valedorn'],['stars','asteria'],['tides','lythria']])for(const [suffix,site] of [['','sacred-site-'+slug],['-field','wild-'+region+'-sacred-site']])batch.targets[slug+'-answer-player'+suffix]={location:'divine-heavens',progress:0,mysticism:{law:'foundation-mysticism',kind:'answer',seconds:30,dc:1,site,subject:'a'}};}
  }
- if(discipline==='runic')batch.runicEnroll={a:{law:'foundation-runic'}};
+ if(discipline==='runic')batch.runicEnroll={a:{law:nativeLaw}};
  s=register(s,batch,'player-origin');
  if(contextual){for(const id of contextual.all){const npc=s.actors[id];npc.knowledge=[...new Set([...npc.knowledge,...contextual.known])];if(contextual.relationships[id])Object.assign(npc.agency.relationships,contextual.relationships[id]);if(!contextual.existing.includes(id))s.economy.balances[id]=10;}}
  // This constructor is the only special case: the fixture actor is new to
@@ -195,24 +322,25 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed){
  {s.actors.a.knowledge=[...new Set([...s.actors.a.knowledge,bio,...historyFacts])];const events=[...(job?[{fact:bio,ageSeconds:(age-job.years)*YEAR}]:[{fact:bio,ageSeconds:age*YEAR}]),...careerEvents,...historyFacts.filter(k=>k==='fact-player-family'||k==='fact-player-possessions').map(fact=>({fact,ageSeconds:fact==='fact-player-family'?0:age*YEAR}))].sort((a,b)=>a.ageSeconds-b.ageSeconds);registerBackgrounds(s,{actors:{a:s.actors.a},backgrounds:{a:{events,careers:job?{[job.profession]:{fact:bio,record:{cp:Math.min(job.years,12),skills:[job.skill],qualifications:[],reputation:0,...(skilled?{mastery:{[job.skill]:20}}:{})}}}:{},proofs:[],memberships}}});}
  if(institution){
   // Genesis establishes only the NPC's prior acquaintance, never the player's feelings or future assent.
-  const colleague=s.actors[institution+'-worker'];colleague.knowledge=[...new Set([...colleague.knowledge,bio,'fact-player-affiliation'])];colleague.agency.relationships.a={trust:15,respect:15,affection:5,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
+  const colleague=s.actors[established?.institution?.colleague??institution+'-worker'];colleague.knowledge=[...new Set([...colleague.knowledge,bio,'fact-player-affiliation'])];colleague.agency.relationships.a={trust:15,respect:15,affection:5,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
  }
- if(discipline==='mysticism')for(const slug of ['hearth','stars','tides'])for(const suffix of ['','-field'])s.actors['deity-'+slug].agency.goals.push({id:'answer-player'+suffix,intent:'cultivate-mysticism',targetId:slug+'-answer-player'+suffix,motive:'social',priority:100,repeat:true,done:false,cooldown:30});
- if(discipline==='covenant')s.actors['root-echo'].agency.goals.push({id:'share-player-song',intent:'cultivate-covenant',targetId:'root-offer-player-song',motive:'social',priority:81,repeat:true,done:false,cooldown:30});
+ if(discipline==='mysticism'&&nativeLaw==='foundation-mysticism')for(const slug of ['hearth','stars','tides'])for(const suffix of ['','-field'])s.actors['deity-'+slug].agency.goals.push({id:'answer-player'+suffix,intent:'cultivate-mysticism',targetId:slug+'-answer-player'+suffix,motive:'social',priority:100,repeat:true,done:false,cooldown:30});
+ if(discipline==='covenant'&&nativeLaw==='foundation-covenant')s.actors['root-echo'].agency.goals.push({id:'share-player-song',intent:'cultivate-covenant',targetId:'root-offer-player-song',motive:'social',priority:81,repeat:true,done:false,cooldown:30});
  // The player already exists as the constructor's fixture actor. Invoke the
  // very same parent-first transmission routine exactly once at genesis.
  if(parent)transmitNewDescendants(s,['a']);
+ if(established?.parents.length)for(const id of established.parents){const npc=s.actors[id];npc.knowledge=[...new Set([...npc.knowledge,bio,'fact-player-family'])];}
  // An adult starting character has no new birth event. Family law remains first;
  // the shared draw records even an ordinary outcome and cannot retry it.
  if(discipline!=='none'&&s.inheritancePools?.[nativePool(discipline)])generateInitialInheritance(s,'a',[nativePool(discipline)]);
  s.actors.a.location=place;
- const facts=[bio,...historyFacts,...(creation.upbringing?['fact-'+creation.upbringing+'-public']:[]),...(parent?[s.kinship[parent].fact,'fact-'+house]:[])];
+ const facts=[bio,...historyFacts,...(creation.upbringing?['fact-'+creation.upbringing+'-public'].filter(k=>narrative(s,k)):[]),...(parent&&!established?[s.kinship[parent].fact,'fact-'+house]:[])];
  return {state:s,facts};
 }
 
 // Genesis only: the ordinary resolver remains the sole owner of the actions,
 // costs, native evidence, time, RNG and outcomes. No backdated action receipts.
-export function resolveOpeningNativeHistory(s,creation,region,age,register,resolve){
+export function resolveOpeningNativeHistory(s,creation,region,age,register,resolve,established){
  if(!['introductory','experienced'].includes(creation?.nativeHistory))return s;
  const discipline=creation.discipline,experienced=creation.nativeHistory==='experienced',targets=openingNativeTargets(discipline,region,experienced),facts={},events=[];
  let sequence=0;
@@ -247,7 +375,14 @@ export function resolveOpeningNativeHistory(s,creation,region,age,register,resol
    if(!r.success)break;
   }
  };
- if(discipline==='arcane'){
+ if(established?.training){
+  const plan=established.training,counts=new Map(),budget=experienced?12:3;
+  for(let i=0;i<budget;i++){
+   const target=plan.sequence?plan.sequence[i]:plan.targets.find(id=>(counts.get(id)??0)<(experienced?3:1)&&openingTrainingReady(s,'a',id,discipline,plan.law,'player'));
+   if(!target||!openingTrainingReady(s,'a',target,discipline,plan.law,'player'))break;
+   counts.set(target,(counts.get(target)??0)+1);if(!act(target,'cultivate-'+discipline).success)break;
+  }
+ }else if(discipline==='arcane'){
   const academy=region+'-academy',policy=academyPolicies[region],minimum=policy.paths.find(p=>p.kind==='professional'&&p.profession==='scholarship')?.minimum??0;
   // Real public preparation is optional effort selected at creation, not
   // a free credential. Stop after twelve lessons or once eligible.

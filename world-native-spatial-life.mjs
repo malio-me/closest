@@ -99,13 +99,13 @@ export function genesisAdvancedTraining(s){
 // Existing sanctuary custodian Eira Fern pursues an independently resolved
 // introductory Genesis discipline. The player receives no partner, proof or
 // transferred energy until both actors actually fulfil the native actions.
-export function genesisPartnerTraining(s){
+export function genesisPartnerTraining(s,{playerOnly=false}={}){
  const a='power-grovekeepers-worker',location='elaris-capital',factId='fact-genesis-partner-interest',targets={};
- if(!s.actors[a]?.agency||s.transmutation?.[a])throw Error('missing Genesis training partner');
- const b={facts:{[factId]:{entityId:'person-'+a,text:'Eira Fern is studying biological perception and is interested in discussing voluntary mutual Genesis research. Any symbiosis requires both participants to act and may be withdrawn.',kind:'fact',discovery:'narrative'}},transmutationEnroll:{[a]:{law:genesis,talent:{group:'genesis-steward',disciplines:['transmutation'],profile:'B'}}},targets};
- targets['genesis-eira-perceive']={location,progress:0,context:{...context('Eira independently demonstrates biological perception.',4),actorId:a},transmutationUse:{law:genesis,application:'perceive'}};
- targets['genesis-eira-discuss']={location,progress:0,social:{npc:a,kind:'request-knowledge',topic:factId,seconds:30}};
- const goals=[{id:'genesis-perception',intent:'attempt',targetId:'genesis-eira-perceive',motive:'growth',priority:88,repeat:false,done:false}];
+ if(!s.actors[a]?.agency||Boolean(s.transmutation?.[a])!==playerOnly)throw Error('missing Genesis training partner');
+ const b=playerOnly?{targets}:{facts:{[factId]:{entityId:'person-'+a,text:'Eira Fern is studying biological perception and is interested in discussing voluntary mutual Genesis research. Any symbiosis requires both participants to act and may be withdrawn.',kind:'fact',discovery:'narrative'}},transmutationEnroll:{[a]:{law:genesis,talent:{group:'genesis-steward',disciplines:['transmutation'],profile:'B'}}},targets};
+ if(!playerOnly)targets['genesis-eira-perceive']={location,progress:0,context:{...context('Eira independently demonstrates biological perception.',4),actorId:a},transmutationUse:{law:genesis,application:'perceive'}};
+ if(!playerOnly)targets['genesis-eira-discuss']={location,progress:0,social:{npc:a,kind:'request-knowledge',topic:factId,seconds:30}};
+ const goals=playerOnly?[]:[{id:'genesis-perception',intent:'attempt',targetId:'genesis-eira-perceive',motive:'growth',priority:88,repeat:false,done:false}];
  if(s.transmutation?.a){
   for(const [key,kind,subject,extra] of [['offer','offer-symbiosis',a,{}],['accept','accept-symbiosis','a',{}],['withdraw','withdraw-symbiosis',a,{}],['eira-withdraw','withdraw-symbiosis','a',{}],['share','share-genesis',a,{amount:4}]]){
    targets['genesis-symbiosis-'+key]={location,progress:0,transmutation:{law:genesis,kind,subject,seconds:8,dc:8,...extra}};
