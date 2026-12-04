@@ -413,6 +413,34 @@ test('independent commissioned arcanist earns a real battlefield service payment
  const mana=s.actors.d.mana,out=turn(s,'d','attempt','support');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
  assert.ok(s.actors.d.mana<mana);assert.equal(s.militaryUnits.eastUnit.active,100);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.politics.contracts['native-service'].finish.institution,'specialists');assert.equal(s.militaryUnits.eastUnit.nativeSupport.target,'support');
  const before=s.economy.balances.east,received=s.economy.balances.specialists;s=npcStep(s,'d','claim-institutional-contract',control('claim-institutional-contract'));assert.equal(s.economy.balances.east,before-20);assert.equal(s.economy.balances.specialists,received+20);validate(s);
+ // A second institution actually observes this paid contribution. Its leader
+ // can change a peace preference without receiving private specialist statistics.
+ const {politicalOpportunityAllowed}=await import('./politics.mjs');
+ const {diplomaticNativePressure}=await import('./military-strategy.mjs');
+ s.economy.balances.west=100;
+ s.goods.stocks.west={rations:20};
+ const scoutOrder=warfare=>({location:'yard',progress:0,context:{actorId:'c',description:'Western scout order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',unit:'westScouts',...warfare}});
+ const scoutReg=author(s,{militaryUnits:{westScouts:{org:'west',commander:'c',name:'West scouts',kind:'infantry',location:'yard',capacity:1,training:1,supplyItem:'rations'}},targets:{musterScouts:scoutOrder({kind:'muster',count:1,coins:1}),supplyScouts:scoutOrder({kind:'resupply',amount:10}),scoutField:scoutOrder({kind:'recon',front:'front'}),rejectPeace:target('west','reject-treaty',{treaty:'peace'})}});
+ assert.equal(scoutReg.result.status,'committed',JSON.stringify(scoutReg.result));s=scoutReg.state;
+ s=npcStep(s,'c','attempt','musterScouts');s=npcStep(s,'c','attempt','supplyScouts');
+ s=npcStep(s,'b','propose-treaty','peace');
+ const c=s.actors.c;c.agency.politicalStrategy=true;
+ Object.assign(c.agency.personality,{ambition:81,caution:50,compassion:30});
+ assert.equal(politicalOpportunityAllowed(s,c,s.targets.ratifyPeace),false);
+ assert.equal(diplomaticNativePressure(s,'c','west','east'),0);
+ const recon=turn(s,'c','attempt','scoutField');assert.equal(recon.result.status,'committed',JSON.stringify(recon.result));s=recon.state;
+ assert.equal(recon.result.military.intelligence.nativeOpponent,'east');
+ assert.ok(diplomaticNativePressure(s,'c','west','east')>0);
+ assert.equal(diplomaticNativePressure(s,'d','west','east'),0);
+ assert.equal(politicalOpportunityAllowed(s,s.actors.c,s.targets.ratifyPeace),true);
+ assert.equal(s.politics.treaties.peace.status,'offered');
+ assert.equal(s.militaryCampaigns.war.status,'active');
+ const offer=intent=>({intent,motive:'duty',priority:99,knowledge:'notice',opensAt:s.time,closesAt:s.time+1000,uses:1});
+ s.targets.ratifyPeace.opportunity=offer('ratify-treaty');s.targets.rejectPeace.opportunity=offer('reject-treaty');
+ s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const response=resolve(s,req(s,'npc-turn','c','c'),'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));
+ assert.equal(response.result.political.status,'active');assert.equal(response.state.militaryCampaigns.war.status,'ended');validate(response.state);
+
 });
 
 
