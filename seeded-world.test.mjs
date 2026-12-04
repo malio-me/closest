@@ -170,3 +170,17 @@ test('generated schools apply real admission, paid tuition, professional practic
  s.actors[student].agency.goals=[];const before=s.economy.balances[student],source=s.economy.balances[school],accept=turn(student);
  assert.equal(accept.sponsorship.kind,'accept');assert.equal(s.economy.balances[student],before+s.academySponsorships[grant].initial);assert.equal(s.economy.balances[school],source-s.academySponsorships[grant].initial);
 });
+
+test('GM can introduce a custom connected settlement and historical household into an existing region',()=>{
+ const s=createStartingWorld({...options,campaignId:'custom-local-world',seed:2}),region='seeded-frontier-1',town=region+'-town',place='new-willow-landing',family='willow-household';
+ const context='fact-'+region,info='fact-'+place,inputs={
+  entities:{[place]:{kind:'settlement',name:'Willow Landing',summary:'A small river crossing with independent households.',links:[{kind:'entity',id:region},{kind:'entity',id:town}]},[family]:{kind:'family',name:'Willow family',summary:'A local ferry household.',links:[{kind:'entity',id:place}]}},
+  facts:{[info]:{entityId:place,text:'Willow Landing grew around a community crossing.',kind:'fact',discovery:'narrative'}},
+  regionalLocations:{[place]:region},families:{[family]:{law:[]}},
+  household:{family,location:place,context:[context,info],members:[{id:'willow-keeper',name:'Nera Willow',age:40,gender:'woman',story:'Maintains the crossing.',knowledge:[info]},{id:'willow-child',age:18,parents:['willow-keeper'],story:'Works independently at the crossing.'}]},
+  targets:{'willow-road':{location:town,progress:0,travel:{to:place,seconds:600,cost:0,requires:['walk']}},'willow-return':{location:place,progress:0,travel:{to:town,seconds:600,cost:0,requires:['walk']}}}
+ };
+ const q={requestId:'new-willow-settlement',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},out=resolve(s,q,'gm');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));const n=out.state;validate(n);assert.equal(n.time,s.time);assert.deepEqual(n.biospheres,s.biospheres);assert.ok(n.worldScopes[region].locations.includes(place));assert.equal(n.actors['willow-keeper'].location,place);assert.deepEqual(n.kinship['willow-child'].parents,['willow-keeper']);assert.equal(n.actors.a.knowledge.includes(info),false);assert.deepEqual(resolve(n,q,'gm').state,n);
+ const bad={...q,requestId:'invalid-location',inputs:{regionalLocations:{[town]:region}}};assert.equal(resolve(s,bad,'gm').result.status,'rejected');
+});

@@ -5,6 +5,7 @@ import {randomBytes} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {transact,view,validate,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
 import * as nativeGameplay from './gameplay.mjs';
+import {gmContext} from './world-registry.mjs';
 import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
 // Both the local CLI and the authenticated transport use this same dispatch.
 export async function dispatchGateway(root,principal,q,{actorScope}={}){
@@ -47,7 +48,8 @@ let result;
 if(q.intent==='gameplay-reconcile'){
  const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
  result=reconcileGameplay(snapshot,action,principal,['repeat','maxSeconds','sequence','worldTurns'].some(k=>Object.hasOwn(q,k))?{worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence}:undefined);
-}else if(q.intent==='gameplay-patronage')result=nativeGameplay.inspectPatronage(snapshot,q.campaignId,principal,q.actorId);
+}else if(q.intent==='gm-context')result=gmContext(s,principal,q.actorId,q.selection);
+else if(q.intent==='gameplay-patronage')result=nativeGameplay.inspectPatronage(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-perspective')result=selectContinuityPerspective(snapshot,q.campaignId,principal,q.actorId,q.destination);
 else if(q.intent==='gameplay-view')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId);

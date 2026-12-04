@@ -127,3 +127,23 @@ automatic acceptance or attainment. Independent local sects offer voluntary
 membership, a separate treasury, practical work, professional mentorship and
 a native curriculum distinct from the regional school. They use existing
 native and professional laws and do not confer rank on joining.
+
+## Live GM authoring
+Use the authenticated read-only `gm-context` command with the current player
+`actorId` and optional `selection: {location, actorIds, entityIds}` to obtain
+the relevant registered local people, families, roles, histories, politics,
+routes and civic records. Facts identify whether the player already knows
+them; the GM-only view must never be shown wholesale to the player. Use the
+ordinary player scene for disclosed information and feasible actions.
+The same context is available through the trusted gm-turn CLI context mode.
+
+The GM may add a custom settlement or site with `gm-register`, using
+`regionalLocations: {newPlaceId: existingRegionId}` alongside a new location
+entity linked to that region or an existing place in it. Author the actual
+routes, local facts, institutions, residents and any ordinary economy through
+the existing maps; use `household` or `characters` for contextual individuals.
+The existing regional scope now contains the place; no habitat capacity,
+sovereignty or resource is created. The map cannot relocate an existing site
+or restore annihilated terrain. A narrative introduction can use an ordinary
+GM batch of registration, limited revelation and a real player interaction,
+with all receipts committed once and private knowledge preserved.
