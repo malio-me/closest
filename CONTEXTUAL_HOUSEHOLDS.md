@@ -117,3 +117,13 @@ private talent. Local authorities and faculty retain independent education
 grant budgets, and the existing sponsorship owner requires separate offers,
 acceptance and further standing before milestone payments. Sponsored lessons
 require active funding; no academy attendance grants a rank or qualification.
+
+## Informal education and independent sects
+Generated family and neighbourhood careers now provide actual consent-backed
+private apprenticeships when relevant professional competence is established.
+Noble family instruction does not grant office; ordinary household expertise
+varies with historical experience. Familiarity opens the opportunity, not
+automatic acceptance or attainment. Independent local sects offer voluntary
+membership, a separate treasury, practical work, professional mentorship and
+a native curriculum distinct from the regional school. They use existing
+native and professional laws and do not confer rank on joining.

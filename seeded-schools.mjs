@@ -77,3 +77,42 @@ export function seededSchools(s,seed,h){
   return {batch:b,academy,faculty,student,issuer,sponsor,info,history,contacts:[issuer,id+'-steward',id+'-guildmaster']};
  });
 }
+
+// Independent cultivation communities offer a different route to learning,
+// outside academy enrollment. Membership, professional instruction and
+// native advancement remain distinct.
+export function seededIndependentOrders(s,seed,h){
+ const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h;
+ return Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map((id,index)=>{
+  const r={rng:(seed^Math.imul(index+1,0x62a9d9ed)^0x5728c0af)>>>0},d=n=>drawPopulation(r,n),b=batch(),location=id+'-satellite',academy=id+'-school',org=id+'-sect',leader=org+'-keeper',student=org+'-disciple',info='fact-'+org,local=s.world.entities[id].summary,profile=Object.entries(profiles).find(([k])=>local.includes(k))[1];
+  const schoolSystem=profile.systems.find(system=>s[system==='soul'?'souls':system]?.[academy+'-student']),system=profile.systems.find(k=>k!==schoolSystem)??profile.systems[0],law='foundation-'+system;
+  const name=s.world.entities[location].name+' '+(system==='martial'?'Wayfarer Sect':system==='soul'?'Quiet Mind Sect':system==='runic'?'Inscription Sect':'Lantern Sect'),headName=populationName(r),studentName=populationName(r),traits=()=>Array.from({length:5},()=>25+d(51)),{profession,skill}=profile,affiliation={id:org,roles:['member'],standing:1};
+  b.entities[org]=entity('sect',name,'An independent local cultivation community, distinct from the formal school.',[link('entity',location),link('entity',academy),link('entity',id+'-satellite-authority'),link('actor',leader),link('actor',student)]);
+  b.facts[info]=fact(org,name+' welcomes ordinary disciples without academy tuition. It supports '+system+' practice and '+skill+' work through its own finite treasury. Membership is voluntary and grants no achieved native rank.');
+  person(b,{id:leader,name:headName,location,age:34+d(22),story:headName+' maintains the sect’s shared instruction and practical service opportunities.',traits:traits(),job:career(profession,[skill],12,14),org,goal:org+'-work',share:[info,'fact-'+id+'-shared-history','fact-'+academy]});
+  person(b,{id:student,name:studentName,location,age:18+d(12),story:studentName+' chose independent training in '+system+' rather than formal school enrollment.',traits:traits(),job:career(profession,[skill],2,3),org,share:[info,'fact-'+academy]});
+  const gender=()=>{const n=d(100);return n<49?'woman':n<98?'man':'nonbinary';};b.actors[leader].living.gender=gender();b.actors[student].living.gender=gender();
+  b.backgrounds[leader].careers[profession].record.mastery={[skill]:30+d(11)};
+  relation(b,leader,student,20+d(31),20+d(31));
+  b.accounts.push(org);b.stocks[org]={};b.organisations[org]=institution(leaderRoles('Sect keeper','Disciple'),[[leader,'leader'],[student,'member']]);b.organisations[org].entryFact=info;b.organisations[org].open=true;
+  work(b,org+'-work',location,org,profession,skill,['leader','member']);
+  b.actors[student].agency.goals.push({id:'sect-livelihood',intent:'work',targetId:org+'-work',motive:'duty',priority:65,repeat:true,done:false,cooldown:86400});
+  b.targets[org+'-notice']={location,progress:0,context:{publicNotice:true,description:'Read the independent sect charter.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
+  b.targets[org+'-join']={location,progress:0,organisation:{id:org,kind:'join',seconds:120,cost:0,uses:50}};
+  b.targets[org+'-leave']={location,progress:0,organisation:{id:org,kind:'leave',seconds:120,cost:0,uses:50}};
+  b.targets[org+'-lesson']={location,progress:0,profession:{kind:'apprentice',profession,minimumCP:0,cost:1,seconds:1800,dc:1,cp:1,uses:60,requiresSkills:[],requiresQualifications:[],skill,wage:0,fee:0,employer:org,reputation:0,development:{skills:[skill],challenge:45},mentor:{actor:leader,fact:info,mastery:{[skill]:30}}},affiliation};
+  const potential=drawPopulationPotential(r);
+  b[system+'Enroll']={[student]:system==='runic'?{law,talent:potential,focus:'glyph-comprehension'}:{law,talent:{group:system,disciplines:[system],profile:potential},focus:system==='martial'?'physical-architecture':system==='soul'?'spiritual-perception':'comprehension'}};
+  b.inheritanceGenerate={[student]:[nativePool(system)]};
+  // Use already authored ordinary native exercises, preserving all native
+  // prerequisites, resource charges and demonstration requirements.
+  const source='seeded-native-'+system;
+  const candidates=s.actors[source].agency.goals.filter(g=>g.intent==='cultivate-'+system&&s.targets[g.targetId]?.[system]).slice(0,9);
+  for(const [i,g] of candidates.entries()){
+   const targetId=org+'-native-'+i;
+   b.targets[targetId]={location,progress:0,[system]:structuredClone(s.targets[g.targetId][system]),affiliation};
+   b.actors[student].agency.goals.push({id:'native-'+i,intent:g.intent,targetId,motive:'growth',priority:g.priority,repeat:g.repeat,done:false,...(g.repeat?{cooldown:3600}:{})});
+  }
+  return {batch:b,org,info,contacts:[id+'-satellite-leader',academy+'-faculty']};
+ });
+}

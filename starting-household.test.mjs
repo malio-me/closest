@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {validate,view} from './engine.mjs';
+import {validate,view,resolve} from './engine.mjs';
 import {YEAR} from './starting-world-data.mjs';
 import {variedNobleOpening} from './starting-household.mjs';
 const opt={campaignId:'contextual-opening',generatedWorld:true,region:'dravaryn',playerName:'Yuki Kestrel',playerAge:26,creation:{origin:'noble-descendant',house:'house-kestrel',discipline:'none'}};
@@ -15,6 +15,13 @@ test('fresh noble openings vary identities and contextual household without chan
  for(const [id,k] of Object.entries(s.kinship).filter(([id])=>id.startsWith('player-sibling-'))){assert.ok(k.birthOrder>=3);assert.deepEqual(k.parents,s.kinship.a.parents);assert.ok(s.actors[id].agency);}
  const residents=Object.keys(s.actors).filter(id=>id.startsWith('opening-neighbour-'));assert.ok(residents.length>=2);for(const id of residents){assert.equal(s.actors[id].location,'kestrel-estate');assert.ok(s.actors[id].career.governance);assert.equal(s.organisations['house-kestrel'].members[id].role,'member');assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='work'));}
  assert.ok(s.actors.a.knowledge.includes('fact-opening-neighbour-1-biography'));assert.ok(!s.actors.a.knowledge.includes('fact-opening-neighbour-2-biography'));
+ const target='kestrel-head-family-lesson',mentor=s.targets[target].profession.mentor;
+ assert.equal(mentor.actor,'kestrel-head');assert.ok(s.actors.a.knowledge.includes(mentor.fact));
+ const q=(state,intent,targetId,inputs)=>({requestId:'family-lesson-'+state.revision+'-'+intent,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
+ assert.notEqual(resolve(s,q(s,'apprentice',target),'player').result.status,'committed');
+ const consent=resolve(s,q(s,'interact','greet-kestrel-head',{purpose:'request-mentorship',utterance:'Could you teach me estate administration?',target,npcDecision:true}),'gm');
+ assert.equal(consent.result.social.mentorship.kind,'accepted');const taught=resolve(consent.state,q(consent.state,'apprentice',target),'player');
+ assert.equal(taught.result.status,'committed');assert.equal(taught.result.success,true);assert.ok(taught.state.actors.a.career.governance.skills.includes('administration'));assert.equal(taught.state.organisations['house-kestrel'].members.a,undefined);assert.equal(taught.state.economy.balances.a,s.economy.balances.a);validate(taught.state);
 });
 test('generated commoner preserves explicit parent names and racial ancestry, varies relatives and supplies real local careers',()=>{
  const options={campaignId:'contextual-commoner',generatedWorld:true,region:'lythria',playerName:'Aren Reed',playerAge:24,seed:17,creation:{origin:'commoner',family:'local',parentNames:['Mara Reed','Ilan Reed'],race:'human',mixedHeritage:{race:'beastfolk',subtype:'river-beastfolk',expression:'swim-current'},discipline:'none'}};
@@ -26,6 +33,7 @@ test('generated commoner preserves explicit parent names and racial ancestry, va
  const children=['a',...ids.filter(id=>id.startsWith('player-sibling-'))].sort((a,b)=>s.lifecycles[b].ageSeconds-s.lifecycles[a].ageSeconds);
  assert.deepEqual(children.map(id=>s.kinship[id].birthOrder),children.map((_,i)=>i+1));
  for(const id of ids.filter(id=>id.startsWith('opening-neighbour-'))){assert.ok(s.actors[id].career);assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='apprentice'));assert.equal(s.actors[id].location,'lythria-capital');}
+ for(const id of ids.filter(id=>id.startsWith('opening-neighbour-'))){const t=s.targets[id+'-private-lesson'];assert.equal(t.profession.mentor.actor,id);assert.ok(!t.affiliation);}
  assert.equal(s.economy.balances.a,12);assert.equal(s.actors.a.career,undefined);assert.ok(s.actors.a.knowledge.includes('fact-player-family'));
 });
 test('explicit absence of a local family remains respected in generated worlds',()=>{
