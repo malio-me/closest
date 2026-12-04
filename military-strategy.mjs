@@ -18,14 +18,24 @@ export function validateMilitaryIntel(s,k,u){
  if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!['front','time','revision','estimate','formations','target','nativeSignals','nativeThreat'].includes(k))||x.nativeThreat!==undefined&&!['limited','formidable','overwhelming'].includes(x.nativeThreat)||x.nativeSignals!==undefined&&!integer(x.nativeSignals,0,Number.MAX_SAFE_INTEGER)||!own(s.militaryFronts,x.front)||!s.militaryCampaigns[s.militaryFronts[x.front].campaign].sides.includes(u.org)||!integer(x.time,0,s.time)||!integer(x.revision,1,s.revision)||!['none','small','substantial','vast'].includes(x.estimate)||!integer(x.formations,0,Number.MAX_SAFE_INTEGER)||typeof x.target!=='string'||s.targets[x.target]?.warfare?.kind!=='recon'||s.targets[x.target].warfare.unit!==k||s.targets[x.target].warfare.front!==x.front)throw Error('invalid military intelligence');
 }
 export function freshIntel(s,u,front){const x=u.intel;return x&&x.front===front&&s.time-x.time<3*DAY?x:null;}
+// Movement and recovery orders have no front field. A current local report
+// remains usable for decisions at its own campaign and location only.
+function localIntel(s,u,p){
+ const front=p.front??u.intel?.front,f=s.militaryFronts?.[front];
+ return f?.campaign===p.campaign&&f.location===u.location?freshIntel(s,u,front):null;
+}
+const nativeDanger=r=>r?.nativeThreat==='overwhelming'?65:r?.nativeThreat==='formidable'?35:Math.min(20,(r?.nativeSignals??0)*5);
+const reportDanger=r=>(r?.estimate==='vast'?40:r?.estimate==='substantial'?15:0)+nativeDanger(r);
 export function prepareRecon(s,p){
  const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front];
  if(u.intel?.front===p.front&&s.time-u.intel.time<DAY)return {reason:'military-intelligence-current'};
  // Resolve an explicit local observation; only coarse anonymous counts emerge.
  const w=s.militaryCampaigns[p.campaign],seen=Object.values(s.militaryUnits).filter(v=>opposingSides(w,u.org,v.org)&&(!w.coalitions||militaryHostile(s,w,u.org,v.org))&&v.location===f.location&&v.active>0);
  const total=seen.reduce((n,v)=>n+BigInt(v.active),0n),estimate=total===0n?'none':total<100n?'small':total<1000n?'substantial':'vast';
- const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret):[];}));
- const nativeSignals=visible.length,output=visible.reduce((n,r)=>n+BigInt(r.power.potentialDamage??r.power.capacity??0),0n),baseline=BigInt(Math.max(1,u.active))*BigInt(4+Math.floor(u.training/25));
+ const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret).map(r=>({key,power:r.power})):[];}));
+ // Resistance is not delivered offensive force. Both can impede a campaign,
+ // but adding the two would overstate the observed threat.
+ const nativeSignals=visible.length,offense=visible.filter(r=>r.key==='nativeSupport').reduce((n,r)=>n+BigInt(r.power.potentialDamage??0),0n),defense=visible.filter(r=>r.key==='nativeWard').reduce((n,r)=>n+BigInt(r.power.capacity??0),0n),output=offense>defense?offense:defense,baseline=BigInt(Math.max(1,u.active))*BigInt(4+Math.floor(u.training/25));
  const nativeThreat=output>=baseline*4n?'overwhelming':output>=baseline?'formidable':'limited';
  return {p,certain:true,estimate,formations:seen.length,...(nativeSignals?{nativeSignals,nativeThreat}:{})};
 }
@@ -60,7 +70,7 @@ export function strategicAdjustment(s,a,g,planned){
  if(!u)return p.kind==='declare'?(mode==='conquer'?35:5):p.kind==='convoy'?25:0;
  const need=Math.max(1,Math.ceil((u.active+u.wounded)/10)),days=Math.floor(u.supplies/need),hurt=Math.floor(100*u.wounded/u.capacity),strength=Math.floor(100*u.active/u.capacity);
  const cautious=traits.caution,ambitious=traits.ambition,low=days<3?65-days*15:0;
- const report=freshIntel(s,u,p.front),danger=(report?.estimate==='vast'?40:report?.estimate==='substantial'?15:0)+(report?.nativeThreat==='overwhelming'?65:report?.nativeThreat==='formidable'?35:Math.min(20,(report?.nativeSignals??0)*5));
+ const report=localIntel(s,u,p),danger=reportDanger(report),supernatural=nativeDanger(report);
  const attack=mode==='conquer'?35+Math.floor(ambitious/4):mode==='defend'?10:-25;
  let score=0;
  switch(p.kind){
@@ -76,10 +86,10 @@ export function strategicAdjustment(s,a,g,planned){
  case 'recover-wounded':score=hurt*2+Math.floor(traits.compassion/3)-(days<2?40:0);break;
  case 'withdraw':score=(u.morale<30?80:0)+(days<1?55:0)+hurt+danger+Math.floor(cautious/4)+(mode==='preserve'?20:0)-65;break;
  case 'recon':score=report?0:40+Math.floor(cautious/5);break;
- case 'assemble':score=attack+(days>=3?20:-25)+(report?10:-15);break;
+ case 'assemble':score=attack+(days>=3?20:-25)+(report?10:-15)-Math.floor(supernatural/2);break;
  case 'battle':case 'engage':case 'breach':score=attack+Math.floor(u.morale/4)-low-danger-Math.floor(hurt/2)-(report?0:35);break;
- case 'capture':score=attack+20-low;break;
- case 'repair-wall':score=(mode==='defend'?55:15)-low;break;
+ case 'capture':score=attack+20-low-supernatural;break;
+ case 'repair-wall':score=(mode==='defend'?55:15)-low+Math.floor(supernatural/2);break;
  case 'march':score=attack+15-low-(u.morale<40?35:0);break;
  }
  return Math.max(-150,Math.min(180,score-Math.min(20,Math.floor(planned.action.seconds/3600))));
@@ -88,8 +98,10 @@ export function strategicAdjustment(s,a,g,planned){
 function strategicNative(s,a,p,planned,policy){
  const actor=s.actors[a],traits=actor.agency.personality;
  const ownUnits=Object.values(s.militaryUnits??{}).filter(u=>u.org===p.org&&u.location===actor.location);
- const ownUnit=ownUnits.find(u=>u.commander===a),ally=['protect','empower'].includes(p.mode)?s.militaryUnits[p.unit]:null;
- const report=ownUnit&&freshIntel(s,ownUnit,p.front);
+ const ally=['protect','empower'].includes(p.mode)?s.militaryUnits[p.unit]:null;
+ // Existing warfare views disclose reports to members of the institution,
+ // not to an unrelated commissioned practitioner. Do not inspect foreign intel.
+ const report=own(s.organisations?.[p.org]?.members,a)?ownUnits.map(u=>localIntel(s,u,p)).filter(Boolean).sort((x,y)=>y.time-x.time||reportDanger(y)-reportDanger(x))[0]:undefined;
  const observed=report&&report.estimate!=='none';
  const caution=traits.caution,compassion=traits.compassion,ambition=traits.ambition;
  const ratios=[];
@@ -107,11 +119,11 @@ function strategicNative(s,a,p,planned,policy){
  let score;
  if(ally){
   const hurt=Math.floor(100*ally.wounded/ally.capacity);
-  score=p.mode==='protect'?20+Math.floor((compassion+caution)/4)+hurt:20+Math.floor((ambition+traits.diligence)/4)+(ally.assembly?15:0);
+  score=p.mode==='protect'?20+Math.floor((compassion+caution)/4)+hurt+Math.floor(nativeDanger(report)/2):20+Math.floor((ambition+traits.diligence)/4)+(ally.assembly?15:0);
  }else{
   // A target definition grants an eligible known action, not knowledge of
   // actual opposing troop counts, training, or secret wards.
-  score=(policy.objective==='conquer'?45:policy.objective==='defend'?20:5)+Math.floor(ambition/4)+(observed?20:-15);
+  score=(policy.objective==='conquer'?45:policy.objective==='defend'?20:5)+Math.floor(ambition/4)+(observed?20:-15)-Math.floor(nativeDanger(report)*caution/200);
  }
  return Math.max(-150,Math.min(180,score-pressure-Math.floor(injury*caution/100)));
 }
