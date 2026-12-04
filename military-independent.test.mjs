@@ -101,3 +101,51 @@ test('native specialist delivery and treatment windows reflect only committed ou
  const failed=actionWindows({status:'committed',success:false,dimensional:{kind:'gate-freight',sruDelta:-7}}).windows.find(w=>w.kind==='dimensional');
  assert.equal(failed.rows.some(x=>x.label==='Amount delivered'),false);
 });
+
+
+test('observed supernatural pressure informs only the affected institution and identified hostile party',async()=>{
+ const {diplomaticNativePressure,applyRecon,validateMilitaryIntel}=await import('./military-strategy.mjs');
+ const s=state();
+ s.organisations={east:{members:{leader:{role:'master'}}},west:{members:{other:{role:'master'}}}};
+ s.politics={rivalries:[{from:'east',to:'west'}],treaties:{}};
+ effect(s,'empower','one',{system:'arcane',bonus:9999,potentialDamage:10000});
+ const p={kind:'recon',unit:'enemy',front:'front',campaign:'war'};
+ s.targets.scout={warfare:p};s.militaryUnits.enemy.supplies=100;
+ const z=prepareRecon(s,p);assert.equal(z.nativeOpponent,'east');
+ applyRecon(s,{targetId:'scout'},z);
+ validateMilitaryIntel(s,'enemy',s.militaryUnits.enemy);
+ assert.equal(diplomaticNativePressure(s,'other','west','east'),65);
+ assert.equal(diplomaticNativePressure(s,'leader','west','east'),0);
+ assert.equal(diplomaticNativePressure(s,'other','west','unknown'),0);
+ const old=structuredClone(s);old.time+=3*86400;
+ assert.equal(diplomaticNativePressure(old,'other','west','east'),0);
+ const truce=structuredClone(s);truce.politics.treaties.peace={from:'east',to:'west',kind:'truce',status:'active'};
+ assert.equal(diplomaticNativePressure(truce,'other','west','east'),0);
+ const ambiguous=structuredClone(s);ambiguous.militaryCampaigns.war.sides.push('north');ambiguous.militaryCampaigns.war.coalitions=[['east','north'],['west']];ambiguous.militaryCampaigns.war.joined=['north'];ambiguous.politics.rivalries.push({from:'north',to:'west'});
+ assert.equal(diplomaticNativePressure(ambiguous,'other','west','north'),0);
+ delete ambiguous.militaryUnits.enemy.intel.nativeOpponent;
+ assert.equal(diplomaticNativePressure(ambiguous,'other','west','east'),0);
+ assert.equal(diplomaticNativePressure(ambiguous,'other','west','north'),0);
+ const legacy=structuredClone(s);delete legacy.militaryUnits.enemy.intel.nativeOpponent;
+ assert.equal(diplomaticNativePressure(legacy,'other','west','east'),65);
+});
+test('known pressure can change a truce preference without forcing a decision or changing alliance consent',async()=>{
+ const {politicalOpportunityAllowed,politicalGoalAdjustment}=await import('./politics.mjs');
+ const s=state(),actor={location:'yard',agency:{politicalStrategy:true,personality:{ambition:100,caution:40,compassion:30,diligence:50,sociability:20},relationships:{}}};
+ s.actors={leader:actor};s.organisations={west:{members:{leader:{role:'master'}},roles:{master:{permissions:['appoint']}}}};
+ s.politics={rivalries:[{from:'east',to:'west'}],treaties:{peace:{kind:'truce',status:'offered',from:'east',to:'west',proposedBy:'rival'}}};
+ s.targets.accept={location:'yard',political:{kind:'ratify-treaty',org:'west',treaty:'peace'}};
+ s.targets.reject={location:'yard',political:{kind:'reject-treaty',org:'west',treaty:'peace'}};
+ assert.equal(politicalOpportunityAllowed(s,actor,s.targets.accept),false);
+ assert.equal(politicalGoalAdjustment(s,'leader',{targetId:'accept'}),0);
+ s.militaryUnits.enemy.intel={front:'front',time:s.time,nativeSignals:1,nativeThreat:'overwhelming',nativeOpponent:'east'};
+ assert.equal(politicalOpportunityAllowed(s,actor,s.targets.accept),true);
+ assert.equal(politicalOpportunityAllowed(s,actor,s.targets.reject),false);
+ assert.equal(politicalGoalAdjustment(s,'leader',{targetId:'accept'}),39);
+ assert.equal(politicalGoalAdjustment(s,'leader',{targetId:'reject'}),-39);
+ assert.equal(s.politics.treaties.peace.status,'offered');
+ actor.agency.personality.compassion=0;
+ assert.equal(politicalOpportunityAllowed(s,actor,s.targets.accept),false);
+ s.politics.treaties.peace.kind='alliance';
+ assert.equal(politicalGoalAdjustment(s,'leader',{targetId:'accept'}),0);
+});
