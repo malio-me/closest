@@ -115,3 +115,43 @@ test('historical Martial embodiment reaches Intent Manifestation using the full 
  const o=author(s,{...person(),martialEnroll:{elder:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'C'}}},historicalTraining:{elder:{fact:'fact-elder',steps}}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.equal(mcRealm(o.state.martial.elder),18);assert.equal(o.state.martial.elder.open.length,516);assert.equal(o.state.martial.elder.depth.techniques['mc-manifestation'].proven,true);assert.equal(o.state.time,s.time);assert.deepEqual(o.state.targets,s.targets);assert.deepEqual(o.state.actors.a,s.actors.a);
 });
+
+test('historical Genesis develops cellular control through funded personal preparation and demonstrations',async()=>{
+ const {candidateTransmutationLaw}=await import('./transmutation.mjs'),s=setup(),b=person(),law=candidateTransmutationLaw('fruit','biomass'),h=historyBuilder('transmutation','ge'),{add,recover,proof}=h;
+ const nourish=()=>add('nourish','nourish',{amount:4,dc:1},4);
+ const fill=()=>{recover();nourish();add('regulate','regulate',{amount:4,dc:1},2);nourish();add('charge','generate-charge',{amount:4,dc:1},4);nourish();};
+ const open=k=>{fill();add('open-'+k,'open-position',{subject:k,dc:1});};
+ const study=k=>{fill();add('study-'+k,'study',{subject:k,effort:6,dc:1});};
+ proof('perception',{transmutationUse:{law:'ge',application:'perceive'}});
+ for(const axis of ['cellular','metabolic']){open(axis+'-axis');for(let j=1;j<=2;j++)open(axis+'-channel-'+j);}
+ study('vital');fill();add('attune','attune',{dc:1});
+ for(let j=3;j<=4;j++)open('cellular-channel-'+j);
+ for(let j=1;j<=4;j++)open('cellular-node-'+j);
+ study('cellular');fill();proof('cellular-proof',{transmutationUse:{law:'ge',application:'cellular'}});
+ Object.assign(b,{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},targets:h.targets,transmutationLaws:{ge:law},transmutationEnroll:{elder:{law:'ge',talent:{group:'genesis',disciplines:['transmutation'],profile:'C'}}},historicalTraining:{elder:{fact:'fact-elder',steps:h.steps,materials:{fruit:500}}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);
+ assert.deepEqual(o.state.transmutation.elder.proofs,['attunement','cellular']);assert.ok(o.state.goods.stocks.elder.fruit<500);assert.ok(o.result.world.historicalTraining.elder.sessions.some(x=>x.transmutation?.consumed?.item==='fruit'));assert.equal(o.state.time,s.time);assert.deepEqual(o.state.actors.a,s.actors.a);
+ const noFood=structuredClone(b);delete noFood.historicalTraining.elder.materials;const partial=author(s,noFood);assert.equal(partial.result.status,'committed',JSON.stringify(partial.result));assert.equal(partial.state.transmutation.elder.proofs.length,0);
+});
+test('historical traditional divine actor earns Nascent God from a newly authored finite source, not a mortal promotion',async()=>{
+ const {candidateGodhoodLaw}=await import('./godhood.mjs'),s=setup(),b=person(),h=historyBuilder('godhood','gd'),{add}=h;
+ b.actors.elder.living.origin='divine';b.actors.elder.knowledge.push('fact-spring');
+ b.entities.spring={kind:'site',name:'Private spring',summary:'Finite historical essence',links:[]};b.facts['fact-spring']={entityId:'spring',text:'A finite source used in earlier practice.',kind:'fact',discovery:'narrative'};
+ add('draw','draw-essence',{subject:'spring',amount:10000,dc:1},2);add('spark','ignite-spark',{dc:1});
+ for(const k of ['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1']){add('draw','draw-essence',{subject:'spring',amount:10000,dc:1});add('open-'+k,'open-position',{subject:k,dc:1});}
+ add('stabilize','stabilize-circulation',{dc:1});add('draw','draw-essence',{subject:'spring',amount:10000,dc:1},5);
+ Object.assign(b,{divinities:{elder:{origin:'traditional'}},divineFirmamentLaws:{gd:candidateGodhoodLaw()},divineFirmamentEnroll:{elder:{law:'gd',talent:{group:'divine',disciplines:['godhood'],profile:'C'}}},divineEssenceSources:{spring:{law:'gd',location:'yard',fact:'fact-spring',capacity:100000}},targets:h.targets,historicalTraining:{elder:{fact:'fact-elder',steps:h.steps}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.equal(o.state.divineFirmaments.elder.proofs.length,2);assert.equal(o.state.divinities.elder.dp,0);assert.ok(o.state.divineEssenceSources.spring.remaining<100000);assert.equal(o.state.time,s.time);assert.deepEqual(o.state.actors.a,s.actors.a);
+ const f=resolve(s,request(s,{entities:{spring:b.entities.spring},facts:{'fact-spring':b.facts['fact-spring']},divineFirmamentLaws:b.divineFirmamentLaws,divineEssenceSources:b.divineEssenceSources},'public-source'),'gm');assert.equal(f.result.status,'committed',JSON.stringify(f.result));
+ const bad=structuredClone(b);delete bad.entities.spring;delete bad.facts['fact-spring'];delete bad.divineFirmamentLaws;delete bad.divineEssenceSources;const rejected=author(f.state,bad);assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,f.state);assert.equal(f.state.divineEssenceSources.spring.remaining,100000);
+ const mortal=structuredClone(b);mortal.actors.elder.living.origin='mortal';assert.equal(author(s,mortal).result.status,'rejected');
+});
+test('historical Covenant perception and preparation preserve the independent spirit; Mysticism cannot invent patron consent',async()=>{
+ const {candidateCovenantLaw}=await import('./covenant.mjs'),{candidateMysticismLaw}=await import('./mysticism.mjs'),s=setup(),b=person(),h=historyBuilder('covenant','cv'),{add,recover}=h;
+ b.actors.spirit=structuredClone(b.actors.elder);b.actors.spirit.living.name='Wind Spirit';b.actors.spirit.knowledge=['fact-spirit'];b.entities.spirit={kind:'spirit',name:'Wind Spirit',summary:'Independent historical spirit',links:[{kind:'actor',id:'spirit'}]};b.facts['fact-spirit']={entityId:'spirit',text:'A wind spirit encountered in earlier practice.',kind:'fact',discovery:'narrative'};
+ add('perceive','perceive-spirit',{subject:'spirit',dc:1});for(let i=1;i<=8;i++){recover();add('resonate','resonate',{amount:4,dc:1},2);add('regulate','regulate',{amount:4,dc:1},2);add('facet-'+i,'open-position',{subject:'facet-'+i,dc:1});}
+ recover();add('study','study',{subject:'communication',effort:6,dc:1});h.targets.assess={location:'yard',progress:0,mysticism:{law:'my',kind:'assess',seconds:30,dc:1}};h.steps.push({targetId:'assess',attempts:1});
+ Object.assign(b,{targets:h.targets,spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantLaws:{cv:candidateCovenantLaw()},covenantEnroll:{elder:{law:'cv',talent:{group:'covenant',disciplines:['covenant'],profile:'C'}}},mysticismLaws:{my:candidateMysticismLaw()},mysticismEnroll:{elder:{law:'my',talent:{group:'mysticism',disciplines:['mysticism'],profile:'C'}}},historicalTraining:{elder:{fact:'fact-elder',steps:h.steps}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.equal(o.state.covenant.elder.proofs.length,1);assert.ok(o.state.covenant.elder.open.includes('facet-8'));assert.equal(o.state.actors.spirit.mana,100);assert.equal(o.state.spiritMessages?.elder,undefined);assert.equal(o.state.mysticism.elder.proofs.length,0);assert.equal(o.state.mysticism.elder.assessed,true);assert.equal(o.state.time,s.time);
+ const blocked=structuredClone(b);blocked.targets.receive={location:'yard',progress:0,covenant:{law:'cv',kind:'receive-communion',subject:'spirit',seconds:30,dc:1}};blocked.historicalTraining.elder.steps.push({targetId:'receive',attempts:1});assert.equal(author(s,blocked).result.status,'rejected');
+});
