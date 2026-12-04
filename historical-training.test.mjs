@@ -155,3 +155,43 @@ test('historical Covenant perception and preparation preserve the independent sp
  const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.equal(o.state.covenant.elder.proofs.length,1);assert.ok(o.state.covenant.elder.open.includes('facet-8'));assert.equal(o.state.actors.spirit.mana,100);assert.equal(o.state.spiritMessages?.elder,undefined);assert.equal(o.state.mysticism.elder.proofs.length,0);assert.equal(o.state.mysticism.elder.assessed,true);assert.equal(o.state.time,s.time);
  const blocked=structuredClone(b);blocked.targets.receive={location:'yard',progress:0,covenant:{law:'cv',kind:'receive-communion',subject:'spirit',seconds:30,dc:1}};blocked.historicalTraining.elder.steps.push({targetId:'receive',attempts:1});assert.equal(author(s,blocked).result.status,'rejected');
 });
+
+function historyPeer(b,id,origin='mortal'){
+ const p=structuredClone(b.actors.elder);p.living.name=id;p.living.origin=origin;p.knowledge=['fact-'+id];b.actors[id]=p;
+ b.entities['person-'+id]={kind:'person',name:id,summary:'Independent historical participant',links:[{kind:'actor',id}]};
+ b.facts['fact-'+id]={entityId:'person-'+id,text:'Independent prior life of '+id,kind:'fact',discovery:'narrative'};b.lifecycles[id]={ageSeconds:40*YEAR};return p;
+}
+const responseGoal=(id,intent,priority=70,requiresKnowledge)=>({id,targetId:id,intent,motive:'duty',priority,repeat:false,done:false,...(requiresKnowledge?{requiresKnowledge}:{})});
+const at=(targetId,phase,attempts=1)=>({targetId,phase,attempts});
+const answerAt=phase=>({phase,respond:true,attempts:1});
+function sacredHistory(refuse=false){
+ const b=person(),patron=historyPeer(b,'patron','divine');
+ b.entities.shrine={kind:'site',name:'Shrine',summary:'Historical religious site',links:[]};b.facts['fact-shrine']={entityId:'shrine',text:'A known shrine',kind:'fact',discovery:'narrative'};
+ b.actors.elder.knowledge.push('fact-shrine');patron.knowledge.push('fact-shrine');
+ const targets={},add=(id,kind,extra={})=>targets[id]={location:'yard',progress:0,mysticism:{law:'my',kind,seconds:6,dc:1,site:'shrine',...extra}};
+ add('petition','petition',{purpose:'communion'});add('answer','answer',{subject:'elder'});add('decline','decline',{subject:'elder'});add('commune','commune');add('consecrate','consecrate');add('prepare','prepare-rite',{amount:3});add('blessing-petition','petition',{purpose:'benediction'});add('bless','benediction');
+ patron.agency.goals=[responseGoal('answer','cultivate-mysticism',refuse?5:90),responseGoal('decline','cultivate-mysticism',refuse?90:5)];
+ patron.agency.goals[0].repeat=true;
+ Object.assign(b,{targets,divinities:{patron:{origin:'traditional'}},mysticismSites:{shrine:{law:'my',patron:'patron',location:'yard',fact:'fact-shrine'}},mysticismEnroll:{elder:{law:'my',talent:{group:'mysticism',disciplines:['mysticism'],profile:'C'}}},historicalTraining:{elder:{fact:'fact-elder',steps:[at('petition',1),at('commune',3),at('consecrate',4),at('prepare',5,3),at('blessing-petition',6),at('bless',8)]},patron:{fact:'fact-patron',steps:[answerAt(2),answerAt(7)]}}});return b;
+}
+test('shared historical sacred progress resolves independent approval or refusal; no free current blessing',async()=>{
+ const {candidateMysticismLaw}=await import('./mysticism.mjs'),s=setup(),b=sacredHistory();b.mysticismLaws={my:candidateMysticismLaw()};
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.equal(o.state.mysticism.elder.proofs.length,3);assert.equal(o.state.mysticismBlessings?.elder,undefined);assert.equal(o.state.mysticismRequests?.elder,undefined);assert.equal(o.state.time,s.time);assert.equal(o.state.divinities.patron.dp,0);assert.equal(o.result.world.historicalTraining.patron.sessions[0].responseGoal,'answer');assert.deepEqual(o.state.actors.a,s.actors.a);
+ const no=sacredHistory(true);no.mysticismLaws=b.mysticismLaws;const refused=author(s,no);assert.equal(refused.result.status,'committed',JSON.stringify(refused.result));assert.equal(refused.state.mysticism.elder.proofs.length,0);assert.equal(refused.result.world.historicalTraining.patron.sessions[0].responseGoal,'decline');
+ const forced=structuredClone(b);forced.historicalTraining.patron.steps=[at('answer',2)];assert.equal(author(s,forced).result.status,'rejected');
+ const late=structuredClone(b);late.targets.pause={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};late.historicalTraining.elder.steps.splice(1,0,at('pause',1));const expired=author(s,late);assert.equal(expired.result.status,'committed',JSON.stringify(expired.result));assert.equal(expired.state.mysticism.elder.proofs.length,0);assert.equal(expired.result.world.historicalTraining.patron.sessions[0].reason,'no-feasible-response');
+ const hidden=structuredClone(b);hidden.actors.patron.agency.goals=hidden.actors.patron.agency.goals.map(g=>({...g,requiresKnowledge:'unknown-fact'}));const ignorant=author(s,hidden);assert.equal(ignorant.result.status,'committed',JSON.stringify(ignorant.result));assert.equal(ignorant.state.mysticism.elder.proofs.length,0);
+});
+test('historical communion requires a separately motivated spirit and actual known shareable information',async()=>{
+ const {candidateCovenantLaw}=await import('./covenant.mjs'),s=setup(),b=person(),p=historyPeer(b,'spirit'),h=historyBuilder('covenant','cv'),{add,recover}=h;
+ p.knowledge.push('fact-song');p.agency.shareable=['fact-song'];p.agency.goals=[responseGoal('offer','cultivate-covenant')];
+ b.facts['fact-song']={entityId:'person-spirit',text:'An old resonance teaching.',kind:'fact',discovery:'narrative'};
+ add('perceive','perceive-spirit',{subject:'spirit',dc:1});
+ for(let i=1;i<=8;i++){recover();add('regulate','regulate',{amount:4,dc:1},2);add('resonate','resonate',{amount:4,dc:1},2);add('facet-'+i,'open-position',{subject:'facet-'+i,dc:1});}
+ recover();add('study','study',{subject:'communication',effort:6,dc:1});add('regulate','regulate',{amount:4,dc:1},2);add('resonate','resonate',{amount:4,dc:1},2);
+ h.targets.offer={location:'yard',progress:0,covenant:{law:'cv',kind:'offer-communion',subject:'elder',fact:'fact-song',seconds:8,dc:1}};
+ h.targets.receive={location:'yard',progress:0,covenant:{law:'cv',kind:'receive-communion',subject:'spirit',seconds:8,dc:1}};
+ Object.assign(b,{targets:h.targets,spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantLaws:{cv:candidateCovenantLaw()},covenantEnroll:Object.fromEntries(['elder','spirit'].map(id=>[id,{law:'cv',talent:{group:'covenant',disciplines:['covenant'],profile:'C'}}])),historicalTraining:{elder:{fact:'fact-elder',steps:[...h.steps,at('receive',3)]},spirit:{fact:'fact-spirit',steps:[answerAt(2)]}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.deepEqual(o.state.covenant.elder.proofs,['perception','communion']);assert.ok(o.state.actors.elder.knowledge.includes('fact-song'));assert.equal(o.state.spiritMessages?.elder,undefined);assert.equal(o.state.time,s.time);
+ const no=structuredClone(b);no.actors.spirit.agency.shareable=[];const denied=author(s,no);assert.equal(denied.result.status,'committed',JSON.stringify(denied.result));assert.deepEqual(denied.state.covenant.elder.proofs,['perception']);assert.ok(!denied.state.actors.elder.knowledge.includes('fact-song'));
+});

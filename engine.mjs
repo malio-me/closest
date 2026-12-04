@@ -2232,8 +2232,79 @@ const historicalKinds={
  mysticism:new Set(['assess']),
  godhood:new Set(['assess','draw-essence','ignite-spark','open-position','open-firmament-batch','stabilize-circulation'])
 };
-function historicalIntent(s,a,targetId,newTargets,newSites,newSources,newSpirits){
+
+ // A shared exercise may affect only independently authored participants,
+ // opportunities and institutions in the same historical registration.
+function historicalSharedIntent(s,a,t,targetId,scope,response){
+ if(!scope.newTargets.has(targetId))return null;
+ const cohort=x=>scope.actors.has(x),other=x=>x!==a&&cohort(x);
+ const plain=key=>Object.keys(t).every(k=>['location','progress',key].includes(k));
+ const m=t.mysticism,c=t.covenant,g=t.godhood;
+ if(c&&plain('covenant')&&s.covenant?.[a]?.law===c.law){
+  if(response&&c.kind==='offer-communion'&&other(c.subject)&&scope.newSpirits.has(a))return 'cultivate-covenant';
+  if(!response&&['receive-communion','attune-spirit'].includes(c.kind)&&other(c.subject)&&scope.newSpirits.has(c.subject))return 'cultivate-covenant';
+  const b=s.covenantPacts?.[c.subject];
+  if(b&&scope.newPacts.has(c.subject)&&cohort(b.initiator)&&cohort(b.spirit)){
+   if(response&&a===b.spirit&&['accept-pact','contribute-resonance','withdraw-pact'].includes(c.kind)||!response&&a===b.initiator&&['offer-pact','seal-pact','contribute-resonance','withdraw-pact','settle-pact'].includes(c.kind))return 'cultivate-covenant';
+  }
+ }
+ if(m&&plain('mysticism')&&scope.newShrines.has(m.site)){
+  const site=s.mysticismSites[m.site];
+  if(cohort(site.patron)){
+   if(response&&a===site.patron&&other(m.subject)&&['answer','decline'].includes(m.kind))return 'cultivate-mysticism';
+   if(response&&['accept-intercession','decline-intercession'].includes(m.kind)&&other(s.mysticismBlessings?.[a]?.source))return 'cultivate-mysticism';
+   if(!response&&s.mysticism?.[a]?.law===m.law&&a!==site.patron&&(['commune','consecrate','prepare-rite','benediction','offer-intercession'].includes(m.kind)&&(!['offer-intercession'].includes(m.kind)||other(s.mysticismRequests?.[a]?.beneficiary))||m.kind==='petition'&&['communion','benediction','intercession'].includes(m.purpose)&&(m.purpose==='intercession'?other(m.beneficiary):!m.beneficiary||m.beneficiary===a)))return 'cultivate-mysticism';
+  }
+ }
+ if(g&&plain('godhood')&&scope.newDomains.has(g.subject)){
+  const domain=s.divineDomains[g.subject];
+  if(response&&a===domain.custodian&&other(g.claimant)&&['acknowledge-domain','decline-domain'].includes(g.kind))return 'cultivate-godhood';
+  if(!response&&other(domain.custodian)&&s.divineFirmaments?.[a]?.law===g.law&&['petition-domain','anchor-existence'].includes(g.kind))return 'cultivate-godhood';
+ }
+ const ctx=t.context;
+ if(response||ctx?.actorId!==a||ctx.uses!==1||ctx.successFacts.length||!Object.keys(ctx).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'].includes(k)))return null;
+ const u=t.covenantUse,v=t.godhoodUse;
+ if(u&&scope.newPacts.has(u.pact)&&Object.keys(u).every(k=>['law','pact'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k))){const b=s.covenantPacts[u.pact];if(b.initiator===a&&other(b.spirit))return 'attempt';}
+ if(v&&v.mode==='domain'&&scope.newDomains.has(v.domain)&&other(s.divineDomains[v.domain].custodian)&&Object.keys(v).every(k=>['law','domain','mode'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','godhoodUse'].includes(k)))return 'attempt';
+ return null;
+}
+// Historical exercises share an elapsed-duration ordering but not the live
+// clock. Age only new participants' temporary native permissions; permanent
+// proofs and native ownership remain in their ordinary stores.
+function ageHistoricalPermissions(before,after,scope,q,r){
+ const kind=before.targets[q.targetId]?.covenant?.kind??before.targets[q.targetId]?.mysticism?.kind??before.targets[q.targetId]?.godhood?.kind;
+ const now=after.time,seconds=r.elapsed,a=q.actorId;
+ for(const id of scope.actors){
+  for(const key of ['spiritMessages','mysticismRequests','mysticismBlessings']){
+   const v=after[key]?.[id];if(!v)continue;
+   const old=before[key]?.[id],fresh=r.success&&(key==='spiritMessages'&&kind==='offer-communion'&&before.targets[q.targetId].covenant.subject===id||key==='mysticismRequests'&&kind==='petition'&&id===a||key==='mysticismBlessings'&&['benediction','offer-intercession'].includes(kind)&&v.source===a);
+   if(old&&!fresh||fresh&&key==='spiritMessages')v.until-=seconds;
+   if(v.until<=now)delete after[key][id];
+  }
+  const claim=after.divineFirmaments?.[id]?.claim;
+  if(claim){
+   if(before.divineFirmaments?.[id]?.claim&&!(r.success&&kind==='petition-domain'&&id===a))claim.until-=seconds;
+   if(claim.until<=now){if(claim.status==='spent')claim.until=Math.max(1,now);else delete after.divineFirmaments[id].claim;}
+  }
+ }
+ for(const id of scope.newPacts){
+  const p=after.covenantPacts[id],v=p?.state;
+  if(!v?.until)continue;
+  v.until-=seconds;
+  if(v.until<=now){
+   // An overdue pact remains an ordinary unsettled pact. At the zero
+   // epoch its positive timestamp cannot encode overdue; require its
+   // historical closure rather than invent a live second of permission.
+   if(!now&&['active','fulfilled'].includes(v.status))throw Error('close historical pact before expiry at zero campaign epoch');
+   v.until=Math.max(1,now);
+  }
+ }
+}
+function historicalIntent(s,a,targetId,scope,shared=false,response=false){
+ const {newTargets,newSites,newSources,newSpirits}=scope;
  const t=s.targets[targetId];if(!t||t.location!==s.actors[a].location)return null;
+ if(shared){const intent=historicalSharedIntent(s,a,t,targetId,scope,response);if(intent)return intent;}
+ if(response)return null;
  for(const [key,kinds] of Object.entries(historicalKinds)){
   const m=s[key==='soul'?'souls':key==='godhood'?'divineFirmaments':key]?.[a],p=t[key];
   if(m&&p?.law===m.law&&kinds.has(p.kind)&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&(p.kind!=='gather-essence'||newTargets.has(targetId))&&(key!=='godhood'||p.kind!=='draw-essence'||newSources.has(p.subject))&&(key!=='covenant'||p.kind!=='perceive-spirit'||newSpirits.has(p.subject))&&(key!=='runic'||!['inscribe','charge-core'].includes(p.kind)||newSites.has(p.subject)&&!s.runicSites[p.subject].host&&!s.runicSites[p.subject].portable&&(!s.runicArtifacts?.[p.subject]||s.runicArtifacts[p.subject].owner===a)))return 'cultivate-'+key;
@@ -2253,10 +2324,10 @@ function historicalIntent(s,a,targetId,newTargets,newSites,newSources,newSpirits
 }
 function applyHistoricalTraining(existingActors,state,plans,world,principal){
  if(!record(plans)||!Object.keys(plans).length||Object.keys(plans).length>10)throw Error('invalid historical training');
- const records={},newTargets=new Set(world.registered.targets),newSites=new Set(world.registered.runicSites),newSources=new Set(world.registered.divineEssenceSources),newSpirits=new Set(world.registered.spirits);let total=0;
+ const records={},budgets={},queue=[],scope={actors:new Set(Object.keys(plans)),newTargets:new Set(world.registered.targets),newSites:new Set(world.registered.runicSites),newSources:new Set(world.registered.divineEssenceSources),newSpirits:new Set(world.registered.spirits),newPacts:new Set(world.registered.covenantPacts),newShrines:new Set(world.registered.mysticismSites),newDomains:new Set(world.registered.divineDomains)};let total=0;
  for(const [a,p] of Object.entries(plans)){
   const actor=state.actors[a],life=state.lifecycles?.[a],f=state.world.facts[p?.fact];
-  if(!validId(a)||existingActors.has(a)||!world.registered.actors.includes(a)||actor?.controller!=='world'||!actor.agency||!(actor.living?.origin==='mortal'||actor.living?.origin==='divine'&&world.registered.divinities.includes(a)&&state.divineFirmaments?.[a])||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','steps','materials'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||f.revision!==state.revision||!actor.knowledge.includes(p.fact)||!state.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===a)||!Array.isArray(p.steps)||!p.steps.length||p.steps.length>1024)throw Error('invalid historical training actor');
+  if(!validId(a)||existingActors.has(a)||!world.registered.actors.includes(a)||actor?.controller!=='world'||!actor.agency||!(actor.living?.origin==='mortal'||actor.living?.origin==='divine'&&world.registered.divinities.includes(a))||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','steps','materials'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||f.revision!==state.revision||!actor.knowledge.includes(p.fact)||!state.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===a)||!Array.isArray(p.steps)||!p.steps.length||p.steps.length>1024)throw Error('invalid historical training actor');
   const budget=life.ageSeconds-(actor.living.origin==='mortal'?racialAdultYears(actor.living,state)*31536000:0);
   if(budget<=0)throw Error('invalid historical training chronology');
   if(p.materials!==undefined){
@@ -2265,24 +2336,46 @@ function applyHistoricalTraining(existingActors,state,plans,world,principal){
    if(!record(p.materials)||!Object.keys(p.materials).length||Object.keys(p.materials).length>32||Object.keys(state.goods?.stocks[a]??{}).length||Object.entries(p.materials).some(([k,v])=>!validId(k)||k.startsWith('crafted-')||!allowed(k)||!uint(v)||v<1))throw Error('invalid historical materials');
    state.goods.stocks[a]=structuredClone(p.materials);
   }
-  let seconds=0;const sessions=[];
+  budgets[a]=budget;records[a]={fact:p.fact,seconds:0,sessions:[],...(p.materials?{materials:structuredClone(p.materials)}:{})};
+  let previous=0;
   for(const step of p.steps){
-   if(!record(step)||Object.keys(step).some(k=>!['targetId','attempts'].includes(k))||!validId(step.targetId)||!Object.hasOwn(state.targets,step.targetId)||!uint(step.attempts)||step.attempts<1||step.attempts>1024||(total+=step.attempts)>4096)throw Error('invalid historical training steps');
-   const intent=historicalIntent(state,a,step.targetId,newTargets,newSites,newSources,newSpirits);if(!intent)throw Error('invalid historical training target');
+   if(!record(step)||Object.keys(step).some(k=>!['targetId','attempts','phase','respond'].includes(k))||!uint(step.attempts)||step.attempts<1||step.attempts>1024||(total+=step.attempts)>4096||step.phase!==undefined&&(!uint(step.phase)||step.phase<previous)||step.respond!==undefined&&(step.respond!==true||step.phase===undefined||step.targetId!==undefined||step.attempts!==1)||!step.respond&&(!validId(step.targetId)||!Object.hasOwn(state.targets,step.targetId)))throw Error('invalid historical training steps');
+   previous=step.phase??previous;queue.push({a,step,phase:previous,sequence:total});
+  }
+ }
+ queue.sort((x,y)=>x.phase-y.phase||x.sequence-y.sequence);
+ for(const {a,step,sequence} of queue){
+   const rec=records[a];let targetId=step.targetId,goal,intent;
+   if(step.respond){
+    // A response slot does not name the desired outcome. Only the new
+    // actor's own known, ranked, feasible response goals can be chosen.
+    for(const candidate of rankedGoals(state,a)){
+     if(!state.actors[a].agency.goals.includes(candidate))continue;
+     const option=historicalIntent(state,a,candidate.targetId,scope,true,true);
+     if(!option||option!==candidate.intent)continue;
+     const trial={actorId:a,targetId:candidate.targetId,intent:option};
+     if(planAction(state,trial,principal).reason)continue;
+     goal=candidate;targetId=candidate.targetId;intent=option;break;
+    }
+    if(!goal){rec.sessions.push({reason:'no-feasible-response',phase:step.phase});continue;}
+   }else intent=historicalIntent(state,a,targetId,scope,step.phase!==undefined);
+   if(!intent)throw Error('invalid historical training target');
    for(let i=0;i<step.attempts;i++){
-    const t=state.targets[step.targetId],duration=t[intent==='rest'?'healthCare':intent==='attempt'?'context':intent.slice(10)].seconds;
-    if(!uint(duration)||duration===0||seconds+duration>budget)throw Error('historical training exceeds lifetime');
-    const q={requestId:'historical-session-'+total+'-'+i,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:a,intent,targetId:step.targetId};
+    const t=state.targets[targetId],duration=t[intent==='rest'?'healthCare':intent==='attempt'?'context':intent.slice(10)].seconds;
+    if(!uint(duration)||duration===0||rec.seconds+duration>budgets[a])throw Error('historical training exceeds lifetime');
+    const q={requestId:'historical-session-'+sequence+'-'+i,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:a,intent,targetId};
     // Internal calls are not ordinary history entries: their compact results
     // belong to the single atomic registration receipt below.
     const out=resolveAction(state,q,principal,false,undefined,true,undefined,undefined,undefined,true),r=out.result;
-    if(r.status!=='committed'){sessions.push({targetId:step.targetId,reason:r.reason});break;}
-    state=out.state;seconds+=r.elapsed;
-    sessions.push({targetId:step.targetId,success:r.success,roll:r.roll,total:r.total,dc:r.dc,seconds:r.elapsed,manaDelta:r.manaDelta,...(r.staminaDelta!==undefined?{staminaDelta:r.staminaDelta}:{}),...(r.soulCultivation?{suDelta:r.soulCultivation.suDelta,essenceDelta:r.soulCultivation.essenceDelta}:{}),...(r.dimensional?{sruDelta:r.dimensional.sruDelta,strainDelta:r.dimensional.strainDelta,...(r.dimensional.proof?{proof:r.dimensional.proof}:{})}:{}),...(r.runicCultivation?{order:r.runicCultivation.order,consumed:r.runicCultivation.consumed??[]}:{}),...(r.runeUse?{runeUse:r.runeUse}:{}),...(r.transmutation?{transmutation:r.transmutation}:{}),...(r.covenant?{covenant:r.covenant}:{}),...(r.mysticism?{mysticism:r.mysticism}:{}),...(r.godhood?{godhood:r.godhood}:{})});
+    if(r.status!=='committed'){rec.sessions.push({targetId,reason:r.reason});break;}
+    if(rec.seconds+r.elapsed>budgets[a])throw Error('historical training exceeds lifetime');
+    ageHistoricalPermissions(state,out.state,scope,q,r);state=out.state;rec.seconds+=r.elapsed;
+    if(goal&&r.success&&!goal.repeat)state.actors[a].agency.goals.find(g=>g.id===goal.id).done=true;
+    rec.sessions.push({targetId,...(step.phase!==undefined?{phase:step.phase}:{}),...(goal?{responseGoal:goal.id}:{}),success:r.success,roll:r.roll,total:r.total,dc:r.dc,seconds:r.elapsed,manaDelta:r.manaDelta,...(r.staminaDelta!==undefined?{staminaDelta:r.staminaDelta}:{}),...(r.soulCultivation?{suDelta:r.soulCultivation.suDelta,essenceDelta:r.soulCultivation.essenceDelta}:{}),...(r.dimensional?{sruDelta:r.dimensional.sruDelta,strainDelta:r.dimensional.strainDelta,...(r.dimensional.proof?{proof:r.dimensional.proof}:{})}:{}),...(r.runicCultivation?{order:r.runicCultivation.order,consumed:r.runicCultivation.consumed??[]}:{}),...(r.runeUse?{runeUse:r.runeUse}:{}),...(r.transmutation?{transmutation:r.transmutation}:{}),...(r.covenant?{covenant:r.covenant}:{}),...(r.mysticism?{mysticism:r.mysticism}:{}),...(r.godhood?{godhood:r.godhood}:{})});
    }
-  }
-  records[a]={fact:p.fact,seconds,sessions,...(p.materials?{materials:structuredClone(p.materials)}:{})};
  }
+ // Short-lived grants belong to the history, not a free present-day blessing.
+ for(const id of scope.actors){if(state.spiritMessages)delete state.spiritMessages[id];if(state.mysticismRequests)delete state.mysticismRequests[id];if(state.mysticismBlessings)delete state.mysticismBlessings[id];const f=state.divineFirmaments?.[id];if(f?.claim&&f.claim.status!=='spent')delete f.claim;}
  return {state,records};
 }
 // Trusted authoring uses the same revision, journal and persistence boundary.
