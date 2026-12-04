@@ -11,6 +11,9 @@ import {academyPolicies} from './starting-world-academy-prestige.mjs';
 import {openingHousehold} from './starting-household.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const origins=['commoner','prospective-scholar','noble-descendant','experienced-worker'];
+// Fresh worlds support living noble families across mortal ancestries; the
+// authored fixed foundation retains its original identities and age bounds.
+const nobleAgeLimit=p=>Math.min(p.typicalLifespan-p.adultYears-5,p.startingAgeLimit-2*p.adultYears-8);
 const disciplines=['none','arcane','runic','soul','dimensional','transmutation','covenant','martial','mysticism'];
 const randomPersona=choose=>({traits:[choose(['curious','reserved','outgoing','patient']),choose(['practical','idealistic','cautious','determined'])],speech:choose(['Direct','Measured','Warm']),autonomy:'mundane'});
 // Fresh identity choices use the existing saved RNG, before world registration.
@@ -60,20 +63,21 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
   const working=creation.origin==='experienced-worker'||creation.profession||creation.years!==undefined;
   const eligible=[{race:'human'},{race:'human'},...mortalCommunities.filter(c=>c.region===region).map(c=>c.resident)].filter(x=>{
    const p=racialProfile(x.race);
-   return (!(creation.origin==='noble-descendant'||creation.house)||x.race==='human')&&(!creation.mixedHeritage||validMixedHeritage(x.race,x.subtype,creation.mixedHeritage))&&(playerAge==='random'||Number.isSafeInteger(playerAge)&&playerAge<=p.startingAgeLimit&&(!working||playerAge>=p.adultYears+(creation.years??2)))&&(!working||p.typicalLifespan>p.adultYears+(creation.years??2));
+   return (generatedWorld||!(creation.origin==='noble-descendant'||creation.house)||x.race==='human')&&(!creation.mixedHeritage||validMixedHeritage(x.race,x.subtype,creation.mixedHeritage))&&(playerAge==='random'||Number.isSafeInteger(playerAge)&&playerAge<=p.startingAgeLimit&&(!working||playerAge>=p.adultYears+(creation.years??2)))&&(!working||p.typicalLifespan>p.adultYears+(creation.years??2));
   });
   if(!eligible.length)throw Error('no compatible starting ancestry');const local=choose(eligible);creation.race=local.race;if(local.subtype)creation.subtype=local.subtype;
  }
+ if(generatedWorld&&creation&&(creation.origin==='noble-descendant'||creation.house)&&creation.race===undefined&&region==='elaris')creation.race='elf';
  const profile=racialProfile(creation?.race??'human');if(!profile)throw Error('invalid starting race');
  if(playerAge==='random'){
   const min=profile.adultYears+(creation?.origin==='experienced-worker'||creation?.profession||creation?.years!==undefined?creation.years??2:0);
-  const max=creation?.origin==='noble-descendant'||creation?.house?27:Math.min(profile.typicalLifespan-1,min+30);
+  const max=creation?.origin==='noble-descendant'||creation?.house?generatedWorld?Math.min(nobleAgeLimit(profile),min+9):27:Math.min(profile.typicalLifespan-1,min+30);
   if(!Number.isSafeInteger(min)||min<profile.adultYears||max<min)throw Error('invalid starting lineage or parental age');
   playerAge=min+drawPopulation(rng,max-min+1);
  }
  if(creation?.origin==='random'){
   const choices=['commoner','prospective-scholar',...(playerAge>=profile.adultYears+2?['experienced-worker']:[])];
-  if((creation.race??'human')==='human'&&!creation.mixedHeritage&&playerAge>=18&&playerAge<=27&&drawPopulation(rng,100)<2)choices.push('noble-descendant');
+  if((generatedWorld?playerAge>=profile.adultYears&&playerAge<=Math.min(nobleAgeLimit(profile),profile.adultYears+9):(creation.race??'human')==='human'&&!creation.mixedHeritage&&playerAge>=18&&playerAge<=27)&&drawPopulation(rng,100)<2)choices.push('noble-descendant');
   creation.origin=creation.house?'noble-descendant':creation.profession||creation.years!==undefined?'experienced-worker':choose(choices);
  }
  if(creation?.origin==='noble-descendant'&&creation.house===undefined)creation.house='house-'+choose(regions.find(r=>r.id===region).houses)[0];
@@ -107,11 +111,12 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
  if(creation&&creation.persona===undefined){const voice={rng:rng.rng};creation.persona=randomPersona(xs=>xs[drawPopulation(voice,xs.length)]);}
  return {playerName,region,playerAge,seed:rng.rng,creation,openingStats};
 }
-export function validateCreation(creation,region,age,regions){
+export function validateCreation(creation,region,age,regions,generatedWorld=false){
  if(creation===undefined)return;
  if(!rec(creation)||Object.keys(creation).some(k=>!['origin','house','discipline','persona','race','subtype','mixedHeritage','upbringing','profession','skill','gender','years','family','possessions','parentNames','priorInstitution','priorPractice','nativeHistory'].includes(k))||creation.race!==undefined&&!racialProfile(creation.race)||creation.subtype!==undefined&&!validSubtype(creation.race,creation.subtype)||creation.mixedHeritage!==undefined&&!validMixedHeritage(creation.race,creation.subtype,creation.mixedHeritage)||creation.upbringing!==undefined&&!regions.some(r=>r.id===creation.upbringing)||!origins.includes(creation.origin)||creation.discipline!==undefined&&!disciplines.includes(creation.discipline))throw Error('invalid character creation');
  if(creation.origin==='noble-descendant'){
-  if(creation.race!==undefined&&creation.race!=='human'||creation.mixedHeritage!==undefined||!regions.find(r=>r.id===region)?.houses.some(h=>'house-'+h[0]===creation.house)||age>27)throw Error('invalid starting lineage or parental age');
+  if(generatedWorld&&creation.mixedHeritage&&creation.family==='none')throw Error('mixed noble ancestry requires a recorded second parent');
+  if(!regions.find(r=>r.id===region)?.houses.some(h=>'house-'+h[0]===creation.house)||(!generatedWorld?(creation.race!==undefined&&creation.race!=='human'||creation.mixedHeritage!==undefined||age>27):age>nobleAgeLimit(racialProfile(creation.race??'human'))||creation.mixedHeritage&&Math.max(age,racialProfile(creation.race??'human').adultYears+9)+racialProfile(creation.mixedHeritage.race).adultYears+3>racialProfile(creation.mixedHeritage.race).startingAgeLimit))throw Error('invalid starting lineage or parental age');
  }else if(own(creation,'house'))throw Error('family requires noble origin');
  if(creation.nativeHistory!==undefined&&(!['none','introductory','experienced'].includes(creation.nativeHistory)||creation.nativeHistory!=='none'&&(creation.origin==='noble-descendant'||age<racialProfile(creation.race??'human').adultYears||!openingNativeTargets(creation.discipline,region).length)))throw Error('invalid local native history');
  if(creation.family!==undefined&&!['none','local'].includes(creation.family)||creation.possessions!==undefined&&!['none','provisions'].includes(creation.possessions))throw Error('invalid starting household or possessions');

@@ -10,7 +10,7 @@ const realm='divine-heavens',law='foundation-godhood',mystic='foundation-mystici
 export function addAncestralPrelude(b,slug,house,place,leader,h,z=ancestralLegacies[slug]){
  if(!z)return;
  const {person,link}=h,a=slug+'-ancestor',g=slug+'-patron',charter='fact-'+house;
- const bio=person(b,{id:a,name:z.name,location:place,age:z.age,story:z.name+' is the elder generation of '+house+' whose final lifetime has reached its recorded closing chapter.',traits:[75,90,65,85,40],share:[charter]});
+ const bio=person(b,{id:a,name:z.name,location:place,age:z.age,race:z.race==='human'?undefined:z.race,subtype:z.subtype,story:z.name+' is the elder generation of '+house+' whose final lifetime has reached its recorded closing chapter.',traits:[75,90,65,85,40],share:[charter]});
  b.actors[a].attribute=50;b.actors[a].proficiency=3;b.actors[a].agency.routine={interval:1,nextAt:0};
  b.kinship[a]={houses:[house],parents:[],birthOrder:1,legitimacy:'recognised',fact:bio};
  b.kinship[leader].parents=[a];

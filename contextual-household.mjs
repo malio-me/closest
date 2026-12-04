@@ -38,7 +38,7 @@ export function expandHistoricalHousehold(s,inputs){
   if(!progress)throw Error('cyclic contextual household');
  }
  for(const m of ordered){
-  if(!only(m,['id','name','surname','gender','age','story','race','subtype','mixedHeritage','location','houses','parents','birthOrder','legitimacy','traits','relationships','knowledge','shareable','goals','history','careers','memberships','potential','livelihood','carePolicy','pools'])||!id(m.id)||m.id.length>55||own(s.actors,m.id)||!label(m.story)||m.name!==undefined&&!label(m.name)||m.surname!==undefined&&!label(m.surname)||m.gender!==undefined&&(!label(m.gender)||m.gender.length>80)||!bounded(m.birthOrder??1,1,1000)||!label(m.legitimacy??'recognised')||!list(m.parents??[],id)||(m.parents??[]).length>2||!list(m.houses??(h.family?[h.family]:[]),k=>id(k)&&!!family(k))||m.traits!==undefined&&(!only(m.traits,traits)||!Object.values(m.traits).every(x=>bounded(x,0,100)))||m.relationships!==undefined&&!rec(m.relationships)||m.goals!==undefined&&!Array.isArray(m.goals))throw Error('invalid contextual family member');
+  if(!only(m,['id','name','surname','gender','age','story','race','subtype','mixedHeritage','location','houses','parents','caregivers','birthOrder','legitimacy','traits','relationships','knowledge','shareable','goals','history','careers','memberships','potential','livelihood','carePolicy','pools'])||!id(m.id)||m.id.length>55||own(s.actors,m.id)||!label(m.story)||m.name!==undefined&&!label(m.name)||m.surname!==undefined&&!label(m.surname)||m.gender!==undefined&&(!label(m.gender)||m.gender.length>80)||!bounded(m.birthOrder??1,1,1000)||!label(m.legitimacy??'recognised')||!list(m.parents??[],id)||(m.parents??[]).length>2||!list(m.houses??(h.family?[h.family]:[]),k=>id(k)&&!!family(k))||m.traits!==undefined&&(!only(m.traits,traits)||!Object.values(m.traits).every(x=>bounded(x,0,100)))||m.relationships!==undefined&&!rec(m.relationships)||m.goals!==undefined&&!Array.isArray(m.goals))throw Error('invalid contextual family member');
   const a=m.id,location=m.location??h.location,parents=(m.parents??[]).map(p=>b.actors[p]?.living??s.actors[p]?.living);
   if(parents.some(p=>p?.origin!=='mortal'))throw Error('unknown historical parent');
   if(!id(location)||!entity(location))throw Error('invalid historical location');
@@ -105,7 +105,8 @@ export function expandHistoricalHousehold(s,inputs){
   if(Object.hasOwn(s.actors.a?.living?.health??{},'stamina'))Object.assign(living.health,{stamina:100,maxStamina:100});
   add('actors',a,{controller:'world',location,mana:minor?10+drawPopulation(s,21):30+drawPopulation(s,41),attribute:minor?8+drawPopulation(s,5):10+drawPopulation(s,13),proficiency:0,knowledge,living,agency:{personality,relationships,goals:m.goals??[],memory:[],consents:[],shareable,carePolicy:m.carePolicy??'trusted',...(m.livelihood!==undefined?{livelihood:m.livelihood}:{}),routine:{interval:3600,nextAt:s.time+3600}}});
   add('lifecycles',a,{ageSeconds:m.age*YEAR});
-  if(isHousehold||houses.length||m.parents!==undefined||h.members.some(x=>x.parents?.includes(a)))add('kinship',a,{houses,parents:m.parents??[],birthOrder:m.birthOrder??1,legitimacy:m.legitimacy??'recognised',fact:bio});
+  if(isHousehold||houses.length||m.parents!==undefined||m.caregivers!==undefined||h.members.some(x=>x.parents?.includes(a)))add('kinship',a,{houses,parents:m.parents??[],birthOrder:m.birthOrder??1,legitimacy:m.legitimacy??'recognised',fact:bio});
+  if(m.caregivers!==undefined){if(!rec(m.caregivers)||own(b.kinshipCaregivers,a))throw Error('invalid contextual caregiver');b.kinshipCaregivers??={};b.kinshipCaregivers[a]=structuredClone(m.caregivers);}
   add('targets','greet-'+a,{location,progress:0,social:{npc:a,kind:'greet',seconds:60}});
   add('stocks',a,{});b.accounts.push(a);
  }

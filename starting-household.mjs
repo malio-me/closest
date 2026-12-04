@@ -24,10 +24,10 @@ const setting={
  lythria:['shipping, contracts and maritime trade','harbour work and merchant negotiations','the cargo yards and coastal routes'],
  elaris:['grove customs and forest stewardship','herbal supplies and sanctuary obligations','the woodland markets and grove paths']
 };
-export function variedNobleOpening(seed,slug,name,playerAge){
+export function variedNobleOpening(seed,slug,name,playerAge,ancestry={race:'human'}){
  const r=stream(seed,'noble-'+slug),surname=name.replace(/^House /,'');
  const headName=populationName(r,surname),heirName=populationName(r,surname);
- const heirAge=19+drawPopulation(r,9),headAge=Math.max(45,Math.max(heirAge,playerAge)+18)+drawPopulation(r,5);
+ const adult=racialProfile(ancestry.race??'human').adultYears,heirAge=adult+1+drawPopulation(r,9),headAge=Math.max(adult+27,Math.max(heirAge,playerAge)+adult)+drawPopulation(r,5);
  const headGender=gender(r),heirGender=gender(r);
  return {headName,heirName:heirName===headName?populationName(r,surname):heirName,headAge,heirAge,headGender,heirGender,
  headTraits:Object.values(traits(r)),heirTraits:Object.values(traits(r)),heirBirthOrder:playerAge>heirAge?2:1,
@@ -61,9 +61,10 @@ export function openingHousehold(s,creation,region,age,seed,batch){
   parents.push(head);existing.push(head,heir);
   const governance=s.actors[head].career?.governance;
   if(governance?.skills.includes('administration'))batch.targets[head+'-family-lesson']=homeLesson(place,head,'governance','administration',house,s.kinship[head].fact,Math.min(20,governance.mastery?.administration??10));
-  if(d(4)!==0){
-   const id='player-co-parent',name=populationName(rng),years=Math.max(age,heirAge)+18+d(8);
-   const p=add(member(id,name,years,name+' is a parent of the children of '+s.world.entities[house].name+'. Their personal interests concern '+pick(rng,culture)+', rather than an automatic hereditary office.',{race:'human',houses:[]}));
+  const primary={race:raceOf(s.actors[head].living),...(s.actors[head].living.subtype?{subtype:s.actors[head].living.subtype}:{})},secondary=creation.mixedHeritage??primary,adult=racialProfile(primary.race,s).adultYears,otherProfile=racialProfile(secondary.race,s);
+  if(creation.mixedHeritage||d(4)!==0){
+   const id='player-co-parent',name=populationName(rng),minimum=Math.ceil(Math.max(...['a',heir].map(k=>s.lifecycles[k].ageSeconds+s.time-s.lifecycles[k].registeredAt))/YEAR)+otherProfile.adultYears,years=minimum+d(Math.max(1,Math.min(8,otherProfile.startingAgeLimit-minimum+1)));
+   const p=add(member(id,name,years,name+' is a parent of the children of '+s.world.entities[house].name+'. Their personal interests concern '+pick(rng,culture)+', rather than an automatic hereditary office.',{race:secondary.race,...(secondary.subtype?{subtype:secondary.subtype}:{}),houses:[]}));
    parents.push(id);
    const f='fact-player-co-parentage';batch.facts[f]={entityId:'person-player',text:name+' is also a parent of '+s.actors[heir].living.name+'.',kind:'fact',discovery:'narrative'};
    batch.kinshipParents={[heir]:{[id]:f}};facts.push(f);
@@ -74,11 +75,28 @@ export function openingHousehold(s,creation,region,age,seed,batch){
   for(let i=0;i<count&&prior>1;i++){
    const years=Math.max(1,prior-1-d(Math.min(4,prior-1)));prior=years;
    const id='player-sibling-'+(i+1),name=populationName(rng,surname);
-   add(member(id,name,years,name+' is a younger member of '+s.world.entities[house].name+' with an interest in '+pick(rng,culture)+'. No office or cultivation achievement follows from descent.',{parents:[...parents],birthOrder:i+3,race:'human'}));
+   add(member(id,name,years,name+' is a younger member of '+s.world.entities[house].name+' with an interest in '+pick(rng,culture)+'. No office or cultivation achievement follows from descent.',{parents:[...parents],birthOrder:i+3,...primary,...(creation.mixedHeritage?{mixedHeritage:creation.mixedHeritage}:{})}));
+  }
+  const extended=stream(seed,'extended-household-'+house),ed=n=>drawPopulation(extended,n);
+  // A younger child of a separate relationship may share the house head.
+  // Neither marriage nor succession follows from this historical detail.
+  if(parents.length===2&&ed(3)===0){
+   const youngest=Math.min(age,heirAge,...members.filter(m=>m.parents?.includes(head)).map(m=>m.age)),years=youngest-1;
+   if(years>=1){
+    const id='player-half-sibling',name=populationName(extended,surname);
+    const m=add(member(id,name,years,name+' is a younger child of '+s.actors[head].living.name+' from a separate relationship. Their interests concern '+pick(extended,culture)+'. The recognised successor remains '+s.actors[heir].living.name+'.',{parents:[head],...primary,birthOrder:3+members.filter(m=>m.parents?.includes(head)).length}));
+    m.knowledge=[s.kinship[head].fact];
+   }
+  }
+  const wardStream=stream(seed,'household-ward-'+house);
+  if(drawPopulation(wardStream,4)===0){
+   const years=5+drawPopulation(wardStream,8),name=populationName(wardStream),id='opening-household-ward';
+   const m=add(member(id,name,years,name+' was taken into the estate household after family circumstances changed. '+s.actors[head].living.name+' acts as their guardian, not their biological parent. They have no hereditary claim to the house.',{race:'human',houses:[],parents:[],caregivers:{[head]:{kind:'guardian',fact:'fact-'+id+'-biography',sinceAge:years-1}}}));
+   m.relationships[head]=dimensions(wardStream,true);m.knowledge=[s.kinship[head].fact];
   }
   // The actual selected head/heir chronology is already registered.
   batch.kinship={a:{houses:[house],parents,birthOrder:age>heirAge?1:2,legitimacy:'recognised',fact:bio}};
-  if(headAge-Math.max(age,heirAge)<18)throw Error('invalid generated noble chronology');
+  if(headAge-Math.max(age,heirAge)<adult)throw Error('invalid generated noble chronology');
  }else{
   const primary={race:creation.race??'human',...(creation.subtype?{subtype:creation.subtype}:{})},profiles=[primary,...(creation.mixedHeritage?[creation.mixedHeritage]:creation.parentNames.length===2?[primary]:[])];
   batch.entities[family]={kind:'family',name:surname+' family',summary:'An ordinary household connected to '+culture[0]+'.',links:[{kind:'entity',id:place}]};

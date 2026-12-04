@@ -147,3 +147,22 @@ sovereignty or resource is created. The map cannot relocate an existing site
 or restore annihilated terrain. A narrative introduction can use an ordinary
 GM batch of registration, limited revelation and a real player interaction,
 with all receipts committed once and private knowledge preserved.
+
+## Racially coherent generated nobility
+Fresh generated noble openings accept non-human and mixed mortal ancestry;
+selected household heads, heirs and relatives follow actual racial adulthood
+and chronological parentage. Elaris has an elven court in generated worlds.
+The selected dynasty's existing charter and inherited native law are retained;
+ancestry does not create office, rank, a licence or a culture-wide personality.
+Fixed authored foundation fixtures retain their historical identity constraints.
+Existing campaigns are not rewritten. Regional cultural assignments and age
+windows are provisional, not restrictions on the wider setting or GM authorship.
+
+Generated noble households may include a younger half-sibling from a separate
+relationship, as a separate parental branch with actual known genealogy and
+independent biography. No marriage, adoption, succession change or consent
+is inferred. Fully disclosed shared ancestry also supports extended-relative
+inspection across household boundaries. Social parentage and biological
+transmission remain distinct; no adoption mechanic is introduced here.
+
+Historical social relationships use `kinshipCaregivers: {child: {guardian: {kind, fact, sinceAge}}}`, or the same `caregivers` map on a contextual member. Kinds are guardian, adoptive-parent, and step-parent. The authored fact must establish a relationship that began during the child's minority, with an adult caregiver. Known social relatives appear separately from biological genealogy, and a known guardian may provide real support through the existing dependent action. An adult's relationship does not grant hereditary power, house membership, succession, marriage or consent. Historical records are additive only; actual adoption proceedings, relationship termination and new marriage remain contextual gameplay matters, not automatic outcomes. Fresh noble generation can include a ward without bloodline claims.

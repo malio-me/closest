@@ -32,7 +32,17 @@ function disclosedAncestry(s,a,ancestor,knowledge){
  while(todo.length){const p=todo.pop();if(p===ancestor)return true;if(!seen.has(p)){seen.add(p);todo.push(...disclosedParents(s,p,knowledge));}}
  return false;
 }
-export function validateFamilies(s){
+// A historical social caregiver is not a biological parent or a house
+// membership. The historical relationship must have begun during childhood.
+function validCaregiver(s,inputs,child,guardian,r){
+ const life=id=>s.lifecycles?.[id]??(inputs.lifecycles?.[id]&&{...inputs.lifecycles[id],registeredAt:s.time});
+ const c=life(child),p=life(guardian),b=s.actors[guardian]?.living,body=s.actors[child]?.living;
+ if(!id(guardian)||guardian===child||body?.origin!=='mortal'||b?.origin!=='mortal'||!c||!p||!only(r,['kind','fact','sinceAge'])||!['guardian','adoptive-parent','step-parent'].includes(r.kind)||s.world?.facts[r.fact]?.kind!=='fact'||s.world.facts[r.fact].discovery!=='narrative'||!uint(r.sinceAge)||r.sinceAge>=racialAdultYears(body,s)||!uint(c.ageSeconds)||!uint(c.registeredAt)||!uint(p.ageSeconds)||!uint(p.registeredAt))return false;
+ const since=BigInt(c.registeredAt)-BigInt(c.ageSeconds)+BigInt(r.sinceAge)*31536000n;
+ return since<BigInt(s.time)&&since-(BigInt(p.registeredAt)-BigInt(p.ageSeconds))>=BigInt(racialAdultYears(b,s))*31536000n&&(!p.death||BigInt(p.death.time)>=since)&&(!c.death||BigInt(c.death.time)>=since);
+}
+const caregiverKnown=(s,child,guardian,knowledge)=>{const r=s.kinship?.[child]?.caregivers?.[guardian];return !!r&&knowledge.includes(r.fact);};
+export function validateFamilies(s,inputs={}){
  const f=s.families,k=s.kinship;
  if(f!==undefined&&!rec(f)||k!==undefined&&!rec(k))throw Error('invalid family registry');
  const organisations=new Set();
@@ -44,8 +54,9 @@ export function validateFamilies(s){
   if(v.succession!==undefined){const p=v.succession;if(!v.organisation||!only(p,['legitimacy','descendantOf','vacancy'])||p.legitimacy!==undefined&&!list(p.legitimacy,label)||p.descendantOf!==undefined&&!actor(s,p.descendantOf)||p.vacancy!==undefined&&(p.vacancy!=='seniority'||!actor(s,p.descendantOf)))throw Error('invalid family succession');}
  }
  for(const [a,v] of Object.entries(k??{})){
-  if(!actor(s,a)||!only(v,['houses','parents','birthOrder','legitimacy','fact','revision','breedingConsents','parentFacts'])||!list(v.houses,h=>own(f,h))||!list(v.parents,p=>actor(s,p)&&p!==a&&own(k,p))||!uint(v.birthOrder)||v.birthOrder===0||!label(v.legitimacy)||!known(s,v.fact)||s.world.facts[v.fact].kind!=='fact'||!uint(v.revision)||v.revision>s.revision)throw Error('invalid kinship');
+  if(!actor(s,a)||!only(v,['houses','parents','birthOrder','legitimacy','fact','revision','breedingConsents','parentFacts','caregivers'])||!list(v.houses,h=>own(f,h))||!list(v.parents,p=>actor(s,p)&&p!==a&&own(k,p))||!uint(v.birthOrder)||v.birthOrder===0||!label(v.legitimacy)||!known(s,v.fact)||s.world.facts[v.fact].kind!=='fact'||!uint(v.revision)||v.revision>s.revision)throw Error('invalid kinship');
   if(v.parentFacts!==undefined&&(!rec(v.parentFacts)||!Object.keys(v.parentFacts).length||s.actors[a].living.origin!=='mortal'||Object.entries(v.parentFacts).some(([p,f])=>!v.parents.includes(p)||s.world.facts[f]?.kind!=='fact'||s.world.facts[f]?.discovery!=='narrative')))throw Error('invalid historical parentage facts');
+  if(v.caregivers!==undefined&&(!rec(v.caregivers)||!Object.keys(v.caregivers).length||Object.keys(v.caregivers).length>4||Object.entries(v.caregivers).some(([p,r])=>v.parents.includes(p)||!validCaregiver(s,inputs,a,p,r))))throw Error('invalid historical caregiver');
   if(ancestry(s,a,a))throw Error('cyclic genealogy');
   if(own(v,'breedingConsents')&&(!s.actors[a].wildlife||!list(v.breedingConsents)||v.breedingConsents.length!==2||v.parents.length!==2||!managedBirthReceipts(s,a,v)))throw Error('invalid managed wildlife birth');
  }
@@ -54,10 +65,10 @@ export function validateFamilies(s){
 // Existing actors may receive additive biographical records, never new power or
 // assets through registration. New NPCs inherit only explicitly configured laws.
 export function registerFamilies(s,inputs){
- if(!own(inputs,'families')&&!own(inputs,'kinship')&&!own(inputs,'kinshipParents'))return [];
+ if(!own(inputs,'families')&&!own(inputs,'kinship')&&!own(inputs,'kinshipParents')&&!own(inputs,'kinshipCaregivers'))return [];
  const f=s.families??={},k=s.kinship??={},wildlifeBirths=[];
  for(const [key,v] of Object.entries(inputs.families??{})){if(!id(key)||own(f,key)||!own(inputs.entities,key))throw Error('invalid new family');f[key]=structuredClone(v);}
- for(const [a,v] of Object.entries(inputs.kinship??{})){if(!actor(s,a)||own(k,a)||!rec(v)||own(v,'revision')||own(v,'parentFacts'))throw Error('invalid new kinship');k[a]={...structuredClone(v),revision:s.revision};}
+ for(const [a,v] of Object.entries(inputs.kinship??{})){if(!actor(s,a)||own(k,a)||!rec(v)||own(v,'revision')||own(v,'parentFacts')||own(v,'caregivers'))throw Error('invalid new kinship');k[a]={...structuredClone(v),revision:s.revision};}
  // Explicit additive parentage only. Existing lineage, birth order, legitimacy,
  // membership, power and resolved births are not editable through this input.
  for(const [child,parents] of Object.entries(inputs.kinshipParents??{})){
@@ -68,7 +79,16 @@ export function registerFamilies(s,inputs){
    v.parents.push(parent);(v.parentFacts??={})[parent]=fact;
   }
  }
- validateFamilies(s);
+ // Historical records only. Do not infer new consent, adoption proceedings,
+ // marriage, entitlement, or retrospective inheritance from this operation.
+ for(const [child,entries] of Object.entries(inputs.kinshipCaregivers??{})){
+  const v=k[child];if(!v||!rec(entries)||!Object.keys(entries).length)throw Error('invalid historical caregiver');
+  for(const [guardian,r] of Object.entries(entries)){
+   if(own(v.caregivers,guardian)||v.parents.includes(guardian)||!validCaregiver(s,inputs,child,guardian,r))throw Error('invalid historical caregiver');
+   (v.caregivers??={})[guardian]=structuredClone(r);
+  }
+ }
+ validateFamilies(s,inputs);
  // A newly embodied wildlife birth uses this genealogy and the existing
  // encounter population. It cannot inherit an already acquired form.
  for(const a of Object.keys(inputs.kinship??{}))if(own(inputs.actors,a)&&s.actors[a].wildlife&&k[a].parents.length){const birth=transmitWildlifeBirth(s,a,k[a],inputs);if(birth)wildlifeBirths.push(birth);}
@@ -205,16 +225,17 @@ const adult=(s,a)=>{
  const l=s.lifecycles?.[a],body=s.actors[a]?.living;
  return !!l&&body?.origin==='mortal'&&alive(s,a)&&BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt)>=BigInt(racialAdultYears(body,s))*31536000n;
 };
-const related=(s,a,b)=>ancestry(s,a,b)||ancestry(s,b,a)||(s.kinship?.[a]?.parents??[]).some(p=>(s.kinship?.[b]?.parents??[]).includes(p));
+const related=(s,a,b)=>ancestry(s,a,b)||ancestry(s,b,a)||own(s.kinship?.[a]?.caregivers,b)||own(s.kinship?.[b]?.caregivers,a)||(s.kinship?.[a]?.parents??[]).some(p=>(s.kinship?.[b]?.parents??[]).includes(p));
 // Parentage persists independently of the parents' current relationship.
 export function familyDependents(s,a){
  return Object.entries(s.kinship??{}).flatMap(([child,k])=>{
   const l=s.lifecycles?.[child],body=s.actors[child]?.living;
-  if(!disclosedParents(s,child,s.actors[a].knowledge).includes(a)||!s.actors[a].knowledge.includes(k.fact)||!l||body?.origin!=='mortal'||l.death)return [];
+  const knowledge=s.actors[a].knowledge,biological=disclosedParents(s,child,knowledge).includes(a)&&knowledge.includes(k.fact),social=caregiverKnown(s,child,a,knowledge);
+  if(!biological&&!social||!l||body?.origin!=='mortal'||l.death)return [];
   const age=BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt);
   if(age>=BigInt(racialAdultYears(body,s))*31536000n)return [];
   const targetId=Object.keys(s.targets).find(id=>{const t=s.targets[id];return t.social?.kind==='greet'&&t.social.npc===child&&!t.secret&&!t.opportunity&&t.location===s.actors[child].location;});
-  return [{child,name:body.name,fact:k.fact,...(targetId&&s.actors[a].location===s.actors[child].location?{supportTarget:targetId}:{})}];
+  return [{child,name:body.name,fact:biological?k.fact:k.caregivers[a].fact,...(social?{relationship:k.caregivers[a].kind}:{}),...(targetId&&s.actors[a].location===s.actors[child].location?{supportTarget:targetId}:{})}];
  });
 }
 function childSupport(s,a,child,amount){
@@ -361,6 +382,14 @@ export function familyView(s,a){
  const knowledge=s.actors[a].knowledge,visible=(x)=>!!s.kinship[x]&&knowledge.includes(s.kinship[x].fact);
  const ownRecord=visible(a)?s.kinship[a]:null;
  const families=ownRecord?ownRecord.houses.map(id=>({id,name:s.world.entities[id].name})):[];
- const relatives=ownRecord?Object.entries(s.kinship).filter(([x,k])=>x!==a&&visible(x)&&(k.houses.some(h=>ownRecord.houses.includes(h))||disclosedAncestry(s,a,x,knowledge)||disclosedAncestry(s,x,a,knowledge)||disclosedParents(s,a,knowledge).some(p=>visible(p)&&disclosedParents(s,x,knowledge).includes(p)))).map(([id,k])=>({id,name:s.actors[id].living.name,parents:disclosedParents(s,id,knowledge).filter(visible),birthOrder:k.birthOrder,legitimacy:k.legitimacy})):[];
- return {families,relatives,...social,...(ownRecord?{kinship:{parents:disclosedParents(s,a,knowledge).filter(visible),birthOrder:ownRecord.birthOrder,legitimacy:ownRecord.legitimacy}}:{})};
+ const ancestorSet=id=>{
+  const found=new Set(),queue=disclosedParents(s,id,knowledge).filter(visible);
+  while(queue.length){const p=queue.pop();if(found.has(p))continue;found.add(p);queue.push(...disclosedParents(s,p,knowledge).filter(visible));}
+  return found;
+ };
+ const ancestryA=ownRecord?ancestorSet(a):new Set();
+ const relatives=ownRecord?Object.entries(s.kinship).filter(([x,k])=>x!==a&&visible(x)&&(k.houses.some(h=>ownRecord.houses.includes(h))||disclosedAncestry(s,a,x,knowledge)||disclosedAncestry(s,x,a,knowledge)||[...ancestorSet(x)].some(p=>ancestryA.has(p)))).map(([id,k])=>({id,name:s.actors[id].living.name,parents:disclosedParents(s,id,knowledge).filter(visible),birthOrder:k.birthOrder,legitimacy:k.legitimacy})):[];
+ const socialParents=Object.entries(s.kinship[a]?.caregivers??{}).filter(([,r])=>knowledge.includes(r.fact)).map(([id,r])=>({id,name:s.actors[id].living.name,...r}));
+ const socialChildren=Object.entries(s.kinship).filter(([id])=>caregiverKnown(s,id,a,knowledge)).map(([id,k])=>({id,name:s.actors[id].living.name,...k.caregivers[a]}));
+ return {families,relatives,...social,...(socialParents.length?{socialParents}:{}),...(socialChildren.length?{socialChildren}:{}),...(ownRecord?{kinship:{parents:disclosedParents(s,a,knowledge).filter(visible),birthOrder:ownRecord.birthOrder,legitimacy:ownRecord.legitimacy}}:{})};
 }
