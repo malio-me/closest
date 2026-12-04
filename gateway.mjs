@@ -27,7 +27,7 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
  };
  const read=()=>{const value=JSON.parse(readFileSync(draftPath,'utf8'));if(value.state?.campaignId!==q.campaignId||value.kind!=='elyndra-world-draft')throw Error('invalid world draft scope');validate(value.state);return value;};
  const summary=value=>({campaignId:q.campaignId,stage:'world-before-character',seed:value.worldSeed,revision:value.state.revision,time:value.state.time,actors:Object.keys(value.state.actors).length-1,entities:Object.keys(value.state.world.entities).length,organisations:Object.keys(value.state.organisations??{}).length});
- if(q.intent==='gameplay-world-view'){if(existsSync(path))throw Error('campaign already finalized');const value=read();return {...summary(value),world:gmContext(value.state,'gm',undefined,q.selection)};}
+ if(q.intent==='gameplay-world-view'){if(existsSync(path))throw Error('campaign already finalized');const value=read();return {...summary(value),regions:Object.entries(value.state.world.entities).filter(([,e])=>['kingdom','region','city','settlement','realm','world'].includes(e.kind)).map(([id,e])=>({id,name:e.name,kind:e.kind,summary:e.summary})),world:gmContext(value.state,'gm','a',q.selection)};}
  // A draft has one short, exclusive writer. All writes are synchronous
  // inside the lock, never overwrite a published campaign, and keep the
  // draft intact if final selection or native registration is rejected.

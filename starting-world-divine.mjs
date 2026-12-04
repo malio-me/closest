@@ -150,8 +150,8 @@ export function sacredCurriculum(s,player=false){
 
 // A secondary site is an ordinary local chapel, not another realm or
 // separate progression system. Only the relevant player's campaign needs it.
-export function sacredChapelDefinitions(s,{entity,link,fact,route}){
- if(!s.mysticism?.a)return [];
+export function sacredChapelDefinitions(s,{entity,link,fact,route},all=false){
+ if(!all&&!s.mysticism?.a)return [];
  return [['hearth','valedorn'],['stars','asteria'],['tides','lythria']].map(([slug,region])=>{
   const location=slug+'-quiet-chapel',capital=region+'-capital',site='sacred-site-'+slug+'-chapel',siteFact='fact-'+site,patron='deity-'+slug,worker='power-'+slug+'-worker';
   return {slug,patron,worker,fact:siteFact,definition:{entities:{
