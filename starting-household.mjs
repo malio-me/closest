@@ -1,7 +1,7 @@
 // Fresh generated campaigns only. Use the contextual registration input,
  // not a second genealogy, profession, or life-history owner.
 import {drawPopulation,populationName} from './population.mjs';
-import {racialProfile,raceOf} from './species.mjs';
+import {racialProfile,raceOf,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
 import {regionalPowers} from './starting-world-powers.mjs';
 import {YEAR} from './starting-world-data.mjs';
 const pick=(rng,x)=>x[drawPopulation(rng,x.length)];
@@ -36,7 +36,10 @@ export function variedNobleOpening(seed,slug,name,playerAge,ancestry={race:'huma
 // The GM can author further characters later using the same input. This
 // generator supplies a small relevant cast, not the entire local population.
 export function openingHousehold(s,creation,region,age,seed,batch){
- const a=s.actors.a,house=creation.house,noble=!!house,place=noble?s.actors[house.slice(6)+'-head'].location:region+'-capital',family=house??'family-player',rng=stream(seed,'opening-family-'+region+'-'+(house??'ordinary')),d=n=>drawPopulation(rng,n),surname=noble?s.world.entities[house].name.replace(/^House /,''):a.living.name.split(' ').at(-1),culture=setting[region],bio='fact-player-origin',familyFact='fact-player-family',publicFact='fact-'+region+'-public',members=[],parents=[],facts=[],existing=[];
+ const a=s.actors.a,house=creation.house,noble=!!house;
+ // An explicitly foreign-raised arriving scholar has a home distinct
+ // from the place of study. Do not move their family to the new city.
+ const homeRegion=!noble&&creation.origin==='prospective-scholar'&&creation.upbringing?creation.upbringing:region,place=noble?s.actors[house.slice(6)+'-head'].location:homeRegion+'-capital',family=house??'family-player',rng=stream(seed,'opening-family-'+region+'-'+(house??'ordinary')),d=n=>drawPopulation(rng,n),surname=noble?s.world.entities[house].name.replace(/^House /,''):a.living.name.split(' ').at(-1),culture=setting[homeRegion],bio='fact-player-origin',familyFact='fact-player-family',publicFact='fact-'+homeRegion+'-public',members=[],parents=[],facts=[],existing=[];
  if(!noble&&creation.family!=='local')return null;
  if(noble&&creation.family==='none')return null;
  batch.targets??={};
@@ -68,7 +71,7 @@ export function openingHousehold(s,creation,region,age,seed,batch){
    parents.push(id);
    const f='fact-player-co-parentage';batch.facts[f]={entityId:'person-player',text:name+' is also a parent of '+s.actors[heir].living.name+'.',kind:'fact',discovery:'narrative'};
    batch.kinshipParents={[heir]:{[id]:f}};facts.push(f);
-   p.relationships[head]=dimensions(rng,true);p.relationships[heir]=dimensions(rng,true);if(d(2)===0)livelihood(p,pick(rng,localPowers(region)));
+   p.relationships[head]=dimensions(rng,true);p.relationships[heir]=dimensions(rng,true);if(d(2)===0)livelihood(p,pick(rng,localPowers(homeRegion)));
   }
   const oldest=Math.min(age,heirAge),count=oldest>2?d(3):0;
   let prior=oldest;
@@ -104,18 +107,18 @@ export function openingHousehold(s,creation,region,age,seed,batch){
   for(const [i,p] of profiles.entries()){
    const id='player-parent-'+(i+1),name=creation.parentNames[i],profile=racialProfile(p.race,s),min=age+profile.adultYears+3,years=min+d(Math.max(1,Math.min(12,profile.typicalLifespan-min+1)));
    const m=add(member(id,name,years,name+' is a parent of '+a.living.name+' whose life in '+s.world.entities[place].name+' has been shaped by '+pick(rng,culture)+'.',{race:p.race,...(p.subtype?{subtype:p.subtype}:{})}));
-   parents.push(id);if(d(4)!==0)livelihood(m,pick(rng,localPowers(region)));
+   parents.push(id);if(d(4)!==0)livelihood(m,pick(rng,localPowers(homeRegion)));
   }
   const count=d(4),parentLimit=Math.min(...members.map(m=>m.age-racialProfile(m.race,s).adultYears)),available=Array.from({length:Math.max(0,Math.min(parentLimit,age+8))},(_,i)=>i+1).filter(x=>x!==age),siblings=[];
   for(let i=0;i<count&&available.length;i++){const years=available.splice(d(available.length),1)[0];siblings.push({id:'player-sibling-'+(i+1),years});}
   const ordered=[{id:'a',years:age},...siblings].sort((x,y)=>y.years-x.years);
   for(const sibling of siblings){
    const name=populationName(rng,surname),m=add(member(sibling.id,name,sibling.years,name+' grew up alongside '+a.living.name+' and has developed a separate interest in '+pick(rng,culture)+'.',{parents:[...parents],birthOrder:1+ordered.findIndex(x=>x.id===sibling.id),...primary,...(creation.mixedHeritage?{mixedHeritage:creation.mixedHeritage}:{})}));
-   if(m.age>=racialProfile(primary.race,s).adultYears+2&&d(2)===0)livelihood(m,pick(rng,localPowers(region)));
+   if(m.age>=racialProfile(primary.race,s).adultYears+2&&d(2)===0)livelihood(m,pick(rng,localPowers(homeRegion)));
   }
   batch.kinship={a:{houses:[family],parents,birthOrder:1+ordered.findIndex(x=>x.id==='a'),legitimacy:'recognised',fact:familyFact}};
  }
- const names=parents.map(p=>members.find(m=>m.id===p)?.name??s.actors[p].living.name),text=a.living.name+' belongs to '+(noble?s.world.entities[house].name:'the '+surname+' household')+'. Known parents: '+names.join(' and ')+'. '+(members.some(m=>m.id.startsWith('player-sibling-'))?'The household includes other children with independent interests. ':'')+'Family circumstances are connected to '+culture[0]+'.';
+ const names=parents.map(p=>members.find(m=>m.id===p)?.name??s.actors[p].living.name),text=a.living.name+' belongs to '+(noble?s.world.entities[house].name:'the '+surname+' household')+'. Known parents: '+names.join(' and ')+'. '+(members.some(m=>m.id.startsWith('player-sibling-'))?'The household includes other children with independent interests. ':'')+'Family circumstances are connected to '+culture[0]+'.'+(homeRegion!==region?' The household remains in '+s.world.entities[place].name+' while '+a.living.name+' seeks education elsewhere.':'');
  batch.facts[familyFact]={entityId:'person-player',text,kind:'fact',discovery:'narrative'};facts.push(familyFact);
  const all=[...existing,...members.map(m=>m.id)],known=[bio,familyFact,...facts,...existing.map(id=>s.kinship[id].fact)];
  for(const m of members){
@@ -125,21 +128,27 @@ export function openingHousehold(s,creation,region,age,seed,batch){
  if(members.length)batch.household={family,location:place,context:[publicFact,...(noble?['fact-'+house]:[])],surname,members};
  return {facts:[...new Set([...facts,...existing.map(id=>s.kinship[id].fact)])],existing,all,known,relationships:Object.fromEntries(existing.map(id=>[id,Object.fromEntries(['a',...members.map(m=>m.id)].map(other=>[other,dimensions(rng,true)]))]))};
 }
-export function openingCommunity(s,region,seed){
+export function openingCommunity(s,region,seed,creation={}){
  const location=s.actors.a.location,r=stream(seed,'opening-community-'+region+'-'+location),d=n=>drawPopulation(r,n),culture=setting[region],context=['fact-'+region+'-public'],members=[],targets={},facts=[],noble=s.world.entities[location]?.kind==='estate';
  const house=noble?s.kinship.a?.houses[0]:null;
  if(house)context.push('fact-'+house);
- for(let i=0;i<2+d(2);i++){
-  const id='opening-neighbour-'+(i+1),name=populationName(r),age=22+d(29),power=pick(r,localPowers(region)),[slug,,,,,,profession,skill]=power,org='power-'+slug;
+ // An arriving scholar is a stranger unless an earlier relationship was
+ // actually established. Sample existing local ancestry, not personality.
+ const acquaintance=creation.origin!=='prospective-scholar'&&(creation.upbringing===undefined||creation.upbringing===region||!!house);
+ const demography=stream(seed,'opening-neighbour-ancestry-'+location),weights=localMortalWeights(s,location);
+ const weighted=entries=>{let n=drawPopulation(demography,Object.values(entries).reduce((a,b)=>a+b,0));for(const [k,v] of Object.entries(entries)){if(n<v)return k;n-=v;}throw Error('invalid local population weights');};
+ const count=2+d(2);
+ for(let i=0;i<count;i++){
+  const id='opening-neighbour-'+(i+1),name=populationName(r),race=weighted(weights),subtype=weighted(localMortalSubtypeWeights(s,location,race)),adult=racialProfile(race,s).adultYears,age=adult+4+d(29),power=pick(r,localPowers(region)),[slug,,,,,,profession,skill]=power,org='power-'+slug;
   const localOrg=house??org,job=house?'governance':profession,ability=house?'administration':skill,info='fact-'+localOrg;
-  const story=name+' lives near the opening household and is involved in '+pick(r,culture)+'. '+(i===0?'They have met '+s.actors.a.living.name+' before.':'Their own plans need not involve the player.');
-  const m={id,name,race:'human',gender:gender(r),age,story,traits:traits(r),knowledge:[...new Set([...context,info,...(i===0?['fact-player-origin']:[])])],relationships:i===0?{a:dimensions(r,false)}:{},history:[{key:'work',age:18+d(age-18),text:name+' learned '+ability+' through ordinary service with '+s.world.entities[localOrg].name+'.',shareable:true}],careers:{[job]:{event:'work',cp:2+d(7),skills:[ability],mastery:{[ability]:20+d(16)}}},memberships:{[localOrg]:{event:'work',role:'member',standing:1}}};
+  const familiar=i===0&&acquaintance,story=name+' lives near the opening household and is involved in '+pick(r,culture)+'. '+(familiar?'They have met '+s.actors.a.living.name+' before.':'Their own plans need not involve the player.');
+  const m={id,name,race,...(subtype?{subtype}:{}),gender:gender(r),age,story,traits:traits(r),knowledge:[...new Set([...context,info,...(familiar?['fact-player-origin']:[])])],relationships:familiar?{a:dimensions(r,false)}:{},history:[{key:'work',age:adult+d(age-adult),text:name+' learned '+ability+' through ordinary service with '+s.world.entities[localOrg].name+'.',shareable:true}],careers:{[job]:{event:'work',cp:2+d(7),skills:[ability],mastery:{[ability]:20+d(16)}}},memberships:{[localOrg]:{event:'work',role:'member',standing:1}}};
   if(house){
    const t=id+'-estate-work';targets[t]={location,progress:0,profession:{kind:'work',profession:job,minimumCP:0,cost:1,seconds:3600,dc:8,cp:1,uses:120,requiresSkills:[ability],requiresQualifications:[],wage:1,fee:0,employer:house,reputation:1,development:{skills:[ability],challenge:40}},affiliation:{id:house,roles:['member'],standing:1}};
    m.goals=[{id:'estate-work',intent:'work',targetId:t,motive:'duty',priority:70+d(21),repeat:true,done:false,cooldown:86400}];
   }else m.goals=[['assignment','work',95,true],['exam','qualify',85,false],['training','apprentice',70,true]].map(([key,intent,priority,repeat])=>({id:key,intent,targetId:org+'-'+key,motive:'duty',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})}));
   targets[id+'-private-lesson']=homeLesson(location,id,job,ability,localOrg,'fact-'+id+'-biography',20,1);
-  members.push(m);if(i===0)facts.push('fact-'+id+'-biography');
+  members.push(m);if(familiar)facts.push('fact-'+id+'-biography');
  }
  return {batch:{characters:{location,context,members},targets},facts,members:members.map(m=>m.id)};
 }

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {validate,view,resolve} from './engine.mjs';
 import {YEAR} from './starting-world-data.mjs';
-import {variedNobleOpening} from './starting-household.mjs';
+import {variedNobleOpening,openingCommunity} from './starting-household.mjs';
+import {racialAdultYears,localMortalWeights,raceOf} from './species.mjs';
+import {gmContext} from './world-registry.mjs';
 const opt={campaignId:'contextual-opening',generatedWorld:true,region:'dravaryn',playerName:'Yuki Kestrel',playerAge:26,creation:{origin:'noble-descendant',house:'house-kestrel',discipline:'none'}};
 test('fresh noble openings vary identities and contextual household without changing hereditary law or treating age as office',()=>{
  const variants=Array.from({length:32},(_,i)=>variedNobleOpening(i,'kestrel','House Kestrel',26));
@@ -57,4 +59,34 @@ test('generated rare heritage targets preserve their full native form identity u
  assert.ok(beast.wildlife.heritage);
  const target=beast.agency.goals.find(g=>s.targets[g.targetId]?.combat?.naturalForm==='heritage-'+beast.wildlife.heritage);
  assert.ok(target);assert.ok(target.targetId.length<=80);assert.equal(s.targets[target.targetId].combat.naturalForm,'heritage-'+beast.wildlife.heritage);
+});
+
+test('newly arrived scholar meets strangers rather than inventing earlier familiarity',()=>{
+ const s=createStartingWorld({campaignId:'new-scholar-opening',generatedWorld:true,seed:17,region:'asteria',playerName:'Neris Reed',playerAge:24,creation:{origin:'prospective-scholar',upbringing:'lythria',family:'none',race:'human',discipline:'none'}});
+ const neighbours=Object.keys(s.actors).filter(id=>id.startsWith('opening-neighbour-'));assert.ok(neighbours.length>=2&&neighbours.length<=3);
+ for(const id of neighbours){assert.ok(!s.actors[id].knowledge.includes('fact-player-origin'));assert.equal(s.actors[id].agency.relationships.a,undefined);assert.ok(!s.actors.a.knowledge.includes('fact-'+id+'-biography'));}
+ const n=neighbours[0],request={requestId:'first-meeting',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'interact',targetId:'greet-'+n,inputs:{purpose:'converse',utterance:'Good morning.'}};
+ const out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.social.dialogue.utterance,'Good morning.');assert.ok(out.state.time>s.time);validate(out.state);
+});
+test('estate neighbours sample actual local mortal ancestry and racial career chronology',()=>{
+ const s=createStartingWorld({campaignId:'estate-neighbours',generatedWorld:true,seed:13,region:'elaris',playerName:'Lethiel Moonveil',playerAge:47,creation:{origin:'noble-descendant',house:'house-moonveil',discipline:'none',race:'elf'}});
+ const location=s.actors.a.location,weights=localMortalWeights(s,location);
+ const generated=Array.from({length:12},(_,seed)=>openingCommunity(s,'elaris',seed,{origin:'noble-descendant'}).batch.characters.members).flat();
+ assert.ok(generated.some(m=>m.race==='elf'));for(const m of generated){assert.ok(weights[m.race]);assert.ok(m.history[0].age>=racialAdultYears({origin:'mortal',race:m.race},s));assert.ok(m.history[0].age<m.age);}
+ const ctx=gmContext(s,'gm','a');assert.equal(ctx.people.find(p=>p.id==='a').race,'elf');
+ for(const id of Object.keys(s.actors).filter(id=>id.startsWith('opening-neighbour-'))){const a=s.actors[id];assert.ok(weights[raceOf(a.living)]);assert.ok(s.backgrounds[id].events.every(e=>e.ageSeconds>=racialAdultYears(a.living,s)*YEAR));}
+ validate(s);
+});
+
+test('a foreign-raised arriving scholar retains a known family in their home kingdom',()=>{
+ const s=createStartingWorld({campaignId:'scholar-home',generatedWorld:true,seed:17,region:'asteria',playerName:'Neris Reed',playerAge:24,creation:{origin:'prospective-scholar',upbringing:'lythria',family:'local',parentNames:['Ila Reed','Tavin Reed'],race:'human',discipline:'none'}});
+ validate(s);assert.equal(s.actors.a.location,'asteria-capital');
+ const parents=s.kinship.a.parents;assert.deepEqual(parents.map(id=>s.actors[id].living.name),['Ila Reed','Tavin Reed']);
+ for(const id of parents){assert.equal(s.actors[id].location,'lythria-capital');assert.equal(s.targets['greet-'+id].location,'lythria-capital');assert.ok(s.actors.a.knowledge.includes(s.kinship[id].fact));for(const g of s.actors[id].agency.goals)assert.ok(s.targets[g.targetId]);const lesson=s.targets[id+'-family-lesson'];if(lesson)assert.equal(lesson.location,'lythria-capital');}
+ assert.ok(s.world.entities['family-player'].links.some(l=>l.kind==='entity'&&l.id==='lythria-capital'));
+ assert.ok(view(s,'a','player').relatives.some(r=>parents.includes(r.id)));
+ assert.ok(!view(s,'a','player').localConversation.some(r=>parents.includes(r.npcId)));
+ const context=gmContext(s,'gm','a',{actorIds:parents});assert.ok(parents.every(id=>context.people.some(p=>p.id===id&&p.location==='lythria-capital')));
+ const q={requestId:'remote-greeting',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'interact',targetId:'greet-'+parents[0],inputs:{purpose:'converse',utterance:'Good morning.'}};
+ const denied=resolve(s,q,'player');assert.equal(denied.result.status,'rejected');assert.equal(denied.state,s);
 });

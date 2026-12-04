@@ -22,6 +22,7 @@ import {registerImmersion,calendarDate} from './immersion.mjs';
 import {registerBackgrounds} from './character-history.mjs';
 import {registerDivinities} from './divine-identity.mjs';
 import {registerLifecycles,deceased} from './lifecycle.mjs';
+import {raceOf} from './species.mjs';
 import {registerFamilies} from './families.mjs';
 import {expandHistoricalHousehold} from './contextual-household.mjs';
 import {registerOrganisations} from './organisations.mjs';
@@ -163,11 +164,11 @@ export function gmContext(s,principal,actorId,selection={}){
  for(const k of Object.keys(organisations))entities.add(k);
  const familyIds=new Set(actors.flatMap(k=>s.kinship?.[k]?.houses??[]));for(const k of familyIds)entities.add(k);
  for(const [k,e] of Object.entries(s.world.entities))if(e.links.some(l=>l.kind==='entity'&&l.id===location||l.kind==='actor'&&actorSet.has(l.id)))entities.add(k);
- const factIds=new Set(actors.flatMap(k=>[...(s.backgrounds?.[k]?.events??[]).map(e=>e.fact),...(s.kinship?.[k]?.fact?[s.kinship[k].fact]:[]),...Object.values(s.kinship?.[k]?.caregivers??{}).map(r=>r.fact)]));
+ const factIds=new Set(actors.flatMap(k=>[...(s.backgrounds?.[k]?.events??[]).map(e=>e.fact),...(s.kinship?.[k]?.fact?[s.kinship[k].fact]:[]),...Object.values(s.kinship?.[k]?.parentFacts??{}),...Object.values(s.kinship?.[k]?.caregivers??{}).map(r=>r.fact)]));
  const facts=Object.entries(s.world.facts).filter(([k,f])=>entities.has(f.entityId)||factIds.has(k)).map(([id,f])=>({id,...f,knownToPlayer:known.has(id)}));
  const people=actors.map(id=>{
   const a=s.actors[id],n=a.agency;
-  return {id,name:a.living?.name,location:a.location,gender:a.living?.gender,race:a.living?.race,ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+(s.time-s.lifecycles[id].registeredAt):undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
+  return {id,name:a.living?.name,location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
  });
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));
