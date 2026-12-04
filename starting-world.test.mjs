@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import {scopeLeaves} from './world-scope.mjs';
 import assert from 'node:assert/strict';
 import {createStartingWorld,prepareStartingWorld,fillStartingWorld,finishStartingWorld} from './starting-world.mjs';
+import {establishedOpeningOptions} from './starting-character.mjs';
 import {regions,guilds,YEAR,mortalCommunities} from './starting-world-data.mjs';
 import {resolve,validate,view,nextNpcTurn,worldView,inspectCivicOrders,inspectOrganisationAction} from './engine.mjs';
 // Build each canonical configuration once per test file. The cache is
@@ -995,4 +996,11 @@ test('world-first opening retains a GM-filled history before any character ident
  const a=finishStartingWorld(filled.draft,{playerName:'Mira',region:'lythria',playerAge:22,creation:{origin:'commoner',race:'human',family:'none',discipline:'none'}});
  assert.equal(a.actors.a.living.name,'Mira');assert.equal(a.actors.a.location,'lythria-capital');assert.deepEqual(a.arcane['world-first-elder'],filled.draft.state.arcane['world-first-elder']);assert.deepEqual(a.actors['world-first-elder'],filled.draft.state.actors['world-first-elder']);assert.deepEqual(a.world.facts['fact-world-first-elder'],filled.draft.state.world.facts['fact-world-first-elder']);assert.equal(a.world.facts['fact-seeded-world-origin'].text,filled.draft.state.world.facts['fact-seeded-world-origin'].text);validate(a);
  assert.equal(filled.draft.state.world.entities['person-player'],undefined);
+ const catalog=establishedOpeningOptions(filled.draft.state),local=catalog.jobs.find(j=>j.id==='seeded-frontier-1-guild');assert.ok(local);
+ const worker=finishStartingWorld(filled.draft,{playerName:'Local artisan',location:local.location,playerAge:26,creation:{origin:'experienced-worker',race:'human',family:'none',discipline:'none',priorInstitution:local.id,profession:local.profession,skill:local.skill,years:4}});
+ assert.equal(worker.actors.a.location,local.location);assert.equal(worker.organisations[local.id].members.a.role,local.role);assert.equal(worker.actors.a.career[local.profession].cp,4);assert.ok(worker.actors.a.knowledge.includes(local.contact));assert.equal(worker.economy.balances[local.id],filled.draft.state.economy.balances[local.id]);assert.ok(worker.actors[local.colleague].knowledge.includes('fact-player-affiliation'));assert.equal(worker.actors['opening-neighbour-1'],undefined);validate(worker);
+ const family=catalog.families.find(f=>f.id==='house-seeded-lineage'),parent=family.parents.find(p=>p.id==='seeded-lineage-head');assert.ok(parent);
+ const child=finishStartingWorld(filled.draft,{playerName:'Young descendant',location:parent.location,playerAge:2,creation:{origin:'noble-descendant',house:family.id,parents:[parent.id],race:'human',discipline:'none'}});
+ assert.deepEqual(child.kinship.a.parents,[parent.id]);assert.deepEqual(child.kinship.a.houses,[family.id]);assert.equal(child.actors.a.location,parent.location);assert.deepEqual(child.kinship[parent.id],filled.draft.state.kinship[parent.id]);assert.equal(child.organisations[family.id].members.a,undefined);assert.equal(child.actors[parent.id].living.name,filled.draft.state.actors[parent.id].living.name);validate(child);
+ assert.throws(()=>finishStartingWorld(filled.draft,{playerName:'Impossible child',location:parent.location,playerAge:100,creation:{origin:'noble-descendant',house:family.id,parents:[parent.id]}}),/lineage or age/);
 });

@@ -4,7 +4,7 @@ import {huntCraftProfessions,huntCraftFoundation} from './hunt-crafting.mjs';
 import {greatBestiary} from './starting-world-bestiary.mjs';
 import {griffinHighlands} from './starting-world-highlands.mjs';
 import {dragonTerritory} from './starting-world-dragons.mjs';
-import {mortalBody,racialProfile,raceOf} from './species.mjs';
+import {mortalBody,racialProfile} from './species.mjs';
 import {fixture,resolve,validate,resolveGenesisDefinition} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
@@ -36,7 +36,7 @@ import {nativeFieldBatches} from './world-native-combat.mjs';
 import {expandedFieldBatches,sacredFieldDefinitions,sacredFieldActions,divineDefences} from './world-native-field-expansion.mjs';
 import {covenantCurriculum,playerCovenantAgreement,covenantAnnexCurriculum,covenantApexGrounds} from './world-covenant-combat.mjs';
 import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} from './world-inheritance.mjs';
-import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
+import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory,resolveEstablishedIdentity} from './starting-character.mjs';
 import {variedNobleOpening,openingCommunity} from './starting-household.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
@@ -526,10 +526,10 @@ function registerSacredOpportunities(s,all=false,playerOnly=false){
  }
  return s;
 }
-function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo,worldFirst}){
+function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo,worldFirst,established}){
  const helpers=worldHelpers();
- const opening=initializeCharacter(s,creation,region,playerAge,register,generatedWorld?worldSeed:undefined);if(creation)s=opening.state;
- if(generatedWorld&&creation){const local=openingCommunity(s,region,worldSeed,creation);s=register(s,local.batch,'opening-community');for(const id of local.members)s.economy.balances[id]=10;opening.facts.push(...local.facts);}
+ const opening=initializeCharacter(s,creation,region,playerAge,register,generatedWorld?worldSeed:undefined,established);if(creation)s=opening.state;
+ if(generatedWorld&&creation&&!established){const local=openingCommunity(s,region,worldSeed,creation);s=register(s,local.batch,'opening-community');for(const id of local.members)s.economy.balances[id]=10;opening.facts.push(...local.facts);}
  s=registerGenesisPartner(s,worldFirst);
  const pocket=spatialPlayerPocket(s);if(pocket)s=register(s,pocket,'spatial-player-pocket');
  const expedition=glassreachExpeditionGates(s,helpers);
@@ -559,8 +559,8 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  s=registerSacredOpportunities(s,false,worldFirst);
  const inheritedTraining=inheritanceTrainingTargets(s,Object.keys(s.actors));if(Object.keys(inheritedTraining).length)s=register(s,{targets:inheritedTraining},'inherited-training');
  // Ordinary local knowledge only; no automatic access to the GM's facts.
- const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set(['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...(region==='dravaryn'?[reliefInfo]:[]),...(creation?opening.facts:[])])]}};
- const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+ const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set([...(established?established.facts:['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...(region==='dravaryn'?[reliefInfo]:[])]),...(creation?opening.facts:[])].filter(k=>!s.actors.a.knowledge.includes(k)))]}};
+ if(q.inputs.facts.length){const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;}
  // New campaigns always have permanent native bodily development.
  // The ordinary mortal stamina pilot remains independently opt-in;
  // cultivators acquire its existing reservoir at attained milestones.
@@ -601,24 +601,10 @@ export function fillStartingWorld(draft,request){
  if(draft.physicalEndurance)for(const [id,actor] of Object.entries(n.actors))if(!s.actors[id]&&actor.living?.origin==='mortal'&&!n.spirits?.[id]&&actor.living.health.hp&&actor.living.health.maxStamina===undefined){const capacity=100+enduranceDevelopment(n,id);Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
  validate(n);return {draft:{...draft,state:n},result:out.result};
 }
-export function finishStartingWorld(draft,{playerName,region,playerAge,creation}={}){
+export function finishStartingWorld(draft,options={}){
  checkDraft(draft);let s=structuredClone(draft.state);
- // Use a character-specific seed stream; world identity and historical
- // outcomes are already fixed and never regenerated by player choices.
- let identity=resolveStartingIdentity({playerName,region,playerAge,seed:(draft.worldSeed^0x5b19ac43)>>>0,creation,generatedWorld:true},regions);
- let options=identity.creation;
- if(options?.origin==='noble-descendant'){
-  const slug=options.house?.slice(6),head=s.actors[slug+'-head'],heir=s.lifecycles[slug+'-heir'],life=s.lifecycles[slug+'-head'];
-  const race=head?raceOf(head.living):'human',adult=racialProfile(race,s)?.adultYears;
-  const compatible=head&&heir&&life&&(options.race??'human')===race&&options.subtype===head.living.subtype&&!options.mixedHeritage&&identity.playerAge*YEAR<heir.ageSeconds+s.time-heir.registeredAt&&life.ageSeconds+s.time-life.registeredAt>= (identity.playerAge+adult)*YEAR;
-  if(!compatible)throw Error('selected noble origin is incompatible with the established household; choose its existing ancestry and a younger age');
-  // The existing family is not regenerated to suit a selected character.
-  options={...options,family:'none'};delete options.parentNames;identity.creation=options;
- }
- ({playerName,region,playerAge}=identity);
- if(typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(options?.race??'human')?.startingAgeLimit??150))throw Error('invalid starting identity');
- validateCreation(options,region,playerAge,regions,true);
- const a=s.actors.a;a.location=region+'-capital';a.living=options?.race?mortalBody(playerName,options.race,options.subtype,options.mixedHeritage):ordinaryHuman(playerName);if(identity.openingStats)a.attribute=identity.openingStats.attribute;
- s.lifecycles.a={ageSeconds:playerAge*YEAR,registeredAt:s.time};s.economy.balances.a=identity.openingStats?.coins??12;
- return finishFoundation({state:s,worldSeed:draft.worldSeed,region,playerAge,creation:options,openingStats:identity.openingStats,physicalEndurance:draft.physicalEndurance,generatedWorld:true,reliefInfo:draft.reliefInfo,worldFirst:true});
+ const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions);
+ const a=s.actors.a;a.location=context.location;a.living=mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage,s);if(openingStats)a.attribute=openingStats.attribute;
+ s.lifecycles.a={ageSeconds:playerAge*YEAR,registeredAt:s.time};s.economy.balances.a=openingStats?.coins??12;
+ return finishFoundation({state:s,worldSeed:draft.worldSeed,region,playerAge,creation,openingStats,physicalEndurance:draft.physicalEndurance,generatedWorld:true,reliefInfo:draft.reliefInfo,worldFirst:true,established:context});
 }
