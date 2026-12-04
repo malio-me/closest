@@ -164,3 +164,5 @@ independent biography. No marriage, adoption, succession change or consent
 is inferred. Fully disclosed shared ancestry also supports extended-relative
 inspection across household boundaries. Social parentage and biological
 transmission remain distinct; no adoption mechanic is introduced here.
+
+Historical social relationships use `kinshipCaregivers: {child: {guardian: {kind, fact, sinceAge}}}`, or the same `caregivers` map on a contextual member. Kinds are guardian, adoptive-parent, and step-parent. The authored fact must establish a relationship that began during the child's minority, with an adult caregiver. Known social relatives appear separately from biological genealogy, and a known guardian may provide real support through the existing dependent action. An adult's relationship does not grant hereditary power, house membership, succession, marriage or consent. Historical records are additive only; actual adoption proceedings, relationship termination and new marriage remain contextual gameplay matters, not automatic outcomes. Fresh noble generation can include a ward without bloodline claims.

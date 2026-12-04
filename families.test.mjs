@@ -471,3 +471,15 @@ test('known collateral genealogy reveals relatives across houses only through di
  const first=reveal(r.state,['fact-a','fact-d','fact-e']).state;assert.ok(!view(first,'a','player').relatives.some(x=>x.id==='d'));
  const next=reveal(first,['fact-b','fact-c']).state;const visible=view(next,'a','player').relatives.map(x=>x.id);assert.ok(visible.includes('c'));assert.ok(visible.includes('d'));assert.ok(!visible.includes('e'));validate(next);
 });
+
+test('historical social guardianship uses known facts and existing provision, never inherited traits or house entitlement',()=>{
+ const d=definition();d.kinship.a.parents=[];d.lifecycles={a:{ageSeconds:40*31536000},b:{ageSeconds:60*31536000}};d.accounts=['a'];let s=setup(d);s.economy.balances.a=5;
+ const input={entities:{yard:{kind:'settlement',name:'Yard',summary:'A local household',links:[]}},characters:{location:'yard',context:['fact-a'],members:[{id:'ward',age:9,story:'A ward raised by the player since age five.',houses:[],parents:[],caregivers:{a:{kind:'guardian',fact:'fact-ward-biography',sinceAge:5}}}]}};
+ const q=gm(s,input),o=resolve(s,q,'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);
+ assert.deepEqual(s.kinship.ward.parents,[]);assert.deepEqual(s.kinship.ward.houses,[]);assert.equal(s.actors.ward.living.development,undefined);assert.equal(view(s,'a','player').socialChildren,undefined);
+ s=reveal(s,['fact-ward-biography']).state;assert.equal(view(s,'a','player').socialChildren[0].kind,'guardian');assert.equal(view(s,'a','player').familyDependents[0].child,'ward');
+ const gift={...req(s,'interact','greet-ward'),inputs:{purpose:'support-child',child:'ward',amount:2,utterance:'For your household needs.'}};
+ const r=resolve(s,gift,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.economy.balances.a,3);assert.equal(r.state.economy.balances.ward,2);assert.deepEqual(resolve(r.state,gift,'player'),r);validate(r.state);
+ const invalid=author(r.state,{kinshipCaregivers:{ward:{b:{kind:'adoptive-parent',fact:'fact-ward-biography',sinceAge:9}}}});assert.equal(invalid.result.reason,'world-definition');
+ assert.deepEqual(decode(JSON.stringify(r.state),s.campaignId),r.state);
+});

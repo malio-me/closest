@@ -88,6 +88,12 @@ export function openingHousehold(s,creation,region,age,seed,batch){
     m.knowledge=[s.kinship[head].fact];
    }
   }
+  const wardStream=stream(seed,'household-ward-'+house);
+  if(drawPopulation(wardStream,4)===0){
+   const years=5+drawPopulation(wardStream,8),name=populationName(wardStream),id='opening-household-ward';
+   const m=add(member(id,name,years,name+' was taken into the estate household after family circumstances changed. '+s.actors[head].living.name+' acts as their guardian, not their biological parent. They have no hereditary claim to the house.',{race:'human',houses:[],parents:[],caregivers:{[head]:{kind:'guardian',fact:'fact-'+id+'-biography',sinceAge:years-1}}}));
+   m.relationships[head]=dimensions(wardStream,true);m.knowledge=[s.kinship[head].fact];
+  }
   // The actual selected head/heir chronology is already registered.
   batch.kinship={a:{houses:[house],parents,birthOrder:age>heirAge?1:2,legitimacy:'recognised',fact:bio}};
   if(headAge-Math.max(age,heirAge)<adult)throw Error('invalid generated noble chronology');
