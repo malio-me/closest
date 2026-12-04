@@ -51,7 +51,7 @@ test('mixed native contributions preserve the collective exposure budget and mat
 });
 test('native battlefield and reconnaissance receipts are projected without invented actor statistics',async()=>{
  const {actionWindows}=await import('./system-windows.mjs');
- const a=actionWindows({status:'committed',success:true,combat:{kind:'battlefield',mode:'disrupt',unit:'enemy',hit:true,disrupted:25,dead:20,wounded:5,absorbed:6,power:{system:'arcane'}}}).find(x=>x.kind==='native-battlefield');
+ const a=actionWindows({status:'committed',success:true,combat:{kind:'battlefield',mode:'disrupt',unit:'enemy',hit:true,disrupted:25,dead:20,wounded:5,absorbed:6,power:{system:'arcane'}}}).windows.find(x=>x.kind==='native-battlefield');
  assert.equal(a.rows.find(x=>x.label==='Dead').value,20);assert.equal(a.rows.find(x=>x.label==='Wounded').value,5);assert.equal(a.rows.some(x=>/rank|potential/i.test(x.label)),false);
- const b=actionWindows({status:'committed',success:true,military:{kind:'recon',unit:'u',intelligence:{formations:2,nativeSignals:3,nativeThreat:'overwhelming'}}}).find(x=>x.kind==='military-update');assert.equal(b.rows.find(x=>x.label==='Assessed supernatural pressure').value,'overwhelming');
+ const b=actionWindows({status:'committed',success:true,military:{kind:'recon',unit:'u',intelligence:{formations:2,nativeSignals:3,nativeThreat:'overwhelming'}}}).windows.find(x=>x.kind==='military-update');assert.equal(b.rows.find(x=>x.label==='Assessed supernatural pressure').value,'overwhelming');
 });
