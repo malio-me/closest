@@ -193,3 +193,12 @@ actual final revision (including autonomous actions) in an optional span.
 Older saves remain valid; a legacy single-action receipt without this span
 cannot establish an exact historical GM batch boundary. Ordinary historical
 receipt reading remains available. No inferred NPC outcomes or new journal.
+
+Generated opening neighbours now sample the existing local mortal community
+weights, with career start ages bounded by racial adulthood. A newly arriving
+prospective scholar or person raised elsewhere is not assigned a fictitious
+prior acquaintance. A noble household may still include established estate
+acquaintances. The GM context includes relevant historical parentage facts,
+ordinary human race labels and the age at death for deceased people. These
+are corrections to fresh opening scenes and contextual inspection, not changes
+to existing campaign records.

@@ -427,7 +427,7 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
  const opening=initializeCharacter(s,creation,region,playerAge,register,generatedWorld?worldSeed:undefined);if(creation)s=opening.state;
- if(generatedWorld&&creation){const local=openingCommunity(s,region,worldSeed);s=register(s,local.batch,'opening-community');for(const id of local.members)s.economy.balances[id]=10;opening.facts.push(...local.facts);}
+ if(generatedWorld&&creation){const local=openingCommunity(s,region,worldSeed,creation);s=register(s,local.batch,'opening-community');for(const id of local.members)s.economy.balances[id]=10;opening.facts.push(...local.facts);}
  s=register(s,genesisConservationGrounds({entity,link,route}),'genesis-conservation-grounds');
  const partner=genesisPartnerTraining(s);
  s=register(s,partner.batch,'genesis-partner-training');

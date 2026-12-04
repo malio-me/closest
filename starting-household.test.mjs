@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {validate,view,resolve} from './engine.mjs';
 import {YEAR} from './starting-world-data.mjs';
-import {variedNobleOpening} from './starting-household.mjs';
+import {variedNobleOpening,openingCommunity} from './starting-household.mjs';
+import {racialAdultYears,localMortalWeights,raceOf} from './species.mjs';
+import {gmContext} from './world-registry.mjs';
 const opt={campaignId:'contextual-opening',generatedWorld:true,region:'dravaryn',playerName:'Yuki Kestrel',playerAge:26,creation:{origin:'noble-descendant',house:'house-kestrel',discipline:'none'}};
 test('fresh noble openings vary identities and contextual household without changing hereditary law or treating age as office',()=>{
  const variants=Array.from({length:32},(_,i)=>variedNobleOpening(i,'kestrel','House Kestrel',26));
@@ -57,4 +59,21 @@ test('generated rare heritage targets preserve their full native form identity u
  assert.ok(beast.wildlife.heritage);
  const target=beast.agency.goals.find(g=>s.targets[g.targetId]?.combat?.naturalForm==='heritage-'+beast.wildlife.heritage);
  assert.ok(target);assert.ok(target.targetId.length<=80);assert.equal(s.targets[target.targetId].combat.naturalForm,'heritage-'+beast.wildlife.heritage);
+});
+
+test('newly arrived scholar meets strangers rather than inventing earlier familiarity',()=>{
+ const s=createStartingWorld({campaignId:'new-scholar-opening',generatedWorld:true,seed:17,region:'asteria',playerName:'Neris Reed',playerAge:24,creation:{origin:'prospective-scholar',upbringing:'lythria',family:'none',race:'human',discipline:'none'}});
+ const neighbours=Object.keys(s.actors).filter(id=>id.startsWith('opening-neighbour-'));assert.ok(neighbours.length>=2&&neighbours.length<=3);
+ for(const id of neighbours){assert.ok(!s.actors[id].knowledge.includes('fact-player-origin'));assert.equal(s.actors[id].agency.relationships.a,undefined);assert.ok(!s.actors.a.knowledge.includes('fact-'+id+'-biography'));}
+ const n=neighbours[0],request={requestId:'first-meeting',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'interact',targetId:'greet-'+n,inputs:{purpose:'converse',utterance:'Good morning.'}};
+ const out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.social.dialogue.utterance,'Good morning.');assert.ok(out.state.time>s.time);validate(out.state);
+});
+test('estate neighbours sample actual local mortal ancestry and racial career chronology',()=>{
+ const s=createStartingWorld({campaignId:'estate-neighbours',generatedWorld:true,seed:13,region:'elaris',playerName:'Lethiel Moonveil',playerAge:47,creation:{origin:'noble-descendant',house:'house-moonveil',discipline:'none',race:'elf'}});
+ const location=s.actors.a.location,weights=localMortalWeights(s,location);
+ const generated=Array.from({length:12},(_,seed)=>openingCommunity(s,'elaris',seed,{origin:'noble-descendant'}).batch.characters.members).flat();
+ assert.ok(generated.some(m=>m.race==='elf'));for(const m of generated){assert.ok(weights[m.race]);assert.ok(m.history[0].age>=racialAdultYears({origin:'mortal',race:m.race},s));assert.ok(m.history[0].age<m.age);}
+ const ctx=gmContext(s,'gm','a');assert.equal(ctx.people.find(p=>p.id==='a').race,'elf');
+ for(const id of Object.keys(s.actors).filter(id=>id.startsWith('opening-neighbour-'))){const a=s.actors[id];assert.ok(weights[raceOf(a.living)]);assert.ok(s.backgrounds[id].events.every(e=>e.ageSeconds>=racialAdultYears(a.living,s)*YEAR));}
+ validate(s);
 });
