@@ -229,6 +229,9 @@ export function actionWindows(r){
    const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[x.kind];
    if(form){const active=form==='world'?x.apex?.world:x.advanced?.[form];if(active?.active)changes.push(row('Manifestation',label(form)),row('Expires at',active.until));}
   }
+  if(r.success===true&&key==='dimensional'&&x.freight){const f=x.freight;changes.push(row('Freight origin',label(f.from)),row('Freight destination',label(f.to)),row('Goods delivered',label(f.item)),row('Amount delivered',f.amount));}
+  if(r.success===true&&key==='transmutation'&&x.dispatched){const d=x.dispatched;changes.push(row('Receiving institution',label(d.organisation)),row('Receiving depot',label(d.depot)),row('Goods delivered',label(d.item)),row('Amount delivered',d.amount));}
+  if(key==='transmutation'&&x.treatment){const t=x.treatment;changes.push(row('Patient',label(t.patient)),row('Patient health restored',t.hpDelta,'HP'),row('Injury restored',label(t.restoredInjury)));}
   if(changes.length)out.push(panel(key,title,changes));
  }
  if(r.transmutation?.scopeEffect){const x=r.transmutation.scopeEffect;out.push(panel('ecological-consequence','Ecological consequence',[row('Scope',label(x.scope)),row('Effect',label(x.kind)),row('Affected population',x.affected),row('Population before',x.populationBefore),row('Population after',x.populationAfter),row('Regions affected',x.regions?.length)]));}
