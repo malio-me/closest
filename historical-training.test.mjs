@@ -130,8 +130,8 @@ test('historical Genesis develops cellular control through funded personal prepa
  study('cellular');fill();proof('cellular-proof',{transmutationUse:{law:'ge',application:'cellular'}});
  Object.assign(b,{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},targets:h.targets,transmutationLaws:{ge:law},transmutationEnroll:{elder:{law:'ge',talent:{group:'genesis',disciplines:['transmutation'],profile:'C'}}},historicalTraining:{elder:{fact:'fact-elder',steps:h.steps,materials:{fruit:500}}}});
  const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);
- assert.deepEqual(o.state.transmutation.elder.proofs,['attunement','cellular']);assert.ok(o.state.goods.stocks.elder.fruit<500);assert.ok(o.result.world.historicalTraining.elder.sessions.some(x=>x.transmutation?.consumed?.item==='fruit'));assert.equal(o.state.time,s.time);assert.deepEqual(o.state.actors.a,s.actors.a);
- const noFood=structuredClone(b);delete noFood.historicalTraining.elder.materials;const partial=author(s,noFood);assert.equal(partial.result.status,'committed',JSON.stringify(partial.result));assert.equal(partial.state.transmutation.elder.proofs.length,0);
+ assert.deepEqual(o.state.transmutation.elder.proofs,['perception','attunement','cellular']);assert.ok(o.state.goods.stocks.elder.fruit<500);assert.ok(o.result.world.historicalTraining.elder.sessions.some(x=>x.transmutation?.consumed?.item==='fruit'));assert.equal(o.state.time,s.time);assert.deepEqual(o.state.actors.a,s.actors.a);
+ const noFood=structuredClone(b);delete noFood.historicalTraining.elder.materials;const partial=author(s,noFood);assert.equal(partial.result.status,'committed',JSON.stringify(partial.result));assert.deepEqual(partial.state.transmutation.elder.proofs,['perception']);
 });
 test('historical traditional divine actor earns Nascent God from a newly authored finite source, not a mortal promotion',async()=>{
  const {candidateGodhoodLaw}=await import('./godhood.mjs'),s=setup(),b=person(),h=historyBuilder('godhood','gd'),{add}=h;
