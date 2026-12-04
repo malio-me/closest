@@ -117,3 +117,24 @@ test('paid sanctuary reconstruction restores damaged habitat gradually and prese
  assert.equal(s.biospheres.r1.capacity,100000000000);assert.equal(s.biospheres.r1.habitatMaximum,1000000000000);assert.equal(scopeTotals(s,'r1').population,100000000000);
  assert.deepEqual(s.biospheres.r2,prior.r2);assert.deepEqual(s.biospheres.r3,prior.r3);refill(s);assert.equal(plan(s,cultivate).reason,undefined);validateWorldScopes(s);
 });
+
+
+test('living production dispatch provisions a real local military depot without duplicating food',async()=>{
+ const {validateLogistics}=await import('./military-logistics.mjs');
+ const s=infra();prepareXIII(s);act(s,grow);act(s,commission);s.revision=9;
+ s.world.entities.fieldDepot={};s.goods.stocks.fieldDepot={fruit:1};
+ s.militaryDepots={fieldDepot:{org:'guild',location:'garden',capacity:7,revision:1}};
+ s.militaryFronts={front:{location:'garden',owner:'guild'}};
+ const delivery=t('dispatch-genesis-stock',{subject:'grove',amount:5,seconds:8,depot:'fieldDepot'});
+ validateLogistics(s);validateTransmutationTarget(s,delivery);
+ s.militaryFronts.front.owner='enemy';assert.equal(plan(s,delivery).reason,'genesis-capability');s.militaryFronts.front.owner='guild';
+ s.militaryDepots.fieldDepot.org='enemy';assert.equal(plan(s,delivery).reason,'genesis-capability');s.militaryDepots.fieldDepot.org='guild';
+ s.militaryDepots.fieldDepot.capacity=4;assert.equal(plan(s,delivery).reason,'stock');s.militaryDepots.fieldDepot.capacity=7;
+ s.militaryDepots.fieldDepot.location='remote';assert.throws(()=>validateTransmutationTarget(s,delivery),/Genesis infrastructure target/);assert.equal(plan(s,delivery).reason,'genesis-capability');s.militaryDepots.fieldDepot.location='garden';
+ const before=s.goods.stocks.grove.fruit;
+ const result=act(s,delivery);
+ assert.equal(result.dispatched.depot,'fieldDepot');assert.equal(result.dispatched.amount,5);
+ assert.equal(s.goods.stocks.fieldDepot.fruit,6);assert.equal(s.goods.stocks.grove.fruit,before-5);assert.equal(s.goods.stocks.guild.fruit,undefined);
+ assert.equal(s.militaryDepots.fieldDepot.revision,s.revision);validateLogistics(s);
+ assert.equal(plan(s,delivery).reason,'stock');
+});
