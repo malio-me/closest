@@ -130,3 +130,31 @@ test('authenticated GM selects local NPC research through the existing action ga
   const saved=JSON.parse(readFileSync(path,'utf8'));assert.ok(saved.actors.b.knowledge.includes('fact-finding'));assert.equal(saved.goods.stocks.b.sample,undefined);assert.equal(saved.time,5);validate(saved);
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
 });
+
+test('GM transport registers a contextual person, reveals a known fact and resolves a greeting in one ordinary locked batch',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-live-gm-')),path=join(root,'alpha.json');let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  s.world.entities.yard={kind:'settlement',name:'Crossing',summary:'Ferry settlement',links:[],revision:0};
+  s.world.facts['fact-crossing']={entityId:'yard',text:'The ferry households maintain the crossing.',kind:'fact',discovery:'narrative',revision:0};
+  validate(s);writeFileSync(path,JSON.stringify(s));host=await open(root);
+  const mk=(requestId,intent,inputs,principal='gm',targetId)=>({principal,action:{requestId,intent,campaignId:'alpha',rulesVersion:s.rulesVersion,...(inputs?{inputs}:{}),...(principal==='player'?{actorId:'a',targetId}:{} )},...(principal==='player'?{options:{worldTurns:0}}:{})});
+  const author=mk('host-new-person','gm-register',{characters:{location:'yard',context:['fact-crossing'],members:[{id:'ferry-worker',name:'Ila Reed',age:35,story:'A ferry worker with independent responsibilities.',history:[{key:'private',age:23,text:'A private dispute about an old contract.'}]}]}});
+  const reveal=mk('host-meet-person','gm-reveal',{actorId:'a',facts:['fact-ferry-worker-biography']});
+  const greet=mk('host-greet-person','interact',{purpose:'converse',utterance:'Good morning.'},'player','greet-ferry-worker');
+  const invalid=mk('host-invalid-wait','wait',undefined,'player','wait-0'),later=mk('host-later-wait','wait',undefined,'player','wait-60');
+  const batch={campaignId:'alpha',actorId:'a',expectedRevision:0,steps:[author,reveal,greet,invalid,later]};
+  const envelope={intent:'gm-batch',actorId:'a',batch};
+  const before=readFileSync(path,'utf8');
+  assert.equal((await host.call(envelope)).code,403);
+  assert.equal((await host.call({...envelope,batch:{...batch,campaignId:'beta'}},gmToken)).code,403);
+  assert.equal(readFileSync(path,'utf8'),before);
+  const reply=await host.call(envelope,gmToken);assert.equal(reply.code,200,JSON.stringify(reply));assert.equal(reply.result.status,'committed');assert.equal(reply.result.stop,'rejected');assert.equal(reply.result.steps.length,4);assert.equal(reply.result.time,60);
+  const bytes=readFileSync(path,'utf8'),saved=JSON.parse(bytes);validate(saved);assert.equal(saved.revision,3);assert.equal(saved.history['host-later-wait'],undefined);assert.equal(saved.history['host-greet-person'].result.social.dialogue.utterance,'Good morning.');
+  assert.ok(saved.actors.a.knowledge.includes('fact-ferry-worker-biography'));assert.ok(!saved.actors.a.knowledge.includes('fact-ferry-worker-history-private'));
+  const scene=(await host.call()).result;assert.ok(scene.conversation.some(x=>x.npcId==='ferry-worker'));assert.ok(!JSON.stringify(scene).includes('A private dispute'));
+  const retry=await host.call(envelope,gmToken);assert.equal(retry.result.reason,'revision-or-replay');assert.equal(readFileSync(path,'utf8'),bytes);
+  const reconcile={...envelope,intent:'gm-batch-reconcile'};assert.equal((await host.call(reconcile)).code,403);const confirmed=await host.call(reconcile,gmToken);assert.equal(confirmed.code,200,JSON.stringify(confirmed));assert.equal(confirmed.result.committed,3);assert.deepEqual(confirmed.result.steps,reply.result.steps.slice(0,3));assert.deepEqual(confirmed.result.unconfirmedRequests,['host-invalid-wait','host-later-wait']);assert.equal(readFileSync(path,'utf8'),bytes);
+  const context=await host.call({intent:'gm-context',actorId:'a'},gmToken);assert.ok(context.result.facts.some(f=>f.id==='fact-ferry-worker-history-private'&&!f.knownToPlayer));
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});

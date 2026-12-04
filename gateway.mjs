@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {transact,view,validate,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
 import * as nativeGameplay from './gameplay.mjs';
 import {gmContext} from './world-registry.mjs';
+import {reconcileGmBatch} from './gm-turn.mjs';
 import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
 // Both the local CLI and the authenticated transport use this same dispatch.
 export async function dispatchGateway(root,principal,q,{actorScope}={}){
@@ -32,6 +33,13 @@ if(!lstatSync(path).isFile()) throw Error('not a regular save');
 // The ordinary local write needs no outer full-world read: the transaction
 // worker validates the exact state under its existing file lock. A scoped
 // authenticated host still checks the selected continuity actor first.
+if(q.intent==='gm-batch'){
+ // The same transaction worker owns the lock, committed prefix and durable
+ // publication. A transport request is not a second GM execution engine.
+ const b=q.batch;
+ if(principal!=='gm'||actorScope!==undefined||!b||b.campaignId!==q.campaignId||b.actorId!==q.actorId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+ return transact(path,b,principal,{gmBatch:true});
+}
 if(q.intent==='gameplay-turn'||q.intent==='gameplay-say'){
  if(actorScope!==undefined){const s=JSON.parse(readFileSync(path,'utf8'));validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');if(!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});}
  if(q.intent==='gameplay-turn'){
@@ -48,6 +56,9 @@ let result;
 if(q.intent==='gameplay-reconcile'){
  const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
  result=reconcileGameplay(snapshot,action,principal,['repeat','maxSeconds','sequence','worldTurns'].some(k=>Object.hasOwn(q,k))?{worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence}:undefined);
+}else if(q.intent==='gm-batch-reconcile'){
+ if(principal!=='gm'||actorScope!==undefined||q.batch?.actorId!==q.actorId||q.batch?.campaignId!==q.campaignId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+ result=reconcileGmBatch(s,q.batch,principal);
 }else if(q.intent==='gm-context')result=gmContext(s,principal,q.actorId,q.selection);
 else if(q.intent==='gameplay-patronage')result=nativeGameplay.inspectPatronage(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);

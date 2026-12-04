@@ -257,7 +257,11 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
  // activity; the GM may not silently opt out of autonomous follow-ups.
  if([q,...(sequence??[])].some(x=>waitDuration(x)>3600)&&(maxSeconds===undefined||worldTurns===0))return reject('period-budget');
  if(validSustained(q)&&(repeat!==1||sequence!==undefined||maxSeconds===undefined||worldTurns===0))return reject('sustained-budget');
- if(repeat===1&&maxSeconds===undefined)return applyGameplay(s,q,principal,worldTurns);
+ if(repeat===1&&maxSeconds===undefined){
+  const out=applyGameplay(s,q,principal,worldTurns);
+  if(out.state!==s&&out.result.status==='committed')out.state.history[q.requestId].result.gameplaySpan={worldTurns,endRevision:out.state.revision};
+  return out;
+ }
  if(q.campaignId!==s.campaignId||q.rulesVersion!==s.rulesVersion)return reject('scope');
  if(q.expectedRevision!==s.revision)return reject('revision');
  if(maxSeconds!==undefined&&maxSeconds>Number.MAX_SAFE_INTEGER-s.time)return reject('overflow');
