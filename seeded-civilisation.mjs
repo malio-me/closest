@@ -135,7 +135,7 @@ function seededSatellite(s,seed,id,index,h){
  const memberBio=person(b,{id:member,name:memberName,location,age:childAge,story:memberName+(noble?' is the recognised successor but has independent ambitions.':' joined through ordinary local work.')+' Their experience concerns '+culture.livelihood+'.',traits:genderTraits(),job:career(profession,[skill],2+d(8),2+d(6)),org,goal:memberWork,share:[info,history,'fact-'+location]});
  b.actors[leader].living.gender=headGender;b.actors[member].living.gender=memberGender;
  b.accounts.push(org,settlement,market);b.stocks[org]={};b.stocks[settlement]={[food]:need*(productive?6:3)};b.stocks[market]=productive?{[food]:need*2}:{};
- b.organisations[org]=institution({...leaderRoles(title,memberTitle),...(noble?{heir:{title:memberTitle,rank:1,permissions:[]}}:{})},[[leader,'leader'],[member,noble?'heir':'member']]);
+ b.organisations[org]=institution({...leaderRoles(title,noble?'House retainer':memberTitle),...(noble?{heir:{title:memberTitle,rank:1,permissions:[]}}:{})},[[leader,'leader'],[member,noble?'heir':'member']]);
  b.organisations[org].entryFact=info;
  if(noble){
   b.families[family]={law:[],organisation:org,succession:{legitimacy:['recognised'],descendantOf:leader,vacancy:'seniority'}};
