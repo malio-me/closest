@@ -414,3 +414,22 @@ test('independent commissioned arcanist earns a real battlefield service payment
  assert.ok(s.actors.d.mana<mana);assert.equal(s.militaryUnits.eastUnit.active,100);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.politics.contracts['native-service'].finish.institution,'specialists');assert.equal(s.militaryUnits.eastUnit.nativeSupport.target,'support');
  const before=s.economy.balances.east,received=s.economy.balances.specialists;s=npcStep(s,'d','claim-institutional-contract',control('claim-institutional-contract'));assert.equal(s.economy.balances.east,before-20);assert.equal(s.economy.balances.specialists,received+20);validate(s);
 });
+
+
+test('independent practitioner disruption is not a declaration of war and records actual local offense evidence',async()=>{
+ const {candidateArcaneLaw,arcaneView}=await import('./arcane.mjs');
+ let s=setup();s.economy.balances.east=500;s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:200}}};
+ const order=warfare=>({location:'yard',progress:0,context:{actorId:'b',description:'Military order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
+ const reg=author(s,{actors:{d:{...npc('Independent Arcanist'),attribute:100}},facts:{'fact-guard-law':{entityId:'east',text:'Personal attacks on the guard violate local law.',kind:'fact',discovery:'narrative'},'fact-guard-lead':{entityId:'east',text:'Witnesses may report disturbances at the guard post.',kind:'fact',discovery:'narrative'}},arcaneLaws:{ac:candidateArcaneLaw()},arcaneSpells:{flame:{law:'ac',name:'Flame Lance',components:['flame','lance'],seconds:2}},arcaneEnroll:{d:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}},militaryCampaigns:{war:{name:'Border dispute',sides:['east','west']}},militaryUnits:{eastUnit:{org:'east',commander:'b',name:'East Guard',kind:'mixed',location:'yard',capacity:100,training:20,supplyItem:'rations'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'east'}},targets:{muster:order({kind:'muster',unit:'eastUnit',count:100,coins:100}),supply:order({kind:'resupply',unit:'eastUnit',amount:100}),personal:{location:'yard',progress:0,context:{actorId:'d',description:'Personal intervention',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode:'disrupt',campaign:'war',front:'front',unit:'eastUnit',independent:true,damageKind:'magical',scaling:'native',damage:1}}},justiceLaws:{guardLaw:{jurisdiction:'east',location:'yard',fact:'fact-guard-law',fine:4}},justiceActions:{personal:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=npcStep(s,'d','cultivate-arcane','train');};
+ train('ignite');for(const subject of ['flame','lance'])train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ let count=0;while(s.actors.d.mana<arcaneView(s,'d').arcane.capacity){assert.ok(++count<100);train('circulate',{effort:100});}
+ s=npcStep(s,'b','attempt','muster');s=npcStep(s,'b','attempt','supply');
+ const initialCampaign=structuredClone(s.militaryCampaigns.war),initialPolitics=structuredClone(s.politics),mana=s.actors.d.mana;
+ const out=turn(s,'d','attempt','personal');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ assert.equal(out.result.combat.independent,true);assert.equal(out.result.combat.actorId,'d');assert.ok(out.result.combat.disrupted>0);assert.ok(s.actors.d.mana<mana);
+ assert.equal(s.militaryUnits.eastUnit.active,100-out.result.combat.disrupted);assert.equal(s.militaryUnits.eastUnit.wounded,out.result.combat.disrupted);
+ assert.deepEqual(s.militaryCampaigns.war,initialCampaign);assert.deepEqual(s.politics,initialPolitics);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.organisations.west.members.d,undefined);
+ assert.equal(s.justiceCases.personal.status,'uninvestigated');assert.equal(s.justiceCases.personal.suspect,'d');assert.equal(out.result.justice.kind,'offense');assert.equal(view(s,'b','world').justiceCases,undefined);validate(s);
+});
