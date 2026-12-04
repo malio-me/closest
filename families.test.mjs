@@ -480,6 +480,6 @@ test('historical social guardianship uses known facts and existing provision, ne
  s=reveal(s,['fact-ward-biography']).state;assert.equal(view(s,'a','player').socialChildren[0].kind,'guardian');assert.equal(view(s,'a','player').familyDependents[0].child,'ward');
  const gift={...req(s,'interact','greet-ward'),inputs:{purpose:'support-child',child:'ward',amount:2,utterance:'For your household needs.'}};
  const r=resolve(s,gift,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.economy.balances.a,3);assert.equal(r.state.economy.balances.ward,2);assert.deepEqual(resolve(r.state,gift,'player'),r);validate(r.state);
- const invalid=author(r.state,{kinshipCaregivers:{ward:{b:{kind:'adoptive-parent',fact:'fact-ward-biography',sinceAge:9}}}});assert.equal(invalid.result.reason,'world-definition');
+ const invalid=author(r.state,{kinshipCaregivers:{ward:{b:{kind:'adoptive-parent',fact:'fact-ward-biography',sinceAge:10}}}});assert.equal(invalid.result.reason,'world-definition');
  assert.deepEqual(decode(JSON.stringify(r.state),s.campaignId),r.state);
 });
