@@ -17,11 +17,17 @@ const synthetic=(t)=>({...t,combat:{kind:'guard',mode:'counter',against:t.combat
 const compatible=(s,c,u)=>s.militaryCampaigns[c.campaign]?.sides.includes(u.org);
 export function validBattlefield(s,t){
  const c=t.combat,w=s.militaryCampaigns?.[c.campaign],f=s.militaryFronts?.[c.front],u=s.militaryUnits?.[c.unit];
- if(!only(c,['kind','mode','campaign','front','unit','org','damageKind','scaling','damage','requires','repeatable','investment','fatal'])||!w||!f||f.campaign!==c.campaign||f.location!==t.location||!u||!compatible(s,c,u)||!w.sides.includes(c.org)||!['disrupt','protect','empower','breach'].includes(c.mode)||!kinds.includes(c.damageKind)||!['native','patronage'].includes(c.scaling)||c.damage!==1||t.context.seconds<2)return false;
+ if(!only(c,['kind','mode','campaign','front','unit','org','damageKind','scaling','damage','requires','repeatable','investment','fatal','independent'])||!w||!f||f.campaign!==c.campaign||f.location!==t.location||!u||!compatible(s,c,u)||!['disrupt','protect','empower','breach'].includes(c.mode)||!kinds.includes(c.damageKind)||!['native','patronage'].includes(c.scaling)||c.damage!==1||t.context.seconds<2)return false;
  if(own(c,'fatal')&&(c.fatal!==true||c.mode!=='disrupt'||c.scaling!=='native'))return false;
  const friendly=['protect','empower'].includes(c.mode);
- if(friendly===opposingSides(w,u.org,c.org))return false;
- if(t.affiliation&&(!t.affiliation.objective||t.affiliation.id===c.org||!own(s.organisations,t.affiliation.id)))return false;
+ // A personal intervention is not an order on behalf of an institution.
+ // Author a local, actor-specific native attack; legality is a separate owner.
+ if(own(c,'independent')){
+  if(c.independent!==true||c.mode!=='disrupt'||c.scaling!=='native'||own(c,'org')||t.affiliation)return false;
+ }else{
+  if(!w.sides.includes(c.org)||friendly===opposingSides(w,u.org,c.org))return false;
+  if(t.affiliation&&(!t.affiliation.objective||t.affiliation.id===c.org||!own(s.organisations,t.affiliation.id)))return false;
+ }
  if(c.mode==='breach'&&(f.terrain!=='fortified'||c.damageKind==='spiritual'))return false;
  return c.mode==='protect'?!!counterDefinition(synthetic(t)):!!offensiveSystem(t);
 }
@@ -59,7 +65,9 @@ export function validateNativeField(s,k,u){
 export function prepareBattlefield(s,q,t,seconds,plans){
  const c=t.combat,a=q.actorId;
  const w=s.militaryCampaigns[c.campaign],unit=s.militaryUnits[c.unit],friendly=['protect','empower'].includes(c.mode);
- if(!validBattlefield(s,t)||!isCurrentFront(s,c.front)||!militaryEnemies(s,w,c.org).length||!(friendly?militaryAllied(s,w,c.org,unit.org):militaryHostile(s,w,c.org,unit.org))||(t.affiliation?!contractedBattlefieldService(s,a,t,seconds):!own(s.organisations[c.org]?.members,a)))return {reason:'battlefield-authority'};
+ if(!validBattlefield(s,t)||!isCurrentFront(s,c.front))return {reason:'battlefield-authority'};
+ if(c.independent===true){if(t.context.actorId!==a||s.actors[a]?.location!==t.location)return {reason:'battlefield-authority'};}
+ else if(!militaryEnemies(s,w,c.org).length||!(friendly?militaryAllied(s,w,c.org,unit.org):militaryHostile(s,w,c.org,unit.org))||(t.affiliation?!contractedBattlefieldService(s,a,t,seconds):!own(s.organisations[c.org]?.members,a)))return {reason:'battlefield-authority'};
  if(!Number.isSafeInteger(s.time+seconds+WINDOW))return {reason:'overflow'};
  const projected=projectedMilitary(s,seconds),u=projected.militaryUnits[c.unit],f=projected.militaryFronts[c.front];
  if(u.location!==t.location||!u.active||u.custody||c.mode==='breach'&&(!militaryHostile(s,w,c.org,f.owner)||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
@@ -74,10 +82,10 @@ export function prepareBattlefield(s,q,t,seconds,plans){
   if(c.mode==='protect')power.capacity=Math.min(Number.MAX_SAFE_INTEGER,power.capacity+force);
  }
  const dc=['disrupt','breach'].includes(c.mode)?Math.max(1,10+Math.floor(u.training/10)+(c.mode==='breach'?Math.ceil(f.fortification/25):0)):t.context.dc;
- return {kind:'battlefield',mode:c.mode,unit:c.unit,front:c.front,damageKind:c.damageKind,power,dc,...(c.fatal?{fatal:true}:{}),...(force>1?{bodilyForce:force}:{})};
+ return {kind:'battlefield',mode:c.mode,unit:c.unit,front:c.front,damageKind:c.damageKind,power,dc,...(c.independent?{independent:true}:{}),...(c.fatal?{fatal:true}:{}),...(force>1?{bodilyForce:force}:{})};
 }
 export function applyBattlefield(s,q,p,success){
- const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front],r={kind:'battlefield',mode:p.mode,unit:p.unit,front:p.front,targetId:q.targetId,hit:success};
+ const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front],r={kind:'battlefield',mode:p.mode,unit:p.unit,front:p.front,targetId:q.targetId,hit:success,...(p.independent?{independent:true,actorId:q.actorId}:{})};
  if(['protect','empower'].includes(p.mode)){
   if(!success)return r;
   const until=s.time+WINDOW,key=p.mode==='protect'?'nativeWard':'nativeSupport';
