@@ -131,7 +131,7 @@ function seededSatellite(s,seed,id,index,h){
  b.facts[charter]=fact(org,'A proposed agreement with '+s.world.entities[council].name+' concerns '+culture.issue+' and reciprocal grain access. Neither authority has accepted the new agreement.');
  const headAge=43+d(15),childAge=19+d(Math.min(9,headAge-36)),genderTraits=()=>Array.from({length:5},()=>25+d(51)),headWork=location+'-administration',memberWork=location+'-service';
  const [profession,skill]=noble?['governance','administration']:culture.work;
- const headBio=person(b,{id:leader,name:headName,location,age:headAge,story:headName+' directs '+orgName+' and considers '+culture.issue+' a priority.',traits:genderTraits(),job:career('governance',['administration'],8+d(15),8+d(14)),org,goal:headWork,share:[info,history,'fact-'+location,charter]});
+ const headBio=person(b,{id:leader,name:headName,location,age:headAge,story:headName+' directs '+orgName+' and considers '+culture.issue+' a priority.',traits:genderTraits(),job:career('governance',['administration'],8+d(15),8+d(14)),org,goal:headWork,share:['fact-'+location]});
  const memberBio=person(b,{id:member,name:memberName,location,age:childAge,story:memberName+(noble?' is the recognised successor but has independent ambitions.':' joined through ordinary local work.')+' Their experience concerns '+culture.livelihood+'.',traits:genderTraits(),job:career(profession,[skill],2+d(8),2+d(6)),org,goal:memberWork,share:[info,history,'fact-'+location]});
  b.actors[leader].living.gender=headGender;b.actors[member].living.gender=memberGender;
  b.accounts.push(org,settlement,market);b.stocks[org]={};b.stocks[settlement]={[food]:need*(productive?6:3)};b.stocks[market]=productive?{[food]:need*2}:{};
@@ -157,8 +157,8 @@ function seededSatellite(s,seed,id,index,h){
  const treaty=location+'-agreement',political=(at,owner,kind,extra={})=>({location:at,progress:0,political:{org:owner,kind,seconds:300,cost:0,uses:1,treaty,...extra},opportunity:{intent:kind,motive:'duty',priority:85,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
  b.targets[treaty+'-propose']=political(location,org,'propose-treaty',{other:council,type:'trade',terms:'Reciprocal grain access and cooperation on '+culture.issue+'; no transfer of authority.'});
  for(const kind of ['ratify-treaty','reject-treaty'])b.targets[treaty+'-'+kind]=political(town,council,kind);
- b.targets[treaty+'-end-local']=political(location,org,'end-treaty');
- b.targets[treaty+'-end-council']=political(town,council,'end-treaty');
+ b.targets[treaty+'-end-local']={location,progress:0,political:{org,kind:'end-treaty',seconds:300,cost:0,uses:1,treaty}};
+ b.targets[treaty+'-end-council']={location:town,progress:0,political:{org:council,kind:'end-treaty',seconds:300,cost:0,uses:1,treaty}};
  // An agreement makes an actual additional quotation accessible, but only
  // after acceptance and only for its institutional members.
  b.targets[treaty+'-purchase']={...quote('buy',Math.max(1,buyPrice-1)),treatyAccess:{treaty,org:council}};
