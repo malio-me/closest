@@ -191,7 +191,31 @@ test('historical communion requires a separately motivated spirit and actual kno
  recover();add('study','study',{subject:'communication',effort:6,dc:1});add('regulate','regulate',{amount:4,dc:1},2);add('resonate','resonate',{amount:4,dc:1},2);
  h.targets.offer={location:'yard',progress:0,covenant:{law:'cv',kind:'offer-communion',subject:'elder',fact:'fact-song',seconds:8,dc:1}};
  h.targets.receive={location:'yard',progress:0,covenant:{law:'cv',kind:'receive-communion',subject:'spirit',seconds:8,dc:1}};
- Object.assign(b,{targets:h.targets,spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantLaws:{cv:candidateCovenantLaw()},covenantEnroll:Object.fromEntries(['elder','spirit'].map(id=>[id,{law:'cv',talent:{group:'covenant',disciplines:['covenant'],profile:'C'}}])),historicalTraining:{elder:{fact:'fact-elder',steps:[...h.steps,at('receive',3)]},spirit:{fact:'fact-spirit',steps:[answerAt(2)]}}});
- const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.deepEqual(o.state.covenant.elder.proofs,['perception','communion']);assert.ok(o.state.actors.elder.knowledge.includes('fact-song'));assert.equal(o.state.spiritMessages?.elder,undefined);assert.equal(o.state.time,s.time);
+ Object.assign(b,{targets:h.targets,spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantLaws:{cv:candidateCovenantLaw()},covenantEnroll:Object.fromEntries(['elder','spirit'].map(id=>[id,{law:'cv',talent:{group:'covenant',disciplines:['covenant'],profile:'C'}}])),historicalTraining:{elder:{fact:'fact-elder',steps:[...h.steps,at('receive',3)]},spirit:{fact:'fact-spirit',steps:[at('perceive',1),answerAt(2)]}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.deepEqual(o.state.covenant.elder.proofs,['perception','communion'],JSON.stringify({native:o.state.covenant.elder,peer:o.result.world.historicalTraining.spirit.sessions,last:o.result.world.historicalTraining.elder.sessions.slice(-6)}));assert.ok(o.state.actors.elder.knowledge.includes('fact-song'));assert.equal(o.state.spiritMessages?.elder,undefined);assert.equal(o.state.time,s.time);
  const no=structuredClone(b);no.actors.spirit.agency.shareable=[];const denied=author(s,no);assert.equal(denied.result.status,'committed',JSON.stringify(denied.result));assert.deepEqual(denied.state.covenant.elder.proofs,['perception']);assert.ok(!denied.state.actors.elder.knowledge.includes('fact-song'));
+});
+
+test('historical divine domain recognition is a separately chosen custodian response and a paid native proof',async()=>{
+ const {candidateGodhoodLaw}=await import('./godhood.mjs'),s=setup(),b=person(),custodian=historyPeer(b,'custodian','divine'),h=historyBuilder('godhood','gd'),{add,proof}=h;
+ b.actors.elder.living.origin='divine';b.actors.elder.knowledge.push('fact-spring','fact-hearth');custodian.knowledge.push('fact-hearth');
+ for(const id of ['spring','hearth']){b.entities[id]={kind:'site',name:id,summary:'Historical divine site',links:[]};b.facts['fact-'+id]={entityId:id,text:'A known divine site.',kind:'fact',discovery:'narrative'};}
+ add('draw','draw-essence',{subject:'spring',amount:100000,dc:1},3);add('spark','ignite-spark',{dc:1});
+ for(const k of ['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1']){add('draw','draw-essence',{subject:'spring',amount:100000,dc:1});add('open-'+k,'open-position',{subject:k,dc:1});}
+ add('stabilize','stabilize-circulation',{dc:1});add('draw','draw-essence',{subject:'spring',amount:100000,dc:1},5);
+ for(const k of ['axis-domain','facet-1','channel-3','node-3']){add('draw','draw-essence',{subject:'spring',amount:100000,dc:1});add('open-'+k,'open-position',{subject:k,dc:1});}
+ add('draw','draw-essence',{subject:'spring',amount:100000,dc:1},5);
+ h.targets.petition={location:'yard',progress:0,godhood:{law:'gd',kind:'petition-domain',subject:'hearth',seconds:6,dc:1}};
+ for(const [id,kind] of [['ack','acknowledge-domain'],['refuse','decline-domain']])h.targets[id]={location:'yard',progress:0,godhood:{law:'gd',kind,subject:'hearth',claimant:'elder',seconds:6,dc:1}};
+ proof('domain-proof',{godhoodUse:{law:'gd',domain:'hearth',mode:'domain'}});h.steps.pop();
+ h.targets['domain-proof'].context.seconds=6;
+ custodian.agency.goals=[responseGoal('ack','cultivate-godhood',90),responseGoal('refuse','cultivate-godhood',5)];
+ const steps=[...h.steps,at('petition',1),at('domain-proof',3)];
+ for(const k of ['axis-anchoring','channel-4','node-4','interface-1','anchor-1']){
+  steps.push(at('draw',4,8));h.targets['open-'+k]={location:'yard',progress:0,godhood:{law:'gd',kind:'open-position',subject:k,seconds:30,dc:1}};steps.push(at('open-'+k,4));
+ }
+ h.targets.anchor={location:'yard',progress:0,godhood:{law:'gd',kind:'anchor-existence',subject:'hearth',seconds:30,dc:1}};steps.push(at('draw',4,8),at('anchor',4));
+ Object.assign(b,{targets:h.targets,divinities:{elder:{origin:'traditional'},custodian:{origin:'traditional'}},divineFirmamentLaws:{gd:candidateGodhoodLaw()},divineFirmamentEnroll:{elder:{law:'gd',talent:{group:'divine',disciplines:['godhood'],profile:'C'}}},divineEssenceSources:{spring:{law:'gd',location:'yard',fact:'fact-spring',capacity:1000000}},divineDomains:{hearth:{law:'gd',location:'yard',fact:'fact-hearth',concept:'hearth',custodian:'custodian'}},historicalTraining:{elder:{fact:'fact-elder',steps},custodian:{fact:'fact-custodian',steps:[answerAt(2)]}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.equal(o.state.divineFirmaments.elder.proofs.length,4,JSON.stringify({native:o.state.divineFirmaments.elder,peer:o.result.world.historicalTraining.custodian.sessions,last:o.result.world.historicalTraining.elder.sessions.slice(-10)}));assert.equal(o.state.divineFirmaments.elder.domain,'hearth');assert.equal(o.state.divineFirmaments.elder.claim.status,'spent');assert.equal(o.state.divinities.elder.dp,0);assert.equal(o.state.time,s.time);
+ const refused=structuredClone(b);refused.actors.custodian.agency.goals[0].priority=1;refused.actors.custodian.agency.goals[1].priority=99;const no=author(s,refused);assert.equal(no.result.status,'committed',JSON.stringify(no.result));assert.equal(no.state.divineFirmaments.elder.proofs.length,2);assert.equal(no.state.divineFirmaments.elder.domain,undefined);assert.equal(no.result.world.historicalTraining.custodian.sessions[0].responseGoal,'refuse');
 });
