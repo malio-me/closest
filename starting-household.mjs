@@ -77,6 +77,22 @@ export function openingHousehold(s,creation,region,age,seed,batch){
    const id='player-sibling-'+(i+1),name=populationName(rng,surname);
    add(member(id,name,years,name+' is a younger member of '+s.world.entities[house].name+' with an interest in '+pick(rng,culture)+'. No office or cultivation achievement follows from descent.',{parents:[...parents],birthOrder:i+3,...primary,...(creation.mixedHeritage?{mixedHeritage:creation.mixedHeritage}:{})}));
   }
+  const extended=stream(seed,'extended-household-'+house),ed=n=>drawPopulation(extended,n);
+  // A child from an earlier relationship can share the house head without
+  // sharing the player's other parent. Never invent a marriage or a new
+  // recognised heir. Explicit birth order remains chronological.
+  if(parents.length===2&&ed(3)===0){
+   const limit=Math.min(headAge-adult,Math.max(age,heirAge)+4),years=Math.max(age,heirAge)+1;
+   if(years<=limit){
+    const id='player-half-sibling',name=populationName(extended,surname);
+    const m=add(member(id,name,years,name+' is an older child of '+s.actors[head].living.name+' from an earlier relationship. Their interests concern '+pick(extended,culture)+'. The recognised successor remains '+s.actors[heir].living.name+'.',{parents:[head],...primary,birthOrder:1}));
+    // Existing heir is already registered during genesis: do not rewrite
+    // their birth order through the later historical authoring operation.
+    // The generated earlier child belongs to a different parental branch;
+    // its branch birth order is independent of the existing full siblings.
+    m.knowledge=[s.kinship[head].fact];
+   }
+  }
   // The actual selected head/heir chronology is already registered.
   batch.kinship={a:{houses:[house],parents,birthOrder:age>heirAge?1:2,legitimacy:'recognised',fact:bio}};
   if(headAge-Math.max(age,heirAge)<adult)throw Error('invalid generated noble chronology');

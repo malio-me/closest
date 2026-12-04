@@ -4,11 +4,14 @@ import {biologicalForm,speciesBiologicalForms,innateBeastAbility} from './biolog
 // combat actions. Every morph still requires its own native evidence.
 export function installBeastPowers(b,{actor,species,scope,place,opponents,attack,potential,heritage,innatePriority=96}){
  const beast=b.actors[actor],base=innateBeastAbility(species,b);
+ let abilityIndex=0;
  function ability(key,p,priority){
+  const index=++abilityIndex;
   for(const opponent of opponents){
-   const targetId=scope+'-ability-'+key+'-'+opponent,t=attack(actor,opponent,p.damage,[]);
+   const full=scope+'-ability-'+key+'-'+opponent,targetId=full.length<=80?full:scope+'-ability-slot-'+index+'-'+opponent,t=attack(actor,opponent,p.damage,[]);
+   if(targetId.length>80||Object.hasOwn(b.targets,targetId))throw Error('invalid authored beast ability target');
    t.context.cost=p.cost;t.combat={...t.combat,damageKind:p.channel,requires:[p.part],naturalForm:key,...(p.injury?{injury:structuredClone(p.injury)}:{})};b.targets[targetId]=t;
-   beast.agency.goals.push({id:'ability-'+key+'-'+opponent,intent:'attempt',targetId,motive:'survival',priority,repeat:true,done:false,cooldown:p.recovery});
+   beast.agency.goals.push({id:('ability-'+key+'-'+opponent).length<=80?'ability-'+key+'-'+opponent:'ability-slot-'+index+'-'+opponent,intent:'attempt',targetId,motive:'survival',priority,repeat:true,done:false,cooldown:p.recovery});
   }
  }
  if(base)ability(base.key,base,innatePriority);

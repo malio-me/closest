@@ -157,3 +157,10 @@ ancestry does not create office, rank, a licence or a culture-wide personality.
 Fixed authored foundation fixtures retain their historical identity constraints.
 Existing campaigns are not rewritten. Regional cultural assignments and age
 windows are provisional, not restrictions on the wider setting or GM authorship.
+
+Generated noble households may include an older half-sibling from an earlier
+relationship, as a separate parental branch with actual known genealogy and
+independent biography. No marriage, adoption, succession change or consent
+is inferred. Fully disclosed shared ancestry also supports extended-relative
+inspection across household boundaries. Social parentage and biological
+transmission remain distinct; no adoption mechanic is introduced here.
