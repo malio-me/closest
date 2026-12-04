@@ -46,11 +46,11 @@ export function applyRecon(s,q,z){
 }
 export function militaryGoals(s,a){
  const actor=s.actors[a],policy=actor.agency.militaryStrategy;if(!policy)return [];
- return Object.entries(s.targets).filter(([id,t])=>militaryOrder(t)&&t.context.uses===1&&known(s,a,t)&&t.location===actor.location&&policy.campaigns.includes(militaryOrder(t).campaign)&&!actor.agency.goals.some(g=>g.targetId===id&&g.intent==='attempt'&&!g.done)).map(([targetId,t])=>({id:targetId,source:'military',targetId,intent:'attempt',motive:['withdraw','rally','recover-wounded','resupply','draw-depot','offer-surrender','release-prisoners','demobilize'].includes(militaryOrder(t).kind)||t.combat?.mode==='protect'?'survival':'duty',priority:35,repeat:true,done:false}));
+ return Object.entries(s.targets).filter(([id,t])=>militaryOrder(t)&&!t.combat?.independent&&t.context.uses===1&&known(s,a,t)&&t.location===actor.location&&policy.campaigns.includes(militaryOrder(t).campaign)&&!actor.agency.goals.some(g=>g.targetId===id&&g.intent==='attempt'&&!g.done)).map(([targetId,t])=>({id:targetId,source:'military',targetId,intent:'attempt',motive:['withdraw','rally','recover-wounded','resupply','draw-depot','offer-surrender','release-prisoners','demobilize'].includes(militaryOrder(t).kind)||t.combat?.mode==='protect'?'survival':'duty',priority:35,repeat:true,done:false}));
 }
 export function strategicAdjustment(s,a,g,planned){
  const actor=s.actors[a],policy=actor.agency.militaryStrategy,t=s.targets[g.targetId],p=militaryOrder(t);
- if(!policy||!p||!policy.campaigns.includes(p.campaign))return 0;
+ if(!policy||!p||p.independent===true||!policy.campaigns.includes(p.campaign))return 0;
  if(['relief','rebuild','resettle','release-surplus','repatriate'].includes(p.kind)){
   const c=s.civilianSettlements[p.settlement],traits=actor.agency.personality;
   if(p.kind==='relief')return (s.goods.stocks[p.settlement][c.food]??0)<Math.ceil((c.resident+c.displaced)/10)*3?50+Math.floor(traits.compassion/2):-20;
