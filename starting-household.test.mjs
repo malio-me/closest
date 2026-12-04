@@ -77,3 +77,16 @@ test('estate neighbours sample actual local mortal ancestry and racial career ch
  for(const id of Object.keys(s.actors).filter(id=>id.startsWith('opening-neighbour-'))){const a=s.actors[id];assert.ok(weights[raceOf(a.living)]);assert.ok(s.backgrounds[id].events.every(e=>e.ageSeconds>=racialAdultYears(a.living,s)*YEAR));}
  validate(s);
 });
+
+test('a foreign-raised arriving scholar retains a known family in their home kingdom',()=>{
+ const s=createStartingWorld({campaignId:'scholar-home',generatedWorld:true,seed:17,region:'asteria',playerName:'Neris Reed',playerAge:24,creation:{origin:'prospective-scholar',upbringing:'lythria',family:'local',parentNames:['Ila Reed','Tavin Reed'],race:'human',discipline:'none'}});
+ validate(s);assert.equal(s.actors.a.location,'asteria-capital');
+ const parents=s.kinship.a.parents;assert.deepEqual(parents.map(id=>s.actors[id].living.name),['Ila Reed','Tavin Reed']);
+ for(const id of parents){assert.equal(s.actors[id].location,'lythria-capital');assert.equal(s.targets['greet-'+id].location,'lythria-capital');assert.ok(s.actors.a.knowledge.includes(s.kinship[id].fact));for(const g of s.actors[id].agency.goals)assert.ok(s.targets[g.targetId]);const lesson=s.targets[id+'-family-lesson'];if(lesson)assert.equal(lesson.location,'lythria-capital');}
+ assert.ok(s.world.entities['family-player'].links.some(l=>l.kind==='entity'&&l.id==='lythria-capital'));
+ assert.ok(view(s,'a','player').relatives.some(r=>parents.includes(r.id)));
+ assert.ok(!view(s,'a','player').localConversation.some(r=>parents.includes(r.npcId)));
+ const context=gmContext(s,'gm','a',{actorIds:parents});assert.ok(parents.every(id=>context.people.some(p=>p.id===id&&p.location==='lythria-capital')));
+ const q={requestId:'remote-greeting',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'interact',targetId:'greet-'+parents[0],inputs:{purpose:'converse',utterance:'Good morning.'}};
+ const denied=resolve(s,q,'player');assert.equal(denied.result.status,'rejected');assert.equal(denied.state,s);
+});

@@ -202,3 +202,10 @@ acquaintances. The GM context includes relevant historical parentage facts,
 ordinary human race labels and the age at death for deceased people. These
 are corrections to fresh opening scenes and contextual inspection, not changes
 to existing campaign records.
+
+For a generated prospective scholar raised in another kingdom, the created
+family remains in the specified upbringing region. Its careers, lessons,
+relationships and ordinary targets are located there; the player starts at
+the chosen place of study. Known distant relatives remain known, but cannot
+be treated as physically present. This is a provisional default for that
+specific fresh opening, not a rule that all migrants leave their families.
