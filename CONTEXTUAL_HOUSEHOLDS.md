@@ -135,7 +135,7 @@ the relevant registered local people, families, roles, histories, politics,
 routes and civic records. Facts identify whether the player already knows
 them; the GM-only view must never be shown wholesale to the player. Use the
 ordinary player scene for disclosed information and feasible actions.
-The same context is available through the trusted gm-turn CLI context mode.
+The same context is available through the trusted gm-turn CLI context mode and the existing snapshot bridge's inspectGmContext read.
 
 The GM may add a custom settlement or site with `gm-register`, using
 `regionalLocations: {newPlaceId: existingRegionId}` alongside a new location
