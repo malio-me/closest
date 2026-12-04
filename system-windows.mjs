@@ -231,6 +231,7 @@ export function actionWindows(r){
   }
   if(r.success===true&&key==='dimensional'&&x.freight){const f=x.freight;changes.push(row('Freight origin',label(f.from)),row('Freight destination',label(f.to)),row('Goods delivered',label(f.item)),row('Amount delivered',f.amount));}
   if(r.success===true&&key==='transmutation'&&x.dispatched){const d=x.dispatched;changes.push(row('Receiving institution',label(d.organisation)),row('Receiving depot',label(d.depot)),row('Goods delivered',label(d.item)),row('Amount delivered',d.amount));}
+  if(r.success===true&&key==='transmutation'&&x.fieldCare){const c=x.fieldCare;changes.push(row('Formation',label(c.unit)),row('Wounded recovered',c.recovered));}
   if(key==='transmutation'&&x.treatment){const t=x.treatment;changes.push(row('Patient',label(t.patient)),row('Patient health restored',t.hpDelta,'HP'),row('Injury restored',label(t.restoredInjury)));}
   if(changes.length)out.push(panel(key,title,changes));
  }
