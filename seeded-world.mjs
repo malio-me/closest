@@ -73,7 +73,7 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   b.facts['fact-'+village]=fact(village,villageName+' is connected by a local road to '+townName+'. Residents share the region’s customs, but maintain their own households and institutions.');
   const ruralRoad=900*(2+rd(7));
   b.targets[id+'-satellite-road']=route(town,village,ruralRoad);b.targets[id+'-satellite-return']=route(village,town,ruralRoad);
-  b.worldScopes[id]={kind:'region',parent:'elyndra-world',locations:[town,range,village],fact:regionalFact,resistance:1+draw(3)};
+  b.worldScopes[id]={kind:'region',parent:'elyndra-world',locations:[town,range,village,id+'-school'],fact:regionalFact,resistance:1+draw(3)};
   b.biospheres[id]={capacity,populations:{[sp]:animals,[plant]:plants},...(i===1||detailedWildlife?{reproduction:{[sp]:1,[plant]:2},diet:{[sp]:{prey:plant,daily:1}}}:{abstract:true})};
   b.wildSpecies[plant]={fact:plantFact,family:'plant'};
   const beastRng={rng:(seed^Math.imul(i,0x9e3779b9))>>>0},beastDraw=n=>drawPopulation(beastRng,n);

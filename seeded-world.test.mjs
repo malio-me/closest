@@ -58,6 +58,8 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    assert.ok(s.actors[keeper].career['ritual-service']);assert.equal(s.mysticism?.[keeper],undefined);assert.equal(s.divinities?.[keeper],undefined);assert.ok(s.goods.stocks[obs]['highmere-grain']>0);assert.equal(s.politics?.treaties?.[obs+'-accord'],undefined);
    assert.equal(s.targets[obs+'-civic-purchase'].warfare.purchase,obs+'-provisions');
    const village=id+'-satellite',authority=id+'-satellite-authority',leader=id+'-satellite-leader',member=id+'-satellite-member';
+   const school=id+'-school',student=school+'-student',faculty=school+'-faculty',policy=s.organisations[school].academy;
+   assert.ok(scope.locations.includes(school));assert.ok(policy.capacity>=3);assert.equal(s.organisations[school].members[student].role,'member');assert.equal(s.organisations[school].members[faculty].role,'leader');assert.ok(s.actors[student].agency.goals.some(g=>g.intent.startsWith('cultivate-')));assert.ok(s.actors[faculty].career);assert.equal(s.targets[school+'-road'].travel.to,school);assert.equal(s.targets[school+'-mentorship'].profession.mentor.actor,faculty);assert.equal(s.academySponsorships[school+'-grant-local'].sponsor,authority);assert.deepEqual(s.academySponsorships[school+'-grant-local'].receipts,{});assert.ok(s.actors[leader].knowledge.includes('fact-'+school));
    assert.ok(scope.locations.includes(village));assert.equal(s.targets[id+'-satellite-road'].travel.to,village);assert.equal(s.targets[id+'-satellite-return'].travel.to,town);
    assert.ok(s.world.facts['fact-'+village+'-history'].text.includes(s.world.entities[village].name));assert.equal(s.civilianSettlements[village+'-civilian'].founder,authority);assert.ok(s.actors[leader].agency.civilianStewardship.includes(village+'-civilian'));
    assert.equal(s.organisations[authority].members[leader].role,'leader');assert.ok(s.actors[member].career);
@@ -142,4 +144,27 @@ test('generated species definitions retain connected evolution graphs and cohere
  const archetype={name:'Test hornback',family:'grazer',part:'horns',ability:'Horn resonance',channel:'magical',forms:['Mistcrest','Stonecrest'],hazards:[2,3,2,1,1]},sp='species-test-hornback';let exceptional=0;const seen=new Set();
  for(let seed=0;seed<256;seed++){const rng={rng:seed},draw=n=>drawPopulation(rng,n),g=generatedBeastDefinition(sp,archetype,draw,{prey:'species-test-grass',mount:true});assert.ok(validSpeciesEvolution(sp,g.definition));assert.ok(validSpeciesHeritages(sp,g.definition));assert.ok(g.definition.potentialGroups[g.potential]);seen.add(g.potential);if(g.heritage){exceptional++;assert.equal(g.definition.heritages[g.heritage].aptitude,g.potential);assert.equal(Object.values(g.definition.manifestations)[0].heritage,g.heritage);}}
  assert.equal(seen.size,3);assert.ok(exceptional>0&&exceptional<30);
+});
+
+test('generated schools apply real admission, paid tuition, professional practice and independently funded grants',()=>{
+ let s=createStartingWorld({...options,campaignId:'generated-school-play',seed:2}),id='seeded-frontier-1',school=id+'-school',student=school+'-student',faculty=school+'-faculty',policy=s.organisations[school].academy,grant=school+'-grant-faculty';
+ const act=(intent,targetId)=>{const q={requestId:'school-action-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').state,s);return r.result;};
+ act('attempt',id+'-notice-approach');act('move',id+'-road');act('attempt',id+'-satellite-notice-approach');act('move',id+'-satellite-road');
+ assert.ok(!s.actors.a.knowledge.includes('fact-'+school));act('attempt',school+'-notice-village');act('move',school+'-road');
+ const coins=s.economy.balances.a,treasury=s.economy.balances[school];act('join',school+'-join');assert.equal(s.economy.balances.a,coins-policy.tuition);assert.equal(s.economy.balances[school],treasury+policy.tuition);assert.equal(s.organisations[school].members.a.role,'member');
+ const lesson=s.targets[school+'-lesson'].profession,skill=lesson.skill;
+ assert.equal(s.actors.a.career?.[lesson.profession],undefined);const learned=act('apprentice',school+'-lesson');assert.equal(learned.success,true);assert.ok(s.actors.a.career[lesson.profession].skills.includes(skill));assert.ok(s.organisations[school].members.a.standing>0);
+ const blocked={requestId:'school-no-grant',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'apprentice',targetId:school+'-sponsored-lesson'};
+ assert.equal(resolve(s,blocked,'player').result.reason,'sponsorship-access');
+ // A named, existing pupil works for standing before the faculty can issue
+ // a grant. No membership change or balance edit is used for the award.
+ const turn=(a)=>{s.actors[a].agency.routine.nextAt=s.time;const q={requestId:'school-turn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'npc-turn',targetId:a};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').state,s);return r.result;};
+ s.actors[student].agency.goals=s.actors[student].agency.goals.filter(g=>g.targetId===school+'-work');
+ // Use ordinary deterministic public lesson, rather than a work roll, for
+ // this particular pupil's contribution; retains all affiliation costs.
+ s.actors[student].agency.goals=[{id:'school-study',intent:'apprentice',targetId:school+'-lesson',motive:'growth',priority:90,repeat:false,done:false}];
+ assert.equal(turn(student).success,true);assert.ok(s.organisations[school].members[student].standing>=1);
+ s.actors[faculty].agency.goals=[];const issue=turn(faculty);assert.equal(issue.sponsorship.kind,'issue');assert.equal(issue.sponsorship.id,grant);
+ s.actors[student].agency.goals=[];const before=s.economy.balances[student],source=s.economy.balances[school],accept=turn(student);
+ assert.equal(accept.sponsorship.kind,'accept');assert.equal(s.economy.balances[student],before+s.academySponsorships[grant].initial);assert.equal(s.economy.balances[school],source-s.academySponsorships[grant].initial);
 });

@@ -106,3 +106,14 @@ rivalry and bilateral political actions. Other regions may instead favour
 cooperation. No belief automatically establishes a deity, patron, pact, or
 native cultivation. Public authorities can purchase real grain into their
 existing granary, including in response to the existing provisioning event.
+
+## Regional schools and professional access
+Each frontier now has a school connected to its satellite settlement. Local
+livelihoods shape its profession and native curriculum, and existing academy
+admission supports open or demonstrated-capability paths. Students pay actual
+tuition, train through ordinary skill and native actions, earn standing, and
+may request faculty mentorship. Historical audits describe institutions, not
+private talent. Local authorities and faculty retain independent education
+grant budgets, and the existing sponsorship owner requires separate offers,
+acceptance and further standing before milestone payments. Sponsored lessons
+require active funding; no academy attendance grants a rank or qualification.

@@ -42,6 +42,7 @@ import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs
 import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
 import {seededPopulationBatches} from './seeded-population.mjs';
 import {seededCivilisation,seededAncestralHouse,seededRegionalTraditions} from './seeded-civilisation.mjs';
+import {seededSchools} from './seeded-schools.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
 const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
@@ -511,6 +512,15 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
    const attitude=tradition.contested?{trust:-15,respect:5,affection:0,fear:0,resentment:20,loyalty:0,dependence:0,compatibility:0}:{trust:20,respect:20,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:10};
    peer.agency.relationships[tradition.keeper]={...attitude};keeper.agency.relationships[tradition.counterpart]={...attitude};
    if(physicalEndurance===true)for(const id of Object.keys(tradition.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+  }
+  for(const [i,school] of seededSchools(s,worldSeed,helpers).entries()){
+   s=register(s,school.batch,'seeded-school-'+(i+1));
+   for(const id of school.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
+   for(const actorId of school.contacts){
+    const facts=[school.info,school.history],q={requestId:'foundation-school-knowledge-'+school.academy+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;s.actors[actorId].agency.shareable.push(...facts);
+   }
+   if(physicalEndurance===true)for(const id of Object.keys(school.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
   const ancestral=seededAncestralHouse(s,worldSeed,helpers);
   s=register(s,ancestral.batch,'seeded-ancestral-house');
