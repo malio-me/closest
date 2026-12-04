@@ -87,3 +87,17 @@ test('independent native specialists use their own institutions reports but not 
  const initial=score();u.intel={front:'front',time:s.time,estimate:'substantial',nativeThreat:'overwhelming',nativeSignals:1};
  assert.ok(score()>initial);delete s.organisations.east.members.mage;assert.equal(score(),initial);
 });
+
+
+test('native specialist delivery and treatment windows reflect only committed outcomes',async()=>{
+ const {actionWindows}=await import('./system-windows.mjs');
+ const rows=(data,key)=>actionWindows({status:'committed',success:true,...data}).windows.find(w=>w.kind===key).rows;
+ const spatial=rows({dimensional:{kind:'gate-freight',sruDelta:-7,freight:{from:'home',to:'field',item:'rations',amount:5}}},'dimensional');
+ assert.equal(spatial.find(x=>x.label==='Freight destination').value,'field');assert.equal(spatial.find(x=>x.label==='Amount delivered').value,5);
+ const food=rows({transmutation:{kind:'dispatch-genesis-stock',dispatched:{organisation:'guild',depot:'field',item:'fruit',amount:5}}},'transmutation');
+ assert.equal(food.find(x=>x.label==='Receiving depot').value,'field');assert.equal(food.find(x=>x.label==='Amount delivered').value,5);
+ const patient=rows({transmutation:{kind:'treat-genesis-tissue',gcuDelta:-8,hpDelta:0,treatment:{patient:'soldier',hpDelta:10}}},'transmutation');
+ assert.equal(patient.find(x=>x.label==='Patient health restored').value,10);
+ const failed=actionWindows({status:'committed',success:false,dimensional:{kind:'gate-freight',sruDelta:-7}}).windows.find(w=>w.kind==='dimensional');
+ assert.equal(failed.rows.some(x=>x.label==='Amount delivered'),false);
+});
