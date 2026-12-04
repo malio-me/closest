@@ -2,6 +2,7 @@
 import {regionAt,scopeLeaves,scopeTotals,ecologyDepleted,habitatMaximum,restoreHabitat,worldAnnihilated} from './world-scope.mjs';
 import {hasCredential} from './professions.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
+import {ownerAt} from './military-territory.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
@@ -32,7 +33,7 @@ export function validateGenesisInfrastructureTarget(s,l,t){const p=t.transmutati
  else{const d=s.genesisSites?.[p.subject];ok=ok&&d?.law===p.law&&d.location===t.location&&p.seconds>=8;
  if(k==='restore-sanctuary-life')ok=ok&&only(p,[...base,'species'])&&own(s.wildSpecies,p.species);
  else if(k==='commission-genesis-site')ok=ok&&only(p,[...base,'organisation'])&&own(s.organisations,p.organisation)&&!!stock(s,p.organisation);
- else if(k==='dispatch-genesis-stock')ok=ok&&only(p,[...base,'amount'])&&int(p.amount,1,24);
+ else if(k==='dispatch-genesis-stock')ok=ok&&only(p,[...base,'amount','depot'])&&int(p.amount,1,24)&&(!own(p,'depot')||own(s.militaryDepots,p.depot)&&s.militaryDepots[p.depot].location===d.location&&s.goods?.items[d.output]?.kind==='food');
  else ok=ok&&only(p,base);}
  if(!ok)throw Error('invalid Genesis infrastructure target');}
 export function prepareGenesisConsent(s,q,t){const a=q.actorId,p=t.transmutation,x=treatmentTarget(s,p.subject),bad={reason:'patient-consent-required'};
@@ -59,9 +60,12 @@ export function prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume){const
  if(r<13||enterprise||!genesisEnterpriseManager(s,a,p.organisation)||!stock(s,p.organisation))return bad;
  return {...plan,commission:{organisation:p.organisation},action:{...plan.action,dc:0}};}
  if(k==='dispatch-genesis-stock'){
- const dst=enterprise&&stock(s,enterprise.organisation),src=stock(s,p.subject);if(!enterprise||!genesisEnterpriseManager(s,a,enterprise.organisation)||!dst)return bad;
- if((src[d.output]??0)<p.amount||(dst[d.output]??0)>MAX-p.amount)return {reason:'stock'};
- return {...plan,dispatch:{organisation:enterprise.organisation,item:d.output,amount:p.amount},action:{...plan.action,dc:0}};}
+ const depot=own(p,'depot')?s.militaryDepots?.[p.depot]:null,dst=enterprise&&stock(s,p.depot??enterprise.organisation),src=stock(s,p.subject);if(!enterprise||!genesisEnterpriseManager(s,a,enterprise.organisation)||!dst)return bad;
+ // Produce through the original living site, then transfer real local food.
+ // A remote, captured or foreign depot cannot be supplied by this action.
+ if(own(p,'depot')&&(!depot||depot.org!==enterprise.organisation||depot.location!==d.location||s.goods.items[d.output]?.kind!=='food'||ownerAt(s,d.location)&&ownerAt(s,d.location)!==depot.org))return bad;
+ if((src[d.output]??0)<p.amount||(dst[d.output]??0)>MAX-p.amount||depot&&Object.values(dst).reduce((n,x)=>n+BigInt(x),0n)+BigInt(p.amount)>BigInt(depot.capacity))return {reason:'stock'};
+ return {...plan,dispatch:{organisation:enterprise.organisation,item:d.output,amount:p.amount,...(depot?{depot:p.depot}:{})},action:{...plan.action,dc:0}};}
  const region=regionAt(s,d.location);if(r<16||!m.open.includes('sanctuary-seed')||!region||worldAnnihilated(s,region)||!known(s,a,s.worldScopes[region].fact))return bad;
  if(k==='form-genesis-sanctuary'){
  if(x)return bad;const item=consume(l.substrate,20);return !item?{reason:'substrate'}:spend(56,10,16,{consume:item,sanctuary:{region},action:{...plan.action,cost:28}});}
@@ -78,7 +82,7 @@ export function consumeGenesisConsent(s,p){if(p.treatment)delete s.genesisCare[p
 export function applyGenesisInfrastructure(s,a,p){const k=p.p.subject;
  if(p.treatment){const h=s.actors[p.treatment.patient].living.health;h.hp+=p.treatment.hp;if(p.treatment.injury)h.injuries=h.injuries.filter(i=>i.id!==p.treatment.injury);}
  if(p.commission)(s.genesisEnterprises??={})[k]={...p.commission};
- if(p.dispatch){const x=stock(s,k),y=stock(s,p.dispatch.organisation),i=p.dispatch.item,n=p.dispatch.amount;x[i]-=n;if(!x[i])delete x[i];y[i]=(y[i]??0)+n;}
+ if(p.dispatch){const x=stock(s,k),y=stock(s,p.dispatch.depot??p.dispatch.organisation),i=p.dispatch.item,n=p.dispatch.amount;x[i]-=n;if(!x[i])delete x[i];y[i]=(y[i]??0)+n;if(p.dispatch.depot)s.militaryDepots[p.dispatch.depot].revision=s.revision;}
  if(p.sanctuary)(s.genesisSanctuaries??={})[k]={...p.sanctuary};
  if(p.ward)s.genesisSanctuaries[k].ward={...p.ward};
  if(p.restore){const b=s.biospheres[p.restore.region];if(p.restore.capacityGain)restoreHabitat(b,p.restore.capacityGain);const v=b.populations,i=p.restore.species;v[i]=(v[i]??0)+p.restore.amount;}
