@@ -1,4 +1,4 @@
-import {opposingSides,militaryHostile} from './military-territory.mjs';
+import {opposingSides,militaryHostile,isCurrentFront,warGroup} from './military-territory.mjs';
 // Fictional campaign deliberation: own formation readiness and explicitly
 // observed reports. No inspection of hidden opponent strength in scoring.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),DAY=86400;
@@ -15,7 +15,8 @@ export function validateMilitaryStrategy(s,a){
 export function validateMilitaryIntel(s,k,u){
  if(!own(u,'intel'))return;
  const x=u.intel;
- if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!['front','time','revision','estimate','formations','target','nativeSignals','nativeThreat'].includes(k))||x.nativeThreat!==undefined&&!['limited','formidable','overwhelming'].includes(x.nativeThreat)||x.nativeSignals!==undefined&&!integer(x.nativeSignals,0,Number.MAX_SAFE_INTEGER)||!own(s.militaryFronts,x.front)||!s.militaryCampaigns[s.militaryFronts[x.front].campaign].sides.includes(u.org)||!integer(x.time,0,s.time)||!integer(x.revision,1,s.revision)||!['none','small','substantial','vast'].includes(x.estimate)||!integer(x.formations,0,Number.MAX_SAFE_INTEGER)||typeof x.target!=='string'||s.targets[x.target]?.warfare?.kind!=='recon'||s.targets[x.target].warfare.unit!==k||s.targets[x.target].warfare.front!==x.front)throw Error('invalid military intelligence');
+ if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!['front','time','revision','estimate','formations','target','nativeSignals','nativeThreat','nativeOpponent'].includes(k))||x.nativeThreat!==undefined&&!['limited','formidable','overwhelming'].includes(x.nativeThreat)||x.nativeSignals!==undefined&&!integer(x.nativeSignals,0,Number.MAX_SAFE_INTEGER)||!own(s.militaryFronts,x.front)||!s.militaryCampaigns[s.militaryFronts[x.front].campaign].sides.includes(u.org)||!integer(x.time,0,s.time)||!integer(x.revision,1,s.revision)||!['none','small','substantial','vast'].includes(x.estimate)||!integer(x.formations,0,Number.MAX_SAFE_INTEGER)||typeof x.target!=='string'||s.targets[x.target]?.warfare?.kind!=='recon'||s.targets[x.target].warfare.unit!==k||s.targets[x.target].warfare.front!==x.front)throw Error('invalid military intelligence');
+ if(own(x,'nativeOpponent')&&(!x.nativeSignals||!x.nativeThreat||!opposingSides(s.militaryCampaigns[s.militaryFronts[x.front].campaign],u.org,x.nativeOpponent)))throw Error('invalid native intelligence attribution');
 }
 export function freshIntel(s,u,front){const x=u.intel;return x&&x.front===front&&s.time-x.time<3*DAY?x:null;}
 // Movement and recovery orders have no front field. A current local report
@@ -32,17 +33,34 @@ export function prepareRecon(s,p){
  // Resolve an explicit local observation; only coarse anonymous counts emerge.
  const w=s.militaryCampaigns[p.campaign],seen=Object.values(s.militaryUnits).filter(v=>opposingSides(w,u.org,v.org)&&(!w.coalitions||militaryHostile(s,w,u.org,v.org))&&v.location===f.location&&v.active>0);
  const total=seen.reduce((n,v)=>n+BigInt(v.active),0n),estimate=total===0n?'none':total<100n?'small':total<1000n?'substantial':'vast';
- const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret).map(r=>({key,power:r.power})):[];}));
+ const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret).map(r=>({key,power:r.power,org:v.org})):[];}));
  // Resistance is not delivered offensive force. Both can impede a campaign,
  // but adding the two would overstate the observed threat.
  const nativeSignals=visible.length,offense=visible.filter(r=>r.key==='nativeSupport').reduce((n,r)=>n+BigInt(r.power.potentialDamage??0),0n),defense=visible.filter(r=>r.key==='nativeWard').reduce((n,r)=>n+BigInt(r.power.capacity??0),0n),output=offense>defense?offense:defense,baseline=BigInt(Math.max(1,u.active))*BigInt(4+Math.floor(u.training/25));
  const nativeThreat=output>=baseline*4n?'overwhelming':output>=baseline?'formidable':'limited';
- return {p,certain:true,estimate,formations:seen.length,...(nativeSignals?{nativeSignals,nativeThreat}:{})};
+ const sources=[...new Set(visible.map(x=>x.org))];
+ return {p,certain:true,estimate,formations:seen.length,...(nativeSignals?{nativeSignals,nativeThreat,...(sources.length===1?{nativeOpponent:sources[0]}:{})}:{})};
 }
 export function applyRecon(s,q,z){
  const p=z.p,u=s.militaryUnits[p.unit],spent=Math.max(1,Math.ceil(u.active/10));
- u.supplies-=spent;u.revision=s.revision;u.intel={front:p.front,time:s.time,revision:s.revision,estimate:z.estimate,formations:z.formations,target:q.targetId,...(z.nativeSignals?{nativeSignals:z.nativeSignals,nativeThreat:z.nativeThreat}:{})};
+ u.supplies-=spent;u.revision=s.revision;u.intel={front:p.front,time:s.time,revision:s.revision,estimate:z.estimate,formations:z.formations,target:q.targetId,...(z.nativeSignals?{nativeSignals:z.nativeSignals,nativeThreat:z.nativeThreat,...(z.nativeOpponent?{nativeOpponent:z.nativeOpponent}:{})}:{})};
  return {kind:p.kind,campaign:p.campaign,unit:p.unit,intelligence:{...u.intel},suppliesSpent:spent};
+}
+// Institutional reports are already disclosed to the institution's members.
+// A combined coalition report is not proof against each individual ally.
+// Legacy bilateral reports can be attributed unambiguously.
+export function diplomaticNativePressure(s,a,org,other){
+ if(!other||!own(s.organisations?.[org]?.members,a))return 0;
+ let pressure=0;
+ for(const u of Object.values(s.militaryUnits??{})){
+  if(u.org!==org||!u.intel)continue;
+  const x=freshIntel(s,u,u.intel.front),f=s.militaryFronts?.[u.intel.front],w=s.militaryCampaigns?.[f?.campaign];
+  if(!x||!x.nativeSignals||!isCurrentFront(s,x.front)||!militaryHostile(s,w,org,other))continue;
+  const opponents=warGroup(w,other);
+  if(x.nativeOpponent?x.nativeOpponent!==other:opponents?.length!==1)continue;
+  pressure=Math.max(pressure,nativeDanger(x));
+ }
+ return pressure;
 }
 export function militaryGoals(s,a){
  const actor=s.actors[a],policy=actor.agency.militaryStrategy;if(!policy)return [];
