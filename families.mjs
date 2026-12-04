@@ -18,9 +18,10 @@ export function validateFamilies(s){
  if(f!==undefined&&!rec(f)||k!==undefined&&!rec(k))throw Error('invalid family registry');
  const organisations=new Set();
  for(const [key,v] of Object.entries(f??{})){
-  if(!id(key)||!own(s.world?.entities,key)||!only(v,['law','organisation','succession','marriage'])||!Array.isArray(v.law))throw Error('invalid family');
+  if(!id(key)||!own(s.world?.entities,key)||!only(v,['law','organisation','succession','marriage','cultivationCustom'])||!Array.isArray(v.law))throw Error('invalid family');
   const traits=new Set();for(const r of v.law){if(!only(r,['constitution','lineage','nativeLaw','parentExpression','transmission','chance'])||!label(r.constitution)||!label(r.lineage)||!label(r.nativeLaw)||!['any','expressed'].includes(r.parentExpression)||!(r.transmission==='certain'&&r.chance===undefined||r.transmission==='chance'&&uint(r.chance)&&r.chance>=1&&r.chance<=9999)||traits.has(r.constitution))throw Error('invalid hereditary law');traits.add(r.constitution);}
   if(v.organisation!==undefined){if(!own(s.organisations,v.organisation)||organisations.has(v.organisation))throw Error('invalid family institution');organisations.add(v.organisation);}
+  if(v.cultivationCustom!==undefined){const c=v.cultivationCustom;if(!only(c,['mode','fact'])||!['restricted','permitted'].includes(c.mode)||s.world?.facts[c.fact]?.entityId!==key||s.world.facts[c.fact].kind!=='fact')throw Error('invalid family cultivation custom');}
   if(v.marriage!==undefined){const m=v.marriage;if(!only(m,['fact','location','fee'])||s.world?.facts[m.fact]?.entityId!==key||s.world.facts[m.fact].kind!=='fact'||!own(s.world.entities,m.location)||!uint(m.fee)||m.fee>1000000||m.fee>0&&(!v.organisation||!own(s.economy?.balances,v.organisation)))throw Error('invalid marriage custom');}
   if(v.succession!==undefined){const p=v.succession;if(!v.organisation||!only(p,['legitimacy','descendantOf','vacancy'])||p.legitimacy!==undefined&&!list(p.legitimacy,label)||p.descendantOf!==undefined&&!actor(s,p.descendantOf)||p.vacancy!==undefined&&(p.vacancy!=='seniority'||!actor(s,p.descendantOf)))throw Error('invalid family succession');}
  }
@@ -330,7 +331,19 @@ export function familyView(s,a){
  if(!s.kinship)return social;
  const knowledge=s.actors[a].knowledge,visible=(x)=>!!s.kinship[x]&&knowledge.includes(s.kinship[x].fact);
  const ownRecord=visible(a)?s.kinship[a]:null;
- const families=ownRecord?ownRecord.houses.map(id=>({id,name:s.world.entities[id].name})):[];
- const relatives=ownRecord?Object.entries(s.kinship).filter(([x,k])=>x!==a&&visible(x)&&(k.houses.some(h=>ownRecord.houses.includes(h))||ancestry(s,a,x)||ancestry(s,x,a))).map(([id,k])=>({id,name:s.actors[id].living.name,parents:k.parents.filter(visible),birthOrder:k.birthOrder,legitimacy:k.legitimacy})):[];
+ const families=ownRecord?ownRecord.houses.map(id=>({id,name:s.world.entities[id].name,...(knowledge.includes(s.families[id].cultivationCustom?.fact)?{cultivationCustom:s.families[id].cultivationCustom.mode}:{})})):[];
+ const relation=(id,k)=>{
+  if(ownRecord.parents.includes(id))return 'parent';if(k.parents.includes(a))return 'child';
+  if(k.parents.some(p=>visible(p)&&ownRecord.parents.includes(p)))return 'sibling';
+  if(ownRecord.parents.some(p=>visible(p)&&s.kinship[p].parents.includes(id)))return 'grandparent';
+  if(k.parents.some(p=>visible(p)&&s.kinship[p].parents.includes(a)))return 'grandchild';
+  if(ownRecord.parents.some(p=>visible(p)&&s.kinship[p].parents.some(g=>visible(g)&&k.parents.includes(g))))return 'parent-sibling';
+  if(k.parents.some(p=>visible(p)&&s.kinship[p].parents.some(g=>visible(g)&&ownRecord.parents.includes(g))))return 'sibling-child';
+  if(k.parents.some(p=>visible(p)&&ownRecord.parents.some(q=>visible(q)&&s.kinship[p].parents.some(g=>visible(g)&&s.kinship[q].parents.includes(g)))))return 'cousin';return 'house-relative';
+ };
+ const age=id=>{const l=s.lifecycles?.[id];return l?Number((BigInt(l.ageSeconds)+BigInt((l.death?.time??s.time)-l.registeredAt))/31536000n):undefined;};
+ const relationLabel=(id,k)=>{const r=relation(id,k),g=s.actors[id].living.gender?.toLowerCase(),male=['man','male','boy'].includes(g),female=['woman','female','girl'].includes(g),pair=(m,f,n)=>male?m:female?f:n;
+  if(r==='parent')return pair('Father','Mother','Parent');if(r==='child')return pair('Son','Daughter','Child');if(r==='grandparent')return pair('Grandfather','Grandmother','Grandparent');if(r==='parent-sibling')return pair('Uncle','Aunt','Parent’s sibling');if(r==='sibling-child')return pair('Nephew','Niece','Sibling’s child');if(r==='sibling'){const older=age(id)!==undefined&&age(a)!==undefined?(age(id)>age(a)||age(id)===age(a)&&k.birthOrder<ownRecord.birthOrder):k.birthOrder<ownRecord.birthOrder;return (older?'Older ':'Younger ')+pair('brother','sister','sibling');}return r==='cousin'?'Cousin':r==='grandchild'?pair('Grandson','Granddaughter','Grandchild'):'House relative';};
+ const relatives=ownRecord?Object.entries(s.kinship).filter(([x,k])=>x!==a&&visible(x)&&(k.houses.some(h=>ownRecord.houses.includes(h))||ancestry(s,a,x)||ancestry(s,x,a))).map(([id,k])=>({id,name:s.actors[id].living.name,parents:k.parents.filter(visible),birthOrder:k.birthOrder,legitimacy:k.legitimacy,relationship:relation(id,k),relationshipLabel:relationLabel(id,k),...(s.actors[id].living.gender?{gender:s.actors[id].living.gender}:{}),...(s.lifecycles?.[id]?{age:age(id),deceased:!!s.lifecycles[id].death}:{})})):[];
  return {families,relatives,...social,...(ownRecord?{kinship:{parents:ownRecord.parents.filter(visible),birthOrder:ownRecord.birthOrder,legitimacy:ownRecord.legitimacy}}:{})};
 }

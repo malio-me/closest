@@ -39,8 +39,10 @@ import {continentalCatalogueBatches,continentalPools,continentalBirthRegions} fr
 import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpeningNativeHistory} from './starting-character.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
+import {drawPopulation,populationName} from './population.mjs';
 import {seededPopulationBatches} from './seeded-population.mjs';
 import {seededCivilisation,seededAncestralHouse} from './seeded-civilisation.mjs';
+import {generatedHouse,generatedNobleBatch,ambientNobleBatch,expandOpeningFamily,localNobleCustom} from './starting-family.mjs';
 export {WORLD_EDITION};
 const link=(kind,id)=>({kind,id});
 const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
@@ -83,7 +85,7 @@ const charterRoles=(leader,officer,member)=>({...leaderRoles(leader,member),offi
 function localCharter(region,kind,terms,roles,recognition){
  return {location:region+'-capital',progress:0,organisation:{id:region,kind:'found',seconds:3600,cost:0,uses:100,founding:{kind,knowledge:'fact-'+region+'-public',minimumCapital:terms[0],fee:terms[1],roles,entryRole:'member',leaderRole:'leader',...(recognition?{recognition}:{})}}};
 }
-function politicalBatches(r){
+function politicalBatches(r,opening){
  let b=batch();const batches=[b];const id=r.id,capital=id+'-capital',court=id+'-royal-house',king=id+'-ruler',heir=id+'-heir',ruin=id+'-ruin';
  b.entities[id]=entity('kingdom',r.name,r.summary,[link('entity',capital),link('entity',court)]);
  b.entities[capital]=entity('city',r.capital,'Royal capital of '+r.name+'; '+r.terrain+'.',[link('entity',id)]);
@@ -126,6 +128,16 @@ function politicalBatches(r){
   relation(b,leader,descendant,48,45);
   addHouseHeritage(b,slug,house,place,leader,descendant);
   addAncestralPrelude(b,slug,house,place,leader,{person,link});
+  if(opening?.house===house){
+   // Keep the authored lineage and its governed inheritance, but extend
+   // the new campaign's actual parent and sibling records before registration.
+   const rng={rng:opening.seed},sex=/^(Countess|Duchess|Marchioness)/.test(head)?'woman':'man',partner=slug+'-parent',parents=[leader];
+   b.actors[leader].living.gender=sex;
+   if(drawPopulation(rng,5)!==0){const pb=person(b,{id:partner,name:populationName(rng).split(' ')[0]+' '+head.split(' ').at(-1),location:place,age:Math.max(42,opening.age+18),story:'A parent of the children of '+name+'.',traits:[50,70,60,70,55],share:['fact-'+house]});b.actors[partner].living.gender=sex==='woman'?'man':'woman';b.kinship[partner]={houses:[house],parents:[],birthOrder:1,legitimacy:'recognised',fact:pb};parents.push(partner);b.entities[house].links.push(link('actor',partner));}
+   b.families[house].cultivationCustom={mode:localNobleCustom(id),fact:'fact-'+house};
+   b.facts['fact-'+house].text+=' '+(localNobleCustom(id)==='permitted'?'Personal cultivation follows ordinary native laws; noble status grants no attainment.':'The local noble tradition restricts personal cultivation, not physical capability.');
+   opening.result=expandOpeningFamily(b,{house,parents,children:[descendant],playerAge:opening.age,playerBody:opening.body,surname:head.split(' ').at(-1),location:place,seed:rng.rng,person,link,allowElder:!b.families[house].law.length});
+  }
   work(b,slug+'-estate-duty',place,house,'governance','administration',['leader']);
   work(b,slug+'-heir-duty',place,house,'governance','administration',['heir']);
   b.targets['road-'+slug]=route(capital,place,7200);b.targets['road-'+slug+'-return']=route(place,capital,7200);
@@ -263,9 +275,9 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  if(typeof generatedWorld!=='boolean')throw Error('invalid world generation option');
  const worldSeed=seed;
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
- let openingStats;({playerName,region,playerAge,seed,creation,openingStats}=resolveStartingIdentity({playerName,region,playerAge,seed,creation},regions));
+ let openingStats;({playerName,region,playerAge,seed,creation,openingStats}=resolveStartingIdentity({playerName,region,playerAge,seed,creation,generatedWorld},regions));
  if(typeof campaignId!=='string'||typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(creation?.race??'human')?.startingAgeLimit??150)||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
- validateCreation(creation,region,playerAge,regions);
+ validateCreation(creation,region,playerAge,regions,generatedWorld);
  let s=fixture(campaignId);s.rng=seed;if(openingStats)s.actors.a.attribute=openingStats.attribute;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
  const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR};
  base.professions={governance:prof(['administration','diplomacy'],'Court assistant','Senior administrator'),scholarship:prof(['research','instruction'],'Scholar','Senior scholar'),'guild-service':prof(['administration','assessment'],'Guild assistant','Senior guild officer')};
@@ -292,7 +304,8 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
  s=register(s,continentalPools(s),'continental-inheritance-pools');
  s=register(s,{arcaneSpells:{'academy-focused-lance':{law:'foundation-arcane',name:'Focused Flame Lance',components:['flame','lance','focus'],seconds:3}}},'refined-arcane-spell');
  s=register(s,{arcaneSpells:advancedArcaneSpells()},'advanced-arcane-spells');
- for(const r of regions){for(const politics of politicalBatches(r))s=register(s,politics,r.id+'-politics-'+Object.keys(politics.families)[0]);const academy=academyBatch(r),extra={targets:{}};for(const [key,t] of Object.entries(academy.targets))if(t.travel||t.social||key.startsWith('join-')||key.startsWith('leave-')||key.includes('-arcane-alternate-')||key.includes('-honours-')||key.endsWith('-public-preparation')||key.endsWith('-research-apprentice')||key.endsWith('-research-exam')===false&&key.endsWith('-public-preparation')){extra.targets[key]=t;delete academy.targets[key];}s=register(s,academy,r.id+'-academy');s=register(s,extra,r.id+'-academy-facilities');}
+ const namedOpening=generatedWorld&&creation?.origin==='noble-descendant'&&creation.house!==generatedHouse?{house:creation.house,age:playerAge,body:s.actors.a.living,seed:worldSeed}:null;
+ for(const r of regions){for(const politics of politicalBatches(r,namedOpening))s=register(s,politics,r.id+'-politics-'+Object.keys(politics.families)[0]);const academy=academyBatch(r),extra={targets:{}};for(const [key,t] of Object.entries(academy.targets))if(t.travel||t.social||key.startsWith('join-')||key.startsWith('leave-')||key.includes('-arcane-alternate-')||key.includes('-honours-')||key.endsWith('-public-preparation')||key.endsWith('-research-apprentice')||key.endsWith('-research-exam')===false&&key.endsWith('-public-preparation')){extra.targets[key]=t;delete academy.targets[key];}s=register(s,academy,r.id+'-academy');s=register(s,extra,r.id+'-academy-facilities');}
  s=register(s,continentalBirthRegions(regions),'continental-birth-regions');
  // Trial realm links require the registered Dravaryn capital; train only after regional entities exist.
  for(const [i,b] of martialTrainingBatches(martial.martialLaws['foundation-martial'],martial.martialTechniques,{entity,link,fact,route}).entries())s=register(s,b,'mc01-training-'+i);
@@ -416,9 +429,11 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
   for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers).entries())s=register(s,b,'seeded-institution-'+(i+1));
   s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers),'seeded-rift-sources');
  }
+ let openingFamily=namedOpening?.result;
+ if(creation?.house===generatedHouse){const generated=generatedNobleBatch({creation,region,age:playerAge,playerName,seed:worldSeed},{...helpers,route});for(const [i,b] of generated.batches.entries())s=register(s,b,'generated-noble-'+i);openingFamily=generated.opening;}
  for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
- const opening=initializeCharacter(s,creation,region,playerAge,register);if(creation)s=opening.state;
+ const opening=initializeCharacter(s,creation,region,playerAge,register,openingFamily,generatedWorld?{person,link}:undefined);if(creation)s=opening.state;
  s=register(s,genesisConservationGrounds({entity,link,route}),'genesis-conservation-grounds');
  const partner=genesisPartnerTraining(s);
  s=register(s,partner.batch,'genesis-partner-training');
@@ -482,6 +497,11 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
    s=register(s,b,'seeded-population-'+(i+1));
    for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+  }
+  if(creation?.house!==generatedHouse||creation.noblePolity!=='independent'||(creation.race??'human')==='human'){
+   for(const [i,polity] of ambientNobleBatch(region,worldSeed,{...helpers,route}).entries()){s=register(s,polity,'seeded-noble-polity-'+i);
+   for(const id of polity.accounts)s.economy.balances[id]=s.organisations[id]?500:60;
+   if(physicalEndurance===true)for(const id of Object.keys(polity.actors)){const a=s.actors[id],capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
   }
   const civic=seededCivilisation(s,worldSeed,helpers);
   for(const [i,b] of civic.batches.entries()){
