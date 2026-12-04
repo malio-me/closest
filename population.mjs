@@ -63,7 +63,7 @@ const formatPopulationName=(givenRoll,familyRoll,familyName)=>{
  const entry=matching?{name:nameAt(matching.given,givenRoll),tradition:matching}:nameAt(givenNames,givenRoll);
  return entry.name+' '+(familyName??nameAt(entry.tradition.family,familyRoll));
 };
-export const populationName=s=>formatPopulationName(nameRoll(s,20),nameRoll(s,16));
+export const populationName=(s,surname)=>formatPopulationName(nameRoll(s,20),nameRoll(s,16),surname);
 const age=(s,a)=>{const l=s.lifecycles?.[a];return l?BigInt(l.ageSeconds)+BigInt((l.death?.time??s.time)-l.registeredAt):null;};
 export function populationAdult(s,a){return !s.populationOrigins?.[a]||age(s,a)>=BigInt(adultFor(s.actors[a].living,s));}
 // Generated newborns do not speak; older children can participate in ordinary conversation.
