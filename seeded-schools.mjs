@@ -65,7 +65,7 @@ export function seededSchools(s,seed,h){
   // ordinary sponsorship planner. No pre-funded grants or automatic loyalty.
   b.academySponsorships={};
   for(const [key,source,donor,initial,award] of [['local',sponsor,issuer,8+d(5),10+d(5)],['faculty',academy,faculty,5+d(3),7+d(4)]]){
-   const id=academy+'-grant-'+key,actions={},purpose=key==='local'?'Local authority education grant for '+purpose:'Independent faculty scholarship';
+   const id=academy+'-grant-'+key,actions={},purpose=key==='local'?'Local authority education grant for '+profile.purpose:'Independent faculty scholarship';
    for(const kind of ['issue','accept','decline','retract','claim','withdraw']){
     const target=id+'-'+kind;actions[kind]=target;
     b.targets[target]={location:academy,progress:0,context:{actorId:['issue','retract'].includes(kind)?donor:student,description:kind+' '+purpose,dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[]}};
