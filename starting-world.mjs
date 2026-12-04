@@ -517,7 +517,7 @@ export function createStartingWorld({campaignId,playerName,region,playerAge,seed
    s=register(s,school.batch,'seeded-school-'+(i+1));
    for(const id of school.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
    for(const actorId of school.contacts){
-    const facts=[school.info,school.history],q={requestId:'foundation-school-knowledge-'+school.academy+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+    const facts=[school.info,school.history],q={requestId:'school-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
     const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;s.actors[actorId].agency.shareable.push(...facts);
    }
    if(physicalEndurance===true)for(const id of Object.keys(school.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
