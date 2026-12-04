@@ -137,8 +137,8 @@ export function institutionalContractGoals(s,a){
     if(!c.finish&&!own(c.enrolled,org)&&s.time<c.closesAt&&proof(s,c,org)&&n.personality.ambition+n.personality.diligence>=n.personality.caution+40)out.push({id:enter,targetId:enter,intent:'enter-institutional-contract',source:'institutional-contract',motive:'duty',priority:55,repeat:false,done:false});
     if(c.finish?.institution===org&&!c.claim&&treasury(s,org,a))out.push({id:claim,targetId:claim,intent:'claim-institutional-contract',source:'institutional-contract',motive:'duty',priority:85,repeat:false,done:false});
    }
-   if(!activeEntry(s,c,org)||!n.politicalStrategy&&!s.organisations[org].livelihood)continue;
-   for(const [targetId,t] of Object.entries(s.targets))if(t.location===actor.location&&!t.secret&&!t.opportunity&&t.affiliation?.id===org&&t.affiliation.objective===x.objective&&(t.profession?.kind==='work'&&t.profession.uses||t.combat?.kind==='battlefield'&&t.context?.actorId===a&&t.context.uses&&contractedBattlefieldService(s,a,t,t.context.seconds)))out.push({id:targetId,targetId,intent:t.combat?'attempt':'work',source:'institutional-contract',motive:'duty',priority:68,repeat:true,done:false});
+   if(!activeEntry(s,c,org)||!n.politicalStrategy&&!s.organisations[org].livelihood&&!n.militaryStrategy)continue;
+   for(const [targetId,t] of Object.entries(s.targets))if(t.location===actor.location&&!t.secret&&!t.opportunity&&t.affiliation?.id===org&&t.affiliation.objective===x.objective&&(t.profession?.kind==='work'&&t.profession.uses&&(n.politicalStrategy||s.organisations[org].livelihood)||t.combat?.kind==='battlefield'&&t.context?.actorId===a&&t.context.uses&&n.militaryStrategy?.campaigns.includes(t.combat.campaign)&&contractedBattlefieldService(s,a,t,t.context.seconds)))out.push({id:targetId,targetId,intent:t.combat?'attempt':'work',source:'institutional-contract',motive:'duty',priority:68,repeat:true,done:false});
   }
  }
  return out;

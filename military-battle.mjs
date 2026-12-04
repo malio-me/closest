@@ -40,7 +40,7 @@ export function prepareFormationBattle(s,p,seconds){
  const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front],w=s.militaryCampaigns[p.campaign];
  const local=Object.entries(s.militaryUnits).filter(([,v])=>v.location===f.location&&ready(v));
  const defenders=local.filter(([,v])=>militaryHostile(s,w,u.org,v.org)).map(([k])=>k).sort();
- const allies=local.filter(([k,v])=>k!==p.unit&&militaryAllied(s,w,u.org,v.org)&&assembled(s,k,p.front,seconds)&&defenders.every(d=>militaryHostile(s,w,v.org,s.militaryUnits[d].org))).map(([k])=>k).sort();
+ const allies=local.filter(([k,v])=>k!==p.unit&&militaryAllied(s,w,u.org,v.org)&&assembled(s,k,p.front,0)&&defenders.every(d=>militaryHostile(s,w,v.org,s.militaryUnits[d].org))).map(([k])=>k).sort();
  const attackers=[p.unit,...allies];
  if(!defenders.length)return {reason:'military-opponent-unavailable'};
  if(attackers.length+defenders.length>10000)return {reason:'military-formation-limit'};

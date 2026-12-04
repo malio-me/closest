@@ -42,7 +42,7 @@ export function validateTerritorialContinuity(s){
 // declare as before; each additional party must separately enter.
 export function warGroups(w){return w?.coalitions??(w?.sides??[]).map(o=>[o]);}
 export function warGroup(w,o){return warGroups(w).find(g=>g.includes(o));}
-export function opposingSides(w,a,b){const g=warGroup(w,a),h=warGroup(w,b);return !!g&&!!h&&g!==h;}
+export function opposingSides(w,a,b){const g=warGroup(w,a),h=warGroup(w,b);return !!g&&!!h&&!g.includes(b);}
 export function validCoalitions(w){
  if(!Array.isArray(w?.sides)||new Set(w.sides).size!==w.sides.length)return false;
  if(w.coalitions===undefined)return w.sides.length===2&&w.joined===undefined;
@@ -61,7 +61,7 @@ export function militaryHostile(s,w,a,b){
 }
 export function militaryEnemies(s,w,a){return (w?.sides??[]).filter(b=>militaryHostile(s,w,a,b));}
 export function militaryAllied(s,w,a,b){
- const g=warGroup(w,a);if(!g||g!==warGroup(w,b)||!militaryParticipant(w,a)||!militaryParticipant(w,b))return false;
+ const g=warGroup(w,a);if(!g||!g.includes(b)||!militaryParticipant(w,a)||!militaryParticipant(w,b))return false;
  return a===b||[a,b].every(o=>o===g[0]||militaryTreaty(s,o,g[0],'alliance'));
 }
 export function militaryCanDeclare(s,w,o){

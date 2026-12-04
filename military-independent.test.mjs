@@ -30,3 +30,10 @@ test('recon reports observed active native effects without revealing their owner
 test('recon estimates actual observed output relative to the observer without disclosing reserves',()=>{
  const s=state();effect(s,'empower','one',{system:'arcane',bonus:3999,potentialDamage:4000});const o=prepareRecon(s,{unit:'enemy',front:'front',campaign:'war'});assert.equal(o.nativeThreat,'overwhelming');assert.equal(o.nativeSignals,1);assert.equal(o.output,undefined);
 });
+
+test('legacy bilateral groups distinguish own formations from enemy formations',async()=>{
+ const {opposingSides,militaryAllied,militaryHostile}=await import('./military-territory.mjs'),s=state(),w=s.militaryCampaigns.war;
+ s.politics={rivalries:[{from:'east',to:'west'}],treaties:{}};
+ assert.equal(opposingSides(w,'east','east'),false);assert.equal(militaryAllied(s,w,'east','east'),true);
+ assert.equal(militaryHostile(s,w,'east','east'),false);assert.equal(militaryHostile(s,w,'east','west'),true);
+});

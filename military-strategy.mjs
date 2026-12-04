@@ -24,7 +24,7 @@ export function prepareRecon(s,p){
  // Resolve an explicit local observation; only coarse anonymous counts emerge.
  const w=s.militaryCampaigns[p.campaign],seen=Object.values(s.militaryUnits).filter(v=>opposingSides(w,u.org,v.org)&&(!w.coalitions||militaryHostile(s,w,u.org,v.org))&&v.location===f.location&&v.active>0);
  const total=seen.reduce((n,v)=>n+BigInt(v.active),0n),estimate=total===0n?'none':total<100n?'small':total<1000n?'substantial':'vast';
- const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location):[];}));
+ const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret):[];}));
  const nativeSignals=visible.length,output=visible.reduce((n,r)=>n+BigInt(r.power.potentialDamage??r.power.capacity??0),0n),baseline=BigInt(Math.max(1,u.active))*BigInt(4+Math.floor(u.training/25));
  const nativeThreat=output>=baseline*4n?'overwhelming':output>=baseline?'formidable':'limited';
  return {p,certain:true,estimate,formations:seen.length,...(nativeSignals?{nativeSignals,nativeThreat}:{})};
