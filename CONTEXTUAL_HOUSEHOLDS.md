@@ -166,3 +166,15 @@ inspection across household boundaries. Social parentage and biological
 transmission remain distinct; no adoption mechanic is introduced here.
 
 Historical social relationships use `kinshipCaregivers: {child: {guardian: {kind, fact, sinceAge}}}`, or the same `caregivers` map on a contextual member. Kinds are guardian, adoptive-parent, and step-parent. The authored fact must establish a relationship that began during the child's minority, with an adult caregiver. Known social relatives appear separately from biological genealogy, and a known guardian may provide real support through the existing dependent action. An adult's relationship does not grant hereditary power, house membership, succession, marriage or consent. Historical records are additive only; actual adoption proceedings, relationship termination and new marriage remain contextual gameplay matters, not automatic outcomes. Fresh noble generation can include a ward without bloodline claims.
+
+### Live transport
+The existing trusted gateway and authenticated local GM transport accept
+`{intent:'gm-batch', campaignId, actorId, batch}`, where batch is the
+existing bounded GM batch with the same campaign/actor, expected revision,
+and explicit steps. Only the GM credential is accepted, including under the
+transaction worker's lock. Registration, disclosure and consequential actions
+use their existing owners; a rejection or material interruption retains the
+committed prefix and stops later steps. Player views do not gain private facts.
+The save is published once by the existing transaction worker. If delivery is
+uncertain, inspect the persisted original receipts; an attempted repeat of the
+batch is rejected, not resolved again. No new provider or journal is required.

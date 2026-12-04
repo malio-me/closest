@@ -32,6 +32,13 @@ if(!lstatSync(path).isFile()) throw Error('not a regular save');
 // The ordinary local write needs no outer full-world read: the transaction
 // worker validates the exact state under its existing file lock. A scoped
 // authenticated host still checks the selected continuity actor first.
+if(q.intent==='gm-batch'){
+ // The same transaction worker owns the lock, committed prefix and durable
+ // publication. A transport request is not a second GM execution engine.
+ const b=q.batch;
+ if(principal!=='gm'||actorScope!==undefined||!b||b.campaignId!==q.campaignId||b.actorId!==q.actorId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+ return transact(path,b,principal,{gmBatch:true});
+}
 if(q.intent==='gameplay-turn'||q.intent==='gameplay-say'){
  if(actorScope!==undefined){const s=JSON.parse(readFileSync(path,'utf8'));validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');if(!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});}
  if(q.intent==='gameplay-turn'){
