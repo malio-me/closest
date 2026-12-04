@@ -2044,7 +2044,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  const success=!interrupted&&(Boolean(certain)||total>=action.dc);
  n.actors[q.actorId].mana-=action.cost;if(exertion.cost)n.actors[q.actorId].living.health.stamina-=exertion.cost; if(!historical){n.time+=parallelStart===undefined?action.seconds:0; n.revision++; advancePatronage(s,n); advanceMilitary(s,n);}
- if(success&&!waiting&&!historical){n.targets[q.targetId].progress+=action.sustained?.sessions??1; if(!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction&&!contextIntent&&!n.actors[q.actorId].knowledge.includes('practice-success')) n.actors[q.actorId].knowledge.push('practice-success');}
+ if(success&&!waiting&&(!historical||contextIntent)){n.targets[q.targetId].progress+=action.sustained?.sessions??1; if(!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction&&!contextIntent&&!n.actors[q.actorId].knowledge.includes('practice-success')) n.actors[q.actorId].knowledge.push('practice-success');}
  const development=success&&native?(challengeIntent?applyChallenge(n.actors[q.actorId],native,q.targetId,n.revision):applyNative(n.actors[q.actorId],native)):null;
  const dimensionalResult=dimensional?applyDimensional(n,q,dimensional,success):null;
  const transmutationResult=transmutation?applyTransmutation(n,q,transmutation,success):null;
@@ -2222,30 +2222,48 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
 // and local personal practice targets. No rank input, future
 // timestamps, extra journal, player actions, shared works or external consent.
 const historicalKinds={
- martial:new Set(['condition','prove','assess','awaken-vital','circulate','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core']),
- arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle'])
+ martial:new Set(['condition','prove','assess','awaken-vital','circulate','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','study-technique','prove-technique']),
+ arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle']),
+ soul:new Set(['awaken','perceive','fortify','resonate','condense','core','palace','refine','open-structure','meditate','gather-essence','study-perception','study-resonance','study-refinement','assess','awaken-trait','stabilize']),
+ dimensional:new Set(['awaken','assess','open-position','open-lattice-batch','study','attune-anchor','recover','stabilize']),
+ runic:new Set(['study-glyph','draft-pattern','practice-pattern','inscribe','charge-core','advance-order'])
 };
-function historicalIntent(s,a,t){
- if(!t||t.location!==s.actors[a].location)return null;
- for(const [key,kinds] of Object.entries(historicalKinds))if(s[key]?.[a]&&t[key]?.law===s[key][a].law&&kinds.has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key].includes(k)))return 'cultivate-'+key;
+function historicalIntent(s,a,targetId,newTargets,newSites){
+ const t=s.targets[targetId];if(!t||t.location!==s.actors[a].location)return null;
+ for(const [key,kinds] of Object.entries(historicalKinds)){
+  const m=s[key==='soul'?'souls':key]?.[a],p=t[key];
+  if(m&&p?.law===m.law&&kinds.has(p.kind)&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&(p.kind!=='gather-essence'||newTargets.has(targetId))&&(key!=='runic'||!['inscribe','charge-core'].includes(p.kind)||newSites.has(p.subject)&&!s.runicSites[p.subject].host&&!s.runicSites[p.subject].portable&&(!s.runicArtifacts?.[p.subject]||s.runicArtifacts[p.subject].owner===a)))return 'cultivate-'+key;
+ }
+ // Actor-specific historical demonstrations consume the newly authored
+ // one-use opportunity; never borrow a live public exercise or site effect.
+ const ctx=t.context;
+ if(newTargets.has(targetId)&&ctx?.actorId===a&&Object.keys(ctx).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'].includes(k))&&!ctx.successFacts.length){
+  const u=t.dimensionalUse,r=t.runicUse;
+  if(u&&s.dimensional?.[a]?.law===u.law&&['orient','weave','fold'].includes(u.application)&&Object.keys(u).every(k=>['law','application','anchor'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','dimensionalUse'].includes(k)))return 'attempt';
+  if(r&&newSites.has(r.site)&&(!s.runicArtifacts?.[r.site]||s.runicArtifacts[r.site].owner===a)&&!s.runicSites[r.site].host&&!s.runicSites[r.site].portable&&Object.keys(r).every(k=>['site','application'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k)))return 'attempt';
+ }
  const c=t.healthCare;
  if(c?.kind==='rest'&&c.manaRecovery&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k))&&Object.keys(c).every(k=>['kind','hp','cost','seconds','uses','manaRecovery'].includes(k)))return 'rest';
  return null;
 }
 function applyHistoricalTraining(existingActors,state,plans,world,principal){
  if(!record(plans)||!Object.keys(plans).length||Object.keys(plans).length>10)throw Error('invalid historical training');
- const records={};let total=0;
+ const records={},newTargets=new Set(world.registered.targets),newSites=new Set(world.registered.runicSites);let total=0;
  for(const [a,p] of Object.entries(plans)){
   const actor=state.actors[a],life=state.lifecycles?.[a],f=state.world.facts[p?.fact];
-  if(!validId(a)||existingActors.has(a)||!world.registered.actors.includes(a)||actor?.controller!=='world'||!actor.agency||actor.living?.origin!=='mortal'||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','steps'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||f.revision!==state.revision||!actor.knowledge.includes(p.fact)||!state.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===a)||!Array.isArray(p.steps)||!p.steps.length||p.steps.length>1024)throw Error('invalid historical training actor');
+  if(!validId(a)||existingActors.has(a)||!world.registered.actors.includes(a)||actor?.controller!=='world'||!actor.agency||actor.living?.origin!=='mortal'||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','steps','materials'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||f.revision!==state.revision||!actor.knowledge.includes(p.fact)||!state.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===a)||!Array.isArray(p.steps)||!p.steps.length||p.steps.length>1024)throw Error('invalid historical training actor');
   const budget=life.ageSeconds-racialAdultYears(actor.living,state)*31536000;
   if(budget<=0)throw Error('invalid historical training chronology');
+  if(p.materials!==undefined){
+   if(!state.runic?.[a]||!record(p.materials)||!Object.keys(p.materials).length||Object.keys(p.materials).length>32||Object.keys(state.goods?.stocks[a]??{}).length||Object.entries(p.materials).some(([k,v])=>!validId(k)||k.startsWith('crafted-')||!['material','core'].includes(state.goods?.items[k]?.kind)||!uint(v)||v<1))throw Error('invalid historical materials');
+   state.goods.stocks[a]=structuredClone(p.materials);
+  }
   let seconds=0;const sessions=[];
   for(const step of p.steps){
    if(!record(step)||Object.keys(step).some(k=>!['targetId','attempts'].includes(k))||!validId(step.targetId)||!Object.hasOwn(state.targets,step.targetId)||!uint(step.attempts)||step.attempts<1||step.attempts>1024||(total+=step.attempts)>4096)throw Error('invalid historical training steps');
-   const intent=historicalIntent(state,a,state.targets[step.targetId]);if(!intent)throw Error('invalid historical training target');
+   const intent=historicalIntent(state,a,step.targetId,newTargets,newSites);if(!intent)throw Error('invalid historical training target');
    for(let i=0;i<step.attempts;i++){
-    const t=state.targets[step.targetId],duration=t[intent==='rest'?'healthCare':intent.slice(10)].seconds;
+    const t=state.targets[step.targetId],duration=t[intent==='rest'?'healthCare':intent==='attempt'?'context':intent.slice(10)].seconds;
     if(!uint(duration)||duration===0||seconds+duration>budget)throw Error('historical training exceeds lifetime');
     const q={requestId:'historical-session-'+total+'-'+i,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:a,intent,targetId:step.targetId};
     // Internal calls are not ordinary history entries: their compact results
@@ -2253,10 +2271,10 @@ function applyHistoricalTraining(existingActors,state,plans,world,principal){
     const out=resolveAction(state,q,principal,false,undefined,true,undefined,undefined,undefined,true),r=out.result;
     if(r.status!=='committed'){sessions.push({targetId:step.targetId,reason:r.reason});break;}
     state=out.state;seconds+=r.elapsed;
-    sessions.push({targetId:step.targetId,success:r.success,roll:r.roll,total:r.total,dc:r.dc,seconds:r.elapsed,manaDelta:r.manaDelta,...(r.staminaDelta!==undefined?{staminaDelta:r.staminaDelta}:{})});
+    sessions.push({targetId:step.targetId,success:r.success,roll:r.roll,total:r.total,dc:r.dc,seconds:r.elapsed,manaDelta:r.manaDelta,...(r.staminaDelta!==undefined?{staminaDelta:r.staminaDelta}:{}),...(r.soulCultivation?{suDelta:r.soulCultivation.suDelta,essenceDelta:r.soulCultivation.essenceDelta}:{}),...(r.dimensional?{sruDelta:r.dimensional.sruDelta,strainDelta:r.dimensional.strainDelta,...(r.dimensional.proof?{proof:r.dimensional.proof}:{})}:{}),...(r.runicCultivation?{order:r.runicCultivation.order,consumed:r.runicCultivation.consumed??[]}:{}),...(r.runeUse?{runeUse:r.runeUse}:{})});
    }
   }
-  records[a]={fact:p.fact,seconds,sessions};
+  records[a]={fact:p.fact,seconds,sessions,...(p.materials?{materials:structuredClone(p.materials)}:{})};
  }
  return {state,records};
 }
