@@ -209,3 +209,6 @@ relationships and ordinary targets are located there; the player starts at
 the chosen place of study. Known distant relatives remain known, but cannot
 be treated as physically present. This is a provisional default for that
 specific fresh opening, not a rule that all migrants leave their families.
+
+## Historical institutional capital
+GM registration accepts optional `accountEndowments: {accountId: {coins, fact}}`. Each positive finite integer opening balance requires a newly authored narrative fact on the matching entity. This is capital already held by an introduced society, not a reward, monetary transfer, or gameplay action. Only non-actor entity accounts with zero balance qualify: a newly registered account, or an account and entity registered together in a prior authoring receipt with no subsequent gameplay resolution and no prior endowment. No existing player account, arbitrary balance edit, repeat capitalisation, or elapsed-time change. Ordinary receipts preserve the initial capital and its provenance. After play resumes, wages, commerce, taxes and other financial changes use their existing action owners. No save migration is needed.

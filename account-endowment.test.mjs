@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fixture,resolve} from './engine.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+const setup=()=>{const s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Player');return s;};
+const gm=(s,intent,inputs,requestId=`gm-${s.revision}`)=>({requestId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs});
+const author=(s,inputs)=>resolve(s,gm(s,'gm-register',inputs),'gm');
+const act=(s,intent,targetId)=>resolve(s,{requestId:`action-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');
+const entity=(kind,name)=>({kind,name,summary:'Established institution',links:[]});
+const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+test('historical institutional capital is finite, fact-backed and one-time, including unfinished recent authoring',()=>{
+ const s=setup(),o=author(s,{entities:{market:entity('market','Market'),guild:entity('guild','Guild')},accounts:['market','guild'],facts:{'fact-market-capital':fact('market','Opening merchant capital: 60 coins.')},accountEndowments:{market:{coins:60,fact:'fact-market-capital'}}});
+ assert.equal(o.result.status,'committed');assert.equal(o.state.economy.balances.market,60);assert.equal(o.state.economy.balances.guild,0);assert.equal(o.state.time,s.time);
+ const inputs={facts:{'fact-guild-capital':fact('guild','Opening guild reserves: 40 coins.')},accountEndowments:{guild:{coins:40,fact:'fact-guild-capital'}}},request=gm(o.state,'gm-register',inputs),funded=resolve(o.state,request,'gm');
+ assert.equal(funded.result.status,'committed');assert.equal(funded.state.economy.balances.guild,40);assert.deepEqual(funded.result.world.accountEndowments,inputs.accountEndowments);assert.deepEqual(resolve(funded.state,request,'gm'),{state:funded.state,result:funded.result});
+ const repeat=author(funded.state,{facts:{'fact-guild-repeat':fact('guild','Additional capital.')},accountEndowments:{guild:{coins:1,fact:'fact-guild-repeat'}}});assert.equal(repeat.result.status,'rejected');assert.equal(repeat.state,funded.state);
+ const after=act(o.state,'wait','wait-1');assert.equal(after.result.status,'committed');assert.equal(author(after.state,inputs).result.status,'rejected');
+ for(const bad of [{...inputs,accountEndowments:{guild:{coins:-1,fact:'fact-guild-capital'}}},{...inputs,accountEndowments:{guild:{coins:40,fact:'fact-market-capital'}}},{...inputs,accountEndowments:{a:{coins:40,fact:'fact-guild-capital'}}}])assert.equal(author(o.state,bad).result.status,'rejected');
+});
