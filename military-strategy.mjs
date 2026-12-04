@@ -14,7 +14,7 @@ export function validateMilitaryStrategy(s,a){
 export function validateMilitaryIntel(s,k,u){
  if(!own(u,'intel'))return;
  const x=u.intel;
- if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).length!==6||!own(s.militaryFronts,x.front)||!s.militaryCampaigns[s.militaryFronts[x.front].campaign].sides.includes(u.org)||!integer(x.time,0,s.time)||!integer(x.revision,1,s.revision)||!['none','small','substantial','vast'].includes(x.estimate)||!integer(x.formations,0,Number.MAX_SAFE_INTEGER)||typeof x.target!=='string'||s.targets[x.target]?.warfare?.kind!=='recon'||s.targets[x.target].warfare.unit!==k||s.targets[x.target].warfare.front!==x.front)throw Error('invalid military intelligence');
+ if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!['front','time','revision','estimate','formations','target','nativeSignals'].includes(k))||x.nativeSignals!==undefined&&!integer(x.nativeSignals,0,Number.MAX_SAFE_INTEGER)||!own(s.militaryFronts,x.front)||!s.militaryCampaigns[s.militaryFronts[x.front].campaign].sides.includes(u.org)||!integer(x.time,0,s.time)||!integer(x.revision,1,s.revision)||!['none','small','substantial','vast'].includes(x.estimate)||!integer(x.formations,0,Number.MAX_SAFE_INTEGER)||typeof x.target!=='string'||s.targets[x.target]?.warfare?.kind!=='recon'||s.targets[x.target].warfare.unit!==k||s.targets[x.target].warfare.front!==x.front)throw Error('invalid military intelligence');
 }
 export function freshIntel(s,u,front){const x=u.intel;return x&&x.front===front&&s.time-x.time<3*DAY?x:null;}
 export function prepareRecon(s,p){
@@ -23,11 +23,12 @@ export function prepareRecon(s,p){
  // Resolve an explicit local observation; only coarse anonymous counts emerge.
  const seen=Object.values(s.militaryUnits).filter(v=>v.org!==u.org&&s.militaryCampaigns[p.campaign].sides.includes(v.org)&&v.location===f.location&&v.active>0);
  const total=seen.reduce((n,v)=>n+BigInt(v.active),0n),estimate=total===0n?'none':total<100n?'small':total<1000n?'substantial':'vast';
- return {p,certain:true,estimate,formations:seen.length};
+ const nativeSignals=seen.reduce((count,v)=>count+['nativeWard','nativeSupport'].reduce((n,key)=>{const x=v[key];return n+(x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location).length:0);},0),0);
+ return {p,certain:true,estimate,formations:seen.length,...(nativeSignals?{nativeSignals}:{})};
 }
 export function applyRecon(s,q,z){
  const p=z.p,u=s.militaryUnits[p.unit],spent=Math.max(1,Math.ceil(u.active/10));
- u.supplies-=spent;u.revision=s.revision;u.intel={front:p.front,time:s.time,revision:s.revision,estimate:z.estimate,formations:z.formations,target:q.targetId};
+ u.supplies-=spent;u.revision=s.revision;u.intel={front:p.front,time:s.time,revision:s.revision,estimate:z.estimate,formations:z.formations,target:q.targetId,...(z.nativeSignals?{nativeSignals:z.nativeSignals}:{})};
  return {kind:p.kind,campaign:p.campaign,unit:p.unit,intelligence:{...u.intel},suppliesSpent:spent};
 }
 export function militaryGoals(s,a){
@@ -56,7 +57,7 @@ export function strategicAdjustment(s,a,g,planned){
  if(!u)return p.kind==='declare'?(mode==='conquer'?35:5):p.kind==='convoy'?25:0;
  const need=Math.max(1,Math.ceil((u.active+u.wounded)/10)),days=Math.floor(u.supplies/need),hurt=Math.floor(100*u.wounded/u.capacity),strength=Math.floor(100*u.active/u.capacity);
  const cautious=traits.caution,ambitious=traits.ambition,low=days<3?65-days*15:0;
- const report=freshIntel(s,u,p.front),danger=report?.estimate==='vast'?40:report?.estimate==='substantial'?15:0;
+ const report=freshIntel(s,u,p.front),danger=(report?.estimate==='vast'?40:report?.estimate==='substantial'?15:0)+Math.min(40,(report?.nativeSignals??0)*10);
  const attack=mode==='conquer'?35+Math.floor(ambitious/4):mode==='defend'?10:-25;
  let score=0;
  switch(p.kind){
