@@ -55,3 +55,35 @@ test('native battlefield and reconnaissance receipts are projected without inven
  assert.equal(a.rows.find(x=>x.label==='Dead').value,20);assert.equal(a.rows.find(x=>x.label==='Wounded').value,5);assert.equal(a.rows.some(x=>/rank|potential/i.test(x.label)),false);
  const b=actionWindows({status:'committed',success:true,military:{kind:'recon',unit:'u',intelligence:{formations:2,nativeSignals:3,nativeThreat:'overwhelming'}}}).windows.find(x=>x.kind==='military-update');assert.equal(b.rows.find(x=>x.label==='Assessed supernatural pressure').value,'overwhelming');
 });
+
+
+test('recon does not add defensive capacity to offensive output or reveal concealed effects',()=>{
+ const s=state();
+ effect(s,'empower','one',{system:'arcane',bonus:399,potentialDamage:400});
+ effect(s,'protect','two',{system:'runic',against:'magical',capacity:400});
+ effect(s,'empower','three',{system:'martial',bonus:99999,potentialDamage:100000});
+ s.targets.three.secret=true;
+ const report=prepareRecon(s,{unit:'enemy',front:'front',campaign:'war'});
+ assert.equal(report.nativeSignals,2);assert.equal(report.nativeThreat,'limited');assert.equal(report.output,undefined);
+});
+test('commanders use current local reconnaissance for withdrawal and capture, never stale or foreign reports',async()=>{
+ const {strategicAdjustment}=await import('./military-strategy.mjs'),s=state(),u=s.militaryUnits.u;
+ Object.assign(u,{capacity:100,supplies:70,commander:'captain'});
+ s.actors={captain:{location:'yard',agency:{militaryStrategy:{objective:'conquer',campaigns:['war']},personality:{caution:80,ambition:60,compassion:50,diligence:50}}}};
+ const score=kind=>{s.targets.order={warfare:{kind,campaign:'war',unit:'u',...(kind==='withdraw'?{}:{front:'front'})}};return strategicAdjustment(s,'captain',{targetId:'order'},{action:{seconds:5}});};
+ const withdraw=score('withdraw'),capture=score('capture');
+ u.intel={front:'front',time:s.time,estimate:'substantial',nativeThreat:'overwhelming',nativeSignals:1};
+ assert.ok(score('withdraw')>withdraw);assert.ok(score('capture')<capture);
+ s.militaryFronts.front.location='elsewhere';assert.equal(score('withdraw'),withdraw);assert.equal(score('capture'),capture);
+ s.militaryFronts.front.location='yard';s.time+=3*86400;assert.equal(score('withdraw'),withdraw);assert.equal(score('capture'),capture);
+});
+test('independent native specialists use their own institutions reports but not foreign intelligence',async()=>{
+ const {strategicAdjustment}=await import('./military-strategy.mjs'),s=state(),u=s.militaryUnits.u;
+ Object.assign(u,{capacity:100,commander:'captain'});
+ s.actors={mage:{location:'yard',mana:100,living:{health:{hp:100,maxHp:100}},agency:{militaryStrategy:{objective:'defend',campaigns:['war']},personality:{caution:80,ambition:60,compassion:50,diligence:50}}}};
+ s.organisations={east:{members:{mage:{role:'specialist'}}}};
+ s.targets.order={combat:{kind:'battlefield',mode:'protect',org:'east',unit:'u',front:'front',campaign:'war'}};
+ const score=()=>strategicAdjustment(s,'mage',{targetId:'order'},{action:{cost:10,seconds:5}});
+ const initial=score();u.intel={front:'front',time:s.time,estimate:'substantial',nativeThreat:'overwhelming',nativeSignals:1};
+ assert.ok(score()>initial);delete s.organisations.east.members.mage;assert.equal(score(),initial);
+});
