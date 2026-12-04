@@ -5,7 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld,gmContext} from './world-registry.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {lockedGameplayOperation,inspectScene} from './gameplay.mjs';
-import {runGmBatch,compactScene,executeGmBatch} from './gm-turn.mjs';
+import {runGmBatch,compactScene,executeGmBatch,reconcileGmBatch} from './gm-turn.mjs';
 const world=()=>{const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');return s;};
 const step=(id,targetId)=>({principal:'player',action:{requestId:id,campaignId:'alpha',actorId:'a',rulesVersion:'b02b',intent:'wait',targetId},options:{worldTurns:0}});
 const batch=(steps)=>({campaignId:'alpha',actorId:'a',expectedRevision:0,steps});
@@ -93,4 +93,14 @@ test('contextual GM authoring, disclosure and greeting share the ordinary batch 
  const context=gmContext(out.state,'gm','a'),parent=context.people.find(p=>p.id==='reed-parent'),child=context.people.find(p=>p.id==='reed-child');
  assert.equal(parent.name,'Ila Reed');assert.deepEqual(child.kinship.parents,['reed-parent']);assert.ok(context.facts.some(f=>f.id==='fact-reed-parent-history-private'&&!f.knownToPlayer));assert.ok(context.facts.some(f=>f.id==='fact-reed-parent-biography'&&f.knownToPlayer));assert.ok(!compactScene(out.state,'a',{allFacts:true}).facts.some(f=>f.id==='fact-reed-parent-history-private'));
  assert.deepEqual(inspectGmContext({text:JSON.stringify(out.state)},'alpha','gm','a'),context);assert.throws(()=>gmContext(out.state,'player','a'),/unauthorized/);assert.equal(runGmBatch(out.state,b).state,out.state);
+});
+
+test('exact GM batch reconciliation confirms the committed prefix, never executes an absent suffix',()=>{
+ const s=world();s.world=emptyWorld('gm');const b=batch([step('one','wait-60'),step('two','wait-0'),step('three','wait-60')]),out=runGmBatch(s,b),saved=JSON.stringify(out.state);
+ const empty=reconcileGmBatch(s,b,'gm');assert.equal(empty.status,'unconfirmed');assert.equal(empty.committed,0);
+ const r=reconcileGmBatch(out.state,b,'gm');assert.equal(r.status,'confirmed');assert.equal(r.committed,1);assert.equal(r.endRevision,1);assert.deepEqual(r.steps,out.result.steps.slice(0,1));assert.deepEqual(r.unconfirmedRequests,['two','three']);assert.equal(JSON.stringify(out.state),saved);
+ assert.throws(()=>reconcileGmBatch(out.state,b,'player'),/unauthorized/);
+ const changed=structuredClone(b);changed.steps[0].action.targetId='wait-120';assert.throws(()=>reconcileGmBatch(out.state,changed,'gm'));
+ const options=structuredClone(b);options.steps[0].options.worldTurns=1;assert.throws(()=>reconcileGmBatch(out.state,options,'gm'));
+ const later=runGmBatch(out.state,{...batch([step('other','wait-60')]),expectedRevision:1});assert.equal(later.state.revision,2);const old=reconcileGmBatch(later.state,b,'gm');assert.deepEqual(old.steps,r.steps);assert.equal(old.endRevision,1);assert.equal(old.currentRevision,2);
 });

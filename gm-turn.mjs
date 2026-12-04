@@ -4,9 +4,10 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {lockedTransaction, resolve} from './engine.mjs';
-import {inspectScene, lockedGameplayOperation} from './gameplay.mjs';
+import {inspectScene, lockedGameplayOperation,reconcileGameplay} from './gameplay.mjs';
+import {reconcileState} from './bridge.mjs';
 import {decode,digest} from './cloud-adapter.mjs';
-import {gmContext} from './world-registry.mjs';
+import {gmContext,gmAuthorized} from './world-registry.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
@@ -26,7 +27,7 @@ export function compactScene(s,actorId,selection={}){
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
  return {...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})};
 }
-export function runGmBatch(s,batch){
+function batchIds(s,batch){
  if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>16)throw Error('invalid GM batch');
  // Validate all explicit commands before starting. No hidden choices, generated
  // request IDs, automatic retries, or implicit time passage.
@@ -37,6 +38,10 @@ export function runGmBatch(s,batch){
   if(gmAuthoring.has(step.action.intent)){if(step.principal!=='gm'||step.options!==undefined)throw Error('invalid authoring scope');}
   else if(step.action.actorId!==batch.actorId||![s.actors[batch.actorId].controller,'gm'].includes(step.principal)||step.principal==='gm'&&typeof step.action.inputs?.npcDecision!=='boolean'||step.options!==undefined&&!object(step.options))throw Error('invalid player scope');
  }
+ return ids;
+}
+export function runGmBatch(s,batch){
+ const ids=batchIds(s,batch);
  if(s.revision!==batch.expectedRevision||[...ids].some(k=>Object.hasOwn(s.history,k)))return {state:s,result:{status:'rejected',reason:'revision-or-replay',...scope(s)}};
  let n=s,stop='complete';const steps=[];const known=new Set(s.actors[batch.actorId].knowledge);
  for(const step of batch.steps){
@@ -56,6 +61,27 @@ export function runGmBatch(s,batch){
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
  return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts}};
+}
+// Read back only exact committed requests. Never infer the reason an
+// uncommitted suffix stopped, or claim the latest scene is the old scene.
+// No new batch journal: each ordinary receipt supplies its revision span.
+export function reconcileGmBatch(s,batch,principal){
+ if(!gmAuthorized(s,principal))throw Error('unauthorized GM batch');
+ batchIds(s,batch);
+ const steps=[],snapshot={text:JSON.stringify(s)};
+ let revision=batch.expectedRevision,missing=false;
+ for(const step of batch.steps){
+  const q={...step.action,expectedRevision:revision};
+  if(!Object.hasOwn(s.history,q.requestId)){missing=true;continue;}
+  if(missing)throw Error('noncontiguous batch receipts');
+  const author=gmAuthoring.has(q.intent);
+  const r=author?reconcileState(s,q,'gm'):reconcileGameplay(snapshot,q,step.principal,step.options??{});
+  const receipt=s.history[q.requestId].result;
+  if(receipt.revision!==revision+1)throw Error('batch receipt revision mismatch');
+  revision=author?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.revision;
+  steps.push({requestId:q.requestId,status:'committed',receiptRevision:receipt.revision,...(author?{world:r.world}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
+ }
+ return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:batch.steps.slice(steps.length).map(x=>x.action.requestId)};
 }
 // Conditional durable providers use the existing snapshot/replace contract.
 // One mechanical batch, one replacement, and no second resolution even if
@@ -82,6 +108,8 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   if(child.status!==0)throw Error(child.status===75?'transaction busy':child.stderr||'batch unconfirmed');process.stdout.write(child.stdout);
  }else if(mode==='locked'){
   const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(lockedTransaction(path,batch,'gm',undefined,(s,q)=>runGmBatch(s,q))));
+ }else if(mode==='reconcile'){
+  const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(reconcileGmBatch(decode(readFileSync(path,'utf8'),campaignId),batch,'gm')));
  }else if(mode==='context'){
   const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=decode(readFileSync(path,'utf8'),campaignId);console.log(JSON.stringify(gmContext(s,'gm',actorId,selection)));
  }else if(mode==='scene'){

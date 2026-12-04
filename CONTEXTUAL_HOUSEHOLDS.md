@@ -178,3 +178,12 @@ committed prefix and stops later steps. Player views do not gain private facts.
 The save is published once by the existing transaction worker. If delivery is
 uncertain, inspect the persisted original receipts; an attempted repeat of the
 batch is rejected, not resolved again. No new provider or journal is required.
+
+The GM-only `gm-batch-reconcile` read accepts the original batch envelope
+(with the intent changed), and confirms only exact contiguous ordinary
+receipts, including activity options and their actual end revisions. It never
+executes an absent step, fabricates an original rejection reason, or treats
+the latest revision as the historical end of the batch. The CLI has the
+corresponding `reconcile` mode. A confirmed prefix is not a confirmation of
+the uncommitted suffix; retain the original requests and interpret the actual
+current scene before making any new decision.

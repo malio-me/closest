@@ -154,6 +154,7 @@ test('GM transport registers a contextual person, reveals a known fact and resol
   assert.ok(saved.actors.a.knowledge.includes('fact-ferry-worker-biography'));assert.ok(!saved.actors.a.knowledge.includes('fact-ferry-worker-history-private'));
   const scene=(await host.call()).result;assert.ok(scene.conversation.some(x=>x.npcId==='ferry-worker'));assert.ok(!JSON.stringify(scene).includes('A private dispute'));
   const retry=await host.call(envelope,gmToken);assert.equal(retry.result.reason,'revision-or-replay');assert.equal(readFileSync(path,'utf8'),bytes);
+  const reconcile={...envelope,intent:'gm-batch-reconcile'};assert.equal((await host.call(reconcile)).code,403);const confirmed=await host.call(reconcile,gmToken);assert.equal(confirmed.code,200,JSON.stringify(confirmed));assert.equal(confirmed.result.committed,3);assert.deepEqual(confirmed.result.steps,reply.result.steps.slice(0,3));assert.deepEqual(confirmed.result.unconfirmedRequests,['host-invalid-wait','host-later-wait']);assert.equal(readFileSync(path,'utf8'),bytes);
   const context=await host.call({intent:'gm-context',actorId:'a'},gmToken);assert.ok(context.result.facts.some(f=>f.id==='fact-ferry-worker-history-private'&&!f.knownToPlayer));
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
 });
