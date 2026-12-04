@@ -242,7 +242,7 @@ function activityInterruption(before,after,q,r){
 function activityDigest(sequence){return sequence===undefined?undefined:digest(sequence.map(x=>[x.intent,x.targetId,...(x.inputs?[['support-child',x.inputs.child,x.inputs.amount,x.inputs.utterance]]:[])]));}
 function activityMatches(r,count,worldTurns,maxSeconds,sequenceDigest){
  const activity=r.gameplayActivity;
- return activity?activity.requested===count&&activity.worldTurns===worldTurns&&activity.maxSeconds===maxSeconds&&activity.sequenceDigest===sequenceDigest:count===1&&maxSeconds===undefined&&sequenceDigest===undefined&&(!r.gameplaySpan||r.gameplaySpan.worldTurns===worldTurns);
+ return activity?activity.requested===count&&activity.worldTurns===worldTurns&&activity.maxSeconds===maxSeconds&&activity.sequenceDigest===sequenceDigest:count===1&&maxSeconds===undefined&&sequenceDigest===undefined;
 }
 function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,sequence){
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
