@@ -44,7 +44,7 @@ function writeFields(u,key,records){
 }
 const fieldActor=(s,x)=>s.targets[x.target]?.context?.actorId;
 export function fieldEffects(s,u,mode,front){
- if(s.militaryCampaigns[s.militaryFronts[front]?.campaign]?.status!=='active')return [];
+ if(!['planned','active'].includes(s.militaryCampaigns[s.militaryFronts[front]?.campaign]?.status))return [];
  return fieldRecords(u,fieldKey(mode)).filter(x=>x.front===front&&x.until>s.time&&s.targets[x.target]?.location===u.location);
 }
 export function fieldEffect(s,u,mode,front){return fieldEffects(s,u,mode,front)[0]??null;}
@@ -67,7 +67,12 @@ export function prepareBattlefield(s,q,t,seconds,plans){
  const w=s.militaryCampaigns[c.campaign],unit=s.militaryUnits[c.unit],friendly=['protect','empower'].includes(c.mode);
  if(!validBattlefield(s,t)||!isCurrentFront(s,c.front))return {reason:'battlefield-authority'};
  if(c.independent===true){if(t.context.actorId!==a||s.actors[a]?.location!==t.location)return {reason:'battlefield-authority'};}
- else if(!militaryEnemies(s,w,c.org).length||!(friendly?militaryAllied(s,w,c.org,unit.org):militaryHostile(s,w,c.org,unit.org))||(t.affiliation?!contractedBattlefieldService(s,a,t,seconds):!own(s.organisations[c.org]?.members,a)))return {reason:'battlefield-authority'};
+ else if(w.status==='planned'){
+  // Readiness at a known prospective front is not a declaration of war.
+  // Only a member's paid local protection/support of their own formation
+  // is available before hostilities; no coalition obligation or attack.
+  if(!friendly||c.org!==unit.org||t.affiliation||!own(s.organisations[c.org]?.members,a))return {reason:'battlefield-authority'};
+ }else if(!militaryEnemies(s,w,c.org).length||!(friendly?militaryAllied(s,w,c.org,unit.org):militaryHostile(s,w,c.org,unit.org))||(t.affiliation?!contractedBattlefieldService(s,a,t,seconds):!own(s.organisations[c.org]?.members,a)))return {reason:'battlefield-authority'};
  if(!Number.isSafeInteger(s.time+seconds+WINDOW))return {reason:'overflow'};
  const projected=projectedMilitary(s,seconds),u=projected.militaryUnits[c.unit],f=projected.militaryFronts[c.front];
  if(u.location!==t.location||!u.active||u.custody||c.mode==='breach'&&(!militaryHostile(s,w,c.org,f.owner)||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
