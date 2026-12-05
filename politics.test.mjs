@@ -668,3 +668,22 @@ test('independent underworld guild member weighs an unlawful job, earns standing
  s.actors.c.agency.routine.nextAt=s.time;
  const judgment=resolve(s,req(s,'npc-turn','c','c'),'world');assert.equal(judgment.result.status,'committed',JSON.stringify(judgment.result));assert.equal(judgment.state.justiceCases.job.judge,'c');validate(judgment.state);
 });
+
+
+test('contextual paid institutional task conserves money and awards only actual authorized contributions',async()=>{
+ let s=setup();s=npcStep(s,'b','set-objective','objective');
+ const out=author(s,{facts:{'fact-task-notice':{entityId:'east',text:'The guild requests a local survey.',kind:'fact',discovery:'narrative'},'fact-task-result':{entityId:'east',text:'The survey establishes the location of a ruin.',kind:'fact',discovery:'resolved'}},accounts:['a','b'],targets:{task:{location:'yard',progress:0,context:{description:'Survey the ruins for the guild',dc:12,cost:2,seconds:5,uses:1,requiresKnowledge:['fact-task-notice'],successFacts:['fact-task-result'],reward:{payer:'east',coins:8}},opportunity:{intent:'attempt',motive:'duty',priority:90,knowledge:'fact-task-notice',opensAt:s.time,closesAt:s.time+100,uses:1},affiliation:{id:'east',roles:['member','leader'],objective:'research',progress:1,standing:2}}}});
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ for(const actorId of ['a','b']){const o=resolve(s,{requestId:'task-notice-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-task-notice']}},'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;}
+ s.economy.balances.east=20;
+ assert.equal(act(s,'attempt','task').result.reason,'organisation-access');
+ s=step(s,'join','join');
+ const noFunds=structuredClone(s);noFunds.economy.balances.east=7;assert.equal(act(noFunds,'attempt','task').result.reason,'funds');
+ const option=inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='task');assert.deepEqual(option.reward,{payer:'east',coins:8});assert.equal(option.institution,'east');
+ const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.task.context.dc=20;
+ const miss=act(failed,'attempt','task');assert.equal(miss.result.status,'committed',JSON.stringify(miss.result));assert.equal(miss.result.success,false);assert.equal(miss.state.economy.balances.east,20);assert.equal(miss.state.organisations.east.objectives.research.progress,0);assert.equal(miss.state.targets.task.opportunity.uses,1);
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const request=req(s,'npc-turn','b','b'),done=resolve(s,request,'world');
+ assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.npcAction.targetId,'task');assert.equal(done.result.success,true);assert.deepEqual(done.result.discovery.reward,{payer:'east',coins:8});assert.equal(done.state.economy.balances.east,12);assert.equal(done.state.economy.balances.b,s.economy.balances.b+8);assert.equal(done.state.economy.balances.a,s.economy.balances.a);assert.equal(done.state.organisations.east.objectives.research.progress,1);assert.equal(done.state.organisations.east.members.b.standing,2);assert.equal(done.state.targets.task.opportunity.uses,0);assert.equal(act(done.state,'attempt','task').result.reason,'opportunity-unavailable');assert.deepEqual(resolve(done.state,request,'world'),done);validate(done.state);
+});
