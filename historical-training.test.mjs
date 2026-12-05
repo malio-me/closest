@@ -307,7 +307,12 @@ test('contextual highland exhibition: two newly registered working practitioners
  b.facts['fact-hall']=fact('escort','At twenty-six, studied tissue tempering and a reinforcement method in a local martial hall.');
  b.facts['fact-road']=fact('escort','At thirty-five, earned a road escort qualification through caravan service.');
  b.facts['fact-rules']=fact('practice-yard','The two adults agree to a nonlethal exhibition, without weapons; either can withdraw.');
- b.accounts=['elder','escort'];b.items={'heat-tongs':{name:'Forge tongs',kind:'tool'},'road-kit':{name:'Caravan repair kit',kind:'tool'}};b.stocks={elder:{'heat-tongs':1},escort:{'road-kit':1}};
+ b.accounts=['elder','escort'];b.items={'heat-tongs':{name:'Forge tongs',kind:'tool'},'road-kit':{name:'Caravan repair kit',kind:'tool'}};b.entities['guild-store']={kind:'business',name:'Exhibition equipment store',summary:'Finite tools issued to registered participants.',links:[]};
+ b.stocks={elder:{},escort:{},'guild-store':{'heat-tongs':1,'road-kit':1}};
+ for(const [id,item,actor] of [['elder','heat-tongs',mage],['escort','road-kit',escort]]){
+  const targetId='collect-'+id;b.targets[targetId]={location:'yard',progress:0,goods:{kind:'gather',vendor:'guild-store',item,quantity:1,price:0,cost:0,seconds:1,dc:0,uses:1}};
+  actor.agency.goals=[{id:targetId,targetId,intent:'gather',motive:'duty',priority:100,repeat:false,done:false}];
+ }
  b.professions={'forge-heating':{skills:['thermal-control'],qualifications:['forge-license'],levels:[{cp:0,title:'Apprentice'},{cp:20,title:'Heat specialist'}]},'road-escort':{skills:['caravan-protection'],qualifications:['escort-license'],levels:[{cp:0,title:'Trainee'},{cp:20,title:'Escort'}]}};
  b.backgrounds={elder:{events:[{fact:'fact-apprentice',ageSeconds:17*YEAR},{fact:'fact-forge',ageSeconds:24*YEAR}],careers:{'forge-heating':{fact:'fact-forge',record:{cp:28,skills:['thermal-control'],qualifications:['forge-license'],reputation:12}}},proofs:[]},escort:{events:[{fact:'fact-hall',ageSeconds:26*YEAR},{fact:'fact-road',ageSeconds:35*YEAR}],careers:{'road-escort':{fact:'fact-road',record:{cp:37,skills:['caravan-protection'],qualifications:['escort-license'],reputation:18}}},proofs:[]}};
  // Draw native aptitude once with the existing enrollment owner.
@@ -317,7 +322,7 @@ test('contextual highland exhibition: two newly registered working practitioners
  b.arcaneSpells['spell-1'].name='Foundry Lance';b.arcaneSpells['spell-1'].manual='fact-apprentice';b.arcaneSpells['spell-2'].name='Copper Thread';b.arcaneSpells['spell-2'].manual='fact-forge';
  b.arcaneSpells['lamp']={law:'ac',name:'Glassworkers Light',components:['light','lance'],seconds:2,manual:'fact-apprentice'};
  for(const id of ['spell-3','spell-4','spell-5'])delete b.arcaneSpells[id];
- for(const [id,target] of Object.entries(b.targets))if(!b.historicalTraining.elder.steps.some(x=>x.targetId===id))delete b.targets[id];
+ for(const [id,target] of Object.entries(b.targets))if(!id.startsWith('collect-')&&!b.historicalTraining.elder.steps.some(x=>x.targetId===id))delete b.targets[id];
  for(const k of ['focus','light'])addArc('study-'+k,'study-principle',{subject:k,effort:100},6);
  for(const id of ['spell-2','lamp']){
   b.historicalTraining.elder.steps.push({targetId:'fill',attempts:4});
@@ -335,6 +340,11 @@ test('contextual highland exhibition: two newly registered working practitioners
  assert.equal(n.arcane.elder.circle,1);assert.equal(mcRealm(n.martial.escort),6);
  assert.equal(n.martial.escort.depth.techniques['hall-brace'].proven,true);
  assert.ok(['spell-1','spell-2','lamp'].every(id=>n.arcane.elder.spells[id]?.proven));
+ for(const id of ['elder','escort']){
+  const q={requestId:'exhibition-kit-'+id,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+  const out=resolve(n,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'collect-'+id);n=out.state;
+ }
+ assert.equal(n.goods.stocks.elder['heat-tongs'],1);assert.equal(n.goods.stocks.escort['road-kit'],1);
  const targets={},goals={elder:[],escort:[]};
  const add=(id,actorId,combat,seconds,cost,extra={},priority=45)=>{
   targets[id]={location:'yard',progress:0,context:{actorId,description:id,dc:1,cost,seconds,uses:1,requiresKnowledge:['fact-rules'],successFacts:[]},combat:{repeatable:true,...combat},...extra};
