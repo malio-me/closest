@@ -87,3 +87,33 @@ test('GM-authored ordinary shared observation supports independent discoveries w
  const independent=resolve(s,q(s,'npc-turn','b','b'),'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.result.success,true);s=independent.state;
  assert.equal(independent.result.npcAction.targetId,'search');assert.ok(s.actors.b.knowledge.includes('fact-secret'));assert.ok(!s.actors.c.knowledge.includes('fact-secret'));assert.equal(s.actors.b.mana,98);validate(s);
 });
+
+
+test('contextual opportunities support temporary independent NPC and player actions without pre-scripted outcomes',async()=>{
+ let s=setup();s.actors.a.attribute=50;
+ const observer=npc();observer.knowledge=['fact-hint'];observer.agency.goals=[];observer.agency.shareable=[];
+ const f=foundation();f.actors={b:observer};
+ delete f.targets.search.context.actorId;f.targets.search.context.sharedSurvey=true;
+ f.targets.search.opportunity={intent:'attempt',motive:'growth',priority:90,knowledge:'fact-hint',opensAt:12,closesAt:60,uses:1};
+ const bad=structuredClone(f);bad.targets.search.opportunity.knowledge='unknown';assert.equal(author(s,bad).result.reason,'world-definition');
+ const r=author(s,f);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ s=reveal(s,'a',['fact-hint']).state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const {localSurveyOptions}=await import('./rift-emergence.mjs');
+ const {opportunityGoals}=await import('./world-routines.mjs');
+ assert.equal(act(s,'attempt','search').result.reason,'opportunity-unavailable');
+ assert.equal(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='search'),false);
+ assert.deepEqual(opportunityGoals(s,s.actors.b),[]);
+ s.time=12;
+ assert.equal(localSurveyOptions(s,'a').some(x=>x.targetId==='search'),false);
+ const item=inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='search');
+ assert.equal(item.closesAt,60);assert.equal(item.seconds,5);
+ const late=structuredClone(s);late.time=56;
+ assert.equal(act(late,'attempt','search').result.reason,'opportunity-unavailable');
+ const exhausted=structuredClone(s);exhausted.time=60;
+ assert.equal(act(exhausted,'attempt','search').result.reason,'opportunity-unavailable');
+ const request=q(s,'npc-turn','b','b'),out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+ assert.equal(out.result.npcAction.targetId,'search');assert.equal(out.state.targets.search.opportunity.uses,0);assert.equal(out.state.actors.b.mana,98);assert.ok(out.state.actors.b.knowledge.includes('fact-secret'));assert.ok(!out.state.actors.a.knowledge.includes('fact-secret'));
+ assert.equal(act(out.state,'attempt','search').result.reason,'opportunity-unavailable');assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
+ const player=act(s,'attempt','search');assert.equal(player.result.success,true);assert.equal(player.state.targets.search.opportunity.uses,0);assert.ok(player.state.actors.a.knowledge.includes('fact-secret'));validate(player.state);
+});
