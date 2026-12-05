@@ -565,6 +565,13 @@ test('unlawful personal combat creates a real injury case with independent inves
  const {activeJudicialCustody}=await import('./justice.mjs');
  assert.equal(prepareJustice(s,procedureRequest(s,'b','admit')).reason,'justice-capability');
  assert.equal(activeJudicialCustody(s,'a'),null);
+ let cs=structuredClone(s);cs.actors.a.attribute=20;cs.actors.b.attribute=100;cs.actors.b.agency.goals=[];
+ for(const mode of ['grapple','pin','capture']){
+  cs.actors.b.agency.routine.nextAt=cs.time;
+  const r=resolve(cs,req(cs,'npc-turn','b','b'),'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.mode,mode);assert.equal(r.result.combat.established,true);cs=r.state;validate(cs);
+ }
+ cs.actors.b.agency.routine.nextAt=cs.time;
+ const jailed=resolve(cs,req(cs,'npc-turn','b','b'),'world');assert.equal(jailed.result.status,'committed',JSON.stringify(jailed.result));assert.equal(jailed.result.justice.kind,'admit-custody');assert.ok(activeJudicialCustody(jailed.state,'a'));validate(jailed.state);
  const surrendered=act(s,'attempt','surrender');assert.equal(surrendered.result.status,'committed',JSON.stringify(surrendered.result));s=surrendered.state;
  const captured=turn(s,'b','attempt','capture');assert.equal(captured.result.status,'committed',JSON.stringify(captured.result));assert.equal(captured.result.combat.phase,'captured');s=captured.state;
  s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
