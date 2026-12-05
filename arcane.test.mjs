@@ -799,11 +799,15 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  // A real one-second observation allows the NPC's routine to become due.
  for(let i=1;i<=11;i++)s.targets['pause-'+i]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent for a moment',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
  const initialHp=s.actors.a.living.health.hp,initialMana=s.actors.a.mana,start=s.time;
- let exchanges=0;const responses=[];
- for(let i=0;i<12;i++){
-  if(['a','b'].some(id=>!s.actors[id].living.health.hp)||s.actors.a.mana<cost)break;
+ let exchanges=0;const responses=[],contacts=[];
+ const limit=64;let termination='trial-limit';
+ for(let i=0;i<limit;i++){
+  if(['a','b'].some(id=>!s.actors[id].living.health.hp)){termination='incapacitation';break;}
+  if(s.actors.a.mana<cost){termination='cast-reserve';break;}
+  if(!s.arcane.a.stability){termination='circuit-stability';break;}
   const request=q(s,'clash','attempt'),r=resolveEncounter(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
   const exchange=r.result.combat.exchange,reaction=exchange?.reaction;
+  const contact={at:r.state.time-start,a:{hit:r.result.combat.hit,damage:r.result.combat.damage,roll:r.result.roll,total:r.result.total,dc:r.result.dc},b:null};
   // The scarce-reserve case above requires simultaneous contact. This
   // sustained encounter must instead respect each independent tactical choice.
   const receipts=Object.entries(r.state.history).filter(([id])=>!Object.hasOwn(s.history,id)&&id!==request.requestId);
@@ -814,6 +818,7 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
    if(exchange.simultaneous){assert.equal(reaction.kind,'strike');assert.equal(reaction.at,s.time+5);}
    else assert.ok(reaction.at<s.time+5&&reaction.at>s.time);
    if(reaction.kind==='guard')assert.equal(reply.combat.mode,reaction.mode);
+   contact.b={kind:reaction.kind,mode:reaction.mode,hit:reply.combat.hit,damage:reply.combat.damage??0,roll:reply.roll,total:reply.total,dc:reply.dc};
    responses.push({kind:reaction.kind,mode:reaction.mode,simultaneous:!!exchange.simultaneous});
    const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
    assert.equal(s.actors.b.mana-r.state.actors.b.mana,-reply.manaDelta+2*spent);
@@ -827,11 +832,22 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
   const spent=s.arcane.a.barrier.remaining-r.state.arcane.a.barrier.remaining;assert.ok(spent>=0);
   assert.equal(reaction?.ownManaDelta??0,-2*spent||0);
   assert.equal(s.actors.a.mana-r.state.actors.a.mana,-r.result.manaDelta+2*spent);
+  for(const [id,attacker] of [['a','b'],['b','a']])assert.equal(s.actors[id].living.health.hp-r.state.actors[id].living.health.hp,contact[attacker]?.damage??0);
+  contact.remaining={a:{hp:r.state.actors.a.living.health.hp,mana:r.state.actors.a.mana,barrier:r.state.arcane.a.barrier.remaining,stability:r.state.arcane.a.stability},b:{hp:r.state.actors.b.living.health.hp,mana:r.state.actors.b.mana,barrier:r.state.arcane.b.barrier.remaining,stability:r.state.arcane.b.stability}};
+  contacts.push(contact);
   assert.deepEqual(resolveEncounter(r.state,request,'player'),{state:r.state,result:r.result});s=r.state;validate(s);exchanges++;
+  // Preserve the original observation sequence, then continue the same
+  // encounter without artificially waiting for the NPC's routine.
   if(i<11&&s.actors.a.living.health.hp&&s.actors.b.living.health.hp)s=step(s,'pause-'+(i+1),'attempt');
  }
+ if(['a','b'].some(id=>!s.actors[id].living.health.hp))termination='incapacitation';
+ else if(s.actors.a.mana<cost)termination='cast-reserve';
+ else if(!s.arcane.a.stability)termination='circuit-stability';
  assert.ok(exchanges>=3);
- ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,exchanges,responses,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ const counts={};for(const response of responses){const key=response.kind+(response.mode?':'+response.mode:'')+(response.simultaneous?':simultaneous':'');counts[key]=(counts[key]??0)+1;}
+ const attacks=Object.fromEntries(['a','b'].map(id=>{const attempted=contacts.map(x=>x[id]).filter(x=>x&&typeof x.hit==='boolean');return [id,{attempts:attempted.length,hits:attempted.filter(x=>x.hit).length,damage:attempted.reduce((sum,x)=>sum+x.damage,0),dc:attempted.length?[Math.min(...attempted.map(x=>x.dc)),Math.max(...attempted.map(x=>x.dc))]:null}];}));
+ ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,exchanges,termination,counts,attacks,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ ctx.diagnostic('Apex encounter contacts '+JSON.stringify(contacts));
 });
 
 test('evolved Arcane inheritance exposes paid local personal abilities without GM-authored exercise targets',()=>{
