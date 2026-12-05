@@ -489,4 +489,17 @@ test('paid prewar readiness and reconnaissance deter war without initiating host
  assert.ok(score(s)<initial);assert.ok(rivalScore(s)<0);
  assert.equal(s.militaryCampaigns.war.status,'planned');assert.equal(s.politics.rivalries.length,0);
  const expired=structuredClone(s);expired.time+=3*86400;assert.equal(score(expired),initial);assert.equal(rivalScore(expired),0);validate(s);
+ // The decision remains feasible if explicitly chosen, but an opt-in
+ // strategic leader will not autonomously declare this unwise war.
+ s=npcStep(s,'c','declare-rivalry','westRival');
+ s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const {actionWindows}=await import('./system-windows.mjs');
+ assert.ok(actionWindows(recon.result).windows.some(w=>w.kind==='military-update'&&w.rows.some(r=>r.label==='Attributed opposing institution'&&r.value==='east')));
+ const decision=req(s,'npc-turn','c','c'),deterred=resolve(s,decision,'world');
+ assert.equal(deterred.result.reason,'no-feasible-goal');
+ assert.equal(deterred.state.militaryCampaigns.war.status,'planned');
+ const uninformed=structuredClone(s);delete uninformed.militaryUnits.westUnit.intel;
+ const declared=resolve(uninformed,decision,'world');assert.equal(declared.result.status,'committed',JSON.stringify(declared.result));
+ assert.equal(declared.result.military.kind,'declare');assert.equal(declared.state.militaryCampaigns.war.status,'active');validate(declared.state);
+
 });
