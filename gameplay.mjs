@@ -243,6 +243,7 @@ export function localContextualChange(before,after,actorId,chosenTarget){
 function personalMilestones(s,a){
  return JSON.stringify({dependents:familyDependents(s,a).map(x=>x.child),bonds:personalBonds(s,a).map(x=>[x.id,x.status]),plans:familyPlans(s,a).map(x=>[x.id,x.status])});
 }
+export function personalMilestoneChanged(before,after,a){return personalMilestones(before,a)!==personalMilestones(after,a);}
 function localPartyChanges(before,after,a,revision){
  const prior=partyView(before,a),current=partyView(after,a),changes=[];
  for(const p of prior){
@@ -258,7 +259,7 @@ function activityInterruption(before,after,q,r){
  if(r.success===false)return 'failed-action';
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
- if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
+ if(personalMilestoneChanged(before,after,q.actorId))return 'personal-milestone';
  if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
  if(r.occupation?.mentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
