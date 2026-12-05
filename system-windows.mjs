@@ -154,6 +154,8 @@ export function actionWindows(r){
  if(r.movement)rows.push(row('Arrived',label(r.movement.to)));
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));
+ if(r.discovery?.supplies)rows.push(row('Supplies consumed',amounts(r.discovery.supplies)));
+ if(r.discovery?.reward)rows.push(row('Task reward',r.discovery.reward.coins,'coins'));
  // Native applications expend their own resources, not another copy of mana.
  for(const [source,key,name,unit] of [[r.techniqueUse,'vitalDelta','Vital Force'],[r.soulUse,'suDelta','Soul units','SU'],[r.soulUse,'coherenceDelta','Soul coherence'],[r.runeUse,'chargeDelta','Runic charge'],[r.runeUse,'integrityDelta','Runic integrity'],[r.runeUse,'donorChargeDelta','Linked core charge'],[r.runeUse,'donorIntegrityDelta','Linked core integrity']]){
   const delta=source?.[key];if(num(delta)&&delta)rows.push(row(name,signed(delta),unit));
