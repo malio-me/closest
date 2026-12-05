@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,resolveEncounter,validate,view} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,view} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -1215,4 +1215,37 @@ test('repeated observed failures influence tactical choices differently by tempe
  const adaptive=score('alternative')-score('same');s.actors.a.agency.personality.diligence=0;s.actors.a.agency.personality.caution=0;
  assert.ok(adaptive>score('alternative')-score('same'));
  const previous=score('same');s.actors.b.mana=0;s.actors.b.attribute=999;assert.equal(score('same'),previous);
+});
+
+test('independently scheduled NPC strike permits actual earlier NPC reaction, with both paid receipts and replay',()=>{
+ let s=setup();s.actors.a.attribute=30;s.actors.b.attribute=100;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});}
+ s.actors.b.controller='world';
+ target(s,'grasp','b',{kind:'control',mode:'grapple',opponent:'a',requires:['grip','movement'],repeatable:true});
+ Object.assign(s.targets.grasp.context,{cost:1,seconds:5});
+ const agency=(id,priority)=>({personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[{id,targetId:id,intent:'attempt',motive:'survival',priority,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true});
+ s.actors.b.agency=agency('grasp',100);
+ strike(s,'probe',{damage:1,repeatable:true});s.targets.probe.context.seconds=1;
+ s=commit(act(s,'probe'));strike(s,'slow-strike',{damage:15,repeatable:true});s.targets['slow-strike'].context.seconds=8;
+ s.actors.a.controller='world';s.actors.a.agency=agency('slow-strike',100);
+ const out=resolveScheduledNpcTurn(s,'world',{focusActor:'a'}),after=commit(out);
+ assert.equal(out.result.npcAction.targetId,'slow-strike');
+ assert.equal(out.result.combat.exchange?.reaction.mode,'grapple',JSON.stringify(out.result));
+ assert.equal(out.result.combat.interrupted,'combat-held');
+ assert.equal(after.time,s.time+5);assert.equal(after.revision,s.revision+2);
+ assert.equal(after.actors.a.combatHold.holder,'b');assert.equal(after.actors.b.living.health.stamina,s.actors.b.living.health.stamina-5);
+ assert.deepEqual(decode(JSON.stringify(after),after.campaignId),after);
+ const request={...req(s,'a','a','npc-turn'),requestId:'routine-'+s.revision};
+ assert.deepEqual(resolveEncounter(after,request,'world'),{state:after,result:out.result});
+});
+test('method-specific observation distinguishes two spells of the same channel without exposing enemy reserves',async()=>{
+ const {combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=setup();s.actors.a.agency={personality:{ambition:70,diligence:80,caution:60,compassion:20,sociability:20},relationships:{},memory:[]};
+ strike(s,'one',{damageKind:'magical'});strike(s,'two',{damageKind:'magical'});
+ s.targets.one.arcaneUse={spell:'flame'};s.targets.two.arcaneUse={spell:'heat'};
+ s.actors.a.agency.memory.push({actorId:'a',targetId:'one',time:0,outcome:'combat-miss'});
+ const awareness=combatAwareness(s,'a');awareness.threats.set('b',{actorId:'b',kind:'kinetic',time:0});
+ const p={action:{cost:0,seconds:5}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
+ assert.equal(awareness.history[0].method,'arcane:flame');assert.ok(score('two')>score('one'));
+ const prev=score('two');s.actors.b.mana=0;s.actors.b.attribute=999;assert.equal(score('two'),prev);
 });

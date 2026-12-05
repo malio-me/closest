@@ -4,6 +4,17 @@ import {knownNativeAchievementPressure} from './military-strategy.mjs';
 import {pursuitTrails,pursuitContacts} from './combat-pursuit.mjs';
 import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure} from './combat-endurance.mjs';
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
+import {embodiedCapability} from './native-durability.mjs';
+// Preserve method identity across separately composed targets. A missed
+// flame formula is not proof that every magical attack will miss.
+function strikeMethod(t){
+ const c=t?.combat;if(c?.kind!=='strike')return null;
+ if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell;
+ if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique;
+ if(c.weapon)return 'weapon:'+c.weapon;
+ if(c.naturalForm)return 'natural:'+c.naturalForm;
+ return null;
+}
 const observed=new Set(['attacked-hit','attacked-miss']);
 const outgoing=new Set(['combat-hit','combat-miss','combat-countered','combat-suppressed','combat-staggered','combat-defeated']);
 const horizon=90;
@@ -16,7 +27,7 @@ export function combatAwareness(s,a){
   const t=s.targets[e.targetId],c=t?.combat;
   if(!['strike','area','control'].includes(c?.kind))continue;
   if(observed.has(e.outcome)&&(c.kind==='area'?c.opponents.includes(a):c.opponent===a)&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit'});
-  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time});
+  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t)});
  }
  // A locally observed defeat ends that remembered threat until a later assault.
  for(const [id,t] of threats)if(history.some(e=>e.opponent===id&&e.outcome==='combat-defeated'&&e.time>=t.time))threats.delete(id);
@@ -111,9 +122,19 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  }else if(c.kind==='strike'){
   const foe=awareness.threats.get(c.opponent),rel=n.relationships[c.opponent];
   if(foe){score+=25+Math.floor((rel?.resentment??0)/4);const until=foe.time+(tempoProfile(foe.tempo)?.recovery??0);
-   if(!foe.preparing&&until>=s.time+p.action.seconds)score+=25;
+   if(!foe.preparing&&until>=s.time+p.action.seconds){
+    // Actual observed openings plus earned reflexes, not a free earlier
+    // turn. Initiative depends on motive; a hesitant actor may decline.
+    const body=embodiedCapability(s,a);
+    const initiative=Math.floor((traits.ambition-traits.caution)/10);
+    score+=25+initiative+Math.min(8,body.reflexes??0);
+   }
   }
-  const recentAttempt=awareness.history.find(e=>e.opponent===c.opponent&&e.kind===c.damageKind);
+  const method=strikeMethod(s.targets[g.targetId]);
+  const recentAttempt=awareness.history.find(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&(!method||!e.method||e.method===method));
+  // A known channel obstruction remains a caution even when changing
+  // formulae; ordinary misses only tell us about the attempted method.
+  if(method&&!recentAttempt&&awareness.history.some(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&['combat-countered','combat-suppressed'].includes(e.outcome)))score-=10;
   if(recentAttempt?.outcome==='combat-countered')score-=35-12*((c.investment??1)-1);
   if(recentAttempt?.outcome==='combat-suppressed')score-=40-8*((c.investment??1)-1);
   // Known alternative channels are considered from one's own observed results,
@@ -177,7 +198,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
  // Self-preservation does not require a pre-authored retreat goal. A cautious
  // combatant may consider an already known local route, not an invented safe
  // destination. The shared movement planner still determines feasibility.
- const h=actor.living.health,caution=n.personality.caution;
+ const h=actor.living.health;
  if(observed.threats.size&&(h.hp<=Math.floor(h.maxHp*0.4)||Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/10)||failedResistance(observed)>=2)){
   for(const [targetId,t] of Object.entries(s.targets)){
    const route=t.travel;
