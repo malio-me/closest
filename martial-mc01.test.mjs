@@ -158,7 +158,7 @@ test('attained Martial anatomy resists kinetic harm without absorbing an indepen
 test('earned Vital Core martial peers can deliberately suppress bodily output without losing their anatomy or spending Vital Force',async ctx=>{
  const {inspectComposition}=await import('./gameplay.mjs');
  const {embodiedCapability}=await import('./native-durability.mjs');
- let s=coreReady(true,true,true);assert.ok(s.actors.a.living.health.maxHp>300);assert.ok(s.actors.a.living.health.maxStamina>100);
+ let s=coreReady(true,true,true);s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;assert.ok(s.actors.a.living.health.maxHp>300);assert.ok(s.actors.a.living.health.maxStamina>100);
  s.actors.a.attribute=80;s.actors.a.mana=0;s.martial.a.vital=0;
  s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer';s.martial.b=structuredClone(s.martial.a);
  s.actors.c={controller:'mortal',location:'yard',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Mortal')};
@@ -305,7 +305,7 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
 test('independently invented Martial routing is demonstrated, taught and applied without a predecessor technique or authored attack',async()=>{
  const {inspectTechniqueDesign,inspectShareFormula,inspectOfferedFormulas,inspectComposition,executeGameplay}=await import('./gameplay.mjs');
  const {nextNpcTurn}=await import('./engine.mjs');
- let s=coreReady(true,true,true);s.actors.a.attribute=100;s=step(s,'fill');
+ let s=coreReady(true,true,true);s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;s.actors.a.attribute=100;s=step(s,'fill');
  s.actors.b={...structuredClone(s.actors.a),living:structuredClone(s.actors.a.living)};s.actors.b.living.name='Peer';s.martial.b=structuredClone(s.martial.a);
  s.actors.b.attribute=30;
  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
