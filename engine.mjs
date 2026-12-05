@@ -4195,8 +4195,8 @@ function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWa
  const supreme=physical?supremeProtection(n,actorId,t,shielding.plan,success):null;
  const integrity=physical?integrityProtection(n,actorId,t,supreme.plan,success):null;
  const formationEffect=grand?applyGrandAccess(n,grand,integrity?.plan,success):null;
- const ward=applyDimensionalWard(n,actorId,dimensionalWard,formationEffect?.plan??integrity?.plan,success);
- const biological=applyBiologicalProtection(n,actorId,biologicalProtection,ward.plan,success);
+ const ward=applyDimensionalWard(n,actorId,dimensionalWard,formationEffect?.plan??integrity?.plan,success,t);
+ const biological=applyBiologicalProtection(n,actorId,biologicalProtection,ward.plan,success,t);
  const divineProtection=applyPatronageEffect(n,patronageEffect,biological.plan,success);
  const resonant=protectCovenantExposure(n,actorId,t,divineProtection.plan,success);
  const sacred=protectSacredExposure(n,actorId,t,resonant.plan,success);

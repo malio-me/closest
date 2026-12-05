@@ -57,4 +57,16 @@ test('native stage VIII proof retains its cost; subsequent active adaptation spe
  function hit(){const p=prepareBiologicalProtection(s,'a',hazard,2);s.time+=2;const before={gcu:m(s).gcu,metabolic:m(s).metabolic,strain:m(s).strain,uses:m(s).adaptation.uses};const result=applyBiologicalProtection(s,'a',p,hazard.physical,true);validateTransmutation(s);assert.equal(m(s).gcu,before.gcu+result.report.gcuDelta);assert.equal(m(s).metabolic,before.metabolic+result.report.metabolicDelta);assert.equal(m(s).strain,before.strain+result.report.strainDelta);assert.equal(m(s).adaptation.uses,before.uses-1);assert.equal(result.plan.onSuccess.injury.site,'arm');return result;}
  const first=hit();assert.equal(first.report.absorbed,8);assert.equal(first.report.gcuDelta,-2);assert.equal(m(s).proofs.length,8);
  const second=hit();assert.equal(second.report.absorbed,48);assert.equal(second.report.gcuDelta,-12);assert.equal(second.report.metabolicDelta,-6);assert.equal(second.report.strainDelta,6);assert.equal(second.plan.onSuccess.damage,52);
+ // Same earned adaptation at contact, with the actual combat scene rather than
+ // a hazard. Its funded response may fully stop a weak application.
+ s.embodiedAscension=true;refill(s);act(s,t('activate-adaptation',{subject:'environment'}));
+ const combat={location:'garden',combatImpact:true},weak={onSuccess:{damage:1,damageKind:'environment',fatal:true,injury:{site:'arm'}}};
+ const p=prepareBiologicalProtection(s,'a',combat,1),before=m(s).gcu,uses=m(s).adaptation.uses;
+ const stopped=applyBiologicalProtection(s,'a',p,weak,true,combat);
+ assert.equal(stopped.plan.onSuccess.damage,0);assert.equal(stopped.plan.onSuccess.injury,undefined);assert.equal(stopped.plan.onSuccess.fatal,false);
+ assert.equal(m(s).gcu,before-2);assert.equal(m(s).adaptation.uses,uses-1);
+ const reserved={...p,committedGcu:m(s).gcu};
+ const reserve=m(s).gcu;assert.equal(applyBiologicalProtection(s,'a',reserved,weak,true,combat).report,undefined);assert.equal(m(s).gcu,reserve);
+ validateTransmutation(s);
+
 });

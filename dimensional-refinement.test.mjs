@@ -67,3 +67,20 @@ test('earned spatial lattices develop bodily capacity, resonance and paid local 
  const out=applyDimensionalWard(s,'a',current,contact,false);assert.ok(out.report.absorbed>old.strength);assert.equal(m(s).sru,reserve-out.report.absorbed*2);assert.equal(m(s).strain,beforeStrain+2);assert.equal(out.plan.onFailure.damage,1000-out.report.absorbed);validateDimensional(s);
  ctx.diagnostic(JSON.stringify({dimensionalScaling:curve,ward:{old:old.strength,revised:current.strength,absorbed:out.report.absorbed}}));
 });
+
+test('earned spatial boundary stops weak combat contacts, but concentrated contact and reserved resonance still penetrate',()=>{
+ const s=seventh();s.embodiedAscension=true;s.actors.a.living.health.maxHp=100;refill(s);
+ const scene={location:'yard',combatImpact:true},p=prepareDimensionalWard(s,'a',scene,1);
+ assert.ok(p.strength>=3);
+ const weak={onSuccess:{damage:1,damageKind:'magical',fatal:true,injury:{site:'head'}}};
+ const before=m(s).sru,stress=m(s).strain;
+ const stopped=applyDimensionalWard(s,'a',p,weak,true,scene);
+ assert.equal(stopped.plan.onSuccess.damage,0);assert.equal(stopped.plan.onSuccess.injury,undefined);assert.equal(stopped.plan.onSuccess.fatal,false);
+ assert.equal(m(s).sru,before-3);assert.equal(m(s).strain,stress+2);
+ const strong={onSuccess:{damage:p.strength*4,damageKind:'magical'}};
+ const hit=applyDimensionalWard(s,'a',p,strong,true,scene);
+ assert.ok(hit.report.absorbed>0&&hit.plan.onSuccess.damage>0);
+ assert.equal(hit.report.absorbed+hit.plan.onSuccess.damage,strong.onSuccess.damage);
+ const reserve=m(s).sru;assert.equal(applyDimensionalWard(s,'a',{...p,committedSru:reserve},weak,true,scene).report,undefined);
+ assert.equal(m(s).sru,reserve);validateDimensional(s);
+});
