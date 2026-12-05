@@ -37,18 +37,19 @@ const horizon=90;
 const present=(s,a,b)=>b!==a&&s.actors[b]?.location===s.actors[a].location;
 const recent=(s,e)=>s.time-e.time<=horizon;
 export function combatAwareness(s,a){
- const n=s.actors[a].agency,threats=new Map(),history=[];
+ const n=s.actors[a].agency,threats=new Map(),history=[],defences=[];
  for(let i=n.memory.length-1;i>=0;i--){
   const e=n.memory[i];if(!recent(s,e))continue;
   const t=s.targets[e.targetId],c=t?.combat;
   if(!['strike','area','control'].includes(c?.kind))continue;
   if(observed.has(e.outcome)&&(c.kind==='area'?c.opponents.includes(a):c.opponent===a)&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit'});
+  if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
   if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1});
  }
  // A locally observed defeat ends that remembered threat until a later assault.
  for(const [id,t] of threats)if(history.some(e=>e.opponent===id&&e.outcome==='combat-defeated'&&e.time>=t.time))threats.delete(id);
  for(const e of pursuitContacts(s,a))if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,time:e.time,hit:false});
- return {threats,history,trails:pursuitTrails(s,a)};
+ return {threats,history,defences,trails:pursuitTrails(s,a)};
 }
 export function tacticalAllowed(s,a,g,awareness){
  const t=s.targets[g.targetId];
@@ -150,6 +151,19 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    if(c.mode==='counter')score+=c.against===latest.kind?45:-35;
    if(c.mode==='brace'&&latest.kind==='kinetic')score+=10;
    if(c.mode==='evade'&&hurt>40)score+=15;
+   // Recent experienced penetration of this defence reduces confidence in
+   // repeating it. Read only the actor's own observed wounds, not incoming
+   // hidden output or another actor's reserves. A cautious or stubborn
+   // practitioner may still prefer defence; no forced action switch.
+   if(s.embodiedAscension===true){
+    const trials=(awareness.defences??[]).filter(d=>d.opponent===latest.actorId&&d.kind===latest.kind&&d.mode===c.mode).slice(0,3);
+    const penetrated=trials.filter(d=>d.damage>0);
+    if(penetrated.length>=2){
+     const loss=penetrated.reduce((sum,d)=>sum+d.damage,0);
+     const severity=Math.min(30,Math.floor(100*loss/h.maxHp));
+     score-=Math.min(75,severity+Math.floor((penetrated.length-1)*(traits.diligence+traits.ambition)/6));
+    }
+   }
    if(s.embodiedAscension===true&&latest.martialPreparation&&c.mode==='counter'&&p.combat?.counter?.system==='martial'){
     // Judge the capacity of one's own prepared interception relative to
     // one's own durable body, not the undisclosed attack output. Visible
