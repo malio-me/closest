@@ -89,11 +89,15 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  if(g.tactic==='retreat')return hurt+Math.floor(hurt*caution/100)+caution+fear-70-Math.floor(traits.ambition/2)+(exhausted?40:0)+failedResistance(awareness)*Math.floor((caution+traits.diligence)/5)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(!c){
   const d=recoveryDefinition(s,a,s.targets[g.targetId]);
-  if(threat&&d&&relevantRecovery(s,a,d,awareness.threats,awareness.recoveryApplications)){
+  if(threat&&d&&relevantRecovery(s,a,d,awareness.threats,awareness.recoveryApplications,awareness.nativeOptions)){
    const urgency=recoveryUrgency(s,a,d,p);
    // Restore scarce native resources, but expose oneself to the time and
    // actual cost of the chosen action. High balances favour combat instead.
    return urgency+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+  }
+  if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].arcane?.kind==='form-mana-barrier'){
+   const magical=[...awareness.threats.values()].some(x=>x.kind==='magical');
+   return magical?35+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
   }
   if(threat)score+=g.intent==='rest'||g.intent==='treat'?hurt-25:-35;return score-costPressure(s,a,p);
  }
@@ -213,8 +217,10 @@ export function reactiveCombatGoals(s,a,contactAwareness){
  }).map(([targetId,t])=>({id:targetId,source:'combat',targetId,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false}));
  if(observed.threats.size)for(const [targetId,t] of Object.entries(s.targets)){
   const d=recoveryDefinition(s,a,t);
-  if(!d||!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications)||n.goals.some(g=>g.targetId===targetId&&g.intent===d.intent))continue;
-  actions.push({id:targetId,source:'combat',targetId,intent:d.intent,motive:'survival',priority:20,repeat:true,done:false});
+  const barrier=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location&&t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical');
+  const intent=barrier?'cultivate-arcane':d?.intent;
+  if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))continue;
+  actions.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority:20,repeat:true,done:false});
  }
  // Self-preservation does not require a pre-authored retreat goal. A cautious
  // combatant may consider an already known local route, not an invented safe

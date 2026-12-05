@@ -111,7 +111,7 @@ import {validateProfessions,prepareProfession,applyProfession,careerView,validat
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {validDialogue,dialogueView,contextualDialogue,validContextualCare} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
-import {combatAwareness,tacticalAllowed,tacticalAdjustment} from './npc-combat.mjs';
+import {reactiveCombatGoals,combatAwareness,tacticalAllowed,tacticalAdjustment} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
@@ -323,6 +323,24 @@ function contextualTraining(s,actorId){
   const id='native-training-'+hash([key,target]).slice(0,32);
   if(!Object.hasOwn(s.targets,id))result[id]={key,target};
  };
+ // Basic personal recovery and ordinary Arcane barrier formation are
+ // internal capabilities, not dependent on an authored practice venue.
+ // Keep the candidate modest and time-consuming; existing native
+ // planners own capacity, learned architecture, costs and conditions.
+ if(s.embodiedAscension===true){
+  const offer=(key,kind,fields,seconds=30)=>{
+   const m=s[trainingOwners[key]]?.[actorId];if(!m)return;
+   if(Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind))return;
+   add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,seconds,dc:8,...fields}});
+  };
+  const arc=s.arcane?.[actorId],martial=s.martial?.[actorId],soul=s.souls?.[actorId];
+  if(arc?.circle>=0&&arc.open.includes('core')){
+   offer('arcane','circulate',{effort:10});
+   if(arc.circle>=2&&s.arcaneLaws[arc.law].refinementLaw)offer('arcane','form-mana-barrier',{},5);
+  }
+  if(martial?.awake)offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
+  if(soul?.proofs.length)offer('soul','meditate',{cost:0,su:0,effort:10});
+ }
  // Only conventional internal anatomy travels with the practitioner.
  // A local native recovery exercise establishes a suitable practice site;
  // external proofs, anchors, partners and instructors stay where authored.
@@ -3295,6 +3313,9 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // Existing viable direct actions do not acquire additional recovery
   // goals merely because a stronger or different option is unfunded.
   if(!ready&&blocked.length)awareness={...awareness,recoveryApplications:blocked};
+  // A personally owned direct application is also evidence of a resource
+  // need before depletion. Keep the ready candidates read-only.
+  if(s.embodiedAscension===true)awareness={...awareness,nativeOptions};
  }
  let best=null,bestScore=-Infinity;
  const consider=candidate=>{
@@ -3332,6 +3353,20 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(!x)continue;
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
   growth.choices.push({id:x.id,source:'justice',targetId:x.id,intent:'attempt',motive:'duty',priority:95,repeat:true,done:false});
+ }
+ // Portable internal recovery and established barrier formation compete
+ // with the same survival choices as registered local actions.
+ if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
+  const candidates=contextualTraining(s,q.actorId);
+  for(const [id,{key,target:t}] of Object.entries(candidates)){
+   const p=t[key],d=recoveryDefinition(s,q.actorId,t);
+   if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'))continue;
+   if(d&&!['mana','vital','SU'].includes(d.resource))continue;
+   growth.targets[id]=t;
+   const local={...s,targets:{...s.targets,[id]:t}};
+   const goals=reactiveCombatGoals(local,q.actorId,awareness);
+   if(goals.some(g=>g.targetId===id))growth.choices.push(goals.find(g=>g.targetId===id));
+  }
  }
  const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
@@ -3994,7 +4029,9 @@ function viewPrepared(s,actorId,principal){
  const breath=!a.agency?contextualBreathing(s,actorId):null;
  const combatState=breath&&!s.targets[breath.id]?{...s,targets:{...s.targets,[breath.id]:breath.target}}:s;
  const options=combatCatalogue(combatState,actorId,targetId=>planAction(combatState,{actorId,targetId,intent:'attempt'},principal));
- const recoveryOptions=recoveryCatalogue(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal));
+ const personalRecovery=!a.agency?Object.fromEntries(Object.entries(contextualTraining(s,actorId)).filter(([,x])=>recoveryDefinition(s,actorId,x.target)).map(([id,x])=>[id,x.target])):{};
+ const recoveryState=Object.keys(personalRecovery).length?{...s,targets:{...s.targets,...personalRecovery}}:s;
+ const recoveryOptions=recoveryCatalogue(recoveryState,actorId,(targetId,intent)=>planAction(recoveryState,{actorId,targetId,intent},principal));
  const genesisRestoration=genesisRestorationOptions(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal));
  const durability=intrinsicDurability(s,actorId),body=embodiedCapability(s,actorId);
  const inheritanceTraining=inheritanceTrainingView(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal));

@@ -56,7 +56,7 @@ function knownCombat(s,a,t){
 // Only explicit funding failures from the existing transaction planner
 // qualify an uncommitted direct application for reactive replenishment.
 const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU','spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'divine-essence':['DEU']};
-export function relevantRecovery(s,a,d,threats,applications=[]){
+export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
  const matches=t=>{
@@ -68,7 +68,8 @@ export function relevantRecovery(s,a,d,threats,applications=[]){
   if(d.system==='runic')return t.runicUse?.site===d.site;
   return nativeKey[d.system].some(k=>!!t[k]);
  };
- return Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target));
+ return Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target))||
+  nativeOptions.some(x=>d.resource==='mana'&&x.arcaneCast||d.resource==='vital'&&x.martialStrike||d.resource==='SU'&&x.soulCast);
 }
 export function recoveryUrgency(s,a,d,p){
  const current=balance(s,a,d),amount=gain(p,d);

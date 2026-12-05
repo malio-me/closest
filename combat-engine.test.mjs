@@ -1424,3 +1424,40 @@ test('an observed opponent can interrupt deliberate breathing with a separately 
  assert.equal(after.actors.a.living.health.stamina,evasive.actors.a.living.health.stamina+4);
  assert.equal(after.actors.a.living.health.hp,evasive.actors.a.living.health.hp);
 });
+
+
+test('portable attained Arcane circulation and barriers use existing action owners away from training venues',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ let s=setup();s.embodiedAscension=true;s.actors.b.attribute=200;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spells={};
+ for(let i=1;i<=2;i++)spells['travel-spell-'+i]={law:'ac',name:'Travel flame '+i,components:['flame','lance','focus'].slice(0,i+1),seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:spells,arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'C'}}}});
+ const options=()=>nativeProgressionOptions(s,'b','defender');
+ assert.equal(options().some(x=>x.kind==='circulate'||x.kind==='form-mana-barrier'),false);
+ function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
+ function fill(){let n=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++n<1000);train('circulate',{effort:100});}}
+ train('ignite');
+ for(let i=1;i<=2;i++){fill();const subject='travel-spell-'+i;for(const k of spells[subject].components)if(!s.arcane.b.study[k])train('study-principle',{subject:k,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject,...(kind==='practice-spell'?{effort:100}:{})});for(const family of ['channel','node','junction','affinity','formation'])train('open-structure',{subject:family+'-'+i});train('advance-circle',{subject:i});}
+ fill();delete s.targets.train;s.actors.b.mana=0;
+ const before=JSON.stringify(s),recovery=view(s,'b','defender').combatRecoveryOptions.find(x=>x.kind==='circulate');
+ assert.ok(recovery?.ready);assert.equal(recovery.seconds,30);assert.equal(JSON.stringify(s),before);
+ const q=req(s,recovery.targetId,'b',recovery.intent),out=resolve(s,q,'defender');s=commit(out);
+ assert.equal(out.result.elapsed,30);assert.ok(s.actors.b.mana>0);assert.equal(s.arcane.b.circle,2);
+ assert.deepEqual(resolve(s,q,'defender'),out);
+ // The same established practitioner can replenish again, then pay to
+ // raise the ordinary barrier. No training-site or special inheritance.
+ const rest=act(s,recovery.targetId,'b','cultivate-arcane');s=commit(rest);
+ const barrier=options().find(x=>x.kind==='form-mana-barrier');assert.ok(barrier);
+ const available=s.actors.b.mana,clock=s.time,ward=act(s,barrier.targetId,'b',barrier.intent);s=commit(ward);
+ assert.equal(s.time,clock+5);assert.equal(s.actors.b.mana,available-barrier.manaCost);
+ assert.ok(s.arcane.b.barrier.remaining>0);
+ const base=structuredClone(s);delete base.arcane.b.barrier;
+ base.actors.b.controller='world';base.actors.b.agency={combatTactics:true,personality:{ambition:0,diligence:80,caution:100,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ base.actors.a.attribute=200;
+ strike(base,'witnessed-flame',{damage:1,damageKind:'magical',repeatable:true});
+ const observed=commit(act(base,'witnessed-flame'));
+ const autonomous=resolve(observed,req(observed,'b','b','npc-turn'),'world'),after=commit(autonomous);
+ assert.equal(autonomous.result.npcAction.intent,'cultivate-arcane');
+ assert.equal(autonomous.result.arcaneCultivation.kind,'form-mana-barrier');
+ assert.ok(after.arcane.b.barrier.remaining>0);assert.ok(after.actors.b.mana<observed.actors.b.mana);
+});
