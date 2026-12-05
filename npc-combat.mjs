@@ -8,6 +8,8 @@ import {embodiedCapability} from './native-durability.mjs';
 import {naturalRecovery} from './physical-health.mjs';
 import {prepareDimensionalWard} from './dimensional-middle.mjs';
 import {prepareBiologicalProtection} from './transmutation-middle.mjs';
+import {sacredProtectionCapacity} from './mysticism-apex.mjs';
+import {covenantProtectionCapacity} from './covenant-apex.mjs';
 // Preserve method identity across separately composed targets. A missed
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
@@ -108,6 +110,10 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // still compete with immediate defence and other goals.
    return matched?65+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
   }
+  if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].mysticism?.kind==='sanctify'||s.targets[g.targetId].godhood?.kind==='fortify-manifestation')){
+   return [...awareness.threats.values()].some(x=>['magical','spiritual'].includes(x.kind))?60+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
+  }
+  if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].mysticism?.kind==='manifest'||s.targets[g.targetId].godhood?.kind==='manifest-authority'))return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
   if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].transmutation?.kind==='activate-metamorphosis'&&s.transmutation[a]?.proofs.includes('metamorphosis')){
    return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(caution/4)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
   }
@@ -155,7 +161,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // An imminent visible cast, a depleted barrier or serious injury can
    // still make a separate interception the sensible choice.
    const barrier=s.arcane?.[a]?.barrier;
-   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0)||!!latest.kind&&prepareBiologicalProtection(s,a,{location:actor.location},0)?.adapt===latest.kind;
+   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0)||!!latest.kind&&prepareBiologicalProtection(s,a,{location:actor.location},0)?.adapt===latest.kind||sacredProtectionCapacity(s,a,latest.kind)>0||covenantProtectionCapacity(s,a,latest.kind)>0;
    if(s.embodiedAscension===true&&!latest.preparing&&funded)
     score-=Math.max(0,30-Math.floor(caution/5)-Math.floor(hurt/3));
   }else score-=15;
@@ -278,7 +284,10 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   const genesis=s.transmutation?.[a],g=t.transmutation;
   const adaptation=local&&g?.kind==='activate-adaptation'&&g.law===genesis?.law&&genesis.proofs.includes('adaptation')&&[...observed.threats.values()].some(x=>x.kind===g.subject);
   const form=local&&g?.kind==='activate-metamorphosis'&&g.law===genesis?.law&&genesis.proofs.includes('metamorphosis');
-  const barrier=arcane||spiritual||spatial||adaptation||form,intent=arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':adaptation||form?'cultivate-transmutation':d?.intent;
+  const sacred=s.mysticism?.[a],divine=s.divineFirmaments?.[a],req=s.mysticismRequests?.[a],ms=t.mysticism,gd=t.godhood;
+  const approved=local&&ms?.law===sacred?.law&&req?.status==='approved'&&req.site===ms?.site&&(ms.kind==='manifest'&&sacred.proofs.length>=6&&req.purpose==='manifestation'||ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification');
+  const authority=local&&gd?.law===divine?.law&&divine?.proofs.length>=7&&gd.subject===divine.domain&&['manifest-authority','fortify-manifestation'].includes(gd.kind);
+  const barrier=arcane||spiritual||spatial||adaptation||form||approved||authority,intent=arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':adaptation||form?'cultivate-transmutation':approved?'cultivate-mysticism':authority?'cultivate-godhood':d?.intent;
   if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))continue;
   // A prior contextual personal exercise remains portable, but should
   // not mask an available direct attack at healthy reserves.

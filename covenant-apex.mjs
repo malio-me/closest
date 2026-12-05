@@ -88,14 +88,20 @@ export function sovereignConsentRelevant(s,authorization){
 // An earned, jointly established field supports the wielder's own
 // defensive resonance. This spends only personal CRU and strain; it
 // does not invoke a spirit, debit a pact or reuse a sovereign permission.
-export function protectCovenantExposure(s,a,t,physical,success){
- const key=success?'onSuccess':'onFailure',e=physical?.[key],m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],loc=s.actors[a]?.location,f=covenantField(s,loc);
- if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||e?.damageKind!=='spiritual'||!e.damage||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time)||m.integration!==f.network)return {plan:physical};
+function covenantProtection(s,a,channel,t={}){
+ const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],loc=s.actors[a]?.location,f=covenantField(s,loc);
+ if(s.embodiedAscension!==true||channel!=='spiritual'||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time)||m.integration!==f.network)return null;
  const links=m.open.filter(k=>l.positions[k]?.group==='link').length;
  const available=Math.max(0,m.cru-(t.committedContactCRU??0)),strain=Math.max(0,l.maxStrain-m.strain-(t.committedContactCovenantStrain??0));
  const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow));
- const absorbed=Math.min(e.damage,Math.floor(links/4)*flow,available*2*efficiency,strain*12*efficiency);
- if(!absorbed)return {plan:physical};
+ return {m,f,efficiency,capacity:Math.min(Math.floor(links/4)*flow,available*2*efficiency,strain*12*efficiency)};
+}
+export function covenantProtectionCapacity(s,a,channel){return covenantProtection(s,a,channel)?.capacity??0;}
+export function protectCovenantExposure(s,a,t,physical,success){
+ const key=success?'onSuccess':'onFailure',e=physical?.[key];
+ if(!t.combatImpact||t.location!==s.actors[a]?.location||!e?.damage)return {plan:physical};
+ const p=covenantProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
+ const {m,f,efficiency}=p,absorbed=Math.min(e.damage,p.capacity);
  const cru=Math.ceil(absorbed/(2*efficiency)),stress=Math.ceil(absorbed/(12*efficiency));
  m.cru-=cru;m.strain+=stress;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:cru,strain:stress,scope:f.scope}};
