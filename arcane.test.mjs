@@ -764,9 +764,15 @@ test('earned Circle VII mage sustains a proven bodily enchantment, pays for each
 // High-stage direct applications use the same common-contact transaction.
 test('earned apex Arcane heart supports reciprocal independently chosen casts and funded barriers at a single contact instant',ctx=>{
  const trait='infinite-astral-mana-heart';
- let initial=apexSetup(evolutionSetup(trait));Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
- let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));
- s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s=fill(s);
+ let initial=apexSetup(evolutionSetup(trait));
+ // Exercise the same embodied progression used by new campaigns from
+ // ignition onward. A legacy stamina-only fixture is not a modern apex.
+ initial.embodiedAscension=true;initial.arcaneLaws.ac=withArcaneRefinement(initial.arcaneLaws.ac);
+ const mortalHp=initial.actors.a.living.health.maxHp;
+ let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));s=fill(s);
+ assert.equal(s.actors.a.living.health.maxHp,mortalHp+25*(13440-1),'earned Circle XX embodied health');
+ assert.equal(s.actors.a.living.health.maxStamina,100+10*(13440-1)*Math.floor(Math.sqrt(96)),'earned Circle XX endurance');
+ assert.equal(s.actors.a.living.health.hp,s.actors.a.living.health.maxHp);
  const reg=gm(s,{targets:{barrier:t('form-mana-barrier')}});assert.equal(reg.result.status,'committed',reg.result.detail);s=fill(step(reg.state,'barrier'));
  assert.equal(s.arcane.a.architecture[trait],2);assert.equal(s.arcane.a.circle,20);
  s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
