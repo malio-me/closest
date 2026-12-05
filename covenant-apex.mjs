@@ -88,15 +88,24 @@ export function sovereignConsentRelevant(s,authorization){
 // An earned, jointly established field supports the wielder's own
 // defensive resonance. This spends only personal CRU and strain; it
 // does not invoke a spirit, debit a pact or reuse a sovereign permission.
-function covenantProtection(s,a,channel,t={}){
+function covenantProtection(s,a,channel,t={},seconds=0){
  const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],loc=s.actors[a]?.location,f=covenantField(s,loc);
- if(s.embodiedAscension!==true||channel!=='spiritual'||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time)||m.integration!==f.network)return null;
+ if(s.embodiedAscension!==true||channel!=='spiritual'||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time+seconds)||m.integration!==f.network)return null;
  const links=m.open.filter(k=>l.positions[k]?.group==='link').length;
  const available=Math.max(0,m.cru-(t.committedContactCRU??0)),strain=Math.max(0,l.maxStrain-m.strain-(t.committedContactCovenantStrain??0));
  const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow));
  return {m,f,efficiency,capacity:Math.min(Math.floor(links/4)*flow,available*2*efficiency,strain*12*efficiency)};
 }
 export function covenantProtectionCapacity(s,a,channel){return covenantProtection(s,a,channel)?.capacity??0;}
+// The established jointly held field may contest spiritual delivery while
+// its actual pact network remains operational for the whole application.
+// Pressure is bounded like other native fields, not an additional ward or
+// independent spirit attack. A depleted personal conduit cannot exert it.
+export function covenantFieldPressure(s,a,seconds){
+ const p=covenantProtection(s,a,'spiritual',{},seconds);if(!p?.capacity)return 0;
+ const l=s.covenantLaws[p.m.law];
+ return Math.floor((rank(s,a)-10)*(l.maxStrain-p.m.strain)/l.maxStrain);
+}
 export function protectCovenantExposure(s,a,t,physical,success){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==s.actors[a]?.location||!e?.damage)return {plan:physical};
