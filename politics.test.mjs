@@ -614,3 +614,39 @@ test('private contact, unlawful stock taking, separate investigation and actual 
  const rest=resolve(s,returned,'player');assert.equal(rest.result.status,'committed',JSON.stringify(rest.result));s=rest.state;assert.equal(rest.result.justice.kind,'return-property');assert.equal(s.goods.stocks.merchant.ore,8);assert.equal(s.goods.stocks.a.ore,undefined);assert.equal(s.economy.balances.a,20);assert.equal(s.justiceCases.taking.status,'assessed');assert.equal(view(s,'a','player').justiceCases[0].propertyReturned,true);assert.deepEqual(resolve(s,returned,'player'),rest);
  const paid=resolve(s,{...req(s,'attempt','payProperty'),inputs:{justiceCase:'taking'}},'player');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.a,16);assert.equal(paid.state.justiceCases.taking.status,'paid');validate(paid.state);
 });
+
+
+test('independent underworld guild member weighs an unlawful job, earns standing, and generates only local witness knowledge',async()=>{
+ let s=setup();
+ const criminal=npc('Underworld leader');criminal.attribute=100;
+ Object.assign(criminal.agency.personality,{ambition:90,caution:15,compassion:10});
+ criminal.knowledge.push('fact-private-job','fact-theft-law');
+ const distant=npc('Distant observer');distant.location='field';
+ const guild=institution('d');guild.open=false;guild.objectives.supply={description:'Complete the private assignment',required:1,progress:0};
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-theft-law'],successFacts:[]}});
+ const reg=author(s,{actors:{d:criminal,e:distant},entities:{underground:entity('Private guild'),merchant:entity('Merchant')},organisations:{underground:guild},accounts:['underground'],items:{ore:{name:'Ore',kind:'material'}},stocks:{d:{},merchant:{ore:5}},facts:{'fact-private-job':{entityId:'underground',text:'The private guild has an unlawful assignment.',kind:'fact',discovery:'narrative'},'fact-theft-law':{entityId:'east',text:'Unlawful taking carries a fine.',kind:'fact',discovery:'narrative'},'fact-witness-lead':{entityId:'east',text:'A witness observed the missing merchant stock.',kind:'fact',discovery:'narrative'}},targets:{job:{location:'yard',progress:0,goods:{kind:'gather',cost:1,seconds:5,dc:15,uses:1,item:'ore',quantity:2,vendor:'merchant',price:0,theft:{actor:'d'},requiresKnowledge:['fact-private-job']},affiliation:{id:'underground',roles:['leader'],objective:'supply',progress:1,standing:5},opportunity:{intent:'gather',motive:'growth',priority:90,knowledge:'fact-private-job',opensAt:s.time,closesAt:s.time+1000,uses:1}},audit:procedure('Investigate the missing stock'),verdict:procedure('Judge the missing stock')},justiceLaws:{theftLaw:{jurisdiction:'east',location:'yard',fact:'fact-theft-law',fine:4}},justiceActions:{job:{law:'theftLaw',kind:'offense',lead:'fact-witness-lead',witnesses:['b','e','d']},audit:{law:'theftLaw',kind:'investigate'},verdict:{law:'theftLaw',kind:'adjudicate'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.organisations.east.roles.leader.permissions.push('command');s.organisations.east.members.c={role:'leader',joinedAt:s.time,standing:0};
+ for(const actorId of ['b','c']){
+  const out=resolve(s,{requestId:'theft-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-theft-law']}},'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ }
+ const {opportunityGoals}=await import('./world-routines.mjs');
+ const {justiceOptions}=await import('./justice.mjs');
+ const compassionate=structuredClone(s);Object.assign(compassionate.actors.d.agency.personality,{ambition:5,compassion:95,caution:80});
+ assert.ok(!opportunityGoals(compassionate,compassionate.actors.d).some(g=>g.targetId==='job'));
+ assert.equal(resolve(compassionate,req(compassionate,'npc-turn','d','d'),'world').result.reason,'no-feasible-goal');
+ const wrongRole=structuredClone(s);wrongRole.targets.job.affiliation.roles=['member'];assert.equal(resolve(wrongRole,req(wrongRole,'npc-turn','d','d'),'world').result.reason,'no-feasible-goal');
+ assert.deepEqual(justiceOptions(s,'b'),[]);
+ assert.ok(opportunityGoals(s,s.actors.d).some(g=>g.targetId==='job'));
+ const q=req(s,'npc-turn','d','d'),out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.npcAction.targetId,'job');s=out.state;
+ assert.equal(s.goods.stocks.d.ore,2);assert.equal(s.goods.stocks.merchant.ore,3);assert.equal(s.organisations.underground.members.d.standing,5);assert.equal(s.organisations.underground.objectives.supply.progress,1);
+ assert.equal(s.targets.job.opportunity.uses,0);assert.equal(s.justiceCases.job.suspect,'d');assert.ok(s.actors.b.knowledge.includes('fact-witness-lead'));
+ for(const id of ['a','c','d','e'])assert.ok(!s.actors[id].knowledge.includes('fact-witness-lead'));
+ assert.equal(out.result.justice.witnesses,undefined);assert.equal(view(s,'b','world').justiceCases,undefined);assert.equal(justiceOptions(s,'b')[0].targetId,'audit');assert.deepEqual(justiceOptions(s,'c'),[]);
+ assert.deepEqual(resolve(s,q,'world'),out);
+ s.actors.b.agency.routine.nextAt=s.time;
+ const investigation=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(investigation.result.status,'committed',JSON.stringify(investigation.result));s=investigation.state;assert.equal(s.justiceCases.job.investigator,'b');
+ s.actors.c.agency.routine.nextAt=s.time;
+ const judgment=resolve(s,req(s,'npc-turn','c','c'),'world');assert.equal(judgment.result.status,'committed',JSON.stringify(judgment.result));assert.equal(judgment.state.justiceCases.job.judge,'c');validate(judgment.state);
+});
