@@ -36,8 +36,8 @@ function unlawfulOpportunityAllowed(s,a,id,t){
  if(!t.goods?.theft)return true;
  const p=a.agency.personality,law=s.justiceLaws?.[s.justiceActions?.[id]?.law];
  const known=!!law&&a.knowledge.includes(law.fact);
- const duty=t.affiliation&&s.organisations[t.affiliation.id]?.members[t.goods.theft.actor]&&s.actors[t.goods.theft.actor]===a?Math.max(0,a.agency.relationships?.[Object.keys(s.organisations[t.affiliation.id].members).find(k=>s.organisations[t.affiliation.id].roles[s.organisations[t.affiliation.id].members[k].role].permissions.includes('appoint'))]?.loyalty??0):0;
- return p.ambition+Math.floor(duty/2)>=p.compassion+Math.floor(p.caution*(known?1:0.5));
+ // Do not infer loyalty to an arbitrary organisation leader.
+ return s.actors[t.goods.theft.actor]===a&&p.ambition>=p.compassion+Math.floor(p.caution*(known?1:0.5));
 }
 export function opportunityGoals(s,a){return Object.entries(s.targets).filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&unlawfulOpportunityAllowed(s,a,id,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
 import {prepareTravel,validNaturalPassage} from './travel-law.mjs';
