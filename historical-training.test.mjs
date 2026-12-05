@@ -691,6 +691,32 @@ test('two attained Intent Manifestation practitioners use their native repertoir
  assert.ok(releases[0].output<releases[1].output&&releases[1].output<releases[2].output);
  assert.ok(releases[2].output>intrinsicDurability(projection,'rival').kinetic);
  ctx.diagnostic(JSON.stringify({projection:'manifestation-intensity',releases}));
+ // The same earned arts can intercept kinetic force, but cannot become
+ // magical wards or appear before their own attainment. An actual
+ // concentrated incoming release exposes a separately paid response.
+ {
+  const guard={martialCounter:{technique:'mc-intent',against:'kinetic',investment:2}};
+  const opt=inspectCombatComposition(personal,'elder','player',guard);assert.ok(opt.ready,JSON.stringify(opt));assert.equal(opt.seconds,1);
+  const q={requestId:'native-interception',campaignId:personal.campaignId,expectedRevision:personal.revision,rulesVersion:personal.rulesVersion,actorId:'elder',intent:opt.intent,targetId:opt.targetId,inputs:opt.inputs};
+  const prepared=resolve(personal,q,'player');assert.equal(prepared.result.status,'committed',JSON.stringify(prepared.result));validate(prepared.state);
+  assert.equal(prepared.result.techniqueUse.vitalDelta,-24);assert.equal(prepared.result.combat.counter.system,'martial');assert.ok(prepared.result.combat.counter.capacity>1000);
+  assert.equal(inspectCombatComposition(personal,'elder','player',{martialCounter:{technique:'mc-intent',against:'magical'}}).ready,false);
+  const duel=structuredClone(personal);duel.actors.elder.attribute=140;
+  duel.actors.rival.agency.personality={ambition:30,diligence:80,caution:95,compassion:20,sociability:30};
+  const composition={martialStrike:{technique:'mc-manifestation',application:'manifestation',opponent:'rival',tempo:'committed',investment:4}};
+  const attack=inspectCombatComposition(duel,'elder','player',composition);assert.ok(attack.ready);
+  const request={...q,requestId:'contested-manifestation',targetId:attack.targetId,inputs:attack.inputs};
+  const {resolveEncounter}=await import('./engine.mjs');
+  const result=resolveEncounter(duel,request,'player');assert.equal(result.result.status,'committed',JSON.stringify(result.result));validate(result.state);
+  assert.equal(result.result.combat.exchange.reaction.kind,'guard');assert.equal(result.result.combat.exchange.reaction.mode,'counter');
+  assert.equal(result.result.combat.hit,true);assert.ok(result.result.combat.counter.absorbed>0);
+  assert.ok(result.state.martial.rival.vital<duel.martial.rival.vital);assert.equal(result.state.martial.elder.vital,duel.martial.elder.vital-64);
+  assert.equal(result.state.time,duel.time+attack.seconds);assert.equal(result.state.revision,duel.revision+2);
+  assert.deepEqual(resolveEncounter(result.state,request,'player'),{state:result.state,result:result.result});
+  const quiet=resolve(duel,request,'player');assert.equal(quiet.result.status,'committed');assert.ok(result.result.combat.damage<quiet.result.combat.damage);
+  ctx.diagnostic(JSON.stringify({interception:'manifestation',unguarded:quiet.result.combat.damage,guarded:result.result.combat.damage,absorbed:result.result.combat.counter.absorbed,defenderVital:duel.martial.rival.vital-result.state.martial.rival.vital}));
+ }
+
  const impact={onSuccess:{damage:1000,damageKind:'kinetic'}};
  const golden=foundation.martialLaws[law].mc01.embodiment.golden.resistance;
  const reserve=n.martial.elder.vital;

@@ -131,6 +131,14 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    if(c.mode==='counter')score+=c.against===latest.kind?45:-35;
    if(c.mode==='brace'&&latest.kind==='kinetic')score+=10;
    if(c.mode==='evade'&&hurt>40)score+=15;
+   if(s.embodiedAscension===true&&latest.martialPreparation&&c.mode==='counter'&&p.combat?.counter?.system==='martial'){
+    // Judge the capacity of one's own prepared interception relative to
+    // one's own durable body, not the undisclosed attack output. Visible
+    // concentration and caution may justify committing additional force.
+    const resistance=Math.max(1,embodiedCapability(s,a).resistance);
+    const strength=Math.min(100,Math.floor(100*p.combat.counter.capacity/resistance));
+    score+=Math.floor(strength*(latest.concentrated?80:35)/100)+Math.floor(caution/4);
+   }
    // Only the actor's own existing paid ward informs this preference.
    // An imminent visible cast, a depleted barrier or serious injury can
    // still make a separate interception the sensible choice.

@@ -1330,7 +1330,9 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'martialStrike')){const v=x.martialStrike;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['technique','application','opponent','tempo','investment','weapon'].includes(k))&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&['strike','cut','thrust'].includes(v.application))&&(!['cut','thrust'].includes(v.application)||v.weapon===true)&&validId(v.technique)&&['strike','punch','kick','cut','thrust','projection','intent','manifestation','worldborne','primordial'].includes(v.application)&&validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4;}
  // A mastered native bodily counter can be prepared directly, without a
  // separately authored defensive encounter. Its own law still owns power.
- if(record(x)&&Object.hasOwn(x,'martialCounter'))return Object.keys(x).length===1&&record(x.martialCounter)&&Object.keys(x.martialCounter).length===2&&validId(x.martialCounter.technique)&&['kinetic','magical'].includes(x.martialCounter.against);
+ if(record(x)&&Object.hasOwn(x,'martialCounter')){
+  const v=x.martialCounter;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['technique','against','investment'].includes(k))&&validId(v.technique)&&['kinetic','magical'].includes(v.against)&&(!Object.hasOwn(v,'investment')||Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(v.against==='kinetic'||v.investment===1));
+ }
  // Ordinary bodily defence does not need a learned supernatural template.
  if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
@@ -1494,10 +1496,18 @@ function composeCombat(s,a,x,awareness){
   return composedTarget(s,a,'direct-martial-strike',target);
  }
  if(x.martialCounter){
-  const {technique,against}=x.martialCounter,m=s.martial?.[a],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[technique],h=actor.living?.health;
-  const application=['worldborne','primordial'].find(k=>l?.mc01?.apex?.[k]?.technique===technique&&m.mc01?.apex?.completed.includes(k)&&method?.applications.includes(k));
+  const {technique,against,investment=1}=x.martialCounter,m=s.martial?.[a],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[technique],h=actor.living?.health;
+  const apex=['worldborne','primordial'].find(k=>l?.mc01?.apex?.[k]?.technique===technique&&m.mc01?.apex?.completed.includes(k)&&method?.applications.includes(k));
+  const stage=against==='kinetic'&&['external','intent','manifestation'].find(k=>l?.mc01?.embodiment?.[k]?.technique===technique&&m.mc01?.embodiment?.includes(k)&&method?.applications.includes(k==='external'?'projection':k));
+  const application=apex||(stage==='external'?'projection':stage);
   if(s.embodiedAscension!==true||!h?.hp||!Number.isSafeInteger(h.stamina)||!application||!m.depth?.techniques[technique]?.proven||method.law!==m.law||method.knowledge&&!actor.knowledge.includes(method.knowledge))return null;
-  const target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+against+' interception',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:method.knowledge?[method.knowledge]:[],successFacts:[]},martialUse:{law:m.law,technique,application},combat:{kind:'guard',mode:'counter',against,scaling:'native',repeatable:true,...(against==='magical'?{embodiedWard:true}:{})}};
+  // Interpose an already mastered local force/intent instead of preparing
+  // a complete outward attack. Intact supernatural reflexes are required
+  // for the short response; all native funding and guard gates still apply.
+  if(stage&&(!l.refinementLaw||(embodiedCapability(s,a).reflexes??0)<8||h.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)))))return null;
+  const seconds=stage?(stage==='manifestation'?2:1)+(investment>=3?1:0):5;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+against+' interception',dc:1,cost:0,seconds,uses:1,requiresKnowledge:method.knowledge?[method.knowledge]:[],successFacts:[]},martialUse:{law:m.law,technique,application},combat:{kind:'guard',mode:'counter',against,scaling:'native',repeatable:true,...(investment>1?{investment}:{}),...(against==='magical'?{embodiedWard:true}:{})}};
+  if(!validInvestment(s,target))return null;
   return composedTarget(s,a,'personal-martial-counter',target);
  }
  if(x.reinforce){
@@ -1630,6 +1640,15 @@ function nativeCombatChoices(s,a,awareness){
   const technique=ml?.mc01?.apex?.[application]?.technique;
   if(!technique||!martial.mc01?.apex?.completed.includes(application)||!martial.depth?.techniques[technique]?.proven)continue;
   for(const against of ['kinetic','magical'])if(channels.has(against))choices.push({martialCounter:{technique,against}});
+ }
+ // A readied projected interception is a deliberate response to visible
+ // native pressure, not an unsolicited permanent guard or generic shield.
+ const cues=[...awareness.threats.values()].filter(x=>x.martialPreparation);
+ if(s.embodiedAscension===true&&cues.length)for(const stage of ['external','intent','manifestation']){
+  const technique=ml?.mc01?.embodiment?.[stage]?.technique;
+  if(!technique||!martial.mc01?.embodiment?.includes(stage)||!martial.depth?.techniques[technique]?.proven)continue;
+  choices.push({martialCounter:{technique,against:'kinetic'}});
+  if(cues.some(x=>x.concentrated))for(const investment of [2,3,4])choices.push({martialCounter:{technique,against:'kinetic',investment}});
  }
  if(retaliate)for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{})){
   const method=s.martialTechniques[technique];if(!proof.proven||!method)continue;
@@ -1867,6 +1886,12 @@ function preparationCue(s,q,p,b){
  // range; neither a full reserve nor an unrelated cultivation path suffices.
  if(s.embodiedAscension!==true)return null;
  let score=0;
+ // A visible concentration of already attained Martial force is readable
+ // by another developed Martial body. No exact energy or hidden technique
+ // definition is passed to the observer's tactical choice.
+ const martial=s.martial?.[b],ml=s.martialLaws?.[martial?.law],stage=t.martialUse?.application;
+ if(c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(stage)&&!blocked&&!impairedReflex&&ml?.refinementLaw&&martial.mc01?.embodiment?.includes('external')&&(body.reflexes??0)>=8&&distance<=2+nativeEvasion(s,b,'kinetic'))
+  return 'martial-preparation';
  if(c.damageKind==='magical'&&t.arcaneUse&&!blocked&&s.arcane?.[b]?.circle>=1)
   score=nativeEvasion(s,b,'magical');
  if(spiritualProjection){
@@ -1926,7 +1951,7 @@ function earlyReaction(s,q,p){
  if(cue){
   // Ephemeral observation for this deliberation only. No fabricated attack
   // receipt, relationship change, or durable memory before actual contact.
-  awareness.threats.set(q.actorId,{actorId:q.actorId,kind:p.t.combat.damageKind,time:s.time,hit:false,preparing:true});
+  awareness.threats.set(q.actorId,{actorId:q.actorId,kind:p.t.combat.damageKind,time:s.time,hit:false,preparing:true,...(cue==='martial-preparation'?{martialPreparation:true,concentrated:(p.t.combat.investment??1)>=2||p.t.combat.tempo==='heavy'}:{})});
  }
  const requestId='reaction-'+hash([q.requestId,s.revision,b]).slice(0,32);
  if(Object.hasOwn(s.history,requestId)||requestId===q.requestId)return null;
