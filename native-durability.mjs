@@ -30,8 +30,9 @@ function martialStructure(s,a){
 }
 function soulStructure(s,a){
  const m=s.souls?.[a],l=s.soulLaws?.[m?.law],rank=m?.proofs?.length??0;
- if(!l?.refinementLaw||rank<9||!m.coherence||!m.integrity||!m.consciousness)return 0;
- const extra=rank-8,anchors=(m.open??[]).filter(k=>k.startsWith('anchor-')).length;
+ const embodied=s.embodiedAscension===true;
+ if(!l?.refinementLaw||rank<(embodied?1:9)||!m.coherence||!m.integrity||!m.consciousness)return 0;
+ const extra=Math.max(0,rank-8),anchors=(m.open??[]).filter(k=>k.startsWith('anchor-')).length;
  const heritage=Math.max(0,...expressed(s,a,'soul-v1').map(c=>{
   const t=l.traits?.[c.id];return t?.specialties?.['spiritual-adaptation']??t?.specialties?.['adaptation']??t?.specialties?.['soul-adaptation']??0;
  }));
@@ -39,15 +40,20 @@ function soulStructure(s,a){
  // Realm-integrated Soul anchors reinforce the whole native spiritual
  // structure; this is permanent anatomy, not SU-funded ward capacity.
  const integration=s.embodiedAscension===true&&rank>=14?1+Math.floor(anchors/6):1;
- return Math.floor(((extra*(extra+1)+Math.floor(anchors/6))*integration+heritage)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ // A transformed soul has enduring spiritual resilience before its
+ // manifestation milestones. Retain the stronger established anchor
+ // integration curve, rather than stacking a second intrinsic defence.
+ const base=Math.max((extra*(extra+1)+Math.floor(anchors/6))*integration,embodied?Math.ceil(rank*rank/2):0);
+ return Math.floor((base+heritage)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
 }
 // A stable, advanced mana circuit can disperse hostile magical delivery
 // through its own architecture. This is not a prepaid mana barrier and
 // cannot intercept kinetic or spiritual harm.
 function arcaneStructure(s,a){
  const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
- if(!l?.refinementLaw||m.circle<8||!m.stability||!l.stability)return 0;
- const depth=m.circle-7,formed=(m.open??[]).filter(k=>k.startsWith('formation-')).length;
+ const embodied=s.embodiedAscension===true;
+ if(!l?.refinementLaw||m.circle<(embodied?0:8)||!m.stability||!l.stability||embodied&&!m.open?.includes('core'))return 0;
+ const depth=Math.max(0,m.circle-7),formed=(m.open??[]).filter(k=>k.startsWith('formation-')).length;
  const traits=l.identity?.traits??{};
  const resilience=Math.max(0,...expressed(s,a,'arcane-v1').map(c=>{
   const t=traits[c.id];if(!t)return 0;
@@ -57,7 +63,11 @@ function arcaneStructure(s,a){
  // Completed high-circle formations disperse output collectively.
  // No additional barrier, mana debit or free replenishment is implied.
  const integration=s.embodiedAscension===true&&m.circle>=15?1+Math.floor(formed/5):1;
- return Math.floor(((depth*(depth+1)+Math.floor(formed/4))*integration+resilience)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ // Awakened circuits continually disperse compatible hostile output.
+ // The older advanced formation contribution remains a higher alternative.
+ // This is neither a barrier activation nor a debit from stored mana.
+ const base=Math.max((depth*(depth+1)+Math.floor(formed/4))*integration,embodied?Math.ceil((m.circle+1)**2/2):0);
+ return Math.floor((base+resilience)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
 }
 // Advanced Genesis integrates actual healthy organs; an inactive temporary
 // adaptation does not confer its paid protection. Acquired refinement
@@ -192,13 +202,17 @@ export function embodiedCapability(s,a){
  }
  for(const [system,rank,first] of earlyEmbodiment(s,a)){
   const condition=architectureCondition(s,a,system),partial=n=>Math.floor(n*rank*condition/(first*100));
-  const resistance=partial(8),agility=partial(2),endurance=partial(10);
+  // Integer resolution must not round an intact attained supernatural
+  // body's strength or sensory/motor improvement back to the mortal
+  // baseline. A damaged architecture can still reduce its expression.
+  const minimum=n=>condition===100?Math.max(1,partial(n)):partial(n);
+  const force=1+minimum(1),resistance=minimum(8),agility=minimum(2),endurance=minimum(10);
   const loadUnit=system==='martial'?75:['runic','transmutation'].includes(system)?60:50;
-  best={...best,resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
+  best={...best,force:Math.max(best.force,force),resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
   best.speed=Math.max(best.speed,1+agility+partial(['martial','dimensional'].includes(system)?1:0));
-  best.acceleration=Math.max(best.acceleration,1+partial(['martial','dimensional','transmutation'].includes(system)?2:1));
+  best.acceleration=Math.max(best.acceleration,1+minimum(['martial','dimensional','transmutation'].includes(system)?2:1));
   best.reflexes=Math.max(best.reflexes,agility+partial(['martial','soul'].includes(system)?1:0));
-  best.perception=Math.max(best.perception,partial(['arcane','soul','dimensional','covenant','mysticism'].includes(system)?2:1));
+  best.perception=Math.max(best.perception,minimum(['arcane','soul','dimensional','covenant','mysticism'].includes(system)?2:1));
   best.loadKg=Math.max(best.loadKg,50+partial(loadUnit));
  }
  for(const [system,depth] of embodiedDevelopment(s,a)){
@@ -265,7 +279,8 @@ export function embodiedVitality(s,a){
  }
  for(const [system,rank,first] of earlyEmbodiment(s,a)){
   const condition=architectureCondition(s,a,system);
-  recoveryPerHour=Math.max(recoveryPerHour,Math.floor((system==='martial'?4:3)*rank*condition/(first*100)));
+  const earned=Math.floor((system==='martial'?4:3)*rank*condition/(first*100));
+  recoveryPerHour=Math.max(recoveryPerHour,condition===100?Math.max(1,earned):earned);
   longevityFactor=Math.max(longevityFactor,1+rank/first);
  }
  // A functional wound can impair rest, but does not retroactively erase

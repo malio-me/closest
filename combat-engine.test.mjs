@@ -1226,7 +1226,12 @@ test('early earned Arcane bodily capability precedes major milestones, independe
  const untrained=embodiedCapability(s,'b');assert.equal(untrained.resistance,0);
  function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
  function fill(){let n=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++n<1000);train('circulate',{effort:100});}}
- train('ignite');assert.equal(s.actors.b.living.health.maxHp,106);assert.equal(s.actors.b.living.health.maxStamina,102);assert.equal(s.actors.b.living.health.stamina,100);fill();for(const subject of spell.components)train('study-principle',{subject,effort:100});
+ train('ignite');assert.equal(s.actors.b.living.health.maxHp,106);assert.equal(s.actors.b.living.health.maxStamina,102);assert.equal(s.actors.b.living.health.stamina,100);
+ const awakened=embodiedCapability(s,'b');
+ for(const key of ['force','resistance','agility','endurance','speed','acceleration','reflexes','perception','loadKg'])assert.ok(awakened[key]>untrained[key],key);
+ assert.ok(embodiedVitality(s,'b').recoveryPerHour>0);
+ assert.ok(intrinsicDurability(s,'b').magical>0);
+ fill();for(const subject of spell.components)train('study-principle',{subject,effort:100});
  for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
  for(const family of ['channel','node','junction','affinity','formation'])train('open-structure',{subject:family+'-1'});
  train('advance-circle',{subject:1});
@@ -1324,4 +1329,50 @@ test('a cautious exhausted restrained NPC can independently concede despite feas
  assert.equal(out.result.combat.mode,'surrender');assert.equal(out.result.combat.established,true);assert.equal(after.actors.b.combatSurrender.recipient,'a');assert.equal(after.actors.b.combatHold.holder,'a');assert.equal(after.actors.b.living.health.stamina,before.actors.b.living.health.stamina);assert.equal(after.time,before.time+1);
  const resolute=structuredClone(before);Object.assign(resolute.actors.b.agency.personality,{ambition:90,caution:10});const escape=resolve(resolute,q,'world');assert.equal(escape.result.combat.mode,'escape');assert.equal(escape.result.staminaDelta,-5);
  assert.deepEqual(resolve(after,q,'world'),{state:after,result:out.result});
+});
+
+
+test('attained Arcane circuits continually disperse multiple paid magical impacts without an active barrier or mana expenditure',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ let s=setup();s.embodiedAscension=true;s.actors.a.attribute=200;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'C'}}}});
+ s.targets.ignite={location:'yard',progress:0,arcane:{law:'ac',kind:'ignite',seconds:2,dc:1}};
+ s=commit(act(s,'ignite','b','cultivate-arcane'));
+ const body=embodiedCapability(s,'b'),resistance=intrinsicDurability(s,'b').magical,mana=s.actors.b.mana,opening=s.actors.b.living.health.hp;
+ assert.ok(resistance>0&&body.force>1);assert.equal(s.arcane.b.barrier,undefined);
+ for(let i=0;i<3;i++){
+  const id='persistent-impact-'+i;
+  strike(s,id,{damage:12,damageKind:'magical'});
+  const r=act(s,id);s=commit(r);
+  assert.equal(r.result.combat.impact.nativeAbsorbed,resistance);
+  assert.equal(r.result.combat.damage,12-resistance);
+  assert.equal(s.actors.b.mana,mana);
+  assert.equal(s.arcane.b.barrier,undefined);
+  assert.equal(intrinsicDurability(s,'b').magical,resistance);
+ }
+ assert.equal(s.actors.b.living.health.hp,opening-3*(12-resistance));
+ const depleted=structuredClone(s);depleted.actors.b.mana=0;
+ assert.equal(intrinsicDurability(depleted,'b').magical,resistance);
+ const impaired=structuredClone(depleted);impaired.arcane.b.stability=0;
+ assert.equal(intrinsicDurability(impaired,'b').magical,undefined);
+ const ordinary=structuredClone(depleted);delete ordinary.embodiedAscension;
+ assert.equal(intrinsicDurability(ordinary,'b').magical,undefined);
+});
+test('attained Soul resilience persists independently of SU and remains vulnerable to native damage',()=>{
+ const h=soulHeritage(),s=deliveryFixture('souls','soulLaws',h),m=s.souls.a;
+ s.embodiedAscension=true;s.actors.a.living.health.injuries=[];
+ Object.assign(m,{proofs:['awaken'],coherence:100,integrity:100,consciousness:100,su:0});
+ const initial=intrinsicDurability(s,'a').spiritual;assert.ok(initial>0);
+ const hit={onSuccess:{damage:12,damageKind:'spiritual'}};
+ for(let i=0;i<3;i++){
+  const r=applyIntrinsicDurability(s,'a',{combatImpact:true},hit,true);
+  assert.equal(r.report.absorbed,initial);assert.equal(r.plan.onSuccess.damage,12-initial);
+  assert.equal(m.su,0);
+ }
+ m.proofs=Array(8).fill('proof');assert.ok(intrinsicDurability(s,'a').spiritual>initial);
+ const stable=intrinsicDurability(s,'a').spiritual;
+ m.integrity=50;assert.ok(intrinsicDurability(s,'a').spiritual<stable);
+ m.integrity=0;assert.equal(intrinsicDurability(s,'a').spiritual,0);
+ assert.equal(intrinsicDurability(s,'a').magical,undefined);
 });
