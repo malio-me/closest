@@ -2350,16 +2350,19 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const survivingSoul=retainSoul(n,q.actorId,death);
  const survivingSpirit=retainCovenantSpirit(n,q.actorId,death,survivingSoul);
  if(s.embodiedAscension){
-  // Only the active practitioner and actual recipients of this action's
-  // impacts can acquire native protection/application proofs here.
+  // Advancement belongs to the practitioner whose evidence changed, not
+  // necessarily the actor who supplied independent consent.
   const affected=new Set([q.actorId,...scopeRecipients,...(combat?.kind==='strike'?[combat.opponent]:combat?.kind==='area'?combat.impacts.map(p=>p.opponent):[])]);
+  if(success&&mysticism?.kind==='accept-intercession')affected.add(mysticism.source);
   for(const id of affected){
    if(!s.actors[id]?.living?.health||!n.actors[id]?.living?.health?.hp)continue;
    const stamina=growEndurance(s,n,id),hp=growEmbodiedHealth(s,n,id);
    if(id===q.actorId){maxStaminaDelta=stamina;maxHpDelta=hp;}
    else if(stamina||hp){
     const report=combatResult?.kind==='area'?combatResult.impacts.find(x=>x.opponent===id):combatResult;
-    if(report)report.embodiedGrowth={...(stamina?{maxStaminaDelta:stamina}:{}),...(hp?{maxHpDelta:hp}:{})};
+    const growth={...(stamina?{maxStaminaDelta:stamina}:{}),...(hp?{maxHpDelta:hp}:{})};
+    if(report)report.embodiedGrowth=growth;
+    else if(mysticismResult?.kind==='accept-intercession'&&id===mysticism.source)mysticismResult.embodiedGrowth={actorId:id,...growth};
    }
   }
  }
