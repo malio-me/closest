@@ -34,7 +34,7 @@ import {registerEvents} from './world-events.mjs';
 import {registerJustice,sharedJusticeKinds} from './justice.mjs';
 import {registerGoods,applyRecipeBatch} from './goods.mjs';
 import {masteryPoints} from './martial-mastery.mjs';
-import {skillDegree} from './professions.mjs';
+import {skillDegree,validateCredential,hasCredential} from './professions.mjs';
 import {repeatableBeastManifestation} from './beast-utility.mjs';
 import {registerRegionalLocations,regionAt} from './world-scope.mjs';
 // GM authors world definitions; only the shared resolver commits consequential actions.
@@ -214,8 +214,15 @@ export function gmContext(s,principal,actorId,selection={}){
 // Context-specific attempts use the original hybrid d20 owner, not a generic power law.
 export function validateContext(s,t){
  const c=t.context;
- if(!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice'])||(!((c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!uint(c.dc)||!c.dc||!uint(c.cost)||!uint(c.seconds)||!c.seconds||![0,1].includes(c.uses)||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
+ if(!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements'])||(!((c.requirements&&t.opportunity||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!uint(c.dc)||!c.dc||!uint(c.cost)||!uint(c.seconds)||!c.seconds||![0,1].includes(c.uses)||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
  if(own(t,'opportunity')&&(!only(t,['location','progress','context','physical','opportunity'])||t.opportunity.intent!=='attempt'||!own(s.world.facts,t.opportunity.knowledge)||!c.requiresKnowledge.includes(t.opportunity.knowledge)||c.publicNotice||c.sharedJustice||c.research||c.riftSurvey||c.siteSurvey))throw Error('invalid contextual opportunity');
+ // Ordinary contextual work may require real equipment, consumables and
+ // existing professional credentials. Shared work requires a finite offer.
+ if(own(c,'requirements')){
+  const x=c.requirements,stockMap=m=>rec(m)&&Object.keys(m).length<=16&&Object.entries(m).every(([k,n])=>own(s.goods?.items,k)&&Number.isSafeInteger(n)&&n>0&&!s.goods.items[k].creationRecord);
+  if(!only(x,['tools','supplies','credential'])||!stockMap(x.tools)||!stockMap(x.supplies)||!Object.keys(x.tools).length&&!Object.keys(x.supplies).length&&!own(x,'credential')||!only(t,['location','progress','context','physical','opportunity'])||c.publicNotice||c.sharedJustice||c.research||c.siteSurvey||c.riftSurvey||!own(c,'actorId')&&!t.opportunity||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k)))throw Error('invalid contextual requirements');
+  if(own(x,'credential'))validateCredential(s,x.credential);
+ }
  if(own(c,'publicNotice')&&(c.publicNotice!==true||!only(t,['location','progress','context'])||!only(c,['publicNotice','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])||c.dc!==1||c.cost!==0||c.uses!==1||c.requiresKnowledge.length||!c.successFacts.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='narrative'||s.world.facts[k].kind!=='fact')))throw Error('invalid public notice');
  if(own(c,'research')){
   const x=c.research,stockMap=m=>rec(m)&&Object.keys(m).length<=16&&Object.entries(m).every(([k,n])=>own(s.goods?.items,k)&&Number.isSafeInteger(n)&&n>0);
@@ -247,7 +254,7 @@ export function validateContext(s,t){
  if(own(c,'riftSurvey')){const r=s.dimensionalRifts?.[c.riftSurvey];if(!id(c.riftSurvey)||!r||s.dimensionalAnchors?.[r.from]?.location!==t.location||!c.successFacts.includes(r.fact)||s.world.facts[r.fact]?.discovery!=='resolved')throw Error('invalid rift survey');}
 }
 export function prepareContext(a,t,q,s){
- const c=t.context;if(!c||(c.research?own(c,'actorId')&&c.actorId!==q.actorId:c.sharedSurvey!==true&&c.sharedJustice!==true&&c.publicNotice!==true&&!sharedCivicOrder(t)&&c.actorId!==q.actorId))return {reason:'unsupported'};
+ const c=t.context;if(!c||(c.research?own(c,'actorId')&&c.actorId!==q.actorId:c.sharedSurvey!==true&&c.sharedJustice!==true&&c.publicNotice!==true&&!(c.requirements&&t.opportunity&&!own(c,'actorId'))&&!sharedCivicOrder(t)&&c.actorId!==q.actorId))return {reason:'unsupported'};
  if(c.publicNotice===true&&c.successFacts.every(k=>a.knowledge.includes(k)))return {reason:'already-known'};
  if(c.sharedSurvey===true&&c.successFacts.every(k=>a.knowledge.includes(k)))return {reason:'already-surveyed'};
  if(c.research&&c.successFacts.every(k=>a.knowledge.includes(k)))return {reason:'already-researched'};
@@ -256,17 +263,21 @@ export function prepareContext(a,t,q,s){
  if(c.requiresKnowledge.some(k=>!a.knowledge.includes(k))||a.attribute<(c.minimumAttribute??0))return {reason:'capability'};
  const feat=skillFeat(s,t);
  if(feat&&!skillReady(s,feat[1]))return {reason:'skill-mastery'};
+ const requirements=c.requirements;
+ if(requirements?.credential&&!hasCredential(a,requirements.credential))return {reason:'professional-capability'};
+ if(requirements){const stock=s.goods?.stocks[q.actorId]??{};for(const k of new Set([...Object.keys(requirements.tools),...Object.keys(requirements.supplies)]))if((stock[k]??0)-(requirements.supplies[k]??0)<(requirements.tools[k]??0))return {reason:'contextual-materials'};}
  const x=c.research;
  if(x){const stock=s.goods?.stocks[q.actorId]??{};for(const k of new Set([...Object.keys(x.tools),...Object.keys(x.samples)]))if((stock[k]??0)-(x.samples[k]??0)<(x.tools[k]??0))return {reason:'research-materials'};}
- return {action:{cost:c.cost,seconds:c.seconds,dc:c.dc},successFacts:c.successFacts,...(x?{samples:Object.fromEntries(Object.entries(x.samples).map(([k,n])=>[k,-n]))}:{})};
+ return {action:{cost:c.cost,seconds:c.seconds,dc:c.dc},successFacts:c.successFacts,...(x?{samples:Object.fromEntries(Object.entries(x.samples).map(([k,n])=>[k,-n]))}:{}),...(requirements?{supplies:Object.fromEntries(Object.entries(requirements.supplies).map(([k,n])=>[k,-n]))}:{})};
 }
 export function applyContext(s,q,plan,success){
- if(!s.targets[q.targetId].context.research&&s.targets[q.targetId].context.sharedSurvey!==true&&s.targets[q.targetId].context.sharedJustice!==true&&s.targets[q.targetId].context.publicNotice!==true&&!(s.targets[q.targetId].warfare&&s.targets[q.targetId].militaryRoutine===true)&&s.targets[q.targetId].combat?.repeatable!==true&&!repeatableBeastManifestation(s.targets[q.targetId],s)&&s.targets[q.targetId].martialTrial?.training!==true&&s.targets[q.targetId].wildlifeInstinct?.kind!=='feed'&&(!s.targets[q.targetId].biologicalEvolution||success))s.targets[q.targetId].context.uses--;
+ if(!(s.targets[q.targetId].context.requirements&&s.targets[q.targetId].opportunity&&!own(s.targets[q.targetId].context,'actorId'))&&!s.targets[q.targetId].context.research&&s.targets[q.targetId].context.sharedSurvey!==true&&s.targets[q.targetId].context.sharedJustice!==true&&s.targets[q.targetId].context.publicNotice!==true&&!(s.targets[q.targetId].warfare&&s.targets[q.targetId].militaryRoutine===true)&&s.targets[q.targetId].combat?.repeatable!==true&&!repeatableBeastManifestation(s.targets[q.targetId],s)&&s.targets[q.targetId].martialTrial?.training!==true&&s.targets[q.targetId].wildlifeInstinct?.kind!=='feed'&&(!s.targets[q.targetId].biologicalEvolution||success))s.targets[q.targetId].context.uses--;
  const source=s.targets[q.targetId].covenantUse?.source;
  if(source){const original=s.targets[source];if(!original?.context.uses)throw Error('cooperative source exhausted');original.context.uses--;if(success)original.progress++;}
  const a=s.actors[q.actorId],learned=success?plan.successFacts.filter(k=>!a.knowledge.includes(k)):[];
  a.knowledge.push(...learned);
  const samples=plan.samples&&Object.keys(plan.samples).length?applyRecipeBatch(s,q.actorId,{success:plan.samples,failure:plan.samples},success):null;
+ const supplies=plan.supplies&&Object.keys(plan.supplies).length?applyRecipeBatch(s,q.actorId,{success:plan.supplies,failure:plan.supplies},success):null;
  const feat=skillFeat(s,s.targets[q.targetId]);
  let skillAttainment;
  if(success&&feat){
@@ -275,7 +286,7 @@ export function applyContext(s,q,plan,success){
   for(const id of witnesses)if(!s.actors[id].knowledge.includes(fact))s.actors[id].knowledge.push(fact);
   skillAttainment={fact,actor:q.actorId,target:q.targetId,witnesses};
  }
- return {learned,...(samples?{samples}:{}),...(skillAttainment?{skillAttainment}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
+ return {learned,...(samples?{samples}:{}),...(supplies?{supplies}:{}),...(skillAttainment?{skillAttainment}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
 }
 // Local known methods only: outcome facts remain private until resolved.
 export function researchOptions(s,actorId){
