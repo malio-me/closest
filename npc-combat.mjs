@@ -18,6 +18,7 @@ function strikeMethod(t){
  if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form;
  if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application;
  if(c.weapon)return 'weapon:'+c.weapon;
+ if(c.damageKind==='kinetic')return 'unarmed:'+(c.forceCap??'unrestricted')+':'+(c.tempo??'ordinary');
  if(c.naturalForm)return 'natural:'+c.naturalForm;
  return null;
 }
@@ -123,7 +124,16 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   const known=c.opponents.filter(id=>awareness.threats.has(id));score+=Math.min(50,known.length*15)-Math.floor(hurt*caution/150);
  }else if(c.kind==='control'){
   if(c.mode==='surrender')score+=caution+hurt+fear-traits.ambition;
-  if(['grapple','disarm'].includes(c.mode)&&awareness.threats.has(c.opponent))score+=Math.floor((traits.ambition+caution)/4);
+  if(['grapple','disarm'].includes(c.mode)&&awareness.threats.has(c.opponent)){
+   score+=Math.floor((traits.ambition+caution)/4);
+   // Actual blocked contact can justify switching to restraint instead of
+   // striking harder. Individual caution, compassion and diligence affect
+   // that preference. The physical contest still determines feasibility.
+   if(c.mode==='grapple'){
+    const blocked=awareness.history.filter(e=>e.opponent===c.opponent).slice(0,3).filter(e=>e.outcome==='combat-countered').length;
+    score+=Math.floor(blocked*(traits.compassion+traits.diligence)/12);
+   }
+  }
   if(c.mode==='capture'&&p.combat.acceptedSurrender)score+=traits.compassion+traits.ambition;
  }else if(c.kind==='strike'){
   const foe=awareness.threats.get(c.opponent),rel=n.relationships[c.opponent];

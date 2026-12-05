@@ -3338,6 +3338,26 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false))consider({goal,planned,traveling:false,q:selected,contextualTarget});
   }
  }
+ // When actual contact has repeatedly failed, or a readable attack is
+ // being prepared, let learned typed counters and ordinary restraint
+ // compete with authored choices. Do not introduce unrestricted attacks
+ // into a bounded encounter merely because a restrained blow failed.
+ if(best&&tactical&&!a.wildlife&&awareness.threats.size){
+  const options=nativeOptions.filter(x=>Object.values(x).some(v=>v&&typeof v==='object'&&v.opponent===undefined));
+  for(const opponent of awareness.threats.keys()){
+   const blocked=awareness.history.filter(x=>x.opponent===opponent).slice(0,3).filter(x=>x.outcome==='combat-countered').length;
+   if(blocked>=2)options.push({control:{mode:'grapple',opponent}});
+  }
+  for(const option of options){
+   const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
+   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
+   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+   if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
+   if(planned.combat?.kind!=='guard'&&planned.combat?.kind!=='control')continue;
+   consider({goal,planned,traveling:false,q:selected,contextualTarget});
+  }
+ }
  // Ordinary contextual fallback: a living combatant need not have an
  // authored guard at every location, or a new route for every intermediate
  // position. Preserve the existing ranked authored choices when feasible.

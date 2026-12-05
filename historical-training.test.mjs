@@ -484,6 +484,14 @@ test('contextual bridgeward exhibition: spatial surveyor and inherited Martial e
  };
  for(const [application,seconds] of [['weave',3],['fold',5]])add('spatial-'+application,'elder',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:application==='weave'?'quick':'committed'},seconds,1,{dimensionalUse:{law:'da',application,anchor:'bridge'}},50);
  add('guard-strike','escort',{kind:'strike',opponent:'elder',damage:8,damageKind:'kinetic',forceCap:1,tempo:'quick'},2,0,{},52);
+ // The guard can commit more of his own strength while remaining within
+ // the agreed nonlethal terms, or attempt a trained restraint.
+ add('guard-measured-blow','escort',{kind:'strike',opponent:'elder',damage:8,damageKind:'kinetic',forceCap:2,tempo:'committed'},5,0,{},42);
+ add('guard-restraint','escort',{kind:'control',opponent:'elder',mode:'grapple',requires:['grip','movement']},5,1,{},43);
+ // The surveyor's practical knowledge includes a protective spatial
+ // weave; it must be paid for and intercept a matching contact.
+ add('spatial-interception','elder',{kind:'guard',mode:'counter',against:'kinetic',scaling:'native'},3,1,{dimensionalUse:{law:'da',application:'weave',anchor:'bridge'}},35);
+ add('surveyor-evade','elder',{kind:'guard',mode:'evade'},2,1,{},22);
  add('rooting','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'bridge-brace',application:'reinforcement'}},35);
  for(const [id,a,from,to] of [['guard-approach','escort',3,1],['guard-close','escort',1,0],['surveyor-withdraw','elder',0,-2],['guard-follow','escort',0,-1],['guard-follow-near','escort',1,-1]])add(id,a,{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']},1,1);
  for(const id of ['elder','escort'])add(id+'-brace',id,{kind:'guard',mode:'brace'},2,1,{},22);
@@ -498,8 +506,11 @@ test('contextual bridgeward exhibition: spatial surveyor and inherited Martial e
   if(!out){const wait=resolve(n,{requestId:'bridge-observe-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-1'},'player');assert.equal(wait.result.status,'committed',wait.result.reason);n=wait.state;continue;}
   assert.equal(out.result.status,'committed',out.result.reason);n=out.state;validate(n);
   receipts.push({time:n.time,action:out.result.npcAction,combat:out.result.combat,spatial:out.result.dimensional,stamina:out.result.staminaDelta});
+  // The existing exchange receipt includes the actual earlier action;
+  // do not count that reaction as a second manually scheduled turn.
+ 
  }
- assert.ok(receipts.some(x=>x.action.targetId.startsWith('spatial-')));assert.ok(receipts.some(x=>x.combat?.kind==='reposition'&&x.combat.moved));assert.ok(receipts.some(x=>x.action.targetId==='guard-strike'));assert.ok(ended()||n.time===deadline);
+ assert.ok(receipts.some(x=>x.action.targetId.startsWith('spatial-')));assert.ok(receipts.some(x=>x.combat?.kind==='reposition'&&x.combat.moved));assert.ok(receipts.some(x=>['guard-strike','guard-measured-blow','guard-restraint'].includes(x.action.targetId)||x.combat?.kind==='control'));assert.ok(ended()||n.time===deadline);
  assert.deepEqual(n.actors.a.living,s.actors.a.living);assert.equal(n.lifecycles.elder.death,undefined);assert.equal(n.lifecycles.escort.death,undefined);
  ctx.diagnostic(JSON.stringify({encounter:'bridgeward-exhibition',initial,elapsed:n.time-start,endpoint:ended()??'time-limit',receipts,final:Object.fromEntries(['elder','escort'].map(id=>[id,capture(id)]))}));
 });

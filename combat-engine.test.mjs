@@ -1260,3 +1260,14 @@ test('observed spatial application misses distinguish weave from fold at the sam
  const p={action:{cost:0,seconds:5}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
  assert.equal(awareness.history[0].method,'dimensional:weave:bridge');assert.ok(score('fold')>score('weave'));
 });
+
+test('observed restrained blow failure does not penalize a distinct measured blow, and compassionate restraint competes',async()=>{
+ const {combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=setup();s.actors.a.agency={personality:{ambition:60,diligence:80,caution:50,compassion:80,sociability:40},relationships:{},memory:[]};
+ strike(s,'light',{forceCap:1,tempo:'quick'});strike(s,'measured',{forceCap:2,tempo:'committed'});
+ target(s,'grapple','a',{kind:'control',opponent:'b',mode:'grapple',requires:['grip','movement'],repeatable:true});
+ s.actors.a.agency.memory=Array.from({length:3},()=>({actorId:'a',targetId:'light',time:0,outcome:'combat-countered'}));
+ const awareness=combatAwareness(s,'a');awareness.threats.set('b',{actorId:'b',kind:'kinetic',time:0});
+ const p={action:{cost:0,seconds:5},combat:{}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
+ assert.ok(score('measured')>score('light'));const restraint=score('grapple');s.actors.a.agency.personality.compassion=0;assert.ok(restraint>score('grapple'));
+});
