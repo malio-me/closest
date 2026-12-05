@@ -2,6 +2,8 @@
 // This final intrinsic resistance is applied to combat impacts only, after
 // existing typed active protections, never to cultivation trials or training.
 import {mcRealm,martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
+import {arcaneBodyScale,arcaneAscension} from './arcane-refinement.mjs';
+import {soulBodyScale,soulAscension} from './soul-refinement.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {breachResistance} from './combat-survival.mjs';
@@ -44,7 +46,7 @@ function soulStructure(s,a){
  // manifestation milestones. Retain the stronger established anchor
  // integration curve, rather than stacking a second intrinsic defence.
  const base=Math.max((extra*(extra+1)+Math.floor(anchors/6))*integration,embodied?Math.ceil(rank*rank/2):0);
- return Math.floor((base+heritage)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ return Math.floor((base+heritage)*soulAscension(s,l,m)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
 }
 // A stable, advanced mana circuit can disperse hostile magical delivery
 // through its own architecture. This is not a prepaid mana barrier and
@@ -67,7 +69,7 @@ function arcaneStructure(s,a){
  // The older advanced formation contribution remains a higher alternative.
  // This is neither a barrier activation nor a debit from stored mana.
  const base=Math.max((depth*(depth+1)+Math.floor(formed/4))*integration,embodied?Math.ceil((m.circle+1)**2/2):0);
- return Math.floor((base+resilience)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ return Math.floor((base+resilience)*arcaneAscension(s,l,m)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
 }
 // Advanced Genesis integrates actual healthy organs; an inactive temporary
 // adaptation does not confer its paid protection. Acquired refinement
@@ -172,13 +174,16 @@ export function earlyEmbodiment(s,a){
  ].filter(([,rank,first])=>rank>0&&rank<first).filter(([system])=>!(system==='transmutation'&&['bone','muscle'].every(k=>s.transmutation[a].integrated?.includes(k))));
 }
 export function embodiedScale(s,a,system,depth){
- return system==='martial'?(martialBodyScale(s,s.martial?.[a])??2**depth):2**depth;
+ if(system==='martial')return martialBodyScale(s,s.martial?.[a])??2**depth;
+ if(system==='arcane')return arcaneBodyScale(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])??2**depth;
+ if(system==='soul')return soulBodyScale(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])??2**depth;
+ return 2**depth;
 }
 export function embodiedEndurance(s,a,system,depth){
  const scale=embodiedScale(s,a,system,depth);
  // More efficient supernatural physiology extends endurance beyond the
  // rising force cost. Other disciplines keep their native curve for now.
- const efficiency=system==='martial'?Math.floor(Math.sqrt(martialAscensionMultiplier(s,s.martial?.[a]))):1;
+ const efficiency=Math.floor(Math.sqrt(system==='martial'?martialAscensionMultiplier(s,s.martial?.[a]):system==='arcane'?arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a]):system==='soul'?soulAscension(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a]):1));
  return 10*(scale-1)*efficiency;
 }
 export function embodiedCapability(s,a){
@@ -230,7 +235,7 @@ export function embodiedCapability(s,a){
   const scale=embodiedScale(s,a,system,depth),condition=architectureCondition(s,a,system);
   // Motor and sensory capability grows sublinearly relative to force,
   // but no longer stagnates at mortal-adjacent linear values.
-  const motor=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):depth;
+  const motor=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):['arcane','soul'].includes(system)&&scale>2**depth?Math.max(depth,Math.floor(Math.sqrt(scale)*2/3)):depth;
   const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*motor*condition/100),endurance=embodiedEndurance(s,a,system,depth);
   // Hybrid paths do not multiply each other's bodily force. Take the
   // strongest available contribution separately for each bodily property.
@@ -284,6 +289,8 @@ export function embodiedVitality(s,a){
    if(earned)rate+=6;
    rate*=martialMultiplier;
   }
+  if(system==='arcane')rate*=Math.floor(Math.sqrt(arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])));
+  if(system==='soul')rate*=Math.floor(Math.sqrt(soulAscension(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])));
   if(system==='transmutation'){
    const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
    if(l?.identity&&genesisGift(s,a,l,m,'regeneration')===3)rate+=6;
