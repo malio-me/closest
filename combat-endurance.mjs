@@ -48,7 +48,7 @@ export function recoveryCatalogue(s,a,prepare){
   if(validLocal(s,a,t)&&t.healthCare?.manaRecovery){const p=prepare(targetId,'rest');options.push({targetId,system:'ordinary',kind:'mana-rest',intent:'rest',resource:'mana',seconds:t.healthCare.seconds,ready:!p.reason,...(!p.reason?{manaCost:0,gain:p.care.manaGain,...(p.care.hp?{hpGain:p.care.hp}:{}),...(p.care.staminaGain?{staminaGain:p.care.staminaGain}:{})}:{})});continue;}
   const d=recoveryDefinition(s,a,t);if(!d)continue;
   const p=prepare(targetId,d.intent),ready=!p.reason;
-  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{})}:{})});
+  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{})}:{})});
  }
  return options.sort((x,y)=>x.targetId<y.targetId?-1:x.targetId>y.targetId?1:0);
 }
@@ -59,6 +59,19 @@ function knownCombat(s,a,t){
 // Only explicit funding failures from the existing transaction planner
 // qualify an uncommitted direct application for reactive replenishment.
 const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU'],'dimensional-strain':['spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'regulatory-strain':['regulatory-strain'],'covenant-resonance':['CRU'],'covenant-strain':['covenant-strain'],'divine-essence':['DEU'],'mysticism-charge':['sacred-charge'],'runic-capability':['runic-charge','runic-integrity']};
+// Defensive practitioners need not know an attack to maintain their own
+// attained protective apparatus. No opponent reserve, future consent or
+// hidden capability is used; the ordinary planner still determines funding.
+function defensiveRecovery(s,a,d,threats){
+ if(s.embodiedAscension!==true||!threats.size)return false;
+ const actor=s.actors[a],channels=new Set([...threats.values()].map(x=>x.kind));
+ const arc=s.arcane?.[a],soul=s.souls?.[a],space=s.dimensional?.[a],genesis=s.transmutation?.[a];
+ if(d.system==='arcane'&&channels.has('magical')&&s.arcaneLaws?.[arc?.law]?.refinementLaw&&arc.circle>=2)return true;
+ if(d.system==='soul'&&channels.has('spiritual')&&s.soulLaws?.[soul?.law]?.refinementLaw&&soul.proofs.length>=3)return true;
+ if(d.system==='dimensional'&&['kinetic','magical'].some(k=>channels.has(k))&&s.dimensionalLaws?.[space?.law]?.refinementLaw&&space.proofs.includes('boundary')&&space.anchors.some(k=>{const x=s.dimensionalAnchors?.[k];return x?.location===actor.location&&actor.knowledge.includes(x.fact);}))return true;
+ if(d.system==='transmutation'&&genesis?.proofs.includes('adaptation')&&channels.has(genesis.adaptationProof))return true;
+ return false;
+}
 export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
@@ -71,7 +84,7 @@ export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[])
   if(d.system==='runic')return t.runicUse?.site===d.site;
   return nativeKey[d.system].some(k=>!!t[k]);
  };
- return Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target))||
+ return defensiveRecovery(s,a,d,threats)||Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target))||
   nativeOptions.some(x=>d.system==='arcane'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.system==='soul'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
 }
 export function recoveryUrgency(s,a,d,p){
@@ -79,7 +92,15 @@ export function recoveryUrgency(s,a,d,p){
  if(!Number.isSafeInteger(current)||current<0)return 0;
  if(d.field==='strain'){
   const m=s[states[d.system]??d.system][a],l=s[d.system+'Laws']?.[m.law],limit=l?.maxStrain??l?.strain;
-  return positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit)):0;
+  const strain=positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit)):0;
+  // Stabilization also repairs lattice integrity. It can be urgently
+  // required with zero strain; never treat a real repair as zero recovery.
+  const integrity=d.system==='dimensional'&&d.kind==='stabilize'&&positive(l?.integrity)&&Number.isSafeInteger(m.integrity)&&positive(p.dimensional?.repair)?Math.max(0,Math.min(100,Math.floor(100*(l.integrity-m.integrity)/l.integrity))):0;
+  return Math.max(strain,integrity);
+ }
+ if(d.resource==='arcane-stability'){
+  const m=s.arcane[a],limit=s.arcaneLaws?.[m.law]?.stability;
+  if(positive(limit))return positive(amount)?Math.max(0,Math.min(100,Math.floor(100*(limit-current)/limit))):0;
  }
  // Gain relative to actual remaining reserve. This does not estimate enemy
  // reserves, promise recovery success, or add any resource to state.

@@ -1550,3 +1550,25 @@ test('portable attained Arcane circulation and barriers use existing action owne
   if(kind==='circulate')assert.ok(completed.actors.b.mana>0);else assert.ok(completed.arcane.b.barrier.remaining>0);
  }
 });
+
+test('defensive native recovery is relevant without a known strike, and repair-only stabilization is not ignored',()=>{
+ const actor={location:'yard',mana:10,knowledge:['anchor-known'],living:{health:{hp:100,maxHp:100}}},s={embodiedAscension:true,actors:{a:actor},targets:{},
+ dimensional:{a:{law:'l',proofs:['boundary'],anchors:['west'],sru:2,strain:0,integrity:20}},dimensionalLaws:{l:{refinementLaw:{},strain:100,integrity:100}},dimensionalAnchors:{west:{location:'yard',fact:'anchor-known'}}};
+ const t={location:'yard',dimensional:{law:'l',kind:'stabilize',seconds:2}},d=recoveryDefinition(s,'a',t);
+ const magic=new Map([['b',{kind:'magical'}]]),spirit=new Map([['b',{kind:'spiritual'}]]),plan={action:{cost:2,seconds:2},dimensional:{relief:0,repair:10}};
+ assert.equal(relevantRecovery(s,'a',d,magic),true);
+ assert.equal(relevantRecovery(s,'a',d,spirit),false);
+ assert.equal(relevantRecovery(s,'a',d,new Map()),false);
+ assert.equal(recoveryUrgency(s,'a',d,plan),80);
+ s.targets.stabilize=t;
+ assert.deepEqual(recoveryCatalogue(s,'a',()=>plan)[0],{targetId:'stabilize',system:'dimensional',kind:'stabilize',intent:'cultivate-dimensional',resource:'spatial-strain',seconds:2,ready:true,manaCost:2,possibleIntegrityGain:10,possibleStrainRelief:0});
+ actor.knowledge=[];assert.equal(relevantRecovery(s,'a',d,magic),false);
+ actor.knowledge=['anchor-known'];s.dimensional.a.integrity=100;s.dimensional.a.strain=60;
+ assert.equal(recoveryUrgency(s,'a',d,{dimensional:{relief:10,repair:0}}),60);
+ s.dimensional.a.strain=0;assert.equal(recoveryUrgency(s,'a',d,{dimensional:{relief:0,repair:0}}),0);
+ s.arcane={a:{law:'ac',circle:2,stability:10}};s.arcaneLaws={ac:{refinementLaw:{},stability:100}};
+ const arc=recoveryDefinition(s,'a',{location:'yard',arcane:{law:'ac',kind:'stabilize'}});
+ assert.equal(relevantRecovery(s,'a',arc,magic),true);assert.equal(recoveryUrgency(s,'a',arc,{arcane:{gain:5}}),90);
+ s.arcane.a.stability=95;assert.equal(recoveryUrgency(s,'a',arc,{arcane:{gain:5}}),5);
+ s.embodiedAscension=false;assert.equal(relevantRecovery(s,'a',arc,magic),false);
+});

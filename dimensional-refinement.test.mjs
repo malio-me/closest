@@ -86,3 +86,19 @@ test('earned spatial boundary stops weak combat contacts, but concentrated conta
  const reserve=m(s).sru;assert.equal(applyDimensionalWard(s,'a',{...p,committedSru:reserve},weak,true,scene).report,undefined);
  assert.equal(m(s).sru,reserve);validateDimensional(s);
 });
+
+test('actual lattice repair restores ward capacity and remains an urgent defensive choice without strain',async()=>{
+ const {recoveryDefinition,relevantRecovery,recoveryUrgency}=await import('./combat-endurance.mjs');
+ const s=seventh();s.embodiedAscension=true;s.actors.a.living.health.maxHp=100;refill(s);
+ const scene={location:'yard',combatImpact:true},ward=prepareDimensionalWard(s,'a',scene,1),hit={onSuccess:{damage:ward.strength*4,damageKind:'magical'}};
+ m(s).integrity=Math.floor(l(s).integrity/4);m(s).strain=0;
+ const repair=t('stabilize',{effort:4,seconds:2}),d=recoveryDefinition(s,'a',repair),p=plan(s,repair);
+ assert.ok(p.repair>0);assert.equal(p.relief,0);
+ assert.ok(recoveryUrgency(s,'a',d,{dimensional:p})>=70);
+ assert.equal(relevantRecovery(s,'a',d,new Map([['observed',{kind:'magical'}]])),true);
+ const worn=structuredClone(s),before=applyDimensionalWard(worn,'a',ward,hit,true,scene).report?.absorbed??0;
+ const reserve=m(s).sru,mana=s.actors.a.mana,integrity=m(s).integrity;
+ act(s,repair);assert.equal(m(s).integrity,integrity+p.repair);assert.equal(m(s).sru,reserve);assert.equal(s.actors.a.mana,mana-p.action.cost);
+ const restored=prepareDimensionalWard(s,'a',scene,1);assert.ok(restored);
+ const after=applyDimensionalWard(s,'a',restored,hit,true,scene);assert.ok(after.report.absorbed>before);validateDimensional(s);
+});
