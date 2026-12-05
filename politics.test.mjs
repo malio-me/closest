@@ -581,3 +581,36 @@ test('unlawful personal combat creates a real injury case with independent inves
  assert.equal(activeJudicialCustody(s,'a'),null);assert.equal(view(s,'a','player').justiceCases[0].custodyStatus,'served');
  const depart=act(s,'move','depart');assert.equal(depart.result.status,'committed',JSON.stringify(depart.result));assert.equal(depart.state.actors.a.location,'field');validate(depart.state);
 });
+
+
+test('private contact, unlawful stock taking, separate investigation and actual restitution use existing owners',async()=>{
+ let s=setup();s.actors.a.attribute=100;s.economy.balances.a=20;
+ const contact=npc('Private contact');contact.knowledge.push('fact-private-opportunity');contact.agency.shareable=['fact-private-opportunity'];
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-property-law'],successFacts:[]}});
+ const goods=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:1,seconds:5,uses:1,dc:0,item:'ore',quantity:2,...extra}});
+ const reg=author(s,{actors:{d:contact},entities:{merchant:entity('Merchant'),buyer:entity('Private buyer')},accounts:['buyer'],items:{ore:{name:'Ore',kind:'material'}},stocks:{a:{},merchant:{ore:8},buyer:{}},facts:{'fact-private-opportunity':{entityId:'merchant',text:'A private opportunity concerning the merchant stock.',kind:'fact',discovery:'narrative'},'fact-property-law':{entityId:'east',text:'Unlawful taking is punishable by fine and restitution.',kind:'fact',discovery:'narrative'},'fact-property-lead':{entityId:'east',text:'The merchant has reported missing property.',kind:'fact',discovery:'narrative'}},targets:{contact:{location:'yard',progress:0,social:{kind:'greet',npc:'d',seconds:3}},taking:goods('gather',{vendor:'merchant',price:0,dc:15,theft:{actor:'a'},requiresKnowledge:['fact-private-opportunity']}),sellPrivate:goods('sell',{vendor:'buyer',price:5,requiresKnowledge:['fact-private-opportunity']}),auditProperty:procedure('Investigate missing property'),judgeProperty:procedure('Judge property case'),returnProperty:procedure('Return equivalent goods'),payProperty:procedure('Pay property fine')},justiceLaws:{propertyLaw:{jurisdiction:'east',location:'yard',fact:'fact-property-law',fine:4}},justiceActions:{taking:{law:'propertyLaw',kind:'offense',lead:'fact-property-lead'},auditProperty:{law:'propertyLaw',kind:'investigate'},judgeProperty:{law:'propertyLaw',kind:'adjudicate'},returnProperty:{law:'propertyLaw',kind:'return-property'},payProperty:{law:'propertyLaw',kind:'pay'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.economy.balances.buyer=20;s.organisations.east.roles.leader.permissions.push('command');s.organisations.east.members.c={role:'leader',joinedAt:s.time,standing:0};
+ assert.equal(act(s,'gather','taking').result.reason,'goods-knowledge');
+ const ask={...req(s,'interact','contact'),inputs:{purpose:'ask',topic:'fact-private-opportunity',utterance:'What private work is available?'}};
+ const refused=structuredClone(s);refused.actors.d.agency.shareable=[];const no=resolve(refused,ask,'player');assert.equal(no.result.status,'committed',JSON.stringify(no.result));assert.equal(no.result.social.outcome,'declined');assert.ok(!no.state.actors.a.knowledge.includes('fact-private-opportunity'));
+ const learned=resolve(s,ask,'player');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.ok(learned.state.actors.a.knowledge.includes('fact-private-opportunity'));s=learned.state;
+ const miss=structuredClone(s);miss.targets.taking.goods.dc=1000;const fail=act(miss,'gather','taking');assert.equal(fail.result.status,'committed',JSON.stringify(fail.result));assert.equal(fail.result.success,false);assert.equal(fail.state.goods.stocks.merchant.ore,8);assert.equal(fail.state.justiceCases,undefined);assert.equal(fail.state.actors.a.mana,miss.actors.a.mana-1);
+ const takeRequest=req(s,'gather','taking'),take=resolve(s,takeRequest,'player');assert.equal(take.result.status,'committed',JSON.stringify(take.result));assert.equal(take.result.success,true);s=take.state;
+ assert.deepEqual(take.result.inventory.theft,{source:'merchant',item:'ore',quantity:2});assert.equal(s.goods.stocks.a.ore,2);assert.equal(s.goods.stocks.merchant.ore,6);assert.equal(s.economy.balances.a,20);assert.equal(s.justiceCases.taking.status,'uninvestigated');assert.deepEqual(resolve(s,takeRequest,'player'),take);
+ const {justiceOptions}=await import('./justice.mjs');
+ for(const actorId of ['a','b','c']){
+  const rr=resolve(s,{requestId:'property-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-property-law']}},'gm');assert.equal(rr.result.status,'committed',JSON.stringify(rr.result));s=rr.state;
+ }
+ assert.deepEqual(justiceOptions(s,'b'),[]);assert.equal(view(s,'b','world').justiceCases,undefined);
+ const lead=resolve(s,{requestId:'property-lead',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-property-lead']}},'gm');assert.equal(lead.result.status,'committed');s=lead.state;
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const audit=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(audit.result.status,'committed',JSON.stringify(audit.result));s=audit.state;assert.equal(s.justiceCases.taking.investigator,'b');
+ s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const verdict=resolve(s,req(s,'npc-turn','c','c'),'world');assert.equal(verdict.result.status,'committed',JSON.stringify(verdict.result));s=verdict.state;assert.equal(s.justiceCases.taking.judge,'c');
+ const returned={...req(s,'attempt','returnProperty'),inputs:{justiceCase:'taking'}};
+ const sold=act(s,'sell','sellPrivate');assert.equal(sold.result.status,'committed',JSON.stringify(sold.result));assert.equal(sold.state.goods.stocks.buyer.ore,2);assert.equal(sold.state.economy.balances.a,25);
+ assert.equal(resolve(sold.state,{...req(sold.state,'attempt','returnProperty'),inputs:{justiceCase:'taking'}},'player').result.reason,'stock');
+ const rest=resolve(s,returned,'player');assert.equal(rest.result.status,'committed',JSON.stringify(rest.result));s=rest.state;assert.equal(rest.result.justice.kind,'return-property');assert.equal(s.goods.stocks.merchant.ore,8);assert.equal(s.goods.stocks.a.ore,undefined);assert.equal(s.economy.balances.a,20);assert.equal(s.justiceCases.taking.status,'assessed');assert.equal(view(s,'a','player').justiceCases[0].propertyReturned,true);assert.deepEqual(resolve(s,returned,'player'),rest);
+ const paid=resolve(s,{...req(s,'attempt','payProperty'),inputs:{justiceCase:'taking'}},'player');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.a,16);assert.equal(paid.state.justiceCases.taking.status,'paid');validate(paid.state);
+});
