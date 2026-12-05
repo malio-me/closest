@@ -122,14 +122,17 @@ test('civilian economy and linked military reserves conserve population across w
 const disclosed=(intent)=>({intent,motive:'duty',priority:50,knowledge:'notice',opensAt:0,closesAt:1000,uses:1});
 const relationship=(trust,respect,resentment,loyalty=0)=>({trust,respect,resentment,loyalty,affection:0,fear:0,dependence:0,compatibility:0});
 test('independent leadership evaluates disclosed diplomacy and retains separate treaty settlement',()=>{
- const offered=npcStep(joined(),'b','propose-treaty','offer');
+ let initial=joined();const registered=author(initial,{facts:{'fact-diplomatic-talks':{entityId:'west',text:'A diplomatic meeting is expected.',kind:'fact',discovery:'narrative'}},worldEventLaws:{talks:{name:'Diplomatic negotiations',location:'yard',fact:'fact-diplomatic-talks',duration:60,treaty:'accord'}}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));initial=registered.state;assert.equal(initial.worldEvents,undefined);
+ const reveal=resolve(initial,{requestId:'talks-notice',campaignId:initial.campaignId,expectedRevision:initial.revision,rulesVersion:initial.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-diplomatic-talks']}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));initial=reveal.state;
+ const offered=npcStep(initial,'b','propose-treaty','offer');
+ assert.equal(offered.worldEvents.talks.status,'open');assert.equal(view(offered,'a','player').worldEvents[0].status,'open');assert.equal(view(offered,'c','world').worldEvents,undefined);
  for(const [hostile,expected] of [[false,'active'],[true,'rejected']]){
   let s=structuredClone(offered);const c=s.actors.c;c.agency.politicalStrategy=true;c.agency.relationships.b=hostile?relationship(-60,-20,50):relationship(40,20,0);
   s.targets.ratify.opportunity=disclosed('ratify-treaty');s.targets.refuse.opportunity=disclosed('reject-treaty');
   const unknown=structuredClone(s);unknown.actors.c.knowledge=[];
   assert.equal(resolve(unknown,req(unknown,'npc-turn','c','c'),'world').result.reason,'no-feasible-goal');
   validate(s);const q=req(s,'npc-turn','c','c'),o=resolve(s,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));
-  assert.equal(o.state.politics.treaties.accord.status,expected);assert.equal(o.state.time,s.time+3);assert.equal(o.state.actors.c.mana,s.actors.c.mana-1);
+  assert.equal(o.state.politics.treaties.accord.status,expected);assert.equal(o.state.worldEvents.talks.status,'resolved');assert.equal(view(o.state,'a','player').worldEvents[0].decision,expected);assert.equal(o.result.worldEvents,undefined);assert.equal(o.state.time,s.time+3);assert.equal(o.state.actors.c.mana,s.actors.c.mana-1);
   assert.deepEqual(resolve(o.state,q,'world'),{state:o.state,result:o.result});
   assert.equal(act(o.state,'practice','training').result.status,hostile?'rejected':'committed');validate(o.state);
  }
