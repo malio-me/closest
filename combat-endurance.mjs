@@ -69,7 +69,7 @@ export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[])
   return nativeKey[d.system].some(k=>!!t[k]);
  };
  return Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target))||
-  nativeOptions.some(x=>d.resource==='mana'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.resource==='SU'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
+  nativeOptions.some(x=>d.system==='arcane'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.system==='soul'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
 }
 export function recoveryUrgency(s,a,d,p){
  const current=balance(s,a,d),amount=gain(p,d);

@@ -451,7 +451,11 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement){
  // facing a flat supernatural penalty. Physical reflex difference, active
  // evasion, paid counter and intrinsic resistance all remain independent.
  const evasion=nativeEvasion(s,b,c.damageKind,offense?.system);
- const tracking=s.embodiedAscension===true&&refined&&offense?.system==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)?Math.min(evasion,nativeEvasion(s,q.actorId,'kinetic','martial')):0;
+ const trackingSystem=s.embodiedAscension===true&&refined?offense?.system:null;
+ const matched=trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait;
+ // A native release can track its own channel, not borrow a stronger
+ // foreign discipline's evasion or erase a different type of defence.
+ const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem)):0;
  const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0)+evasion-tracking+pressure+(c.damageKind==='kinetic'?(embodiedCapability(s,b).reflexes??embodiedCapability(s,b).agility)-(embodiedCapability(s,q.actorId).reflexes??embodiedCapability(s,q.actorId).agility)-(reinforcement?.addedReflexes??0)+(reactive?.addedReflexes??0):0));if(!int(dc,1))return {reason:'overflow'};
  const physical=preparePhysical(x,{physical:{onSuccess:effect({...c,damage})}},s.revision,q.targetId);if(physical.reason)return physical;
  return {kind:'strike',opponent:b,dc,physical,guard:guard?.mode??null,...(group?{group}:{}),...(opening?{opening}:{}),...(guard?.counter?{counter:guard.counter}:{}),...(contest?{authorityContest:contest.report}:{}),...(domain?{domainContest:domain.report}:{}),...(breach?{breach}:{}),...(support.support?{authoritySupport:support.support}:{}),...((contest&&domain||support.support)?{authorityPressure:pressure>0?'suppressed':pressure<0?'dominant':'contested'}:{})};

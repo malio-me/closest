@@ -99,12 +99,12 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // actual cost of the chosen action. High balances favour combat instead.
    return urgency+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
   }
-  if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].arcane?.kind==='form-mana-barrier'){
-   const magical=[...awareness.threats.values()].some(x=>x.kind==='magical');
+  if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward')){
+   const channel=s.targets[g.targetId].arcane?'magical':'spiritual',matched=[...awareness.threats.values()].some(x=>x.kind===channel);
    // A funded continuing ward is worth more than a single interception,
    // particularly to a cautious practitioner. Funding and formation time
    // still compete with immediate defence and other goals.
-   return magical?65+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
+   return matched?65+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
   }
   if(threat)score+=g.intent==='rest'||g.intent==='treat'?hurt-25:-35;return score-costPressure(s,a,p);
  }
@@ -150,7 +150,8 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // An imminent visible cast, a depleted barrier or serious injury can
    // still make a separate interception the sensible choice.
    const barrier=s.arcane?.[a]?.barrier;
-   if(s.embodiedAscension===true&&latest.kind==='magical'&&!latest.preparing&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability)
+   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0;
+   if(s.embodiedAscension===true&&!latest.preparing&&funded)
     score-=Math.max(0,30-Math.floor(caution/5)-Math.floor(hurt/3));
   }else score-=15;
  }else if(c.kind==='area'){
@@ -265,8 +266,10 @@ export function reactiveCombatGoals(s,a,contactAwareness){
  }).map(([targetId,t])=>({id:targetId,source:'combat',targetId,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false}));
  if(observed.threats.size)for(const [targetId,t] of Object.entries(s.targets)){
   const d=recoveryDefinition(s,a,t);
-  const barrier=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location&&t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical');
-  const intent=barrier?'cultivate-arcane':d?.intent;
+  const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
+  const arcane=local&&t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical');
+  const spiritual=local&&t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='spiritual');
+  const barrier=arcane||spiritual,intent=arcane?'cultivate-arcane':spiritual?'cultivate-soul':d?.intent;
   if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))continue;
   // A prior contextual personal exercise remains portable, but should
   // not mask an available direct attack at healthy reserves.
