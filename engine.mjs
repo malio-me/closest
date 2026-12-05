@@ -227,12 +227,13 @@ export function fixture(id='disposable') {
 export function currentFixture(id='disposable'){return {...fixture(id),embodiedAscension:true};}
 // The live boundary accepts only current native laws, even if a legacy law
 // is registered but not yet used. Never upgrade an existing save in place.
+const nativeLawRegistries=['martialLaws','arcaneLaws','soulLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws'];
+function retiredNativeLaw(definitions){
+ return nativeLawRegistries.some(key=>Object.values(definitions?.[key]??{}).some(l=>l?.refinementLaw?.version!==1));
+}
 export function currentRulesReason(s){
  if(s?.embodiedAscension!==true)return 'legacy-embodiment';
- for(const key of ['martialLaws','arcaneLaws','soulLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws']){
-  if(Object.values(s[key]??{}).some(l=>l.refinementLaw?.version!==1))return 'legacy-native-law';
- }
- return null;
+ return retiredNativeLaw(s)?'legacy-native-law':null;
 }
 // Only conventional self-training may be made available contextually.
 // A registered local training opportunity establishes a suitable place.
@@ -2668,6 +2669,9 @@ function resolveGM(s,q,principal,reject,unpublished=false){
  if(q.expectedRevision!==s.revision)return reject('revision');
  if(reflection&&deceased(s,q.actorId))return reject('deceased');
  if(s.revision===Number.MAX_SAFE_INTEGER)return reject('overflow');
+ // Refuse superseded definitions before applying registration or historical
+ // training. A current world never temporarily executes an obsolete law.
+ if(q.intent==='gm-register'&&currentRulesReason(s)===null&&retiredNativeLaw(q.inputs))return reject('legacy-native-law');
  try{
   let n=unpublished?s:structuredClone(s);n.revision++;
   let world;
