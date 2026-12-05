@@ -1461,6 +1461,22 @@ test('portable attained Arcane circulation and barriers use existing action owne
  assert.equal(autonomous.result.npcAction.intent,'cultivate-arcane',JSON.stringify(autonomous.result));
  assert.equal(autonomous.result.arcaneCultivation.kind,'form-mana-barrier');
  assert.ok(after.arcane.b.barrier.remaining>0);assert.ok(after.actors.b.mana<observed.actors.b.mana);
+ // The active barrier preserves its finite capacity when the native
+ // circuits alone suffice, and pays for a real excess exactly once.
+ {
+  let n=structuredClone(s);n.actors.a.attribute=200;n.actors.b.attribute=14;
+  const passive=intrinsicDurability(n,'b').magical,openingMana=n.actors.b.mana,capacity=n.arcane.b.barrier.remaining,hp=n.actors.b.living.health.hp;
+  assert.ok(passive>=3);
+  strike(n,'negligible-magic',{damage:passive,damageKind:'magical'});
+  const weak=act(n,'negligible-magic');n=commit(weak);
+  assert.equal(weak.result.combat.hit,true);assert.equal(weak.result.combat.damage,0);
+  assert.equal(n.actors.b.mana,openingMana);assert.equal(n.arcane.b.barrier.remaining,capacity);
+  strike(n,'excess-magic',{damage:passive+1,damageKind:'magical'});
+  const excess=act(n,'excess-magic');n=commit(excess);
+  assert.equal(excess.result.combat.hit,true);assert.equal(excess.result.combat.damage,0);
+  assert.equal(n.actors.b.mana,openingMana-2);assert.equal(n.arcane.b.barrier.remaining,capacity-1);
+  assert.equal(n.actors.b.living.health.hp,hp);
+ }
  // The very same portable actions are exposed to an independently
  // chosen response. Use an actual prior witnessed hit, not fabricated
  // awareness. The defending player retains control of their own action.
