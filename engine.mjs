@@ -77,7 +77,7 @@ import {bodyProtection} from './martial-embodiment.mjs';
 import {prepareHighUse,shieldPhysical} from './martial-high.mjs';
 import {prepareTechniqueUse,applyTechniqueUse} from './martial-depth.mjs';
 import {prepareMartialConditioning,applyMartialFeat,prepareMartialTrial,applyMasteryTrial} from './martial.mjs';
-import {martialCapacity,martialIntent,validateMartial,prepareMartial,applyMartial,martialView,prepareMartialAccess} from './martial.mjs';
+import {martialCapacity,martialIntent,validateMartial,prepareMartial,applyMartial,martialView,prepareMartialAccess,initializeHistoricalMartialHealth} from './martial.mjs';
 import {validateImmersion,calendarAllows,reflect,immersionView} from './immersion.mjs';
 import {validateBackgrounds,backgroundView} from './character-history.mjs';
 import {seaSoulAction,completeSeaAscension} from './sea-of-souls.mjs';
@@ -2406,6 +2406,54 @@ function applyHistoricalTraining(existingActors,state,plans,world,principal){
  return {state,records};
 }
 // Trusted authoring uses the same revision, journal and persistence boundary.
+// Creation is distinct from play. Register only a new person's own
+// historical native records; normal enrollment retains generated aptitude
+// and inheritance, and normal validators retain the native prerequisites.
+// No training rolls, live actions, borrowed permissions or edits to an
+// already established person. The registration itself is the provenance.
+function applyHistoricalAttainment(s,plans,world,existingActors){
+ if(!record(plans)||!Object.keys(plans).length)throw Error('invalid historical attainment');
+ const records={},owners={martial:'martial',arcane:'arcane',soul:'souls',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
+ // These personal initialization fields are durable attainment only.
+ // External artifacts, pacts, domains, approvals and active manifestations
+ // remain owned by their respective registries and live action laws.
+ const allowed={
+  martial:['training','proofs','awake','open','vital','assessed','depth','mc01','high','architecture','appliedMastery'],
+  arcane:['circle','open','study','spells','stability','assessed','middle','advanced','apex','architecture','attunedEssence'],
+  soul:['proofs','open','su','essence','perception','resonance','refinement','coherence','integrity','consciousness','assessed','architecture'],
+  runic:['order','study','patterns','assessed','architecture'],
+  dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture'],
+  transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof'],
+  covenant:['proofs','open','study','cru','strain','assessed','perceived','communion'],
+  mysticism:['proofs','assessed','charge','patron','site'],
+  godhood:['proofs','open','deu','assessed']
+ };
+ for(const [id,p] of Object.entries(plans)){
+  const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
+  if(!validId(id)||existingActors.has(id)||!world.registered.actors.includes(id)||actor?.controller!=='world'||!actor.agency||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||!record(p.native)||!Object.keys(p.native).length)throw Error('invalid historical attainment actor');
+  const before={...s,actors:{...s.actors,[id]:structuredClone(actor)}};
+  for(const [system,patch] of Object.entries(p.native)){
+   if(!Object.hasOwn(owners,system)||!record(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed[system].includes(k)))throw Error('invalid historical native fields');
+   const owner=owners[system],current=s[owner]?.[id];
+   if(!current)throw Error('historical native enrollment required');
+   before[owner]={...s[owner],[id]:structuredClone(current)};
+   s[owner][id]={...current,...structuredClone(patch)};
+  }
+  if(p.mana!==undefined){if(!uint(p.mana)||!s.arcane?.[id]||!Object.hasOwn(p.native,'arcane'))throw Error('invalid historical mana');actor.mana=p.mana;}
+  // No opening stock grants to existing actors, no fabricated crafted item.
+  if(p.stock!==undefined){
+   if(!record(p.stock)||!s.goods?.stocks[id]||Object.keys(s.goods.stocks[id]).length||Object.entries(p.stock).some(([k,v])=>!validId(k)||!Object.hasOwn(s.goods.items,k)||k.startsWith('crafted-')||!uint(v)||v<1))throw Error('invalid historical possessions');
+   s.goods.stocks[id]=structuredClone(p.stock);
+  }
+  // Existing law checks, not a second rank system. Validate the personal
+  // records before deriving their established initial bodily capacity.
+  validateMartial(s);validateArcane(s);validateSoul(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);
+  if(Object.hasOwn(p.native,'martial'))initializeHistoricalMartialHealth(s,id);
+  growEndurance(before,s,id);growEmbodiedHealth(before,s,id);
+  records[id]={fact:p.fact,systems:Object.keys(p.native),...(p.stock?{stock:structuredClone(p.stock)}:{})};
+ }
+ return records;
+}
 function resolveGM(s,q,principal,reject,unpublished=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
@@ -2425,6 +2473,9 @@ function resolveGM(s,q,principal,reject,unpublished=false){
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalTraining')){
    const {historicalTraining,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));world=applyRegistration(n,inputs);validate(n);
    const trained=applyHistoricalTraining(existingActors,n,historicalTraining,world,principal);n=trained.state;world.historicalTraining=trained.records;
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalAttainment')){
+   const {historicalAttainment,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));
+   world=applyRegistration(n,inputs);world.historicalAttainment=applyHistoricalAttainment(n,historicalAttainment,world,existingActors);
   }else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?applyRegistration(n,q.inputs):applyReveal(n,q.inputs);
   const result={status:'committed',revision:n.revision,elapsed:0,world};
   n.history[q.requestId]={fingerprint,result};if(!unpublished)validate(n);return {state:n,result};

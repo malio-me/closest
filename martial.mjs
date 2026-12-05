@@ -38,6 +38,20 @@ function validateLaw(l){
  validateMartialRefinementLaw(l);validateDepthLaw(l);validateMC01Law(l);validateIdentityLaw(l);validateArchitectureLaw(l);
  const pending=new Set(Object.keys(l.pathways)),done=new Set();while(pending.size){let moved=false;for(const k of pending)if(l.pathways[k].requires.every(x=>done.has(x))){pending.delete(k);done.add(k);moved=true;}if(!moved)throw Error('cyclic martial anatomy');}
 }
+// Historical creation derives existing bodily gains from the same native
+// law fields that live Martial advancement uses. The actor has not trained
+// in the current campaign; these are initial capacities, not rewards.
+export function initializeHistoricalMartialHealth(s,a){
+ const m=s.martial?.[a];if(!m)return;
+ const l=lawFor(s,a),h=s.actors[a].living.health;
+ let gain=m.proofs.reduce((n,k)=>n+l.healthGains[k],0);
+ if(m.high?.physique)gain+=s.martialHigh[m.law].physique.hp;
+ for(const k of m.mc01?.embodiment??[])gain+=l.mc01.embodiment[k].hp??0;
+ for(const k of m.mc01?.apex?.completed??[])gain+=l.mc01.apex[k].hp??0;
+ for(const [k,stage] of Object.entries(m.architecture??{}))gain+=l.traits[k].architecture.stages.slice(0,stage).reduce((n,b)=>n+b.hp,0);
+ if(!Number.isSafeInteger(gain)||gain<0||!Number.isSafeInteger(h.maxHp+gain))throw Error('invalid historical Martial health');
+ if(gain)s.actors[a].living=advanceHealth(s.actors[a].living,h.maxHp+gain);
+}
 export function validateMartial(s){
  if(s.martialLaws!==undefined&&!rec(s.martialLaws)||s.martial!==undefined&&!rec(s.martial))throw Error('invalid martial registry');
  for(const [k,l] of Object.entries(s.martialLaws??{})){if(!id(k))throw Error('invalid martial law identity');validateLaw(l);}
