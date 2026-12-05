@@ -33,7 +33,7 @@ export function prepareRecon(s,p){
  // Resolve an explicit local observation; only coarse anonymous counts emerge.
  const w=s.militaryCampaigns[p.campaign],seen=Object.values(s.militaryUnits).filter(v=>opposingSides(w,u.org,v.org)&&(w.status==='planned'?militaryParticipant(w,v.org):!w.coalitions||militaryHostile(s,w,u.org,v.org))&&v.location===f.location&&v.active>0);
  const total=seen.reduce((n,v)=>n+BigInt(v.active),0n),estimate=total===0n?'none':total<100n?'small':total<1000n?'substantial':'vast';
- const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret).map(r=>({key,power:r.power,org:v.org})):[];}));
+ const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>(r.front===p.front||!own(r,'front')&&s.targets[r.target]?.combat?.independent===true)&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret).map(r=>({key,power:r.power,org:v.org})):[];}));
  // Resistance is not delivered offensive force. Both can impede a campaign,
  // but adding the two would overstate the observed threat.
  const nativeSignals=visible.length,offense=visible.filter(r=>r.key==='nativeSupport').reduce((n,r)=>n+BigInt(r.power.potentialDamage??0),0n),defense=visible.filter(r=>r.key==='nativeWard').reduce((n,r)=>n+BigInt(r.power.capacity??0),0n),output=offense>defense?offense:defense,baseline=BigInt(Math.max(1,u.active))*BigInt(4+Math.floor(u.training/25));
@@ -50,7 +50,7 @@ export function applyRecon(s,q,z){
 // action, not a rank, present reserve estimate, or standing allegiance.
 export function nativeAchievement(s,f){
  const x=f?.nativeAchievement,r=s.history?.[x?.receipt]?.result,c=r?.combat,t=s.targets[c?.targetId],b=t?.combat,a=t?.context?.actorId;
- if(!x||typeof x.receipt!=='string'||Object.keys(x).length!==1||!r||r.status!=='committed'||r.success!==true||c?.kind!=='battlefield'||c.hit!==true||b?.kind!=='battlefield'||c.mode!==b.mode||c.unit!==b.unit||!a||t.secret||!c.power?.system||!s.actors[a]?.living)return null;
+ if(!x||typeof x.receipt!=='string'||Object.keys(x).length!==1||!r||r.status!=='committed'||r.success!==true||c?.kind!=='battlefield'||c.hit!==true||b?.kind!=='battlefield'||c.mode!==b.mode||c.unit!==b.unit||c.front!==b.front||!a||t.secret||!c.power?.system||!s.actors[a]?.living)return null;
  const output=c.mode==='protect'?c.power.capacity:c.mode==='empower'?c.power.potentialDamage:c.mode==='disrupt'?c.disrupted:c.mode==='breach'?-c.change:0;
  if(!Number.isSafeInteger(output)||output<=0)return null;
  // A historical display is weaker evidence than fresh reconnaissance.
@@ -92,7 +92,7 @@ function voluntaryAidGoals(s,a){
  if(!h.hp||p.compassion<Math.max(25,reluctance))return [];
  return Object.entries(s.targets).flatMap(([targetId,t])=>{
   const c=t.combat;
-  if(c?.kind!=='battlefield'||!c.independent||!['protect','empower'].includes(c.mode)||c.mode==='empower'&&s.militaryCampaigns[c.campaign]?.status==='ended'||!c.consent||t.secret||t.location!==actor.location||t.context.uses!==1||!known(s,a,t)||c.consent.until-s.time<t.context.seconds||actor.agency.goals.some(g=>g.targetId===targetId&&g.intent==='attempt'&&!g.done))return [];
+  if(c?.kind!=='battlefield'||!c.independent||!['protect','empower'].includes(c.mode)||c.mode==='empower'&&s.militaryCampaigns?.[c.campaign]?.status==='ended'||!c.consent||t.secret||t.location!==actor.location||t.context.uses!==1||!known(s,a,t)||c.consent.until-s.time<t.context.seconds||actor.agency.goals.some(g=>g.targetId===targetId&&g.intent==='attempt'&&!g.done))return [];
   return [{id:targetId,source:'voluntary-aid',targetId,intent:'attempt',motive:'aid',priority:15,repeat:false,done:false}];
  });
 }

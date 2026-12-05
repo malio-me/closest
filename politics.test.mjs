@@ -545,6 +545,28 @@ test('independent practitioner disruption is not a declaration of war and record
  const retained=endWar(priorWard.state);
  assert.equal(fieldEffects(retained,retained.militaryUnits.eastUnit,'protect','front').length,1);
  assert.equal(retained.militaryUnits.eastUnit.nativeWard.receipt,priorWard.state.militaryUnits.eastUnit.nativeWard.receipt);validate(retained);
+ // A formation or fortification can be a personal target without a
+ // campaign link in its action. The registered territorial record still owns the wall.
+ const local=t=>{const x=structuredClone(t);delete x.combat.campaign;delete x.combat.front;return x;};
+ const wall=local(prepared.targets.personalBreach);wall.combat.front='front';delete wall.combat.unit;
+ const localReg=author(offered,{targets:{localDisrupt:local(offered.targets.personal),localWard:local(offered.targets.voluntaryWard),localSupport:local(offered.targets.voluntarySupport),localBreach:wall},justiceActions:{localDisrupt:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'},localBreach:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'}}});
+ assert.equal(localReg.result.status,'committed',JSON.stringify(localReg.result));
+ const localState=localReg.state;
+ const noWars=structuredClone(localState);delete noWars.militaryCampaigns;delete noWars.militaryFronts;
+ for(const id of ['localDisrupt','localWard','localSupport'])assert.equal(validBattlefield(noWars,noWars.targets[id]),true);
+ const invalid=structuredClone(localState.targets.localDisrupt);delete invalid.combat.independent;assert.equal(validBattlefield(localState,invalid),false);
+ const peaceLocal=endWar(structuredClone(localState));
+ const localAttack=turn(structuredClone(peaceLocal),'d','attempt','localDisrupt');assert.equal(localAttack.result.status,'committed',JSON.stringify(localAttack.result));
+ assert.equal(localAttack.result.success,true);assert.ok(localAttack.result.combat.disrupted>0);assert.equal(Object.hasOwn(localAttack.result.combat,'front'),false);
+ assert.equal(localAttack.result.justice.kind,'offense');assert.deepEqual(localAttack.state.politics,peaceLocal.politics);validate(localAttack.state);
+ const localAid=turn(structuredClone(peaceLocal),'d','attempt','localWard');assert.equal(localAid.result.status,'committed',JSON.stringify(localAid.result));assert.equal(localAid.result.success,true);
+ assert.ok(localAid.state.actors.d.mana<peaceLocal.actors.d.mana);assert.equal(fieldEffects(localAid.state,localAid.state.militaryUnits.eastUnit,'protect','front').length,1);validate(localAid.state);
+ const localBoost=turn(structuredClone(peaceLocal),'d','attempt','localSupport');assert.equal(localBoost.result.status,'committed',JSON.stringify(localBoost.result));assert.equal(localBoost.result.success,true);
+ assert.equal(fieldEffects(localBoost.state,localBoost.state.militaryUnits.eastUnit,'empower','front').length,1);validate(localBoost.state);
+ const noGarrison=npcStep(structuredClone(peaceLocal),'b','attempt','demobilize');
+ const wallHit=turn(noGarrison,'d','attempt','localBreach');assert.equal(wallHit.result.status,'committed',JSON.stringify(wallHit.result));assert.equal(wallHit.result.success,true);
+ assert.ok(wallHit.result.combat.change<0);assert.equal(Object.hasOwn(wallHit.result.combat,'unit'),false);assert.equal(wallHit.result.justice.kind,'offense');
+ assert.equal(wallHit.state.militaryUnits.eastUnit.active,0);assert.deepEqual(wallHit.state.politics,noGarrison.politics);validate(wallHit.state);
  const attackReceipt=req(s,'npc-turn','d','d').requestId,initialCampaign=structuredClone(s.militaryCampaigns.war),initialPolitics=structuredClone(s.politics),mana=s.actors.d.mana;
  const out=turn(s,'d','attempt','personal');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
  assert.equal(out.result.combat.independent,true);assert.equal(out.result.combat.actorId,'d');assert.ok(out.result.combat.disrupted>0);assert.ok(s.actors.d.mana<mana);

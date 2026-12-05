@@ -163,3 +163,17 @@ test('peace preserves only independently paid local protection, not offensive re
  const expired=structuredClone(s);expired.time+=86400;assert.equal(fieldEffects(expired,expired.militaryUnits.u,'protect','front').length,0);
  assert.ok(protectFormationImpact(s,u,'front',10,'magical').prevented>0);assert.equal(u.nativeWard,undefined);
 });
+
+
+test('local independent field effects do not require a war and combine with later campaign applications',async()=>{
+ const {settleNativeField}=await import('./military-native.mjs'),s=state(),u=s.militaryUnits.u;
+ s.targets.one.combat={independent:true,damageKind:'magical'};s.targets.two.combat={damageKind:'magical'};
+ const power={system:'arcane',against:'magical',capacity:10000};
+ applyBattlefield(s,{actorId:'mage',targetId:'one',requestId:'one'},{mode:'protect',unit:'u',independent:true,power},true);
+ const outside=structuredClone(s);delete outside.militaryCampaigns;delete outside.militaryFronts;
+ assert.equal(fieldEffects(outside,outside.militaryUnits.u,'protect').length,1);
+ effect(s,'protect','two',power);assert.equal(fieldEffects(s,u,'protect','front').length,2);
+ assert.equal(prepareRecon(s,{unit:'enemy',front:'front',campaign:'war'}).nativeSignals,2);
+ s.militaryCampaigns.war.status='ended';settleNativeField(s,u,'war');assert.equal(fieldEffects(s,u,'protect','front').length,1);assert.equal(u.nativeWard.target,'one');
+ assert.ok(protectFormationImpact(s,u,'front',10,'magical').prevented>0);assert.equal(u.nativeWard,undefined);
+});
