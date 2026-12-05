@@ -577,7 +577,7 @@ test('contextual high road confrontation: advanced native practitioners draw on 
   assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));n=turn.state;validate(n);
   assert.ok(n.time>before.time&&n.time<=deadline);
   const r=turn.result,t=n.targets[r.npcAction.targetId];
-  receipts.push({from:before.time-start,to:n.time-start,actor:t.context.actorId,action:r.npcAction,combat:r.combat,mana:r.manaDelta,stamina:r.staminaDelta,spell:r.spellUse,technique:r.techniqueUse});
+  receipts.push({from:before.time-start,to:n.time-start,actor:t.context?.actorId??(t.arcane?'elder':t.martial?'warden':null),action:r.npcAction,combat:r.combat,mana:r.manaDelta,stamina:r.staminaDelta,spell:r.spellUse,technique:r.techniqueUse,arcane:r.arcaneCultivation?.kind,martial:r.cultivation?.kind});
  }
  assert.ok(receipts.length);assert.ok(ended()||n.time===deadline);
  assert.deepEqual(n.actors.a.living,s.actors.a.living);

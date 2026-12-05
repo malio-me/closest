@@ -39,7 +39,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
-import {recoveryCatalogue,recoveryDefinition} from './combat-endurance.mjs';
+import {recoveryCatalogue,recoveryDefinition,recoveryUrgency} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
@@ -3362,10 +3362,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const p=t[key],d=recoveryDefinition(s,q.actorId,t);
    if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'))continue;
    if(d&&!['mana','vital','SU'].includes(d.resource))continue;
-   growth.targets[id]=t;
    const local={...s,targets:{...s.targets,[id]:t}};
-   const goals=reactiveCombatGoals(local,q.actorId,awareness);
-   if(goals.some(g=>g.targetId===id))growth.choices.push(goals.find(g=>g.targetId===id));
+   const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);
+   if(!goal)continue;
+   const planned=planAction(local,{...q,targetId:id,intent:goal.intent},principal);
+   if(planned.reason||d&&recoveryUrgency(local,q.actorId,d,planned)<35&&!awareness.recoveryApplications?.length)continue;
+   growth.targets[id]=t;growth.choices.push(goal);
   }
  }
  const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));

@@ -97,7 +97,10 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   }
   if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].arcane?.kind==='form-mana-barrier'){
    const magical=[...awareness.threats.values()].some(x=>x.kind==='magical');
-   return magical?35+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
+   // A funded continuing ward is worth more than a single interception,
+   // particularly to a cautious practitioner. Funding and formation time
+   // still compete with immediate defence and other goals.
+   return magical?65+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
   }
   if(threat)score+=g.intent==='rest'||g.intent==='treat'?hurt-25:-35;return score-costPressure(s,a,p);
  }
@@ -220,6 +223,12 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   const barrier=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location&&t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical');
   const intent=barrier?'cultivate-arcane':d?.intent;
   if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))continue;
+  // A prior contextual personal exercise remains portable, but should
+  // not mask an available direct attack at healthy reserves.
+  if(d&&targetId.startsWith('native-training-')&&s.embodiedAscension===true&&!observed.recoveryApplications?.length){
+   const current=d.resource==='mana'?actor.mana:d.resource==='vital'?s.martial?.[a]?.vital:d.resource==='SU'?s.souls?.[a]?.su:undefined;
+   if(Number.isSafeInteger(current)&&current>t[d.system].effort*5)continue;
+  }
   actions.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority:20,repeat:true,done:false});
  }
  // Self-preservation does not require a pre-authored retreat goal. A cautious

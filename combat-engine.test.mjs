@@ -1451,13 +1451,14 @@ test('portable attained Arcane circulation and barriers use existing action owne
  const available=s.actors.b.mana,clock=s.time,ward=act(s,barrier.targetId,'b',barrier.intent);s=commit(ward);
  assert.equal(s.time,clock+5);assert.equal(s.actors.b.mana,available-barrier.manaCost);
  assert.ok(s.arcane.b.barrier.remaining>0);
+ fill();delete s.targets.train;
  const base=structuredClone(s);delete base.arcane.b.barrier;
  base.actors.b.controller='world';base.actors.b.agency={combatTactics:true,personality:{ambition:0,diligence:80,caution:100,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
  base.actors.a.attribute=200;
  strike(base,'witnessed-flame',{damage:1,damageKind:'magical',repeatable:true});
  const observed=commit(act(base,'witnessed-flame'));
  const autonomous=resolve(observed,req(observed,'b','b','npc-turn'),'world'),after=commit(autonomous);
- assert.equal(autonomous.result.npcAction.intent,'cultivate-arcane');
+ assert.equal(autonomous.result.npcAction.intent,'cultivate-arcane',JSON.stringify(autonomous.result));
  assert.equal(autonomous.result.arcaneCultivation.kind,'form-mana-barrier');
  assert.ok(after.arcane.b.barrier.remaining>0);assert.ok(after.actors.b.mana<observed.actors.b.mana);
 });
