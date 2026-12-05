@@ -177,3 +177,21 @@ test('local independent field effects do not require a war and combine with late
  s.militaryCampaigns.war.status='ended';settleNativeField(s,u,'war');assert.equal(fieldEffects(s,u,'protect','front').length,1);assert.equal(u.nativeWard.target,'one');
  assert.ok(protectFormationImpact(s,u,'front',10,'magical').prevented>0);assert.equal(u.nativeWard,undefined);
 });
+
+
+test('recon and actual contact share field locality, expiry and ward expenditure',()=>{
+ const s=state(),u=s.militaryUnits.u;
+ s.targets.one.combat={independent:true,damageKind:'magical'};
+ applyBattlefield(s,{actorId:'mage',targetId:'one',requestId:'one'},{mode:'protect',unit:'u',independent:true,power:{system:'arcane',against:'magical',capacity:10000}},true);
+ assert.equal(prepareRecon(s,{unit:'enemy',front:'front',campaign:'war'}).nativeSignals,1);
+ const expired=structuredClone(s);expired.time+=86400;
+ assert.equal(prepareRecon(expired,{unit:'enemy',front:'front',campaign:'war'}).nativeSignals,undefined);
+ const elsewhere=structuredClone(s);elsewhere.militaryFronts.other={campaign:'war',location:'elsewhere'};
+ assert.equal(fieldEffects(elsewhere,elsewhere.militaryUnits.u,'protect','other').length,0);
+ const replaced=structuredClone(s);replaced.militaryFronts.next={campaign:'next',location:'yard',supersedes:'front'};replaced.militaryCampaigns.next={status:'planned',sides:['east','west']};
+ assert.equal(prepareRecon(replaced,{unit:'enemy',front:'front',campaign:'war'}).nativeSignals,undefined);
+ assert.equal(fieldEffects(replaced,replaced.militaryUnits.u,'protect','next').length,1);
+ s.revision+=1;const contact=protectFormationImpact(s,u,'front',10,'magical');
+ assert.ok(contact.prevented>0);assert.equal(u.nativeWard,undefined);assert.equal(u.revision,s.revision);
+ assert.equal(prepareRecon(s,{unit:'enemy',front:'front',campaign:'war'}).nativeSignals,undefined);
+});

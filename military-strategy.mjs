@@ -1,4 +1,5 @@
 import {opposingSides,militaryHostile,isCurrentFront,warGroup,militaryParticipant,militaryTreaty} from './military-territory.mjs';
+import {fieldEffects} from './military-native.mjs';
 // Fictional campaign deliberation: own formation readiness and explicitly
 // observed reports. No inspection of hidden opponent strength in scoring.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),DAY=86400;
@@ -33,7 +34,7 @@ export function prepareRecon(s,p){
  // Resolve an explicit local observation; only coarse anonymous counts emerge.
  const w=s.militaryCampaigns[p.campaign],seen=Object.values(s.militaryUnits).filter(v=>opposingSides(w,u.org,v.org)&&(w.status==='planned'?militaryParticipant(w,v.org):!w.coalitions||militaryHostile(s,w,u.org,v.org))&&v.location===f.location&&v.active>0);
  const total=seen.reduce((n,v)=>n+BigInt(v.active),0n),estimate=total===0n?'none':total<100n?'small':total<1000n?'substantial':'vast';
- const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>(r.front===p.front||!own(r,'front')&&s.targets[r.target]?.combat?.independent===true)&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret).map(r=>({key,power:r.power,org:v.org})):[];}));
+ const visible=seen.flatMap(v=>['protect','empower'].flatMap(mode=>fieldEffects(s,v,mode,p.front).filter(r=>!s.targets[r.target]?.secret).map(r=>({key:mode==='protect'?'nativeWard':'nativeSupport',power:r.power,org:v.org}))));
  // Resistance is not delivered offensive force. Both can impede a campaign,
  // but adding the two would overstate the observed threat.
  const nativeSignals=visible.length,offense=visible.filter(r=>r.key==='nativeSupport').reduce((n,r)=>n+BigInt(r.power.potentialDamage??0),0n),defense=visible.filter(r=>r.key==='nativeWard').reduce((n,r)=>n+BigInt(r.power.capacity??0),0n),output=offense>defense?offense:defense,baseline=BigInt(Math.max(1,u.active))*BigInt(4+Math.floor(u.training/25));

@@ -59,9 +59,11 @@ function writeFields(u,key,records){
 }
 const fieldActor=(s,x)=>s.targets[x.target]?.context?.actorId;
 export function fieldEffects(s,u,mode,front){
- const current=front??localFront(s,u.location),status=s.militaryCampaigns?.[s.militaryFronts?.[current]?.campaign]?.status;
+ const records=fieldRecords(u,fieldKey(mode));if(!records.length)return [];
+ const current=front??localFront(s,u.location),site=s.militaryFronts?.[current],status=s.militaryCampaigns?.[site?.campaign]?.status;
+ if(front!==undefined&&(!site||site.location!==u.location||!isCurrentFront(s,front)))return [];
  const wartime=['planned','active'].includes(status);
- return fieldRecords(u,fieldKey(mode)).filter(x=>{
+ return records.filter(x=>{
   const t=s.targets[x.target];
   if(x.until<=s.time||t?.location!==u.location)return false;
   if(!own(x,'front'))return t?.combat?.independent===true;
@@ -78,7 +80,7 @@ export function validateNativeField(s,k,u){
   const t=s.targets[x?.target],r=s.history?.[x?.receipt]?.result,c=r?.combat,a=t?.context?.actorId;
   if(!a||actors.has(a)||receipts.has(x.receipt))throw Error('invalid native battlefield evidence');
   actors.add(a);receipts.add(x.receipt);
-  if(!only(x,['front','until','target','receipt','revision','power'])||!t||!validBattlefield(s,t)||t.combat.unit!==k||t.combat.mode!==mode||t.combat.front!==x.front||!completedCombat(t,true)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>WINDOW||r?.revision!==x.revision||r?.success!==true||c?.kind!=='battlefield'||c.mode!==mode||c.unit!==k||c.until!==x.until||c.targetId!==x.target||!x.power||!c.power||Object.keys(c.power).length!==Object.keys(x.power).length||Object.entries(x.power).some(([k,v])=>c.power[k]!==v))throw Error('invalid native battlefield evidence');
+  if(!only(x,['front','until','target','receipt','revision','power'])||!t||!validBattlefield(s,t)||t.combat.unit!==k||t.combat.mode!==mode||t.combat.front!==x.front||!completedCombat(t,true)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>WINDOW||r?.revision!==x.revision||r?.success!==true||c?.kind!=='battlefield'||c.mode!==mode||c.unit!==k||c.front!==x.front||!!c.independent!==!!t.combat.independent||c.until!==x.until||c.targetId!==x.target||!x.power||!c.power||Object.keys(c.power).length!==Object.keys(x.power).length||Object.entries(x.power).some(([k,v])=>c.power[k]!==v))throw Error('invalid native battlefield evidence');
   if(mode==='protect'?!validCounter(synthetic(t),x.power):!only(x.power,['system','bonus','potentialDamage'])||x.power.system!==offensiveSystem(t)||!int(x.power.bonus,0)||!int(x.power.potentialDamage,1)||x.power.potentialDamage!==x.power.bonus+1)throw Error('invalid native battlefield power');
   }
  }
@@ -105,7 +107,7 @@ export function prepareBattlefield(s,q,t,seconds,plans){
  const personalBreach=c.independent===true&&c.mode==='breach';
  const present=presentAt(u,t.location);
  // Fortifications persist after their guarding formation leaves or demobilizes.
- // The owner-linked unit is an existing reference, not a required target body.
+ // An optional owner-linked unit is a legacy reference, not a required target body.
  if((!personalBreach&&!present)||c.mode==='breach'&&((personalBreach?!!u&&u.org!==f.owner:!militaryHostile(s,w,c.org,f.owner))||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&u.surrenderOffer?.until>projected.time)return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&fieldEffects(projected,u,c.mode,c.front).some(x=>fieldActor(s,x)===a))return {reason:'battlefield-effect-active'};
@@ -117,7 +119,7 @@ export function prepareBattlefield(s,q,t,seconds,plans){
   if(!int(s.actors[a].living.health.stamina,0))return {reason:'stamina'};
   if(c.mode==='protect')power.capacity=Math.min(Number.MAX_SAFE_INTEGER,power.capacity+force);
  }
- const training=personalBreach?Math.max(0,...guardingUnits(projected,f).map(v=>v.training)):present?u.training:0;
+ const training=personalBreach?guardingUnits(projected,f).reduce((n,v)=>Math.max(n,v.training),0):present?u.training:0;
  const dc=['disrupt','breach'].includes(c.mode)?Math.max(1,10+Math.floor(training/10)+(c.mode==='breach'?Math.ceil(f.fortification/25):0)):t.context.dc;
  return {kind:'battlefield',mode:c.mode,...(c.unit?{unit:c.unit}:{}),...(c.front?{front:c.front}:{}),damageKind:c.damageKind,power,dc,...(c.independent?{independent:true}:{}),...(c.fatal?{fatal:true}:{}),...(force>1?{bodilyForce:force}:{})};
 }
@@ -189,7 +191,7 @@ function spendWards(s,u,front,kind,gross,success=true,direct=false){
   const t=s.targets[ward.target],opposingBody=direct&&ward.power.system==='martial'&&['worldborne','primordial'].includes(t?.martialUse?.application);
   absorbed+=opposingBody?Math.min(gross-absorbed,ward.power.capacity):counterAbsorption(ward.power,gross-absorbed,kind);
  }
- if(spent.size)writeFields(u,'nativeWard',active.filter(x=>!spent.has(x.receipt)));
+ if(spent.size){writeFields(u,'nativeWard',active.filter(x=>!spent.has(x.receipt)));u.revision=s.revision;}
  return absorbed;
 }
 export function protectFormationImpact(s,u,front,count,kind){
