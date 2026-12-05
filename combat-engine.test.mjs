@@ -1411,7 +1411,16 @@ test('an observed opponent can interrupt deliberate breathing with a separately 
  assert.equal(s.actors.a.living.health.stamina,before.actors.a.living.health.stamina);
  assert.equal(s.actors.a.living.health.hp,before.actors.a.living.health.hp-12);
  assert.ok(s.actors.b.living.health.stamina<before.actors.b.living.health.stamina);
- assert.deepEqual(resolveEncounter(s,request,'player'),out);
+ assert.deepEqual(resolveEncounter(s,request,'player'),{state:s,result:out.result});
  const quiet=commit(resolve(before,request,'player'));assert.equal(quiet.time,before.time+10);
  assert.equal(quiet.actors.a.living.health.stamina,before.actors.a.living.health.stamina+5);
+ // A missed contact consumes the actual response time but cannot
+ // manufacture recovery over that contested interval.
+ const evasive=structuredClone(before);evasive.actors.a.attribute=1000;
+ const missed=resolveEncounter(evasive,req(evasive,'deliberate-breath'),'player'),after=commit(missed);
+ assert.equal(missed.result.combat.exchange.reaction.hit,false);
+ assert.equal(missed.result.combat.interrupted,undefined);
+ assert.equal(after.time,evasive.time+10);
+ assert.equal(after.actors.a.living.health.stamina,evasive.actors.a.living.health.stamina+4);
+ assert.equal(after.actors.a.living.health.hp,evasive.actors.a.living.health.hp);
 });
