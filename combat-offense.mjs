@@ -3,6 +3,7 @@ import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
+import {martialAscensionMultiplier} from './martial-mc01.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const baseGrade=(s,a,discipline)=>s.actors[a].living.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile??'F';
 const motor={F:100,E:108,D:118,C:132,B:150,A:175,S:210,SS:260};
@@ -171,6 +172,9 @@ export function nativeOffense(s,a,t,plans={}){
  }
  const refined=refinedNative(s,a,t,system,plans);
  bonus=scaleNativeBonus(bonus,refined)+release*BigInt(refined?.condition??100)/100n;
+ // Scale the paid native output once, independently from bodily delivery.
+ // Geographical actions retain their existing geography-specific owner.
+ if(system==='martial'&&refined&&!t.martialUse?.scope)bonus*=BigInt(martialAscensionMultiplier(s,s.martial[a]));
  // An authored base may describe the delivery vehicle, but cannot itself
  // grant unlimited supernatural output to a refined native application.
  // Legacy and unscaled actions retain their original authored magnitude.

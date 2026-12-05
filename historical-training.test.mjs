@@ -635,7 +635,8 @@ test('comparable Fifth Circle adversaries independently sustain paid barriers an
 
 test('two attained Intent Manifestation practitioners use their native repertoire against enduring Golden Body resistance',async(ctx)=>{
  const {inspectCombatComposition}=await import('./engine.mjs');
- const {intrinsicDurability,embodiedCapability}=await import('./native-durability.mjs');
+ const {intrinsicDurability,embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ const {martialCapacity}=await import('./martial.mjs');
  const {bodyProtection}=await import('./martial-embodiment.mjs');
  let s=setup();s.embodiedAscension=true;
  const foundation=martialProductionFoundation(),law='foundation-martial';
@@ -659,6 +660,18 @@ test('two attained Intent Manifestation practitioners use their native repertoir
  first.agency.goals=[{id:'opening',targetId:'opening',intent:'attempt',motive:'survival',priority:60,repeat:false,done:false}];
  const made=author(s,b);assert.equal(made.result.status,'committed',JSON.stringify(made.result));let n=made.state;validate(n);
  for(const id of ['elder','rival'])assert.equal(mcRealm(n.martial[id]),18);
+ const curve=[];
+ for(const realm of [6,12,18,24]){
+  const sample=person();sample.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'C'}}};
+  sample.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm,vital:0,...(realm===24?{adaptedRealm:'yard'}:{})}}}};
+  const made=author(s,sample);assert.equal(made.result.status,'committed',JSON.stringify(made.result));validate(made.state);
+  const x=made.state,body=embodiedCapability(x,'elder'),health=x.actors.elder.living.health;
+  curve.push({realm,...body,hp:health.maxHp,stamina:health.maxStamina,vitalCapacity:martialCapacity(x,'elder'),recovery:embodiedVitality(x,'elder').recoveryPerHour});
+  assert.equal(x.martial.elder.vital,0);
+ }
+ for(const key of ['force','resistance','speed','acceleration','reflexes','perception','loadKg','hp','stamina','vitalCapacity','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+' '+JSON.stringify(curve));
+ assert.equal(curve[2].force,16384);assert.ok(curve[2].stamina>1000000);assert.ok(curve[2].hp>400000);
+ ctx.diagnostic(JSON.stringify({martialCurve:curve}));
  // Test the same actual native application interface available to the
  // player without changing the autonomous encounter's initial state.
  const personal=structuredClone(n);delete personal.actors.elder.agency;personal.actors.elder.controller='player';
@@ -739,16 +752,16 @@ test('two attained Intent Manifestation practitioners use their native repertoir
   assert.equal(inspectCombatComposition(victim,'rival','player',guard).reason,'combat-recovering');
  }
 
- const impact={onSuccess:{damage:1000,damageKind:'kinetic'}};
+ const impact={onSuccess:{damage:100000,damageKind:'kinetic'}};
  const golden=foundation.martialLaws[law].mc01.embodiment.golden.resistance;
  const reserve=n.martial.elder.vital;
  for(let i=0;i<3;i++){
   const effect=bodyProtection(n,'elder',{combatImpact:true},impact,true);
-  assert.equal(effect.absorbed,golden*8);assert.equal(effect.plan.onSuccess.damage,1000-golden*8);
+  assert.equal(effect.absorbed,golden*8*64);assert.equal(effect.plan.onSuccess.damage,100000-golden*8*64);
  }
  assert.equal(n.martial.elder.vital,reserve);
  assert.equal(bodyProtection(n,'elder',{},impact,true).absorbed,golden);
- const snapshot=id=>({hp:n.actors[id].living.health.hp,maxHp:n.actors[id].living.health.maxHp,stamina:n.actors[id].living.health.stamina,vital:n.martial[id].vital,force:embodiedCapability(n,id).force,resistance:intrinsicDurability(n,id).kinetic,golden:bodyProtection(n,id,{combatImpact:true},impact,true).absorbed,surrender:n.actors[id].combatSurrender});
+ const snapshot=id=>({hp:n.actors[id].living.health.hp,maxHp:n.actors[id].living.health.maxHp,stamina:n.actors[id].living.health.stamina,vital:n.martial[id].vital,vitalCapacity:martialCapacity(n,id),force:embodiedCapability(n,id).force,resistance:intrinsicDurability(n,id).kinetic,golden:bodyProtection(n,id,{combatImpact:true},impact,true).absorbed,surrender:n.actors[id].combatSurrender});
  const opening=Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)])),start=n.time,deadline=start+300,actions={},applications={};
  let turns=0,contacts=0,overlaps=0,absorbed=0,delivered=0,peak=0;const intensities={};
  const ended=()=>['elder','rival'].find(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard');

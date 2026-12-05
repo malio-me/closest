@@ -1,7 +1,7 @@
 // Refined physical and spiritual anatomy is not another HP pool.
 // This final intrinsic resistance is applied to combat impacts only, after
 // existing typed active protections, never to cultivation trials or training.
-import {mcRealm} from './martial-mc01.mjs';
+import {mcRealm,martialAscensionMultiplier} from './martial-mc01.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {breachResistance} from './combat-survival.mjs';
@@ -171,6 +171,16 @@ export function earlyEmbodiment(s,a){
   ['mysticism',proof(s.mysticism?.[a]),4]
  ].filter(([,rank,first])=>rank>0&&rank<first).filter(([system])=>!(system==='transmutation'&&['bone','muscle'].every(k=>s.transmutation[a].integrated?.includes(k))));
 }
+export function embodiedScale(s,a,system,depth){
+ return 2**depth*(system==='martial'?martialAscensionMultiplier(s,s.martial?.[a]):1);
+}
+export function embodiedEndurance(s,a,system,depth){
+ const scale=embodiedScale(s,a,system,depth);
+ // More efficient supernatural physiology extends endurance beyond the
+ // rising force cost. Other disciplines keep their native curve for now.
+ const efficiency=system==='martial'?Math.floor(Math.sqrt(martialAscensionMultiplier(s,s.martial?.[a]))):1;
+ return 10*(scale-1)*efficiency;
+}
 export function embodiedCapability(s,a){
  const h=s.actors[a]?.living?.health;
  if(!h?.hp||!embodiedEnabled(s,a))return {force:1,resistance:0,agility:0,endurance:0,system:null};
@@ -186,7 +196,7 @@ export function embodiedCapability(s,a){
    // The Titan frame grows with its own actual martial embodiment, not
    // another discipline's rank. Active load gifts remain separate.
    const depth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
-   const scale=2**depth,condition=architectureCondition(s,a,'martial');
+   const scale=embodiedScale(s,a,'martial',depth),condition=architectureCondition(s,a,'martial');
    const functional=n=>Math.floor(n*condition/100);
    best.resistance=functional(40*scale);best.system='martial';
    if(!blocked('grip','movement','exertion')){
@@ -217,20 +227,23 @@ export function embodiedCapability(s,a){
  }
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
-  const scale=2**depth,condition=architectureCondition(s,a,system);
-  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*depth*condition/100),endurance=10*(scale-1);
+  const scale=embodiedScale(s,a,system,depth),condition=architectureCondition(s,a,system);
+  // Motor and sensory capability grows sublinearly relative to force,
+  // but no longer stagnates at mortal-adjacent linear values.
+  const motor=system==='martial'?Math.max(depth,Math.floor(Math.sqrt(scale))-Math.floor(Math.sqrt(2**depth))+depth):depth;
+  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*motor*condition/100),endurance=embodiedEndurance(s,a,system,depth);
   // Hybrid paths do not multiply each other's bodily force. Take the
   // strongest available contribution separately for each bodily property.
   best={...best,force:Math.max(best.force,force),resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
   if(differentiated){
-   const extraSpeed=['martial','dimensional'].includes(system)?depth:0;
-   const extraReflex=['martial','soul'].includes(system)?depth:0;
-   const extraSense=['arcane','soul','dimensional','covenant','mysticism','godhood'].includes(system)?depth:0;
+   const extraSpeed=['martial','dimensional'].includes(system)?motor:0;
+   const extraReflex=['martial','soul'].includes(system)?motor:0;
+   const extraSense=['arcane','soul','dimensional','covenant','mysticism','godhood'].includes(system)?motor:0;
    const functional=n=>Math.floor(n*condition/100);
    best.speed=Math.max(best.speed,1+agility+functional(extraSpeed));
-   best.acceleration=Math.max(best.acceleration,1+functional(depth+(['martial','dimensional','transmutation'].includes(system)?depth:0)));
+   best.acceleration=Math.max(best.acceleration,1+functional(motor+(['martial','dimensional','transmutation'].includes(system)?motor:0)));
    best.reflexes=Math.max(best.reflexes,agility+functional(extraReflex));
-   best.perception=Math.max(best.perception,functional(depth+extraSense));
+   best.perception=Math.max(best.perception,functional(motor+extraSense));
    // Candidate short-duration load capacity, not strike damage or a
    // universal power rank. Native structural specialization changes the
    // supported load independently of the already calibrated attack curve.
@@ -253,7 +266,8 @@ export function embodiedVitality(s,a){
  // passive combat regeneration or creation of Vital Force.
  const phoenix=bornMartial(s,a,'eternal-phoenix-marrow');
  const martialDepth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
- let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
+ const martialMultiplier=martialAscensionMultiplier(s,s.martial?.[a]);
+ let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*martialMultiplier*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);
@@ -268,6 +282,7 @@ export function embodiedVitality(s,a){
     return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
    });
    if(earned)rate+=6;
+   rate*=martialMultiplier;
   }
   if(system==='transmutation'){
    const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];

@@ -16,6 +16,14 @@ const network=['opening','expansion','unification'];
 export const mcKinds=['open-gate','prove-network','form-chamber','condense-vital','form-vital-core','advance-embodiment','advance-apex','raise-domain'];
 export const newMC01=()=>({network:0,chambers:[],condensed:false,core:false});
 export function mcRealm(m){let n=0;for(const k of tissues){if(!m.proofs.includes(k))return n;n++;}if(!m.awake)return n;n=6+m.mc01.network;if(n<9)return n;if(!m.mc01.chambers.includes('lower'))return n;n=10;if(!m.depth?.sea)return n;n=11;if(!m.mc01.condensed)return n;return m.mc01.core?13+(m.mc01.embodiment?.length??0)+(m.mc01.apex?.completed.length??0):12;}
+// New embodied campaigns: successive native architecture changes increase
+// the scale of already attained capabilities. The additional weights are
+// specific to MC-01, not a cross-discipline progression ladder.
+export function martialAscensionMultiplier(s,m){
+ if(s.embodiedAscension!==true||!m?.mc01||!s.martialLaws?.[m.law]?.refinementLaw)return 1;
+ const realm=mcRealm(m);
+ return 2**[9,12,15,16,17,18,20,22,24].filter(k=>realm>=k).length;
+}
 function counts(l,m){return {meridians:meridians.filter(k=>m.open.includes(k)).length,gates:gates.filter(k=>m.open.includes(k)).length,refined:meridians.filter(k=>own(l.depth.refinement,k)&&m.depth?.refined[k]===l.depth.refinement[k]).length};}
 const satisfies=(l,m,b)=>{const c=counts(l,m);return c.meridians>=b.meridians&&c.gates>=b.gates&&c.refined>=b.refined;};
 const upgrade=b=>only(b,['cost','reserve'])&&int(b.cost,1)&&int(b.reserve,1);
