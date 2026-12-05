@@ -21,7 +21,10 @@ export function recoveryDefinition(s,a,t){
   if(!d)continue;
   const m=s[states[system]??system]?.[a];
   if(!m||m.law!==p.law)return null;
-  if(system==='runic'&&s.runicArtifacts?.[p.subject]?.owner!==a)return null;
+  if(system==='runic'){
+   const site=s.runicSites?.[p.subject],pattern=s.runicPatterns?.[site?.pattern];
+   if(s.runicArtifacts?.[p.subject]?.owner!==a||!pattern||pattern.manual&&!s.actors[a].knowledge.includes(pattern.manual))return null;
+  }
   if(system==='transmutation'&&p.kind==='convert-vital'&&!s.martial?.[a]?.awake)return null;
   if(system==='godhood'&&!s.actors[a].knowledge.includes(s.divineEssenceSources?.[p.subject]?.fact))return null;
   return {system,kind:p.kind,intent:'cultivate-'+system,resource:d[0],field:d[1],gainField:d[2],...(system==='runic'?{site:p.subject}:{})};
