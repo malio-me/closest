@@ -1430,3 +1430,73 @@ test('actual personal market exchanges reinforce learned commerce without creati
  const bad=structuredClone(s);bad.targets.hammer.goods.tradeStudy.skill='unknown';assert.throws(()=>validate(bad),/invalid trade study/);
  const free=structuredClone(s);free.targets.ore.goods.tradeStudy=structuredClone(s.targets.hammer.goods.tradeStudy);assert.throws(()=>validate(free),/invalid trade study/);
 });
+
+
+test('contextual road confrontation: established arcanist and armed Martial escort choose from owned capabilities',async(ctx)=>{
+ const {resolveScheduledNpcTurn}=await import('./engine.mjs');
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs');
+ const {meridians}=await import('./martial-mc01.mjs');
+ const {mortalBody}=await import('./species.mjs');
+ let {s,blade}=equipmentFixture();
+ // Use a genuinely manufactured weapon and an ordinary sale, not a seeded
+ // creation record or a free item granted during the confrontation.
+ s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};
+ s=step(s,'sell','sellBlade');
+ s.embodiedAscension=true;
+ const register=inputs=>{const r=author(s,inputs);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);};
+ const foundation=martialProductionFoundation(),law='foundation-martial';
+ register(foundation);
+ const YEAR=31536000;
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ const actor=(name,species,attribute,traits,x,knowledge)=>({controller:'world',location:'yard',mana:100,attribute,proficiency:4,knowledge,living:mortalBody(name,species),combatCoordinates:{location:'yard',x,y:0},agency:{personality:{...traits,sociability:45},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',combatTactics:true,routine:{interval:1,nextAt:0}}});
+ const mage=actor('Maelin Voss','human',32,{ambition:67,diligence:82,caution:65,compassion:30},0,['fact-maelin','fact-orrik','fact-road']);
+ const escort=actor('Orrik Stoneward','dwarf',35,{ambition:80,diligence:72,caution:35,compassion:55},2,['fact-maelin','fact-orrik','fact-road']);
+ for(const a of [mage,escort])Object.assign(a.living.health,{stamina:100,maxStamina:100});
+ register({actors:{mage,escort},entities:{maelin:{kind:'person',name:mage.living.name,summary:'An experienced licensed arcane practitioner',links:[{kind:'actor',id:'mage'}]},orrik:{kind:'person',name:escort.living.name,summary:'A veteran independent caravan escort',links:[{kind:'actor',id:'escort'}]},'road-bend':{kind:'site',name:'Stonecut road bend',summary:'Narrow road with a stone abutment on one side and a retreat corridor',links:[]}},
+  facts:{'fact-maelin':fact('maelin','A former workshop heating specialist with two proven combat-capable heat formulas, now intent on intercepting the escort.'),'fact-orrik':fact('orrik','A veteran escort who learnt vital reinforcement in a martial hall and intends to protect his own passage.'),'fact-road':fact('road-bend','Both see the road bend, each other and the open retreat corridor; this is a hostile encounter, not a consensual exhibition.')},
+  lifecycles:{mage:{ageSeconds:38*YEAR},escort:{ageSeconds:59*YEAR}},
+  accounts:['mage','escort'],stocks:{mage:{},escort:{}},
+  arcaneLaws:{ac:candidateArcaneLaw()},arcaneEnroll:{mage:{law:'ac',talent:{group:'arcane',disciplines:['arcane'],profile:'C'}}},
+  arcaneSpells:{'road-lance':{law:'ac',name:'Road Lance',components:['flame','lance'],seconds:2,manual:'fact-maelin'},'road-thread':{law:'ac',name:'Focused Ember Thread',components:['flame','lance','focus'],seconds:2,manual:'fact-maelin'}},
+  martialEnroll:{escort:{law,talent:{group:'martial',disciplines:['martial'],profile:'C'}}},
+  martialTechniques:{'road-rooting':{law,name:'Road Guard Rooting',pathways:[meridians[0]],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforcement'],knowledge:'fact-orrik'}},
+  historicalAttainment:{mage:{fact:'fact-maelin',mana:120,coins:15,native:{arcane:{circle:1,learnedSpells:['road-lance','road-thread']}}},escort:{fact:'fact-orrik',coins:38,native:{martial:{realm:6,meridians:1,learnedTechniques:['road-rooting'],vital:45}}}},
+  targets:{'buy-road-blade':target('buy',{item:blade,vendor:'shop',quantity:1,price:8}),'equip-road-blade':target('equip',{item:blade})}});
+ const goal=(id,intent='attempt',priority=45,motive='survival',repeat=true)=>({id,targetId:id,intent,motive,priority,repeat,done:false});
+ const buyOrEquip=id=>{s.actors.escort.agency.goals=[goal(id,id.startsWith('buy')?'buy':'equip',90,'duty',false)];for(let i=0;i<5;i++){const out=resolveScheduledNpcTurn(s,'world',{focusActor:'a'});if(out){assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);if(out.result.npcAction.targetId===id)return;}else s=step(s,'wait','wait-1');}assert.fail('escort did not acquire and ready his owned blade: '+id);};
+ buyOrEquip('buy-road-blade');buyOrEquip('equip-road-blade');
+ assert.equal(s.goods.stocks.escort[blade],1);assert.equal(s.goods.equipment.escort.weapon,blade);
+ const targets={},goals={mage:[],escort:[]};
+ const add=(id,a,combat,seconds,cost,extra={},priority=45,motive='survival')=>{
+  targets[id]={location:'yard',progress:0,context:{actorId:a,description:id,dc:1,cost,seconds,uses:1,requiresKnowledge:['fact-road'],successFacts:[]},combat:{repeatable:true,...combat},...extra};
+  goals[a].push(goal(id,'attempt',priority,motive));
+ };
+ for(const [spell,seconds] of [['road-lance',3],['road-thread',5]])add('cast-'+spell,'mage',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:seconds===3?'quick':'committed'},seconds,0,{arcaneUse:{spell,application:'heat'}},46);
+ add('sword-quick','escort',{kind:'strike',opponent:'mage',damage:12,damageKind:'kinetic',weapon:true,tempo:'quick',reach:2},2,0,{},48);
+ add('sword-committed','escort',{kind:'strike',opponent:'mage',damage:18,damageKind:'kinetic',weapon:true,tempo:'committed',reach:2},5,0,{},45);
+ add('rooting','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'road-rooting',application:'reinforcement'}},39);
+ add('grapple-road','escort',{kind:'control',mode:'grapple',opponent:'mage',requires:['grip','movement']},5,1,{},37);
+ for(const [id,who,from,to] of [['escort-close','escort',2,1],['escort-follow','escort',1,0],['mage-back','mage',0,-1],['mage-retreat','mage',-1,-2],['escort-pursue','escort',0,-1]])add(id,who,{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']},1,1,{},40);
+ for(const who of ['mage','escort']){
+  const opponent=who==='mage'?'escort':'mage';
+  add(who+'-evade',who,{kind:'guard',mode:'evade'},2,1,{},25);
+  add(who+'-brace',who,{kind:'guard',mode:'brace'},2,1,{},25);
+  add(who+'-unarmed',who,{kind:'strike',opponent,damage:8,damageKind:'kinetic',tempo:'quick'},2,0,{},31);
+ }
+ register({targets});for(const id of ['mage','escort'])s.actors[id].agency.goals=goals[id];validate(s);
+ const initial=s,start=s.time,deadline=start+120,receipts=[];
+ const record=(n,id)=>({hp:n.actors[id].living.health.hp,stamina:n.actors[id].living.health.stamina,mana:n.actors[id].mana,vital:n.martial?.[id]?.vital,position:n.actors[id].combatCoordinates,surrender:n.actors[id].combatSurrender,hold:n.actors[id].combatHold});
+ const ended=()=>['mage','escort'].find(id=>!s.actors[id].living.health.hp||s.actors[id].combatSurrender||s.actors[id].location!=='yard');
+ for(let i=0;i<200&&s.time<deadline&&!ended();i++){
+  const before=s,out=resolveScheduledNpcTurn(s,'world',{focusActor:'a',completeBy:deadline});
+  if(!out){s=step(s,'wait','wait-1');continue;}
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);
+  assert.ok(s.time>before.time&&s.time<=deadline);
+  receipts.push({from:before.time-start,to:s.time-start,action:out.result.npcAction,combat:out.result.combat,mana:out.result.manaDelta,stamina:out.result.staminaDelta,spell:out.result.spellUse});
+ }
+ assert.ok(receipts.length);assert.ok(ended()||s.time===deadline);
+ assert.equal(s.goods.stocks.escort[blade],1);assert.deepEqual(s.actors.a.living,initial.actors.a.living);
+ // No expected winner or chosen action sequence: retain the actual receipts,
+ // including exchanges and any unexercised capabilities, for GM assessment.
+ ctx.diagnostic(JSON.stringify({encounter:'stonecut-road',elapsed:s.time-start,endpoint:ended()??'time-limit',initial:Object.fromEntries(['mage','escort'].map(id=>[id,record(initial,id)])),receipts,final:Object.fromEntries(['mage','escort'].map(id=>[id,record(s,id)])),weapon:{item:blade,wear:s.goods.wear?.[blade]??0}}));
+});
