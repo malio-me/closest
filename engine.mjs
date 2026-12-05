@@ -1648,9 +1648,13 @@ function nativeCombatChoices(s,a,awareness){
 // A brief recovery action is an ordinary physical capability, not a
 // site-specific technique. No additional HP, mana or native reserve recovery.
 function contextualBreathing(s,a){
- const actor=s.actors[a],h=actor.living?.health;
- if(!h?.hp||!activeRecovery(s,a)&&(!Object.hasOwn(h,'stamina')||h.stamina>=h.maxStamina))return null;
- const target={location:actor.location,progress:0,context:{actorId:a,description:'Catch your breath',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+ const actor=s.actors[a],h=actor.living?.health,recovery=activeRecovery(s,a);
+ if(!h?.hp||!recovery&&(!Object.hasOwn(h,'stamina')||h.stamina>=h.maxStamina))return null;
+ // An independently fighting actor can recover only for the remaining
+ // physical opening, rather than always losing ten seconds to a rest.
+ // Ordinary stamina restoration and explicit player breathing are unchanged.
+ const seconds=actor.agency?.combatTactics&&recovery?Math.min(10,recovery.until-s.time):10;
+ const target={location:actor.location,progress:0,context:{actorId:a,description:'Catch your breath',dc:1,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
  const id='combat-breath-'+hash([a,target]).slice(0,32);
  return {id,target:s.targets[id]??target};
 }
@@ -1839,7 +1843,11 @@ function earlyReaction(s,q,p){
  const restraint=p.combat?.kind==='control'&&['maintain','pin','capture'].includes(p.combat.mode)&&!p.combat.acceptedSurrender;
  if(q.intent!=='attempt'||q.inputs!=null&&!q.inputs.composition||!(restraint||preparableStrike(s,p))||s.revision>Number.MAX_SAFE_INTEGER-2)return null;
  const b=p.combat.opponent,foe=s.actors[b];
- if(!s.actors[q.actorId].combatCoordinates||!foe?.combatCoordinates||foe.controller!=='world'||!foe.agency?.combatTactics||!foe.agency.routine||!due(foe,s.time))return null;
+ // Ordinary routine cadence is not an inability to react to a perceived
+ // immediate attack. Only this private local response window can interrupt
+ // it; physical recovery, injury, resources, consent and normal selection
+ // still apply. Ordinary scheduled turns continue to require due().
+ if(!s.actors[q.actorId].combatCoordinates||!foe?.combatCoordinates||foe.controller!=='world'||!foe.agency?.combatTactics||!foe.agency.routine)return null;
  const awareness=combatAwareness(s,b),first=!awareness.threats.has(q.actorId);
  const held=restraint&&activeControl(s,b);
  if(restraint&&!(held?.role==='held'&&held.holder===q.actorId))return null;
@@ -1883,7 +1891,7 @@ function earlyReaction(s,q,p){
  // resolving the first journal entry. No deduction yet: the original
  // resolver pays that cost once, after the shared contact instant.
  const selected=simultaneous?{...chosen,planned:{...chosen.planned,combat:{...chosen.planned.combat,committedContactMana:p.action.cost,committedContactSU:p.soulAccess?.su??0,committedContactCRU:p.covenant?.cru??0,committedContactCovenantStrain:p.covenant?.strain??0,committedContactSacredUses:(p.mysticism?.source===q.actorId&&['use-domain','use-mandate','use-sanctum'].includes(p.mysticism.kind)||['use-incarnation','use-sovereign'].includes(p.mysticism?.kind))?(p.mysticism.combatUses??1):0,committedContactSanctificationUses:p.mysticism?.kind==='use-sanctified'&&p.mysticism.source===q.actorId?(p.mysticism.combatUses??1):0,committedContactDivineUses:p.godhood?.kind==='use-manifestation'?(p.godhood.combatUses??1):0,...(chosen.planned.combat.ward&&p.dimensional?{ward:{...chosen.planned.combat.ward,committedSru:p.dimensional.sru,committedStrain:p.dimensional.strain}}:{}),...(chosen.planned.combat.biological&&p.transmutation?{biological:{...chosen.planned.combat.biological,committedGcu:p.transmutation.gcu,committedMetabolic:p.transmutation.metabolic,committedStrain:p.transmutation.strain}}:{})}}}:chosen;
- const out=resolveAction(s,turn,'world',false,selected);
+ const out=resolveAction(s,turn,'world',false,{...selected,immediateResponse:true});
  if(out.state===s||out.result.status!=='committed')return null;
  const c=out.result.combat,before=s.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;
  const staminaDelta=(after.living.health.stamina??0)-(before.living.health.stamina??0);
@@ -1931,7 +1939,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(q.intent==='npc-turn'){
   if(!npc||q.targetId!==q.actorId)return reject('unsupported');
   if(!populationAdult(s,q.actorId))return reject('population-minor');
-  if(!due(s.actors[q.actorId],s.time))return reject('routine-not-due');
+  if(!due(s.actors[q.actorId],s.time)&&!selectedReaction?.immediateResponse)return reject('routine-not-due');
   const selected=selectedReaction??selectNpc(s,q,principal);
   if(!selected)return reject('no-feasible-goal');
   ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare}=selected);

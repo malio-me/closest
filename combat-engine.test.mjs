@@ -1185,8 +1185,9 @@ test('independent Arcane practitioner uses an earned formula without authored co
  assert.equal(out.result.combat.kind,'strike');assert.equal(out.result.combat.opponent,'a');assert.equal(s.targets[out.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(out.result.manaDelta<0);assert.equal(s.actors.b.mana,before+out.result.manaDelta);assert.deepEqual(resolve(s,request,'world'),{state:s,result:out.result});
  target(s,'observe','a',{kind:'recover',repeatable:true});delete s.targets.observe.combat;Object.assign(s.targets.observe.context,{cost:0,seconds:1});
  s=commit(act(s,'observe'));assert.ok(s.actors.b.combatRecovery.until>s.time);
- const recovery=req(s,'b','b','npc-turn'),mana=s.actors.b.mana,clock=s.time,rest=resolve(s,recovery,'world');s=commit(rest);
- assert.equal(rest.result.combat.kind,'recover');assert.equal(s.time,clock+10);assert.equal(s.actors.b.mana,mana);assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,recovery,'world'),{state:s,result:rest.result});
+ const recovery=req(s,'b','b','npc-turn'),mana=s.actors.b.mana,clock=s.time,remaining=s.actors.b.combatRecovery.until-clock,rest=resolve(s,recovery,'world');s=commit(rest);
+ assert.ok(remaining>0&&remaining<10);
+ assert.equal(rest.result.combat.kind,'recover');assert.equal(s.time,clock+remaining);assert.equal(s.actors.b.mana,mana);assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,recovery,'world'),{state:s,result:rest.result});
 });
 
 test('early earned Arcane bodily capability precedes major milestones, independent of reserve and absent in legacy rules',async()=>{
@@ -1228,6 +1229,17 @@ test('independently scheduled NPC strike permits actual earlier NPC reaction, wi
  strike(s,'probe',{damage:1,repeatable:true});s.targets.probe.context.seconds=1;
  s=commit(act(s,'probe'));strike(s,'slow-strike',{damage:15,repeatable:true});s.targets['slow-strike'].context.seconds=8;
  s.actors.a.controller='world';s.actors.a.agency=agency('slow-strike',100);
+ // A normal routine is not yet due, but an observed incoming attack can
+ // prompt a physically feasible independent response inside its preparation.
+ const later=structuredClone(s);later.actors.b.agency.routine.nextAt=later.time+1;
+ assert.equal(resolve(later,req(later,'b','b','npc-turn'),'world').result.reason,'routine-not-due');
+ const urgent=resolveScheduledNpcTurn(later,'world',{focusActor:'a'}),reacted=commit(urgent);
+ assert.equal(urgent.result.combat.exchange?.reaction.mode,'grapple',JSON.stringify(urgent.result));
+ assert.equal(urgent.result.combat.interrupted,'combat-held');
+ assert.equal(reacted.time,later.time+5);assert.equal(reacted.revision,later.revision+2);
+ assert.equal(reacted.actors.b.living.health.stamina,later.actors.b.living.health.stamina-5);
+ const laterRequest={...req(later,'a','a','npc-turn'),requestId:'routine-'+later.revision};
+ assert.deepEqual(resolveEncounter(reacted,laterRequest,'world'),{state:reacted,result:urgent.result});
  const out=resolveScheduledNpcTurn(s,'world',{focusActor:'a'}),after=commit(out);
  assert.equal(out.result.npcAction.targetId,'slow-strike');
  assert.equal(out.result.combat.exchange?.reaction.mode,'grapple',JSON.stringify(out.result));
