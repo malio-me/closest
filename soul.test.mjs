@@ -675,7 +675,7 @@ test('evolved Myriad Consciousness Palace exercises actual contextual parallel c
  const dormant=structuredClone(s);delete dormant.souls.a.architecture;dormant.actors.a.living.development.constitutions.find(c=>c.id===k).expression='dormant';assert.ok(!nativeProgressionOptions(dormant,'a','player').some(v=>v.kind==='parallel-contemplation'));
 });
 
-test('earned World Souls exchange local realm-bound pressure while reserving their independently committed Soul Units',()=>{
+test('earned World Souls exchange local realm-bound pressure while reserving their independently committed Soul Units',async()=>{
  let s=worldReady();s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);
  s=step(s,'fill');s.targets.ward=t('raise-soul-ward',{su:10,seconds:2});s=step(s,'ward');
  s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
