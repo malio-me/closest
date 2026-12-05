@@ -83,9 +83,22 @@ export function diplomaticNativePressure(s,a,org,other){
  }
  return pressure;
 }
+// An invitation permits an independent choice, not a military assignment.
+ // Personal willingness uses only the actor's own disposition and condition,
+ // never another institution's undisclosed strength or intelligence.
+function voluntaryAidGoals(s,a){
+ const actor=s.actors[a],p=actor.agency.personality,h=actor.living.health;
+ const reluctance=Math.floor(p.caution/2)+Math.floor(p.ambition/4)+Math.floor(50*(h.maxHp-h.hp)/h.maxHp);
+ if(!h.hp||p.compassion<Math.max(25,reluctance))return [];
+ return Object.entries(s.targets).flatMap(([targetId,t])=>{
+  const c=t.combat;
+  if(c?.kind!=='battlefield'||!c.independent||!['protect','empower'].includes(c.mode)||!c.consent||t.secret||t.location!==actor.location||t.context.uses!==1||!known(s,a,t)||c.consent.until-s.time<t.context.seconds||actor.agency.goals.some(g=>g.targetId===targetId&&g.intent==='attempt'&&!g.done))return [];
+  return [{id:targetId,source:'voluntary-aid',targetId,intent:'attempt',motive:'aid',priority:15,repeat:false,done:false}];
+ });
+}
 export function militaryGoals(s,a){
- const actor=s.actors[a],policy=actor.agency.militaryStrategy;if(!policy)return [];
- return Object.entries(s.targets).filter(([id,t])=>militaryOrder(t)&&!t.combat?.independent&&t.context.uses===1&&known(s,a,t)&&t.location===actor.location&&policy.campaigns.includes(militaryOrder(t).campaign)&&!actor.agency.goals.some(g=>g.targetId===id&&g.intent==='attempt'&&!g.done)).map(([targetId,t])=>({id:targetId,source:'military',targetId,intent:'attempt',motive:['withdraw','rally','recover-wounded','resupply','draw-depot','offer-surrender','release-prisoners','demobilize'].includes(militaryOrder(t).kind)||t.combat?.mode==='protect'?'survival':'duty',priority:35,repeat:true,done:false}));
+ const actor=s.actors[a],policy=actor.agency.militaryStrategy,aid=voluntaryAidGoals(s,a);if(!policy)return aid;
+ return [...aid,...Object.entries(s.targets).filter(([id,t])=>militaryOrder(t)&&!t.combat?.independent&&t.context.uses===1&&known(s,a,t)&&t.location===actor.location&&policy.campaigns.includes(militaryOrder(t).campaign)&&!actor.agency.goals.some(g=>g.targetId===id&&g.intent==='attempt'&&!g.done)).map(([targetId,t])=>({id:targetId,source:'military',targetId,intent:'attempt',motive:['withdraw','rally','recover-wounded','resupply','draw-depot','offer-surrender','release-prisoners','demobilize'].includes(militaryOrder(t).kind)||t.combat?.mode==='protect'?'survival':'duty',priority:35,repeat:true,done:false}))];
 }
 export function strategicAdjustment(s,a,g,planned){
  const actor=s.actors[a],policy=actor.agency.militaryStrategy,t=s.targets[g.targetId],p=militaryOrder(t);
