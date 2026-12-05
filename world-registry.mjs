@@ -1,5 +1,6 @@
 import {registerCreatureTerritories} from './creature-territory.mjs';
 import {registerWarfare} from './warfare.mjs';
+import {nativeAchievement} from './military-strategy.mjs';
 import {sharedCivicOrder} from './civilian-economy.mjs';
 import {registerPatronage} from './patronage.mjs';
 import {registerGodhood,godhoodView} from './godhood.mjs';
@@ -96,8 +97,12 @@ export function validateRegistry(s){
   if(!id(k)||!only(e,['kind','name','summary','links','revision'])||!id(e.kind)||!text(e.name)||!text(e.summary)||!uint(e.revision)||e.revision>s.revision||!Array.isArray(e.links)||!e.links.every(l=>linkExists(s,l))||new Set(e.links.map(l=>JSON.stringify([l.kind,l.id]))).size!==e.links.length)throw Error('invalid world entity');
  }
  for(const [k,f] of Object.entries(w.facts)){
-  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','skillAttainment','epithet'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','skillAttainment','epithet','nativeAchievement'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
   if(own(f,'skillAttainment')||own(f,'epithet'))validateSkillFact(s,k,f);
+  if(own(f,'nativeAchievement')){
+   const x=nativeAchievement(s,f);
+   if(f.kind!=='fact'||f.discovery!=='narrative'||own(f,'skillAttainment')||own(f,'epithet')||!only(f.nativeAchievement,['receipt'])||!id(f.nativeAchievement.receipt)||!x||!w.entities[f.entityId].links.some(l=>l.kind==='actor'&&l.id===x.actor)||s.history[f.nativeAchievement.receipt].result.revision>=f.revision)throw Error('invalid native achievement evidence');
+  }
  }
  validateEmergences(s);
  for(const t of Object.values(s.targets))if(own(t,'context'))validateContext(s,t);
