@@ -1945,7 +1945,7 @@ function earlyReaction(s,q,p){
  // immediate attack. Only this private local response window can interrupt
  // it; physical recovery, injury, resources, consent and normal selection
  // still apply. Ordinary scheduled turns continue to require due().
- if(!s.actors[q.actorId].combatCoordinates||!foe?.combatCoordinates||foe.controller!=='world'||!foe.agency?.combatTactics||!foe.agency.routine)return null;
+ if(!s.actors[q.actorId].combatCoordinates||!foe?.combatCoordinates||foe.controller!=='world'||!foe.agency?.combatTactics||!foe.agency.routine||s.embodiedAscension!==true&&!due(foe,s.time))return null;
  const awareness=combatAwareness(s,b),first=!awareness.threats.has(q.actorId);
  const held=restraint&&activeControl(s,b);
  if(restraint&&!(held?.role==='held'&&held.holder===q.actorId))return null;

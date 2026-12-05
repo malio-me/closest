@@ -532,6 +532,10 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  h.step('attempt','root-survey-echo-scopes');const bio=JSON.stringify(h.state.biospheres);
  function manifest(key,grade,need){
   ready(need);const before=m().proofs.length,target='root-manifest-'+key;
+  // Fund the actual high-grade strain requirement before requesting short-lived consent.
+  const stress={region:10,world:14,realm:18}[key];
+  for(let i=0;m().strain+stress>l.maxStrain&&i<10;i++)raw(regId());
+  assert.ok(m().strain+stress<=l.maxStrain);
   if(!pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12))assert.equal(h.act('cultivate-covenant',target).status,'rejected');
   bothPermissions(scopeState,target,12,10);assert.equal(m().proofs.length,before);
   const result=raw(target);assert.equal(m().proofs.length,grade);assert.equal(scopeState(),undefined);assert.equal(JSON.stringify(h.state.biospheres),bio);return result;

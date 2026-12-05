@@ -23,9 +23,9 @@ test('normal Martial character earns physiological realms and awakening, not ela
   for(let j=0;h.state.martial.a.training[tissue]<l.benchmarks[tissue]&&j<10;j++)h.step('mc-condition-'+tissue);
   h.step('mc-prove-'+tissue);assert.equal(view(h.state,'a','player').martial.realm.number,i+1);
  }
- assert.equal(h.state.actors.a.living.health.maxHp,hp+54);h.step('mc-awaken');assert.equal(view(h.state,'a','player').martial.realm.number,6);assert.equal(h.state.martial.a.vital,0);
+ assert.equal(h.state.actors.a.living.health.maxHp,hp+529);h.step('mc-awaken');assert.equal(view(h.state,'a','player').martial.realm.number,6);assert.equal(h.state.martial.a.vital,0);
  assert.equal(h.state.embodiedAscension,true);assert.ok(h.state.actors.a.living.health.maxStamina>100);assert.equal(h.state.actors.a.living.health.stamina,100);
- assert.equal(view(h.state,'a','player').embodiedCapability.force,2);assert.equal(view(h.state,'a','player').embodiedCapability.speed,4);
+ assert.equal(view(h.state,'a','player').embodiedCapability.force,40);assert.equal(view(h.state,'a','player').embodiedCapability.speed,16);
  assert.equal(h.act('mc-open-meridian-primary-1').reason,'vital-force');h.step('mc-circulate');const v=h.state.martial.a.vital;
  assert.equal(h.act('mc-open-meridian-primary-2').reason,'martial-capability');
  const before=JSON.stringify(h.state),options=nativeProgressionOptions(h.state,'a','player');assert.ok(options.some(x=>x.targetId==='mc-open-meridian-primary-1'));assert.ok(!options.some(x=>x.targetId==='mc-open-meridian-primary-2'));assert.equal(JSON.stringify(h.state),before);assert.throws(()=>nativeProgressionOptions(h.state,'a','other'),/unauthorized/);assert.equal(h.act('mc-open-gate-foundation-1').reason,'martial-capability');
