@@ -39,6 +39,13 @@ export function activeJudicialCustody(s,a){
  }
  return null;
 }
+// A real local escape route (for example a damaged wall or concealed
+// passage) is established by the GM. Knowledge and travel feasibility
+// are still enforced by the existing route owner.
+export function custodyRouteAllowed(s,a,targetId){
+ const x=activeJudicialCustody(s,a);
+ return !x||s.justiceLaws[caseLaw(s,x.caseId)].custody.escapeRoutes?.includes(targetId)===true;
+}
 export function recordCustodyDeparture(s,q,result){
  const movement=result.movement;if(!movement||movement.from===movement.to)return;
  for(const [key,c] of Object.entries(s.justiceCases??{})){
@@ -70,7 +77,7 @@ export function registerJustice(s,inputs){
 export function validateJustice(s){
  for(const k of ['justiceLaws','justiceActions','justiceCases'])if(own(s,k)&&!rec(s[k]))throw Error('invalid justice registry');
  for(const [i,l] of Object.entries(s.justiceLaws??{}))if(!id(i)||!only(l,['jurisdiction','location','fact','fine','review','enforcement','custody'])||!own(s.organisations,l.jurisdiction)||!own(s.economy?.balances,l.jurisdiction)||!id(l.location)||s.world?.facts[l.fact]?.entityId!==l.jurisdiction||!int(l.fine,1,1000000)||own(l,'review')&&(!only(l.review,['jurisdiction','fine'])||!own(s.organisations,l.review.jurisdiction)||l.review.jurisdiction===l.jurisdiction||!int(l.review.fine,1,l.fine-1))||own(l,'enforcement')&&(!only(l.enforcement,['graceSeconds','reserveCoins'])||!int(l.enforcement.graceSeconds,60,30*86400)||!int(l.enforcement.reserveCoins,0,1000000)))throw Error('invalid justice law');
- for(const l of Object.values(s.justiceLaws??{}))if(own(l,'custody')&&(!only(l.custody,['seconds'])||!int(l.custody.seconds,60,30*86400)))throw Error('invalid custody term');
+ for(const l of Object.values(s.justiceLaws??{}))if(own(l,'custody')&&(!only(l.custody,['seconds','escapeRoutes'])||!int(l.custody.seconds,60,30*86400)||own(l.custody,'escapeRoutes')&&(!Array.isArray(l.custody.escapeRoutes)||new Set(l.custody.escapeRoutes).size!==l.custody.escapeRoutes.length||l.custody.escapeRoutes.some(k=>!id(k)||s.targets[k]?.location!==l.location||!s.targets[k].travel?.knowledge||s.targets[k].travel.to===l.location))))throw Error('invalid custody term');
  for(const [i,a] of Object.entries(s.justiceActions??{})){
   const t=s.targets[i],l=s.justiceLaws?.[a?.law];if(!t||!l||t.location!==l.location||!only(a,['law','kind','offense','lead','reserveOnly','attempts'])||!(a.kind==='offense'||sharedJusticeKinds.includes(a.kind))||reviewKinds.includes(a.kind)&&(!l.review||!t.context?.sharedJustice)||a.kind==='collect-fine'&&(!l.enforcement||!t.context?.sharedJustice)||a.kind==='admit-custody'&&(!l.custody||!t.context?.sharedJustice))throw Error('invalid justice action');
   if(a.kind==='offense'){
