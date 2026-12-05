@@ -1,7 +1,7 @@
 // MC-01 realms 14–18: recovered anatomy ranges, reconstructed capability rules.
 import {advanceHealth} from './living-actor.mjs';
 import {architectureCondition} from './native-trauma.mjs';
-import {martialAscensionMultiplier} from './martial-mc01.mjs';
+import {martialBodyScale} from './martial-mc01.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -37,5 +37,7 @@ export function bodyProtection(s,a,t,plan,success){const m=s.martial?.[a],e=succ
  // than replacing it with another timed shield or a shared resource.
  // Ordinary hazards and historical campaigns preserve their old rule.
  const depth=Math.max(0,m.mc01.embodiment.length-2)+(m.mc01.apex?.completed.length??0);
- const resistance=s.embodiedAscension===true&&t.combatImpact===true?Math.floor(base*2**depth*martialAscensionMultiplier(s,m)*architectureCondition(s,a,'martial')/100):base;
+ const scale=martialBodyScale(s,m);
+ const factor=scale===null?2**depth:Math.max(1,Math.floor(scale/32));
+ const resistance=s.embodiedAscension===true&&t.combatImpact===true?Math.floor(base*factor*architectureCondition(s,a,'martial')/100):base;
  const absorbed=Math.min(e.damage,resistance),damage=e.damage-absorbed;return {absorbed,plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage,...(!damage?{injury:undefined,fatal:false}:{})}}};}

@@ -3,7 +3,7 @@ import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
-import {martialAscensionMultiplier} from './martial-mc01.mjs';
+import {martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const baseGrade=(s,a,discipline)=>s.actors[a].living.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile??'F';
 const motor={F:100,E:108,D:118,C:132,B:150,A:175,S:210,SS:260};
@@ -66,7 +66,10 @@ export function nativeOffense(s,a,t,plans={}){
   if(s.embodiedAscension===true&&l.refinementLaw&&t.combat.kind==='strike'&&!t.combat.weapon&&!u?.scope&&divisor&&
      l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)){
    const depth=embodiedDevelopment(s,a).find(([key])=>key==='martial')?.[1]??0;
-   release=energy*n(2**depth-1)/n(divisor);
+   const scale=martialBodyScale(s,m);
+   // The concentrated release follows the actual attained bodily curve,
+   // separately from the ordinary reserve/throughput contribution.
+   release=energy*n(scale===null?2**depth-1:scale-martialAscensionMultiplier(s,m))/n(divisor);
   }
  }else if(system==='arcane'){
   const m=s.arcane?.[a],p=plans.arcaneUse,l=s.arcaneLaws?.[m?.law],spell=s.arcaneSpells?.[t.arcaneUse.spell];
@@ -171,10 +174,11 @@ export function nativeOffense(s,a,t,plans={}){
   bonus=n(p.effect==='greater-fortune'?90:p.effect==='fortune'?12:6)+(p.array?(p.effect==='greater-fortune'?30n:4n):0n);
  }
  const refined=refinedNative(s,a,t,system,plans);
- bonus=scaleNativeBonus(bonus,refined)+release*BigInt(refined?.condition??100)/100n;
+ bonus=scaleNativeBonus(bonus,refined);
  // Scale the paid native output once, independently from bodily delivery.
  // Geographical actions retain their existing geography-specific owner.
  if(system==='martial'&&refined&&!t.martialUse?.scope)bonus*=BigInt(martialAscensionMultiplier(s,s.martial[a]));
+ bonus+=release*BigInt(refined?.condition??100)/100n;
  // An authored base may describe the delivery vehicle, but cannot itself
  // grant unlimited supernatural output to a refined native application.
  // Legacy and unscaled actions retain their original authored magnitude.

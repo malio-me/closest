@@ -659,26 +659,30 @@ test('two attained Intent Manifestation practitioners use their native repertoir
  b.targets={opening:{location:'yard',progress:0,context:{actorId:'elder',description:'External force opening',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-rival'],successFacts:[]},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',scaling:'native',reach:10,tempo:'committed',repeatable:true},martialUse:{law,technique:'mc-external',application:'projection'}}};
  first.agency.goals=[{id:'opening',targetId:'opening',intent:'attempt',motive:'survival',priority:60,repeat:false,done:false}];
  const curve=[];
- for(const realm of [6,12,18,24]){
+ for(const realm of Array.from({length:19},(_,i)=>i+6)){
   const sample=person();sample.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'C'}}};
-  if(realm===24)sample.entities.yard={kind:'realm',name:'Iron test realm',summary:'Established realm for Worldborne adaptation',links:[]};
-  sample.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm,vital:0,...(realm===24?{adaptedRealm:'yard'}:{})}}}};
+  if(realm>=23)sample.entities.yard={kind:'realm',name:'Iron test realm',summary:'Established realm for Worldborne adaptation',links:[]};
+  sample.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm,vital:0,...(realm>=23?{adaptedRealm:'yard'}:{})}}}};
   const made=author(s,sample);assert.equal(made.result.status,'committed',JSON.stringify(made.result));validate(made.state);
   const x=made.state,body=embodiedCapability(x,'elder'),health=x.actors.elder.living.health;
   curve.push({realm,...body,hp:health.maxHp,stamina:health.maxStamina,vitalCapacity:martialCapacity(x,'elder'),recovery:embodiedVitality(x,'elder').recoveryPerHour});
   assert.equal(x.martial.elder.vital,0);
  }
- for(const key of ['force','resistance','speed','acceleration','reflexes','perception','loadKg','hp','stamina','vitalCapacity','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+' '+JSON.stringify(curve));
- assert.equal(curve[2].force,16384);assert.ok(curve[2].stamina>1000000);assert.ok(curve[2].hp>400000);
+ for(const key of ['force','resistance','speed','acceleration','reflexes','perception','loadKg','hp','stamina','vitalCapacity','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key+' '+JSON.stringify(curve));
+ for(const key of ['force','resistance','loadKg','hp','stamina'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key);
+ const middle=curve.find(x=>x.realm===12),advanced=curve.find(x=>x.realm===18),apex=curve.find(x=>x.realm===24);
+ assert.equal(middle.force,2048);assert.ok(middle.hp>50000);
+ assert.equal(advanced.force,16384);assert.ok(advanced.stamina>1000000);assert.ok(advanced.hp>400000);
+ assert.equal(apex.force,65536);assert.ok(apex.hp<2000000);assert.ok(apex.hp<5*advanced.hp);
  ctx.diagnostic(JSON.stringify({martialCurve:curve}));
  // These established veterans arrive with substantial, explicitly
  // authored reserves. Do not confuse a previously chosen small balance
  // with the newly attained reservoir capacity.
- for(const id of ['elder','rival'])b.historicalAttainment[id].native.martial.vital=Math.floor(curve[2].vitalCapacity*3/4);
+ for(const id of ['elder','rival'])b.historicalAttainment[id].native.martial.vital=Math.floor(advanced.vitalCapacity*3/4);
  const made=author(s,b);assert.equal(made.result.status,'committed',JSON.stringify(made.result));let n=made.state;validate(n);
  for(const id of ['elder','rival']){
   assert.equal(mcRealm(n.martial[id]),18);
-  assert.equal(n.martial[id].vital,Math.floor(curve[2].vitalCapacity*3/4));
+  assert.equal(n.martial[id].vital,Math.floor(advanced.vitalCapacity*3/4));
  }
  // Test the same actual native application interface available to the
  // player without changing the autonomous encounter's initial state.

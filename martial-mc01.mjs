@@ -19,10 +19,25 @@ export function mcRealm(m){let n=0;for(const k of tissues){if(!m.proofs.includes
 // New embodied campaigns: successive native architecture changes increase
 // the scale of already attained capabilities. The additional weights are
 // specific to MC-01, not a cross-discipline progression ladder.
-export function martialAscensionMultiplier(s,m){
- if(s.embodiedAscension!==true||!m?.mc01||!s.martialLaws?.[m.law]?.refinementLaw)return 1;
+const revisedAscension=(s,m)=>s.embodiedAscension===true&&!!m?.mc01&&!!s.martialLaws?.[m.law]?.refinementLaw;
+// Each completed realm has an explicit bodily scale. Early development
+// accelerates into the established supernatural middle realms; later
+// advancement adds increasingly substantial absolute capability without
+// multiplying the entire body hundreds of times every six realms.
+const bodyScales=[2,12,48,128,384,1024,2048,3584,5120,7168,9728,12800,16384,21504,27648,34816,44032,54272,65536];
+export function martialBodyScale(s,m){
+ if(!revisedAscension(s,m))return null;
  const realm=mcRealm(m);
- return 2**[9,12,15,16,17,18,20,22,24].filter(k=>realm>=k).length;
+ return realm>=6?bodyScales[realm-6]:null;
+}
+// Reserve/flow and the ordinary native delivery term have their own
+// monotonic architecture curve; do not derive them from a ratio to
+// the previous exponential bodily curve.
+export function martialAscensionMultiplier(s,m){
+ if(!revisedAscension(s,m))return 1;
+ const realm=mcRealm(m);
+ const reserves=[[9,2],[10,4],[11,8],[12,16],[14,24],[16,40],[18,64],[21,96],[24,128]];
+ return reserves.reduce((factor,[rank,value])=>realm>=rank?value:factor,1);
 }
 function counts(l,m){return {meridians:meridians.filter(k=>m.open.includes(k)).length,gates:gates.filter(k=>m.open.includes(k)).length,refined:meridians.filter(k=>own(l.depth.refinement,k)&&m.depth?.refined[k]===l.depth.refinement[k]).length};}
 const satisfies=(l,m,b)=>{const c=counts(l,m);return c.meridians>=b.meridians&&c.gates>=b.gates&&c.refined>=b.refined;};

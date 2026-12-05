@@ -1,7 +1,7 @@
 // Refined physical and spiritual anatomy is not another HP pool.
 // This final intrinsic resistance is applied to combat impacts only, after
 // existing typed active protections, never to cultivation trials or training.
-import {mcRealm,martialAscensionMultiplier} from './martial-mc01.mjs';
+import {mcRealm,martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {breachResistance} from './combat-survival.mjs';
@@ -172,7 +172,7 @@ export function earlyEmbodiment(s,a){
  ].filter(([,rank,first])=>rank>0&&rank<first).filter(([system])=>!(system==='transmutation'&&['bone','muscle'].every(k=>s.transmutation[a].integrated?.includes(k))));
 }
 export function embodiedScale(s,a,system,depth){
- return 2**depth*(system==='martial'?martialAscensionMultiplier(s,s.martial?.[a]):1);
+ return system==='martial'?(martialBodyScale(s,s.martial?.[a])??2**depth):2**depth;
 }
 export function embodiedEndurance(s,a,system,depth){
  const scale=embodiedScale(s,a,system,depth);
@@ -230,7 +230,7 @@ export function embodiedCapability(s,a){
   const scale=embodiedScale(s,a,system,depth),condition=architectureCondition(s,a,system);
   // Motor and sensory capability grows sublinearly relative to force,
   // but no longer stagnates at mortal-adjacent linear values.
-  const motor=system==='martial'?Math.max(depth,Math.floor(Math.sqrt(scale))-Math.floor(Math.sqrt(2**depth))+depth):depth;
+  const motor=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):depth;
   const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*motor*condition/100),endurance=embodiedEndurance(s,a,system,depth);
   // Hybrid paths do not multiply each other's bodily force. Take the
   // strongest available contribution separately for each bodily property.
