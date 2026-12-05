@@ -30,7 +30,16 @@ export function validateRoutine(n){
 export function targetLocation(s,t){return t.social?s.actors[t.social.npc].location:t.location;}
 export function opportunityIntent(t,intent){return t.opportunity.intent===intent||t.opportunity.intent==='treat'&&intent==='request-care';}
 export function opportunityAvailable(s,a,t){const o=t.opportunity;return !!o&&o.uses>0&&s.time>=o.opensAt&&s.time<o.closesAt&&a.knowledge.includes(o.knowledge);}
-export function opportunityGoals(s,a){return Object.entries(s.targets).filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
+// Optional unlawful work competes with legitimate occupations. A chosen
+// explicit goal remains possible; this is only autonomous opportunity uptake.
+function unlawfulOpportunityAllowed(s,a,id,t){
+ if(!t.goods?.theft)return true;
+ const p=a.agency.personality,law=s.justiceLaws?.[s.justiceActions?.[id]?.law];
+ const known=!!law&&a.knowledge.includes(law.fact);
+ const duty=t.affiliation&&s.organisations[t.affiliation.id]?.members[t.goods.theft.actor]&&s.actors[t.goods.theft.actor]===a?Math.max(0,a.agency.relationships?.[Object.keys(s.organisations[t.affiliation.id].members).find(k=>s.organisations[t.affiliation.id].roles[s.organisations[t.affiliation.id].members[k].role].permissions.includes('appoint'))]?.loyalty??0):0;
+ return p.ambition+Math.floor(duty/2)>=p.compassion+Math.floor(p.caution*(known?1:0.5));
+}
+export function opportunityGoals(s,a){return Object.entries(s.targets).filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&unlawfulOpportunityAllowed(s,a,id,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
 import {prepareTravel,validNaturalPassage} from './travel-law.mjs';
 export {prepareTravel};
 // Reverse shortest-time distances over known, presently affordable routes.
