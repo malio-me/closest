@@ -1,7 +1,6 @@
 // Regional justice uses committed evidence, not narration or assumed guilt.
 import {activeControl} from './combat.mjs';
 import {prepareTrade,applyTrade} from './goods.mjs';
-import {civicJusticeImpact} from './civilian-economy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
 const officer=(s,a,o,permission)=>live(s,a)&&s.organisations[o]?.roles[s.organisations[o].members[a]?.role]?.permissions.includes(permission);
@@ -176,8 +175,6 @@ export function applyJustice(s,q,result){
   return {kind:'offense',law:a.law,caseId:key,...source,suspect:who,...(caseVictim(s,key)?{victim:caseVictim(s,key)}:{}),...(attemptedInjury(t,result,who,a)?{attempted:true}:{}),status:'uninvestigated'};
  }
  const key=caseKey(s,q,a),c=s.justiceCases[key];
- const publicSettlement=s.justiceActions[offenseTarget(s,key)].publicSettlement;
- const publicImpact=()=>publicSettlement?civicJusticeImpact(s,publicSettlement,l.jurisdiction,a.kind):undefined;
  if(a.kind==='report-crime'){
   const lead=s.justiceActions[offenseTarget(s,key)].lead,receiver=s.actors[a.recipient];
   if(!receiver.knowledge.includes(lead))receiver.knowledge.push(lead);
@@ -187,7 +184,7 @@ export function applyJustice(s,q,result){
   const p=restitutionPlan(s,key);if(p.reason)return;
   const g=s.targets[offenseTarget(s,key)].goods;
   applyTrade(s,who,p);c.restitution={receipt:q.requestId,revision:s.revision};
-  const civic=publicImpact();return {kind:a.kind,caseId:key,status:c.status,item:g.item,quantity:g.quantity,recipient:g.vendor,...(civic?{civic}: {})};
+  return {kind:a.kind,caseId:key,status:c.status,item:g.item,quantity:g.quantity,recipient:g.vendor};
  }
  if(a.kind==='admit-custody'){
   const h=activeControl(s,who);if(h?.role!=='holder'||h.phase!=='captured'||h.victim!==c.suspect)return;
@@ -203,8 +200,7 @@ export function applyJustice(s,q,result){
   const fine=fineDue(l,c),debtor=c.suspect;s.economy.balances[debtor]-=fine;s.economy.balances[l.jurisdiction]+=fine;c.status='paid';c.paidAt=s.revision;
   if(a.kind==='collect-fine')c.collection={actor:who,receipt:q.requestId,time:s.time};
  }
- const civic=publicImpact();
- return {kind:a.kind,caseId:key,status:c.status,...(civic?{civic}:{}),...(a.kind==='adjudicate'&&l.custody?{custodySeconds:l.custody.seconds}:{}),...(['adjudicate','pay','collect-fine',...reviewKinds].includes(a.kind)?{fine:fineDue(l,c)}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt}:{}),...(a.kind==='collect-fine'?{collector:who,collectedFrom:c.suspect,collectedAt:s.time}:{})};
+ return {kind:a.kind,caseId:key,status:c.status,...(a.kind==='adjudicate'&&l.custody?{custodySeconds:l.custody.seconds}:{}),...(['adjudicate','pay','collect-fine',...reviewKinds].includes(a.kind)?{fine:fineDue(l,c)}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt}:{}),...(a.kind==='collect-fine'?{collector:who,collectedFrom:c.suspect,collectedAt:s.time}:{})};
 }
 export function justiceView(s,who){
  const cases=Object.entries(s.justiceCases??{}).flatMap(([key,c])=>{const l=s.justiceLaws[caseLaw(s,key)],official=officer(s,who,l.jurisdiction,'command')||officer(s,who,l.jurisdiction,'appoint');if(c.suspect!==who&&(!official||c.status==='uninvestigated')&&!(own(c,'appealedAt')&&reviewOfficer(s,who,l)&&s.actors[who].knowledge.includes(l.fact)))return [];return [{id:key,law:caseLaw(s,key),suspect:c.suspect,...(caseVictim(s,key)?{victim:caseVictim(s,key)}:{}),...(s.history?.[c.receipt]?.result?.justice?.attempted?{attempted:true}:{}),status:c.status,...(['assessed','appealed','paid'].includes(c.status)?{fine:fineDue(l,c)}:{}),...(own(c,'relief')?{relief:c.relief}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt,overdue:enforceable(s,l,c)}:{}),...(c.collection?{collected:true}:{}),...(c.restitution?{propertyReturned:true}:{}),...(c.custody?{custodyUntil:c.custody.until,custodyStatus:c.custody.departure?'departed':c.custody.until<=s.time?'served':'confined'}:l.custody&&['assessed','paid'].includes(c.status)?{custodySeconds:l.custody.seconds}:{})}];});
