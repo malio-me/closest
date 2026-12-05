@@ -1013,7 +1013,7 @@ test('earned local Arcane perception permits paid first-contact defence without 
   let n=structuredClone(s);
   if(mode==='undisclosed')n.actors.b.knowledge=n.actors.b.knowledge.filter(k=>k!=='fact-caster');
   if(mode==='distant')n.actors.b.combatCoordinates.x=29;
-  if(mode==='disabled')delete n.embodiedAscension;
+  if(mode==='disabled'){delete n.embodiedAscension;for(const id of ['a','b'])n.actors[id].mana=Math.min(n.actors[id].mana,arcaneView(n,id).arcane.capacity);}
   if(mode==='injured')n.actors.b.living.health.injuries.push({id:'eye-wound',site:'eye',description:'Obstructed sight',blocks:['sight']});
   if(['sheltered','flanked'].includes(mode)){
    target(n,'conceal','a',mode==='sheltered'?{kind:'position',mode:'sheltered'}:{kind:'position',mode:'flanking',opponent:'b'});
@@ -1228,7 +1228,7 @@ test('early earned Arcane bodily capability precedes major milestones, independe
  const untrained=embodiedCapability(s,'b');assert.equal(untrained.resistance,0);
  function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
  function fill(){let n=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++n<1000);train('circulate',{effort:100});}}
- train('ignite');assert.equal(s.actors.b.living.health.maxHp,106);assert.equal(s.actors.b.living.health.maxStamina,102);assert.equal(s.actors.b.living.health.stamina,100);
+ train('ignite');assert.equal(s.actors.b.living.health.maxHp,125);assert.equal(s.actors.b.living.health.maxStamina,110);assert.equal(s.actors.b.living.health.stamina,100);
  const awakened=embodiedCapability(s,'b');
  for(const key of ['force','resistance','agility','endurance','speed','acceleration','reflexes','perception','loadKg'])assert.ok(awakened[key]>untrained[key],key);
  assert.ok(embodiedVitality(s,'b').recoveryPerHour>0);
@@ -1237,7 +1237,7 @@ test('early earned Arcane bodily capability precedes major milestones, independe
  for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
  for(const family of ['channel','node','junction','affinity','formation'])train('open-structure',{subject:family+'-1'});
  train('advance-circle',{subject:1});
- assert.equal(s.actors.b.living.health.maxHp,112);assert.equal(s.actors.b.living.health.maxStamina,105);const body=embodiedCapability(s,'b');assert.ok(body.resistance>0);assert.ok(body.endurance>0);assert.ok(body.loadKg>50);
+ assert.equal(s.actors.b.living.health.maxHp,175);assert.equal(s.actors.b.living.health.maxStamina,130);const body=embodiedCapability(s,'b');assert.ok(body.resistance>0);assert.ok(body.endurance>0);assert.ok(body.loadKg>50);
  assert.ok(embodiedVitality(s,'b').longevityFactor>1);
  const depleted=structuredClone(s);depleted.actors.b.mana=0;assert.deepEqual(embodiedCapability(depleted,'b'),body);
  const legacy=structuredClone(s);delete legacy.embodiedAscension;assert.equal(embodiedCapability(legacy,'b').resistance,0);
@@ -1488,7 +1488,9 @@ test('portable attained Arcane circulation and barriers use existing action owne
  // A harmless observed attack by b establishes a real hostile relation.
  target(duel,'witnessed-b','b',{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true});
  duel=commit(act(duel,'witnessed-b','b'));
- target(duel,'interruption-a','a',{kind:'strike',opponent:'b',damage:20,damageKind:'kinetic',repeatable:true});duel.targets['interruption-a'].context.seconds=2;
+ // A genuinely penetrating contact can interrupt; an ordinary blow that
+ // intact supernatural anatomy fully stops should not interrupt.
+ target(duel,'interruption-a','a',{kind:'strike',opponent:'b',damage:intrinsicDurability(duel,'b').kinetic+20,damageKind:'kinetic',repeatable:true});duel.targets['interruption-a'].context.seconds=2;
  duel.actors.a.agency.goals=[{id:'interrupt',targetId:'interruption-a',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
  for(const kind of ['circulate','form-mana-barrier']){
   const before=structuredClone(duel);if(kind==='circulate')before.actors.b.mana=0;
