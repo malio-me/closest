@@ -340,6 +340,9 @@ function contextualTraining(s,actorId){
   }
   if(martial?.awake)offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
   if(soul?.proofs.length)offer('soul','meditate',{cost:0,su:0,effort:10});
+  if(s.dimensional?.[actorId]?.proofs.length){offer('dimensional','recover',{effort:4});offer('dimensional','stabilize',{effort:4});}
+  if(s.transmutation?.[actorId]?.proofs.length){offer('transmutation','generate-charge',{amount:2});offer('transmutation','regulate',{amount:2});}
+  if(s.covenant?.[actorId]?.proofs.length){offer('covenant','resonate',{amount:2});offer('covenant','regulate',{amount:2});}
  }
  // Only conventional internal anatomy travels with the practitioner.
  // A local native recovery exercise establishes a suitable practice site;
@@ -1909,7 +1912,7 @@ function preparationCue(s,q,p,b){
 // and progression remain outside the local reaction path.
 function contestedNative(s,q,p){
  if(s.embodiedAscension!==true||q.inputs!=null||p.combat)return false;
- for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize']})){
+ for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize'],dimensional:['recover','stabilize'],transmutation:['generate-charge','regulate'],covenant:['resonate','regulate']})){
   if(q.intent==='cultivate-'+key&&plainTraining(p.t,key)&&kinds.includes(p.t[key].kind)&&p[key]&&
      (key!=='martial'||p.t.martial.cost===0&&p.t.martial.vitalCost===0)&&
      (key!=='soul'||p.t.soul.cost===0&&p.t.soul.su===0))return true;
@@ -2137,13 +2140,13 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     const artifact=planned.runicUse&&s.runicArtifacts?.[planned.runicUse.site];
     const runicUse=artifact&&artifact.owner===id?{...planned.runicUse,cost,charge:Math.min(artifact.charge,planned.runicUse.charge),wear:Math.min(artifact.integrity,planned.runicUse.wear)}:null;
     const genesis=s.transmutation?.[id],genesisLaw=genesis&&s.transmutationLaws[genesis.law];
-    const transmutation=planned.transmutation&&genesisLaw?{...planned.transmutation,gcu:Math.min(genesis.gcu,planned.transmutation.gcu),metabolic:Math.min(genesis.metabolic,planned.transmutation.metabolic),strain:Math.min(planned.transmutation.strain,Math.max(0,genesisLaw.strain-genesis.strain)),metamorph:!!genesis.form?.remaining}:null;
+    const transmutation=planned.transmutation&&genesisLaw?{...planned.transmutation,gcu:Math.min(genesis.gcu,planned.transmutation.gcu),metabolic:Math.min(genesis.metabolic,planned.transmutation.metabolic),strain:Math.min(planned.transmutation.strain,Math.max(0,genesisLaw.strain-genesis.strain)),metamorph:!!planned.transmutation.metamorph&&!!genesis.form?.remaining}:null;
     // Interruption never resurrects a revoked grant or spends a different
     // spirit's permission. Personal committed resonance remains payable.
     const cv=s.covenant?.[id],cvLaw=cv&&s.covenantLaws[cv.law],cp=planned.covenant;
     const pact=cp&&s.covenantPacts?.[cp.pactId],permission=pact?.state?.permission;
     const consent=permission?.target===q.targetId&&permission.mode===planned.t.covenantUse?.mode&&permission.until>=s.time&&pact.state.until>=s.time&&s.actors[pact.spirit]?.living?.health.hp>0&&s.actors[pact.spirit].location===permission.source;
-    const covenant=cp&&cvLaw?{...cp,cru:Math.min(cv.cru,cp.cru),strain:Math.min(cp.strain,Math.max(0,cvLaw.maxStrain-cv.strain)),consumePermission:!!consent}:null;
+    const covenant=cp&&cvLaw?{...cp,cru:Math.min(cv.cru,cp.cru),strain:Math.min(cp.strain,Math.max(0,cvLaw.maxStrain-cv.strain)),consumePermission:!!cp.consumePermission&&!!consent}:null;
     const sacred=s.mysticism?.[id],mp=planned.mysticism,uses=mp?.combatUses??1;
     const mysticism=mp&&sacred?.manifestation?.site===mp.p.site&&sacred.manifestation.remaining>=uses?{...mp,charge:Math.min(mp.charge,sacred.charge)}:null;
     const divine=s.divineFirmaments?.[id],godhood=planned.godhood&&divine?{...planned.godhood,deu:Math.min(divine.deu,planned.godhood.deu)}:null;
@@ -3410,7 +3413,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   for(const [id,{key,target:t}] of Object.entries(candidates)){
    const p=t[key],d=recoveryDefinition(s,q.actorId,t);
    if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'))continue;
-   if(d&&!['mana','vital','SU'].includes(d.resource))continue;
+   if(d&&!['mana','vital','SU','SRU','spatial-strain','GCU','regulatory-strain','CRU','covenant-strain'].includes(d.resource))continue;
    const local={...s,targets:{...s.targets,[id]:t}};
    const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);
    if(!goal)continue;

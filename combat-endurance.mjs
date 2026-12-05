@@ -55,7 +55,7 @@ function knownCombat(s,a,t){
 }
 // Only explicit funding failures from the existing transaction planner
 // qualify an uncommitted direct application for reactive replenishment.
-const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU','spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'divine-essence':['DEU']};
+const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU'],'dimensional-strain':['spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'regulatory-strain':['regulatory-strain'],'covenant-resonance':['CRU'],'covenant-strain':['covenant-strain'],'divine-essence':['DEU']};
 export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
@@ -69,7 +69,7 @@ export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[])
   return nativeKey[d.system].some(k=>!!t[k]);
  };
  return Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target))||
-  nativeOptions.some(x=>d.resource==='mana'&&x.arcaneCast||d.resource==='vital'&&x.martialStrike||d.resource==='SU'&&x.soulCast);
+  nativeOptions.some(x=>d.resource==='mana'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.resource==='SU'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
 }
 export function recoveryUrgency(s,a,d,p){
  const current=balance(s,a,d),amount=gain(p,d);
