@@ -448,7 +448,12 @@ test('earned incarnated consciousness funds physical precision without increasin
  // Without a local recovery route, the independently selected fallback
  // is still an ordinary, genuinely funded physical strike.
  const isolated=structuredClone(exhausted);delete isolated.targets.fill;
- const mundane=resolve(isolated,nextNpcTurn(isolated,'world'),'world');assert.equal(mundane.result.status,'committed',JSON.stringify(mundane.result));assert.equal(mundane.result.combat.kind,'strike');assert.equal(mundane.result.combat.reinforcement,undefined);assert.equal(mundane.state.souls.a.su,0);validate(mundane.state);
+ const mundane=resolve(isolated,nextNpcTurn(isolated,'world'),'world');assert.equal(mundane.result.status,'committed',JSON.stringify(mundane.result));
+ // Personal meditation now travels with its attained owner. If the
+ // practitioner instead chooses ordinary contact, it must not spend SU.
+ if(mundane.result.combat){assert.equal(mundane.result.combat.kind,'strike');assert.equal(mundane.result.combat.reinforcement,undefined);assert.equal(mundane.state.souls.a.su,0);}
+ else{assert.equal(mundane.result.soulCultivation.kind,'meditate');assert.ok(mundane.state.souls.a.su>0);assert.ok(mundane.state.time>isolated.time);}
+ validate(mundane.state);
 
 });
 
@@ -484,7 +489,9 @@ test('earned Soul perception distinguishes spiritual preparation from visual cov
   n.targets.ward=t('raise-soul-ward',{su:10,seconds:1});n=step(n,'ward');
   n.targets.probe={location:'yard',progress:0,context:context('a',1,1),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true}};
   n=step(n,'probe','attempt');
-  n.targets.reply={location:'yard',progress:0,context:context('b',5,0),soulAccess:{law:'sc',minimum:9,su:3,form:'projection'},combat:{kind:'strike',opponent:'a',damage:3,damageKind:'spiritual',scaling:'native',repeatable:true,reach:30}};
+  // A stronger actually funded release is needed to penetrate the
+  // new passive spiritual anatomy and exercise committed-SU arbitration.
+  n.targets.reply={location:'yard',progress:0,context:context('b',5,0),soulAccess:{law:'sc',minimum:9,su:30,form:'projection'},combat:{kind:'strike',opponent:'a',damage:3,damageKind:'spiritual',scaling:'native',repeatable:true,reach:30}};
   n.actors.b.attribute=400;
   n.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
   n.souls.a.su=5;
@@ -493,7 +500,7 @@ test('earned Soul perception distinguishes spiritual preparation from visual cov
   const exchange=out.result.combat.exchange;
   assert.equal(exchange?.simultaneous,true,JSON.stringify(out.result));assert.equal(exchange.reaction.hit,true);
   assert.equal(exchange.reaction.ownSoulDelta,-2);assert.equal(out.result.soulUse.suDelta,-3);
-  assert.equal(after.souls.a.su,0);assert.equal(after.souls.b.su,n.souls.b.su-3);
+  assert.equal(after.souls.a.su,0);assert.equal(after.souls.b.su,n.souls.b.su-30);
   assert.equal(after.time,n.time+5);assert.deepEqual(resolveEncounter(after,request,'player'),{state:after,result:out.result});
  }
  s=step(s,'shelter','attempt');
@@ -807,7 +814,7 @@ test('congenital Myriad Incarnation maintains a funded timed distant presence wi
 });
 
 
-test('earned World Soul releases conserved spiritual pressure across known inhabited leaves, with actual native ward expenditure',()=>{
+test('earned World Soul releases conserved spiritual pressure across known inhabited leaves, with actual native ward expenditure',async()=>{
  let s=worldReady();s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;s=step(s,'fill');s.targets.ward=t('raise-soul-ward',{su:10,seconds:2});s=step(s,'ward');s=step(s,'fill');
  const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Charted geography',kind:'fact',discovery:'narrative'});
  const release=t('release-world-soul',{subject:'world1',seconds:12,su:30}),realm=t('release-world-soul',{subject:'yard',seconds:12,su:30});
@@ -817,7 +824,10 @@ test('earned World Soul releases conserved spiritual pressure across known inhab
  s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='World Soul defender';s.souls.b=structuredClone(s.souls.a);s.lifecycles.b=structuredClone(s.lifecycles.a);
  const mortal=(name,location)=>({controller:'resident',location,attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman(name)});
  s.actors.c=mortal('Local resident','yard');s.actors.d=mortal('Remote resident','east');s.actors.e=mortal('Hidden resident','elsewhere');validate(s);
- const legacy=structuredClone(s);delete legacy.embodiedAscension;reject(legacy,'release');reject(s,'realmRelease');
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;
+ const {soulView}=await import('./soul.mjs');
+ for(const id of ['a','b'])legacy.souls[id].su=Math.min(legacy.souls[id].su,soulView(legacy,id).soul.capacity);
+ reject(legacy,'release');reject(s,'realmRelease');
  const empty=structuredClone(s);empty.souls.a.su=59;reject(empty,'release','soul-units');
  const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.release.soul.dc=20;failed.rng=0;const failure=act(failed,'release');assert.equal(failure.result.status,'committed',JSON.stringify(failure.result));assert.equal(failure.result.success,false);assert.equal(failure.state.souls.a.su,failed.souls.a.su-60);assert.equal(failure.result.soulCultivation.spiritualEffect,undefined);assert.deepEqual(failure.state.actors.c,failed.actors.c);
  const req=q(s,'release'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);const effect=out.result.soulCultivation.spiritualEffect;

@@ -566,6 +566,9 @@ test('two independent direct foundational Arcane casts contact simultaneously, e
  const target=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Reciprocal flame cast',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-1',application:'heat'}});
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Ranging application',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true,reach:30}};
  s.targets.clash=target('a','b');s.targets.response=target('b','a');
+ // This fixture isolates a reciprocal prepared contact, not a preference
+ // contest between its earlier newly available native interceptions.
+ s.actors.b.agency.goals=[{id:'reply',targetId:'response',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
  const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed');s=probe.state;validate(s);
  const req=q(s,'clash','attempt'),write=prepareGameplay({revision:'one',text:JSON.stringify(s)},req,'player',{worldTurns:1});assert.equal(write.kind,'write');
  const n=JSON.parse(write.after);validate(n);const receipt=n.history[req.requestId].result;
@@ -575,7 +578,8 @@ test('two independent direct foundational Arcane casts contact simultaneously, e
  assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').action.elapsed,5);
 });
 
-test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',ctx=>{
+test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',async ctx=>{
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
  let initial=apexSetup();Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
  let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
  // Apply the established refinement pilot to the actual earned architecture,
@@ -603,6 +607,9 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  assert.equal(hit.result.combat.damage,0);assert.equal(hit.result.combat.intrinsicProtection.absorbed,weak.combat.damage);
  assert.equal(hit.state.actors.a.mana,0);assert.equal(hit.state.actors.a.living.health.hp,modern.actors.a.living.health.hp);validate(hit.state);
  const peers=structuredClone(s);peers.embodiedAscension=true;
+ // Apply the attained capacity difference in the fresh test branch;
+ // changing only the rule flag would otherwise leave both old HP pools.
+ for(const id of ['a','b']){growEmbodiedHealth(s,peers,id);growEndurance(s,peers,id);}
  let evolved=peers,modernDamage=0;for(let i=0;i<4;i++){
   const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'apexA':'apexB',out=resolve(evolved,{...q(evolved,targetId,'attempt'),actorId},actorId==='a'?'player':'defender');
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.manaDelta<0);modernDamage+=out.result.combat.damage;
@@ -884,7 +891,9 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
  const geo=(kind,scope,application)=>t(kind,{scope,subject:'spell-20',application,seconds:12});
  const reg=gm(s,{entities:{world1:entity('world','First world'),region1:entity('region','First region'),region2:entity('region','Second region')},facts:{'fact-yardscope':fact('yard'),'fact-world1':fact('world1'),'fact-region1':fact('region1'),'fact-region2':fact('region2')},worldScopes:{yard:{kind:'realm',fact:'fact-yardscope',resistance:0},world1:{kind:'world',parent:'yard',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['yard']},region2:{kind:'region',parent:'world1',fact:'fact-region2',resistance:0,locations:['east']}},biospheres:{region1:{capacity:100,populations:{}},region2:{capacity:100,populations:{}}},targets:{fracture:geo('fracture-terrain','world1','heat'),annihilate:geo('annihilate-world','world1','heat'),restore:geo('reconstruct-terrain','region1','move'),barrier:t('form-mana-barrier')}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=know(reg.state,['fact-yardscope','fact-world1','fact-region1']);s=renewWorld(s);s=fill(s);
- const legacy=structuredClone(s);delete legacy.embodiedAscension;reject(legacy,'fracture');
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;
+ const {arcaneView}=await import('./arcane.mjs');
+ legacy.actors.a.mana=Math.min(legacy.actors.a.mana,arcaneView(legacy,'a').arcane.capacity);reject(legacy,'fracture');
  const drained=structuredClone(s);drained.actors.a.mana=0;reject(drained,'fracture','resource');
  const route={location:'yard',travel:{to:'east',cost:1,seconds:6}};
  assert.equal(prepareTravel(s.actors.a,route,s).reason,undefined);

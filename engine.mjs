@@ -3524,7 +3524,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  const ward=s.arcane?.[q.actorId]?.barrier;
  const protectedChoice=s.embodiedAscension===true&&best?.goal.source==='combat'&&best.planned.combat?.kind==='guard'&&ward?.until>s.time&&ward.remaining>0&&a.mana>=2&&s.arcane[q.actorId].stability&&
   !a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
- if((!best||protectedChoice)&&tactical&&!a.wildlife&&(awareness.threats.size||activeRecovery(s,q.actorId)||Object.keys(s.actors).some(id=>activeSurrender(s,id)?.recipient===q.actorId))){
+ // A feasible but low-urgency reactive recovery must not exclude the
+ // practitioner's available personally funded direct applications. This
+ // is independent of whether the recovery site was authored or portable.
+ const recoveryChoice=best?.goal.source==='combat'&&recoveryDefinition(s,q.actorId,best.planned.t);
+ const replenishmentAlternative=s.embodiedAscension===true&&recoveryChoice&&!awareness.recoveryApplications?.length&&recoveryUrgency(s,q.actorId,recoveryChoice,best.planned)<35&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
+ if((!best||protectedChoice||replenishmentAlternative)&&tactical&&!a.wildlife&&(awareness.threats.size||activeRecovery(s,q.actorId)||Object.keys(s.actors).some(id=>activeSurrender(s,id)?.recipient===q.actorId))){
   const h=a.living?.health,threat=awareness.threats.size>0;
   const options=threat?[{stance:'brace'},{stance:'evade'},...nativeOptions]:[];
   // A contextual strike establishes the same recovery as an authored one.
