@@ -331,7 +331,9 @@ test('contextual highland exhibition: two newly registered working practitioners
  assert.equal(n.martial.escort.depth.techniques['hall-brace'].proven,true);
  assert.ok(['spell-1','spell-2','lamp'].every(id=>n.arcane.elder.spells[id]?.proven));
  assert.equal(n.goods.stocks.elder['heat-tongs'],1);assert.equal(n.goods.stocks.escort['road-kit'],1);
- assert.equal(n.actors.escort.living.health.maxStamina,160);assert.ok(n.actors.escort.living.health.maxHp>115);
+ // Vital Awakening is now substantially supernatural. The exhibition
+ // still limits applied force through the existing explicit force cap.
+ assert.equal(n.actors.escort.living.health.maxStamina,880);assert.ok(n.actors.escort.living.health.maxHp>1100);
  const replay=author(n,{historicalAttainment:{escort:b.historicalAttainment.escort}});assert.equal(replay.result.status,'rejected');
  const impossible=structuredClone(b);impossible.historicalAttainment.elder.native.arcane.circle=3;
  const rejected=author(s,impossible);assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,s);

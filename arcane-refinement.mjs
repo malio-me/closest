@@ -30,7 +30,9 @@ export function applyManaBarrier(s,a,t,plan,success,g){const m=s.arcane?.[a],l=s
  // stopped by intact native anatomy. Preview the existing intrinsic owner
  // without mutation; retain ordinary barrier strength for meaningful output
  // and let that owner settle the remaining impact once as usual.
- const residual=s.embodiedAscension===true&&t.combatImpact===true?applyIntrinsicDurability(s,a,t,plan,success).plan[success?'onSuccess':'onFailure'].damage:e.damage;
+ // A territorial barrier protects the landscape, not the practitioner's
+ // body. Their personal circuit resilience cannot absorb regional output.
+ const residual=s.embodiedAscension===true&&t.combatImpact===true&&!t.regionalProtection?applyIntrinsicDurability(s,a,t,plan,success).plan[success?'onSuccess':'onFailure'].damage:e.damage;
  const absorbed=Math.min(residual,fundedInterception(e.damage,barrierPercent(m,g??grade(s,a,'resilience')),Math.min(m.barrier.remaining,Math.floor(Math.max(0,actor.mana-(t.committedContactMana??0))/2)),t.combatImpact===true&&m.circle>=10));if(absorbed<=0)return {plan};actor.mana-=absorbed*2;m.barrier.remaining-=absorbed;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,manaSpent:absorbed*2,remaining:m.barrier.remaining}};}
 // Successful applied formula experiments improve a component's study, not circle evidence.
 // The cast spell must already be proven; the new principle is a different, compatible extension.
