@@ -33,7 +33,7 @@ test('earned domain and anchor efficiencies cannot substitute for independent cu
 });
 
 import {middlePositions} from './godhood-middle.mjs';
-test('native V–VII reserve transfer, full first proofs and paid manifestation/delegation',()=>{
+test('native V–VII reserve transfer, full first proofs and paid manifestation/delegation',async()=>{
  const s=established(setup('SS')),op=(kind,extra={})=>t(kind,{subject:'hearth',...extra}),steps=n=>{for(const [k,v] of Object.entries(middlePositions))if(v[0]===n)act(s,open(k));};
  fill(s);steps(4);act(s,op('form-reservoir'));assert.equal(m(s).reservoir.balance,0);
  const before=m(s).deu;act(s,op('deposit-domain',{amount:600000}));assert.equal(m(s).deu,before-600000);assert.equal(m(s).reservoir.balance,600000);assert.ok(plan(s,op('deposit-domain',{amount:1})).reason);
@@ -44,6 +44,9 @@ test('native V–VII reserve transfer, full first proofs and paid manifestation/
  s.actors.other.knowledge.push('domain-fact');const guest=s.targets.guest={...use('other','delegated'),godhoodUse:{law:'firm',domain:'hearth',mode:'delegated',source:a}};
  act(s,op('offer-delegation',{mission:'guest'}));const accept=op('accept-delegation',{mission:'guest'});assert.ok(plan(s,accept,a).reason);act(s,accept,'other');const preGrant=m(s).deu;act(s,guest,'other',false);assert.equal(m(s).deu,preGrant-5000);assert.equal(m(s).manifestation.remaining,6);assert.equal(m(s).delegation.status,'spent');
  act(s,op('dismiss-authority'));assert.equal(plan(s,op('manifest-authority')).deu,150000);act(s,op('manifest-authority'));assert.equal(m(s).manifestation.remaining,8);assert.equal(s.divinities.god.dp,75);
+ const {protectDivineManifestation}=await import('./godhood-middle.mjs');s.embodiedAscension=true;fill(s);const charge=m(s).deu,proofs=[...m(s).proofs];act(s,op('fortify-manifestation'));assert.equal(m(s).deu,charge-25000);assert.equal(m(s).manifestation.guard,true);
+ const scene={location:'realm',combatImpact:true},hit={onSuccess:{damage:100000,damageKind:'spiritual'}};
+ const protectedHit=protectDivineManifestation(s,a,scene,hit,true);assert.ok(protectedHit.report.absorbed>40);assert.equal(m(s).manifestation.guard,false);assert.equal(m(s).manifestation.remaining,7);assert.equal(m(s).deu,charge-25000);assert.equal(protectDivineManifestation(s,a,scene,hit,true).report,undefined);assert.deepEqual(m(s).proofs,proofs);assert.equal(s.divinities.god.dp,75);validateGodhood(s);
 });
 
 test('formed early firmament scales the divine body but preserves finite essence and independent domain authority',async ctx=>{

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {incomeRate} from './patronage.mjs';
 const fresh=creation=>createStartingWorld({campaignId:'divine-integration',playerName:'Mira',region:'valedorn',...(creation?{creation}:{})});
 const q=(s,intent,targetId,actorId='a')=>({requestId:'div-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId});
@@ -58,6 +58,12 @@ test('mortal sacred enrollment starts uninitiated and requires actual independen
  const uses=m().manifestation.remaining;approve('legate');attempt('legate-work');assert.equal(m().proofs.length,7);assert.equal(m().manifestation.remaining,uses-1);
  fill(12);approve('sanctification');sacred('sanctify');assert.equal(m().proofs.length,8);
  const shared=m().sanctification.remaining;attempt('sanctified-work');assert.equal(m().sanctification.remaining,shared-1);validate(s);
+ // Expired permissions and manifestations cannot create an unapproved renewal.
+ s.time=Math.max(s.time,m().sanctification.until,m().manifestation.until)+1;validate(s);
+ fill(16);assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='manifest'||x.kind==='sanctify'));
+ approve('manifestation');const before=JSON.stringify(s),option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='manifest');assert.ok(option);assert.equal(JSON.stringify(s),before);
+ const pre=m().charge;step(option.targetId);assert.ok(m().charge<pre);assert.equal(s.mysticismRequests.a.status,'spent');assert.equal(m().proofs.length,8);
+ approve('sanctification');const sanctify=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='sanctify');assert.ok(sanctify);const remaining=m().manifestation.remaining;step(sanctify.targetId);assert.equal(m().manifestation.remaining,remaining-1);assert.equal(s.mysticismRequests.a.status,'spent');assert.equal(m().proofs.length,8);validate(s);
 });
 
 test('higher sacred opportunities are real mission definitions without seeded charge, approval, injury or treasury expenditure',()=>{

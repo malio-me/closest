@@ -47,13 +47,14 @@ test('earned mercy amplifies healing but retains petition, consent, actual charg
 });
 
 test('attained sanctuary repeatedly protects its owner at scaled capacity and consumes only available permission',async()=>{
- const {protectSacredExposure}=await import('./mysticism-apex.mjs');
+ const {protectSacredExposure,sacredProtectionCapacity}=await import('./mysticism-apex.mjs');
  const {mysticismAscension}=await import('./mysticism-refinement.mjs');
  const s=sanctified(setup('SS'));s.embodiedAscension=true;
  const own=m(s),l=s.mysticismLaws.my,uses=own.sanctification.remaining,charge=own.charge;
  // The actual shrine fact is already known from the approved consecration.
  const scene={location:'temple',combatImpact:true},impact={onSuccess:{damage:10000,damageKind:'spiritual'}};
- const first=protectSacredExposure(s,a,scene,impact,true);
+ const snapshot=JSON.stringify(s),capacity=sacredProtectionCapacity(s,a,'spiritual');assert.equal(capacity,40*mysticismAscension(s,l,own));assert.equal(sacredProtectionCapacity(s,a,'kinetic'),0);assert.equal(sacredProtectionCapacity(s,b,'spiritual'),0);assert.equal(JSON.stringify(s),snapshot);
+ const first=protectSacredExposure(s,a,scene,impact,true);assert.equal(first.report.absorbed,capacity);
  assert.equal(first.report.absorbed,40*mysticismAscension(s,l,own));assert.equal(own.sanctification.remaining,uses-1);
  const second=protectSacredExposure(s,a,scene,impact,true);assert.equal(second.report.absorbed,first.report.absorbed);assert.equal(own.sanctification.remaining,uses-2);assert.equal(own.charge,charge);
  const reserved=protectSacredExposure(s,a,{...scene,committedContactSanctificationUses:own.sanctification.remaining},impact,true);assert.equal(reserved.report,undefined);assert.equal(own.sanctification.remaining,uses-2);
