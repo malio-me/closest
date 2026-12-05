@@ -73,16 +73,18 @@ function defensiveRecovery(s,a,d,threats){
  if(d.system==='transmutation'&&genesis?.proofs.includes('adaptation')&&channels.has(genesis.adaptationProof))return true;
  return false;
 }
+export function observedCombatApplication(s,a,t,threats){
+ if(!threats.size||!knownCombat(s,a,t))return false;
+ const c=t.combat;
+ if(c.kind==='strike'&&!threats.has(c.opponent)||c.kind==='area'&&!c.opponents.every(b=>threats.has(b)))return false;
+ if(c.kind==='guard'&&c.mode==='counter'&&![...threats.values()].some(x=>x.kind===c.against))return false;
+ return ['strike','area','guard'].includes(c.kind);
+}
 export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
  if(!threats.size)return false;
- const knownApplication=t=>{
-  if(!knownCombat(s,a,t))return false;
-  const c=t.combat;
-  if(c.kind==='strike'&&!threats.has(c.opponent)||c.kind==='area'&&!c.opponents.every(b=>threats.has(b)))return false;
-  return ['strike','area','guard'].includes(c.kind);
- };
+ const knownApplication=t=>observedCombatApplication(s,a,t,threats);
  const matches=t=>{
   if(!knownApplication(t))return false;
   if(d.resource==='mana')return t.context.cost>0||!!t.arcaneUse||!!t.runicUse;

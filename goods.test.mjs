@@ -497,6 +497,32 @@ test('an individually forged active technique requires known instruction, shared
  const ordinary=act(r.state,'attempt','secondStrike');assert.equal(ordinary.result.status,'committed');s=ordinary.state;
  s=step(s,'sell','sellBlade');assert.equal(s.goods.activationUntil[blade],r.state.goods.activationUntil[blade]);validate(s);
 });
+test('a tactical owner replenishes the actual mana needed for a known powered weapon with zero authored mana cost',()=>{
+ let {s,blade}=equipmentFixture(true);s.actors.a.attribute=220;
+ const registration=author(s,{facts:{'fact-resonant-edge':{entityId:'deposit',text:'The resonant edge can be activated by mana.',kind:'fact',discovery:'narrative'}}});
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));s=registration.state;
+ s.goods.recipes.design.creation.equipment.activation={name:'Resonant Edge',fact:'fact-resonant-edge',mana:7,property:'spatial',divisor:10,maximum:20,cooldown:30};
+ s=step(s,'equip','readyBlade');s.actors.a.knowledge.push('fact-resonant-edge');
+ registerArcane(s,{arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ s.targets.ignite={location:'yard',progress:0,arcane:{law:'ac',kind:'ignite',seconds:2,dc:1}};
+ s=step(s,'cultivate-arcane','ignite');delete s.targets.ignite;
+ s.targets.circulate={location:'yard',progress:0,arcane:{law:'ac',kind:'circulate',effort:100,seconds:2,dc:1}};
+ Object.assign(s.targets.strike.context,{cost:0});
+ Object.assign(s.targets.strike.combat,{weaponPower:true,repeatable:true,damage:1});
+ Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});
+ s.actors.a.controller='world';s.actors.a.mana=0;
+ s.actors.a.agency={personality:{ambition:20,diligence:20,caution:80,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',combatTactics:true,routine:{interval:1,nextAt:0}};
+ s.targets.assault={location:'yard',progress:0,context:{actorId:'b',description:'Observed assault',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+ validate(s);
+ assert.equal(act(s,'attempt','strike','a','world').result.reason,'resource');
+ const opening=act(s,'attempt','assault','b','defender');assert.equal(opening.result.status,'committed');s=opening.state;
+ const before=structuredClone(s),request=req(s,'npc-turn','a'),out=resolve(s,request,'world');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'circulate');
+ assert.ok(out.state.actors.a.mana>=7);assert.equal(out.state.time,before.time+2);assert.deepEqual(out.state.goods.wear,before.goods.wear);
+ assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
+ const attack=act(out.state,'attempt','strike','a','world');assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));
+ assert.equal(attack.result.manaDelta,-7);assert.equal(attack.result.combat.weapon.item,blade);assert.equal(attack.result.combat.weapon.activation.name,'Resonant Edge');validate(attack.state);
+});
 test('poor restoration attempt consumes actual replacement material and never increases integrity or mastery',()=>{
  let {s,blade}=equipmentFixture();s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:20,wear:2};
  s=step(s,'equip','readyBlade');s=act(s,'attempt','strike').state;s=step(s,'gather','metal');

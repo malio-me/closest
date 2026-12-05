@@ -39,7 +39,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
-import {recoveryCatalogue,recoveryDefinition,recoveryUrgency} from './combat-endurance.mjs';
+import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
@@ -3410,9 +3410,18 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // A direct learned application can justify replenishment before its
  // first use. Only temporarily compose it; never store a failed preview.
  const nativeOptions=tactical&&!a.wildlife&&awareness.threats.size?nativeCombatChoices(s,q.actorId,awareness):[];
- if(nativeOptions.length){
+ if(nativeOptions.length||tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
   const blocked=[];let ready=false;
-  for(const option of nativeOptions){
+  // Registered renewable attacks may also have costs supplied by their
+  // native or equipment resolver. Preview them before ranking recovery,
+  // without executing them or treating old composed receipts as choices.
+  if(s.embodiedAscension===true)for(const [targetId,t] of Object.entries(s.targets)){
+   if(targetId.startsWith('composed-combat-')||!observedCombatApplication(s,q.actorId,t,awareness.threats))continue;
+   const p=planAction(s,{...q,targetId,intent:'attempt'},principal);
+   if(!p.reason){ready=true;break;}
+   blocked.push({target:t,reason:p.reason});
+  }
+  for(const option of ready?[]:nativeOptions){
    const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
