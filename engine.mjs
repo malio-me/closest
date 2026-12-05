@@ -231,7 +231,7 @@ const conventionalTraining={
  soul:new Set(['awaken','assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence']),
  runic:new Set(['charge-core','assess-runic','study-glyph','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
- dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune']),
+ dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance','raise-boundary','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune']),
  transmutation:new Set(['assess','open-position','study','nourish','generate-charge','convert-vital','regulate','renew-tissue','align-genesis-pair']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate','align-nexus-pair']),
  mysticism:new Set(['petition','commune','consecrate','assess','prepare-rite','discern-sanctum']),
@@ -330,7 +330,7 @@ function contextualTraining(s,actorId){
  if(s.embodiedAscension===true){
   const offer=(key,kind,fields,seconds=30)=>{
    const m=s[trainingOwners[key]]?.[actorId];if(!m)return;
-   if(Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind))return;
+   if(Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind&&(fields.subject===undefined||t[key].subject===fields.subject)))return;
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,seconds,dc:8,...fields}});
   };
   const arc=s.arcane?.[actorId],martial=s.martial?.[actorId],soul=s.souls?.[actorId];
@@ -343,7 +343,10 @@ function contextualTraining(s,actorId){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
    if(soul.proofs.length>=3&&s.soulLaws[soul.law].refinementLaw)offer('soul','raise-soul-ward',{cost:0,su:10},5);
   }
-  if(s.dimensional?.[actorId]?.proofs.length){offer('dimensional','recover',{effort:4});offer('dimensional','stabilize',{effort:4});}
+  const space=s.dimensional?.[actorId];
+  if(space?.proofs.length){offer('dimensional','recover',{effort:4});offer('dimensional','stabilize',{effort:4});
+   if(space.proofs.includes('boundary')&&s.dimensionalLaws[space.law].refinementLaw)for(const subject of space.anchors){const anchor=s.dimensionalAnchors[subject];if(anchor?.location===actor.location&&actor.knowledge.includes(anchor.fact))offer('dimensional','raise-boundary',{subject},5);}
+  }
   if(s.transmutation?.[actorId]?.proofs.length){offer('transmutation','generate-charge',{amount:2});offer('transmutation','regulate',{amount:2});}
   if(s.covenant?.[actorId]?.proofs.length){offer('covenant','resonate',{amount:2});offer('covenant','regulate',{amount:2});}
  }
@@ -1917,10 +1920,11 @@ function preparationCue(s,q,p,b){
 // and progression remain outside the local reaction path.
 function contestedNative(s,q,p){
  if(s.embodiedAscension!==true||q.inputs!=null||p.combat)return false;
- for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize','raise-soul-ward'],runic:['charge-core'],dimensional:['recover','stabilize'],transmutation:['generate-charge','regulate'],covenant:['resonate','regulate']})){
+ for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize','raise-soul-ward'],runic:['charge-core'],dimensional:['recover','stabilize','raise-boundary'],transmutation:['generate-charge','regulate'],covenant:['resonate','regulate']})){
   if(q.intent==='cultivate-'+key&&plainTraining(p.t,key)&&kinds.includes(p.t[key].kind)&&p[key]&&
      (key!=='martial'||p.t.martial.cost===0&&p.t.martial.vitalCost===0)&&
      (key!=='runic'||s.runicSites?.[p.t.runic.subject]?.portable&&!s.runicSites[p.t.runic.subject].host&&s.runicArtifacts?.[p.t.runic.subject]?.owner===q.actorId)&&
+     (key!=='dimensional'||p.t.dimensional.kind!=='raise-boundary'||!p.dimensional.proof&&s.dimensional[q.actorId].proofs.includes('boundary'))&&
      (key!=='soul'||p.t.soul.cost===0&&(p.t.soul.kind==='meditate'?p.t.soul.su===0:p.soul.p.su>0)))return true;
  }
  return false;
@@ -3422,7 +3426,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const candidates=contextualTraining(s,q.actorId);
   for(const [id,{key,target:t}] of Object.entries(candidates)){
    const p=t[key],d=recoveryDefinition(s,q.actorId,t);
-   if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'||key==='soul'&&p.kind==='raise-soul-ward'))continue;
+   if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'||key==='soul'&&p.kind==='raise-soul-ward'||key==='dimensional'&&p.kind==='raise-boundary'))continue;
    if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','SRU','spatial-strain','GCU','regulatory-strain','CRU','covenant-strain'].includes(d.resource))continue;
    const local={...s,targets:{...s.targets,[id]:t}};
    const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);
@@ -3535,7 +3539,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // practitioner already has funded sustained magical protection. Preserve
  // authored combat constraints (including bounded exhibitions).
  const ward=s.arcane?.[q.actorId]?.barrier,soul=s.souls?.[q.actorId],channel=best?.planned.t.combat?.against??[...(awareness?.threats?.values()??[])].sort((x,y)=>y.time-x.time)[0]?.kind;
- const continuing=channel==='magical'&&ward?.until>s.time&&ward.remaining>0&&a.mana>=2&&s.arcane[q.actorId].stability||channel==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0;
+ const continuing=channel==='magical'&&ward?.until>s.time&&ward.remaining>0&&a.mana>=2&&s.arcane[q.actorId].stability||channel==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(channel)&&!!prepareDimensionalWard(s,q.actorId,{location:a.location},0);
  const protectedChoice=s.embodiedAscension===true&&best?.goal.source==='combat'&&best.planned.combat?.kind==='guard'&&continuing&&
   !a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
  // A feasible but low-urgency reactive recovery must not exclude the

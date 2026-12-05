@@ -6,6 +6,7 @@ import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure} f
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 import {naturalRecovery} from './physical-health.mjs';
+import {prepareDimensionalWard} from './dimensional-middle.mjs';
 // Preserve method identity across separately composed targets. A missed
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
@@ -99,8 +100,8 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // actual cost of the chosen action. High balances favour combat instead.
    return urgency+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
   }
-  if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward')){
-   const channel=s.targets[g.targetId].arcane?'magical':'spiritual',matched=[...awareness.threats.values()].some(x=>x.kind===channel);
+  if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward'||s.targets[g.targetId].dimensional?.kind==='raise-boundary'&&!p.dimensional?.proof)){
+   const channels=s.targets[g.targetId].arcane?['magical']:s.targets[g.targetId].soul?['spiritual']:['kinetic','magical'],matched=[...awareness.threats.values()].some(x=>channels.includes(x.kind));
    // A funded continuing ward is worth more than a single interception,
    // particularly to a cautious practitioner. Funding and formation time
    // still compete with immediate defence and other goals.
@@ -150,7 +151,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // An imminent visible cast, a depleted barrier or serious injury can
    // still make a separate interception the sensible choice.
    const barrier=s.arcane?.[a]?.barrier;
-   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0;
+   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0);
    if(s.embodiedAscension===true&&!latest.preparing&&funded)
     score-=Math.max(0,30-Math.floor(caution/5)-Math.floor(hurt/3));
   }else score-=15;
@@ -269,7 +270,8 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
   const arcane=local&&t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical');
   const spiritual=local&&t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='spiritual');
-  const barrier=arcane||spiritual,intent=arcane?'cultivate-arcane':spiritual?'cultivate-soul':d?.intent;
+  const spatial=local&&t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===s.dimensional?.[a]?.law&&s.dimensional[a].proofs.includes('boundary')&&[...observed.threats.values()].some(x=>['kinetic','magical'].includes(x.kind));
+  const barrier=arcane||spiritual||spatial,intent=arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':d?.intent;
   if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))continue;
   // A prior contextual personal exercise remains portable, but should
   // not mask an available direct attack at healthy reserves.

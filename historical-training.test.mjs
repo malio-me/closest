@@ -435,6 +435,23 @@ test('direct Dimensional Fold derives lattice and keeps personally known anchors
  const recovered=await localRecoveryFromAttainment(o.state,'dimensional','sru','recover');assert.deepEqual(recovered.after.dimensional.elder.anchors,o.state.dimensional.elder.anchors);
  const bad=structuredClone(b);bad.actors.elder.knowledge.pop();assert.equal(author(s,bad).result.status,'rejected');
 });
+test('attained Dimensional Boundary renews paid local protection through the ordinary contextual planner',async()=>{
+ const {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional}=await import('./dimensional.mjs');
+ const {withDimensionalIdentity}=await import('./dimensional-identity.mjs');
+ const {withDimensionalRefinement}=await import('./dimensional-refinement.mjs');
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ const {prepareDimensionalWard}=await import('./dimensional-middle.mjs');
+ const s=setup(),b=person(),law=withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())))));
+ b.entities.anchor={kind:'site',name:'Known boundary anchor',summary:'Historical reference',links:[]};b.facts['fact-anchor']={entityId:'anchor',text:'Known landmark.',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-anchor');
+ Object.assign(b,{dimensionalLaws:{da:law},dimensionalAnchors:{anchor:{law:'da',location:'yard',fact:'fact-anchor'}},dimensionalEnroll:{elder:{law:'da',talent:{group:'dimensional',disciplines:['dimensional'],profile:'C'},focus:'authority'}},historicalAttainment:{elder:{fact:'fact-elder',native:{dimensional:{attainment:7,anchors:['anchor'],sru:24}}}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);const n=o.state;n.embodiedAscension=true;delete n.actors.elder.agency;n.actors.elder.controller='player';n.actors.elder.attribute=100;
+ const options=nativeProgressionOptions(n,'elder','player'),ward=options.find(x=>x.kind==='raise-boundary');assert.ok(ward);assert.equal(ward.subject,'anchor');assert.equal(ward.seconds,5);
+ const q={requestId:'renew-boundary',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'elder',intent:ward.intent,targetId:ward.targetId};
+ const result=resolve(n,q,'player');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);validate(result.state);
+ const before=n.dimensional.elder,after=result.state.dimensional.elder;
+ assert.ok(after.sru<before.sru);assert.ok(after.strain>=before.strain);assert.deepEqual(after.proofs,before.proofs);assert.deepEqual(after.anchors,before.anchors);assert.equal(after.boundary.until,result.state.time+60);
+ assert.ok(prepareDimensionalWard(result.state,'elder',{location:'yard'},2));assert.ok(!nativeProgressionOptions(result.state,'elder','player').some(x=>x.kind==='raise-boundary'));assert.deepEqual(resolve(result.state,q,'player'),result);
+});
 test('direct Genesis organ specialist and integrated practitioner retain personal organ choices',async()=>{
  const {candidateTransmutationLaw}=await import('./transmutation.mjs'),s=setup(),b=person(),law=candidateTransmutationLaw('fruit','biomass');law.maxStage=9;
  Object.assign(b,{items:{fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}},transmutationLaws:{ge:law},transmutationEnroll:{elder:{law:'ge',talent:{group:'genesis',disciplines:['transmutation'],profile:'C'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{transmutation:{stage:9,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:12,metabolic:12}}}}});

@@ -937,5 +937,5 @@ test('earned Soul Fortification can form a portable paid ward and stabilize, and
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false);
  assert.equal(out.result.nativeExchange.interrupted,'native-preparation-interrupted');assert.ok(out.result.nativeExchange.reaction.damage>0);
  assert.equal(out.state.time,threatened.time+2);assert.equal(out.state.souls.a.ward,undefined);assert.equal(out.state.souls.a.su,threatened.souls.a.su-ward.expenditure.find(x=>x.resource==='SU').amount);
- assert.deepEqual(out.state.souls.a.proofs,threatened.souls.a.proofs);validate(out.state);assert.deepEqual(resolveEncounter(out.state,interrupted,'player'),out);
+ assert.deepEqual(out.state.souls.a.proofs,threatened.souls.a.proofs);validate(out.state);assert.deepEqual(resolveEncounter(out.state,interrupted,'player'),{state:out.state,result:out.result});
 });
