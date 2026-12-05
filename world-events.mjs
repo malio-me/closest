@@ -20,7 +20,7 @@ function validateDiplomaticEvent(s,l,e,key){
  if(!int(e.closedAt,e.openedAt,s.time)||!int(e.closedRevision,e.openedRevision+1,s.revision))throw Error('invalid diplomatic closure');
  if(e.status==='expired'){if(e.closedAt<e.closesAt||own(e,'actor')||own(e,'receipt'))throw Error('invalid diplomatic expiry');return;}
  const receipt=s.history?.[e.receipt]?.result;
- if(e.closedAt>e.closesAt||!own(s.actors,e.actor)||!id(e.receipt)||receipt?.revision!==e.closedRevision||!treatyDecision(l,receipt)||!receipt.worldEvents?.some(x=>x.id===key&&x.status==='resolved'&&x.actor===e.actor))throw Error('invalid diplomatic decision receipt');
+ if(e.closedAt>e.closesAt||!own(s.actors,e.actor)||!id(e.receipt)||receipt?.revision!==e.closedRevision||!treatyDecision(l,receipt))throw Error('invalid diplomatic decision receipt');
 }
 
 const responseKind=l=>civic(l)?'attempt':'sell';
