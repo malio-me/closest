@@ -523,7 +523,7 @@ test('contextual high road confrontation: advanced native practitioners draw on 
  const foundation=martialProductionFoundation(),law='foundation-martial';
  const reg=resolve(s,request(s,foundation,'high-road-law'),'gm');assert.equal(reg.result.status,'committed',reg.result.detail);s=reg.state;
  const b=arcane();delete b.historicalTraining;delete b.targets;
- b.arcaneLaws.ac=withArcaneRefinement(b.arcaneLaws.ac);
+ b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
  const mage=b.actors.elder,warrior=historyPeer(b,'warden');
  mage.living=mortalBody('Sera Ashveil','human');warrior.living=mortalBody('Korran Greyspine','dwarf');
  mage.attribute=55;mage.proficiency=7;warrior.attribute=58;warrior.proficiency=8;
