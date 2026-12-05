@@ -65,3 +65,25 @@ test('contextual experiments consume real samples, retain tools, and allow indep
  }
  assert.ok(s.actors.b.knowledge.includes('fact-result'));assert.equal(s.goods.stocks.b.sample,1);assert.equal(s.goods.stocks.b.lens,1);assert.equal(s.targets.experiment.context.uses,1);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+
+test('GM-authored ordinary shared observation supports independent discoveries without a mapped region or duplicate targets',async()=>{
+ let s=setup();s.actors.a.attribute=50;
+ const observer=npc();observer.knowledge=['fact-hint'];observer.agency.goals=[];observer.agency.shareable=[];
+ const unknown=npc();unknown.knowledge=[];unknown.agency.goals=[];unknown.agency.shareable=[];
+ const f=foundation();delete f.targets.search.context.actorId;f.targets.search.context.sharedSurvey=true;f.actors={b:observer,c:unknown};
+ const bad=structuredClone(f);bad.facts['fact-secret'].discovery='narrative';assert.equal(author(s,bad).result.reason,'world-definition');
+ const reg=author(s,f);assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ assert.equal(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='search'),false);
+ assert.equal(act(s,'attempt','search').result.reason,'capability');
+ const learnedHint=reveal(s,'a',['fact-hint']);assert.equal(learnedHint.result.status,'committed');s=learnedHint.state;
+ const local=inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='search');assert.equal(local.kind,'observation');assert.equal(local.mana,2);assert.equal(local.seconds,5);assert.equal(JSON.stringify(local).includes('fact-secret'),false);
+ assert.equal(reveal(s,'a',['fact-secret']).result.reason,'world-definition');
+ const before=s.actors.a.mana,request=q(s,'attempt','search'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ assert.equal(s.actors.a.mana,before-2);assert.ok(s.actors.a.knowledge.includes('fact-secret'));assert.ok(!s.actors.b.knowledge.includes('fact-secret'));assert.equal(s.targets.search.context.uses,1);
+ assert.equal(act(s,'attempt','search').result.reason,'already-surveyed');assert.deepEqual(resolve(s,request,'player'),out);
+ assert.equal(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='search'),false);
+ const independent=resolve(s,q(s,'npc-turn','b','b'),'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.result.success,true);s=independent.state;
+ assert.equal(independent.result.npcAction.targetId,'search');assert.ok(s.actors.b.knowledge.includes('fact-secret'));assert.ok(!s.actors.c.knowledge.includes('fact-secret'));assert.equal(s.actors.b.mana,98);validate(s);
+});
