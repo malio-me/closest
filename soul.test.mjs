@@ -914,7 +914,7 @@ test('earned early Soul transformations develop bodily identity and separate SU 
 
 test('earned Soul Fortification can form a portable paid ward and stabilize, and hostile contact can interrupt formation',async()=>{
  const {intrinsicDurability}=await import('./native-durability.mjs');
- let s=fortified(setup('F'));s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;s=fill(s);s.actors.a.attribute=100;
+ let s=fortified(setup('F',false,2));s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;s=fill(s);s.actors.a.attribute=100;
  const before=JSON.stringify(s),option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-soul-ward'&&x.source==='contextual');
  assert.ok(option);assert.equal(option.seconds,5);assert.equal(JSON.stringify(s),before);
  const cost=option.expenditure.find(x=>x.resource==='SU').amount;

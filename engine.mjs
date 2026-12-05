@@ -65,7 +65,7 @@ import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
 import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
-import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates} from './runic.mjs';
+import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
@@ -230,7 +230,7 @@ const conventionalTraining={
  martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','express-gift','study-technique','prove-technique']),
  soul:new Set(['awaken','assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence']),
- runic:new Set(['assess-runic','study-glyph','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
+ runic:new Set(['charge-core','assess-runic','study-glyph','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
  dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune']),
  transmutation:new Set(['assess','open-position','study','nourish','generate-charge','convert-vital','regulate','renew-tissue','align-genesis-pair']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate','align-nexus-pair']),
@@ -408,6 +408,7 @@ function contextualTraining(s,actorId){
  }
  for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
  for(const x of runicEvolutionCandidates(s,actorId))add('runic',x);
+ for(const x of portableChargeCandidates(s,actorId))add('runic',x);
  for(const {key,target} of personalGiftCandidates(s,actorId))add(key,target);
  return result;
 }
@@ -1702,7 +1703,7 @@ function nativeCombatChoices(s,a,awareness){
   const projected=s.embodiedAscension===true&&key==='martialStrike'&&['projection','intent','manifestation'].includes(fields.application);
   // Do not forget the intensity of an actual failed release just because
   // the next response missed or the practitioner switched techniques.
-  const ceiling=projected?Math.min(4,Math.max(1+stopped.length,...stopped.map(e=>(e.investment??1)+1))):1+stopped.length;
+  const ceiling=s.embodiedAscension===true?Math.min(4,Math.max(1+stopped.length,...stopped.map(e=>(e.investment??1)+1))):1+stopped.length;
   for(let investment=2;investment<=ceiling;investment++){
    stronger.push({[key]:{...fields,investment}});
    if(projected&&stopped.length>=2)stronger.push({[key]:{...fields,investment,tempo:'committed'}},{[key]:{...fields,investment,tempo:'heavy'}});
@@ -1915,9 +1916,10 @@ function preparationCue(s,q,p,b){
 // and progression remain outside the local reaction path.
 function contestedNative(s,q,p){
  if(s.embodiedAscension!==true||q.inputs!=null||p.combat)return false;
- for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize','raise-soul-ward'],dimensional:['recover','stabilize'],transmutation:['generate-charge','regulate'],covenant:['resonate','regulate']})){
+ for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize','raise-soul-ward'],runic:['charge-core'],dimensional:['recover','stabilize'],transmutation:['generate-charge','regulate'],covenant:['resonate','regulate']})){
   if(q.intent==='cultivate-'+key&&plainTraining(p.t,key)&&kinds.includes(p.t[key].kind)&&p[key]&&
      (key!=='martial'||p.t.martial.cost===0&&p.t.martial.vitalCost===0)&&
+     (key!=='runic'||s.runicSites?.[p.t.runic.subject]?.portable&&!s.runicSites[p.t.runic.subject].host&&s.runicArtifacts?.[p.t.runic.subject]?.owner===q.actorId)&&
      (key!=='soul'||p.t.soul.cost===0&&(p.t.soul.kind==='meditate'?p.t.soul.su===0:p.soul.p.su>0)))return true;
  }
  return false;
@@ -3420,7 +3422,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   for(const [id,{key,target:t}] of Object.entries(candidates)){
    const p=t[key],d=recoveryDefinition(s,q.actorId,t);
    if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'||key==='soul'&&p.kind==='raise-soul-ward'))continue;
-   if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','SRU','spatial-strain','GCU','regulatory-strain','CRU','covenant-strain'].includes(d.resource))continue;
+   if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','SRU','spatial-strain','GCU','regulatory-strain','CRU','covenant-strain'].includes(d.resource))continue;
    const local={...s,targets:{...s.targets,[id]:t}};
    const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);
    if(!goal)continue;

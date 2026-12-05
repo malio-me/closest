@@ -88,6 +88,19 @@ export function runicView(s,a){const m=s.runic?.[a];if(!m)return {...portableVie
 const middleKinds=['repair-artifact','offer-artifact','accept-artifact','link-core','transfer-charge'];
 const extension=(l,p)=>{const mod=f=>p.glyphs.map(k=>l.glyphs[k]).find(g=>g.kind==='modifier'&&g.family===f)?.load??0;return l.maxOrder>=10?{range:mod('range')*10,duration:mod('duration')*10,capacity:mod('capacity')*10}:{range:0,duration:0,capacity:0};};
 const coreCapacity=(l,p)=>p.core?l.cores[p.core].capacity+extension(l,p).capacity:0;
+// A carried core can receive the owner's mana without a fixed workshop.
+// Repair, construction, host access and transfers retain their own rules.
+export function portableChargeCandidates(s,a){
+ const actor=s.actors[a],m=s.runic?.[a],l=s.runicLaws?.[m?.law];
+ if(s.embodiedAscension!==true||!actor?.living?.health.hp||!l)return [];
+ return Object.entries(s.runicArtifacts??{}).flatMap(([subject,v])=>{
+  const site=s.runicSites[subject],p=s.runicPatterns[site.pattern];
+  if(v.owner!==a||!v.proven||!v.integrity||!site.portable||site.host||p.law!==m.law||!p.core||p.manual&&!actor.knowledge.includes(p.manual))return [];
+  const amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);
+  if(amount<1)return [];
+  return [{location:actor.location,progress:0,runic:{law:m.law,kind:'charge-core',subject,amount,seconds:10,dc:8}}];
+ });
+}
 const artifactGrade=(l,p)=>{const d=metrics(l,p);return d.minimum>=15?'sovereign':d.minimum>=9?'masterwork':d.minimum>=6?'advanced':d.minimum>=3?'refined':'foundation';};
 const atSite=(s,a,site,v,location)=>s.actors[a].location===location&&(site.portable?v.owner===a:site.location===location);
 function middleEvidence(s,l,p,v,n){switch(n){case 6:return !!v.repaired;case 7:return !!v.transferred&&!!p.core;case 8:return !!v.networked;case 9:return !!v.extended;case 10:return !!v.expanded&&!!v.networked&&metrics(l,p).roots===3;default:return false;}}
