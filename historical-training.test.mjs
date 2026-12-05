@@ -296,16 +296,16 @@ test('contextual highland exhibition: two newly registered working practitioners
   actor.combatCoordinates={location:'yard',x,y:0};actor.agency.combatTactics=true;actor.agency.routine={interval:1,nextAt:0};
  }
  b.actors.escort=escort;b.lifecycles.elder.ageSeconds=29*YEAR;b.lifecycles.escort={ageSeconds:52*YEAR};
- b.entities['person-elder']={kind:'person',name:mage.living.name,summary:'Copper Tarn workshop heat specialist trained by the local glassworkers.',links:[{kind:'actor',id:'elder'}]};
- b.entities['person-escort']={kind:'person',name:escort.living.name,summary:'Independent road escort and former hall student.',links:[{kind:'actor',id:'escort'}]};
+ b.entities['elder']={kind:'person',name:mage.living.name,summary:'Copper Tarn workshop heat specialist trained by the local glassworkers.',links:[{kind:'actor',id:'elder'}]};
+ b.entities['escort']={kind:'person',name:escort.living.name,summary:'Independent road escort and former hall student.',links:[{kind:'actor',id:'escort'}]};
  b.entities['practice-yard']={kind:'site',name:'Highland guild exhibition yard',summary:'Trade association exhibition; nonlethal controlled bouts, voluntary withdrawal.',links:[]};
  const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
- b.facts['fact-elder']=fact('person-elder','A forge specialist seeks work maintaining alloy temperatures; accepts an exhibition to demonstrate precision.');
- b.facts['fact-apprentice']=fact('person-elder','At seventeen, apprenticed to a glassworker and learned the shared heat and light formulas.');
- b.facts['fact-forge']=fact('person-elder','At twenty-four, qualified for independent forge heating; adapted a focused heat formula for careful work.');
- b.facts['fact-escort']=fact('person-escort','A mineral-road escort accepts the exhibition to demonstrate restraint and defend his professional reputation.');
- b.facts['fact-hall']=fact('person-escort','At twenty-six, studied tissue tempering and a reinforcement method in a local martial hall.');
- b.facts['fact-road']=fact('person-escort','At thirty-five, earned a road escort qualification through caravan service.');
+ b.facts['fact-elder']=fact('elder','A forge specialist seeks work maintaining alloy temperatures; accepts an exhibition to demonstrate precision.');
+ b.facts['fact-apprentice']=fact('elder','At seventeen, apprenticed to a glassworker and learned the shared heat and light formulas.');
+ b.facts['fact-forge']=fact('elder','At twenty-four, qualified for independent forge heating; adapted a focused heat formula for careful work.');
+ b.facts['fact-escort']=fact('escort','A mineral-road escort accepts the exhibition to demonstrate restraint and defend his professional reputation.');
+ b.facts['fact-hall']=fact('escort','At twenty-six, studied tissue tempering and a reinforcement method in a local martial hall.');
+ b.facts['fact-road']=fact('escort','At thirty-five, earned a road escort qualification through caravan service.');
  b.facts['fact-rules']=fact('practice-yard','The two adults agree to a nonlethal exhibition, without weapons; either can withdraw.');
  b.accounts=['elder','escort'];b.items={'heat-tongs':{name:'Forge tongs',kind:'tool'},'road-kit':{name:'Caravan repair kit',kind:'tool'}};b.stocks={elder:{'heat-tongs':1},escort:{'road-kit':1}};
  b.professions={'forge-heating':{skills:['thermal-control'],qualifications:['forge-license'],levels:[{cp:0,title:'Apprentice'},{cp:20,title:'Heat specialist'}]},'road-escort':{skills:['caravan-protection'],qualifications:['escort-license'],levels:[{cp:0,title:'Trainee'},{cp:20,title:'Escort'}]}};
