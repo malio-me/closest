@@ -209,6 +209,47 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
 });
 
 
+
+test('WGEN second seed: a traveller discovers a regional school, meets its faculty, pays for training and retains the earned record',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-seeded-school-'));
+ try{
+  const campaignId='seeded-school-journey',scope={campaignId,actorId:'a'},path=join(d,campaignId+'.json'),id='seeded-frontier-1',school=id+'-school';
+  const call=(intent,extra={},principal='player')=>dispatchGateway(d,principal,{...scope,intent,...extra});
+  const state=()=>JSON.parse(readFileSync(path,'utf8'));
+  let v=await call('gameplay-create',{creationOptions:{seed:3,playerName:'Tarin Vale',region:'valedorn',playerAge:23,creation:{origin:'commoner',race:'human',family:'none',possessions:'none'}}},'gm');
+  assert.equal(v.location,'valedorn-capital');assert.equal(state().actors.a.living.name,'Tarin Vale');
+  const initial=state(),policy=initial.organisations[school].academy,lesson=initial.targets[school+'-lesson'].profession;
+  assert.equal(initial.actors.a.knowledge.includes('fact-'+school),false);
+  const act=async(targetId,intent='attempt',worldTurns=0)=>{
+   const action={...scope,requestId:'school-journey-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId,intent},envelope={action,worldTurns};
+   const out=await call('gameplay-turn',envelope);assert.equal(out.status,'committed',JSON.stringify(out));v=out.current;return {out,envelope};
+  };
+  // Follow actual disclosed roads and public notices, without editing an
+  // actor's knowledge, funds, history or an NPC's independent goals.
+  await act(id+'-notice-approach');await act(id+'-road','move');
+  await act(id+'-satellite-notice-approach');await act(id+'-satellite-road','move');
+  await act(school+'-notice-village');assert.ok(state().actors.a.knowledge.includes('fact-'+school));
+  await act(school+'-road','move');assert.equal(v.location,school);
+  const faculty=v.conversation.find(x=>x.npcId===school+'-faculty');assert.ok(faculty);
+  const spoken='Good morning. I have come to learn about the school.';
+  const greeting=await call('gameplay-say',{requestId:'school-greeting',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:faculty.targetId,utterance:spoken,worldTurns:1});
+  assert.equal(greeting.status,'committed',JSON.stringify(greeting));assert.equal(greeting.social.dialogue.utterance,spoken);assert.ok(greeting.social.dialogue.reply);v=greeting.current;
+  assert.equal(state().actors[faculty.npcId].controller,'world');
+  const before=state();await act(school+'-join','join');
+  assert.equal(state().economy.balances.a,before.economy.balances.a-policy.tuition);
+  assert.equal(state().economy.balances[school],before.economy.balances[school]+policy.tuition);
+  assert.equal(state().organisations[school].members.a.role,'member');
+  const prior=state();const trained=await act(school+'-lesson','apprentice');
+  const after=state();assert.equal(after.actors.a.mana,prior.actors.a.mana-lesson.cost);
+  assert.equal(after.economy.balances.a,prior.economy.balances.a-lesson.fee);
+  assert.equal(after.time,prior.time+lesson.seconds);
+  if(trained.out.success){assert.ok(after.actors.a.career[lesson.profession].skills.includes(lesson.skill));}
+  const persisted=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-turn',trained.envelope),trained.out);assert.equal(readFileSync(path,'utf8'),persisted);
+  const reopened=await call('gameplay-scene');assert.equal(reopened.location,school);assert.equal(reopened.revision,after.revision);assert.ok(reopened.facts.some(x=>x.id==='fact-'+school));validate(after);
+  console.log('Seed 3 journey:',after.world.entities[school].name,lesson.profession,lesson.skill,'lesson outcome:',trained.out.success,'elapsed:',after.time-initial.time,'revision:',after.revision);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
+
 test('gateway time-bounded waiting persists exact elapsed time and reconciles the same request',async()=>{
  const d=mkdtempSync(join(tmpdir(),'elyndra-wait-'));try{
   const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');const path=join(d,'alpha.json');writeFileSync(path,JSON.stringify(s));
