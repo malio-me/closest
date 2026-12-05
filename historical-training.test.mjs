@@ -407,6 +407,7 @@ test('direct Runic artisan brings personally chosen designs and a historical ins
  b.entities.heater={kind:'site',name:'Workshop heater',summary:'An established personal work.',links:[{kind:'actor',id:'elder'}]};
  Object.assign(b,{runicLaws:{ra:law},runicPatterns:{warm:{law:'ra',name:'Warm slate',glyphs:['thermal-warm'],material:'slate'}},runicSites:{heater:{location:'yard',pattern:'warm'}},runicEnroll:{elder:{law:'ra'}},historicalAttainment:{elder:{fact:'fact-elder',native:{runic:{order:5,learnedPatterns:['warm'],inscriptions:{heater:{integrity:12}}}}}}});
  const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.runic.elder.order,5);assert.equal(o.state.runicArtifacts.heater.owner,'elder');assert.equal(o.state.runicArtifacts.heater.integrity,12);assert.equal(o.state.time,0);
+ const noArtifact=structuredClone(b);delete noArtifact.historicalAttainment.elder.native.runic.inscriptions;delete noArtifact.runicSites;delete noArtifact.entities.heater;const n=author(s,noArtifact);assert.equal(n.result.status,'committed',n.result.detail);assert.equal(n.state.runic.elder.order,5);assert.equal(n.state.runicArtifacts?.heater,undefined);const invalid=structuredClone(n.state);invalid.runic.elder.historicalOrder.order=6;assert.throws(()=>validate(invalid),/invalid historical Runic order/);
 });
 test('direct Dimensional Fold derives lattice and keeps personally known anchors',async()=>{
  const {candidateDimensionalLaw}=await import('./dimensional.mjs'),s=setup(),b=person();
@@ -417,7 +418,7 @@ test('direct Dimensional Fold derives lattice and keeps personally known anchors
 });
 test('direct Genesis organ specialist and integrated practitioner retain personal organ choices',async()=>{
  const {candidateTransmutationLaw}=await import('./transmutation.mjs'),s=setup(),b=person(),law=candidateTransmutationLaw('fruit','biomass');law.maxStage=9;
- Object.assign(b,{items:{fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}},transmutationLaws:{ge:law},transmutationEnroll:{elder:{law:'ge',talent:{group:'genesis',disciplines:['transmutation'],profile:'C'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{transmutation:{stage:9,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',gcu:12,metabolic:12}}}}});
+ Object.assign(b,{items:{fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}},transmutationLaws:{ge:law},transmutationEnroll:{elder:{law:'ge',talent:{group:'genesis',disciplines:['transmutation'],profile:'C'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{transmutation:{stage:9,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:12,metabolic:12}}}}});
  const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.transmutation.elder.proofs.at(-1),'refinement');assert.deepEqual(o.state.transmutation.elder.integrated,['bone','muscle']);assert.equal(o.state.transmutation.elder.adaptation,undefined);assert.equal(o.state.time,0);
 });
 test('direct Covenant harmony retains completed historical relationship without current permission',async()=>{
