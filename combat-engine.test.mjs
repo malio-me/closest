@@ -1188,3 +1188,31 @@ test('independent Arcane practitioner uses an earned formula without authored co
  const recovery=req(s,'b','b','npc-turn'),mana=s.actors.b.mana,clock=s.time,rest=resolve(s,recovery,'world');s=commit(rest);
  assert.equal(rest.result.combat.kind,'recover');assert.equal(s.time,clock+10);assert.equal(s.actors.b.mana,mana);assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,recovery,'world'),{state:s,result:rest.result});
 });
+
+test('early earned Arcane bodily capability precedes major milestones, independent of reserve and absent in legacy rules',async()=>{
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ let s=setup();s.embodiedAscension=true;s.actors.b.attribute=200;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ const untrained=embodiedCapability(s,'b');assert.equal(untrained.resistance,0);
+ function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
+ function fill(){let n=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++n<1000);train('circulate',{effort:100});}}
+ train('ignite');fill();for(const subject of spell.components)train('study-principle',{subject,effort:100});
+ for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ for(const family of ['channel','node','junction','affinity','formation'])train('open-structure',{subject:family+'-1'});
+ train('advance-circle',{subject:1});
+ const body=embodiedCapability(s,'b');assert.ok(body.resistance>0);assert.ok(body.endurance>0);assert.ok(body.loadKg>50);
+ assert.ok(embodiedVitality(s,'b').longevityFactor>1);
+ const depleted=structuredClone(s);depleted.actors.b.mana=0;assert.deepEqual(embodiedCapability(depleted,'b'),body);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;assert.equal(embodiedCapability(legacy,'b').resistance,0);
+});
+test('repeated observed failures influence tactical choices differently by temperament without hidden opponent knowledge',async()=>{
+ const {tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=setup();s.actors.a.agency={personality:{ambition:80,diligence:90,caution:80,compassion:20,sociability:20},relationships:{}};
+ strike(s,'same');strike(s,'alternative',{damageKind:'magical'});
+ const awareness={threats:new Map([['b',{actorId:'b',kind:'kinetic',time:0}]]),history:Array.from({length:3},()=>({opponent:'b',kind:'kinetic',outcome:'combat-miss',time:0}))};
+ const p={action:{cost:0,seconds:5}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
+ const adaptive=score('alternative')-score('same');s.actors.a.agency.personality.diligence=0;s.actors.a.agency.personality.caution=0;
+ assert.ok(adaptive>score('alternative')-score('same'));
+ const previous=score('same');s.actors.b.mana=0;s.actors.b.attribute=999;assert.equal(score('same'),previous);
+});

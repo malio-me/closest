@@ -143,6 +143,24 @@ export function embodiedDevelopment(s,a){
  ];
  return depths;
 }
+// Partial attained native architecture precedes the first major bodily
+// milestone. Preserve the established later curves and legacy campaign rules.
+// The fraction is derived from each path's own earned stages, not enrollment,
+// reserve, age, potential alone or a cross-path rank.
+function earlyEmbodiment(s,a){
+ if(s.embodiedAscension!==true)return [];
+ const m=s.martial?.[a],proof=x=>x?.proofs?.length??0;
+ return [
+  ['martial',m?.mc01?mcRealm(m):0,6],
+  ['arcane',s.arcane?.[a]?.circle??0,3],
+  ['soul',proof(s.souls?.[a]),5],
+  ['runic',s.runic?.[a]?.order??0,5],
+  ['dimensional',proof(s.dimensional?.[a]),4],
+  ['transmutation',proof(s.transmutation?.[a]),3],
+  ['covenant',proof(s.covenant?.[a]),4],
+  ['mysticism',proof(s.mysticism?.[a]),4]
+ ].filter(([,rank,first])=>rank>0&&rank<first).filter(([system])=>!(system==='transmutation'&&['bone','muscle'].every(k=>s.transmutation[a].integrated?.includes(k))));
+}
 export function embodiedCapability(s,a){
  const h=s.actors[a]?.living?.health;
  if(!h?.hp||!embodiedEnabled(s,a))return {force:1,resistance:0,agility:0,endurance:0,system:null};
@@ -171,6 +189,17 @@ export function embodiedCapability(s,a){
    if(!blocked('movement','reflexes'))best.reflexes=2;
    best.system??='martial';
   }
+ }
+ for(const [system,rank,first] of earlyEmbodiment(s,a)){
+  const condition=architectureCondition(s,a,system),partial=n=>Math.floor(n*rank*condition/(first*100));
+  const resistance=partial(8),agility=partial(2),endurance=partial(10);
+  const loadUnit=system==='martial'?75:['runic','transmutation'].includes(system)?60:50;
+  best={...best,resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
+  best.speed=Math.max(best.speed,1+agility+partial(['martial','dimensional'].includes(system)?1:0));
+  best.acceleration=Math.max(best.acceleration,1+partial(['martial','dimensional','transmutation'].includes(system)?2:1));
+  best.reflexes=Math.max(best.reflexes,agility+partial(['martial','soul'].includes(system)?1:0));
+  best.perception=Math.max(best.perception,partial(['arcane','soul','dimensional','covenant','mysticism'].includes(system)?2:1));
+  best.loadKg=Math.max(best.loadKg,50+partial(loadUnit));
  }
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
@@ -233,6 +262,11 @@ export function embodiedVitality(s,a){
   }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
+ }
+ for(const [system,rank,first] of earlyEmbodiment(s,a)){
+  const condition=architectureCondition(s,a,system);
+  recoveryPerHour=Math.max(recoveryPerHour,Math.floor((system==='martial'?4:3)*rank*condition/(first*100)));
+  longevityFactor=Math.max(longevityFactor,1+rank/first);
  }
  // A functional wound can impair rest, but does not retroactively erase
  // earned anatomical advancement or decrease the recorded lifespan.

@@ -33,6 +33,14 @@ export function tacticalAllowed(s,a,g,awareness){
 }
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const costPressure=ownedCostPressure;
+// Recognising a pattern is not the same as possessing a stronger attack.
+// Actual observed experience and temperament influence how much weight a
+// combatant gives its own prior failures; never inspect hidden enemy stats.
+function adaptation(awareness,opponent,traits){
+ const attempts=awareness.history.filter(e=>e.opponent===opponent).slice(0,3);
+ const failures=attempts.filter(e=>['combat-countered','combat-suppressed','combat-miss'].includes(e.outcome)).length;
+ return Math.floor(Math.max(0,failures-1)*(traits.diligence+traits.caution)/20);
+}
 // In the open-space pilot, only already observed and still present
 // assailants participate in the choice. Do not inspect their capabilities,
 // reserve balances, hidden actors or remote positions.
@@ -60,7 +68,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  const caution=traits.caution,stress=Math.floor((hurt+caution+fear)/3),exhausted=Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/10);
  let score=0;
  if(g.tactic==='pursuit')return traits.ambition-caution-hurt+20-Math.min(20,p.action.seconds)-costPressure(s,a,p);
- if(g.tactic==='retreat')return 2*hurt+caution+fear-70+(exhausted?40:0)+failedResistance(awareness)*Math.floor(caution/3)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+ if(g.tactic==='retreat')return hurt+Math.floor(hurt*caution/100)+caution+fear-70-Math.floor(traits.ambition/2)+(exhausted?40:0)+failedResistance(awareness)*Math.floor((caution+traits.diligence)/5)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(!c){
   const d=recoveryDefinition(s,a,s.targets[g.targetId]);
   if(threat&&d&&relevantRecovery(s,a,d,awareness.threats,awareness.recoveryApplications)){
@@ -112,6 +120,9 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   // never a target's private susceptibility or current resource balance.
   if(awareness.history.some(e=>e.opponent===c.opponent&&e.kind!==c.damageKind&&['combat-countered','combat-suppressed'].includes(e.outcome))&&!recentAttempt)score+=12;
   if(recentAttempt?.outcome==='combat-miss')score-=15;
+  const learning=adaptation(awareness,c.opponent,traits);
+  if(recentAttempt&&['combat-countered','combat-suppressed','combat-miss'].includes(recentAttempt.outcome))score-=learning;
+  else if(!recentAttempt)score+=learning;
   if(recentAttempt?.outcome==='combat-hit')score+=8;
   if(awareness.history.some(e=>e.opponent===c.opponent&&e.outcome==='combat-staggered'&&e.time+4>=s.time+p.action.seconds))score+=20;
   if(c.tempo==='heavy')score+=Math.floor((traits.ambition-caution)/4)-Math.floor(hurt/5);
@@ -167,7 +178,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
  // combatant may consider an already known local route, not an invented safe
  // destination. The shared movement planner still determines feasibility.
  const h=actor.living.health,caution=n.personality.caution;
- if(observed.threats.size&&caution>=60&&(h.hp<=Math.floor(h.maxHp*0.4)||Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/10)||failedResistance(observed)>=2)){
+ if(observed.threats.size&&(h.hp<=Math.floor(h.maxHp*0.4)||Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/10)||failedResistance(observed)>=2)){
   for(const [targetId,t] of Object.entries(s.targets)){
    const route=t.travel;
    if(!route||t.secret||t.location!==actor.location||route.to===actor.location||!route.knowledge||!actor.knowledge.includes(route.knowledge)||n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='move'))continue;
