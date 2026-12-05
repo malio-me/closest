@@ -24,7 +24,7 @@ export function validBattlefield(s,t){
  // Personal attacks need no institutional order. Voluntary friendly aid
  // requires an explicit, locally authored, time-limited invitation.
  if(own(c,'independent')){
-  if(c.independent!==true||!['disrupt','protect','empower'].includes(c.mode)||c.scaling!=='native'||own(c,'org')||t.affiliation)return false;
+  if(c.independent!==true||!['disrupt','protect','empower','breach'].includes(c.mode)||c.scaling!=='native'||own(c,'org')||t.affiliation)return false;
   if(friendly){
    const x=c.consent,fact=s.world?.facts?.[x?.fact];
    if(c.repeatable||!only(x,['fact','until'])||!int(x.until,1)||fact?.entityId!==u.org||fact.kind!=='fact'||fact.discovery!=='narrative'||!t.context.requiresKnowledge.includes(x.fact))return false;
@@ -84,7 +84,10 @@ export function prepareBattlefield(s,q,t,seconds,plans){
  }else if(!militaryEnemies(s,w,c.org).length||!(friendly?militaryAllied(s,w,c.org,unit.org):militaryHostile(s,w,c.org,unit.org))||(t.affiliation?!contractedBattlefieldService(s,a,t,seconds):!own(s.organisations[c.org]?.members,a)))return {reason:'battlefield-authority'};
  if(!Number.isSafeInteger(s.time+seconds+WINDOW))return {reason:'overflow'};
  const projected=projectedMilitary(s,seconds),u=projected.militaryUnits[c.unit],f=projected.militaryFronts[c.front];
- if(u.location!==t.location||!u.active||u.custody||c.mode==='breach'&&(!militaryHostile(s,w,c.org,f.owner)||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
+ // A personal breach is directed at the actual local fortification, not at
+ // an institution's rival. The guarding formation must belong to its current
+ // owner; political hostility is required only for an institutional order.
+ if(u.location!==t.location||!u.active||u.custody||c.mode==='breach'&&((c.independent?u.org!==f.owner:!militaryHostile(s,w,c.org,f.owner))||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&u.surrenderOffer?.until>projected.time)return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&fieldEffects(projected,u,c.mode,c.front).some(x=>fieldActor(s,x)===a))return {reason:'battlefield-effect-active'};
  if(c.fatal&&s.embodiedAscension!==true)return {reason:'battlefield-lethal-unavailable'};
