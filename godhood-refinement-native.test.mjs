@@ -45,3 +45,30 @@ test('native V–VII reserve transfer, full first proofs and paid manifestation/
  act(s,op('offer-delegation',{mission:'guest'}));const accept=op('accept-delegation',{mission:'guest'});assert.ok(plan(s,accept,a).reason);act(s,accept,'other');const preGrant=m(s).deu;act(s,guest,'other',false);assert.equal(m(s).deu,preGrant-5000);assert.equal(m(s).manifestation.remaining,6);assert.equal(m(s).delegation.status,'spent');
  act(s,op('dismiss-authority'));assert.equal(plan(s,op('manifest-authority')).deu,150000);act(s,op('manifest-authority'));assert.equal(m(s).manifestation.remaining,8);assert.equal(s.divinities.god.dp,75);
 });
+
+test('formed early firmament scales the divine body but preserves finite essence and independent domain authority',async ctx=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ const {nativeOffense}=await import('./combat-offense.mjs');
+ const curve=[];
+ for(let n=1;n<=4;n++){
+  const s=setup();s.embodiedAscension=true;const h=s.actors[a].living.health;Object.assign(h,{stamina:100,maxStamina:100});
+  const before=structuredClone(s);assert.equal(embodiedCapability(s,a).force,1);
+  if(n===1)spark(s);if(n===2)nascent(s);if(n===3)lesser(s);if(n===4)established(s);
+  growEmbodiedHealth(before,s,a);growEndurance(before,s,a);validateGodhood(s);
+  const body=embodiedCapability(s,a),capacity=godhoodView(s,a).godhood.essence.capacity;
+  assert.equal(r(s),n);assert.equal(capacity,divineReferenceDEU[n-1]);assert.equal(s.divinities.god.dp,75);
+  const depleted=structuredClone(s);m(depleted).deu=0;assert.deepEqual(embodiedCapability(depleted,a),body);
+  if(n<3)assert.ok(plan(s,use()).reason);
+  if(n===4){
+   fill(s);const x={...use(a,'anchor'),combat:{kind:'strike',opponent:c,damage:1,damageKind:'magical',scaling:'native'}};
+   const p=plan(s,use(a,'anchor'));assert.ok(p.deu>0);
+   const revised=nativeOffense(s,a,x,{godhood:p}),legacy=structuredClone(s);delete legacy.embodiedAscension;
+   const original=nativeOffense(legacy,a,x,{godhood:p});assert.ok(revised.bonus>original.bonus,JSON.stringify({revised,original}));
+   const paid=m(s).deu;act(s,use(a,'anchor'));assert.equal(m(s).deu,paid-p.deu);
+  }
+  curve.push({rank:n,force:body.force,hp:h.maxHp,stamina:h.maxStamina,essence:capacity});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[4,12,32,96]);for(const key of ['hp','stamina','essence'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ ctx.diagnostic(JSON.stringify({godhoodScaling:curve}));
+});

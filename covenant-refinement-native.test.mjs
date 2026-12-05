@@ -60,3 +60,21 @@ test('native VII cooperative proof retains price; repetition still requires sepa
  assert.equal(get('first').reason,'covenant-capability');const before=m(s,b).cru;act(s,auth('first'),b);assert.equal(m(s,b).cru,before-6);assert.equal(get('first').cru,10);act(s,first);assert.equal(v(s).grade.number,7);assert.equal(c.permission,undefined);assert.equal(get('retry').reason,'covenant-capability');
  refill(s);refill(s,b);act(s,auth('retry'),b);assert.equal(get('retry').cru,8);const prior=m(s).cru;act(s,retry,a,false);assert.equal(m(s).cru,prior-8);assert.equal(c.permission,undefined);assert.equal(get('retry').reason,'covenant-capability');
 });
+
+test('embodied early Covenant grades retain independent consent and paid resonance through actual proof',async ctx=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ const curve=[];
+ for(let n=1;n<=5;n++){
+  const s=setup('F',true,240);s.embodiedAscension=true;const h=s.actors.a.living.health;Object.assign(h,{stamina:100,maxStamina:100});
+  const before=structuredClone(s);assert.equal(embodiedCapability(s,a).force,1);
+  if(n===1)perception(s);if(n===2)commune(communionReady(s));if(n===3){attuneReady(s);act(s,p('attune-spirit',b));}
+  if(n===4)seal(bindingReady(s));if(n===5){completed(s);act(s,use2);assert.deepEqual(s.covenantPacts.pact2.state.paid,{initiator:3,spirit:4});assert.equal(s.covenantPacts.pact2.state.channeled,true);}
+  growEmbodiedHealth(before,s,a);growEndurance(before,s,a);validateCovenant(s);
+  const body=embodiedCapability(s,a);assert.equal(v(s).grade.number,n);assert.equal(v(s,b).grade.number,1);
+  const depleted=structuredClone(s);m(depleted).cru=0;assert.deepEqual(embodiedCapability(depleted,a),body);
+  curve.push({grade:n,force:body.force,hp:h.maxHp,stamina:h.maxStamina,resonance:v(s).resonance.capacity});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,4,9,20,44]);for(const key of ['hp','stamina','resonance'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ ctx.diagnostic(JSON.stringify({covenantScaling:curve}));
+});

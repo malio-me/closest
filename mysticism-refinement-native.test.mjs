@@ -45,3 +45,23 @@ test('earned mercy amplifies healing but retains petition, consent, actual charg
  const second=heal('repeat');approveHeal('repeat');assert.ok(plan(s,second).reason);accept('repeat');const before=m(s).charge,u=m(s).sanctification.remaining;act(s,second,a,false);assert.equal(h.hp,30);assert.equal(m(s).charge,before-12);assert.equal(m(s).sanctification.remaining,u-1);assert.ok(plan(s,second).reason);
  const third=heal('third');approveHeal('third');accept('third');const result=act(s,third);assert.equal(result.hpRestored,70);assert.equal(h.hp,100);assert.deepEqual(h.injuries,[{id:'scar'}]);assert.equal(s.divinities.god.dp,7);
 });
+
+test('embodied consecration grows the sacred vessel without manufacturing patron approval or charge',async ctx=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ const curve=[];
+ for(let n=1;n<=4;n++){
+  const s=setup('F');s.embodiedAscension=true;const h=s.actors.a.living.health;Object.assign(h,{hp:100,maxHp:100,stamina:100,maxStamina:100});
+  const before=structuredClone(s);assert.equal(embodiedCapability(s,a).force,1);
+  assert.ok(plan(s,t('commune')).reason);assert.ok(plan(s,t('prepare-rite',{amount:3})).reason);
+  if(n===1){approve(s,'communion');act(s,t('commune'));}if(n===2)consecrate(s);if(n===3)bless(s);if(n===4)fourth(s);
+  growEmbodiedHealth(before,s,a);growEndurance(before,s,a);validateMysticism(s);
+  assert.equal(grade(s),n);assert.equal(s.divinities.god.dp,7);
+  const body=embodiedCapability(s,a),capacity=mysticismView(s,a).mysticism.charge.capacity;
+  const depleted=structuredClone(s);m(depleted).charge=0;assert.deepEqual(embodiedCapability(depleted,a),body);
+  if(n===1)assert.equal(capacity,0);if(n===4)assert.equal(s.mysticismBlessings.b.status,'ready');
+  curve.push({grade:n,force:body.force,hp:h.maxHp,stamina:h.maxStamina,capacity});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,5,12,28]);for(const key of ['hp','stamina','capacity'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ ctx.diagnostic(JSON.stringify({mysticismScaling:curve}));
+});
