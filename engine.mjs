@@ -3246,6 +3246,18 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
   }
  }
+ // Voluntary surrender competes with existing combat goals rather than
+ // being masked by an affordable guard or attack. It is still an owned,
+ // locally feasible choice, with no automatic surrender on low health.
+ if(tactical&&!a.wildlife&&awareness.threats.size&&a.living.health.hp<=Math.floor(a.living.health.maxHp/4)){
+  for(const opponent of awareness.threats.keys()){
+   const x=composeCombat(s,q.actorId,{control:{mode:'surrender',opponent}},awareness);if(!x)continue;
+   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
+   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+   if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false))consider({goal,planned,traveling:false,q:selected,contextualTarget});
+  }
+ }
  // Ordinary contextual fallback: a living combatant need not have an
  // authored guard at every location, or a new route for every intermediate
  // position. Preserve the existing ranked authored choices when feasible.
@@ -3255,9 +3267,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // A contextual strike establishes the same recovery as an authored one.
   // Let a living combatant catch its breath without a bespoke recovery site.
   if(activeRecovery(s,q.actorId)||threat&&Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4))options.push({breathing:true});
-  // A proud or reckless fighter can still consider a voluntary surrender.
-  // The ordinary tactical score, motives and live physical conditions decide.
-  if(threat&&h.hp<=Math.floor(h.maxHp/4))for(const opponent of awareness.threats.keys())options.push({control:{mode:'surrender',opponent}});
+
   // Only the recipient of a live surrender may accept it, and never
   // through a hidden private identity or a transfer of equipment ownership.
   for(const opponent of Object.keys(s.actors))if(activeSurrender(s,opponent)?.recipient===q.actorId)options.push({control:{mode:'capture',opponent}});

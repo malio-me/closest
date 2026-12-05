@@ -306,7 +306,7 @@ test('contextual highland exhibition: two newly registered working practitioners
  b.facts['fact-escort']=fact('escort','A mineral-road escort accepts the exhibition to demonstrate restraint and defend his professional reputation.');
  b.facts['fact-hall']=fact('escort','At twenty-six, studied tissue tempering and a reinforcement method in a local martial hall.');
  b.facts['fact-road']=fact('escort','At thirty-five, earned a road escort qualification through caravan service.');
- b.facts['fact-rules']=fact('practice-yard','The two adults agree to a nonlethal exhibition, without weapons; either can withdraw.');
+ b.facts['fact-rules']=fact('practice-yard','The two adults agree to a nonlethal exhibition, without weapons; either can withdraw. The attendant ends the exhibition after three minutes if neither has conceded or been incapacitated.');
  b.accounts=['elder','escort'];b.items={'heat-tongs':{name:'Forge tongs',kind:'tool'},'road-kit':{name:'Caravan repair kit',kind:'tool'}};b.entities['guild-store']={kind:'business',name:'Exhibition equipment store',summary:'Finite tools issued to registered participants.',links:[]};
  b.stocks={elder:{},escort:{},'guild-store':{'heat-tongs':1,'road-kit':1}};
  for(const [id,item,actor] of [['elder','heat-tongs',mage],['escort','road-kit',escort]]){
@@ -353,6 +353,12 @@ test('contextual highland exhibition: two newly registered working practitioners
  for(const [id,seconds] of [['spell-1',3],['spell-2',5]])add('cast-'+id,'elder',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:seconds===3?'quick':'committed'},seconds,0,{arcaneUse:{spell:id,application:'heat'}});
  add('controlled-strike','escort',{kind:'strike',opponent:'elder',damage:7,damageKind:'kinetic',forceCap:1,tempo:'committed'},5,1,{},55);
  add('body-reinforcement','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'hall-brace',application:'reinforcement'}},42);
+ // The open exhibition yard is a known local corridor. Supply actual
+ // feasible advance and withdrawal actions rather than expecting the GM
+ // or an unrelated scheduler to invent movement through unknown terrain.
+ for(const [id,actor,from,to] of [['escort-advance','escort',3,1],['escort-follow','escort',1,0],['mage-withdraw','elder',0,-2]]){
+  add(id,actor,{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']},1,1);
+ }
  for(const [id,opponent] of [['elder','escort'],['escort','elder']]){
   add(id+'-brace',id,{kind:'guard',mode:'brace'},2,1,{},25);
   add(id+'-surrender',id,{kind:'control',mode:'surrender',opponent,requires:[]},1,0,{},0);
@@ -362,14 +368,19 @@ test('contextual highland exhibition: two newly registered working practitioners
  // made between strikes. The scheduler chooses from them on each due turn.
  for(const id of ['elder','escort'])n.actors[id].agency.goals=goals[id].filter(g=>!g.id.endsWith('-surrender'));
  validate(n);
- const start=n.time,receipts=[];
- for(let i=0;i<30;i++){
-  if(['elder','escort'].some(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard'))break;
-  const out=resolveScheduledNpcTurn(n,'world',{focusActor:'a'});
+ const start=n.time,deadline=start+180,receipts=[];
+ const status=()=>['elder','escort'].find(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard');
+ const record=id=>({health:n.actors[id].living.health,mana:n.actors[id].mana,coordinates:n.actors[id].combatCoordinates,surrender:n.actors[id].combatSurrender,vital:n.martial?.[id]?.vital});
+ const initial=Object.fromEntries(['elder','escort'].map(id=>[id,record(id)]));
+ for(let i=0;i<240&&n.time<deadline&&!status();i++){
+  const out=resolveScheduledNpcTurn(n,'world',{focusActor:'a',completeBy:deadline});
   if(!out){const wait=resolve(n,{requestId:'observe-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-1'},'player');assert.equal(wait.result.status,'committed');n=wait.state;continue;}
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));receipts.push({time:out.state.time,action:out.result.npcAction,combat:out.result.combat,mana:out.result.manaDelta,stamina:out.result.staminaDelta});n=out.state;validate(n);
  }
  assert.ok(receipts.length>1);assert.ok(receipts.some(x=>x.combat?.kind==='strike'));
+ assert.ok(receipts.some(x=>x.combat?.kind==='reposition'&&x.combat.moved),JSON.stringify(receipts.map(x=>x.action.targetId)));
+ assert.ok(receipts.some(x=>x.action.targetId==='controlled-strike'),JSON.stringify(receipts.map(x=>x.action.targetId)));
+ assert.ok(status()||n.time===deadline,'Exhibition stopped before agreed endpoint');
  assert.deepEqual(n.actors.a.living,s.actors.a.living);assert.equal(n.lifecycles.elder.death,undefined);assert.equal(n.lifecycles.escort.death,undefined);
- ctx.diagnostic(JSON.stringify({encounter:'highland-exhibition',attainment:{elder:n.arcane.elder.circle,escort:mcRealm(n.martial.escort)},potential:Object.fromEntries(['elder','escort'].map(id=>[id,n.actors[id].living.development.potential])),historicalSessions:Object.fromEntries(Object.entries(registered.result.world.historicalTraining).map(([id,h])=>[id,h.sessions.filter(x=>x.success).length])),elapsed:n.time-start,receipts,final:Object.fromEntries(['elder','escort'].map(id=>[id,{health:n.actors[id].living.health,mana:n.actors[id].mana,surrender:n.actors[id].combatSurrender,vital:n.martial?.[id]?.vital}]))}));
+ ctx.diagnostic(JSON.stringify({encounter:'highland-exhibition',attainment:{elder:n.arcane.elder.circle,escort:mcRealm(n.martial.escort)},potential:Object.fromEntries(['elder','escort'].map(id=>[id,n.actors[id].living.development.potential])),historicalSessions:Object.fromEntries(Object.entries(registered.result.world.historicalTraining).map(([id,h])=>[id,h.sessions.filter(x=>x.success).length])),elapsed:n.time-start,endpoint:status()??'time-limit',initial,receipts,final:Object.fromEntries(['elder','escort'].map(id=>[id,record(id)]))}));
 });
