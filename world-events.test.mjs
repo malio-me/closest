@@ -53,12 +53,12 @@ import {lockedGameplayOperation} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional} from './dimensional.mjs';
-test('civilian grievance opens a known service call, and real professional labour resolves it without a duplicate quest reward',()=>{
+for(const serviceKind of ['public-health','public-safety'])test('civilian grievance opens a known '+serviceKind+' service call and real professional labour resolves it',()=>{
  let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Healer');s.actors.a.attribute=50;
  const entity=name=>({kind:'institution',name,summary:'Local public institution.',links:[]});
  const official={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Steward'),agency:{personality:{ambition:50,diligence:80,caution:50,compassion:70,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
- const service={location:'yard',progress:0,context:{actorId:'a',description:'Run a public health clinic',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:['fact-clinic'],successFacts:[]},militaryRoutine:true,warfare:{kind:'civic-service',settlement:'town',org:'council',service:'public-health',credential:{profession:'healer',qualification:'licensed'},item:'supplies',amount:2,wage:4}};
- const input={entities:{council:entity('Council'),town:entity('Town')},facts:{'fact-clinic':{entityId:'town',text:'Public health service duties are posted.',kind:'fact',discovery:'narrative'}},actors:{steward:official},accounts:['council','town','a'],organisations:{council:{entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Steward',rank:1,permissions:['appoint','treasury']}},members:{steward:{role:'leader'}},objectives:{}}},professions:{healer:{skills:['care'],qualifications:['licensed'],levels:[{cp:0,title:'Healer'}]}},items:{grain:{name:'Grain',kind:'food'},supplies:{name:'Clinic supplies',kind:'material'}},stocks:{town:{grain:400,supplies:6},council:{}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'council',food:'grain',population:100,storage:1000,productivity:10,governance:true}},targets:{clinic:service,join:{location:'yard',progress:0,organisation:{id:'council',kind:'join',seconds:1,cost:0,uses:1}},observe:{location:'yard',progress:0,context:{actorId:'a',description:'Observe the town',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}}},worldEventLaws:{health:{name:'Public health call',location:'yard',fact:'fact-clinic',settlement:'town',threshold:20,duration:600,response:'clinic'}}};
+ const service={location:'yard',progress:0,context:{actorId:'a',description:'Perform '+serviceKind+' service',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:['fact-clinic'],successFacts:[]},militaryRoutine:true,warfare:{kind:'civic-service',settlement:'town',org:'council',service:serviceKind,credential:{profession:'healer',qualification:'licensed'},item:'supplies',amount:2,wage:4}};
+ const input={entities:{council:entity('Council'),town:entity('Town')},facts:{'fact-clinic':{entityId:'town',text:'Local service duties are posted.',kind:'fact',discovery:'narrative'}},actors:{steward:official},accounts:['council','town','a'],organisations:{council:{entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Steward',rank:1,permissions:['appoint','treasury']}},members:{steward:{role:'leader'}},objectives:{}}},professions:{healer:{skills:['care'],qualifications:['licensed'],levels:[{cp:0,title:'Healer'}]}},items:{grain:{name:'Grain',kind:'food'},supplies:{name:'Clinic supplies',kind:'material'}},stocks:{town:{grain:400,supplies:6},council:{}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'council',food:'grain',population:100,storage:1000,productivity:10,governance:true}},targets:{clinic:service,join:{location:'yard',progress:0,organisation:{id:'council',kind:'join',seconds:1,cost:0,uses:1}},observe:{location:'yard',progress:0,context:{actorId:'a',description:'Observe the town',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}}},worldEventLaws:{health:{name:serviceKind+' call',location:'yard',fact:'fact-clinic',settlement:'town',threshold:20,duration:600,response:'clinic'}}};
  const gm=(intent,inputs)=>resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs},'gm');
  const r=gm('gm-register',input);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
  const reveal=gm('gm-reveal',{actorId:'a',facts:['fact-clinic']});assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
@@ -68,7 +68,7 @@ test('civilian grievance opens a known service call, and real professional labou
  step('join','join');assert.equal(s.worldEvents,undefined);
  s.civilianSettlements.town.governance.grievances=25;
  step('attempt','observe');assert.equal(s.worldEvents.health.status,'open');assert.equal(s.worldEvents.health.openingGrievances,25);
- assert.equal(view(s,'a','player').worldEvents[0].service,'public-health');assert.equal(eventView(s,'steward').worldEvents,undefined);
+ assert.equal(view(s,'a','player').worldEvents[0].service,serviceKind);assert.equal(eventView(s,'steward').worldEvents,undefined);
  assert.equal(resolve(s,request('attempt','clinic'),'player').result.reason,'civilian-capability');
  s.actors.a.career={healer:{cp:0,skills:['care'],qualifications:['licensed'],reputation:0}};
  const q=request('attempt','clinic'),out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
@@ -180,4 +180,38 @@ test('known market calls respect actual closing phases, instability and the know
  s.dimensionalRifts.supply.severedAt=250;assert.equal(localEventBoundary(s,'a',1000),251);
  delete s.worldEventLaws.shortage.disruptionRift;assert.equal(localEventBoundary(s,'a',1000),251);
  s.goods.stocks.market.grain=9;assert.equal(localEventBoundary(s,'a',1000),Infinity);
+});
+
+
+test('an expired diplomatic situation leaves the actual treaty available for later independent decisions',()=>{
+ const s=setup();s.targets.proposal={location:'port',political:{kind:'propose-treaty',treaty:'accord'}};s.targets.reply={location:'port',political:{kind:'ratify-treaty',treaty:'accord'}};
+ registerEvents(s,{worldEventLaws:{negotiations:{name:'Negotiations',location:'port',fact:'notice',duration:60,treaty:'accord'}}});
+ validateEvents(s);s.actors.a.location='port';
+ assert.equal(localEventBoundary(s,'a',100),Infinity);
+ s.politics={treaties:{accord:{status:'offered',revision:2}}};s.revision=2;s.time=1;
+ assert.equal(localEventBoundary(s,'a',100),2);
+ assert.deepEqual(advanceEvents(s,q(),{success:true}),[{id:'negotiations',status:'open'}]);validateEvents(s);
+ assert.equal(eventGoals(s,s.actors.a).length,0);
+ s.time=61;s.revision++;assert.deepEqual(advanceEvents(s,q(),{success:true}),[{id:'negotiations',status:'expired'}]);
+ assert.equal(s.politics.treaties.accord.status,'offered');validateEvents(s);
+ s.time=62;s.revision++;s.politics.treaties.accord.status='active';assert.deepEqual(advanceEvents(s,q(),{success:true,political:{kind:'ratify-treaty',treaty:'accord',status:'active'}}),[]);
+ assert.equal(s.worldEvents.negotiations.status,'expired');validateEvents(s);
+});
+
+
+test('aperture events respect the actual unstable window, later cycles, and undisclosed notices',()=>{
+ const s=setup();s.actors.a.location='port';
+ s.dimensionalRifts={aperture:{opensAt:20,closesAt:100,period:200,stability:{initial:80,loss:20,interval:10}}};
+ s.targets.survey={location:'port',progress:0,context:{sharedSurvey:true,riftSurvey:'aperture',seconds:6}};
+ registerEvents(s,{worldEventLaws:{opening:{name:'Unstable aperture',location:'port',fact:'notice',duration:120,surveyRift:'aperture',response:'survey'}}});validateEvents(s);
+ assert.equal(localEventBoundary(s,'a',300),20);
+ assert.equal(localEventBoundary(s,'b',300),Infinity);
+ s.time=55;s.revision++;
+ assert.deepEqual(advanceEvents(s,q(),{success:true}),[]);
+ assert.equal(localEventBoundary(s,'a',300),220);
+ s.time=220;s.revision++;assert.deepEqual(advanceEvents(s,q(),{success:true}),[{id:'opening',status:'open'}]);validateEvents(s);
+ assert.equal(s.worldEvents.opening.closesAt,260);assert.equal(eventView(s,'b').worldEvents,undefined);
+ assert.equal(eventGoals(s,s.actors.a).length,0);assert.equal(prepareEvent(s,q('a','survey')),null);
+ s.time=260;s.revision++;assert.deepEqual(advanceEvents(s,q(),{success:true}),[{id:'opening',status:'expired'}]);validateEvents(s);
+ s.time=420;s.revision++;assert.deepEqual(advanceEvents(s,q(),{success:true}),[]);validateEvents(s);
 });

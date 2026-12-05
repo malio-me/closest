@@ -1,3 +1,4 @@
+import {opposingSides,militaryHostile,militaryEnemies} from './military-territory.mjs';
 // Anonymous military surrender and postwar settlement. Custody is not a
 // transfer of named character control, nor an additional source of soldiers.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),int=(x,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -5,7 +6,6 @@ const only=(x,ks)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).eve
 const active=u=>u.active>0&&u.morale>=20;
 const live=(s,a)=>s.actors[a]?.living?.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const permits=(s,o,a)=>s.organisations[o]?.roles[s.organisations[o]?.members[a]?.role]?.permissions.some(x=>x==='command'||x==='appoint');
-const hostile=(s,w)=>w.status==='active'&&(s.politics?.rivalries??[]).some(r=>r.from!==r.to&&w.sides.includes(r.from)&&w.sides.includes(r.to))&&!Object.values(s.politics?.treaties??{}).some(r=>r.status==='active'&&r.kind==='truce'&&r.from!==r.to&&w.sides.includes(r.from)&&w.sides.includes(r.to));
 const WINDOW=86400;
 export const settlementKinds=['offer-surrender','cancel-surrender','accept-surrender','release-prisoners','demobilize','requisition','supply-prisoners'];
 export function captiveCount(u){return (u.custody?.active??0)+(u.custody?.wounded??0);}
@@ -16,13 +16,13 @@ export function validSettlement(s,t){
  if(p.kind==='demobilize')return only(p,keys)&&u.commander===a;
  if(!f||f.campaign!==p.campaign||f.location!==t.location)return false;
  if(p.kind==='supply-prisoners'){
-  const source=s.militaryUnits[p.source];return only(p,[...keys,'front','org','source','amount'])&&source?.org===p.org&&source.commander===a&&p.org!==u.org&&w.sides.includes(p.org)&&int(p.amount,1,1000000000);
+  const source=s.militaryUnits[p.source];return only(p,[...keys,'front','org','source','amount'])&&source?.org===p.org&&source.commander===a&&opposingSides(w,p.org,u.org)&&int(p.amount,1,1000000000);
  }
- if(p.kind==='release-prisoners')return only(p,[...keys,'front','org'])&&w.sides.includes(p.org)&&p.org!==u.org;
+ if(p.kind==='release-prisoners')return only(p,[...keys,'front','org'])&&opposingSides(w,p.org,u.org);
  if(u.commander!==a)return false;
- if(p.kind==='requisition')return only(p,[...keys,'front','depot','amount'])&&own(s.militaryDepots,p.depot)&&s.militaryDepots[p.depot].location===f.location&&s.militaryDepots[p.depot].org!==u.org&&w.sides.includes(s.militaryDepots[p.depot].org)&&int(p.amount,1,1000000000);
+ if(p.kind==='requisition')return only(p,[...keys,'front','depot','amount'])&&own(s.militaryDepots,p.depot)&&s.militaryDepots[p.depot].location===f.location&&opposingSides(w,u.org,s.militaryDepots[p.depot].org)&&int(p.amount,1,1000000000);
  if(p.kind==='cancel-surrender')return only(p,[...keys,'front']);
- return only(p,[...keys,'front','opponent'])&&v&&u.org!==v.org&&w.sides.includes(v.org);
+ return only(p,[...keys,'front','opponent'])&&v&&opposingSides(w,u.org,v.org);
 }
 export function validateSettlement(s,k,u){
  const x=u.surrenderOffer;
@@ -32,7 +32,7 @@ export function validateSettlement(s,k,u){
  }
  if(own(u,'custody')){
   const c=u.custody,w=s.militaryCampaigns[c?.campaign],f=s.militaryFronts[c?.front],r=s.history?.[c?.receipt]?.result,m=r?.military;
-  if(!only(c,['campaign','front','holder','active','wounded','revision','receipt','supplies','losses','shortfallDays'])||!w||!w.sides.includes(c.holder)||!w.sides.includes(u.org)||c.holder===u.org||f?.campaign!==c.campaign||!int(c.active,0,u.capacity)||!int(c.wounded,0,u.capacity)||!int(c.supplies??0,0,1000000000)||!int(c.losses??0,0,u.capacity)||!int(c.shortfallDays??0,0,Math.floor(s.time/86400))||(!captiveCount(u)&&!(c.losses>0))||u.active||u.wounded||u.surrenderOffer||!int(c.revision,1,s.revision)||r?.revision!==c.revision||r?.success!==true||m?.kind!=='accept-surrender'||m.opponent!==k||m.prisoners!==c.active+c.wounded+(c.losses??0))throw Error('invalid military custody');
+  if(!only(c,['campaign','front','holder','active','wounded','revision','receipt','supplies','losses','shortfallDays'])||!w||!w.sides.includes(c.holder)||!w.sides.includes(u.org)||!opposingSides(w,c.holder,u.org)||f?.campaign!==c.campaign||!int(c.active,0,u.capacity)||!int(c.wounded,0,u.capacity)||!int(c.supplies??0,0,1000000000)||!int(c.losses??0,0,u.capacity)||!int(c.shortfallDays??0,0,Math.floor(s.time/86400))||(!captiveCount(u)&&!(c.losses>0))||u.active||u.wounded||u.surrenderOffer||!int(c.revision,1,s.revision)||r?.revision!==c.revision||r?.success!==true||m?.kind!=='accept-surrender'||m.opponent!==k||m.prisoners!==c.active+c.wounded+(c.losses??0))throw Error('invalid military custody');
  }
 }
 export function activeSurrender(s,u){return u.surrenderOffer?.until>s.time?u.surrenderOffer:null;}
@@ -54,7 +54,7 @@ export function prepareSettlement(s,q,t){
   if(w.status!=='ended'||u.home!==undefined&&u.location!==u.home||!u.active)return bad;
   return {p,certain:true};
  }
- if(!hostile(s,w))return {reason:'military-diplomacy'};
+ if(!militaryEnemies(s,w,u.org).length||v&&!militaryHostile(s,w,u.org,v.org)||p.kind==='requisition'&&!militaryHostile(s,w,u.org,s.militaryDepots[p.depot].org))return {reason:'military-diplomacy'};
  if(p.kind==='offer-surrender'){
   if(!Number.isSafeInteger(s.time+WINDOW)||activeSurrender(s,u)||!(u.active||u.wounded)||v.location!==u.location||!active(v))return bad;
  }else if(p.kind==='cancel-surrender'){
@@ -105,7 +105,7 @@ export function recordOccupation(s,f,owner){
 export function validateOccupation(s,f){
  if(!own(f,'occupations'))return;
  const w=s.militaryCampaigns[f.campaign],log=f.occupations;
- if(!Array.isArray(log)||!log.length||log.some((x,i)=>!only(x,['from','to','time','revision'])||x.from===x.to||!w.sides.includes(x.from)||!w.sides.includes(x.to)||!int(x.time,0,s.time)||!int(x.revision,1,s.revision)||i>0&&(x.from!==log[i-1].to||x.revision<=log[i-1].revision||x.time<log[i-1].time))||log.at(-1).to!==f.owner)throw Error('invalid military occupation history');
+ if(!Array.isArray(log)||!log.length||log.some((x,i)=>!only(x,['from','to','time','revision'])||!opposingSides(w,x.from,x.to)||!int(x.time,0,s.time)||!int(x.revision,1,s.revision)||i>0&&(x.from!==log[i-1].to||x.revision<=log[i-1].revision||x.time<log[i-1].time))||log.at(-1).to!==f.owner)throw Error('invalid military occupation history');
 }
 export function prisonerView(s,a){
  return Object.entries(s.militaryUnits??{}).filter(([,u])=>u.custody&&own(s.organisations[u.custody.holder]?.members,a)).map(([unit,u])=>({unit,org:u.org,campaign:u.custody.campaign,front:u.custody.front,count:captiveCount(u),supplies:u.custody.supplies??0,shortfallDays:u.custody.shortfallDays??0}));

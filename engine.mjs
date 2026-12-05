@@ -24,7 +24,7 @@ import {strategicAdjustment} from './military-strategy.mjs';
 import {applyBattlefield,unmakeMilitaryResidents} from './military-native.mjs';
 import {advanceMilitary} from './military-logistics.mjs';
 import {validateWarfare,prepareWarfare,applyWarfare,settleMilitaryTruces,warfareView} from './warfare.mjs';
-import {civicOptions,civilianView,civilianPressureAt,unmakeCivilianResidents} from './civilian-economy.mjs';
+import {civicOptions,civilianView,civilianPressureAt,unmakeCivilianResidents,civicJusticeImpact} from './civilian-economy.mjs';
 import {applyIntrinsicDurability,intrinsicDurability,embodiedCapability} from './native-durability.mjs';
 import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
@@ -92,7 +92,7 @@ import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOpti
 import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
 import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
 import {validateEvents,prepareEvent,advanceEvents,eventView,localEventBoundary} from './world-events.mjs';
-import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions} from './justice.mjs';
+import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,activeJudicialCustody,recordCustodyDeparture,custodyRouteAllowed,judicialApprehension} from './justice.mjs';
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView} from './crafted-equipment.mjs';
@@ -135,6 +135,8 @@ function quietPeriod(s,a,seconds,{encounter=false}={}){
  if(!encounter&&(activeSurrender(s,a)||surrenderOffers(s,a).length))return {reason:'period-not-quiet'};
  let boundary=Infinity;
  const consider=t=>{if(Number.isSafeInteger(t)&&t>s.time&&t<=end)boundary=Math.min(boundary,t);};
+ // A known sentence ends at its own actual clock boundary.
+ consider(activeJudicialCustody(s,a)?.until);
  for(const t of Object.values(s.targets))if(t.location===actor.location&&!t.secret&&t.opportunity?.uses&&known.has(t.opportunity.knowledge)){consider(t.opportunity.opensAt);consider(t.opportunity.closesAt);}
  for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
  consider(localEventBoundary(s,a,end));
@@ -2205,7 +2207,12 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  applyCreatureTerritory(n,q,result);applyEvolvedAbility(n,q,t,result);applyInstinct(n,q,t,result);
  const evolved=applyEvolution(n,q,t,success);if(evolved)result.evolution=evolved;
- const justiceResult=applyJustice(n,q,result);if(justiceResult)result.justice=justiceResult;
+ const justiceResult=applyJustice(n,q,result);if(justiceResult){
+  result.justice=justiceResult;
+  const c=n.justiceCases[justiceResult.caseId],offense=n.justiceActions[c.offenseTarget??justiceResult.caseId];
+  if(offense.publicSettlement){const civic=civicJusticeImpact(n,offense.publicSettlement,n.justiceLaws[offense.law].jurisdiction,justiceResult.kind);if(civic)justiceResult.civic=civic;}
+ }
+ const custodyDeparture=recordCustodyDeparture(n,q,result);if(custodyDeparture)result.justiceCustody=custodyDeparture;
  const commitment=completeSocialCommitment(n,q,result);if(commitment)result.commitment=commitment;
  awardPatronage(n,q,result);
  advanceNaturalEcology(n,s.time);
@@ -2451,7 +2458,7 @@ function planAction(s,q,principal,remaining){
  // Both participants are physically occupied. A held person retains
  // speech, ordinary recovery and explicit escape; no movement or equipping
  // via another action owner while contact persists.
- if(hold&&!socialIntent&&q.intent!=='rest'&&!(contextIntent&&['control','recover'].includes(t.combat?.kind)))return fail('combat-held');
+ if(hold&&!socialIntent&&q.intent!=='rest'&&!(contextIntent&&(['control','recover'].includes(t.combat?.kind)||s.justiceActions?.[q.targetId]?.kind==='admit-custody')))return fail('combat-held');
  // The original full preparation was already feasible. Timed native
  // manifestations must cover the remaining interval, not a second full
  // preparation starting after the opponent's completed action.
@@ -2526,6 +2533,7 @@ function planAction(s,q,principal,remaining){
  const gateTravel=moveIntent?prepareGateTravel(s,q.actorId,t):null;if(gateTravel?.reason)return fail(gateTravel.reason);
  let travel=moveIntent?prepareTravel(a,t,s):warfare?.travel??covenant?.travel??dimensional?.travel??runic?.travel??null;
  if(travel?.reason)return fail(travel.reason);
+ if(moveIntent&&!custodyRouteAllowed(s,q.actorId,q.targetId))return fail('judicial-custody');
  const mount=moveIntent?prepareMountedTravel(s,q):null;if(mount?.reason)return fail(mount.reason);
  if(mount){if(!spatialTravelAllowed(s,mount.beast,a.location,travel.to))return fail('mount-route');travel={...travel,action:{...travel.action,seconds:mount.seconds},mount};}
  if(travel&&annihilatedLocation(s,travel.to))return fail('world-annihilated');
@@ -3109,9 +3117,17 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  let awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
  // A restrained NPC chooses its own physical escape through the same
  // planner, not through player commands or automatic success.
- const held=activeControl(s,q.actorId);
+ const held=activeControl(s,q.actorId),apprehensions=judicialApprehension(s,q.actorId);
  if(held){
-  const modes=held.role==='held'?['escape',...(a.agency.personality.caution>=60&&a.agency.personality.caution>a.agency.personality.ambition?['surrender']:[])]:a.agency.personality.compassion>=a.agency.personality.ambition?['release']:['capture','pin','disarm','maintain'];
+  if(held.role==='holder'&&held.phase==='captured'&&a.agency.personality.diligence>=60){
+   for(const opt of justiceOptions(s,q.actorId).filter(x=>x.kind==='admit-custody')){
+    const selected={...q,targetId:opt.targetId,intent:opt.intent,inputs:opt.inputs};
+    const planned=planAction(s,selected,principal),goal={id:opt.targetId,source:'justice',targetId:opt.targetId,intent:opt.intent,inputs:opt.inputs,motive:'duty',priority:95,repeat:true,done:false};
+    const candidate={goal,planned,traveling:false,q:selected};
+    if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false)&&eligible(candidate))return candidate;
+   }
+  }
+  const modes=held.role==='held'?['escape',...(a.agency.personality.caution>=60&&a.agency.personality.caution>a.agency.personality.ambition?['surrender']:[])]:apprehensions.includes(held.victim)?(held.phase==='captured'?['maintain']:held.phase==='pinned'?['capture','maintain']:['pin','maintain']):a.agency.personality.compassion>=a.agency.personality.ambition?['release']:['capture','pin','disarm','maintain'];
   const options=modes.map(mode=>({control:{mode,opponent:held.role==='held'?held.holder:held.victim}}));
   for(const option of options){
    if(held.role==='holder'&&option.control.mode==='release'&&a.agency.personality.compassion<a.agency.personality.ambition)continue;
@@ -3165,6 +3181,16 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const x=composedTarget(s,q.actorId,'expedition-cover',target);if(!x)continue;
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:99,repeat:true,done:false});
+ }
+ // Local officers may attempt ordinary control of a disclosed sentenced
+ // offender, but only the existing composition and physical contest decide
+ // feasibility. Do not synthesize surrender or an offensive damage bonus.
+ if(!held)for(const opponent of apprehensions){
+  const mode=activeSurrender(s,opponent)?.recipient===q.actorId?'capture':'grapple';
+  const x=composeCombat(s,q.actorId,{control:{mode,opponent}},awareness);
+  if(!x)continue;
+  if(!s.targets[x.id])growth.targets[x.id]=x.target;
+  growth.choices.push({id:x.id,source:'justice',targetId:x.id,intent:'attempt',motive:'duty',priority:95,repeat:true,done:false});
  }
  const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
@@ -3434,7 +3460,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  // participants; combat and new offers stay on the ordinary path.
  const keys=(...allowed)=>Object.keys(t).every(k=>['location','progress',...allowed].includes(k));
  const job=p.profession&&['work','qualify','apprentice'].includes(q.intent)&&keys('profession','affiliation')&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
- const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&keys('goods','affiliation')&&!t.goods.rift&&!t.goods.carcass&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation&&!p.goods.hunt&&!p.goods.commissionSale;
+ const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&keys('goods','affiliation')&&!t.goods.theft&&!t.goods.rift&&!t.goods.carcass&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation&&!p.goods.hunt&&!p.goods.commissionSale;
  const freight=q.intent==='deliver-freight'&&p.organisation?.freight?.kind==='deliver-freight'&&keys('organisation');
  const move=q.intent==='move'&&p.travel&&keys('travel')&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&!p.screen&&!p.interception&&!p.combat&&![before.actors[focusActor]?.location,s.actors[focusActor]?.location].includes(p.travel.to);
  const affiliatedPractice=q.intent==='practice'&&!!p.affiliation&&keys('affiliation');
@@ -3627,15 +3653,16 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   if(Object.hasOwn(t,'secret')||t.location!==a.location||t.combat||t.opportunity&&!a.knowledge.includes(t.opportunity.knowledge))continue;
   // Local observations with an ordinary personal context are discoverable
   // without announcing their success facts or revealing native applications.
-  const observation=t.context?.actorId===actorId&&Object.keys(t).every(k=>['location','progress','context','physical'].includes(k))&&Object.keys(t.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'].includes(k))&&t.context.successFacts.length>0&&t.context.successFacts.some(k=>!a.knowledge.includes(k));
+  const observation=(t.context?.actorId===actorId||t.context?.sharedSurvey===true&&!t.context.riftSurvey&&!t.context.siteSurvey)&&Object.keys(t).every(k=>['location','progress','context','physical','opportunity'].includes(k))&&Object.keys(t.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','sharedSurvey'].includes(k))&&t.context.successFacts.length>0&&t.context.successFacts.some(k=>!a.knowledge.includes(k));
+  const contextualTask=t.opportunity?.intent==='attempt'&&(t.context?.actorId===actorId||t.context&&(t.context.requirements||t.context.reward||t.context.requiresCompletion||t.affiliation)&&!Object.hasOwn(t.context,'actorId'));
   const cooperative=!!t.covenantUse?.method&&t.context?.actorId===actorId;
   const training=t.martialTrial?.training===true&&t.context?.actorId===actorId;
-  if(t.context&&!t.context.publicNotice&&!observation&&!cooperative&&!training)continue;
+  if(t.context&&!t.context.publicNotice&&!observation&&!contextualTask&&!cooperative&&!training)continue;
   let intent,name;
-  if(t.context?.publicNotice||observation||cooperative||training){intent='attempt';name=t.context.description;}
+  if(t.context?.publicNotice||observation||contextualTask||cooperative||training){intent='attempt';name=t.context.description;}
   else if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
   else if(t.profession){intent=t.profession.kind;name=t.profession.profession+' — '+intent;}
-  else if(t.goods&&(['buy','sell'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=s.goods?.items?.[t.goods.item]?.name;}
+  else if(t.goods&&(['buy','sell'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=(t.goods.theft?'Unlawful taking · ':'')+(s.goods?.items?.[t.goods.item]?.name??'');}
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
   else continue;
   const plan=planAction(s,{actorId,targetId,intent},principal);
@@ -3646,7 +3673,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   const offered=offeredItem?s.goods.items[offeredItem]:undefined,dose=t.goods?.medicineSupply&&offeredItem?craftedMedicine(s,offeredItem):null;
   const lot=offered?{item:offeredItem,quality:offered.creationRecord.quality,grade:offered.creationRecord.grade,properties:structuredClone(offered.creationRecord.properties),...(offered.material?{material:structuredClone(offered.material)}:{}),...(dose?{medicine:dose}:{})}:undefined;
   options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,
-   ...(observation?{kind:'observation',...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
+   ...(observation||contextualTask?{kind:observation?'observation':'contextual-task',...(t.physical?.onFailure?{hazardous:true}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt}:{}),...(t.context.requirements?{requirements:structuredClone(t.context.requirements)}:{}),...(t.context.reward?{reward:structuredClone(t.context.reward)}:{}),...(t.affiliation?{institution:t.affiliation.id}:{})}:{}),
    ...(training?{kind:'training',technique:t.martialUse.technique,application:t.martialUse.application,intensity:t.martialTrial.intensity,...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to}:{}),
    ...(t.goods?{quantity:t.goods.quantity,price:plan.goods?.quotedPrice??t.goods.price,...(lot?{lot}:{})}:{}),

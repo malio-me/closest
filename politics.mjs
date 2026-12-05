@@ -8,6 +8,7 @@ import {familyEligible,familyVacancyOrder,personalBonds} from './families.mjs';
 import {populationAdult} from './population.mjs';
 // Political actions use existing institutional authority, actor decisions and chronology.
 import {hasCredential} from './professions.mjs';
+import {diplomaticNativePressure} from './military-strategy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -181,7 +182,8 @@ export function politicalOpportunityAllowed(s,a,t){
   const d=disposition(r.proposedBy);
   // An uneasy peace can be worthwhile even with an enemy. Alliance and
   // commerce require a less hostile counterpart; no access before ratification.
-  const willing=r.kind==='truce'?traits.caution+traits.compassion+d>=traits.ambition:traits.diligence+traits.sociability+d>=traits.caution+20&&d>=-20;
+  const pressure=r.kind==='truce'?diplomaticNativePressure(s,actor,p.org,r.from):0;
+  const willing=r.kind==='truce'?traits.caution+traits.compassion+d+Math.floor(pressure*(50+traits.caution)/150)>=traits.ambition:traits.diligence+traits.sociability+d>=traits.caution+20&&d>=-20;
   return (p.kind==='ratify-treaty')===willing;
  }
  if(['accept-succession','reject-succession'].includes(p.kind)){
@@ -192,6 +194,19 @@ export function politicalOpportunityAllowed(s,a,t){
   return (p.kind==='accept-succession')===willing;
  }
  return true;
+}
+// Preference only. Existing treaty authority, consent, and feasibility are
+// unchanged; no report automatically starts or ends a conflict.
+export function politicalGoalAdjustment(s,a,g){
+ const actor=s.actors[a],n=actor?.agency,p=s.targets[g.targetId]?.political;
+ if(!p||n?.politicalStrategy!==true||!s.organisations[p.org]||!authority(s.organisations[p.org],a))return 0;
+ const treaty=s.politics?.treaties?.[p.treaty],other=p.other??(treaty&&(treaty.from===p.org?treaty.to:treaty.to===p.org?treaty.from:undefined));
+ const pressure=diplomaticNativePressure(s,a,p.org,other);
+ const caution=n.personality.caution,weight=Math.floor(pressure*(50+caution)/150);
+ if(!weight)return 0;
+ if(p.kind==='propose-treaty'&&p.type==='truce'||p.kind==='ratify-treaty'&&treaty?.kind==='truce'||p.kind==='end-rivalry')return weight;
+ if(p.kind==='reject-treaty'&&treaty?.kind==='truce'||p.kind==='declare-rivalry')return -weight;
+ return 0;
 }
 // Treaties remain private to their parties unless the GM reveals a world fact.
 export function politicsView(s,a){if(!s.politics)return {};const belongs=o=>own(s.organisations[o].members,a);return {...recognitionView(s,a),...contractView(s,a),treaties:Object.entries(s.politics.treaties).filter(([,r])=>belongs(r.from)||belongs(r.to)).map(([id,r])=>({id,...r})),rivalries:s.politics.rivalries.filter(r=>belongs(r.from)||belongs(r.to)).map(r=>({...r})),nominations:Object.entries(s.politics.nominations).filter(([,n])=>[n.outgoing,n.incoming].includes(a)).map(([org,n])=>({org,...n}))};}

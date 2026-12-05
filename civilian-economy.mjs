@@ -16,7 +16,7 @@ import {ownerAt} from './military-territory.mjs';
 import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
 import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
 const owner=(s,c)=>ownerAt(s,c.location)??c.founder;
-const serviceKinds=['sanitation','education','public-health'];
+const serviceKinds=['sanitation','education','public-health','public-safety'];
 // Resolve after module initialization; living actor and civic owners share dependencies.
 // Ordinary anonymous cohorts share the existing ordinary-human health baseline.
 export const lethalOrdinaryContact=damage=>int(damage,ordinaryHuman('Ordinary resident').health.maxHp);
@@ -27,6 +27,16 @@ function civicChange(s,c,trust,grievance){
  const g=c.governance,o=owner(s,c);g.confidence[o]=bounded(confidence(s,c)+trust);g.grievances=bounded(g.grievances+grievance);
 }
 function civicReport(s,c){return c.governance?{authority:owner(s,c),confidence:confidence(s,c),grievances:c.governance.grievances,services:{...c.governance.serviceDays}}:undefined;}
+// A contextually public incident affects the existing civic measures only
+// when actually investigated. A completed response restores some confidence.
+export function civicJusticeImpact(s,settlement,jurisdiction,kind){
+ const c=s.civilianSettlements?.[settlement];
+ if(!c?.governance||owner(s,c)!==jurisdiction||!c.resident&&!c.displaced)return;
+ const delta=kind==='investigate'?-2:kind==='adjudicate'||kind==='return-property'?1:0;
+ if(!delta)return;
+ const before=civicReport(s,c);civicChange(s,c,delta,-delta);c.revision=s.revision;
+ const governance=civicReport(s,c);return {settlement,confidenceDelta:governance.confidence-before.confidence,grievanceDelta:governance.grievances-before.grievances,governance};
+}
 const stockAmount=(s,k,item)=>s.goods.stocks[k][item]??0;
 function canServe(s,a,p){return own(s.organisations[p.org]?.members,a)&&hasCredential(s.actors[a],p.credential);}
 export function registerCivilians(s,inputs){

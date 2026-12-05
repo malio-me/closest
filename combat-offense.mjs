@@ -33,7 +33,7 @@ export function offensiveSystem(t){
 // application through the same carrier. Intent and projected attacks do not.
 export function martialStructureForce(s,a,t){
  const c=t.combat,u=t.martialUse,m=s.martial?.[a],completed=m?.mc01?.apex?.completed;
- if(s.embodiedAscension!==true||c.kind!=='battlefield'||!['breach','protect'].includes(c.mode)||c.damageKind!=='kinetic'||!['worldborne','primordial'].includes(u?.application)||!completed?.includes(u.application)||!m.depth?.techniques[u.technique]?.proven)return 1;
+ if(s.embodiedAscension!==true||c.kind!=='battlefield'||!(['breach','protect'].includes(c.mode)||c.mode==='disrupt'&&c.fatal===true)||c.damageKind!=='kinetic'||!['worldborne','primordial'].includes(u?.application)||!completed?.includes(u.application)||!m.depth?.techniques[u.technique]?.proven)return 1;
  return embodiedCapability(s,a).force;
 }
 export function nativeBodilyForce(s,a,t,system){

@@ -197,3 +197,40 @@ test('real protected-site extraction and contextual trespass use the same local 
  const forged=structuredClone(s);delete forged.history[forged.justiceCases.enter.receipt].result.discovery;assert.throws(()=>validate(forged),/offense receipt/);
  const forgedGather=structuredClone(s);forgedGather.history[forgedGather.justiceCases.extract.receipt].result.inventory.items.ore=0;assert.throws(()=>validate(forgedGather),/offense receipt/);
 });
+
+
+test('a designated injury offense requires actual harmful contact, not a missed or fully blocked attack',()=>{
+ const s=setup();s.world.facts['injury-lead']={entityId:'court'};
+ s.targets.assault={...context('seller'),combat:{kind:'strike',opponent:'outsider',damage:12,damageKind:'kinetic'}};
+ registerJustice(s,{justiceActions:{assault:{law:'law',kind:'offense',lead:'injury-lead'}}});validateJustice(s);
+ const invalid=structuredClone(s);invalid.targets.assault.combat.repeatable=true;assert.throws(()=>validateJustice(invalid),/justice offense/);
+ const unknown=structuredClone(s);delete unknown.justiceActions.assault.lead;assert.throws(()=>validateJustice(unknown),/justice offense/);
+ const request=q('seller','assault');
+ for(const combat of [{kind:'strike',opponent:'outsider',hit:false,damage:0},{kind:'strike',opponent:'outsider',hit:true,damage:0},{kind:'strike',opponent:'judge',hit:true,damage:12},{kind:'strike',opponent:'outsider',hit:true,damage:12,interrupted:'countered'}]){
+  const n=structuredClone(s);n.targets.assault.context.uses=0;n.targets.assault.progress=1;
+  assert.equal(applyJustice(n,request,{success:true,combat}),undefined);
+  assert.equal(n.justiceCases,undefined);
+ }
+ s.targets.assault.context.uses=0;s.targets.assault.progress=1;
+ const result={success:true,combat:{kind:'strike',opponent:'outsider',hit:true,damage:12}};
+ s.revision++;s.time++;
+ const justice=applyJustice(s,request,result);
+ s.history.assault={result:{...result,justice,revision:s.revision}};
+ assert.equal(justice.victim,'outsider');assert.equal(applyJustice(s,request,result),undefined);validateJustice(s);
+});
+
+
+test('explicit attempted-injury statute uses a real committed miss without inventing damage or punishing interruption',()=>{
+ const s=setup();s.world.facts['injury-lead']={entityId:'court'};
+ s.targets.attempted={...context('seller'),combat:{kind:'strike',opponent:'outsider',damage:12,damageKind:'kinetic'}};
+ registerJustice(s,{justiceActions:{attempted:{law:'law',kind:'offense',lead:'injury-lead',attempts:true}}});validateJustice(s);
+ const req=q('seller','attempted'),result={status:'committed',success:false,combat:{kind:'strike',opponent:'outsider',hit:false,damage:0}};
+ assert.equal(prepareJustice(s,req),null);
+ s.targets.attempted.context.uses=0;s.revision++;s.time++;
+ assert.equal(applyJustice(s,req,{...result,combat:{...result.combat,interrupted:'countered'}}),undefined);
+ const ordinary=structuredClone(s);delete ordinary.justiceActions.attempted.attempts;assert.equal(applyJustice(ordinary,req,result),undefined);
+ const justice=applyJustice(s,req,result);assert.equal(justice.attempted,true);assert.equal(justice.victim,'outsider');
+ s.history.attempted={result:{...result,justice,revision:s.revision}};
+ validateJustice(s);assert.equal(justiceView(s,'seller').justiceCases[0].attempted,true);
+ assert.equal(applyJustice(s,req,result),undefined);
+});

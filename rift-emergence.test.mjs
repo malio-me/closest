@@ -589,3 +589,16 @@ test('generated mineral appraisal is lot-specific and enables flexible creation 
  assert.deepEqual(resolve(s,refineRequest,'player'),refined);
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+
+test('a disclosed magical aperture situation follows the real survey window and existing discovery action',()=>{
+ let s=setup();s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ const register=resolve(s,{requestId:'aperture-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{facts:{'fact-aperture-notice':{entityId:'source',text:'A local aperture offers a brief chance to survey the connection.',kind:'fact',discovery:'narrative'}},worldEventLaws:{aperture:{name:'Aperture survey opportunity',location:'yard',fact:'fact-aperture-notice',duration:60,surveyRift:base+'-out',response:base+'-survey-out'}},targets:{observe:{location:'yard',progress:0,context:{actorId:'a',description:'Observe the local aperture',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}}}}},'gm');
+ assert.equal(register.result.status,'committed',JSON.stringify(register.result));s=register.state;
+ const revealed=resolve(s,{requestId:'aperture-reveal',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-aperture-notice']}},'gm');assert.equal(revealed.result.status,'committed');s=revealed.state;
+ s=act(s,'attempt','observe').state;
+ assert.equal(s.worldEvents.aperture.status,'open');assert.equal(s.worldEvents.aperture.closesAt,52);
+ assert.equal(view(s,'a','player').worldEvents[0].response,base+'-survey-out');assert.equal(view(s,'a','player').knownRifts,undefined);
+ const before=s.actors.a.living.health.hp,out=act(s,'attempt',base+'-survey-out');s=out.state;
+ assert.equal(s.worldEvents.aperture.status,'resolved');assert.equal(s.actors.a.living.health.hp,before-6);assert.equal(view(s,'a','player').knownRifts[0].id,base+'-out');assert.equal(view(s,'a','player').worldEvents[0].completedByYou,true);validate(s);
+});

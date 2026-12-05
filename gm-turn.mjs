@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {lockedTransaction, resolve} from './engine.mjs';
-import {inspectScene, lockedGameplayOperation,reconcileGameplay} from './gameplay.mjs';
+import {inspectScene, lockedGameplayOperation,reconcileGameplay,localContextualChange} from './gameplay.mjs';
 import {reconcileState} from './bridge.mjs';
 import {decode,digest} from './cloud-adapter.mjs';
 import {gmContext,gmAuthorized} from './world-registry.mjs';
@@ -56,7 +56,7 @@ export function runGmBatch(s,batch){
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
-  if(!author&&(r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  if(!author&&(r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||localContextualChange(before,n,batch.actorId,q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));

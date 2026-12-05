@@ -2,6 +2,8 @@
 import {regionAt,scopeLeaves,scopeTotals,ecologyDepleted,habitatMaximum,restoreHabitat,worldAnnihilated} from './world-scope.mjs';
 import {hasCredential} from './professions.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
+import {ownerAt} from './military-territory.mjs';
+import {projectedMilitary} from './military-logistics.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
@@ -15,7 +17,7 @@ const organAxes={heart:'circulatory',lung:'respiratory',brain:'neural',bone:'ske
 const developed=(m,axis)=>m.open.includes(axis+'-axis')&&Array.from({length:4},(_,j)=>j+1).every(j=>['channel','node','locus'].every(k=>m.open.includes(axis+'-'+k+'-'+j)));
 export function withGenesisInfrastructure(l){if(l.maxStage!==17||own(l,'infrastructure'))throw Error('invalid Genesis infrastructure builder');return {...structuredClone(l),infrastructure:true};}
 export const consentKinds=['authorize-genesis-care','revoke-genesis-care'];
-export const infrastructureKinds=['treat-genesis-tissue','treat-genesis-organ','form-genesis-sanctuary','renew-sanctuary-ward','restore-sanctuary-life','commission-genesis-site','dispatch-genesis-stock'];
+export const infrastructureKinds=['treat-genesis-tissue','treat-genesis-organ','form-genesis-sanctuary','renew-sanctuary-ward','restore-sanctuary-life','commission-genesis-site','dispatch-genesis-stock','treat-genesis-formation'];
 const careKinds=['treat-genesis-tissue','treat-genesis-organ'];
 function treatmentTarget(s,k){const t=s.targets[k],p=t?.transmutation;return p&&careKinds.includes(p.kind)?p:null;}
 export function validateGenesisInfrastructure(s){
@@ -29,10 +31,15 @@ export function validateGenesisInfrastructure(s){
 export function validateGenesisInfrastructureTarget(s,l,t){const p=t.transmutation,k=p.kind,base=['law','kind','seconds','dc','subject'];let ok=l.infrastructure===true;
  if(consentKinds.includes(k)){const x=treatmentTarget(s,p.subject);ok=ok&&only(p,[...base,'healer'])&&x?.law===p.law&&own(s.actors,p.healer)&&p.healer!==x.patient&&p.seconds>=2;}
  else if(careKinds.includes(k)){ok=ok&&own(s.actors,p.patient)&&p.seconds>=6&&(k==='treat-genesis-tissue'?only(p,['law','kind','seconds','dc','patient','amount'])&&int(p.amount,1,4):only(p,[...base,'patient','organ'])&&own(organAxes,p.organ)&&typeof p.subject==='string');}
+ else if(k==='treat-genesis-formation'){
+  // A GM-authored, one-use opportunity records a specific willing anonymous
+  // cohort, not general permission to treat every soldier or named actor.
+  const o=t.opportunity;ok=ok&&only(p,['law','kind','seconds','dc','unit','healer','amount'])&&own(s.militaryUnits,p.unit)&&own(s.actors,p.healer)&&int(p.amount,1,24)&&p.seconds>=6*p.amount&&o?.intent==='cultivate-transmutation'&&o.motive==='aid'&&int(o.uses,0,1)&&o.closesAt-o.opensAt<=120&&own(s.world?.facts,o.knowledge);
+ }
  else{const d=s.genesisSites?.[p.subject];ok=ok&&d?.law===p.law&&d.location===t.location&&p.seconds>=8;
  if(k==='restore-sanctuary-life')ok=ok&&only(p,[...base,'species'])&&own(s.wildSpecies,p.species);
  else if(k==='commission-genesis-site')ok=ok&&only(p,[...base,'organisation'])&&own(s.organisations,p.organisation)&&!!stock(s,p.organisation);
- else if(k==='dispatch-genesis-stock')ok=ok&&only(p,[...base,'amount'])&&int(p.amount,1,24);
+ else if(k==='dispatch-genesis-stock')ok=ok&&only(p,[...base,'amount','depot'])&&int(p.amount,1,24)&&(!own(p,'depot')||own(s.militaryDepots,p.depot)&&s.militaryDepots[p.depot].location===d.location&&s.goods?.items[d.output]?.kind==='food');
  else ok=ok&&only(p,base);}
  if(!ok)throw Error('invalid Genesis infrastructure target');}
 export function prepareGenesisConsent(s,q,t){const a=q.actorId,p=t.transmutation,x=treatmentTarget(s,p.subject),bad={reason:'patient-consent-required'};
@@ -53,15 +60,29 @@ export function prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume){const
  return spend(4*p.amount,p.amount,2*p.amount,{consume:item,treatment:{patient:p.patient,hp:Math.min(h.maxHp-h.hp,(5+3*genesisGift(s,a,l,m,'regeneration'))*p.amount)},action:{...plan.action,cost:2*p.amount}});}
  if(r<5||!developed(m,organAxes[p.organ])||!h.injuries.some(i=>i.id===p.subject&&i.site===p.organ))return bad;
  const item=consume(l.substrate,4);return !item?{reason:'substrate'}:spend(16,4,7,{consume:item,treatment:{patient:p.patient,injury:p.subject,hp:0},action:{...plan.action,cost:8}});}
+ if(k==='treat-genesis-formation'){
+  const o=t.opportunity,u=s.militaryUnits?.[p.unit];
+  if(a!==p.healer||!o||o.uses!==1||t.progress!==0||s.time<o.opensAt||s.time>=o.closesAt||p.seconds>o.closesAt-s.time||!known(s,a,o.knowledge))return {reason:'patient-consent-required'};
+  if(r<4||!u||u.location!==t.location||u.custody||u.wounded<p.amount)return bad;
+  const projected=projectedMilitary(s,p.seconds).militaryUnits[p.unit];
+  if(projected.wounded<p.amount)return bad;
+  // One full tissue-treatment dose per ordinary consenting casualty. No
+  // resurrection, personal HP change, rank conversion or free recovery.
+  const n=p.amount,item=consume(l.substrate,4*n);
+  return !item?{reason:'substrate'}:spend(16*n,4*n,8*n,{consume:item,fieldCare:{unit:p.unit,amount:n},action:{...plan.action,cost:8*n}});
+ }
  const d=s.genesisSites?.[p.subject],x=s.genesisSanctuaries?.[p.subject],enterprise=s.genesisEnterprises?.[p.subject];
  if(!d?.growth||d.owner!==a||d.location!==t.location||!known(s,a,d.fact))return bad;
  if(k==='commission-genesis-site'){
  if(r<13||enterprise||!genesisEnterpriseManager(s,a,p.organisation)||!stock(s,p.organisation))return bad;
  return {...plan,commission:{organisation:p.organisation},action:{...plan.action,dc:0}};}
  if(k==='dispatch-genesis-stock'){
- const dst=enterprise&&stock(s,enterprise.organisation),src=stock(s,p.subject);if(!enterprise||!genesisEnterpriseManager(s,a,enterprise.organisation)||!dst)return bad;
- if((src[d.output]??0)<p.amount||(dst[d.output]??0)>MAX-p.amount)return {reason:'stock'};
- return {...plan,dispatch:{organisation:enterprise.organisation,item:d.output,amount:p.amount},action:{...plan.action,dc:0}};}
+ const depot=own(p,'depot')?s.militaryDepots?.[p.depot]:null,dst=enterprise&&stock(s,p.depot??enterprise.organisation),src=stock(s,p.subject);if(!enterprise||!genesisEnterpriseManager(s,a,enterprise.organisation)||!dst)return bad;
+ // Produce through the original living site, then transfer real local food.
+ // A remote, captured or foreign depot cannot be supplied by this action.
+ if(own(p,'depot')&&(!depot||depot.org!==enterprise.organisation||depot.location!==d.location||s.goods.items[d.output]?.kind!=='food'||ownerAt(s,d.location)&&ownerAt(s,d.location)!==depot.org))return bad;
+ if((src[d.output]??0)<p.amount||(dst[d.output]??0)>MAX-p.amount||depot&&Object.values(dst).reduce((n,x)=>n+BigInt(x),0n)+BigInt(p.amount)>BigInt(depot.capacity))return {reason:'stock'};
+ return {...plan,dispatch:{organisation:enterprise.organisation,item:d.output,amount:p.amount,...(depot?{depot:p.depot}:{})},action:{...plan.action,dc:0}};}
  const region=regionAt(s,d.location);if(r<16||!m.open.includes('sanctuary-seed')||!region||worldAnnihilated(s,region)||!known(s,a,s.worldScopes[region].fact))return bad;
  if(k==='form-genesis-sanctuary'){
  if(x)return bad;const item=consume(l.substrate,20);return !item?{reason:'substrate'}:spend(56,10,16,{consume:item,sanctuary:{region},action:{...plan.action,cost:28}});}
@@ -78,10 +99,11 @@ export function consumeGenesisConsent(s,p){if(p.treatment)delete s.genesisCare[p
 export function applyGenesisInfrastructure(s,a,p){const k=p.p.subject;
  if(p.treatment){const h=s.actors[p.treatment.patient].living.health;h.hp+=p.treatment.hp;if(p.treatment.injury)h.injuries=h.injuries.filter(i=>i.id!==p.treatment.injury);}
  if(p.commission)(s.genesisEnterprises??={})[k]={...p.commission};
- if(p.dispatch){const x=stock(s,k),y=stock(s,p.dispatch.organisation),i=p.dispatch.item,n=p.dispatch.amount;x[i]-=n;if(!x[i])delete x[i];y[i]=(y[i]??0)+n;}
+ if(p.dispatch){const x=stock(s,k),y=stock(s,p.dispatch.depot??p.dispatch.organisation),i=p.dispatch.item,n=p.dispatch.amount;x[i]-=n;if(!x[i])delete x[i];y[i]=(y[i]??0)+n;if(p.dispatch.depot)s.militaryDepots[p.dispatch.depot].revision=s.revision;}
  if(p.sanctuary)(s.genesisSanctuaries??={})[k]={...p.sanctuary};
  if(p.ward)s.genesisSanctuaries[k].ward={...p.ward};
  if(p.restore){const b=s.biospheres[p.restore.region];if(p.restore.capacityGain)restoreHabitat(b,p.restore.capacityGain);const v=b.populations,i=p.restore.species;v[i]=(v[i]??0)+p.restore.amount;}
+ if(p.fieldCare){const u=s.militaryUnits[p.fieldCare.unit],recovered=Math.min(u.wounded,p.fieldCare.amount);u.wounded-=recovered;u.active+=recovered;u.revision=s.revision;return {unit:p.fieldCare.unit,recovered};}
 }
 export function sanctuaryResistance(s,a,scope,seconds){const leaves=new Set(scopeLeaves(s,scope)),sites=[];
  for(const [k,x] of Object.entries(s.genesisSanctuaries??{}).sort(([a],[b])=>a.localeCompare(b))){const d=s.genesisSites[k];if(d.owner!==a&&live(s,d.owner)&&leaves.has(x.region)&&x.ward?.remaining>0&&x.ward.until>=s.time+seconds)sites.push(k);}

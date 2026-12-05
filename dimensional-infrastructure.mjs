@@ -1,6 +1,7 @@
 // DA-01 institutional spatial transit. Prepaid capacity, shared goods and treasury; no alternate clock.
 import {prepareTravel} from './travel-law.mjs';
 import {hasCredential} from './professions.mjs';
+import {ownerAt} from './military-territory.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,MAX=Number.MAX_SAFE_INTEGER;
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
@@ -15,6 +16,17 @@ const attuned=(s,z)=>z.m.anchors.includes(z.g.from)&&z.m.anchors.includes(z.g.to
 const severed=(s,z)=>own(s.dimensionalRifts?.[z.g.rift],'severedAt');
 const active=(s,z,seconds)=>!severed(s,z)&&z.g.supply&&z.g.supply.until>s.time&&seconds<=z.g.supply.until-s.time&&z.g.supply.remaining>0;
 const warehouse=(s,k,org,loc)=>{const site=s.runicSites?.[k],v=s.runicArtifacts?.[k],p=site&&s.runicPatterns?.[site.pattern],l=p&&s.runicLaws?.[p.law];return site&&!site.portable&&site.location===loc&&p?.core&&l?.enterprise===true&&v?.proven&&v.apex?.construct&&v.enterprise?.accepted&&v.enterprise.organisation===org&&v.integrity>0&&stock(s,k);};
+// A freight endpoint can be an existing institutional warehouse or a
+// military depot. Depot ownership and territory remain military laws.
+function freightEndpoint(s,k,org,loc,item,amount=0){
+ const d=s.militaryDepots?.[k];
+ if(d){
+  if(d.org!==org||d.location!==loc||s.goods?.items[item]?.kind!=='food'||!stock(s,k)||ownerAt(s,loc)&&ownerAt(s,loc)!==org)return false;
+  return Object.values(stock(s,k)).reduce((n,x)=>n+BigInt(x),0n)+BigInt(amount)<=BigInt(d.capacity);
+ }
+ return !!warehouse(s,k,org,loc);
+}
+const freightLocation=(s,k)=>s.militaryDepots?.[k]?.location??s.runicSites?.[k]?.location;
 export function withDimensionalInfrastructure(l){if(l.maxAttainment!==19||own(l,'infrastructure'))throw Error('invalid dimensional infrastructure builder');return {...structuredClone(l),infrastructure:true};}
 // An engineered brace sustains the gate's independent aperture rather than
 // rewriting the natural rift or its historical closure. Its substrate is
@@ -29,7 +41,7 @@ export function validateDimensionalGates(s){
  if(own(g,'supply')&&(!only(g.supply,['until','remaining','braced'])||own(g.supply,'braced')&&(g.supply.braced!==true||!g.brace)||!int(g.supply.until,1,MAX)||g.supply.until-s.time>(g.supply.braced?g.brace.duration:120)||!int(g.supply.remaining,0,6)||z.m.proofs.length<12||!attuned(s,z)||own(g,'rift')&&!z.m.riftHistory?.includes(g.rift)))throw Error('invalid gate supply');
  }}
 export function validateGateTarget(s,l,t){const p=t.dimensional,z=definition(s,p.subject),base=['law','kind','seconds','dc','subject'];if(!z||z.l!==l||z.x.location!==t.location||p.seconds<2)throw Error('invalid gate target');
- let ok=p.kind==='close-transit-gate'?only(p,base):['open-transit-gate','replenish-transit-gate','brace-transit-gate'].includes(p.kind)?only(p,[...base,'amount'])&&int(p.amount,1,6)&&p.seconds>=2*p.amount&&(p.kind!=='brace-transit-gate'||!!z.g.brace&&p.seconds>=12):p.kind==='gate-freight'&&only(p,[...base,'fromSite','toSite','item','amount'])&&p.fromSite!==p.toSite&&s.runicSites?.[p.fromSite]?.location===z.x.location&&s.runicSites?.[p.toSite]?.location===z.y.location&&own(s.goods?.items,p.item)&&int(p.amount,1,8)&&p.seconds>=4;
+ let ok=p.kind==='close-transit-gate'?only(p,base):['open-transit-gate','replenish-transit-gate','brace-transit-gate'].includes(p.kind)?only(p,[...base,'amount'])&&int(p.amount,1,6)&&p.seconds>=2*p.amount&&(p.kind!=='brace-transit-gate'||!!z.g.brace&&p.seconds>=12):p.kind==='gate-freight'&&only(p,[...base,'fromSite','toSite','item','amount'])&&p.fromSite!==p.toSite&&freightLocation(s,p.fromSite)===z.x.location&&freightLocation(s,p.toSite)===z.y.location&&own(s.goods?.items,p.item)&&int(p.amount,1,8)&&p.seconds>=4;
  if(!ok)throw Error('invalid gate target');}
 export function validateGateAccess(s,t){if(!own(t,'dimensionalGateAccess'))return;const z=definition(s,t.dimensionalGateAccess),r=z&&route(s,z);
  if(!z||!r||!only(t,['location','progress','travel','secret','dimensionalGateAccess'])||t.location!==z.x.location||t.travel?.to!==z.y.location||t.travel.cost!==0||t.travel.seconds<4||t.travel.knowledge!==z.g.fact||JSON.stringify(t.travel.requires??[])!==JSON.stringify(r.requires??[]))throw Error('invalid gate access');}
@@ -39,7 +51,7 @@ export function prepareGateAction(s,q,t,l,m,plan,spend){const p=t.dimensional,z=
  if(p.kind==='close-transit-gate')return z.g.supply?{...plan,action:{...plan.action,dc:0}}:bad;
  if(severed(s,z))return bad;
  if(p.kind==='gate-freight'){
- if(!active(s,z,p.seconds)||!warehouse(s,p.fromSite,z.g.organisation,z.x.location)||!warehouse(s,p.toSite,z.g.organisation,z.y.location))return bad;
+ if(!active(s,z,p.seconds)||!freightEndpoint(s,p.fromSite,z.g.organisation,z.x.location,p.item)||!freightEndpoint(s,p.toSite,z.g.organisation,z.y.location,p.item,p.amount))return bad;
  if((stock(s,p.fromSite)[p.item]??0)<p.amount||(stock(s,p.toSite)[p.item]??0)>MAX-p.amount)return {reason:'stock'};
  return spend(4+Math.ceil(p.amount/2),3,{freight:{from:p.fromSite,to:p.toSite,item:p.item,amount:p.amount}});}
  const prior=z.g.supply?.until>s.time+p.seconds?z.g.supply.remaining:0;
@@ -55,7 +67,7 @@ export function prepareGateAction(s,q,t,l,m,plan,spend){const p=t.dimensional,z=
  const until=s.time+p.seconds+120,keepBrace=z.g.supply?.braced&&z.g.supply.until>until;
  return spend(6+4*p.amount,2+p.amount,{gateSupply:{remaining:prior+p.amount,until:keepBrace?z.g.supply.until:until,...(keepBrace?{braced:true}:{})}});
 }
-export function applyGateAction(s,p){const g=s.dimensionalGates[p.p.subject];if(p.kind==='close-transit-gate')delete g.supply;else if(p.freight){const {from,to,item,amount}=p.freight;const x=stock(s,from),y=stock(s,to);x[item]-=amount;if(!x[item])delete x[item];y[item]=(y[item]??0)+amount;g.supply.remaining--;}else {if(p.gateBrace){const {site,item,amount}=p.gateBrace,x=stock(s,site);x[item]-=amount;if(!x[item])delete x[item];}g.supply={...p.gateSupply};}}
+export function applyGateAction(s,p){const g=s.dimensionalGates[p.p.subject];if(p.kind==='close-transit-gate')delete g.supply;else if(p.freight){const {from,to,item,amount}=p.freight;const x=stock(s,from),y=stock(s,to);x[item]-=amount;if(!x[item])delete x[item];y[item]=(y[item]??0)+amount;g.supply.remaining--;for(const k of [from,to])if(s.militaryDepots?.[k])s.militaryDepots[k].revision=s.revision;}else {if(p.gateBrace){const {site,item,amount}=p.gateBrace,x=stock(s,site);x[item]-=amount;if(!x[item])delete x[item];}g.supply={...p.gateSupply};}}
 export function gateAnchorFree(s,a,k){return !Object.values(s.dimensionalGates??{}).some(g=>g.owner===a&&g.supply&&(g.from===k||g.to===k));}
 export function prepareGateTravel(s,a,t,seconds=t.travel?.seconds){if(!own(t,'dimensionalGateAccess'))return null;const z=definition(s,t.dimensionalGateAccess),bad={reason:'dimensional-gate-access'};
  if(!z||!live(s,a)||s.actors[a].location!==t.location||!active(s,z,seconds)||!known(s,a,z.g.fact))return bad;

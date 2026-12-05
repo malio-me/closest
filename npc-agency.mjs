@@ -12,7 +12,7 @@ import {arenaGoals} from './academy-arena.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
 import {divineIntents} from './divine-identity.mjs';
 import {estateIntents} from './lifecycle.mjs';
-import {politicalIntents} from './politics.mjs';
+import {politicalIntents,politicalGoalAdjustment} from './politics.mjs';
 import {justiceGoals} from './justice.mjs';
 import {hasCredential,prepareMentorshipDialogue,mentorshipGoals} from './professions.mjs';
 import {validateStewardship,civilianGoals} from './civilian-economy.mjs';
@@ -102,7 +102,7 @@ export function goalScore(s,actorId,g){
  const amendment=response&&['accept-amendment','reject-amendment'].includes(covenant.kind)&&pending.amendment&&!pending.amendment.accepted&&pending.amendment.proposer!==actorId;
  const renewal=response&&['accept-renewal','reject-renewal'].includes(covenant.kind)&&pending.renewal&&!pending.renewal.accepted&&pending.renewal.proposer!==actorId&&pending.renewal.until>s.time;
  const commitment=amendment||renewal?100:0;
- return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g)+commitment-risk;
+ return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g)+commitment-risk+politicalGoalAdjustment(s,actorId,g);
 }
 // A spirit with a live local agreement can prepare its own reserves without
 // borrowing the other participant's mana or granting permission. Prefer a
@@ -224,7 +224,7 @@ export function rankedGoals(s,actorId,awareness){
  return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...justiceGoals(s,actorId),...obligationGoals(s,actorId),...familyBondGoals(s,actorId),...mentorshipGoals(s,actorId),...expeditionGoals(s,actorId,!frontier.some(g=>g.intent==='move'&&g.motive==='survival')),...surveys,...frontier,...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...livelihoodGoals(s,actorId),...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId),...arenaGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
 }
 export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false){
- const a=s.actors[actorId],n=a.agency,g=['opportunity','military','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','arena-competition','event','native-development','research','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition','social-obligation','recruitment','employment','house-succession','freight','recognition','institutional-contract'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
+ const a=s.actors[actorId],n=a.agency,g=['opportunity','military','voluntary-aid','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','arena-competition','event','native-development','research','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition','social-obligation','recruitment','employment','house-succession','freight','recognition','institutional-contract'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
  if(!traveling&&achieved(result)&&!g.repeat)g.done=true;
  advanceRoutine(a,g,s.time,traveling);
  remember(s,n,actorId,targetId,intent,(n.combatTactics&&!traveling?tacticalOutcome(result):null)??result.social?.outcome??(result.success?'success':'failure'));

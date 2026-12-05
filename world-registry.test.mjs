@@ -65,3 +65,135 @@ test('contextual experiments consume real samples, retain tools, and allow indep
  }
  assert.ok(s.actors.b.knowledge.includes('fact-result'));assert.equal(s.goods.stocks.b.sample,1);assert.equal(s.goods.stocks.b.lens,1);assert.equal(s.targets.experiment.context.uses,1);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+
+test('GM-authored ordinary shared observation supports independent discoveries without a mapped region or duplicate targets',async()=>{
+ let s=setup();s.actors.a.attribute=50;
+ const observer=npc();observer.knowledge=['fact-hint'];observer.agency.goals=[];observer.agency.shareable=[];
+ const unknown=npc();unknown.knowledge=[];unknown.agency.goals=[];unknown.agency.shareable=[];
+ const f=foundation();delete f.targets.search.context.actorId;f.targets.search.context.sharedSurvey=true;f.actors={b:observer,c:unknown};
+ const bad=structuredClone(f);bad.facts['fact-secret'].discovery='narrative';assert.equal(author(s,bad).result.reason,'world-definition');
+ const reg=author(s,f);assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ assert.equal(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='search'),false);
+ assert.equal(act(s,'attempt','search').result.reason,'capability');
+ const learnedHint=reveal(s,'a',['fact-hint']);assert.equal(learnedHint.result.status,'committed');s=learnedHint.state;
+ const local=inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='search');assert.equal(local.kind,'observation');assert.equal(local.mana,2);assert.equal(local.seconds,5);assert.equal(JSON.stringify(local).includes('fact-secret'),false);
+ assert.equal(reveal(s,'a',['fact-secret']).result.reason,'world-definition');
+ const before=s.actors.a.mana,request=q(s,'attempt','search'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ assert.equal(s.actors.a.mana,before-2);assert.ok(s.actors.a.knowledge.includes('fact-secret'));assert.ok(!s.actors.b.knowledge.includes('fact-secret'));assert.equal(s.targets.search.context.uses,1);
+ assert.equal(act(s,'attempt','search').result.reason,'already-surveyed');assert.deepEqual(resolve(s,request,'player'),out);
+ assert.equal(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='search'),false);
+ const independent=resolve(s,q(s,'npc-turn','b','b'),'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.result.success,true);s=independent.state;
+ assert.equal(independent.result.npcAction.targetId,'search');assert.ok(s.actors.b.knowledge.includes('fact-secret'));assert.ok(!s.actors.c.knowledge.includes('fact-secret'));assert.equal(s.actors.b.mana,98);validate(s);
+});
+
+
+test('contextual opportunities support temporary independent NPC and player actions without pre-scripted outcomes',async()=>{
+ let s=setup();s.actors.a.attribute=50;
+ const observer=npc();observer.knowledge=['fact-hint'];observer.agency.goals=[];observer.agency.shareable=[];
+ const f=foundation();f.actors={b:observer};
+ delete f.targets.search.context.actorId;f.targets.search.context.sharedSurvey=true;
+ f.targets.search.opportunity={intent:'attempt',motive:'growth',priority:90,knowledge:'fact-hint',opensAt:12,closesAt:60,uses:1};
+ const bad=structuredClone(f);bad.targets.search.opportunity.knowledge='unknown';assert.equal(author(s,bad).result.reason,'world-definition');
+ const r=author(s,f);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ s=reveal(s,'a',['fact-hint']).state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const {localSurveyOptions}=await import('./rift-emergence.mjs');
+ const {opportunityGoals}=await import('./world-routines.mjs');
+ assert.equal(act(s,'attempt','search').result.reason,'opportunity-unavailable');
+ assert.equal(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='search'),false);
+ assert.deepEqual(opportunityGoals(s,s.actors.b),[]);
+ s.time=12;
+ assert.equal(localSurveyOptions(s,'a').some(x=>x.targetId==='search'),false);
+ const item=inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='search');
+ assert.equal(item.closesAt,60);assert.equal(item.seconds,5);
+ const late=structuredClone(s);late.time=56;
+ assert.equal(act(late,'attempt','search').result.reason,'opportunity-unavailable');
+ const exhausted=structuredClone(s);exhausted.time=60;
+ assert.equal(act(exhausted,'attempt','search').result.reason,'opportunity-unavailable');
+ const request=q(s,'npc-turn','b','b'),out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+ assert.equal(out.result.npcAction.targetId,'search');assert.equal(out.state.targets.search.opportunity.uses,0);assert.equal(out.state.actors.b.mana,98);assert.ok(out.state.actors.b.knowledge.includes('fact-secret'));assert.ok(!out.state.actors.a.knowledge.includes('fact-secret'));
+ assert.equal(act(out.state,'attempt','search').result.reason,'opportunity-unavailable');assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
+ const player=act(s,'attempt','search');assert.equal(player.result.success,true);assert.equal(player.state.targets.search.opportunity.uses,0);assert.ok(player.state.actors.a.knowledge.includes('fact-secret'));validate(player.state);
+});
+
+
+test('qualified contextual work consumes actual supplies, retains tools and competes for a shared finite opportunity',async()=>{
+ let s=setup();s.actors.a.attribute=50;
+ const b=npc();b.knowledge=['fact-hint'];b.agency.goals=[];b.agency.shareable=[];
+ const f=foundation();f.actors={b};f.accounts=['a','b'];f.professions={surveyor:{skills:['inspection'],qualifications:['licensed'],levels:[{cp:0,title:'Surveyor'}]}};
+ f.items={lens:{name:'Lens',kind:'tool'},chalk:{name:'Chalk',kind:'material'}};
+ f.stocks={a:{},b:{}};
+ const t=f.targets.search;delete t.context.actorId;
+ t.context.requirements={tools:{lens:1},supplies:{chalk:1},credential:{profession:'surveyor',qualification:'licensed'}};
+ t.opportunity={intent:'attempt',motive:'duty',priority:90,knowledge:'fact-hint',opensAt:0,closesAt:100,uses:1};
+ const invalid=structuredClone(f);invalid.targets.search.context.requirements.credential.qualification='unknown';assert.equal(author(s,invalid).result.reason,'world-definition');
+ const registered=author(s,f);assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ s=reveal(s,'a',['fact-hint']).state;
+ // Fixture possessions, not a GM authoring grant to an existing actor.
+ s.goods.stocks.a={lens:1,chalk:2};s.goods.stocks.b={lens:1,chalk:2};
+ assert.equal(act(s,'attempt','search').result.reason,'professional-capability');
+ const career={surveyor:{cp:0,skills:['inspection'],qualifications:['licensed'],reputation:0}};
+ s.actors.a.career=structuredClone(career);s.actors.b.career=structuredClone(career);validate(s);
+ const missing=structuredClone(s);delete missing.goods.stocks.a.lens;assert.equal(act(missing,'attempt','search').result.reason,'contextual-materials');
+ const {inspectLocalActions}=await import('./engine.mjs');const option=inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='search');assert.deepEqual(option.requirements,t.context.requirements);
+ const fail=structuredClone(s);fail.actors.a.attribute=10;fail.actors.a.proficiency=0;fail.targets.search.context.dc=20;
+ const failed=act(fail,'attempt','search');assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);assert.deepEqual(failed.result.discovery.supplies,{chalk:-1});assert.equal(failed.state.goods.stocks.a.chalk,1);assert.equal(failed.state.targets.search.opportunity.uses,1);assert.equal(failed.state.actors.a.knowledge.includes('fact-secret'),false);
+ const request=q(s,'npc-turn','b','b'),out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'search');assert.equal(out.result.success,true);assert.deepEqual(out.result.discovery.supplies,{chalk:-1});assert.deepEqual(out.state.goods.stocks.b,{chalk:1,lens:1});assert.deepEqual(out.state.goods.stocks.a,{chalk:2,lens:1});assert.equal(out.state.targets.search.opportunity.uses,0);assert.equal(act(out.state,'attempt','search').result.reason,'opportunity-unavailable');assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
+});
+
+
+test('completed contextual work opens an ordinary passage for independent actors without granting route knowledge',async()=>{
+ let s=setup();s.actors.a.attribute=50;
+ const b=npc();b.knowledge=['fact-hint','fact-road'];b.agency.goals=[];b.agency.shareable=[];
+ const c=npc();c.knowledge=[];c.agency.goals=[];c.agency.shareable=[];
+ const f=foundation();f.actors={b,c};f.facts['fact-road']=fact('archive','The old path leads to the archive.');
+ f.targets.search.context={description:'Clear the obstructed path',dc:12,cost:2,seconds:5,uses:1,requiresKnowledge:['fact-hint'],successFacts:[]};
+ f.targets.search.context.requirements={tools:{},supplies:{chalk:1}};
+ f.targets.search.opportunity={intent:'attempt',motive:'duty',priority:90,knowledge:'fact-hint',opensAt:0,closesAt:100,uses:1};
+ f.items={chalk:{name:'Chalk',kind:'material'}};f.stocks={a:{},b:{}};
+ f.targets.road={location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-road',requiresCompletion:'search'}};
+ f.targets.return={location:'archive',progress:0,travel:{to:'yard',seconds:5,cost:1,knowledge:'fact-road',requiresCompletion:'search'}};
+ const invalid=structuredClone(f);invalid.targets.road.travel.requiresCompletion='missing';assert.equal(author(s,invalid).result.reason,'world-definition');
+ const unrelated=structuredClone(f);unrelated.targets.search.location='elsewhere';assert.equal(author(s,unrelated).result.reason,'world-definition');
+ const reg=author(s,f);assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.goods.stocks.a.chalk=1;s.goods.stocks.b.chalk=1;
+ s=reveal(s,'a',['fact-hint','fact-road']).state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const {routeToward}=await import('./world-routines.mjs');
+ assert.equal(act(s,'move','road').result.reason,'route-obstructed');
+ assert.deepEqual(routeToward(s,s.actors.b,'archive'),[]);
+ assert.ok(!inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='road'));
+ const fail=structuredClone(s);fail.actors.a.attribute=10;fail.actors.a.proficiency=0;fail.targets.search.context.dc=20;
+ const miss=act(fail,'attempt','search');assert.equal(miss.result.status,'committed',JSON.stringify(miss.result));assert.equal(miss.result.success,false);assert.equal(miss.state.targets.search.progress,0);assert.equal(act(miss.state,'move','road').result.reason,'route-obstructed');
+ const request=q(s,'npc-turn','b','b'),cleared=resolve(s,request,'world');assert.equal(cleared.result.status,'committed',JSON.stringify(cleared.result));assert.equal(cleared.result.npcAction.targetId,'search');assert.equal(cleared.result.success,true);s=cleared.state;
+ assert.equal(s.targets.search.progress,1);assert.equal(s.actors.a.location,'yard');assert.deepEqual(routeToward(s,s.actors.b,'archive'),['road']);assert.deepEqual(routeToward(s,s.actors.c,'archive'),[]);
+ assert.ok(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='road'));
+ const moved=act(s,'move','road');assert.equal(moved.result.status,'committed',JSON.stringify(moved.result));assert.equal(moved.state.actors.a.location,'archive');
+ const returned=act(moved.state,'move','return');assert.equal(returned.result.status,'committed');assert.equal(returned.state.actors.a.location,'yard');validate(returned.state);
+});
+
+
+test('local contextual dependencies permit independent contributions without granting private knowledge or bypassing costs',async()=>{
+ let s=setup();s.actors.a.attribute=50;
+ const b=npc();b.knowledge=['fact-hint'];b.agency.goals=[];b.agency.shareable=[];
+ const f=foundation();f.actors={b};f.facts['fact-next']=fact('archive','A second stage can be performed when the foundation is ready.');
+ f.targets.search.context={description:'Prepare the investigation site',dc:12,cost:2,seconds:5,uses:1,requiresKnowledge:['fact-hint'],successFacts:[],requirements:{tools:{},supplies:{chalk:1}}};
+ f.targets.search.opportunity={intent:'attempt',motive:'duty',priority:90,knowledge:'fact-hint',opensAt:0,closesAt:100,uses:1};
+ f.targets.finish={location:'yard',progress:0,context:{description:'Examine the prepared site',dc:12,cost:3,seconds:8,uses:1,requiresKnowledge:['fact-next'],successFacts:['fact-secret'],requiresCompletion:'search'},opportunity:{intent:'attempt',motive:'growth',priority:90,knowledge:'fact-next',opensAt:0,closesAt:100,uses:1}};
+ f.items={chalk:{name:'Chalk',kind:'material'}};f.stocks={a:{},b:{}};
+ const cyclic=structuredClone(f);cyclic.targets.search.context.requiresCompletion='finish';assert.equal(author(s,cyclic).result.reason,'world-definition');
+ const absent=structuredClone(f);absent.targets.finish.context.requiresCompletion='missing';assert.equal(author(s,absent).result.reason,'world-definition');
+ const remote=structuredClone(f);remote.targets.finish.location='archive';assert.equal(author(s,remote).result.reason,'world-definition');
+ const reg=author(s,f);assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.goods.stocks.b.chalk=1;s=reveal(s,'a',['fact-next']).state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ assert.equal(act(s,'attempt','finish').result.reason,'contextual-prerequisite');
+ assert.ok(!inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='finish'));
+ const prepared=resolve(s,q(s,'npc-turn','b','b'),'world');assert.equal(prepared.result.status,'committed',JSON.stringify(prepared.result));assert.equal(prepared.result.npcAction.targetId,'search');assert.equal(prepared.result.success,true);s=prepared.state;
+ assert.equal(s.targets.search.progress,1);assert.equal(s.goods.stocks.b.chalk,undefined);assert.equal(s.actors.b.mana,98);assert.ok(!s.actors.b.knowledge.includes('fact-next'));assert.ok(!s.actors.a.knowledge.includes('fact-secret'));
+ const hidden=structuredClone(s);hidden.actors.a.knowledge=[];assert.equal(act(hidden,'attempt','finish').result.reason,'capability');
+ assert.ok(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='finish'));
+ const request=q(s,'attempt','finish'),done=resolve(s,request,'player');assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);assert.equal(done.state.actors.a.mana,s.actors.a.mana-3);assert.equal(done.state.targets.finish.progress,1);assert.equal(done.state.targets.finish.opportunity.uses,0);assert.ok(done.state.actors.a.knowledge.includes('fact-secret'));assert.ok(!done.state.actors.b.knowledge.includes('fact-secret'));assert.deepEqual(resolve(done.state,request,'player'),done);validate(done.state);
+});

@@ -122,14 +122,17 @@ test('civilian economy and linked military reserves conserve population across w
 const disclosed=(intent)=>({intent,motive:'duty',priority:50,knowledge:'notice',opensAt:0,closesAt:1000,uses:1});
 const relationship=(trust,respect,resentment,loyalty=0)=>({trust,respect,resentment,loyalty,affection:0,fear:0,dependence:0,compatibility:0});
 test('independent leadership evaluates disclosed diplomacy and retains separate treaty settlement',()=>{
- const offered=npcStep(joined(),'b','propose-treaty','offer');
+ let initial=joined();const registered=author(initial,{facts:{'fact-diplomatic-talks':{entityId:'west',text:'A diplomatic meeting is expected.',kind:'fact',discovery:'narrative'}},worldEventLaws:{talks:{name:'Diplomatic negotiations',location:'yard',fact:'fact-diplomatic-talks',duration:60,treaty:'accord'}}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));initial=registered.state;assert.equal(initial.worldEvents,undefined);
+ const reveal=resolve(initial,{requestId:'talks-notice',campaignId:initial.campaignId,expectedRevision:initial.revision,rulesVersion:initial.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-diplomatic-talks']}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));initial=reveal.state;
+ const offered=npcStep(initial,'b','propose-treaty','offer');
+ assert.equal(offered.worldEvents.talks.status,'open');assert.equal(view(offered,'a','player').worldEvents[0].status,'open');assert.equal(view(offered,'c','world').worldEvents,undefined);
  for(const [hostile,expected] of [[false,'active'],[true,'rejected']]){
   let s=structuredClone(offered);const c=s.actors.c;c.agency.politicalStrategy=true;c.agency.relationships.b=hostile?relationship(-60,-20,50):relationship(40,20,0);
   s.targets.ratify.opportunity=disclosed('ratify-treaty');s.targets.refuse.opportunity=disclosed('reject-treaty');
   const unknown=structuredClone(s);unknown.actors.c.knowledge=[];
   assert.equal(resolve(unknown,req(unknown,'npc-turn','c','c'),'world').result.reason,'no-feasible-goal');
   validate(s);const q=req(s,'npc-turn','c','c'),o=resolve(s,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));
-  assert.equal(o.state.politics.treaties.accord.status,expected);assert.equal(o.state.time,s.time+3);assert.equal(o.state.actors.c.mana,s.actors.c.mana-1);
+  assert.equal(o.state.politics.treaties.accord.status,expected);assert.equal(o.state.worldEvents.talks.status,'resolved');assert.equal(view(o.state,'a','player').worldEvents[0].decision,expected);assert.equal(o.result.worldEvents,undefined);assert.equal(o.state.time,s.time+3);assert.equal(o.state.actors.c.mana,s.actors.c.mana-1);
   assert.deepEqual(resolve(o.state,q,'world'),{state:o.state,result:o.result});
   assert.equal(act(o.state,'practice','training').result.status,hostile?'rejected':'committed');validate(o.state);
  }
@@ -375,4 +378,414 @@ test('GM contextual treaty responses require the other institution and actual op
  const accepted=resolve(s,ratify,'gm');assert.equal(accepted.state.politics.treaties.accord.status,'active');validate(accepted.state);assert.deepEqual(resolve(accepted.state,ratify,'gm'),accepted);
  const rejected=resolve(s,req(s,'reject-treaty','refuse','c'),'gm');assert.equal(rejected.state.politics.treaties.accord.status,'rejected');
  assert.equal(resolve(rejected.state,req(rejected.state,'ratify-treaty','ratify','c'),'gm').result.reason,'treaty-unavailable');
+});
+
+test('coalition members separately enter, assemble and make bilateral peace without forcing all sides to cease',()=>{
+ let s=setup();s.economy.balances.east=2000;s.economy.balances.west=2000;s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:500},west:{rations:500}}};
+ const order=(actorId,warfare)=>({location:'yard',progress:0,context:{actorId,description:'Coalition order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
+ const unit=(org,commander)=>({org,commander,name:org,kind:'infantry',location:'yard',capacity:100,training:80,supplyItem:'rations'});
+ const extra=author(s,{entities:{north:entity('Northern Guild')},actors:{d:npc('Northern Master')},organisations:{north:institution('d')},accounts:['north'],stocks:{north:{rations:300}},militaryCampaigns:{war:{name:'Coalition war',sides:['east','north','west'],coalitions:[['east','north'],['west']]}},militaryUnits:{eastUnit:unit('east','b'),northUnit:unit('north','d'),westUnit:unit('west','c')},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'west'}},targets:{declare:order('b',{kind:'declare',org:'east'}),joinWar:order('d',{kind:'declare',org:'north'}),allianceOffer:target('east','propose-treaty',{other:'north',treaty:'northAccord',type:'alliance',terms:'Independent coalition support'}),allianceAccept:target('north','ratify-treaty',{treaty:'northAccord'}),northRival:target('north','declare-rivalry',{other:'west'}),northPeace:target('north','propose-treaty',{other:'west',treaty:'northTruce',type:'truce',terms:'Separate peace'}),northAccept:target('west','ratify-treaty',{treaty:'northTruce'}),musterE:order('b',{kind:'muster',unit:'eastUnit',count:100,coins:100}),musterN:order('d',{kind:'muster',unit:'northUnit',count:100,coins:100}),musterW:order('c',{kind:'muster',unit:'westUnit',count:100,coins:100}),supplyE:order('b',{kind:'resupply',unit:'eastUnit',amount:200}),supplyN:order('d',{kind:'resupply',unit:'northUnit',amount:200}),supplyW:order('c',{kind:'resupply',unit:'westUnit',amount:200}),assembleN:order('d',{kind:'assemble',unit:'northUnit',front:'front'}),battle:order('b',{kind:'battle',unit:'eastUnit',front:'front'})}});
+ assert.equal(extra.result.status,'committed',JSON.stringify(extra.result));s=extra.state;s.economy.balances.north=1000;
+ s=npcStep(s,'b','declare-rivalry','rival');s=npcStep(s,'b','attempt','declare');
+ assert.equal(turn(s,'d','attempt','joinWar').result.reason,'no-feasible-goal');
+ s=npcStep(s,'b','propose-treaty','allianceOffer');s=npcStep(s,'d','ratify-treaty','allianceAccept');s=npcStep(s,'d','declare-rivalry','northRival');
+ assert.deepEqual(s.militaryCampaigns.war.joined,[]);s=npcStep(s,'d','attempt','joinWar');assert.deepEqual(s.militaryCampaigns.war.joined,['north']);
+ for(const [a,m,p] of [['b','musterE','supplyE'],['d','musterN','supplyN'],['c','musterW','supplyW']]){s=npcStep(s,a,'attempt',m);s=npcStep(s,a,'attempt',p);}
+ s=npcStep(s,'d','attempt','assembleN');const fought=turn(s,'b','attempt','battle');assert.equal(fought.result.status,'committed',JSON.stringify(fought.result));s=fought.state;assert.deepEqual(fought.result.military.attackers.map(x=>x.unit),['eastUnit','northUnit']);
+ s=npcStep(s,'b','propose-treaty','peace');s=npcStep(s,'c','ratify-treaty','ratifyPeace');assert.equal(s.militaryCampaigns.war.status,'active');
+ s=npcStep(s,'d','propose-treaty','northPeace');s=npcStep(s,'c','ratify-treaty','northAccept');assert.equal(s.militaryCampaigns.war.status,'ended');validate(s);
+});
+
+test('independent commissioned arcanist earns a real battlefield service payment without joining the army',async()=>{
+ const {candidateArcaneLaw,arcaneView}=await import('./arcane.mjs');
+ let s=setup();s.economy.balances.east=500;s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:200}}};
+ const order=warfare=>({location:'yard',progress:0,context:{actorId:'b',description:'Military order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
+ const reg=author(s,{entities:{specialists:entity('Independent Arcanists')},actors:{d:{...npc('Independent Arcanist'),attribute:100}},accounts:['specialists'],organisations:{specialists:institution('d')},facts:{'fact-east-service':{entityId:'east',text:'Commission one real supernatural formation contribution.',kind:'fact',discovery:'narrative'}},arcaneLaws:{ac:candidateArcaneLaw()},arcaneSpells:{flame:{law:'ac',name:'Flame Lance',components:['flame','lance'],seconds:2}},arcaneEnroll:{d:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}},militaryCampaigns:{war:{name:'Defensive commission',sides:['east','west']}},militaryUnits:{eastUnit:{org:'east',commander:'b',name:'East Guard',kind:'mixed',location:'yard',capacity:100,training:50,supplyItem:'rations'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'east'}},targets:{serviceObjective:target('specialists','set-objective',{objective:'service',description:'Deliver native protection or support',required:1}),declare:order({kind:'declare',org:'east'}),muster:order({kind:'muster',unit:'eastUnit',count:100,coins:100}),supply:order({kind:'resupply',unit:'eastUnit',amount:100})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ for(const actorId of ['b','d']){const r=resolve(s,{requestId:'service-notice-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-east-service']}},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;}
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=npcStep(s,'d','cultivate-arcane','train');};
+ const fill=()=>{let count=0;while(s.actors.d.mana<arcaneView(s,'d').arcane.capacity){assert.ok(++count<100);train('circulate',{effort:100});}};
+ train('ignite');for(const subject of ['flame','lance'])train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});fill();
+ s=npcStep(s,'d','set-objective','serviceObjective');s=npcStep(s,'b','declare-rivalry','rival');s=npcStep(s,'b','attempt','declare');s=npcStep(s,'b','attempt','muster');s=npcStep(s,'b','attempt','supply');
+ const reg2=author(s,{targets:{openService:target('east','open-institutional-contract',{contract:'native-service',type:'commission',title:'Independent formation support',reward:20,opensAt:s.time,closesAt:s.time+1000,knowledge:'fact-east-service',entries:{specialists:{objective:'service'}}}),support:{location:'yard',progress:0,context:{actorId:'d',description:'Paid flame support',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:['fact-east-service'],successFacts:[]},affiliation:{id:'specialists',roles:['leader'],objective:'service',progress:1},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode:'empower',campaign:'war',front:'front',unit:'eastUnit',org:'east',damageKind:'magical',scaling:'native',damage:1,repeatable:true}}}});
+ assert.equal(reg2.result.status,'committed',JSON.stringify(reg2.result));s=reg2.state;
+ assert.equal(turn(s,'d','attempt','support').result.reason,'no-feasible-goal');
+ s=npcStep(s,'b','open-institutional-contract','openService');
+ const control=kind=>Object.keys(s.targets).find(k=>s.targets[k].political?.contract==='native-service'&&s.targets[k].political.kind===kind);
+ assert.equal(turn(s,'d','attempt','support').result.reason,'no-feasible-goal');s=npcStep(s,'d','enter-institutional-contract',control('enter-institutional-contract'));
+ const supportReceipt=req(s,'npc-turn','d','d').requestId,mana=s.actors.d.mana,out=turn(s,'d','attempt','support');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ assert.ok(s.actors.d.mana<mana);assert.equal(s.militaryUnits.eastUnit.active,100);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.politics.contracts['native-service'].finish.institution,'specialists');assert.equal(s.militaryUnits.eastUnit.nativeSupport.target,'support');
+ const before=s.economy.balances.east,received=s.economy.balances.specialists;s=npcStep(s,'d','claim-institutional-contract',control('claim-institutional-contract'));assert.equal(s.economy.balances.east,before-20);assert.equal(s.economy.balances.specialists,received+20);validate(s);
+ // A second institution actually observes this paid contribution. Its leader
+ // can change a peace preference without receiving private specialist statistics.
+ const {politicalOpportunityAllowed}=await import('./politics.mjs');
+ const {diplomaticNativePressure}=await import('./military-strategy.mjs');
+ s.economy.balances.west=100;
+ s.goods.stocks.west={rations:20};
+ const scoutOrder=warfare=>({location:'yard',progress:0,context:{actorId:'c',description:'Western scout order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',unit:'westScouts',...warfare}});
+ const scoutReg=author(s,{militaryUnits:{westScouts:{org:'west',commander:'c',name:'West scouts',kind:'infantry',location:'yard',capacity:1,training:1,supplyItem:'rations'}},targets:{musterScouts:scoutOrder({kind:'muster',count:1,coins:1}),supplyScouts:scoutOrder({kind:'resupply',amount:10}),scoutField:scoutOrder({kind:'recon',front:'front'}),rejectPeace:target('west','reject-treaty',{treaty:'peace'})}});
+ assert.equal(scoutReg.result.status,'committed',JSON.stringify(scoutReg.result));s=scoutReg.state;
+ s=npcStep(s,'c','attempt','musterScouts');s=npcStep(s,'c','attempt','supplyScouts');
+ s=npcStep(s,'b','propose-treaty','peace');
+ const c=s.actors.c;c.agency.politicalStrategy=true;
+ Object.assign(c.agency.personality,{ambition:81,caution:50,compassion:30});
+ assert.equal(politicalOpportunityAllowed(s,c,s.targets.ratifyPeace),false);
+ assert.equal(diplomaticNativePressure(s,'c','west','east'),0);
+ const recon=turn(s,'c','attempt','scoutField');assert.equal(recon.result.status,'committed',JSON.stringify(recon.result));s=recon.state;
+ assert.equal(recon.result.military.intelligence.nativeOpponent,'east');
+ assert.ok(diplomaticNativePressure(s,'c','west','east')>0);
+ assert.equal(diplomaticNativePressure(s,'d','west','east'),0);
+ assert.equal(politicalOpportunityAllowed(s,s.actors.c,s.targets.ratifyPeace),true);
+ assert.equal(s.politics.treaties.peace.status,'offered');
+ assert.equal(s.militaryCampaigns.war.status,'active');
+ const offer=intent=>({intent,motive:'duty',priority:99,knowledge:'notice',opensAt:s.time,closesAt:s.time+1000,uses:1});
+ s.targets.ratifyPeace.opportunity=offer('ratify-treaty');s.targets.rejectPeace.opportunity=offer('reject-treaty');
+ s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const response=resolve(s,req(s,'npc-turn','c','c'),'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));
+ assert.equal(response.result.political.status,'active');assert.equal(response.state.militaryCampaigns.war.status,'ended');validate(response.state);
+ s=response.state;
+ const evidence=author(s,{entities:{famousMage:{kind:'person',name:'Independent Arcanist',summary:'Known practitioner',links:[{kind:'actor',id:'d'}]}},facts:{'fact-native-service-achievement':{entityId:'famousMage',text:'The arcanist previously reinforced the Eastern Guard.',kind:'fact',discovery:'narrative',nativeAchievement:{receipt:supportReceipt}}}});
+ assert.equal(evidence.result.status,'committed',JSON.stringify(evidence.result));s=evidence.state;
+ assert.equal(diplomaticNativePressure(s,'c','west','east'),0);
+ const reveal=resolve(s,{requestId:'reveal-native-service',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'c',facts:['fact-native-service-achievement']}},'gm');
+ assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ assert.ok(diplomaticNativePressure(s,'c','west','east')>0);assert.ok(diplomaticNativePressure(s,'c','west','east')<=30);
+ assert.equal(s.militaryUnits.eastUnit.nativeSupport,undefined);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.militaryCampaigns.war.status,'ended');validate(s);
+
+});
+
+
+test('independent practitioner disruption is not a declaration of war and records actual local offense evidence',async()=>{
+ const {candidateArcaneLaw,arcaneView}=await import('./arcane.mjs');
+ let s=setup();s.economy.balances.east=500;s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:200}}};
+ const order=warfare=>({location:'yard',progress:0,context:{actorId:'b',description:'Military order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
+ const reg=author(s,{actors:{d:{...npc('Independent Arcanist'),attribute:100}},facts:{'fact-guard-law':{entityId:'east',text:'Personal attacks on the guard violate local law.',kind:'fact',discovery:'narrative'},'fact-guard-lead':{entityId:'east',text:'Witnesses may report disturbances at the guard post.',kind:'fact',discovery:'narrative'}},arcaneLaws:{ac:candidateArcaneLaw()},arcaneSpells:{flame:{law:'ac',name:'Flame Lance',components:['flame','lance'],seconds:2}},arcaneEnroll:{d:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}},militaryCampaigns:{war:{name:'Border dispute',sides:['east','west']}},militaryUnits:{eastUnit:{org:'east',commander:'b',name:'East Guard',kind:'mixed',location:'yard',capacity:100,training:20,supplyItem:'rations'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'fortified',owner:'east'}},targets:{declare:order({kind:'declare',org:'east'}),demobilize:order({kind:'demobilize',unit:'eastUnit'}),muster:order({kind:'muster',unit:'eastUnit',count:100,coins:100}),supply:order({kind:'resupply',unit:'eastUnit',amount:100}),personal:{location:'yard',progress:0,context:{actorId:'d',description:'Personal intervention',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode:'disrupt',campaign:'war',front:'front',unit:'eastUnit',independent:true,damageKind:'magical',scaling:'native',damage:1}}},justiceLaws:{guardLaw:{jurisdiction:'east',location:'yard',fact:'fact-guard-law',fine:4}},justiceActions:{personal:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=npcStep(s,'d','cultivate-arcane','train');};
+ train('ignite');for(const subject of ['flame','lance'])train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ let count=0;while(s.actors.d.mana<arcaneView(s,'d').arcane.capacity){assert.ok(++count<100);train('circulate',{effort:100});}
+ s=npcStep(s,'b','attempt','muster');s=npcStep(s,'b','attempt','supply');
+ // The same independent practitioner may voluntarily aid a formation,
+ // without a commission, membership, enrolment or political obligation.
+ const invitation='fact-guard-invitation',until=s.time+120;
+ const aid=mode=>({location:'yard',progress:0,context:{actorId:'d',description:'Voluntary '+mode,cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[invitation],successFacts:[]},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode,campaign:'war',front:'front',unit:'eastUnit',independent:true,consent:{fact:invitation,until},damageKind:'magical',scaling:'native',damage:1}});
+ const invited=author(s,{facts:{[invitation]:{entityId:'east',text:'The guard accepts temporary voluntary assistance from this practitioner.',kind:'fact',discovery:'narrative'}},targets:{voluntaryWard:aid('protect'),voluntarySupport:aid('empower')}});
+ assert.equal(invited.result.status,'committed',JSON.stringify(invited.result));
+ const {prepareBattlefield,validBattlefield,fieldEffects}=await import('./military-native.mjs');
+ const without=structuredClone(invited.state.targets.voluntarySupport);delete without.combat.consent;assert.equal(validBattlefield(invited.state,without),false);
+ const repeatable=structuredClone(invited.state.targets.voluntarySupport);repeatable.combat.repeatable=true;assert.equal(validBattlefield(invited.state,repeatable),false);
+ assert.equal(turn(invited.state,'d','attempt','voluntarySupport').result.reason,'no-feasible-goal');
+ const consent=resolve(invited.state,{requestId:'disclose-guard-invitation',campaignId:s.campaignId,expectedRevision:invited.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'d',facts:[invitation]}},'gm');
+ assert.equal(consent.result.status,'committed',JSON.stringify(consent.result));
+ const offered=consent.state,late=structuredClone(offered);late.time=until-1;
+ const {militaryGoals}=await import('./military-strategy.mjs');
+ const autonomous=structuredClone(offered);autonomous.actors.d.agency.goals=[];autonomous.actors.d.agency.routine.nextAt=autonomous.time;
+ assert.deepEqual(militaryGoals(autonomous,'d').map(g=>g.targetId).sort(),['voluntarySupport','voluntaryWard']);
+ const unwilling=structuredClone(autonomous);unwilling.actors.d.agency.personality.compassion=0;unwilling.actors.d.agency.personality.caution=100;
+ assert.deepEqual(militaryGoals(unwilling,'d'),[]);
+ assert.equal(resolve(unwilling,req(unwilling,'npc-turn','d','d'),'world').result.reason,'no-feasible-goal');
+ const uninformed=structuredClone(autonomous);uninformed.actors.d.knowledge=uninformed.actors.d.knowledge.filter(k=>k!==invitation);assert.deepEqual(militaryGoals(uninformed,'d'),[]);
+ const away=structuredClone(autonomous);away.actors.d.location='field';assert.deepEqual(militaryGoals(away,'d'),[]);
+ const expired=structuredClone(autonomous);expired.time=until;assert.deepEqual(militaryGoals(expired,'d'),[]);
+ const request=req(autonomous,'npc-turn','d','d'),choice=resolve(autonomous,request,'world');
+ assert.equal(choice.result.status,'committed',JSON.stringify(choice.result));assert.equal(choice.result.npcAction.targetId,'voluntarySupport');assert.equal(choice.result.combat.independent,true);assert.equal(choice.result.success,true);
+ assert.ok(choice.state.actors.d.mana<autonomous.actors.d.mana);assert.deepEqual(choice.state.organisations,autonomous.organisations);assert.deepEqual(choice.state.militaryCampaigns,autonomous.militaryCampaigns);
+ assert.equal(choice.state.actors.d.agency.goals.length,0);assert.deepEqual(militaryGoals(choice.state,'d').map(g=>g.targetId),['voluntaryWard']);assert.deepEqual(resolve(choice.state,request,'world'),choice);validate(choice.state);
+
+ assert.equal(prepareBattlefield(late,{actorId:'d'},late.targets.voluntarySupport,2,{}).reason,'battlefield-consent');
+ assert.equal(prepareBattlefield(offered,{actorId:'b'},offered.targets.voluntarySupport,2,{}).reason,'battlefield-authority');
+ for(const [mode,target] of [['protect','voluntaryWard'],['empower','voluntarySupport']]){
+  const helped=turn(structuredClone(offered),'d','attempt',target);assert.equal(helped.result.status,'committed',JSON.stringify(helped.result));assert.equal(helped.result.success,true);
+  const h=helped.state;assert.equal(helped.result.combat.independent,true);assert.equal(helped.result.combat.actorId,'d');assert.ok(h.actors.d.mana<offered.actors.d.mana);assert.equal(fieldEffects(h,h.militaryUnits.eastUnit,mode,'front').length,1);
+  assert.deepEqual(h.politics,offered.politics);assert.deepEqual(h.militaryCampaigns.war,offered.militaryCampaigns.war);assert.deepEqual(h.organisations,offered.organisations);assert.equal(h.militaryUnits.eastUnit.active,offered.militaryUnits.eastUnit.active);
+  assert.ok(!militaryGoals(h,'d').some(g=>g.targetId===target));const spent=structuredClone(h);spent.actors.d.agency.personality.compassion=0;spent.actors.d.agency.personality.caution=100;assert.equal(turn(spent,'d','attempt',target).result.reason,'no-feasible-goal');validate(h);
+ }
+ // A powerful individual may strike the guard's fortification for a personal
+ // reason without joining a side or declaring war. Do not auto-select this
+ // offensive action merely because it is physically available.
+ const breachTarget=structuredClone(s.targets.personal);breachTarget.combat.mode='breach';
+ const breachReg=author(s,{targets:{personalBreach:breachTarget},justiceActions:{personalBreach:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'}}});
+ assert.equal(breachReg.result.status,'committed',JSON.stringify(breachReg.result));
+ const prepared=breachReg.state;prepared.actors.d.agency.goals=[];
+ assert.ok(!militaryGoals(prepared,'d').some(g=>g.targetId==='personalBreach'));
+ const wrong=structuredClone(prepared);wrong.militaryFronts.front.owner='west';
+ assert.equal(prepareBattlefield(wrong,{actorId:'d'},wrong.targets.personalBreach,2,{}).reason,'battlefield-unavailable');
+ const blocked=structuredClone(prepared);blocked.militaryFronts.front.fortification=0;
+ assert.equal(prepareBattlefield(blocked,{actorId:'d'},blocked.targets.personalBreach,2,{}).reason,'battlefield-unavailable');
+ const breach=turn(prepared,'d','attempt','personalBreach');
+ assert.equal(breach.result.status,'committed',JSON.stringify(breach.result));assert.equal(breach.result.success,true);
+ assert.equal(breach.result.combat.mode,'breach');assert.equal(breach.result.combat.independent,true);
+ const loss=-breach.result.combat.change;assert.ok(loss>0);assert.equal(breach.state.militaryFronts.front.fortification,100-loss);
+ assert.equal(breach.state.militaryUnits.eastUnit.active,100);assert.ok(breach.state.actors.d.mana<prepared.actors.d.mana);
+ assert.deepEqual(breach.state.militaryCampaigns,prepared.militaryCampaigns);assert.deepEqual(breach.state.politics,prepared.politics);assert.deepEqual(breach.state.organisations,prepared.organisations);
+ assert.equal(breach.state.justiceCases.personalBreach.status,'uninvestigated');assert.equal(breach.result.justice.kind,'offense');validate(breach.state);
+ // End a real declared war through independent treaty decisions. The
+ // same physical place and personal agency survive that political change.
+ const endWar=state=>{
+  state=npcStep(state,'b','declare-rivalry','rival');state=npcStep(state,'b','attempt','declare');
+  state=npcStep(state,'b','propose-treaty','peace');state=npcStep(state,'c','ratify-treaty','ratifyPeace');
+  assert.equal(state.militaryCampaigns.war.status,'ended');return state;
+ };
+ const peacetime=endWar(structuredClone(prepared));
+ const postAttack=turn(structuredClone(peacetime),'d','attempt','personal');assert.equal(postAttack.result.status,'committed',JSON.stringify(postAttack.result));
+ assert.equal(postAttack.result.success,true);assert.ok(postAttack.result.combat.disrupted>0);
+ assert.deepEqual(postAttack.state.politics,peacetime.politics);assert.deepEqual(postAttack.state.militaryCampaigns,peacetime.militaryCampaigns);validate(postAttack.state);
+ const empty=npcStep(structuredClone(peacetime),'b','attempt','demobilize');
+ assert.equal(empty.militaryUnits.eastUnit.active,0);
+ assert.equal(prepareBattlefield(empty,{actorId:'d'},empty.targets.personal,2,{}).reason,'battlefield-unavailable');
+ const emptyBreach=turn(empty,'d','attempt','personalBreach');assert.equal(emptyBreach.result.status,'committed',JSON.stringify(emptyBreach.result));assert.equal(emptyBreach.result.success,true);
+ assert.ok(emptyBreach.result.combat.change<0);assert.equal(emptyBreach.state.militaryUnits.eastUnit.active,0);
+ assert.ok(emptyBreach.state.actors.d.mana<empty.actors.d.mana);assert.deepEqual(emptyBreach.state.politics,empty.politics);validate(emptyBreach.state);
+ const peaceOffer=endWar(structuredClone(offered));
+ assert.ok(!militaryGoals(peaceOffer,'d').some(g=>g.targetId==='voluntarySupport'));
+ const peaceWard=turn(peaceOffer,'d','attempt','voluntaryWard');assert.equal(peaceWard.result.status,'committed',JSON.stringify(peaceWard.result));assert.equal(peaceWard.result.success,true);
+ assert.equal(fieldEffects(peaceWard.state,peaceWard.state.militaryUnits.eastUnit,'protect','front').length,1);validate(peaceWard.state);
+ const priorWard=turn(structuredClone(offered),'d','attempt','voluntaryWard');
+ assert.equal(priorWard.result.status,'committed',JSON.stringify(priorWard.result));assert.equal(priorWard.result.success,true);
+ const retained=endWar(priorWard.state);
+ assert.equal(fieldEffects(retained,retained.militaryUnits.eastUnit,'protect','front').length,1);
+ assert.equal(retained.militaryUnits.eastUnit.nativeWard.receipt,priorWard.state.militaryUnits.eastUnit.nativeWard.receipt);validate(retained);
+ // A formation or fortification can be a personal target without a
+ // campaign link in its action. The registered territorial record still owns the wall.
+ const local=t=>{const x=structuredClone(t);delete x.combat.campaign;delete x.combat.front;return x;};
+ const wall=local(prepared.targets.personalBreach);wall.combat.front='front';delete wall.combat.unit;
+ const localReg=author(offered,{targets:{localDisrupt:local(offered.targets.personal),localWard:local(offered.targets.voluntaryWard),localSupport:local(offered.targets.voluntarySupport),localBreach:wall},justiceActions:{localDisrupt:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'},localBreach:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'}}});
+ assert.equal(localReg.result.status,'committed',JSON.stringify(localReg.result));
+ const localState=localReg.state;
+ const noWars=structuredClone(localState);delete noWars.militaryCampaigns;delete noWars.militaryFronts;
+ for(const id of ['localDisrupt','localWard','localSupport'])assert.equal(validBattlefield(noWars,noWars.targets[id]),true);
+ const invalid=structuredClone(localState.targets.localDisrupt);delete invalid.combat.independent;assert.equal(validBattlefield(localState,invalid),false);
+ const peaceLocal=endWar(structuredClone(localState));
+ const localAttack=turn(structuredClone(peaceLocal),'d','attempt','localDisrupt');assert.equal(localAttack.result.status,'committed',JSON.stringify(localAttack.result));
+ assert.equal(localAttack.result.success,true);assert.ok(localAttack.result.combat.disrupted>0);assert.equal(Object.hasOwn(localAttack.result.combat,'front'),false);
+ assert.equal(localAttack.result.justice.kind,'offense');assert.deepEqual(localAttack.state.politics,peaceLocal.politics);validate(localAttack.state);
+ const localAid=turn(structuredClone(peaceLocal),'d','attempt','localWard');assert.equal(localAid.result.status,'committed',JSON.stringify(localAid.result));assert.equal(localAid.result.success,true);
+ assert.ok(localAid.state.actors.d.mana<peaceLocal.actors.d.mana);assert.equal(fieldEffects(localAid.state,localAid.state.militaryUnits.eastUnit,'protect','front').length,1);validate(localAid.state);
+ const localBoost=turn(structuredClone(peaceLocal),'d','attempt','localSupport');assert.equal(localBoost.result.status,'committed',JSON.stringify(localBoost.result));assert.equal(localBoost.result.success,true);
+ assert.equal(fieldEffects(localBoost.state,localBoost.state.militaryUnits.eastUnit,'empower','front').length,1);validate(localBoost.state);
+ const noGarrison=npcStep(structuredClone(peaceLocal),'b','attempt','demobilize');
+ const wallHit=turn(noGarrison,'d','attempt','localBreach');assert.equal(wallHit.result.status,'committed',JSON.stringify(wallHit.result));assert.equal(wallHit.result.success,true);
+ assert.ok(wallHit.result.combat.change<0);assert.equal(Object.hasOwn(wallHit.result.combat,'unit'),false);assert.equal(wallHit.result.justice.kind,'offense');
+ assert.equal(wallHit.state.militaryUnits.eastUnit.active,0);assert.deepEqual(wallHit.state.politics,noGarrison.politics);validate(wallHit.state);
+ const attackReceipt=req(s,'npc-turn','d','d').requestId,initialCampaign=structuredClone(s.militaryCampaigns.war),initialPolitics=structuredClone(s.politics),mana=s.actors.d.mana;
+ const out=turn(s,'d','attempt','personal');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ assert.equal(out.result.combat.independent,true);assert.equal(out.result.combat.actorId,'d');assert.ok(out.result.combat.disrupted>0);assert.ok(s.actors.d.mana<mana);
+ assert.equal(s.militaryUnits.eastUnit.active,100-out.result.combat.disrupted);assert.equal(s.militaryUnits.eastUnit.wounded,out.result.combat.disrupted);
+ assert.deepEqual(s.militaryCampaigns.war,initialCampaign);assert.deepEqual(s.politics,initialPolitics);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.organisations.west.members.d,undefined);
+ assert.equal(s.justiceCases.personal.status,'uninvestigated');assert.equal(s.justiceCases.personal.suspect,'d');assert.equal(out.result.justice.kind,'offense');assert.equal(view(s,'b','world').justiceCases,undefined);validate(s);
+ const {knownNativeAchievementPressure,diplomaticNativePressure}=await import('./military-strategy.mjs');
+ const {tacticalAdjustment}=await import('./npc-combat.mjs');
+ const facts=receipt=>({entities:{famousMage:{kind:'person',name:'Independent Arcanist',summary:'Known practitioner',links:[{kind:'actor',id:'d'}]}},facts:{'fact-personal-achievement':{entityId:'famousMage',text:'Witnesses recount the independent arcanist disrupting the guard.',kind:'fact',discovery:'narrative',nativeAchievement:{receipt}}}});
+ assert.notEqual(author(s,facts('missing-receipt')).result.status,'committed');
+ const evidence=author(s,facts(attackReceipt));assert.equal(evidence.result.status,'committed',JSON.stringify(evidence.result));s=evidence.state;
+ const aw={threats:new Map([['d',{time:s.time,kind:'magical'}]]),history:[]};
+ s.targets.personalRetreat={location:'yard',progress:0};
+ const preference=state=>tacticalAdjustment(state,'b',{targetId:'personalRetreat',tactic:'retreat'},{action:{seconds:5,cost:0}},aw);
+ const initial=preference(s);assert.equal(knownNativeAchievementPressure(s,'b',x=>x.actor==='d'),0);
+ const reveal=resolve(s,{requestId:'reveal-personal-achievement',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-personal-achievement']}},'gm');
+ assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ assert.ok(knownNativeAchievementPressure(s,'b',x=>x.actor==='d')>0);assert.ok(preference(s)>initial);
+ assert.equal(diplomaticNativePressure(s,'b','east','west'),0);assert.equal(knownNativeAchievementPressure(s,'c',x=>x.actor==='d'),0);validate(s);
+});
+
+
+test('paid prewar readiness and reconnaissance deter war without initiating hostilities',async()=>{
+ const {candidateArcaneLaw,arcaneView}=await import('./arcane.mjs');
+ const {diplomaticNativePressure,strategicAdjustment}=await import('./military-strategy.mjs');
+ const {politicalGoalAdjustment}=await import('./politics.mjs');
+ let s=setup();s.economy.balances.east=500;s.economy.balances.west=500;s.actors.b.attribute=100;
+ s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:200},west:{rations:200}}};
+ const order=(a,warfare)=>({location:'yard',progress:0,context:{actorId:a,description:'Prospective front order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
+ const unit=(org,commander,capacity)=>({org,commander,name:org+' guard',kind:'mixed',location:'yard',capacity,training:1,supplyItem:'rations'});
+ const native=(mode,unit)=>({location:'yard',progress:0,context:{actorId:'b',description:'Native field application',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode,campaign:'war',front:'front',unit,org:'east',damageKind:'magical',scaling:'native',damage:1}});
+ const reg=author(s,{arcaneLaws:{ac:candidateArcaneLaw()},arcaneSpells:{flame:{law:'ac',name:'Flame Lance',components:['flame','lance'],seconds:2}},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}},militaryCampaigns:{war:{name:'Prospective border war',sides:['east','west']}},militaryUnits:{eastUnit:unit('east','b',100),westUnit:unit('west','c',1)},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'east'}},targets:{musterE:order('b',{kind:'muster',unit:'eastUnit',count:100,coins:100}),musterW:order('c',{kind:'muster',unit:'westUnit',count:1,coins:1}),supplyW:order('c',{kind:'resupply',unit:'westUnit',amount:20}),scout:order('c',{kind:'recon',unit:'westUnit',front:'front'}),declareW:order('c',{kind:'declare',org:'west'}),display:native('empower','eastUnit'),attack:native('disrupt','westUnit'),westRival:target('west','declare-rivalry',{other:'east'})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=npcStep(s,'b','cultivate-arcane','train');};
+ train('ignite');for(const subject of ['flame','lance'])train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ let count=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++count<100);train('circulate',{effort:100});}
+ s=npcStep(s,'b','attempt','musterE');s=npcStep(s,'c','attempt','musterW');s=npcStep(s,'c','attempt','supplyW');
+ assert.equal(turn(s,'b','attempt','attack').result.reason,'no-feasible-goal');
+ const before=s.actors.b.mana,display=turn(s,'b','attempt','display');assert.equal(display.result.status,'committed',JSON.stringify(display.result));assert.equal(display.result.success,true);s=display.state;
+ assert.ok(s.actors.b.mana<before);assert.equal(s.militaryCampaigns.war.status,'planned');assert.equal(s.militaryUnits.eastUnit.active,100);
+ s.actors.c.agency.politicalStrategy=true;s.actors.c.agency.militaryStrategy={objective:'defend',campaigns:['war']};s.actors.c.agency.personality.caution=100;
+ const score=x=>strategicAdjustment(x,'c',{targetId:'declareW'},{action:{seconds:5}}),rivalScore=x=>politicalGoalAdjustment(x,'c',{targetId:'westRival'});
+ const initial=score(s);assert.equal(initial,5);assert.equal(rivalScore(s),0);
+ const recon=turn(s,'c','attempt','scout');assert.equal(recon.result.status,'committed',JSON.stringify(recon.result));s=recon.state;
+ assert.equal(recon.result.military.intelligence.nativeOpponent,'east');assert.ok(diplomaticNativePressure(s,'c','west','east')>0);assert.equal(s.militaryUnits.westUnit.supplies,19);
+ assert.ok(score(s)<initial);assert.ok(rivalScore(s)<0);
+ assert.equal(s.militaryCampaigns.war.status,'planned');assert.equal(s.politics?.rivalries.length??0,0);
+ const expired=structuredClone(s);expired.time+=3*86400;assert.equal(score(expired),initial);assert.equal(rivalScore(expired),0);validate(s);
+ // The decision remains feasible if explicitly chosen, but an opt-in
+ // strategic leader will not autonomously declare this unwise war.
+ s=npcStep(s,'c','declare-rivalry','westRival');
+ s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const {actionWindows}=await import('./system-windows.mjs');
+ assert.ok(actionWindows(recon.result).windows.some(w=>w.kind==='military-update'&&w.rows.some(r=>r.label==='Attributed opposing institution'&&r.value==='east')));
+ const decision=req(s,'npc-turn','c','c'),deterred=resolve(s,decision,'world');
+ assert.equal(deterred.result.reason,'no-feasible-goal');
+ assert.equal(deterred.state.militaryCampaigns.war.status,'planned');
+ const uninformed=structuredClone(s);delete uninformed.militaryUnits.westUnit.intel;
+ const declared=resolve(uninformed,decision,'world');assert.equal(declared.result.status,'committed',JSON.stringify(declared.result));
+ assert.equal(declared.result.military.kind,'declare');assert.equal(declared.state.militaryCampaigns.war.status,'active');validate(declared.state);
+
+});
+
+
+test('unlawful personal combat creates a real injury case with independent investigation and judgment',async()=>{
+ let s=setup();s.actors.a.attribute=100;s.economy.balances.a=20;
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-assault-law'],successFacts:[]}});
+ const attack=opponent=>({location:'yard',progress:0,context:{actorId:'a',description:'Personal attack',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:12,damageKind:'kinetic',reach:2}});
+ const reg=author(s,{actors:{d:npc('Independent Magistrate')},facts:{'fact-assault-law':{entityId:'east',text:'Unlawful personal injury carries a six-coin fine and a sixty-second custodial term after investigation and judgment.',kind:'fact',discovery:'narrative'},'fact-assault-lead':{entityId:'east',text:'Witnesses can identify the injury incident.',kind:'fact',discovery:'narrative'},'fact-escape-route':{entityId:'east',text:'A damaged section of the enclosure leads to the field.',kind:'fact',discovery:'narrative'}},targets:{assault:attack('c'),lawful:attack('b'),assaultAudit:procedure('Investigate the injury incident'),assaultVerdict:procedure('Judge the injury case'),assaultPay:procedure('Pay the injury fine'),admit:procedure('Admit a captured offender to local custody'),depart:{location:'yard',progress:0,travel:{to:'field',seconds:5,cost:0,knowledge:'fact-assault-law'}},escape:{location:'yard',progress:0,travel:{to:'field',seconds:8,cost:2,knowledge:'fact-escape-route',requires:['walk']}},surrender:{location:'yard',progress:0,context:{actorId:'a',description:'Voluntary surrender',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'surrender',opponent:'b',requires:[],repeatable:true}},capture:{location:'yard',progress:0,context:{actorId:'b',description:'Accept surrender',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'capture',opponent:'a',requires:['grip','movement'],repeatable:true}}},justiceLaws:{assaultLaw:{jurisdiction:'east',location:'yard',fact:'fact-assault-law',fine:6,custody:{seconds:60,escapeRoutes:['escape']}}},justiceActions:{assault:{law:'assaultLaw',kind:'offense',lead:'fact-assault-lead'},assaultAudit:{law:'assaultLaw',kind:'investigate'},assaultVerdict:{law:'assaultLaw',kind:'adjudicate'},assaultPay:{law:'assaultLaw',kind:'pay'},admit:{law:'assaultLaw',kind:'admit-custody'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.organisations.east.roles.leader.permissions.push('command');
+ s.organisations.east.members.d={role:'leader',joinedAt:s.time,standing:0};
+ s.organisations.east.members.c={role:'leader',joinedAt:s.time,standing:0};
+ for(const [actorId,x] of [['a',0],['b',1],['c',2]])s.actors[actorId].combatCoordinates={location:'yard',x,y:0};
+ for(const id of ['a','b'])Object.assign(s.actors[id].living.health,{stamina:100,maxStamina:100});
+ for(const actorId of ['a','b','c','d']){
+  const out=resolve(s,{requestId:'assault-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-assault-law',...(actorId==='c'?['fact-assault-lead']:[])]}},'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ }
+ const q=req(s,'attempt','assault'),hp=s.actors.c.living.health.hp,hit=resolve(s,q,'player');
+ assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);assert.ok(hit.result.combat.damage>0);s=hit.state;
+ assert.equal(s.actors.c.living.health.hp,hp-hit.result.combat.damage);
+ assert.equal(hit.result.justice.victim,'c');assert.equal(s.justiceCases.assault.status,'uninvestigated');
+ assert.deepEqual(resolve(s,q,'player'),hit);
+ const procedureRequest=(state,actorId,targetId)=>({...req(state,'attempt',targetId,actorId),inputs:{justiceCase:'assault'}});
+ const {prepareJustice,justiceOptions}=await import('./justice.mjs');
+ assert.deepEqual(justiceOptions(s,'b'),[]);assert.equal(prepareJustice(s,procedureRequest(s,'c','assaultAudit')).reason,'justice-capability');
+ assert.equal(view(s,'b','world').justiceCases,undefined);
+ const reveal=resolve(s,{requestId:'assault-lead-b',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-assault-lead']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ assert.equal(justiceOptions(s,'b')[0].targetId,'assaultAudit');
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const audit=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(audit.result.status,'committed',JSON.stringify(audit.result));s=audit.state;
+ assert.equal(s.justiceCases.assault.investigator,'b');
+ assert.equal(prepareJustice(s,procedureRequest(s,'c','assaultVerdict')).reason,'justice-capability');
+ s.actors.d.agency.goals=[];s.actors.d.agency.routine.nextAt=s.time;
+ const verdict=resolve(s,req(s,'npc-turn','d','d'),'world');assert.equal(verdict.result.status,'committed',JSON.stringify(verdict.result));s=verdict.state;
+ assert.equal(s.justiceCases.assault.judge,'d');assert.equal(verdict.result.justice.fine,6);assert.equal(verdict.result.justice.custodySeconds,60);
+ const before=s.economy.balances.east,pay=resolve(s,procedureRequest(s,'a','assaultPay'),'player');assert.equal(pay.result.status,'committed',JSON.stringify(pay.result));s=pay.state;
+ assert.equal(s.economy.balances.a,14);assert.equal(s.economy.balances.east,before+6);assert.equal(s.justiceCases.assault.status,'paid');
+ const lawful=act(s,'attempt','lawful');assert.equal(lawful.result.status,'committed',JSON.stringify(lawful.result));assert.equal(lawful.result.justice,undefined);s=lawful.state;validate(s);
+ const {activeJudicialCustody}=await import('./justice.mjs');
+ assert.equal(prepareJustice(s,procedureRequest(s,'b','admit')).reason,'justice-capability');
+ assert.equal(activeJudicialCustody(s,'a'),null);
+ let cs=structuredClone(s);cs.actors.a.attribute=20;cs.actors.b.attribute=100;cs.actors.b.agency.goals=[];
+ for(const mode of ['grapple','pin','capture']){
+  cs.actors.b.agency.routine.nextAt=cs.time;
+  const r=resolve(cs,req(cs,'npc-turn','b','b'),'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.mode,mode);assert.equal(r.result.combat.established,true);cs=r.state;validate(cs);
+ }
+ cs.actors.b.agency.routine.nextAt=cs.time;
+ const jailed=resolve(cs,req(cs,'npc-turn','b','b'),'world');assert.equal(jailed.result.status,'committed',JSON.stringify(jailed.result));assert.equal(jailed.result.justice.kind,'admit-custody');assert.ok(activeJudicialCustody(jailed.state,'a'));validate(jailed.state);
+ const surrendered=act(s,'attempt','surrender');assert.equal(surrendered.result.status,'committed',JSON.stringify(surrendered.result));s=surrendered.state;
+ const captured=turn(s,'b','attempt','capture');assert.equal(captured.result.status,'committed',JSON.stringify(captured.result));assert.equal(captured.result.combat.phase,'captured');s=captured.state;
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const admissionRequest=req(s,'npc-turn','b','b'),admission=resolve(s,admissionRequest,'world');assert.equal(admission.result.status,'committed',JSON.stringify(admission.result));s=admission.state;
+ assert.equal(admission.result.justice.kind,'admit-custody');assert.equal(s.actors.a.combatHold,undefined);assert.equal(s.justiceCases.assault.custody.capture,captured.state.actors.a.combatHold.receipt);
+ assert.equal(activeJudicialCustody(s,'a').until,s.time+60);assert.equal(s.actors.a.location,'yard');assert.equal(view(s,'a','player').justiceCases[0].custodyStatus,'confined');
+ assert.equal(act(s,'move','depart').result.reason,'judicial-custody');assert.deepEqual(resolve(s,admissionRequest,'world'),admission);
+ const absent=act(s,'move','escape');assert.equal(absent.result.reason,'route-unknown');
+ const revealEscape=resolve(s,{requestId:'discover-escape',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-escape-route']}},'gm');assert.equal(revealEscape.result.status,'committed');
+ const branch=revealEscape.state,escapeRequest=req(branch,'move','escape'),escaped=resolve(branch,escapeRequest,'player');
+ assert.equal(escaped.result.status,'committed',JSON.stringify(escaped.result));assert.equal(escaped.result.elapsed,8);assert.equal(escaped.result.manaDelta,-2);assert.equal(escaped.result.justiceCustody.kind,'departed-custody');assert.equal(escaped.state.actors.a.location,'field');assert.equal(activeJudicialCustody(escaped.state,'a'),null);assert.equal(view(escaped.state,'a','player').justiceCases[0].custodyStatus,'departed');assert.deepEqual(resolve(escaped.state,escapeRequest,'player'),escaped);validate(escaped.state);
+ const wait=resolve(s,req(s,'wait','wait-period-86400'),'player');
+ assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));assert.equal(wait.result.elapsed,60);s=wait.state;
+ assert.equal(activeJudicialCustody(s,'a'),null);assert.equal(view(s,'a','player').justiceCases[0].custodyStatus,'served');
+ const depart=act(s,'move','depart');assert.equal(depart.result.status,'committed',JSON.stringify(depart.result));assert.equal(depart.state.actors.a.location,'field');validate(depart.state);
+});
+
+
+test('private contact, unlawful stock taking, separate investigation and actual restitution use existing owners',async()=>{
+ let s=setup();s.actors.a.attribute=100;s.economy.balances.a=20;
+ const contact=npc('Private contact');contact.knowledge.push('fact-private-opportunity');contact.agency.shareable=['fact-private-opportunity'];
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-property-law'],successFacts:[]}});
+ const goods=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:1,seconds:5,uses:1,dc:0,item:'ore',quantity:2,...extra}});
+ const reg=author(s,{actors:{d:contact},entities:{merchant:entity('Merchant'),buyer:entity('Private buyer'),town:entity('Town')},accounts:['buyer'],items:{ore:{name:'Ore',kind:'material'},grain:{name:'Grain',kind:'food'}},stocks:{a:{},merchant:{ore:8},buyer:{},town:{grain:400}},civilianSettlements:{town:{name:'Town',location:'yard',founder:'east',food:'grain',population:100,storage:1000,productivity:10,governance:true}},facts:{'fact-private-opportunity':{entityId:'merchant',text:'A private opportunity concerning the merchant stock.',kind:'fact',discovery:'narrative'},'fact-property-law':{entityId:'east',text:'Unlawful taking is punishable by fine and restitution.',kind:'fact',discovery:'narrative'},'fact-property-lead':{entityId:'east',text:'The merchant has reported missing property.',kind:'fact',discovery:'narrative'}},targets:{contact:{location:'yard',progress:0,social:{kind:'greet',npc:'d',seconds:3}},taking:goods('gather',{vendor:'merchant',price:0,dc:15,theft:{actor:'a'},requiresKnowledge:['fact-private-opportunity']}),sellPrivate:goods('sell',{vendor:'buyer',price:5,requiresKnowledge:['fact-private-opportunity']}),auditProperty:procedure('Investigate missing property'),judgeProperty:procedure('Judge property case'),returnProperty:procedure('Return equivalent goods'),payProperty:procedure('Pay property fine')},justiceLaws:{propertyLaw:{jurisdiction:'east',location:'yard',fact:'fact-property-law',fine:4}},justiceActions:{taking:{law:'propertyLaw',kind:'offense',lead:'fact-property-lead',publicSettlement:'town'},auditProperty:{law:'propertyLaw',kind:'investigate'},judgeProperty:{law:'propertyLaw',kind:'adjudicate'},returnProperty:{law:'propertyLaw',kind:'return-property'},payProperty:{law:'propertyLaw',kind:'pay'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.economy.balances.buyer=20;s.organisations.east.roles.leader.permissions.push('command');s.organisations.east.members.c={role:'leader',joinedAt:s.time,standing:0};
+ assert.equal(act(s,'gather','taking').result.reason,'goods-knowledge');
+ const ask={...req(s,'interact','contact'),inputs:{purpose:'ask',topic:'fact-private-opportunity',utterance:'What private work is available?'}};
+ const refused=structuredClone(s);refused.actors.d.agency.shareable=[];const no=resolve(refused,ask,'player');assert.equal(no.result.status,'committed',JSON.stringify(no.result));assert.equal(no.result.social.outcome,'declined');assert.ok(!no.state.actors.a.knowledge.includes('fact-private-opportunity'));
+ const learned=resolve(s,ask,'player');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.ok(learned.state.actors.a.knowledge.includes('fact-private-opportunity'));s=learned.state;
+ const miss=structuredClone(s);miss.targets.taking.goods.dc=1000;assert.equal(act(miss,'gather','taking').result.reason,'capability');miss.targets.taking.goods.dc=Math.floor((miss.actors.a.attribute-10)/2)+miss.actors.a.proficiency+20;const fail=act(miss,'gather','taking');assert.equal(fail.result.status,'committed',JSON.stringify(fail.result));assert.equal(fail.result.success,false);assert.equal(fail.state.goods.stocks.merchant.ore,8);assert.equal(fail.state.justiceCases,undefined);assert.equal(fail.state.actors.a.mana,miss.actors.a.mana-1);
+ const takeRequest=req(s,'gather','taking'),take=resolve(s,takeRequest,'player');assert.equal(take.result.status,'committed',JSON.stringify(take.result));assert.equal(take.result.success,true);s=take.state;
+ assert.deepEqual(take.result.inventory.theft,{source:'merchant',item:'ore',quantity:2});assert.equal(s.goods.stocks.a.ore,2);assert.equal(s.goods.stocks.merchant.ore,6);assert.equal(s.economy.balances.a,20);assert.equal(s.justiceCases.taking.status,'uninvestigated');assert.equal(s.civilianSettlements.town.governance.grievances,0);assert.deepEqual(resolve(s,takeRequest,'player'),take);
+ const {justiceOptions}=await import('./justice.mjs');
+ for(const actorId of ['a','b','c']){
+  const rr=resolve(s,{requestId:'property-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-property-law']}},'gm');assert.equal(rr.result.status,'committed',JSON.stringify(rr.result));s=rr.state;
+ }
+ assert.deepEqual(justiceOptions(s,'b'),[]);assert.equal(view(s,'b','world').justiceCases,undefined);
+ const lead=resolve(s,{requestId:'property-lead',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-property-lead']}},'gm');assert.equal(lead.result.status,'committed');s=lead.state;
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const audit=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(audit.result.status,'committed',JSON.stringify(audit.result));s=audit.state;assert.equal(s.justiceCases.taking.investigator,'b');assert.equal(audit.result.justice.civic.grievanceDelta,2);assert.equal(s.civilianSettlements.town.governance.confidence.east,58);
+ s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
+ const verdict=resolve(s,req(s,'npc-turn','c','c'),'world');assert.equal(verdict.result.status,'committed',JSON.stringify(verdict.result));s=verdict.state;assert.equal(s.justiceCases.taking.judge,'c');assert.equal(verdict.result.justice.civic.grievanceDelta,-1);assert.equal(s.civilianSettlements.town.governance.confidence.east,59);
+ const returned={...req(s,'attempt','returnProperty'),inputs:{justiceCase:'taking'}};
+ const sold=act(s,'sell','sellPrivate');assert.equal(sold.result.status,'committed',JSON.stringify(sold.result));assert.equal(sold.state.goods.stocks.buyer.ore,2);assert.equal(sold.state.economy.balances.a,25);
+ assert.equal(resolve(sold.state,{...req(sold.state,'attempt','returnProperty'),inputs:{justiceCase:'taking'}},'player').result.reason,'stock');
+ const rest=resolve(s,returned,'player');assert.equal(rest.result.status,'committed',JSON.stringify(rest.result));s=rest.state;assert.equal(rest.result.justice.kind,'return-property');assert.equal(rest.result.justice.civic.grievanceDelta,-1);assert.equal(s.civilianSettlements.town.governance.confidence.east,60);assert.equal(s.civilianSettlements.town.governance.grievances,0);assert.equal(s.goods.stocks.merchant.ore,8);assert.equal(s.goods.stocks.a.ore,undefined);assert.equal(s.economy.balances.a,20);assert.equal(s.justiceCases.taking.status,'assessed');assert.equal(view(s,'a','player').justiceCases[0].propertyReturned,true);assert.deepEqual(resolve(s,returned,'player'),rest);
+ const paid=resolve(s,{...req(s,'attempt','payProperty'),inputs:{justiceCase:'taking'}},'player');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.a,16);assert.equal(paid.state.justiceCases.taking.status,'paid');validate(paid.state);
+});
+
+
+test('independent underworld guild member weighs an unlawful job, earns standing, and generates only local witness knowledge',async()=>{
+ let s=setup();
+ const criminal=npc('Underworld leader');criminal.attribute=100;
+ Object.assign(criminal.agency.personality,{ambition:90,caution:15,compassion:10});
+ criminal.knowledge.push('fact-private-job','fact-theft-law');
+ const distant=npc('Distant observer');distant.location='field';
+ const witness=npc('Local witness');witness.knowledge.push('fact-theft-law');
+ const guild=institution('d');guild.open=false;guild.objectives.supply={description:'Complete the private assignment',required:1,progress:0};
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-theft-law'],successFacts:[]}});
+ const reg=author(s,{actors:{d:criminal,e:distant,f:witness},entities:{underground:entity('Private guild'),merchant:entity('Merchant')},organisations:{underground:guild},accounts:['underground'],items:{ore:{name:'Ore',kind:'material'}},stocks:{d:{},merchant:{ore:5}},facts:{'fact-private-job':{entityId:'underground',text:'The private guild has an unlawful assignment.',kind:'fact',discovery:'narrative'},'fact-theft-law':{entityId:'east',text:'Unlawful taking carries a fine.',kind:'fact',discovery:'narrative'},'fact-witness-lead':{entityId:'east',text:'A witness observed the missing merchant stock.',kind:'fact',discovery:'narrative'}},targets:{job:{location:'yard',progress:0,goods:{kind:'gather',cost:1,seconds:5,dc:15,uses:1,item:'ore',quantity:2,vendor:'merchant',price:0,theft:{actor:'d'},requiresKnowledge:['fact-private-job']},affiliation:{id:'underground',roles:['leader'],objective:'supply',progress:1,standing:5},opportunity:{intent:'gather',motive:'growth',priority:90,knowledge:'fact-private-job',opensAt:s.time,closesAt:s.time+1000,uses:1}},report:procedure('Report witnessed offense'),audit:procedure('Investigate the missing stock'),verdict:procedure('Judge the missing stock')},justiceLaws:{theftLaw:{jurisdiction:'east',location:'yard',fact:'fact-theft-law',fine:4}},justiceActions:{job:{law:'theftLaw',kind:'offense',lead:'fact-witness-lead',witnesses:['f','e','d']},report:{law:'theftLaw',kind:'report-crime',recipient:'b'},audit:{law:'theftLaw',kind:'investigate'},verdict:{law:'theftLaw',kind:'adjudicate'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.organisations.east.roles.leader.permissions.push('command');s.organisations.east.members.c={role:'leader',joinedAt:s.time,standing:0};
+ for(const actorId of ['b','c']){
+  const out=resolve(s,{requestId:'theft-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-theft-law']}},'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ }
+ const {opportunityGoals}=await import('./world-routines.mjs');
+ const {justiceOptions}=await import('./justice.mjs');
+ const compassionate=structuredClone(s);Object.assign(compassionate.actors.d.agency.personality,{ambition:5,compassion:95,caution:80});
+ assert.ok(!opportunityGoals(compassionate,compassionate.actors.d).some(g=>g.targetId==='job'));
+ assert.equal(resolve(compassionate,req(compassionate,'npc-turn','d','d'),'world').result.reason,'no-feasible-goal');
+ const wrongRole=structuredClone(s);wrongRole.targets.job.affiliation.roles=['member'];assert.equal(resolve(wrongRole,req(wrongRole,'npc-turn','d','d'),'world').result.reason,'no-feasible-goal');
+ assert.deepEqual(justiceOptions(s,'b'),[]);
+ assert.ok(opportunityGoals(s,s.actors.d).some(g=>g.targetId==='job'));
+ const q=req(s,'npc-turn','d','d'),out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.npcAction.targetId,'job');s=out.state;
+ assert.equal(s.goods.stocks.d.ore,2);assert.equal(s.goods.stocks.merchant.ore,3);assert.equal(s.organisations.underground.members.d.standing,5);assert.equal(s.organisations.underground.objectives.supply.progress,1);
+ assert.equal(s.targets.job.opportunity.uses,0);assert.equal(s.justiceCases.job.suspect,'d');assert.ok(s.actors.f.knowledge.includes('fact-witness-lead'));
+ for(const id of ['a','b','c','d','e'])assert.ok(!s.actors[id].knowledge.includes('fact-witness-lead'));
+ assert.equal(out.result.justice.witnesses,undefined);assert.equal(view(s,'b','world').justiceCases,undefined);assert.deepEqual(justiceOptions(s,'b'),[]);assert.deepEqual(justiceOptions(s,'c'),[]);assert.equal(justiceOptions(s,'f')[0].targetId,'report');
+ assert.deepEqual(resolve(s,q,'world'),out);
+ const afraid=structuredClone(s);
+ afraid.actors.f.agency.relationships.d={trust:0,respect:0,affection:0,fear:100,resentment:0,loyalty:90,dependence:0,compatibility:0};
+ assert.equal(resolve(afraid,req(afraid,'npc-turn','f','f'),'world').result.reason,'no-feasible-goal');
+ const absent=structuredClone(s);absent.actors.b.location='field';assert.deepEqual(justiceOptions(absent,'f'),[]);
+ const unauthorized=structuredClone(s);unauthorized.organisations.east.roles.leader.permissions= ['appoint','treasury'];assert.deepEqual(justiceOptions(unauthorized,'f'),[]);
+ const reportRequest=req(s,'npc-turn','f','f'),report=resolve(s,reportRequest,'world');assert.equal(report.result.status,'committed',JSON.stringify(report.result));assert.equal(report.result.justice.kind,'report-crime');assert.equal(report.result.justice.reporter,'f');assert.equal(report.result.justice.recipient,'b');s=report.state;
+ assert.equal(s.justiceCases.job.status,'uninvestigated');assert.ok(s.actors.b.knowledge.includes('fact-witness-lead'));assert.ok(!s.actors.c.knowledge.includes('fact-witness-lead'));assert.deepEqual(justiceOptions(s,'f'),[]);assert.deepEqual(resolve(s,reportRequest,'world'),report);
+ s.actors.b.agency.routine.nextAt=s.time;
+ const investigation=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(investigation.result.status,'committed',JSON.stringify(investigation.result));s=investigation.state;assert.equal(s.justiceCases.job.investigator,'b');
+ s.actors.c.agency.routine.nextAt=s.time;
+ const judgment=resolve(s,req(s,'npc-turn','c','c'),'world');assert.equal(judgment.result.status,'committed',JSON.stringify(judgment.result));assert.equal(judgment.state.justiceCases.job.judge,'c');validate(judgment.state);
+});
+
+
+test('contextual paid institutional task conserves money and awards only actual authorized contributions',async()=>{
+ let s=setup();s=npcStep(s,'b','set-objective','objective');
+ const out=author(s,{facts:{'fact-task-notice':{entityId:'east',text:'The guild requests a local survey.',kind:'fact',discovery:'narrative'},'fact-task-result':{entityId:'east',text:'The survey establishes the location of a ruin.',kind:'fact',discovery:'resolved'}},accounts:['a','b'],targets:{task:{location:'yard',progress:0,context:{description:'Survey the ruins for the guild',dc:12,cost:2,seconds:5,uses:1,requiresKnowledge:['fact-task-notice'],successFacts:['fact-task-result'],reward:{payer:'east',coins:8}},opportunity:{intent:'attempt',motive:'duty',priority:90,knowledge:'fact-task-notice',opensAt:s.time,closesAt:s.time+100,uses:1},affiliation:{id:'east',roles:['member','leader'],objective:'research',progress:1,standing:2}}}});
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ for(const actorId of ['a','b']){const o=resolve(s,{requestId:'task-notice-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-task-notice']}},'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;}
+ s.economy.balances.east=20;
+ assert.equal(act(s,'attempt','task').result.reason,'organisation-access');
+ s=step(s,'join','join');
+ const noFunds=structuredClone(s);noFunds.economy.balances.east=7;assert.equal(act(noFunds,'attempt','task').result.reason,'funds');
+ const option=inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='task');assert.deepEqual(option.reward,{payer:'east',coins:8});assert.equal(option.institution,'east');
+ const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.task.context.dc=20;
+ const miss=act(failed,'attempt','task');assert.equal(miss.result.status,'committed',JSON.stringify(miss.result));assert.equal(miss.result.success,false);assert.equal(miss.state.economy.balances.east,20);assert.equal(miss.state.organisations.east.objectives.research.progress,0);assert.equal(miss.state.targets.task.opportunity.uses,1);
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const request=req(s,'npc-turn','b','b'),done=resolve(s,request,'world');
+ assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.npcAction.targetId,'task');assert.equal(done.result.success,true);assert.deepEqual(done.result.discovery.reward,{payer:'east',coins:8});assert.equal(done.state.economy.balances.east,12);assert.equal(done.state.economy.balances.b,s.economy.balances.b+8);assert.equal(done.state.economy.balances.a,s.economy.balances.a);assert.equal(done.state.organisations.east.objectives.research.progress,1);assert.equal(done.state.organisations.east.members.b.standing,2);assert.equal(done.state.targets.task.opportunity.uses,0);assert.equal(act(done.state,'attempt','task').result.reason,'opportunity-unavailable');assert.deepEqual(resolve(done.state,request,'world'),done);validate(done.state);
 });

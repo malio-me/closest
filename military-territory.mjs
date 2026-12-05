@@ -36,3 +36,42 @@ export function validateTerritorialContinuity(s){
  }
  if(visited.size!==Object.keys(fronts).length)throw Error('unrooted territorial chain');
 }
+
+// An optional pair of coalitions partitions the existing organisation list.
+// The original two-organisation campaign remains the default. Lead parties
+// declare as before; each additional party must separately enter.
+export function warGroups(w){return w?.coalitions??(w?.sides??[]).map(o=>[o]);}
+export function warGroup(w,o){return warGroups(w).find(g=>g.includes(o));}
+export function opposingSides(w,a,b){const g=warGroup(w,a),h=warGroup(w,b);return !!g&&!!h&&!g.includes(b);}
+export function validCoalitions(w){
+ if(!Array.isArray(w?.sides)||new Set(w.sides).size!==w.sides.length)return false;
+ if(w.coalitions===undefined)return w.sides.length===2&&w.joined===undefined;
+ const g=w.coalitions;
+ if(!Array.isArray(g)||g.length!==2||!g.every(x=>Array.isArray(x)&&x.length>0)||w.sides.length<3||w.sides.length>32)return false;
+ const flat=g.flat();if(flat.length!==w.sides.length||new Set(flat).size!==flat.length||flat.some(o=>!w.sides.includes(o)))return false;
+ const joined=w.joined??[];
+ return Array.isArray(joined)&&new Set(joined).size===joined.length&&joined.every(o=>flat.includes(o)&&!g.some(x=>x[0]===o));
+}
+const bilateral=(x,a,b)=>x.from===a&&x.to===b||x.from===b&&x.to===a;
+export function militaryTreaty(s,a,b,kind){return Object.values(s.politics?.treaties??{}).some(x=>x.kind===kind&&x.status==='active'&&bilateral(x,a,b));}
+export function militaryRivalry(s,a,b){return (s.politics?.rivalries??[]).some(x=>bilateral(x,a,b));}
+export function militaryParticipant(w,o){const g=warGroup(w,o);return !!g&&(!w.coalitions||g[0]===o||(w.joined??[]).includes(o));}
+export function militaryHostile(s,w,a,b){
+ return w?.status==='active'&&opposingSides(w,a,b)&&militaryParticipant(w,a)&&militaryParticipant(w,b)&&militaryRivalry(s,a,b)&&!militaryTreaty(s,a,b,'truce');
+}
+export function militaryEnemies(s,w,a){return (w?.sides??[]).filter(b=>militaryHostile(s,w,a,b));}
+export function militaryAllied(s,w,a,b){
+ const g=warGroup(w,a);if(!g||!g.includes(b)||!militaryParticipant(w,a)||!militaryParticipant(w,b))return false;
+ return a===b||[a,b].every(o=>o===g[0]||militaryTreaty(s,o,g[0],'alliance'));
+}
+export function militaryCanDeclare(s,w,o){
+ const g=warGroup(w,o);if(!g)return false;
+ if(w.status==='planned'){
+  const [a,b]=warGroups(w).map(x=>x[0]);return g[0]===o&&militaryRivalry(s,a,b)&&!militaryTreaty(s,a,b,'truce');
+ }
+ return w.status==='active'&&!!w.coalitions&&!militaryParticipant(w,o)&&militaryTreaty(s,o,g[0],'alliance')&&w.sides.some(b=>opposingSides(w,o,b)&&militaryParticipant(w,b)&&militaryRivalry(s,o,b)&&!militaryTreaty(s,o,b,'truce'));
+}
+export function militaryPeace(s,w){
+ if(w.coalitions)return !w.sides.some(a=>militaryEnemies(s,w,a).length);
+ return militaryTreaty(s,w.sides[0],w.sides[1],'truce');
+}
