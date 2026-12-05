@@ -143,7 +143,7 @@ export function embodiedDevelopment(s,a){
  // The individual milestones have different weights and thresholds;
  // they describe embodied change, not equivalence of native ranks.
  const depths=[
-  ['martial',gates(realm,[6,9,10,13,15,16,17,18,19,20,21,22,23,24])],
+  ['martial',gates(realm,[martialBodyScale(s,m)!==null?2:6,9,10,13,15,16,17,18,19,20,21,22,23,24])],
   ['arcane',gates(arc?.circle??0,[3,5,8,10,13,15,16,17,18,19,20])],
   ['soul',gates(proof(soul),[5,9,12,14,15,16,17,18])],
   ['runic',gates(runic?.order??0,[5,8,12,14,15,16])],
@@ -163,7 +163,7 @@ export function earlyEmbodiment(s,a){
  if(s.embodiedAscension!==true)return [];
  const m=s.martial?.[a],proof=x=>x?.proofs?.length??0;
  return [
-  ['martial',m?.mc01?mcRealm(m):0,6],
+  ['martial',m?.mc01?mcRealm(m):0,s.martialLaws?.[m?.law]?.refinementLaw?2:6],
   ['arcane',s.arcane?.[a]?.open.includes('core')?s.arcane[a].circle+1:0,4],
   ['soul',proof(s.souls?.[a]),5],
   ['runic',s.runic?.[a]?.order??0,5],
@@ -184,7 +184,8 @@ export function embodiedEndurance(s,a,system,depth){
  // More efficient supernatural physiology extends endurance beyond the
  // rising force cost. Other disciplines keep their native curve for now.
  const efficiency=Math.floor(Math.sqrt(system==='martial'?martialAscensionMultiplier(s,s.martial?.[a]):system==='arcane'?arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a]):system==='soul'?soulAscension(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a]):1));
- return 10*(scale-1)*efficiency;
+ const earlyMartial=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?60*(mcRealm(s.martial[a])-1):0;
+ return Math.max(earlyMartial,10*(scale-1)*efficiency);
 }
 export function embodiedCapability(s,a){
  const h=s.actors[a]?.living?.health;
@@ -287,6 +288,7 @@ export function embodiedVitality(s,a){
     return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
    });
    if(earned)rate+=6;
+   if(martialBodyScale(s,m)!==null)rate=Math.max(rate,2+Math.floor(mcRealm(m)/2));
    rate*=martialMultiplier;
   }
   if(system==='arcane')rate*=Math.floor(Math.sqrt(arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])));

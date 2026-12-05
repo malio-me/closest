@@ -24,11 +24,14 @@ const revisedAscension=(s,m)=>s.embodiedAscension===true&&!!m?.mc01&&!!s.martial
 // accelerates into the established supernatural middle realms; later
 // advancement adds increasingly substantial absolute capability without
 // multiplying the entire body hundreds of times every six realms.
-const bodyScales=[2,12,48,128,384,1024,2048,3584,5120,7168,9728,12800,16384,21504,27648,34816,44032,54272,65536];
+// Tendon Refinement (realm 2) now reaches the former Vital Awakening
+// bodily reference. Flesh Tempering uses partial embodiment. Vital Force
+// itself still requires the separately earned awakening at realm 6.
+const bodyScales=[2,5,10,20,40,80,160,320,640,1280,2048,3584,5120,7168,9728,12800,16384,21504,27648,34816,44032,54272,65536];
 export function martialBodyScale(s,m){
  if(!revisedAscension(s,m))return null;
  const realm=mcRealm(m);
- return realm>=6?bodyScales[realm-6]:null;
+ return realm>=2?bodyScales[realm-2]:null;
 }
 // Reserve/flow and the ordinary native delivery term have their own
 // monotonic architecture curve; do not derive them from a ratio to
@@ -36,7 +39,7 @@ export function martialBodyScale(s,m){
 export function martialAscensionMultiplier(s,m){
  if(!revisedAscension(s,m))return 1;
  const realm=mcRealm(m);
- const reserves=[[9,2],[10,4],[11,8],[12,16],[14,24],[16,40],[18,64],[21,96],[24,128]];
+ const reserves=[[6,4],[7,6],[8,8],[9,10],[10,12],[11,14],[12,16],[14,24],[16,40],[18,64],[21,96],[24,128]];
  return reserves.reduce((factor,[rank,value])=>realm>=rank?value:factor,1);
 }
 function counts(l,m){return {meridians:meridians.filter(k=>m.open.includes(k)).length,gates:gates.filter(k=>m.open.includes(k)).length,refined:meridians.filter(k=>own(l.depth.refinement,k)&&m.depth?.refined[k]===l.depth.refinement[k]).length};}

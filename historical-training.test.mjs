@@ -659,7 +659,7 @@ test('two attained Intent Manifestation practitioners use their native repertoir
  b.targets={opening:{location:'yard',progress:0,context:{actorId:'elder',description:'External force opening',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-rival'],successFacts:[]},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',scaling:'native',reach:10,tempo:'committed',repeatable:true},martialUse:{law,technique:'mc-external',application:'projection'}}};
  first.agency.goals=[{id:'opening',targetId:'opening',intent:'attempt',motive:'survival',priority:60,repeat:false,done:false}];
  const curve=[];
- for(const realm of Array.from({length:19},(_,i)=>i+6)){
+ for(const realm of Array.from({length:24},(_,i)=>i+1)){
   const sample=person();sample.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'C'}}};
   if(realm>=23)sample.entities.yard={kind:'realm',name:'Iron test realm',summary:'Established realm for Worldborne adaptation',links:[]};
   sample.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm,vital:0,...(realm>=23?{adaptedRealm:'yard'}:{})}}}};
@@ -669,7 +669,13 @@ test('two attained Intent Manifestation practitioners use their native repertoir
   assert.equal(x.martial.elder.vital,0);
  }
  for(const key of ['force','resistance','speed','acceleration','reflexes','perception','loadKg','hp','stamina','vitalCapacity','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key+' '+JSON.stringify(curve));
- for(const key of ['force','resistance','loadKg','hp','stamina'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key);
+ for(const key of ['resistance','loadKg','hp','stamina'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+' '+JSON.stringify(curve.slice(0,6)));
+ for(let i=2;i<curve.length;i++)assert.ok(curve[i].force>curve[i-1].force,'attained force');
+ const tendon=curve[1],organ=curve[4],awakening=curve[5];
+ assert.equal(tendon.force,2);assert.equal(tendon.resistance,8);assert.equal(tendon.loadKg,125);assert.ok(tendon.stamina>=160);
+ assert.equal(organ.force,20);assert.equal(organ.vitalCapacity,0);
+ assert.equal(awakening.force,40);assert.ok(awakening.hp>1000);assert.ok(awakening.stamina>tendon.stamina*4);assert.ok(awakening.vitalCapacity>=288);
+ for(const x of curve.slice(0,5))assert.equal(x.vitalCapacity,0,'physical attainment must not create Vital Force before awakening');
  const middle=curve.find(x=>x.realm===12),advanced=curve.find(x=>x.realm===18),apex=curve.find(x=>x.realm===24);
  assert.equal(middle.force,2048);assert.ok(middle.hp>50000);
  assert.equal(advanced.force,16384);assert.ok(advanced.stamina>1000000);assert.ok(advanced.hp>400000);
