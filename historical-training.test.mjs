@@ -583,3 +583,51 @@ test('contextual high road confrontation: advanced native practitioners draw on 
  assert.deepEqual(n.actors.a.living,s.actors.a.living);
  ctx.diagnostic(JSON.stringify({encounter:'greyspine-high-road',elapsed:n.time-start,endpoint:ended()??'time-limit',initial,receipts,final:Object.fromEntries(['elder','warden'].map(id=>[id,snapshot(id)]))}));
 });
+
+
+test('comparable Fifth Circle adversaries independently sustain paid barriers and native exchanges on an open road',async(ctx)=>{
+ const {withArcaneRefinement}=await import('./arcane-refinement.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ let s=setup();s.embodiedAscension=true;
+ const b=arcane();delete b.historicalTraining;delete b.targets;
+ b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
+ const first=b.actors.elder,second=historyPeer(b,'rival');
+ for(const [i,actor] of [first,second].entries()){
+  const id=i?'rival':'elder',name=i?'Tavian Emberward':'Isera Dawnweave';
+  actor.living.name=name;actor.attribute=54+i*2;actor.proficiency=7;
+  b.entities['person-'+id].name=name;
+  b.entities['person-'+id].summary='Established Fifth Circle border practitioner';
+  b.facts['fact-'+id].text='Decades of prior Arcane practice and five attained circles.';
+  actor.knowledge=['fact-elder','fact-rival'];
+  actor.agency.combatTactics=true;
+  actor.agency.personality=i?{ambition:75,diligence:85,caution:65,compassion:25,sociability:35}:{ambition:88,diligence:70,caution:40,compassion:30,sociability:40};
+  actor.agency.routine={interval:1,nextAt:0};
+  actor.combatCoordinates={location:'yard',x:i*4,y:0};
+ }
+ b.arcaneEnroll.rival={law:'ac',talent:{group:'arcane',disciplines:['arcane'],profile:'C'}};
+ b.historicalAttainment=Object.fromEntries(['elder','rival'].map(id=>[id,{fact:'fact-'+id,mana:700,native:{arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells)}}}]));
+ b.targets={opening:{location:'yard',progress:0,context:{actorId:'elder',description:'Opening heat lance',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-rival'],successFacts:[]},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native',tempo:'committed',repeatable:true},arcaneUse:{spell:'spell-3',application:'heat'}}};
+ first.agency.goals=[{id:'opening',targetId:'opening',intent:'attempt',motive:'survival',priority:60,repeat:false,done:false}];
+ const made=author(s,b);assert.equal(made.result.status,'committed',JSON.stringify(made.result));let n=made.state;validate(n);
+ const snapshot=id=>({hp:n.actors[id].living.health.hp,maxHp:n.actors[id].living.health.maxHp,stamina:n.actors[id].living.health.stamina,mana:n.actors[id].mana,passive:intrinsicDurability(n,id).magical,barrier:n.arcane[id].barrier,stability:n.arcane[id].stability,surrender:n.actors[id].combatSurrender});
+ const opening=Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)])),start=n.time,deadline=start+240;
+ const ended=()=>['elder','rival'].find(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard');
+ const actions={};let turns=0,contacts=0,overlaps=0;
+ for(let i=0;i<500&&n.time<deadline&&!ended();i++){
+  const before=n,turn=resolveScheduledNpcTurn(n,'world',{focusActor:'a',completeBy:deadline});
+  if(!turn){
+   const wait=resolve(n,{requestId:'ember-observe-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-1'},'player');
+   assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));n=wait.state;continue;
+  }
+  assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));n=turn.state;validate(n);turns++;
+  assert.ok(n.time>before.time&&n.time<=deadline);
+  const r=turn.result,key=r.arcaneCultivation?.kind??r.combat?.kind??r.npcAction.intent;
+  actions[key]=(actions[key]??0)+1;
+  if(r.combat?.kind==='strike'&&r.combat.hit)contacts++;
+  if(r.combat?.exchange)overlaps++;
+ }
+ assert.ok(turns>0&&contacts>0);assert.ok(ended()||n.time===deadline);
+ assert.ok(actions['form-mana-barrier']>0,'funded barrier never chosen');
+ assert.deepEqual(n.actors.a.living,s.actors.a.living);
+ ctx.diagnostic(JSON.stringify({encounter:'ember-road',elapsed:n.time-start,endpoint:ended()??'time-limit',turns,contacts,overlaps,actions,opening,final:Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)]))}));
+});
