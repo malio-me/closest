@@ -30,7 +30,12 @@ function offenseIntent(t){
 const offenseTarget=(s,key)=>s.justiceCases?.[key]?.offenseTarget??key;
 const caseLaw=(s,key)=>s.justiceActions?.[offenseTarget(s,key)]?.law;
 const caseVictim=(s,key)=>{const c=s.targets[offenseTarget(s,key)]?.combat;return c?.kind==='strike'?c.opponent:undefined;};
+function attemptedInjury(t,result,actor,a){
+ const b=result?.combat;
+ return a.attempts===true&&t.combat?.kind==='strike'&&t.context.actorId===actor&&t.context.uses===0&&b?.kind==='strike'&&b.opponent===t.combat.opponent&&!b.interrupted&&typeof b.hit==='boolean'&&b.damage===0&&typeof result.success==='boolean'&&t.progress===Number(result.success);
+}
 function offenseEvidence(t,result,actor,a){
+ if(attemptedInjury(t,result,actor,a))return true;
  if(result?.success!==true)return false;
  const kind=offenseIntent(t);
  if(kind==='attempt'&&t.combat?.kind==='strike'){const b=result.combat;return t.context.actorId===actor&&t.context.uses===0&&t.progress===1&&b?.kind==='strike'&&b.opponent===t.combat.opponent&&b.hit===true&&!b.interrupted&&int(b.damage,1,Number.MAX_SAFE_INTEGER);}
@@ -46,16 +51,16 @@ export function validateJustice(s){
  for(const k of ['justiceLaws','justiceActions','justiceCases'])if(own(s,k)&&!rec(s[k]))throw Error('invalid justice registry');
  for(const [i,l] of Object.entries(s.justiceLaws??{}))if(!id(i)||!only(l,['jurisdiction','location','fact','fine','review','enforcement'])||!own(s.organisations,l.jurisdiction)||!own(s.economy?.balances,l.jurisdiction)||!id(l.location)||s.world?.facts[l.fact]?.entityId!==l.jurisdiction||!int(l.fine,1,1000000)||own(l,'review')&&(!only(l.review,['jurisdiction','fine'])||!own(s.organisations,l.review.jurisdiction)||l.review.jurisdiction===l.jurisdiction||!int(l.review.fine,1,l.fine-1))||own(l,'enforcement')&&(!only(l.enforcement,['graceSeconds','reserveCoins'])||!int(l.enforcement.graceSeconds,60,30*86400)||!int(l.enforcement.reserveCoins,0,1000000)))throw Error('invalid justice law');
  for(const [i,a] of Object.entries(s.justiceActions??{})){
-  const t=s.targets[i],l=s.justiceLaws?.[a?.law];if(!t||!l||t.location!==l.location||!only(a,['law','kind','offense','lead','reserveOnly'])||!(a.kind==='offense'||sharedJusticeKinds.includes(a.kind))||reviewKinds.includes(a.kind)&&(!l.review||!t.context?.sharedJustice)||a.kind==='collect-fine'&&(!l.enforcement||!t.context?.sharedJustice))throw Error('invalid justice action');
+  const t=s.targets[i],l=s.justiceLaws?.[a?.law];if(!t||!l||t.location!==l.location||!only(a,['law','kind','offense','lead','reserveOnly','attempts'])||!(a.kind==='offense'||sharedJusticeKinds.includes(a.kind))||reviewKinds.includes(a.kind)&&(!l.review||!t.context?.sharedJustice)||a.kind==='collect-fine'&&(!l.enforcement||!t.context?.sharedJustice))throw Error('invalid justice action');
   if(a.kind==='offense'){
    const kind=offenseIntent(t);
-   if(!kind||own(a,'offense')||own(a,'reserveOnly')&&(a.reserveOnly!==true||!t.goods?.harvest?.reserve)||(['gather','attempt'].includes(kind)&&!own(a,'lead'))||own(a,'lead')&&(!id(a.lead)||s.world?.facts[a.lead]?.entityId!==l.jurisdiction))throw Error('invalid justice offense');
+   if(!kind||own(a,'offense')||own(a,'attempts')&&(a.attempts!==true||t.combat?.kind!=='strike')||own(a,'reserveOnly')&&(a.reserveOnly!==true||!t.goods?.harvest?.reserve)||(['gather','attempt'].includes(kind)&&!own(a,'lead'))||own(a,'lead')&&(!id(a.lead)||s.world?.facts[a.lead]?.entityId!==l.jurisdiction))throw Error('invalid justice offense');
   }
-  else if(!t.context||own(a,'lead')||own(a,'reserveOnly')||!t.context.requiresKnowledge.includes(l.fact)||(t.context.sharedJustice===true?own(a,'offense')||t.context.uses!==1: s.justiceActions[a.offense]?.kind!=='offense'||s.justiceActions[a.offense]?.law!==a.law||!!s.targets[a.offense]?.goods?.harvest))throw Error('invalid justice procedure');
+  else if(!t.context||own(a,'lead')||own(a,'reserveOnly')||own(a,'attempts')||!t.context.requiresKnowledge.includes(l.fact)||(t.context.sharedJustice===true?own(a,'offense')||t.context.uses!==1: s.justiceActions[a.offense]?.kind!=='offense'||s.justiceActions[a.offense]?.law!==a.law||!!s.targets[a.offense]?.goods?.harvest))throw Error('invalid justice procedure');
  }
  for(const [i,c] of Object.entries(s.justiceCases??{})){
   const target=offenseTarget(s,i),a=s.justiceActions?.[target],l=s.justiceLaws?.[a?.law],harvest=!!s.targets[target]?.goods?.harvest;if(a?.kind!=='offense'||!l||harvest!==own(c,'offenseTarget')||harvest&&(!id(i)||!id(c.offenseTarget)||i===target)||!only(c,['offenseTarget','suspect','revision','time','status','receipt','investigator','investigatedAt','judge','judgedAt','paidAt','appealedAt','reviewer','reviewedAt','relief','dueAt','assessmentReceipt','collection'])||!own(s.actors,c.suspect)||!int(c.revision,1,s.revision)||!int(c.time,0,s.time)||!['uninvestigated','investigated','assessed','appealed','paid'].includes(c.status))throw Error('invalid justice case');
-  const receipt=s.history?.[c.receipt]?.result;if(!id(c.receipt)||receipt?.revision!==c.revision||receipt.success!==true||receipt.justice?.caseId!==i||receipt.justice?.suspect!==c.suspect||receipt.justice?.kind!=='offense'||!offenseEvidence(s.targets[target],receipt,c.suspect,a)||harvest&&receipt.justice.offenseTarget!==target)throw Error('invalid offense receipt');
+  const receipt=s.history?.[c.receipt]?.result;if(!id(c.receipt)||receipt?.revision!==c.revision||receipt.justice?.caseId!==i||receipt.justice?.suspect!==c.suspect||receipt.justice?.kind!=='offense'||!offenseEvidence(s.targets[target],receipt,c.suspect,a)||harvest&&receipt.justice.offenseTarget!==target)throw Error('invalid offense receipt');
   if(c.status==='uninvestigated'){if(Object.keys(c).length!==5+Number(harvest))throw Error('invalid undiscovered case');continue;}
   if(!own(s.actors,c.investigator)||[c.suspect,caseVictim(s,i)].includes(c.investigator)||!int(c.investigatedAt,c.revision+1,s.revision))throw Error('invalid investigation');
   if(c.status==='investigated'){if(Object.keys(c).length!==7+Number(harvest))throw Error('invalid investigation state');continue;}
@@ -93,7 +98,7 @@ export function prepareJustice(s,q){
  const b=s.economy.balances,fine=fineDue(l,c);return (b[who]??0)>=fine&&Number.isSafeInteger(b[l.jurisdiction]+fine)?null:{reason:'justice-funds'};
 }
 export function applyJustice(s,q,result){
- const a=s.justiceActions?.[q.targetId];if(!a||!result.success)return;
+ const a=s.justiceActions?.[q.targetId];if(!a||a.kind!=='offense'&&!result.success)return;
  const l=s.justiceLaws[a.law],who=q.actorId;
  if(a.kind==='offense'){
   const t=s.targets[q.targetId],harvest=!!t.goods?.harvest;
@@ -103,7 +108,7 @@ export function applyJustice(s,q,result){
   if(own(s.justiceCases,key))return;
   const source=harvest?{offenseTarget:q.targetId}:{};
   (s.justiceCases??={})[key]={...source,suspect:who,revision:s.revision,time:s.time,status:'uninvestigated',receipt:q.requestId};
-  return {kind:'offense',law:a.law,caseId:key,...source,suspect:who,...(caseVictim(s,key)?{victim:caseVictim(s,key)}:{}),status:'uninvestigated'};
+  return {kind:'offense',law:a.law,caseId:key,...source,suspect:who,...(caseVictim(s,key)?{victim:caseVictim(s,key)}:{}),...(attemptedInjury(t,result,who,a)?{attempted:true}:{}),status:'uninvestigated'};
  }
  const key=caseKey(s,q,a),c=s.justiceCases[key];
  if(a.kind==='investigate'){c.status='investigated';c.investigator=who;c.investigatedAt=s.revision;}
@@ -118,7 +123,7 @@ export function applyJustice(s,q,result){
  return {kind:a.kind,caseId:key,status:c.status,...(['adjudicate','pay','collect-fine',...reviewKinds].includes(a.kind)?{fine:fineDue(l,c)}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt}:{}),...(a.kind==='collect-fine'?{collector:who,collectedFrom:c.suspect,collectedAt:s.time}:{})};
 }
 export function justiceView(s,who){
- const cases=Object.entries(s.justiceCases??{}).flatMap(([key,c])=>{const l=s.justiceLaws[caseLaw(s,key)],official=officer(s,who,l.jurisdiction,'command')||officer(s,who,l.jurisdiction,'appoint');if(c.suspect!==who&&(!official||c.status==='uninvestigated')&&!(own(c,'appealedAt')&&reviewOfficer(s,who,l)&&s.actors[who].knowledge.includes(l.fact)))return [];return [{id:key,law:caseLaw(s,key),suspect:c.suspect,...(caseVictim(s,key)?{victim:caseVictim(s,key)}:{}),status:c.status,...(['assessed','appealed','paid'].includes(c.status)?{fine:fineDue(l,c)}:{}),...(own(c,'relief')?{relief:c.relief}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt,overdue:enforceable(s,l,c)}:{}),...(c.collection?{collected:true}:{})}];});
+ const cases=Object.entries(s.justiceCases??{}).flatMap(([key,c])=>{const l=s.justiceLaws[caseLaw(s,key)],official=officer(s,who,l.jurisdiction,'command')||officer(s,who,l.jurisdiction,'appoint');if(c.suspect!==who&&(!official||c.status==='uninvestigated')&&!(own(c,'appealedAt')&&reviewOfficer(s,who,l)&&s.actors[who].knowledge.includes(l.fact)))return [];return [{id:key,law:caseLaw(s,key),suspect:c.suspect,...(caseVictim(s,key)?{victim:caseVictim(s,key)}:{}),...(s.history?.[c.receipt]?.result?.justice?.attempted?{attempted:true}:{}),status:c.status,...(['assessed','appealed','paid'].includes(c.status)?{fine:fineDue(l,c)}:{}),...(own(c,'relief')?{relief:c.relief}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt,overdue:enforceable(s,l,c)}:{}),...(c.collection?{collected:true}:{})}];});
  return cases.length?{justiceCases:cases}:{};
 }
 
