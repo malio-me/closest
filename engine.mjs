@@ -2635,7 +2635,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    s.goods.stocks[id]=structuredClone(p.stock);
   }
   if(p.coins!==undefined){
-   if(!uint(p.coins)||!world.accounts.includes(id)||s.economy?.balances[id]!==0)throw Error('invalid historical personal wealth');
+   if(!uint(p.coins)||!Object.hasOwn(s.economy?.balances??{},id)||!newPlayer&&(!world.accounts.includes(id)||s.economy.balances[id]!==0))throw Error('invalid historical personal wealth');
    s.economy.balances[id]=p.coins;
   }
   beforeByActor[id]=before;
@@ -2665,7 +2665,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
 // This is not a GM action and cannot be invoked through gameplay commands.
 export function initializeGenesisHistoricalAttainment(s,plan){
  const a=s.actors.a,fact='fact-player-native-attainment';
- if(!a||a.controller!=='player'||a.agency||!s.backgrounds?.a?.events.some(e=>e.fact===fact)||!a.knowledge.includes(fact)||!record(plan)||Object.keys(plan).some(k=>!['native','mana'].includes(k))||!record(plan.native)||Object.keys(plan.native).length!==1||Object.hasOwn(plan.native,'godhood'))throw Error('invalid historical player attainment');
+ if(!a||a.controller!=='player'||a.agency||!s.backgrounds?.a?.events.some(e=>e.fact===fact)||!a.knowledge.includes(fact)||!record(plan)||Object.keys(plan).some(k=>!['native','mana','stock','coins'].includes(k))||plan.native!==undefined&&(!record(plan.native)||Object.keys(plan.native).length!==1||Object.hasOwn(plan.native,'godhood'))||plan.native===undefined&&(plan.mana!==undefined||plan.stock===undefined&&plan.coins===undefined))throw Error('invalid historical player attainment');
  // Existing third-party artifacts and pacts are not newly authored by
  // character finalization. Their native owners continue to reject them.
  applyHistoricalAttainment(s,{a:{...plan,fact}},{registered:{actors:[],entities:[],runicSites:[],covenantPacts:[]},accounts:[]},new Set(Object.keys(s.actors)),true);

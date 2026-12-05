@@ -250,7 +250,7 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
  if(o.nativeLaw!==undefined&&!localTraining.some(t=>t.law===nativeLaw)||o.nativeTraining?.some(id=>!localTraining.some(t=>t.targetId===id&&t.law===nativeLaw)))throw Error('invalid local native law');
  if(o.historicalAttainment!==undefined){
   const p=o.historicalAttainment;
-  if(!rec(p)||Object.keys(p).some(k=>!['native','mana','biography','knownFacts'].includes(k))||p.biography!==undefined&&(typeof p.biography!=='string'||!p.biography.trim())||p.knownFacts!==undefined&&(!Array.isArray(p.knownFacts)||new Set(p.knownFacts).size!==p.knownFacts.length||p.knownFacts.some(k=>typeof k!=='string'||!narrative(s,k)))||!rec(p.native)||Object.keys(p.native).length!==1||!own(p.native,o.discipline)||!disciplines.includes(o.discipline)||o.discipline==='none'||o.nativeTraining!==undefined||o.nativeHistory!==undefined&&o.nativeHistory!=='none')throw Error('invalid direct historical character attainment');
+  if(!rec(p)||Object.keys(p).some(k=>!['native','mana','stock','coins','biography','knownFacts'].includes(k))||p.biography!==undefined&&(typeof p.biography!=='string'||!p.biography.trim())||p.knownFacts!==undefined&&(!Array.isArray(p.knownFacts)||new Set(p.knownFacts).size!==p.knownFacts.length||p.knownFacts.some(k=>typeof k!=='string'||!narrative(s,k)))||p.native!==undefined&&(!rec(p.native)||Object.keys(p.native).length!==1||!own(p.native,o.discipline)||!disciplines.includes(o.discipline)||o.discipline==='none')||p.native===undefined&&(p.mana!==undefined||p.stock===undefined&&p.coins===undefined)||p.stock!==undefined&&(!rec(p.stock)||o.possessions==='provisions')||o.nativeTraining!==undefined||o.nativeHistory!==undefined&&o.nativeHistory!=='none')throw Error('invalid direct historical character attainment');
  }
  const available=localTraining.filter(t=>t.law===nativeLaw);
  const legacy=canonical&&!chosenFamily&&!o.nativeLaw&&!o.nativeTraining&&openingNativeTargets(o.discipline,region).length>0;
@@ -272,7 +272,7 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
  const batch={entities:{[person]:entity},facts:{[bio]:{entityId:person,text:description,kind:'fact',discovery:'narrative'}}};
  const historyFacts=[],careerEvents=[],memberships={};
  if(creation.historicalAttainment){
-  const fact='fact-player-native-attainment';batch.facts[fact]={entityId:person,text:creation.historicalAttainment.biography?.trim()??a.living.name+' developed established '+discipline+' capabilities before the present story.',kind:'fact',discovery:'narrative'};historyFacts.push(fact,...(creation.historicalAttainment.knownFacts??[]));careerEvents.push({fact,ageSeconds:age*YEAR});
+  const fact='fact-player-native-attainment';batch.facts[fact]={entityId:person,text:creation.historicalAttainment.biography?.trim()??(creation.historicalAttainment.native?a.living.name+' developed established '+discipline+' capabilities before the present story.':a.living.name+' acquired personal savings or belongings before the present story.'),kind:'fact',discovery:'narrative'};historyFacts.push(fact,...(creation.historicalAttainment.knownFacts??[]));careerEvents.push({fact,ageSeconds:age*YEAR});
  }
  const institution=job&&creation.priorInstitution&&creation.priorInstitution!=='none'?creation.priorInstitution:null;
  const skilled=job&&creation.priorPractice==='skilled';
