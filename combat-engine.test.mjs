@@ -1438,7 +1438,23 @@ test('portable attained Arcane circulation and barriers use existing action owne
  function fill(){let n=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++n<1000);train('circulate',{effort:100});}}
  train('ignite');
  for(let i=1;i<=2;i++){fill();const subject='travel-spell-'+i;for(const k of spells[subject].components)if(!s.arcane.b.study[k])train('study-principle',{subject:k,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject,...(kind==='practice-spell'?{effort:100}:{})});for(const family of ['channel','node','junction','affinity','formation'])train('open-structure',{subject:family+'-'+i});train('advance-circle',{subject:i});}
- fill();delete s.targets.train;s.actors.b.mana=0;
+ fill();delete s.targets.train;
+ // Earned direct Arcane control remains available during voluntary
+ // exertion, but not as another attack or after a damaging stagger.
+ {
+  const n=structuredClone(s);n.actors.a.attribute=14;
+  const spell={arcaneUse:{spell:'travel-spell-1',application:'heat'}};
+  target(n,'exerting-cast','b',{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',tempo:'committed',repeatable:true},spell);Object.assign(n.targets['exerting-cast'].context,{cost:0,seconds:5});
+  target(n,'exerting-counter','b',{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true},spell);Object.assign(n.targets['exerting-counter'].context,{cost:0,seconds:2});
+  const struck=commit(act(n,'exerting-cast','b')),deadline=struck.actors.b.combatRecovery.until;
+  assert.equal(act(struck,'exerting-cast','b').result.reason,'combat-recovering');
+  const request=req(struck,'exerting-counter','b'),counter=resolve(struck,request,'defender'),after=commit(counter);
+  assert.equal(counter.result.success,true);assert.equal(counter.result.combat.counter.system,'arcane');
+  assert.ok(after.actors.b.mana<struck.actors.b.mana);assert.equal(after.actors.b.combatRecovery.until,deadline);assert.equal(after.time,struck.time+2);
+  assert.equal(act(after,'exerting-cast','b').result.reason,'combat-recovering');assert.deepEqual(resolve(after,request,'defender'),counter);
+  const empty=structuredClone(struck);empty.actors.b.mana=0;assert.equal(act(empty,'exerting-counter','b').result.reason,'resource');
+ }
+ s.actors.b.mana=0;
  const before=JSON.stringify(s),recovery=view(s,'b','defender').combatRecoveryOptions.find(x=>x.kind==='circulate');
  assert.ok(recovery?.ready);assert.equal(recovery.seconds,30);assert.equal(JSON.stringify(s),before);
  const q=req(s,recovery.targetId,'b',recovery.intent),out=resolve(s,q,'defender');s=commit(out);
