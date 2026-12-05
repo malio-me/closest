@@ -333,7 +333,7 @@ test('contextual highland exhibition: two newly registered working practitioners
  const msteps=[],addMart=(id,kind,extra={},attempts=1)=>{b.targets[id]={location:'yard',progress:0,martial:{law,kind,seconds:120,cost:0,dc:8,vitalCost:0,...extra}};msteps.push({targetId:id,attempts});};
  for(const tissue of ['flesh','tendon','bone','marrow','organ']){addMart('condition-'+tissue,'condition',{subject:tissue,effort:24,dc:1},30);addMart('prove-'+tissue,'prove',{subject:tissue},5);}
  addMart('awaken','awaken-vital',{},5);addMart('circulate','circulate',{effort:24},8);addMart('open-first','open-pathway',{subject:meridians[0],vitalCost:2},5);
- b.martialTechniques['hall-brace']={law,name:'Flintbridge Bracing Method',pathways:[meridians[0]],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforce'],knowledge:'fact-hall'};
+ b.martialTechniques['hall-brace']={law,name:'Flintbridge Bracing Method',pathways:[meridians[0]],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforcement'],knowledge:'fact-hall'};
  addMart('study-brace','study-technique',{subject:'hall-brace',effort:24,vitalCost:3},6);addMart('prove-brace','prove-technique',{subject:'hall-brace',vitalCost:3},5);msteps.push({targetId:'circulate',attempts:8});
  b.historicalTraining.escort={fact:'fact-escort',steps:msteps};
  const registered=author(s,b);assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));let n=registered.state;
@@ -352,7 +352,7 @@ test('contextual highland exhibition: two newly registered working practitioners
  };
  for(const [id,seconds] of [['spell-1',3],['spell-2',5]])add('cast-'+id,'elder',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:seconds===3?'quick':'committed'},seconds,0,{arcaneUse:{spell:id,application:'heat'}});
  add('controlled-strike','escort',{kind:'strike',opponent:'elder',damage:7,damageKind:'kinetic',forceCap:1,tempo:'committed'},5,1,{},55);
- add('body-reinforcement','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'hall-brace',application:'reinforce'}},42);
+ add('body-reinforcement','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'hall-brace',application:'reinforcement'}},42);
  for(const [id,opponent] of [['elder','escort'],['escort','elder']]){
   add(id+'-brace',id,{kind:'guard',mode:'brace'},2,1,{},25);
   add(id+'-surrender',id,{kind:'control',mode:'surrender',opponent,requires:[]},1,0,{},0);
