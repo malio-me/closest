@@ -917,7 +917,7 @@ test('Perfect Circuit funds otherwise unavailable early amplified strikes and co
 test('Absolute Magus fractures real known geography, spends finite mana and restores terrain without inventing settlement recovery',async()=>{
  const {terrainCondition}=await import('./world-scope.mjs');
  const {prepareTravel}=await import('./travel-law.mjs');
- let s=renewWorld(apexReady(20));s=step(s,'unity');s=step(s,'circle-20');s.embodiedAscension=true;s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s=fill(s);
+ let s=renewWorld(apexReady(20,currentApexSetup()));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
  const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=(entityId)=>({entityId,text:'Known geography',kind:'fact',discovery:'narrative'});
  const geo=(kind,scope,application)=>t(kind,{scope,subject:'spell-20',application,seconds:12});
  const reg=gm(s,{entities:{world1:entity('world','First world'),region1:entity('region','First region'),region2:entity('region','Second region')},facts:{'fact-yardscope':fact('yard'),'fact-world1':fact('world1'),'fact-region1':fact('region1'),'fact-region2':fact('region2')},worldScopes:{yard:{kind:'realm',fact:'fact-yardscope',resistance:0},world1:{kind:'world',parent:'yard',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['yard']},region2:{kind:'region',parent:'world1',fact:'fact-region2',resistance:0,locations:['east']}},biospheres:{region1:{capacity:100,populations:{}},region2:{capacity:100,populations:{}}},targets:{fracture:geo('fracture-terrain','world1','heat'),annihilate:geo('annihilate-world','world1','heat'),restore:geo('reconstruct-terrain','region1','move'),barrier:t('form-mana-barrier')}});
@@ -983,17 +983,14 @@ test('contextual GM native study remains local, funded, and restricted to indepe
 
 test('earned Arcane middle and apex circles have moderated supernatural growth and paid circuit endurance',async ctx=>{
  const {embodiedCapability,embodiedVitality,intrinsicDurability}=await import('./native-durability.mjs');
- const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
- // Earn through existing native proofs, then compare fresh disposable
- // fixtures. This does not migrate an existing campaign.
- const early=firstFive(middleSetup(3)),middle=step(midProof(midReady(10,middleSetup(3)),10),'circle-10');
- let advanced=advancedReady(15,advancedSetup(3));advanced=step(advancedProof(advanced,15),'circle-15');
- let apex=renewWorld(apexReady(20));apex=step(step(apex,'unity'),'circle-20');
+ // Each specimen earns current anatomy from ignition through its own
+ // progression. No retrospective health reconstruction.
+ const early=firstFive(currentApexSetup()),middle=step(midProof(midReady(10,currentApexSetup()),10),'circle-10');
+ let advanced=advancedReady(15,currentApexSetup());advanced=step(advancedProof(advanced,15),'circle-15');
+ let apex=renewWorld(apexReady(20,currentApexSetup()));apex=step(step(apex,'unity'),'circle-20');
  const curve=[];
  for(let s of [early,middle,advanced,apex]){
-  s=structuredClone(s);s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s.embodiedAscension=true;
-  const unformed=structuredClone(s);delete unformed.arcane.a;
-  growEmbodiedHealth(unformed,s,'a');growEndurance(unformed,s,'a');validate(s);
+  validate(s);
   const capacity=av(s).capacity;s.actors.a.mana=0;const body=embodiedCapability(s,'a'),resistance=intrinsicDurability(s,'a').magical;
   const recovered=act(s,'fill');assert.equal(recovered.result.status,'committed');assert.ok(recovered.result.manaDelta>0);assert.ok(recovered.state.actors.a.mana<=capacity);s=recovered.state;
   // The existing barrier is a real paid action; no expensive full refill
@@ -1011,7 +1008,7 @@ test('earned Arcane middle and apex circles have moderated supernatural growth a
 
 test('ignition and each early Arcane circle develop the actual body and reserve without granting higher proof or refill',async ctx=>{
  const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
- let s=middleSetup(3);s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s.embodiedAscension=true;
+ let s=currentApexSetup();
  assert.equal(embodiedCapability(s,'a').force,1);
  const curve=[];
  const record=state=>{const h=state.actors.a.living.health,b=embodiedCapability(state,'a');curve.push({circle:av(state).circle.number,force:b.force,hp:h.maxHp,stamina:h.maxStamina,mana:state.actors.a.mana,capacity:av(state).capacity,perception:b.perception,recovery:embodiedVitality(state,'a').recoveryPerHour});};
