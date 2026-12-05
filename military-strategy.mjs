@@ -1,4 +1,4 @@
-import {opposingSides,militaryHostile,isCurrentFront,warGroup} from './military-territory.mjs';
+import {opposingSides,militaryHostile,isCurrentFront,warGroup,militaryParticipant,militaryTreaty} from './military-territory.mjs';
 // Fictional campaign deliberation: own formation readiness and explicitly
 // observed reports. No inspection of hidden opponent strength in scoring.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),DAY=86400;
@@ -31,7 +31,7 @@ export function prepareRecon(s,p){
  const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front];
  if(u.intel?.front===p.front&&s.time-u.intel.time<DAY)return {reason:'military-intelligence-current'};
  // Resolve an explicit local observation; only coarse anonymous counts emerge.
- const w=s.militaryCampaigns[p.campaign],seen=Object.values(s.militaryUnits).filter(v=>opposingSides(w,u.org,v.org)&&(!w.coalitions||militaryHostile(s,w,u.org,v.org))&&v.location===f.location&&v.active>0);
+ const w=s.militaryCampaigns[p.campaign],seen=Object.values(s.militaryUnits).filter(v=>opposingSides(w,u.org,v.org)&&(w.status==='planned'?militaryParticipant(w,v.org):!w.coalitions||militaryHostile(s,w,u.org,v.org))&&v.location===f.location&&v.active>0);
  const total=seen.reduce((n,v)=>n+BigInt(v.active),0n),estimate=total===0n?'none':total<100n?'small':total<1000n?'substantial':'vast';
  const visible=seen.flatMap(v=>['nativeWard','nativeSupport'].flatMap(key=>{const x=v[key];return x?[x,...(x.additional??[])].filter(r=>r.front===p.front&&r.until>s.time&&s.targets[r.target]?.location===v.location&&!s.targets[r.target]?.secret).map(r=>({key,power:r.power,org:v.org})):[];}));
  // Resistance is not delivered offensive force. Both can impede a campaign,
@@ -55,7 +55,7 @@ export function diplomaticNativePressure(s,a,org,other){
  for(const u of Object.values(s.militaryUnits??{})){
   if(u.org!==org||!u.intel)continue;
   const x=freshIntel(s,u,u.intel.front),f=s.militaryFronts?.[u.intel.front],w=s.militaryCampaigns?.[f?.campaign];
-  if(!x||!x.nativeSignals||!isCurrentFront(s,x.front)||!militaryHostile(s,w,org,other))continue;
+  if(!x||!x.nativeSignals||!isCurrentFront(s,x.front)||!(w?.status==='planned'?opposingSides(w,org,other)&&militaryParticipant(w,org)&&militaryParticipant(w,other)&&!militaryTreaty(s,org,other,'truce'):militaryHostile(s,w,org,other)))continue;
   const opponents=warGroup(w,other);
   if(x.nativeOpponent?x.nativeOpponent!==other:opponents?.length!==1)continue;
   pressure=Math.max(pressure,nativeDanger(x));
@@ -85,7 +85,13 @@ export function strategicAdjustment(s,a,g,planned){
   return days<3?70-days*15+Math.floor(traits.compassion/3):-40;
  }
  if(p.kind==='release-prisoners')return 20+Math.floor(traits.compassion/2)+(s.militaryCampaigns[p.campaign].status==='ended'?50:0);
- if(!u)return p.kind==='declare'?(mode==='conquer'?35:5):p.kind==='convoy'?25:0;
+ if(!u){
+  if(p.kind==='declare'){
+   const w=s.militaryCampaigns[p.campaign],pressure=Math.max(0,...w.sides.filter(o=>opposingSides(w,p.org,o)).map(o=>diplomaticNativePressure(s,a,p.org,o)));
+   return (mode==='conquer'?35:5)-Math.floor(pressure*(50+traits.caution)/150);
+  }
+  return p.kind==='convoy'?25:0;
+ }
  const need=Math.max(1,Math.ceil((u.active+u.wounded)/10)),days=Math.floor(u.supplies/need),hurt=Math.floor(100*u.wounded/u.capacity),strength=Math.floor(100*u.active/u.capacity);
  const cautious=traits.caution,ambitious=traits.ambition,low=days<3?65-days*15:0;
  const report=localIntel(s,u,p),danger=reportDanger(report),supernatural=nativeDanger(report);
@@ -103,7 +109,7 @@ export function strategicAdjustment(s,a,g,planned){
  case 'rally':score=80-u.morale+Math.floor(cautious/5);break;
  case 'recover-wounded':score=hurt*2+Math.floor(traits.compassion/3)-(days<2?40:0);break;
  case 'withdraw':score=(u.morale<30?80:0)+(days<1?55:0)+hurt+danger+Math.floor(cautious/4)+(mode==='preserve'?20:0)-65;break;
- case 'recon':score=report?0:40+Math.floor(cautious/5);break;
+ case 'recon':score=report?0:40+Math.floor(cautious/5)+(s.militaryCampaigns[p.campaign].status==='planned'?15:0);break;
  case 'assemble':score=attack+(days>=3?20:-25)+(report?10:-15)-Math.floor(supernatural/2);break;
  case 'battle':case 'engage':case 'breach':score=attack+Math.floor(u.morale/4)-low-danger-Math.floor(hurt/2)-(report?0:35);break;
  case 'capture':score=attack+20-low-supernatural;break;
