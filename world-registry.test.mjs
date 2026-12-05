@@ -124,13 +124,15 @@ test('qualified contextual work consumes actual supplies, retains tools and comp
  const b=npc();b.knowledge=['fact-hint'];b.agency.goals=[];b.agency.shareable=[];
  const f=foundation();f.actors={b};f.accounts=['a','b'];f.professions={surveyor:{skills:['inspection'],qualifications:['licensed'],levels:[{cp:0,title:'Surveyor'}]}};
  f.items={lens:{name:'Lens',kind:'tool'},chalk:{name:'Chalk',kind:'material'}};
- f.stocks={a:{lens:1,chalk:2},b:{lens:1,chalk:2}};
+ f.stocks={a:{},b:{}};
  const t=f.targets.search;delete t.context.actorId;
  t.context.requirements={tools:{lens:1},supplies:{chalk:1},credential:{profession:'surveyor',qualification:'licensed'}};
  t.opportunity={intent:'attempt',motive:'duty',priority:90,knowledge:'fact-hint',opensAt:0,closesAt:100,uses:1};
  const invalid=structuredClone(f);invalid.targets.search.context.requirements.credential.qualification='unknown';assert.equal(author(s,invalid).result.reason,'world-definition');
  const registered=author(s,f);assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  s=reveal(s,'a',['fact-hint']).state;
+ // Fixture possessions, not a GM authoring grant to an existing actor.
+ s.goods.stocks.a={lens:1,chalk:2};s.goods.stocks.b={lens:1,chalk:2};
  assert.equal(act(s,'attempt','search').result.reason,'professional-capability');
  const career={surveyor:{cp:0,skills:['inspection'],qualifications:['licensed'],reputation:0}};
  s.actors.a.career=structuredClone(career);s.actors.b.career=structuredClone(career);validate(s);
