@@ -535,6 +535,7 @@ test('unlawful personal combat creates a real injury case with independent inves
  s.organisations.east.roles.leader.permissions.push('command');
  s.organisations.east.members.d={role:'leader',joinedAt:s.time,standing:0};
  s.organisations.east.members.c={role:'leader',joinedAt:s.time,standing:0};
+ for(const [actorId,x] of [['a',0],['b',1],['c',2]])s.actors[actorId].combatCoordinates={location:'yard',x,y:0};
  for(const actorId of ['a','b','c','d']){
   const out=resolve(s,{requestId:'assault-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-assault-law',...(actorId==='c'?['fact-assault-lead']:[])]}},'gm');
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
