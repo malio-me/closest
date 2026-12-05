@@ -60,7 +60,7 @@ export function nativeAchievement(s,f){
 }
 export function knownNativeAchievementPressure(s,a,filter){
  let pressure=0;
- for(const k of s.actors[a]?.knowledge??[]){
+ for(const k of s.actors?.[a]?.knowledge??[]){
   const f=s.world?.facts[k];if(!f?.nativeAchievement)continue;
   const x=nativeAchievement(s,f);
   if(x&&filter(x))pressure=Math.max(pressure,x.pressure);
