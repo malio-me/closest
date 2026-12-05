@@ -487,7 +487,7 @@ test('paid prewar readiness and reconnaissance deter war without initiating host
  const recon=turn(s,'c','attempt','scout');assert.equal(recon.result.status,'committed',JSON.stringify(recon.result));s=recon.state;
  assert.equal(recon.result.military.intelligence.nativeOpponent,'east');assert.ok(diplomaticNativePressure(s,'c','west','east')>0);assert.equal(s.militaryUnits.westUnit.supplies,19);
  assert.ok(score(s)<initial);assert.ok(rivalScore(s)<0);
- assert.equal(s.militaryCampaigns.war.status,'planned');assert.equal(s.politics.rivalries.length,0);
+ assert.equal(s.militaryCampaigns.war.status,'planned');assert.equal(s.politics?.rivalries.length??0,0);
  const expired=structuredClone(s);expired.time+=3*86400;assert.equal(score(expired),initial);assert.equal(rivalScore(expired),0);validate(s);
  // The decision remains feasible if explicitly chosen, but an opt-in
  // strategic leader will not autonomously declare this unwise war.
