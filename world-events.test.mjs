@@ -181,3 +181,19 @@ test('known market calls respect actual closing phases, instability and the know
  delete s.worldEventLaws.shortage.disruptionRift;assert.equal(localEventBoundary(s,'a',1000),251);
  s.goods.stocks.market.grain=9;assert.equal(localEventBoundary(s,'a',1000),Infinity);
 });
+
+
+test('an expired diplomatic situation leaves the actual treaty available for later independent decisions',()=>{
+ const s=setup();s.targets.proposal={location:'port',political:{kind:'propose-treaty',treaty:'accord'}};s.targets.reply={location:'port',political:{kind:'ratify-treaty',treaty:'accord'}};
+ registerEvents(s,{worldEventLaws:{negotiations:{name:'Negotiations',location:'port',fact:'notice',duration:60,treaty:'accord'}}});
+ validateEvents(s);s.actors.a.location='port';
+ assert.equal(localEventBoundary(s,'a',100),Infinity);
+ s.politics={treaties:{accord:{status:'offered',revision:2}}};s.revision=2;s.time=1;
+ assert.equal(localEventBoundary(s,'a',100),2);
+ assert.deepEqual(advanceEvents(s,q(),{success:true}),[{id:'negotiations',status:'open'}]);validateEvents(s);
+ assert.equal(eventGoals(s,s.actors.a).length,0);
+ s.time=61;s.revision++;assert.deepEqual(advanceEvents(s,q(),{success:true}),[{id:'negotiations',status:'expired'}]);
+ assert.equal(s.politics.treaties.accord.status,'offered');validateEvents(s);
+ s.time=62;s.revision++;s.politics.treaties.accord.status='active';assert.deepEqual(advanceEvents(s,q(),{success:true,political:{kind:'ratify-treaty',treaty:'accord',status:'active'}}),[]);
+ assert.equal(s.worldEvents.negotiations.status,'expired');validateEvents(s);
+});
