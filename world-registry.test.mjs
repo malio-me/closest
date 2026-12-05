@@ -142,3 +142,34 @@ test('qualified contextual work consumes actual supplies, retains tools and comp
  const failed=act(fail,'attempt','search');assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);assert.deepEqual(failed.result.discovery.supplies,{chalk:-1});assert.equal(failed.state.goods.stocks.a.chalk,1);assert.equal(failed.state.targets.search.opportunity.uses,1);assert.equal(failed.state.actors.a.knowledge.includes('fact-secret'),false);
  const request=q(s,'npc-turn','b','b'),out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'search');assert.equal(out.result.success,true);assert.deepEqual(out.result.discovery.supplies,{chalk:-1});assert.deepEqual(out.state.goods.stocks.b,{chalk:1,lens:1});assert.deepEqual(out.state.goods.stocks.a,{chalk:2,lens:1});assert.equal(out.state.targets.search.opportunity.uses,0);assert.equal(act(out.state,'attempt','search').result.reason,'opportunity-unavailable');assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
 });
+
+
+test('completed contextual work opens an ordinary passage for independent actors without granting route knowledge',async()=>{
+ let s=setup();s.actors.a.attribute=50;
+ const b=npc();b.knowledge=['fact-hint','fact-road'];b.agency.goals=[];b.agency.shareable=[];
+ const c=npc();c.knowledge=[];c.agency.goals=[];c.agency.shareable=[];
+ const f=foundation();f.actors={b,c};f.facts['fact-road']=fact('archive','The old path leads to the archive.');
+ f.targets.search.context={description:'Clear the obstructed path',dc:12,cost:2,seconds:5,uses:1,requiresKnowledge:['fact-hint'],successFacts:[]};
+ f.targets.search.context.requirements={tools:{},supplies:{chalk:1}};
+ f.targets.search.opportunity={intent:'attempt',motive:'duty',priority:90,knowledge:'fact-hint',opensAt:0,closesAt:100,uses:1};
+ f.items={chalk:{name:'Chalk',kind:'material'}};f.stocks={a:{},b:{}};
+ f.targets.road={location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-road',requiresCompletion:'search'}};
+ f.targets.return={location:'archive',progress:0,travel:{to:'yard',seconds:5,cost:1,knowledge:'fact-road',requiresCompletion:'search'}};
+ const invalid=structuredClone(f);invalid.targets.road.travel.requiresCompletion='missing';assert.equal(author(s,invalid).result.reason,'world-definition');
+ const unrelated=structuredClone(f);unrelated.targets.search.location='elsewhere';assert.equal(author(s,unrelated).result.reason,'world-definition');
+ const reg=author(s,f);assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.goods.stocks.a.chalk=1;s.goods.stocks.b.chalk=1;
+ s=reveal(s,'a',['fact-hint','fact-road']).state;
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const {routeToward}=await import('./world-routines.mjs');
+ assert.equal(act(s,'move','road').result.reason,'route-obstructed');
+ assert.deepEqual(routeToward(s,s.actors.b,'archive'),[]);
+ assert.ok(!inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='road'));
+ const fail=structuredClone(s);fail.actors.a.attribute=10;fail.actors.a.proficiency=0;fail.targets.search.context.dc=20;
+ const miss=act(fail,'attempt','search');assert.equal(miss.result.status,'committed',JSON.stringify(miss.result));assert.equal(miss.result.success,false);assert.equal(miss.state.targets.search.progress,0);assert.equal(act(miss.state,'move','road').result.reason,'route-obstructed');
+ const request=q(s,'npc-turn','b','b'),cleared=resolve(s,request,'world');assert.equal(cleared.result.status,'committed',JSON.stringify(cleared.result));assert.equal(cleared.result.npcAction.targetId,'search');assert.equal(cleared.result.success,true);s=cleared.state;
+ assert.equal(s.targets.search.progress,1);assert.equal(s.actors.a.location,'yard');assert.deepEqual(routeToward(s,s.actors.b,'archive'),['road']);assert.deepEqual(routeToward(s,s.actors.c,'archive'),[]);
+ assert.ok(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='road'));
+ const moved=act(s,'move','road');assert.equal(moved.result.status,'committed',JSON.stringify(moved.result));assert.equal(moved.state.actors.a.location,'archive');
+ const returned=act(moved.state,'move','return');assert.equal(returned.result.status,'committed');assert.equal(returned.state.actors.a.location,'yard');validate(returned.state);
+});
