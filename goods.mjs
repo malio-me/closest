@@ -106,6 +106,12 @@ export function validateGoods(s){
   const p=t.goods;
   if(p)validateHuntContract(s,t);
   if(!rec(p)||!kinds.includes(p.kind)||!uint(p.cost)||!positive(p.seconds)||!uint(p.uses)||!uint(p.dc)||['travel','social','healthCare','nativePractice','nativeChallenge','profession','context'].some(k=>own(t,k)))throw Error('invalid goods target');
+  // Finite authored theft transfers actual ordinary stock through the same
+  // owner as trade. It is not a public gathering source or a new inventory.
+  if(own(p,'theft')){
+   const x=p.theft;
+   if(p.kind!=='gather'||!rec(x)||Object.keys(x).length!==1||!id(x.actor)||!s.actors[x.actor]?.living||p.uses>1||!positive(p.dc)||!p.requiresKnowledge?.length||p.price!==0||!own(g?.items,p.item)||g.items[p.item].creationRecord||!positive(p.quantity)||!own(g.stocks,p.vendor)||own(s.actors,p.vendor)||['institution','market','rift','recipe','harvest','carcass','creationSupply','medicineSupply','tradeStudy'].some(k=>own(p,k))||!Object.entries(s.justiceActions??{}).some(([k,v])=>s.targets[k]===t&&v.kind==='offense'))throw Error('invalid theft target');
+  }
   if(p.requiresKnowledge!==undefined&&(!Array.isArray(p.requiresKnowledge)||!p.requiresKnowledge.length||new Set(p.requiresKnowledge).size!==p.requiresKnowledge.length||p.requiresKnowledge.some(k=>!own(s.world?.facts,k))))throw Error('invalid goods knowledge requirement');
   // Authored practical commercial learning is optional, and never a
   // prerequisite for ordinary exchange or a source of automatic credentials.
@@ -131,6 +137,7 @@ export function validateGoods(s){
   if(p.institution!==undefined){const i=p.institution;if(!rec(i)||Object.keys(i).some(k=>!['id','wage'].includes(k))||!own(s.organisations,i.id)||!own(g.stocks,i.id)||!own(s.economy?.balances,i.id)||t.affiliation?.id!==i.id||!uint(i.wage)||p.kind!=='craft'&&i.wage!==0||i.id===p.vendor||own(s.civilianSettlements,i.id)||own(s.militaryDepots,i.id)||own(s.genesisSites,i.id)||own(s.dimensionalPockets,i.id)||s.runicArtifacts?.[i.id]?.enterprise)throw Error('invalid institutional goods target');}
   if(p.carcass!==undefined){const c=p.carcass,animal=s.actors[c?.actor],w=animal?.wildlife;if(p.kind!=='gather'||!rec(c)||Object.keys(c).some(k=>!['actor','species'].includes(k))||!w||!own(s.wildSpecies,c.species)||!regionAt(s,t.location)||!own(g?.items,p.item)||g.items[p.item].creationRecord||p.quantity!==1||p.dc!==0||p.uses>1||['vendor','price','institution','market','rift','recipe','harvest'].some(k=>own(p,k)))throw Error('invalid carcass recovery');}
   else if(p.harvest!==undefined){const h=p.harvest,sp=s.wildSpecies?.[h?.species],region=regionAt(s,t.location);if(p.kind!=='gather'||!rec(h)||Object.keys(h).some(k=>!['species','individuals','reserve'].includes(k))||!sp||!region||h.reserve!==undefined&&(!positive(h.reserve)||h.reserve>1000000||s.biospheres[region]?.abstract)||!positive(h.individuals)||h.individuals>100||!own(g?.items,p.item)||g.items[p.item].creationRecord||!positive(p.quantity)||p.quantity>h.individuals*10||!positive(p.dc)||!p.requiresKnowledge?.includes(sp.fact)||['vendor','price','institution','market','rift','recipe'].some(k=>own(p,k)))throw Error('invalid ecological harvest');}
+  else if(p.theft){/* validated above; ordinary stock protections still apply */}
   else if(p.kind==='craft'){if(!own(g?.recipes,p.recipe)||!positive(p.dc))throw Error('invalid craft target');}
   else if(['commission','cancel-commission'].includes(p.kind)){/* validated jointly with the work target below */}
   else if(p.kind==='certify'){if(!validCertification(s,p))throw Error('invalid certification target');}
@@ -179,6 +186,7 @@ export function prepareGoods(s,a,t,q){
  if(institution&&!localInstitutionalStorage(s,owner,t.location))return {reason:'office-unavailable'};
  if(institution){const o=s.organisations[owner],role=o.roles[o.members[q.actorId]?.role];if(!role||!t.affiliation.roles.includes(o.members[q.actorId].role)||p.kind!=='craft'&&!role.permissions.includes('treasury'))return {reason:'organisation-authority'};}
  if(!p.uses)return {reason:'goods-unavailable'};
+ if(p.theft&&p.theft.actor!==q.actorId)return {reason:'theft-capability'};
  if(p.requiresKnowledge?.some(k=>!a.knowledge.includes(k)))return {reason:'goods-knowledge'};
  if(p.rift!==undefined){
   const r=s.dimensionalRifts[p.rift];
@@ -271,6 +279,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const tradeMastery=success&&plan.vendor&&study&&career?.skills.includes(study.skill)
   ?advanceMastery(career,[study.skill],study.challenge,a,s.economy.professions[study.profession],s,{seconds:p.seconds,application:'work:trade-'+p.kind+'-'+p.item}):null;
  if(plan.reading){const learned=success?plan.reading.learned:[];s.actors[q.actorId].knowledge.push(...learned);return {kind:p.kind,items:{},coinDelta:0,reading:{item:p.item},learned};}
+ if(p.theft)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{theft:{source:p.vendor,item:p.item,quantity:p.quantity}}:{})};
  if(plan.carcass)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{carcass:plan.carcass,...(plan.cooperativeHunt?{cooperativeHunt:plan.cooperativeHunt}:{})}:{})};
  if(plan.harvest){const h=plan.harvest,b=s.biospheres[h.region];let conservation;if(success&&!b.abstract){const available=untrackedPopulation(s,h.region,h.species),remaining=b.populations[h.species]-h.individuals;if(remaining)b.populations[h.species]=remaining;else delete b.populations[h.species];const reserve=p.harvest.reserve;if(reserve!==undefined&&available-h.individuals<reserve)conservation={reserve,before:available,remaining:available-h.individuals};}return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{harvest:{...h,...(b.abstract?{abstract:true}:{}),...(conservation?{conservation}:{})}}:{})};}
  if(plan.commissionAction)return {kind:p.kind,items:{},coinDelta:0,...(success?{commission:applyCommissionAction(s,plan.commissionAction)}:{})};
