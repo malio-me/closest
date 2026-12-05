@@ -232,6 +232,13 @@ test('actual blocked native expenditure justifies mana recovery even when the au
  assert.equal(relevantRecovery(s,'a',d,threat,[{target,reason:'resource'}]),true);
  for(const t of [{...target,secret:'hidden'},{...target,location:'elsewhere'},{...target,context:{...target.context,requiresKnowledge:['unknown']}},{...target,combat:{...target.combat,opponent:'unseen'}}])assert.equal(relevantRecovery(s,'a',d,threat,[{target:t,reason:'resource'}]),false);
  assert.equal(relevantRecovery(s,'a',d,threat,[{target,reason:'dimensional-capability'}]),false);
+ // An old composition is retained for replay, not a fresh combat preference.
+ const old={...target,context:{...target.context,cost:5}};
+ s.targets['composed-combat-old']=old;
+ assert.equal(relevantRecovery(s,'a',d,threat),false);
+ assert.equal(relevantRecovery(s,'a',d,threat,[{target:old,reason:'resource'}]),true);
+ s.targets.registered=old;assert.equal(relevantRecovery(s,'a',d,threat),true);
+ delete s.targets.registered;delete s.targets['composed-combat-old'];
  assert.equal(relevantRecovery(s,'a',d,new Map(),[{target,reason:'resource'}]),false);
  s.targets.recover=recovery;
  assert.equal(recoveryCatalogue(s,'a',()=>({action:{seconds:2,cost:0},arcane:{gain:17}}))[0].possibleGain,17);
