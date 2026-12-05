@@ -5,7 +5,7 @@ import {greatBestiary} from './starting-world-bestiary.mjs';
 import {griffinHighlands} from './starting-world-highlands.mjs';
 import {dragonTerritory} from './starting-world-dragons.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
-import {fixture,resolve,validate,resolveGenesisDefinition} from './engine.mjs';
+import {currentFixture,currentRulesReason,resolve,validate,resolveGenesisDefinition} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {regions,guilds,registerDefinitions,YEAR,WORLD_EDITION,mortalCommunities} from './starting-world-data.mjs';
@@ -337,7 +337,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  }else ({playerName,region,playerAge,seed,creation,openingStats}=resolveStartingIdentity({playerName,region,playerAge,seed,creation,generatedWorld},regions));
  if(typeof campaignId!=='string'||typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(creation?.race??'human')?.startingAgeLimit??150)||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
  validateCreation(creation,region,playerAge,regions,generatedWorld);
- let s=fixture(campaignId);s.rng=seed;if(openingStats)s.actors.a.attribute=openingStats.attribute;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
+ let s=currentFixture(campaignId);s.rng=seed;if(openingStats)s.actors.a.attribute=openingStats.attribute;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
  const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR};
  base.professions={governance:prof(['administration','diplomacy'],'Court assistant','Senior administrator'),scholarship:prof(['research','instruction'],'Scholar','Senior scholar'),'guild-service':prof(['administration','assessment'],'Guild assistant','Senior guild officer')};
  Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession(),'beast-training':{skills:['handling'],talent:{handling:'beast-handling'},specialisations:{'biological-conditioning':{mastery:{handling:20},precision:1,workmanship:0},'dangerous-beast-handling':{mastery:{handling:20},precision:1,workmanship:0}},qualifications:[],levels:[{cp:0,title:'Animal Handler'},{cp:6,title:'Beast Trainer',recognition:{mastery:{handling:20}}},{cp:20,title:'Experienced Beast Trainer',recognition:{mastery:{handling:40}}}]}},huntCraftProfessions());
@@ -490,7 +490,6 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
  if(worldFirst){
-  s.embodiedAscension=true;
   if(physicalEndurance)for(const [id,a] of Object.entries(s.actors))if(id!=='a'&&a.living?.origin==='mortal'&&a.living.health.hp&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   s=registerGenesisPartner(s);
   s=registerSacredOpportunities(s,true);
@@ -564,11 +563,10 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  // New campaigns always have permanent native bodily development.
  // The ordinary mortal stamina pilot remains independently opt-in;
  // cultivators acquire its existing reservoir at attained milestones.
- s.embodiedAscension=true;
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]&&(!worldFirst||a.living.health.maxStamina===undefined)){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
  s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
  if(generatedWorld&&!worldFirst)s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers);
- validate(s);return s;
+ validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
 }
 
 // A fresh world is an unpublished draft, not a playable campaign. The
@@ -576,7 +574,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
 export function createStartingWorld(options={}){return finishFoundation(buildFoundation(options));}
 export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true}={}){
  const foundation=buildFoundation({campaignId,seed,region:worldRegion,detailedWildlife,beastHeritages,physicalEndurance,generatedWorld:true},true);
- validate(foundation.state);
+ validate(foundation.state);const obsolete=currentRulesReason(foundation.state);if(obsolete)throw Error(obsolete);
  return {kind:'elyndra-world-draft',worldSeed:foundation.worldSeed,physicalEndurance,reliefInfo:foundation.reliefInfo,state:foundation.state};
 }
 function checkDraft(draft){

@@ -4,12 +4,12 @@ import {mkdtempSync,writeFileSync,readFileSync,copyFileSync,rmSync} from 'node:f
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {fixture,resolve,validate} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,resolve,validate} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {dialogueRequest} from './gameplay.mjs';
 import {dispatchGateway} from './gateway.mjs';
-import {setup as arcaneSetup} from './arcane-test-fixture.mjs';
+import {currentArcaneSetup as arcaneSetup} from './arcane-test-fixture.mjs';
 test('gateway separate processes, campaign isolation and backup restoration',()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-gateway-'));try{for(const id of ['alpha','beta'])writeFileSync(join(d,id+'.json'),JSON.stringify(fixture(id)),{mode:0o600});const call=(q,principal='player')=>spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,principal],{input:JSON.stringify(q),encoding:'utf8'});const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};const b=readFileSync(join(d,'beta.json'),'utf8');const first=call(q);assert.equal(first.status,0,first.stderr);assert.equal(JSON.parse(first.stdout).status,'committed');assert.equal(readFileSync(join(d,'beta.json'),'utf8'),b);copyFileSync(join(d,'alpha.json'),join(d,'backup.json'));rmSync(join(d,'alpha.json'));copyFileSync(join(d,'backup.json'),join(d,'alpha.json'));assert.deepEqual(JSON.parse(call(q).stdout),JSON.parse(first.stdout));assert.equal(JSON.parse(call(q,'other').stdout).reason,'unauthorized');assert.notEqual(call({...q,campaignId:'../alpha'}).status,0);assert.equal(JSON.parse(call({campaignId:'alpha',actorId:'a',intent:'view'}).stdout).mana,90);}finally{rmSync(d,{recursive:true,force:true});}});
 
 test('trusted gateway schedules an owned NPC without mutating the save',()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-routine-'));try{const s=fixture('alpha');s.actors.b={...structuredClone(s.actors.a),controller:'world',living:ordinaryHuman('NPC'),agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:50},relationships:{},goals:[{id:'train',targetId:'stone',intent:'practice',motive:'growth',priority:10,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt:0}}};const path=join(d,'alpha.json'),before=JSON.stringify(s);writeFileSync(path,before);const call=(q,principal)=>{const r=spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,principal],{input:JSON.stringify(q),encoding:'utf8'});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);};const query={campaignId:'alpha',intent:'next-npc'};assert.equal(call(query,'player'),null);const request=call(query,'world');assert.equal(request.actorId,'b');assert.equal(readFileSync(path,'utf8'),before);assert.equal(call(request,'world').status,'committed');assert.equal(call(query,'world'),null);assert.equal(JSON.parse(readFileSync(path)).actors.b.agency.routine.nextAt,16);}finally{rmSync(d,{recursive:true,force:true});}});
@@ -220,5 +220,16 @@ test('gateway time-bounded waiting persists exact elapsed time and reconciles th
   const advanced=await dispatchGateway(d,'player',mixed);assert.equal(advanced.activity.completed,2);assert.equal(advanced.activity.elapsed,360);assert.equal(advanced.current.time,1560);assert.deepEqual(await dispatchGateway(d,'player',mixed),advanced);assert.deepEqual(await dispatchGateway(d,'player',{...scope,intent:'gameplay-reconcile',action:next}),advanced);assert.deepEqual(await dispatchGateway(d,'player',{...mixed,intent:'gameplay-reconcile'}),advanced);await assert.rejects(dispatchGateway(d,'player',{...mixed,intent:'gameplay-reconcile',maxSeconds:361}),/activity-conflict/);
   const recurrent={...mixed,action:{...next,requestId:'recurrent-wait',expectedRevision:advanced.current.revision},repeat:3,maxSeconds:1080};
   const cycled=await dispatchGateway(d,'player',recurrent);assert.equal(cycled.activity.completed,6);assert.equal(cycled.activity.elapsed,1080);assert.equal(cycled.current.time,2640);assert.deepEqual(await dispatchGateway(d,'player',recurrent),cycled);assert.deepEqual(await dispatchGateway(d,'player',{...recurrent,intent:'gameplay-reconcile'}),cycled);await assert.rejects(dispatchGateway(d,'player',{...recurrent,intent:'gameplay-reconcile',repeat:2}),/activity-conflict/);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+// Historical files remain byte-for-byte intact and cannot become live worlds.
+test('gateway rejects historical rules without opening a write or migrating the save',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-retired-rules-'));try{
+  const s=legacyFixture('alpha'),path=join(d,'alpha.json'),before=JSON.stringify(s);writeFileSync(path,before);
+  const scope={campaignId:'alpha',actorId:'a'},action={...scope,requestId:'retired',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'practice',targetId:'stone'};
+  assert.deepEqual(await dispatchGateway(d,'player',{...scope,intent:'gameplay-view'}),{status:'rejected',reason:'legacy-embodiment'});
+  assert.deepEqual(await dispatchGateway(d,'player',{...scope,intent:'gameplay-turn',action,worldTurns:0}),{status:'rejected',reason:'legacy-embodiment'});
+  assert.equal(readFileSync(path,'utf8'),before);validate(s);
  }finally{rmSync(d,{recursive:true,force:true});}
 });

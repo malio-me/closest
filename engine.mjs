@@ -222,6 +222,18 @@ const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export function fixture(id='disposable') {
  return {schema:2,rulesVersion:'b02b',campaignId:id,revision:0,time:0,rng:123456789,actors:{a:{controller:'player',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:[]}},targets:{stone:{location:'yard',progress:0,secret:'hidden'}},history:{}};
 }
+// Current construction never starts on the historical stamina-only rule.
+// The old fixture remains only for explicit low-level compatibility tests.
+export function currentFixture(id='disposable'){return {...fixture(id),embodiedAscension:true};}
+// The live boundary accepts only current native laws, even if a legacy law
+// is registered but not yet used. Never upgrade an existing save in place.
+export function currentRulesReason(s){
+ if(s?.embodiedAscension!==true)return 'legacy-embodiment';
+ for(const key of ['martialLaws','arcaneLaws','soulLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws']){
+  if(Object.values(s[key]??{}).some(l=>l.refinementLaw?.version!==1))return 'legacy-native-law';
+ }
+ return null;
+}
 // Only conventional self-training may be made available contextually.
 // A registered local training opportunity establishes a suitable place.
 // Do not copy finite essence sources, named opponents, gifts, consent,

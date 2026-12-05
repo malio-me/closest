@@ -1,10 +1,12 @@
 import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from './arcane-identity.mjs';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
+import {fixture,currentRulesReason,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateArcaneLaw,circles} from './arcane.mjs';
-// Shared disposable earned Arcane trajectory for cross-discipline combat tests.
+import {withArcaneRefinement} from './arcane-refinement.mjs';
+// Legacy setup helpers remain available for explicit compatibility tests.
+// Current combat trajectories must select the current constructor before earning any proof.
 const t=(kind,extra={})=>({location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}});
 const gm=(s,inputs)=>resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
 const q=(s,targetId,intent='cultivate-arcane')=>({requestId:'act-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId:'a'});
@@ -27,4 +29,12 @@ function apexSetup(identity){const s=advancedSetup(3,identity),arcaneSpells={},t
 function renewWorld(s){if(av(s).apex?.world.active)return s;if(!av(s).advanced.domain.active)s=step(s,'manifest-15');return step(s,'world');}
 function apexProof(s,n){s=renewWorld(s);if(n===16)return step(s,'cast-16','attempt');if(n===17)return step(step(know(s,['fact-astral']),'trace'),'cast-17','attempt');if(n===18)return step(s,'bond');if(n===19)return step(step(s,'personal'),'cast-19','attempt');return step(s,'unity');}
 function apexReady(i,initial=apexSetup()){let s=advancedReady(15,initial);s=step(advancedProof(s,15),'circle-15');for(let n=16;n<=i;n++){s=fill(s);s=step(s,'study-'+['sovereignty','astral','realm','axiom','unity'][n-16]);for(const k of ['weave','practice','prove','refine'])s=step(s,k+'-'+n);for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+n);s=step(s,'integrate-'+n);if(n===i)return s;s=step(apexProof(s,n),'circle-'+n);}return s;}
+function currentArcaneFixture(s){
+ assert.equal(s.arcane.a.circle,-1,'current rules must precede ignition');
+ assert.equal(s.arcane.a.open.length,0,'current rules must precede native anatomy');
+ s.embodiedAscension=true;s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);
+ assert.equal(currentRulesReason(s),null);validate(s);return s;
+}
+export const currentArcaneSetup=(profile='F',identity)=>currentArcaneFixture(setup(profile,3,identity));
+export const currentApexSetup=identity=>currentArcaneFixture(apexSetup(identity));
 export {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,renewWorld,apexProof,apexReady};

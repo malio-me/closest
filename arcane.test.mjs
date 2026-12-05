@@ -1,4 +1,4 @@
-import {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,renewWorld,apexProof,apexReady} from './arcane-test-fixture.mjs';
+import {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,currentApexSetup,renewWorld,apexProof,apexReady} from './arcane-test-fixture.mjs';
 import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from './arcane-identity.mjs';
 import {populationWeights} from './inheritance.mjs';
 import {test} from 'node:test';
@@ -764,10 +764,7 @@ test('earned Circle VII mage sustains a proven bodily enchantment, pays for each
 // High-stage direct applications use the same common-contact transaction.
 test('earned apex Arcane heart supports reciprocal independently chosen casts and funded barriers at a single contact instant',ctx=>{
  const trait='infinite-astral-mana-heart';
- let initial=apexSetup(evolutionSetup(trait));
- // Exercise the same embodied progression used by new campaigns from
- // ignition onward. A legacy stamina-only fixture is not a modern apex.
- initial.embodiedAscension=true;initial.arcaneLaws.ac=withArcaneRefinement(initial.arcaneLaws.ac);
+ const initial=currentApexSetup(evolutionSetup(trait));
  const mortalHp=initial.actors.a.living.health.maxHp;
  let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));s=fill(s);
  assert.equal(s.actors.a.living.health.maxHp,mortalHp+25*(13440-1),'earned Circle XX embodied health');

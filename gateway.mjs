@@ -3,7 +3,7 @@ import {readFileSync, realpathSync, lstatSync, existsSync, mkdtempSync, openSync
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
-import {transact,view,validate,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
+import {transact,view,validate,currentRulesReason,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
 import * as nativeGameplay from './gameplay.mjs';
 import {gmContext} from './world-registry.mjs';
 import {reconcileGmBatch} from './gm-turn.mjs';
@@ -26,7 +26,7 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
    const dir=openSync(directory,'r');try{fsyncSync(dir);}finally{closeSync(dir);}
   }finally{rmSync(temporary,{recursive:true,force:true});}
  };
- const read=()=>{const value=JSON.parse(readFileSync(draftPath,'utf8'));if(value.state?.campaignId!==q.campaignId||value.kind!=='elyndra-world-draft')throw Error('invalid world draft scope');validate(value.state);return value;};
+ const read=()=>{const value=JSON.parse(readFileSync(draftPath,'utf8'));if(value.state?.campaignId!==q.campaignId||value.kind!=='elyndra-world-draft')throw Error('invalid world draft scope');validate(value.state);const obsolete=currentRulesReason(value.state);if(obsolete)throw Error(obsolete);return value;};
  const summary=value=>({campaignId:q.campaignId,stage:'world-before-character',seed:value.worldSeed,revision:value.state.revision,time:value.state.time,actors:Object.keys(value.state.actors).length-1,entities:Object.keys(value.state.world.entities).length,organisations:Object.keys(value.state.organisations??{}).length});
  if(q.intent==='gameplay-world-view'){if(existsSync(path))throw Error('campaign already finalized');const value=read(),s=value.state;return {...summary(value),rulesVersion:s.rulesVersion,characterOptions:establishedOpeningOptions(s),regions:Object.entries(s.world.entities).filter(([,e])=>['kingdom','region','city','settlement','realm','world'].includes(e.kind)).map(([id,e])=>({id,name:e.name,kind:e.kind,summary:e.summary})),population:Object.entries(s.civilianSettlements??{}).map(([id,c])=>({id,location:c.location,cohorts:c.cohorts})),institutions:Object.keys(s.organisations??{}).map(id=>({id,name:s.world.entities[id]?.name,kind:s.world.entities[id]?.kind,members:Object.keys(s.organisations[id].members).length,treasury:s.economy?.balances[id]})),nativeEnrollments:Object.fromEntries(['martial','arcane','souls','runic','dimensional','transmutation','covenant','mysticism','divineFirmaments'].map(k=>[k,Object.keys(s[k]??{}).filter(id=>id!=='a').map(id=>({id,location:s.actors[id].location}))])),world:gmContext(s,'gm','a',q.selection)};}
  // A draft has one short, exclusive writer. All writes are synchronous
@@ -43,7 +43,7 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
   }
   const value=read();
   if(q.intent==='gameplay-world-fill'){
-   const out=fillStartingWorld(value,q.registration);if(out.result.status==='committed'&&out.draft.state.revision!==value.state.revision)publish(draftPath,out.draft,true);
+   const out=fillStartingWorld(value,q.registration);const obsolete=currentRulesReason(out.draft.state);if(obsolete)return {status:'rejected',reason:obsolete};if(out.result.status==='committed'&&out.draft.state.revision!==value.state.revision)publish(draftPath,out.draft,true);
    return {...summary(out.draft),result:out.result};
   }
   if(q.expectedRevision!==value.state.revision)throw Error('world draft revision mismatch');
@@ -77,18 +77,19 @@ if(q.intent==='gm-batch'){
  // publication. A transport request is not a second GM execution engine.
  const b=q.batch;
  if(principal!=='gm'||actorScope!==undefined||!b||b.campaignId!==q.campaignId||b.actorId!==q.actorId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
- return transact(path,b,principal,{gmBatch:true});
+ return transact(path,b,principal,{gmBatch:true,currentRules:true});
 }
 if(q.intent==='gameplay-turn'||q.intent==='gameplay-say'){
  if(actorScope!==undefined){const s=JSON.parse(readFileSync(path,'utf8'));validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');if(!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});}
  if(q.intent==='gameplay-turn'){
   const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
-  return transact(path,action,principal,{gameplay:true,worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence});
+  return transact(path,action,principal,{gameplay:true,currentRules:true,worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence});
  }
- return transact(path,dialogueRequest(q),principal,{gameplay:true,worldTurns:q.worldTurns??1});
+ return transact(path,dialogueRequest(q),principal,{gameplay:true,currentRules:true,worldTurns:q.worldTurns??1});
 }
 const s=JSON.parse(readFileSync(path,'utf8'));validate(s);
 if(s.campaignId!==q.campaignId) throw Error('campaign mismatch');
+const obsolete=currentRulesReason(s);if(obsolete)return {status:'rejected',reason:obsolete};
 if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
 const snapshot={revision:String(s.revision),text:JSON.stringify(s)};
 let result;
@@ -132,7 +133,7 @@ else if(q.intent==='gameplay-physical-design'||q.intent==='gameplay-manuscript-d
  result=inspect(snapshot,q.campaignId,principal,q.actorId,q.design,q.materials);
 }
 else if(typeof q.intent==='string'&&q.intent.startsWith('gameplay-'))throw Error('unknown gameplay command');
-else result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transact(path,q,principal);
+else result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transact(path,q,principal,{currentRules:true});
 return result;
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
