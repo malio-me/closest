@@ -3531,7 +3531,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // A reactive guard need not monopolise an open encounter when the
  // practitioner already has funded sustained magical protection. Preserve
  // authored combat constraints (including bounded exhibitions).
- const ward=s.arcane?.[q.actorId]?.barrier,soul=s.souls?.[q.actorId],channel=best?.planned.t.combat?.against??[...awareness.threats.values()].sort((x,y)=>y.time-x.time)[0]?.kind;
+ const ward=s.arcane?.[q.actorId]?.barrier,soul=s.souls?.[q.actorId],channel=best?.planned.t.combat?.against??[...(awareness?.threats?.values()??[])].sort((x,y)=>y.time-x.time)[0]?.kind;
  const continuing=channel==='magical'&&ward?.until>s.time&&ward.remaining>0&&a.mana>=2&&s.arcane[q.actorId].stability||channel==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0;
  const protectedChoice=s.embodiedAscension===true&&best?.goal.source==='combat'&&best.planned.combat?.kind==='guard'&&continuing&&
   !a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
