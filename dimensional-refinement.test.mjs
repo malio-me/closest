@@ -78,9 +78,11 @@ test('earned spatial boundary stops weak combat contacts, but concentrated conta
  assert.equal(stopped.plan.onSuccess.damage,0);assert.equal(stopped.plan.onSuccess.injury,undefined);assert.equal(stopped.plan.onSuccess.fatal,false);
  assert.equal(m(s).sru,before-3);assert.equal(m(s).strain,stress+2);
  const strong={onSuccess:{damage:p.strength*4,damageKind:'magical'}};
+ const damaged=structuredClone(s);m(damaged).integrity=Math.floor(l(damaged).integrity/2);
+ const impaired=applyDimensionalWard(damaged,'a',p,strong,true,scene);assert.ok(impaired.report.absorbed<=Math.floor(p.strength/2));
  const hit=applyDimensionalWard(s,'a',p,strong,true,scene);
  assert.ok(hit.report.absorbed>0&&hit.plan.onSuccess.damage>0);
- assert.equal(hit.report.absorbed+hit.plan.onSuccess.damage,strong.onSuccess.damage);
+ assert.equal(hit.report.absorbed+hit.plan.onSuccess.damage,strong.onSuccess.damage);assert.ok(hit.report.absorbed>impaired.report.absorbed);
  const reserve=m(s).sru;assert.equal(applyDimensionalWard(s,'a',{...p,committedSru:reserve},weak,true,scene).report,undefined);
  assert.equal(m(s).sru,reserve);validateDimensional(s);
 });
