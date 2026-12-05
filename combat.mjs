@@ -445,7 +445,14 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement){
  const support=supportedPressure(combinedAuthorityPressure(contest,domain),group),pressure=support.adjustment;
  const breach=tacticalBreach(t,refined,group,opening);
  const reactive=c.damageKind==='kinetic'&&!activeControl(s,b)&&!activeRecovery(s,b,seconds)&&!x.living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)))?activeReinforcement(s,b,seconds):null;
- const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0) +nativeEvasion(s,b,c.damageKind,offense?.system)+pressure+(c.damageKind==='kinetic'?(embodiedCapability(s,b).reflexes??embodiedCapability(s,b).agility)-(embodiedCapability(s,q.actorId).reflexes??embodiedCapability(s,q.actorId).agility)-(reinforcement?.addedReflexes??0)+(reactive?.addedReflexes??0):0));if(!int(dc,1))return {reason:'overflow'};
+ // A practiced Martial release tracks movement through the same earned
+ // kinetic coordination that enables its user's evasion. Compare those
+ // capabilities rather than treating a peer as an ordinary aim apparatus
+ // facing a flat supernatural penalty. Physical reflex difference, active
+ // evasion, paid counter and intrinsic resistance all remain independent.
+ const evasion=nativeEvasion(s,b,c.damageKind,offense?.system);
+ const tracking=s.embodiedAscension===true&&refined&&offense?.system==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)?Math.min(evasion,nativeEvasion(s,q.actorId,'kinetic','martial')):0;
+ const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0)+evasion-tracking+pressure+(c.damageKind==='kinetic'?(embodiedCapability(s,b).reflexes??embodiedCapability(s,b).agility)-(embodiedCapability(s,q.actorId).reflexes??embodiedCapability(s,q.actorId).agility)-(reinforcement?.addedReflexes??0)+(reactive?.addedReflexes??0):0));if(!int(dc,1))return {reason:'overflow'};
  const physical=preparePhysical(x,{physical:{onSuccess:effect({...c,damage})}},s.revision,q.targetId);if(physical.reason)return physical;
  return {kind:'strike',opponent:b,dc,physical,guard:guard?.mode??null,...(group?{group}:{}),...(opening?{opening}:{}),...(guard?.counter?{counter:guard.counter}:{}),...(contest?{authorityContest:contest.report}:{}),...(domain?{domainContest:domain.report}:{}),...(breach?{breach}:{}),...(support.support?{authoritySupport:support.support}:{}),...((contest&&domain||support.support)?{authorityPressure:pressure>0?'suppressed':pressure<0?'dominant':'contested'}:{})};
 }

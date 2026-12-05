@@ -743,6 +743,12 @@ test('two attained Intent Manifestation practitioners use their native repertoir
  const projection=structuredClone(personal);
  projection.actors.elder.combatCoordinates={location:'yard',x:5,y:0};
  const releases=[];
+ // Peers must compare their own earned movement control, not give one
+ // side an unopposed supernatural evasion bonus against a mastered release.
+ const {nativeEvasion}=await import('./native-combat-delivery.mjs');
+ const peerEvasion=nativeEvasion(projection,'rival','kinetic','martial');
+ assert.ok(peerEvasion>0);
+ assert.equal(nativeEvasion(projection,'elder','kinetic','martial'),peerEvasion);
  for(const investment of [1,2,4]){
   const composition={martialStrike:{technique:'mc-manifestation',application:'manifestation',opponent:'rival',tempo:'committed',investment}};
   const opt=inspectCombatComposition(projection,'elder','player',composition);assert.ok(opt.ready,JSON.stringify(opt));
@@ -751,7 +757,7 @@ test('two attained Intent Manifestation practitioners use their native repertoir
   const r=out.result;
   assert.equal(r.techniqueUse.vitalDelta,-foundation.martialTechniques['mc-manifestation'].vitalCost*investment);
   assert.equal(r.combat.execution.investment,investment);
-  releases.push({investment,output:r.combat.offense.potentialDamage,damage:r.combat.damage,hit:r.combat.hit,vital:-r.techniqueUse.vitalDelta});
+  releases.push({investment,output:r.combat.offense.potentialDamage,damage:r.combat.damage,hit:r.combat.hit,dc:r.dc,total:r.total,vital:-r.techniqueUse.vitalDelta});
   assert.deepEqual(resolve(out.state,q,'player'),{state:out.state,result:r});
  }
  assert.ok(releases[0].output<releases[1].output&&releases[1].output<releases[2].output);

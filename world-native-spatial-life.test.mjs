@@ -538,6 +538,14 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
   assert.ok(m().strain+stress<=l.maxStrain);
   if(!pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12))assert.equal(h.act('cultivate-covenant',target).status,'rejected');
   bothPermissions(scopeState,target,12,10);assert.equal(m().proofs.length,before);
+  // Maintaining pacts while spirits deliberate can spend additional strain.
+  // Recheck the actual budget at contact, not only before consent.
+  for(let i=0;m().strain+stress>l.maxStrain&&i<10;i++){
+   raw(regId());
+   if(!pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12))bothPermissions(scopeState,target,12,10);
+  }
+  assert.ok(m().strain+stress<=l.maxStrain);
+  assert.ok(pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12));
   const result=raw(target);assert.equal(m().proofs.length,grade);assert.equal(scopeState(),undefined);assert.equal(JSON.stringify(h.state.biospheres),bio);return result;
  }
  // The Grade XIII count threshold is 108 nodes, but each individual
