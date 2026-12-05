@@ -52,7 +52,7 @@ import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,ap
 import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 import {protectSacredExposure,sacredProtectionCapacity} from './mysticism-apex.mjs';
-import {protectDivineManifestation} from './godhood-middle.mjs';
+import {protectDivineManifestation,divineProtectionCapacity} from './godhood-middle.mjs';
 import {covenantIntent,validateCovenant,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 import {prepareBiologicalProtection,applyBiologicalProtection} from './transmutation-middle.mjs';
 import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTransmutation,transmutationView,genesisRestorationOptions} from './transmutation.mjs';
@@ -3561,7 +3561,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // practitioner already has funded sustained magical protection. Preserve
  // authored combat constraints (including bounded exhibitions).
  const ward=s.arcane?.[q.actorId]?.barrier,soul=s.souls?.[q.actorId],channel=best?.planned.t.combat?.against??[...(awareness?.threats?.values()??[])].sort((x,y)=>y.time-x.time)[0]?.kind;
- const continuing=channel==='magical'&&ward?.until>s.time&&ward.remaining>0&&a.mana>=2&&s.arcane[q.actorId].stability||channel==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(channel)&&!!prepareDimensionalWard(s,q.actorId,{location:a.location},0)||!!channel&&prepareBiologicalProtection(s,q.actorId,{location:a.location},0)?.adapt===channel||sacredProtectionCapacity(s,q.actorId,channel)>0||covenantProtectionCapacity(s,q.actorId,channel)>0;
+ const continuing=channel==='magical'&&ward?.until>s.time&&ward.remaining>0&&a.mana>=2&&s.arcane[q.actorId].stability||channel==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(channel)&&!!prepareDimensionalWard(s,q.actorId,{location:a.location},0)||!!channel&&prepareBiologicalProtection(s,q.actorId,{location:a.location},0)?.adapt===channel||sacredProtectionCapacity(s,q.actorId,channel)>0||covenantProtectionCapacity(s,q.actorId,channel)>0||divineProtectionCapacity(s,q.actorId,channel)>0;
  const protectedChoice=s.embodiedAscension===true&&best?.goal.source==='combat'&&best.planned.combat?.kind==='guard'&&continuing&&
   !a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
  // A feasible but low-urgency reactive recovery must not exclude the

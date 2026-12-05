@@ -10,6 +10,7 @@ import {prepareDimensionalWard} from './dimensional-middle.mjs';
 import {prepareBiologicalProtection} from './transmutation-middle.mjs';
 import {sacredProtectionCapacity} from './mysticism-apex.mjs';
 import {covenantProtectionCapacity} from './covenant-apex.mjs';
+import {divineProtectionCapacity} from './godhood-middle.mjs';
 // Preserve method identity across separately composed targets. A missed
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
@@ -161,7 +162,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // An imminent visible cast, a depleted barrier or serious injury can
    // still make a separate interception the sensible choice.
    const barrier=s.arcane?.[a]?.barrier;
-   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0)||!!latest.kind&&prepareBiologicalProtection(s,a,{location:actor.location},0)?.adapt===latest.kind||sacredProtectionCapacity(s,a,latest.kind)>0||covenantProtectionCapacity(s,a,latest.kind)>0;
+   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0)||!!latest.kind&&prepareBiologicalProtection(s,a,{location:actor.location},0)?.adapt===latest.kind||sacredProtectionCapacity(s,a,latest.kind)>0||covenantProtectionCapacity(s,a,latest.kind)>0||divineProtectionCapacity(s,a,latest.kind)>0;
    if(s.embodiedAscension===true&&!latest.preparing&&funded)
     score-=Math.max(0,30-Math.floor(caution/5)-Math.floor(hurt/3));
   }else score-=15;
