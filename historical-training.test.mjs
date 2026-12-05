@@ -564,6 +564,10 @@ test('contextual high road confrontation: advanced native practitioners draw on 
  assert.equal(n.arcane.elder.circle,5);assert.equal(mcRealm(n.martial.warden),18);
  assert.ok(n.martial.warden.depth.techniques['mc-external'].proven);
  assert.equal(n.actors.warden.living.development.constitutions[0].id,heritage);
+ for(const id of ['elder','warden'])assert.equal(n.actors[id].living.health.stamina,n.actors[id].living.health.maxStamina);
+ const fatigued=structuredClone(b);fatigued.actors.warden.living.health.stamina=70;
+ const opening=author(s,fatigued);assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));
+ assert.equal(opening.state.actors.warden.living.health.stamina,opening.state.actors.warden.living.health.maxStamina-30);
  const snapshot=id=>({health:n.actors[id].living.health,body:embodiedCapability(n,id),position:n.actors[id].combatCoordinates,mana:n.actors[id].mana,vital:n.martial?.[id]?.vital,surrender:n.actors[id].combatSurrender,hold:n.actors[id].combatHold,spells:Object.keys(n.arcane?.[id]?.spells??{}),techniques:Object.keys(n.martial?.[id]?.depth?.techniques??{})});
  const initial=Object.fromEntries(['elder','warden'].map(id=>[id,snapshot(id)])),start=n.time,deadline=start+120,receipts=[];
  const ended=()=>['elder','warden'].find(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard');

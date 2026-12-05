@@ -97,7 +97,12 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   }
   if(threat)score+=g.intent==='rest'||g.intent==='treat'?hurt-25:-35;return score-costPressure(s,a,p);
  }
- if(c.kind==='recover')return activeRecovery(s,a)?70+Math.min(30,activeRecovery(s,a).until-s.time)*2-costPressure(s,a,p):p.combat?.staminaGain&&h.stamina<=Math.floor(h.maxStamina/4)?45+Math.floor(caution/4)-Math.min(20,p.action.seconds):-100;
+ if(c.kind==='recover'){
+  if(activeRecovery(s,a))return 70+Math.min(30,activeRecovery(s,a).until-s.time)*2-costPressure(s,a,p);
+  if(!p.combat?.staminaGain||h.stamina>Math.floor(h.maxStamina/4))return -100;
+  const urgency=s.embodiedAscension===true?Math.max(0,25-Math.floor(100*h.stamina/h.maxStamina))*3:0;
+  return 45+Math.floor(caution/4)+urgency-Math.min(20,p.action.seconds);
+ }
  if(c.kind==='reposition'){
   const change=spatialChange(s,a,c,awareness);
   if(change===null||change===0)return -90-costPressure(s,a,p);

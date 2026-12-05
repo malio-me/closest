@@ -1378,3 +1378,40 @@ test('attained Soul resilience persists independently of SU and remains vulnerab
  m.integrity=0;assert.equal(intrinsicDurability(s,'a').spiritual,0);
  assert.equal(intrinsicDurability(s,'a').magical,undefined);
 });
+
+
+test('low stamina recovery can compete with a feasible reactive guard and remains a paid elapsed action',()=>{
+ let s=setup();s.embodiedAscension=true;s.actors.a.attribute=200;
+ Object.assign(s.actors.b.living.health,{stamina:10,maxStamina:100});
+ s.actors.b.controller='world';s.actors.b.agency={combatTactics:true,personality:{ambition:20,diligence:65,caution:70,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ strike(s,'observed-attack',{damage:1,repeatable:true});
+ target(s,'affordable-guard','b',{kind:'guard',mode:'brace',repeatable:true});
+ s=commit(act(s,'observed-attack'));const before=s.time,stamina=s.actors.b.living.health.stamina;
+ const out=resolve(s,req(s,'b','b','npc-turn'),'world');s=commit(out);
+ assert.equal(out.result.combat.kind,'recover',JSON.stringify(out.result));assert.equal(s.time,before+10);
+ assert.equal(s.actors.b.living.health.stamina,stamina+5);assert.equal(s.actors.b.combatGuard,undefined);
+});
+test('an observed opponent can interrupt deliberate breathing with a separately paid earlier attack',()=>{
+ let s=setup();s.embodiedAscension=true;s.actors.a.attribute=200;s.actors.b.attribute=200;
+ for(const [i,id] of ['a','b'].entries()){
+  Object.assign(s.actors[id].living.health,{hp:100,maxHp:100,stamina:50,maxStamina:100});
+  s.actors[id].combatCoordinates={location:'yard',x:i,y:0};
+ }
+ s.actors.b.controller='world';s.actors.b.agency={combatTactics:true,personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ strike(s,'witnessed-contact',{damage:1,repeatable:true});s=commit(act(s,'witnessed-contact'));
+ target(s,'short-reply','b',{kind:'strike',opponent:'a',damage:12,damageKind:'kinetic',repeatable:true});s.targets['short-reply'].context.seconds=2;
+ s.actors.b.agency.goals=[{id:'reply',targetId:'short-reply',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+ target(s,'deliberate-breath','a',{kind:'recover',repeatable:true});Object.assign(s.targets['deliberate-breath'].context,{cost:0,seconds:10});
+ // Give the attacker a certain hit without changing the earlier observation.
+ s.actors.a.attribute=14;
+ const before=s,request=req(s,'deliberate-breath'),out=resolveEncounter(s,request,'player');s=commit(out);
+ assert.equal(out.result.combat.kind,'recover');assert.equal(out.result.combat.interrupted,'combat-recovery-interrupted');
+ assert.equal(out.result.combat.exchange.reaction.kind,'strike');assert.equal(out.result.combat.exchange.reaction.damage,12);
+ assert.equal(s.time,before.time+2);assert.equal(s.revision,before.revision+2);
+ assert.equal(s.actors.a.living.health.stamina,before.actors.a.living.health.stamina);
+ assert.equal(s.actors.a.living.health.hp,before.actors.a.living.health.hp-12);
+ assert.ok(s.actors.b.living.health.stamina<before.actors.b.living.health.stamina);
+ assert.deepEqual(resolveEncounter(s,request,'player'),out);
+ const quiet=commit(resolve(before,request,'player'));assert.equal(quiet.time,before.time+10);
+ assert.equal(quiet.actors.a.living.health.stamina,before.actors.a.living.health.stamina+5);
+});

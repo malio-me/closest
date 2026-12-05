@@ -1856,8 +1856,22 @@ function earlyReaction(s,q,p){
  // independently finish a feasible escape before its planned renewal or
  // escalation; voluntary surrender acceptance is not a contested hold.
  const restraint=p.combat?.kind==='control'&&['maintain','pin','capture'].includes(p.combat.mode)&&!p.combat.acceptedSurrender;
- if(q.intent!=='attempt'||q.inputs!=null&&!q.inputs.composition||!(restraint||preparableStrike(s,p))||s.revision>Number.MAX_SAFE_INTEGER-2)return null;
- const b=p.combat.opponent,foe=s.actors[b];
+ // Recovery is an exposed interval, not protected downtime. Reuse a
+ // single ordinary earlier-response window in an observed local fight.
+ // Only a pure repeatable breathing action is eligible; no healing,
+ // training, third-party service or native progression is inferred.
+ const resting=s.embodiedAscension===true&&p.combat?.kind==='recover'&&p.t.combat.repeatable===true&&
+  Object.keys(p.t).every(k=>['location','progress','context','combat'].includes(k));
+ if(q.intent!=='attempt'||q.inputs!=null&&!q.inputs.composition||!(restraint||resting||preparableStrike(s,p))||s.revision>Number.MAX_SAFE_INTEGER-2)return null;
+ let b=p.combat.opponent;
+ if(resting){
+  const actor=s.actors[q.actorId];
+  if(!actor.combatCoordinates)return null;
+  const ownThreats=actor.agency?.combatTactics?combatAwareness(s,q.actorId).threats:null;
+  b=Object.keys(s.actors).filter(id=>id!==q.actorId&&s.actors[id].location===actor.location&&s.actors[id].combatCoordinates&&s.actors[id].controller==='world'&&s.actors[id].agency?.combatTactics&&s.actors[id].agency.routine&&s.actors[id].living?.health.hp&&(!ownThreats||ownThreats.has(id))&&combatAwareness(s,id).threats.has(q.actorId))
+   .sort((x,y)=>combatAwareness(s,y).threats.get(q.actorId).time-combatAwareness(s,x).threats.get(q.actorId).time||(x<y?-1:x>y?1:0))[0];
+ }
+ const foe=s.actors[b];
  // Ordinary routine cadence is not an inability to react to a perceived
  // immediate attack. Only this private local response window can interrupt
  // it; physical recovery, injury, resources, consent and normal selection
@@ -1866,7 +1880,7 @@ function earlyReaction(s,q,p){
  const awareness=combatAwareness(s,b),first=!awareness.threats.has(q.actorId);
  const held=restraint&&activeControl(s,b);
  if(restraint&&!(held?.role==='held'&&held.holder===q.actorId))return null;
- const cue=restraint?null:preparationCue(s,q,p,b);
+ const cue=restraint||resting?null:preparationCue(s,q,p,b);
  if(!restraint&&first&&!cue)return null;
  if(cue){
   // Ephemeral observation for this deliberation only. No fabricated attack
@@ -1883,6 +1897,7 @@ function earlyReaction(s,q,p){
   if(candidate.traveling||candidate.creationState||!localExchange(candidate.planned))return false;
   const x=candidate.planned;
   if(restraint)return x.combat?.kind==='control'&&['escape','surrender'].includes(x.combat.mode)&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds;
+  if(resting)return x.combat?.kind==='strike'&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds&&preparableStrike(s,x);
   // An ordinary contextual strike is the same paid kinetic contact as a
   // registered strike. Allow its first use in the reaction window as well
   // as later uses; keep all native preparation and simultaneous gates.
@@ -2025,7 +2040,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Local NPC-initiated encounters use the same paid response window as
  // player-initiated encounters. A selected reaction cannot recurse, and
  // contextual NPC attacks are already owned and validated by selectNpc.
- if(allowReaction&&!creationState&&(!npc||npc.combatTactics===true)&&(!contextualTarget||q.inputs?.composition||npc&&q.targetId.startsWith('composed-combat-'))){
+ if(allowReaction&&!creationState&&(!npc||npc.combatTactics===true)&&(!contextualTarget||q.inputs?.composition||npc&&q.targetId.startsWith('composed-combat-')||planned.combat?.kind==='recover')){
   const reaction=earlyReaction(s,q,planned);
   if(reaction){
    const startedAt=s.time,scheduledAt=startedAt+planned.action.seconds;
@@ -2038,7 +2053,10 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    if(reaction.simultaneous){
     planned={...planned,a:s.actors[q.actorId],action:{...planned.action,seconds:0},combat:{...planned.combat,physical:{...planned.combat.physical,id:'wound-'+(s.revision+1)+'-'+q.targetId}}};
    }else{
-   const rechecked=planAction(contactState,q,principal,remaining);
+   // An actual damaging contact breaks deliberate recovery. A miss or
+   // fully absorbed contact leaves only the unspent interval to recover.
+   // The previous response has already paid and advanced the world clock.
+   const rechecked=planned.combat?.kind==='recover'&&reaction.report.damage>0?{reason:'combat-recovery-interrupted'}:planAction(contactState,q,principal,remaining);
    if(rechecked.reason){
     // Committed preparation uses each native owner's existing failure
     // expenditure, bounded by reserves/condition after the earlier impact.
@@ -2143,7 +2161,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  let maxHpDelta=!s.embodiedAscension&&bodilyAttainment?growEmbodiedHealth(s,n,q.actorId):0;
  const {health,formationEffect,divineProtection}=resolveIncomingDamage(n,q.actorId,t,physical,success,{grand,dimensionalWard,biologicalProtection,patronageEffect,care,targetId:q.targetId});
  let combatResult;
- if(interrupted)combatResult=combat.kind==='control'?{...applyControl(n,q,combat,false),interrupted}:{kind:'strike',opponent:combat.opponent,hit:false,damage:0,interrupted};
+ if(interrupted)combatResult=combat.kind==='recover'?{kind:'recover',remaining:Math.max(0,(activeRecovery(n,q.actorId)?.until??n.time)-n.time),interrupted}:combat.kind==='control'?{...applyControl(n,q,combat,false),interrupted}:{kind:'strike',opponent:combat.opponent,hit:false,damage:0,interrupted};
  else if(combat?.kind==='control'){
   combatResult=applyControl(n,q,combat,success);
   if(['grapple','disarm','maintain','pin','capture'].includes(combat.mode)&&!combat.acceptedSurrender)observeCombat(n,combat.opponent,q.actorId,q.targetId,success,null);
@@ -2503,6 +2521,16 @@ function applyHistoricalAttainment(s,plans,world,existingActors){
  for(const [id,p] of Object.entries(plans)){
   if(Object.hasOwn(p.native??{},'martial'))initializeHistoricalMartialHealth(s,id);
   growEndurance(beforeByActor[id],s,id);growEmbodiedHealth(beforeByActor[id],s,id);
+  // Historical registration describes an already attained new person,
+  // rather than a live breakthrough with spent stamina. Preserve any
+  // explicitly authored opening deficit; never refill an existing actor.
+  if(s.embodiedAscension===true){
+   const health=s.actors[id].living.health,base=beforeByActor[id].actors[id].living.health;
+   if(Number.isSafeInteger(health.stamina)&&Number.isSafeInteger(health.maxStamina)){
+    const deficit=Number.isSafeInteger(base.stamina)?base.maxStamina-base.stamina:0;
+    health.stamina=Math.max(0,health.maxStamina-deficit);
+   }
+  }
  }
  return records;
 }
@@ -3354,6 +3382,19 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   for(const targetId of routeToward(s,a,destination)){
    const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
+  }
+ }
+ // Physical recovery competes with authored goals at actual low reserves;
+ // it is not reserved for a moment when every other action is impossible.
+ // The normal ranking, local feasibility and reaction window still apply.
+ if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&
+    Number.isSafeInteger(a.living.health.stamina)&&a.living.health.stamina<=Math.floor(a.living.health.maxStamina/4)){
+  const x=contextualBreathing(s,q.actorId);
+  if(x){
+   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
+   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+   if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false))consider({goal,planned,traveling:false,q:selected,contextualTarget});
   }
  }
  // Voluntary surrender competes with existing combat goals rather than
