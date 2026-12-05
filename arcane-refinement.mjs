@@ -6,10 +6,12 @@ const profile=g=>profiles[g]??profiles.F;
 const band=c=>c<3?1:c<6?2:c<9?3:c<12?5:c<15?8:c<18?12:c<20?16:20;
 // Completed mana-circuit stages reshape the body and enlarge shared mana
 // and paid delivery. Neither is an enrollment bonus.
-const arcaneBody=[2,8,24,64,160,384,768,1280,1920,2688,3584,4608,5760,7040,8448,9984,11648,13440];
-const arcaneFlow=[2,3,5,8,12,16,20,24,32,40,48,56,64,72,80,96];
-export function arcaneBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&m?.open?.includes('core')&&m.circle>=3?arcaneBody[m.circle-3]??null:null;}
-export function arcaneAscension(s,l,m){return arcaneBodyScale(s,l,m)!==null&&m.circle>=5?arcaneFlow[m.circle-5]??1:1;}
+// Ignition is attained circuit architecture, not mere enrollment. Each
+// early circle now materially develops the body; retain the advanced curve.
+const arcaneBody=[2,4,8,16,32,64,128,256,384,768,1280,1920,2688,3584,4608,5760,7040,8448,9984,11648,13440];
+const arcaneFlow=[1,2,3,4,5,6,8,10,12,14,16,20,24,32,40,48,56,64,72,80,96];
+export function arcaneBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&m?.open?.includes('core')&&m.circle>=0?arcaneBody[m.circle]??null:null;}
+export function arcaneAscension(s,l,m){return arcaneBodyScale(s,l,m)!==null?arcaneFlow[m.circle]??1:1;}
 export function withArcaneRefinement(l){if(!l.apex||own(l,'refinementLaw'))throw Error('Arcane refinement requires a fresh complete law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateArcaneRefinementLaw(l){if(own(l,'refinementLaw')&&(!l.apex||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid Arcane refinement law');}
 export const refinedManaCapacity=(l,m,n,g)=>l.refinementLaw&&m.circle>=0?Math.floor(n*band(m.circle)*profile(g)[0]/100):n;

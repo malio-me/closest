@@ -538,10 +538,16 @@ test('earned Soul perception distinguishes spiritual preparation from visual cov
   const request=q(n,'project','attempt'),out=resolveEncounter(n,request,'player'),after=out.state;
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(after);
   const reaction=out.result.combat.exchange?.reaction;assert.ok(reaction,JSON.stringify(out.result));
-  assert.equal(reaction.kind,'guard');assert.equal(reaction.mode,mode==='funded'?'counter':'brace');
-  assert.equal(reaction.awareness,undefined);assert.equal(reaction.at,n.time+(mode==='funded'?2:1));
+  assert.equal(reaction.kind,'guard');
+  // Slowing a particular authored technique does not take away the
+  // independently known direct projection interception. It must still
+  // finish early, and pay its own actual native cost.
+  assert.equal(reaction.mode,mode==='depleted'?'brace':'counter');
+  assert.equal(reaction.awareness,undefined);assert.equal(reaction.at,n.time+(mode==='depleted'?1:2));
   assert.equal(after.time,n.time+5);
-  assert.equal(after.souls.b.su,n.souls.b.su-(mode==='funded'?3:0));
+  if(mode==='too-slow')assert.equal(after.targets['spirit-counter'].progress,n.targets['spirit-counter'].progress);
+  const spent=mode==='depleted'?0:mode==='funded'?3:Math.ceil(n.soulLaws.sc.manifestation.costs[0]/2);
+  assert.equal(after.souls.b.su,n.souls.b.su-spent);
   assert.equal(after.souls.a.su,n.souls.a.su-3);
   const replay=resolveEncounter(after,request,'player');assert.deepEqual(replay,{state:after,result:out.result});
   assert.deepEqual(decode(JSON.stringify(after),after.campaignId),after);
@@ -834,7 +840,15 @@ test('earned World Soul releases conserved spiritual pressure across known inhab
  assert.deepEqual(effect.contacts.map(x=>x.region),['far','near']);assert.equal(out.state.souls.a.su,s.souls.a.su-60);assert.equal(out.state.souls.a.proofs.length,16);assert.deepEqual(out.state.biospheres,s.biospheres);
  const local=effect.inhabitants.filter(x=>x.actor);assert.equal(local.length,2);assert.equal(local.reduce((n,x)=>n+x.output,0),effect.contacts.find(x=>x.region==='near').damage);
  assert.ok(out.state.actors.c.living.health.hp<s.actors.c.living.health.hp);assert.ok(out.state.actors.d.living.health.hp<s.actors.d.living.health.hp);assert.deepEqual(out.state.actors.e,s.actors.e);
- assert.ok(!effect.inhabitants.some(x=>x.actor==='d'));assert.equal(effect.inhabitants.find(x=>x.region==='far').exposed,1);assert.ok(out.state.souls.b.su<s.souls.b.su);assert.ok(out.state.actors.b.living.health.hp>0);assert.equal(out.state.lifecycles.b.death,undefined);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ assert.ok(!effect.inhabitants.some(x=>x.actor==='d'));assert.equal(effect.inhabitants.find(x=>x.region==='far').exposed,1);// Intact spiritual architecture may already stop the apportioned
+ // contact; do not spend SU merely because a ward exists. A separate
+ // strained defender must actually spend the ward against the same release.
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ const contact=local.find(x=>x.actor==='b');assert.ok(contact.output<=intrinsicDurability(s,'b').spiritual);
+ assert.equal(out.state.souls.b.su,s.souls.b.su);assert.ok(out.state.actors.b.living.health.hp>0);assert.equal(out.state.lifecycles.b.death,undefined);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ const strained=structuredClone(s);strained.souls.b.coherence=1;validate(strained);
+ const pressure=act(strained,'release');assert.equal(pressure.result.status,'committed',JSON.stringify(pressure.result));assert.equal(pressure.result.success,true);
+ const warded=pressure.result.soulCultivation.spiritualEffect.inhabitants.find(x=>x.actor==='b');assert.ok(warded.output>intrinsicDurability(strained,'b').spiritual);assert.ok(pressure.state.souls.b.su<strained.souls.b.su);validate(pressure.state);
 });
 
 test('sustained Soul study preserves native SU expenditure and separate perception proof',()=>{

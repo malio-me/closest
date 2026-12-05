@@ -144,8 +144,8 @@ export function embodiedDevelopment(s,a){
  // they describe embodied change, not equivalence of native ranks.
  const depths=[
   ['martial',gates(realm,[martialBodyScale(s,m)!==null?2:6,9,10,13,15,16,17,18,19,20,21,22,23,24])],
-  ['arcane',gates(arc?.circle??0,[3,5,8,10,13,15,16,17,18,19,20])],
-  ['soul',gates(proof(soul),[5,9,12,14,15,16,17,18])],
+  ['arcane',arcaneBodyScale(s,s.arcaneLaws?.[arc?.law],arc)!==null?1+gates(arc.circle,[5,8,10,13,15,16,17,18,19,20]):gates(arc?.circle??0,[3,5,8,10,13,15,16,17,18,19,20])],
+  ['soul',gates(proof(soul),[soulBodyScale(s,s.soulLaws?.[soul?.law],soul)!==null?1:5,9,12,14,15,16,17,18])],
   ['runic',gates(runic?.order??0,[5,8,12,14,15,16])],
   ['dimensional',gates(proof(sp),[4,7,10,13,15,16,17,18,19])],
   ['transmutation',gates(proof(g),[3,6,9,11,13,14,15,16,17])+(['bone','muscle'].every(k=>g?.integrated?.includes(k))?1:0)],
@@ -171,7 +171,7 @@ export function earlyEmbodiment(s,a){
   ['transmutation',proof(s.transmutation?.[a]),3],
   ['covenant',proof(s.covenant?.[a]),4],
   ['mysticism',proof(s.mysticism?.[a]),4]
- ].filter(([,rank,first])=>rank>0&&rank<first).filter(([system])=>!(system==='transmutation'&&['bone','muscle'].every(k=>s.transmutation[a].integrated?.includes(k))));
+ ].filter(([,rank,first])=>rank>0&&rank<first).filter(([system])=>!(system==='transmutation'&&['bone','muscle'].every(k=>s.transmutation[a].integrated?.includes(k)))&&!(system==='arcane'&&arcaneBodyScale(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])!==null)&&!(system==='soul'&&soulBodyScale(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])!==null));
 }
 export function embodiedScale(s,a,system,depth){
  if(system==='martial')return martialBodyScale(s,s.martial?.[a])??2**depth;

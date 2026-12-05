@@ -10,10 +10,12 @@ const coherenceTier=r=>r<3?1:r<6?2:r<9?3:r<12?4:r<15?5:r<18?6:8;
 // SC-01 transformations strengthen embodied identity and soul-unit
 // circulation on distinct curves. Coherence, integrity and consciousness
 // remain their existing native state, not additional health pools.
-const soulBody=[2,12,48,160,512,896,1408,2048,2816,3712,4736,5888,7168,8576];
-const soulFlow=[2,3,5,8,12,16,20,26,32,40,48,60,72,84];
-export function soulBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&(m?.proofs?.length??0)>=5?soulBody[m.proofs.length-5]??null:null;}
-export function soulAscension(s,l,m){return soulBodyScale(s,l,m)!==null?soulFlow[m.proofs.length-5]??1:1;}
+// Awakened identity already changes the living body. Subsequent early
+// transformations gain real capacity without granting manifestation early.
+const soulBody=[2,4,8,16,32,64,96,160,512,896,1408,2048,2816,3712,4736,5888,7168,8576];
+const soulFlow=[1,2,3,4,5,6,7,8,12,16,20,26,32,40,48,60,72,84];
+export function soulBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&(m?.proofs?.length??0)>=1?soulBody[m.proofs.length-1]??null:null;}
+export function soulAscension(s,l,m){return soulBodyScale(s,l,m)!==null?soulFlow[m.proofs.length-1]??1:1;}
 export function withSoulRefinement(l){if(!l.apex||own(l,'refinementLaw'))throw Error('SC-01 refinement requires a fresh complete law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateSoulRefinementLaw(l){if(own(l,'refinementLaw')&&(!l.apex||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid soul refinement law');}
 export const refinedSoulReserve=(l,m,n,g)=>l.refinementLaw?Math.floor(n*tiers(rank(m))*profile(g)[0]/100):n;

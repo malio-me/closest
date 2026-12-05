@@ -393,8 +393,14 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  // Both participants train with the same embodied campaign rule. Enabling
  // it after the mage's advancement would omit the actually earned HP.
  const mageStart=apexSetup();mageStart.embodiedAscension=true;
- let mage=renewWorld(apexReady(20,mageStart));mage=arcStep(arcStep(mage,'unity'),'circle-20');assert.ok(mage.actors.a.living.health.maxHp>100);assert.ok(mage.actors.a.living.health.maxStamina>100);mage.arcaneLaws.ac=withArcaneRefinement(mage.arcaneLaws.ac);mage=arcFill(mage);
- let s=worldReady();s.embodiedAscension=true;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s=step(s,'fill');s=learn(s,'primordial');for(const k of meridians)s.martial.a.depth.refined[k]=2;s=step(s,'primordial');s=step(s,'fill');
+ let mage=renewWorld(apexReady(20,mageStart));mage=arcStep(arcStep(mage,'unity'),'circle-20');assert.ok(mage.actors.a.living.health.maxHp>100);assert.ok(mage.actors.a.living.health.maxStamina>100);
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ // Both disposable attained specimens must use the same new-law policy.
+ // Recalculate only their earned capacity difference using the existing
+ // owners; no production save or reserve balance is rewritten.
+ const oldMage=structuredClone(mage);mage.arcaneLaws.ac=withArcaneRefinement(mage.arcaneLaws.ac);growEmbodiedHealth(oldMage,mage,'a');growEndurance(oldMage,mage,'a');mage=arcFill(mage);
+ let s=worldReady();s.embodiedAscension=true;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s=step(s,'fill');s=learn(s,'primordial');for(const k of meridians)s.martial.a.depth.refined[k]=2;s=step(s,'primordial');
+ const oldMartial=structuredClone(s);s.martialLaws.mc=withMartialRefinement(s.martialLaws.mc);growEmbodiedHealth(oldMartial,s,'a');growEndurance(oldMartial,s,'a');s=step(s,'fill');
  // Join the two independently advanced disposable participants, retaining
  // their earned structures, definitions, knowledge and resources. No rank
  // is inferred from the other discipline; copied timestamps cannot be future.
