@@ -135,6 +135,8 @@ function quietPeriod(s,a,seconds,{encounter=false}={}){
  if(!encounter&&(activeSurrender(s,a)||surrenderOffers(s,a).length))return {reason:'period-not-quiet'};
  let boundary=Infinity;
  const consider=t=>{if(Number.isSafeInteger(t)&&t>s.time&&t<=end)boundary=Math.min(boundary,t);};
+ // A known sentence ends at its own actual clock boundary.
+ consider(activeJudicialCustody(s,a)?.until);
  for(const t of Object.values(s.targets))if(t.location===actor.location&&!t.secret&&t.opportunity?.uses&&known.has(t.opportunity.knowledge)){consider(t.opportunity.opensAt);consider(t.opportunity.closesAt);}
  for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
  consider(localEventBoundary(s,a,end));
