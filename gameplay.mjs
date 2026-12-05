@@ -232,6 +232,10 @@ export function localContextualChange(before,after,actorId,chosenTarget){
    if(before.targets[k].progress===0&&after.targets[k].progress>0)return true;
   }
   const c=t.context,o=t.opportunity;
+  // Completion can unlock a disclosed personal task even when no road
+  // changes. Return control before another queued routine consumes time.
+  const dependency=c?.requiresCompletion;
+  if(dependency&&dependency!==chosenTarget&&(!own(c,'actorId')||c.actorId===actorId)&&c.uses>0&&next.context?.uses>0&&c.requiresKnowledge.every(k=>known.has(k))&&(!o||o.intent==='attempt'&&known.has(o.knowledge)&&next.opportunity?.uses>0&&o.opensAt<=after.time&&o.closesAt>=after.time)&&before.targets[dependency]?.progress===0&&after.targets[dependency]?.progress>0)return true;
   if(c&&o?.intent==='attempt'&&!own(c,'actorId')&&known.has(o.knowledge)&&c.requiresKnowledge.every(k=>known.has(k))&&o.uses>0&&next.opportunity.uses===0)return true;
  }
  return false;
