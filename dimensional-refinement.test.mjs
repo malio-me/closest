@@ -92,7 +92,7 @@ test('actual lattice repair restores ward capacity and remains an urgent defensi
  const s=seventh();s.embodiedAscension=true;s.actors.a.living.health.maxHp=100;refill(s);
  const scene={location:'yard',combatImpact:true},ward=prepareDimensionalWard(s,'a',scene,1),hit={onSuccess:{damage:ward.strength*4,damageKind:'magical'}};
  m(s).integrity=Math.floor(l(s).integrity/4);m(s).strain=0;
- const repair=t('stabilize',{effort:4,seconds:2}),d=recoveryDefinition(s,'a',repair),p=plan(s,repair);
+ const repair=t('stabilize',{effort:4,seconds:4}),d=recoveryDefinition(s,'a',repair),p=plan(s,repair);
  assert.ok(p.repair>0);assert.equal(p.relief,0);
  assert.ok(recoveryUrgency(s,'a',d,{dimensional:p})>=70);
  assert.equal(relevantRecovery(s,'a',d,new Map([['observed',{kind:'magical'}]])),true);
