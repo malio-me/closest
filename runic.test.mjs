@@ -546,3 +546,33 @@ test('sustained Runic glyph study uses native knowledge gain and mana without in
  const request={...q(s,id),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};const out=lockedGameplayOperation(s,request,'player',opts);assert.equal(out.result.status,'committed',JSON.stringify(out.result));const count=out.state.history[request.requestId].result.sustained.sessions;assert.ok(count>1);
  let ordinary=s;for(let i=0;i<count;i++)ordinary=step(ordinary,id);assert.deepEqual(out.state.runic,ordinary.runic);assert.deepEqual(out.state.actors,ordinary.actors);assert.deepEqual(out.state.targets,ordinary.targets);assert.equal(out.state.time,ordinary.time);assert.equal(out.state.rng,ordinary.rng);assert.deepEqual(out.state.runicArtifacts,s.runicArtifacts);validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
 });
+
+test('earned Runic orders improve the artisan while a proven charged design owns its offensive output',async ctx=>{
+ const {withRunicRefinement,runicArtifactAscension}=await import('./runic-refinement.mjs');
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {prepareRunicUse}=await import('./runic.mjs');
+ const {nativeOffense}=await import('./combat-offense.mjs');
+ let s=setup(2,{focus:'glyph-comprehension'});s.embodiedAscension=true;s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);
+ const curve=[];
+ assert.equal(embodiedCapability(s,'a').force,1);
+ for(let i=1;i<=5;i++){
+  s=mastered(s,i);s=step(s,'inscribe-'+i);if(i>=4)s=step(s,'charge-'+i);s=step(s,'use-'+i,'attempt');s=step(s,'order-'+i);
+  const site='site-'+i,body=embodiedCapability(s,'a'),h=s.actors.a.living.health,artifact=s.runicArtifacts[site],pattern=s.runicPatterns['pattern-'+i],law=s.runicLaws.ra;
+  curve.push({order:i,force:body.force,hp:h.maxHp,stamina:h.maxStamina,designFactor:runicArtifactAscension(s,law,pattern,artifact),charge:artifact.charge});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,3,5,8,12]);assert.deepEqual(curve.map(x=>x.designFactor),[2,3,5,8,12]);
+ for(const key of ['hp','stamina'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key);
+ s.actors.b={controller:'defender',location:'yard',attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Practice defender')};
+ const target={...context('site-4','warm'),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+ s.targets.scaled=target;validate(s);
+ const planned=prepareRunicUse(s,{actorId:'a'},target),power=nativeOffense(s,'a',target,{runicUse:planned});
+ assert.ok(power.bonus>0);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;const old=nativeOffense(legacy,'a',target,{runicUse:prepareRunicUse(legacy,{actorId:'a'},target)});
+ assert.ok(power.bonus>old.bonus);
+ // A later order cannot silently improve the exact same constructed artifact.
+ const later=structuredClone(s);later.runic.a.order=16;assert.deepEqual(nativeOffense(later,'a',target,{runicUse:planned}),power);
+ const before=s.runicArtifacts['site-4'],req=q(s,'scaled','attempt'),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.runicArtifacts['site-4'].charge,before.charge-planned.charge);assert.equal(out.state.runicArtifacts['site-4'].integrity,before.integrity-planned.wear);assert.equal(out.result.manaDelta,0);assert.deepEqual(resolve(out.state,req,'player'),out);
+ const empty=structuredClone(s);empty.runicArtifacts['site-4'].charge=0;assert.equal(resolve(empty,req,'player').result.status,'rejected');
+ ctx.diagnostic(JSON.stringify({runicScaling:curve,chargedOutput:{old:old.bonus,revised:power.bonus,charge:planned.charge,wear:planned.wear}}));
+});

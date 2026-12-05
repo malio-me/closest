@@ -139,3 +139,29 @@ test('biological manufacturing eligibility follows earned cellular control and t
  const exhausted=structuredClone(s);exhausted.transmutation.a.strain=l(s).strain;validateTransmutation(exhausted);assert.equal(nativeCreationReady(exhausted,'a',d),false);
  assert.equal(nativeCreationReady(s,'a',{native:[{system:'transmutation',subject:'other',minimum:3}]}),false);
 });
+
+test('earned Genesis perception through organ restoration develops native bodily and metabolic capacity',async ctx=>{
+ const {withIntermediateTransmutation}=await import('./transmutation-middle.mjs');
+ const {withAdvancedTransmutation}=await import('./transmutation-advanced.mjs');
+ const {withApexTransmutation}=await import('./transmutation-apex.mjs');
+ const {withGenesisIdentity}=await import('./transmutation-identity.mjs');
+ const {withGenesisRefinement,refinedAdaptation}=await import('./transmutation-refinement.mjs');
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ const law=withGenesisRefinement(withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass'))))));
+ const curve=[];
+ for(let n=1;n<=5;n++){
+  let s=setup();delete s.transmutation;delete s.transmutationLaws;delete s.actors.a.living.development;
+  registerTransmutation(s,{transmutationLaws:{lt:law},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile:'F'},focus:'regulation'}}});
+  s.embodiedAscension=true;const h=s.actors.a.living.health;Object.assign(h,{stamina:100,maxStamina:100});
+  const before=structuredClone(s);reach(s,n);growEmbodiedHealth(before,s,'a');growEndurance(before,s,'a');validateTransmutation(s);
+  const body=embodiedCapability(s,'a'),snapshot=v(s);
+  assert.equal(snapshot.stage.number,n);assert.ok(m(s).gcu<=snapshot.charge.capacity);assert.ok(m(s).metabolic<=snapshot.metabolic.capacity);
+  const depleted=structuredClone(s);m(depleted).gcu=0;m(depleted).metabolic=0;assert.deepEqual(embodiedCapability(depleted,'a'),body);
+  if(n===1){assert.equal(m(s).gcu,0);assert.equal(m(s).metabolic,0);}
+  curve.push({stage:n,force:body.force,hp:h.maxHp,stamina:h.maxStamina,charge:snapshot.charge.capacity,metabolism:snapshot.metabolic.capacity,recovery:embodiedVitality(s,'a').recoveryPerHour});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,6,16,40,96]);
+ for(const key of ['hp','stamina','charge','metabolism'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ ctx.diagnostic(JSON.stringify({genesisScaling:curve}));
+});
