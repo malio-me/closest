@@ -514,3 +514,68 @@ test('contextual bridgeward exhibition: spatial surveyor and inherited Martial e
  assert.deepEqual(n.actors.a.living,s.actors.a.living);assert.equal(n.lifecycles.elder.death,undefined);assert.equal(n.lifecycles.escort.death,undefined);
  ctx.diagnostic(JSON.stringify({encounter:'bridgeward-exhibition',initial,elapsed:n.time-start,endpoint:ended()??'time-limit',receipts,final:Object.fromEntries(['elder','escort'].map(id=>[id,capture(id)]))}));
 });
+
+
+test('contextual high road confrontation: advanced native practitioners draw on their own histories and repertoire',async(ctx)=>{
+ const {mortalBody}=await import('./species.mjs'),{embodiedCapability}=await import('./native-durability.mjs');
+ const {withArcaneRefinement}=await import('./arcane-refinement.mjs');
+ let s=setup();s.embodiedAscension=true;
+ const foundation=martialProductionFoundation(),law='foundation-martial';
+ const reg=resolve(s,request(s,foundation,'high-road-law'),'gm');assert.equal(reg.result.status,'committed',reg.result.detail);s=reg.state;
+ const b=arcane();delete b.historicalTraining;delete b.targets;
+ b.arcaneLaws.ac=withArcaneRefinement(b.arcaneLaws.ac);
+ const mage=b.actors.elder,warrior=historyPeer(b,'warden');
+ mage.living=mortalBody('Sera Ashveil','human');warrior.living=mortalBody('Korran Greyspine','dwarf');
+ mage.attribute=55;mage.proficiency=7;warrior.attribute=58;warrior.proficiency=8;
+ const heritage='heritage-bone-exceptional',d=foundation.inheritanceCatalog[heritage];
+ warrior.living.development={ancestry:{lineages:[d.lineage]},constitutions:[{id:heritage,nativeLaw:'martial-v1',origin:'inherited',lineage:d.lineage,expression:'expressed'}],potential:[]};
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ b.entities['person-elder'].name=mage.living.name;b.entities['person-elder'].summary='A fifth-circle border arcanist with decades of work on heat formulae.';
+ b.entities['person-warden'].name=warrior.living.name;b.entities['person-warden'].summary='An established Intent Manifestation practitioner and retired mountain warden.';
+ b.entities['high-road']={kind:'site',name:'Greyspine high road',summary:'A stony open road with a known approach and withdrawal corridor',links:[]};
+ b.facts['fact-elder']=fact('person-elder','Sera spent decades learning increasingly complex heat formulae. She is stopping a trespasser by her own authority.');
+ b.facts['fact-warden']=fact('person-warden','Korran inherited a Jade Bone Constitution, learned external force and intent in a mountain hall, and refuses Sera’s demand.');
+ b.facts['fact-road']=fact('high-road','Both recognise one another, the road and its open corridor. Neither has consented to an exhibition.');
+ for(const [i,a] of [mage,warrior].entries()){
+  a.knowledge=['fact-elder','fact-warden','fact-road'];
+  a.agency.personality=i?{ambition:82,diligence:80,caution:35,compassion:48,sociability:40}:{ambition:76,diligence:88,caution:52,compassion:38,sociability:45};
+  a.agency.combatTactics=true;a.agency.routine={interval:1,nextAt:0};
+  a.combatCoordinates={location:'yard',x:i*4,y:0};
+  Object.assign(a.living.health,{stamina:100,maxStamina:100});
+ }
+ b.lifecycles.elder.ageSeconds=57*YEAR;b.lifecycles.warden.ageSeconds=109*YEAR;
+ b.arcaneEnroll.elder.talent.profile='B';
+ b.arcaneSpells['utility-light']={law:'ac',name:'Wayfarer Light',components:['light','lance'],seconds:2};
+ for(const [i,id] of Object.keys(b.arcaneSpells).entries())if(id!=='utility-light')b.arcaneSpells[id].name=['Ember Dart','Focused Lance','Extended Lance','Shaped Flame','Stable Flame'][i];
+ b.martialEnroll={warden:{law,talent:{group:'martial',disciplines:['martial'],profile:'C'}}};
+ b.martialTechniques={'warden-root':{law,name:'Greyspine Rooting',pathways:['meridian-primary-1'],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforcement'],knowledge:'fact-warden'},'warden-palm':{law,name:'Mountain Palm',pathways:['meridian-primary-1'],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['strike'],knowledge:'fact-warden'}};
+ b.historicalAttainment={elder:{fact:'fact-elder',mana:200,native:{arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells)}}},warden:{fact:'fact-warden',native:{martial:{realm:18,vital:350,learnedTechniques:['warden-root','warden-palm']}}}};
+ const targets={};
+ const add=(id,a,combat,seconds,cost,extra={})=>targets[id]={location:'yard',progress:0,context:{actorId:a,description:id,dc:1,cost,seconds,uses:1,requiresKnowledge:['fact-road'],successFacts:[]},combat:{repeatable:true,...combat},...extra};
+ // Only the initiator has an explicit opening attack. The warden has no
+ // authored attack priorities; autonomous composition supplies his actual
+ // learned projection and other feasible applications after observation.
+ add('opening-lance','elder',{kind:'strike',opponent:'warden',damage:1,damageKind:'magical',scaling:'native',tempo:'committed'},5,0,{arcaneUse:{spell:'spell-3',application:'heat'}});
+ mage.agency.goals=[{id:'opening-lance',targetId:'opening-lance',intent:'attempt',motive:'survival',priority:60,repeat:false,done:false}];
+ // Local geography is supplied by the GM, not invented by the scheduler.
+ for(const [id,a,from,to] of [['warden-approach','warden',4,0],['mage-withdraw','elder',0,-4]])add(id,a,{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']},2,1);
+ b.targets=targets;
+ const out=author(s,b);assert.equal(out.result.status,'committed',JSON.stringify(out.result));let n=out.state;validate(n);
+ assert.equal(n.arcane.elder.circle,5);assert.equal(mcRealm(n.martial.warden),18);
+ assert.ok(n.martial.warden.depth.techniques['mc-external'].proven);
+ assert.equal(n.actors.warden.living.development.constitutions[0].id,heritage);
+ const snapshot=id=>({health:n.actors[id].living.health,body:embodiedCapability(n,id),position:n.actors[id].combatCoordinates,mana:n.actors[id].mana,vital:n.martial?.[id]?.vital,surrender:n.actors[id].combatSurrender,hold:n.actors[id].combatHold,spells:Object.keys(n.arcane?.[id]?.spells??{}),techniques:Object.keys(n.martial?.[id]?.depth?.techniques??{})});
+ const initial=Object.fromEntries(['elder','warden'].map(id=>[id,snapshot(id)])),start=n.time,deadline=start+120,receipts=[];
+ const ended=()=>['elder','warden'].find(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard');
+ for(let i=0;i<200&&n.time<deadline&&!ended();i++){
+  const before=n,turn=resolveScheduledNpcTurn(n,'world',{focusActor:'a',completeBy:deadline});
+  if(!turn){const wait=resolve(n,{requestId:'high-road-observe-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-1'},'player');assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));n=wait.state;continue;}
+  assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));n=turn.state;validate(n);
+  assert.ok(n.time>before.time&&n.time<=deadline);
+  const r=turn.result,t=n.targets[r.npcAction.targetId];
+  receipts.push({from:before.time-start,to:n.time-start,actor:t.context.actorId,action:r.npcAction,combat:r.combat,mana:r.manaDelta,stamina:r.staminaDelta,spell:r.spellUse,technique:r.techniqueUse});
+ }
+ assert.ok(receipts.length);assert.ok(ended()||n.time===deadline);
+ assert.deepEqual(n.actors.a.living,s.actors.a.living);
+ ctx.diagnostic(JSON.stringify({encounter:'greyspine-high-road',elapsed:n.time-start,endpoint:ended()??'time-limit',initial,receipts,final:Object.fromEntries(['elder','warden'].map(id=>[id,snapshot(id)]))}));
+});
