@@ -455,6 +455,23 @@ test('wear follows the crafted object, reduces delivery, survives transfer and c
  assert.equal(r.result.inventory.repair.remaining,Math.min(initial.integrity.maximum,remaining+2));assert.equal(r.state.goods.stocks.a.riftMetal,1);assert.equal(r.state.goods.stocks.a.hammer,1);assert.deepEqual(resolve(r.state,q,'player').result,r.result);
  s=step(r.state,'sell','sellBlade');assert.equal(s.goods.wear[blade],initial.integrity.maximum-r.result.inventory.repair.remaining);assert.equal(s.goods.stocks.shop[blade],1);validate(s);
 });
+test('repeatable weapon funding includes actual remaining integrity and a final partial wear payment',()=>{
+ let {s,blade}=equipmentFixture();
+ s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:20,wear:2};
+ s=step(s,'equip','readyBlade');const maximum=view(s,'a','player').equipment.weapon.integrity.maximum;
+ assert.ok(maximum>3);s.goods.wear={[blade]:maximum-3};
+ s.targets.strike.combat.repeatable=true;s.targets.strike.combat.damage=1;s.actors.a.mana=100;
+ const option=()=>view(s,'a','player').combatOptions.find(x=>x.targetId==='strike');
+ validate(s);assert.deepEqual(option().funding,{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'equipment-integrity',site:blade}]});
+ const request=req(s,'attempt','strike'),first=resolve(s,request,'player');assert.equal(first.result.status,'committed',JSON.stringify(first.result));s=first.state;validate(s);
+ assert.equal(first.result.combat.weapon.integrity.remaining,1);
+ assert.deepEqual(resolve(s,request,'player'),first);
+ assert.deepEqual(option().funding,{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'equipment-integrity',site:blade}]});
+ const last=act(s,'attempt','strike');assert.equal(last.result.status,'committed',JSON.stringify(last.result));s=last.state;validate(s);
+ assert.equal(last.result.combat.weapon.integrity.wear,1);assert.equal(last.result.combat.weapon.integrity.broken,true);
+ assert.equal(option().ready,false);reject(s,'attempt','strike','equipment-capability');
+});
+
 test('a missed weapon attempt still wears the object; broken weapons cannot provide further delivery',()=>{
  let {s,blade}=equipmentFixture();s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:1000,wear:1};
  s=step(s,'equip','readyBlade');s.actors.a.attribute=10;s.actors.a.proficiency=0;s.actors.b.attribute=100;

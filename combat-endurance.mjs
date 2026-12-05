@@ -1,5 +1,6 @@
 // Sustained combat uses existing native recovery actions, not a second regeneration engine.
 // The catalogue and NPC scoring share a read-only description of local recovery routes.
+import {equipmentCondition} from './crafted-equipment.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -124,6 +125,10 @@ export function ownedCombatCosts(s,a,p){
   else pools.set(key,{resource,cost:BigInt(cost),available,...(site?{site}:{})});
  };
  add('mana',p.action.cost,actor.mana);add('stamina',p.exertion?.cost,actor.living?.health?.stamina);
+ const weapon=p.combat?.weapon;
+ if(weapon?.wear&&s.goods?.equipment?.[a]?.weapon===weapon.item&&s.goods.stocks?.[a]?.[weapon.item]>0){
+  add('equipment-integrity',weapon.wear,equipmentCondition(s,weapon.item)?.remaining,weapon.item);
+ }
  add('vital',p.technique?.cost,s.martial?.[a]?.vital);
  add('vital',p.martial?.p?.vitalCost,s.martial?.[a]?.vital);
  add('vital',p.transmutation?.vital,s.martial?.[a]?.vital);
@@ -172,7 +177,8 @@ export function ownedCombatCosts(s,a,p){
 export function fundingCeiling(s,a,p){
  const costs=ownedCombatCosts(s,a,p);
  if(!costs.length)return null;
- const bounds=costs.map(x=>({resource:x.resource,...(x.site?{site:x.site}:{}),uses:Number(BigInt(x.available)/x.cost)}));
+ // Weapon delivery permits a final partial wear payment, unlike fixed reserve debits.
+ const bounds=costs.map(x=>({resource:x.resource,...(x.site?{site:x.site}:{}),uses:Number((BigInt(x.available)+(x.resource==='equipment-integrity'?x.cost-1n:0n))/x.cost)}));
  const uses=Math.min(...bounds.map(x=>x.uses));
  return {scope:'owned-reserves-only',uses,limitedBy:bounds.filter(x=>x.uses===uses).map(({uses,...x})=>x)};
 }
