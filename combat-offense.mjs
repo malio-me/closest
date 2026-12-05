@@ -9,6 +9,9 @@ import {soulAscension} from './soul-refinement.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {runicArtifactAscension} from './runic-refinement.mjs';
+import {covenantAscension} from './covenant-refinement.mjs';
+import {mysticismAscension} from './mysticism-refinement.mjs';
+import {godhoodAscension} from './godhood-refinement.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const baseGrade=(s,a,discipline)=>s.actors[a].living.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile??'F';
 const motor={F:100,E:108,D:118,C:132,B:150,A:175,S:210,SS:260};
@@ -187,6 +190,9 @@ export function nativeOffense(s,a,t,plans={}){
  if(system==='soul'&&refined)bonus*=BigInt(soulAscension(s,s.soulLaws[s.souls[a].law],s.souls[a]));
  if(system==='dimensional'&&refined)bonus*=BigInt(dimensionalAscension(s,s.dimensionalLaws[s.dimensional[a].law],s.dimensional[a]));
  if(system==='transmutation'&&refined)bonus*=BigInt(genesisAscension(s,s.transmutationLaws[s.transmutation[a].law],s.transmutation[a]));
+ if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a]));
+ if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
+ if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
  bonus+=release*BigInt(refined?.condition??100)/100n;
  // An authored base may describe the delivery vehicle, but cannot itself
  // grant unlimited supernatural output to a refined native application.
