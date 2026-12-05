@@ -7,13 +7,14 @@ import {runicAptitudes,runicHeritage,withRunicIdentity} from './runic-identity.m
 import {populationWeights} from './inheritance.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
+import {fixture,currentFixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateRunicLaw,orderCount} from './runic.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode,decodeCurrent} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
+import {withRunicRefinement} from './runic-refinement.mjs';
 const t=(kind,subject,extra={})=>({location:'yard',progress:0,runic:{law:'ra',kind,subject,seconds:2,dc:1,...extra}});
 const gm=(s,inputs)=>resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
 const q=(s,targetId,intent='cultivate-runic')=>({requestId:'act-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId:'a'});
@@ -23,9 +24,9 @@ const reject=(s,k,reason='runic-capability',i)=>{const r=act(s,k,i);assert.equal
 const rv=s=>view(s,'a','player').runic;
 const entity=name=>({kind:'object',name,summary:name,links:[]});
 const context=(site,application,extra={})=>({location:'yard',progress:0,context:{actorId:'a',description:'Test the inscription on an encountered mechanism',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[],...extra},runicUse:{site,application}});
-function setup(intermediate=false,identity){let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Artificer');s.actors.a.attribute=50;s.actors.a.mana=5000;let l=candidateRunicLaw(intermediate);if(identity){const h=runicHeritage(),k=identity.trait;if(k)s.actors.a.living.development={ancestry:{lineages:[h.inheritanceCatalog[k].lineage]},constitutions:[{id:k,nativeLaw:"runic-v1",origin:"inherited",lineage:h.inheritanceCatalog[k].lineage,expression:"dormant"}],potential:[]};const r=gm(s,{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances});assert.equal(r.result.status,"committed",r.result.detail);s=r.state;l=withRunicIdentity(l);if(identity.evolution)l=deepenRunicLaw(l,identity.upperGrades===true);}if(identity?.industry)l=withRunicIndustry(l);if(identity?.enterprise)l=withRunicEnterprise(l);if(identity?.infrastructure)l=withRunicInfrastructure(l);if(identity?.grand)l=withGrandFormations(l);l.materials={plate:{tolerance:20,durability:20,families:identity?.grand?['thermal','light','structure']:['thermal','light']},wood:{tolerance:identity?.evolution?10:identity?4:2,durability:identity?.evolution?10:identity?4:2,families:['structure']}};l.cores={crystal:{capacity:50,throughput:20}};const items={plate:{name:'Metal plate',kind:'material'},wood:{name:'Wood blank',kind:'material'},crystal:{name:'Mana crystal',kind:'core'}},entities={supplier:entity('Supply depot')},targets={},runicPatterns={},runicSites={};for(const k of ['plate','crystal','wood'])targets['get-'+k]={location:'yard',progress:0,goods:{kind:'gather',item:k,vendor:'supplier',quantity:intermediate===2?30:10,price:0,cost:0,seconds:1,dc:0,uses:1}};for(const k of ['thermal-warm','light-illuminate','precision-1','reinforcement-1'])targets['study-'+k]=t('study-glyph',k);const glyphs=[['thermal-warm'],['thermal-warm','precision-1'],['thermal-warm','light-illuminate'],['thermal-warm','precision-1'],['thermal-warm','light-illuminate','precision-1','reinforcement-1']];for(let n=1;n<=5;n++){const p='pattern-'+n,site='site-'+n;runicPatterns[p]={law:'ra',name:p,glyphs:glyphs[n-1],material:'plate',...(n>=4?{core:'crystal'}:{})};runicSites[site]={location:'yard',pattern:p};entities[site]=entity(site);targets['draft-'+n]=t('draft-pattern',p);targets['practice-'+n]=t('practice-pattern',p);targets['inscribe-'+n]=t('inscribe',site);targets['use-'+n]=context(site,'warm');targets['order-'+n]=t('advance-order',n);if(n>=4)targets['charge-'+n]=t('charge-core',site,{amount:20});}if(identity){targets.assess=t('assess-runic',undefined);delete targets.assess.runic.subject;if(identity.trait)targets.express=t('awaken-runic-trait',identity.trait);}const r=gm(s,{items,entities,stocks:{a:{},supplier:{plate:intermediate===2?30:10,wood:intermediate===2?30:10,crystal:intermediate===2?30:10}},runicLaws:{ra:l},runicPatterns,runicSites,runicEnroll:{a:{law:'ra',...(identity?{talent:identity.talent??'F',focus:identity.focus??'glyph-comprehension'}:{})}},targets});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;for(const k of ['plate','crystal','wood'])s=step(s,'get-'+k,'gather');return s;}
+function setup(intermediate=false,identity,current=false){let s=current?currentFixture():fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Artificer');s.actors.a.attribute=50;s.actors.a.mana=5000;let l=candidateRunicLaw(intermediate);if(identity){const h=runicHeritage(),k=identity.trait;if(k)s.actors.a.living.development={ancestry:{lineages:[h.inheritanceCatalog[k].lineage]},constitutions:[{id:k,nativeLaw:"runic-v1",origin:"inherited",lineage:h.inheritanceCatalog[k].lineage,expression:"dormant"}],potential:[]};const r=gm(s,{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances});assert.equal(r.result.status,"committed",r.result.detail);s=r.state;l=withRunicIdentity(l);if(identity.evolution)l=deepenRunicLaw(l,identity.upperGrades===true);}if(identity?.industry)l=withRunicIndustry(l);if(identity?.enterprise)l=withRunicEnterprise(l);if(identity?.infrastructure)l=withRunicInfrastructure(l);if(identity?.grand)l=withGrandFormations(l);l.materials={plate:{tolerance:20,durability:20,families:identity?.grand?['thermal','light','structure']:['thermal','light']},wood:{tolerance:identity?.evolution?10:identity?4:2,durability:identity?.evolution?10:identity?4:2,families:['structure']}};l.cores={crystal:{capacity:50,throughput:20}};if(current)l=withRunicRefinement(l);const items={plate:{name:'Metal plate',kind:'material'},wood:{name:'Wood blank',kind:'material'},crystal:{name:'Mana crystal',kind:'core'}},entities={supplier:entity('Supply depot')},targets={},runicPatterns={},runicSites={};for(const k of ['plate','crystal','wood'])targets['get-'+k]={location:'yard',progress:0,goods:{kind:'gather',item:k,vendor:'supplier',quantity:intermediate===2?30:10,price:0,cost:0,seconds:1,dc:0,uses:1}};for(const k of ['thermal-warm','light-illuminate','precision-1','reinforcement-1'])targets['study-'+k]=t('study-glyph',k);const glyphs=[['thermal-warm'],['thermal-warm','precision-1'],['thermal-warm','light-illuminate'],['thermal-warm','precision-1'],['thermal-warm','light-illuminate','precision-1','reinforcement-1']];for(let n=1;n<=5;n++){const p='pattern-'+n,site='site-'+n;runicPatterns[p]={law:'ra',name:p,glyphs:glyphs[n-1],material:'plate',...(n>=4?{core:'crystal'}:{})};runicSites[site]={location:'yard',pattern:p};entities[site]=entity(site);targets['draft-'+n]=t('draft-pattern',p);targets['practice-'+n]=t('practice-pattern',p);targets['inscribe-'+n]=t('inscribe',site);targets['use-'+n]=context(site,'warm');targets['order-'+n]=t('advance-order',n);if(n>=4)targets['charge-'+n]=t('charge-core',site,{amount:20});}if(identity){targets.assess=t('assess-runic',undefined);delete targets.assess.runic.subject;if(identity.trait)targets.express=t('awaken-runic-trait',identity.trait);}const r=gm(s,{items,entities,stocks:{a:{},supplier:{plate:intermediate===2?30:10,wood:intermediate===2?30:10,crystal:intermediate===2?30:10}},runicLaws:{ra:l},runicPatterns,runicSites,runicEnroll:{a:{law:'ra',...(identity?{talent:identity.talent??'F',focus:identity.focus??'glyph-comprehension'}:{})}},targets});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;for(const k of ['plate','crystal','wood'])s=step(s,'get-'+k,'gather');return s;}
 function study(s,k){while((rv(s).study[k]??0)<s.runicLaws.ra.glyphs[k].study)s=step(s,'study-'+k);return s;}
-function mastered(s,n){for(const k of s.runicPatterns['pattern-'+n].glyphs)s=study(s,k);s=step(s,'draft-'+n);for(let i=0;i<s.runicLaws.ra.mastery;i++)s=step(s,'practice-'+n);return s;}
+function mastered(s,n){for(const k of s.runicPatterns['pattern-'+n].glyphs)s=study(s,k);s=step(s,'draft-'+n);while(s.runic.a.patterns['pattern-'+n]<s.runicLaws.ra.mastery)s=step(s,'practice-'+n);return s;}
 function through(n,s=setup()){for(let i=1;i<=n;i++){s=mastered(s,i);s=step(s,'inscribe-'+i);if(i>=4)s=step(s,'charge-'+i);s=step(s,'use-'+i,'attempt');s=step(s,'order-'+i);}return s;}
 test('RA-01 candidate catalogue retains recovered counts and rejects incompatible grammar and materials',()=>{const s=setup(),l=s.runicLaws.ra,gs=Object.values(l.glyphs);assert.equal(orderCount,16);assert.equal(gs.filter(g=>g.kind==='root').length,144);assert.equal(gs.filter(g=>g.kind==='modifier').length,64);const p=s.runicPatterns['pattern-1'];for(const patch of [{glyphs:['precision-1','thermal-warm']},{glyphs:['thermal-warm','precision-1','precision-2']},{material:'wood'},{glyphs:['thermal-warm','thermal-warm']},{glyphs:['thermal-warm','light-illuminate','thermal-cool']}])assert.equal(gm(s,{runicPatterns:{bad:{...p,...patch}}}).result.reason,'world-definition');});
 test('five foundational Orders require studied grammar, practiced inscriptions and successful application',()=>{let s=setup();s.time=100000;reject(s,'order-1');reject(s,'draft-1');reject(s,'study-precision-1');s=mastered(s,1);reject(s,'order-1');s=step(s,'inscribe-1');reject(s,'order-1');s=step(s,'use-1','attempt');s=step(s,'order-1');s=throughRemaining(s);assert.equal(rv(s).order.number,5);assert.equal(rv(s).order.name,'Array Architect');assert.equal(Object.keys(rv(s).artifacts).length,5);assert.equal(s.goods.stocks.a.plate,5);assert.equal(s.goods.stocks.a.crystal,8);assert.equal(s.runicArtifacts['site-5'].proven,true);});
@@ -229,7 +230,7 @@ test('native manufacturing gates require actual earned Runic Order and inscripti
 test('shared progression discovers a real Runic constitutional proof, resolves it once and does not grant the next stage',async()=>{
  const {nativeProgressionOptions}=await import('./engine.mjs');
  const {executeGameplay,inspectProgression}=await import('./gameplay.mjs');
- const k='living-codex-of-creation';let s=through(3,setup(2,evo(k)));
+ const k='living-codex-of-creation';let s=through(3,setup(2,evo(k),true));
  const candidates=()=>nativeProgressionOptions(s,'a','player').filter(x=>x.kind==='evolve-runic-trait');
  assert.deepEqual(candidates(),[]);
  s=step(s,'express');const before=JSON.stringify(s),choices=candidates(),first=choices.find(x=>x.artifact==='site-1');
@@ -258,7 +259,7 @@ test('Runic enrollment honours an existing coherent hybrid group and does not re
 
 test('an independent Runic design is drafted, practised, built from stock, charged and demonstrated',async()=>{
  const {inspectRunicDesign,inspectInscriptionApplication,inspectNativeUses}=await import('./gameplay.mjs');
- let s=through(5),inspect=x=>inspectRunicDesign({text:JSON.stringify(s)},s.campaignId,'player','a',x);
+ let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true)),inspect=x=>inspectRunicDesign({text:JSON.stringify(s)},s.campaignId,'player','a',x);
  const design={name:'Reinforced thermal circuit',glyphs:['thermal-warm','reinforcement-1'],material:'plate',core:'crystal'};
  assert.equal(inspect({...design,glyphs:['reinforcement-1','thermal-warm']}).ready,false);
  assert.equal(inspect({...design,material:'wood'}).ready,false);
@@ -270,7 +271,7 @@ test('an independent Runic design is drafted, practised, built from stock, charg
  assert.equal(s.actors.a.mana,mana-p.manaCost);assert.equal(s.runic.a.patterns[id],0);assert.ok(s.actors.a.knowledge.includes(pattern.manual));
  assert.equal(s.runicArtifacts[site],undefined);assert.equal(inspect({...design,name:'Only a new name'}).ready,false);assert.deepEqual(resolve(s,req,'player'),out);
  reject(s,id+'-inscribe');
- for(let i=0;i<s.runicLaws.ra.mastery;i++)s=step(s,id+'-practice');
+ while(s.runic.a.patterns[id]<s.runicLaws.ra.mastery)s=step(s,id+'-practice');
  const stock={...s.goods.stocks.a};s=step(s,id+'-inscribe');assert.equal(s.goods.stocks.a.plate,stock.plate-1);assert.equal(s.goods.stocks.a.crystal,stock.crystal-1);
  assert.equal(s.runicArtifacts[site].proven,false);reject(s,id+'-use-0','runic-capability','attempt');
  s=step(s,id+'-charge');const charged=s.runicArtifacts[site].charge,integrity=s.runicArtifacts[site].integrity;
@@ -296,7 +297,7 @@ test('an independent Runic design is drafted, practised, built from stock, charg
 });
 
 test('an interrupted direct charged Runic application pays actual core and wear without delivering its effect',async()=>{
- const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
+ // Historical five-second elementary rune application; current duration limits are covered separately.
  let s=through(4);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  s.actors.b={controller:'world',location:'yard',attribute:10,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Withdrawing rival'),combatCoordinates:{location:'yard',x:2,y:0},agency:{personality:{ambition:20,diligence:60,caution:90,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}};
  const local=(actorId,combat,seconds)=>({location:'yard',progress:0,context:{actorId,description:'Local inscription exchange',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true}});
@@ -305,11 +306,11 @@ test('an interrupted direct charged Runic application pays actual core and wear 
  s.targets.strike={...context('site-4','warm',{seconds:5}),combat:{kind:'strike',opponent:'b',damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};
  s=step(s,'probe','attempt');validate(s);
  const req=q(s,'strike','attempt'),v=s.runicArtifacts['site-4'],before=JSON.stringify(s);
- const write=prepareGameplay({revision:'one',text:before},req,'player',{worldTurns:1});assert.equal(write.kind,'write');
- const n=JSON.parse(write.after);validate(n);const receipt=n.history[req.requestId].result;
+ const out=resolveEncounter(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(JSON.stringify(s),before);
+ const n=decode(JSON.stringify(out.state),s.campaignId);validate(n);const receipt=n.history[req.requestId].result;
  assert.equal(receipt.combat.exchange.reaction.kind,'reposition');assert.equal(receipt.combat.interrupted,'combat-out-of-reach');assert.equal(receipt.roll,null);assert.equal(receipt.combat.damage,0);
  assert.equal(n.time,s.time+2);assert.equal(n.runicArtifacts['site-4'].charge,v.charge-4);assert.equal(n.runicArtifacts['site-4'].integrity,v.integrity-2);assert.equal(receipt.manaDelta,0);
- assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp);assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').status,'committed');
+ assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp);assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:receipt});assert.throws(()=>decodeCurrent(JSON.stringify(n),n.campaignId),/legacy-embodiment/);
 });
 
 test('two independently constructed and charged Runic inscriptions resolve equal-time reciprocal contact once',async()=>{
@@ -410,7 +411,7 @@ test('two independently constructed and charged Runic inscriptions resolve equal
  
 test('a demonstrated original Runic manual can be offered and independently read without transferring mastery or artifacts',async()=>{
  const {inspectRunicDesign,inspectShareFormula,inspectOfferedFormulas}=await import('./gameplay.mjs');
- let s=through(5);
+ let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true));
  const learner={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Independent scribe'),agency:{personality:{ambition:80,diligence:70,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
  const registered=gm(s,{actors:{b:learner},runicEnroll:{b:{law:'ra'}},entities:{scribe:{kind:'person',name:'Scribe',summary:'A local practitioner.',links:[{kind:'actor',id:'b'}]}},facts:{'fact-scribe':{entityId:'scribe',kind:'fact',discovery:'narrative',text:'The scribe is present.'}}});
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;s.actors.a.knowledge.push('fact-scribe');
@@ -418,7 +419,7 @@ test('a demonstrated original Runic manual can be offered and independently read
  const out=resolve(s,{...q(s,d.targetId,d.intent),inputs:d.inputs},'player');assert.equal(out.result.success,true);s=out.state;
  const id=d.patternId,site=d.siteId,manual=s.runicPatterns[id].manual,share=()=>inspectShareFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{pattern:id,recipient:'b'});
  assert.equal(share().ready,false);
- for(let i=0;i<s.runicLaws.ra.mastery;i++)s=step(s,id+'-practice');
+ while(s.runic.a.patterns[id]<s.runicLaws.ra.mastery)s=step(s,id+'-practice');
  s=step(s,id+'-inscribe');s=step(s,id+'-charge');s=step(s,id+'-use-0','attempt');
  const offer=share();assert.ok(offer.ready);const request={...q(s,offer.targetId,offer.intent),inputs:offer.inputs},before=structuredClone(s.runicArtifacts[site]);
  const shared=resolve(s,request,'player');assert.equal(shared.result.status,'committed');s=shared.state;
@@ -554,7 +555,7 @@ test('a proven alternative inscription performs material research with real samp
 });
 
 test('sustained Runic glyph study uses native knowledge gain and mana without inscriptions or order advancement',()=>{
- const s=setup(),id='study-thermal-warm';s.targets[id].runic.seconds=600;
+ const s=setup(2,{talent:'F',focus:'inscription-control'},true),id='study-thermal-warm';s.targets[id].runic.seconds=600;
  const request={...q(s,id),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};const out=lockedGameplayOperation(s,request,'player',opts);assert.equal(out.result.status,'committed',JSON.stringify(out.result));const count=out.state.history[request.requestId].result.sustained.sessions;assert.ok(count>1);
  let ordinary=s;for(let i=0;i<count;i++)ordinary=step(ordinary,id);assert.deepEqual(out.state.runic,ordinary.runic);assert.deepEqual(out.state.actors,ordinary.actors);assert.deepEqual(out.state.targets,ordinary.targets);assert.equal(out.state.time,ordinary.time);assert.equal(out.state.rng,ordinary.rng);assert.deepEqual(out.state.runicArtifacts,s.runicArtifacts);validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
 });
