@@ -1,3 +1,9 @@
+import {historicalRunic} from './runic.mjs';
+import {historicalDimensional} from './dimensional.mjs';
+import {historicalGenesis} from './transmutation.mjs';
+import {historicalCovenant} from './covenant.mjs';
+import {historicalMysticism} from './mysticism.mjs';
+import {historicalGodhood} from './godhood.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
 import {historicalArcane} from './arcane.mjs';
 import {historicalSoul} from './soul.mjs';
@@ -2424,12 +2430,12 @@ function applyHistoricalAttainment(s,plans,world,existingActors){
   martial:['training','proofs','awake','open','vital','assessed','depth','mc01','high','architecture','appliedMastery'],
   arcane:['circle','open','study','spells','stability','assessed','middle','advanced','apex','architecture','attunedEssence'],
   soul:['proofs','open','su','essence','perception','resonance','refinement','coherence','integrity','consciousness','authority','assessed','architecture'],
-  runic:['order','study','patterns','assessed','architecture'],
-  dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture'],
+  runic:['order','study','patterns','assessed','architecture','foundry'],
+  dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture','pocket','riftHistory','sanctuary','authority','inner'],
   transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof'],
-  covenant:['proofs','open','study','cru','strain','assessed','perceived','communion'],
+  covenant:['proofs','open','study','cru','strain','assessed','perceived','communion','attuned','binding','harmony'],
   mysticism:['proofs','assessed','charge','patron','site'],
-  godhood:['proofs','open','deu','assessed']
+  godhood:['proofs','open','deu','assessed','claim','domain','anchor']
  };
  for(const [id,p] of Object.entries(plans)){
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
@@ -2441,7 +2447,14 @@ function applyHistoricalAttainment(s,plans,world,existingActors){
    if(system==='martial'&&Object.hasOwn(input,'realm'))patch=historicalMC01(s,id,input);
    if(system==='arcane'&&Object.hasOwn(input,'learnedSpells'))patch=historicalArcane(s,id,input);
    if(system==='soul'&&Object.hasOwn(input,'stage')){const {law,...state}=historicalSoul(s,id,input);patch=state;}
+   if(system==='runic'&&Object.hasOwn(input,'learnedPatterns'))patch=historicalRunic(s,id,input,world);
+   if(system==='dimensional'&&Object.hasOwn(input,'attainment'))patch=historicalDimensional(s,id,input);
+   if(system==='transmutation'&&Object.hasOwn(input,'stage'))patch=historicalGenesis(s,id,input);
+   if(system==='covenant'&&Object.hasOwn(input,'grade'))patch=historicalCovenant(s,id,input,world);
+   if(system==='mysticism'&&Object.hasOwn(input,'consecration'))patch=historicalMysticism(s,id,input);
+   if(system==='godhood'&&Object.hasOwn(input,'rank'))patch=historicalGodhood(s,id,input,world);
    if(!Object.hasOwn(owners,system)||!record(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed[system].includes(k)))throw Error('invalid historical native fields');
+   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
    const owner=owners[system],current=s[owner]?.[id];
    if(!current)throw Error('historical native enrollment required');
    before[owner]={...s[owner],[id]:structuredClone(current)};

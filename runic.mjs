@@ -42,6 +42,21 @@ export function validateRunic(s){for(const k of ['runicLaws','runicPatterns','ru
  for(const [a,m] of Object.entries(s.runic??{}))for(let n=1;n<=m.order;n++)if(!evidence(s,a,lawFor(s,m),m,n))throw Error('unearned runic order');
  validateRunicTrials(s);
  for(const t of Object.values(s.targets)){validateUtilityAccess(s,t);validateGrandAccess(s,t);if(own(t,'runic'))validTarget(s,t);if(own(t,'runicUse')){const r=t.runicUse,site=s.runicSites?.[r?.site],p=site&&s.runicPatterns[site.pattern];if(!p||site.host&&(!only(r,['site','application'])||t.combat&&(t.combat.kind!=='strike'||t.combat.weapon!==true))||!only(r,['site','application','network','array','construct','relay','authority'])||!validApexUse(s,t,p)||own(r,'network')&&(r.network!==true||s.runicLaws[p.law].maxOrder<10)||!metrics(s.runicLaws[p.law],p).applications.includes(r.application)||!site.portable&&site.location!==t.location&&!extension(s.runicLaws[p.law],p).range&&!r.relay||!t.context||t.context.cost!==0||conflicts.some(k=>k!=='physical'&&own(t,k))||own(t,'physical')&&(!only(t,['location','progress','context','runicUse','physical'])||!only(r,['site','application'])||site.host)||own(t,'runic'))throw Error('invalid runic use');}}}
+// Established designs and optional existing inscriptions of a new artisan.
+export function historicalRunic(s,a,choice,world){
+ const m=s.runic[a],l=lawFor(s,m);
+ if(!only(choice,['order','learnedPatterns','learnedGlyphs','inscriptions','architecture','foundry'])||!int(choice.order,0,l.maxOrder)||!unique(choice.learnedPatterns)||!unique(choice.learnedGlyphs??[])||!rec(choice.inscriptions??{}))throw Error('invalid historical Runic repertoire');
+ const {learnedPatterns,learnedGlyphs,inscriptions,...rest}=choice,study={},patterns={};
+ const learn=k=>{const g=l.glyphs[k];if(!g||g.minimum>choice.order)throw Error('invalid historical glyph');study[k]=g.study;};
+ for(const k of learnedGlyphs??[])learn(k);
+ for(const k of learnedPatterns){const p=pattern(s,m,k);if(!p||p.manual&&!known(s,a,p.manual))throw Error('unknown historical pattern');for(const g of p.glyphs)learn(g);patterns[k]=l.mastery;}
+ for(const [k,condition] of Object.entries(inscriptions??{})){
+  const site=s.runicSites?.[k],p=site&&pattern(s,m,site.pattern);
+  if(!world.registered.runicSites.includes(k)||!world.registered.entities.includes(k)||site?.host||!p||!own(patterns,site.pattern)||own(s.runicArtifacts,k)||!only(condition,['integrity','charge'])||!s.world.entities[k].links.some(x=>x.kind==='actor'&&x.id===a))throw Error('invalid historical inscription');
+  (s.runicArtifacts??={})[k]={owner:a,integrity:condition.integrity??l.materials[p.material].durability,charge:condition.charge??0,proven:true,...(l.maxOrder>=10?{creator:a}:{}),...(site.components?{components:inscriptionMaterials(s,site)}:{})};
+ }
+ return {...rest,study,patterns};
+}
 export function registerRunic(s,inputs){for(const k of ['runicLaws','runicPatterns','runicSites'])if(own(inputs,k)){const dest=s[k]??={};for(const [key,v] of Object.entries(inputs[k])){if(!id(key)||own(dest,key))throw Error('duplicate runic identity');dest[key]=structuredClone(v);}}if(own(inputs,'runicEnroll')){const dest=s.runic??={};for(const [a,p] of Object.entries(inputs.runicEnroll)){if(!s.actors[a]?.living||own(dest,a)||!only(p,['law','talent','focus'])||!own(s.runicLaws,p.law))throw Error('invalid runic enrollment');const l=s.runicLaws[p.law];enrollIdentity(s,a,l,p);dest[a]={law:p.law,order:0,study:{},patterns:{},...(l.identity?{assessed:false}:{})};}}}
 // New grammar uses the same studied glyphs, Order and material rules as
 // existing diagrams; the caller registers a manual only after feasibility.

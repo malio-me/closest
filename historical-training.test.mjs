@@ -399,3 +399,44 @@ test('ordinary established person can begin with coherent personal possessions a
  const out=author(s,b);assert.equal(out.result.status,'committed',out.result.detail);assert.deepEqual(out.state.goods.stocks.elder,{tool:1});assert.equal(out.state.economy.balances.elder,30);assert.equal(out.state.time,s.time);assert.deepEqual(out.state.actors.a,s.actors.a);
  assert.equal(resolve(out.state,request(out.state,{historicalAttainment:b.historicalAttainment},'again'),'gm').result.status,'rejected');
 });
+
+test('direct Runic artisan brings personally chosen designs and a historical inscription',async()=>{
+ const {candidateRunicLaw}=await import('./runic.mjs'),s=setup(),b=person(),law=candidateRunicLaw();
+ law.materials.slate={tolerance:40,durability:20,families:['thermal','light','structure']};
+ b.items={slate:{name:'Slate',kind:'material'}};
+ b.entities.heater={kind:'site',name:'Workshop heater',summary:'An established personal work.',links:[{kind:'actor',id:'elder'}]};
+ Object.assign(b,{runicLaws:{ra:law},runicPatterns:{warm:{law:'ra',name:'Warm slate',glyphs:['thermal-warm'],material:'slate'}},runicSites:{heater:{location:'yard',pattern:'warm'}},runicEnroll:{elder:{law:'ra'}},historicalAttainment:{elder:{fact:'fact-elder',native:{runic:{order:5,learnedPatterns:['warm'],inscriptions:{heater:{integrity:12}}}}}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.runic.elder.order,5);assert.equal(o.state.runicArtifacts.heater.owner,'elder');assert.equal(o.state.runicArtifacts.heater.integrity,12);assert.equal(o.state.time,0);
+});
+test('direct Dimensional Fold derives lattice and keeps personally known anchors',async()=>{
+ const {candidateDimensionalLaw}=await import('./dimensional.mjs'),s=setup(),b=person();
+ b.entities.anchor={kind:'site',name:'Known reference',summary:'Historical anchor',links:[]};b.facts['fact-anchor']={entityId:'anchor',text:'Known landmark.',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-anchor');
+ Object.assign(b,{dimensionalLaws:{da:candidateDimensionalLaw()},dimensionalAnchors:{anchor:{law:'da',location:'yard',fact:'fact-anchor'}},dimensionalEnroll:{elder:{law:'da',talent:{group:'dimensional',disciplines:['dimensional'],profile:'C'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{dimensional:{attainment:5,anchors:['anchor'],sru:12}}}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.dimensional.elder.proofs.at(-1),'fold');assert.deepEqual(o.state.dimensional.elder.anchors,['anchor']);assert.equal(o.state.time,0);assert.equal(o.state.rng,s.rng);
+ const bad=structuredClone(b);bad.actors.elder.knowledge.pop();assert.equal(author(s,bad).result.status,'rejected');
+});
+test('direct Genesis organ specialist and integrated practitioner retain personal organ choices',async()=>{
+ const {candidateTransmutationLaw}=await import('./transmutation.mjs'),s=setup(),b=person(),law=candidateTransmutationLaw('fruit','biomass');law.maxStage=9;
+ Object.assign(b,{items:{fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}},transmutationLaws:{ge:law},transmutationEnroll:{elder:{law:'ge',talent:{group:'genesis',disciplines:['transmutation'],profile:'C'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{transmutation:{stage:9,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',gcu:12,metabolic:12}}}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.transmutation.elder.proofs.at(-1),'refinement');assert.deepEqual(o.state.transmutation.elder.integrated,['bone','muscle']);assert.equal(o.state.transmutation.elder.adaptation,undefined);assert.equal(o.state.time,0);
+});
+test('direct Covenant harmony retains completed historical relationship without current permission',async()=>{
+ const {candidateCovenantLaw}=await import('./covenant.mjs'),s=setup(),b=person(),peer=historyPeer(b,'spirit');
+ peer.knowledge.push('fact-pact','fact-song');b.actors.elder.knowledge.push('fact-spirit','fact-song','fact-pact');
+ b.facts['fact-song']={entityId:'person-spirit',text:'A shared historical teaching.',kind:'fact',discovery:'narrative'};b.entities.pact={kind:'site',name:'Old pact',summary:'Completed prior agreement',links:[]};b.facts['fact-pact']={entityId:'pact',text:'Both parties completed a historical agreement.',kind:'fact',discovery:'narrative'};
+ Object.assign(b,{spirits:{spirit:{fact:'fact-spirit',axis:3,nature:'wind'}},covenantLaws:{cv:candidateCovenantLaw()},covenantEnroll:Object.fromEntries(['elder','spirit'].map(id=>[id,{law:'cv',talent:{group:'covenant',disciplines:['covenant'],profile:'C'}}])),covenantPacts:{pact:{law:'cv',initiator:'elder',spirit:'spirit',fact:'fact-pact',duration:120,terms:{initiator:2,spirit:2}}},historicalAttainment:{elder:{fact:'fact-elder',native:{covenant:{grade:5,spirit:'spirit',communionFact:'fact-song',completedPact:'pact',cru:10}}}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.covenant.elder.proofs.at(-1),'harmony');assert.equal(o.state.covenantPacts.pact.state.status,'closed');assert.equal(o.state.covenantPacts.pact.state.permission,undefined);assert.equal(o.state.spiritMessages?.elder,undefined);assert.equal(o.state.actors.spirit.mana,100);
+ const bad=structuredClone(b);bad.actors.spirit.knowledge=bad.actors.spirit.knowledge.filter(k=>k!=='fact-pact');assert.equal(author(s,bad).result.status,'rejected');
+});
+test('direct sacred Intercession is established attainment, not a current blessing',async()=>{
+ const {candidateMysticismLaw}=await import('./mysticism.mjs'),s=setup(),b=sacredHistory();delete b.historicalTraining;delete b.targets;b.actors.patron.agency.goals=[];b.mysticismLaws={my:candidateMysticismLaw()};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{mysticism:{consecration:4,site:'shrine',charge:6}}}};
+ const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.mysticism.elder.proofs.at(-1),'Intercession');assert.equal(o.state.mysticismRequests?.elder,undefined);assert.equal(o.state.mysticismBlessings?.elder,undefined);assert.equal(o.state.divinities.patron.dp,0);
+});
+test('direct Established Divinity retains historical recognition of a new domain without new live approval',async()=>{
+ const {candidateGodhoodLaw}=await import('./godhood.mjs'),s=setup(),b=person(),peer=historyPeer(b,'custodian','divine');b.actors.elder.living.origin='divine';b.actors.elder.knowledge.push('fact-hearth');peer.knowledge.push('fact-hearth');
+ b.entities.hearth={kind:'site',name:'Hearth',summary:'Previously acknowledged domain',links:[]};b.facts['fact-hearth']={entityId:'hearth',text:'Custodian acknowledged the historical domain.',kind:'fact',discovery:'narrative'};
+ Object.assign(b,{divinities:{elder:{origin:'traditional'},custodian:{origin:'traditional'}},divineFirmamentLaws:{gd:candidateGodhoodLaw()},divineFirmamentEnroll:{elder:{law:'gd',talent:{group:'divine',disciplines:['godhood'],profile:'C'}}},divineDomains:{hearth:{law:'gd',location:'yard',fact:'fact-hearth',concept:'hearth',custodian:'custodian'}},historicalAttainment:{elder:{fact:'fact-elder',native:{godhood:{rank:4,domain:'hearth',deu:500}}}}});
+ const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.divineFirmaments.elder.proofs.at(-1),'Established Divinity');assert.equal(o.state.divineFirmaments.elder.claim.status,'spent');assert.equal(o.state.divineFirmaments.elder.anchor.domain,'hearth');assert.equal(o.state.divinities.elder.dp,0);
+ const bad=structuredClone(b);bad.actors.elder.living.origin='mortal';assert.equal(author(s,bad).result.status,'rejected');
+});
