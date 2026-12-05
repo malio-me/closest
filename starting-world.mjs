@@ -564,7 +564,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  // The ordinary mortal stamina pilot remains independently opt-in;
  // cultivators acquire its existing reservoir at attained milestones.
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]&&(!worldFirst||a.living.health.maxStamina===undefined)){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
- if(creation?.historicalAttainment)initializeGenesisHistoricalAttainment(s,creation.historicalAttainment);
+ if(creation?.historicalAttainment){const {biography,knownFacts,...attainment}=creation.historicalAttainment;initializeGenesisHistoricalAttainment(s,attainment);}
  else s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
  if(generatedWorld&&!worldFirst)s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers);
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
