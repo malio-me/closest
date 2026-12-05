@@ -27,8 +27,13 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    const id='seeded-native-'+system,registry=system==='soul'?'souls':system;
    assert.ok(s[registry][id]);assert.equal(s.actors[id].controller,'world');
    assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='cultivate-'+system));
-   assert.equal(s.backgrounds[id].events.length,3);assert.ok(s.actors[id].living.gender);const work=s.targets[id+'-livelihood'];assert.equal(work.profession.kind,'work');assert.ok(s.actors[id].career[work.profession.profession]);assert.ok(s.actors[id].agency.goals.some(g=>g.targetId===id+'-livelihood'&&g.intent==='work'));assert.equal(s.organisations[work.profession.employer].members[id].role,'member');assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
+   assert.equal(s.backgrounds[id].events.length,['dimensional','transmutation'].includes(system)?4:3);assert.ok(s.actors[id].living.gender);const work=s.targets[id+'-livelihood'];assert.equal(work.profession.kind,'work');assert.ok(s.actors[id].career[work.profession.profession]);assert.ok(s.actors[id].agency.goals.some(g=>g.targetId===id+'-livelihood'&&g.intent==='work'));assert.equal(s.organisations[work.profession.employer].members[id].role,'member');assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
    assert.equal((s.actors[id].living.evidence??[]).length,0);
+   if(['dimensional','transmutation'].includes(system)){
+    const bio='fact-'+id+'-native-history',native=s[registry][id];assert.ok(s.backgrounds[id].events.some(x=>x.fact===bio));assert.ok(s.actors[id].knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));
+    if(system==='dimensional'){assert.deepEqual(native.proofs,['awaken','orient']);assert.deepEqual(native.anchors,[]);assert.equal(native.sru,0);}
+    else{assert.ok([2,3].includes(native.proofs.length));assert.equal(native.gcu,0);assert.equal(native.metabolic,0);assert.equal(native.modifications,undefined);}
+   }
   }
   const god='deity-seeded-tradition',worker='power-seeded-tradition-worker';
   assert.ok(s.mysticism[worker]);assert.ok(s.divineFirmaments[god]);assert.equal(s.actors[god].controller,'world');assert.equal(s.divinities[god].origin,'traditional');
