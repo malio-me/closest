@@ -50,8 +50,10 @@ function writeFields(u,key,records){
 }
 const fieldActor=(s,x)=>s.targets[x.target]?.context?.actorId;
 export function fieldEffects(s,u,mode,front){
- if(!['planned','active'].includes(s.militaryCampaigns[s.militaryFronts[front]?.campaign]?.status))return [];
- return fieldRecords(u,fieldKey(mode)).filter(x=>x.front===front&&x.until>s.time&&s.targets[x.target]?.location===u.location);
+ const status=s.militaryCampaigns[s.militaryFronts[front]?.campaign]?.status;
+ const wartime=['planned','active'].includes(status);
+ if(!wartime&&!(status==='ended'&&mode==='protect'&&isCurrentFront(s,front)))return [];
+ return fieldRecords(u,fieldKey(mode)).filter(x=>x.front===front&&x.until>s.time&&s.targets[x.target]?.location===u.location&&(wartime||s.targets[x.target]?.combat?.independent===true));
 }
 export function fieldEffect(s,u,mode,front){return fieldEffects(s,u,mode,front)[0]??null;}
 export function validateNativeField(s,k,u){
@@ -73,7 +75,7 @@ export function prepareBattlefield(s,q,t,seconds,plans){
  const w=s.militaryCampaigns[c.campaign],unit=s.militaryUnits[c.unit],friendly=['protect','empower'].includes(c.mode);
  if(!validBattlefield(s,t)||!isCurrentFront(s,c.front))return {reason:'battlefield-authority'};
  if(c.independent===true){
-  if(t.context.actorId!==a||s.actors[a]?.location!==t.location||!['planned','active'].includes(w.status))return {reason:'battlefield-authority'};
+  if(t.context.actorId!==a||s.actors[a]?.location!==t.location||w.status==='ended'&&c.mode==='empower')return {reason:'battlefield-authority'};
   if(friendly&&(!s.actors[a].knowledge.includes(c.consent.fact)||seconds>c.consent.until-s.time))return {reason:'battlefield-consent'};
  }
  else if(w.status==='planned'){
@@ -87,7 +89,11 @@ export function prepareBattlefield(s,q,t,seconds,plans){
  // A personal breach is directed at the actual local fortification, not at
  // an institution's rival. The guarding formation must belong to its current
  // owner; political hostility is required only for an institutional order.
- if(u.location!==t.location||!u.active||u.custody||c.mode==='breach'&&((c.independent?u.org!==f.owner:!militaryHostile(s,w,c.org,f.owner))||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
+ const personalBreach=c.independent===true&&c.mode==='breach';
+ const present=u.location===t.location&&u.active>0&&!u.custody;
+ // Fortifications persist after their guarding formation leaves or demobilizes.
+ // The owner-linked unit is an existing reference, not a required target body.
+ if((!personalBreach&&!present)||c.mode==='breach'&&((personalBreach?u.org!==f.owner:!militaryHostile(s,w,c.org,f.owner))||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&u.surrenderOffer?.until>projected.time)return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&fieldEffects(projected,u,c.mode,c.front).some(x=>fieldActor(s,x)===a))return {reason:'battlefield-effect-active'};
  if(c.fatal&&s.embodiedAscension!==true)return {reason:'battlefield-lethal-unavailable'};
@@ -98,7 +104,7 @@ export function prepareBattlefield(s,q,t,seconds,plans){
   if(!int(s.actors[a].living.health.stamina,0))return {reason:'stamina'};
   if(c.mode==='protect')power.capacity=Math.min(Number.MAX_SAFE_INTEGER,power.capacity+force);
  }
- const dc=['disrupt','breach'].includes(c.mode)?Math.max(1,10+Math.floor(u.training/10)+(c.mode==='breach'?Math.ceil(f.fortification/25):0)):t.context.dc;
+ const dc=['disrupt','breach'].includes(c.mode)?Math.max(1,10+(present?Math.floor(u.training/10):0)+(c.mode==='breach'?Math.ceil(f.fortification/25):0)):t.context.dc;
  return {kind:'battlefield',mode:c.mode,unit:c.unit,front:c.front,damageKind:c.damageKind,power,dc,...(c.independent?{independent:true}:{}),...(c.fatal?{fatal:true}:{}),...(force>1?{bodilyForce:force}:{})};
 }
 export function applyBattlefield(s,q,p,success){
@@ -143,6 +149,13 @@ export function consumeNativeSupport(s,u,front){
  if(fieldEffects(s,u,'empower',front).length)delete u.nativeSupport;
 }
 export function clearNativeField(u){delete u.nativeWard;delete u.nativeSupport;}
+// Peace ends institutional battlefield support, not an independently funded
+// protective application at the same physical location.
+export function settleNativeField(s,u,campaign){
+ if(s.militaryFronts[u.nativeSupport?.front]?.campaign===campaign)delete u.nativeSupport;
+ if(s.militaryFronts[u.nativeWard?.front]?.campaign===campaign)
+  writeFields(u,'nativeWard',fieldRecords(u,'nativeWard').filter(x=>x.until>s.time&&s.targets[x.target]?.combat?.independent===true));
+}
 function spendWards(s,u,front,kind,gross,success=true,direct=false){
  const active=fieldEffects(s,u,'protect',front),matching=active.filter(x=>x.power.against===kind),spent=new Set();let absorbed=0;
  for(const ward of matching){

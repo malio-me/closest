@@ -92,7 +92,7 @@ function voluntaryAidGoals(s,a){
  if(!h.hp||p.compassion<Math.max(25,reluctance))return [];
  return Object.entries(s.targets).flatMap(([targetId,t])=>{
   const c=t.combat;
-  if(c?.kind!=='battlefield'||!c.independent||!['protect','empower'].includes(c.mode)||!c.consent||t.secret||t.location!==actor.location||t.context.uses!==1||!known(s,a,t)||c.consent.until-s.time<t.context.seconds||actor.agency.goals.some(g=>g.targetId===targetId&&g.intent==='attempt'&&!g.done))return [];
+  if(c?.kind!=='battlefield'||!c.independent||!['protect','empower'].includes(c.mode)||c.mode==='empower'&&s.militaryCampaigns[c.campaign]?.status==='ended'||!c.consent||t.secret||t.location!==actor.location||t.context.uses!==1||!known(s,a,t)||c.consent.until-s.time<t.context.seconds||actor.agency.goals.some(g=>g.targetId===targetId&&g.intent==='attempt'&&!g.done))return [];
   return [{id:targetId,source:'voluntary-aid',targetId,intent:'attempt',motive:'aid',priority:15,repeat:false,done:false}];
  });
 }

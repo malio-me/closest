@@ -5,7 +5,7 @@ import {registerLogistics,validateLogistics,projectedMilitary,prepareDepot,apply
 import {validateFormationSupport,prepareFormationBattle,applyFormationBattle,prepareSiege,applySiege} from './military-battle.mjs';
 import {recurringOrders,validateMilitaryIntel,prepareRecon,applyRecon} from './military-strategy.mjs';
 import {oppositionDC,impactBudget,moraleImpact} from './military-balance.mjs';
-import {validateNativeField,nativeFormationBonus,consumeNativeSupport,clearNativeField,formationPressure,protectFormationChannels} from './military-native.mjs';
+import {validateNativeField,nativeFormationBonus,consumeNativeSupport,clearNativeField,settleNativeField,formationPressure,protectFormationChannels} from './military-native.mjs';
 import {settlementKinds,captiveCount,validSettlement,validateSettlement,activeSurrender,prepareSettlement,applySettlement,recordOccupation,validateOccupation,prisonerView} from './military-settlement.mjs';
 import {registerCivilians,allocateRecruits,validateCivilians,civilianKinds,validCivilianOrder,prepareCivilian,applyCivilian,civilianPressure,civilianView,sharedCivicOrder} from './civilian-economy.mjs';
 import {newFront,validateTerritorialContinuity,ownerAt,isCurrentFront,opposingSides,validCoalitions,militaryParticipant,militaryHostile,militaryEnemies,militaryAllied,militaryCanDeclare,militaryPeace} from './military-territory.mjs';
@@ -181,7 +181,7 @@ export function applyWarfare(s,q,z,success){
 }
 export function settleMilitaryTruces(s){
  const ended=[];
- for(const [id,w] of Object.entries(s.militaryCampaigns??{}))if(w.status==='active'&&militaryPeace(s,w)){w.status='ended';w.revision=s.revision;for(const u of Object.values(s.militaryUnits??{})){if(u.assembly&&s.militaryFronts[u.assembly.front]?.campaign===id)delete u.assembly;if(u.surrenderOffer?.campaign===id)delete u.surrenderOffer;for(const key of ['nativeWard','nativeSupport'])if(s.militaryFronts[u[key]?.front]?.campaign===id)delete u[key];}ended.push(id);}
+ for(const [id,w] of Object.entries(s.militaryCampaigns??{}))if(w.status==='active'&&militaryPeace(s,w)){w.status='ended';w.revision=s.revision;for(const u of Object.values(s.militaryUnits??{})){if(u.assembly&&s.militaryFronts[u.assembly.front]?.campaign===id)delete u.assembly;if(u.surrenderOffer?.campaign===id)delete u.surrenderOffer;settleNativeField(s,u,id);}ended.push(id);}
  return ended;
 }
 export function warfareView(s,a){

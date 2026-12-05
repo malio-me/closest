@@ -459,7 +459,7 @@ test('independent practitioner disruption is not a declaration of war and record
  const {candidateArcaneLaw,arcaneView}=await import('./arcane.mjs');
  let s=setup();s.economy.balances.east=500;s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:200}}};
  const order=warfare=>({location:'yard',progress:0,context:{actorId:'b',description:'Military order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
- const reg=author(s,{actors:{d:{...npc('Independent Arcanist'),attribute:100}},facts:{'fact-guard-law':{entityId:'east',text:'Personal attacks on the guard violate local law.',kind:'fact',discovery:'narrative'},'fact-guard-lead':{entityId:'east',text:'Witnesses may report disturbances at the guard post.',kind:'fact',discovery:'narrative'}},arcaneLaws:{ac:candidateArcaneLaw()},arcaneSpells:{flame:{law:'ac',name:'Flame Lance',components:['flame','lance'],seconds:2}},arcaneEnroll:{d:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}},militaryCampaigns:{war:{name:'Border dispute',sides:['east','west']}},militaryUnits:{eastUnit:{org:'east',commander:'b',name:'East Guard',kind:'mixed',location:'yard',capacity:100,training:20,supplyItem:'rations'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'fortified',owner:'east'}},targets:{muster:order({kind:'muster',unit:'eastUnit',count:100,coins:100}),supply:order({kind:'resupply',unit:'eastUnit',amount:100}),personal:{location:'yard',progress:0,context:{actorId:'d',description:'Personal intervention',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode:'disrupt',campaign:'war',front:'front',unit:'eastUnit',independent:true,damageKind:'magical',scaling:'native',damage:1}}},justiceLaws:{guardLaw:{jurisdiction:'east',location:'yard',fact:'fact-guard-law',fine:4}},justiceActions:{personal:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'}}});
+ const reg=author(s,{actors:{d:{...npc('Independent Arcanist'),attribute:100}},facts:{'fact-guard-law':{entityId:'east',text:'Personal attacks on the guard violate local law.',kind:'fact',discovery:'narrative'},'fact-guard-lead':{entityId:'east',text:'Witnesses may report disturbances at the guard post.',kind:'fact',discovery:'narrative'}},arcaneLaws:{ac:candidateArcaneLaw()},arcaneSpells:{flame:{law:'ac',name:'Flame Lance',components:['flame','lance'],seconds:2}},arcaneEnroll:{d:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}},militaryCampaigns:{war:{name:'Border dispute',sides:['east','west']}},militaryUnits:{eastUnit:{org:'east',commander:'b',name:'East Guard',kind:'mixed',location:'yard',capacity:100,training:20,supplyItem:'rations'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'fortified',owner:'east'}},targets:{declare:order({kind:'declare',org:'east'}),demobilize:order({kind:'demobilize',unit:'eastUnit'}),muster:order({kind:'muster',unit:'eastUnit',count:100,coins:100}),supply:order({kind:'resupply',unit:'eastUnit',amount:100}),personal:{location:'yard',progress:0,context:{actorId:'d',description:'Personal intervention',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode:'disrupt',campaign:'war',front:'front',unit:'eastUnit',independent:true,damageKind:'magical',scaling:'native',damage:1}}},justiceLaws:{guardLaw:{jurisdiction:'east',location:'yard',fact:'fact-guard-law',fine:4}},justiceActions:{personal:{law:'guardLaw',kind:'offense',lead:'fact-guard-lead'}}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
  const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=npcStep(s,'d','cultivate-arcane','train');};
  train('ignite');for(const subject of ['flame','lance'])train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
@@ -519,6 +519,32 @@ test('independent practitioner disruption is not a declaration of war and record
  assert.equal(breach.state.militaryUnits.eastUnit.active,100);assert.ok(breach.state.actors.d.mana<prepared.actors.d.mana);
  assert.deepEqual(breach.state.militaryCampaigns,prepared.militaryCampaigns);assert.deepEqual(breach.state.politics,prepared.politics);assert.deepEqual(breach.state.organisations,prepared.organisations);
  assert.equal(breach.state.justiceCases.personalBreach.status,'uninvestigated');assert.equal(breach.result.justice.kind,'offense');validate(breach.state);
+ // End a real declared war through independent treaty decisions. The
+ // same physical place and personal agency survive that political change.
+ const endWar=state=>{
+  state=npcStep(state,'b','declare-rivalry','rival');state=npcStep(state,'b','attempt','declare');
+  state=npcStep(state,'b','propose-treaty','peace');state=npcStep(state,'c','ratify-treaty','ratifyPeace');
+  assert.equal(state.militaryCampaigns.war.status,'ended');return state;
+ };
+ const peacetime=endWar(structuredClone(prepared));
+ const postAttack=turn(structuredClone(peacetime),'d','attempt','personal');assert.equal(postAttack.result.status,'committed',JSON.stringify(postAttack.result));
+ assert.equal(postAttack.result.success,true);assert.ok(postAttack.result.combat.disrupted>0);
+ assert.deepEqual(postAttack.state.politics,peacetime.politics);assert.deepEqual(postAttack.state.militaryCampaigns,peacetime.militaryCampaigns);validate(postAttack.state);
+ const empty=npcStep(structuredClone(peacetime),'b','attempt','demobilize');
+ assert.equal(empty.militaryUnits.eastUnit.active,0);
+ assert.equal(prepareBattlefield(empty,{actorId:'d'},empty.targets.personal,2,{}).reason,'battlefield-unavailable');
+ const emptyBreach=turn(empty,'d','attempt','personalBreach');assert.equal(emptyBreach.result.status,'committed',JSON.stringify(emptyBreach.result));assert.equal(emptyBreach.result.success,true);
+ assert.ok(emptyBreach.result.combat.change<0);assert.equal(emptyBreach.state.militaryUnits.eastUnit.active,0);
+ assert.ok(emptyBreach.state.actors.d.mana<empty.actors.d.mana);assert.deepEqual(emptyBreach.state.politics,empty.politics);validate(emptyBreach.state);
+ const peaceOffer=endWar(structuredClone(offered));
+ assert.ok(!militaryGoals(peaceOffer,'d').some(g=>g.targetId==='voluntarySupport'));
+ const peaceWard=turn(peaceOffer,'d','attempt','voluntaryWard');assert.equal(peaceWard.result.status,'committed',JSON.stringify(peaceWard.result));assert.equal(peaceWard.result.success,true);
+ assert.equal(fieldEffects(peaceWard.state,peaceWard.state.militaryUnits.eastUnit,'protect','front').length,1);validate(peaceWard.state);
+ const priorWard=turn(structuredClone(offered),'d','attempt','voluntaryWard');
+ assert.equal(priorWard.result.status,'committed',JSON.stringify(priorWard.result));assert.equal(priorWard.result.success,true);
+ const retained=endWar(priorWard.state);
+ assert.equal(fieldEffects(retained,retained.militaryUnits.eastUnit,'protect','front').length,1);
+ assert.equal(retained.militaryUnits.eastUnit.nativeWard.receipt,priorWard.state.militaryUnits.eastUnit.nativeWard.receipt);validate(retained);
  const attackReceipt=req(s,'npc-turn','d','d').requestId,initialCampaign=structuredClone(s.militaryCampaigns.war),initialPolitics=structuredClone(s.politics),mana=s.actors.d.mana;
  const out=turn(s,'d','attempt','personal');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
  assert.equal(out.result.combat.independent,true);assert.equal(out.result.combat.actorId,'d');assert.ok(out.result.combat.disrupted>0);assert.ok(s.actors.d.mana<mana);

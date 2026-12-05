@@ -149,3 +149,17 @@ test('known pressure can change a truce preference without forcing a decision or
  s.politics.treaties.peace.kind='alliance';
  assert.equal(politicalGoalAdjustment(s,'leader',{targetId:'accept'}),0);
 });
+
+
+test('peace preserves only independently paid local protection, not offensive reinforcement or institutional wards',async()=>{
+ const {settleNativeField}=await import('./military-native.mjs'),s=state(),u=s.militaryUnits.u;
+ s.targets.one.combat={independent:true,damageKind:'magical'};s.targets.two.combat={damageKind:'magical'};
+ effect(s,'protect','one',{system:'arcane',against:'magical',capacity:10000});effect(s,'protect','two',{system:'runic',against:'magical',capacity:10000});effect(s,'empower','three',{system:'martial',bonus:9,potentialDamage:10});
+ s.militaryCampaigns.war.status='ended';settleNativeField(s,u,'war');
+ assert.equal(u.nativeSupport,undefined);assert.equal(u.nativeWard.target,'one');assert.equal(u.nativeWard.additional,undefined);
+ assert.equal(fieldEffects(s,u,'protect','front').length,1);
+ const moved=structuredClone(s);moved.militaryUnits.u.location='elsewhere';assert.equal(fieldEffects(moved,moved.militaryUnits.u,'protect','front').length,0);
+ const superseded=structuredClone(s);superseded.militaryFronts.next={campaign:'next',location:'yard',supersedes:'front'};assert.equal(fieldEffects(superseded,superseded.militaryUnits.u,'protect','front').length,0);
+ const expired=structuredClone(s);expired.time+=86400;assert.equal(fieldEffects(expired,expired.militaryUnits.u,'protect','front').length,0);
+ assert.ok(protectFormationImpact(s,u,'front',10,'magical').prevented>0);assert.equal(u.nativeWard,undefined);
+});
