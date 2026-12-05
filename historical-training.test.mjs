@@ -482,7 +482,7 @@ test('contextual bridgeward exhibition: spatial surveyor and inherited Martial e
   targets[id]={location:'yard',progress:0,context:{actorId:a,description:id,dc:1,cost,seconds,uses:1,requiresKnowledge:['fact-bout'],successFacts:[]},combat:{repeatable:true,...combat},...extra};
   b.actors[a].agency.goals.push({id,targetId:id,intent:'attempt',motive:'survival',priority,repeat:true,done:false});
  };
- for(const [application,seconds] of [['weave',3],['fold',4]])add('spatial-'+application,'elder',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:application==='weave'?'quick':'committed'},seconds,1,{dimensionalUse:{law:'da',application,anchor:'bridge'}},50);
+ for(const [application,seconds] of [['weave',3],['fold',5]])add('spatial-'+application,'elder',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:application==='weave'?'quick':'committed'},seconds,1,{dimensionalUse:{law:'da',application,anchor:'bridge'}},50);
  add('guard-strike','escort',{kind:'strike',opponent:'elder',damage:8,damageKind:'kinetic',forceCap:1,tempo:'quick'},2,0,{},52);
  add('rooting','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'bridge-brace',application:'reinforcement'}},35);
  for(const [id,a,from,to] of [['guard-approach','escort',3,1],['guard-close','escort',1,0],['surveyor-withdraw','elder',0,-2],['guard-follow','escort',0,-1],['guard-follow-near','escort',1,-1]])add(id,a,{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']},1,1);

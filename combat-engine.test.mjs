@@ -1249,3 +1249,14 @@ test('method-specific observation distinguishes two spells of the same channel w
  assert.equal(awareness.history[0].method,'arcane:flame');assert.ok(score('two')>score('one'));
  const prev=score('two');s.actors.b.mana=0;s.actors.b.attribute=999;assert.equal(score('two'),prev);
 });
+
+test('observed spatial application misses distinguish weave from fold at the same known anchor',async()=>{
+ const {combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=setup();s.actors.a.agency={personality:{ambition:40,diligence:86,caution:73,compassion:67,sociability:55},relationships:{},memory:[]};
+ strike(s,'weave',{damageKind:'magical'});strike(s,'fold',{damageKind:'magical'});
+ for(const k of ['weave','fold'])s.targets[k].dimensionalUse={law:'da',anchor:'bridge',application:k};
+ s.actors.a.agency.memory.push({actorId:'a',targetId:'weave',time:0,outcome:'combat-miss'});
+ const awareness=combatAwareness(s,'a');awareness.threats.set('b',{actorId:'b',kind:'kinetic',time:0});
+ const p={action:{cost:0,seconds:5}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
+ assert.equal(awareness.history[0].method,'dimensional:weave:bridge');assert.ok(score('fold')>score('weave'));
+});

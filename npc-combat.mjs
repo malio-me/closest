@@ -11,6 +11,12 @@ function strikeMethod(t){
  const c=t?.combat;if(c?.kind!=='strike')return null;
  if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell;
  if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique;
+ // Recognise different applications of an owned anchor or inscription.
+ // No hidden susceptibility or target identity enters this method key.
+ if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'');
+ if(t.runicUse)return 'runic:'+t.runicUse.site+':'+t.runicUse.application;
+ if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form;
+ if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application;
  if(c.weapon)return 'weapon:'+c.weapon;
  if(c.naturalForm)return 'natural:'+c.naturalForm;
  return null;
