@@ -805,7 +805,7 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
   const request=q(s,'clash','attempt'),r=resolveEncounter(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));assert.equal(r.state.time,s.time+5);
   if(i<3)assert.ok(r.state.actors.a.living.health.hp>0&&r.state.actors.b.living.health.hp>0);
   for(const id of ['a','b']){const spent=s.arcane[id].barrier.remaining-r.state.arcane[id].barrier.remaining;assert.equal(s.actors[id].mana-r.state.actors[id].mana,cost+2*spent);assert.ok(spent>=0);}
-  assert.deepEqual(resolveEncounter(r.state,request,'player'),r);s=r.state;validate(s);exchanges++;
+  assert.deepEqual(resolveEncounter(r.state,request,'player'),{state:r.state,result:r.result});s=r.state;validate(s);exchanges++;
   if(i<11&&s.actors.a.living.health.hp&&s.actors.b.living.health.hp)s=step(s,'pause-'+(i+1),'attempt');
  }
  assert.ok(exchanges>=3);
