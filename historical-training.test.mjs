@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,registeredOpeningTraining,openingTrainingReady} from './engine.mjs';
+import {fixture,resolve,validate,registeredOpeningTraining,openingTrainingReady,resolveScheduledNpcTurn} from './engine.mjs';
 import {emptyWorld,gmContext} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {candidateArcaneLaw} from './arcane.mjs';
@@ -279,4 +279,86 @@ test('opening curriculum discovers only actual local personal training, with ord
  assert.equal(openingTrainingReady(s,'elder','ignite','arcane','ac','world'),false);
  assert.deepEqual(registeredOpeningTraining({...s,targets:{...s.targets,secret:{...s.targets.ignite,secret:'private'}}},'yard','arcane','ac'),options);
  validate(s);
+});
+
+test('contextual highland exhibition: two newly registered working practitioners bring individually earned histories and repertoires',async(ctx)=>{
+ const {mortalBody}=await import('./species.mjs'),{meridians}=await import('./martial-mc01.mjs');
+ const s=setup();s.embodiedAscension=true;
+ const foundation=martialProductionFoundation(),law='foundation-martial';
+ const b=arcane(),mage=b.actors.elder;mage.living=mortalBody('Neris Copperlight','human');mage.attribute=32;mage.proficiency=3;
+ const escort={...structuredClone(mage),attribute:31,proficiency:4,living:mortalBody('Dorran Flintbridge','dwarf')};
+ mage.knowledge=['fact-elder','fact-escort','fact-apprentice','fact-forge','fact-rules'];escort.knowledge=['fact-escort','fact-elder','fact-hall','fact-road','fact-rules'];
+ const disposition=(ambition,diligence,caution,compassion)=>({ambition,diligence,caution,compassion,sociability:45});
+ mage.agency.personality=disposition(48,82,76,65);escort.agency.personality=disposition(72,70,35,55);
+ for(const [actor,x] of [[mage,0],[escort,3]]){
+  Object.assign(actor.living.health,{stamina:100,maxStamina:100});
+  actor.combatCoordinates={location:'yard',x,y:0};actor.agency.combatTactics=true;actor.agency.routine={interval:1,nextAt:0};
+ }
+ b.actors.escort=escort;b.lifecycles.elder.ageSeconds=29*YEAR;b.lifecycles.escort={ageSeconds:52*YEAR};
+ b.entities['person-elder']={kind:'person',name:mage.living.name,summary:'Copper Tarn workshop heat specialist trained by the local glassworkers.',links:[{kind:'actor',id:'elder'}]};
+ b.entities['person-escort']={kind:'person',name:escort.living.name,summary:'Independent road escort and former hall student.',links:[{kind:'actor',id:'escort'}]};
+ b.entities['practice-yard']={kind:'site',name:'Highland guild exhibition yard',summary:'Trade association exhibition; nonlethal controlled bouts, voluntary withdrawal.',links:[]};
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ b.facts['fact-elder']=fact('person-elder','A forge specialist seeks work maintaining alloy temperatures; accepts an exhibition to demonstrate precision.');
+ b.facts['fact-apprentice']=fact('person-elder','At seventeen, apprenticed to a glassworker and learned the shared heat and light formulas.');
+ b.facts['fact-forge']=fact('person-elder','At twenty-four, qualified for independent forge heating; adapted a focused heat formula for careful work.');
+ b.facts['fact-escort']=fact('person-escort','A mineral-road escort accepts the exhibition to demonstrate restraint and defend his professional reputation.');
+ b.facts['fact-hall']=fact('person-escort','At twenty-six, studied tissue tempering and a reinforcement method in a local martial hall.');
+ b.facts['fact-road']=fact('person-escort','At thirty-five, earned a road escort qualification through caravan service.');
+ b.facts['fact-rules']=fact('practice-yard','The two adults agree to a nonlethal exhibition, without weapons; either can withdraw.');
+ b.accounts=['elder','escort'];b.items={'heat-tongs':{name:'Forge tongs',kind:'tool'},'road-kit':{name:'Caravan repair kit',kind:'tool'}};b.stocks={elder:{'heat-tongs':1},escort:{'road-kit':1}};
+ b.professions={'forge-heating':{skills:['thermal-control'],qualifications:['forge-license'],levels:[{cp:0,title:'Apprentice'},{cp:20,title:'Heat specialist'}]},'road-escort':{skills:['caravan-protection'],qualifications:['escort-license'],levels:[{cp:0,title:'Trainee'},{cp:20,title:'Escort'}]}};
+ b.backgrounds={elder:{events:[{fact:'fact-apprentice',ageSeconds:17*YEAR},{fact:'fact-forge',ageSeconds:24*YEAR}],careers:{'forge-heating':{fact:'fact-forge',record:{cp:28,skills:['thermal-control'],qualifications:['forge-license'],reputation:12}}},proofs:[]},escort:{events:[{fact:'fact-hall',ageSeconds:26*YEAR},{fact:'fact-road',ageSeconds:35*YEAR}],careers:{'road-escort':{fact:'fact-road',record:{cp:37,skills:['caravan-protection'],qualifications:['escort-license'],reputation:18}}},proofs:[]}};
+ // Draw native aptitude once with the existing enrollment owner.
+ delete b.arcaneEnroll.elder.talent.profile;
+ const stages=b.historicalTraining.elder.steps,first=stages.findIndex(x=>x.targetId==='circle-1');b.historicalTraining.elder.steps=stages.slice(0,first+1);
+ const addArc=(id,kind,extra={},attempts=1)=>{b.targets[id]={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:300,dc:8,...extra}};b.historicalTraining.elder.steps.push({targetId:id,attempts});};
+ b.arcaneSpells['spell-1'].name='Foundry Lance';b.arcaneSpells['spell-1'].manual='fact-apprentice';b.arcaneSpells['spell-2'].name='Copper Thread';b.arcaneSpells['spell-2'].manual='fact-forge';
+ b.arcaneSpells['lamp']={law:'ac',name:'Glassworkers Light',components:['light','lance'],seconds:2,manual:'fact-apprentice'};
+ for(const id of ['spell-3','spell-4','spell-5'])delete b.arcaneSpells[id];
+ for(const [id,target] of Object.entries(b.targets))if(!b.historicalTraining.elder.steps.some(x=>x.targetId===id))delete b.targets[id];
+ for(const k of ['focus','light'])addArc('study-'+k,'study-principle',{subject:k,effort:100},6);
+ for(const id of ['spell-2','lamp']){
+  b.historicalTraining.elder.steps.push({targetId:'fill',attempts:4});
+  for(const kind of ['weave-spell','practice-spell','prove-spell'])addArc(kind+'-'+id,kind,{subject:id,...(kind==='practice-spell'?{effort:100}:{})},5);
+ }
+ b.historicalTraining.elder.steps.push({targetId:'fill',attempts:4});
+ Object.assign(b,foundation);b.martialEnroll={escort:{law,talent:{group:'martial',disciplines:['martial']}}};
+ const msteps=[],addMart=(id,kind,extra={},attempts=1)=>{b.targets[id]={location:'yard',progress:0,martial:{law,kind,seconds:120,cost:0,dc:8,vitalCost:0,...extra}};msteps.push({targetId:id,attempts});};
+ for(const tissue of ['flesh','tendon','bone','marrow','organ']){addMart('condition-'+tissue,'condition',{subject:tissue,effort:24,dc:1},30);addMart('prove-'+tissue,'prove',{subject:tissue},5);}
+ addMart('awaken','awaken-vital',{},5);addMart('circulate','circulate',{effort:24},8);addMart('open-first','open-pathway',{subject:meridians[0],vitalCost:2},5);
+ b.martialTechniques['hall-brace']={law,name:'Flintbridge Bracing Method',pathways:[meridians[0]],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforce'],knowledge:'fact-hall'};
+ addMart('study-brace','study-technique',{subject:'hall-brace',effort:24,vitalCost:3},6);addMart('prove-brace','prove-technique',{subject:'hall-brace',vitalCost:3},5);msteps.push({targetId:'circulate',attempts:8});
+ b.historicalTraining.escort={fact:'fact-escort',steps:msteps};
+ const registered=author(s,b);assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));let n=registered.state;
+ assert.equal(n.arcane.elder.circle,1);assert.equal(mcRealm(n.martial.escort),6);
+ assert.equal(n.martial.escort.depth.techniques['hall-brace'].proven,true);
+ assert.ok(['spell-1','spell-2','lamp'].every(id=>n.arcane.elder.spells[id]?.proven));
+ const targets={},goals={elder:[],escort:[]};
+ const add=(id,actorId,combat,seconds,cost,extra={},priority=45)=>{
+  targets[id]={location:'yard',progress:0,context:{actorId,description:id,dc:1,cost,seconds,uses:1,requiresKnowledge:['fact-rules'],successFacts:[]},combat:{repeatable:true,...combat},...extra};
+  goals[actorId].push({id,targetId:id,intent:'attempt',motive:'survival',priority,repeat:true,done:false});
+ };
+ for(const [id,seconds] of [['spell-1',3],['spell-2',5]])add('cast-'+id,'elder',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:seconds===3?'quick':'committed'},seconds,0,{arcaneUse:{spell:id,application:'heat'}});
+ add('controlled-strike','escort',{kind:'strike',opponent:'elder',damage:7,damageKind:'kinetic',forceCap:1,tempo:'committed'},5,1,{},55);
+ add('body-reinforcement','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'hall-brace',application:'reinforce'}},42);
+ for(const [id,opponent] of [['elder','escort'],['escort','elder']]){
+  add(id+'-brace',id,{kind:'guard',mode:'brace'},2,1,{},25);
+  add(id+'-surrender',id,{kind:'control',mode:'surrender',opponent,requires:[]},1,0,{},0);
+ }
+ const scene=resolve(n,request(n,{targets},'exhibition-scene'),'gm');assert.equal(scene.result.status,'committed',JSON.stringify(scene.result));n=scene.state;
+ // These are the two participants' pre-existing intentions, not choices
+ // made between strikes. The scheduler chooses from them on each due turn.
+ for(const id of ['elder','escort'])n.actors[id].agency.goals=goals[id].filter(g=>!g.id.endsWith('-surrender'));
+ validate(n);
+ const start=n.time,receipts=[];
+ for(let i=0;i<30;i++){
+  if(['elder','escort'].some(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard'))break;
+  const out=resolveScheduledNpcTurn(n,'world',{focusActor:'a'});
+  if(!out){const wait=resolve(n,{requestId:'observe-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-1'},'player');assert.equal(wait.result.status,'committed');n=wait.state;continue;}
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));receipts.push({time:out.state.time,action:out.result.npcAction,combat:out.result.combat,mana:out.result.manaDelta,stamina:out.result.staminaDelta});n=out.state;validate(n);
+ }
+ assert.ok(receipts.length>1);assert.ok(receipts.some(x=>x.combat?.kind==='strike'));
+ assert.deepEqual(n.actors.a.living,s.actors.a.living);assert.equal(n.lifecycles.elder.death,undefined);assert.equal(n.lifecycles.escort.death,undefined);
+ ctx.diagnostic(JSON.stringify({encounter:'highland-exhibition',attainment:{elder:n.arcane.elder.circle,escort:mcRealm(n.martial.escort)},potential:Object.fromEntries(['elder','escort'].map(id=>[id,n.actors[id].living.development.potential])),historicalSessions:Object.fromEntries(Object.entries(registered.result.world.historicalTraining).map(([id,h])=>[id,h.sessions.filter(x=>x.success).length])),elapsed:n.time-start,receipts,final:Object.fromEntries(['elder','escort'].map(id=>[id,{health:n.actors[id].living.health,mana:n.actors[id].mana,surrender:n.actors[id].combatSurrender,vital:n.martial?.[id]?.vital}]))}));
 });

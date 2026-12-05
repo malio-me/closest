@@ -3255,7 +3255,9 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // A contextual strike establishes the same recovery as an authored one.
   // Let a living combatant catch its breath without a bespoke recovery site.
   if(activeRecovery(s,q.actorId)||threat&&Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4))options.push({breathing:true});
-  if(threat&&a.agency.personality.caution>=70&&h.hp<=Math.floor(h.maxHp/4))for(const opponent of awareness.threats.keys())options.push({control:{mode:'surrender',opponent}});
+  // A proud or reckless fighter can still consider a voluntary surrender.
+  // The ordinary tactical score, motives and live physical conditions decide.
+  if(threat&&h.hp<=Math.floor(h.maxHp/4))for(const opponent of awareness.threats.keys())options.push({control:{mode:'surrender',opponent}});
   // Only the recipient of a live surrender may accept it, and never
   // through a hidden private identity or a transfer of equipment ownership.
   for(const opponent of Object.keys(s.actors))if(activeSurrender(s,opponent)?.recipient===q.actorId)options.push({control:{mode:'capture',opponent}});
