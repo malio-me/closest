@@ -631,3 +631,69 @@ test('comparable Fifth Circle adversaries independently sustain paid barriers an
  assert.deepEqual(n.actors.a.living,s.actors.a.living);
  ctx.diagnostic(JSON.stringify({encounter:'ember-road',elapsed:n.time-start,endpoint:ended()??'time-limit',turns,contacts,overlaps,actions,opening,final:Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)]))}));
 });
+
+
+test('two attained Intent Manifestation practitioners use their native repertoire against enduring Golden Body resistance',async(ctx)=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const {intrinsicDurability,embodiedCapability}=await import('./native-durability.mjs');
+ const {bodyProtection}=await import('./martial-embodiment.mjs');
+ let s=setup();s.embodiedAscension=true;
+ const foundation=martialProductionFoundation(),law='foundation-martial';
+ const reg=resolve(s,request(s,foundation,'iron-pass-law'),'gm');assert.equal(reg.result.status,'committed',reg.result.detail);s=reg.state;
+ const b=person(),first=b.actors.elder,second=historyPeer(b,'rival');
+ for(const [i,actor] of [first,second].entries()){
+  const id=i?'rival':'elder',name=i?'Darian Ironroot':'Selka Stoneveil';
+  actor.living.name=name;actor.attribute=70+i*2;actor.proficiency=10;
+  b.entities['person-'+id].name=name;b.entities['person-'+id].summary='Established Intent Manifestation practitioner';
+  b.facts['fact-'+id].text='A veteran of mountain-hall Martial practice with fully attained Intent Manifestation.';
+  actor.knowledge=['fact-elder','fact-rival'];
+  actor.agency.combatTactics=true;
+  actor.agency.personality=i?{ambition:85,diligence:75,caution:40,compassion:25,sociability:35}:{ambition:90,diligence:85,caution:45,compassion:30,sociability:40};
+  actor.agency.routine={interval:1,nextAt:0};actor.combatCoordinates={location:'yard',x:i*6,y:0};
+  Object.assign(actor.living.health,{stamina:100,maxStamina:100});
+  b.lifecycles[id].ageSeconds=(90+i*20)*YEAR;
+ }
+ b.martialEnroll=Object.fromEntries(['elder','rival'].map(id=>[id,{law,talent:{group:'martial',disciplines:['martial'],profile:'C'}}]));
+ b.historicalAttainment=Object.fromEntries(['elder','rival'].map(id=>[id,{fact:'fact-'+id,native:{martial:{realm:18,vital:1200}}}]));
+ b.targets={opening:{location:'yard',progress:0,context:{actorId:'elder',description:'External force opening',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-rival'],successFacts:[]},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',scaling:'native',reach:10,tempo:'committed',repeatable:true},martialUse:{law,technique:'mc-external',application:'projection'}}};
+ first.agency.goals=[{id:'opening',targetId:'opening',intent:'attempt',motive:'survival',priority:60,repeat:false,done:false}];
+ const made=author(s,b);assert.equal(made.result.status,'committed',JSON.stringify(made.result));let n=made.state;validate(n);
+ for(const id of ['elder','rival'])assert.equal(mcRealm(n.martial[id]),18);
+ // Test the same actual native application interface available to the
+ // player without changing the autonomous encounter's initial state.
+ const personal=structuredClone(n);delete personal.actors.elder.agency;personal.actors.elder.controller='player';
+ for(const [technique,application] of [['mc-intent','intent'],['mc-manifestation','manifestation']]){
+  const composition={martialStrike:{technique,application,opponent:'rival',tempo:'committed',investment:1}};
+  const opt=inspectCombatComposition(personal,'elder','player',composition);assert.ok(opt.ready,JSON.stringify(opt));
+  const before=personal.martial.elder.vital;
+  const out=resolve(personal,{requestId:'personal-'+application,campaignId:personal.campaignId,expectedRevision:personal.revision,rulesVersion:personal.rulesVersion,actorId:'elder',intent:opt.intent,targetId:opt.targetId,inputs:opt.inputs},'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);
+  assert.equal(out.result.techniqueUse.technique,technique);assert.ok(out.state.martial.elder.vital<before);
+  assert.equal(out.state.targets[opt.targetId].combat.reach,10);
+ }
+ const impact={onSuccess:{damage:1000,damageKind:'kinetic'}};
+ const golden=foundation.martialLaws[law].mc01.embodiment.golden.resistance;
+ const reserve=n.martial.elder.vital;
+ for(let i=0;i<3;i++){
+  const effect=bodyProtection(n,'elder',{combatImpact:true},impact,true);
+  assert.equal(effect.absorbed,golden*8);assert.equal(effect.plan.onSuccess.damage,1000-golden*8);
+ }
+ assert.equal(n.martial.elder.vital,reserve);
+ assert.equal(bodyProtection(n,'elder',{},impact,true).absorbed,golden);
+ const snapshot=id=>({hp:n.actors[id].living.health.hp,maxHp:n.actors[id].living.health.maxHp,stamina:n.actors[id].living.health.stamina,vital:n.martial[id].vital,force:embodiedCapability(n,id).force,resistance:intrinsicDurability(n,id).kinetic,golden:bodyProtection(n,id,{combatImpact:true},impact,true).absorbed,surrender:n.actors[id].combatSurrender});
+ const opening=Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)])),start=n.time,deadline=start+300,actions={},applications={};
+ let turns=0,contacts=0,overlaps=0,absorbed=0;
+ const ended=()=>['elder','rival'].find(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard');
+ for(let i=0;i<600&&n.time<deadline&&!ended();i++){
+  const before=n,turn=resolveScheduledNpcTurn(n,'world',{focusActor:'a',completeBy:deadline});
+  if(!turn){const wait=resolve(n,{requestId:'iron-observe-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-1'},'player');assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));n=wait.state;continue;}
+  assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));n=turn.state;validate(n);turns++;assert.ok(n.time>before.time&&n.time<=deadline);
+  const r=turn.result,t=n.targets[r.npcAction.targetId],key=r.cultivation?.kind??r.combat?.kind??r.npcAction.intent;
+  actions[key]=(actions[key]??0)+1;
+  if(t.martialUse){const app=t.martialUse.application;applications[app]=(applications[app]??0)+1;}
+  if(r.combat?.kind==='strike'&&r.combat.hit){contacts++;absorbed+=r.combat.impact?.nativeAbsorbed??0;}
+  if(r.combat?.exchange||r.nativeExchange)overlaps++;
+ }
+ assert.ok(turns>0&&contacts>0);assert.ok(ended()||n.time===deadline);assert.deepEqual(n.actors.a.living,s.actors.a.living);
+ ctx.diagnostic(JSON.stringify({encounter:'iron-pass',elapsed:n.time-start,endpoint:ended()??'time-limit',turns,contacts,overlaps,absorbed,actions,applications,opening,final:Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)]))}));
+});
