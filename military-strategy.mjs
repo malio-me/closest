@@ -46,12 +46,33 @@ export function applyRecon(s,q,z){
  u.supplies-=spent;u.revision=s.revision;u.intel={front:p.front,time:s.time,revision:s.revision,estimate:z.estimate,formations:z.formations,target:q.targetId,...(z.nativeSignals?{nativeSignals:z.nativeSignals,nativeThreat:z.nativeThreat,...(z.nativeOpponent?{nativeOpponent:z.nativeOpponent}:{})}:{})};
  return {kind:p.kind,campaign:p.campaign,unit:p.unit,intelligence:{...u.intel},suppliesSpent:spent};
 }
+// A disclosed historical achievement is a world fact about an actual paid
+// action, not a rank, present reserve estimate, or standing allegiance.
+export function nativeAchievement(s,f){
+ const x=f?.nativeAchievement,r=s.history?.[x?.receipt]?.result,c=r?.combat,t=s.targets[c?.targetId],b=t?.combat,a=t?.context?.actorId;
+ if(!x||typeof x.receipt!=='string'||Object.keys(x).length!==1||!r||r.status!=='committed'||r.success!==true||c?.kind!=='battlefield'||c.hit!==true||b?.kind!=='battlefield'||c.mode!==b.mode||c.unit!==b.unit||!a||t.secret||!c.power?.system||!s.actors[a]?.living)return null;
+ const output=c.mode==='protect'?c.power.capacity:c.mode==='empower'?c.power.potentialDamage:c.mode==='disrupt'?c.disrupted:c.mode==='breach'?-c.change:0;
+ if(!Number.isSafeInteger(output)||output<=0)return null;
+ // A historical display is weaker evidence than fresh reconnaissance.
+ // No current cultivation state or hidden relation is read.
+ const pressure=Math.min(30,Math.max(1,Math.floor(Math.sqrt(output))));
+ return {actor:a,pressure,...(['protect','empower'].includes(c.mode)&&!b.independent?{beneficiary:s.militaryUnits?.[c.unit]?.org}:{})};
+}
+export function knownNativeAchievementPressure(s,a,filter){
+ let pressure=0;
+ for(const k of s.actors[a]?.knowledge??[]){
+  const f=s.world?.facts[k];if(!f?.nativeAchievement)continue;
+  const x=nativeAchievement(s,f);
+  if(x&&filter(x))pressure=Math.max(pressure,x.pressure);
+ }
+ return pressure;
+}
 // Institutional reports are already disclosed to the institution's members.
 // A combined coalition report is not proof against each individual ally.
 // Legacy bilateral reports can be attributed unambiguously.
 export function diplomaticNativePressure(s,a,org,other){
  if(!other||!own(s.organisations?.[org]?.members,a))return 0;
- let pressure=0;
+ let pressure=knownNativeAchievementPressure(s,a,x=>x.beneficiary===other);
  for(const u of Object.values(s.militaryUnits??{})){
   if(u.org!==org||!u.intel)continue;
   const x=freshIntel(s,u,u.intel.front),f=s.militaryFronts?.[u.intel.front],w=s.militaryCampaigns?.[f?.campaign];
