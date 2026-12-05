@@ -1572,3 +1572,25 @@ test('defensive native recovery is relevant without a known strike, and repair-o
  s.arcane.a.stability=95;assert.equal(recoveryUrgency(s,'a',arc,{arcane:{gain:5}}),5);
  s.embodiedAscension=false;assert.equal(relevantRecovery(s,'a',arc,magic),false);
 });
+
+test('funded Arcane and spiritual wards deteriorate with native control, not by consuming unspent capacity',async()=>{
+ const {applyManaBarrier}=await import('./arcane-refinement.mjs'),{applySpiritualWard}=await import('./soul-refinement.mjs');
+ const scene={location:'yard',combatImpact:true};
+ const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),m=s.arcane.a,l=s.arcaneLaws.l;
+ s.embodiedAscension=true;s.time=0;s.actors.a.location='yard';s.actors.a.mana=200;
+ s.actors.a.living.health.injuries=[];Object.assign(m,{circle:10,stability:100,open:['core'],architecture:{},barrier:{until:300,remaining:100}});l.stability=100;
+ const hit={onSuccess:{damage:100000,damageKind:'magical'}};
+ const damaged=structuredClone(s);damaged.arcane.a.stability=50;
+ const full=applyManaBarrier(s,'a',scene,hit,true),half=applyManaBarrier(damaged,'a',scene,hit,true);
+ assert.equal(full.report.absorbed,100);assert.equal(half.report.absorbed,50);
+ assert.equal(damaged.actors.a.mana,100);assert.equal(damaged.arcane.a.barrier.remaining,50);
+ const reserved=applyManaBarrier(damaged,'a',{...scene,committedContactMana:100},hit,true);assert.equal(reserved.report,undefined);
+ const sp=deliveryFixture('souls','soulLaws',soulHeritage(true)),sm=sp.souls.a;
+ sp.embodiedAscension=true;sp.time=0;sp.actors.a.location='yard';sp.actors.a.living.health.injuries=[];
+ Object.assign(sm,{proofs:Array(9).fill('proof'),su:200,coherence:100,integrity:100,consciousness:100,ward:{until:300}});
+ const spiritual={onSuccess:{damage:100000,damageKind:'spiritual'}},impaired=structuredClone(sp);impaired.souls.a.integrity=50;
+ assert.equal(applySpiritualWard(sp,'a',scene,spiritual,true).report.absorbed,100);
+ const part=applySpiritualWard(impaired,'a',scene,spiritual,true);
+ assert.equal(part.report.absorbed,50);assert.equal(impaired.souls.a.su,100);
+ assert.equal(applySpiritualWard(impaired,'a',{...scene,committedContactSU:100},spiritual,true).report,undefined);
+});

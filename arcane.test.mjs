@@ -797,13 +797,19 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  const disparity=act(s,'mortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.state.actors.c.living.health.hp,0);
  // Multiple full-reserve exchanges must each be decided independently.
  // A real one-second observation allows the NPC's routine to become due.
- for(let i=1;i<=2;i++)s.targets['pause-'+i]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent for a moment',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
+ for(let i=1;i<=11;i++)s.targets['pause-'+i]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent for a moment',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
  const initialHp=s.actors.a.living.health.hp,initialMana=s.actors.a.mana,start=s.time;
- for(let i=0;i<3;i++){
-  const r=resolveEncounter(s,q(s,'clash','attempt'),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));assert.equal(r.state.time,s.time+5);assert.ok(r.state.actors.a.living.health.hp>0&&r.state.actors.b.living.health.hp>0);s=r.state;validate(s);
-  if(i<2)s=step(s,'pause-'+(i+1),'attempt');
+ let exchanges=0;
+ for(let i=0;i<12;i++){
+  if(i>=3&&['a','b'].some(id=>!s.actors[id].living.health.hp||s.actors[id].mana<cost))break;
+  const request=q(s,'clash','attempt'),r=resolveEncounter(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));assert.equal(r.state.time,s.time+5);
+  if(i<3)assert.ok(r.state.actors.a.living.health.hp>0&&r.state.actors.b.living.health.hp>0);
+  for(const id of ['a','b']){const spent=s.arcane[id].barrier.remaining-r.state.arcane[id].barrier.remaining;assert.equal(s.actors[id].mana-r.state.actors[id].mana,cost+2*spent);assert.ok(spent>=0);}
+  assert.deepEqual(resolveEncounter(r.state,request,'player'),r);s=r.state;validate(s);exchanges++;
+  if(i<11&&s.actors.a.living.health.hp&&s.actors.b.living.health.hp)s=step(s,'pause-'+(i+1),'attempt');
  }
- ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ assert.ok(exchanges>=3);
+ ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,exchanges,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
 });
 
 test('evolved Arcane inheritance exposes paid local personal abilities without GM-authored exercise targets',()=>{
