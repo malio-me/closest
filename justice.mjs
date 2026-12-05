@@ -223,6 +223,20 @@ export function justiceOptions(s,who,ready=()=>true){
  }
  return options;
 }
+// A disclosed sentence is a reason to attempt apprehension, never a
+// substitute for contact, successful control, consent or prison admission.
+export function judicialApprehension(s,who){
+ const a=s.actors[who],p=a?.agency?.personality;
+ if(!p||p.diligence<60||!live(s,who))return [];
+ const out=new Set();
+ for(const [key,c] of Object.entries(s.justiceCases??{})){
+  const law=caseLaw(s,key),l=s.justiceLaws[law],suspect=c.suspect;
+  if(!l.custody||c.custody||!['assessed','paid'].includes(c.status)||[suspect,c.judge,caseVictim(s,key)].includes(who)||!officer(s,who,l.jurisdiction,'command')||a.location!==l.location||!a.knowledge.includes(l.fact)||!live(s,suspect)||s.actors[suspect].location!==a.location||activeJudicialCustody(s,suspect))continue;
+  if(!Object.entries(s.justiceActions).some(([k,x])=>x.law===law&&x.kind==='admit-custody'&&s.targets[k].location===a.location))continue;
+  out.add(suspect);
+ }
+ return [...out];
+}
 export function justiceGoals(s,who){
  const actor=s.actors[who],p=actor.agency?.personality;
  if(!p)return [];
