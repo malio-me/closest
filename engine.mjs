@@ -3964,7 +3964,13 @@ export function transact(path,q,principal,options) {
 export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolve) {
  const tmp=path+'.tmp';
  {
-  const s=JSON.parse(readFileSync(path,'utf8')),out=operation(s,q,principal);
+  const s=JSON.parse(readFileSync(path,'utf8'));validate(s);
+  // The existing publication owner is always current-only. A caller
+  // cannot choose a historical resolver or disable this restriction.
+  const obsolete=currentRulesReason(s);
+  if(obsolete)return {status:'rejected',reason:obsolete};
+  const out=operation(s,q,principal),invalid=currentRulesReason(out.state);
+  if(invalid)return {status:'rejected',reason:invalid};
   if(out.state!==s){
    const f=openSync(tmp,'w',0o600);
    try{writeFileSync(f,JSON.stringify(out.state));fsyncSync(f);}finally{closeSync(f);}

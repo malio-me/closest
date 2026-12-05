@@ -77,15 +77,15 @@ if(q.intent==='gm-batch'){
  // publication. A transport request is not a second GM execution engine.
  const b=q.batch;
  if(principal!=='gm'||actorScope!==undefined||!b||b.campaignId!==q.campaignId||b.actorId!==q.actorId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
- return transact(path,b,principal,{gmBatch:true,currentRules:true});
+ return transact(path,b,principal,{gmBatch:true});
 }
 if(q.intent==='gameplay-turn'||q.intent==='gameplay-say'){
  if(actorScope!==undefined){const s=JSON.parse(readFileSync(path,'utf8'));validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');if(!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});}
  if(q.intent==='gameplay-turn'){
   const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
-  return transact(path,action,principal,{gameplay:true,currentRules:true,worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence});
+  return transact(path,action,principal,{gameplay:true,worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence});
  }
- return transact(path,dialogueRequest(q),principal,{gameplay:true,currentRules:true,worldTurns:q.worldTurns??1});
+ return transact(path,dialogueRequest(q),principal,{gameplay:true,worldTurns:q.worldTurns??1});
 }
 const s=JSON.parse(readFileSync(path,'utf8'));validate(s);
 if(s.campaignId!==q.campaignId) throw Error('campaign mismatch');
@@ -133,7 +133,7 @@ else if(q.intent==='gameplay-physical-design'||q.intent==='gameplay-manuscript-d
  result=inspect(snapshot,q.campaignId,principal,q.actorId,q.design,q.materials);
 }
 else if(typeof q.intent==='string'&&q.intent.startsWith('gameplay-'))throw Error('unknown gameplay command');
-else result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transact(path,q,principal,{currentRules:true});
+else result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transact(path,q,principal);
 return result;
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
