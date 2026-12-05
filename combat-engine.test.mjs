@@ -172,12 +172,13 @@ test('an exhausted tactical caster independently restores native mana then resum
  s.targets.remote={...structuredClone(s.targets.circulate),location:'other'};
  strike(s,'assault',{damage:5});
  const options=view(s,'b','defender');
- assert.deepEqual(options.combatRecoveryOptions,[{targetId:'circulate',system:'arcane',kind:'circulate',intent:'cultivate-arcane',resource:'mana',seconds:2,ready:true,manaCost:0}]);
+ const recovery=options.combatRecoveryOptions[0];assert.ok(recovery.possibleGain>0);
+ assert.deepEqual(options.combatRecoveryOptions,[{targetId:'circulate',system:'arcane',kind:'circulate',intent:'cultivate-arcane',resource:'mana',seconds:2,ready:true,manaCost:0,possibleGain:recovery.possibleGain}]);
  assert.equal(options.combatOptions.find(x=>x.targetId==='retaliate').ready,false);
  assert.equal(view(s,'a','player').combatRecoveryOptions,undefined);
  assert.equal(act(s,'b','b','npc-turn').result.status,'rejected'); // no observed threat
  s=commit(act(s,'assault'));const now=s.time,request=req(s,'b','b','npc-turn'),r=resolve(s,request,'defender');
- s=commit(r);assert.equal(r.result.npcAction.targetId,'circulate');assert.equal(s.time,now+2);assert.ok(s.actors.b.mana>0);assert.equal(s.actors.a.mana,97);assert.equal(s.actors.a.living.health.hp,100);
+ s=commit(r);assert.equal(r.result.npcAction.targetId,'circulate');assert.equal(s.time,now+2);assert.equal(s.actors.b.mana,recovery.possibleGain);assert.equal(s.actors.a.mana,97);assert.equal(s.actors.a.living.health.hp,100);
  assert.deepEqual(resolve(s,request,'defender').state,s);
  assert.equal(view(s,'b','defender').combatOptions.find(x=>x.targetId==='retaliate').ready,true);
  const attack=act(s,'b','b','npc-turn');s=commit(attack);assert.equal(attack.result.npcAction.targetId,'retaliate');assert.ok(attack.result.combat.damage>0);assert.ok(s.actors.b.mana<r.state.actors.b.mana);
@@ -222,6 +223,20 @@ test('native endurance recognises the existing nine recovery laws without author
  s.runicPatterns.known.manual='secret-pattern';assert.equal(recoveryDefinition(s,'a',{location:'yard',runic:{law:'l',kind:'charge-core',subject:'own'}}),null);
 });
 
+test('actual blocked native expenditure justifies mana recovery even when the authored context is free',()=>{
+ const s={actors:{a:{location:'yard',mana:0,knowledge:[],living:{health:{hp:100}}}},arcane:{a:{law:'ac'}},targets:{}};
+ const recovery={location:'yard',arcane:{law:'ac',kind:'circulate',seconds:2}},d=recoveryDefinition(s,'a',recovery);
+ const target={location:'yard',context:{actorId:'a',cost:0,requiresKnowledge:[]},combat:{kind:'strike',opponent:'b',repeatable:true},dimensionalUse:{anchor:'local'}};
+ const threat=new Map([['b',{kind:'kinetic'}]]);
+ assert.equal(relevantRecovery(s,'a',d,threat),false);
+ assert.equal(relevantRecovery(s,'a',d,threat,[{target,reason:'resource'}]),true);
+ for(const t of [{...target,secret:'hidden'},{...target,location:'elsewhere'},{...target,context:{...target.context,requiresKnowledge:['unknown']}},{...target,combat:{...target.combat,opponent:'unseen'}}])assert.equal(relevantRecovery(s,'a',d,threat,[{target:t,reason:'resource'}]),false);
+ assert.equal(relevantRecovery(s,'a',d,threat,[{target,reason:'dimensional-capability'}]),false);
+ assert.equal(relevantRecovery(s,'a',d,new Map(),[{target,reason:'resource'}]),false);
+ s.targets.recover=recovery;
+ assert.equal(recoveryCatalogue(s,'a',()=>({action:{seconds:2,cost:0},arcane:{gain:17}}))[0].possibleGain,17);
+ assert.equal(recoveryCatalogue(s,'a',()=>({reason:'resource'}))[0].possibleGain,undefined);
+});
 test('repeatable funding bounds aggregate actual owned debits and never read delegated or foreign reserves',()=>{
  const s={actors:{a:{mana:90},b:{mana:1}},martial:{a:{vital:20}},souls:{a:{su:100,coherence:50}},transmutation:{a:{law:'g',gcu:100,metabolic:50,strain:4,form:{remaining:3}}},transmutationLaws:{g:{strain:10}},divineFirmaments:{a:{deu:200,network:{balance:80}},b:{deu:1,network:{balance:1},manifestation:{remaining:1}}},runicArtifacts:{r:{owner:'a',charge:100,integrity:20},foreign:{owner:'b',charge:1,integrity:1}}};
  const p={action:{cost:3},technique:{cost:4},transmutation:{vital:6,gcu:5,metabolic:3,strain:2,metamorph:true},runicUse:{site:'r',charge:4,wear:1,donor:'foreign',donorCharge:1},godhood:{kind:'use-delegated',source:'b',sourceDeu:100}};

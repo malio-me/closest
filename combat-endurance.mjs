@@ -38,7 +38,7 @@ function balance(s,a,d){
  return s[states[d.system]??d.system][a][d.field];
 }
 function gain(p,d){
- if(d.system==='runic'&&d.kind==='charge-core')return p.runic.p.amount;
+ if(d.system==='runic'&&d.kind==='charge-core')return p.runic?.p?.amount??0;
  if(d.system==='runic')return 0; // Actual restoration remains in the repair resolver.
  const n=p[d.system];return n?.[d.gainField]??0;
 }
@@ -48,8 +48,8 @@ export function recoveryCatalogue(s,a,prepare){
  for(const [targetId,t] of Object.entries(s.targets)){
   if(validLocal(s,a,t)&&t.healthCare?.manaRecovery){const p=prepare(targetId,'rest');options.push({targetId,system:'ordinary',kind:'mana-rest',intent:'rest',resource:'mana',seconds:t.healthCare.seconds,ready:!p.reason,...(!p.reason?{manaCost:0,gain:p.care.manaGain,...(p.care.hp?{hpGain:p.care.hp}:{}),...(p.care.staminaGain?{staminaGain:p.care.staminaGain}:{})}:{})});continue;}
   const d=recoveryDefinition(s,a,t);if(!d)continue;
-  const p=prepare(targetId,d.intent),ready=!p.reason;
-  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{})}:{})});
+  const p=prepare(targetId,d.intent),ready=!p.reason,amount=ready?gain(p,d):0;
+  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(positive(amount)&&d.kind!=='convert-vital'&&!(d.system==='dimensional'&&d.kind==='stabilize')?(d.field==='strain'?{possibleStrainRelief:amount}:{possibleGain:amount}):{}),...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{})}:{})});
  }
  return options.sort((x,y)=>x.targetId<y.targetId?-1:x.targetId>y.targetId?1:0);
 }
@@ -76,16 +76,20 @@ function defensiveRecovery(s,a,d,threats){
 export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
- const matches=t=>{
+ if(!threats.size)return false;
+ const knownApplication=t=>{
   if(!knownCombat(s,a,t))return false;
   const c=t.combat;
   if(c.kind==='strike'&&!threats.has(c.opponent)||c.kind==='area'&&!c.opponents.every(b=>threats.has(b)))return false;
-  if(!['strike','area','guard'].includes(c.kind))return false;
+  return ['strike','area','guard'].includes(c.kind);
+ };
+ const matches=t=>{
+  if(!knownApplication(t))return false;
   if(d.resource==='mana')return t.context.cost>0||!!t.arcaneUse||!!t.runicUse;
   if(d.system==='runic')return t.runicUse?.site===d.site;
   return nativeKey[d.system].some(k=>!!t[k]);
  };
- return defensiveRecovery(s,a,d,threats)||Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target))||
+ return defensiveRecovery(s,a,d,threats)||Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&knownApplication(target)&&(d.system!=='runic'||target.runicUse?.site===d.site))||
   nativeOptions.some(x=>d.system==='arcane'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.system==='soul'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
 }
 export function recoveryUrgency(s,a,d,p){
