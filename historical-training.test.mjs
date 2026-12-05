@@ -411,17 +411,35 @@ test('direct Runic artisan brings personally chosen designs and a historical ins
  const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.runic.elder.order,5);assert.equal(o.state.runicArtifacts.heater.owner,'elder');assert.equal(o.state.runicArtifacts.heater.integrity,12);assert.equal(o.state.time,0);
  const noArtifact=structuredClone(b);delete noArtifact.historicalAttainment.elder.native.runic.inscriptions;delete noArtifact.runicSites;delete noArtifact.entities.heater;const n=author(s,noArtifact);assert.equal(n.result.status,'committed',n.result.detail);assert.equal(n.state.runic.elder.order,5);assert.equal(n.state.runicArtifacts?.heater,undefined);const invalid=structuredClone(n.state);invalid.runic.elder.historicalOrder.order=6;assert.throws(()=>validate(invalid),/invalid historical Runic order/);
 });
+
+async function localRecoveryFromAttainment(state,system,field,kind){
+ const {nativeProgressionOptions,view}=await import('./engine.mjs');
+ let s=structuredClone(state);s.embodiedAscension=true;
+ const a=s.actors.elder;delete a.agency;a.controller='player';s[system].elder[field]=0;
+ const prior=structuredClone(s[system].elder),time=s.time,revision=s.revision;
+ const before=JSON.stringify(s),opt=nativeProgressionOptions(s,'elder','player').find(x=>x.kind===kind);
+ assert.ok(opt,kind+' must be available as a personal action');assert.equal(opt.seconds,30);
+ assert.ok(view(s,'elder','player').combatRecoveryOptions.some(x=>x.targetId===opt.targetId&&x.ready));assert.equal(JSON.stringify(s),before);
+ const q={requestId:'personal-recovery-'+system,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'elder',intent:opt.intent,targetId:opt.targetId};
+ const result=resolve(s,q,'player');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);validate(result.state);
+ const m=result.state[system].elder;assert.ok(m[field]>0);assert.equal(result.state.time,time+30);assert.deepEqual(m.proofs,prior.proofs);
+ assert.equal(result.state.actors.elder.mana,a.mana-opt.manaCost);assert.deepEqual(resolve(result.state,q,'player'),result);
+ return {before:s,after:result.state,option:opt};
+}
+
 test('direct Dimensional Fold derives lattice and keeps personally known anchors',async()=>{
  const {candidateDimensionalLaw}=await import('./dimensional.mjs'),s=setup(),b=person();
  b.entities.anchor={kind:'site',name:'Known reference',summary:'Historical anchor',links:[]};b.facts['fact-anchor']={entityId:'anchor',text:'Known landmark.',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-anchor');
  Object.assign(b,{dimensionalLaws:{da:candidateDimensionalLaw()},dimensionalAnchors:{anchor:{law:'da',location:'yard',fact:'fact-anchor'}},dimensionalEnroll:{elder:{law:'da',talent:{group:'dimensional',disciplines:['dimensional'],profile:'C'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{dimensional:{attainment:5,anchors:['anchor'],sru:12}}}}});
  const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.dimensional.elder.proofs.at(-1),'fold');assert.deepEqual(o.state.dimensional.elder.anchors,['anchor']);assert.equal(o.state.time,0);assert.equal(o.state.rng,s.rng);
+ const recovered=await localRecoveryFromAttainment(o.state,'dimensional','sru','recover');assert.deepEqual(recovered.after.dimensional.elder.anchors,o.state.dimensional.elder.anchors);
  const bad=structuredClone(b);bad.actors.elder.knowledge.pop();assert.equal(author(s,bad).result.status,'rejected');
 });
 test('direct Genesis organ specialist and integrated practitioner retain personal organ choices',async()=>{
  const {candidateTransmutationLaw}=await import('./transmutation.mjs'),s=setup(),b=person(),law=candidateTransmutationLaw('fruit','biomass');law.maxStage=9;
  Object.assign(b,{items:{fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}},transmutationLaws:{ge:law},transmutationEnroll:{elder:{law:'ge',talent:{group:'genesis',disciplines:['transmutation'],profile:'C'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{transmutation:{stage:9,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:12,metabolic:12}}}}});
  const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.transmutation.elder.proofs.at(-1),'refinement');assert.deepEqual(o.state.transmutation.elder.integrated,['bone','muscle']);assert.equal(o.state.transmutation.elder.adaptation,undefined);assert.equal(o.state.time,0);
+ const recovered=await localRecoveryFromAttainment(o.state,'transmutation','gcu','generate-charge');assert.ok(recovered.after.transmutation.elder.metabolic<recovered.before.transmutation.elder.metabolic);assert.deepEqual(recovered.after.transmutation.elder.integrated,o.state.transmutation.elder.integrated);
 });
 test('direct Covenant harmony retains completed historical relationship without current permission',async()=>{
  const {candidateCovenantLaw}=await import('./covenant.mjs'),s=setup(),b=person(),peer=historyPeer(b,'spirit');
@@ -429,6 +447,7 @@ test('direct Covenant harmony retains completed historical relationship without 
  b.facts['fact-song']={entityId:'person-spirit',text:'A shared historical teaching.',kind:'fact',discovery:'narrative'};b.entities.pact={kind:'site',name:'Old pact',summary:'Completed prior agreement',links:[]};b.facts['fact-pact']={entityId:'pact',text:'Both parties completed a historical agreement.',kind:'fact',discovery:'narrative'};
  Object.assign(b,{spirits:{spirit:{fact:'fact-spirit',axis:3,nature:'wind'}},covenantLaws:{cv:candidateCovenantLaw()},covenantEnroll:Object.fromEntries(['elder','spirit'].map(id=>[id,{law:'cv',talent:{group:'covenant',disciplines:['covenant'],profile:'C'}}])),covenantPacts:{pact:{law:'cv',initiator:'elder',spirit:'spirit',fact:'fact-pact',duration:120,terms:{initiator:2,spirit:2}}},historicalAttainment:{elder:{fact:'fact-elder',native:{covenant:{grade:5,spirit:'spirit',communionFact:'fact-song',completedPact:'pact',cru:10}}}}});
  const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.covenant.elder.proofs.at(-1),'harmony');assert.equal(o.state.covenantPacts.pact.state.status,'closed');assert.equal(o.state.covenantPacts.pact.state.permission,undefined);assert.equal(o.state.spiritMessages?.elder,undefined);assert.equal(o.state.actors.spirit.mana,100);
+ const recovered=await localRecoveryFromAttainment(o.state,'covenant','cru','resonate');assert.deepEqual(recovered.after.covenantPacts,recovered.before.covenantPacts);assert.deepEqual(recovered.after.actors.spirit,recovered.before.actors.spirit);
  const bad=structuredClone(b);bad.actors.spirit.knowledge=bad.actors.spirit.knowledge.filter(k=>k!=='fact-pact');assert.equal(author(s,bad).result.status,'rejected');
 });
 test('direct sacred Intercession is established attainment, not a current blessing',async()=>{
