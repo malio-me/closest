@@ -1,4 +1,4 @@
-import {embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability} from './native-durability.mjs';
+import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
@@ -176,7 +176,7 @@ export function enduranceDevelopment(s,id){
  const realm=m?.mc01?mcRealm(m):m?.proofs?.length??0;
  const integrated=['heart','lung'].every(k=>g?.integrated?.includes(k));
  const original=10*realm+(integrated?20:0)+(integrated&&g.refinement==='endurance'?30:0);
- return Math.max(original,...embodiedDevelopment(s,id).map(([,depth])=>10*(2**depth-1)));
+ return Math.max(original,...embodiedDevelopment(s,id).map(([,depth])=>10*(2**depth-1)),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(10*rank/first)));
 }
 export function growEndurance(before,after,id){
  const h=after.actors[id].living?.health;
@@ -184,7 +184,7 @@ export function growEndurance(before,after,id){
  // Initialize the existing health-owned stamina reservoir on the first
  // actually attained embodied milestone in a new campaign. No historical
  // actor is rewritten, and later development never refills spent stamina.
- const first=after.embodiedAscension===true&&!Object.hasOwn(h,'stamina')&&embodiedDevelopment(after,id).some(([,depth])=>depth>0);
+ const first=after.embodiedAscension===true&&!Object.hasOwn(h,'stamina')&&enduranceDevelopment(after,id)>0&&enduranceDevelopment(after,id)>enduranceDevelopment(before,id);
  if(first){h.stamina=100;h.maxStamina=100+enduranceDevelopment(after,id);return h.maxStamina;}
  if(!Object.hasOwn(h,'stamina'))return 0;
  const gain=Math.max(0,enduranceDevelopment(after,id)-enduranceDevelopment(before,id));
@@ -200,7 +200,7 @@ export function growEndurance(before,after,id){
 export function growEmbodiedHealth(before,after,id){
  const h=after.actors[id].living?.health;
  if(!h?.hp||!embodiedEnabled(after,id))return 0;
- const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([,depth])=>25*(2**depth-1)));
+ const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([,depth])=>25*(2**depth-1)),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
  const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);
  // As with ordinary living health advancement, retain the existing absolute
  // wound deficit; newly formed capacity is not treatment of recorded wounds.

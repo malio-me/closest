@@ -147,12 +147,12 @@ export function embodiedDevelopment(s,a){
 // milestone. Preserve the established later curves and legacy campaign rules.
 // The fraction is derived from each path's own earned stages, not enrollment,
 // reserve, age, potential alone or a cross-path rank.
-function earlyEmbodiment(s,a){
+export function earlyEmbodiment(s,a){
  if(s.embodiedAscension!==true)return [];
  const m=s.martial?.[a],proof=x=>x?.proofs?.length??0;
  return [
   ['martial',m?.mc01?mcRealm(m):0,6],
-  ['arcane',s.arcane?.[a]?.circle??0,3],
+  ['arcane',s.arcane?.[a]?.open.includes('core')?s.arcane[a].circle+1:0,4],
   ['soul',proof(s.souls?.[a]),5],
   ['runic',s.runic?.[a]?.order??0,5],
   ['dimensional',proof(s.dimensional?.[a]),4],

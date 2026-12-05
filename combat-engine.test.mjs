@@ -1197,11 +1197,11 @@ test('early earned Arcane bodily capability precedes major milestones, independe
  const untrained=embodiedCapability(s,'b');assert.equal(untrained.resistance,0);
  function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
  function fill(){let n=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++n<1000);train('circulate',{effort:100});}}
- train('ignite');fill();for(const subject of spell.components)train('study-principle',{subject,effort:100});
+ train('ignite');assert.equal(s.actors.b.living.health.maxHp,106);assert.equal(s.actors.b.living.health.maxStamina,102);assert.equal(s.actors.b.living.health.stamina,100);fill();for(const subject of spell.components)train('study-principle',{subject,effort:100});
  for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
  for(const family of ['channel','node','junction','affinity','formation'])train('open-structure',{subject:family+'-1'});
  train('advance-circle',{subject:1});
- const body=embodiedCapability(s,'b');assert.ok(body.resistance>0);assert.ok(body.endurance>0);assert.ok(body.loadKg>50);
+ assert.equal(s.actors.b.living.health.maxHp,112);assert.equal(s.actors.b.living.health.maxStamina,105);const body=embodiedCapability(s,'b');assert.ok(body.resistance>0);assert.ok(body.endurance>0);assert.ok(body.loadKg>50);
  assert.ok(embodiedVitality(s,'b').longevityFactor>1);
  const depleted=structuredClone(s);depleted.actors.b.mana=0;assert.deepEqual(embodiedCapability(depleted,'b'),body);
  const legacy=structuredClone(s);delete legacy.embodiedAscension;assert.equal(embodiedCapability(legacy,'b').resistance,0);

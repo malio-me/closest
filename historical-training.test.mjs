@@ -441,3 +441,65 @@ test('direct Established Divinity retains historical recognition of a new domain
  const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);assert.equal(o.state.divineFirmaments.elder.proofs.at(-1),'Established Divinity');assert.equal(o.state.divineFirmaments.elder.claim.status,'spent');assert.equal(o.state.divineFirmaments.elder.anchor.domain,'hearth');assert.equal(o.state.divinities.elder.dp,0);
  const bad=structuredClone(b);bad.actors.elder.living.origin='mortal';assert.equal(author(s,bad).result.status,'rejected');
 });
+
+test('contextual bridgeward exhibition: spatial surveyor and inherited Martial escort act independently',async(ctx)=>{
+ const {mortalBody}=await import('./species.mjs'),{candidateDimensionalLaw}=await import('./dimensional.mjs'),{embodiedCapability}=await import('./native-durability.mjs');
+ let s=setup();s.embodiedAscension=true;
+ const foundation=martialProductionFoundation(),law='foundation-martial';
+ const reg=resolve(s,request(s,foundation,'bridgeward-law'),'gm');assert.equal(reg.result.status,'committed',reg.result.detail);s=reg.state;
+ const b=person(),surveyor=b.actors.elder,escort=historyPeer(b,'escort');
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ surveyor.living=mortalBody('Ilyen Reedmark','human');escort.living=mortalBody('Berren Deepdelve','dwarf');
+ surveyor.attribute=23;surveyor.proficiency=3;escort.attribute=28;escort.proficiency=4;
+ const heritage='heritage-bone-common',definition=foundation.inheritanceCatalog[heritage];
+ escort.living.development={ancestry:{lineages:[definition.lineage]},constitutions:[{id:heritage,nativeLaw:'martial-v1',origin:'inherited',lineage:definition.lineage,expression:'expressed'}],potential:[]};
+ const dispositions=[{ambition:46,diligence:86,caution:73,compassion:67,sociability:55},{ambition:76,diligence:65,caution:32,compassion:62,sociability:45}];
+ for(const [i,actor] of [surveyor,escort].entries()){
+  actor.agency.personality=dispositions[i];actor.agency.combatTactics=true;actor.agency.routine={interval:1,nextAt:0};
+  actor.combatCoordinates={location:'yard',x:i*3,y:0};
+  Object.assign(actor.living.health,{stamina:100,maxStamina:100});
+  actor.knowledge=['fact-elder','fact-escort','fact-bridge','fact-bout',i===0?'fact-survey':'fact-guard'];
+ }
+ b.lifecycles.elder.ageSeconds=34*YEAR;b.lifecycles.escort.ageSeconds=61*YEAR;
+ b.entities['person-elder'].name=surveyor.living.name;b.entities['person-elder'].summary='Licensed bridge and passage surveyor, trained in local anchored spatial distortion.';
+ b.entities['person-escort'].name=escort.living.name;b.entities['person-escort'].summary='Experienced dwarf bridge guard, descended from a Dense Bone lineage.';
+ b.entities.bridge={kind:'site',name:'Bridgeward practice court',summary:'Open marked court used for controlled guild demonstrations',links:[]};
+ b.facts['fact-elder']=fact('person-elder','Ilyen, a practical surveyor, learnt spatial orientation and weaving from a bridgewright; now demonstrates defensive folding to prospective clients.');
+ b.facts['fact-escort']=fact('person-escort','Berren has a common Dense Bone constitution inherited from his family; decades of bridge duty taught him restraint and close control, not reckless duelling.');
+ b.facts['fact-bridge']=fact('bridge','Both know the marked court and its fixed spatial reference.');
+ b.facts['fact-bout']=fact('bridge','Both agree to a two-minute unarmed, nonlethal exhibition; either may concede.');
+ b.facts['fact-survey']=fact('person-elder','Qualified bridge surveyor since age 25, specialising in anchor surveys and spatial stability.');
+ b.facts['fact-guard']=fact('person-escort','Qualified bridge guard since age 36, trained to escort travellers and safely restrain violent offenders.');
+ b.accounts=['elder','escort'];b.items={plumb:{name:'Surveyor plumb line',kind:'tool'},kit:{name:'Road maintenance kit',kind:'tool'}};b.stocks={elder:{},escort:{}};
+ b.professions={survey:{skills:['anchor-survey'],qualifications:['survey-license'],levels:[{cp:0,title:'Apprentice'},{cp:20,title:'Surveyor'}]},guard:{skills:['escort'],qualifications:['road-license'],levels:[{cp:0,title:'Trainee'},{cp:20,title:'Guard'}]}};
+ b.backgrounds={elder:{events:[{fact:'fact-survey',ageSeconds:25*YEAR}],careers:{survey:{fact:'fact-survey',record:{cp:28,skills:['anchor-survey'],qualifications:['survey-license'],reputation:10}}},proofs:[]},escort:{events:[{fact:'fact-guard',ageSeconds:36*YEAR}],careers:{guard:{fact:'fact-guard',record:{cp:40,skills:['escort'],qualifications:['road-license'],reputation:18}}},proofs:[]}};
+ b.dimensionalLaws={da:candidateDimensionalLaw()};b.dimensionalAnchors={bridge:{law:'da',location:'yard',fact:'fact-bridge'}};
+ b.dimensionalEnroll={elder:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile:'C'}}};
+ b.martialEnroll={escort:{law,talent:{group:'martial',disciplines:['martial'],profile:'D'}}};
+ b.martialTechniques={'bridge-brace':{law,name:'Bridge Guard Rooting',pathways:['meridian-primary-1'],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforcement'],knowledge:'fact-guard'}};
+ b.historicalAttainment={elder:{fact:'fact-elder',stock:{plumb:1},coins:24,native:{dimensional:{attainment:5,anchors:['bridge'],sru:45}}},escort:{fact:'fact-escort',stock:{kit:1},coins:38,native:{martial:{realm:6,meridians:1,learnedTechniques:['bridge-brace'],vital:45}}}};
+ const targets={},add=(id,a,combat,seconds,cost,extra={},priority=40)=>{
+  targets[id]={location:'yard',progress:0,context:{actorId:a,description:id,dc:1,cost,seconds,uses:1,requiresKnowledge:['fact-bout'],successFacts:[]},combat:{repeatable:true,...combat},...extra};
+  b.actors[a].agency.goals.push({id,targetId:id,intent:'attempt',motive:'survival',priority,repeat:true,done:false});
+ };
+ for(const [application,seconds] of [['weave',3],['fold',4]])add('spatial-'+application,'elder',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:application==='weave'?'quick':'committed'},seconds,1,{dimensionalUse:{law:'da',application,anchor:'bridge'}},50);
+ add('guard-strike','escort',{kind:'strike',opponent:'elder',damage:8,damageKind:'kinetic',forceCap:1,tempo:'quick'},2,0,{},52);
+ add('rooting','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'bridge-brace',application:'reinforcement'}},35);
+ for(const [id,a,from,to] of [['guard-approach','escort',3,1],['guard-close','escort',1,0],['surveyor-withdraw','elder',0,-2],['guard-follow','escort',0,-1],['guard-follow-near','escort',1,-1]])add(id,a,{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']},1,1);
+ for(const id of ['elder','escort'])add(id+'-brace',id,{kind:'guard',mode:'brace'},2,1,{},22);
+ b.targets=targets;
+ const registered=author(s,b);assert.equal(registered.result.status,'committed',registered.result.detail);let n=registered.state;
+ assert.equal(n.time,s.time);assert.equal(registered.result.world.historicalTraining,undefined);assert.equal(n.actors.escort.living.development.constitutions[0].id,heritage);
+ const capture=id=>({health:n.actors[id].living.health,body:embodiedCapability(n,id),coordinates:n.actors[id].combatCoordinates,potential:n.actors[id].living.development.potential,heritage:n.actors[id].living.development.constitutions,mana:n.actors[id].mana,vital:n.martial?.[id]?.vital,spatial:n.dimensional?.[id]?.sru,strain:n.dimensional?.[id]?.strain,surrender:n.actors[id].combatSurrender});
+ const initial=Object.fromEntries(['elder','escort'].map(id=>[id,capture(id)])),start=n.time,deadline=start+120,receipts=[];
+ const ended=()=>['elder','escort'].find(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard');
+ for(let i=0;i<200&&n.time<deadline&&!ended();i++){
+  const out=resolveScheduledNpcTurn(n,'world',{focusActor:'a',completeBy:deadline});
+  if(!out){const wait=resolve(n,{requestId:'bridge-observe-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-1'},'player');assert.equal(wait.result.status,'committed',wait.result.reason);n=wait.state;continue;}
+  assert.equal(out.result.status,'committed',out.result.reason);n=out.state;validate(n);
+  receipts.push({time:n.time,action:out.result.npcAction,combat:out.result.combat,spatial:out.result.dimensional,stamina:out.result.staminaDelta});
+ }
+ assert.ok(receipts.some(x=>x.action.targetId.startsWith('spatial-')));assert.ok(receipts.some(x=>x.combat?.kind==='reposition'&&x.combat.moved));assert.ok(receipts.some(x=>x.action.targetId==='guard-strike'));assert.ok(ended()||n.time===deadline);
+ assert.deepEqual(n.actors.a.living,s.actors.a.living);assert.equal(n.lifecycles.elder.death,undefined);assert.equal(n.lifecycles.escort.death,undefined);
+ ctx.diagnostic(JSON.stringify({encounter:'bridgeward-exhibition',initial,elapsed:n.time-start,endpoint:ended()??'time-limit',receipts,final:Object.fromEntries(['elder','escort'].map(id=>[id,capture(id)]))}));
+});
