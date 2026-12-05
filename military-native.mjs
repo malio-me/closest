@@ -17,14 +17,20 @@ const synthetic=(t)=>({...t,combat:{kind:'guard',mode:'counter',against:t.combat
 const compatible=(s,c,u)=>s.militaryCampaigns[c.campaign]?.sides.includes(u.org);
 export function validBattlefield(s,t){
  const c=t.combat,w=s.militaryCampaigns?.[c.campaign],f=s.militaryFronts?.[c.front],u=s.militaryUnits?.[c.unit];
- if(!only(c,['kind','mode','campaign','front','unit','org','damageKind','scaling','damage','requires','repeatable','investment','fatal','independent'])||!w||!f||f.campaign!==c.campaign||f.location!==t.location||!u||!compatible(s,c,u)||!['disrupt','protect','empower','breach'].includes(c.mode)||!kinds.includes(c.damageKind)||!['native','patronage'].includes(c.scaling)||c.damage!==1||t.context.seconds<2)return false;
+ if(!only(c,['kind','mode','campaign','front','unit','org','damageKind','scaling','damage','requires','repeatable','investment','fatal','independent','consent'])||!w||!f||f.campaign!==c.campaign||f.location!==t.location||!u||!compatible(s,c,u)||!['disrupt','protect','empower','breach'].includes(c.mode)||!kinds.includes(c.damageKind)||!['native','patronage'].includes(c.scaling)||c.damage!==1||t.context.seconds<2)return false;
  if(own(c,'fatal')&&(c.fatal!==true||c.mode!=='disrupt'||c.scaling!=='native'))return false;
  const friendly=['protect','empower'].includes(c.mode);
  // A personal intervention is not an order on behalf of an institution.
- // Author a local, actor-specific native attack; legality is a separate owner.
+ // Personal attacks need no institutional order. Voluntary friendly aid
+ // requires an explicit, locally authored, time-limited invitation.
  if(own(c,'independent')){
-  if(c.independent!==true||c.mode!=='disrupt'||c.scaling!=='native'||own(c,'org')||t.affiliation)return false;
+  if(c.independent!==true||!['disrupt','protect','empower'].includes(c.mode)||c.scaling!=='native'||own(c,'org')||t.affiliation)return false;
+  if(friendly){
+   const x=c.consent,fact=s.world?.facts?.[x?.fact];
+   if(c.repeatable||!only(x,['fact','until'])||!int(x.until,1)||fact?.entityId!==u.org||fact.kind!=='fact'||fact.discovery!=='narrative'||!t.context.requiresKnowledge.includes(x.fact))return false;
+  }else if(own(c,'consent'))return false;
  }else{
+  if(own(c,'consent'))return false;
   if(!w.sides.includes(c.org)||friendly===opposingSides(w,u.org,c.org))return false;
   if(t.affiliation&&(!t.affiliation.objective||t.affiliation.id===c.org||!own(s.organisations,t.affiliation.id)))return false;
  }
@@ -66,7 +72,10 @@ export function prepareBattlefield(s,q,t,seconds,plans){
  const c=t.combat,a=q.actorId;
  const w=s.militaryCampaigns[c.campaign],unit=s.militaryUnits[c.unit],friendly=['protect','empower'].includes(c.mode);
  if(!validBattlefield(s,t)||!isCurrentFront(s,c.front))return {reason:'battlefield-authority'};
- if(c.independent===true){if(t.context.actorId!==a||s.actors[a]?.location!==t.location)return {reason:'battlefield-authority'};}
+ if(c.independent===true){
+  if(t.context.actorId!==a||s.actors[a]?.location!==t.location||!['planned','active'].includes(w.status))return {reason:'battlefield-authority'};
+  if(friendly&&(!s.actors[a].knowledge.includes(c.consent.fact)||seconds>c.consent.until-s.time))return {reason:'battlefield-consent'};
+ }
  else if(w.status==='planned'){
   // Readiness at a known prospective front is not a declaration of war.
   // Only a member's paid local protection/support of their own formation
