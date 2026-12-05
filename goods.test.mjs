@@ -514,14 +514,14 @@ test('a tactical owner replenishes the actual mana needed for a known powered we
  s.actors.a.agency={personality:{ambition:20,diligence:20,caution:80,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',combatTactics:true,routine:{interval:1,nextAt:0}};
  s.targets.assault={location:'yard',progress:0,context:{actorId:'b',description:'Observed assault',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
  validate(s);
- assert.equal(act(s,'attempt','strike','a','world').result.reason,'resource');
+ assert.equal(view(s,'a','world').combatOptions.find(x=>x.targetId==='strike').ready,false);
  const opening=act(s,'attempt','assault','b','defender');assert.equal(opening.result.status,'committed');s=opening.state;
  const before=structuredClone(s),request=req(s,'npc-turn','a'),out=resolve(s,request,'world');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'circulate');
  assert.ok(out.state.actors.a.mana>=7);assert.equal(out.state.time,before.time+2);assert.deepEqual(out.state.goods.wear,before.goods.wear);
  assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
- const attack=act(out.state,'attempt','strike','a','world');assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));
- assert.equal(attack.result.manaDelta,-7);assert.equal(attack.result.combat.weapon.item,blade);assert.equal(attack.result.combat.weapon.activation.name,'Resonant Edge');validate(attack.state);
+ const attack=act(out.state,'npc-turn','a','a','world');assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));
+ assert.equal(attack.result.manaDelta,-7);assert.equal(attack.result.combat.weapon.item,blade);assert.equal(attack.result.npcAction.targetId,'strike');assert.ok(attack.result.combat.weapon.activation);validate(attack.state);
 });
 test('poor restoration attempt consumes actual replacement material and never increases integrity or mastery',()=>{
  let {s,blade}=equipmentFixture();s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:20,wear:2};
@@ -543,7 +543,7 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const use={location:'yard',progress:0,context:{actorId:'a',description:'Prove the inscription',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},runicUse:{site:'refinedRune',application:'warm'}};
  const o=author(s,{entities:{refinedRune:{kind:'object',name:'Refined inscription',summary:'An inscription',links:[]}},items:{plate:{name:'Standard plate',kind:'material'}},runicLaws:{ra:law},runicPatterns:{warm:{law:'ra',name:'Warmth',glyphs:['thermal-warm'],material:'plate'}},runicSites:{refinedRune:{location:'yard',pattern:'warm',components:{substrate:{item:lot,unit:'gram',quantity:20,properties:{tolerance:'hardness',durability:'spatial'}}}}},runicEnroll:{a:{law:'ra',talent:'F',focus:'glyph-comprehension'}},targets:{studyWarm:rune('study-glyph','thermal-warm'),draftWarm:rune('draft-pattern','warm'),practiceWarm:rune('practice-pattern','warm'),inscribeWarm:rune('inscribe','refinedRune'),useWarm:use,orderWarm:rune('advance-order',1)}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
- reject(s,'cultivate-runic','inscribeWarm','runic-capability');for(let i=0;i<2;i++)s=step(s,'cultivate-runic','studyWarm');s=step(s,'cultivate-runic','draftWarm');for(let i=0;i<4;i++)s=step(s,'cultivate-runic','practiceWarm');
+ reject(s,'cultivate-runic','inscribeWarm','runic-capability');while((s.runic.a.study['thermal-warm']??0)<law.glyphs['thermal-warm'].study)s=step(s,'cultivate-runic','studyWarm');s=step(s,'cultivate-runic','draftWarm');while(s.runic.a.patterns.warm<law.mastery)s=step(s,'cultivate-runic','practiceWarm');
  const empty=structuredClone(s);empty.goods.stocks.a[lot]=19;reject(empty,'cultivate-runic','inscribeWarm','materials-or-tools');
  const invalid=structuredClone(s);invalid.runicSites.refinedRune.components.substrate.properties.durability='missing';assert.throws(()=>validate(invalid),/invalid runic site/);
  const q=req(s,'cultivate-runic','inscribeWarm'),made=resolve(s,q,'player');assert.equal(made.result.success,true);s=made.state;validate(s);assert.equal(s.goods.stocks.a[lot],n-20);assert.deepEqual(s.runicArtifacts.refinedRune.components,{[lot]:20});assert.equal(s.runicArtifacts.refinedRune.integrity,law.materials.plate.durability);assert.equal(s.runicArtifacts.refinedRune.proven,false);

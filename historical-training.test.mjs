@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,registeredOpeningTraining,openingTrainingReady,resolveScheduledNpcTurn} from './engine.mjs';
+import {fixture,currentFixture,resolve,validate,registeredOpeningTraining,openingTrainingReady,resolveScheduledNpcTurn} from './engine.mjs';
 import {emptyWorld,gmContext} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {candidateArcaneLaw} from './arcane.mjs';
 import {martialProductionFoundation} from './world-martial-law.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 const YEAR=31536000;
-const setup=()=>{const s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Player');return s;};
+const setup=(current=false)=>{const s=current?currentFixture():fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Player');return s;};
 const request=(s,inputs,id='historical-elder')=>({requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs});
 const author=(s,inputs)=>resolve(s,request(s,inputs),'gm');
 const person=()=>({actors:{elder:{controller:'world',location:'yard',mana:100,attribute:20,proficiency:0,knowledge:['fact-elder'],living:ordinaryHuman('Elder'),agency:{personality:{ambition:70,diligence:70,caution:40,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:3600,nextAt:3600}}}},entities:{'person-elder':{kind:'person',name:'Elder',summary:'Prior private practice',links:[{kind:'actor',id:'elder'}]}},facts:{'fact-elder':{entityId:'person-elder',text:'Earlier private native practice',kind:'fact',discovery:'narrative'}},lifecycles:{elder:{ageSeconds:40*YEAR}}});
@@ -283,7 +283,8 @@ test('opening curriculum discovers only actual local personal training, with ord
 
 test('contextual highland exhibition: two newly registered working practitioners bring directly authored histories and native repertoires',async(ctx)=>{
  const {mortalBody}=await import('./species.mjs'),{meridians}=await import('./martial-mc01.mjs');
- let s=setup();s.embodiedAscension=true;
+ let s=setup(true);
+ const {withArcaneRefinement}=await import('./arcane-refinement.mjs');
  const foundation=martialProductionFoundation(),law='foundation-martial';
  const lawRegistration=resolve(s,request(s,foundation,'exhibition-law'),'gm');assert.equal(lawRegistration.result.status,'committed',JSON.stringify(lawRegistration.result));s=lawRegistration.state;
  const b=person(),mage=b.actors.elder;mage.living=mortalBody('Neris Copperlight','human');mage.attribute=32;mage.proficiency=3;
@@ -312,7 +313,7 @@ test('contextual highland exhibition: two newly registered working practitioners
  b.backgrounds={elder:{events:[{fact:'fact-apprentice',ageSeconds:17*YEAR},{fact:'fact-forge',ageSeconds:24*YEAR}],careers:{'forge-heating':{fact:'fact-forge',record:{cp:28,skills:['thermal-control'],qualifications:['forge-license'],reputation:12}}},proofs:[]},escort:{events:[{fact:'fact-hall',ageSeconds:26*YEAR},{fact:'fact-road',ageSeconds:35*YEAR}],careers:{'road-escort':{fact:'fact-road',record:{cp:37,skills:['caravan-protection'],qualifications:['escort-license'],reputation:18}}},proofs:[]}};
  // Author the two established personal histories directly. No historical
  // action simulation or reroll to obtain the desired character.
- const ac=candidateArcaneLaw(),ml=foundation.martialLaws[law];
+ const ac=withArcaneRefinement(candidateArcaneLaw(3)),ml=foundation.martialLaws[law];
  b.arcaneLaws={ac};b.arcaneEnroll={elder:{law:'ac',talent:{group:'arcane',disciplines:['arcane']}}};
  b.arcaneSpells={
   'spell-1':{law:'ac',name:'Foundry Lance',components:['flame','lance'],seconds:2,manual:'fact-apprentice'},
@@ -482,7 +483,10 @@ test('direct Established Divinity retains historical recognition of a new domain
 
 test('contextual bridgeward exhibition: spatial surveyor and inherited Martial escort act independently',async(ctx)=>{
  const {mortalBody}=await import('./species.mjs'),{candidateDimensionalLaw}=await import('./dimensional.mjs'),{embodiedCapability}=await import('./native-durability.mjs');
- let s=setup();s.embodiedAscension=true;
+ let s=setup(true);
+ const {withIntermediateDimensional,withAdvancedDimensional,withApexDimensional}=await import('./dimensional.mjs');
+ const {withDimensionalIdentity}=await import('./dimensional-identity.mjs');
+ const {withDimensionalRefinement}=await import('./dimensional-refinement.mjs');
  const foundation=martialProductionFoundation(),law='foundation-martial';
  const reg=resolve(s,request(s,foundation,'bridgeward-law'),'gm');assert.equal(reg.result.status,'committed',reg.result.detail);s=reg.state;
  const b=person(),surveyor=b.actors.elder,escort=historyPeer(b,'escort');
@@ -511,7 +515,7 @@ test('contextual bridgeward exhibition: spatial surveyor and inherited Martial e
  b.accounts=['elder','escort'];b.items={plumb:{name:'Surveyor plumb line',kind:'tool'},kit:{name:'Road maintenance kit',kind:'tool'}};b.stocks={elder:{},escort:{}};
  b.professions={survey:{skills:['anchor-survey'],qualifications:['survey-license'],levels:[{cp:0,title:'Apprentice'},{cp:20,title:'Surveyor'}]},guard:{skills:['escort'],qualifications:['road-license'],levels:[{cp:0,title:'Trainee'},{cp:20,title:'Guard'}]}};
  b.backgrounds={elder:{events:[{fact:'fact-survey',ageSeconds:25*YEAR}],careers:{survey:{fact:'fact-survey',record:{cp:28,skills:['anchor-survey'],qualifications:['survey-license'],reputation:10}}},proofs:[]},escort:{events:[{fact:'fact-guard',ageSeconds:36*YEAR}],careers:{guard:{fact:'fact-guard',record:{cp:40,skills:['escort'],qualifications:['road-license'],reputation:18}}},proofs:[]}};
- b.dimensionalLaws={da:candidateDimensionalLaw()};b.dimensionalAnchors={bridge:{law:'da',location:'yard',fact:'fact-bridge'}};
+ b.dimensionalLaws={da:withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())))))};b.dimensionalAnchors={bridge:{law:'da',location:'yard',fact:'fact-bridge'}};
  b.dimensionalEnroll={elder:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile:'C'}}};
  b.martialEnroll={escort:{law,talent:{group:'martial',disciplines:['martial'],profile:'D'}}};
  b.martialTechniques={'bridge-brace':{law,name:'Bridge Guard Rooting',pathways:['meridian-primary-1'],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforcement'],knowledge:'fact-guard'}};

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,validate,resolveScheduledNpcTurn,resolve} from './engine.mjs';
+import {currentFixture as fixture,validate,resolveScheduledNpcTurn,resolve} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 function world(){
