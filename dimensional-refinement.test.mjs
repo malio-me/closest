@@ -43,3 +43,27 @@ test('refined boundary never consumes SRU or strain already committed at simulta
   assert.equal(result.report?.absorbed??0,expected);assert.equal(m(n).sru,reserve+extra-(expected?Math.max(3,expected*2):0));assert.equal(m(n).strain,old+(expected?2:0));assert.ok(m(n).sru>=reserve);validateDimensional(n);
  }
 });
+
+test('earned spatial lattices develop bodily capacity, resonance and paid local protection without changing anchors or travel proof',async ctx=>{
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ const curve=[];
+ for(let rank=1;rank<=6;rank++){
+  let s=setup();s.embodiedAscension=true;
+  Object.assign(s.actors.a.living.health,{maxHp:100,stamina:100,maxStamina:100});
+  const before=structuredClone(s);
+  s=reach(s,rank);
+  growEmbodiedHealth(before,s,'a');growEndurance(before,s,'a');
+  const body=embodiedCapability(s,'a'),health=s.actors.a.living.health,capacity=v(s).resonance.capacity;
+  assert.equal(m(s).proofs.length,rank);assert.ok(m(s).sru<=capacity);validateDimensional(s);
+  const drained=structuredClone(s);m(drained).sru=0;assert.deepEqual(embodiedCapability(drained,'a'),body);
+  curve.push({rank,force:body.force,speed:body.speed,perception:body.perception,hp:health.maxHp,stamina:health.maxStamina,capacity,recovery:embodiedVitality(s,'a').recoveryPerHour,anchors:m(s).anchors.length});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,5,10,24,56,120]);
+ for(const key of ['hp','stamina','capacity','speed','perception'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key+JSON.stringify(curve));
+ const s=seventh();const old=prepareDimensionalWard(s,'a',{location:'yard'},2);s.embodiedAscension=true;refill(s);
+ const current=prepareDimensionalWard(s,'a',{location:'yard'},2);assert.ok(current.strength>old.strength);
+ const reserve=m(s).sru,beforeStrain=m(s).strain,contact={onFailure:{damage:1000,damageKind:'magical'}};
+ const out=applyDimensionalWard(s,'a',current,contact,false);assert.ok(out.report.absorbed>old.strength);assert.equal(m(s).sru,reserve-out.report.absorbed*2);assert.equal(m(s).strain,beforeStrain+2);assert.equal(out.plan.onFailure.damage,1000-out.report.absorbed);validateDimensional(s);
+ ctx.diagnostic(JSON.stringify({dimensionalScaling:curve,ward:{old:old.strength,revised:current.strength,absorbed:out.report.absorbed}}));
+});
