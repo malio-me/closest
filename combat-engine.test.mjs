@@ -853,9 +853,15 @@ test('an ambitious independent ordinary defender can retaliate against an observ
  s=commit(act(s,'watch-assailant'));
  assert.ok(s.actors.b.combatRecovery.until>s.time);
  // A strike must not leave an ordinary NPC permanently unable to act.
- const breathRequest=req(s,'b','b','npc-turn'),before=s.actors.b.living.health.stamina,time=s.time;
+ const breathRequest=req(s,'b','b','npc-turn'),before=s.actors.b.living.health.stamina,time=s.time,remaining=s.actors.b.combatRecovery.until-time;
+ // A materially depleted practitioner can take the existing full rest,
+ // even while physically recovering. The brief opening is not a refill.
+ const tired=structuredClone(s);tired.actors.b.living.health.stamina=10;
+ const fullRest=resolve(tired,req(tired,'b','b','npc-turn'),'world'),rested=commit(fullRest);
+ assert.equal(fullRest.result.combat.kind,'recover');assert.equal(rested.time,time+10);assert.ok(rested.actors.b.living.health.stamina>10);assert.equal(rested.actors.b.mana,0);
+ assert.ok(before>Math.floor(s.actors.b.living.health.maxStamina/4));
  const breath=resolve(s,breathRequest,'world');s=commit(breath);
- assert.equal(breath.result.combat.kind,'recover');assert.ok(s.actors.b.living.health.stamina>before);assert.equal(s.time,time+10);assert.equal(s.actors.b.mana,0);
+ assert.equal(breath.result.combat.kind,'recover');assert.equal(remaining,1);assert.equal(s.actors.b.living.health.stamina,before);assert.equal(s.time,time+remaining);assert.equal(s.actors.b.mana,0);
  assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,breathRequest,'world'),{state:s,result:breath.result});
  s=commit(act(s,'watch-again'));
  const next=resolve(s,req(s,'b','b','npc-turn'),'world');s=commit(next);assert.equal(next.result.combat.kind,'strike');

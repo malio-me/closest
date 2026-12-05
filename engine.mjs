@@ -1653,7 +1653,10 @@ function contextualBreathing(s,a){
  // An independently fighting actor can recover only for the remaining
  // physical opening, rather than always losing ten seconds to a rest.
  // Ordinary stamina restoration and explicit player breathing are unchanged.
- const seconds=actor.agency?.combatTactics&&recovery?Math.min(10,recovery.until-s.time):10;
+ // An exhausted actor retains the established longer stamina-restoration
+ // option. A short physical opening alone grants no extra restoration.
+ const lowStamina=Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/4);
+ const seconds=actor.agency?.combatTactics&&recovery&&!lowStamina?Math.min(10,recovery.until-s.time):10;
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Catch your breath',dc:1,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
  const id='combat-breath-'+hash([a,target]).slice(0,32);
  return {id,target:s.targets[id]??target};
