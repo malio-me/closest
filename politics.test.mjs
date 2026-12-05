@@ -465,6 +465,27 @@ test('independent practitioner disruption is not a declaration of war and record
  train('ignite');for(const subject of ['flame','lance'])train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
  let count=0;while(s.actors.d.mana<arcaneView(s,'d').arcane.capacity){assert.ok(++count<100);train('circulate',{effort:100});}
  s=npcStep(s,'b','attempt','muster');s=npcStep(s,'b','attempt','supply');
+ // The same independent practitioner may voluntarily aid a formation,
+ // without a commission, membership, enrolment or political obligation.
+ const invitation='fact-guard-invitation',until=s.time+120;
+ const aid=mode=>({location:'yard',progress:0,context:{actorId:'d',description:'Voluntary '+mode,cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[invitation],successFacts:[]},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode,campaign:'war',front:'front',unit:'eastUnit',independent:true,consent:{fact:invitation,until},damageKind:'magical',scaling:'native',damage:1}});
+ const invited=author(s,{facts:{[invitation]:{entityId:'east',text:'The guard accepts temporary voluntary assistance from this practitioner.',kind:'fact',discovery:'narrative'}},targets:{voluntaryWard:aid('protect'),voluntarySupport:aid('empower')}});
+ assert.equal(invited.result.status,'committed',JSON.stringify(invited.result));
+ const {prepareBattlefield,validBattlefield,fieldEffects}=await import('./military-native.mjs');
+ const without=structuredClone(invited.state.targets.voluntarySupport);delete without.combat.consent;assert.equal(validBattlefield(invited.state,without),false);
+ const repeatable=structuredClone(invited.state.targets.voluntarySupport);repeatable.combat.repeatable=true;assert.equal(validBattlefield(invited.state,repeatable),false);
+ assert.equal(turn(invited.state,'d','attempt','voluntarySupport').result.reason,'no-feasible-goal');
+ const consent=resolve(invited.state,{requestId:'disclose-guard-invitation',campaignId:s.campaignId,expectedRevision:invited.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'d',facts:[invitation]}},'gm');
+ assert.equal(consent.result.status,'committed',JSON.stringify(consent.result));
+ const offered=consent.state,late=structuredClone(offered);late.time=until-1;
+ assert.equal(prepareBattlefield(late,{actorId:'d'},late.targets.voluntarySupport,2,{}).reason,'battlefield-consent');
+ assert.equal(prepareBattlefield(offered,{actorId:'b'},offered.targets.voluntarySupport,2,{}).reason,'battlefield-authority');
+ for(const [mode,target] of [['protect','voluntaryWard'],['empower','voluntarySupport']]){
+  const helped=turn(structuredClone(offered),'d','attempt',target);assert.equal(helped.result.status,'committed',JSON.stringify(helped.result));assert.equal(helped.result.success,true);
+  const h=helped.state;assert.equal(helped.result.combat.independent,true);assert.equal(helped.result.combat.actorId,'d');assert.ok(h.actors.d.mana<offered.actors.d.mana);assert.equal(fieldEffects(h,h.militaryUnits.eastUnit,mode,'front').length,1);
+  assert.deepEqual(h.politics,offered.politics);assert.deepEqual(h.militaryCampaigns.war,offered.militaryCampaigns.war);assert.deepEqual(h.organisations,offered.organisations);assert.equal(h.militaryUnits.eastUnit.active,offered.militaryUnits.eastUnit.active);
+  assert.equal(turn(h,'d','attempt',target).result.reason,'no-feasible-goal');validate(h);
+ }
  const attackReceipt=req(s,'npc-turn','d','d').requestId,initialCampaign=structuredClone(s.militaryCampaigns.war),initialPolitics=structuredClone(s.politics),mana=s.actors.d.mana;
  const out=turn(s,'d','attempt','personal');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
  assert.equal(out.result.combat.independent,true);assert.equal(out.result.combat.actorId,'d');assert.ok(out.result.combat.disrupted>0);assert.ok(s.actors.d.mana<mana);
