@@ -1,7 +1,7 @@
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
-import {decode,digest} from './cloud-adapter.mjs';
-import {resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
+import {currentRulesReason,resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
 import {partyView} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans} from './families.mjs';
@@ -91,6 +91,7 @@ export function prepareGameplay(snapshot,q,principal,{worldTurns=1,repeat=1,maxS
  budget(worldTurns);activityDuration(maxSeconds);const plan=activityPlan(q,repeat,maxSeconds,sequence),count=plan.count;sequence=plan.sequence;
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
  const s=decode(snapshot.text,q.campaignId),out=applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence);
+ const obsolete=currentRulesReason(out.state);if(obsolete)return {kind:'result',result:{status:'rejected',reason:obsolete}};
  if(out.state===s)return {kind:'result',result:out.result};
  // Only the provider's atomic replacement can make the batch authoritative.
  return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(out.state),digest:digest(out.state)};

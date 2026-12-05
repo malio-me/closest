@@ -3,10 +3,10 @@ import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {lockedTransaction, resolve} from './engine.mjs';
+import {lockedTransaction, resolve, currentRulesReason} from './engine.mjs';
 import {inspectScene, lockedGameplayOperation,reconcileGameplay,localContextualChange} from './gameplay.mjs';
 import {reconcileState} from './bridge.mjs';
-import {decode,digest} from './cloud-adapter.mjs';
+import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
 import {gmContext,gmAuthorized} from './world-registry.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -41,6 +41,7 @@ function batchIds(s,batch){
  return ids;
 }
 export function runGmBatch(s,batch){
+ const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete,...scope(s)}};
  const ids=batchIds(s,batch);
  if(s.revision!==batch.expectedRevision||[...ids].some(k=>Object.hasOwn(s.history,k)))return {state:s,result:{status:'rejected',reason:'revision-or-replay',...scope(s)}};
  let n=s,stop='complete';const steps=[];const known=new Set(s.actors[batch.actorId].knowledge);
@@ -50,6 +51,7 @@ export function runGmBatch(s,batch){
   const author=gmAuthoring.has(q.intent);
   const before=n;
   const out=author?resolve(n,q,'gm'):lockedGameplayOperation(n,q,step.principal,step.options);
+  const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason});stop='rejected';break;}
   n=out.state;const r=out.result,receipt=n.history[q.requestId].result;
   steps.push({requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(author?{world:r.world}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
@@ -66,6 +68,7 @@ export function runGmBatch(s,batch){
 // uncommitted suffix stopped, or claim the latest scene is the old scene.
 // No new batch journal: each ordinary receipt supplies its revision span.
 export function reconcileGmBatch(s,batch,principal){
+ const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  if(!gmAuthorized(s,principal))throw Error('unauthorized GM batch');
  batchIds(s,batch);
  const steps=[],snapshot={text:JSON.stringify(s)};

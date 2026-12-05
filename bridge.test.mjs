@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {fixture} from './engine.mjs';import {prepare,reconcile} from './bridge.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {currentFixture as fixture,fixture as legacyFixture} from './engine.mjs';import {prepare,reconcile} from './bridge.mjs';
 const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
 const snap={revision:'provider0',text:JSON.stringify(fixture('alpha'))};
 test('transport prepare and reconcile',()=>{const p=prepare(snap,q,'player');assert.equal(p.kind,'write');assert.equal(p.revision,'provider0');assert.equal(reconcile({text:p.after},q,'player').roll,13);assert.equal(prepare({revision:'provider1',text:p.after},q,'player').kind,'result');});
@@ -15,3 +15,5 @@ test('native windows retain separate progress labels and measured resources; unk
  const v={revision:8,time:20,location:'highmere',mana:42,coins:12,living:{name:'Ari',origin:'mortal',health:{hp:76,maxHp:100,injuries:[]}},arcane:{circle:{number:2,name:'Third Circle',next:'Fourth Circle'},mana:42,capacity:100,stability:85,maxStability:100},runic:{order:{number:0,name:null,next:'First Order'},study:{},patterns:{}},soul:{transformation:{number:1,name:'Soul Awakening'},su:4,capacity:10},knowledge:['secret-fact'],agency:{private:'secret-personality'}};
  const x=statusWindows(v);assert.equal(x.windows.find(w=>w.kind==='arcane').rows[0].value,'Third Circle');assert.equal(x.windows.find(w=>w.kind==='arcane').meters[0].current,42);assert.equal(x.windows.find(w=>w.kind==='runic').rows[0].label,'Order');assert.ok(!JSON.stringify(x).includes('secret'));assert.ok(!JSON.stringify(x).includes('Assessed potential'));assert.deepEqual(actionWindows({status:'committed',revision:9,elapsed:2,success:true,manaDelta:0}).windows,[]);assert.throws(()=>actionWindows({status:'rejected'}),/unconfirmed/);
 });
+
+test('bridge rejects the retired rules before planning an action',()=>{const state=legacyFixture('alpha'),before=JSON.stringify(state);assert.throws(()=>prepare({text:before,revision:'0'},{campaignId:'alpha'},'player'),/legacy-embodiment/);assert.equal(JSON.stringify(state),before);});

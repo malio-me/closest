@@ -1,11 +1,12 @@
-import {decode,digest} from './cloud-adapter.mjs';
+import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
 import {statusWindows,actionWindows} from './system-windows.mjs';
-import {resolve,nextNpcTurn,worldView,view} from './engine.mjs';
+import {resolve,nextNpcTurn,worldView,view,currentRulesReason} from './engine.mjs';
 import {gmContext} from './world-registry.mjs';
 // Stateless transport boundary. Only the trusted orchestrator supplies snapshots.
 export function prepare(snapshot,q,principal){
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
  const s=decode(snapshot.text,q.campaignId),out=resolve(s,q,principal);
+ const obsolete=currentRulesReason(out.state);if(obsolete)return {kind:'result',result:{status:'rejected',reason:obsolete}};
  if(out.state===s)return {kind:'result',result:out.result};
  return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(out.state),digest:digest(out.state)};
 }
@@ -13,6 +14,7 @@ export function reconcile(snapshot,q,principal){return reconcileState(decode(sna
 // Trusted caller already decoded the same state. The resolver checks its
 // validity and exact request fingerprint before returning the committed receipt.
 export function reconcileState(s,q,principal){
+ const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  // Never call resolver for an absent request: no speculative second roll.
  if(!Object.hasOwn(s.history,q.requestId))throw Error('commit unconfirmed');
  const out=resolve(s,q,principal);
