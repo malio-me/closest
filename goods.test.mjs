@@ -594,7 +594,7 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const inspect=(state,spec)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',spec);
  // The elementary glyph cannot sustain the original five-second forging operation.
  assert.equal(inspect(inventor,design).reason,'creation-runic-workshop');
- const shortWorkshop=author(inventor,{targets:{quickForge:{...structuredClone(inventor.targets.createSword),goods:{...inventor.targets.createSword.goods,seconds:2}}}});
+ const shortWorkshop=author(inventor,{targets:{quickForge:{...structuredClone(inventor.targets.createSword),progress:0,goods:{...inventor.targets.createSword.goods,seconds:2}}}});
  assert.equal(shortWorkshop.result.status,'committed',JSON.stringify(shortWorkshop.result));inventor=shortWorkshop.state;design.workshop='quickForge';
  const snapshot=JSON.stringify(inventor),preview=inspect(inventor,design);
  assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(inventor),snapshot);

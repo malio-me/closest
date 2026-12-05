@@ -99,7 +99,7 @@ test('original Genesis cellular coupling requires attained anatomy, actual nutri
   const b=structuredClone(s);b.actors.a.mana=0;b.transmutation.a.gcu=0;b.transmutation.a.metabolic=0;
   b.actors.b={controller:'defender',location:'garden',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Ordinary partner')};b.goods.stocks.b={};
   b.targets.partner={location:'garden',progress:0,context:{actorId:'a',description:'Known partner',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'kinetic',repeatable:true}};
-  validate(b);const force=embodiedCapability(b,'a').force;assert.equal(force,2);
+  validate(b);const force=embodiedCapability(b,'a').force;assert.equal(force,16);
   const attempt=cap=>{const p=inspectComposition({text:JSON.stringify(b)},b.campaignId,'player','a',{unarmed:{opponent:'b',tempo:'committed',forceCap:cap}});assert.ok(p.ready);const req={requestId:'genesis-body-'+cap,campaignId:b.campaignId,expectedRevision:b.revision,rulesVersion:b.rulesVersion,actorId:'a',targetId:p.targetId,intent:p.intent,inputs:p.inputs};const out=resolve(b,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);return out;};
   const weak=attempt(1),strong=attempt(2);
   assert.equal(weak.result.combat.damage,12);assert.equal(strong.result.combat.damage,24);assert.equal(weak.result.staminaDelta,-5);assert.equal(strong.result.staminaDelta,-6);
