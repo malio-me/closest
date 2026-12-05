@@ -197,3 +197,21 @@ test('an expired diplomatic situation leaves the actual treaty available for lat
  s.time=62;s.revision++;s.politics.treaties.accord.status='active';assert.deepEqual(advanceEvents(s,q(),{success:true,political:{kind:'ratify-treaty',treaty:'accord',status:'active'}}),[]);
  assert.equal(s.worldEvents.negotiations.status,'expired');validateEvents(s);
 });
+
+
+test('aperture events respect the actual unstable window, later cycles, and undisclosed notices',()=>{
+ const s=setup();s.actors.a.location='port';
+ s.dimensionalRifts={aperture:{opensAt:20,closesAt:100,period:200,stability:{initial:80,loss:20,interval:10}}};
+ s.targets.survey={location:'port',progress:0,context:{sharedSurvey:true,riftSurvey:'aperture',seconds:6}};
+ registerEvents(s,{worldEventLaws:{opening:{name:'Unstable aperture',location:'port',fact:'notice',duration:120,surveyRift:'aperture',response:'survey'}}});validateEvents(s);
+ assert.equal(localEventBoundary(s,'a',300),20);
+ assert.equal(localEventBoundary(s,'b',300),Infinity);
+ s.time=55;s.revision++;
+ assert.deepEqual(advanceEvents(s,q(),{success:true}),[]);
+ assert.equal(localEventBoundary(s,'a',300),220);
+ s.time=220;s.revision++;assert.deepEqual(advanceEvents(s,q(),{success:true}),[{id:'opening',status:'open'}]);validateEvents(s);
+ assert.equal(s.worldEvents.opening.closesAt,260);assert.equal(eventView(s,'b').worldEvents,undefined);
+ assert.equal(eventGoals(s,s.actors.a).length,0);assert.equal(prepareEvent(s,q('a','survey')),null);
+ s.time=260;s.revision++;assert.deepEqual(advanceEvents(s,q(),{success:true}),[{id:'opening',status:'expired'}]);validateEvents(s);
+ s.time=420;s.revision++;assert.deepEqual(advanceEvents(s,q(),{success:true}),[]);validateEvents(s);
+});
