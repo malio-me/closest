@@ -1271,3 +1271,17 @@ test('observed restrained blow failure does not penalize a distinct measured blo
  const p={action:{cost:0,seconds:5},combat:{}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
  assert.ok(score('measured')>score('light'));const restraint=score('grapple');s.actors.a.agency.personality.compassion=0;assert.ok(restraint>score('grapple'));
 });
+
+test('a cautious exhausted restrained NPC can independently concede despite feasible escape',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=80;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});s.actors[id].mana=0;}
+ s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:10,diligence:50,caution:95,compassion:60,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ target(s,'known-encounter','a',{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true});
+ const p=inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',{control:{mode:'grapple',opponent:'b'}});assert.ok(p.ready);
+ let caught;for(let seed=1;seed<100&&!caught;seed++){const x=structuredClone(s);x.rng=seed;const out=resolve(x,{...req(x,p.targetId),inputs:p.inputs},'player');if(out.result.success)caught=out;}
+ assert.ok(caught);s=commit(caught);const before=structuredClone(s),q=req(s,'b','b','npc-turn'),out=resolve(s,q,'world'),after=commit(out);
+ assert.equal(out.result.combat.mode,'surrender');assert.equal(out.result.combat.established,true);assert.equal(after.actors.b.combatSurrender.recipient,'a');assert.equal(after.actors.b.combatHold.holder,'a');assert.equal(after.actors.b.living.health.stamina,before.actors.b.living.health.stamina);assert.equal(after.time,before.time+1);
+ const resolute=structuredClone(before);Object.assign(resolute.actors.b.agency.personality,{ambition:90,caution:10});const escape=resolve(resolute,q,'world');assert.equal(escape.result.combat.mode,'escape');assert.equal(escape.result.staminaDelta,-5);
+ assert.deepEqual(resolve(after,q,'world'),{state:after,result:out.result});
+});

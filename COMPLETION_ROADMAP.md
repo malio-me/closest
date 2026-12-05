@@ -22,7 +22,7 @@ Character creation is distinct from persistent progression. The GM authors an es
 
 ## 5 December — contextual restraint and alternatives
 
-The Bridgeward receipts demonstrated that restrained output can be wholly absorbed despite depleted native reserves. Supply the same guard with his history-appropriate measured strikes and restraint repertoire, and the surveyor with a learned spatial interception. Distinguish observed controlled-force methods and let relevant typed counters and ordinary restraint compete with feasible authored goals; observed failure and individual dispositions inform preference, not forced success or unrestricted escalation. Reuse existing control, native expenditure and chronological reaction owners. No campaign changes.
+The Bridgeward receipts demonstrated that restrained output can be wholly absorbed despite depleted native reserves. Supply the same guard with his history-appropriate measured strikes and restraint repertoire, and the surveyor with a learned spatial interception. Distinguish observed controlled-force methods and let relevant typed counters and ordinary restraint compete with feasible authored goals; observed failure and individual dispositions inform preference, not forced success or unrestricted escalation. Reuse existing control, native expenditure and chronological reaction owners. A held person's surrender now competes with feasible escape based on their own temperament, injury, fatigue, fear and observed restraint phase; surrender does not imply acceptance or release. No campaign changes.
 
 ## 5 December — representative encounters and early capacity
 

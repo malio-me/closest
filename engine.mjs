@@ -1859,7 +1859,7 @@ function earlyReaction(s,q,p){
  const chosen=selectNpc(s,turn,'world',candidate=>{
   if(candidate.traveling||candidate.creationState||!localExchange(candidate.planned))return false;
   const x=candidate.planned;
-  if(restraint)return x.combat?.kind==='control'&&x.combat.mode==='escape'&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds;
+  if(restraint)return x.combat?.kind==='control'&&['escape','surrender'].includes(x.combat.mode)&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds;
   // An ordinary contextual strike is the same paid kinetic contact as a
   // registered strike. Allow its first use in the reaction window as well
   // as later uses; keep all native preparation and simultaneous gates.
@@ -3210,7 +3210,14 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
     if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false)&&eligible(candidate))return candidate;
    }
   }
-  const modes=held.role==='held'?['escape',...(a.agency.personality.caution>=60&&a.agency.personality.caution>a.agency.personality.ambition?['surrender']:[])]:apprehensions.includes(held.victim)?(held.phase==='captured'?['maintain']:held.phase==='pinned'?['capture','maintain']:['pin','maintain']):a.agency.personality.compassion>=a.agency.personality.ambition?['release']:['capture','pin','disarm','maintain'];
+  const traits=a.agency.personality,h=a.living.health,injury=Math.floor(100*(h.maxHp-h.hp)/h.maxHp),fatigue=Number.isSafeInteger(h.stamina)?Math.floor(100*(h.maxStamina-h.stamina)/h.maxStamina):0;
+  // An independently held person may concede even while a physical escape
+  // remains possible. Do not infer consent from restraint or low reserves.
+  // A preferred response can still be infeasible; the normal planner and
+  // reaction window decide that. Preserve existing lawful custody choices.
+  const fear=held.role==='held'?(a.agency.relationships[held.holder]?.fear??0):0;
+  const concede=traits.caution+Math.floor(injury/2)+Math.floor(fatigue/2)+Math.floor(fear/2)+(held.phase==='captured'?15:0)>traits.ambition+Math.floor(traits.diligence/3)+45;
+  const modes=held.role==='held'?(concede?['surrender','escape']:['escape','surrender']):apprehensions.includes(held.victim)?(held.phase==='captured'?['maintain']:held.phase==='pinned'?['capture','maintain']:['pin','maintain']):traits.compassion>=traits.ambition?['release']:['capture','pin','disarm','maintain'];
   const options=modes.map(mode=>({control:{mode,opponent:held.role==='held'?held.holder:held.victim}}));
   for(const option of options){
    if(held.role==='holder'&&option.control.mode==='release'&&a.agency.personality.compassion<a.agency.personality.ambition)continue;
