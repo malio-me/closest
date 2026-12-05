@@ -186,7 +186,7 @@ test('an exhausted tactical caster independently restores native mana then resum
 import {recoveryDefinition,relevantRecovery,recoveryUrgency,recoveryCatalogue,fundingCeiling,ownedCostPressure} from './combat-endurance.mjs';
 test('native endurance recognises the existing nine recovery laws without authorising secret, foreign or irrelevant reserves',()=>{
  const a={location:'yard',mana:0,knowledge:['source-known'],living:{health:{hp:100,maxHp:100}}};
- const s={actors:{a},targets:{},divineEssenceSources:{known:{fact:'source-known'},unknown:{fact:'source-secret'}},runicArtifacts:{own:{owner:'a',charge:2},foreign:{owner:'b',charge:2}}};
+ const s={actors:{a},targets:{},divineEssenceSources:{known:{fact:'source-known'},unknown:{fact:'source-secret'}},runicArtifacts:{own:{owner:'a',charge:2},foreign:{owner:'b',charge:2}},runicSites:{own:{pattern:'known'},foreign:{pattern:'known'}},runicPatterns:{known:{law:'l'}}};
  const variants=[
   ['martial','martial','circulate','vital','vital','gain','martialUse'],
   ['arcane','arcane','circulate','mana','mana','gain','arcaneUse'],
@@ -218,6 +218,7 @@ test('native endurance recognises the existing nine recovery laws without author
  }
  assert.equal(recoveryDefinition(s,'a',{location:'yard',godhood:{law:'l',kind:'draw-essence',subject:'unknown'}}),null);
  assert.equal(recoveryDefinition(s,'a',{location:'yard',runic:{law:'l',kind:'charge-core',subject:'foreign'}}),null);
+ s.runicPatterns.known.manual='secret-pattern';assert.equal(recoveryDefinition(s,'a',{location:'yard',runic:{law:'l',kind:'charge-core',subject:'own'}}),null);
 });
 
 test('repeatable funding bounds aggregate actual owned debits and never read delegated or foreign reserves',()=>{
