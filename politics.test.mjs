@@ -478,6 +478,20 @@ test('independent practitioner disruption is not a declaration of war and record
  const consent=resolve(invited.state,{requestId:'disclose-guard-invitation',campaignId:s.campaignId,expectedRevision:invited.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'d',facts:[invitation]}},'gm');
  assert.equal(consent.result.status,'committed',JSON.stringify(consent.result));
  const offered=consent.state,late=structuredClone(offered);late.time=until-1;
+ const {militaryGoals}=await import('./military-strategy.mjs');
+ const autonomous=structuredClone(offered);autonomous.actors.d.agency.goals=[];autonomous.actors.d.agency.routine.nextAt=autonomous.time;
+ assert.deepEqual(militaryGoals(autonomous,'d').map(g=>g.targetId).sort(),['voluntarySupport','voluntaryWard']);
+ const unwilling=structuredClone(autonomous);unwilling.actors.d.agency.personality.compassion=0;unwilling.actors.d.agency.personality.caution=100;
+ assert.deepEqual(militaryGoals(unwilling,'d'),[]);
+ assert.equal(resolve(unwilling,req(unwilling,'npc-turn','d','d'),'world').result.reason,'no-feasible-goal');
+ const uninformed=structuredClone(autonomous);uninformed.actors.d.knowledge=uninformed.actors.d.knowledge.filter(k=>k!==invitation);assert.deepEqual(militaryGoals(uninformed,'d'),[]);
+ const away=structuredClone(autonomous);away.actors.d.location='field';assert.deepEqual(militaryGoals(away,'d'),[]);
+ const expired=structuredClone(autonomous);expired.time=until;assert.deepEqual(militaryGoals(expired,'d'),[]);
+ const request=req(autonomous,'npc-turn','d','d'),choice=resolve(autonomous,request,'world');
+ assert.equal(choice.result.status,'committed',JSON.stringify(choice.result));assert.equal(choice.result.npcAction.targetId,'voluntarySupport');assert.equal(choice.result.combat.independent,true);assert.equal(choice.result.success,true);
+ assert.ok(choice.state.actors.d.mana<autonomous.actors.d.mana);assert.deepEqual(choice.state.organisations,autonomous.organisations);assert.deepEqual(choice.state.militaryCampaigns,autonomous.militaryCampaigns);
+ assert.equal(choice.state.actors.d.agency.goals.length,0);assert.deepEqual(militaryGoals(choice.state,'d').map(g=>g.targetId),['voluntaryWard']);assert.deepEqual(resolve(choice.state,request,'world'),choice);validate(choice.state);
+
  assert.equal(prepareBattlefield(late,{actorId:'d'},late.targets.voluntarySupport,2,{}).reason,'battlefield-consent');
  assert.equal(prepareBattlefield(offered,{actorId:'b'},offered.targets.voluntarySupport,2,{}).reason,'battlefield-authority');
  for(const [mode,target] of [['protect','voluntaryWard'],['empower','voluntarySupport']]){
