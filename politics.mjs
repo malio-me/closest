@@ -203,6 +203,7 @@ export function politicalGoalAdjustment(s,a,g){
  const treaty=s.politics?.treaties?.[p.treaty],other=p.other??(treaty&&(treaty.from===p.org?treaty.to:treaty.to===p.org?treaty.from:undefined));
  const pressure=diplomaticNativePressure(s,a,p.org,other);
  const caution=n.personality.caution,weight=Math.floor(pressure*(50+caution)/150);
+ if(!weight)return 0;
  if(p.kind==='propose-treaty'&&p.type==='truce'||p.kind==='ratify-treaty'&&treaty?.kind==='truce'||p.kind==='end-rivalry')return weight;
  if(p.kind==='reject-treaty'&&treaty?.kind==='truce'||p.kind==='declare-rivalry')return -weight;
  return 0;
