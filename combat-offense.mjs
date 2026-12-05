@@ -2,7 +2,7 @@
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
-import {embodiedCapability} from './native-durability.mjs';
+import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const baseGrade=(s,a,discipline)=>s.actors[a].living.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile??'F';
 const motor={F:100,E:108,D:118,C:132,B:150,A:175,S:210,SS:260};
@@ -39,12 +39,12 @@ export function martialStructureForce(s,a,t){
 export function nativeBodilyForce(s,a,t,system){
  if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
  const c=t.combat;
- return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&t.martialUse.application!=='projection'||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
+ return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
 }
 export function nativeOffense(s,a,t,plans={}){
  const system=offensiveSystem(t),bad={reason:'combat-native-capability'};
  if(!system)return bad;
- let bonus;const investment=BigInt(plans.investment??1);
+ let bonus,release=0n;const investment=BigInt(plans.investment??1);
  if(system==='martial'){
   const m=s.martial?.[a],p=plans.technique,l=s.martialLaws?.[m?.law],u=t.martialUse;
   if(!m?.awake||!l||!positive(p?.cost)||(u?p.technique!==u.technique||!m.depth?.techniques[u.technique]?.proven:p.intent!==t.martialIntentUse.domain||!m.high?.intent))return bad;
@@ -53,7 +53,20 @@ export function nativeOffense(s,a,t,plans={}){
   // Open conduits, completed tempering and actual formed reservoirs improve delivery.
   const structure=100+Math.min(400,m.open.length*2+refined*5+(m.depth?.sea?25:0)+(m.mc01?.chambers.length??0)*10+(m.mc01?.core?40:0));
   const grade=martialGrade(s,a,{kind:'study-technique'})??baseGrade(s,a,'martial');
-  bonus=(n(nominal)*investment>n(p.cost)?n(nominal)*investment:n(p.cost))*n(structure)*n(motor[grade]??100)/10000n+2n*n(Math.max(0,p.modifier));
+  const energy=n(nominal)*investment>n(p.cost)?n(nominal)*investment:n(p.cost);
+  bonus=energy*n(structure)*n(motor[grade]??100)/10000n+2n*n(Math.max(0,p.modifier));
+  // External force, Intent and Manifestation conduct paid energy through
+  // the attained Martial anatomy. The old capped conduit bonus alone
+  // could not keep pace with the same anatomy's permanent resistance.
+  // Keep projected output separate from the physical contact carrier;
+  // use only Martial depth, never a hybrid's stronger foreign body.
+  const stage=u?.application==='projection'?'external':u?.application;
+  const divisor={external:12,intent:10,manifestation:8}[stage];
+  if(s.embodiedAscension===true&&l.refinementLaw&&t.combat.kind==='strike'&&!t.combat.weapon&&!u?.scope&&divisor&&
+     l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)){
+   const depth=embodiedDevelopment(s,a).find(([key])=>key==='martial')?.[1]??0;
+   release=energy*n(2**depth-1)/n(divisor);
+  }
  }else if(system==='arcane'){
   const m=s.arcane?.[a],p=plans.arcaneUse,l=s.arcaneLaws?.[m?.law],spell=s.arcaneSpells?.[t.arcaneUse.spell];
   if(!m||!l||!spell||p?.spell!==t.arcaneUse.spell||!m.spells[p.spell]?.proven||!positive(p.cost))return bad;
@@ -157,7 +170,7 @@ export function nativeOffense(s,a,t,plans={}){
   bonus=n(p.effect==='greater-fortune'?90:p.effect==='fortune'?12:6)+(p.array?(p.effect==='greater-fortune'?30n:4n):0n);
  }
  const refined=refinedNative(s,a,t,system,plans);
- bonus=scaleNativeBonus(bonus,refined);
+ bonus=scaleNativeBonus(bonus,refined)+release*BigInt(refined?.condition??100)/100n;
  // An authored base may describe the delivery vehicle, but cannot itself
  // grant unlimited supernatural output to a refined native application.
  // Legacy and unscaled actions retain their original authored magnitude.

@@ -34,7 +34,7 @@ export function combatAwareness(s,a){
   const t=s.targets[e.targetId],c=t?.combat;
   if(!['strike','area','control'].includes(c?.kind))continue;
   if(observed.has(e.outcome)&&(c.kind==='area'?c.opponents.includes(a):c.opponent===a)&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit'});
-  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t)});
+  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1});
  }
  // A locally observed defeat ends that remembered threat until a later assault.
  for(const [id,t] of threats)if(history.some(e=>e.opponent===id&&e.outcome==='combat-defeated'&&e.time>=t.time))threats.delete(id);
@@ -179,6 +179,23 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   if(recentAttempt&&['combat-countered','combat-suppressed','combat-miss'].includes(recentAttempt.outcome))score-=learning;
   else if(!recentAttempt)score+=learning;
   if(recentAttempt?.outcome==='combat-hit')score+=8;
+  // Compare the practitioner's own known failed paid releases with
+  // today's feasible application, never the rival's hidden resistance.
+  // A substantially stronger application deserves a fresh attempt,
+  // rather than repeatedly choosing nominally cheap stopped attacks.
+  const ownUse=s.targets[g.targetId].martialUse;
+  if(s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&['projection','intent','manifestation'].includes(ownUse?.application)){
+   const stopped=awareness.history.filter(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&e.outcome==='combat-countered').slice(0,3);
+   const previous=stopped.map(e=>{
+    const u=s.targets[e.targetId]?.martialUse;
+    return ['projection','intent','manifestation'].includes(u?.application)?(s.martialTechniques[u.technique]?.vitalCost??0)*e.investment:0;
+   });
+   const attempted=Math.max(0,...previous),energy=(s.martialTechniques[ownUse.technique]?.vitalCost??0)*(c.investment??1);
+   if(attempted>0){
+    const improvement=Math.floor(100*(energy-attempted)/attempted);
+    score+=improvement>0?Math.min(55,18+Math.floor(improvement*(traits.diligence+traits.ambition)/400)): -Math.floor((traits.diligence+traits.ambition)/8);
+   }
+  }
   if(awareness.history.some(e=>e.opponent===c.opponent&&e.outcome==='combat-staggered'&&e.time+4>=s.time+p.action.seconds))score+=20;
   if(c.tempo==='heavy')score+=Math.floor((traits.ambition-caution)/4)-Math.floor(hurt/5);
   if(c.tempo==='quick'&&threat)score+=Math.floor(stress/3);

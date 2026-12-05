@@ -1672,9 +1672,16 @@ function nativeCombatChoices(s,a,awareness){
  for(const option of choices){
   const [key,fields]=Object.entries(option)[0];
   if(!fields.opponent||fields.investment!==1)continue;
-  const blocked=awareness.history.filter(e=>e.opponent===fields.opponent).slice(0,3)
-   .filter(e=>['combat-countered','combat-suppressed'].includes(e.outcome)).length;
-  for(let investment=2;investment<=1+blocked;investment++)stronger.push({[key]:{...fields,investment}});
+  const stopped=awareness.history.filter(e=>e.opponent===fields.opponent).slice(0,3)
+   .filter(e=>['combat-countered','combat-suppressed'].includes(e.outcome));
+  const projected=s.embodiedAscension===true&&key==='martialStrike'&&['projection','intent','manifestation'].includes(fields.application);
+  // Do not forget the intensity of an actual failed release just because
+  // the next response missed or the practitioner switched techniques.
+  const ceiling=projected?Math.min(4,Math.max(1+stopped.length,...stopped.map(e=>(e.investment??1)+1))):1+stopped.length;
+  for(let investment=2;investment<=ceiling;investment++){
+   stronger.push({[key]:{...fields,investment}});
+   if(projected&&stopped.length>=2)stronger.push({[key]:{...fields,investment,tempo:'committed'}},{[key]:{...fields,investment,tempo:'heavy'}});
+  }
  }
  return choices.concat(stronger);
 }

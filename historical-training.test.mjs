@@ -671,6 +671,26 @@ test('two attained Intent Manifestation practitioners use their native repertoir
   assert.equal(out.result.techniqueUse.technique,technique);assert.ok(out.state.martial.elder.vital<before);
   assert.equal(out.state.targets[opt.targetId].combat.reach,10);
  }
+ // Compare exact same release, same RNG and same victim, changing only
+ // paid intensity. The projected application must not acquire contact
+ // force merely because a target is nearby.
+ const projection=structuredClone(personal);
+ projection.actors.elder.combatCoordinates={location:'yard',x:5,y:0};
+ const releases=[];
+ for(const investment of [1,2,4]){
+  const composition={martialStrike:{technique:'mc-manifestation',application:'manifestation',opponent:'rival',tempo:'committed',investment}};
+  const opt=inspectCombatComposition(projection,'elder','player',composition);assert.ok(opt.ready,JSON.stringify(opt));
+  const q={requestId:'intensity-'+investment,campaignId:projection.campaignId,expectedRevision:projection.revision,rulesVersion:projection.rulesVersion,actorId:'elder',intent:opt.intent,targetId:opt.targetId,inputs:opt.inputs};
+  const out=resolve(projection,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);
+  const r=out.result;
+  assert.equal(r.techniqueUse.vitalDelta,-foundation.martialTechniques['mc-manifestation'].vitalCost*investment);
+  assert.equal(r.combat.execution.investment,investment);
+  releases.push({investment,output:r.combat.offense.potentialDamage,damage:r.combat.damage,hit:r.combat.hit,vital:-r.techniqueUse.vitalDelta});
+  assert.deepEqual(resolve(out.state,q,'player'),{state:out.state,result:r});
+ }
+ assert.ok(releases[0].output<releases[1].output&&releases[1].output<releases[2].output);
+ assert.ok(releases[2].output>intrinsicDurability(projection,'rival').kinetic);
+ ctx.diagnostic(JSON.stringify({projection:'manifestation-intensity',releases}));
  const impact={onSuccess:{damage:1000,damageKind:'kinetic'}};
  const golden=foundation.martialLaws[law].mc01.embodiment.golden.resistance;
  const reserve=n.martial.elder.vital;
@@ -682,7 +702,7 @@ test('two attained Intent Manifestation practitioners use their native repertoir
  assert.equal(bodyProtection(n,'elder',{},impact,true).absorbed,golden);
  const snapshot=id=>({hp:n.actors[id].living.health.hp,maxHp:n.actors[id].living.health.maxHp,stamina:n.actors[id].living.health.stamina,vital:n.martial[id].vital,force:embodiedCapability(n,id).force,resistance:intrinsicDurability(n,id).kinetic,golden:bodyProtection(n,id,{combatImpact:true},impact,true).absorbed,surrender:n.actors[id].combatSurrender});
  const opening=Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)])),start=n.time,deadline=start+300,actions={},applications={};
- let turns=0,contacts=0,overlaps=0,absorbed=0;
+ let turns=0,contacts=0,overlaps=0,absorbed=0,delivered=0,peak=0;const intensities={};
  const ended=()=>['elder','rival'].find(id=>!n.actors[id].living.health.hp||n.actors[id].combatSurrender||n.actors[id].location!=='yard');
  for(let i=0;i<600&&n.time<deadline&&!ended();i++){
   const before=n,turn=resolveScheduledNpcTurn(n,'world',{focusActor:'a',completeBy:deadline});
@@ -691,9 +711,13 @@ test('two attained Intent Manifestation practitioners use their native repertoir
   const r=turn.result,t=n.targets[r.npcAction.targetId],key=r.cultivation?.kind??r.combat?.kind??r.npcAction.intent;
   actions[key]=(actions[key]??0)+1;
   if(t.martialUse){const app=t.martialUse.application;applications[app]=(applications[app]??0)+1;}
-  if(r.combat?.kind==='strike'&&r.combat.hit){contacts++;absorbed+=r.combat.impact?.nativeAbsorbed??0;}
+  if(r.combat?.kind==='strike'){
+   const f=r.combat.execution?.investment??1;intensities[f]=(intensities[f]??0)+1;
+   peak=Math.max(peak,r.combat.offense?.potentialDamage??0);
+   if(r.combat.hit){contacts++;absorbed+=r.combat.impact?.nativeAbsorbed??0;delivered+=r.combat.damage;}
+  }
   if(r.combat?.exchange||r.nativeExchange)overlaps++;
  }
  assert.ok(turns>0&&contacts>0);assert.ok(ended()||n.time===deadline);assert.deepEqual(n.actors.a.living,s.actors.a.living);
- ctx.diagnostic(JSON.stringify({encounter:'iron-pass',elapsed:n.time-start,endpoint:ended()??'time-limit',turns,contacts,overlaps,absorbed,actions,applications,opening,final:Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)]))}));
+ ctx.diagnostic(JSON.stringify({encounter:'iron-pass',elapsed:n.time-start,endpoint:ended()??'time-limit',turns,contacts,overlaps,absorbed,delivered,peak,intensities,actions,applications,opening,final:Object.fromEntries(['elder','rival'].map(id=>[id,snapshot(id)]))}));
 });
