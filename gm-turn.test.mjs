@@ -114,3 +114,26 @@ test('ordinary GM batch reconciliation retains revisions of actual independent f
  const r=reconcileGmBatch(out.state,b,'gm');assert.equal(r.committed,2);assert.equal(r.endRevision,3);assert.deepEqual(r.steps,out.result.steps);validate(out.state);
  const old=structuredClone(out.state);delete old.history.followup.result.gameplaySpan;validate(old);assert.throws(()=>reconcileGmBatch(old,b,'gm'),/legacy gameplay receipt/);
 });
+
+
+test('GM contextual authoring, independent route clearance, and follow-on discovery remain playable in one ordinary workflow',()=>{
+ const s=world();s.world=emptyWorld('gm');
+ const worker={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Worker'),agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:30},relationships:{},goals:[{id:'clear',intent:'attempt',targetId:'clear',motive:'duty',priority:80,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+ const author={principal:'gm',action:{requestId:'prepare-site',campaignId:'alpha',rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{archive:{kind:'site',name:'Archive',summary:'An old archive',links:[]}},facts:{'fact-road':{entityId:'archive',text:'A blocked road leads to the archive.',kind:'fact',discovery:'narrative'},'fact-private':{entityId:'archive',text:'A private mark.',kind:'fact',discovery:'resolved'},'fact-inscription':{entityId:'archive',text:'An inscription records the founder.',kind:'fact',discovery:'resolved'}},actors:{b:worker},targets:{clear:{location:'yard',progress:0,context:{actorId:'b',description:'Clear the path',dc:1,cost:2,seconds:2,uses:1,requiresKnowledge:[],successFacts:['fact-private']}},finish:{location:'yard',progress:0,context:{actorId:'a',description:'Inspect the cleared site',dc:1,cost:3,seconds:5,uses:1,requiresKnowledge:['fact-road'],successFacts:['fact-inscription'],requiresCompletion:'clear'},opportunity:{intent:'attempt',motive:'growth',priority:50,knowledge:'fact-road',opensAt:0,closesAt:1000,uses:1}},road:{location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-road',requiresCompletion:'clear'}}}}}};
+ const reveal={principal:'gm',action:{requestId:'disclose-road',campaignId:'alpha',rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-road']}}};
+ const setup=runGmBatch(s,batch([author,reveal]));assert.equal(setup.result.stop,'complete',JSON.stringify(setup.result));const n=setup.state;
+ assert.equal(gmContext(n,'gm','a').contextualTasks,undefined);
+ const privateContext=gmContext(n,'gm','a',{contextual:true});assert.equal(privateContext.contextualTasks.find(x=>x.id==='clear').progress,0);assert.ok(privateContext.facts.some(f=>f.id==='fact-private'&&!f.knownToPlayer));
+ assert.throws(()=>gmContext(n,'player','a',{contextual:true}),/unauthorized/);
+ const opening=compactScene(n,'a',{allFacts:true});assert.ok(!opening.options.some(x=>['road','finish'].includes(x.targetId)));assert.ok(!opening.facts.some(f=>f.id==='fact-private'));
+ const wait=step('wait-clearance','wait-10');wait.options.worldTurns=1;
+ const run={...batch([wait,step('later','wait-60')]),expectedRevision:n.revision};
+ const out=runGmBatch(n,run);assert.equal(out.result.stop,'interruption',JSON.stringify(out.result));assert.equal(out.result.steps.length,1);assert.equal(out.state.history.later,undefined);assert.equal(out.state.targets.clear.progress,1);assert.ok(out.state.actors.b.knowledge.includes('fact-private'));assert.ok(!out.state.actors.a.knowledge.includes('fact-private'));
+ const skipped=lockedGameplayOperation(n,{...wait.action,expectedRevision:n.revision},'player',{worldTurns:1,repeat:3,maxSeconds:120});
+ assert.equal(skipped.result.activity.completed,1);assert.equal(skipped.result.activity.stop,'changed-circumstances');
+ const hidden=structuredClone(n);hidden.actors.a.knowledge=[];
+ const undisclosed=runGmBatch(hidden,run);assert.equal(undisclosed.result.stop,'complete');assert.equal(undisclosed.result.steps.length,2);assert.ok(!compactScene(undisclosed.state,'a',{allFacts:true}).facts.some(f=>f.id==='fact-private'));
+ const scene=compactScene(out.state,'a',{allFacts:true});assert.ok(scene.options.some(x=>x.targetId==='road'));assert.ok(scene.options.some(x=>x.targetId==='finish'));assert.ok(!scene.facts.some(f=>f.id==='fact-private'));
+ const finish={...step('inspect-site','finish'),action:{...step('inspect-site','finish').action,intent:'attempt'}},move={...step('enter-archive','road'),action:{...step('enter-archive','road').action,intent:'move'}};
+ const next={...batch([finish,move]),expectedRevision:out.state.revision},done=runGmBatch(out.state,next);assert.equal(done.result.stop,'complete',JSON.stringify(done.result));assert.equal(done.state.actors.a.location,'archive');assert.ok(done.state.actors.a.knowledge.includes('fact-inscription'));assert.equal(done.state.actors.a.mana,96);assert.deepEqual(reconcileGmBatch(done.state,next,'gm').steps,done.result.steps);validate(done.state);
+});
