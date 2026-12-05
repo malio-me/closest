@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve as rawResolve,transact as rawTransact,view as rawView} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,lockedTransaction,resolve as rawResolve,transact as rawTransact,view as rawView} from './engine.mjs';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -27,3 +27,29 @@ test('kernel lock released after killed holder',async()=>{const d=mkdtempSync(jo
 test('malformed containers and unknown request fields rejected',()=>{for(const key of ['actors','targets','history']){const s=fixture();s[key]=[];assert.throws(()=>resolve(s,q),/invalid save/);}assert.equal(resolve(fixture(),{...q,principal:'player'}).result.reason,'request');});
 test('overflow rejected without mutation',()=>{const s=fixture();s.time=Number.MAX_SAFE_INTEGER;assert.equal(resolve(s,q).result.reason,'overflow');});
 test('actual process death at both commit boundaries',async()=>{for(const point of ['before-rename','after-sync']){const d=mkdtempSync(join(tmpdir(),'elyndra-'));try{const p=join(d,'save.json');writeFileSync(p,JSON.stringify(fixture()));const code=`import {lockedTransaction} from ${JSON.stringify(new URL('./engine.mjs',import.meta.url).href)};lockedTransaction(${JSON.stringify(p)},${JSON.stringify(q)},'player',point=>{if(point===${JSON.stringify(point)})process.kill(process.pid,'SIGKILL')});`;const j=spawn('flock',['-F',p+'.guard',process.execPath,'--input-type=module','-e',code]);const [,signal]=await once(j,'exit');assert.equal(signal,'SIGKILL');const before=JSON.parse(readFileSync(p));assert.equal(before.revision,point==='before-rename'?0:1);assert.equal(transact(p,q).status,'committed');const after=JSON.parse(readFileSync(p));assert.equal(after.revision,1);assert.equal(after.actors.a.mana,90);assert.equal(after.time,6);}finally{rmSync(d,{recursive:true,force:true});}}});
+
+test('the local publication owner cannot execute or publish retired mechanics even through direct calls',()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-'));try{
+  const p=join(d,'save.json'),old=JSON.stringify(legacyFixture());
+  writeFileSync(p,old);
+  assert.deepEqual(rawTransact(p,q,'player',{currentRules:false}),{status:'rejected',reason:'legacy-embodiment'});
+  assert.deepEqual(lockedTransaction(p,q,'player',()=>assert.fail('unexpected write'),()=>assert.fail('unexpected resolution')),{status:'rejected',reason:'legacy-embodiment'});
+  assert.equal(readFileSync(p,'utf8'),old);
+  const fresh=JSON.stringify(fixture());writeFileSync(p,fresh);
+  assert.deepEqual(lockedTransaction(p,q,'player',()=>assert.fail('unexpected write'),s=>{
+   const out=rawResolve(s,q,'player');delete out.state.embodiedAscension;return out;
+  }),{status:'rejected',reason:'legacy-embodiment'});
+  assert.equal(readFileSync(p,'utf8'),fresh);
+  assert.equal(transact(p,q).status,'committed');
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+import {emptyWorld} from './world-registry.mjs';
+import {candidateArcaneLaw} from './arcane.mjs';
+import {withArcaneRefinement} from './arcane-refinement.mjs';
+test('current GM registration rejects obsolete native definitions before any authoring',()=>{
+ const s=fixture();s.world=emptyWorld('gm');const before=JSON.stringify(s);
+ const request={requestId:'register-native-law',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{arcaneLaws:{ac:candidateArcaneLaw(3)}}};
+ const rejected=rawResolve(s,request,'gm');assert.equal(rejected.state,s);assert.deepEqual(rejected.result,{status:'rejected',reason:'legacy-native-law'});assert.equal(JSON.stringify(s),before);
+ const accepted=rawResolve(s,{...request,inputs:{arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))}}},'gm');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.state.arcaneLaws.ac.refinementLaw.version,1);assert.equal(s.revision,0);
+});

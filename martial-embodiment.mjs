@@ -1,5 +1,7 @@
 // MC-01 realms 14–18: recovered anatomy ranges, reconstructed capability rules.
 import {advanceHealth} from './living-actor.mjs';
+import {architectureCondition} from './native-trauma.mjs';
+import {martialBodyScale} from './martial-mc01.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -29,4 +31,13 @@ export function applyEmbodiment(s,a,l,m,p){(m.mc01.embodiment??=[]).push(p.subje
 export const embodimentReserve=(l,m)=>earned(m,'physique')?l.mc01.embodiment.physique.reserve:0;
 export function embodimentUseAllowed(l,m,technique,application){const d=l.mc01?.embodiment;if(!d)return true;const k=embodimentStages.slice(2).find(k=>d[k].technique===technique);const required=application==='projection'?'external':embodimentStages.slice(2).includes(application)?application:null;return (!k||earned(m,k))&&(!required||earned(m,required));}
 export function embodimentStudyAllowed(l,m,technique){const d=l.mc01?.embodiment;if(!d)return true;const i=embodimentStages.findIndex((k,i)=>i>=2&&d[k].technique===technique);return i<0||earned(m,embodimentStages[i-1]);}
-export function bodyProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!earned(m,'golden')||e?.damageKind!=='kinetic'||!e.damage)return {plan,absorbed:0};const absorbed=Math.min(e.damage,s.martialLaws[m.law].mc01.embodiment.golden.resistance),damage=e.damage-absorbed;return {absorbed,plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage,...(!damage?{injury:undefined,fatal:false}:{})}}};}
+export function bodyProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!earned(m,'golden')||e?.damageKind!=='kinetic'||!e.damage)return {plan,absorbed:0};const base=s.martialLaws[m.law].mc01.embodiment.golden.resistance;
+ // Golden Body is an enduring native structure. Later completed
+ // embodiment and apex anatomy deepen its original resistance, rather
+ // than replacing it with another timed shield or a shared resource.
+ // Ordinary hazards and historical campaigns preserve their old rule.
+ const depth=Math.max(0,m.mc01.embodiment.length-2)+(m.mc01.apex?.completed.length??0);
+ const scale=martialBodyScale(s,m);
+ const factor=scale===null?2**depth:Math.max(1,Math.floor(scale/32));
+ const resistance=s.embodiedAscension===true&&t.combatImpact===true?Math.floor(base*factor*architectureCondition(s,a,'martial')/100):base;
+ const absorbed=Math.min(e.damage,resistance),damage=e.damage-absorbed;return {absorbed,plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage,...(!damage?{injury:undefined,fatal:false}:{})}}};}

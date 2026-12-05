@@ -1,12 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {candidateMysticismLaw,withMiddleMysticism,mysticismTotal,registerMysticism,validateMysticism,validateMysticismTarget,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 const a='a',g='god',b='b',site='shrine';
-function setup(profile='F',refined=true){const actor=(location,knowledge=[])=>({location,mana:1000,knowledge,living:{health:{hp:10,maxHp:10,injuries:[]}}});const s={time:0,rng:1234,actors:{a:actor('temple',['shrine-fact']),god:actor('heaven',['shrine-fact']),b:actor('temple'),other:actor('heaven')},targets:{},divinities:{god:{dp:7}},world:{facts:{'shrine-fact':{kind:'fact',entityId:site}}}};registerMysticism(s,{mysticismLaws:{my:refined?withMysticismRefinement(withMysticismIdentity(withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw())))))):withMiddleMysticism(candidateMysticismLaw())},mysticismSites:{[site]:{law:'my',patron:g,location:'temple',fact:'shrine-fact'}},mysticismEnroll:{a:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile},...(refined?{focus:'mercy'}:{})}}});validateMysticism(s);return s;}
+function setup(profile='F',refined=true,current=false){const actor=(location,knowledge=[])=>({location,mana:1000,knowledge,living:{health:{hp:10,maxHp:10,injuries:[]}}});const s={...(current?{embodiedAscension:true}:{}),time:0,rng:1234,actors:{a:actor('temple',['shrine-fact']),god:actor('heaven',['shrine-fact']),b:actor('temple'),other:actor('heaven')},targets:{},divinities:{god:{dp:7}},world:{facts:{'shrine-fact':{kind:'fact',entityId:site}}}};registerMysticism(s,{mysticismLaws:{my:refined?withMysticismRefinement(withMysticismIdentity(withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw())))))):withMiddleMysticism(candidateMysticismLaw())},mysticismSites:{[site]:{law:'my',patron:g,location:'temple',fact:'shrine-fact'}},mysticismEnroll:{a:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile},...(refined?{focus:'mercy'}:{})}}});validateMysticism(s);return s;}
 const t=(kind,extra={},location='temple')=>({location,progress:0,mysticism:{law:'my',kind,seconds:3,dc:12,...(kind==='assess'?{}:{site}),...extra}});
 const petition=(purpose,beneficiary)=>t('petition',{purpose,...(beneficiary?{beneficiary}:{})});const answer=(kind='answer')=>t(kind,{subject:a},'heaven');
 const plan=(s,x,who=a)=>prepareMysticism(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},x);
-function act(s,x,who=a,success=true){validateMysticismTarget(s,x);const p=plan(s,x,who);assert.equal(p.reason,undefined,JSON.stringify({x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyMysticism(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p,success);validateMysticism(s);return r;}
+function act(s,x,who=a,success=true){validateMysticismTarget(s,x);const p=plan(s,x,who);assert.equal(p.reason,undefined,JSON.stringify({x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const before=s.embodiedAscension?structuredClone(s):null;const r=applyMysticism(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p,success);if(before){for(const id of new Set([who,...(success&&p.kind==='accept-intercession'?[p.source]:[])])){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);}}validateMysticism(s);return r;}
 const m=s=>s.mysticism.a,grade=s=>m(s).proofs.length,approve=(s,purpose,beneficiary)=>{act(s,petition(purpose,beneficiary));act(s,answer(),g);};
 function consecrate(s){approve(s,'communion');act(s,t('commune'));act(s,t('consecrate'));return s;}
 function charge(s){while(m(s).charge<12)act(s,t('prepare-rite',{amount:3}));}
@@ -44,4 +45,36 @@ test('earned mercy amplifies healing but retains petition, consent, actual charg
  const first=heal('heal');approveHeal('heal');assert.ok(plan(s,first).reason);accept('heal');const r=act(s,first);assert.equal(r.hpRestored,20);assert.equal(h.hp,30);assert.equal(grade(s),9);assert.deepEqual(h.injuries,[{id:'scar'}]);
  const second=heal('repeat');approveHeal('repeat');assert.ok(plan(s,second).reason);accept('repeat');const before=m(s).charge,u=m(s).sanctification.remaining;act(s,second,a,false);assert.equal(h.hp,30);assert.equal(m(s).charge,before-12);assert.equal(m(s).sanctification.remaining,u-1);assert.ok(plan(s,second).reason);
  const third=heal('third');approveHeal('third');accept('third');const result=act(s,third);assert.equal(result.hpRestored,70);assert.equal(h.hp,100);assert.deepEqual(h.injuries,[{id:'scar'}]);assert.equal(s.divinities.god.dp,7);
+});
+
+test('attained sanctuary repeatedly protects its owner at scaled capacity and consumes only available permission',async()=>{
+ const {protectSacredExposure,sacredProtectionCapacity}=await import('./mysticism-apex.mjs');
+ const {mysticismAscension}=await import('./mysticism-refinement.mjs');
+ const s=sanctified(setup('SS',true,true));
+ const own=m(s),l=s.mysticismLaws.my,uses=own.sanctification.remaining,charge=own.charge;
+ // The actual shrine fact is already known from the approved consecration.
+ const scene={location:'temple',combatImpact:true},impact={onSuccess:{damage:10000,damageKind:'spiritual'}};
+ const snapshot=JSON.stringify(s),capacity=sacredProtectionCapacity(s,a,'spiritual');assert.equal(capacity,40*mysticismAscension(s,l,own));assert.equal(sacredProtectionCapacity(s,a,'kinetic'),0);assert.equal(sacredProtectionCapacity(s,b,'spiritual'),0);assert.equal(JSON.stringify(s),snapshot);
+ const first=protectSacredExposure(s,a,scene,impact,true);assert.equal(first.report.absorbed,capacity);
+ assert.equal(first.report.absorbed,40*mysticismAscension(s,l,own));assert.equal(own.sanctification.remaining,uses-1);
+ const second=protectSacredExposure(s,a,scene,impact,true);assert.equal(second.report.absorbed,first.report.absorbed);assert.equal(own.sanctification.remaining,uses-2);assert.equal(own.charge,charge);
+ const reserved=protectSacredExposure(s,a,{...scene,committedContactSanctificationUses:own.sanctification.remaining},impact,true);assert.equal(reserved.report,undefined);assert.equal(own.sanctification.remaining,uses-2);
+ validateMysticism(s);
+});
+test('embodied consecration grows the sacred vessel without manufacturing patron approval or charge',async ctx=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const curve=[];
+ for(let n=1;n<=4;n++){
+  const s=setup('F',true,true),h=s.actors.a.living.health;Object.assign(h,{hp:100,maxHp:100});assert.equal(embodiedCapability(s,a).force,1);
+  assert.ok(plan(s,t('commune')).reason);assert.ok(plan(s,t('prepare-rite',{amount:3})).reason);
+  if(n===1){approve(s,'communion');act(s,t('commune'));}if(n===2)consecrate(s);if(n===3)bless(s);if(n===4)fourth(s);
+  validateMysticism(s);
+  assert.equal(grade(s),n);assert.equal(s.divinities.god.dp,7);
+  const body=embodiedCapability(s,a),capacity=mysticismView(s,a).mysticism.charge.capacity;
+  const depleted=structuredClone(s);m(depleted).charge=0;assert.deepEqual(embodiedCapability(depleted,a),body);
+  if(n===1)assert.equal(capacity,0);if(n===4)assert.equal(s.mysticismBlessings.b.status,'ready');
+  curve.push({grade:n,force:body.force,hp:h.maxHp,stamina:h.maxStamina,capacity});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,5,12,28]);for(const key of ['hp','stamina','capacity'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ ctx.diagnostic(JSON.stringify({mysticismScaling:curve}));
 });

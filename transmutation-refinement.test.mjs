@@ -35,3 +35,11 @@ test('opt-in validation and assessment visibility',()=>{
  m.assessed=true;assert.equal(genesisRefinementView(s,'a',l,m).enduranceRefinement.chargePotentialPercent,300);
  l.refinementLaw.version=2;assert.throws(()=>validateGenesisRefinement(l),/invalid Genesis refinement/);
 });
+
+test('embodied Genesis adaptation scales paid absorption without consuming reserved resources or exceeding strain',()=>{
+ const {s,l,m}=setup('F',17);l.identity.traits={};s.embodiedAscension=true;m.open=['genesis-core'];m.gcu=20;m.metabolic=10;m.strain=20;
+ const result=refinedAdaptation(s,'a',l,m,10000,8);
+ assert.ok(result.absorbed>80);assert.ok(result.gcu>0&&result.gcu<=m.gcu);assert.ok(result.metabolic>0&&result.metabolic<=m.metabolic);assert.ok(result.strain>0&&result.strain<=l.strain-m.strain);
+ assert.equal(refinedAdaptation(s,'a',l,{...m,gcu:1},10000,8).absorbed,0);assert.equal(refinedAdaptation(s,'a',l,{...m,strain:l.strain},10000,8).absorbed,0);
+ assert.ok(genesisCapacity(s,'a',l,m)>genesisCapacity({...s,embodiedAscension:false},'a',l,m));assert.equal(m.gcu,20);assert.equal(m.metabolic,10);
+});

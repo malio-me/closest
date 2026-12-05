@@ -1,5 +1,6 @@
 // Sustained combat uses existing native recovery actions, not a second regeneration engine.
 // The catalogue and NPC scoring share a read-only description of local recovery routes.
+import {equipmentCondition} from './crafted-equipment.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -21,7 +22,10 @@ export function recoveryDefinition(s,a,t){
   if(!d)continue;
   const m=s[states[system]??system]?.[a];
   if(!m||m.law!==p.law)return null;
-  if(system==='runic'&&s.runicArtifacts?.[p.subject]?.owner!==a)return null;
+  if(system==='runic'){
+   const site=s.runicSites?.[p.subject],pattern=s.runicPatterns?.[site?.pattern];
+   if(s.runicArtifacts?.[p.subject]?.owner!==a||!pattern||pattern.manual&&!s.actors[a].knowledge.includes(pattern.manual))return null;
+  }
   if(system==='transmutation'&&p.kind==='convert-vital'&&!s.martial?.[a]?.awake)return null;
   if(system==='godhood'&&!s.actors[a].knowledge.includes(s.divineEssenceSources?.[p.subject]?.fact))return null;
   return {system,kind:p.kind,intent:'cultivate-'+system,resource:d[0],field:d[1],gainField:d[2],...(system==='runic'?{site:p.subject}:{})};
@@ -34,7 +38,7 @@ function balance(s,a,d){
  return s[states[d.system]??d.system][a][d.field];
 }
 function gain(p,d){
- if(d.system==='runic'&&d.kind==='charge-core')return p.runic.p.amount;
+ if(d.system==='runic'&&d.kind==='charge-core')return p.runic?.p?.amount??0;
  if(d.system==='runic')return 0; // Actual restoration remains in the repair resolver.
  const n=p[d.system];return n?.[d.gainField]??0;
 }
@@ -44,8 +48,8 @@ export function recoveryCatalogue(s,a,prepare){
  for(const [targetId,t] of Object.entries(s.targets)){
   if(validLocal(s,a,t)&&t.healthCare?.manaRecovery){const p=prepare(targetId,'rest');options.push({targetId,system:'ordinary',kind:'mana-rest',intent:'rest',resource:'mana',seconds:t.healthCare.seconds,ready:!p.reason,...(!p.reason?{manaCost:0,gain:p.care.manaGain,...(p.care.hp?{hpGain:p.care.hp}:{}),...(p.care.staminaGain?{staminaGain:p.care.staminaGain}:{})}:{})});continue;}
   const d=recoveryDefinition(s,a,t);if(!d)continue;
-  const p=prepare(targetId,d.intent),ready=!p.reason;
-  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{})}:{})});
+  const p=prepare(targetId,d.intent),ready=!p.reason,amount=ready?gain(p,d):0;
+  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(positive(amount)&&d.kind!=='convert-vital'&&!(d.system==='dimensional'&&d.kind==='stabilize')?(d.field==='strain'?{possibleStrainRelief:amount}:{possibleGain:amount}):{}),...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{})}:{})});
  }
  return options.sort((x,y)=>x.targetId<y.targetId?-1:x.targetId>y.targetId?1:0);
 }
@@ -55,27 +59,57 @@ function knownCombat(s,a,t){
 }
 // Only explicit funding failures from the existing transaction planner
 // qualify an uncommitted direct application for reactive replenishment.
-const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU','spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'divine-essence':['DEU']};
-export function relevantRecovery(s,a,d,threats,applications=[]){
+const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU'],'dimensional-strain':['spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'regulatory-strain':['regulatory-strain'],'covenant-resonance':['CRU'],'covenant-strain':['covenant-strain'],'divine-essence':['DEU'],'mysticism-charge':['sacred-charge'],'runic-capability':['runic-charge','runic-integrity']};
+// Defensive practitioners need not know an attack to maintain their own
+// attained protective apparatus. No opponent reserve, future consent or
+// hidden capability is used; the ordinary planner still determines funding.
+function defensiveRecovery(s,a,d,threats){
+ if(s.embodiedAscension!==true||!threats.size)return false;
+ const actor=s.actors[a],channels=new Set([...threats.values()].map(x=>x.kind));
+ const arc=s.arcane?.[a],soul=s.souls?.[a],space=s.dimensional?.[a],genesis=s.transmutation?.[a];
+ if(d.system==='arcane'&&channels.has('magical')&&s.arcaneLaws?.[arc?.law]?.refinementLaw&&arc.circle>=2)return true;
+ if(d.system==='soul'&&channels.has('spiritual')&&s.soulLaws?.[soul?.law]?.refinementLaw&&soul.proofs.length>=3)return true;
+ if(d.system==='dimensional'&&['kinetic','magical'].some(k=>channels.has(k))&&s.dimensionalLaws?.[space?.law]?.refinementLaw&&space.proofs.includes('boundary')&&space.anchors.some(k=>{const x=s.dimensionalAnchors?.[k];return x?.location===actor.location&&actor.knowledge.includes(x.fact);}))return true;
+ if(d.system==='transmutation'&&genesis?.proofs.includes('adaptation')&&channels.has(genesis.adaptationProof))return true;
+ return false;
+}
+export function observedCombatApplication(s,a,t,threats){
+ if(!threats.size||!knownCombat(s,a,t))return false;
+ const c=t.combat;
+ if(c.kind==='strike'&&!threats.has(c.opponent)||c.kind==='area'&&!c.opponents.every(b=>threats.has(b)))return false;
+ if(c.kind==='guard'&&c.mode==='counter'&&![...threats.values()].some(x=>x.kind===c.against))return false;
+ return ['strike','area','guard'].includes(c.kind);
+}
+export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
+ if(!threats.size)return false;
+ const knownApplication=t=>observedCombatApplication(s,a,t,threats);
  const matches=t=>{
-  if(!knownCombat(s,a,t))return false;
-  const c=t.combat;
-  if(c.kind==='strike'&&!threats.has(c.opponent)||c.kind==='area'&&!c.opponents.every(b=>threats.has(b)))return false;
-  if(!['strike','area','guard'].includes(c.kind))return false;
+  if(!knownApplication(t))return false;
   if(d.resource==='mana')return t.context.cost>0||!!t.arcaneUse||!!t.runicUse;
   if(d.system==='runic')return t.runicUse?.site===d.site;
   return nativeKey[d.system].some(k=>!!t[k]);
  };
- return Object.values(s.targets).some(matches)||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&matches(target));
+ // Composed targets are persisted action receipts, not registered choices.
+ // Re-evaluate current compositions through applications/nativeOptions only.
+ return defensiveRecovery(s,a,d,threats)||Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&matches(t))||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&knownApplication(target)&&(d.system!=='runic'||target.runicUse?.site===d.site))||
+  nativeOptions.some(x=>d.system==='arcane'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.system==='soul'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
 }
 export function recoveryUrgency(s,a,d,p){
  const current=balance(s,a,d),amount=gain(p,d);
  if(!Number.isSafeInteger(current)||current<0)return 0;
  if(d.field==='strain'){
   const m=s[states[d.system]??d.system][a],l=s[d.system+'Laws']?.[m.law],limit=l?.maxStrain??l?.strain;
-  return positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit)):0;
+  const strain=positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit)):0;
+  // Stabilization also repairs lattice integrity. It can be urgently
+  // required with zero strain; never treat a real repair as zero recovery.
+  const integrity=d.system==='dimensional'&&d.kind==='stabilize'&&positive(l?.integrity)&&Number.isSafeInteger(m.integrity)&&positive(p.dimensional?.repair)?Math.max(0,Math.min(100,Math.floor(100*(l.integrity-m.integrity)/l.integrity))):0;
+  return Math.max(strain,integrity);
+ }
+ if(d.resource==='arcane-stability'){
+  const m=s.arcane[a],limit=s.arcaneLaws?.[m.law]?.stability;
+  if(positive(limit))return positive(amount)?Math.max(0,Math.min(100,Math.floor(100*(limit-current)/limit))):0;
  }
  // Gain relative to actual remaining reserve. This does not estimate enemy
  // reserves, promise recovery success, or add any resource to state.
@@ -99,6 +133,10 @@ export function ownedCombatCosts(s,a,p){
   else pools.set(key,{resource,cost:BigInt(cost),available,...(site?{site}:{})});
  };
  add('mana',p.action.cost,actor.mana);add('stamina',p.exertion?.cost,actor.living?.health?.stamina);
+ const weapon=p.combat?.weapon;
+ if(weapon?.wear&&s.goods?.equipment?.[a]?.weapon===weapon.item&&s.goods.stocks?.[a]?.[weapon.item]>0){
+  add('equipment-integrity',weapon.wear,equipmentCondition(s,weapon.item)?.remaining,weapon.item);
+ }
  add('vital',p.technique?.cost,s.martial?.[a]?.vital);
  add('vital',p.martial?.p?.vitalCost,s.martial?.[a]?.vital);
  add('vital',p.transmutation?.vital,s.martial?.[a]?.vital);
@@ -147,7 +185,8 @@ export function ownedCombatCosts(s,a,p){
 export function fundingCeiling(s,a,p){
  const costs=ownedCombatCosts(s,a,p);
  if(!costs.length)return null;
- const bounds=costs.map(x=>({resource:x.resource,...(x.site?{site:x.site}:{}),uses:Number(BigInt(x.available)/x.cost)}));
+ // Weapon delivery permits a final partial wear payment, unlike fixed reserve debits.
+ const bounds=costs.map(x=>({resource:x.resource,...(x.site?{site:x.site}:{}),uses:Number((BigInt(x.available)+(x.resource==='equipment-integrity'?x.cost-1n:0n))/x.cost)}));
  const uses=Math.min(...bounds.map(x=>x.uses));
  return {scope:'owned-reserves-only',uses,limitedBy:bounds.filter(x=>x.uses===uses).map(({uses,...x})=>x)};
 }

@@ -1,7 +1,15 @@
 // Refined physical and spiritual anatomy is not another HP pool.
 // This final intrinsic resistance is applied to combat impacts only, after
 // existing typed active protections, never to cultivation trials or training.
-import {mcRealm} from './martial-mc01.mjs';
+import {mcRealm,martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
+import {arcaneBodyScale,arcaneAscension} from './arcane-refinement.mjs';
+import {soulBodyScale,soulAscension} from './soul-refinement.mjs';
+import {dimensionalBodyScale,dimensionalAscension} from './dimensional-refinement.mjs';
+import {runicBodyScale} from './runic-refinement.mjs';
+import {genesisBodyScale,genesisAscension} from './transmutation-refinement.mjs';
+import {covenantBodyScale,covenantAscension} from './covenant-refinement.mjs';
+import {mysticismBodyScale,mysticismAscension} from './mysticism-refinement.mjs';
+import {godhoodBodyScale,godhoodAscension} from './godhood-refinement.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {breachResistance} from './combat-survival.mjs';
@@ -30,8 +38,9 @@ function martialStructure(s,a){
 }
 function soulStructure(s,a){
  const m=s.souls?.[a],l=s.soulLaws?.[m?.law],rank=m?.proofs?.length??0;
- if(!l?.refinementLaw||rank<9||!m.coherence||!m.integrity||!m.consciousness)return 0;
- const extra=rank-8,anchors=(m.open??[]).filter(k=>k.startsWith('anchor-')).length;
+ const embodied=s.embodiedAscension===true;
+ if(!l?.refinementLaw||rank<(embodied?1:9)||!m.coherence||!m.integrity||!m.consciousness)return 0;
+ const extra=Math.max(0,rank-8),anchors=(m.open??[]).filter(k=>k.startsWith('anchor-')).length;
  const heritage=Math.max(0,...expressed(s,a,'soul-v1').map(c=>{
   const t=l.traits?.[c.id];return t?.specialties?.['spiritual-adaptation']??t?.specialties?.['adaptation']??t?.specialties?.['soul-adaptation']??0;
  }));
@@ -39,15 +48,20 @@ function soulStructure(s,a){
  // Realm-integrated Soul anchors reinforce the whole native spiritual
  // structure; this is permanent anatomy, not SU-funded ward capacity.
  const integration=s.embodiedAscension===true&&rank>=14?1+Math.floor(anchors/6):1;
- return Math.floor(((extra*(extra+1)+Math.floor(anchors/6))*integration+heritage)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ // A transformed soul has enduring spiritual resilience before its
+ // manifestation milestones. Retain the stronger established anchor
+ // integration curve, rather than stacking a second intrinsic defence.
+ const base=Math.max((extra*(extra+1)+Math.floor(anchors/6))*integration,embodied?Math.ceil(rank*rank/2):0);
+ return Math.floor((base+heritage)*soulAscension(s,l,m)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
 }
 // A stable, advanced mana circuit can disperse hostile magical delivery
 // through its own architecture. This is not a prepaid mana barrier and
 // cannot intercept kinetic or spiritual harm.
 function arcaneStructure(s,a){
  const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
- if(!l?.refinementLaw||m.circle<8||!m.stability||!l.stability)return 0;
- const depth=m.circle-7,formed=(m.open??[]).filter(k=>k.startsWith('formation-')).length;
+ const embodied=s.embodiedAscension===true;
+ if(!l?.refinementLaw||m.circle<(embodied?0:8)||!m.stability||!l.stability||embodied&&!m.open?.includes('core'))return 0;
+ const depth=Math.max(0,m.circle-7),formed=(m.open??[]).filter(k=>k.startsWith('formation-')).length;
  const traits=l.identity?.traits??{};
  const resilience=Math.max(0,...expressed(s,a,'arcane-v1').map(c=>{
   const t=traits[c.id];if(!t)return 0;
@@ -57,7 +71,11 @@ function arcaneStructure(s,a){
  // Completed high-circle formations disperse output collectively.
  // No additional barrier, mana debit or free replenishment is implied.
  const integration=s.embodiedAscension===true&&m.circle>=15?1+Math.floor(formed/5):1;
- return Math.floor(((depth*(depth+1)+Math.floor(formed/4))*integration+resilience)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ // Awakened circuits continually disperse compatible hostile output.
+ // The older advanced formation contribution remains a higher alternative.
+ // This is neither a barrier activation nor a debit from stored mana.
+ const base=Math.max((depth*(depth+1)+Math.floor(formed/4))*integration,embodied?Math.ceil((m.circle+1)**2/2):0);
+ return Math.floor((base+resilience)*arcaneAscension(s,l,m)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
 }
 // Advanced Genesis integrates actual healthy organs; an inactive temporary
 // adaptation does not confer its paid protection. Acquired refinement
@@ -71,7 +89,7 @@ function genesisStructure(s,a,kind){
  const depth=rank-12,formed=(m.open??[]).filter(k=>pair.includes(({skeletal:'bone',muscular:'muscle',neural:'brain',immune:'immune'})[l.positions[k]?.axis])).length;
  const gift=l.identity?genesisGift(s,a,l,m,'adaptation'):0;
  const regulation=Math.max(0,100-Math.floor(100*m.strain/l.strain));
- return Math.floor((depth*(depth+1)+Math.floor(formed/12)+4*gift*depth)*potential(s,a,'genesis-adaptation','transmutation')*regulation/10000);
+ return Math.floor((depth*(depth+1)+Math.floor(formed/12)+4*gift*depth)*genesisAscension(s,l,m)*potential(s,a,'genesis-adaptation','transmutation')*regulation/10000);
 }
 function intrinsicProfiles(s,a){
  const best=(a,b)=>b.resistance>a.resistance?b:a;
@@ -131,17 +149,55 @@ export function embodiedDevelopment(s,a){
  // The individual milestones have different weights and thresholds;
  // they describe embodied change, not equivalence of native ranks.
  const depths=[
-  ['martial',gates(realm,[6,9,10,13,15,16,17,18,19,20,21,22,23,24])],
-  ['arcane',gates(arc?.circle??0,[3,5,8,10,13,15,16,17,18,19,20])],
-  ['soul',gates(proof(soul),[5,9,12,14,15,16,17,18])],
-  ['runic',gates(runic?.order??0,[5,8,12,14,15,16])],
-  ['dimensional',gates(proof(sp),[4,7,10,13,15,16,17,18,19])],
-  ['transmutation',gates(proof(g),[3,6,9,11,13,14,15,16,17])+(['bone','muscle'].every(k=>g?.integrated?.includes(k))?1:0)],
-  ['covenant',gates(proof(co),[4,7,10,12,14,15])],
-  ['mysticism',gates(proof(my),[4,8,12,14,16,18])],
+  ['martial',gates(realm,[martialBodyScale(s,m)!==null?2:6,9,10,13,15,16,17,18,19,20,21,22,23,24])],
+  ['arcane',arcaneBodyScale(s,s.arcaneLaws?.[arc?.law],arc)!==null?1+gates(arc.circle,[5,8,10,13,15,16,17,18,19,20]):gates(arc?.circle??0,[3,5,8,10,13,15,16,17,18,19,20])],
+  ['soul',gates(proof(soul),[soulBodyScale(s,s.soulLaws?.[soul?.law],soul)!==null?1:5,9,12,14,15,16,17,18])],
+  ['runic',gates(runic?.order??0,[runicBodyScale(s,s.runicLaws?.[runic?.law],runic)!==null?1:5,8,12,14,15,16])],
+  ['dimensional',gates(proof(sp),[dimensionalBodyScale(s,s.dimensionalLaws?.[sp?.law],sp)!==null?1:4,7,10,13,15,16,17,18,19])],
+  ['transmutation',gates(proof(g),[genesisBodyScale(s,s.transmutationLaws?.[g?.law],g)!==null?1:3,6,9,11,13,14,15,16,17])+(['bone','muscle'].every(k=>g?.integrated?.includes(k))?1:0)],
+  ['covenant',gates(proof(co),[covenantBodyScale(s,s.covenantLaws?.[co?.law],co)!==null?1:4,7,10,12,14,15])],
+  ['mysticism',gates(proof(my),[mysticismBodyScale(s,s.mysticismLaws?.[my?.law],my)!==null?1:4,8,12,14,16,18])],
   ['godhood',gates(proof(div),[1,3,5,7,9,11,12,13,14,15,16])]
  ];
  return depths;
+}
+// Partial attained native architecture precedes the first major bodily
+// milestone. Preserve the established later curves and legacy campaign rules.
+// The fraction is derived from each path's own earned stages, not enrollment,
+// reserve, age, potential alone or a cross-path rank.
+export function earlyEmbodiment(s,a){
+ if(s.embodiedAscension!==true)return [];
+ const m=s.martial?.[a],proof=x=>x?.proofs?.length??0;
+ return [
+  ['martial',m?.mc01?mcRealm(m):0,s.martialLaws?.[m?.law]?.refinementLaw?2:6],
+  ['arcane',s.arcane?.[a]?.open.includes('core')?s.arcane[a].circle+1:0,4],
+  ['soul',proof(s.souls?.[a]),5],
+  ['runic',s.runic?.[a]?.order??0,5],
+  ['dimensional',proof(s.dimensional?.[a]),4],
+  ['transmutation',proof(s.transmutation?.[a]),3],
+  ['covenant',proof(s.covenant?.[a]),4],
+  ['mysticism',proof(s.mysticism?.[a]),4]
+ ].filter(([,rank,first])=>rank>0&&rank<first).filter(([system])=>!(system==='transmutation'&&['bone','muscle'].every(k=>s.transmutation[a].integrated?.includes(k)))&&!(system==='arcane'&&arcaneBodyScale(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])!==null)&&!(system==='soul'&&soulBodyScale(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])!==null)&&!(system==='dimensional'&&dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])!==null)&&!(system==='runic'&&runicBodyScale(s,s.runicLaws?.[s.runic?.[a]?.law],s.runic?.[a])!==null)&&!(system==='transmutation'&&genesisBodyScale(s,s.transmutationLaws?.[s.transmutation?.[a]?.law],s.transmutation?.[a])!==null)&&!(system==='covenant'&&covenantBodyScale(s,s.covenantLaws?.[s.covenant?.[a]?.law],s.covenant?.[a])!==null)&&!(system==='mysticism'&&mysticismBodyScale(s,s.mysticismLaws?.[s.mysticism?.[a]?.law],s.mysticism?.[a])!==null));
+}
+export function embodiedScale(s,a,system,depth){
+ if(system==='martial')return martialBodyScale(s,s.martial?.[a])??2**depth;
+ if(system==='arcane')return arcaneBodyScale(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])??2**depth;
+ if(system==='soul')return soulBodyScale(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])??2**depth;
+ if(system==='dimensional')return dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])??2**depth;
+ if(system==='runic')return runicBodyScale(s,s.runicLaws?.[s.runic?.[a]?.law],s.runic?.[a])??2**depth;
+ if(system==='transmutation')return genesisBodyScale(s,s.transmutationLaws?.[s.transmutation?.[a]?.law],s.transmutation?.[a])??2**depth;
+ if(system==='covenant')return covenantBodyScale(s,s.covenantLaws?.[s.covenant?.[a]?.law],s.covenant?.[a])??2**depth;
+ if(system==='mysticism')return mysticismBodyScale(s,s.mysticismLaws?.[s.mysticism?.[a]?.law],s.mysticism?.[a])??2**depth;
+ if(system==='godhood')return godhoodBodyScale(s,s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law],s.divineFirmaments?.[a])??2**depth;
+ return 2**depth;
+}
+export function embodiedEndurance(s,a,system,depth){
+ const scale=embodiedScale(s,a,system,depth);
+ // More efficient supernatural physiology extends endurance beyond the
+ // rising force cost. Other disciplines keep their native curve for now.
+ const efficiency=Math.floor(Math.sqrt(system==='martial'?martialAscensionMultiplier(s,s.martial?.[a]):system==='arcane'?arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a]):system==='soul'?soulAscension(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a]):system==='dimensional'?dimensionalAscension(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a]):system==='transmutation'?genesisAscension(s,s.transmutationLaws?.[s.transmutation?.[a]?.law],s.transmutation?.[a]):system==='covenant'?covenantAscension(s,s.covenantLaws?.[s.covenant?.[a]?.law],s.covenant?.[a]):system==='mysticism'?mysticismAscension(s,s.mysticismLaws?.[s.mysticism?.[a]?.law],s.mysticism?.[a]):system==='godhood'?godhoodAscension(s,s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law],s.divineFirmaments?.[a]):1));
+ const earlyMartial=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?60*(mcRealm(s.martial[a])-1):0;
+ return Math.max(earlyMartial,10*(scale-1)*efficiency);
 }
 export function embodiedCapability(s,a){
  const h=s.actors[a]?.living?.health;
@@ -158,7 +214,7 @@ export function embodiedCapability(s,a){
    // The Titan frame grows with its own actual martial embodiment, not
    // another discipline's rank. Active load gifts remain separate.
    const depth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
-   const scale=2**depth,condition=architectureCondition(s,a,'martial');
+   const scale=embodiedScale(s,a,'martial',depth),condition=architectureCondition(s,a,'martial');
    const functional=n=>Math.floor(n*condition/100);
    best.resistance=functional(40*scale);best.system='martial';
    if(!blocked('grip','movement','exertion')){
@@ -172,22 +228,40 @@ export function embodiedCapability(s,a){
    best.system??='martial';
   }
  }
+ for(const [system,rank,first] of earlyEmbodiment(s,a)){
+  const condition=architectureCondition(s,a,system),partial=n=>Math.floor(n*rank*condition/(first*100));
+  // Integer resolution must not round an intact attained supernatural
+  // body's strength or sensory/motor improvement back to the mortal
+  // baseline. A damaged architecture can still reduce its expression.
+  const minimum=n=>condition===100?Math.max(1,partial(n)):partial(n);
+  const force=1+minimum(1),resistance=minimum(8),agility=minimum(2),endurance=minimum(10);
+  const loadUnit=system==='martial'?75:['runic','transmutation'].includes(system)?60:50;
+  best={...best,force:Math.max(best.force,force),resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
+  best.speed=Math.max(best.speed,1+agility+partial(['martial','dimensional'].includes(system)?1:0));
+  best.acceleration=Math.max(best.acceleration,1+minimum(['martial','dimensional','transmutation'].includes(system)?2:1));
+  best.reflexes=Math.max(best.reflexes,agility+partial(['martial','soul'].includes(system)?1:0));
+  best.perception=Math.max(best.perception,minimum(['arcane','soul','dimensional','covenant','mysticism'].includes(system)?2:1));
+  best.loadKg=Math.max(best.loadKg,50+partial(loadUnit));
+ }
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
-  const scale=2**depth,condition=architectureCondition(s,a,system);
-  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*depth*condition/100),endurance=10*(scale-1);
+  const scale=embodiedScale(s,a,system,depth),condition=architectureCondition(s,a,system);
+  // Motor and sensory capability grows sublinearly relative to force,
+  // but no longer stagnates at mortal-adjacent linear values.
+  const motor=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):system==='dimensional'&&dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale))):['arcane','soul','runic','transmutation','covenant','mysticism','godhood'].includes(system)&&scale>2**depth?Math.max(depth,Math.floor(Math.sqrt(scale)*2/3)):depth;
+  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*motor*condition/100),endurance=embodiedEndurance(s,a,system,depth);
   // Hybrid paths do not multiply each other's bodily force. Take the
   // strongest available contribution separately for each bodily property.
   best={...best,force:Math.max(best.force,force),resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
   if(differentiated){
-   const extraSpeed=['martial','dimensional'].includes(system)?depth:0;
-   const extraReflex=['martial','soul'].includes(system)?depth:0;
-   const extraSense=['arcane','soul','dimensional','covenant','mysticism','godhood'].includes(system)?depth:0;
+   const extraSpeed=['martial','dimensional'].includes(system)?motor:0;
+   const extraReflex=['martial','soul'].includes(system)?motor:0;
+   const extraSense=['arcane','soul','dimensional','covenant','mysticism','godhood'].includes(system)?motor:0;
    const functional=n=>Math.floor(n*condition/100);
    best.speed=Math.max(best.speed,1+agility+functional(extraSpeed));
-   best.acceleration=Math.max(best.acceleration,1+functional(depth+(['martial','dimensional','transmutation'].includes(system)?depth:0)));
+   best.acceleration=Math.max(best.acceleration,1+functional(motor+(['martial','dimensional','transmutation'].includes(system)?motor:0)));
    best.reflexes=Math.max(best.reflexes,agility+functional(extraReflex));
-   best.perception=Math.max(best.perception,functional(depth+extraSense));
+   best.perception=Math.max(best.perception,functional(motor+extraSense));
    // Candidate short-duration load capacity, not strike damage or a
    // universal power rank. Native structural specialization changes the
    // supported load independently of the already calibrated attack curve.
@@ -210,7 +284,8 @@ export function embodiedVitality(s,a){
  // passive combat regeneration or creation of Vital Force.
  const phoenix=bornMartial(s,a,'eternal-phoenix-marrow');
  const martialDepth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
- let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
+ const martialMultiplier=martialAscensionMultiplier(s,s.martial?.[a]);
+ let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*martialMultiplier*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);
@@ -225,14 +300,29 @@ export function embodiedVitality(s,a){
     return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
    });
    if(earned)rate+=6;
+   if(martialBodyScale(s,m)!==null)rate=Math.max(rate,2+Math.floor(mcRealm(m)/2));
+   rate*=martialMultiplier;
   }
+  if(system==='arcane')rate*=Math.floor(Math.sqrt(arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])));
+  if(system==='soul')rate*=Math.floor(Math.sqrt(soulAscension(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])));
+  if(system==='dimensional')rate*=Math.floor(Math.sqrt(dimensionalAscension(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])));
+  if(system==='covenant')rate*=Math.floor(Math.sqrt(covenantAscension(s,s.covenantLaws?.[s.covenant?.[a]?.law],s.covenant?.[a])));
+  if(system==='mysticism')rate*=Math.floor(Math.sqrt(mysticismAscension(s,s.mysticismLaws?.[s.mysticism?.[a]?.law],s.mysticism?.[a])));
+  if(system==='godhood')rate*=Math.floor(Math.sqrt(godhoodAscension(s,s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law],s.divineFirmaments?.[a])));
   if(system==='transmutation'){
    const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
    if(l?.identity&&genesisGift(s,a,l,m,'regeneration')===3)rate+=6;
    if(['heart','lung'].every(k=>m.integrated?.includes(k)&&!h.injuries.some(i=>i.site===k)))rate+=2;
+   rate*=Math.floor(Math.sqrt(genesisAscension(s,l,m)));
   }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
+ }
+ for(const [system,rank,first] of earlyEmbodiment(s,a)){
+  const condition=architectureCondition(s,a,system);
+  const earned=Math.floor((system==='martial'?4:3)*rank*condition/(first*100));
+  recoveryPerHour=Math.max(recoveryPerHour,condition===100?Math.max(1,earned):earned);
+  longevityFactor=Math.max(longevityFactor,1+rank/first);
  }
  // A functional wound can impair rest, but does not retroactively erase
  // earned anatomical advancement or decrease the recorded lifespan.

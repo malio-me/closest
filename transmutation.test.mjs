@@ -52,11 +52,16 @@ test('public organ restoration selects a real matching self injury without namin
 });
 
 test('original Genesis cellular coupling requires attained anatomy, actual nutrition and charge, and paid demonstration before reuse',async()=>{
- const {fixture,resolve,validate}=await import('./engine.mjs');
+ const {currentFixture,resolve,validate}=await import('./engine.mjs');
+ const {withGenesisRefinement}=await import('./transmutation-refinement.mjs');
+ const {withGenesisIdentity}=await import('./transmutation-identity.mjs');
+ const {withIntermediateTransmutation}=await import('./transmutation-middle.mjs');
+ const {withAdvancedTransmutation}=await import('./transmutation-advanced.mjs');
+ const {withApexTransmutation}=await import('./transmutation-apex.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {inspectGenesisDesign,inspectGenesisApplication,inspectGenesisLearning,inspectShareFormula,inspectOfferedFormulas,inspectComposition}=await import('./gameplay.mjs');
- let s=fixture('personal-genesis');s.world=emptyWorld('gm');s.actors.a.location='garden';s.actors.a.living=ordinaryHuman('Life artisan');Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s.actors.a.attribute=100;
+ let s=currentFixture('personal-genesis');s.world=emptyWorld('gm');s.actors.a.location='garden';s.actors.a.living=ordinaryHuman('Life artisan');Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s.actors.a.attribute=100;
  // Opening disposable inventory only; all native reserves, anatomy and
  // capability are acquired through the ordinary resolver.
  s.goods=setup().goods;
@@ -67,7 +72,7 @@ test('original Genesis cellular coupling requires attained anatomy, actual nutri
  for(const axis of ['cellular','metabolic']){targets[axis+'-axis']=t('open-position',{subject:axis+'-axis'});for(let i=1;i<=4;i++)targets[axis+'-channel-'+i]=t('open-position',{subject:axis+'-channel-'+i});}
  for(let i=1;i<=4;i++)targets['cellular-node-'+i]=t('open-position',{subject:'cellular-node-'+i});
  for(const [id,application] of [['perceive','perceive'],['cellular','cellular'],['second','cellular']])targets[id]={...use(application),context:{...use(application).context,description:'Controlled biological observation '+id,successFacts:id==='second'?['fact-cells']:[]}};
- const registered=resolve(s,{requestId:'define-genesis',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{transmutationLaws:{lt:candidateTransmutationLaw('fruit','biomass')},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile:'F'}}},entities:{cells:{kind:'phenomenon',name:'Living cells',summary:'A local biological observation.',links:[]}},facts:{'fact-cells':{entityId:'cells',kind:'fact',discovery:'resolved',text:'The cellular manipulation has been resolved.'}},targets}},'gm');
+ const registered=resolve(s,{requestId:'define-genesis',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{transmutationLaws:{lt:withGenesisRefinement(withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass'))))))},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile:'F'},focus:'architecture'}},entities:{cells:{kind:'phenomenon',name:'Living cells',summary:'A local biological observation.',links:[]}},facts:{'fact-cells':{entityId:'cells',kind:'fact',discovery:'resolved',text:'The cellular manipulation has been resolved.'}},targets}},'gm');
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const refill=()=>{if(s.actors[actorId].mana<20)action('rest','rest');if(current().metabolic<8)action('nourish');while(current().strain>=10){if(current().metabolic<4)action('nourish');action('regulate');}while(current().gcu<10){if(current().metabolic<8)action('nourish');action('charge');}if(current().metabolic<8)action('nourish');};
  const open=k=>{if(!current().open.includes(k)){refill();action(k);}};
@@ -94,7 +99,7 @@ test('original Genesis cellular coupling requires attained anatomy, actual nutri
   const b=structuredClone(s);b.actors.a.mana=0;b.transmutation.a.gcu=0;b.transmutation.a.metabolic=0;
   b.actors.b={controller:'defender',location:'garden',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Ordinary partner')};b.goods.stocks.b={};
   b.targets.partner={location:'garden',progress:0,context:{actorId:'a',description:'Known partner',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'kinetic',repeatable:true}};
-  validate(b);const force=embodiedCapability(b,'a').force;assert.equal(force,2);
+  validate(b);const force=embodiedCapability(b,'a').force;assert.equal(force,16);
   const attempt=cap=>{const p=inspectComposition({text:JSON.stringify(b)},b.campaignId,'player','a',{unarmed:{opponent:'b',tempo:'committed',forceCap:cap}});assert.ok(p.ready);const req={requestId:'genesis-body-'+cap,campaignId:b.campaignId,expectedRevision:b.revision,rulesVersion:b.rulesVersion,actorId:'a',targetId:p.targetId,intent:p.intent,inputs:p.inputs};const out=resolve(b,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);return out;};
   const weak=attempt(1),strong=attempt(2);
   assert.equal(weak.result.combat.damage,12);assert.equal(strong.result.combat.damage,24);assert.equal(weak.result.staminaDelta,-5);assert.equal(strong.result.staminaDelta,-6);
@@ -138,4 +143,30 @@ test('biological manufacturing eligibility follows earned cellular control and t
  assert.equal(nativeCreationReady(s,'a',d),true);validateTransmutation(s);
  const exhausted=structuredClone(s);exhausted.transmutation.a.strain=l(s).strain;validateTransmutation(exhausted);assert.equal(nativeCreationReady(exhausted,'a',d),false);
  assert.equal(nativeCreationReady(s,'a',{native:[{system:'transmutation',subject:'other',minimum:3}]}),false);
+});
+
+test('earned Genesis perception through organ restoration develops native bodily and metabolic capacity',async ctx=>{
+ const {withIntermediateTransmutation}=await import('./transmutation-middle.mjs');
+ const {withAdvancedTransmutation}=await import('./transmutation-advanced.mjs');
+ const {withApexTransmutation}=await import('./transmutation-apex.mjs');
+ const {withGenesisIdentity}=await import('./transmutation-identity.mjs');
+ const {withGenesisRefinement,refinedAdaptation}=await import('./transmutation-refinement.mjs');
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ const law=withGenesisRefinement(withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass'))))));
+ const curve=[];
+ for(let n=1;n<=5;n++){
+  let s=setup();delete s.transmutation;delete s.transmutationLaws;delete s.actors.a.living.development;
+  registerTransmutation(s,{transmutationLaws:{lt:law},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile:'F'},focus:'regulation'}}});
+  s.embodiedAscension=true;const h=s.actors.a.living.health;Object.assign(h,{stamina:100,maxStamina:100});
+  const before=structuredClone(s);reach(s,n);growEmbodiedHealth(before,s,'a');growEndurance(before,s,'a');validateTransmutation(s);
+  const body=embodiedCapability(s,'a'),snapshot=v(s);
+  assert.equal(snapshot.stage.number,n);assert.ok(m(s).gcu<=snapshot.charge.capacity);assert.ok(m(s).metabolic<=snapshot.metabolic.capacity);
+  const depleted=structuredClone(s);m(depleted).gcu=0;m(depleted).metabolic=0;assert.deepEqual(embodiedCapability(depleted,'a'),body);
+  if(n===1){assert.equal(m(s).gcu,0);assert.equal(m(s).metabolic,0);}
+  curve.push({stage:n,force:body.force,hp:h.maxHp,stamina:h.maxStamina,charge:snapshot.charge.capacity,metabolism:snapshot.metabolic.capacity,recovery:embodiedVitality(s,'a').recoveryPerHour});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,6,16,40,96]);
+ for(const key of ['hp','stamina','charge','metabolism'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ ctx.diagnostic(JSON.stringify({genesisScaling:curve}));
 });

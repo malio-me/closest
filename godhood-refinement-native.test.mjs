@@ -1,13 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {candidateGodhoodLaw,divineRanks,divineReferenceDEU,firmamentCounts,firmamentPositions,registerGodhood,validateGodhood,validateGodhoodTarget,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 const a='god',b='custodian',c='rival';
-function setup(profile='F',refined=true){const actor=(knowledge=[])=>({location:'realm',mana:100,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});const s={time:0,rng:1234,actors:{god:actor(['spring-fact','domain-fact']),rival:actor(['spring-fact','domain-fact']),custodian:actor(['domain-fact']),other:actor()},divinities:{god:{dp:75},rival:{dp:20}},targets:{},world:{facts:{'spring-fact':{kind:'fact',entityId:'spring'},'domain-fact':{kind:'fact',entityId:'hearth'}}}};registerGodhood(s,{divineFirmamentLaws:{firm:refined?withGodhoodRefinement(withGodhoodIdentity(withApexGodhood(withAdvancedGodhood(withMiddleGodhood(candidateGodhoodLaw()))))):candidateGodhoodLaw()},divineFirmamentEnroll:{god:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile},...(refined?{focus:'construction'}:{})},rival:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile:'F'},...(refined?{focus:'essence'}:{})}},divineEssenceSources:{spring:{law:'firm',location:'realm',fact:'spring-fact',capacity:1000000000}},divineDomains:{hearth:{law:'firm',location:'realm',fact:'domain-fact',concept:'hearth',custodian:b}}});validateGodhood(s);return s;}
+function setup(profile='F',refined=true,current=false){const actor=(knowledge=[])=>({location:'realm',mana:100,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});const s={...(current?{embodiedAscension:true}:{}),time:0,rng:1234,actors:{god:actor(['spring-fact','domain-fact']),rival:actor(['spring-fact','domain-fact']),custodian:actor(['domain-fact']),other:actor()},divinities:{god:{dp:75},rival:{dp:20}},targets:{},world:{facts:{'spring-fact':{kind:'fact',entityId:'spring'},'domain-fact':{kind:'fact',entityId:'hearth'}}}};registerGodhood(s,{divineFirmamentLaws:{firm:refined?withGodhoodRefinement(withGodhoodIdentity(withApexGodhood(withAdvancedGodhood(withMiddleGodhood(candidateGodhoodLaw()))))):candidateGodhoodLaw()},divineFirmamentEnroll:{god:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile},...(refined?{focus:'construction'}:{})},rival:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile:'F'},...(refined?{focus:'essence'}:{})}},divineEssenceSources:{spring:{law:'firm',location:'realm',fact:'spring-fact',capacity:1000000000}},divineDomains:{hearth:{law:'firm',location:'realm',fact:'domain-fact',concept:'hearth',custodian:b}}});validateGodhood(s);return s;}
 const t=(kind,extra={},location='realm')=>({location,progress:0,godhood:{law:'firm',kind,seconds:3,dc:12,...extra}});
 const gather=(amount=100000)=>t('draw-essence',{subject:'spring',amount}),open=subject=>t('open-position',{subject}),petition=t('petition-domain',{subject:'hearth'}),accept=(claimant=a,kind='acknowledge-domain')=>t(kind,{subject:'hearth',claimant}),anchor=t('anchor-existence',{subject:'hearth'});
 const use=(actorId=a,mode='domain')=>({location:'realm',progress:0,context:{actorId,description:'Demonstrate a bounded hearth capability',dc:12,seconds:5,cost:2,uses:1,requiresKnowledge:['domain-fact'],successFacts:[]},godhoodUse:{law:'firm',domain:'hearth',mode}});
 const m=(s,who=a)=>s.divineFirmaments[who],r=(s,who=a)=>m(s,who).proofs.length,stock=s=>s.divineEssenceSources.spring.remaining,plan=(s,x,who=a)=>prepareGodhood(s,{actorId:who},x);
-function act(s,x,who=a,success=true){validateGodhoodTarget(s,x);const p=prepareGodhood(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},x);assert.equal(p.reason,undefined,JSON.stringify({p,x,who}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const result=applyGodhood(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p,success);validateGodhood(s);return result;}
+function act(s,x,who=a,success=true){validateGodhoodTarget(s,x);const p=prepareGodhood(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},x);assert.equal(p.reason,undefined,JSON.stringify({p,x,who}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const before=s.embodiedAscension?structuredClone(s):null;const result=applyGodhood(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p,success);if(before){growEmbodiedHealth(before,s,who);growEndurance(before,s,who);}validateGodhood(s);return result;}
 function fill(s,who=a){const cap=godhoodView(s,who).godhood.essence.capacity;while(m(s,who).deu<cap)act(s,gather(s.divineFirmamentLaws.firm.sourceDrawMax),who);}
 const one=['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1'],two=['axis-domain','facet-1','channel-3','node-3'],three=['axis-anchoring','channel-4','node-4','interface-1','anchor-1'];
 function spark(s=setup(),who=a){fill(s,who);act(s,t('ignite-spark'),who);return s;}
@@ -33,8 +34,8 @@ test('earned domain and anchor efficiencies cannot substitute for independent cu
 });
 
 import {middlePositions} from './godhood-middle.mjs';
-test('native V–VII reserve transfer, full first proofs and paid manifestation/delegation',()=>{
- const s=established(setup('SS')),op=(kind,extra={})=>t(kind,{subject:'hearth',...extra}),steps=n=>{for(const [k,v] of Object.entries(middlePositions))if(v[0]===n)act(s,open(k));};
+test('native V–VII reserve transfer, full first proofs and paid manifestation/delegation',async()=>{
+ const s=established(setup('SS',true,true)),op=(kind,extra={})=>t(kind,{subject:'hearth',...extra}),steps=n=>{for(const [k,v] of Object.entries(middlePositions))if(v[0]===n)act(s,open(k));};
  fill(s);steps(4);act(s,op('form-reservoir'));assert.equal(m(s).reservoir.balance,0);
  const before=m(s).deu;act(s,op('deposit-domain',{amount:600000}));assert.equal(m(s).deu,before-600000);assert.equal(m(s).reservoir.balance,600000);assert.ok(plan(s,op('deposit-domain',{amount:1})).reason);
  const pre=m(s).deu;act(s,op('withdraw-domain',{amount:20000}));assert.equal(m(s).deu,pre+20000);assert.equal(m(s).reservoir.balance,580000);assert.equal(r(s),5);
@@ -44,4 +45,34 @@ test('native V–VII reserve transfer, full first proofs and paid manifestation/
  s.actors.other.knowledge.push('domain-fact');const guest=s.targets.guest={...use('other','delegated'),godhoodUse:{law:'firm',domain:'hearth',mode:'delegated',source:a}};
  act(s,op('offer-delegation',{mission:'guest'}));const accept=op('accept-delegation',{mission:'guest'});assert.ok(plan(s,accept,a).reason);act(s,accept,'other');const preGrant=m(s).deu;act(s,guest,'other',false);assert.equal(m(s).deu,preGrant-5000);assert.equal(m(s).manifestation.remaining,6);assert.equal(m(s).delegation.status,'spent');
  act(s,op('dismiss-authority'));assert.equal(plan(s,op('manifest-authority')).deu,150000);act(s,op('manifest-authority'));assert.equal(m(s).manifestation.remaining,8);assert.equal(s.divinities.god.dp,75);
+ const {protectDivineManifestation,divineProtectionCapacity}=await import('./godhood-middle.mjs');assert.equal(s.actors[a].living.health.maxHp,100+25*(1536-1));assert.equal(s.actors[a].living.health.maxStamina,100+10*(1536-1)*5);fill(s);const charge=m(s).deu,proofs=[...m(s).proofs];act(s,op('fortify-manifestation'));assert.equal(m(s).deu,charge-25000);assert.equal(m(s).manifestation.guard,true);
+ const scene={location:'realm',combatImpact:true},hit={onSuccess:{damage:100000,damageKind:'spiritual'}};
+ const snapshot=JSON.stringify(s),capacity=divineProtectionCapacity(s,a,'spiritual');assert.ok(capacity>40);assert.equal(divineProtectionCapacity(s,a,'kinetic'),0);assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(protectDivineManifestation(s,a,{...scene,committedContactDivineUses:8},hit,true).report,undefined);assert.equal(JSON.stringify(s),snapshot);
+ const protectedHit=protectDivineManifestation(s,a,scene,hit,true);assert.equal(protectedHit.report.absorbed,capacity);assert.equal(divineProtectionCapacity(s,a,'spiritual'),0);assert.equal(m(s).manifestation.guard,false);assert.equal(m(s).manifestation.remaining,7);assert.equal(m(s).deu,charge-25000);assert.equal(protectDivineManifestation(s,a,scene,hit,true).report,undefined);assert.deepEqual(m(s).proofs,proofs);assert.equal(s.divinities.god.dp,75);validateGodhood(s);
+});
+
+test('formed early firmament scales the divine body but preserves finite essence and independent domain authority',async ctx=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {nativeOffense}=await import('./combat-offense.mjs');
+ const curve=[];
+ for(let n=1;n<=4;n++){
+  const s=setup('F',true,true),h=s.actors[a].living.health;assert.equal(embodiedCapability(s,a).force,1);
+  if(n===1)spark(s);if(n===2)nascent(s);if(n===3)lesser(s);if(n===4)established(s);
+  validateGodhood(s);
+  const body=embodiedCapability(s,a),capacity=godhoodView(s,a).godhood.essence.capacity;
+  assert.equal(r(s),n);assert.equal(capacity,divineReferenceDEU[n-1]);assert.equal(s.divinities.god.dp,75);
+  const depleted=structuredClone(s);m(depleted).deu=0;assert.deepEqual(embodiedCapability(depleted,a),body);
+  if(n<3)assert.ok(plan(s,use()).reason);
+  if(n===4){
+   fill(s);const x={...use(a,'anchor'),combat:{kind:'strike',opponent:c,damage:1,damageKind:'magical',scaling:'native'}};
+   const p=plan(s,use(a,'anchor'));assert.ok(p.deu>0);
+   const revised=nativeOffense(s,a,x,{godhood:p}),legacy=structuredClone(s);delete legacy.embodiedAscension;
+   const original=nativeOffense(legacy,a,x,{godhood:p});assert.ok(revised.bonus>original.bonus,JSON.stringify({revised,original}));
+   const paid=m(s).deu;act(s,use(a,'anchor'));assert.equal(m(s).deu,paid-p.deu);
+  }
+  curve.push({rank:n,force:body.force,hp:h.maxHp,stamina:h.maxStamina,essence:capacity});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[4,12,32,96]);for(const key of ['hp','stamina','essence'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ ctx.diagnostic(JSON.stringify({godhoodScaling:curve}));
 });

@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView} from './engine.mjs';
+import {currentFixture as fixture,resolve,validate,view,worldView} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {populationWeights,inheritanceGrades} from './inheritance.mjs';
 import {martialHeritage} from './martial-heritage.mjs';
+import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
 const npc=name=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:50,diligence:50,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
@@ -22,9 +23,28 @@ test('Supreme grade and apparition classification cannot disagree, pool rarity c
 test('family governed trait cannot be granted through population draw after failed transmission',()=>{let s=init();const {inheritanceCatalog}=martialHeritage(),k='heritage-bone-common',p=npc('Parent');p.living.development={ancestry:{lineages:['heritage-bone']},constitutions:[{id:k,nativeLaw:'martial-v1',origin:'inherited',lineage:'heritage-bone',expression:'dormant'}],potential:[]};const weights={...Object.fromEntries(Object.keys(populationWeights).map(k=>[k,0])),ordinary:500000,common:500000};s=register(s,{inheritanceCatalog:{[k]:inheritanceCatalog[k]},inheritancePools:{martial:{nativeLaw:'martial-v1',traits:[k],weights}},actors:{parent:p},entities:{house:{kind:'house',name:'House',summary:'Lineage',links:[]}},families:{house:{law:[{constitution:k,lineage:'heritage-bone',nativeLaw:'martial-v1',parentExpression:'any',transmission:'chance',chance:1}]}},facts:{'fact-parent':{entityId:'house',text:'Parent',kind:'fact',discovery:'narrative'}},kinship:{parent:{houses:['house'],parents:[],birthOrder:1,legitimacy:'recognized',fact:'fact-parent'}}});const input={...newborn(),facts:{'fact-child':{entityId:'house',text:'Child',kind:'fact',discovery:'narrative'}},kinship:{child:{houses:['house'],parents:['parent'],birthOrder:1,legitimacy:'recognized',fact:'fact-child'}}};const n=register(s,input);assert.equal(n.inheritanceDraws.child[0].trait,null);assert.equal(n.actors.child.living.development,undefined);});
 test('population draw survives bridge and refuses fabricated provenance',()=>{const s=poolSetup();s.rng=seedFor(900000);const request=gm(s,newborn()),p=prepare({revision:'one',text:JSON.stringify(s)},request,'gm');assert.equal(p.kind,'write');const n=decode(p.after,'disposable');assert.deepEqual(reconcile({text:p.after},request,'gm'),resolve(s,request,'gm').result);n.inheritanceDraws.child[0].trait='supreme-test';assert.throws(()=>validate(n),/inheritance history/);});
 const tissues=['flesh','tendon','bone','marrow','organ'];
-function martialSetup(k){let s=init();const {traits,inheritanceCatalog}=martialHeritage();s.actors.a.living.development={ancestry:{lineages:[inheritanceCatalog[k].lineage]},constitutions:[{id:k,nativeLaw:'martial-v1',origin:'inherited',lineage:inheritanceCatalog[k].lineage,expression:'dormant'}],potential:[]};const law={name:'Heritage practice',benchmarks:Object.fromEntries(tissues.map(x=>[x,2])),healthGains:Object.fromEntries(tissues.map(x=>[x,1])),baseReserve:30,pathways:{root:{requires:[],capacity:2}},traits};const t=(kind,extra={})=>({location:'yard',progress:0,martial:{law:'mc',kind,seconds:1,cost:0,dc:1,vitalCost:0,...extra}});const targets={awake:t('awaken-vital'),gift:t('awaken-trait',{subject:k}),fill:t('circulate',{effort:1}),hit:{location:'yard',progress:0,physical:{onSuccess:{damage:8,damageKind:'kinetic'},onFailure:{damage:8,damageKind:'kinetic'}}},spell:{location:'yard',progress:0,physical:{onSuccess:{damage:8,damageKind:'magical'},onFailure:{damage:8,damageKind:'magical'}}}};for(const x of tissues){targets['train-'+x]=t('condition',{subject:x,effort:2});targets['prove-'+x]=t('prove',{subject:x});}s=register(s,{martialLaws:{mc:law},inheritanceCatalog,martialEnroll:{a:{law:'mc',talent:{group:'body',disciplines:['martial'],profile:'F'}}},targets});return s;}
+function martialSetup(k){let s=init();const {inheritanceCatalog}=martialHeritage();s.actors.a.living.development={ancestry:{lineages:[inheritanceCatalog[k].lineage]},constitutions:[{id:k,nativeLaw:'martial-v1',origin:'inherited',lineage:inheritanceCatalog[k].lineage,expression:'dormant'}],potential:[]};const foundation=martialProductionFoundation();const t=(kind,extra={})=>({location:'yard',progress:0,martial:{law:martialWorldLaw,kind,seconds:1,cost:0,dc:1,vitalCost:0,...extra}});const targets={awake:t('awaken-vital'),gift:t('awaken-trait',{subject:k}),fill:t('circulate',{effort:1}),hit:{location:'yard',progress:0,physical:{onSuccess:{damage:8,damageKind:'kinetic'},onFailure:{damage:8,damageKind:'kinetic'}}},spell:{location:'yard',progress:0,physical:{onSuccess:{damage:8,damageKind:'magical'},onFailure:{damage:8,damageKind:'magical'}}}};for(const x of tissues){targets['train-'+x]=t('condition',{subject:x,effort:100});targets['prove-'+x]=t('prove',{subject:x});}s=register(s,{...foundation,martialEnroll:{a:{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'F'}}},targets});return s;}
 const act=(s,k,intent='cultivate-martial')=>resolve(s,{requestId:`act-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',targetId:k,intent},'player');
 function step(s,k,intent){const r=act(s,k,intent);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);validate(r.state);return r.state;}
 function awake(s){for(const x of tissues){s=step(s,'train-'+x);s=step(s,'prove-'+x);}return step(s,'awake');}
-test('graded marrow trait changes actual circulation and reserve only after awakening, not talent or realm',()=>{let s=awake(martialSetup('heritage-marrow-divine'));s=step(s,'fill');assert.equal(s.martial.a.vital,1);s=step(s,'gift');assert.equal(view(s,'a','player').inheritances[0].grade,'divine');assert.equal(view(s,'a','player').martial.capacity,84);s=step(s,'fill');assert.equal(s.martial.a.vital,20);assert.equal(s.actors.a.living.development.potential[0].profile,'F');});
-test('bone lineage has congenital half-strength kinetic protection and full expressed protection, but not magical resistance',()=>{let s=awake(martialSetup('heritage-bone-exceptional'));const h=s.actors.a.living.health.hp;let r=act(s,'hit','practice');assert.equal(r.result.health.heritageAbsorbed,3);assert.equal(r.result.health.hp,h-5);s=step(r.state,'gift');r=act(s,'hit','practice');assert.equal(r.result.health.heritageAbsorbed,5);assert.equal(r.result.health.hp,h-8);r=act(r.state,'spell','practice');assert.equal(r.result.health.heritageAbsorbed,undefined);assert.equal(r.result.health.hp,h-16);});
+test('graded marrow trait changes actual circulation and reserve only after awakening, not talent or realm',()=>{
+ let s=awake(martialSetup('heritage-marrow-divine'));
+ const capacity=view(s,'a','player').martial.capacity,rank=view(s,'a','player').martial.realm.number,initial=s.martial.a.vital;
+ s=step(s,'fill');const ordinary=s.martial.a.vital-initial;
+ s=step(s,'gift');assert.equal(view(s,'a','player').inheritances[0].grade,'divine');
+ assert.ok(view(s,'a','player').martial.capacity>capacity);assert.equal(view(s,'a','player').martial.realm.number,rank);
+ const before=s.martial.a.vital;s=step(s,'fill');assert.ok(s.martial.a.vital-before>ordinary);
+ assert.equal(s.actors.a.living.development.potential[0].profile,'F');
+});
+test('bone lineage has congenital half-strength kinetic protection and full expressed protection, but not magical resistance',()=>{
+ let s=martialSetup('heritage-bone-exceptional');
+ const h=s.actors.a.living.health.hp;let r=act(s,'hit','practice');assert.equal(r.result.status,'committed');assert.equal(r.result.health.heritageAbsorbed,3);assert.equal(r.result.health.hp,h-5);
+ s=awake(s);const dormant=structuredClone(s);s=step(s,'gift');
+ // At current attainment bodily protection can intercept small impacts first.
+ // Use the same substantial exposure on both specimens to isolate heritage.
+ for(const state of [dormant,s])for(const id of ['hit','spell'])for(const e of Object.values(state.targets[id].physical))e.damage=100;
+ const a=act(dormant,'hit','practice'),b=act(s,'hit','practice'),magic=act(s,'spell','practice');
+ for(const x of [a,b,magic])assert.equal(x.result.status,'committed',JSON.stringify(x.result));
+ assert.equal(a.result.health.heritageAbsorbed,3);assert.equal(b.result.health.heritageAbsorbed,5);assert.equal(magic.result.health.heritageAbsorbed,undefined);
+ assert.equal(b.result.health.hp,a.result.health.hp+2);
+});

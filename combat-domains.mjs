@@ -1,4 +1,5 @@
 import {architectureCondition} from './native-trauma.mjs';
+import {covenantFieldPressure} from './covenant-apex.mjs';
 // Persistent native fields are owned by their existing manifestations and
 // clock. This module reads them; it neither creates fields nor spends uses.
 // Only participants in a hostile combat application are compared, never
@@ -22,6 +23,7 @@ export function localAuthorities(s,a,loc,seconds,kind){
   const m=s.souls?.[a],l=s.soulLaws?.[m?.law],d=m?.manifestations?.domain;
   if(l?.refinementLaw&&m.proofs.length>=12&&timed(s,d,seconds)&&d.location===loc)
    add('soul','soul-domain',scale(m.authority,Math.min(m.integrity,m.coherence,m.consciousness),100)/2);
+  add('covenant','covenant-resonance',covenantFieldPressure(s,a,seconds));
  }
  if(kind==='magical'||kind==='kinetic'){
   const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],d=m?.authority,anchor=s.dimensionalAnchors?.[d?.anchor];

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,validate} from './engine.mjs';
+import {currentFixture as fixture,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld,gmContext} from './world-registry.mjs';
 import {inspectGmContext} from './bridge.mjs';

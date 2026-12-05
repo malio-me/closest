@@ -76,6 +76,25 @@ export function validateTransmutation(s){
  if(!s.actors[a]?.living||!l||!own(profiles,grade(s,a))||!only(m,['law','proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','hereditary','bond','symbioticProof','form','metamorphicProof','architectureProof','speciesProof','dominionProof','genesisProof','primordialProof','evolutions'])||!unique(m.proofs)||rank(m)>l.maxStage||!m.proofs.every((p,i)=>p===proofs[i])||!unique(m.open)||!m.open.every(k=>own(l.positions,k)&&l.positions[k].minimum<=rank(m)&&l.positions[k].requires.every(x=>m.open.includes(x)))||m.open.includes('genesis-core')!==(rank(m)>0)||!only(m.study,principles)||Object.entries(m.study).some(([k,v])=>!int(v,1,l.study)||principles.indexOf(k)+1>rank(m))||!int(m.gcu,0,genesisCapacity(s,a,l,m))||!int(m.metabolic,0,metabolicCapacity(s,a,l,m))||!int(m.strain,0,l.strain)||typeof m.assessed!=='boolean'||m.proofs.some((_,i)=>!ready(l,m,i+1))||!validIntermediateTransmutation(s,a,l,m)||!validAdvancedTransmutation(s,a,l,m)||!validApexTransmutation(s,a,l,m)||!validGenesisIdentity(s,a,l,m))throw Error('invalid Genesis actor');}
  for(const t of Object.values(s.targets))validateTransmutationTarget(s,t);
 }
+// Foundational and integrated Genesis attainment, with actual organ choices
+// rather than a generic automatic grant of every biological modification.
+export function historicalGenesis(s,a,choice){
+ const m=s.transmutation[a],l=s.transmutationLaws[m.law],n=choice.stage;
+ if(!only(choice,['stage','organ','modifications','integrated','adaptationProof','refinement','gcu','metabolic','strain'])||!int(n,1,Math.min(9,l.maxStage)))throw Error('invalid historical Genesis stage');
+ const {stage,organ,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical Genesis structure');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
+ const axis=(k,c,nodes=0,loci=0)=>{add(k+'-axis');for(let i=1;i<=c;i++)add(k+'-channel-'+i);for(let i=1;i<=nodes;i++)add(k+'-node-'+i);for(let i=1;i<=loci;i++)add(k+'-locus-'+i);};
+ const complete=(k,num)=>axis(k,4,Math.min(12,num),num);
+ add('genesis-core');
+ if(n>=2){axis('cellular',2);axis('metabolic',2);}
+ if(n>=3)axis('cellular',4,4);
+ if(n>=4)complete('regenerative',4);
+ if(n>=5){if(!own(axesForOrgan,organ))throw Error('historical Genesis organ required');complete('circulatory',4);complete(axesForOrgan[organ],4);}
+ if(n>=6){if(!unique(choice.modifications)||!choice.modifications.length||choice.modifications.some(k=>!own(axesForOrgan,k)))throw Error('historical Genesis modifications required');for(const k of choice.modifications)complete(axesForOrgan[k],8);}
+ if(n>=7){complete('cellular',12);complete('metabolic',12);}
+ if(n>=8){complete('regenerative',12);complete('immune',12);}
+ if(n>=9){complete('endocrine',16);complete('integrative',16);}
+ return {...rest,proofs:proofs.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,l.study]))};
+}
 export function registerTransmutation(s,inputs){
  registerWorldScopes(s,inputs);
  if(own(inputs,'transmutationLaws')){const d=s.transmutationLaws??={};for(const [k,l] of Object.entries(inputs.transmutationLaws)){if(!id(k)||own(d,k))throw Error('duplicate Genesis law');validLaw(s,l);d[k]=structuredClone(l);}}

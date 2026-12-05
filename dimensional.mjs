@@ -79,6 +79,19 @@ export function validateDimensional(s){
  }
  for(const t of Object.values(s.targets))validateDimensionalTarget(s,t);
 }
+// Derive the conventional lattice from native gates and retain personally
+// known anchors. Advanced owned constructs can be specified explicitly.
+export function historicalDimensional(s,a,choice){
+ const m=s.dimensional[a],l=s.dimensionalLaws[m.law],n=choice.attainment;
+ if(!only(choice,['attainment','anchors','sru','strain','integrity','architecture','pocket','riftHistory','sanctuary','authority','inner'])||!int(n,1,l.maxAttainment)||!unique(choice.anchors??[]))throw Error('invalid historical Dimensional attainment');
+ const {attainment,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical spatial position');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
+ add('nucleus-1');
+ for(const gate of gates.slice(0,n))for(const [g,count] of Object.entries(gate))for(let i=1;i<=count;i++)add(sid(g,i));
+ const anchors=choice.anchors??[];
+ for(const k of anchors){const anchor=anchorDef(s,k,m.law);if(!anchor||!s.actors[a].knowledge.includes(anchor.fact))throw Error('unknown historical spatial anchor');}
+ for(let i=1;i<=2*anchors.length;i++)add(sid('anchor',i));
+ return {...rest,anchors,proofs:proofNames.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,l.study]))};
+}
 export function registerDimensional(s,inputs){
  for(const k of ['dimensionalLaws','dimensionalAnchors','dimensionalPockets','dimensionalRifts','dimensionalWorldSeeds','dimensionalGates'])if(own(inputs,k)){const dest=s[k]??={};for(const [key,v] of Object.entries(inputs[k])){if(!id(key)||own(dest,key))throw Error('duplicate dimensional identity');if(k==='dimensionalGates'&&own(v,'supply'))throw Error('gate supply must be earned');if(k==='dimensionalRifts'&&own(v,'severedAt'))throw Error('rift severance must be earned');dest[key]=structuredClone(v);}}
  if(own(inputs,'dimensionalEnroll')){const dest=s.dimensional??={};for(const [a,p] of Object.entries(inputs.dimensionalEnroll)){

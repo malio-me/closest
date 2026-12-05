@@ -165,23 +165,27 @@ export function deliveryPrecision(s,a,t,system,plans){
  // automatic accuracy. Control, manifested structure and lineage do.
  return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0))*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
 }
-export function nativeEvasion(s,a,kind,incomingSystem){
+export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
  const hp=s.actors[a]?.living?.health;if(!hp?.hp)return 0;
- const candidates=[0];
+ const candidates=[0],condition=Math.max(50,Math.floor(100*hp.hp/hp.maxHp));
+ // Apply matched tracking only to the defence it actually follows. A
+ // hybrid may still evade with another intact native apparatus; the two
+ // are alternatives, not additive defences or a shared accuracy pool.
+ const add=(system,value)=>candidates.push(Math.max(0,Math.min(30,Math.floor(value*condition/100))-(system===incomingSystem?tracking:0)));
  if(kind==='kinetic'){
   const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
-  if(l?.refinementLaw&&m.awake){
+  if((!onlySystem||onlySystem==='martial')&&l?.refinementLaw&&m.awake){
    const anatomy=proofCount(m)*2+Math.floor((m.open?.length??0)/24)+3*(m.mc01?.chambers?.length??0)+(m.mc01?.core?6:0);
    const motor=apt(s,a,'martial','martial-motor-coordination');
-   candidates.push(Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200)));
+   add('martial',Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200)));
   }
   const g=s.transmutation?.[a],law=s.transmutationLaws?.[g?.law];
-  if(law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.strain<law.strain){
-   candidates.push(Math.floor(architectureCondition(s,a,'transmutation')/100*((proofCount(g)+count(g,k=>['skeletal','muscular'].includes(law.positions[k].axis))/10)*apt(s,a,'transmutation','genesis-adaptation')/200)));
+  if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.strain<law.strain){
+   add('transmutation',Math.floor(architectureCondition(s,a,'transmutation')/100*((proofCount(g)+count(g,k=>['skeletal','muscular'].includes(law.positions[k].axis))/10)*apt(s,a,'transmutation','genesis-adaptation')/200)));
   }
  }else if(kind==='magical'){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
-  if(l?.refinementLaw&&m.circle>=0&&m.stability){
+  if((!onlySystem||onlySystem==='arcane')&&l?.refinementLaw&&m.circle>=0&&m.stability){
    const formed=count(m,k=>k.startsWith('affinity-')||k.startsWith('formation-'));
    const sight=sightFunctional(s,a)?Math.max(arcaneSight(s,a,l,m),max(expressed(s,a,'arcane-v1').map(c=>{
     const t=l.identity?.traits[c.id],catalog=s.inheritanceCatalog?.[c.id];
@@ -189,26 +193,26 @@ export function nativeEvasion(s,a,kind,incomingSystem){
    }))):0;
    // Seeing the opposing spell's weave aids evasion, not passive absorption.
    const stability=Math.min(100,Math.floor(100*m.stability/(l.stability??100)));
-   candidates.push(Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)));
+   add('arcane',Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)));
   }
   // A spatial distortion and an ordinary spell share a damage channel,
   // but only actual dimensional delivery exposes a lattice to Spatial Eye.
   // Use the existing delivery condition, not a free teleport or ward.
-  if(incomingSystem==='dimensional'){
+  if(incomingSystem==='dimensional'&&(!onlySystem||onlySystem==='dimensional')){
    const space=s.dimensional?.[a],law=s.dimensionalLaws?.[space?.law];
    if(law?.refinementLaw&&space.integrity>0){
     const sight=spatialSight(s,a,law,space);
-    candidates.push(Math.floor(sight*architectureCondition(s,a,'dimensional')*deliveryControlCondition(s,a,{},'dimensional')/10000));
+    add('dimensional',Math.floor(sight*architectureCondition(s,a,'dimensional')*deliveryControlCondition(s,a,{},'dimensional')/10000));
    }
   }
  }else if(kind==='spiritual'){
   const m=s.souls?.[a],l=s.soulLaws?.[m?.law];
-  if(l?.refinementLaw&&m.coherence&&m.integrity&&m.consciousness){
+  if((!onlySystem||onlySystem==='soul')&&l?.refinementLaw&&m.coherence&&m.integrity&&m.consciousness){
    const control=apt(s,a,'soul','soul-spiritual-perception');
    const perception=Math.max(soulSight(s,a,l,m),max(expressed(s,a,'soul-v1').map(c=>l.traits?.[c.id]?.specialties?.['spiritual-perception']??0)));
-   candidates.push(Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+(m.perception??0)/2+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
+   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+(m.perception??0)/2+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
   }
  }
  // Do not stack several disciplines into a synthetic universal defence rank.
- return Math.min(30,Math.floor(Math.max(...candidates)*Math.max(50,Math.floor(100*hp.hp/hp.maxHp))/100));
+ return Math.max(...candidates);
 }

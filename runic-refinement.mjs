@@ -6,6 +6,19 @@ const grade=(s,a,k)=>s.actors[a]?.living?.development?.potential?.find(p=>p.disc
 const profile=(s,a,k)=>profiles[grade(s,a,k)]??profiles.F;
 export function withRunicRefinement(l){if(l.maxOrder!==16||!l.identity||own(l,'refinementLaw'))throw Error('Runic refinement requires a fresh full identity law');const n=structuredClone(l);n.refinementLaw={version:1};for(const m of Object.values(n.materials))m.durability=Math.min(1000,m.durability*Math.min(5,1+Math.floor(m.tolerance/20)));for(const c of Object.values(n.cores))c.capacity=Math.min(10000,c.capacity*Math.min(10,1+Math.floor(c.throughput/5)));return n;}
 export function validateRefinementLaw(l){if(own(l,'refinementLaw')&&(l.maxOrder!==16||!l.identity||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid Runic refinement law');}
+// Inscription Orders develop precision and resilience, not an internal
+// reservoir of artifact power. The body curve is intentionally distinct.
+const artisanBody=[2,3,5,8,12,18,28,44,72,112,180,280,440,680,1024,1536];
+export function runicBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&m?.order>0?artisanBody[m.order-1]??null:null;}
+// The constructed grammar and material determine output, even if a
+// qualified recipient rather than its creator operates the inscription.
+const designFlow=[2,3,5,8,12,18,26,38,54,76,104,140,184,240,320,400];
+export function runicDesignMinimum(glyphs,roots,modifiers,core){return Math.max(...glyphs.map(g=>g.minimum),roots===4?15:roots===3?9:roots===2?2:0,modifiers?1:0,modifiers>=2?4:0,core?3:0);}
+export function runicArtifactAscension(s,l,p,v){
+ if(s?.embodiedAscension!==true||!l?.refinementLaw||!v?.proven||!p)return 1;
+ const glyphs=p.glyphs.map(k=>l.glyphs[k]),roots=glyphs.filter(g=>g.kind==='root').length,modifiers=glyphs.filter(g=>g.kind==='modifier').length;
+ return designFlow[runicDesignMinimum(glyphs,roots,modifiers,p.core)]??1;
+}
 // The inherited hand can refine a proven construction earlier and more
 // deeply; calibration remains an enduring property of the artifact itself.
 const perfectHand=(s,a,l)=>s.embodiedAscension===true&&l.identity?.traits['heavens-inscription-hand']?.gift==='precision'&&bornSupreme(s,a,'runic-v1','heavens-inscription-hand');

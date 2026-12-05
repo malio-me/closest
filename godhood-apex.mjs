@@ -1,5 +1,6 @@
 import {refinedStore} from './godhood-refinement.mjs';
 import {divineOpeningCost,divineContinuityCapacity,divineRecovery,innateDivineContinuity} from './godhood-identity.mjs';
+import {godhoodAscension} from './godhood-refinement.mjs';
 // Reconstructed conventional Firmament completion and ranks XIII–XVI.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
@@ -43,7 +44,7 @@ export function prepareApex(s,q,t,m,l,plan,pay,certain,capacity){const a=q.actor
  if(!m||!l?.apex||m.law!==p.law||!holds(m,p.subject))return bad;const z=m.continuity,c=m.accord;
  if(k==='bind-continuity')return !z&&(r===12&&ready(m,12)||nativeContinuity(s,a,m))?pay(20000000):bad;
  if(k==='deposit-continuity')return z&&p.amount<=refinedStore(s,a,l,m,'continuity',divineContinuityCapacity(m,l.apex.continuityCapacity,s,a))-z.balance?pay(p.amount,{action:{...plan.action,dc:0}}):bad;
- if(k==='restore-continuity'){const h=s.actors[a].living.health,units=p.amount??1;if(own(p,'amount')&&(s.embodiedAscension!==true||r<13||!z?.restored||units>4*(r-12)))return bad;const per=divineRecovery(m,l.apex.recoveryHP,s,a),heal=Math.min(per*units,h.maxHp-h.hp),reserveSpent=l.apex.recoveryCost*units;return z&&heal>0&&z.balance>=reserveSpent&&(!own(p,'amount')||Math.ceil(heal/per)===units)?{...plan,heal,reserveSpent}:bad;}
+ if(k==='restore-continuity'){const h=s.actors[a].living.health,units=p.amount??1;if(own(p,'amount')&&(s.embodiedAscension!==true||r<13||!z?.restored||units>4*(r-12)))return bad;const per=divineRecovery(m,l.apex.recoveryHP,s,a)*godhoodAscension(s,l,m),heal=Math.min(per*units,h.maxHp-h.hp),reserveSpent=l.apex.recoveryCost*units;return z&&heal>0&&z.balance>=reserveSpent&&(!own(p,'amount')||Math.ceil(heal/per)===units)?{...plan,heal,reserveSpent}:bad;}
  if(k==='restore-essence-source'){const x=source(s,p.source);return r>=13&&ready(m,13)&&sourceAt(s,m,p.source,p.subject)&&known(s,a,x.fact)&&p.amount<=x.capacity-x.remaining&&s.targets[q.targetId]===t?pay(p.amount,{mission:q.targetId}):bad;}
  if(k==='offer-accord'||k==='deliver-accord'){const x=mFor(s,p.recipient);if(r<14||!ready(m,14)||!compatible(s,m,x,p.subject,p.destination)||!local(s,p.recipient,p.destination)||!known(s,a,domain(s,p.destination).fact)||!known(s,p.recipient,domain(s,p.destination).fact)||x.deu>capacity(p.recipient,x)-p.amount)return bad;if(k==='offer-accord')return !accordActive(s,c)&&m.deu>=p.amount+1000000&&s.time<=MAX-n-l.apex.accordSeconds?pay(1000000):bad;return c?.status==='accepted'&&c.recipient===p.recipient&&c.from===p.subject&&c.to===p.destination&&c.amount===p.amount&&accordActive(s,c,n)&&s.targets[q.targetId]===t?pay(p.amount,{mission:q.targetId}):bad;}
  if(k==='revoke-accord')return c?.from===p.subject&&accordActive(s,c,n)?certain({}):bad;

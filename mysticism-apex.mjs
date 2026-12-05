@@ -1,4 +1,4 @@
-import {sacredUses} from './mysticism-refinement.mjs';
+import {sacredUses,mysticismAscension} from './mysticism-refinement.mjs';
 import {mysticCapacityBonus} from './mysticism-identity.mjs';
 // Candidate apex Consecrations: targeted restoration, incarnation and shared sanctum links.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -78,18 +78,25 @@ export function apexView(s,a,m){const offers=Object.entries(s.mysticism??{}).fla
 // sacred field into a defensive contact, including at its authorised
 // linked sanctum. A guest's presence alone never spends the owner's uses.
 // No new permission, charge source, healing or progression is inferred.
-export function protectSacredExposure(s,a,t,physical,success){
- const key=success?'onSuccess':'onFailure',e=physical?.[key],m=mFor(s,a),l=s.mysticismLaws?.[m?.law],d=m?.domain,loc=actor(s,a)?.location;
- if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||!e?.damage||!['magical','spiritual','environment'].includes(e.damageKind)||!l?.middle||grade(m)<6||!live(s,a)||!live(s,m.patron))return {plan:physical};
+function sacredProtection(s,a,channel,t={}){
+ const m=mFor(s,a),l=s.mysticismLaws?.[m?.law],d=m?.domain,loc=actor(s,a)?.location;
+ if(s.embodiedAscension!==true||!['magical','spiritual','environment'].includes(channel)||!l?.middle||grade(m)<6||!live(s,a)||!live(s,m.patron))return null;
  const z=m.sanctum,linked=!!d&&grade(m)>=16&&z&&!z.revoked&&z.domainUntil===d.until&&z.site===d.site&&siteFor(s,z.destination)?.location===loc&&known(s,a,z.destination),atSite=x=>siteFor(s,x.site)?.location===loc&&known(s,a,x.site);
  const domain=grade(m)>=10&&l.advanced&&active(d,s)&&d.remaining>(t.committedContactSacredUses??0)&&(atSite(d)||linked);
  const sanctification=m.sanctification,field=domain?d:active(sanctification,s)&&sanctification.remaining>(t.committedContactSanctificationUses??0)&&atSite(sanctification)?sanctification:null;
- if(!field)return {plan:physical};
+ if(!field)return null;
  // The earlier approved sanctuary also protects its owner. A valid
  // congenital Crown field is already admitted by the native actor law.
  // A single contact spends one existing field, never both.
- const capacity=domain?l.advanced.heal*(1+Math.floor((grade(m)-10)/2)):5*Math.min(grade(m),9),absorbed=Math.min(e.damage,capacity);
- if(!absorbed)return {plan:physical};
+ const capacity=(domain?l.advanced.heal*(1+Math.floor((grade(m)-10)/2)):5*Math.min(grade(m),9))*mysticismAscension(s,l,m);
+ return {field,domain,linked,z,capacity};
+}
+export function sacredProtectionCapacity(s,a,channel){return sacredProtection(s,a,channel)?.capacity??0;}
+export function protectSacredExposure(s,a,t,physical,success){
+ const key=success?'onSuccess':'onFailure',e=physical?.[key];
+ if(!t.combatImpact||t.location!==actor(s,a)?.location||!e?.damage)return {plan:physical};
+ const p=sacredProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
+ const {field,domain,linked,z,capacity}=p,absorbed=Math.min(e.damage,capacity);
  field.remaining--;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:a,site:domain&&linked?z.destination:field.site,absorbed,remaining:field.remaining,...(!domain?{field:'sanctification'}:{})}};
 }

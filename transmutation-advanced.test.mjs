@@ -170,6 +170,28 @@ test('direct earned Genesis combat consumes the active form and native reserves 
  for(const [p,isGuard] of [[cp,false],[wp,true]]){const req={...combatReq(s,'a',p.targetId),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);assert.equal(out.state.transmutation.a.proofs.length,12);assert.equal(out.result.staminaDelta,-Math.ceil((isGuard?5:2)*(embodiedCapability(s,'a').force+9)/10));assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina+out.result.staminaDelta);if(isGuard){assert.equal(out.state.actors.a.combatGuard.counter.system,'transmutation');assert.equal(out.state.actors.a.combatGuard.counter.against,'kinetic');}else assert.equal(out.result.combat.opponent,'c');validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);}
 });
 
+test('an attained Genesis practitioner renews adaptation and metamorphosis without a training venue',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ let s=earnedCombatOpening('kinetic');
+ for(const id of Object.keys(s.targets))if(['activate-metamorphosis','activate-adaptation'].includes(s.targets[id].transmutation?.kind))delete s.targets[id];
+ s.actors.a.attribute=1000;
+ const before=structuredClone(s);
+ for(const kind of ['activate-adaptation','activate-metamorphosis']){
+  const snapshot=JSON.stringify(s),opt=nativeProgressionOptions(s,'a','player').find(x=>x.kind===kind);
+  assert.ok(opt,kind);assert.equal(opt.seconds,6);assert.equal(JSON.stringify(s),snapshot);
+  const r=committed(s,'a',opt.targetId,opt.intent);assert.equal(r.result.success,true,JSON.stringify(r.result));
+  const old=s.transmutation.a,n=r.state.transmutation.a,adapt=kind==='activate-adaptation';
+  assert.equal(r.state.time,s.time+6);assert.equal(r.state.actors.a.mana,s.actors.a.mana-opt.manaCost);
+  assert.equal(old.gcu-n.gcu,adapt?12:24);assert.ok(n.metabolic<old.metabolic);assert.ok(n.strain>old.strain);
+  assert.equal(adapt?n.adaptation.uses:n.form.remaining,3);assert.equal(adapt?n.adaptation.until:n.form.until,r.state.time+(adapt?90:120));
+  assert.deepEqual(n.proofs,old.proofs);assert.deepEqual(n.integrated,old.integrated);assert.deepEqual(n.bond,old.bond);
+  s=r.state;assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind===kind));
+ }
+ const empty=structuredClone(before);empty.transmutation.a.gcu=0;
+ assert.ok(!nativeProgressionOptions(empty,'a','player').some(x=>['activate-adaptation','activate-metamorphosis'].includes(x.kind)));
+ const injured=structuredClone(before);injured.actors.a.living.health.injuries.push({id:'broken-bone',site:'bone',description:'Broken bone'});
+ assert.ok(!nativeProgressionOptions(injured,'a','player').some(x=>['activate-adaptation','activate-metamorphosis'].includes(x.kind)));
+});
 test('one earned Genesis kinetic area application pays body effort and native reserves once across two opponents',()=>{
  let s=earnedCombatOpening('kinetic');s=committed(s,'a','activate-a','cultivate-transmutation').state;s.actors.a.attribute=1000;
  const source=s.targets['plain-a'];

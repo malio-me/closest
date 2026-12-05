@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ordinaryHuman,advanceHealth} from './living-actor.mjs';
-import {fixture,validate,view,resolve,transact} from './engine.mjs';
+import {fixture,currentFixture,validate,view,resolve,transact} from './engine.mjs';
 import {decode,digest} from './cloud-adapter.mjs';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const q={requestId:'c01',campaignId:'disposable',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
-const fresh=()=>{const s=fixture();s.actors.a.living=ordinaryHuman('Test actor');return s;};
+const fresh=()=>{const s=currentFixture();s.actors.a.living=ordinaryHuman('Test actor');return s;};
 test('legacy decode and projection unchanged',()=>{const s=fixture(),d=digest(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);assert.equal(digest(s),d);assert.equal(Object.hasOwn(view(s,'a','player'),'living'),false);});
 test('native health and injuries validated by engine',()=>{const s=fresh();validate(s);s.actors.a.living.health.hp=101;assert.throws(()=>validate(s),/health/);});
 test('advancement preserves deficit and injury independently',()=>{const l=ordinaryHuman('Test');l.health.hp=70;l.health.injuries.push({id:'i',site:'arm',description:'fracture'});const n=advanceHealth(l,150);assert.equal(n.health.hp,120);assert.deepEqual(n.health.injuries,l.health.injuries);assert.equal(l.health.hp,70);});

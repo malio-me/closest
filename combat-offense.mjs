@@ -2,7 +2,16 @@
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
-import {embodiedCapability} from './native-durability.mjs';
+import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
+import {martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
+import {arcaneAscension} from './arcane-refinement.mjs';
+import {soulAscension} from './soul-refinement.mjs';
+import {dimensionalAscension} from './dimensional-refinement.mjs';
+import {genesisAscension} from './transmutation-refinement.mjs';
+import {runicArtifactAscension} from './runic-refinement.mjs';
+import {covenantAscension} from './covenant-refinement.mjs';
+import {mysticismAscension} from './mysticism-refinement.mjs';
+import {godhoodAscension} from './godhood-refinement.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const baseGrade=(s,a,discipline)=>s.actors[a].living.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile??'F';
 const motor={F:100,E:108,D:118,C:132,B:150,A:175,S:210,SS:260};
@@ -39,12 +48,12 @@ export function martialStructureForce(s,a,t){
 export function nativeBodilyForce(s,a,t,system){
  if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
  const c=t.combat;
- return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&t.martialUse.application!=='projection'||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
+ return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
 }
 export function nativeOffense(s,a,t,plans={}){
  const system=offensiveSystem(t),bad={reason:'combat-native-capability'};
  if(!system)return bad;
- let bonus;const investment=BigInt(plans.investment??1);
+ let bonus,release=0n;const investment=BigInt(plans.investment??1);
  if(system==='martial'){
   const m=s.martial?.[a],p=plans.technique,l=s.martialLaws?.[m?.law],u=t.martialUse;
   if(!m?.awake||!l||!positive(p?.cost)||(u?p.technique!==u.technique||!m.depth?.techniques[u.technique]?.proven:p.intent!==t.martialIntentUse.domain||!m.high?.intent))return bad;
@@ -53,7 +62,23 @@ export function nativeOffense(s,a,t,plans={}){
   // Open conduits, completed tempering and actual formed reservoirs improve delivery.
   const structure=100+Math.min(400,m.open.length*2+refined*5+(m.depth?.sea?25:0)+(m.mc01?.chambers.length??0)*10+(m.mc01?.core?40:0));
   const grade=martialGrade(s,a,{kind:'study-technique'})??baseGrade(s,a,'martial');
-  bonus=(n(nominal)*investment>n(p.cost)?n(nominal)*investment:n(p.cost))*n(structure)*n(motor[grade]??100)/10000n+2n*n(Math.max(0,p.modifier));
+  const energy=n(nominal)*investment>n(p.cost)?n(nominal)*investment:n(p.cost);
+  bonus=energy*n(structure)*n(motor[grade]??100)/10000n+2n*n(Math.max(0,p.modifier));
+  // External force, Intent and Manifestation conduct paid energy through
+  // the attained Martial anatomy. The old capped conduit bonus alone
+  // could not keep pace with the same anatomy's permanent resistance.
+  // Keep projected output separate from the physical contact carrier;
+  // use only Martial depth, never a hybrid's stronger foreign body.
+  const stage=u?.application==='projection'?'external':u?.application;
+  const divisor={external:12,intent:10,manifestation:8}[stage];
+  if(s.embodiedAscension===true&&l.refinementLaw&&t.combat.kind==='strike'&&!t.combat.weapon&&!u?.scope&&divisor&&
+     l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)){
+   const depth=embodiedDevelopment(s,a).find(([key])=>key==='martial')?.[1]??0;
+   const scale=martialBodyScale(s,m);
+   // The concentrated release follows the actual attained bodily curve,
+   // separately from the ordinary reserve/throughput contribution.
+   release=energy*n(scale===null?2**depth-1:scale-martialAscensionMultiplier(s,m))/n(divisor);
+  }
  }else if(system==='arcane'){
   const m=s.arcane?.[a],p=plans.arcaneUse,l=s.arcaneLaws?.[m?.law],spell=s.arcaneSpells?.[t.arcaneUse.spell];
   if(!m||!l||!spell||p?.spell!==t.arcaneUse.spell||!m.spells[p.spell]?.proven||!positive(p.cost))return bad;
@@ -87,7 +112,7 @@ export function nativeOffense(s,a,t,plans={}){
   const delivery=100n+2n*n(glyphs.reduce((v,g)=>v+g.load,0))+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
   // Wear reduces delivery, but remains paid and validated by the existing artifact owner.
   const condition=50n+50n*n(artifact.integrity)/n(material.durability);
-  bonus=energy*delivery*condition/10000n+2n*n(Math.max(0,p.modifier));
+  bonus=(energy*delivery*condition/10000n+2n*n(Math.max(0,p.modifier)))*BigInt(runicArtifactAscension(s,l,pattern,artifact));
  }else if(system==='dimensional'){
   const u=t.dimensionalUse,p=plans.dimensional,m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law];
   if(!m||!l||!p||p.kind!==u.application||!positive(p.sru)||!m.anchors.includes(u.anchor)||!m.integrity)return bad;
@@ -158,6 +183,17 @@ export function nativeOffense(s,a,t,plans={}){
  }
  const refined=refinedNative(s,a,t,system,plans);
  bonus=scaleNativeBonus(bonus,refined);
+ // Scale the paid native output once, independently from bodily delivery.
+ // Geographical actions retain their existing geography-specific owner.
+ if(system==='martial'&&refined&&!t.martialUse?.scope)bonus*=BigInt(martialAscensionMultiplier(s,s.martial[a]));
+ if(system==='arcane'&&refined)bonus*=BigInt(arcaneAscension(s,s.arcaneLaws[s.arcane[a].law],s.arcane[a]));
+ if(system==='soul'&&refined)bonus*=BigInt(soulAscension(s,s.soulLaws[s.souls[a].law],s.souls[a]));
+ if(system==='dimensional'&&refined)bonus*=BigInt(dimensionalAscension(s,s.dimensionalLaws[s.dimensional[a].law],s.dimensional[a]));
+ if(system==='transmutation'&&refined)bonus*=BigInt(genesisAscension(s,s.transmutationLaws[s.transmutation[a].law],s.transmutation[a]));
+ if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a]));
+ if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
+ if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
+ bonus+=release*BigInt(refined?.condition??100)/100n;
  // An authored base may describe the delivery vehicle, but cannot itself
  // grant unlimited supernatural output to a refined native application.
  // Legacy and unscaled actions retain their original authored magnitude.

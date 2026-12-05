@@ -47,7 +47,7 @@ export function applyApex(s,a,l,m,p,geography){
   // Only an independently active local Arcane world can extend its paid
   // existing magical barrier to regional protection. Debit its real mana.
   for(const [owner,peer] of Object.entries(s.arcane??{}).sort(([a],[b])=>a.localeCompare(b))){if(owner===a||peer.circle<18||!peer.apex?.bond||!local(s,owner,peer.apex.world)||!scopeContains(s,region,s.actors[owner].location)||!output)continue;
-   const response=applyManaBarrier(s,owner,{combatImpact:true},{onSuccess:{damage:output,damageKind:'magical'}},true);if(response.report){output=response.plan.onSuccess.damage;defences.push({region,owner,...response.report});}
+   const response=applyManaBarrier(s,owner,{combatImpact:true,regionalProtection:true},{onSuccess:{damage:output,damageKind:'magical'}},true);if(response.report){output=response.plan.onSuccess.damage;defences.push({region,owner,...response.report});}
   }}
   const amount=Math.floor(output/(8+s.worldScopes[region].resistance));
   if(geography.repair){const change=changeTerrain(s,region,amount);if(change?.change)changes.push(change);}

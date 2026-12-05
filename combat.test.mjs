@@ -64,7 +64,7 @@ test('observed spatial threat permits an independent NPC to choose a paid approa
 });
 
 test('independent earlier defence and movement affect a prepared strike on the shared clock',async()=>{
- const {fixture,resolve,validate}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolve,validate}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -115,7 +115,7 @@ test('independent earlier defence and movement affect a prepared strike on the s
 });
 
 test('equal-time reciprocal ordinary strikes both reach contact even when the first journaled blow incapacitates',async()=>{
- const {fixture,resolve,validate}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolve,validate}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -141,7 +141,7 @@ test('equal-time reciprocal ordinary strikes both reach contact even when the fi
 });
 
 test('independent NPCs can compose a paid local defence or finish a known corridor from an intermediate position',async()=>{
- const {fixture,resolve,validate,nextNpcTurn}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolve,validate,nextNpcTurn}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -188,7 +188,7 @@ test('independent NPCs can compose a paid local defence or finish a known corrid
 });
 
 test('ordinary composed retaliation enters earlier and equal-time contact using real independent choices and receipts',async()=>{
- const {fixture,resolve,resolveEncounter,validate}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolve,resolveEncounter,validate}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {inspectComposition,prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -259,7 +259,7 @@ test('ordinary composed retaliation enters earlier and equal-time contact using 
 
 
 test('first visible ordinary preparation allows independent responses without fabricated prior assault; surprise stays possible',async()=>{
- const {fixture,resolveEncounter,validate}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolveEncounter,validate}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {inspectComposition,prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -285,8 +285,8 @@ test('first visible ordinary preparation allows independent responses without fa
   const q={requestId:'first',campaignId:s.campaignId,expectedRevision:0,rulesVersion:s.rulesVersion,actorId:'a',intent:'attempt',targetId,...(inputs?{inputs}:{})};
   validate(s);return {s,q};
  };
- for(const [caution,kind,authored] of [[90,'guard',false],[0,'strike',false],[90,'guard',true]]){
-  const {s,q}=setup({caution,authored}),snapshot={revision:'before',text:JSON.stringify(s)},before=JSON.stringify(s);
+ for(const [caution,kind,authored,due] of [[90,'guard',false,true],[0,'strike',false,true],[90,'guard',true,true],[90,'guard',false,false]]){
+  const {s,q}=setup({caution,authored,due}),snapshot={revision:'before',text:JSON.stringify(s)},before=JSON.stringify(s);
   assert.deepEqual(s.actors.b.agency.memory,[]);
   const plan=prepareGameplay(snapshot,q,'player',{worldTurns:1});assert.equal(plan.kind,'write');assert.equal(JSON.stringify(s),before);
   const next=JSON.parse(plan.after),receipt=next.history.first.result,reaction=receipt.combat.exchange.reaction;
@@ -297,8 +297,8 @@ test('first visible ordinary preparation allows independent responses without fa
   assert.equal(next.actors.b.agency.memory.filter(m=>m.actorId==='a'&&['attacked-hit','attacked-miss'].includes(m.outcome)).length,1);
   const committed={revision:'after',text:plan.after};assert.equal(reconcileGameplay(committed,q,'player').status,'committed');assert.deepEqual(prepareGameplay(committed,q,'player',{worldTurns:1}).result,receipt);
  }
- for(const options of [{known:false},{blind:true},{stamina:1},{tempo:'quick'},{due:false},{distance:3}]){
+ for(const options of [{known:false},{blind:true},{stamina:1},{tempo:'quick'},{distance:3}]){
   const {s,q}=setup(options),out=resolveEncounter(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);
-  assert.equal(out.result.combat.exchange,undefined);assert.equal(out.state.revision,1);assert.equal(out.state.actors.b.living.health.stamina,s.actors.b.living.health.stamina);
+  assert.equal(out.result.combat.exchange,undefined,JSON.stringify(options));assert.equal(out.state.revision,1);assert.equal(out.state.actors.b.living.health.stamina,s.actors.b.living.health.stamina);
  }
 });

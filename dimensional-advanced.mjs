@@ -1,4 +1,5 @@
 import {dimensionalWardBonus,dimensionalAuthorityBonus} from './dimensional-identity.mjs';
+import {dimensionalAscension} from './dimensional-refinement.mjs';
 // DA-01 advanced spatial laws: witnessed realm corridors and finite prepaid shelters.
 import {prepareTravel} from './travel-law.mjs';
 import {scopeContains,terrainCondition} from './world-scope.mjs';
@@ -73,7 +74,7 @@ export function validateSanctuaryAccess(s,t){
 export function prepareSanctuaryWard(s,a,t,seconds){
  const u=t.sanctuaryAccess;if(!u)return null;const m=s.dimensional?.[u.owner],b=m?.sanctuary;
  if(!m||!b||b.anchor!==u.anchor||!active(s,m,b,t.location,seconds)||b.remaining<1||!live(s,a)||s.actors[a].location!==t.location)return null;
- return {sanctuary:true,owner:u.owner,beneficiary:a,location:t.location,until:b.until,anchor:u.anchor,mode:b.mode,strength:(b.mode==='dominion'?10:8)+dimensionalWardBonus(s,u.owner)};
+ return {sanctuary:true,owner:u.owner,beneficiary:a,location:t.location,until:b.until,anchor:u.anchor,mode:b.mode,strength:((b.mode==='dominion'?10:8)+dimensionalWardBonus(s,u.owner))*dimensionalAscension(s,s.dimensionalLaws[m.law],m)};
 }
 export function applySanctuaryWard(s,p,physical,success){
  const k=success?'onSuccess':'onFailure',effect=physical?.[k],m=s.dimensional?.[p.owner],b=m?.sanctuary;

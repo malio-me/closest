@@ -48,11 +48,13 @@ test('early natural collapse disrupts supply before the nominal closing time and
  s.time=220;s.revision++;validateEvents(s);assert.equal(s.worldEvents.shortage.openedAt,50);
 });
 
-import {fixture,resolve,validate,view} from './engine.mjs';
+import {fixture,currentFixture,resolve,validate,view} from './engine.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateDimensionalLaw,withIntermediateDimensional} from './dimensional.mjs';
+import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional} from './dimensional.mjs';
+import {withDimensionalIdentity} from './dimensional-identity.mjs';
+import {withDimensionalRefinement} from './dimensional-refinement.mjs';
 for(const serviceKind of ['public-health','public-safety'])test('civilian grievance opens a known '+serviceKind+' service call and real professional labour resolves it',()=>{
  let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Healer');s.actors.a.attribute=50;
  const entity=name=>({kind:'institution',name,summary:'Local public institution.',links:[]});
@@ -116,7 +118,7 @@ test('resolved military pressure opens distinct material reconstruction and disp
 
 
 test('settlement provisioning notices follow actual food stocks and ordinary relief rather than an exclusive quest action',()=>{
- let s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Steward');s.actors.a.attribute=50;
+ let s=currentFixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Steward');s.actors.a.attribute=50;
  const entity=name=>({kind:'institution',name,summary:'Local provision authority',links:[]});
  const official={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Founder'),agency:{personality:{ambition:50,diligence:80,caution:50,compassion:70,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
  const order=(amount)=>({location:'yard',progress:0,context:{actorId:'a',description:'Provide actual food relief',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:['fact-relief'],successFacts:[]},militaryRoutine:true,warfare:{kind:'relief',settlement:'town',org:'council',amount}});
@@ -134,7 +136,7 @@ test('settlement provisioning notices follow actual food stocks and ordinary rel
  // A recurring rift may close and reopen entirely within the authorised
  // interval. The real supply call must open at its first eligible closure.
  const routed=structuredClone(deficit);
- const routeRegistration=resolve(routed,{requestId:'route-law',campaignId:routed.campaignId,expectedRevision:routed.revision,rulesVersion:routed.rulesVersion,intent:'gm-register',inputs:{entities:{'near-anchor':{kind:'object',name:'Near anchor',summary:'Near landmark',links:[]},'far-anchor':{kind:'object',name:'Far anchor',summary:'Far landmark',links:[]},passage:{kind:'rift',name:'Supply passage',summary:'Seasonal passage',links:[]}},facts:Object.fromEntries(['near-anchor','far-anchor','passage'].map(k=>['fact-'+k,{entityId:k,text:'Recorded '+k,kind:'fact',discovery:'narrative'}])),dimensionalLaws:{da:withIntermediateDimensional(candidateDimensionalLaw())},dimensionalAnchors:{'near-anchor':{law:'da',location:'yard',fact:'fact-near-anchor'},'far-anchor':{law:'da',location:'elsewhere',fact:'fact-far-anchor'}},dimensionalRifts:{passage:{law:'da',from:'near-anchor',to:'far-anchor',fact:'fact-passage',opensAt:0,closesAt:4*86400,period:5*86400,requires:['walk'],mana:5}}}},'gm');
+ const routeRegistration=resolve(routed,{requestId:'route-law',campaignId:routed.campaignId,expectedRevision:routed.revision,rulesVersion:routed.rulesVersion,intent:'gm-register',inputs:{entities:{'near-anchor':{kind:'object',name:'Near anchor',summary:'Near landmark',links:[]},'far-anchor':{kind:'object',name:'Far anchor',summary:'Far landmark',links:[]},passage:{kind:'rift',name:'Supply passage',summary:'Seasonal passage',links:[]}},facts:Object.fromEntries(['near-anchor','far-anchor','passage'].map(k=>['fact-'+k,{entityId:k,text:'Recorded '+k,kind:'fact',discovery:'narrative'}])),dimensionalLaws:{da:withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())))))},dimensionalAnchors:{'near-anchor':{law:'da',location:'yard',fact:'fact-near-anchor'},'far-anchor':{law:'da',location:'elsewhere',fact:'fact-far-anchor'}},dimensionalRifts:{passage:{law:'da',from:'near-anchor',to:'far-anchor',fact:'fact-passage',opensAt:0,closesAt:4*86400,period:5*86400,requires:['walk'],mana:5}}}},'gm');
  assert.equal(routeRegistration.result.status,'committed',JSON.stringify(routeRegistration.result));
  const seasonal=routeRegistration.state;seasonal.worldEventLaws.provisions.disruptionRift='passage';validate(seasonal);
  const before=structuredClone(seasonal),routeWait={...wait,expectedRevision:seasonal.revision,requestId:'seasonal-wait'};

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView,nextNpcTurn,transact} from './engine.mjs';
+import {currentFixture as fixture,resolve,validate,view,worldView,nextNpcTurn,transact} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {decode,digest} from './cloud-adapter.mjs';

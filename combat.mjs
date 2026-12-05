@@ -3,7 +3,7 @@ import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectRunicTerrain} from './runic.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {architectureCondition,combatNativeFunctionBlocked} from './native-trauma.mjs';
-import {staminaRecovery} from './physical-health.mjs';
+import {staminaRecovery,naturalRecovery} from './physical-health.mjs';
 import {evolvedAttack} from './biological-evolution.mjs';
 // Actor-targeted combat uses the engine's contextual action, roll and health owners.
 import {validatePhysical,preparePhysical} from './physical-health.mjs';
@@ -340,9 +340,34 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(activeControl(s,a)&&c.kind!=='recover')return {reason:'combat-held'};
  if(c.kind==='recover'){
   const h=s.actors[a].living.health,staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,Math.floor(seconds/2)):0;
-  return activeRecovery(s,a)||staminaGain?{kind:'recover',...(staminaGain?{staminaGain}:{})}:{reason:'combat-recovery-unneeded'};
+  const hpGain=naturalRecovery(s,a,seconds);
+  return activeRecovery(s,a)||staminaGain||hpGain?{kind:'recover',...(staminaGain?{staminaGain}:{}),...(hpGain?{hpGain}:{})}:{reason:'combat-recovery-unneeded'};
  }
- if(activeRecovery(s,a))return {reason:'combat-recovering'};
+ const recovering=activeRecovery(s,a);
+ if(recovering){
+  // Releasing a technique creates a real opening, but an attained
+  // Martial practitioner need not become helpless during ordinary
+  // exertion. A limited, paid external/intent interception remains
+  // feasible; stagger, restraint, injury and the original offensive
+  // recovery deadline retain their normal meaning.
+  const m=s.martial?.[a],l=s.martialLaws?.[m?.law],u=t.martialUse;
+  const stage=u?.application==='projection'?'external':u?.application;
+  const limited=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='guard'&&c.mode==='counter'&&c.against==='kinetic'&&c.scaling==='native'&&!c.embodiedWard&&(c.investment??1)<=2&&
+   ['external','intent','manifestation'].includes(stage)&&l?.refinementLaw&&l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)&&m.depth?.techniques[u.technique]?.proven&&
+   (embodiedCapability(s,a).reflexes??0)>=8&&!s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)));
+  // Other refined personal counters can be prepared within an actual
+  // exertion opening. Retain the original deadline and native costs.
+  // Borrowed authority, first proofs, shared sources and stagger are not
+  // made eligible by this exception.
+  const d=counterDefinition(t),arc=s.arcane?.[a],soul=s.souls?.[a],rune=plans.runicUse,space=s.dimensional?.[a],genesis=s.transmutation?.[a];
+  const personal=d?.system==='arcane'?arc?.circle>=2&&arc.spells?.[t.arcaneUse.spell]?.proven&&plans.arcaneUse?.cost>0&&!plans.arcaneUse.sustained&&!plans.arcaneUse.origin&&!plans.arcaneUse.field&&!plans.arcaneUse.manifestation:
+   d?.system==='soul'?soul?.proofs.length>=9&&t.soulAccess.form==='projection'&&plans.soulAccess?.su>0&&!plans.soulAccess.consume:
+   d?.system==='runic'?rune?.charge>0&&!rune.apex&&!rune.donor&&s.runicSites?.[rune.site]?.portable&&!s.runicSites[rune.site].host&&s.runicArtifacts?.[rune.site]?.owner===a&&s.runicArtifacts[rune.site].proven:
+   d?.system==='dimensional'?space?.proofs.includes(t.dimensionalUse.application)&&plans.dimensional?.sru>0&&!plans.dimensional.proof&&!plans.dimensional.authorityUsed&&!plans.dimensional.travel:
+   d?.system==='transmutation'?genesis?.proofs.includes('metamorphosis')&&plans.transmutation?.metamorph&&!plans.transmutation.proof&&!plans.transmutation.consume&&!plans.transmutation.vital&&!plans.transmutation.sanctuaryWards?.length:false;
+  const other=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='guard'&&c.mode==='counter'&&!c.embodiedWard&&(c.investment??1)<=2&&seconds<=recovering.until-s.time&&personal&&refinedNative(s,a,t,d.system,plans);
+  if(!limited&&!other)return {reason:'combat-recovering'};
+ }
  let reinforcement=prepareReinforcement(s,a,t,plans);if(reinforcement?.reason)return reinforcement;
  if(c.kind==='reinforce'){
   if(!reinforcement||s.time>Number.MAX_SAFE_INTEGER-seconds-SUSTAIN_WINDOW)return bad;
@@ -405,13 +430,13 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system):1;
  const force=unarmed?Math.min(maximum,c.forceCap??maximum):nativeForce;
  const damage=unarmed?Number([BigInt(baseDamage)*BigInt(force),BigInt(Number.MAX_SAFE_INTEGER)].reduce((x,y)=>x<y?x:y)):baseDamage;
- const p=prepareImpact(s,q,t,seconds,damage,offense,!!offense&&!!refinedNative(s,a,t,offense.system,plans),reinforcement);if(p.reason)return p;
+ const p=prepareImpact(s,q,t,seconds,damage,offense,!!offense&&!!refinedNative(s,a,t,offense.system,plans),reinforcement,unarmed);if(p.reason)return p;
  // The same actual bodily force used to deliver this ordinary impact
  // determines its physical expenditure. Native applications keep their
  // independent channel costs; a weapon or creature is not an unarmed blow.
  return {...p,...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1)&&(force>1||c.forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(c.forceCap!==undefined?{controlledForce:{expressed:force,cap:c.forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)}:{})};
 }
-function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement){
+function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed=false){
  const c=t.combat,b=c.opponent,x=s.actors[b];
  const opening=exposedDefence(s,b,seconds),group=prepareGroupStrike(s,q,t,seconds);
  const current=activeCombatGuard(s,b,seconds),guard=current?.mode==='counter'&&current.counter.against!==c.damageKind?null:current;
@@ -420,7 +445,22 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement){
  const support=supportedPressure(combinedAuthorityPressure(contest,domain),group),pressure=support.adjustment;
  const breach=tacticalBreach(t,refined,group,opening);
  const reactive=c.damageKind==='kinetic'&&!activeControl(s,b)&&!activeRecovery(s,b,seconds)&&!x.living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)))?activeReinforcement(s,b,seconds):null;
- const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0) +nativeEvasion(s,b,c.damageKind,offense?.system)+pressure+(c.damageKind==='kinetic'?(embodiedCapability(s,b).reflexes??embodiedCapability(s,b).agility)-(embodiedCapability(s,q.actorId).reflexes??embodiedCapability(s,q.actorId).agility)-(reinforcement?.addedReflexes??0)+(reactive?.addedReflexes??0):0));if(!int(dc,1))return {reason:'overflow'};
+ // A practiced Martial release tracks movement through the same earned
+ // kinetic coordination that enables its user's evasion. Compare those
+ // capabilities rather than treating a peer as an ordinary aim apparatus
+ // facing a flat supernatural penalty. Physical reflex difference, active
+ // evasion, paid counter and intrinsic resistance all remain independent.
+ // A current Martial body's ordinary unarmed contact uses its own earned
+ // motor coordination as well as reflexes, even with empty Vital Force.
+ // This offsets only matching Martial native evasion, never other channels.
+ const bodilyTracking=s.embodiedAscension===true&&unarmed&&c.damageKind==='kinetic'&&s.martialLaws?.[s.martial?.[q.actorId]?.law]?.refinementLaw?.version===1;
+ const trackingSystem=bodilyTracking?'martial':s.embodiedAscension===true&&refined?offense?.system:null;
+ const matched=bodilyTracking||trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
+ // A native release can track its own channel, not borrow a stronger
+ // foreign discipline's evasion or erase a different type of defence.
+ const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem)):0;
+ const evasion=nativeEvasion(s,b,c.damageKind,bodilyTracking?'martial':offense?.system,undefined,tracking);
+ const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0) +evasion+pressure+(c.damageKind==='kinetic'?(embodiedCapability(s,b).reflexes??embodiedCapability(s,b).agility)-(embodiedCapability(s,q.actorId).reflexes??embodiedCapability(s,q.actorId).agility)-(reinforcement?.addedReflexes??0)+(reactive?.addedReflexes??0):0));if(!int(dc,1))return {reason:'overflow'};
  const physical=preparePhysical(x,{physical:{onSuccess:effect({...c,damage})}},s.revision,q.targetId);if(physical.reason)return physical;
  return {kind:'strike',opponent:b,dc,physical,guard:guard?.mode??null,...(group?{group}:{}),...(opening?{opening}:{}),...(guard?.counter?{counter:guard.counter}:{}),...(contest?{authorityContest:contest.report}:{}),...(domain?{domainContest:domain.report}:{}),...(breach?{breach}:{}),...(support.support?{authoritySupport:support.support}:{}),...((contest&&domain||support.support)?{authorityPressure:pressure>0?'suppressed':pressure<0?'dominant':'contested'}:{})};
 }

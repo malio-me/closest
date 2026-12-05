@@ -1,7 +1,7 @@
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validateAppliedMastery,validateMemoryTarget,prepareMemoryTransfer,applyMemoryTransfer,appliedMasteryView,prepareMasteryTrial,applyMasteryTrial} from './martial-mastery.mjs';
 import {validateMartialRefinementLaw,refinedCapacity,validateLinkedOpening,prepareLinkedOpening,validateMartialFeats,prepareMartialFeat,applyMartialFeat,martialRefinementView} from './martial-refinement.mjs';
-import {meridians,gates} from './martial-mc01.mjs';
+import {meridians,gates,martialAscensionMultiplier} from './martial-mc01.mjs';
 import {architectureKinds,validateArchitectureLaw,validateArchitectureActor,validateArchitectureTarget,prepareArchitecture,applyArchitecture,architecturePathAllowed,architectureReserve,architectureView} from './martial-architecture.mjs';
 import {validateHeritageTrait} from './martial-heritage.mjs';
 import {validateSupremeAccess,supremeAccess,consumeTransfer} from './martial-supreme.mjs';
@@ -27,7 +27,7 @@ const profile=(s,a)=>profiles[grade(s,a)]??profiles.F;
 const trait=(s,a,k)=>s.actors[a].living.development?.constitutions.find(c=>c.id===k&&c.nativeLaw==='martial-v1');
 const lawFor=(s,a)=>s.martialLaws[s.martial[a].law];
 
-export const martialCapacity=(s,a,m=s.martial[a])=>m.awake?supremeMartialReserve(s,a,lawFor(s,a),m,refinedCapacity(lawFor(s,a),lawFor(s,a).baseReserve+m.open.reduce((n,k)=>n+lawFor(s,a).pathways[k].capacity,0)+bonuses(s,a,lawFor(s,a)).reserve+seaReserve(lawFor(s,a),m)+highReserve(s,m)+mcReserve(lawFor(s,a),m)+giftReserve(lawFor(s,a),m)+architectureReserve(lawFor(s,a),m),grade(s,a))):0;
+export const martialCapacity=(s,a,m=s.martial[a])=>m.awake?supremeMartialReserve(s,a,lawFor(s,a),m,refinedCapacity(lawFor(s,a),lawFor(s,a).baseReserve+m.open.reduce((n,k)=>n+lawFor(s,a).pathways[k].capacity,0)+bonuses(s,a,lawFor(s,a)).reserve+seaReserve(lawFor(s,a),m)+highReserve(s,m)+mcReserve(lawFor(s,a),m)+giftReserve(lawFor(s,a),m)+architectureReserve(lawFor(s,a),m),grade(s,a)))*martialAscensionMultiplier(s,m):0;
 const kinds=['condition','prove','awaken-vital','open-pathway','circulate','reinforce','awaken-trait','assess','express-gift','open-linked-pathways','transfer-weapon-memory','restore-meridian',...architectureKinds,...deepKinds,...highKinds,...mcKinds];
 export const martialIntent='cultivate-martial';
 function validateLaw(l){
@@ -37,6 +37,20 @@ function validateLaw(l){
  for(const [k,p] of Object.entries(l.pathways))if(!id(k)||!only(p,['requires','capacity','trait','architecture'])||!ids(p.requires)||!p.requires.every(x=>own(l.pathways,x))||!int(p.capacity,1)||p.trait!==undefined&&!own(l.traits,p.trait))throw Error('invalid martial pathway');
  validateMartialRefinementLaw(l);validateDepthLaw(l);validateMC01Law(l);validateIdentityLaw(l);validateArchitectureLaw(l);
  const pending=new Set(Object.keys(l.pathways)),done=new Set();while(pending.size){let moved=false;for(const k of pending)if(l.pathways[k].requires.every(x=>done.has(x))){pending.delete(k);done.add(k);moved=true;}if(!moved)throw Error('cyclic martial anatomy');}
+}
+// Historical creation derives existing bodily gains from the same native
+// law fields that live Martial advancement uses. The actor has not trained
+// in the current campaign; these are initial capacities, not rewards.
+export function initializeHistoricalMartialHealth(s,a){
+ const m=s.martial?.[a];if(!m)return;
+ const l=lawFor(s,a),h=s.actors[a].living.health;
+ let gain=m.proofs.reduce((n,k)=>n+l.healthGains[k],0);
+ if(m.high?.physique)gain+=s.martialHigh[m.law].physique.hp;
+ for(const k of m.mc01?.embodiment??[])gain+=l.mc01.embodiment[k].hp??0;
+ for(const k of m.mc01?.apex?.completed??[])gain+=l.mc01.apex[k].hp??0;
+ for(const [k,stage] of Object.entries(m.architecture??{}))gain+=l.traits[k].architecture.stages.slice(0,stage).reduce((n,b)=>n+b.hp,0);
+ if(!Number.isSafeInteger(gain)||gain<0||!Number.isSafeInteger(h.maxHp+gain))throw Error('invalid historical Martial health');
+ if(gain)s.actors[a].living=advanceHealth(s.actors[a].living,h.maxHp+gain);
 }
 export function validateMartial(s){
  if(s.martialLaws!==undefined&&!rec(s.martialLaws)||s.martial!==undefined&&!rec(s.martial))throw Error('invalid martial registry');
@@ -91,7 +105,7 @@ export function prepareMartial(s,q,t){
  case 'prove':if(m.proofs.includes(p.subject)||m.training[p.subject]<l.benchmarks[p.subject])return {reason:'martial-capability'};if(s.actors[a].living.health.maxHp>Number.MAX_SAFE_INTEGER-l.healthGains[p.subject])return {reason:'overflow'};break;
  case 'awaken-vital':if(m.awake||m.proofs.length!==tissues.length)return {reason:'martial-capability'};break;
  case 'open-pathway':{const r=l.pathways[p.subject];if(!m.awake||m.open.includes(p.subject)||!architecturePathAllowed(m,r)||!r.requires.every(k=>m.open.includes(k))||r.trait&&trait(s,a,r.trait)?.expression!=='expressed')return {reason:'martial-capability'};break;}
- case 'circulate':gain=Math.min(martialCapacity(s,a)-m.vital,(p.effort*(learning+b.learning)+circulationBonus(l,m))*supremeMartialFlow(s,a,l,m).factor);if(!m.awake||!gain)return {reason:'martial-capability'};break;
+ case 'circulate':gain=Math.min(martialCapacity(s,a)-m.vital,(p.effort*(learning+b.learning)+circulationBonus(l,m))*supremeMartialFlow(s,a,l,m).factor*Math.floor(Math.sqrt(martialAscensionMultiplier(s,m))));if(!m.awake||!gain)return {reason:'martial-capability'};break;
  case 'reinforce':if(!m.awake||!m.open.length)return {reason:'martial-capability'};break;
  case 'awaken-trait':if(!m.awake||trait(s,a,p.subject)?.expression!=='dormant'||!l.traits[p.subject].requires.every(k=>m.proofs.includes(k)))return {reason:'martial-capability'};break;
  case 'assess':if(m.assessed)return {reason:'already-assessed'};break;

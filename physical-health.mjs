@@ -1,4 +1,4 @@
-import {embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability} from './native-durability.mjs';
+import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
@@ -116,10 +116,7 @@ export function prepareCare(s,a,t,q,principal){
   const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount):0;
   // Settlement rest is a real time-consuming action. It can restore HP
   // from attained physiology, but not structural injuries or native charge.
-  const rate=embodiedVitality(s,patientId).recoveryPerHour;
-  const held=patient.combatHold?.until>s.time||Object.values(s.actors).some(x=>x.combatHold?.holder===patientId&&x.combatHold.until>s.time);
-  const natural=held?0n:BigInt(h.maxHp)*BigInt(rate)*BigInt(c.seconds)/360000n;
-  const hp=Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
+  const hp=naturalRecovery(s,patientId,c.seconds);
   return manaGain||staminaGain||hp?{patientId,actorId:q.actorId,hp,manaGain,staminaGain,ordinaryRest:true,action:{cost:0,seconds:c.seconds,dc:0}}:{reason:'no-recovery-needed'};
  }
  if(c.injuryId&&!h.injuries.some(i=>i.id===c.injuryId))return {reason:'injury-absent'};
@@ -176,7 +173,7 @@ export function enduranceDevelopment(s,id){
  const realm=m?.mc01?mcRealm(m):m?.proofs?.length??0;
  const integrated=['heart','lung'].every(k=>g?.integrated?.includes(k));
  const original=10*realm+(integrated?20:0)+(integrated&&g.refinement==='endurance'?30:0);
- return Math.max(original,...embodiedDevelopment(s,id).map(([,depth])=>10*(2**depth-1)));
+ return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>embodiedEndurance(s,id,system,depth)),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(10*rank/first)));
 }
 export function growEndurance(before,after,id){
  const h=after.actors[id].living?.health;
@@ -184,7 +181,7 @@ export function growEndurance(before,after,id){
  // Initialize the existing health-owned stamina reservoir on the first
  // actually attained embodied milestone in a new campaign. No historical
  // actor is rewritten, and later development never refills spent stamina.
- const first=after.embodiedAscension===true&&!Object.hasOwn(h,'stamina')&&embodiedDevelopment(after,id).some(([,depth])=>depth>0);
+ const first=after.embodiedAscension===true&&!Object.hasOwn(h,'stamina')&&enduranceDevelopment(after,id)>0&&enduranceDevelopment(after,id)>enduranceDevelopment(before,id);
  if(first){h.stamina=100;h.maxStamina=100+enduranceDevelopment(after,id);return h.maxStamina;}
  if(!Object.hasOwn(h,'stamina'))return 0;
  const gain=Math.max(0,enduranceDevelopment(after,id)-enduranceDevelopment(before,id));
@@ -200,12 +197,21 @@ export function growEndurance(before,after,id){
 export function growEmbodiedHealth(before,after,id){
  const h=after.actors[id].living?.health;
  if(!h?.hp||!embodiedEnabled(after,id))return 0;
- const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([,depth])=>25*(2**depth-1)));
+ const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>25*(embodiedScale(s,id,system,depth)-1)),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
  const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);
  // As with ordinary living health advancement, retain the existing absolute
  // wound deficit; newly formed capacity is not treatment of recorded wounds.
  h.maxHp+=delta;h.hp+=delta;
  return delta;
+}
+// The same earned resting physiology applies to an actual deliberate
+// recovery interval, not every combat turn. No free structural wound cure.
+export function naturalRecovery(s,a,seconds){
+ const actor=s.actors[a],h=actor?.living?.health;
+ if(!h?.hp||!uint(seconds)||!seconds||deceased(s,a)||actor.combatHold?.until>s.time||Object.values(s.actors).some(x=>x.combatHold?.holder===a&&x.combatHold.until>s.time))return 0;
+ const rate=embodiedVitality(s,a).recoveryPerHour;
+ const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
+ return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
 export function staminaRecovery(h,base){
  if(!Object.hasOwn(h,'stamina'))return 0;

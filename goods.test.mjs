@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {actionWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
-import {fixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
+import {fixture,currentFixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -11,11 +11,11 @@ const req=(s,intent,targetId,actorId='a')=>({requestId:`${actorId}-${s.revision}
 const act=(s,intent,target,actor='a',principal='player')=>resolve(s,req(s,intent,target,actor),principal);
 const author=(s,inputs)=>resolve(s,{requestId:`gm-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
 const target=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:0,seconds:5,dc:0,uses:5,...extra}});
-function setup(){const s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Worker');s.actors.a.attribute=50;
+function setup(current=false){const s=current?currentFixture():fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Worker');s.actors.a.attribute=50;
  const item=(name,kind)=>({name,kind});const entity={kind:'business',name:'Workshop',summary:'A local workshop.',links:[]};
  const o=author(s,{entities:{shop:entity},items:{ore:item('Ore','material'),hammer:item('Hammer','tool'),blade:item('Blade','weapon'),scrap:item('Scrap','material')},recipes:{forge:{inputs:{ore:2},tools:{hammer:1},outputs:{blade:1},failure:{scrap:1}}},stocks:{a:{},shop:{ore:8,hammer:2}},accounts:['a','shop'],targets:{ore:target('gather',{item:'ore',vendor:'shop',quantity:2,price:0}),hammer:target('buy',{item:'hammer',vendor:'shop',quantity:1,price:3}),forge:target('craft',{recipe:'forge',dc:10}),sell:target('sell',{item:'blade',vendor:'shop',quantity:1,price:8})}});assert.equal(o.result.status,'committed',o.result.detail);o.state.economy.balances={a:10,shop:20};return o.state;}
 const step=(s,intent,target)=>{const o=act(s,intent,target);assert.equal(o.result.status,'committed',JSON.stringify(o.result));return o.state;};
-const prepared=()=>step(step(setup(),'gather','ore'),'buy','hammer');
+const prepared=(current=false)=>step(step(setup(current),'gather','ore'),'buy','hammer');
 const reject=(s,intent,target,reason)=>{const o=act(s,intent,target);assert.equal(o.result.reason,reason);assert.equal(o.state,s);};
 test('runtime definitions support gathering, buying, crafting and sale with conserved funds',()=>{let s=setup();reject(s,'craft','forge','materials-or-tools');s=step(s,'gather','ore');reject(s,'craft','forge','materials-or-tools');s=step(s,'buy','hammer');s=step(s,'craft','forge');assert.deepEqual(s.goods.stocks.a,{hammer:1,blade:1});s=step(s,'sell','sell');assert.deepEqual(s.goods.stocks.a,{hammer:1});assert.deepEqual(s.goods.stocks.shop,{ore:6,hammer:1,blade:1});assert.deepEqual(s.economy.balances,{a:15,shop:15});assert.equal(s.time,20);});
 test('failed crafting consumes inputs but retains tools and produces configured byproducts',()=>{const s=prepared();s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.forge.goods.dc=20;const o=act(s,'craft','forge');assert.equal(o.result.success,false);assert.deepEqual(o.state.goods.stocks.a,{hammer:1,scrap:1});assert.equal(o.state.targets.forge.goods.uses,4);});
@@ -23,14 +23,14 @@ test('stock, funds, physical requirements and use limits reject without side eff
 test('crafting requires named professional credentials when specified',()=>{let s=prepared();s.economy.professions.smith={skills:[],qualifications:['license'],levels:[{cp:0,title:'Smith'}]};s.goods.recipes.forge.credential={profession:'smith',qualification:'license'};reject(s,'craft','forge','professional-capability');s.actors.a.career={smith:{cp:0,skills:[],qualifications:['license'],reputation:0}};assert.equal(act(s,'craft','forge').result.success,true);});
 test('opening stock registration cannot overwrite or grant existing actors items',()=>{const s=setup();assert.equal(author(s,{stocks:{a:{ore:9}}}).result.reason,'world-definition');assert.equal(author(s,{entities:{a:{kind:'person',name:'Actor',summary:'x',links:[]}},stocks:{a:{ore:9}}}).result.reason,'world-definition');assert.equal(author(s,{items:{ore:{name:'Replacement',kind:'material'}}}).result.reason,'world-definition');});
 test('NPC competition uses the same finite material stock and opportunity',()=>{let s=setup();s.actors.b={...structuredClone(s.actors.a),controller:'world',knowledge:['notice'],agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt:0}}};s.goods.stocks.b={};s.targets.ore.opportunity={intent:'gather',motive:'duty',priority:50,knowledge:'notice',opensAt:0,closesAt:100,uses:1};const q=nextNpcTurn(s,'world'),o=resolve(s,q,'world');assert.equal(o.result.npcAction.intent,'gather');assert.deepEqual(o.state.goods.stocks.b,{ore:2});assert.equal(o.state.goods.stocks.shop.ore,6);assert.equal(nextNpcTurn(o.state,'world'),null);});
-test('trade persists and replays through cloud bridge without duplicate payment',()=>{const s=prepared(),q=req(s,'craft','forge'),p=prepare({revision:'p1',text:JSON.stringify(s)},q,'player');const n=decode(p.after,'disposable');assert.deepEqual(reconcile({text:p.after},q,'player'),resolve(s,q,'player').result);assert.deepEqual(resolve(n,q,'player').state,n);assert.equal(n.goods.stocks.a.blade,1);});
+test('trade persists and replays through cloud bridge without duplicate payment',()=>{const s=prepared(true),q=req(s,'craft','forge'),p=prepare({revision:'p1',text:JSON.stringify(s)},q,'player');const n=decode(p.after,'disposable');assert.deepEqual(reconcile({text:p.after},q,'player'),resolve(s,q,'player').result);assert.deepEqual(resolve(n,q,'player').state,n);assert.equal(n.goods.stocks.a.blade,1);});
 test('inventory view is owner-only and GM sees world stocks',()=>{const s=prepared(),v=view(s,'a','player');assert.equal(v.inventory.length,2);v.inventory[0].quantity=99;assert.equal(s.goods.stocks.a.ore,2);assert.throws(()=>view(s,'a','other'),/unauthorized/);assert.equal(worldView(s,'gm').goods.stocks.shop.ore,6);assert.equal(worldView(s,'player','a').goods,undefined);});
 test('invalid recipes and targets fail validation; overlapping tools and ingredients require both',()=>{const s=prepared();s.goods.recipes.forge.tools.ore=1;reject(s,'craft','forge','materials-or-tools');s.goods.recipes.forge.outputs.fake=1;assert.throws(()=>validate(s),/invalid recipe/);delete s.goods.recipes.forge.outputs.fake;s.targets.hammer.goods.price=-1;assert.throws(()=>validate(s),/invalid trade target/);});
 test('vendor cannot buy without funds and trade cannot overflow stock',()=>{const s=step(prepared(),'craft','forge');s.economy.balances.shop=0;reject(s,'sell','sell','funds');s.economy.balances.shop=20;s.goods.stocks.shop.blade=Number.MAX_SAFE_INTEGER;reject(s,'sell','sell','stock');});
 test('fixed-price exchanges resolve without rolls even for low-attribute actors',()=>{const s=setup();s.actors.a.attribute=0;s.actors.a.proficiency=0;const o=act(s,'buy','hammer');assert.equal(o.result.success,true);assert.equal(o.result.roll,null);assert.equal(o.state.rng,s.rng);assert.equal(o.state.economy.balances.a,7);});
 
-function creationFixture(mastery=70){
- let s=prepared();
+function creationFixture(mastery=70,current=false){
+ let s=prepared(current);
  s.economy.professions.smith={skills:['forging','metallurgy'],qualifications:[],levels:[{cp:0,title:'Smith'}]};
  s.actors.a.career={smith:{cp:0,skills:['forging','metallurgy'],qualifications:[],reputation:0,mastery:{forging:mastery,metallurgy:mastery}}};
  const material=(name,grade,purity,properties)=>({name,kind:'material',material:{grade,rarity:'uncommon',purity,condition:100,origin:'Test rift deposit',form:'refined',properties,traits:[]}});
@@ -79,8 +79,8 @@ test('creation failure consumes actual components; only meaningful near misses t
  const invalid=creationFixture();invalid.goods.recipes.design.creation.properties.spatial=['hammer'];assert.throws(()=>validate(invalid),/invalid creation property sources/);
 });
 
-function processFixture(mastery=95){
- let s=creationFixture(mastery);
+function processFixture(mastery=95,current=false){
+ let s=creationFixture(mastery,current);
  const m=(name,purity,grade,properties,traits,origin)=>({name,kind:'material',material:{grade,rarity:'rare',purity,condition:100,origin,form:'ore',unit:'gram',properties,traits}});
  const r=author(s,{entities:{seam:{kind:'site',name:'Rift ore seam',summary:'Finite ore',links:[]}},facts:{'fact-refining-insight':{entityId:'seam',text:'Controlled refining retains intrinsic spatial resonance.',kind:'fact',discovery:'resolved'}},items:{raw:m('Raw void ore',73,7,{hardness:160,spatial:140},['spatial-resonance'],'Rift seam'),binder:m('Binder metal',100,3,{hardness:40,mana:80},[],'Native mine'),refined:{...m('Refined metal',99,7,{hardness:1},[],'Template'),material:{...m('Refined metal',99,7,{},[],'Template').material,form:'ingot'}},alloy:{...m('Mixed alloy',99,4,{},[],'Template'),material:{...m('Mixed alloy',99,4,{},[],'Template').material,form:'alloy'}}},stocks:{seam:{raw:200,binder:50}},recipes:{refine:{inputs:{raw:100},outputs:{refined:100},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['metallurgy'],challenge:80,process:{purity:99,recovery:100},insight:'fact-refining-insight'}},blend:{inputs:{raw:100,binder:50},outputs:{alloy:150},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['metallurgy'],challenge:80,process:{purity:82,recovery:100}}}},targets:{rawOre:target('gather',{vendor:'seam',item:'raw',quantity:100,price:0}),binderOre:target('gather',{vendor:'seam',item:'binder',quantity:50,price:0}),refineOre:target('craft',{recipe:'refine',dc:10}),blendOre:target('craft',{recipe:'blend',dc:10})}});
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;s.actors.a.attribute=100;
@@ -106,7 +106,7 @@ test('refinement creates a finite measured lot, conserves recoverable content an
 });
 test('a reusable refined-material shop sells actual measured creation lots, never template stock',async()=>{
  const {marketPrice}=await import('./goods.mjs');
- let s=processFixture();const refined=act(s,'craft','refineOre');assert.equal(refined.result.success,true);s=refined.state;
+ let s=processFixture(95,true);const refined=act(s,'craft','refineOre');assert.equal(refined.result.success,true);s=refined.state;
  const item=refined.result.inventory.creation.item,record=structuredClone(s.goods.items[item]),quantity=s.goods.stocks.a[item];
  assert.ok(quantity>=30);
  const offer={item:'refined',vendor:'shop',quantity:10,price:4,creationSupply:{design:'refine',minimumQuality:record.creationRecord.quality},market:{stockTarget:20,minPercent:50,maxPercent:200}};
@@ -315,8 +315,8 @@ test('independent appraisers earn private knowledge from their own sample',()=>{
  assert.equal(view(r.state,'a','player').inventory.find(i=>i.item==='riftMetal').material.properties.spatial,undefined);assert.equal(view(r.state,'b','world').inventory.find(i=>i.item==='riftMetal').material.properties.spatial,140);
 });
 
-function equipmentFixture(){
- let s=creationFixture(95);
+function equipmentFixture(current=false){
+ let s=creationFixture(95,current);
  s.goods.recipes.design.creation.equipment={slot:'weapon',channel:'kinetic',property:'hardness',divisor:10,precision:{property:'spatial',divisor:40,maximum:4}};
  let r=act(s,'craft','createSword');assert.equal(r.result.success,true);s=r.state;const blade=r.result.inventory.creation.item;
  s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:14,knowledge:[],living:ordinaryHuman('Defender')};delete s.actors.b.career;
@@ -455,6 +455,23 @@ test('wear follows the crafted object, reduces delivery, survives transfer and c
  assert.equal(r.result.inventory.repair.remaining,Math.min(initial.integrity.maximum,remaining+2));assert.equal(r.state.goods.stocks.a.riftMetal,1);assert.equal(r.state.goods.stocks.a.hammer,1);assert.deepEqual(resolve(r.state,q,'player').result,r.result);
  s=step(r.state,'sell','sellBlade');assert.equal(s.goods.wear[blade],initial.integrity.maximum-r.result.inventory.repair.remaining);assert.equal(s.goods.stocks.shop[blade],1);validate(s);
 });
+test('repeatable weapon funding includes actual remaining integrity and a final partial wear payment',()=>{
+ let {s,blade}=equipmentFixture();
+ s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:20,wear:2};
+ s=step(s,'equip','readyBlade');const maximum=view(s,'a','player').equipment.weapon.integrity.maximum;
+ assert.ok(maximum>3);s.goods.wear={[blade]:maximum-3};
+ s.targets.strike.combat.repeatable=true;s.targets.strike.combat.damage=1;s.actors.a.mana=100;
+ const option=()=>view(s,'a','player').combatOptions.find(x=>x.targetId==='strike');
+ validate(s);assert.deepEqual(option().funding,{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'equipment-integrity',site:blade}]});
+ const request=req(s,'attempt','strike'),first=resolve(s,request,'player');assert.equal(first.result.status,'committed',JSON.stringify(first.result));s=first.state;validate(s);
+ assert.equal(first.result.combat.weapon.integrity.remaining,1);
+ assert.deepEqual(resolve(s,request,'player'),first);
+ assert.deepEqual(option().funding,{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'equipment-integrity',site:blade}]});
+ const last=act(s,'attempt','strike');assert.equal(last.result.status,'committed',JSON.stringify(last.result));s=last.state;validate(s);
+ assert.equal(last.result.combat.weapon.integrity.wear,1);assert.equal(last.result.combat.weapon.integrity.broken,true);
+ assert.equal(option().ready,false);reject(s,'attempt','strike','equipment-capability');
+});
+
 test('a missed weapon attempt still wears the object; broken weapons cannot provide further delivery',()=>{
  let {s,blade}=equipmentFixture();s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:1000,wear:1};
  s=step(s,'equip','readyBlade');s.actors.a.attribute=10;s.actors.a.proficiency=0;s.actors.b.attribute=100;
@@ -480,6 +497,33 @@ test('an individually forged active technique requires known instruction, shared
  const ordinary=act(r.state,'attempt','secondStrike');assert.equal(ordinary.result.status,'committed');s=ordinary.state;
  s=step(s,'sell','sellBlade');assert.equal(s.goods.activationUntil[blade],r.state.goods.activationUntil[blade]);validate(s);
 });
+test('a tactical owner replenishes the actual mana needed for a known powered weapon with zero authored mana cost',()=>{
+ let {s,blade}=equipmentFixture(true);s.actors.a.attribute=220;
+ const registration=author(s,{facts:{'fact-resonant-edge':{entityId:'deposit',text:'The resonant edge can be activated by mana.',kind:'fact',discovery:'narrative'}}});
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));s=registration.state;
+ s.goods.recipes.design.creation.equipment.activation={name:'Resonant Edge',fact:'fact-resonant-edge',mana:7,property:'spatial',divisor:10,maximum:20,cooldown:30};
+ s=step(s,'equip','readyBlade');s.actors.a.knowledge.push('fact-resonant-edge');
+ registerArcane(s,{arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ s.targets.ignite={location:'yard',progress:0,arcane:{law:'ac',kind:'ignite',seconds:2,dc:1}};
+ s=step(s,'cultivate-arcane','ignite');delete s.targets.ignite;
+ s.targets.circulate={location:'yard',progress:0,arcane:{law:'ac',kind:'circulate',effort:100,seconds:2,dc:1}};
+ Object.assign(s.targets.strike.context,{cost:0});
+ Object.assign(s.targets.strike.combat,{weaponPower:true,repeatable:true,damage:1});
+ Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});
+ s.actors.a.controller='world';s.actors.a.mana=0;
+ s.actors.a.agency={personality:{ambition:20,diligence:20,caution:80,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',combatTactics:true,routine:{interval:1,nextAt:0}};
+ s.targets.assault={location:'yard',progress:0,context:{actorId:'b',description:'Observed assault',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+ validate(s);
+ assert.equal(view(s,'a','world').combatOptions.find(x=>x.targetId==='strike').ready,false);
+ const opening=act(s,'attempt','assault','b','defender');assert.equal(opening.result.status,'committed');s=opening.state;
+ const before=structuredClone(s),request=req(s,'npc-turn','a'),out=resolve(s,request,'world');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'circulate');
+ assert.ok(out.state.actors.a.mana>=7);assert.equal(out.state.time,before.time+2);assert.deepEqual(out.state.goods.wear,before.goods.wear);
+ assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
+ const waiting=act(out.state,'wait','wait-1','b','defender');assert.equal(waiting.result.status,'committed',JSON.stringify(waiting.result));
+ const attack=act(waiting.state,'npc-turn','a','a','world');assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));
+ assert.equal(attack.result.manaDelta,-7);assert.equal(attack.result.combat.weapon.item,blade);assert.equal(attack.result.npcAction.targetId,'strike');assert.ok(attack.result.combat.weapon.activation);validate(attack.state);
+});
 test('poor restoration attempt consumes actual replacement material and never increases integrity or mastery',()=>{
  let {s,blade}=equipmentFixture();s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:20,wear:2};
  s=step(s,'equip','readyBlade');s=act(s,'attempt','strike').state;s=step(s,'gather','metal');
@@ -490,20 +534,22 @@ test('poor restoration attempt consumes actual replacement material and never in
 });
 
 import {candidateRunicLaw} from './runic.mjs';
+import {withRunicIdentity} from './runic-identity.mjs';
+import {withRunicRefinement} from './runic-refinement.mjs';
 test('native inscription consumes a genuinely refined lot and retains native law, mastery, provenance and paid activation',()=>{
- let s=processFixture();s.goods.items.raw.material.traits.push('runic-family-thermal');
+ let s=processFixture(95,true);s.goods.items.raw.material.traits.push('runic-family-thermal');
  const refined=act(s,'craft','refineOre');assert.equal(refined.result.success,true);s=refined.state;const lot=refined.result.inventory.creation.item,n=s.goods.stocks.a[lot];
- const law=candidateRunicLaw();law.materials={plate:{tolerance:20,durability:20,families:['thermal']}};
+ const baseLaw=withRunicIdentity(candidateRunicLaw(2));baseLaw.materials={plate:{tolerance:20,durability:20,families:['thermal']}};const law=withRunicRefinement(baseLaw);
  const rune=(kind,subject)=>({location:'yard',progress:0,runic:{law:'ra',kind,subject,seconds:2,dc:1}});
  const use={location:'yard',progress:0,context:{actorId:'a',description:'Prove the inscription',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},runicUse:{site:'refinedRune',application:'warm'}};
- const o=author(s,{entities:{refinedRune:{kind:'object',name:'Refined inscription',summary:'An inscription',links:[]}},items:{plate:{name:'Standard plate',kind:'material'}},runicLaws:{ra:law},runicPatterns:{warm:{law:'ra',name:'Warmth',glyphs:['thermal-warm'],material:'plate'}},runicSites:{refinedRune:{location:'yard',pattern:'warm',components:{substrate:{item:lot,unit:'gram',quantity:20,properties:{tolerance:'hardness',durability:'spatial'}}}}},runicEnroll:{a:{law:'ra'}},targets:{studyWarm:rune('study-glyph','thermal-warm'),draftWarm:rune('draft-pattern','warm'),practiceWarm:rune('practice-pattern','warm'),inscribeWarm:rune('inscribe','refinedRune'),useWarm:use,orderWarm:rune('advance-order',1)}});
+ const o=author(s,{entities:{refinedRune:{kind:'object',name:'Refined inscription',summary:'An inscription',links:[]}},items:{plate:{name:'Standard plate',kind:'material'}},runicLaws:{ra:law},runicPatterns:{warm:{law:'ra',name:'Warmth',glyphs:['thermal-warm'],material:'plate'}},runicSites:{refinedRune:{location:'yard',pattern:'warm',components:{substrate:{item:lot,unit:'gram',quantity:20,properties:{tolerance:'hardness',durability:'spatial'}}}}},runicEnroll:{a:{law:'ra',talent:'F',focus:'glyph-comprehension'}},targets:{studyWarm:rune('study-glyph','thermal-warm'),draftWarm:rune('draft-pattern','warm'),practiceWarm:rune('practice-pattern','warm'),inscribeWarm:rune('inscribe','refinedRune'),useWarm:use,orderWarm:rune('advance-order',1)}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
- reject(s,'cultivate-runic','inscribeWarm','runic-capability');for(let i=0;i<2;i++)s=step(s,'cultivate-runic','studyWarm');s=step(s,'cultivate-runic','draftWarm');for(let i=0;i<4;i++)s=step(s,'cultivate-runic','practiceWarm');
+ reject(s,'cultivate-runic','inscribeWarm','runic-capability');while((s.runic.a.study['thermal-warm']??0)<law.glyphs['thermal-warm'].study)s=step(s,'cultivate-runic','studyWarm');s=step(s,'cultivate-runic','draftWarm');while(s.runic.a.patterns.warm<law.mastery)s=step(s,'cultivate-runic','practiceWarm');
  const empty=structuredClone(s);empty.goods.stocks.a[lot]=19;reject(empty,'cultivate-runic','inscribeWarm','materials-or-tools');
  const invalid=structuredClone(s);invalid.runicSites.refinedRune.components.substrate.properties.durability='missing';assert.throws(()=>validate(invalid),/invalid runic site/);
- const q=req(s,'cultivate-runic','inscribeWarm'),made=resolve(s,q,'player');assert.equal(made.result.success,true);s=made.state;validate(s);assert.equal(s.goods.stocks.a[lot],n-20);assert.deepEqual(s.runicArtifacts.refinedRune.components,{[lot]:20});assert.equal(s.runicArtifacts.refinedRune.integrity,20);assert.equal(s.runicArtifacts.refinedRune.proven,false);
+ const q=req(s,'cultivate-runic','inscribeWarm'),made=resolve(s,q,'player');assert.equal(made.result.success,true);s=made.state;validate(s);assert.equal(s.goods.stocks.a[lot],n-20);assert.deepEqual(s.runicArtifacts.refinedRune.components,{[lot]:20});assert.equal(s.runicArtifacts.refinedRune.integrity,law.materials.plate.durability);assert.equal(s.runicArtifacts.refinedRune.proven,false);
  assert.deepEqual(resolve(s,q,'player').result,made.result);
- const used=act(s,'attempt','useWarm');assert.equal(used.result.success,true);assert.equal(used.result.manaDelta,-3);assert.equal(used.state.runicArtifacts.refinedRune.integrity,19);
+ const used=act(s,'attempt','useWarm');assert.equal(used.result.success,true);assert.equal(used.result.manaDelta,-3);assert.equal(used.state.runicArtifacts.refinedRune.integrity,law.materials.plate.durability-1);
  s=step(used.state,'cultivate-runic','orderWarm');validate(s);assert.equal(s.runic.a.order,1);
  const forged=structuredClone(s);forged.runicArtifacts.refinedRune.components[lot]++;assert.throws(()=>validate(forged),/invalid runic artifact/);
  const projected=view(s,'a','player');projected.runic.artifacts.refinedRune.components[lot]=999;assert.equal(s.runicArtifacts.refinedRune.components[lot],20);
@@ -546,21 +592,34 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const native=[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}];
  const design={workshop:'createSword',name:'Hybrid forging process',native};
  const inspect=(state,spec)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',spec);
- const snapshot=JSON.stringify(inventor),preview=inspect(inventor,design);
- assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(inventor),snapshot);
- assert.equal(preview.manaCost,preview.nativeWork.arcaneMana+preview.nativeWork.runicMana);
+ // A prototype takes three times the base duration with two native
+ // processes. The elementary inscription cannot sustain it, even though
+ // the same two disciplines already succeeded on a two-second workshop.
+ assert.equal(inspect(inventor,design).reason,'creation-runic-workshop');
+ const shortWorkshop=author(inventor,{targets:{quickForge:{...structuredClone(inventor.targets.createSword),progress:0,goods:{...inventor.targets.createSword.goods,seconds:1}}}});
+ assert.equal(shortWorkshop.result.status,'committed',JSON.stringify(shortWorkshop.result));inventor=shortWorkshop.state;design.workshop='quickForge';
+ const snapshot=JSON.stringify(inventor);
+ assert.equal(inspect(inventor,design).reason,'creation-runic-workshop');
  assert.equal(inspect(inventor,{...design,native:[native[0],native[0]]}).ready,false);
  assert.equal(inspect(inventor,{...design,native:[native[0],{...native[1],application:'cool'}]}).ready,false);
- const dry=structuredClone(inventor);dry.actors.a.mana=preview.manaCost-1;assert.equal(inspect(dry,design).reason,'resource');
- const protoRequest={...req(inventor,'craft',preview.targetId),inputs:preview.inputs},proto=resolve(inventor,protoRequest,'player');
- assert.equal(proto.result.success,true,JSON.stringify(proto.result));validate(proto.state);
- const prototype=proto.result.inventory.creation;
- assert.deepEqual(prototype.components,{riftMetal:2,channel:1});assert.equal(prototype.nativeWork.length,2);
- assert.equal(prototype.nativeWork[0].mana,preview.nativeWork.arcaneMana);assert.equal(prototype.nativeWork[1].mana,preview.nativeWork.runicMana);
- assert.equal(proto.state.actors.a.mana,inventor.actors.a.mana-preview.manaCost);
- assert.equal(proto.state.runicArtifacts.refinedRune.integrity,inventor.runicArtifacts.refinedRune.integrity-preview.nativeWork.wear);
- assert.equal(proto.state.goods.stocks.a.riftMetal,undefined);assert.equal(proto.state.goods.stocks.a.channel,undefined);
- assert.deepEqual(resolve(proto.state,protoRequest,'player'),proto);
+ // Each independently feasible design is still a real prototype, with
+ // its own actual native price and the same finite physical inputs.
+ for(const process of native){
+  const spec={...design,name:process.system+' forging process',native:[process]},preview=inspect(inventor,spec);
+  assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(inventor),snapshot);
+  assert.equal(preview.seconds,2);
+  const price=preview.nativeWork.arcaneMana??preview.nativeWork.runicMana;
+  assert.ok(price>0);assert.equal(preview.manaCost,price);
+  const dry=structuredClone(inventor);dry.actors.a.mana=preview.manaCost-1;assert.equal(inspect(dry,spec).reason,'resource');
+  const protoRequest={...req(inventor,'craft',preview.targetId),inputs:preview.inputs},proto=resolve(inventor,protoRequest,'player');
+  assert.equal(proto.result.success,true,JSON.stringify(proto.result));validate(proto.state);
+  const prototype=proto.result.inventory.creation;
+  assert.deepEqual(prototype.components,{riftMetal:2,channel:1});
+  assert.equal(proto.state.actors.a.mana,inventor.actors.a.mana-preview.manaCost);
+  assert.equal(proto.state.runicArtifacts.refinedRune.integrity,inventor.runicArtifacts.refinedRune.integrity-(preview.nativeWork.wear??0));
+  assert.equal(proto.state.goods.stocks.a.riftMetal,undefined);assert.equal(proto.state.goods.stocks.a.channel,undefined);
+  assert.deepEqual(resolve(proto.state,protoRequest,'player'),proto);
+ }
 
 });
 
@@ -636,7 +695,7 @@ test('proven cooling inscription can support manufacturing without a hardcoded t
 });
 
 test('cross-discipline manufacture consumes a real independently refined component and requires an earned native spell',()=>{
- let s=processFixture();
+ let s=processFixture(95,true);
  const self=act(s,'craft','refineOre');assert.equal(self.result.success,true);s=self.state;const ownLot=self.result.inventory.creation.item;
  s.actors.b={...structuredClone(s.actors.a),controller:'refiner',living:ordinaryHuman('Independent metallurgist'),knowledge:[],career:{}};
  s.goods.stocks.b={};s.economy.balances.b=10;s.economy.balances.a=20;
@@ -752,7 +811,7 @@ test('local rift industry uses site knowledge, reusable tools, finite stock and 
 
 test('contextual disarm removes actual equipped readiness without transferring the unique crafted weapon',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- let {s,blade}=equipmentFixture();s=step(s,'equip','readyBlade');
+ let {s,blade}=equipmentFixture(true);s=step(s,'equip','readyBlade');
  s.actors.b.attribute=200;s.actors.b.combatCoordinates={location:'yard',x:1,y:0};s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  Object.assign(s.actors.b.living.health,{stamina:30,maxStamina:100});
  s.world.entities['known-fighter']={kind:'person',name:'Fighter',summary:'A recognised fighter',links:[{kind:'actor',id:'a'}],revision:s.revision};
@@ -813,7 +872,7 @@ for(const powered of [false,true])test('earlier independent disarm interrupts a 
 
 test('natural equipped weapon intent uses real crafted properties through the persistent gameplay host without authored attacks',async()=>{
  const {inspectComposition,executeGameplay}=await import('./gameplay.mjs');
- let {s,blade}=equipmentFixture();s=step(s,'equip','readyBlade');
+ let {s,blade}=equipmentFixture(true);s=step(s,'equip','readyBlade');
  s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};
  Object.assign(s.actors.a.living.health,{stamina:40,maxStamina:100});
  s.actors.a.attribute=100;s.actors.b.attribute=14;
@@ -854,7 +913,7 @@ test('independent workshop demand acquires compatible frontier material and reta
 
 
 test('research and alchemical creation produce a portable medicine with actual material potency and conserved commercial ownership',()=>{
- let s=prepared();
+ let s=prepared(true);
  const material=(name,purity,medicine)=>({name,kind:'material',material:{grade:3,rarity:'uncommon',purity,condition:100,origin:'Frontier herb garden',form:'herb',unit:'piece',properties:{medicine},traits:[]}});
  const register=inputs=>{const out=author(s,inputs);assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);};
  register({entities:{garden:{kind:'site',name:'Frontier garden',summary:'A finite medicinal herb supply.',links:[]}},facts:{'fact-herb-potency':{entityId:'garden',text:'The herb contains restorative essence.',kind:'fact',discovery:'resolved'},'fact-draught-insight':{entityId:'garden',text:'The preparation preserves restorative essence.',kind:'fact',discovery:'resolved'}},professions:{alchemy:{skills:['preparation'],qualifications:[],levels:[{cp:0,title:'Alchemist'}]}},items:{herb:{...material('Frontier herb',80,100),appraisal:{'property-medicine':'fact-herb-potency'}},draught:{name:'Frontier restorative',kind:'medicine'}},stocks:{garden:{herb:4}},recipes:{draught:{inputs:{herb:2},outputs:{draught:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'alchemy',skills:['preparation'],challenge:50,knowledge:['fact-herb-potency'],insight:'fact-draught-insight',properties:{medicine:['herb']},medicine:{property:'medicine',divisor:2,maximum:40,seconds:30}}}},targets:{gatherHerb:target('gather',{item:'herb',vendor:'garden',quantity:2,price:0}),assayHerb:target('appraise',{item:'herb',dc:8,appraisal:{profession:'alchemy',skill:'preparation',minimumMastery:20,challenge:50,fact:'fact-herb-potency',tool:'hammer'}}),makeDraught:target('craft',{recipe:'draught',dc:10})}});
@@ -1019,7 +1078,7 @@ test('material classification and sealed appraisal govern an open design without
 });
 
 test('workshop inspection exposes known local designs and appraised stock, then commits the chosen creation once through gameplay',async()=>{
- let s=creationFixture(70);
+ let s=creationFixture(70,true);
  const design=structuredClone(s.goods.recipes.design);
  s.goods.items.riftMetal.material.unit='gram';s.goods.items.channel.material.unit='gram';
  design.inputs={core:2,conductor:1};design.creation.properties={hardness:['core'],spatial:['core','conductor']};
@@ -1046,7 +1105,7 @@ test('workshop inspection exposes known local designs and appraised stock, then 
 });
 
 test('graded manuscripts transfer earned facts to a new owner through ordinary paid-time study without granting mastery',()=>{
- let s=prepared();
+ let s=prepared(true);
  const inputs={entities:{archive:{kind:'site',name:'Archive',summary:'Recovered agricultural records.',links:[]}},facts:{'fact-language':{entityId:'archive',kind:'fact',discovery:'narrative',text:'The archive language.'},'fact-irrigation':{entityId:'archive',kind:'fact',discovery:'resolved',text:'A demonstrated irrigation principle.'},'fact-drainage':{entityId:'archive',kind:'fact',discovery:'resolved',text:'A demonstrated drainage principle.'}},professions:{scribal:{skills:['writing'],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},items:{paper:{name:'Paper',kind:'material',material:{grade:1,rarity:'common',purity:100,condition:100,origin:'Workshop',form:'sheet',properties:{},traits:[]}},manual:{name:'Irrigation manual',kind:'book'}},stocks:{archive:{paper:2}},recipes:{write:{inputs:{paper:1},outputs:{manual:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'scribal',skills:['writing'],challenge:10,properties:{},manuscript:{facts:['fact-irrigation'],requiresKnowledge:['fact-language'],subjectGrade:6,seconds:60}}}},targets:{paper:target('gather',{item:'paper',vendor:'archive',quantity:1,price:0}),write:target('craft',{recipe:'write',dc:1})}};
  let o=author(s,inputs);assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
  s.actors.a.career={scribal:{cp:0,skills:['writing'],qualifications:[],reputation:0,mastery:{writing:90}}};
@@ -1089,7 +1148,7 @@ test('graded manuscripts transfer earned facts to a new owner through ordinary p
 });
 
 test('a demonstrated physical tool can be adapted into a functional original workshop instrument',()=>{
- let s=creationFixture(95);s.actors.a.attribute=100;
+ let s=creationFixture(95,true);s.actors.a.attribute=100;
  const material=(name,properties)=>({name,kind:'material',material:{grade:4,rarity:'uncommon',purity:100,condition:100,origin:'Test seam',form:'refined',properties,traits:[]}});
  const o=author(s,{entities:{inventionStock:{kind:'site',name:'Workshop supply',summary:'Finite material lots.',links:[]}},items:{frame:material('Frame alloy',{hardness:100}),lensMaterial:material('Resonance crystal',{resonance:120}),instrument:{name:'Frame instrument',kind:'tool'},calibrated:{name:'Calibrated instrument',kind:'tool'}},stocks:{inventionStock:{frame:3,lensMaterial:1}},recipes:{frameDesign:{inputs:{frame:1},tools:{hammer:1},outputs:{instrument:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['frame']}}},calibratedDesign:{inputs:{frame:1},tools:{hammer:1},outputs:{calibrated:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['frame']},capabilities:{resonance:40}}}},targets:{getFrames:target('gather',{vendor:'inventionStock',item:'frame',quantity:3,price:0}),getCrystal:target('gather',{vendor:'inventionStock',item:'lensMaterial',quantity:1,price:0}),makeFrame:target('craft',{recipe:'frameDesign',dc:10}),calibrate:target('craft',{recipe:'calibratedDesign',dc:10})}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(step(o.state,'gather','getFrames'),'gather','getCrystal');
@@ -1147,7 +1206,7 @@ test('constructed facilities are fixed, graded and provide actual local workshop
 });
 
 test('a proven original design can be published, purchased, studied and independently reproduced at a compatible workshop',()=>{
- let s=creationFixture(95);s.actors.a.attribute=100;
+ let s=creationFixture(95,true);s.actors.a.attribute=100;
  const mat=(name,properties)=>({name,kind:'material',material:{grade:4,rarity:'uncommon',purity:100,condition:100,origin:'Supply',form:'refined',unit:'piece',properties,traits:[]}});
  const setup=author(s,{entities:{supply:{kind:'site',name:'Materials',summary:'Finite supplies',links:[]}},facts:{'fact-script':{entityId:'supply',text:'Familiar technical script.',kind:'fact',discovery:'narrative'},'fact-method':{entityId:'supply',text:'An ordinary writing method.',kind:'fact',discovery:'narrative'}},professions:{scribe:{skills:['writing'],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},items:{frame:mat('Frame',{hardness:100}),lens:mat('Lens',{resonance:120}),localCrystal:mat('Local crystal',{resonance:80}),paper:mat('Paper',{}),instrument:{name:'Instrument',kind:'tool'},book:{name:'Workshop manual',kind:'book'}},stocks:{supply:{frame:4,lens:2,localCrystal:1,paper:1}},recipes:{frameDesign:{inputs:{frame:1},outputs:{instrument:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['frame']}}},writing:{inputs:{paper:1},outputs:{book:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'scribe',skills:['writing'],challenge:10,properties:{},manuscript:{facts:['fact-method'],requiresKnowledge:['fact-script'],subjectGrade:2,seconds:30}}}},targets:{frames:target('gather',{vendor:'supply',item:'frame',quantity:2,price:0}),lens:target('gather',{vendor:'supply',item:'lens',quantity:1,price:0}),paper:target('gather',{vendor:'supply',item:'paper',quantity:1,price:0}),frameCraft:target('craft',{recipe:'frameDesign',dc:10}),writeManual:target('craft',{recipe:'writing',dc:1}),otherWorkshop:{...target('craft',{recipe:'frameDesign',dc:10}),location:'field'},otherFrames:{...target('gather',{vendor:'supply',item:'frame',quantity:2,price:0}),location:'field'},otherLens:{...target('gather',{vendor:'supply',item:'localCrystal',quantity:1,price:0}),location:'field'},road:{location:'yard',progress:0,travel:{to:'field',cost:0,seconds:5}}}});
  assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));s=setup.state;s.actors.a.knowledge.push('fact-script','fact-method');s.actors.a.career.scribe={cp:0,skills:['writing'],qualifications:[],reputation:0,mastery:{writing:90}};
@@ -1177,7 +1236,7 @@ test('a proven original design can be published, purchased, studied and independ
 });
 
 test('iterative physical invention preserves the proven parent design and uses the original compatible workshop',()=>{
- let s=creationFixture(95);s.actors.a.attribute=100;
+ let s=creationFixture(95,true);s.actors.a.attribute=100;
  // Supply finite additional components for the two new prototypes and a reproduction.
  const material=(name,properties)=>({name,kind:'material',material:{grade:4,rarity:'rare',purity:100,condition:100,origin:'Local seam',form:'crystal',properties,traits:[]}});
  const reg=author(s,{entities:{supply:{kind:'site',name:'Additional seam',summary:'Finite workshop supplies',links:[]}},items:{lens:material('Lens',{light:120}),grip:material('Grip',{flexibility:100})},stocks:{supply:{lens:3,grip:2,riftMetal:8,channel:4}},targets:{lens:target('gather',{vendor:'supply',item:'lens',quantity:1,price:0}),grip:target('gather',{vendor:'supply',item:'grip',quantity:1,price:0}),extraMetal:target('gather',{vendor:'supply',item:'riftMetal',quantity:2,price:0}),extraChannel:target('gather',{vendor:'supply',item:'channel',quantity:1,price:0})}});
@@ -1356,7 +1415,7 @@ test('material markets value the actual appraised property and preserve bounded 
  const bad=structuredClone(s);bad.targets.sale.goods.market.materialValue.reference=0;assert.throws(()=>validate(bad),/invalid market pricing/);
 });
 test('processed material offer values the actual lot rather than its template and agrees with gameplay inspection',async()=>{
- const {marketPrice}=await import('./goods.mjs');let s=processFixture();
+ const {marketPrice}=await import('./goods.mjs');let s=processFixture(95,true);
  const r=act(s,'craft','refineOre');assert.equal(r.result.success,true);s=r.state;
  const item=r.result.inventory.creation.item,m=s.goods.items[item].material;
  const offer={item:'refined',vendor:'shop',quantity:10,price:20,creationSupply:{design:'refine',minimumQuality:1},market:{stockTarget:20,minPercent:25,maxPercent:250,materialValue:{property:'hardness',reference:100}}};
@@ -1429,4 +1488,73 @@ test('actual personal market exchanges reinforce learned commerce without creati
  const routine=act(familiar,'buy','hammer');assert.equal(routine.state.actors.a.career.commerce.mastery.accounting,80);assert.ok(routine.state.actors.a.career.commerce.masteryExperience.accounting>0);
  const bad=structuredClone(s);bad.targets.hammer.goods.tradeStudy.skill='unknown';assert.throws(()=>validate(bad),/invalid trade study/);
  const free=structuredClone(s);free.targets.ore.goods.tradeStudy=structuredClone(s.targets.hammer.goods.tradeStudy);assert.throws(()=>validate(free),/invalid trade study/);
+});
+
+
+test('contextual road confrontation: established arcanist and armed Martial escort choose from owned capabilities',async(ctx)=>{
+ const {resolveScheduledNpcTurn}=await import('./engine.mjs');
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs');
+ const {meridians}=await import('./martial-mc01.mjs');
+ const {mortalBody}=await import('./species.mjs');
+ let {s,blade}=equipmentFixture(true);
+ // Use a genuinely manufactured weapon and an ordinary sale, not a seeded
+ // creation record or a free item granted during the confrontation.
+ s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};
+ s=step(s,'sell','sellBlade');
+ const register=inputs=>{const r=author(s,inputs);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);};
+ const foundation=martialProductionFoundation(),law='foundation-martial';
+ register(foundation);
+ const YEAR=31536000;
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ const actor=(name,species,attribute,traits,x,knowledge)=>({controller:'world',location:'yard',mana:100,attribute,proficiency:4,knowledge,living:mortalBody(name,species),combatCoordinates:{location:'yard',x,y:0},agency:{personality:{...traits,sociability:45},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',combatTactics:true,routine:{interval:1,nextAt:0}}});
+ const mage=actor('Maelin Voss','human',32,{ambition:67,diligence:82,caution:65,compassion:30},0,['fact-maelin','fact-orrik','fact-road']);
+ const escort=actor('Orrik Stoneward','dwarf',35,{ambition:80,diligence:72,caution:35,compassion:55},2,['fact-maelin','fact-orrik','fact-road']);
+ for(const a of [mage,escort])Object.assign(a.living.health,{stamina:100,maxStamina:100});
+ register({actors:{mage,escort},entities:{maelin:{kind:'person',name:mage.living.name,summary:'An experienced licensed arcane practitioner',links:[{kind:'actor',id:'mage'}]},orrik:{kind:'person',name:escort.living.name,summary:'A veteran independent caravan escort',links:[{kind:'actor',id:'escort'}]},'road-bend':{kind:'site',name:'Stonecut road bend',summary:'Narrow road with a stone abutment on one side and a retreat corridor',links:[]}},
+  facts:{'fact-maelin':fact('maelin','A former workshop heating specialist with two proven combat-capable heat formulas, now intent on intercepting the escort.'),'fact-orrik':fact('orrik','A veteran escort who learnt vital reinforcement in a martial hall and intends to protect his own passage.'),'fact-road':fact('road-bend','Both see the road bend, each other and the open retreat corridor; this is a hostile encounter, not a consensual exhibition.')},
+  lifecycles:{mage:{ageSeconds:38*YEAR},escort:{ageSeconds:59*YEAR}},
+  accounts:['mage','escort'],stocks:{mage:{},escort:{}},
+  arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))},arcaneEnroll:{mage:{law:'ac',talent:{group:'arcane',disciplines:['arcane'],profile:'C'}}},
+  arcaneSpells:{'road-lance':{law:'ac',name:'Road Lance',components:['flame','lance'],seconds:2,manual:'fact-maelin'},'road-thread':{law:'ac',name:'Focused Ember Thread',components:['flame','lance','focus'],seconds:2,manual:'fact-maelin'}},
+  martialEnroll:{escort:{law,talent:{group:'martial',disciplines:['martial'],profile:'C'}}},
+  martialTechniques:{'road-rooting':{law,name:'Road Guard Rooting',pathways:[meridians[0]],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforcement'],knowledge:'fact-orrik'}},
+  historicalAttainment:{mage:{fact:'fact-maelin',mana:120,coins:15,native:{arcane:{circle:1,learnedSpells:['road-lance','road-thread']}}},escort:{fact:'fact-orrik',coins:38,native:{martial:{realm:6,meridians:1,learnedTechniques:['road-rooting'],vital:45}}}},
+  targets:{'buy-road-blade':target('buy',{item:blade,vendor:'shop',quantity:1,price:8}),'equip-road-blade':target('equip',{item:blade})}});
+ const goal=(id,intent='attempt',priority=45,motive='survival',repeat=true)=>({id,targetId:id,intent,motive,priority,repeat,done:false});
+ const buyOrEquip=id=>{s.actors.escort.agency.goals=[goal(id,id.startsWith('buy')?'buy':'equip',90,'duty',false)];for(let i=0;i<5;i++){const out=resolveScheduledNpcTurn(s,'world',{focusActor:'a'});if(out){assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);if(out.result.npcAction.targetId===id)return;}else s=step(s,'wait','wait-1');}assert.fail('escort did not acquire and ready his owned blade: '+id);};
+ buyOrEquip('buy-road-blade');buyOrEquip('equip-road-blade');
+ assert.equal(s.goods.stocks.escort[blade],1);assert.equal(s.goods.equipment.escort.weapon,blade);
+ const targets={},goals={mage:[],escort:[]};
+ const add=(id,a,combat,seconds,cost,extra={},priority=45,motive='survival')=>{
+  targets[id]={location:'yard',progress:0,context:{actorId:a,description:id,dc:1,cost,seconds,uses:1,requiresKnowledge:['fact-road'],successFacts:[]},combat:{repeatable:true,...combat},...extra};
+  goals[a].push(goal(id,'attempt',priority,motive));
+ };
+ for(const [spell,seconds] of [['road-lance',3],['road-thread',5]])add('cast-'+spell,'mage',{kind:'strike',opponent:'escort',damage:1,damageKind:'magical',scaling:'native',tempo:seconds===3?'quick':'committed'},seconds,0,{arcaneUse:{spell,application:'heat'}},46);
+ add('sword-quick','escort',{kind:'strike',opponent:'mage',damage:12,damageKind:'kinetic',weapon:true,tempo:'quick',reach:2},2,0,{},48);
+ add('sword-committed','escort',{kind:'strike',opponent:'mage',damage:18,damageKind:'kinetic',weapon:true,tempo:'committed',reach:2},5,0,{},45);
+ add('rooting','escort',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},2,1,{martialUse:{law,technique:'road-rooting',application:'reinforcement'}},39);
+ add('grapple-road','escort',{kind:'control',mode:'grapple',opponent:'mage',requires:['grip','movement']},5,1,{},37);
+ for(const [id,who,from,to] of [['escort-close','escort',2,1],['escort-follow','escort',1,0],['mage-back','mage',0,-1],['mage-retreat','mage',-1,-2],['escort-pursue','escort',0,-1]])add(id,who,{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']},1,1,{},40);
+ for(const who of ['mage','escort']){
+  const opponent=who==='mage'?'escort':'mage';
+  add(who+'-evade',who,{kind:'guard',mode:'evade'},2,1,{},25);
+  add(who+'-brace',who,{kind:'guard',mode:'brace'},2,1,{},25);
+  add(who+'-unarmed',who,{kind:'strike',opponent,damage:8,damageKind:'kinetic',tempo:'quick'},2,0,{},31);
+ }
+ register({targets});for(const id of ['mage','escort'])s.actors[id].agency.goals=goals[id];validate(s);
+ const initial=s,start=s.time,deadline=start+120,receipts=[];
+ const record=(n,id)=>({hp:n.actors[id].living.health.hp,stamina:n.actors[id].living.health.stamina,mana:n.actors[id].mana,vital:n.martial?.[id]?.vital,position:n.actors[id].combatCoordinates,surrender:n.actors[id].combatSurrender,hold:n.actors[id].combatHold});
+ const ended=()=>['mage','escort'].find(id=>!s.actors[id].living.health.hp||s.actors[id].combatSurrender||s.actors[id].location!=='yard');
+ for(let i=0;i<200&&s.time<deadline&&!ended();i++){
+  const before=s,out=resolveScheduledNpcTurn(s,'world',{focusActor:'a',completeBy:deadline});
+  if(!out){s=step(s,'wait','wait-1');continue;}
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);
+  assert.ok(s.time>before.time&&s.time<=deadline);
+  receipts.push({from:before.time-start,to:s.time-start,action:out.result.npcAction,combat:out.result.combat,mana:out.result.manaDelta,stamina:out.result.staminaDelta,spell:out.result.spellUse});
+ }
+ assert.ok(receipts.length);assert.ok(ended()||s.time===deadline);
+ assert.equal(s.goods.stocks.escort[blade],1);assert.deepEqual(s.actors.a.living,initial.actors.a.living);
+ // No expected winner or chosen action sequence: retain the actual receipts,
+ // including exchanges and any unexercised capabilities, for GM assessment.
+ ctx.diagnostic(JSON.stringify({encounter:'stonecut-road',elapsed:s.time-start,endpoint:ended()??'time-limit',initial:Object.fromEntries(['mage','escort'].map(id=>[id,record(initial,id)])),receipts,final:Object.fromEntries(['mage','escort'].map(id=>[id,record(s,id)])),weapon:{item:blade,wear:s.goods.wear?.[blade]??0}}));
 });

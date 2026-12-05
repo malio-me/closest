@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,validate,resolve,nextNpcTurn,resolveScheduledNpcTurn,resolveWithinTime} from './engine.mjs';
+import {currentFixture as fixture,validate,resolve,nextNpcTurn,resolveScheduledNpcTurn,resolveWithinTime} from './engine.mjs';
 import {lockedGameplayOperation,executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
@@ -28,6 +28,14 @@ test('locked local gameplay and provider gameplay share exact state, receipt and
  const stale=lockedGameplayOperation(local.state,{...q,requestId:'stale'},'player');
  assert.equal(stale.state,local.state);assert.equal(stale.result.reason,'revision');
  assert.throws(()=>lockedGameplayOperation(s,{...q,campaignId:'other'},'player'),/campaign mismatch/);
+});
+test('direct in-memory gameplay rejects retired rules before any action or replay',()=>{
+ const s=fixture('alpha');delete s.embodiedAscension;const before=JSON.stringify(s);
+ const out=lockedGameplayOperation(s,q,'player',{worldTurns:0});
+ assert.equal(out.state,s);assert.deepEqual(out.result,{status:'rejected',reason:'legacy-embodiment'});assert.equal(JSON.stringify(s),before);
+ const current=fixture('alpha'),committed=lockedGameplayOperation(current,q,'player',{worldTurns:0});assert.equal(committed.result.status,'committed');
+ const historical=structuredClone(committed.state);delete historical.embodiedAscension;const replay=lockedGameplayOperation(historical,q,'player',{worldTurns:0});
+ assert.equal(replay.state,historical);assert.equal(replay.result.reason,'legacy-embodiment');assert.equal(historical.revision,committed.state.revision);
 });
 test('gameplay reconciles lost acknowledgement and fails closed on absent commit',async()=>{
  const after=provider(fixture('alpha'),'after'),before=provider(fixture('alpha'),'before');
@@ -238,13 +246,13 @@ test('G03 ordinary adventurer earns guild credibility, agrees terms with a local
 test('portable native anatomy preserves personal resources and capability gates across Spatial, Genesis and Covenant practice',async()=>{
  const {nativeProgressionOptions}=await import('./engine.mjs');
  const {inspectScene}=await import('./gameplay.mjs');
- const {candidateDimensionalLaw}=await import('./dimensional.mjs');
- const {candidateTransmutationLaw}=await import('./transmutation.mjs');
- const {candidateCovenantLaw}=await import('./covenant.mjs');
+ const {spatialLifeFoundation}=await import('./world-native-spatial-life.mjs');
+ const {faithFoundation}=await import('./starting-world-faiths.mjs');
+ const current=spatialLifeFoundation(),faith=faithFoundation();
  for(const [key,lawDef,first,locked,recovery,resource] of [
-  ['dimensional',candidateDimensionalLaw(),'axis-1','facet-1',{kind:'recover',effort:6},'sru'],
-  ['transmutation',candidateTransmutationLaw('fruit','biomass'),'cellular-axis','cellular-channel-1',{kind:'generate-charge',amount:4},'gcu'],
-  ['covenant',candidateCovenantLaw(),'facet-1','axis-1',{kind:'resonate',amount:4},'cru']
+  ['dimensional',current.dimensionalLaws['foundation-dimensional'],'axis-1','facet-1',{kind:'recover',effort:6},'sru'],
+  ['transmutation',current.transmutationLaws['foundation-transmutation'],'cellular-axis','cellular-channel-1',{kind:'generate-charge',amount:4},'gcu'],
+  ['covenant',faith.covenantLaws['foundation-covenant'],'facet-1','axis-1',{kind:'resonate',amount:4},'cru']
  ]){
   let s=fixture('portable-'+key);s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Practitioner');s.actors.a.attribute=100;
   const law='foundation-'+key,intent='cultivate-'+key,exercise=(kind,extra={},location='yard')=>({location,progress:0,[key]:{law,kind,seconds:8,dc:1,...extra}});
@@ -252,8 +260,8 @@ test('portable native anatomy preserves personal resources and capability gates 
   const inputs={[key+'Laws']:{[law]:lawDef},[key+'Enroll']:{a:{law,talent:{group:key,disciplines:[key],profile:'F'}}},targets};
   if(key==='dimensional')targets.awaken=exercise('awaken');
   if(key==='transmutation'){
-   Object.assign(inputs,{items:{fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}},entities:{lab:{kind:'site',name:'Nutrient supply',summary:'Finite stock',links:[]}},stocks:{a:{},lab:{fruit:4}}});
-   targets.gatherFruit={location:'yard',progress:0,goods:{kind:'gather',item:'fruit',vendor:'lab',quantity:4,price:0,cost:0,seconds:1,dc:0,uses:1}};
+   Object.assign(inputs,{items:current.items,entities:{lab:{kind:'site',name:'Nutrient supply',summary:'Finite stock',links:[]}},stocks:{a:{},lab:{'genesis-nutrient-fruit':4}}});
+   targets.gatherFruit={location:'yard',progress:0,goods:{kind:'gather',item:'genesis-nutrient-fruit',vendor:'lab',quantity:4,price:0,cost:0,seconds:1,dc:0,uses:1}};
    targets.awaken={location:'yard',progress:0,context:{actorId:'a',description:'Perceive cellular structure',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law,application:'perceive'}};
    targets.nourish=exercise('nourish',{amount:4});
   }
@@ -391,13 +399,13 @@ test('G03 artisan healer earns competence, purchases finite ingredients, sells a
 });
 
 
-import {apexReady,fill,av,q as arcaneRequest} from './arcane-test-fixture.mjs';
+import {apexReady,currentApexSetup,fill,av,q as arcaneRequest} from './arcane-test-fixture.mjs';
 import {inspectProgression} from './gameplay.mjs';
 test('G03 high-level cultivator: earned Dominion Magus funds World manifestation, proves it and advances through the gameplay host',async()=>{
  // Reuse the actual earned native trajectory; no ranks, proof arrays or
  // reserve balances are injected. Exercise the late transition through
  // the same provider used by ordinary natural gameplay.
- const s=fill(apexReady(16)),p=provider(s,'after');
+ const s=fill(apexReady(16,currentApexSetup())),p=provider(s,'after');
  assert.equal(av(s).circle.name,'Dominion Magus');
  const read=async()=>JSON.parse((await p.read()).text);
  const inspect=async()=>inspectGameplay(await p.read(),s.campaignId,'player','a',{records:['arcane']}).status.windows.find(x=>x.kind==='arcane');

@@ -1,17 +1,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {withDimensionalIdentity} from './dimensional-identity.mjs';
+import {withDimensionalRefinement} from './dimensional-refinement.mjs';
+import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional,attainments,latticeCounts,registerDimensional,validateDimensional,validateDimensionalTarget,prepareDimensional,applyDimensional,dimensionalView} from './dimensional.mjs';
 import {prepareTravel} from './travel-law.mjs';
-function setup(profile='F'){
- const actor={location:'yard',mana:50000,knowledge:['fact-west','fact-east','fact-road'],living:{health:{hp:100,injuries:[]}}};
- const s={time:0,rng:123456789,actors:{a:actor},targets:{road:{location:'yard',progress:0,travel:{to:'east',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}},back:{location:'east',progress:0,travel:{to:'yard',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}}},world:{entities:{west:{},east:{},road:{}},facts:{'fact-west':{entityId:'west',kind:'fact'},'fact-east':{entityId:'east',kind:'fact'},'fact-road':{entityId:'road',kind:'fact'}}}};
- registerDimensional(s,{dimensionalLaws:{da:withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())))},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'},east:{law:'da',location:'east',fact:'fact-east'}},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile}}}});
+function setup(profile='F',current=false){
+ const actor={location:'yard',mana:50000,knowledge:['fact-west','fact-east','fact-road'],living:{health:{hp:100,maxHp:100,injuries:[]}}};
+ const s={...(current?{embodiedAscension:true}:{}),time:0,rng:123456789,actors:{a:actor},targets:{road:{location:'yard',progress:0,travel:{to:'east',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}},back:{location:'east',progress:0,travel:{to:'yard',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}}},world:{entities:{west:{},east:{},road:{}},facts:{'fact-west':{entityId:'west',kind:'fact'},'fact-east':{entityId:'east',kind:'fact'},'fact-road':{entityId:'road',kind:'fact'}}}};
+ const law=withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())));
+ registerDimensional(s,{dimensionalLaws:{da:current?withDimensionalRefinement(withDimensionalIdentity(law)):law},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'},east:{law:'da',location:'east',fact:'fact-east'}},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile},...(current?{focus:'authority'}:{})}}});
  validateDimensional(s);return s;
 }
 const t=(kind,extra={},location='yard')=>({location,progress:0,dimensional:{law:'da',kind,seconds:2,dc:1,...extra}});
 const use=(application,anchor,location='yard')=>({location,progress:0,context:{actorId:'a',seconds:4,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},dimensionalUse:{law:'da',application,...(anchor?{anchor}:{})}});
 const q={actorId:'a'},m=s=>s.dimensional.a,l=s=>s.dimensionalLaws.da,v=s=>dimensionalView(s,'a').dimensional,plan=(s,t)=>prepareDimensional(s,q,t);
-function act(s,t,success=true){validateDimensionalTarget(s,t);const p=plan(s,t);assert.equal(p.reason,undefined,JSON.stringify({target:t,plan:p}));assert.ok(s.actors.a.mana>=p.action.cost);s.actors.a.mana-=p.action.cost;s.time+=p.action.seconds;const r=applyDimensional(s,q,p,success);if(success&&p.travel)s.actors.a.location=p.travel.to;validateDimensional(s);return r;}
+function act(s,t,success=true){validateDimensionalTarget(s,t);const p=plan(s,t);assert.equal(p.reason,undefined,JSON.stringify({target:t,plan:p}));assert.ok(s.actors.a.mana>=p.action.cost);s.actors.a.mana-=p.action.cost;s.time+=p.action.seconds;const before=s.embodiedAscension?structuredClone(s):null;const r=applyDimensional(s,q,p,success);if(success&&p.travel)s.actors.a.location=p.travel.to;if(before){growEmbodiedHealth(before,s,'a');growEndurance(before,s,'a');}validateDimensional(s);return r;}
 function refill(s){while(m(s).strain||m(s).integrity<l(s).integrity)act(s,t('stabilize',{effort:10,seconds:10},s.actors.a.location));while(m(s).sru<v(s).resonance.capacity)act(s,t('recover',{effort:10,seconds:10},s.actors.a.location));}
 function opens(s,g,n){for(let i=1;i<=n;i++)if(!m(s).open.includes(g+'-'+i)){refill(s);act(s,t('open-position',{subject:g+'-'+i}));}}
 function study(s,subject){refill(s);act(s,t('study',{subject,effort:6,seconds:6}));}
@@ -21,8 +25,8 @@ function reach(s,n){if(n>=1)act(s,t('awaken'));if(n>=2){opens(s,'axis',6);opens(
 import {prepareDimensionalWard,applyDimensionalWard} from './dimensional-middle.mjs';
 import {validateGoods,prepareGoods} from './goods.mjs';
 
-function extended(){
- const s=setup();s.world.entities.vault={};s.world.entities.rift={};s.world.entities.far={};
+function extended(current=false){
+ const s=setup('F',current);s.world.entities.vault={};s.world.entities.rift={};s.world.entities.far={};
  s.world.facts['fact-rift']={entityId:'rift',kind:'fact'};s.world.facts['fact-far']={entityId:'far',kind:'fact'};
  s.actors.a.knowledge.push('fact-rift','fact-far','fact-leg2');
  s.goods={items:{ore:{name:'Ore',kind:'material'},gem:{name:'Gem',kind:'material'}},recipes:{},stocks:{a:{ore:30},vault:{}}};
@@ -48,8 +52,8 @@ const retrieve=(s,amount=8,item='ore')=>here(s,'retrieve-pocket',{subject:'vault
 
 import {prepareSanctuaryWard,validateSanctuaryAccess} from './dimensional-advanced.mjs';
 
-function advanced(){
- const s=extended();s.world.entities.west2={};s.world.facts['fact-west2']={entityId:'west2',kind:'fact'};s.actors.a.knowledge.push('fact-west2');
+function advanced(current=false){
+ const s=extended(current);s.world.entities.west2={};s.world.facts['fact-west2']={entityId:'west2',kind:'fact'};s.actors.a.knowledge.push('fact-west2');
  s.actors.b={location:'far-realm',mana:10,knowledge:[],living:{health:{hp:100,injuries:[]}}};
  registerDimensional(s,{dimensionalAnchors:{west2:{law:'da',location:'yard',fact:'fact-west2'}}});validateDimensional(s);return s;
 }
@@ -68,8 +72,8 @@ const hazard=(owner='a',anchor='far',location='far-realm')=>({location,progress:
 
 import {spatialTravelAllowed,prepareWorldWard} from './dimensional-apex.mjs';
 
-function apex(){
- const s=advanced();s.world.entities.seed={};s.goods.stocks.a.ore=50;
+function apex(current=false){
+ const s=advanced(current);s.world.entities.seed={};s.goods.stocks.a.ore=50;
  registerDimensional(s,{dimensionalWorldSeeds:{seed:{owner:'a',law:'da',anchor:'west',entry:'inner-entry',region:'inner-region',name:'Azure Inner World',regionName:'First Valley',substrate:'ore'}}});validateDimensional(s);return s;
 }
 const ax=(s,k,extra={})=>here(s,k,{subject:'seed',seconds:6,...extra});
@@ -106,7 +110,10 @@ test('prepared apex world boundary cannot protect a moved actor or consume a rep
 
 test('earned Primordial Space permanently severs and reconstructs known rift connections without rewriting history or moving residents',async()=>{
  const {canCrossRift,riftDisrupted,riftWindow}=await import('./rift-window.mjs');
- const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
+ const s=reachApex(apex(true),19);
+ assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
+ assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
  const cut=here(s,'sever-rift',{subject:'rift',seconds:12}),restore=here(s,'rejoin-rift',{subject:'rift',seconds:12});
  const r=s.dimensionalRifts.rift;r.closesAt=s.time+100;r.period=1000000;
  const old=structuredClone(r),history=[...m(s).riftHistory],resident=structuredClone(s.actors.b),before=m(s).sru;
@@ -123,7 +130,10 @@ test('earned Primordial Space permanently severs and reconstructs known rift con
 
 test('Primordial Space severs multiple known attuned connections in an actual registered world without discovering unknown links',async()=>{
  const {registerWorldScopes}=await import('./world-scope.mjs');
- const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
+ const s=reachApex(apex(true),19);
+ assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
+ assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
  for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
  registerWorldScopes(s,{worldScopes:{'realm-scope':{kind:'realm',fact:'fact-realm-scope',resistance:0},'world-scope':{kind:'world',parent:'realm-scope',fact:'fact-world-scope',resistance:0},'region-scope':{kind:'region',parent:'world-scope',fact:'fact-region-scope',resistance:0,locations:['yard']}},biospheres:{'region-scope':{capacity:100,populations:{}}}});
  for(const k of ['rift2','unknown-rift']){s.world.entities[k]={};s.world.facts['fact-'+k]={entityId:k,kind:'fact'};registerDimensional(s,{dimensionalRifts:{[k]:{law:'da',from:'west',to:'east',fact:'fact-'+k,opensAt:0,closesAt:1000000,requires:['walk'],mana:5}}});}
@@ -136,7 +146,10 @@ test('Primordial Space severs multiple known attuned connections in an actual re
 test('earned spatial dominion spends finite local ward uses to preserve geographical integrity without changing native reserves',async()=>{
  const {protectTerrainDominion}=await import('./dimensional-advanced.mjs');
  const {registerWorldScopes,damageHabitatCapacity,changeTerrain}=await import('./world-scope.mjs');
- const s=reachApex(apex(),19);s.embodiedAscension=true;act(s,ax(s,'leave-genesis'));act(s,exit(s));renewDominion(s);
+ const s=reachApex(apex(true),19);
+ assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
+ assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));renewDominion(s);
  for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region'],['remote-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
  registerWorldScopes(s,{worldScopes:{'realm-scope':{kind:'realm',fact:'fact-realm-scope',resistance:0},'world-scope':{kind:'world',parent:'realm-scope',fact:'fact-world-scope',resistance:0},'region-scope':{kind:'region',parent:'world-scope',fact:'fact-region-scope',resistance:0,locations:['yard']},'remote-scope':{kind:'region',parent:'world-scope',fact:'fact-remote-scope',resistance:0,locations:['east']}},biospheres:{'region-scope':{capacity:100,populations:{}},'remote-scope':{capacity:100,populations:{}}}});
  const uses=m(s).sanctuary.remaining,reserve=m(s).sru;

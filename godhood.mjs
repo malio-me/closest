@@ -50,6 +50,21 @@ export function validateGodhood(s){
  }
  for(const t of Object.values(s.targets))validateGodhoodTarget(s,t);
 }
+// Initialize a genuinely divine new person. Historical recognition of a
+// newly authored domain may be recorded, but never seize an existing domain
+// or manufacture a pending custodian response.
+export function historicalGodhood(s,a,choice,world){
+ const m=mFor(s,a),l=lawFor(s,a),n=choice.rank;
+ if(!only(choice,['rank','deu','domain'])||!int(n,1,Math.min(4,l.maxRank)))throw Error('invalid historical Divine Firmament rank');
+ const open=['origin','spark'],seen=new Set(open),add=k=>{if(seen.has(k))return;const p=early[k];if(!p||p[0]>=l.maxRank)throw Error('invalid historical firmament position');for(const x of p[2])add(x);seen.add(k);open.push(k);};
+ for(const k of required(n-1))add(k);
+ const patch={proofs:divineRanks.slice(0,n),open,deu:choice.deu??0};
+ if(n>=3){const d=domain(s,choice.domain);if(!d||!world.registered.divineDomains.includes(choice.domain)||!world.registered.actors.includes(d.custodian)||d.custodian===a||!known(s,a,d.fact))throw Error('historical divine domain requires newly authored recognition');
+  patch.domain=choice.domain;patch.claim={domain:choice.domain,status:'spent',until:Math.max(1,s.time)};
+  if(n>=4)patch.anchor={domain:choice.domain,location:d.location};
+ }else if(choice.domain!==undefined)throw Error('unexpected historical divine domain');
+ return patch;
+}
 export function registerGodhood(s,inputs){
  for(const [k,l] of Object.entries(inputs.divineFirmamentLaws??{})){const d=s.divineFirmamentLaws??={};if(!id(k)||own(d,k)||!validLaw(l))throw Error('invalid Divine Firmament registration');d[k]=structuredClone(l);}
  for(const [key,state] of [['divineEssenceSources','remaining'],['divineDomains',null]])for(const [k,v] of Object.entries(inputs[key]??{})){const d=s[key]??={};if(!id(k)||own(d,k)||state&&own(v,state))throw Error('invalid divine world registration');d[k]=state?{...structuredClone(v),remaining:v.capacity}:structuredClone(v);}

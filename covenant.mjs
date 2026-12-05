@@ -72,6 +72,27 @@ export function validateCovenant(s){
  validateCovenantNetworks(s);validateCovenantFields(s);validateCovenantInfrastructure(s);
  for(const t of Object.values(s.targets))validateCovenantTarget(s,t);
 }
+// An established spiritual acquaintance and a completed historical pact
+// are not current consent. Only newly authored parties and a newly authored
+// pact may be initialized together; no live permission is manufactured.
+export function historicalCovenant(s,a,choice,world){
+ const m=mFor(s,a),l=lawFor(s,a),n=choice.grade,peer=spirit(s,choice.spirit);
+ if(!only(choice,['grade','spirit','communionFact','completedPact','cru','strain'])||!int(n,1,Math.min(5,l.maxGrade))||!peer||!known(s,a,peer.fact))throw Error('invalid historical Covenant attainment');
+ const {grade:level,spirit:other,communionFact,completedPact,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical Covenant position');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
+ add('core');
+ const patch={...rest,proofs:proofs.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,l.study])),perceived:other};
+ if(n>=2){if(!known(s,a,communionFact)||!known(s,other,communionFact)||s.world.facts[communionFact]?.kind!=='fact')throw Error('historical communion requires known shared teaching');for(let i=1;i<=4;i++)add('facet-'+i);patch.communion={spirit:other,fact:communionFact};}
+ if(n>=3){add('axis-'+peer.axis);for(let i=1;i<=4;i++)add('channel-'+i);patch.attuned=other;}
+ if(n>=4){
+  const p=s.covenantPacts?.[completedPact];
+  if(!p||p.state||p.initiator!==a||p.spirit!==other||!world.registered.actors.includes(other)||!world.registered.covenantPacts.includes(completedPact)||!known(s,a,p.fact)||!known(s,other,p.fact))throw Error('historical completed pact requires newly authored parties');
+  for(let i=1;i<=4;i++)add('node-'+i);add('chamber-1');patch.binding=completedPact;
+  // Completed and closed before the current story; no active permission.
+  p.state={status:'closed',paid:{...p.terms},until:s.time,channeled:n>=5};
+  if(n>=5){for(let i=1;i<=8;i++)add('link-'+i);patch.harmony=completedPact;}
+ }
+ return patch;
+}
 export function registerCovenant(s,inputs){
  for(const [k,l] of Object.entries(inputs.covenantLaws??{})){const d=s.covenantLaws??={};if(!id(k)||own(d,k))throw Error('duplicate Covenant law');validLaw(l);d[k]=structuredClone(l);}
  for(const [a,p] of Object.entries(inputs.covenantEnroll??{})){const actor=s.actors[a],l=s.covenantLaws?.[p?.law],d=s.covenant??={};if(!actor?.living||!l||own(d,a)||!only(p,['law','talent','focus']))throw Error('invalid Covenant enrollment');const old=potential(s,a);

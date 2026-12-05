@@ -1,4 +1,4 @@
-import {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,renewWorld,apexProof,apexReady} from './arcane-test-fixture.mjs';
+import {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,currentArcaneSetup,currentApexSetup,renewWorld,apexProof,apexReady} from './arcane-test-fixture.mjs';
 import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from './arcane-identity.mjs';
 import {populationWeights} from './inheritance.mjs';
 import {test} from 'node:test';
@@ -14,10 +14,10 @@ import {lockedGameplayOperation} from './gameplay.mjs';
 test('recovered twenty-one Circle names and six implemented capability stages',()=>{assert.equal(circles.length,21);assert.equal(circles[20],'Absolute Magus');let s=ready();for(let i=1;i<=5;i++){s=fill(s);if(i>1){s=step(s,'study-'+['focus','extend','shape','stabilize'][i-2]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);}for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);s=step(s,'circle-'+i);}assert.equal(av(s).circle.number,5);assert.equal(av(s).circle.name,'High Magister');assert.equal(av(s).circle.next,'Grand Magister');assert.equal(av(s).capacity,300);assert.equal(av(s).structures.length,26);});
 test('Circle advancement requires anatomy and proven complexity, not time or generic mastery',()=>{let s=setup();s.time=100000;reject(s,'circle-1');s=step(s,'ignite');reject(s,'node-1');reject(s,'circle-1');reject(s,'study-extend');for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-1');reject(s,'circle-1');reject(s,'weave-1');s=know(s);for(const k of ['flame','lance'])s=step(s,'study-'+k);s=step(s,'weave-1');reject(s,'prove-1');s=step(s,'practice-1');s=step(s,'prove-1');const before=s.actors.a.mana;s=step(s,'circle-1');assert.equal(s.actors.a.mana,before-4);assert.equal(av(s).capacity,120);reject(s,'circle-3');});
 test('authorised repeated spell practice preserves preparation, resource cost and separate proof',()=>{
- let s=step(setup('F'),'ignite');s=know(s);for(const k of ['flame','lance'])s=step(s,'study-'+k);s=step(s,'weave-1');
+ let s=step(currentArcaneSetup('F'),'ignite');s=know(s);for(const k of ['flame','lance'])s=step(s,'study-'+k);s=step(s,'weave-1');
  s.targets['practice-1'].arcane.effort=1;
  const request=q(s,'practice-1'),opts={repeat:5,worldTurns:0};const batch=lockedGameplayOperation(s,request,'player',opts);
- assert.equal(batch.result.status,'committed');assert.equal(batch.state.arcane.a.spells['spell-1'].proven,false);
+ assert.equal(batch.result.status,'committed',JSON.stringify(batch.result));assert.equal(batch.state.arcane.a.spells['spell-1'].proven,false);
  let individual=s;for(let i=0;i<batch.result.activity.completed;i++)individual=step(individual,'practice-1');
  assert.deepEqual(batch.state.arcane,individual.arcane);assert.equal(batch.state.rng,individual.rng);assert.equal(batch.state.time,individual.time);assert.equal(batch.state.actors.a.mana,individual.actors.a.mana);
  assert.equal(batch.result.activity.totals.rows.find(x=>x.label==='Arcane · spell-1 practice').value,'+'+batch.state.arcane.a.spells['spell-1'].practice);
@@ -61,7 +61,7 @@ test('independent arcanist can solve a known local problem using a proven altern
 });
 test('failed casting pays mana and degrades stability without granting discovery',()=>{let s=ready();s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.cast.context.dc=20;s.rng=0;const v=s.actors.a.mana,r=act(s,'cast','attempt');assert.equal(r.result.success,false);assert.equal(r.state.actors.a.mana,v-6);assert.equal(av(r.state).stability,99);assert.ok(!r.state.actors.a.knowledge.includes('fact-opened'));s=step(r.state,'stabilize');assert.equal(av(s).stability,100);});
 test('shared mana circulation replenishes actual deficit; potential assessed privately, no reroll',()=>{let a=step(setup(),'ignite'),b=step(setup('B'),'ignite');a.actors.a.mana=b.actors.a.mana=50;const r=act(a,'small');assert.equal(r.result.manaDelta,1);b=step(b,'small');assert.equal(b.actors.a.mana,58);assert.equal(av(b).potential,undefined);b=step(b,'assess');assert.equal(av(b).potential,'B');assert.equal(worldView(b,'player','a').arcane,undefined);assert.equal(gm(b,{arcaneEnroll:{a:{law:'ac'}}}).result.reason,'world-definition');});
-test('spell casting persistence and malformed state reject; no double charge on replay',()=>{const s=ready(),req=q(s,'cast','attempt'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});n.arcane.a.circle=5;assert.throws(()=>validate(n),/unearned arcane circle/);});
+test('spell casting persistence and malformed state reject; no double charge on replay',()=>{const s=ready(currentArcaneSetup()),req=q(s,'cast','attempt'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});n.arcane.a.circle=5;assert.throws(()=>validate(n),/unearned arcane circle/);});
 test('throughput and control constrain spells independently of available mana and knowledge',()=>{let s=ready();const l=s.arcaneLaws.ac;l.throughput[0]=2;assert.throws(()=>validate(s),/invalid arcane spell state/);s=know(step(setup(),'ignite'));for(const k of ['flame','lance'])s=step(s,'study-'+k);s.arcaneLaws.ac.throughput[0]=2;reject(s,'weave-1');s.arcaneLaws.ac.throughput[0]=12;s.arcaneLaws.ac.control[0]=1;reject(s,'weave-1');});
 test('independent NPC ignites its mana core through the shared scheduler',()=>{const s=setup(),b={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Rival'),agency:{personality:{ambition:80,diligence:70,caution:20,compassion:50,sociability:20},relationships:{},goals:[{id:'ignite',intent:'cultivate-arcane',targetId:'ignite',motive:'growth',priority:50,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};const o=gm(s,{actors:{b},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'A'}}}});assert.equal(o.result.status,'committed',o.result.detail);const r=resolve(o.state,nextNpcTurn(o.state,'world'),'world');assert.equal(r.result.npcAction.intent,'cultivate-arcane');assert.equal(r.state.arcane.b.circle,0);assert.equal(r.state.arcane.a.circle,-1);assert.equal(r.state.time,s.time+2);validate(r.state);});
 test('all eleven candidate Circles advance through distinct earned proofs and 51 structural positions',()=>{let s=midReady(10);reject(s,'circle-10');s=midProof(s,10);const mana=av(s).mana;s=step(s,'circle-10');assert.equal(av(s).circle.name,'High Sage');assert.equal(av(s).circle.next,'Grand Sage');assert.equal(av(s).structures.length,51);assert.equal(av(s).capacity,750);assert.equal(av(s).mana,mana-22);assert.equal(av(s).throughput,100);assert.equal(av(s).control,12);assert.equal(av(s).intermediate.fieldProofs[0],'spell-10');});
@@ -70,7 +70,7 @@ test('composite spell grammar is opt-in, two essences grant distinct application
 test('Grand Archmage sustain is prepaid, location and duration limited, and successful use earns proof',()=>{let s=midReady(8);reject(s,'circle-8');reject(s,'cast-8','arcane-capability','attempt');const mu=av(s).spells['spell-8'].mu,v=av(s).mana;s=step(s,'sustain');assert.equal(av(s).mana,v-mu-4);assert.equal(av(s).intermediate.sustained.until,s.time+30);reject(s,'sustain');reject(s,'circle-8');const n=structuredClone(s);n.time=n.arcane.a.middle.sustained.until;reject(n,'cast-8','arcane-capability','attempt');const other=structuredClone(s);other.actors.a.location=other.targets['cast-8'].location='elsewhere';reject(other,'cast-8','arcane-capability','attempt');const r=act(s,'cast-8','attempt');assert.equal(r.result.manaDelta,-Math.ceil(mu/2));assert.equal(r.result.spellUse.sustained,true);assert.deepEqual(r.state.arcane.a.middle.sustainProofs,['spell-8']);assert.equal(av(step(r.state,'circle-8')).circle.number,8);});
 test('Sage refines a proven individual circuit at a cost and reduces only its casting mana',()=>{let s=midReady(9);reject(s,'circle-9');const v=av(s).mana,mu=av(s).spells['spell-9'].mu;s=step(s,'refine-9');assert.equal(av(s).mana,v-10);reject(s,'refine-9');const r=act(s,'cast-9','attempt');assert.equal(r.result.manaDelta,-(mu-2));assert.equal(av(step(s,'circle-9')).circle.number,9);assert.equal(act(s,'cast','attempt').result.manaDelta,-6);});
 test('High Sage requires a successful field-assisted refined spell; failure pays mana and gives no proof',()=>{let s=midReady(10);s=step(s,'refine-10');if(av(s).intermediate.field.active){s.time=s.arcane.a.middle.field.until;}reject(s,'cast-10','arcane-capability','attempt');s=step(s,'attune');const n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets['cast-10'].context.dc=23;n.rng=0;const r=act(n,'cast-10','attempt');assert.equal(r.result.status,'committed');assert.equal(r.result.success,false);assert.equal(r.result.manaDelta,-(av(n).spells['spell-10'].mu-2));assert.equal(av(r.state).stability,99);assert.equal(r.state.arcane.a.middle.fieldProofs,undefined);reject(r.state,'circle-10');const a=act(s,'cast-10','attempt');assert.equal(a.result.success,true);assert.equal(a.result.spellUse.field,true);assert.deepEqual(a.state.arcane.a.middle.fieldProofs,['spell-10']);});
-test('intermediate field preparation and proof replay exactly once; legacy and fabricated state reject',()=>{const s=midReady(6),req=q(s,'attune'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});n.arcane.a.middle.refined=['spell-6'];assert.throws(()=>validate(n),/invalid intermediate arcane proof/);assert.equal(gm(setup(),{targets:{bad:t('attune-field')}}).result.reason,'world-definition');assert.equal(gm(setup(),{targets:{bad:t('open-structure',{subject:'channel-6'})}}).result.reason,'world-definition');});
+test('intermediate field preparation and proof replay exactly once; legacy and fabricated state reject',()=>{const s=midReady(6,currentApexSetup()),req=q(s,'attune'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});n.arcane.a.middle.refined=['spell-6'];assert.throws(()=>validate(n),/invalid intermediate arcane proof/);assert.equal(gm(setup(),{targets:{bad:t('attune-field')}}).result.reason,'world-definition');assert.equal(gm(setup(),{targets:{bad:t('open-structure',{subject:'channel-6'})}}).result.reason,'world-definition');});
 test('earned composite Arcane formula can support ordinary precision manufacture through its illumination application',async()=>{
  const {inspectOriginalPhysical}=await import('./engine.mjs');
  let s=midReady(6);s=step(s,'study-light');s=step(midProof(s,6),'circle-6');s=fill(s);
@@ -101,7 +101,7 @@ test('Ascendant Magus earns Release by a successful paid application, not activa
 test('Transcendent Magus converges field and Release without stacking their modifiers',()=>{let s=advancedReady(14);s=step(s,'integrate-14');s=step(s,'manifest-14');if(!av(s).intermediate.field.active)s=step(s,'attune');s.targets['cast-14'].context.dc=30;const r=act(s,'cast-14','attempt');assert.equal(r.result.total,r.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+5);assert.equal(r.result.spellUse.field,true);assert.deepEqual(r.state.arcane.a.advanced.convergenceProofs,['spell-14']);assert.equal(av(step(r.state,'circle-14')).circle.name,'Transcendent Magus');});
 test('Dominion Magus requires earned Domain use and complete 76-position candidate anatomy',()=>{let s=advancedReady(15);reject(s,'circle-15');s=step(s,'integrate-15');const v=av(s).mana;s=step(s,'manifest-15');assert.equal(av(s).mana,v-25);reject(s,'circle-15');const n=structuredClone(s);n.actors.a.location=n.targets['cast-15'].location='elsewhere';reject(n,'cast-15','arcane-capability','attempt');s.targets['cast-15'].context.dc=35;const r=act(s,'cast-15','attempt');assert.equal(r.result.total,r.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+8);s=step(r.state,'circle-15');assert.equal(av(s).circle.name,'Dominion Magus');assert.equal(av(s).circle.next,'Sovereign Magus');assert.equal(av(s).structures.length,76);assert.equal(av(s).capacity,1450);assert.equal(av(s).throughput,200);assert.equal(av(s).control,22);});
 test('failed manifestation casting consumes mana without proof and malformed advanced evidence rejects',()=>{let s=advancedReady(13);s=step(step(s,'integrate-13'),'manifest-13');const n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets['cast-13'].context.dc=25;n.rng=0;const r=act(n,'cast-13','attempt');assert.equal(r.result.status,'committed');assert.equal(r.result.success,false);assert.equal(r.result.manaDelta,-(av(n).spells['spell-13'].mu-3));assert.equal(r.state.arcane.a.advanced.releaseProofs,undefined);reject(r.state,'circle-13');const bad=structuredClone(s);bad.arcane.a.advanced.domainProofs=['spell-13'];assert.throws(()=>validate(bad),/invalid advanced arcane proof/);});
-test('advanced laws and runtime spell definitions remain opt-in; activation replay is idempotent',()=>{assert.equal(candidateArcaneLaw(true).capacityGains.length,11);assert.equal(candidateArcaneLaw(2).capacityGains.length,16);const old=middleSetup();assert.equal(gm(old,{targets:{bad:t('integrate-circuit',{subject:'spell-6'})}}).result.reason,'world-definition');let s=advancedReady(13);s=step(s,'integrate-13');const req=q(s,'manifest-13'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});});
+test('advanced laws and runtime spell definitions remain opt-in; activation replay is idempotent',()=>{assert.equal(candidateArcaneLaw(true).capacityGains.length,11);assert.equal(candidateArcaneLaw(2).capacityGains.length,16);const old=middleSetup();assert.equal(gm(old,{targets:{bad:t('integrate-circuit',{subject:'spell-6'})}}).result.reason,'world-definition');let s=advancedReady(13,currentApexSetup());s=step(s,'integrate-13');const req=q(s,'manifest-13'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});});
 test('a runtime-defined spell and contextual application can use earned Domain authority without a scenario-specific rule',()=>{let s=advancedReady(15);s=step(advancedProof(s,15),'circle-15');s=fill(s);const p={...structuredClone(s.arcaneSpells['spell-15']),name:'Workshop illumination',components:s.arcaneSpells['spell-15'].components.filter(k=>k!=='dominion')},targets={};for(const k of ['weave','practice','prove','refine'])targets[k+'-workshop']=t(k+'-spell',{subject:'workshop',...(k==='practice'?{effort:6}:{})});targets['integrate-workshop']=t('integrate-circuit',{subject:'workshop'});targets['workshop-use']={...structuredClone(s.targets.cast),context:{...s.targets.cast.context,description:'Illuminate a newly encountered mechanism',dc:35},arcaneUse:{spell:'workshop',application:'illuminate',manifestation:'domain'}};const r=gm(s,{arcaneSpells:{workshop:p},targets});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;for(const k of ['weave','practice','prove','refine','integrate'])s=step(s,k+'-workshop');const a=act(s,'workshop-use','attempt');assert.equal(a.result.status,'committed');assert.equal(a.result.total,a.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+8);assert.equal(a.result.spellUse.manifestation,'domain');});
 test('Sovereign Magus requires paid World manifestation and successful compatible application',()=>{let s=apexReady(16);reject(s,'circle-16');if(!av(s).advanced.domain.active)s=step(s,'manifest-15');const v=av(s).mana;s=step(s,'world');assert.equal(av(s).mana,v-40);assert.equal(av(s).apex.world.until,s.time+240);reject(s,'world');reject(s,'circle-16');s.targets['cast-16'].context.dc=40;const r=act(s,'cast-16','attempt');assert.equal(r.result.spellUse.manifestation,'world');assert.equal(r.result.total,r.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+12);assert.equal(av(step(r.state,'circle-16')).circle.name,'Sovereign Magus');});
 test('Astral Magus uses a known realm link for pure remote inquiry without moving the actor',()=>{let s=renewWorld(apexReady(17));reject(s,'trace');reject(s,'cast-17','access','attempt');s=know(s,['fact-astral']);s=step(s,'trace');reject(s,'circle-17');const r=act(s,'cast-17','attempt');assert.equal(r.result.success,true);assert.equal(r.state.actors.a.location,'yard');assert.deepEqual(r.result.discovery.learned,['fact-trace']);assert.equal(r.result.manaDelta,-(av(s).spells['spell-17'].mu-3+8));assert.equal(av(step(r.state,'circle-17')).circle.name,'Astral Magus');const n=structuredClone(s);n.time=n.arcane.a.apex.world.until;reject(n,'cast-17','access','attempt');const other=structuredClone(s);other.targets['cast-17'].location='elsewhere';reject(other,'cast-17','access','attempt');});
@@ -109,7 +109,7 @@ test('World Magus binds an established realm through an earned integrated spell 
 test('Realm Magus proves application-scoped Personal Law rather than automatic authority',()=>{let s=renewWorld(apexReady(19));reject(s,'cast-19','arcane-capability','attempt');s=step(s,'personal');reject(s,'circle-19');const wrong=structuredClone(s);wrong.targets['cast-19'].arcaneUse.application='illuminate';reject(wrong,'cast-19','arcane-capability','attempt');s.targets['cast-19'].context.dc=44;const r=act(s,'cast-19','attempt');assert.equal(r.result.total,r.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+16);assert.equal(av(step(r.state,'circle-19')).circle.name,'Realm Magus');});
 test('Absolute Magus needs full earned architecture and law unification; efficiency applies only to personal casting',()=>{let s=renewWorld(apexReady(20));reject(s,'circle-20');s=step(s,'unity');s=step(s,'circle-20');assert.equal(av(s).circle.name,'Absolute Magus');assert.equal(av(s).circle.next,null);assert.equal(av(s).structures.length,101);assert.equal(av(s).capacity,2600);assert.equal(av(s).throughput,400);assert.equal(av(s).control,32);const r=act(s,'cast-20','attempt');assert.equal(r.result.manaDelta,-(av(s).spells['spell-20'].mu-6));assert.equal(act(s,'cast','attempt').result.manaDelta,-6);});
 test('failed apex casting pays mana and does not earn proof; link and state definitions validate',()=>{let s=renewWorld(apexReady(16));const n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets['cast-16'].context.dc=30;n.rng=0;const r=act(n,'cast-16','attempt');assert.equal(r.result.status,'committed');assert.equal(r.result.success,false);assert.equal(r.result.manaDelta,-(av(n).spells['spell-16'].mu-3));assert.equal(r.state.arcane.a.apex.worldProofs,undefined);reject(r.state,'circle-16');const bad=structuredClone(s);bad.arcane.a.apex.link={fact:'fact-mechanism',location:'mechanism'};assert.throws(()=>validate(bad),/invalid arcane astral link/);});
-test('new apex law is optional; preparation replay charges once and legacy targets reject',()=>{assert.equal(candidateArcaneLaw(2).capacityGains.length,16);assert.equal(candidateArcaneLaw(3).capacityGains.length,21);let s=apexReady(16);if(!av(s).advanced.domain.active)s=step(s,'manifest-15');const req=q(s,'world'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});assert.equal(gm(advancedSetup(),{targets:{bad:t('raise-world',{subject:'spell-15'})}}).result.reason,'world-definition');});
+test('new apex law is optional; preparation replay charges once and legacy targets reject',()=>{assert.equal(candidateArcaneLaw(2).capacityGains.length,16);assert.equal(candidateArcaneLaw(3).capacityGains.length,21);let s=apexReady(16,currentApexSetup());if(!av(s).advanced.domain.active)s=step(s,'manifest-15');const req=q(s,'world'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});assert.equal(gm(advancedSetup(),{targets:{bad:t('raise-world',{subject:'spell-15'})}}).result.reason,'world-definition');});
 test('runtime-defined spell and context use the same scoped Personal Law; impure astral targets reject',()=>{let s=renewWorld(apexReady(19));s=step(apexProof(s,19),'circle-19');s=fill(s);s=renewWorld(s);const p={...structuredClone(s.arcaneSpells['spell-19']),name:'Glass kiln regulation',components:s.arcaneSpells['spell-19'].components.filter(k=>k!=='axiom')},targets={};for(const k of ['weave','practice','prove','refine'])targets[k+'-kiln']=t(k+'-spell',{subject:'kiln',...(k==='practice'?{effort:6}:{})});targets['integrate-kiln']=t('integrate-circuit',{subject:'kiln'});targets.kiln={...structuredClone(s.targets.cast),context:{...s.targets.cast.context,description:'Regulate temperature in a newly encountered kiln',dc:44},arcaneUse:{spell:'kiln',application:'heat',manifestation:'personal'}};const r=gm(s,{arcaneSpells:{kiln:p},targets});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;for(const k of ['weave','practice','prove','refine','integrate'])s=step(s,k+'-kiln');const a=act(s,'kiln','attempt');assert.equal(a.result.status,'committed');assert.equal(a.result.total,a.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+16);assert.equal(a.result.spellUse.manifestation,'personal');const bad=structuredClone(s.targets['cast-17']);bad.arcaneUse.field=true;assert.equal(gm(s,{targets:{bad}}).result.reason,'world-definition');});
 function identityReady(k){let s=ready(setup('F',true,{trait:k,focus:'circulation'}));for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-1');return step(s,'circle-1');}
 test('seven correlated Arcane aptitudes are private until assessment and influence actual circulation',()=>{let s=setup('C',false,{focus:'circulation'});assert.equal(av(s).aptitudes,undefined);s=step(s,'ignite');s.actors.a.mana=40;s=step(s,'small');assert.equal(av(s).mana,48);s=step(s,'assess');assert.equal(av(s).potential,'C');assert.equal(av(s).aptitudes.circulation,'B');assert.equal(av(s).aptitudes['magical-control'],'D');assert.equal(Object.keys(av(s).aptitudes).length,7);const n=structuredClone(s);n.actors.a.living.development.potential.find(g=>g.group==='arcane-affinity').profile='SS';assert.throws(()=>validate(n),/correlated arcane aptitude/);assert.equal(av(setup()).aptitudes,undefined);});
@@ -119,10 +119,10 @@ test('Heaven’s Perfect Circuit reduces proven spell cost, including failure, b
 test('Myriad Element Origin improves essence study and reduces only composite spell casting cost',()=>{let s=midReady(6,middleSetup(true,{trait:'myriad-element-origin',focus:'circulation'}));s=step(s,'express');s=step(midProof(s,6),'circle-6');s=fill(s);const r=gm(s,{targets:{'light-small':t('study-principle',{subject:'light',effort:1})}});assert.equal(r.result.status,'committed',r.result.detail);s=step(r.state,'light-small');assert.equal(av(s).principles.light,4);for(const k of ['weave','practice','prove'])s=step(s,k+'-7');assert.equal(act(s,'cast-7','attempt').result.manaDelta,-(av(s).spells['spell-7'].mu-2));assert.equal(act(s,'cast','attempt').result.manaDelta,-6);});
 test('Eyes of the First Arcana improve known contextual inquiry without supplying missing knowledge',()=>{let s=identityReady('eyes-first-arcana');s=step(s,'express');const n=structuredClone(s);n.actors.a.knowledge=n.actors.a.knowledge.filter(k=>k!=='fact-mechanism');assert.notEqual(act(n,'cast','attempt').result.status,'committed');s.actors.a.attribute=30;s.actors.a.proficiency=0;s.targets.cast.context.dc=20;const r=act(s,'cast','attempt');assert.equal(r.result.total,r.result.roll+14);assert.equal(r.result.manaDelta,-6);});
 test('World Devouring Mana Core uses finite registered stock, no second mana balance or repeated absorption',()=>{let s=identityReady('world-devouring-mana-core');reject(s,'absorb');s=step(s,'express');s.actors.a.mana=0;const v=av(s).capacity;assert.equal(v,170);s=step(s,'absorb');assert.equal(av(s).mana,60);assert.equal(s.targets.absorb.arcane.stock,15);s=step(s,'absorb');assert.equal(av(s).mana,75);assert.equal(s.targets.absorb.arcane.stock,0);reject(s,'absorb');});
-test('lesser Arcane constitution expression changes only native capacity and retains grade, costs and replay',()=>{const k='arcane-heritage-mana-architecture-divine';let s=step(setup('F',false,{trait:k,focus:'circulation'}),'ignite');const req=q(s,'express'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});assert.equal(av(n).capacity,190);assert.equal(av(n).mana,av(s).mana-4);assert.equal(view(n,'a','player').inheritances[0].grade,'divine');assert.equal(av(n).circle.number,0);});
+test('lesser Arcane constitution expression changes only native capacity and retains grade, costs and replay',()=>{const k='arcane-heritage-mana-architecture-divine';let s=step(currentArcaneSetup('F',{trait:k,focus:'circulation'}),'ignite');const req=q(s,'express'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=resolve(s,req,'player');assert.deepEqual(reconcile({text:p.after},req,'player'),r.result);assert.deepEqual(resolve(n,req,'player'),{state:n,result:r.result});assert.equal(av(n).capacity,190);assert.equal(av(n).mana,av(s).mana-4);assert.equal(view(n,'a','player').inheritances[0].grade,'divine');assert.equal(av(n).circle.number,0);});
 
 function evolutionSetup(k){return {trait:k,focus:'circulation',evolution:true};}
-function evolutionReady(k,n,identity=evolutionSetup(k)){let s=n===5?firstFive(middleSetup(3,identity)):midReady(n,middleSetup(3,identity));if(n>5)s=step(midProof(s,n),'circle-'+n);return evolutionTargets(s,k);}
+function evolutionReady(k,n,identity=evolutionSetup(k),current=false){const initial=current?currentApexSetup(identity):middleSetup(3,identity);let s=n===5?firstFive(initial):midReady(n,initial);if(n>5)s=step(midProof(s,n),'circle-'+n);return evolutionTargets(s,k);}
 function evolutionTargets(s,k){const r=gm(s,{targets:{evolve1:t('evolve-arcane-trait',{subject:k,step:1}),evolve2:t('evolve-arcane-trait',{subject:k,step:2})}});assert.equal(r.result.status,'committed',r.result.detail);return fill(step(r.state,'express'));}
 function evolveBoth(s){reject(s,'evolve2');s=step(s,'evolve1');return step(s,'evolve2');}
 test('five opt-in Supreme architectures require inherited expression, ordered anatomy and paid stages',()=>{const k='infinite-astral-mana-heart',old=withArcaneIdentity(candidateArcaneLaw(3)),l=deepenArcaneLaw(old);assert.equal(Object.values(l.identity.traits).filter(t=>t.architecture).length,5);assert.equal(Object.values(old.identity.traits).filter(t=>t.architecture).length,0);let s=evolutionReady(k,6);const v=av(s).mana,cap=av(s).capacity;s=step(s,'evolve1');assert.equal(av(s).mana,v-12);assert.equal(av(s).constitutions[0].architecture.stage,1);assert.equal(av(s).capacity,cap);s=step(s,'evolve2');assert.equal(av(s).mana,v-32);assert.equal(av(s).circle.number,6);assert.equal(av(s).constitutions[0].architecture.next,null);reject(s,'evolve2');const n=structuredClone(s);n.arcane.a.architecture[k]=3;assert.throws(()=>validate(n),/invalid arcane architecture evidence/);});
@@ -131,7 +131,7 @@ test('Heavenly Circuit Concordance transmits compatible refinement between prove
 test('Myriad Essence Constellation comprehends multiple registered essences from a known manual, but still requires weaving and proof',()=>{const k='myriad-element-origin';let s=evolveBoth(evolutionReady(k,6));const r=gm(s,{arcaneSpells:{newpattern:{law:'ac',name:'Cooling breeze',components:['water','wind','lance'],seconds:2,manual:'fact-manual'}},targets:{studynew:t('study-constellation',{subject:'newpattern'}),weavenew:t('weave-spell',{subject:'newpattern'}),provenew:t('prove-spell',{subject:'newpattern'})}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;reject(s,'weavenew');const v=av(s).mana;s=step(s,'studynew');assert.equal(av(s).mana,v-5);assert.equal(av(s).principles.water,4);assert.equal(av(s).principles.wind,4);assert.equal(av(s).spells.newpattern,undefined);reject(s,'studynew');s=step(s,'weavenew');reject(s,'provenew');});
 test('Living Formula Observatory deciphers multiple form and modifier principles only from known manuals',()=>{const k='eyes-first-arcana';let s=evolveBoth(evolutionReady(k,5));const r=gm(s,{arcaneSpells:{formula:{law:'ac',name:'Balanced curve',components:['flame','lance','balance','curve'],seconds:2,manual:'fact-mechanism'},unknown:{law:'ac',name:'Unknown formula',components:['flame','lance','balance','curve'],seconds:2,manual:'fact-opened'}},targets:{read:t('read-formula',{subject:'formula'}),unknown:t('read-formula',{subject:'unknown'})}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;reject(s,'unknown');const before=[...s.actors.a.knowledge];s=step(s,'read');assert.equal(av(s).principles.balance,4);assert.equal(av(s).principles.curve,4);assert.deepEqual(s.actors.a.knowledge,before);assert.equal(av(s).spells.formula,undefined);});
 test('World Assimilation Crucible spends finite absorbed stock on stability even at full mana',()=>{const k='world-devouring-mana-core';let s=fill(evolveBoth(evolutionReady(k,6)));s.arcane.a.stability=90;const cap=av(s).capacity;s=step(s,'absorb');assert.equal(av(s).stability,98);assert.equal(av(s).mana,cap);assert.equal(s.targets.absorb.arcane.stock,59);s=step(s,'absorb');assert.equal(av(s).stability,100);assert.equal(s.targets.absorb.arcane.stock,55);reject(s,'absorb');s.actors.a.mana=cap-20;s=step(s,'absorb');assert.equal(av(s).mana,cap);assert.equal(s.targets.absorb.arcane.stock,35);});
-test('failed evolution pays its mana cost without earning a stage; successful replay is idempotent',()=>{const k='infinite-astral-mana-heart',s=evolutionReady(k,6),n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets.evolve1.arcane.dc=20;n.rng=0;const r=act(n,'evolve1');assert.equal(r.result.success,false);assert.equal(av(r.state).mana,av(n).mana-12);assert.equal(r.state.arcane.a.architecture,undefined);const req=q(s,'evolve1'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const a=decode(p.after,'disposable');assert.deepEqual(resolve(a,req,'player').state,a);});
+test('failed evolution pays its mana cost without earning a stage; successful replay is idempotent',()=>{const k='infinite-astral-mana-heart',s=evolutionReady(k,6,evolutionSetup(k),true),n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets.evolve1.arcane.dc=20;n.rng=0;const r=act(n,'evolve1');assert.equal(r.result.success,false);assert.equal(av(r.state).mana,av(n).mana-12);assert.equal(r.state.arcane.a.architecture,undefined);const req=q(s,'evolve1'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const a=decode(p.after,'disposable');assert.deepEqual(resolve(a,req,'player').state,a);});
 test('Perpetual Astral Circuit extends an earned World manifestation supporting existing Personal Law',()=>{const k='infinite-astral-mana-heart';let s=apexReady(19,apexSetup(evolutionSetup(k)));s=step(apexProof(s,19),'circle-19');s=evolveBoth(evolutionTargets(s,k));s=renewWorld(s);const r=gm(s,{targets:{renew:t('renew-manifestation',{subject:'world'}),repeatPersonal:{...structuredClone(s.targets['cast-19']),progress:0,context:{...structuredClone(s.targets['cast-19'].context),uses:1}}}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;s.time=s.arcane.a.apex.world.until-10;const before=s.arcane.a.apex.world.until;s=step(s,'renew');assert.equal(s.arcane.a.apex.world.until,before+30);s.time=before;const a=act(s,'repeatPersonal','attempt');assert.equal(a.result.success,true);assert.equal(a.result.spellUse.manifestation,'personal');assert.equal(a.state.arcane.a.circle,19);});
 const lesserId=(family,grade)=>'arcane-heritage-'+family+'-'+grade;
 const lesserReady=(k,n=5)=>evolutionReady(k,n,{...evolutionSetup(k),evolution:2});
@@ -141,7 +141,7 @@ test('Heavenly Reclamation Sea ends a paid local field to reclaim bounded mana o
 test('Divine Origin Anchor restores collapsed stability by spending shared mana without changing Circle',()=>{const k=lesserId('mana-architecture','divine');let s=evolveBoth(lesserReady(k));s=gm(s,{targets:{recenter:t('recenter-origin')}}).state;s.arcane.a.stability=0;const v=av(s).mana,r=act(s,'recenter');assert.equal(r.result.success,true);assert.equal(r.result.manaDelta,-8);assert.equal(av(r.state).stability,10);assert.equal(av(r.state).circle.number,5);const n=structuredClone(s);n.actors.a.mana=7;reject(n,'recenter','resource');assert.equal(av(s).mana,v);});
 test('Heavenly Learning Current circulates mana and studies one eligible essence from known runtime manual',()=>{const k=lesserId('circulation','legendary');let s=evolveBoth(lesserReady(k));const p={law:'ac',name:'Cooling pattern',components:['water','lance'],seconds:2,manual:'fact-manual'},r=gm(s,{arcaneSpells:{cool:p},targets:{flow:t('flow-study',{subject:'cool',source:'water'}),weavecool:t('weave-spell',{subject:'cool'})}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;const u=gm(s,{arcaneSpells:{unknown:{...p,manual:'fact-opened'}},targets:{unknown:t('flow-study',{subject:'unknown',source:'water'})}});assert.equal(u.result.status,'committed',u.result.detail);s=u.state;reject(s,'unknown');const v=av(s).mana;s=step(s,'flow');assert.equal(av(s).mana,v+4);assert.equal(av(s).principles.water,1);reject(s,'weavecool');for(let i=0;i<3;i++)s=step(s,'flow');reject(s,'flow');s=step(s,'weavecool');assert.equal(av(s).spells.cool.proven,false);});
 test('Sovereign Attunement Matrix tunes a proven essence and applies to runtime single-essence spell only',()=>{const k=lesserId('magical-control','legendary');let s=evolveBoth(lesserReady(k,6));const p={law:'ac',name:'New flame pattern',components:['flame','lance','focus'],seconds:2,manual:'fact-manual'},r=gm(s,{arcaneSpells:{newflame:p},targets:{attuneFlame:t('attune-essence',{subject:'flame'}),attuneWater:t('attune-essence',{subject:'water'}),weavenew:t('weave-spell',{subject:'newflame'}),practicenew:t('practice-spell',{subject:'newflame',effort:6}),provenew:t('prove-spell',{subject:'newflame'}),castnew:{...structuredClone(s.targets.cast),arcaneUse:{spell:'newflame',application:'heat'}},castfield:{...structuredClone(s.targets.cast),arcaneUse:{spell:'newflame',application:'heat',field:true}}}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;reject(s,'attuneWater');s=step(s,'attuneFlame');reject(s,'attuneFlame');assert.equal(av(s).attunedEssence,'flame');for(const k of ['weavenew','practicenew','provenew'])s=step(s,k);const a=act(s,'castnew','attempt');assert.equal(a.result.manaDelta,-7);if(!av(s).intermediate.field.active)s=step(s,'attune');assert.equal(act(s,'castfield','attempt').result.manaDelta,-8);const n=structuredClone(s);n.arcane.a.attunedEssence='water';assert.throws(()=>validate(n),/invalid arcane attunement/);});
-test('lesser evolution failure is paid and successful action replay is idempotent',()=>{const k=lesserId('mana-architecture','divine'),s=lesserReady(k),n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets.evolve1.arcane.dc=20;n.rng=0;const r=act(n,'evolve1');assert.equal(r.result.success,false);assert.equal(r.result.manaDelta,-12);assert.equal(r.state.arcane.a.architecture,undefined);const req=q(s,'evolve1'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const a=decode(p.after,'disposable');assert.deepEqual(resolve(a,req,'player').state,a);});
+test('lesser evolution failure is paid and successful action replay is idempotent',()=>{const k=lesserId('mana-architecture','divine'),s=evolutionReady(k,5,{...evolutionSetup(k),evolution:2},true),n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets.evolve1.arcane.dc=20;n.rng=0;const r=act(n,'evolve1');assert.equal(r.result.success,false);assert.equal(r.result.manaDelta,-12);assert.equal(r.state.arcane.a.architecture,undefined);const req=q(s,'evolve1'),p=prepare({revision:'one',text:JSON.stringify(s)},req,'player');assert.equal(p.kind,'write');const a=decode(p.after,'disposable');assert.deepEqual(resolve(a,req,'player').state,a);});
 test('Divine Origin Anchor can explicitly cast a proven ordinary spell at zero stability for additional mana',()=>{const k=lesserId('mana-architecture','divine');let s=evolveBoth(lesserReady(k));const r=gm(s,{targets:{emergency:{...structuredClone(s.targets.cast),arcaneUse:{spell:'spell-1',application:'heat',origin:true}}}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;reject(s,'emergency','arcane-capability','attempt');s.arcane.a.stability=0;reject(s,'cast','arcane-capability','attempt');const a=act(s,'emergency','attempt');assert.equal(a.result.success,true);assert.equal(a.result.manaDelta,-14);assert.equal(a.result.spellUse.origin,true);assert.equal(av(a.state).stability,1);const n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets.emergency.context.dc=20;n.rng=0;const b=act(n,'emergency','attempt');assert.equal(b.result.success,false);assert.equal(b.result.manaDelta,-14);assert.equal(av(b.state).stability,0);assert.ok(!b.state.actors.a.knowledge.includes('fact-opened'));const poor=structuredClone(s);poor.actors.a.mana=13;reject(poor,'emergency','resource','attempt');});
 
 const combatDummy=()=>({controller:'defender',location:'yard',mana:100,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Training opponent')});
@@ -341,7 +341,7 @@ test('refined Arcane combat calibration: actual attainment, stability, investmen
 
 test('original formula is devised and woven through native knowledge and expenditure, then practiced, proven and used',async()=>{
  const {inspectFormula,inspectComposition,inspectApplication}=await import('./gameplay.mjs');
- let s=fill(firstFive());
+ let s=fill(firstFive(currentApexSetup()));
  const inspect=x=>inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',x);
  assert.equal(inspect({name:'Impossible',components:['flame','unknown']}).ready,false);
  assert.equal(inspect({name:'Renamed Flame',components:['lance','flame']}).ready,false);
@@ -422,7 +422,7 @@ test('earned Circle V embodied capability persists without mana and alters actua
 
 test('original manuscript offer requires earned proof and independent reading and native mastery',async()=>{
  const {inspectFormula,inspectShareFormula,inspectOfferedFormulas,inspectProgression}=await import('./gameplay.mjs');
- let s=fill(firstFive());
+ let s=fill(firstFive(currentApexSetup()));
  // Independent learner fixture has ordinary native attainment, but no
  // knowledge of the subsequently invented formula or its personal circuit.
  s.actors.b={...structuredClone(s.actors.a),controller:'learner'};
@@ -483,16 +483,18 @@ for(const quiet of [false,true])test('motivated independent arcanist originates 
 
 test('a faster competing attack can interrupt preparation of a proven original Arcane formula',async()=>{
  const {inspectFormula,inspectComposition,prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
- let s=fill(firstFive());
+ let s=fill(firstFive(currentApexSetup()));
  const original=inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{name:'Cinder Thread',components:['flame','lance','shape']});
  assert.ok(original.ready);const weave=resolve(s,{...q(s,original.targetId,original.intent),inputs:original.inputs},'player');
  assert.equal(weave.result.success,true);s=weave.state;
  s=step(fill(s),original.spellId+'-practice');s=step(fill(s),original.spellId+'-prove');s=fill(s);
  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
- s.actors.b={controller:'world',location:'yard',attribute:50,proficiency:60,mana:100,knowledge:[],living:ordinaryHuman('Rival'),combatCoordinates:{location:'yard',x:2,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',attribute:50,proficiency:60,combatCoordinates:{location:'yard',x:2,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.actors.b.living.name='Rival';s.arcane.b=structuredClone(s.arcane.a);
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Close probe',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true,reach:2}};
  s.targets.lance={location:'yard',progress:0,context:{actorId:'a',description:'Flame lance',dc:1,cost:0,seconds:12,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:3,damageKind:'magical',scaling:'native',repeatable:true,reach:30,requires:['focus']},arcaneUse:{spell:'spell-1',application:'heat'}};
- s.targets.response={location:'yard',progress:0,context:{actorId:'b',description:'Disrupting blow',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:10,damageKind:'kinetic',repeatable:true,reach:2,injury:{site:'head',description:'Disorienting blow',blocks:['focus']}}};
+ s.targets.response={location:'yard',progress:0,context:{actorId:'b',description:'Disrupting native impact',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2,injury:{site:'head',description:'Disorienting blow',blocks:['focus']}},arcaneUse:{spell:'spell-5',application:'heat'}};
+ s.actors.b.agency.goals=[{id:'interrupt',targetId:'response',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
  const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));s=fill(probe.state);
  const composition=inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',{template:'lance',opponent:'b',tempo:'heavy',investment:1,spell:original.spellId});
  assert.ok(composition.ready);
@@ -510,7 +512,7 @@ test('a faster competing attack can interrupt preparation of a proven original A
 
 test('an independently prepared native Arcane counter completes before a longer cast and absorbs its matching impact',async()=>{
  const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
- let s=fill(ready(setup('F')));s.actors.a.attribute=80;
+ let s=fill(ready(currentArcaneSetup('F')));s.actors.a.attribute=80;
  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  // Both disposable participants have the actual earned Circle 0 and proven
  // spell from the trajectory; the rival independently controls its use.
@@ -560,12 +562,15 @@ test('newly earned embodied Circle V capacity supports sustained matched physica
 
 test('two independent direct foundational Arcane casts contact simultaneously, each spending mana once',async()=>{
  const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
- let s=fill(ready(setup('F')));s.actors.a.attribute=60;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ let s=fill(ready(currentArcaneSetup('F')));s.actors.a.attribute=60;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  s.actors.b={...structuredClone(s.actors.a),controller:'world',combatCoordinates:{location:'yard',x:5,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}};
  s.actors.b.living.name='Arcane rival';s.arcane.b=structuredClone(s.arcane.a);
  const target=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Reciprocal flame cast',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-1',application:'heat'}});
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Ranging application',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true,reach:30}};
  s.targets.clash=target('a','b');s.targets.response=target('b','a');
+ // This fixture isolates a reciprocal prepared contact, not a preference
+ // contest between its earlier newly available native interceptions.
+ s.actors.b.agency.goals=[{id:'reply',targetId:'response',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
  const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed');s=probe.state;validate(s);
  const req=q(s,'clash','attempt'),write=prepareGameplay({revision:'one',text:JSON.stringify(s)},req,'player',{worldTurns:1});assert.equal(write.kind,'write');
  const n=JSON.parse(write.after);validate(n);const receipt=n.history[req.requestId].result;
@@ -575,12 +580,10 @@ test('two independent direct foundational Arcane casts contact simultaneously, e
  assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').action.elapsed,5);
 });
 
-test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',ctx=>{
- let initial=apexSetup();Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
+test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',async ctx=>{
+ const initial=currentApexSetup();
  let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
- // Apply the established refinement pilot to the actual earned architecture,
- // as in the earlier eighth-circle comparison. No invented rank or health.
- s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);
+ assert.equal(s.actors.a.living.health.maxHp,336075);assert.equal(s.actors.a.living.health.maxStamina,1209610);
  const h=s.actors.a.living.health;
  assert.equal(s.arcane.a.circle,20);assert.ok(h.maxHp>1000);assert.ok(h.maxStamina>1000);
  s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer Absolute Magus';s.arcane.b=structuredClone(s.arcane.a);
@@ -588,12 +591,8 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Proven direct apex formula',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true},arcaneUse:{spell:'spell-20',application:'heat'}});
  s.targets.apexA=strike('a','b');s.targets.apexB=strike('b','a');s.targets.apexMortal=strike('a','c');
  validate(s);const before=JSON.stringify(s),start=s.time,initialHp=h.hp,initialMana=s.actors.a.mana;
- // A separate opted-in branch of this genuinely earned apex architecture
- // measures passive circuit defence at zero mana, not a seeded new rank.
- const modern=structuredClone(s);modern.embodiedAscension=true;
- const legacyResistance=view(s,'a','player').intrinsicDurability.magical;
- const resistance=view(modern,'a','player').intrinsicDurability.magical;
- assert.ok(resistance>legacyResistance);
+ const modern=structuredClone(s),resistance=view(s,'a','player').intrinsicDurability.magical;
+ assert.equal(resistance,89760);
  modern.actors.a.mana=0;modern.actors.b.mana=0;
  assert.equal(view(modern,'a','player').intrinsicDurability.magical,resistance);
  const weak={location:'yard',progress:0,context:{actorId:'c',description:'Ordinary hostile magical impact',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:Math.max(1,Math.floor(resistance/2)),damageKind:'magical'}};
@@ -602,17 +601,9 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);
  assert.equal(hit.result.combat.damage,0);assert.equal(hit.result.combat.intrinsicProtection.absorbed,weak.combat.damage);
  assert.equal(hit.state.actors.a.mana,0);assert.equal(hit.state.actors.a.living.health.hp,modern.actors.a.living.health.hp);validate(hit.state);
- const peers=structuredClone(s);peers.embodiedAscension=true;
- let evolved=peers,modernDamage=0;for(let i=0;i<4;i++){
-  const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'apexA':'apexB',out=resolve(evolved,{...q(evolved,targetId,'attempt'),actorId},actorId==='a'?'player':'defender');
-  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.manaDelta<0);modernDamage+=out.result.combat.damage;
-  assert.equal(out.state.actors[opponent].living.health.hp,evolved.actors[opponent].living.health.hp-out.result.combat.damage);
-  assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);evolved=out.state;validate(evolved);
- }
- assert.ok(modernDamage>0);ctx.diagnostic('Embodied Absolute Magi '+JSON.stringify({resistance,legacyResistance,modernDamage,exchanges:4,elapsed:evolved.time-peers.time}));
  const disparity=act(s,'apexMortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.result.success,true);assert.equal(disparity.state.actors.c.living.health.hp,0);assert.equal(JSON.stringify(s),before);
  let damage=0;
- for(let i=0;i<6;i++){
+ for(let i=0;i<4;i++){
   const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'apexA':'apexB',out=resolve(s,{...q(s,targetId,'attempt'),actorId},actorId==='a'?'player':'defender');
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.manaDelta<0);
   if(out.result.combat.hit){const impact=out.result.combat.impact;assert.ok(impact.output>0);assert.equal(impact.output,impact.guardAndCover+impact.nativeAbsorbed+impact.delivered);damage+=out.result.combat.damage;}
@@ -620,9 +611,9 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
   assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);
   s=out.state;validate(s);
  }
- assert.ok(damage>0);assert.equal(s.time,start+30);assert.ok(s.actors.a.mana<initialMana&&s.actors.b.mana<initialMana);
+ assert.ok(damage>0);assert.equal(s.time,start+20);assert.ok(s.actors.a.mana<initialMana&&s.actors.b.mana<initialMana);
  assert.equal(s.actors.a.living.health.hp+s.actors.b.living.health.hp,2*initialHp-damage);
- ctx.diagnostic('Absolute Magi native exchanges '+JSON.stringify({exchanges:6,elapsed:s.time-start,initialHp,damage,remainingHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},manaSpent:{a:initialMana-s.actors.a.mana,b:initialMana-s.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ ctx.diagnostic('Absolute Magi native exchanges '+JSON.stringify({exchanges:4,elapsed:s.time-start,initialHp,damage,remainingHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},manaSpent:{a:initialMana-s.actors.a.mana,b:initialMana-s.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
  // A branch of the same genuinely earned opening isolates embodied effort
  // from mana delivery. Recovery is executed, not a seeded stamina refill.
  let body=JSON.parse(before);body.actors.a.mana=body.actors.b.mana=0;
@@ -757,9 +748,12 @@ test('earned Circle VII mage sustains a proven bodily enchantment, pays for each
 // High-stage direct applications use the same common-contact transaction.
 test('earned apex Arcane heart supports reciprocal independently chosen casts and funded barriers at a single contact instant',ctx=>{
  const trait='infinite-astral-mana-heart';
- let initial=apexSetup(evolutionSetup(trait));Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
- let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));
- s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s=fill(s);
+ const initial=currentApexSetup(evolutionSetup(trait));
+ const mortalHp=initial.actors.a.living.health.maxHp;
+ let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));s=fill(s);
+ assert.equal(s.actors.a.living.health.maxHp,mortalHp+25*(13440-1),'earned Circle XX embodied health');
+ assert.equal(s.actors.a.living.health.maxStamina,100+10*(13440-1)*Math.floor(Math.sqrt(96)),'earned Circle XX endurance');
+ assert.equal(s.actors.a.living.health.hp,s.actors.a.living.health.maxHp);
  const reg=gm(s,{targets:{barrier:t('form-mana-barrier')}});assert.equal(reg.result.status,'committed',reg.result.detail);s=fill(step(reg.state,'barrier'));
  assert.equal(s.arcane.a.architecture[trait],2);assert.equal(s.arcane.a.circle,20);
  s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
@@ -790,13 +784,57 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  const disparity=act(s,'mortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.state.actors.c.living.health.hp,0);
  // Multiple full-reserve exchanges must each be decided independently.
  // A real one-second observation allows the NPC's routine to become due.
- for(let i=1;i<=2;i++)s.targets['pause-'+i]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent for a moment',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
+ for(let i=1;i<=11;i++)s.targets['pause-'+i]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent for a moment',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
  const initialHp=s.actors.a.living.health.hp,initialMana=s.actors.a.mana,start=s.time;
- for(let i=0;i<3;i++){
-  const r=resolveEncounter(s,q(s,'clash','attempt'),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));assert.equal(r.state.time,s.time+5);assert.ok(r.state.actors.a.living.health.hp>0&&r.state.actors.b.living.health.hp>0);s=r.state;validate(s);
-  if(i<2)s=step(s,'pause-'+(i+1),'attempt');
+ let exchanges=0;const responses=[],contacts=[];
+ const limit=64;let termination='trial-limit';
+ for(let i=0;i<limit;i++){
+  if(['a','b'].some(id=>!s.actors[id].living.health.hp)){termination='incapacitation';break;}
+  if(s.actors.a.mana<cost){termination='cast-reserve';break;}
+  if(!s.arcane.a.stability){termination='circuit-stability';break;}
+  const request=q(s,'clash','attempt'),r=resolveEncounter(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+  const exchange=r.result.combat.exchange,reaction=exchange?.reaction;
+  const contact={at:r.state.time-start,a:{hit:r.result.combat.hit,damage:r.result.combat.damage,roll:r.result.roll,total:r.result.total,dc:r.result.dc},b:null};
+  // The scarce-reserve case above requires simultaneous contact. This
+  // sustained encounter must instead respect each independent tactical choice.
+  const receipts=Object.entries(r.state.history).filter(([id])=>!Object.hasOwn(s.history,id)&&id!==request.requestId);
+  assert.equal(receipts.length,reaction?1:0);assert.equal(r.state.revision,s.revision+1+receipts.length);
+  if(reaction){
+   const reply=receipts[0][1].result;assert.equal(reply.combat.kind,reaction.kind);assert.equal(reaction.actorId,'b');
+   assert.equal(exchange.startedAt,s.time);assert.equal(exchange.scheduledAt,s.time+5);
+   if(exchange.simultaneous){assert.equal(reaction.kind,'strike');assert.equal(reaction.at,s.time+5);}
+   else assert.ok(reaction.at<s.time+5&&reaction.at>s.time);
+   if(reaction.kind==='guard')assert.equal(reply.combat.mode,reaction.mode);
+   contact.b={kind:reaction.kind,mode:reaction.mode,hit:reply.combat.hit,damage:reply.combat.damage??0,roll:reply.roll,total:reply.total,dc:reply.dc};
+   responses.push({kind:reaction.kind,mode:reaction.mode,simultaneous:!!exchange.simultaneous});
+   const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
+   assert.equal(s.actors.b.mana-r.state.actors.b.mana,-reply.manaDelta+2*spent);
+  }else{
+   const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
+   assert.equal(s.actors.b.mana-r.state.actors.b.mana,2*spent);
+   responses.push({kind:'none'});
+  }
+  assert.ok(r.state.time>s.time&&r.state.time<=s.time+5);
+  if(!exchange?.interrupted){assert.equal(r.state.time,s.time+5);assert.equal(r.result.manaDelta,-cost);}
+  const spent=s.arcane.a.barrier.remaining-r.state.arcane.a.barrier.remaining;assert.ok(spent>=0);
+  assert.equal(reaction?.ownManaDelta??0,-2*spent||0);
+  assert.equal(s.actors.a.mana-r.state.actors.a.mana,-r.result.manaDelta+2*spent);
+  for(const [id,attacker] of [['a','b'],['b','a']])assert.equal(s.actors[id].living.health.hp-r.state.actors[id].living.health.hp,contact[attacker]?.damage??0);
+  contact.remaining={a:{hp:r.state.actors.a.living.health.hp,mana:r.state.actors.a.mana,barrier:r.state.arcane.a.barrier.remaining,stability:r.state.arcane.a.stability},b:{hp:r.state.actors.b.living.health.hp,mana:r.state.actors.b.mana,barrier:r.state.arcane.b.barrier.remaining,stability:r.state.arcane.b.stability}};
+  contacts.push(contact);
+  assert.deepEqual(resolveEncounter(r.state,request,'player'),{state:r.state,result:r.result});s=r.state;validate(s);exchanges++;
+  // Preserve the original observation sequence, then continue the same
+  // encounter without artificially waiting for the NPC's routine.
+  if(i<11&&s.actors.a.living.health.hp&&s.actors.b.living.health.hp)s=step(s,'pause-'+(i+1),'attempt');
  }
- ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ if(['a','b'].some(id=>!s.actors[id].living.health.hp))termination='incapacitation';
+ else if(s.actors.a.mana<cost)termination='cast-reserve';
+ else if(!s.arcane.a.stability)termination='circuit-stability';
+ assert.ok(exchanges>=3);
+ const counts={};for(const response of responses){const key=response.kind+(response.mode?':'+response.mode:'')+(response.simultaneous?':simultaneous':'');counts[key]=(counts[key]??0)+1;}
+ const attacks=Object.fromEntries(['a','b'].map(id=>{const attempted=contacts.map(x=>x[id]).filter(x=>x&&typeof x.hit==='boolean');return [id,{attempts:attempted.length,hits:attempted.filter(x=>x.hit).length,damage:attempted.reduce((sum,x)=>sum+x.damage,0),dc:attempted.length?[Math.min(...attempted.map(x=>x.dc)),Math.max(...attempted.map(x=>x.dc))]:null}];}));
+ ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,exchanges,termination,counts,attacks,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ ctx.diagnostic('Apex encounter contacts '+JSON.stringify(contacts));
 });
 
 test('evolved Arcane inheritance exposes paid local personal abilities without GM-authored exercise targets',()=>{
@@ -836,7 +874,7 @@ test('Myriad Element Origin understands multiple eligible essences in one real k
 test('congenital formula architecture permits original invention through normal contextual transactions',async()=>{
  const {inspectFormula,inspectApplication}=await import('./gameplay.mjs');
  for(const [trait,components] of [['heavens-perfect-circuit',['flame','lance','focus']],['myriad-element-origin',['flame','light','lance']]]){
-  const make=id=>{let s=setup('F',true,{trait:id,focus:'circulation'});s.embodiedAscension=true;s=step(s,'ignite');for(const k of components)s=step(s,'study-'+k);return fill(s);};
+  const make=id=>{let s=currentArcaneSetup('F',{trait:id,focus:'circulation'});s=step(s,'ignite');for(const k of components)s=step(s,'study-'+k);return fill(s);};
   const ordinary=make(undefined),formula={name:'Personal composite weave',components};
   const inspect=s=>inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',formula);
   assert.equal(inspect(ordinary).ready,false);
@@ -879,12 +917,14 @@ test('Perfect Circuit funds otherwise unavailable early amplified strikes and co
 test('Absolute Magus fractures real known geography, spends finite mana and restores terrain without inventing settlement recovery',async()=>{
  const {terrainCondition}=await import('./world-scope.mjs');
  const {prepareTravel}=await import('./travel-law.mjs');
- let s=renewWorld(apexReady(20));s=step(s,'unity');s=step(s,'circle-20');s.embodiedAscension=true;s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s=fill(s);
+ let s=renewWorld(apexReady(20,currentApexSetup()));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
  const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=(entityId)=>({entityId,text:'Known geography',kind:'fact',discovery:'narrative'});
  const geo=(kind,scope,application)=>t(kind,{scope,subject:'spell-20',application,seconds:12});
  const reg=gm(s,{entities:{world1:entity('world','First world'),region1:entity('region','First region'),region2:entity('region','Second region')},facts:{'fact-yardscope':fact('yard'),'fact-world1':fact('world1'),'fact-region1':fact('region1'),'fact-region2':fact('region2')},worldScopes:{yard:{kind:'realm',fact:'fact-yardscope',resistance:0},world1:{kind:'world',parent:'yard',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['yard']},region2:{kind:'region',parent:'world1',fact:'fact-region2',resistance:0,locations:['east']}},biospheres:{region1:{capacity:100,populations:{}},region2:{capacity:100,populations:{}}},targets:{fracture:geo('fracture-terrain','world1','heat'),annihilate:geo('annihilate-world','world1','heat'),restore:geo('reconstruct-terrain','region1','move'),barrier:t('form-mana-barrier')}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=know(reg.state,['fact-yardscope','fact-world1','fact-region1']);s=renewWorld(s);s=fill(s);
- const legacy=structuredClone(s);delete legacy.embodiedAscension;reject(legacy,'fracture');
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;
+ const {arcaneView}=await import('./arcane.mjs');
+ legacy.actors.a.mana=Math.min(legacy.actors.a.mana,arcaneView(legacy,'a').arcane.capacity);reject(legacy,'fracture');
  const drained=structuredClone(s);drained.actors.a.mana=0;reject(drained,'fracture','resource');
  const route={location:'yard',travel:{to:'east',cost:1,seconds:6}};
  assert.equal(prepareTravel(s.actors.a,route,s).reason,undefined);
@@ -925,7 +965,7 @@ test('conventional Arcane anatomy can be practised locally without transporting 
 });
 
 test('sustained certain Arcane study and spell practice reuse native caps, costs and proofs',()=>{
- let s=step(setup('F'),'ignite');s=know(s);s.targets['study-flame'].arcane.effort=1;s.targets['study-flame'].arcane.seconds=3600;
+ let s=step(currentArcaneSetup('F'),'ignite');s=know(s);s.targets['study-flame'].arcane.effort=1;s.targets['study-flame'].arcane.seconds=3600;
  const request={...q(s,'study-flame'),inputs:{sustainedSessions:100}},opts={maxSeconds:86400,worldTurns:1};const batch=lockedGameplayOperation(s,request,'player',opts);assert.equal(batch.result.status,'committed',JSON.stringify(batch.result));const sessions=batch.state.history[request.requestId].result.sustained.sessions;
  let ordinary=s;for(let i=0;i<sessions;i++)ordinary=step(ordinary,'study-flame');assert.deepEqual(batch.state.arcane,ordinary.arcane);assert.deepEqual(batch.state.actors,ordinary.actors);assert.deepEqual(batch.state.targets,ordinary.targets);assert.equal(batch.state.time,ordinary.time);assert.equal(batch.state.rng,ordinary.rng);validate(batch.state);assert.deepEqual(lockedGameplayOperation(batch.state,request,'player',opts),batch);
  s=step(batch.state,'study-lance');s=step(s,'weave-1');s.targets['practice-1'].arcane.effort=1;const practice={...q(s,'practice-1'),inputs:{sustainedSessions:100}};const p=lockedGameplayOperation(s,practice,'player',opts);assert.equal(p.result.status,'committed',JSON.stringify(p.result));let repeated=s;for(let i=0;i<p.state.history[practice.requestId].result.sustained.sessions;i++)repeated=step(repeated,'practice-1');assert.deepEqual(p.state.arcane,repeated.arcane);assert.deepEqual(p.state.actors,repeated.actors);assert.equal(p.state.arcane.a.spells['spell-1'].proven,false);assert.equal(p.state.rng,repeated.rng);validate(p.state);
@@ -938,4 +978,51 @@ test('contextual GM native study remains local, funded, and restricted to indepe
  assert.equal(resolve(s,q(s,'circle-1'),'gm').result.reason,'arcane-capability');
  const awake=resolve(s,request,'gm');assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));assert.equal(awake.state.arcane.a.circle,0);assert.ok(awake.state.time>s.time);assert.deepEqual(resolve(awake.state,request,'gm'),awake);validate(awake.state);
  const controlled=setup();assert.equal(resolve(controlled,q(controlled,'ignite'),'gm').result.reason,'unauthorized');
+});
+
+
+test('earned Arcane middle and apex circles have moderated supernatural growth and paid circuit endurance',async ctx=>{
+ const {embodiedCapability,embodiedVitality,intrinsicDurability}=await import('./native-durability.mjs');
+ // Each specimen earns current anatomy from ignition through its own
+ // progression. No retrospective health reconstruction.
+ const early=firstFive(currentApexSetup()),middle=step(midProof(midReady(10,currentApexSetup()),10),'circle-10');
+ let advanced=advancedReady(15,currentApexSetup());advanced=step(advancedProof(advanced,15),'circle-15');
+ let apex=renewWorld(apexReady(20,currentApexSetup()));apex=step(step(apex,'unity'),'circle-20');
+ const curve=[];
+ for(let s of [early,middle,advanced,apex]){
+  validate(s);
+  const capacity=av(s).capacity;s.actors.a.mana=0;const body=embodiedCapability(s,'a'),resistance=intrinsicDurability(s,'a').magical;
+  const recovered=act(s,'fill');assert.equal(recovered.result.status,'committed');assert.ok(recovered.result.manaDelta>0);assert.ok(recovered.state.actors.a.mana<=capacity);s=recovered.state;
+  // The existing barrier is a real paid action; no expensive full refill
+  // needed simply to compare actual capacity at all four circles.
+  while(s.actors.a.mana<1000&&s.actors.a.mana<capacity)s=step(s,'fill');
+  const registered=gm(s,{targets:{nativeWard:t('form-mana-barrier')}});assert.equal(registered.result.status,'committed');s=registered.state;
+  const before=s.actors.a.mana,ward=act(s,'nativeWard');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.ok(ward.state.arcane.a.barrier.remaining>0);assert.ok(ward.state.actors.a.mana<before);
+  validate(ward.state);
+  curve.push({circle:av(s).circle.number,force:body.force,hp:s.actors.a.living.health.maxHp,stamina:s.actors.a.living.health.maxStamina,capacity,resistance,barrier:ward.state.arcane.a.barrier.remaining,recovery:embodiedVitality(s,'a').recoveryPerHour,circulation:recovered.result.manaDelta});
+ }
+ for(const key of ['force','hp','stamina','capacity','resistance','barrier','circulation'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ assert.ok(curve[1].hp>30000);assert.ok(curve[3].hp<12*curve[1].hp);
+ ctx.diagnostic(JSON.stringify({arcaneScaling:curve}));
+});
+
+test('ignition and each early Arcane circle develop the actual body and reserve without granting higher proof or refill',async ctx=>{
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ let s=currentApexSetup();
+ assert.equal(embodiedCapability(s,'a').force,1);
+ const curve=[];
+ const record=state=>{const h=state.actors.a.living.health,b=embodiedCapability(state,'a');curve.push({circle:av(state).circle.number,force:b.force,hp:h.maxHp,stamina:h.maxStamina,mana:state.actors.a.mana,capacity:av(state).capacity,perception:b.perception,recovery:embodiedVitality(state,'a').recoveryPerHour});};
+ s=ready(s);record(s);
+ for(let i=1;i<=5;i++){
+  s=fill(s);
+  if(i>1){s=step(s,'study-'+['focus','extend','shape','stabilize'][i-2]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);}
+  for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);
+  const before=s.actors.a.mana,req=q(s,'circle-'+i),out=resolve(s,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.ok(out.state.actors.a.mana<before);assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;validate(s);record(s);
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,4,8,16,32,64]);
+ for(const key of ['hp','stamina','capacity'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ for(const key of ['perception','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key);
+ assert.equal(av(s).circle.number,5);reject(s,'circle-6');ctx.diagnostic(JSON.stringify({earlyArcane:curve}));
 });

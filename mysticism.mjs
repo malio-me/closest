@@ -41,6 +41,13 @@ export function validateMysticism(s){
  validateMysticismInfrastructure(s);validateMiddleWorld(s);validateAdvancedWorld(s);validateApexWorld(s);
  for(const t of Object.values(s.targets))validateMysticismTarget(s,t);
 }
+// Historical religious attainment is independent of a currently approved
+// petition or usable blessing. Patron and site are established identities.
+export function historicalMysticism(s,a,choice){
+ const l=lawFor(s,a),n=choice.consecration,site=s.mysticismSites?.[choice.site];
+ if(!only(choice,['consecration','site','charge'])||!int(n,1,Math.min(4,l.maxConsecration))||!site||site.law!==mFor(s,a).law||!known(s,a,site.fact))throw Error('invalid historical sacred attainment');
+ return {proofs:mysticismNames.slice(0,n),site:choice.site,patron:site.patron,charge:choice.charge??0};
+}
 export function registerMysticism(s,inputs){
  for(const [k,l] of Object.entries(inputs.mysticismLaws??{})){const d=s.mysticismLaws??={};if(!id(k)||own(d,k))throw Error('duplicate Mysticism law');validateLaw(l);d[k]=structuredClone(l);}
  for(const [k,v] of Object.entries(inputs.mysticismSites??{})){const d=s.mysticismSites??={};if(own(d,k)||!validSite(s,k,v))throw Error('invalid Mysticism site');d[k]=structuredClone(v);}

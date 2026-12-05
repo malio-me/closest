@@ -109,15 +109,28 @@ test('autonomous scope consent considers upcoming proofs without repeatedly over
 
 
 test('earned Covenant sovereignty defends the owner through paid personal resonance without spending another spirit or committed action',async()=>{
- const {protectCovenantExposure}=await import('./covenant-apex.mjs');
+ const {protectCovenantExposure,covenantProtectionCapacity}=await import('./covenant-apex.mjs');
+ const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
  const s=full(universe());s.embodiedAscension=true;const hit={onSuccess:{damage:100,damageKind:'spiritual'}},scene={location:'grove',combatImpact:true};
  const before=m(s).cru,stress=m(s).strain,peers=structuredClone([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts,s.covenantSovereignPermissions]);
+ const snapshot=JSON.stringify(s);assert.ok(covenantProtectionCapacity(s,a,'spiritual')>=6);assert.equal(covenantProtectionCapacity(s,a,'magical'),0);assert.equal(covenantProtectionCapacity(s,b,'spiritual'),0);assert.equal(JSON.stringify(s),snapshot);
+ const fields=localAuthorities(s,a,'grove',1,'spiritual');
+ const field=fields.find(x=>x.system==='covenant');assert.ok(field?.strength>0&&field.strength<=6);
+ assert.equal(localAuthorities(s,a,'grove',1,'magical').some(x=>x.system==='covenant'),false);
+ assert.equal(localAuthorities(s,b,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);
+ const attack={location:'grove',combat:{damageKind:'spiritual'}};
+ assert.equal(domainContest(s,b,a,attack,1,null,false).adjustment,field.strength);
+ assert.equal(domainContest(s,a,b,attack,1,{system:'covenant'},true).adjustment,-field.strength);
+ assert.equal(domainContest(s,a,b,attack,1,{system:'soul'},true),null);
+ const expiry=Math.min(...Object.values(s.covenantPacts).filter(p=>p.state?.channeled).map(p=>p.state.until));
+ assert.equal(localAuthorities(s,a,'grove',expiry-s.time+1,'spiritual').some(x=>x.system==='covenant'),false);
+ assert.equal(JSON.stringify(s),snapshot);
  assert.equal(protectCovenantExposure(s,b,scene,hit,true).report,undefined);
  const reserved={...scene,committedContactCRU:before-3,committedContactCovenantStrain:s.covenantLaws.cv.maxStrain-stress-1};
  const out=protectCovenantExposure(s,a,reserved,hit,true);assert.equal(out.report.absorbed,6);assert.equal(out.report.cruSpent,3);assert.equal(out.plan.onSuccess.damage,94);assert.equal(m(s).cru,before-3);assert.equal(m(s).strain,stress+1);
  assert.deepEqual([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts,s.covenantSovereignPermissions],peers);
- const empty=structuredClone(s);empty.covenant.a.cru=0;assert.equal(protectCovenantExposure(empty,a,scene,hit,true).report,undefined);
- const separated=structuredClone(s);separated.actors.fire.location='hill';assert.equal(protectCovenantExposure(separated,a,scene,hit,true).report,undefined);
- const silent=structuredClone(s);silent.covenantFields.r1.mode='silent';assert.equal(protectCovenantExposure(silent,a,scene,hit,true).report,undefined);
+ const empty=structuredClone(s);empty.covenant.a.cru=0;assert.equal(covenantProtectionCapacity(empty,a,'spiritual'),0);assert.equal(localAuthorities(empty,a,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);assert.equal(protectCovenantExposure(empty,a,scene,hit,true).report,undefined);
+ const separated=structuredClone(s);separated.actors.fire.location='hill';assert.equal(covenantProtectionCapacity(separated,a,'spiritual'),0);assert.equal(localAuthorities(separated,a,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);assert.equal(protectCovenantExposure(separated,a,scene,hit,true).report,undefined);
+ const silent=structuredClone(s);silent.covenantFields.r1.mode='silent';assert.equal(localAuthorities(silent,a,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);assert.equal(protectCovenantExposure(silent,a,scene,hit,true).report,undefined);
  assert.equal(protectCovenantExposure(s,a,scene,{onSuccess:{damage:100,damageKind:'magical'}},true).report,undefined);validateCovenant(s);
 });
