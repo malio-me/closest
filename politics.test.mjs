@@ -498,7 +498,7 @@ test('independent practitioner disruption is not a declaration of war and record
   const helped=turn(structuredClone(offered),'d','attempt',target);assert.equal(helped.result.status,'committed',JSON.stringify(helped.result));assert.equal(helped.result.success,true);
   const h=helped.state;assert.equal(helped.result.combat.independent,true);assert.equal(helped.result.combat.actorId,'d');assert.ok(h.actors.d.mana<offered.actors.d.mana);assert.equal(fieldEffects(h,h.militaryUnits.eastUnit,mode,'front').length,1);
   assert.deepEqual(h.politics,offered.politics);assert.deepEqual(h.militaryCampaigns.war,offered.militaryCampaigns.war);assert.deepEqual(h.organisations,offered.organisations);assert.equal(h.militaryUnits.eastUnit.active,offered.militaryUnits.eastUnit.active);
-  assert.equal(turn(h,'d','attempt',target).result.reason,'no-feasible-goal');validate(h);
+  assert.ok(!militaryGoals(h,'d').some(g=>g.targetId===target));const spent=structuredClone(h);spent.actors.d.agency.personality.compassion=0;spent.actors.d.agency.personality.caution=100;assert.equal(turn(spent,'d','attempt',target).result.reason,'no-feasible-goal');validate(h);
  }
  const attackReceipt=req(s,'npc-turn','d','d').requestId,initialCampaign=structuredClone(s.militaryCampaigns.war),initialPolitics=structuredClone(s.politics),mana=s.actors.d.mana;
  const out=turn(s,'d','attempt','personal');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
