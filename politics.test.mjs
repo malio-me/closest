@@ -461,3 +461,32 @@ test('independent practitioner disruption is not a declaration of war and record
  assert.deepEqual(s.militaryCampaigns.war,initialCampaign);assert.deepEqual(s.politics,initialPolitics);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.organisations.west.members.d,undefined);
  assert.equal(s.justiceCases.personal.status,'uninvestigated');assert.equal(s.justiceCases.personal.suspect,'d');assert.equal(out.result.justice.kind,'offense');assert.equal(view(s,'b','world').justiceCases,undefined);validate(s);
 });
+
+
+test('paid prewar readiness and reconnaissance deter war without initiating hostilities',async()=>{
+ const {candidateArcaneLaw,arcaneView}=await import('./arcane.mjs');
+ const {diplomaticNativePressure,strategicAdjustment}=await import('./military-strategy.mjs');
+ const {politicalGoalAdjustment}=await import('./politics.mjs');
+ let s=setup();s.economy.balances.east=500;s.economy.balances.west=500;s.actors.b.attribute=100;
+ s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:200},west:{rations:200}}};
+ const order=(a,warfare)=>({location:'yard',progress:0,context:{actorId:a,description:'Prospective front order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
+ const unit=(org,commander,capacity)=>({org,commander,name:org+' guard',kind:'mixed',location:'yard',capacity,training:1,supplyItem:'rations'});
+ const native=(mode,unit)=>({location:'yard',progress:0,context:{actorId:'b',description:'Native field application',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},arcaneUse:{spell:'flame',application:'heat'},combat:{kind:'battlefield',mode,campaign:'war',front:'front',unit,org:'east',damageKind:'magical',scaling:'native',damage:1}});
+ const reg=author(s,{arcaneLaws:{ac:candidateArcaneLaw()},arcaneSpells:{flame:{law:'ac',name:'Flame Lance',components:['flame','lance'],seconds:2}},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}},militaryCampaigns:{war:{name:'Prospective border war',sides:['east','west']}},militaryUnits:{eastUnit:unit('east','b',100),westUnit:unit('west','c',1)},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'east'}},targets:{musterE:order('b',{kind:'muster',unit:'eastUnit',count:100,coins:100}),musterW:order('c',{kind:'muster',unit:'westUnit',count:1,coins:1}),supplyW:order('c',{kind:'resupply',unit:'westUnit',amount:20}),scout:order('c',{kind:'recon',unit:'westUnit',front:'front'}),declareW:order('c',{kind:'declare',org:'west'}),display:native('empower','eastUnit'),attack:native('disrupt','westUnit'),westRival:target('west','declare-rivalry',{other:'east'})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=npcStep(s,'b','cultivate-arcane','train');};
+ train('ignite');for(const subject of ['flame','lance'])train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ let count=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++count<100);train('circulate',{effort:100});}
+ s=npcStep(s,'b','attempt','musterE');s=npcStep(s,'c','attempt','musterW');s=npcStep(s,'c','attempt','supplyW');
+ assert.equal(turn(s,'b','attempt','attack').result.reason,'no-feasible-goal');
+ const before=s.actors.b.mana,display=turn(s,'b','attempt','display');assert.equal(display.result.status,'committed',JSON.stringify(display.result));assert.equal(display.result.success,true);s=display.state;
+ assert.ok(s.actors.b.mana<before);assert.equal(s.militaryCampaigns.war.status,'planned');assert.equal(s.militaryUnits.eastUnit.active,100);
+ s.actors.c.agency.politicalStrategy=true;s.actors.c.agency.militaryStrategy={objective:'defend',campaigns:['war']};s.actors.c.agency.personality.caution=100;
+ const score=x=>strategicAdjustment(x,'c',{targetId:'declareW'},{action:{seconds:5}}),rivalScore=x=>politicalGoalAdjustment(x,'c',{targetId:'westRival'});
+ const initial=score(s);assert.equal(initial,5);assert.equal(rivalScore(s),0);
+ const recon=turn(s,'c','attempt','scout');assert.equal(recon.result.status,'committed',JSON.stringify(recon.result));s=recon.state;
+ assert.equal(recon.result.military.intelligence.nativeOpponent,'east');assert.ok(diplomaticNativePressure(s,'c','west','east')>0);assert.equal(s.militaryUnits.westUnit.supplies,19);
+ assert.ok(score(s)<initial);assert.ok(rivalScore(s)<0);
+ assert.equal(s.militaryCampaigns.war.status,'planned');assert.equal(s.politics.rivalries.length,0);
+ const expired=structuredClone(s);expired.time+=3*86400;assert.equal(score(expired),initial);assert.equal(rivalScore(expired),0);validate(s);
+});
