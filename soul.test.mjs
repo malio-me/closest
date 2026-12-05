@@ -27,7 +27,7 @@ function setup(profile='F',inherited=false,advanced=false,identity=null,current=
  if(identity){for(const k of identity.traits)targets['awaken-'+k]=t('awaken-trait',{subject:k});targets.lotus=t('lotus-renewal',{subject:'eternal-lotus',su:8});targets.devour=t('devour-essence',{subject:'heaven-devouring-core'});targets.smallFill=t('meditate',{effort:1});}
  if(identity?.advanced===2){const h=gm(s,{inheritanceCatalog:heritage.inheritanceCatalog,supremeInheritances:heritage.supremeInheritances});assert.equal(h.result.status,'committed',h.result.detail);s=h.state;}
  const r=gm(s,{...(identity&&identity.advanced!==2?{inheritanceCatalog:heritage.inheritanceCatalog,supremeInheritances:heritage.supremeInheritances}:{}),soulLaws:{sc:l},soulEnroll:{a:{law:'sc',talent:{group:'spirit',disciplines:['soul'],profile},...(identity?.focus?{focus:identity.focus}:{})}},entities:{echo:{kind:'phenomenon',name:'Echo',summary:'A lingering presence',links:[]}},facts:{'fact-echo':{entityId:'echo',text:'A spiritual echo was observed.',kind:'fact',discovery:'narrative'},'fact-origin':{entityId:'echo',text:'The echo originated from a ward.',kind:'fact',discovery:'resolved'}},targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
-function fill(s){while(sv(s).su<sv(s).capacity)s=step(s,'fill');return s;}
+function fill(s){if(s.embodiedAscension!==true)return sv(s).su===sv(s).capacity?s:step(s,'fill');while(sv(s).su<sv(s).capacity)s=step(s,'fill');return s;}
 function open(s,g,n){for(let i=1;i<=n;i++)s=step(s,g+'-'+i);return s;}
 function perception(s=setup()){s=fill(step(s,'awaken'));s=open(s,'facet',2);s=step(s,'perception');return step(s,'perceive');}
 function fortified(s=setup()){s=perception(s);s=step(step(s,'facet-3'),'facet-4');return step(s,'fortify');}
@@ -162,7 +162,6 @@ test('a native Soul strike cannot use an expired manifestation or unpaid reserve
  const empty=structuredClone(s);empty.souls.a.su=0;const r=act(empty,'strike','attempt');assert.equal(r.result.reason,'soul-units');assert.equal(r.state,empty);assert.equal(empty.actors.b.living.health.hp,100);
 });
 
-import {withSoulRefinement} from './soul-refinement.mjs';
 test('attained Soul Projection can mend a specific spiritual anchor wound without replacing soul recovery',()=>{
  let s=fill(projected(2));s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);
  // Refined coherence capacity increases at higher transformations; actually
