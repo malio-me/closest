@@ -346,7 +346,9 @@ test('a paid Soul manifestation need only remain active until the original conta
  assert.equal(receipt.combat.contact.at,s.time+4);assert.equal(n.time,s.souls.a.manifestations.projection.until);
  assert.equal(receipt.combat.interrupted,undefined);assert.equal(receipt.success,true);assert.equal(receipt.soulUse.suDelta,ordinary.result.soulUse.suDelta);
  assert.equal(n.souls.a.su,s.souls.a.su+receipt.soulUse.suDelta);
- assert.equal(receipt.elapsed,4);assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:receipt});assert.throws(()=>decodeCurrent(JSON.stringify(n),n.campaignId),/legacy-embodiment/);
+ // The reaction occupies the first two seconds of the four-second contact window.
+ assert.equal(receipt.elapsed,2);assert.equal(n.time-s.time,4);assert.equal(receipt.combat.contact.at-receipt.combat.exchange.reaction.at,receipt.elapsed);
+ assert.deepEqual(resolveEncounter(n,req,'player'),{state:n,result:receipt});assert.throws(()=>decodeCurrent(JSON.stringify(n),n.campaignId),/legacy-embodiment/);
 });
 
 test('a personally demonstrated Soul perception method routes additional facets and pays actual SU to read another known echo',async()=>{
