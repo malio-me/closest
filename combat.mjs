@@ -342,7 +342,20 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   const h=s.actors[a].living.health,staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,Math.floor(seconds/2)):0;
   return activeRecovery(s,a)||staminaGain?{kind:'recover',...(staminaGain?{staminaGain}:{})}:{reason:'combat-recovery-unneeded'};
  }
- if(activeRecovery(s,a))return {reason:'combat-recovering'};
+ const recovering=activeRecovery(s,a);
+ if(recovering){
+  // Releasing a technique creates a real opening, but an attained
+  // Martial practitioner need not become helpless during ordinary
+  // exertion. A limited, paid external/intent interception remains
+  // feasible; stagger, restraint, injury and the original offensive
+  // recovery deadline retain their normal meaning.
+  const m=s.martial?.[a],l=s.martialLaws?.[m?.law],u=t.martialUse;
+  const stage=u?.application==='projection'?'external':u?.application;
+  const limited=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='guard'&&c.mode==='counter'&&c.against==='kinetic'&&c.scaling==='native'&&!c.embodiedWard&&(c.investment??1)<=2&&
+   ['external','intent','manifestation'].includes(stage)&&l?.refinementLaw&&l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)&&m.depth?.techniques[u.technique]?.proven&&
+   (embodiedCapability(s,a).reflexes??0)>=8&&!s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)));
+  if(!limited)return {reason:'combat-recovering'};
+ }
  let reinforcement=prepareReinforcement(s,a,t,plans);if(reinforcement?.reason)return reinforcement;
  if(c.kind==='reinforce'){
   if(!reinforcement||s.time>Number.MAX_SAFE_INTEGER-seconds-SUSTAIN_WINDOW)return bad;

@@ -715,6 +715,28 @@ test('two attained Intent Manifestation practitioners use their native repertoir
   assert.deepEqual(resolveEncounter(result.state,request,'player'),{state:result.state,result:result.result});
   const quiet=resolve(duel,request,'player');assert.equal(quiet.result.status,'committed');assert.ok(result.result.combat.damage<quiet.result.combat.damage);
   ctx.diagnostic(JSON.stringify({interception:'manifestation',unguarded:quiet.result.combat.damage,guarded:result.result.combat.damage,absorbed:result.result.combat.counter.absorbed,defenderVital:duel.martial.rival.vital-result.state.martial.rival.vital}));
+  // A previously committed manifestation establishes genuine exertion
+  // recovery. During it a limited interception is possible, but a fresh
+  // offensive release or maximum-power counter cannot bypass recovery.
+  const recovering=quiet.state,deadline=recovering.actors.elder.combatRecovery.until;
+  assert.ok(deadline>recovering.time);
+  assert.equal(inspectCombatComposition(recovering,'elder','player',composition).reason,'combat-recovering');
+  assert.equal(inspectCombatComposition(recovering,'elder','player',{martialCounter:{technique:'mc-intent',against:'kinetic',investment:4}}).reason,'combat-recovering');
+  const limited=inspectCombatComposition(recovering,'elder','player',guard);assert.ok(limited.ready,JSON.stringify(limited));
+  const defensive=resolve(recovering,{...q,requestId:'exertion-interception',expectedRevision:recovering.revision,targetId:limited.targetId,inputs:limited.inputs},'player');
+  assert.equal(defensive.result.status,'committed',JSON.stringify(defensive.result));validate(defensive.state);
+  assert.equal(defensive.result.techniqueUse.vitalDelta,-24);
+  assert.equal(defensive.state.actors.elder.combatRecovery.until,deadline);
+  assert.equal(defensive.state.time,recovering.time+1);
+  assert.equal(inspectCombatComposition(defensive.state,'elder','player',composition).reason,'combat-recovering');
+  // Damage-induced stagger is not voluntary exertion. Use a genuine
+  // heavy hit against a fresh comparable practitioner to obtain it.
+  const heavy={martialStrike:{technique:'mc-manifestation',application:'manifestation',opponent:'rival',tempo:'heavy',investment:4}};
+  const heavyOpt=inspectCombatComposition(duel,'elder','player',heavy);assert.ok(heavyOpt.ready);
+  const struck=resolve(duel,{...q,requestId:'heavy-contact',targetId:heavyOpt.targetId,inputs:heavyOpt.inputs},'player');
+  assert.equal(struck.result.status,'committed');assert.equal(struck.result.combat.staggered,true);
+  const victim=structuredClone(struck.state);delete victim.actors.rival.agency;victim.actors.rival.controller='player';
+  assert.equal(inspectCombatComposition(victim,'rival','player',guard).reason,'combat-recovering');
  }
 
  const impact={onSuccess:{damage:1000,damageKind:'kinetic'}};
