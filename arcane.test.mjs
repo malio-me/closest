@@ -642,8 +642,8 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  }
  assert.ok(hits>0&&bodilyDamage>0);assert.ok(body.actors.a.living.health.hp>0&&body.actors.b.living.health.hp>0);
  assert.equal(body.actors.a.living.health.hp+body.actors.b.living.health.hp,2*initialHp-bodilyDamage);
- assert.equal(body.actors.a.living.health.stamina+body.actors.b.living.health.stamina,2*initialStamina+gained-4*cost);
- assert.equal(body.time-bodyStart,100);
+ assert.equal(body.actors.a.living.health.stamina+body.actors.b.living.health.stamina,2*initialStamina+gained-6*cost);
+ assert.equal(body.time-bodyStart,110);
  ctx.diagnostic('Absolute Magi depleted bodily exchanges '+JSON.stringify({capacity,initialStamina,gained,cost,output:option.delivery.amount,hits,bodilyDamage,elapsed:body.time-bodyStart,remainingHp:{a:body.actors.a.living.health.hp,b:body.actors.b.living.health.hp},remainingStamina:{a:body.actors.a.living.health.stamina,b:body.actors.b.living.health.stamina},mana:0,mortalDamage:mortal.result.combat.damage}));
 });
 

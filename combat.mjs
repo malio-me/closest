@@ -430,13 +430,13 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system):1;
  const force=unarmed?Math.min(maximum,c.forceCap??maximum):nativeForce;
  const damage=unarmed?Number([BigInt(baseDamage)*BigInt(force),BigInt(Number.MAX_SAFE_INTEGER)].reduce((x,y)=>x<y?x:y)):baseDamage;
- const p=prepareImpact(s,q,t,seconds,damage,offense,!!offense&&!!refinedNative(s,a,t,offense.system,plans),reinforcement);if(p.reason)return p;
+ const p=prepareImpact(s,q,t,seconds,damage,offense,!!offense&&!!refinedNative(s,a,t,offense.system,plans),reinforcement,unarmed);if(p.reason)return p;
  // The same actual bodily force used to deliver this ordinary impact
  // determines its physical expenditure. Native applications keep their
  // independent channel costs; a weapon or creature is not an unarmed blow.
  return {...p,...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1)&&(force>1||c.forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(c.forceCap!==undefined?{controlledForce:{expressed:force,cap:c.forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)}:{})};
 }
-function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement){
+function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed=false){
  const c=t.combat,b=c.opponent,x=s.actors[b];
  const opening=exposedDefence(s,b,seconds),group=prepareGroupStrike(s,q,t,seconds);
  const current=activeCombatGuard(s,b,seconds),guard=current?.mode==='counter'&&current.counter.against!==c.damageKind?null:current;
@@ -450,12 +450,16 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement){
  // capabilities rather than treating a peer as an ordinary aim apparatus
  // facing a flat supernatural penalty. Physical reflex difference, active
  // evasion, paid counter and intrinsic resistance all remain independent.
- const trackingSystem=s.embodiedAscension===true&&refined?offense?.system:null;
- const matched=trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
+ // A current Martial body's ordinary unarmed contact uses its own earned
+ // motor coordination as well as reflexes, even with empty Vital Force.
+ // This offsets only matching Martial native evasion, never other channels.
+ const bodilyTracking=s.embodiedAscension===true&&unarmed&&c.damageKind==='kinetic'&&s.martialLaws?.[s.martial?.[q.actorId]?.law]?.refinementLaw?.version===1;
+ const trackingSystem=bodilyTracking?'martial':s.embodiedAscension===true&&refined?offense?.system:null;
+ const matched=bodilyTracking||trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
  // A native release can track its own channel, not borrow a stronger
  // foreign discipline's evasion or erase a different type of defence.
  const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem)):0;
- const evasion=nativeEvasion(s,b,c.damageKind,offense?.system,undefined,tracking);
+ const evasion=nativeEvasion(s,b,c.damageKind,bodilyTracking?'martial':offense?.system,undefined,tracking);
  const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0) +evasion+pressure+(c.damageKind==='kinetic'?(embodiedCapability(s,b).reflexes??embodiedCapability(s,b).agility)-(embodiedCapability(s,q.actorId).reflexes??embodiedCapability(s,q.actorId).agility)-(reinforcement?.addedReflexes??0)+(reactive?.addedReflexes??0):0));if(!int(dc,1))return {reason:'overflow'};
  const physical=preparePhysical(x,{physical:{onSuccess:effect({...c,damage})}},s.revision,q.targetId);if(physical.reason)return physical;
  return {kind:'strike',opponent:b,dc,physical,guard:guard?.mode??null,...(group?{group}:{}),...(opening?{opening}:{}),...(guard?.counter?{counter:guard.counter}:{}),...(contest?{authorityContest:contest.report}:{}),...(domain?{domainContest:domain.report}:{}),...(breach?{breach}:{}),...(support.support?{authoritySupport:support.support}:{}),...((contest&&domain||support.support)?{authorityPressure:pressure>0?'suppressed':pressure<0?'dominant':'contested'}:{})};

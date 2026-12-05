@@ -177,6 +177,7 @@ test('earned Vital Core martial peers can deliberately suppress bodily output wi
  for(let i=0;i<4;i++){
   const id=i%2?'b':'a',other=id==='a'?'b':'a',out=action(s,id,other,force);
   assert.equal(out.result.manaDelta,0);assert.equal(out.state.martial[id].vital,0);
+  assert.equal(out.state.actors[other].living.health.hp,s.actors[other].living.health.hp-out.result.combat.damage);
   damage+=out.result.combat.damage;hits+=Number(out.result.combat.hit);s=out.state;
  }
  assert.ok(hits>0&&damage>0);assert.equal(s.time-start,20);assert.ok(s.actors.a.living.health.hp>0&&s.actors.b.living.health.hp>0);
