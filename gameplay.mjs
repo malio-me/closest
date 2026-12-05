@@ -267,6 +267,7 @@ function activityMatches(r,count,worldTurns,maxSeconds,sequenceDigest){
 }
 function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,sequence){
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
+ const obsolete=currentRulesReason(s);if(obsolete)return reject(obsolete);
  if(!eligible(s,q,principal))return reject('gameplay-scope');
  const sequenceDigest=activityDigest(sequence);
  const previous=own(s.history,q.requestId)?s.history[q.requestId].result:null;
@@ -353,6 +354,7 @@ function reconcileGameplayState(s,q,principal,options){
 export function lockedGameplayOperation(s,q,principal,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
  budget(worldTurns);activityDuration(maxSeconds);const plan=activityPlan(q,repeat,maxSeconds,sequence),count=plan.count;sequence=plan.sequence;validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
  const out=applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence);
+ const obsolete=currentRulesReason(out.state);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete}};
  return {state:out.state,result:out.result.status==='committed'?reconcileGameplayState(out.state,q,principal):out.result};
 }
 export async function executeGameplay(provider,q,principal,options={}){

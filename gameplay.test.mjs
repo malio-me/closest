@@ -29,6 +29,14 @@ test('locked local gameplay and provider gameplay share exact state, receipt and
  assert.equal(stale.state,local.state);assert.equal(stale.result.reason,'revision');
  assert.throws(()=>lockedGameplayOperation(s,{...q,campaignId:'other'},'player'),/campaign mismatch/);
 });
+test('direct in-memory gameplay rejects retired rules before any action or replay',()=>{
+ const s=fixture('alpha');delete s.embodiedAscension;const before=JSON.stringify(s);
+ const out=lockedGameplayOperation(s,q,'player',{worldTurns:0});
+ assert.equal(out.state,s);assert.deepEqual(out.result,{status:'rejected',reason:'legacy-embodiment'});assert.equal(JSON.stringify(s),before);
+ const current=fixture('alpha'),committed=lockedGameplayOperation(current,q,'player',{worldTurns:0});assert.equal(committed.result.status,'committed');
+ const historical=structuredClone(committed.state);delete historical.embodiedAscension;const replay=lockedGameplayOperation(historical,q,'player',{worldTurns:0});
+ assert.equal(replay.state,historical);assert.equal(replay.result.reason,'legacy-embodiment');assert.equal(historical.revision,committed.state.revision);
+});
 test('gameplay reconciles lost acknowledgement and fails closed on absent commit',async()=>{
  const after=provider(fixture('alpha'),'after'),before=provider(fixture('alpha'),'before');
  assert.equal((await executeGameplay(after,q,'player')).status,'committed');assert.equal(after.writes(),1);await assert.rejects(executeGameplay(before,q,'player'),/unconfirmed/);assert.equal(before.writes(),0);

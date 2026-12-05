@@ -579,7 +579,7 @@ export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,deta
 }
 function checkDraft(draft){
  if(draft?.kind!=='elyndra-world-draft'||!Number.isSafeInteger(draft.worldSeed)||draft.worldSeed<0||draft.worldSeed>4294967295||typeof draft.physicalEndurance!=='boolean'||draft.state?.actors?.a?.living?.name!=='Reserved player slot'||draft.state.world?.entities['person-player'])throw Error('invalid pre-character world draft');
- validate(draft.state);
+ validate(draft.state);const obsolete=currentRulesReason(draft.state);if(obsolete)throw Error(obsolete);
 }
 // Ordinary GM authoring only: historical training, finite treasury
 // endowment, organisations, genealogy, politics, sites and biographies
@@ -593,7 +593,8 @@ export function fillStartingWorld(draft,request){
  // Protect the reserved actor and its records from historical authoring.
  const out=resolve(s,request,'gm');
  if(out.result.status!=='committed'||out.state===s)return {draft,result:out.result};
- const n=out.state;
+ const n=out.state,obsolete=currentRulesReason(n);
+ if(obsolete)return {draft,result:{status:'rejected',reason:obsolete}};
  const reserved=x=>({actor:x.actors.a,balance:x.economy?.balances.a,stock:x.goods?.stocks.a,kinship:x.kinship?.a,life:x.lifecycles?.a,background:x.backgrounds?.a,persona:x.personas?.a,mat:x.martial?.a,arc:x.arcane?.a,soul:x.souls?.a,run:x.runic?.a,dim:x.dimensional?.a,gen:x.transmutation?.a,cov:x.covenant?.a,mys:x.mysticism?.a,god:x.divineFirmaments?.a,memberships:Object.entries(x.organisations??{}).filter(([,o])=>o.members?.a).map(([id,o])=>[id,o.members.a])});
  if(n.time!==s.time||JSON.stringify(reserved(n))!==JSON.stringify(reserved(s))||n.world.entities['person-player'])throw Error('world fill cannot initialize the reserved player');
  if(draft.physicalEndurance)for(const [id,actor] of Object.entries(n.actors))if(!s.actors[id]&&actor.living?.origin==='mortal'&&!n.spirits?.[id]&&actor.living.health.hp&&actor.living.health.maxStamina===undefined){const capacity=100+enduranceDevelopment(n,id);Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
