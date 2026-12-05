@@ -1050,7 +1050,9 @@ test('earned local Arcane perception permits paid first-contact defence without 
    // Isolate the functional wound from native output large enough to
    // incapacitate the specimen: use a modest ordinary magical contact.
    delete n.targets.reply.arcaneUse;delete n.targets.reply.combat.scaling;
-   n.targets.reply.combat.damage=12;n.targets.reply.context.cost=3;
+   // A deliberately penetrating contact must exceed the now permanent
+   // attained circuit dispersal, while remaining far below the victim's HP.
+   n.targets.reply.combat.damage=12+(intrinsicDurability(n,'a').magical??0);n.targets.reply.context.cost=3;
   }
   n.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
   delete n.targets.brace;
