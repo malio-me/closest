@@ -5,7 +5,7 @@ import {greatBestiary} from './starting-world-bestiary.mjs';
 import {griffinHighlands} from './starting-world-highlands.mjs';
 import {dragonTerritory} from './starting-world-dragons.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
-import {currentFixture,currentRulesReason,resolve,validate,resolveGenesisDefinition} from './engine.mjs';
+import {currentFixture,currentRulesReason,resolve,validate,resolveGenesisDefinition,initializeGenesisHistoricalAttainment} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {regions,guilds,registerDefinitions,YEAR,WORLD_EDITION,mortalCommunities} from './starting-world-data.mjs';
@@ -564,7 +564,8 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  // The ordinary mortal stamina pilot remains independently opt-in;
  // cultivators acquire its existing reservoir at attained milestones.
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]&&(!worldFirst||a.living.health.maxStamina===undefined)){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
- s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
+ if(creation?.historicalAttainment)initializeGenesisHistoricalAttainment(s,creation.historicalAttainment);
+ else s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
  if(generatedWorld&&!worldFirst)s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers);
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
 }

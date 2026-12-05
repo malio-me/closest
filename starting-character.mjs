@@ -173,7 +173,7 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
  if(creation!==undefined&&!rec(creation))throw Error('invalid character creation');
  const o=structuredClone(creation??{origin:'commoner',discipline:'none',family:'random'}),rng={rng:seed},draw=n=>drawPopulation(rng,n),choose=xs=>{if(!xs.length)throw Error('no compatible established opening options');return xs[draw(xs.length)];},randomAll=o.randomize===true;
  delete o.randomize;
- if(Object.keys(o).some(k=>!['origin','house','familyId','parents','discipline','persona','race','subtype','mixedHeritage','upbringing','profession','skill','gender','years','family','possessions','parentNames','priorInstitution','priorPractice','nativeHistory','nativeLaw','nativeTraining'].includes(k)))throw Error('invalid established character options');
+ if(Object.keys(o).some(k=>!['origin','house','familyId','parents','discipline','persona','race','subtype','mixedHeritage','upbringing','profession','skill','gender','years','family','possessions','parentNames','priorInstitution','priorPractice','nativeHistory','nativeLaw','nativeTraining','historicalAttainment'].includes(k)))throw Error('invalid established character options');
  const catalog=establishedOpeningOptions(s);
  if(randomAll){playerName??='random';region??='random';playerAge??='random';for(const k of ['origin','race','discipline','gender','persona','family','possessions'])o[k]??='random';}
  if(playerName==='random'||playerName===undefined)playerName=populationName(rng);
@@ -248,6 +248,10 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
  if(o.nativeTraining!==undefined&&(!Array.isArray(o.nativeTraining)||!o.nativeTraining.length||o.nativeTraining.length>12||o.nativeTraining.some(id=>typeof id!=='string'||!localTraining.some(t=>t.targetId===id))))throw Error('invalid established training sequence');
  const nativeLaw=o.nativeLaw??(o.nativeTraining?localTraining.find(t=>t.targetId===o.nativeTraining[0]).law:'foundation-'+o.discipline);
  if(o.nativeLaw!==undefined&&!localTraining.some(t=>t.law===nativeLaw)||o.nativeTraining?.some(id=>!localTraining.some(t=>t.targetId===id&&t.law===nativeLaw)))throw Error('invalid local native law');
+ if(o.historicalAttainment!==undefined){
+  const p=o.historicalAttainment;
+  if(!rec(p)||Object.keys(p).some(k=>!['native','mana'].includes(k))||!rec(p.native)||Object.keys(p.native).length!==1||!own(p.native,o.discipline)||!disciplines.includes(o.discipline)||o.discipline==='none'||o.nativeTraining!==undefined||o.nativeHistory!==undefined&&o.nativeHistory!=='none')throw Error('invalid direct historical character attainment');
+ }
  const available=localTraining.filter(t=>t.law===nativeLaw);
  const legacy=canonical&&!chosenFamily&&!o.nativeLaw&&!o.nativeTraining&&openingNativeTargets(o.discipline,region).length>0;
  if(o.nativeTraining&&o.nativeHistory===undefined)o.nativeHistory=o.nativeTraining.length>3?'experienced':'introductory';
@@ -267,6 +271,9 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
  const entity={kind:'person',name:a.living.name,summary:description,links:[{kind:'actor',id:'a'},{kind:'entity',id:place},...(creation.upbringing&&creation.upbringing!==place?[{kind:'entity',id:creation.upbringing}]:[]),...(house?[{kind:'entity',id:house}]:[])]};
  const batch={entities:{[person]:entity},facts:{[bio]:{entityId:person,text:description,kind:'fact',discovery:'narrative'}}};
  const historyFacts=[],careerEvents=[],memberships={};
+ if(creation.historicalAttainment){
+  const fact='fact-player-native-attainment';batch.facts[fact]={entityId:person,text:a.living.name+' developed established '+discipline+' capabilities before the present story.',kind:'fact',discovery:'narrative'};historyFacts.push(fact);careerEvents.push({fact,ageSeconds:age*YEAR});
+ }
  const institution=job&&creation.priorInstitution&&creation.priorInstitution!=='none'?creation.priorInstitution:null;
  const skilled=job&&creation.priorPractice==='skilled';
  if(skilled){const fact='fact-player-practice';batch.facts[fact]={entityId:person,text:a.living.name+' demonstrated reliable ordinary '+job.skill+' through earlier practical work. This is not a professional examination or native attainment.',kind:'fact',discovery:'narrative'};historyFacts.push(fact);careerEvents.push({fact,ageSeconds:age*YEAR});}

@@ -2585,7 +2585,7 @@ function applyHistoricalTraining(existingActors,state,plans,world,principal){
 // and inheritance, and normal validators retain the native prerequisites.
 // No training rolls, live actions, borrowed permissions or edits to an
 // already established person. The registration itself is the provenance.
-function applyHistoricalAttainment(s,plans,world,existingActors){
+function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=false){
  if(!record(plans)||!Object.keys(plans).length)throw Error('invalid historical attainment');
  const records={},beforeByActor={},owners={martial:'martial',arcane:'arcane',soul:'souls',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
  // These personal initialization fields are durable attainment only.
@@ -2604,7 +2604,9 @@ function applyHistoricalAttainment(s,plans,world,existingActors){
  };
  for(const [id,p] of Object.entries(plans)){
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
-  if(!validId(id)||existingActors.has(id)||!world.registered.actors.includes(id)||actor?.controller!=='world'||!actor.agency||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined)throw Error('invalid historical attainment actor');
+  const newNpc=!existingActors.has(id)&&world.registered.actors.includes(id)&&actor?.controller==='world'&&!!actor.agency;
+  const newPlayer=genesisPlayer&&id==='a'&&actor?.controller==='player'&&!actor.agency;
+  if(!validId(id)||!(newNpc||newPlayer)||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined)throw Error('invalid historical attainment actor');
   const before={...s,actors:{...s.actors,[id]:structuredClone(actor)}};
   for(const [system,input] of Object.entries(p.native??{})){
    let patch=input;
@@ -2657,6 +2659,16 @@ function applyHistoricalAttainment(s,plans,world,existingActors){
   }
  }
  return records;
+}
+// Internal constructor only, after the reserved slot has received its
+// biography and enrollment, before any playable campaign is published.
+// This is not a GM action and cannot be invoked through gameplay commands.
+export function initializeGenesisHistoricalAttainment(s,plan){
+ const a=s.actors.a,fact='fact-player-native-attainment';
+ if(!a||a.controller!=='player'||a.agency||!s.backgrounds?.a?.events.some(e=>e.fact===fact)||!a.knowledge.includes(fact)||!record(plan)||Object.keys(plan).some(k=>!['native','mana'].includes(k))||!record(plan.native)||Object.keys(plan.native).length!==1||Object.hasOwn(plan.native,'godhood'))throw Error('invalid historical player attainment');
+ // Existing third-party artifacts and pacts are not newly authored by
+ // character finalization. Their native owners continue to reject them.
+ applyHistoricalAttainment(s,{a:{...plan,fact}},{registered:{actors:[],entities:[],runicSites:[],covenantPacts:[]},accounts:[]},new Set(Object.keys(s.actors)),true);
 }
 function resolveGM(s,q,principal,reject,unpublished=false){
  const reflection=q.intent==='persona-reflect';
