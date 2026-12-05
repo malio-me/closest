@@ -939,3 +939,32 @@ test('contextual GM native study remains local, funded, and restricted to indepe
  const awake=resolve(s,request,'gm');assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));assert.equal(awake.state.arcane.a.circle,0);assert.ok(awake.state.time>s.time);assert.deepEqual(resolve(awake.state,request,'gm'),awake);validate(awake.state);
  const controlled=setup();assert.equal(resolve(controlled,q(controlled,'ignite'),'gm').result.reason,'unauthorized');
 });
+
+
+test('earned Arcane middle and apex circles have moderated supernatural growth and paid circuit endurance',async ctx=>{
+ const {embodiedCapability,embodiedVitality,intrinsicDurability}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ // Earn through existing native proofs, then compare fresh disposable
+ // fixtures. This does not migrate an existing campaign.
+ const early=firstFive(middleSetup(3)),middle=step(midProof(midReady(10,middleSetup(3)),10),'circle-10');
+ let advanced=advancedReady(15,advancedSetup(3));advanced=step(advancedProof(advanced,15),'circle-15');
+ let apex=renewWorld(apexReady(20));apex=step(step(apex,'unity'),'circle-20');
+ const curve=[];
+ for(let s of [early,middle,advanced,apex]){
+  s=structuredClone(s);s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s.embodiedAscension=true;
+  const unformed=structuredClone(s);delete unformed.arcane.a;
+  growEmbodiedHealth(unformed,s,'a');growEndurance(unformed,s,'a');validate(s);
+  const capacity=av(s).capacity;s.actors.a.mana=0;const body=embodiedCapability(s,'a'),resistance=intrinsicDurability(s,'a').magical;
+  const recovered=act(s,'fill');assert.equal(recovered.result.status,'committed');assert.ok(recovered.result.manaDelta>0);assert.ok(recovered.state.actors.a.mana<=capacity);s=recovered.state;
+  // The existing barrier is a real paid action; no expensive full refill
+  // needed simply to compare actual capacity at all four circles.
+  while(s.actors.a.mana<1000&&s.actors.a.mana<capacity)s=step(s,'fill');
+  const registered=gm(s,{targets:{nativeWard:t('form-mana-barrier')}});assert.equal(registered.result.status,'committed');s=registered.state;
+  const before=s.actors.a.mana,ward=act(s,'nativeWard');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.ok(ward.state.arcane.a.barrier.remaining>0);assert.ok(ward.state.actors.a.mana<before);
+  validate(ward.state);
+  curve.push({circle:av(s).circle.number,force:body.force,hp:s.actors.a.living.health.maxHp,stamina:s.actors.a.living.health.maxStamina,capacity,resistance,barrier:ward.state.arcane.a.barrier.remaining,recovery:embodiedVitality(s,'a').recoveryPerHour,circulation:recovered.result.manaDelta});
+ }
+ for(const key of ['force','hp','stamina','capacity','resistance','barrier','circulation'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ assert.ok(curve[1].hp>30000);assert.ok(curve[3].hp<12*curve[1].hp);
+ ctx.diagnostic(JSON.stringify({arcaneScaling:curve}));
+});

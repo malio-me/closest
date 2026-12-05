@@ -834,3 +834,25 @@ test('sustained Soul study preserves native SU expenditure and separate percepti
  const poor=structuredClone(s);poor.souls.a.su=2;const limited=lockedGameplayOperation(poor,request,'player',opts);assert.equal(limited.result.activity.stop,'soul-units');assert.equal(limited.state.souls.a.su,0);assert.equal(limited.state.souls.a.perception,2);
  assert.equal(lockedGameplayOperation(s,{...q(s,'fill'),inputs:{sustainedSessions:10}},'player',opts).result.reason,'soul-capability');
 });
+
+
+test('earned Soul foundations and World Soul scale native identity and reserves without automatic replenishment',async ctx=>{
+ const {withSoulRefinement}=await import('./soul-refinement.mjs');
+ const {embodiedCapability,embodiedVitality,intrinsicDurability}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ const curve=[];
+ for(let s of [higherReady(2),domain(2),worldReady()]){
+  s=structuredClone(s);s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;
+  const unformed=structuredClone(s);delete unformed.souls.a;
+  growEmbodiedHealth(unformed,s,'a');growEndurance(unformed,s,'a');validate(s);
+  s.souls.a.su=0;const capacity=sv(s).capacity,body=embodiedCapability(s,'a'),resistance=intrinsicDurability(s,'a').spiritual;
+  const meditation=act(s,'fill');assert.equal(meditation.result.status,'committed');assert.ok(meditation.result.soulCultivation.suDelta>0);s=meditation.state;
+  while(s.souls.a.su<500&&s.souls.a.su<capacity)s=step(s,'fill');
+  const registered=gm(s,{targets:{nativeWard:t('raise-soul-ward',{su:10,seconds:2})}});assert.equal(registered.result.status,'committed');s=registered.state;
+  const before=s.souls.a.su,ward=act(s,'nativeWard');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.ok(ward.state.souls.a.ward.until>ward.state.time);assert.ok(ward.state.souls.a.su<before);validate(ward.state);
+  curve.push({rank:rank(s),force:body.force,hp:s.actors.a.living.health.maxHp,stamina:s.actors.a.living.health.maxStamina,capacity,resistance,recovery:embodiedVitality(s,'a').recoveryPerHour,meditation:meditation.result.soulCultivation.suDelta});
+ }
+ for(const key of ['force','hp','stamina','capacity','resistance','meditation'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ assert.ok(curve[1].hp>50000);assert.ok(curve[2].hp<4*curve[1].hp);
+ ctx.diagnostic(JSON.stringify({soulScaling:curve}));
+});
