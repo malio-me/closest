@@ -1152,6 +1152,28 @@ test('congenital spatial sight aids actual Dimensional delivery before expressio
  s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);assert.equal(nativeEvasion(s,'a','magical','dimensional'),0);
  s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(nativeEvasion(s,'a','magical','dimensional'),0);
 });
+test('matched native tracking does not cancel an independent hybrid defensive discipline',()=>{
+ const s=deliveryFixture('dimensional','dimensionalLaws',dimensionalHeritage());
+ Object.assign(s.dimensional.a,{proofs:['awaken'],integrity:100,strain:0});
+ Object.assign(s.dimensionalLaws.l,{integrity:100,strain:100});
+ congenitalDelivery(s,dimensionalHeritage(),'heavens-spatial-eye');
+ s.arcaneLaws={ac:{refinementLaw:{version:1},stability:100,identity:{traits:{}}}};
+ s.arcane={a:{law:'ac',circle:18,stability:100,open:[]}};
+ assert.equal(nativeEvasion(s,'a','magical','dimensional','dimensional'),6);
+ const arcane=nativeEvasion(s,'a','magical','dimensional','arcane');
+ assert.ok(arcane>6);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional',undefined,6),arcane);
+ s.arcane.a.circle=4;
+ const lesser=nativeEvasion(s,'a','magical','dimensional','arcane');
+ assert.ok(lesser>0&&lesser<6);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional',undefined,6),lesser);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional',undefined,2),Math.max(lesser,4));
+ delete s.arcane;
+ assert.equal(nativeEvasion(s,'a','magical','dimensional',undefined,6),0);
+ assert.equal(nativeEvasion(s,'a','magical','arcane',undefined,6),0);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional'),6);
+});
+
 test('congenital Eternal Soul Eyes aid native spiritual perception without adding raw spiritual output',()=>{
  const h=soulHeritage(true),s=deliveryFixture('souls','soulLaws',h),m=s.souls.a;
  s.soulLaws.l.traits=h.traits;Object.assign(m,{proofs:['awaken'],perception:0,coherence:100,integrity:100,consciousness:100});
