@@ -1,4 +1,4 @@
-import {refinedStore,refinedManifestUses} from './godhood-refinement.mjs';
+import {refinedStore,refinedManifestUses,godhoodAscension} from './godhood-refinement.mjs';
 // Candidate ranks V–VIII. All transfers and manifestations use existing actors and DEU.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
@@ -68,7 +68,7 @@ export function incomingDelegations(s,a){const incoming=Object.entries(s.divineF
 export function protectDivineManifestation(s,a,t,physical,success){
  const key=success?'onSuccess':'onFailure',e=physical?.[key],m=mFor(s,a),v=m?.manifestation,d=domain(s,m?.domain),loc=s.actors[a]?.location;
  if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||!e?.damage||!['magical','spiritual'].includes(e.damageKind)||rank(m)<7||!v?.guard||!active(s,m)||v.remaining<=(t.committedContactDivineUses??0)||!local(s,a,m.domain)||!known(s,a,d?.fact))return {plan:physical};
- const anchors=m.open.filter(k=>k.startsWith('anchor-')).length,absorbed=Math.min(e.damage,6*rank(m)+anchors);
+ const anchors=m.open.filter(k=>k.startsWith('anchor-')).length,l=s.divineFirmamentLaws[m.law],absorbed=Math.min(e.damage,(6*rank(m)+anchors)*godhoodAscension(s,l,m));
  if(!absorbed)return {plan:physical};
  v.guard=false;v.remaining--;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{domain:m.domain,absorbed,remaining:v.remaining}};

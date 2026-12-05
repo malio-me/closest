@@ -116,10 +116,7 @@ export function prepareCare(s,a,t,q,principal){
   const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount):0;
   // Settlement rest is a real time-consuming action. It can restore HP
   // from attained physiology, but not structural injuries or native charge.
-  const rate=embodiedVitality(s,patientId).recoveryPerHour;
-  const held=patient.combatHold?.until>s.time||Object.values(s.actors).some(x=>x.combatHold?.holder===patientId&&x.combatHold.until>s.time);
-  const natural=held?0n:BigInt(h.maxHp)*BigInt(rate)*BigInt(c.seconds)/360000n;
-  const hp=Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
+  const hp=naturalRecovery(s,patientId,c.seconds);
   return manaGain||staminaGain||hp?{patientId,actorId:q.actorId,hp,manaGain,staminaGain,ordinaryRest:true,action:{cost:0,seconds:c.seconds,dc:0}}:{reason:'no-recovery-needed'};
  }
  if(c.injuryId&&!h.injuries.some(i=>i.id===c.injuryId))return {reason:'injury-absent'};
@@ -206,6 +203,15 @@ export function growEmbodiedHealth(before,after,id){
  // wound deficit; newly formed capacity is not treatment of recorded wounds.
  h.maxHp+=delta;h.hp+=delta;
  return delta;
+}
+// The same earned resting physiology applies to an actual deliberate
+// recovery interval, not every combat turn. No free structural wound cure.
+export function naturalRecovery(s,a,seconds){
+ const actor=s.actors[a],h=actor?.living?.health;
+ if(!h?.hp||!uint(seconds)||!seconds||deceased(s,a)||actor.combatHold?.until>s.time||Object.values(s.actors).some(x=>x.combatHold?.holder===a&&x.combatHold.until>s.time))return 0;
+ const rate=embodiedVitality(s,a).recoveryPerHour;
+ const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
+ return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
 export function staminaRecovery(h,base){
  if(!Object.hasOwn(h,'stamina'))return 0;

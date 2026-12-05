@@ -1,4 +1,4 @@
-import {sacredUses} from './mysticism-refinement.mjs';
+import {sacredUses,mysticismAscension} from './mysticism-refinement.mjs';
 import {mysticCapacityBonus} from './mysticism-identity.mjs';
 // Candidate apex Consecrations: targeted restoration, incarnation and shared sanctum links.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -88,7 +88,7 @@ export function protectSacredExposure(s,a,t,physical,success){
  // The earlier approved sanctuary also protects its owner. A valid
  // congenital Crown field is already admitted by the native actor law.
  // A single contact spends one existing field, never both.
- const capacity=domain?l.advanced.heal*(1+Math.floor((grade(m)-10)/2)):5*Math.min(grade(m),9),absorbed=Math.min(e.damage,capacity);
+ const capacity=(domain?l.advanced.heal*(1+Math.floor((grade(m)-10)/2)):5*Math.min(grade(m),9))*mysticismAscension(s,l,m),absorbed=Math.min(e.damage,capacity);
  if(!absorbed)return {plan:physical};
  field.remaining--;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:a,site:domain&&linked?z.destination:field.site,absorbed,remaining:field.remaining,...(!domain?{field:'sanctification'}:{})}};

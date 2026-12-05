@@ -1,4 +1,5 @@
 import {covenantAuthorityResistance} from './covenant-identity.mjs';
+import {covenantAscension} from './covenant-refinement.mjs';
 // Native apex Covenant. Persistent regional resonance, shared world scopes, independent spirit consent.
 import {scopeLeaves,scopeContains,regionAt} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -92,9 +93,10 @@ export function protectCovenantExposure(s,a,t,physical,success){
  if(s.embodiedAscension!==true||!t.combatImpact||t.location!==loc||e?.damageKind!=='spiritual'||!e.damage||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time)||m.integration!==f.network)return {plan:physical};
  const links=m.open.filter(k=>l.positions[k]?.group==='link').length;
  const available=Math.max(0,m.cru-(t.committedContactCRU??0)),strain=Math.max(0,l.maxStrain-m.strain-(t.committedContactCovenantStrain??0));
- const absorbed=Math.min(e.damage,Math.floor(links/4),available*2,strain*12);
+ const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow));
+ const absorbed=Math.min(e.damage,Math.floor(links/4)*flow,available*2*efficiency,strain*12*efficiency);
  if(!absorbed)return {plan:physical};
- const cru=Math.ceil(absorbed/2),stress=Math.ceil(absorbed/12);
+ const cru=Math.ceil(absorbed/(2*efficiency)),stress=Math.ceil(absorbed/(12*efficiency));
  m.cru-=cru;m.strain+=stress;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:cru,strain:stress,scope:f.scope}};
 }

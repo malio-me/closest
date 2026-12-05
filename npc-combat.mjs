@@ -106,9 +106,12 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  }
  if(c.kind==='recover'){
   if(activeRecovery(s,a))return 70+Math.min(30,activeRecovery(s,a).until-s.time)*2-costPressure(s,a,p);
-  if(!p.combat?.staminaGain||h.stamina>Math.floor(h.maxStamina/4))return -100;
-  const urgency=s.embodiedAscension===true?Math.max(0,25-Math.floor(100*h.stamina/h.maxStamina))*3:0;
-  return 45+Math.floor(caution/4)+urgency-Math.min(20,p.action.seconds);
+  const healing=p.combat?.hpGain??0,stamina=p.combat?.staminaGain??0;
+  const lowStamina=stamina>0&&h.stamina<=Math.floor(h.maxStamina/4);
+  if(!lowStamina&&!healing)return -100;
+  const urgency=s.embodiedAscension===true&&lowStamina?Math.max(0,25-Math.floor(100*h.stamina/h.maxStamina))*3:0;
+  const recoveryValue=healing?Math.floor(100*healing/Math.max(1,h.maxHp-h.hp))+Math.floor(hurt*caution/100):0;
+  return (lowStamina?45:0)+Math.floor(caution/4)+urgency+recoveryValue-Math.min(20,p.action.seconds);
  }
  if(c.kind==='reposition'){
   const change=spatialChange(s,a,c,awareness);
