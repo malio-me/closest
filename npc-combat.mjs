@@ -5,6 +5,7 @@ import {pursuitTrails,pursuitContacts} from './combat-pursuit.mjs';
 import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure} from './combat-endurance.mjs';
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
 import {embodiedCapability} from './native-durability.mjs';
+import {naturalRecovery} from './physical-health.mjs';
 // Preserve method identity across separately composed targets. A missed
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
@@ -17,6 +18,9 @@ function strikeMethod(t){
  if(t.runicUse)return 'runic:'+t.runicUse.site+':'+t.runicUse.application;
  if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form;
  if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application;
+ if(t.covenantUse)return 'covenant:'+t.covenantUse.pact+':'+(t.covenantUse.mode??'harmony');
+ if(t.mysticismUse)return 'mysticism:'+t.mysticismUse.site+':'+(t.mysticismUse.mode??'blessing');
+ if(t.godhoodUse)return 'godhood:'+t.godhoodUse.domain+':'+t.godhoodUse.mode;
  if(c.weapon)return 'weapon:'+c.weapon;
  if(c.damageKind==='kinetic')return 'unarmed:'+(c.forceCap??'unrestricted')+':'+(c.tempo??'ordinary');
  if(c.naturalForm)return 'natural:'+c.naturalForm;
@@ -207,6 +211,13 @@ export function tacticalAdjustment(s,a,g,p,awareness){
     score+=improvement>0?Math.min(55,18+Math.floor(improvement*(traits.diligence+traits.ambition)/400)): -Math.floor((traits.diligence+traits.ambition)/8);
    }
   }
+  // All other native methods can also concentrate a known failed release.
+  // Only the actor's own observed method and investment enter this choice.
+  if(s.embodiedAscension===true&&method&&p.combat?.offense?.system&&p.combat.offense.system!=='martial'){
+   const stopped=awareness.history.filter(e=>e.opponent===c.opponent&&e.method===method&&e.outcome==='combat-countered').slice(0,3);
+   const attempted=Math.max(0,...stopped.map(e=>e.investment)),funding=c.investment??1;
+   if(attempted>0)score+=funding>attempted?Math.min(45,10+Math.floor((funding-attempted)*(traits.ambition+traits.diligence)/10)):-Math.floor((traits.diligence+traits.caution)/12);
+  }
   if(awareness.history.some(e=>e.opponent===c.opponent&&e.outcome==='combat-staggered'&&e.time+4>=s.time+p.action.seconds))score+=20;
   if(c.tempo==='heavy')score+=Math.floor((traits.ambition-caution)/4)-Math.floor(hurt/5);
   if(c.tempo==='quick'&&threat)score+=Math.floor(stress/3);
@@ -241,7 +252,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   // permanently crowd out a newly feasible strike or movement.
   if(id.startsWith('composed-combat-')||id.startsWith('combat-breath-')||t.secret||!recurringCombat(t)||t.context.actorId!==a||t.location!==actor.location||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||n.goals.some(g=>g.targetId===id&&g.intent==='attempt'))return false;
   const c=t.combat;
-  if(c.kind==='recover')return recovering||observed.threats.size>0&&Number.isSafeInteger(actor.living.health.stamina)&&actor.living.health.stamina<=Math.floor(actor.living.health.maxStamina/4);
+  if(c.kind==='recover')return recovering||observed.threats.size>0&&(Number.isSafeInteger(actor.living.health.stamina)&&actor.living.health.stamina<=Math.floor(actor.living.health.maxStamina/4)||naturalRecovery(s,a,t.context.seconds)>0);
   if(!observed.threats.size)return false;
   if(c.kind==='reinforce')return observed.threats.size>0;
   if(c.kind==='guard')return c.mode!=='counter'||[...observed.threats.values()].some(x=>x.kind===c.against);

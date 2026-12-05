@@ -695,6 +695,20 @@ test('two attained Intent Manifestation practitioners use their native repertoir
  // Test the same actual native application interface available to the
  // player without changing the autonomous encounter's initial state.
  const personal=structuredClone(n);delete personal.actors.elder.agency;personal.actors.elder.controller='player';
+ // An actual attained veteran can regain HP through an elapsed recovery
+ // action, without manufacturing Vital Force or erasing structural wounds.
+ {
+  const injured=structuredClone(personal),h=injured.actors.elder.living.health;
+  h.hp-=10000;h.injuries=[{id:'old-scar',site:'arm',description:'Old arm wound',blocks:['grip']}];
+  const {naturalRecovery}=await import('./physical-health.mjs');
+  const gain=naturalRecovery(injured,'elder',10),vital=injured.martial.elder.vital;
+  assert.ok(gain>0&&gain<=10000);
+  injured.targets['veteran-recovery']={location:'yard',progress:0,context:{actorId:'elder',description:'Regain composure',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+  const q={requestId:'veteran-recuperates',campaignId:injured.campaignId,expectedRevision:injured.revision,rulesVersion:injured.rulesVersion,actorId:'elder',intent:'attempt',targetId:'veteran-recovery'};
+  const out=resolve(injured,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);
+  assert.equal(out.result.combat.hpGain,gain);assert.equal(out.state.actors.elder.living.health.hp,h.hp+gain);assert.deepEqual(out.state.actors.elder.living.health.injuries,h.injuries);assert.equal(out.state.martial.elder.vital,vital);assert.equal(out.state.time,injured.time+10);assert.deepEqual(resolve(out.state,q,'player'),out);
+  ctx.diagnostic(JSON.stringify({veteranRecovery:{hp:gain,seconds:10,vitalSpent:0}}));
+ }
  for(const [technique,application] of [['mc-intent','intent'],['mc-manifestation','manifestation']]){
   const composition={martialStrike:{technique,application,opponent:'rival',tempo:'committed',investment:1}};
   const opt=inspectCombatComposition(personal,'elder','player',composition);assert.ok(opt.ready,JSON.stringify(opt));
