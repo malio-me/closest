@@ -121,7 +121,7 @@ export function prepareWarfare(s,q,t){
  }else if(p.kind==='recover-wounded'){
   if(!u.wounded||u.supplies<Math.max(1,Math.ceil(u.wounded/10)))return {reason:'military-recovery'};
  }else{
-  if(!militaryEnemies(s,w,u.org).length&&!(w.status==='ended'&&p.kind==='repair-wall'))return {reason:'military-diplomacy'};
+  if(!militaryEnemies(s,w,u.org).length&&!(w.status==='ended'&&p.kind==='repair-wall')&&!(w.status==='planned'&&p.kind==='recon'&&militaryParticipant(w,u.org)))return {reason:'military-diplomacy'};
   if(!available(u)||u.supplies<ration(u))return {reason:'military-readiness'};
   const f=s.militaryFronts[p.front];
   if(!isCurrentFront(s,p.front))return {reason:'military-historical-front'};
