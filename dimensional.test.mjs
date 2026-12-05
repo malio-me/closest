@@ -41,16 +41,19 @@ test('native local Fold offense uses paid spatial geometry and rejects absent an
 });
 
 test('original anchored spatial routing is earned through native lattice actions and reused with paid lower strain',async()=>{
- const {fixture,resolve,validate}=await import('./engine.mjs');
+ const {currentFixture,resolve,validate}=await import('./engine.mjs');
+ const {withIntermediateDimensional,withAdvancedDimensional,withApexDimensional}=await import('./dimensional.mjs');
+ const {withDimensionalIdentity}=await import('./dimensional-identity.mjs');
+ const {withDimensionalRefinement}=await import('./dimensional-refinement.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {inspectSpatialDesign,inspectSpatialApplication,inspectSpatialLearning,inspectShareFormula,inspectOfferedFormulas}=await import('./gameplay.mjs');
- let s=fixture('personal-spatial');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Cartographer');s.actors.a.attribute=100;
+ let s=currentFixture('personal-spatial');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Cartographer');s.actors.a.attribute=100;
  const request=(intent,targetId,inputs,actorId='a')=>({requestId:'spatial-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId,...(inputs?{inputs}:{})});
  const gm=inputs=>{const o=resolve(s,{requestId:'define-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;};
  let actorId='a';
  const action=(id,intent='cultivate-dimensional',inputs)=>{const o=resolve(s,request(intent,id,inputs,actorId),'player');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);s=o.state;validate(s);return o.result;};
- const law=candidateDimensionalLaw(),targets={awaken:t('awaken'),recover:t('recover',{effort:6,seconds:6}),stabilize:t('stabilize',{effort:6,seconds:6}),attune:t('attune-anchor',{subject:'west'}),rest:{location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}}};
+ const law=withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw()))))),targets={awaken:t('awaken'),recover:t('recover',{effort:6,seconds:6}),stabilize:t('stabilize',{effort:6,seconds:6}),attune:t('attune-anchor',{subject:'west'}),rest:{location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}}};
  for(const [group,n] of Object.entries({axis:6,facet:12,pathway:12,anchor:4,junction:6}))for(let i=1;i<=n;i++)targets[group+'-'+i]=t('open-position',{subject:group+'-'+i});
  for(const k of ['orientation','anchoring','fabric'])targets[k]=t('study',{subject:k,effort:6,seconds:6});
  for(const [id,application] of [['orient','orient'],['weave','weave'],['second','weave']])targets[id]={...use(application,application==='orient'?undefined:'west'),context:{...use(application).context,description:'Local spatial observation '+id,requiresKnowledge:application==='orient'?[]:['fact-west'],successFacts:id==='second'?['fact-second']:[]}};
@@ -74,7 +77,7 @@ test('original anchored spatial routing is earned through native lattice actions
  // Disposable branch of the actually earned weave opening: spatial
  // compression uses existing SRU/strain rather than bodily force.
  {
-  const b=structuredClone(s);b.embodiedAscension=true;Object.assign(b.actors.a.living.health,{stamina:100,maxStamina:100});b.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+  const b=structuredClone(s);b.actors.a.combatCoordinates={location:'yard',x:0,y:0};
   const context={actorId:'a',description:'Known corridor',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:['fact-west'],successFacts:[]},combat={kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement'],repeatable:true};
   b.targets.walk={location:'yard',progress:0,context,combat};b.targets.compress={location:'yard',progress:0,context,combat:{...combat,reinforcement:true},dimensionalUse:{law:'da',application:'weave',anchor:'west'}};
   validate(b);const rq=k=>({...request('attempt',k),expectedRevision:b.revision});

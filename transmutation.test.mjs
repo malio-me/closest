@@ -52,11 +52,16 @@ test('public organ restoration selects a real matching self injury without namin
 });
 
 test('original Genesis cellular coupling requires attained anatomy, actual nutrition and charge, and paid demonstration before reuse',async()=>{
- const {fixture,resolve,validate}=await import('./engine.mjs');
+ const {currentFixture,resolve,validate}=await import('./engine.mjs');
+ const {withGenesisRefinement}=await import('./transmutation-refinement.mjs');
+ const {withGenesisIdentity}=await import('./transmutation-identity.mjs');
+ const {withIntermediateTransmutation}=await import('./transmutation-middle.mjs');
+ const {withAdvancedTransmutation}=await import('./transmutation-advanced.mjs');
+ const {withApexTransmutation}=await import('./transmutation-apex.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {inspectGenesisDesign,inspectGenesisApplication,inspectGenesisLearning,inspectShareFormula,inspectOfferedFormulas,inspectComposition}=await import('./gameplay.mjs');
- let s=fixture('personal-genesis');s.world=emptyWorld('gm');s.actors.a.location='garden';s.actors.a.living=ordinaryHuman('Life artisan');Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s.actors.a.attribute=100;
+ let s=currentFixture('personal-genesis');s.world=emptyWorld('gm');s.actors.a.location='garden';s.actors.a.living=ordinaryHuman('Life artisan');Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s.actors.a.attribute=100;
  // Opening disposable inventory only; all native reserves, anatomy and
  // capability are acquired through the ordinary resolver.
  s.goods=setup().goods;
@@ -67,7 +72,7 @@ test('original Genesis cellular coupling requires attained anatomy, actual nutri
  for(const axis of ['cellular','metabolic']){targets[axis+'-axis']=t('open-position',{subject:axis+'-axis'});for(let i=1;i<=4;i++)targets[axis+'-channel-'+i]=t('open-position',{subject:axis+'-channel-'+i});}
  for(let i=1;i<=4;i++)targets['cellular-node-'+i]=t('open-position',{subject:'cellular-node-'+i});
  for(const [id,application] of [['perceive','perceive'],['cellular','cellular'],['second','cellular']])targets[id]={...use(application),context:{...use(application).context,description:'Controlled biological observation '+id,successFacts:id==='second'?['fact-cells']:[]}};
- const registered=resolve(s,{requestId:'define-genesis',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{transmutationLaws:{lt:candidateTransmutationLaw('fruit','biomass')},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile:'F'}}},entities:{cells:{kind:'phenomenon',name:'Living cells',summary:'A local biological observation.',links:[]}},facts:{'fact-cells':{entityId:'cells',kind:'fact',discovery:'resolved',text:'The cellular manipulation has been resolved.'}},targets}},'gm');
+ const registered=resolve(s,{requestId:'define-genesis',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{transmutationLaws:{lt:withGenesisRefinement(withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass'))))))},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile:'F'},focus:'architecture'}},entities:{cells:{kind:'phenomenon',name:'Living cells',summary:'A local biological observation.',links:[]}},facts:{'fact-cells':{entityId:'cells',kind:'fact',discovery:'resolved',text:'The cellular manipulation has been resolved.'}},targets}},'gm');
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const refill=()=>{if(s.actors[actorId].mana<20)action('rest','rest');if(current().metabolic<8)action('nourish');while(current().strain>=10){if(current().metabolic<4)action('nourish');action('regulate');}while(current().gcu<10){if(current().metabolic<8)action('nourish');action('charge');}if(current().metabolic<8)action('nourish');};
  const open=k=>{if(!current().open.includes(k)){refill();action(k);}};

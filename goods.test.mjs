@@ -520,7 +520,8 @@ test('a tactical owner replenishes the actual mana needed for a known powered we
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'circulate');
  assert.ok(out.state.actors.a.mana>=7);assert.equal(out.state.time,before.time+2);assert.deepEqual(out.state.goods.wear,before.goods.wear);
  assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
- const attack=act(out.state,'npc-turn','a','a','world');assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));
+ const waiting=act(out.state,'wait','wait-1','b','defender');assert.equal(waiting.result.status,'committed',JSON.stringify(waiting.result));
+ const attack=act(waiting.state,'npc-turn','a','a','world');assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));
  assert.equal(attack.result.manaDelta,-7);assert.equal(attack.result.combat.weapon.item,blade);assert.equal(attack.result.npcAction.targetId,'strike');assert.ok(attack.result.combat.weapon.activation);validate(attack.state);
 });
 test('poor restoration attempt consumes actual replacement material and never increases integrity or mastery',()=>{
@@ -591,6 +592,10 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const native=[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}];
  const design={workshop:'createSword',name:'Hybrid forging process',native};
  const inspect=(state,spec)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',spec);
+ // The elementary glyph cannot sustain the original five-second forging operation.
+ assert.equal(inspect(inventor,design).reason,'creation-runic-workshop');
+ const shortWorkshop=author(inventor,{targets:{quickForge:{...structuredClone(inventor.targets.createSword),goods:{...inventor.targets.createSword.goods,seconds:2}}}});
+ assert.equal(shortWorkshop.result.status,'committed',JSON.stringify(shortWorkshop.result));inventor=shortWorkshop.state;design.workshop='quickForge';
  const snapshot=JSON.stringify(inventor),preview=inspect(inventor,design);
  assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(inventor),snapshot);
  assert.equal(preview.manaCost,preview.nativeWork.arcaneMana+preview.nativeWork.runicMana);
