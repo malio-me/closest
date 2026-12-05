@@ -62,6 +62,15 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    assert.ok(scope.locations.includes(school));assert.ok(policy.capacity>=3);assert.equal(s.organisations[school].members[student].role,'member');assert.equal(s.organisations[school].members[faculty].role,'leader');assert.ok(s.actors[student].agency.goals.some(g=>g.intent.startsWith('cultivate-')));assert.ok(s.actors[faculty].career);assert.equal(s.targets[school+'-road'].travel.to,school);assert.equal(s.targets[school+'-mentorship'].profession.mentor.actor,faculty);assert.equal(s.academySponsorships[school+'-grant-local'].sponsor,authority);assert.deepEqual(s.academySponsorships[school+'-grant-local'].receipts,{});assert.ok(s.actors[leader].knowledge.includes('fact-'+school));
    const sect=id+'-sect',disciple=sect+'-disciple';
    assert.equal(s.world.entities[sect].kind,'sect');assert.equal(s.organisations[sect].academy,undefined);assert.equal(s.organisations[sect].members[disciple].role,'member');assert.ok(!s.organisations[school].members[disciple]);assert.ok(s.actors[disciple].agency.goals.some(g=>g.intent.startsWith('cultivate-')));assert.equal(s.targets[sect+'-lesson'].profession.fee,0);assert.ok(s.actors[faculty].knowledge.includes('fact-'+sect));
+   for(const [mentor,learner] of [[faculty,student],[sect+'-keeper',disciple]]){
+    const system=['arcane','runic','martial','soul'].find(k=>s[k==='soul'?'souls':k]?.[learner]),owner=system==='soul'?'souls':system,attained=s[owner][mentor],beginner=s[owner][learner],bio='fact-'+mentor+'-native-history';
+    assert.ok(attained);assert.equal(attained.law,beginner.law);assert.ok(s.actors[mentor].knowledge.includes(bio));assert.ok(s.backgrounds[mentor].events.some(x=>x.fact===bio));assert.ok(!s.actors.a.knowledge.includes(bio));
+    if(system==='arcane'){assert.equal(attained.circle,1);assert.equal(attained.spells['academy-luminous-lance'].proven,true);assert.equal(beginner.circle,-1);}
+    else if(system==='runic'){assert.ok(attained.order>=2);assert.ok(attained.patterns['continental-warm-pattern-1']);assert.equal(beginner.order,0);}
+    else if(system==='martial'){assert.equal(attained.awake,true);assert.equal(beginner.awake,false);}
+    else {assert.ok(attained.proofs.length>=2);assert.equal(beginner.proofs.length,0);}
+    assert.ok(s.actors[mentor].living.health.maxHp>s.actors[learner].living.health.maxHp);
+   }
    assert.ok(scope.locations.includes(village));assert.equal(s.targets[id+'-satellite-road'].travel.to,village);assert.equal(s.targets[id+'-satellite-return'].travel.to,town);
    assert.ok(s.world.facts['fact-'+village+'-history'].text.includes(s.world.entities[village].name));assert.equal(s.civilianSettlements[village+'-civilian'].founder,authority);assert.ok(s.actors[leader].agency.civilianStewardship.includes(village+'-civilian'));
    assert.equal(s.organisations[authority].members[leader].role,'leader');assert.ok(s.actors[member].career);

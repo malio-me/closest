@@ -10,6 +10,32 @@ const profiles={
  'windswept plateau':{title:'Pass School',profession:'field-service',skill:'patrol',systems:['martial','soul'],purpose:'caravan safety and physical preparedness'},
  'coastal heath':{title:'Navigation School',profession:'surveying',skill:'survey',systems:['runic','arcane'],purpose:'navigation, local surveys and safe landing facilities'}
 };
+// An established teacher has an actual personal history, distinct from
+// enrollment or professional office. Keep the existing student and world
+// draws unchanged by using a separate contextual seed for this biography.
+function establishedTeacher(s,b,id,system,seed,age,fact){
+ let hash=seed^0x3812bc49;for(const x of id)hash=Math.imul(hash^x.charCodeAt(0),16777619);
+ const rng={rng:hash>>>0},d=n=>drawPopulation(rng,n),law='foundation-'+system,profile=drawPopulationPotential(rng),focus={arcane:'comprehension',runic:'glyph-comprehension',martial:'physical-architecture',soul:'spiritual-perception'}[system];
+ let native,description;
+ if(system==='arcane'){
+  const spells=['academy-luminous-lance',...(d(2)?['academy-flame-lance']:[])];
+  native={circle:1,learnedSpells:spells};description='established a First Circle practice and learned '+spells.map(k=>s.arcaneSpells[k].name).join(' and ');
+ }else if(system==='runic'){
+  const order=2+d(2),patterns=['continental-warm-pattern-1'];
+  native={order,learnedPatterns:patterns,learnedGlyphs:['structure-bind','light-illuminate'].filter(k=>s.runicLaws[law].glyphs[k]?.minimum<=order)};
+  description='established personal inscription practice and learned the warming design and foundational glyphs';
+ }else if(system==='martial'){
+  native={realm:6+d(2),vital:10};description='completed bodily conditioning and awakened personal vital energy before taking up instruction';
+ }else{
+  native={stage:2+d(2),su:0,essence:0};description='developed personal soul perception through earlier spiritual practice';
+ }
+ const actor=b.actors[id],key='fact-'+id+'-native-history';
+ b[system+'Enroll'][id]=system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus};
+ b.facts[key]=fact('person-'+id,actor.living.name+' '+description+'. This was established before the current story.');
+ actor.knowledge.push(key);actor.agency.shareable.push(key);
+ b.backgrounds[id].events.push({fact:key,ageSeconds:(age-3)*YEAR});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+ (b.historicalAttainment??={})[id]={fact:key,native:{[system]:native}};
+}
 export function seededSchools(s,seed,h){
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation,route}=h;
  return Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map((id,index)=>{
@@ -26,7 +52,7 @@ export function seededSchools(s,seed,h){
   const sb=person(b,{id:student,name:studentName,location:academy,age,story:studentName+' comes from the local community and seeks a career in '+purpose+' alongside '+system+' study.',traits:traits(),job:career(profession,[skill],2+d(5),2+d(5)),org:academy,goal:academy+'-work',share:[info,history,'fact-'+id+'-shared-history']});
   const gender=()=>{const n=d(100);return n<49?'woman':n<98?'man':'nonbinary';};
   b.actors[faculty].living.gender=gender();b.actors[student].living.gender=gender();relation(b,faculty,student,15+d(36),25+d(36));
-  // Historical professional experience only, including the relevant prior
+  // Historical professional experience, including the relevant prior
   // entry competence of the already admitted student in selective schools.
   b.backgrounds[faculty].careers[profession].record.mastery={[skill]:40+d(21)};
   if(!open)b.backgrounds[student].careers[profession].record.mastery={[skill]:minimum};
@@ -72,6 +98,7 @@ export function seededSchools(s,seed,h){
    }
    b.academySponsorships[id]={sponsor:source,issuer:donor,student,academy,initial,award,minimumStanding:1,milestoneGain:3,opensAt:3600,offerUntil:30*86400,endsAt:90*86400,purpose,actions};
   }
+  establishedTeacher(s,b,faculty,system,seed,facultyAge,fact);
   // Local students have actual optional work, study and mentorship rather
   // than automatic advancement. Historical access is discoverable, not global.
   return {batch:b,academy,faculty,student,issuer,sponsor,info,history,contacts:[issuer,id+'-steward',id+'-guildmaster']};
@@ -89,7 +116,8 @@ export function seededIndependentOrders(s,seed,h){
   const name=s.world.entities[location].name+' '+(system==='martial'?'Wayfarer Sect':system==='soul'?'Quiet Mind Sect':system==='runic'?'Inscription Sect':'Lantern Sect'),headName=populationName(r),studentName=populationName(r),traits=()=>Array.from({length:5},()=>25+d(51)),{profession,skill}=profile,affiliation={id:org,roles:['member'],standing:1};
   b.entities[org]=entity('sect',name,'An independent local cultivation community, distinct from the formal school.',[link('entity',location),link('entity',academy),link('entity',id+'-satellite-authority'),link('actor',leader),link('actor',student)]);
   b.facts[info]=fact(org,name+' welcomes ordinary disciples without academy tuition. It supports '+system+' practice and '+skill+' work through its own finite treasury. Membership is voluntary and grants no achieved native rank.');
-  person(b,{id:leader,name:headName,location,age:34+d(22),story:headName+' maintains the sect’s shared instruction and practical service opportunities.',traits:traits(),job:career(profession,[skill],12,14),org,goal:org+'-work',share:[info,'fact-'+id+'-shared-history','fact-'+academy]});
+  const leaderAge=34+d(22);
+  person(b,{id:leader,name:headName,location,age:leaderAge,story:headName+' maintains the sect’s shared instruction and practical service opportunities.',traits:traits(),job:career(profession,[skill],12,14),org,goal:org+'-work',share:[info,'fact-'+id+'-shared-history','fact-'+academy]});
   person(b,{id:student,name:studentName,location,age:18+d(12),story:studentName+' chose independent training in '+system+' rather than formal school enrollment.',traits:traits(),job:career(profession,[skill],2,3),org,share:[info,'fact-'+academy]});
   const gender=()=>{const n=d(100);return n<49?'woman':n<98?'man':'nonbinary';};b.actors[leader].living.gender=gender();b.actors[student].living.gender=gender();
   b.backgrounds[leader].careers[profession].record.mastery={[skill]:30+d(11)};
@@ -113,6 +141,7 @@ export function seededIndependentOrders(s,seed,h){
    b.targets[targetId]={location,progress:0,[system]:structuredClone(s.targets[g.targetId][system]),affiliation};
    b.actors[student].agency.goals.push({id:'native-'+i,intent:g.intent,targetId,motive:'growth',priority:g.priority,repeat:g.repeat,done:false,...(g.repeat?{cooldown:3600}:{})});
   }
+  establishedTeacher(s,b,leader,system,seed,leaderAge,fact);
   return {batch:b,org,info,contacts:[id+'-satellite-leader',academy+'-faculty']};
  });
 }
