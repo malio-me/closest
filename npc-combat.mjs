@@ -131,6 +131,12 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    if(c.mode==='counter')score+=c.against===latest.kind?45:-35;
    if(c.mode==='brace'&&latest.kind==='kinetic')score+=10;
    if(c.mode==='evade'&&hurt>40)score+=15;
+   // Only the actor's own existing paid ward informs this preference.
+   // An imminent visible cast, a depleted barrier or serious injury can
+   // still make a separate interception the sensible choice.
+   const barrier=s.arcane?.[a]?.barrier;
+   if(s.embodiedAscension===true&&latest.kind==='magical'&&!latest.preparing&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability)
+    score-=Math.max(0,30-Math.floor(caution/5)-Math.floor(hurt/3));
   }else score-=15;
  }else if(c.kind==='area'){
   const known=c.opponents.filter(id=>awareness.threats.has(id));score+=Math.min(50,known.length*15)-Math.floor(hurt*caution/150);

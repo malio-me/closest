@@ -624,7 +624,7 @@ test('comparable Fifth Circle adversaries independently sustain paid barriers an
   const r=turn.result,key=r.arcaneCultivation?.kind??r.combat?.kind??r.npcAction.intent;
   actions[key]=(actions[key]??0)+1;
   if(r.combat?.kind==='strike'&&r.combat.hit)contacts++;
-  if(r.combat?.exchange)overlaps++;
+  if(r.combat?.exchange||r.nativeExchange)overlaps++;
  }
  assert.ok(turns>0&&contacts>0);assert.ok(ended()||n.time===deadline);
  assert.ok(actions['form-mana-barrier']>0,'funded barrier never chosen');

@@ -1461,4 +1461,35 @@ test('portable attained Arcane circulation and barriers use existing action owne
  assert.equal(autonomous.result.npcAction.intent,'cultivate-arcane',JSON.stringify(autonomous.result));
  assert.equal(autonomous.result.arcaneCultivation.kind,'form-mana-barrier');
  assert.ok(after.arcane.b.barrier.remaining>0);assert.ok(after.actors.b.mana<observed.actors.b.mana);
+ // The very same portable actions are exposed to an independently
+ // chosen response. Use an actual prior witnessed hit, not fabricated
+ // awareness. The defending player retains control of their own action.
+ let duel=structuredClone(s);delete duel.arcane.b.barrier;
+ duel.actors.a.attribute=200;duel.actors.b.attribute=14;
+ for(const [i,id] of ['a','b'].entries())duel.actors[id].combatCoordinates={location:'yard',x:i,y:0};
+ Object.assign(duel.actors.a.living.health,{stamina:100,maxStamina:100});
+ duel.actors.a.controller='world';duel.actors.a.agency={combatTactics:true,personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ // A harmless observed attack by b establishes a real hostile relation.
+ target(duel,'witnessed-b','b',{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true});
+ duel=commit(act(duel,'witnessed-b','b'));
+ target(duel,'interruption-a','a',{kind:'strike',opponent:'b',damage:20,damageKind:'kinetic',repeatable:true});duel.targets['interruption-a'].context.seconds=2;
+ duel.actors.a.agency.goals=[{id:'interrupt',targetId:'interruption-a',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+ for(const kind of ['circulate','form-mana-barrier']){
+  const before=structuredClone(duel);if(kind==='circulate')before.actors.b.mana=0;
+  const opt=nativeProgressionOptions(before,'b','defender').find(x=>x.kind===kind);assert.ok(opt,kind);
+  const request=req(before,opt.targetId,'b',opt.intent),out=resolveEncounter(before,request,'defender'),after=commit(out);
+  assert.equal(out.result.success,false,JSON.stringify(out.result));
+  assert.equal(out.result.nativeExchange.interrupted,'native-preparation-interrupted');
+  assert.ok(out.result.nativeExchange.reaction.damage>0);
+  assert.equal(after.time,before.time+2);assert.equal(after.revision,before.revision+2);
+  assert.equal(after.actors.b.mana,before.actors.b.mana-opt.manaCost);
+  assert.equal(after.arcane.b.barrier,undefined);
+  assert.equal(after.arcane.b.circle,2);
+  assert.deepEqual(resolveEncounter(after,request,'defender'),{state:after,result:out.result});
+  const safe=structuredClone(before);safe.actors.b.attribute=1000;
+  const miss=resolveEncounter(safe,req(safe,opt.targetId,'b',opt.intent),'defender'),completed=commit(miss);
+  assert.equal(miss.result.nativeExchange.reaction.hit,false);
+  assert.equal(miss.result.success,true);assert.equal(completed.time,safe.time+opt.seconds);
+  if(kind==='circulate')assert.ok(completed.actors.b.mana>0);else assert.ok(completed.arcane.b.barrier.remaining>0);
+ }
 });
