@@ -215,6 +215,26 @@ function recognition(s,a){return JSON.stringify(careerView(s,a).career?.map(c=>[
 // Only statuses known to this character and relevant to their location
 // can interrupt the skip. Remote undiscovered events are not revealed.
 function localEvents(s,a){return JSON.stringify((eventView(s,a).worldEvents??[]).filter(x=>x.location===s.actors[a].location).map(x=>[x.id,x.status]));}
+// Known local changes to shared work or its physical consequences can
+// interrupt a time skip. Do not announce the performer, private results,
+// remote tasks or an explicitly chosen action's own completion.
+export function localContextualChange(before,after,actorId,chosenTarget){
+ const actor=before.actors[actorId],current=after.actors[actorId];
+ if(actor.location!==current.location)return false;
+ const known=new Set(actor.knowledge);
+ for(const [id,t] of Object.entries(before.targets)){
+  if(t.location!==actor.location||t.secret||id===chosenTarget)continue;
+  const next=after.targets[id];
+  if(!next)continue;
+  if(t.travel?.requiresCompletion&&t.travel.requiresCompletion!==chosenTarget&&(!t.travel.knowledge||known.has(t.travel.knowledge))){
+   const k=t.travel.requiresCompletion;
+   if(before.targets[k].progress===0&&after.targets[k].progress>0)return true;
+  }
+  const c=t.context,o=t.opportunity;
+  if(c&&o?.intent==='attempt'&&!own(c,'actorId')&&known.has(o.knowledge)&&c.requiresKnowledge.every(k=>known.has(k))&&o.uses>0&&next.opportunity.uses===0)return true;
+ }
+ return false;
+}
 function personalMilestones(s,a){
  return JSON.stringify({dependents:familyDependents(s,a).map(x=>x.child),bonds:personalBonds(s,a).map(x=>[x.id,x.status]),plans:familyPlans(s,a).map(x=>[x.id,x.status])});
 }
@@ -234,7 +254,7 @@ function activityInterruption(before,after,q,r){
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
- if(r.gameplayParty?.length||r.gameplayService?.length)return 'changed-circumstances';
+ if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
  if(r.occupation?.mentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;
