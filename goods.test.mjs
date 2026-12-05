@@ -592,25 +592,34 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const native=[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}];
  const design={workshop:'createSword',name:'Hybrid forging process',native};
  const inspect=(state,spec)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',spec);
- // The elementary glyph cannot sustain the original five-second forging operation.
+ // A prototype takes three times the base duration with two native
+ // processes. The elementary inscription cannot sustain it, even though
+ // the same two disciplines already succeeded on a two-second workshop.
  assert.equal(inspect(inventor,design).reason,'creation-runic-workshop');
- const shortWorkshop=author(inventor,{targets:{quickForge:{...structuredClone(inventor.targets.createSword),progress:0,goods:{...inventor.targets.createSword.goods,seconds:2}}}});
+ const shortWorkshop=author(inventor,{targets:{quickForge:{...structuredClone(inventor.targets.createSword),progress:0,goods:{...inventor.targets.createSword.goods,seconds:1}}}});
  assert.equal(shortWorkshop.result.status,'committed',JSON.stringify(shortWorkshop.result));inventor=shortWorkshop.state;design.workshop='quickForge';
- const snapshot=JSON.stringify(inventor),preview=inspect(inventor,design);
- assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(inventor),snapshot);
- assert.equal(preview.manaCost,preview.nativeWork.arcaneMana+preview.nativeWork.runicMana);
+ const snapshot=JSON.stringify(inventor);
+ assert.equal(inspect(inventor,design).reason,'creation-runic-workshop');
  assert.equal(inspect(inventor,{...design,native:[native[0],native[0]]}).ready,false);
  assert.equal(inspect(inventor,{...design,native:[native[0],{...native[1],application:'cool'}]}).ready,false);
- const dry=structuredClone(inventor);dry.actors.a.mana=preview.manaCost-1;assert.equal(inspect(dry,design).reason,'resource');
- const protoRequest={...req(inventor,'craft',preview.targetId),inputs:preview.inputs},proto=resolve(inventor,protoRequest,'player');
- assert.equal(proto.result.success,true,JSON.stringify(proto.result));validate(proto.state);
- const prototype=proto.result.inventory.creation;
- assert.deepEqual(prototype.components,{riftMetal:2,channel:1});assert.equal(prototype.nativeWork.length,2);
- assert.equal(prototype.nativeWork[0].mana,preview.nativeWork.arcaneMana);assert.equal(prototype.nativeWork[1].mana,preview.nativeWork.runicMana);
- assert.equal(proto.state.actors.a.mana,inventor.actors.a.mana-preview.manaCost);
- assert.equal(proto.state.runicArtifacts.refinedRune.integrity,inventor.runicArtifacts.refinedRune.integrity-preview.nativeWork.wear);
- assert.equal(proto.state.goods.stocks.a.riftMetal,undefined);assert.equal(proto.state.goods.stocks.a.channel,undefined);
- assert.deepEqual(resolve(proto.state,protoRequest,'player'),proto);
+ // Each independently feasible design is still a real prototype, with
+ // its own actual native price and the same finite physical inputs.
+ for(const process of native){
+  const spec={...design,name:process.system+' forging process',native:[process]},preview=inspect(inventor,spec);
+  assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(inventor),snapshot);
+  assert.equal(preview.seconds,2);
+  const price=preview.nativeWork.arcaneMana??preview.nativeWork.runicMana;
+  assert.ok(price>0);assert.equal(preview.manaCost,price);
+  const dry=structuredClone(inventor);dry.actors.a.mana=preview.manaCost-1;assert.equal(inspect(dry,spec).reason,'resource');
+  const protoRequest={...req(inventor,'craft',preview.targetId),inputs:preview.inputs},proto=resolve(inventor,protoRequest,'player');
+  assert.equal(proto.result.success,true,JSON.stringify(proto.result));validate(proto.state);
+  const prototype=proto.result.inventory.creation;
+  assert.deepEqual(prototype.components,{riftMetal:2,channel:1});
+  assert.equal(proto.state.actors.a.mana,inventor.actors.a.mana-preview.manaCost);
+  assert.equal(proto.state.runicArtifacts.refinedRune.integrity,inventor.runicArtifacts.refinedRune.integrity-(preview.nativeWork.wear??0));
+  assert.equal(proto.state.goods.stocks.a.riftMetal,undefined);assert.equal(proto.state.goods.stocks.a.channel,undefined);
+  assert.deepEqual(resolve(proto.state,protoRequest,'player'),proto);
+ }
 
 });
 

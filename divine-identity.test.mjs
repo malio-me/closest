@@ -120,9 +120,11 @@ test('ascended identity independently cultivates native Firmament, resolves cust
  const local=(actorId,combat,seconds)=>({location:loc,progress:0,context:{actorId,description:'Local divine exchange',dc:1,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true}});
  s.targets.withdraw=local('rival',{kind:'reposition',from:{x:2,y:0},to:{x:4,y:0}},1);s.targets.withdraw.context.cost=1;
  s.targets.divineStrike={...ctx('anchor'),combat:{kind:'strike',opponent:'rival',damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};
- s.targets.probe={...ctx('domain'),context:{...ctx('domain').context,seconds:1},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:2}};
+ s.targets.probe=local(a,{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',forceCap:1,reach:2},1);
+ // An ordinary controlled contact establishes awareness without delivering
+ // the rank-four divine output to an ordinary mortal.
  take('draw');
- take('probe','attempt');const request2=q(s,'attempt','divineStrike',a),deu=s.divineFirmaments[a].deu;
+ take('probe','attempt');assert.ok(s.actors.rival.living.health.hp>0);const request2=q(s,'attempt','divineStrike',a),deu=s.divineFirmaments[a].deu;
  const before=s.time,write=prepareGameplay({revision:'one',text:JSON.stringify(s)},request2,'player',{worldTurns:1});assert.equal(write.kind,'write',JSON.stringify(write));
  const state=decode(write.after,s.campaignId),out={state,result:state.history[request2.requestId].result};
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.interrupted,'combat-out-of-reach');assert.equal(out.result.roll,null);
