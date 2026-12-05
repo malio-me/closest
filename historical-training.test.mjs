@@ -283,8 +283,9 @@ test('opening curriculum discovers only actual local personal training, with ord
 
 test('contextual highland exhibition: two newly registered working practitioners bring individually earned histories and repertoires',async(ctx)=>{
  const {mortalBody}=await import('./species.mjs'),{meridians}=await import('./martial-mc01.mjs');
- const s=setup();s.embodiedAscension=true;
+ let s=setup();s.embodiedAscension=true;
  const foundation=martialProductionFoundation(),law='foundation-martial';
+ const lawRegistration=resolve(s,request(s,foundation,'exhibition-law'),'gm');assert.equal(lawRegistration.result.status,'committed',JSON.stringify(lawRegistration.result));s=lawRegistration.state;
  const b=arcane(),mage=b.actors.elder;mage.living=mortalBody('Neris Copperlight','human');mage.attribute=32;mage.proficiency=3;
  const escort={...structuredClone(mage),attribute:31,proficiency:4,living:mortalBody('Dorran Flintbridge','dwarf')};
  mage.knowledge=['fact-elder','fact-escort','fact-apprentice','fact-forge','fact-rules'];escort.knowledge=['fact-escort','fact-elder','fact-hall','fact-road','fact-rules'];
@@ -323,7 +324,7 @@ test('contextual highland exhibition: two newly registered working practitioners
   for(const kind of ['weave-spell','practice-spell','prove-spell'])addArc(kind+'-'+id,kind,{subject:id,...(kind==='practice-spell'?{effort:100}:{})},5);
  }
  b.historicalTraining.elder.steps.push({targetId:'fill',attempts:4});
- Object.assign(b,foundation);b.martialEnroll={escort:{law,talent:{group:'martial',disciplines:['martial']}}};
+ b.martialTechniques={};b.martialEnroll={escort:{law,talent:{group:'martial',disciplines:['martial']}}};
  const msteps=[],addMart=(id,kind,extra={},attempts=1)=>{b.targets[id]={location:'yard',progress:0,martial:{law,kind,seconds:120,cost:0,dc:8,vitalCost:0,...extra}};msteps.push({targetId:id,attempts});};
  for(const tissue of ['flesh','tendon','bone','marrow','organ']){addMart('condition-'+tissue,'condition',{subject:tissue,effort:24,dc:1},30);addMart('prove-'+tissue,'prove',{subject:tissue},5);}
  addMart('awaken','awaken-vital',{},5);addMart('circulate','circulate',{effort:24},8);addMart('open-first','open-pathway',{subject:meridians[0],vitalCost:2},5);
