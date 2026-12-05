@@ -190,7 +190,7 @@ export function actionWindows(r){
  // Plain strikes and area impacts have real receipts even without an
  // opponent reaction. Only report contact outcomes, not hidden defences.
  if(r.combat?.kind==='battlefield'){
-  const x=r.combat;out.push(panel('native-battlefield','Supernatural battlefield contribution',[row('Application',label(x.mode)),row('Formation',label(x.unit)),row('Outcome',x.hit?'Succeeded':'Failed'),row('Native discipline',label(x.power?.system)),row('Personnel affected',x.disrupted),row('Dead',x.dead),row('Wounded',x.wounded),row('Opposing ward absorption',x.absorbed),row('Fortification remaining',x.fortification),row('Expires at',x.until)],[],{tone:x.hit?'neutral':'warning'}));
+  const x=r.combat;out.push(panel('native-battlefield','Supernatural battlefield contribution',[row('Application',label(x.mode)),row('Formation',label(x.unit)),row('Participation',x.independent?(['protect','empower'].includes(x.mode)?'Voluntary independent aid':'Independent intervention'):undefined),row('Outcome',x.hit?'Succeeded':'Failed'),row('Native discipline',label(x.power?.system)),row('Personnel affected',x.disrupted),row('Dead',x.dead),row('Wounded',x.wounded),row('Opposing ward absorption',x.absorbed),row('Fortification remaining',x.fortification),row('Expires at',x.until)],[],{tone:x.hit?'neutral':'warning'}));
  }
  if(r.combat?.kind==='strike'&&!r.combat.exchange){
   const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
