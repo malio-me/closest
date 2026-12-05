@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {fixture,resolve,validate,view} from './engine.mjs';
+import {currentFixture as fixture,resolve,validate,view} from './engine.mjs';
 import {realmAt,scopeTotals,scopeContains,realmAtlasView} from './world-scope.mjs';
 import {prepareTravel} from './travel-law.mjs';
 import {decode} from './cloud-adapter.mjs';

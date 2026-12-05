@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,nextNpcTurn} from './engine.mjs';
+import {currentFixture as fixture,resolve,validate,view,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile,schedule} from './bridge.mjs';

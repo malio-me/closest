@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,validate,view,worldView} from './engine.mjs';
+import {currentFixture as fixture,resolve,validate,view,worldView} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {populationWeights,inheritanceGrades} from './inheritance.mjs';

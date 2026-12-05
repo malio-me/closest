@@ -64,7 +64,7 @@ test('observed spatial threat permits an independent NPC to choose a paid approa
 });
 
 test('independent earlier defence and movement affect a prepared strike on the shared clock',async()=>{
- const {fixture,resolve,validate}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolve,validate}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -115,7 +115,7 @@ test('independent earlier defence and movement affect a prepared strike on the s
 });
 
 test('equal-time reciprocal ordinary strikes both reach contact even when the first journaled blow incapacitates',async()=>{
- const {fixture,resolve,validate}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolve,validate}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -141,7 +141,7 @@ test('equal-time reciprocal ordinary strikes both reach contact even when the fi
 });
 
 test('independent NPCs can compose a paid local defence or finish a known corridor from an intermediate position',async()=>{
- const {fixture,resolve,validate,nextNpcTurn}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolve,validate,nextNpcTurn}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -188,7 +188,7 @@ test('independent NPCs can compose a paid local defence or finish a known corrid
 });
 
 test('ordinary composed retaliation enters earlier and equal-time contact using real independent choices and receipts',async()=>{
- const {fixture,resolve,resolveEncounter,validate}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolve,resolveEncounter,validate}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {inspectComposition,prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
@@ -259,7 +259,7 @@ test('ordinary composed retaliation enters earlier and equal-time contact using 
 
 
 test('first visible ordinary preparation allows independent responses without fabricated prior assault; surprise stays possible',async()=>{
- const {fixture,resolveEncounter,validate}=await import('./engine.mjs');
+ const {currentFixture:fixture,resolveEncounter,validate}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {inspectComposition,prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
