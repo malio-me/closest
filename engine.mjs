@@ -1643,7 +1643,19 @@ function nativeCombatChoices(s,a,awareness){
  }
  // Covenant's independent exact permission is not a fallback capability.
  // Its existing authorised target remains eligible through ordinary NPC goals.
- return choices;
+ // Observed resistance may justify spending more on a personally known
+ // direct attack. Retain the ordinary alternatives; the existing tactical
+ // ranking, investment ceiling and planner decide whether the extra cost
+ // is worthwhile and feasible. No hidden defence values or new permissions.
+ const stronger=[];
+ for(const option of choices){
+  const [key,fields]=Object.entries(option)[0];
+  if(!fields.opponent||fields.investment!==1)continue;
+  const blocked=awareness.history.filter(e=>e.opponent===fields.opponent).slice(0,3)
+   .filter(e=>['combat-countered','combat-suppressed'].includes(e.outcome)).length;
+  for(let investment=2;investment<=1+blocked;investment++)stronger.push({[key]:{...fields,investment}});
+ }
+ return choices.concat(stronger);
 }
 // A brief recovery action is an ordinary physical capability, not a
 // site-specific technique. No additional HP, mana or native reserve recovery.

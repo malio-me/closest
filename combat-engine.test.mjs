@@ -1187,6 +1187,28 @@ test('independent Arcane practitioner uses an earned formula without authored co
   const funded=empty.actors.b.mana,cast=resolve(empty,req(empty,'b','b','npc-turn'),'world');empty=commit(cast);
   assert.equal(cast.result.combat.kind,'strike');assert.equal(empty.targets[cast.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(empty.actors.b.mana<funded);
  }
+ // A separate actual exchange: the opponent braces before the first
+ // cast. Only a witnessed interception, not an inferred enemy statistic,
+ // opens a stronger personally funded application.
+ {
+  let pressured=structuredClone(s);
+  target(pressured,'resist-cast','a',{kind:'guard',mode:'brace'});
+  pressured=commit(act(pressured,'resist-cast'));
+  const first=resolve(pressured,req(pressured,'b','b','npc-turn'),'world');pressured=commit(first);
+  assert.equal(first.result.combat.kind,'strike');assert.equal(first.result.combat.guard,'brace');
+  assert.equal(first.result.combat.execution.investment,1);
+  assert.ok(pressured.actors.b.agency.memory.some(m=>m.outcome==='combat-countered'));
+  target(pressured,'observe-recovery','a',{kind:'recover',repeatable:true});
+  delete pressured.targets['observe-recovery'].combat;
+  Object.assign(pressured.targets['observe-recovery'].context,{cost:0,seconds:2});
+  pressured=commit(act(pressured,'observe-recovery'));
+  const balance=pressured.actors.b.mana,q=req(pressured,'b','b','npc-turn'),amplified=resolve(pressured,q,'world');const next=commit(amplified);
+  assert.equal(amplified.result.combat.kind,'strike');assert.equal(amplified.result.combat.execution.investment,2);
+  assert.equal(next.targets[amplified.result.npcAction.targetId].arcaneUse.spell,'flame');
+  assert.equal(amplified.result.manaDelta,2*first.result.manaDelta);
+  assert.equal(next.actors.b.mana,balance+amplified.result.manaDelta);
+  assert.deepEqual(resolve(next,q,'world'),{state:next,result:amplified.result});
+ }
  const before=s.actors.b.mana,request=req(s,'b','b','npc-turn'),out=resolve(s,request,'world');s=commit(out);
  assert.equal(out.result.combat.kind,'strike');assert.equal(out.result.combat.opponent,'a');assert.equal(s.targets[out.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(out.result.manaDelta<0);assert.equal(s.actors.b.mana,before+out.result.manaDelta);assert.deepEqual(resolve(s,request,'world'),{state:s,result:out.result});
  target(s,'observe','a',{kind:'recover',repeatable:true});delete s.targets.observe.combat;Object.assign(s.targets.observe.context,{cost:0,seconds:1});
