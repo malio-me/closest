@@ -410,7 +410,7 @@ test('independent commissioned arcanist earns a real battlefield service payment
  s=npcStep(s,'b','open-institutional-contract','openService');
  const control=kind=>Object.keys(s.targets).find(k=>s.targets[k].political?.contract==='native-service'&&s.targets[k].political.kind===kind);
  assert.equal(turn(s,'d','attempt','support').result.reason,'no-feasible-goal');s=npcStep(s,'d','enter-institutional-contract',control('enter-institutional-contract'));
- const mana=s.actors.d.mana,out=turn(s,'d','attempt','support');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ const supportReceipt=req(s,'npc-turn','d','d').requestId,mana=s.actors.d.mana,out=turn(s,'d','attempt','support');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
  assert.ok(s.actors.d.mana<mana);assert.equal(s.militaryUnits.eastUnit.active,100);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.politics.contracts['native-service'].finish.institution,'specialists');assert.equal(s.militaryUnits.eastUnit.nativeSupport.target,'support');
  const before=s.economy.balances.east,received=s.economy.balances.specialists;s=npcStep(s,'d','claim-institutional-contract',control('claim-institutional-contract'));assert.equal(s.economy.balances.east,before-20);assert.equal(s.economy.balances.specialists,received+20);validate(s);
  // A second institution actually observes this paid contribution. Its leader
@@ -440,6 +440,14 @@ test('independent commissioned arcanist earns a real battlefield service payment
  s.actors.c.agency.goals=[];s.actors.c.agency.routine.nextAt=s.time;
  const response=resolve(s,req(s,'npc-turn','c','c'),'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));
  assert.equal(response.result.political.status,'active');assert.equal(response.state.militaryCampaigns.war.status,'ended');validate(response.state);
+ s=response.state;
+ const evidence=author(s,{entities:{famousMage:{kind:'person',name:'Independent Arcanist',summary:'Known practitioner',links:[{kind:'actor',id:'d'}]}},facts:{'fact-native-service-achievement':{entityId:'famousMage',text:'The arcanist previously reinforced the Eastern Guard.',kind:'fact',discovery:'narrative',nativeAchievement:{receipt:supportReceipt}}}});
+ assert.equal(evidence.result.status,'committed',JSON.stringify(evidence.result));s=evidence.state;
+ assert.equal(diplomaticNativePressure(s,'c','west','east'),0);
+ const reveal=resolve(s,{requestId:'reveal-native-service',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'c',facts:['fact-native-service-achievement']}},'gm');
+ assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ assert.ok(diplomaticNativePressure(s,'c','west','east')>0);assert.ok(diplomaticNativePressure(s,'c','west','east')<=30);
+ assert.equal(s.militaryUnits.eastUnit.nativeSupport,undefined);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.militaryCampaigns.war.status,'ended');validate(s);
 
 });
 
@@ -454,12 +462,25 @@ test('independent practitioner disruption is not a declaration of war and record
  train('ignite');for(const subject of ['flame','lance'])train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
  let count=0;while(s.actors.d.mana<arcaneView(s,'d').arcane.capacity){assert.ok(++count<100);train('circulate',{effort:100});}
  s=npcStep(s,'b','attempt','muster');s=npcStep(s,'b','attempt','supply');
- const initialCampaign=structuredClone(s.militaryCampaigns.war),initialPolitics=structuredClone(s.politics),mana=s.actors.d.mana;
+ const attackReceipt=req(s,'npc-turn','d','d').requestId,initialCampaign=structuredClone(s.militaryCampaigns.war),initialPolitics=structuredClone(s.politics),mana=s.actors.d.mana;
  const out=turn(s,'d','attempt','personal');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
  assert.equal(out.result.combat.independent,true);assert.equal(out.result.combat.actorId,'d');assert.ok(out.result.combat.disrupted>0);assert.ok(s.actors.d.mana<mana);
  assert.equal(s.militaryUnits.eastUnit.active,100-out.result.combat.disrupted);assert.equal(s.militaryUnits.eastUnit.wounded,out.result.combat.disrupted);
  assert.deepEqual(s.militaryCampaigns.war,initialCampaign);assert.deepEqual(s.politics,initialPolitics);assert.equal(s.organisations.east.members.d,undefined);assert.equal(s.organisations.west.members.d,undefined);
  assert.equal(s.justiceCases.personal.status,'uninvestigated');assert.equal(s.justiceCases.personal.suspect,'d');assert.equal(out.result.justice.kind,'offense');assert.equal(view(s,'b','world').justiceCases,undefined);validate(s);
+ const {knownNativeAchievementPressure,diplomaticNativePressure}=await import('./military-strategy.mjs');
+ const {tacticalAdjustment}=await import('./npc-combat.mjs');
+ const facts=receipt=>({entities:{famousMage:{kind:'person',name:'Independent Arcanist',summary:'Known practitioner',links:[{kind:'actor',id:'d'}]}},facts:{'fact-personal-achievement':{entityId:'famousMage',text:'Witnesses recount the independent arcanist disrupting the guard.',kind:'fact',discovery:'narrative',nativeAchievement:{receipt}}}});
+ assert.notEqual(author(s,facts('missing-receipt')).result.status,'committed');
+ const evidence=author(s,facts(attackReceipt));assert.equal(evidence.result.status,'committed',JSON.stringify(evidence.result));s=evidence.state;
+ const aw={threats:new Map([['d',{time:s.time,kind:'magical'}]]),history:[]};
+ s.targets.personalRetreat={location:'yard',progress:0};
+ const preference=state=>tacticalAdjustment(state,'b',{targetId:'personalRetreat',tactic:'retreat'},{action:{seconds:5,cost:0}},aw);
+ const initial=preference(s);assert.equal(knownNativeAchievementPressure(s,'b',x=>x.actor==='d'),0);
+ const reveal=resolve(s,{requestId:'reveal-personal-achievement',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-personal-achievement']}},'gm');
+ assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ assert.ok(knownNativeAchievementPressure(s,'b',x=>x.actor==='d')>0);assert.ok(preference(s)>initial);
+ assert.equal(diplomaticNativePressure(s,'b','east','west'),0);assert.equal(knownNativeAchievementPressure(s,'c',x=>x.actor==='d'),0);validate(s);
 });
 
 
