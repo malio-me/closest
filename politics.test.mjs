@@ -524,3 +524,40 @@ test('paid prewar readiness and reconnaissance deter war without initiating host
  assert.equal(declared.result.military.kind,'declare');assert.equal(declared.state.militaryCampaigns.war.status,'active');validate(declared.state);
 
 });
+
+
+test('unlawful personal combat creates a real injury case with independent investigation and judgment',async()=>{
+ let s=setup();s.actors.a.attribute=100;s.economy.balances.a=20;
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-assault-law'],successFacts:[]}});
+ const attack=opponent=>({location:'yard',progress:0,context:{actorId:'a',description:'Personal attack',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:12,damageKind:'kinetic',reach:2}});
+ const reg=author(s,{actors:{d:npc('Independent Magistrate')},facts:{'fact-assault-law':{entityId:'east',text:'Unlawful personal injury carries a six-coin fine after investigation and judgment.',kind:'fact',discovery:'narrative'},'fact-assault-lead':{entityId:'east',text:'Witnesses can identify the injury incident.',kind:'fact',discovery:'narrative'}},targets:{assault:attack('c'),lawful:attack('b'),assaultAudit:procedure('Investigate the injury incident'),assaultVerdict:procedure('Judge the injury case'),assaultPay:procedure('Pay the injury fine')},justiceLaws:{assaultLaw:{jurisdiction:'east',location:'yard',fact:'fact-assault-law',fine:6}},justiceActions:{assault:{law:'assaultLaw',kind:'offense',lead:'fact-assault-lead'},assaultAudit:{law:'assaultLaw',kind:'investigate'},assaultVerdict:{law:'assaultLaw',kind:'adjudicate'},assaultPay:{law:'assaultLaw',kind:'pay'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.organisations.east.roles.leader.permissions.push('command');
+ s.organisations.east.members.d={role:'leader',joinedAt:s.time,standing:0};
+ s.organisations.east.members.c={role:'leader',joinedAt:s.time,standing:0};
+ for(const actorId of ['a','b','c','d']){
+  const out=resolve(s,{requestId:'assault-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-assault-law',...(actorId==='c'?['fact-assault-lead']:[])]}},'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ }
+ const q=req(s,'attempt','assault'),hp=s.actors.c.living.health.hp,hit=resolve(s,q,'player');
+ assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);assert.ok(hit.result.combat.damage>0);s=hit.state;
+ assert.equal(s.actors.c.living.health.hp,hp-hit.result.combat.damage);
+ assert.equal(hit.result.justice.victim,'c');assert.equal(s.justiceCases.assault.status,'uninvestigated');
+ assert.deepEqual(resolve(s,q,'player'),hit);
+ const procedureRequest=(state,actorId,targetId)=>({...req(state,'attempt',targetId,actorId),inputs:{justiceCase:'assault'}});
+ const {prepareJustice,justiceOptions}=await import('./justice.mjs');
+ assert.deepEqual(justiceOptions(s,'b'),[]);assert.equal(prepareJustice(s,procedureRequest(s,'c','assaultAudit')).reason,'justice-capability');
+ assert.equal(view(s,'b','world').justiceCases,undefined);
+ const reveal=resolve(s,{requestId:'assault-lead-b',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-assault-lead']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ assert.equal(justiceOptions(s,'b')[0].targetId,'assaultAudit');
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ const audit=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(audit.result.status,'committed',JSON.stringify(audit.result));s=audit.state;
+ assert.equal(s.justiceCases.assault.investigator,'b');
+ assert.equal(prepareJustice(s,procedureRequest(s,'c','assaultVerdict')).reason,'justice-capability');
+ s.actors.d.agency.goals=[];s.actors.d.agency.routine.nextAt=s.time;
+ const verdict=resolve(s,req(s,'npc-turn','d','d'),'world');assert.equal(verdict.result.status,'committed',JSON.stringify(verdict.result));s=verdict.state;
+ assert.equal(s.justiceCases.assault.judge,'d');assert.equal(verdict.result.justice.fine,6);
+ const before=s.economy.balances.east,pay=resolve(s,procedureRequest(s,'a','assaultPay'),'player');assert.equal(pay.result.status,'committed',JSON.stringify(pay.result));s=pay.state;
+ assert.equal(s.economy.balances.a,14);assert.equal(s.economy.balances.east,before+6);assert.equal(s.justiceCases.assault.status,'paid');
+ const lawful=act(s,'attempt','lawful');assert.equal(lawful.result.status,'committed',JSON.stringify(lawful.result));assert.equal(lawful.result.justice,undefined);validate(lawful.state);
+});
