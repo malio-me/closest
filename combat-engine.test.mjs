@@ -1,12 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,view} from './engine.mjs';
+import {fixture,currentRulesReason,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,view} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {candidateArcaneLaw,registerArcane,arcaneView} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 function setup(){const s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Attacker');s.actors.a.attribute=80;s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:14,living:ordinaryHuman('Defender')};return s;}
+function currentSetup(){const s=setup();s.embodiedAscension=true;assert.equal(currentRulesReason(s),null);return s;}
 function target(s,id,a,combat,extra={}){return s.targets[id]={location:'yard',progress:0,context:{actorId:a,description:'Registered combat action',dc:1,cost:3,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat,...extra};}
 function strike(s,id='strike',extra={}){return target(s,id,'a',{kind:'strike',opponent:'b',damage:30,damageKind:'kinetic',...extra});}
 const req=(s,targetId,actorId='a',intent='attempt')=>({requestId:'act-'+s.revision+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId});
@@ -727,7 +728,7 @@ test('sustained physical exchanges spend and recover only actual stamina and per
 
 test('contextual combat composition preserves known targets, paid effort, native timing and replay',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- let s=setup();s.actors.a.attribute=200;Object.assign(s.actors.a.living.health,{stamina:20,maxStamina:100});s.actors.a.mana=0;
+ let s=currentSetup();s.actors.a.attribute=200;Object.assign(s.actors.a.living.health,{stamina:20,maxStamina:100});s.actors.a.mana=0;
  s.actors.c={...structuredClone(s.actors.b),living:ordinaryHuman('Second opponent')};
  strike(s,'practice-strike',{damage:12,repeatable:true});strike(s,'known-encounter',{opponent:'c',damage:5,repeatable:true});
  const inspect=x=>inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',x),x={template:'practice-strike',opponent:'c',tempo:'heavy',investment:1};
@@ -741,14 +742,14 @@ test('contextual combat composition preserves known targets, paid effort, native
 
 test('earned Arcane application composes a paid strike without gaining a new spell or granting a rank',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- let s=setup();s.actors.b.attribute=220;
+ let s=currentSetup();s.actors.b.attribute=220;
  const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
  registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
  function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
  train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
  for(let i=0;s.actors.b.mana<arcaneView(s,'b').arcane.capacity&&i<100;i++)train('circulate',{effort:100});
  target(s,'native-lance','b',{kind:'strike',opponent:'a',damage:3,damageKind:'magical',scaling:'native',repeatable:true},{arcaneUse:{spell:'flame',application:'heat'}});
- s.targets['native-lance'].context.cost=0;Object.assign(s.actors.b.living.health,{stamina:10,maxStamina:100});
+ s.targets['native-lance'].context.cost=0;s.actors.b.living.health.stamina=10;
  // A legitimately disclosed local opponent does not require another
  // separately authored spell attack; an undisclosed actor still does.
  s.actors.c={...structuredClone(s.actors.a),living:ordinaryHuman('Third actor')};
@@ -776,7 +777,7 @@ test('earned Arcane application composes a paid strike without gaining a new spe
 });
 test('a stamina-enabled character can catch their breath without a bespoke local recovery definition',async()=>{
  const {inspectCombat}=await import('./gameplay.mjs');
- let s=setup();Object.assign(s.actors.a.living.health,{hp:70,stamina:0,maxStamina:160});s.actors.a.mana=0;
+ let s=currentSetup();Object.assign(s.actors.a.living.health,{hp:70,stamina:0,maxStamina:160});s.actors.a.mana=0;
  const before=JSON.stringify(s),p=inspectCombat({text:before},s.campaignId,'player','a').options.find(x=>x.kind==='recover');
  assert.ok(p?.ready);assert.equal(p.staminaGain,8);assert.equal(JSON.stringify(s),before);
  const q=req(s,p.targetId),out=resolve(s,q,'player');s=commit(out);
@@ -786,7 +787,7 @@ test('a stamina-enabled character can catch their breath without a bespoke local
 
 test('ordinary contextual defences cost bodily stamina and affect the next real impact without an authored technique',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- const start=()=>{const s=setup();s.actors.a.attribute=80;Object.assign(s.actors.b.living.health,{stamina:20,maxStamina:100});s.actors.b.mana=0;strike(s,'incoming',{damage:30,repeatable:true});return s;};
+ const start=()=>{const s=currentSetup();s.actors.a.attribute=80;Object.assign(s.actors.b.living.health,{stamina:20,maxStamina:100});s.actors.b.mana=0;strike(s,'incoming',{damage:30,repeatable:true});return s;};
  let s=start();
  const inspect=(x,state=s)=>inspectComposition({text:JSON.stringify(state)},state.campaignId,'defender','b',x);
  const before=JSON.stringify(s),brace=inspect({stance:'brace'});
@@ -811,7 +812,7 @@ test('ordinary contextual defences cost bodily stamina and affect the next real 
 
 test('contextual movement traverses portions of a known local corridor with actual time, stamina, position and contact',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- let s=setup();s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:2,y:0};
+ let s=currentSetup();s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:2,y:0};
  Object.assign(s.actors.b.living.health,{stamina:20,maxStamina:100});s.actors.b.mana=0;
  strike(s,'incoming',{damage:30,reach:2,repeatable:true});
  target(s,'corridor','b',{kind:'reposition',from:{x:2,y:0},to:{x:10,y:0},repeatable:true});
@@ -908,7 +909,7 @@ test('independent NPC can redirect its own repeatable attack against a witnessed
 
 test('contextual grapple, restraint, escape and voluntary release use shared body, clock and receipts',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=14;
+ let s=currentSetup();s.actors.a.attribute=80;s.actors.b.attribute=14;
  for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});s.actors[id].mana=0;}
  for(const id of ['a','b']){
   s.world.entities['person-'+id]={kind:'person',name:s.actors[id].living.name,summary:'Local person',links:[{kind:'actor',id}],revision:0};
@@ -941,7 +942,7 @@ test('contextual grapple, restraint, escape and voluntary release use shared bod
 
 test('sustained holds advance through paid pin and capture, allow surrender, and expire without permanent custody',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=14;
+ let s=currentSetup();s.actors.a.attribute=80;s.actors.b.attribute=14;
  for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});s.actors[id].mana=0;}
  for(const id of ['a','b']){
   s.world.entities['person-'+id]={kind:'person',name:s.actors[id].living.name,summary:'Local person',links:[{kind:'actor',id}],revision:0};
@@ -967,7 +968,7 @@ test('sustained holds advance through paid pin and capture, allow surrender, and
 
 test('restrained independent NPC pays for its own contested escape and cannot be ordered to surrender',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=80;
+ let s=currentSetup();s.actors.a.attribute=80;s.actors.b.attribute=80;
  for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});s.actors[id].mana=0;}
  s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:80,diligence:80,caution:20,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
  target(s,'known-encounter','a',{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true});
@@ -1344,7 +1345,7 @@ test('observed restrained blow failure does not penalize a distinct measured blo
 
 test('a cautious exhausted restrained NPC can independently concede despite feasible escape',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
- let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=80;
+ let s=currentSetup();s.actors.a.attribute=80;s.actors.b.attribute=80;
  for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});s.actors[id].mana=0;}
  s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:10,diligence:50,caution:95,compassion:60,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
  target(s,'known-encounter','a',{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true});
