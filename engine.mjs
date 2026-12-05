@@ -358,6 +358,7 @@ function contextualTraining(s,actorId){
    offer('godhood','manifest-authority',{subject:divine.domain},5);offer('godhood','fortify-manifestation',{subject:divine.domain},3);
   }
   const sacred=s.mysticism?.[actorId],req=s.mysticismRequests?.[actorId],site=s.mysticismSites?.[req?.site];
+  if(sacred?.proofs.length>=2)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&d.patron===sacred.patron&&d.location===actor.location&&actor.knowledge.includes(d.fact))offer('mysticism','prepare-rite',{site,amount:2},10);
   if(req?.status==='approved'&&site?.location===actor.location&&actor.knowledge.includes(site.fact)&&sacred?.patron===site.patron){
    if(sacred.proofs.length>=6&&req.purpose==='manifestation')offer('mysticism','manifest',{site:req.site},5);
    if(sacred.proofs.length>=8&&req.purpose==='sanctification')offer('mysticism','sanctify',{site:req.site},5);
@@ -1342,7 +1343,7 @@ function validComposition(x){
  // Direct sacred or anchored divine delivery shares composition, not native law.
  if(record(x)&&(Object.hasOwn(x,'sacredCast')||Object.hasOwn(x,'divineCast'))){
   const sacred=Object.hasOwn(x,'sacredCast'),v=x[sacred?'sacredCast':'divineCast'],anchor=sacred?'site':'domain';
-  return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>[anchor,'opponent','tempo','against','damageKind','investment'].includes(k))&&validId(v[anchor])&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&['magical','spiritual'].includes(v.damageKind)&&!Object.hasOwn(v,'against'):!Object.hasOwn(v,'damageKind')&&(sacred?['magical','spiritual']:['kinetic','magical','spiritual']).includes(v.against));
+  return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>[anchor,'opponent','tempo','against','damageKind','investment',...(!sacred?['mode']:[])].includes(k))&&(!Object.hasOwn(v,'mode')||['anchor','manifestation'].includes(v.mode))&&validId(v[anchor])&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&['magical','spiritual'].includes(v.damageKind)&&!Object.hasOwn(v,'against'):!Object.hasOwn(v,'damageKind')&&(sacred?['magical','spiritual']:['kinetic','magical','spiritual']).includes(v.against));
  }
  if(record(x)&&Object.hasOwn(x,'genesisCombat')){const v=x.genesisCombat;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['opponent','tempo','investment'].includes(k))&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  if(record(x)&&Object.hasOwn(x,'spatialCast')){const v=x.spatialCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['anchor','application','opponent','tempo','against','investment'].includes(k))&&validId(v.anchor)&&['weave','fold'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
@@ -1448,10 +1449,10 @@ function composeCombat(s,a,x,awareness){
   if(!m||!def||def.law!==m.law||!actor.knowledge.includes(def.fact))return null;
   if(sacred){
    if(!m.proofs.includes('Divine Manifestation')||m.manifestation?.site!==v.site||def.patron!==m.patron)return null;
-  }else if(!m.proofs.includes('Established Divinity')||m.domain!==v.domain||m.anchor?.domain!==v.domain||m.anchor.location!==actor.location||def.location!==actor.location)return null;
+  }else if(!m.proofs.includes('Established Divinity')||m.domain!==v.domain||m.anchor?.domain!==v.domain||m.anchor.location!==actor.location||def.location!==actor.location||v.mode==='manifestation'&&m.proofs.length<7)return null;
   // Reuse the paid manifestation/anchor transaction. No petition, DP,
   // borrowed authority, free replenishment or advancement is supplied here.
-  const target={location:actor.location,progress:0,context:{actorId:a,description:(sacred?'Sacred manifestation':'Anchored divinity')+' · '+(guard?against+' interception':damageKind+' '+tempo+' release'),dc:1,cost:2,seconds:Math.max(5,guard?5:tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[def.fact],successFacts:[]},...(sacred?{mysticismUse:{law:m.law,site:v.site,mode:'manifestation'}}:{godhoodUse:{law:m.law,domain:v.domain,mode:'anchor'}}),combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind,tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:(sacred?'Sacred manifestation':v.mode==='manifestation'?'Divine manifestation':'Anchored divinity')+' · '+(guard?against+' interception':damageKind+' '+tempo+' release'),dc:1,cost:2,seconds:Math.max(5,guard?5:tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[def.fact],successFacts:[]},...(sacred?{mysticismUse:{law:m.law,site:v.site,mode:'manifestation'}}:{godhoodUse:{law:m.law,domain:v.domain,mode:v.mode??'anchor'}}),combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind,tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;
   const composed=composedTarget(s,a,sacred?'direct-sacred-cast':'direct-divine-cast',target);
   if(composed)try{(sacred?validateMysticism:validateGodhood)({...s,targets:{...s.targets,[composed.id]:composed.target}});}catch{return null;}
@@ -1699,7 +1700,10 @@ function nativeCombatChoices(s,a,awareness){
  const sacred=s.mysticism?.[a]?.manifestation;
  if(sacred?.remaining>0)offer('sacredCast',{site:sacred.site},['magical','spiritual'],true,['magical','spiritual']);
  const divine=s.divineFirmaments?.[a]?.anchor;
- if(divine?.location===actor.location)offer('divineCast',{domain:divine.domain},['kinetic','magical','spiritual'],true,['magical','spiritual']);
+ if(divine?.location===actor.location){
+  offer('divineCast',{domain:divine.domain},['kinetic','magical','spiritual'],true,['magical','spiritual']);
+  const m=s.divineFirmaments[a];if(m.proofs.length>=7&&m.manifestation?.remaining>0&&m.manifestation.until>s.time)offer('divineCast',{domain:divine.domain,mode:'manifestation'},['kinetic','magical','spiritual'],true,['magical','spiritual']);
+ }
  for(const [site,artifact] of Object.entries(s.runicArtifacts??{})){
   const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||def.host||!def.portable&&def.location!==actor.location)continue;
   const pattern=s.runicPatterns[def.pattern],law=s.runicLaws[pattern.law];
@@ -1933,12 +1937,12 @@ function preparationCue(s,q,p,b){
 // and progression remain outside the local reaction path.
 function contestedNative(s,q,p){
  if(s.embodiedAscension!==true||q.inputs!=null||p.combat)return false;
- for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize','raise-soul-ward'],runic:['charge-core'],dimensional:['recover','stabilize','raise-boundary'],transmutation:['generate-charge','regulate','activate-adaptation','activate-metamorphosis'],covenant:['resonate','regulate'],mysticism:['manifest','sanctify'],godhood:['manifest-authority','fortify-manifestation']})){
+ for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize','raise-soul-ward'],runic:['charge-core'],dimensional:['recover','stabilize','raise-boundary'],transmutation:['generate-charge','regulate','activate-adaptation','activate-metamorphosis'],covenant:['resonate','regulate'],mysticism:['prepare-rite','manifest','sanctify'],godhood:['draw-essence','manifest-authority','fortify-manifestation']})){
   if(q.intent==='cultivate-'+key&&plainTraining(p.t,key)&&kinds.includes(p.t[key].kind)&&p[key]&&
      (key!=='martial'||p.t.martial.cost===0&&p.t.martial.vitalCost===0)&&
      (key!=='runic'||s.runicSites?.[p.t.runic.subject]?.portable&&!s.runicSites[p.t.runic.subject].host&&s.runicArtifacts?.[p.t.runic.subject]?.owner===q.actorId)&&
-     (key!=='mysticism'||s.mysticism[q.actorId]?.proofs.length>=(p.t.mysticism.kind==='manifest'?6:8))&&
-     (key!=='godhood'||s.divineFirmaments[q.actorId]?.proofs.length>=7)&&
+     (key!=='mysticism'||p.t.mysticism.kind==='prepare-rite'||s.mysticism[q.actorId]?.proofs.length>=(p.t.mysticism.kind==='manifest'?6:8))&&
+     (key!=='godhood'||p.t.godhood.kind==='draw-essence'||s.divineFirmaments[q.actorId]?.proofs.length>=7)&&
      (key!=='transmutation'||!['activate-adaptation','activate-metamorphosis'].includes(p.t.transmutation.kind)||s.transmutation[q.actorId].proofs.includes(p.t.transmutation.kind==='activate-adaptation'?'adaptation':'metamorphosis'))&&
      (key!=='dimensional'||p.t.dimensional.kind!=='raise-boundary'||!p.dimensional.proof&&s.dimensional[q.actorId].proofs.includes('boundary'))&&
      (key!=='soul'||p.t.soul.cost===0&&(p.t.soul.kind==='meditate'?p.t.soul.su===0:p.soul.p.su>0)))return true;
@@ -2178,8 +2182,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     const consent=permission?.target===q.targetId&&permission.mode===planned.t.covenantUse?.mode&&permission.until>=s.time&&pact.state.until>=s.time&&s.actors[pact.spirit]?.living?.health.hp>0&&s.actors[pact.spirit].location===permission.source;
     const covenant=cp&&cvLaw?{...cp,cru:Math.min(cv.cru,cp.cru),strain:Math.min(cp.strain,Math.max(0,cvLaw.maxStrain-cv.strain)),consumePermission:!!cp.consumePermission&&!!consent}:null;
     const sacred=s.mysticism?.[id],mp=planned.mysticism,uses=mp?.combatUses??1;
-    const sacredRenewal=mp?.kind==='manifest'&&sacred;
-    const mysticism=mp&&sacred&&(sacredRenewal||sacred.manifestation?.site===mp.p.site&&sacred.manifestation.remaining>=uses)?{...mp,charge:Math.min(mp.charge,sacred.charge)}:null;
+    const sacredRite=mp&&['prepare-rite','manifest','sanctify'].includes(mp.kind);
+    const availableManifestation=mp&&sacred?.manifestation?.site===mp.p.site&&sacred.manifestation.until>=s.time?Math.min(uses,sacred.manifestation.remaining):0;
+    const mysticism=mp&&sacred&&(sacredRite||availableManifestation>=uses)?{...mp,charge:Math.min(mp.charge,sacred.charge),...(mp.kind==='sanctify'?{combatUses:availableManifestation}:{})}:null;
     const divine=s.divineFirmaments?.[id],godhood=planned.godhood&&divine?{...planned.godhood,deu:Math.min(divine.deu,planned.godhood.deu)}:null;
     planned={...planned,a,arcaneUse,technique,soul:soulTraining,soulAccess,dimensional,runicUse,transmutation,covenant,mysticism,godhood,action:{...planned.action,cost,seconds:0},exertion:{...planned.exertion,cost:stamina,mana:cost},certain:false};
    }else planned=rechecked;
@@ -3444,7 +3449,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   for(const [id,{key,target:t}] of Object.entries(candidates)){
    const p=t[key],d=recoveryDefinition(s,q.actorId,t);
    if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'||key==='soul'&&p.kind==='raise-soul-ward'||key==='dimensional'&&p.kind==='raise-boundary'||key==='transmutation'&&['activate-adaptation','activate-metamorphosis'].includes(p.kind)||key==='mysticism'&&['manifest','sanctify'].includes(p.kind)||key==='godhood'&&['manifest-authority','fortify-manifestation'].includes(p.kind)))continue;
-   if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','SRU','spatial-strain','GCU','regulatory-strain','CRU','covenant-strain'].includes(d.resource))continue;
+   if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','SRU','spatial-strain','GCU','regulatory-strain','CRU','covenant-strain','sacred-charge','DEU'].includes(d.resource))continue;
    const local={...s,targets:{...s.targets,[id]:t}};
    const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);
    if(!goal)continue;
