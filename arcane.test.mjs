@@ -977,3 +977,24 @@ test('earned Arcane middle and apex circles have moderated supernatural growth a
  assert.ok(curve[1].hp>30000);assert.ok(curve[3].hp<12*curve[1].hp);
  ctx.diagnostic(JSON.stringify({arcaneScaling:curve}));
 });
+
+test('ignition and each early Arcane circle develop the actual body and reserve without granting higher proof or refill',async ctx=>{
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ let s=middleSetup(3);s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s.embodiedAscension=true;
+ assert.equal(embodiedCapability(s,'a').force,1);
+ const curve=[];
+ const record=state=>{const h=state.actors.a.living.health,b=embodiedCapability(state,'a');curve.push({circle:av(state).circle.number,force:b.force,hp:h.maxHp,stamina:h.maxStamina,mana:state.actors.a.mana,capacity:av(state).capacity,perception:b.perception,recovery:embodiedVitality(state,'a').recoveryPerHour});};
+ s=ready(s);record(s);
+ for(let i=1;i<=5;i++){
+  s=fill(s);
+  if(i>1){s=step(s,'study-'+['focus','extend','shape','stabilize'][i-2]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);}
+  for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);
+  const before=s.actors.a.mana,req=q(s,'circle-'+i),out=resolve(s,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.ok(out.state.actors.a.mana<before);assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;validate(s);record(s);
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,4,8,16,32,64]);
+ for(const key of ['hp','stamina','capacity'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ for(const key of ['perception','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key);
+ assert.equal(av(s).circle.number,5);reject(s,'circle-6');ctx.diagnostic(JSON.stringify({earlyArcane:curve}));
+});

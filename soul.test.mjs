@@ -880,3 +880,21 @@ test('earned Soul foundations and World Soul scale native identity and reserves 
  assert.ok(curve[1].hp>50000);assert.ok(curve[2].hp<4*curve[1].hp);
  ctx.diagnostic(JSON.stringify({soulScaling:curve}));
 });
+
+test('earned early Soul transformations develop bodily identity and separate SU capacity from the first awakening',async ctx=>{
+ const {embodiedCapability,embodiedVitality,intrinsicDurability}=await import('./native-durability.mjs');
+ let s=setup('F',false,2);s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;
+ assert.equal(embodiedCapability(s,'a').force,1);assert.equal(sv(s).capacity,0);
+ const curve=[];
+ const record=()=>{const h=s.actors.a.living.health,b=embodiedCapability(s,'a');curve.push({rank:rank(s),force:b.force,hp:h.maxHp,stamina:h.maxStamina,su:s.souls.a.su,capacity:sv(s).capacity,resistance:intrinsicDurability(s,'a').spiritual,recovery:embodiedVitality(s,'a').recoveryPerHour});};
+ const attain=k=>{const before=s.souls.a.su,req=q(s,k),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.ok(out.state.souls.a.su<=before);assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;validate(s);record();};
+ attain('awaken');assert.equal(s.souls.a.su,0);
+ s=fill(s);s=open(s,'facet',2);s=step(s,'perception');attain('perceive');
+ s=fill(s);s=step(step(s,'facet-3'),'facet-4');attain('fortify');
+ s=fill(s);s=open(s,'channel',3);s=step(s,'resonance');attain('resonate');
+ s=fill(s);s=step(s,'gather');s=open(s,'node',3);attain('condense');
+ assert.deepEqual(curve.map(x=>x.force),[2,4,8,16,32]);
+ for(const key of ['hp','stamina','capacity','resistance'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ for(const key of ['recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key);
+ assert.equal(rank(s),5);assert.equal(s.actors.a.mana,100);assert.equal(s.souls.a.manifestations,undefined);ctx.diagnostic(JSON.stringify({earlySoul:curve}));
+});
