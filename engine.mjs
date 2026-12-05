@@ -92,7 +92,7 @@ import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOpti
 import {expandSettlement,validateSettlements,settlementView} from './settlement-expansion.mjs';
 import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
 import {validateEvents,prepareEvent,advanceEvents,eventView,localEventBoundary} from './world-events.mjs';
-import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,activeJudicialCustody,recordCustodyDeparture,custodyRouteAllowed} from './justice.mjs';
+import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,activeJudicialCustody,recordCustodyDeparture,custodyRouteAllowed,judicialApprehension} from './justice.mjs';
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView} from './crafted-equipment.mjs';
@@ -3113,7 +3113,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  let awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
  // A restrained NPC chooses its own physical escape through the same
  // planner, not through player commands or automatic success.
- const held=activeControl(s,q.actorId);
+ const held=activeControl(s,q.actorId),apprehensions=judicialApprehension(s,q.actorId);
  if(held){
   if(held.role==='holder'&&held.phase==='captured'&&a.agency.personality.diligence>=60){
    for(const opt of justiceOptions(s,q.actorId).filter(x=>x.kind==='admit-custody')){
@@ -3123,7 +3123,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
     if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false)&&eligible(candidate))return candidate;
    }
   }
-  const modes=held.role==='held'?['escape',...(a.agency.personality.caution>=60&&a.agency.personality.caution>a.agency.personality.ambition?['surrender']:[])]:a.agency.personality.compassion>=a.agency.personality.ambition?['release']:['capture','pin','disarm','maintain'];
+  const modes=held.role==='held'?['escape',...(a.agency.personality.caution>=60&&a.agency.personality.caution>a.agency.personality.ambition?['surrender']:[])]:apprehensions.includes(held.victim)?(held.phase==='captured'?['maintain']:held.phase==='pinned'?['capture','maintain']:['pin','maintain']):a.agency.personality.compassion>=a.agency.personality.ambition?['release']:['capture','pin','disarm','maintain'];
   const options=modes.map(mode=>({control:{mode,opponent:held.role==='held'?held.holder:held.victim}}));
   for(const option of options){
    if(held.role==='holder'&&option.control.mode==='release'&&a.agency.personality.compassion<a.agency.personality.ambition)continue;
@@ -3177,6 +3177,16 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const x=composedTarget(s,q.actorId,'expedition-cover',target);if(!x)continue;
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:99,repeat:true,done:false});
+ }
+ // Local officers may attempt ordinary control of a disclosed sentenced
+ // offender, but only the existing composition and physical contest decide
+ // feasibility. Do not synthesize surrender or an offensive damage bonus.
+ if(!held)for(const opponent of apprehensions){
+  const mode=activeSurrender(s,opponent)?.recipient===q.actorId?'capture':'grapple';
+  const x=composeCombat(s,q.actorId,{control:{mode,opponent}},awareness);
+  if(!x)continue;
+  if(!s.targets[x.id])growth.targets[x.id]=x.target;
+  growth.choices.push({id:x.id,source:'justice',targetId:x.id,intent:'attempt',motive:'duty',priority:95,repeat:true,done:false});
  }
  const goals=[...rankedGoals(s,q.actorId,awareness),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
