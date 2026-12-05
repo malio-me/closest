@@ -6,7 +6,7 @@ const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const pos=x=>Number.isSafeInteger(x)&&x>0&&x<=1000000;
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 export const apexStages=Object.freeze(['domain','soul','heavenly','sovereignty','worldborne','primordial']);
-const minima=[[198,312],[204,324],[210,336],[216,348],[216,360],[216,360]];
+export const apexAnatomyMinima=Object.freeze([[198,312],[204,324],[210,336],[216,348],[216,360],[216,360]].map(Object.freeze));
 const earned=(m,k)=>m?.mc01?.apex?.completed.includes(k)===true;
 const config=(l)=>l.mc01?.apex;
 const proof=(m,k)=>m.depth?.techniques[k]?.proven===true;
@@ -18,7 +18,7 @@ export function validateApexLaw(l){const d=config(l);if(d===undefined)return;
  if(Object.keys(l.depth.refinement).filter(k=>k.startsWith('meridian-')&&!l.pathways[k].trait).length!==216)throw Error('apex law requires full conventional refinement');
 }
 export function validateApexTechniques(s){for(const [k,l] of Object.entries(s.martialLaws??{})){const d=config(l);if(!d)continue;for(const stage of apexStages){const t=s.martialTechniques?.[d[stage].technique];if(!t||t.law!==k||!t.sea||!t.applications.includes(stage))throw Error('invalid MC-01 apex technique');}}}
-function evidence(l,m,c,i){return c.meridians>=minima[i][0]&&c.gates>=minima[i][1]&&proof(m,config(l)[apexStages[i]].technique)&&(i!==5||c.refined===216);}
+function evidence(l,m,c,i){return c.meridians>=apexAnatomyMinima[i][0]&&c.gates>=apexAnatomyMinima[i][1]&&proof(m,config(l)[apexStages[i]].technique)&&(i!==5||c.refined===216);}
 export function validateApexState(l,m,c){const a=m.mc01.apex;if(a===undefined)return;
  if(!config(l)||m.mc01.embodiment?.length!==5||!only(a,['completed','adaptedRealm','field'])||!Array.isArray(a.completed)||!a.completed.length||a.completed.length>6||!a.completed.every((k,i)=>k===apexStages[i]&&evidence(l,m,c,i))||earned(m,'worldborne')!==own(a,'adaptedRealm')||a.adaptedRealm!==undefined&&!id(a.adaptedRealm))throw Error('invalid MC-01 apex state');
  if(a.field!==undefined&&(!only(a.field,['location','until'])||!id(a.field.location)||!Number.isSafeInteger(a.field.until)||a.field.until<1))throw Error('invalid martial domain');

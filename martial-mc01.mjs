@@ -1,5 +1,5 @@
-import {validateApexLaw,validateApexState,validateApexTarget,prepareApex,applyApex,apexReserve} from './martial-apex.mjs';
-import {validateEmbodimentLaw,validateEmbodimentState,validateEmbodimentTarget,prepareEmbodiment,applyEmbodiment,embodimentReserve} from './martial-embodiment.mjs';
+import {apexStages,apexAnatomyMinima,validateApexLaw,validateApexState,validateApexTarget,prepareApex,applyApex,apexReserve} from './martial-apex.mjs';
+import {embodimentStages,anatomyBands,validateEmbodimentLaw,validateEmbodimentState,validateEmbodimentTarget,prepareEmbodiment,applyEmbodiment,embodimentReserve} from './martial-embodiment.mjs';
 // MC-01 recovered anatomy and realm names. Connectivity and thresholds are configured, not recovered.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -58,4 +58,49 @@ export function prepareMC01(s,a,l,m,p){if(!l.mc01)return null;const d=m.mc01,ran
 }
 export function applyMC01(s,a,l,m,p){const d=m.mc01;if(['advance-apex','raise-domain'].includes(p.kind))applyApex(s,a,l,m,p);if(p.kind==='advance-embodiment')applyEmbodiment(s,a,l,m,p);if(p.kind==='open-gate')m.open.push(p.subject);if(p.kind==='prove-network')d.network++;if(p.kind==='form-chamber')d.chambers.push(p.subject);if(p.kind==='condense-vital')d.condensed=true;if(p.kind==='form-vital-core')d.core=true;}
 export function mcReserve(l,m){if(!l.mc01)return 0;const d=m.mc01;return d.chambers.reduce((n,k)=>n+l.mc01.chambers[k].reserve,0)+(d.condensed?l.mc01.condensation.reserve:0)+(d.core?l.mc01.core.reserve:0)+embodimentReserve(l,m)+apexReserve(l,m);}
+// Compact historical MC-01 authoring: expand the selected native realm
+// into the existing anatomical state, not simulated training or a second
+// ladder. Explicit additional openings and mastery remain character choices.
+export function historicalMC01(s,a,choice){
+ const current=s.martial[a],l=s.martialLaws[current.law],d=l.mc01;
+ if(!d||!only(choice,['realm','meridians','gates','refined','learnedTechniques','vital','adaptedRealm'])||!int(choice.realm,1,realms.length))throw Error('invalid historical Martial realm');
+ const rank=choice.realm,proofs=tissues.slice(0,Math.min(5,rank)),body=newMC01(),open=[],refined={},techniques={};
+ const needed=new Set(),add=k=>{
+  if(needed.has(k))return;
+  const p=l.pathways[k];if(!p||p.trait)throw Error('historical conventional pathway required');
+  for(const dep of p.requires)add(dep);needed.add(k);open.push(k);
+ };
+ body.network=Math.min(3,Math.max(0,rank-6));
+ const net=body.network?d.network[body.network-1]:{meridians:0,gates:0,refined:0};
+ const emb=Math.max(0,Math.min(5,rank-13)),apex=Math.max(0,rank-18);
+ if(emb&&!d.embodiment||apex&&!d.apex)throw Error('historical Martial realm unavailable');
+ const band=emb?anatomyBands[emb-1]:[0,0,0],upper=apex?apexAnatomyMinima[apex-1]:[0,0];
+ const countM=choice.meridians??Math.max(net.meridians,band[0],upper[0]),countG=choice.gates??Math.max(net.gates,band[2],upper[1]),countR=choice.refined??(rank===24?216:net.refined);
+ if(!int(countM,Math.max(net.meridians,band[0],upper[0]),meridians.length)||!int(countG,Math.max(net.gates,band[2],upper[1]),gates.length)||!int(countR,rank===24?216:net.refined,meridians.length)||rank<6&&(countM||countG||countR))throw Error('invalid historical Martial anatomy counts');
+ for(const k of meridians.slice(0,countM))add(k);
+ for(const k of gates.slice(0,countG))add(k);
+ const refine=k=>{add(k);if(!own(l.depth.refinement,k))throw Error('historical refinement unavailable');refined[k]=l.depth.refinement[k];};
+ for(const k of meridians.slice(0,countR))refine(k);
+ if(rank>=10)body.chambers.push('lower');
+ if(rank>=14)body.chambers.push('middle');
+ if(rank>=17)body.chambers.push('upper');
+ for(const k of body.chambers.flatMap(k=>d.chambers[k].requires))refine(k);
+ if(rank>=11)for(const k of l.depth.dantian.requires)refine(k);
+ body.condensed=rank>=12;body.core=rank>=13;
+ if(emb)body.embodiment=embodimentStages.slice(0,emb);
+ if(apex){body.apex={completed:apexStages.slice(0,apex)};if(rank>=23){if(!choice.adaptedRealm)throw Error('historical worldborne adaptation realm required');body.apex.adaptedRealm=choice.adaptedRealm;}}
+ if(choice.adaptedRealm!==undefined&&rank<23)throw Error('unexpected historical adapted realm');
+ const learned=choice.learnedTechniques??[];
+ if(!Array.isArray(learned)||new Set(learned).size!==learned.length||learned.some(k=>typeof k!=='string'))throw Error('invalid historical Martial repertoire');
+ // Only the native techniques intrinsic to an authored realm are implied.
+ // All other personal techniques must be chosen by the GM.
+ const required=[...(body.embodiment??[]).map(k=>d.embodiment[k].technique),...(body.apex?.completed??[]).map(k=>d.apex[k].technique)].filter(Boolean);
+ for(const k of new Set([...required,...learned])){
+  const t=s.martialTechniques?.[k];if(!t||t.law!==current.law||t.knowledge&&!s.actors[a].knowledge.includes(t.knowledge))throw Error('unknown historical Martial technique');
+  for(const p of t.pathways)add(p);
+  techniques[k]={practice:t.benchmark,proven:true};
+ }
+ if(rank<6&&open.length)throw Error('historical pathways require awakening');
+ return {training:Object.fromEntries(tissues.map(k=>[k,proofs.includes(k)?l.benchmarks[k]:0])),proofs,awake:rank>=6,open,vital:choice.vital??0,mc01:body,...(rank>=6?{depth:{refined,sea:rank>=11,techniques}}:{})};
+}
 export function mcView(l,m){if(!l.mc01)return {};const rank=mcRealm(m);return {realm:{number:rank,name:realms[rank-1]??'Uncultivated',next:realms[rank]??null},anatomy:{...counts(l,m),totalMeridians:216,totalGates:360,dantians:Object.entries(chambers).map(([id,name])=>({id,name,formed:m.mc01.chambers.includes(id)}))}};}

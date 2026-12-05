@@ -322,8 +322,8 @@ test('contextual highland exhibition: two newly registered working practitioners
  b.martialEnroll={escort:{law,talent:{group:'martial',disciplines:['martial']}}};
  b.martialTechniques={'hall-brace':{law,name:'Flintbridge Bracing Method',pathways:[meridians[0]],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['reinforcement'],knowledge:'fact-hall'}};
  b.historicalAttainment={
-  elder:{fact:'fact-elder',mana:120,stock:{'heat-tongs':1},native:{arcane:{circle:1,open:['core',...['channel','node','junction','affinity','formation'].map(k=>k+'-1')],study:Object.fromEntries(['flame','lance','focus','light'].map(k=>[k,ac.principles[k].study])),spells:Object.fromEntries(Object.keys(b.arcaneSpells).map(k=>[k,{practice:ac.mastery,proven:true}]))}}},
-  escort:{fact:'fact-escort',stock:{'road-kit':1},native:{martial:{training:{...ml.benchmarks},proofs:['flesh','tendon','bone','marrow','organ'],awake:true,open:[meridians[0]],vital:45,depth:{refined:{},sea:false,techniques:{'hall-brace':{practice:12,proven:true}}}}}}
+  elder:{fact:'fact-elder',mana:120,stock:{'heat-tongs':1},native:{arcane:{circle:1,learnedSpells:Object.keys(b.arcaneSpells)}}},
+  escort:{fact:'fact-escort',stock:{'road-kit':1},native:{martial:{realm:6,meridians:1,vital:45,learnedTechniques:['hall-brace']}}}
  };
  const registered=author(s,b);assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));let n=registered.state;
  assert.equal(n.time,s.time);assert.equal(n.revision,s.revision+1);assert.equal(registered.result.world.historicalTraining,undefined);
@@ -373,4 +373,29 @@ test('contextual highland exhibition: two newly registered working practitioners
  assert.ok(status()||n.time===deadline,'Exhibition stopped before agreed endpoint');
  assert.deepEqual(n.actors.a.living,s.actors.a.living);assert.equal(n.lifecycles.elder.death,undefined);assert.equal(n.lifecycles.escort.death,undefined);
  ctx.diagnostic(JSON.stringify({encounter:'highland-exhibition',attainment:{elder:n.arcane.elder.circle,escort:mcRealm(n.martial.escort)},potential:Object.fromEntries(['elder','escort'].map(id=>[id,n.actors[id].living.development.potential])),historicalAttainment:registered.result.world.historicalAttainment,elapsed:n.time-start,endpoint:status()??'time-limit',initial,receipts,final:Object.fromEntries(['elder','escort'].map(id=>[id,record(id)]))}));
+});
+
+test('direct established Martial Intent Manifestation expands native anatomy with no historical training',()=>{
+ let s=setup();s.embodiedAscension=true;
+ const f=resolve(s,request(s,martialProductionFoundation(),'direct-law'),'gm');assert.equal(f.result.status,'committed',f.result.detail);s=f.state;
+ const b={...person(),martialEnroll:{elder:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'F'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{martial:{realm:18,vital:100}}}}};
+ const q=request(s,b),out=resolve(s,q,'gm');assert.equal(out.result.status,'committed',out.result.detail);
+ const n=out.state;validate(n);assert.equal(mcRealm(n.martial.elder),18);assert.ok(n.martial.elder.open.length>=492);assert.equal(n.martial.elder.depth.techniques['mc-manifestation'].proven,true);assert.ok(n.actors.elder.living.health.maxHp>200);assert.equal(n.time,s.time);assert.equal(n.revision,s.revision+1);assert.deepEqual(n.actors.a,s.actors.a);assert.deepEqual(resolve(n,q,'gm'),{state:n,result:out.result});
+ const bad=structuredClone(b);bad.historicalAttainment.elder.native.martial.realm=24;assert.equal(author(s,bad).result.status,'rejected');
+});
+test('direct Fifth Circle arcanist derives anatomy and chosen repertoire without rolls',()=>{
+ const s=setup(),b=arcane();delete b.historicalTraining;delete b.targets;
+ b.historicalAttainment={elder:{fact:'fact-elder',mana:200,native:{arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells)}}}};
+ const out=author(s,b);assert.equal(out.result.status,'committed',out.result.detail);const n=out.state;
+ assert.equal(n.arcane.elder.circle,5);assert.equal(n.arcane.elder.open.length,26);assert.equal(Object.keys(n.arcane.elder.spells).length,5);assert.equal(n.rng,s.rng);assert.equal(n.time,s.time);assert.equal(out.result.world.historicalTraining,undefined);
+ const bad=structuredClone(b);bad.historicalAttainment.elder.native.arcane.learnedSpells=['spell-1'];assert.equal(author(s,bad).result.status,'rejected');
+});
+test('direct Soul Refinement derives personal structures and reserves without practice',async()=>{
+ const {candidateSoulLaw}=await import('./soul.mjs'),s=setup(),b={...person(),soulLaws:{sc:candidateSoulLaw()},soulEnroll:{elder:{law:'sc',talent:{group:'soul',disciplines:['soul'],profile:'C'}}},historicalAttainment:{elder:{fact:'fact-elder',native:{soul:{stage:8,su:20,essence:12}}}}};
+ const out=author(s,b);assert.equal(out.result.status,'committed',out.result.detail);validate(out.state);assert.equal(out.state.souls.elder.proofs.at(-1),'refine');assert.equal(out.state.souls.elder.su,20);assert.equal(out.state.time,0);assert.equal(out.state.rng,s.rng);
+});
+test('ordinary established person can begin with coherent personal possessions and money',()=>{
+ const s=setup(),b={...person(),accounts:['elder'],items:{tool:{name:'Workshop tools',kind:'tool'}},stocks:{elder:{}},historicalAttainment:{elder:{fact:'fact-elder',stock:{tool:1},coins:30}}};
+ const out=author(s,b);assert.equal(out.result.status,'committed',out.result.detail);assert.deepEqual(out.state.goods.stocks.elder,{tool:1});assert.equal(out.state.economy.balances.elder,30);assert.equal(out.state.time,s.time);assert.deepEqual(out.state.actors.a,s.actors.a);
+ assert.equal(resolve(out.state,request(out.state,{historicalAttainment:b.historicalAttainment},'again'),'gm').result.status,'rejected');
 });

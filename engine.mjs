@@ -1,3 +1,6 @@
+import {historicalMC01} from './martial-mc01.mjs';
+import {historicalArcane} from './arcane.mjs';
+import {historicalSoul} from './soul.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven} from './covenant-middle.mjs';
@@ -2413,14 +2416,14 @@ function applyHistoricalTraining(existingActors,state,plans,world,principal){
 // already established person. The registration itself is the provenance.
 function applyHistoricalAttainment(s,plans,world,existingActors){
  if(!record(plans)||!Object.keys(plans).length)throw Error('invalid historical attainment');
- const records={},owners={martial:'martial',arcane:'arcane',soul:'souls',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
+ const records={},beforeByActor={},owners={martial:'martial',arcane:'arcane',soul:'souls',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
  // These personal initialization fields are durable attainment only.
  // External artifacts, pacts, domains, approvals and active manifestations
  // remain owned by their respective registries and live action laws.
  const allowed={
   martial:['training','proofs','awake','open','vital','assessed','depth','mc01','high','architecture','appliedMastery'],
   arcane:['circle','open','study','spells','stability','assessed','middle','advanced','apex','architecture','attunedEssence'],
-  soul:['proofs','open','su','essence','perception','resonance','refinement','coherence','integrity','consciousness','assessed','architecture'],
+  soul:['proofs','open','su','essence','perception','resonance','refinement','coherence','integrity','consciousness','authority','assessed','architecture'],
   runic:['order','study','patterns','assessed','architecture'],
   dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture'],
   transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof'],
@@ -2430,9 +2433,14 @@ function applyHistoricalAttainment(s,plans,world,existingActors){
  };
  for(const [id,p] of Object.entries(plans)){
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
-  if(!validId(id)||existingActors.has(id)||!world.registered.actors.includes(id)||actor?.controller!=='world'||!actor.agency||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||!record(p.native)||!Object.keys(p.native).length)throw Error('invalid historical attainment actor');
+  if(!validId(id)||existingActors.has(id)||!world.registered.actors.includes(id)||actor?.controller!=='world'||!actor.agency||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined)throw Error('invalid historical attainment actor');
   const before={...s,actors:{...s.actors,[id]:structuredClone(actor)}};
-  for(const [system,patch] of Object.entries(p.native)){
+  for(const [system,input] of Object.entries(p.native??{})){
+   let patch=input;
+   if(!Object.hasOwn(owners,system)||!s[owners[system]]?.[id])throw Error('historical native enrollment required');
+   if(system==='martial'&&Object.hasOwn(input,'realm'))patch=historicalMC01(s,id,input);
+   if(system==='arcane'&&Object.hasOwn(input,'learnedSpells'))patch=historicalArcane(s,id,input);
+   if(system==='soul'&&Object.hasOwn(input,'stage')){const {law,...state}=historicalSoul(s,id,input);patch=state;}
    if(!Object.hasOwn(owners,system)||!record(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed[system].includes(k)))throw Error('invalid historical native fields');
    const owner=owners[system],current=s[owner]?.[id];
    if(!current)throw Error('historical native enrollment required');
@@ -2445,12 +2453,19 @@ function applyHistoricalAttainment(s,plans,world,existingActors){
    if(!record(p.stock)||!s.goods?.stocks[id]||Object.keys(s.goods.stocks[id]).length||Object.entries(p.stock).some(([k,v])=>!validId(k)||!Object.hasOwn(s.goods.items,k)||k.startsWith('crafted-')||!uint(v)||v<1))throw Error('invalid historical possessions');
    s.goods.stocks[id]=structuredClone(p.stock);
   }
-  // Existing law checks, not a second rank system. Validate the personal
-  // records before deriving their established initial bodily capacity.
-  validateMartial(s);validateArcane(s);validateSoul(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);
-  if(Object.hasOwn(p.native,'martial'))initializeHistoricalMartialHealth(s,id);
-  growEndurance(before,s,id);growEmbodiedHealth(before,s,id);
-  records[id]={fact:p.fact,systems:Object.keys(p.native),...(p.stock?{stock:structuredClone(p.stock)}:{})};
+  if(p.coins!==undefined){
+   if(!uint(p.coins)||!world.accounts.includes(id)||s.economy?.balances[id]!==0)throw Error('invalid historical personal wealth');
+   s.economy.balances[id]=p.coins;
+  }
+  beforeByActor[id]=before;
+  records[id]={fact:p.fact,systems:Object.keys(p.native??{}),...(p.stock?{stock:structuredClone(p.stock)}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
+ }
+ // Check the whole newly authored batch once with the actual native owners.
+ // A later actor's own state can be referenced without ordering artefacts.
+ validateMartial(s);validateArcane(s);validateSoul(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);
+ for(const [id,p] of Object.entries(plans)){
+  if(Object.hasOwn(p.native??{},'martial'))initializeHistoricalMartialHealth(s,id);
+  growEndurance(beforeByActor[id],s,id);growEmbodiedHealth(beforeByActor[id],s,id);
  }
  return records;
 }
