@@ -36,9 +36,9 @@ export function eraCivilisationPlans(era){
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
-  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder'];
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition'];
   if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native','knownFacts','focus','curriculum'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'||p.elder.focus!==undefined&&!label(p.elder.focus,80)||p.elder.knownFacts!==undefined&&(!Array.isArray(p.elder.knownFacts)||new Set(p.elder.knownFacts).size!==p.elder.knownFacts.length||p.elder.knownFacts.some(k=>!label(k,80)))||p.elder.curriculum!==undefined&&(!Array.isArray(p.elder.curriculum)||p.elder.curriculum.length>12||p.elder.curriculum.some(t=>!validLesson(t)))))throw Error('invalid authored elder');
-  if(Object.keys(c).some(k=>!allowed.includes(k))||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  if(Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
@@ -199,6 +199,23 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   c.targets[src+'-convoy']={location,progress:0,militaryRoutine:true,context:{actorId:steward,description:'Carry protected surplus to the other district.',seconds:journey.seconds,cost:journey.cost,dc:1,uses:1,requiresKnowledge:[...stewardship.facts],successFacts:[]},warfare:{kind:'civilian-convoy',settlement:src,org:authority,destination:dst,route,amount}};
  }
  const result={batch:b,civilian:c,stewards:{[steward]:stewardship}};
+ // Optional civic recognition is earned by collective service, never by age,
+ // native rank or assumed allegiance. Ordinary work remains independent.
+ const civicProof=p.civicRecognition?{id:service,roles:['leader','member'],objective:'civic-service',progress:1,standing:2}:null;
+ const historicWorks=p.ancient==='runic'&&p.technology!==false&&!p.elder;
+ if(civicProof){
+  const key=prefix+'-civic-recognition',petition=key+'-petition',policy='fact-'+key,task=service+'-civic-service';
+  b.organisations[service].objectives['civic-service']={description:historicWorks?'Demonstrate the actual thermal inscription in civic service.':'Complete a documented assignment in the guild’s established profession.',required:1,progress:0};
+  b.facts[policy]=fact(authority,'The civic authority may recognise the independent guild for demonstrated public service. Recognition requires completed work and a separately considered petition; it conveys no government office or personal native rank.');
+  for(const a of [lead,elder,artisan]){b.actors[a].knowledge.push(policy);b.actors[a].agency.shareable.push(policy);}
+  b.actors[elder].agency.politicalStrategy=true;
+  if(!historicWorks){
+   b.targets[task]={...structuredClone(b.targets[service+'-work']),affiliation:structuredClone(civicProof)};
+   b.actors[elder].agency.goals.push({id:'civic-service',intent:'work',targetId:task,motive:'duty',priority:85,repeat:false,done:false});
+  }
+  b.targets[petition]={location:capital,progress:0,political:{org:service,kind:'petition-recognition',recognition:key,issuer:authority,objective:'civic-service',minimumStanding:0,title:'Recognised civic service',knowledge:policy,seconds:300,cost:0,uses:1},opportunity:{intent:'petition-recognition',motive:'duty',priority:90,knowledge:policy,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}};
+  b.targets[key+'-notice']={location:capital,progress:0,context:{publicNotice:true,description:'Read the public service recognition charter.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[policy]}};
+ }
  if(p.ancient==='none')return result;
  const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus=p.elder?.focus??{martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
  // A separate living master, not the ruler, preserves the noble offensive
@@ -220,14 +237,14 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   const {at,opportunity,...practice}=structuredClone(lesson);
   b.targets[service+'-native-lesson-'+(i+1)]={location:at==='village'?village:capital,progress:0,[p.ancient]:{law,...practice},affiliation:{id:service,roles:['leader','member']},...(opportunity?{opportunity:{...opportunity,intent:'cultivate-'+p.ancient,motive:'growth',knowledge:jobInfo}}:{})};
  }
- if(p.ancient==='runic'&&p.technology!==false&&!p.elder){
+ if(historicWorks){
   const site=(prefix+'-thermal-works'),pattern='continental-warm-pattern-3',uses=(prefix+'-thermal-use');
   b.entities[site]=entity('object',title+' Thermal and Light Works','A historically established, working inscription owned by its artisan.',[link('entity',capital),link('actor',elder)]);
   b.facts['fact-'+site]=fact(site,'The artisan maintains a combined thermal and light inscription; operation requires actual mana and integrity.');
   b.runicSites={[site]:{location:capital,pattern}};
   native.inscriptions={[site]:{}};
   b.actors[elder].knowledge.push('fact-'+site);b.actors[elder].agency.shareable.push('fact-'+site);
-  b.targets[uses]={location:capital,progress:0,context:{actorId:elder,description:'Operate the thermal inscription.',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-'+site],successFacts:[]},runicUse:{site,application:'warm'}};
+  b.targets[uses]={location:capital,progress:0,context:{actorId:elder,description:'Operate the thermal inscription.',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-'+site],successFacts:[]},runicUse:{site,application:'warm'},...(civicProof?{affiliation:structuredClone(civicProof)}:{})};
   b.actors[elder].agency.goals.push({id:'operate-works',intent:'attempt',targetId:uses,motive:'duty',priority:72,repeat:false,done:false});
   b.targets[(prefix+'-thermal-repair')]={location:capital,progress:0,runic:{law,kind:'repair-artifact',subject:site,seconds:120,dc:8}};
   b.stocks[service]['continental-inscription-plate']=era.technical==='abundant'?120:20;

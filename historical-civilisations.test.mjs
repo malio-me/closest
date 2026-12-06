@@ -9,6 +9,7 @@ import {livelihoodGoals} from './npc-livelihood.mjs';
 import {eventView} from './world-events.mjs';
 import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
 import {localCalendarDate} from './immersion.mjs';
+import {prepareRecognition,recognised} from './institutional-recognition.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
  const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
@@ -232,4 +233,39 @@ test('historical institutional instruction has local finite seats shared by inde
  const expired=structuredClone(admitted.state);expired.targets[lesson].opportunity.closesAt=expired.time;
  assert.equal(act(expired,'cultivate-arcane',lesson).result.status,'rejected');assert.equal(expired.arcane.a,undefined);
  validate(playerFirst.state);validate(selected.state);assert.equal(d.state.actors.a.living.name,'Reserved player slot');
+});
+
+test('an ancient guild earns civic recognition through an actual native application and an independent political decision',()=>{
+ const era={name:'Age of the Public Works',year:93,civilisations:[{id:'works',base:'enlightenment',civicRecognition:true}]};
+ const draft=prepareStartingWorld({...base,campaignId:'era-earned-civic-recognition',era});
+ const prefix='era-polity-works',org=prefix+'-service',authority=prefix+'-authority',elder=prefix+'-elder',leader=prefix+'-leader',site=prefix+'-thermal-works',key=prefix+'-civic-recognition',petition=key+'-petition';
+ const s=draft.state,objective=()=>s.organisations[org].objectives['civic-service'];
+ assert.equal(objective().progress,0);assert.equal(s.politics?.recognitions?.[key],undefined);
+ assert.equal(s.organisations[authority].members[elder],undefined);
+ assert.equal(prepareRecognition(s,s.actors[elder],s.targets[petition],{actorId:elder},s.targets[petition].political).reason,'recognition-unavailable');
+ const act=(state,actorId,id)=>{state.actors[actorId].agency.routine.nextAt=state.time;const q={requestId:id,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(state,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.deepEqual(resolve(r.state,q,'world').result,r.result);return r;};
+ const sample=structuredClone(s);sample.actors[elder].agency.goals=sample.actors[elder].agency.goals.filter(g=>g.targetId===prefix+'-thermal-use');sample.actors[elder].agency.goals[0].priority=100;
+ const before={mana:sample.actors[elder].mana,integrity:sample.runicArtifacts[site].integrity};
+ const service=act(sample,elder,'civic-native-service');assert.equal(service.result.success,true,JSON.stringify(service.result));assert.equal(service.result.affiliation?.objective,'civic-service');assert.equal(service.result.affiliation.complete,true);
+ assert.ok(service.state.actors[elder].mana<before.mana);assert.ok(service.state.runicArtifacts[site].integrity<before.integrity);
+ assert.equal(service.state.politics?.recognitions?.[key],undefined);
+ const proposed=act(service.state,elder,'civic-petition');assert.equal(proposed.result.political?.status,'pending',JSON.stringify(proposed.result));
+ assert.equal(proposed.state.targets[petition].opportunity.uses,0);
+ const branch=structuredClone(proposed.state);branch.actors[leader].agency.goals=[];Object.assign(branch.actors[leader].agency.personality,{diligence:0,sociability:0,caution:100});
+ const refused=act(branch,leader,'civic-refusal');assert.equal(refused.result.political?.status,'refused',JSON.stringify(refused.result));assert.equal(recognised(refused.state,key,org,authority),false);
+ const accepting=structuredClone(proposed.state);accepting.actors[leader].agency.goals=[];Object.assign(accepting.actors[leader].agency.personality,{diligence:100,sociability:100,caution:0});
+ const granted=act(accepting,leader,'civic-recognition');assert.equal(granted.result.political?.status,'granted',JSON.stringify(granted.result));assert.equal(recognised(granted.state,key,org,authority),true);
+ assert.ok(granted.state.actors[elder].knowledge.includes(granted.result.political.fact));assert.equal(granted.state.organisations[authority].members[elder],undefined);assert.equal(granted.state.runic[elder].order,5);
+ assert.equal(objective().progress,0);validate(refused.state);validate(granted.state);
+});
+
+test('the optional civic charter also supports ordinary institutions without granting native enrollment',()=>{
+ const d=prepareStartingWorld({...base,campaignId:'era-ordinary-civic-recognition',era:{name:'Age of the Commons',year:20,civilisations:[{id:'commons',base:'heroes',ancient:'none',civicRecognition:true},{id:'free',base:'heroes',ancient:'none'}]}});
+ const s=d.state,prefix='era-polity-commons',org=prefix+'-service',elder=prefix+'-elder',task=org+'-civic-service';
+ assert.equal(s.organisations[org].objectives['civic-service'].progress,0);assert.equal(s.targets[task].profession.kind,'work');
+ assert.equal(s.organisations['era-polity-free-service'].objectives['civic-service'],undefined);
+ s.actors[elder].agency.goals=s.actors[elder].agency.goals.filter(g=>g.targetId===task);s.actors[elder].agency.goals[0].priority=100;s.actors[elder].agency.routine.nextAt=s.time;
+ const r=resolve(s,{requestId:'ordinary-civic-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:elder,intent:'npc-turn',targetId:elder},'world');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.result.affiliation?.complete,true);
+ assert.equal(r.state.organisations[org].objectives['civic-service'].progress,1);assert.ok(r.state.economy.balances[elder]>s.economy.balances[elder]);assert.equal(r.state.martial[elder],undefined);validate(r.state);
 });
