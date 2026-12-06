@@ -437,6 +437,27 @@ export function organisationAdministration(s,a){
 
 // An NPC evaluates a disclosed offer, rather than being enrolled by the
 // manager. Accepted jobs are normal optional goals with actual paid work.
+// Strategic leaders can contribute to their own institution's disclosed
+// unfinished objectives without a separately authored NPC goal for each task.
+// This is personal work, not an order compelling other members to act.
+export function institutionalDutyGoals(s,a){
+ const actor=s.actors[a],n=actor.agency;
+ if(!n?.politicalStrategy||!alive(s,a))return [];
+ const known=new Set(actor.knowledge),institutions=new Set();
+ for(const id of known){const f=s.world?.facts[id];if(f?.kind==='fact')institutions.add(f.entityId);}
+ const authored=new Set(n.goals.filter(g=>!g.done).map(g=>g.targetId)),out=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  const f=t.affiliation,o=s.organisations?.[f?.id],objective=o?.objectives[f?.objective];
+  if(!objective||objective.progress>=objective.required||!institutions.has(f.id)||t.location!==actor.location||own(t,'secret')||t.opportunity||authored.has(targetId)||prepareAffiliation(s,t,a)?.reason)continue;
+  if(!['appoint','treasury','command'].some(k=>permits(o,a,k)))continue;
+  // Only ordinary known work and noncombat contextual duties; native
+  // advancement, coercion and contract-specific warfare keep their owners.
+  const intent=t.profession?.kind==='work'&&!t.context?'work':t.context&&!t.combat&&!t.warfare&&Object.keys(t).every(k=>['location','progress','context','affiliation','physical'].includes(k))?'attempt':Object.keys(t).every(k=>['location','progress','affiliation'].includes(k))?'practice':null;
+  if(!intent||t.context&&(t.context.actorId!==undefined&&t.context.actorId!==a||!t.context.uses||!t.context.requiresKnowledge.every(k=>known.has(k))))continue;
+  out.push({id:targetId,targetId,intent,source:'institutional-duty',motive:'duty',priority:25,repeat:true,done:false});
+ }
+ return out;
+}
 export function recruitmentGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n||!alive(s,a))return [];
  const out=[];

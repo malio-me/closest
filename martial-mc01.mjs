@@ -82,6 +82,22 @@ export function prepareMC01(s,a,l,m,p){if(!l.mc01)return null;const d=m.mc01,ran
  if(['prove-aura','raise-aura','manifest-intent','integrate-physique'].includes(p.kind)&&rank<13)return fail;
  return null;
 }
+// Describe only the next personal architectural completions; all
+// anatomical, technique and realm evidence remains with prepareMartial.
+export function mcCompletionCandidates(s,a){
+ const m=s.martial?.[a],actor=s.actors[a],l=s.martialLaws?.[m?.law],cfg=l?.mc01;
+ if(s.embodiedAscension!==true||!actor?.living?.health.hp||!m?.awake||!cfg)return [];
+ const rank=mcRealm(m),out=[];
+ const offer=(kind,vitalCost,subject)=>out.push({kind,vitalCost,...(subject===undefined?{}:{subject})});
+ if(rank>=6&&rank<9)offer('prove-network',cfg.network[m.mc01.network].cost,network[m.mc01.network]);
+ for(const [subject,c] of Object.entries(cfg.chambers))if(rank>=c.minimumRealm&&!m.mc01.chambers.includes(subject))offer('form-chamber',c.cost,subject);
+ if(rank===10)offer('form-dantian',l.depth.dantian.cost);
+ if(rank===11)offer('condense-vital',cfg.condensation.cost);
+ if(rank===12)offer('form-vital-core',cfg.core.cost);
+ if(rank>=13&&rank<18&&cfg.embodiment){const subject=embodimentStages[rank-13];offer('advance-embodiment',cfg.embodiment[subject].cost,subject);}
+ if(rank>=18&&rank<24&&cfg.apex){const subject=apexStages[rank-18];offer('advance-apex',cfg.apex[subject].cost,subject);}
+ return out;
+}
 export function applyMC01(s,a,l,m,p){const d=m.mc01;if(['advance-apex','raise-domain'].includes(p.kind))applyApex(s,a,l,m,p);if(p.kind==='advance-embodiment')applyEmbodiment(s,a,l,m,p);if(p.kind==='open-gate')m.open.push(p.subject);if(p.kind==='prove-network')d.network++;if(p.kind==='form-chamber')d.chambers.push(p.subject);if(p.kind==='condense-vital')d.condensed=true;if(p.kind==='form-vital-core')d.core=true;}
 export function mcReserve(l,m){if(!l.mc01)return 0;const d=m.mc01;return d.chambers.reduce((n,k)=>n+l.mc01.chambers[k].reserve,0)+(d.condensed?l.mc01.condensation.reserve:0)+(d.core?l.mc01.core.reserve:0)+embodimentReserve(l,m)+apexReserve(l,m);}
 // Compact historical MC-01 authoring: expand the selected native realm

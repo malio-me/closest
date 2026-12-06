@@ -520,7 +520,7 @@ test('larger explicitly budgeted routine retains every ordinary resolution and e
 });
 
 test('combined scene reads preserve individual projections, action quotes and ownership boundaries',async()=>{
- const {gameplaySceneData,view,worldView,inspectLocalActions,nativeProgressionOptions,inspectPatronageActions,continuityOptions}=await import('./engine.mjs');
+ const {gameplaySceneData,view,worldView,inspectLocalActions,nativeProgressionOptions,inspectPatronageActions,continuityOptions,inspectCivicOrders}=await import('./engine.mjs');
  const {inspectScene}=await import('./gameplay.mjs');
  const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');s.world=emptyWorld('gm');
  const before=JSON.stringify(s),snapshot={text:before};
@@ -528,7 +528,10 @@ test('combined scene reads preserve individual projections, action quotes and ow
  const local=inspectLocalActions(s,'a','player');
  assert.deepEqual(gameplaySceneData(s,'a','player'),common);
  assert.deepEqual(gameplaySceneData(s,'a','player',{local:true,scene:'training'}),{...common,local,training:nativeProgressionOptions(s,'a','player')});
- assert.deepEqual(gameplaySceneData(s,'a','player',{local:true,scene:'divine'}),{...common,local,patronage:inspectPatronageActions(s,'a','player'),continuity:continuityOptions(s,'a','player')});
+ assert.deepEqual(gameplaySceneData(s,'a','player',{local:true,scene:'divine'}),{...common,local,divineTraining:nativeProgressionOptions(s,'a','player').filter(x=>x.intent==='cultivate-godhood'),patronage:inspectPatronageActions(s,'a','player'),continuity:continuityOptions(s,'a','player')});
+ assert.deepEqual(gameplaySceneData(s,'a','player',{local:true,scene:'administration'}),{...common,local,administration:inspectCivicOrders(s,'a','player')});
+ const administration=inspectScene(snapshot,'alpha','player','a',{scene:'administration'});
+ assert.deepEqual(administration.administration.management,[]);assert.deepEqual(administration.options,local.options);
  assert.deepEqual(inspectScene(snapshot,'alpha','player','a').options,local.options);
  assert.equal(JSON.stringify(s),before);
  assert.throws(()=>gameplaySceneData(s,'a','other',{local:true}),/unauthorized/);

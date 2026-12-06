@@ -14,7 +14,7 @@ import {advanceCivilians} from './civilian-economy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
-const validResourceAppraisal=x=>rec(x)&&Object.keys(x).every(k=>['profession','skill'].includes(k))&&label(x.profession)&&label(x.skill);
+const validResourceAppraisal=x=>rec(x)&&Object.keys(x).every(k=>['profession','skill','support'].includes(k))&&label(x.profession)&&label(x.skill)&&(!own(x,'support')||rec(x.support)&&Object.keys(x.support).length===2&&key(x.support.property)&&Number.isSafeInteger(x.support.minimum)&&x.support.minimum>0);
 const validFibre=x=>rec(x)&&Object.keys(x).every(k=>['name','appraisal'].includes(k))&&label(x.name)&&(!own(x,'appraisal')||validResourceAppraisal(x.appraisal));
 const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied','fibre'].includes(k))&&(!own(e,'fibre')||validFibre(e.fibre))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
 // Technical upper bound only; the combined existing registration budget
@@ -38,7 +38,7 @@ function ruinChambers(x,digest,profile){
  }
  return rooms;
 }
-const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity'].includes(k))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
+const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity','civic','workshop','artisan','commerce'].includes(k))&&(!own(x,'civic')||x.civic===true)&&(!own(x,'workshop')||x.workshop===true&&x.civic===true)&&(!own(x,'artisan')||x.workshop===true&&label(x.artisan))&&(!own(x,'commerce')||x.workshop===true&&x.commerce===true)&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
  return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein','mineralAppraisal','measuredMinerals','seed','name'].includes(k))&&(!own(e,'seed')||Number.isSafeInteger(e.seed)&&e.seed>=0&&e.seed<=0xffffffff)&&(!own(e,'name')||label(e.name))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein')&&!own(e,'mineralAppraisal')&&!own(e,'measuredMinerals'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein))&&(!own(e,'mineralAppraisal')||validResourceAppraisal(e.mineralAppraisal))&&(!own(e,'measuredMinerals')||e.measuredMinerals===true));
 }
@@ -155,6 +155,7 @@ function batchFor(s,origin,a){
   b.targets[base+'-survey-town']={location:town,progress:0,context:{description:'Learn about the settlement, governing council and local steward.',dc:5,cost:0,seconds:12,uses:1,requiresKnowledge:[townFact],successFacts:[rg,councilFact,stewardFact],sharedSurvey:true,siteSurvey:region}};
   b.actors??={};b.actors[steward]={controller:'world',location:town,mana:100,attribute:30,proficiency:3,knowledge:[rg,townFact,councilFact,stewardFact],living:ordinaryHuman(x.steward),agency:{personality:{ambition:35+digest[13]%31,diligence:65,caution:60,compassion:55,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:e.opensAt}}};
   b.lifecycles??={};b.lifecycles[steward]={ageSeconds:30*365*86400};
+
   b.accounts=[council,steward];
   b.organisations={[council]:{entryRole:'resident',open:false,entryFact:councilFact,roles:{resident:{title:'Resident',rank:0,permissions:[]},steward:{title:'Steward',rank:1,permissions:['appoint','treasury']}},members:{[steward]:{role:'steward'}},objectives:{}}};
   b.items[food]={name:x.name+' grain',kind:'food'};
@@ -163,12 +164,76 @@ function batchFor(s,origin,a){
   b.civilianSettlements={[town]:{name:x.name,location:town,founder:council,food,population:x.population,storage:need*30,productivity:x.productivity,governance:true}};
   b.targets[base+'-buy-grain']={location:town,progress:0,goods:{kind:'buy',item:food,vendor:council,quantity:1,price:2,cost:0,seconds:5,dc:0,uses:marketStock,requiresKnowledge:[councilFact]}};
   b.targets[base+'-sell-mineral']={location:town,progress:0,goods:{kind:'sell',item:ore,vendor:council,quantity:1,price:2,cost:0,seconds:5,dc:0,uses:quantity,requiresKnowledge:[councilFact,df]}};
+  // Explicit authoring opt-in preserves the reserved identities of older
+  // sources, including already formed settlements in existing campaigns.
+  if(x.civic){
+   b.entities[steward].links.push({kind:'actor',id:steward},{kind:'entity',id:town},{kind:'entity',id:council});
+   const agency=b.actors[steward].agency;
+   agency.civilianStewardship=[town];agency.shareable=[rg,townFact,councilFact,stewardFact];
+   b.targets[base+'-greet-steward']={location:town,progress:0,social:{npc:steward,kind:'greet',seconds:10}};
+   const order=(kind,fields,description)=>({location:town,progress:0,militaryRoutine:true,context:{description,seconds:300,cost:0,dc:1,uses:1,requiresKnowledge:[councilFact],successFacts:[]},warfare:{kind,settlement:town,org:council,...fields}});
+   b.targets[base+'-release-surplus']=order('release-surplus',{amount:4},'Release surplus grain to the council market without breaching the public reserve.');
+   b.targets[base+'-relief']=order('relief',{amount:2},'Transfer council grain to the public granary when local provisions are low.');
+   b.targets[base+'-resettle']=order('resettle',{count:2},'Help displaced households return when conditions permit.');
+   // Actual harvest replenishes finite stock. No coins are created by
+   // releasing grain, nor can the council spend more than it has earned.
+   b.targets[base+'-buy-grain'].goods.uses=1000;
+   b.targets[base+'-buy-grain'].goods.tradeStudy={profession:'commerce',skill:'accounting',challenge:30};
+   b.targets[base+'-sell-mineral'].goods.tradeStudy={profession:'commerce',skill:'accounting',challenge:40};
+   const bio=base+'-steward-history',bioFact=add(bio,'archive',x.steward+' Service Record',x.steward+' learned local administration through years of public granary service.');
+   b.facts[bioFact].discovery='narrative';b.entities[bio].links.push({kind:'actor',id:steward},{kind:'entity',id:town});
+   b.actors[steward].knowledge.push(bioFact);agency.shareable.push(bioFact);
+   b.backgrounds={[steward]:{events:[{fact:bioFact,ageSeconds:26*365*86400}],careers:{governance:{fact:bioFact,record:{cp:12,skills:['administration'],qualifications:[],reputation:8}}},proofs:[]}};
+   b.targets[base+'-granary-work']={location:town,progress:0,profession:{kind:'apprentice',profession:'governance',minimumCP:0,cost:1,seconds:1800,dc:1,cp:1,uses:60,requiresSkills:[],requiresQualifications:[],skill:'administration',requiresKnowledge:[councilFact],wage:1,fee:0,employer:council,reputation:0,development:{skills:['administration'],challenge:40}}};
+  }
+  if(x.workshop){
+   const refined=base+'-refined-template',tool=base+'-tool-template',refine=base+'-refine',fabricate=base+'-fabricate',appraise=base+'-appraise-mineral',analysis=base+'-appraise-town',appraisalFact=b.targets[appraise].goods.appraisal.fact;
+   // A local training and workshop opportunity uses the same profession
+   // and material owners as the mainland. No free ore, mastery or tools.
+   const training=(profession,skill)=>({location:town,progress:0,profession:{kind:'apprentice',profession,minimumCP:0,cost:1,seconds:1800,dc:1,cp:1,uses:60,requiresSkills:[],requiresQualifications:[],skill,requiresKnowledge:[councilFact],wage:0,fee:0,employer:council,reputation:0,development:{skills:[skill],challenge:35}}});
+   b.targets[base+'-survey-training']=training(e.mineralAppraisal.profession,e.mineralAppraisal.skill);
+   b.targets[base+'-smith-training']=training('smithing','forging');
+   b.targets[analysis]={...structuredClone(b.targets[appraise]),location:town};
+   const m=b.items[ore].material;
+   b.items[refined]={name:name+' Refined Crystal',kind:'material',material:{grade:m.grade,rarity:m.rarity,purity:95,condition:100,origin:town,properties:{...m.properties},traits:['spatially resonant'],form:'refined crystal',unit:'piece',category:'mineral',unitMass:5}};
+   b.items[tool]={name:name+' Resonant Engraving Tool',kind:'tool'};
+   b.recipes??={};
+   b.recipes[refine]={inputs:{[ore]:2},outputs:{[refined]:20},tools:{},failure:{},creation:{profession:'smithing',skills:['forging'],challenge:30,knowledge:[appraisalFact],process:{measured:true,purity:95,recovery:90}}};
+   // The actual refined lot is selected by the ordinary workshop planner,
+   // not the unowned output template; its measured properties determine
+   // the tool's realised quality and capabilities.
+   b.recipes[fabricate]={inputs:{crystal:2},outputs:{[tool]:1},tools:{},failure:{},creation:{profession:'smithing',skills:['forging'],challenge:35,knowledge:[appraisalFact],alternatives:{crystal:{unit:'piece',category:'mineral',form:'refined crystal',minimumPurity:60,properties:{hardness:10,resonance:10}}},properties:{hardness:['crystal'],resonance:['crystal']}}};
+   for(const recipe of [refine,fabricate])b.targets[recipe]={location:town,progress:0,goods:{kind:'craft',recipe,cost:2,seconds:600,dc:8,uses:60,requiresKnowledge:[councilFact,appraisalFact]}};
+   if(x.commerce){
+    // The council trades real crafted stock, never the output templates.
+    // Reciprocal quotations share a scarcity curve but retain a spread.
+    const quote=(kind,item,design,quantity,price,stockTarget)=>({location:town,progress:0,goods:{kind,item,vendor:council,quantity,price,cost:0,seconds:60,dc:0,uses:1000,requiresKnowledge:[councilFact],creationSupply:{design,minimumQuality:1},market:{stockTarget,minPercent:70,maxPercent:140},tradeStudy:{profession:'commerce',skill:'accounting',challenge:35}}});
+    b.targets[base+'-buy-refined']=quote('buy',refined,refine,2,4,8);
+    b.targets[base+'-sell-refined']=quote('sell',refined,refine,2,2,8);
+    b.targets[base+'-buy-tool']=quote('buy',tool,fabricate,1,7,2);
+    b.targets[base+'-sell-tool']=quote('sell',tool,fabricate,1,4,2);
+   }
+   if(x.artisan){
+    const artisan=base+'-artisan',bio=add(artisan,'person',x.artisan,x.artisan+' is a resident mineral worker with experience in surveying, crystal refinement and toolmaking.');
+    b.facts[bio].discovery='narrative';b.entities[artisan].links.push({kind:'actor',id:artisan},{kind:'entity',id:town});
+    b.actors[artisan]={controller:'world',location:town,mana:100,attribute:26,proficiency:3,knowledge:[bio,rg,townFact,councilFact,af,df],living:ordinaryHuman(x.artisan),agency:{personality:{ambition:55+digest[15]%26,diligence:75,caution:60,compassion:45,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[bio,townFact,councilFact,df],carePolicy:'open',routine:{interval:1800,nextAt:e.opensAt+600},livelihood:{coinReserve:0,stock:{[ore]:2,[refined]:2,[tool]:1},opportunities:{[base+'-gather']:df,[analysis]:df,[refine]:councilFact,[fabricate]:councilFact}}}};
+    // The finished tool is the artisan's intended product, not a
+    // permanent personal reserve. His independent recurring sale can
+    // execute only when the existing market has funds for a real lot.
+    if(x.commerce)b.actors[artisan].agency.goals.push({id:'sell-workshop-output',intent:'sell',targetId:base+'-sell-tool',motive:'growth',priority:70,repeat:true,done:false,cooldown:1800});
+    b.lifecycles[artisan]={ageSeconds:39*365*86400};b.accounts.push(artisan);b.stocks[artisan]={};
+    b.backgrounds[artisan]={events:[{fact:bio,ageSeconds:33*365*86400}],careers:{smithing:{fact:bio,record:{cp:14,skills:['forging'],qualifications:[],reputation:10}},[e.mineralAppraisal.profession]:{fact:bio,record:{cp:7,skills:[e.mineralAppraisal.skill],qualifications:[],reputation:5}}},proofs:[]};
+    b.targets[base+'-greet-artisan']={location:town,progress:0,social:{npc:artisan,kind:'greet',seconds:10}};
+   }
+  }
  }
  if(e.ecology){
   const {producer,grazer,exposure}=e.ecology,plant=base+'-flora',animal=base+'-grazer',food=base+'-food',shelter=base+'-shelter';
   const pf=add(plant,'species',producer,'An edible native producer adapted to this realm; harvesting removes living population.');
   const gf=add(animal,'species',grazer,'A native grazer dependent on the local producer population.');
   const sf=add(shelter,'site',name+' Sheltered Refuge','A sheltered local resting site, away from direct frontier exposure.');
+  // Residents know their established local refuge; visitors still survey it.
+  if(e.community?.artisan&&b.actors?.[base+'-artisan'])b.actors[base+'-artisan'].knowledge.push(sf);
   // Adaptation uses the already stable frontier digest and its actual
   // environment, not a fresh roll when an individual is encountered.
   const resonant=['rich','extreme'].includes(e.profile.aether)&&digest[7]%3!==0;
@@ -210,7 +275,7 @@ function batchFor(s,origin,a){
  }
  return {base,out,b};
 }
-const existing=(s,k)=>k==='entities'||k==='facts'?s.world?.[k]:k==='items'||k==='stocks'?s.goods?.[k]:k==='accounts'?s.economy?.balances:s[k];
+const existing=(s,k)=>k==='entities'||k==='facts'?s.world?.[k]:['items','recipes','stocks'].includes(k)?s.goods?.[k]:k==='accounts'?s.economy?.balances:s[k];
 // Reserve generated identities while a source is latent. Existing output
 // is never replaced: stocks, progress, facts and ecological history persist.
 export function validateEmergences(s){
@@ -218,6 +283,8 @@ export function validateEmergences(s){
  for(const [origin,a] of Object.entries(s.dimensionalAnchors??{})){
   if(!own(a,'emergence'))continue;
   if(!validEmergence(a.emergence)||(s.dimensionalLaws?.[a.law]?.maxAttainment??0)<10||keys.has(a.emergence.key))throw Error('invalid natural rift emergence');
+  if(a.emergence.community?.workshop&&(!a.emergence.measuredMinerals||!a.emergence.mineralAppraisal||!s.economy?.professions?.smithing?.skills.includes('forging')))throw Error('invalid frontier workshop');
+  if(a.emergence.community?.civic&&(!s.economy?.professions?.commerce?.skills.includes('accounting')||!s.economy?.professions?.governance?.skills.includes('administration')))throw Error('invalid frontier civic professions');
   const appraisal=a.emergence.ecology?.fibre?.appraisal;
   if(appraisal&&!s.economy?.professions?.[appraisal.profession]?.skills.includes(appraisal.skill))throw Error('invalid frontier fibre appraisal profession');
   const mineralAppraisal=a.emergence.mineralAppraisal;
@@ -373,6 +440,18 @@ function expeditionGoals(s,actorId){
 }
 export function frontierProvisionGoals(s,actorId){
  const a=s.actors[actorId],p=a.agency.personality,stock=s.goods?.stocks?.[actorId],h=a.living.health;
+ // Established local workers can recover between real paid operations.
+ // Travel and care still resolve through the ordinary scheduler and owners.
+ if(a.agency.livelihood&&actorId.startsWith('natural-')&&actorId.endsWith('-artisan')){
+  const base=actorId.slice(0,-'-artisan'.length),region=s.worldScopes?.[base+'-region'];
+  if(region?.locations.includes(a.location)&&h.hp){
+   const candidates=[...(h.hp<Math.ceil(h.maxHp*0.75)?[base+'-rest']:[]),...(a.mana<25?[base+'-recover-mana']:[])];
+   for(const targetId of candidates){
+    const t=s.targets[targetId],care=t?.healthCare;
+    if(care?.uses&&(!care.knowledge||a.knowledge.includes(care.knowledge)))return [{id:targetId,source:'frontier-provision',targetId,intent:'rest',motive:'survival',priority:95,repeat:false,done:false}];
+   }
+  }
+ }
  const expedition=expeditionGoals(s,actorId);
  if(expedition.length)return expedition;
  if(!stock||h.hp<Math.ceil(h.maxHp*0.9)||a.mana<1)return [];

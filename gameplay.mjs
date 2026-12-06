@@ -44,8 +44,20 @@ export function inspectScene(snapshot,campaignId,principal,actorId,selection){
  if(!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
  const data=gameplaySceneData(s,actorId,principal,{local:true,scene:selection?.scene});
  const current=projection(s,actorId,principal,selection,data),local=data.local;
- // The divine context selects existing specialised inspectors rather than
- // creating a second action catalogue or exposing all hidden world targets.
+ // Select existing specialised inspectors rather than creating another
+ // catalogue. Input-bearing alternatives (such as separate judicial cases)
+ // retain their exact action payload, rather than collapsing by target.
+ const mergeOptions=extra=>{
+  const key=x=>JSON.stringify([x.intent,x.targetId,x.inputs??null]),options=[...local.options],seen=new Set(options.map(key));
+  for(const x of extra){const k=key(x);if(seen.has(k))continue;seen.add(k);options.push(x);}
+  return options;
+ };
+ if(selection?.scene==='administration'){
+  const {options:civic,institutionalOptions,militaryOptions,judicialOptions,...administration}=data.administration;
+  const named=x=>({...x,name:x.description??x.name??x.kind??x.intent});
+  const options=mergeOptions([...civic,...institutionalOptions,...militaryOptions,...judicialOptions].map(named));
+  return {...current,options,administration};
+ }
  if(selection?.scene==='training'){
   const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
   for(const x of data.training){
@@ -56,12 +68,11 @@ export function inspectScene(snapshot,campaignId,principal,actorId,selection){
   return {...current,options};
  }
  if(selection?.scene==='divine'){
-  const {patronage,continuity}=data;
-  const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
-  for(const x of [...patronage.options,...continuity.options]){
-   const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
-   const name=x.kind.replaceAll('-',' ');options.push({...x,name:name[0].toUpperCase()+name.slice(1)});
-  }
+  const {patronage,continuity,divineTraining}=data;
+  const options=mergeOptions([...patronage.options,...continuity.options,...divineTraining].map(x=>{
+   const name=x.kind.replaceAll('-',' '),subject=x.subject===undefined?'':' · '+String(x.subject).replaceAll('-',' ');
+   return {...x,name:x.label??name[0].toUpperCase()+name.slice(1)+subject};
+  }));
   return {...current,options,continuity:{links:continuity.links}};
  }
  return {...current,options:local.options};

@@ -1,5 +1,6 @@
 // Portable actions are narrowly limited to real inventory-backed self-care
 // and equipment fitting/repair. No remote access to workshops or other actors.
+import {contextualFitting,prepareEquipment} from './crafted-equipment.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 export const fieldMedicines={
@@ -57,7 +58,7 @@ export function validateFieldItem(s,t){
  if(t.goods){
   const p=t.goods;if(p.kind==='read'){if(!validManuscriptRead(s,p))throw Error('invalid portable manuscript action');return;}
   const record=s.goods?.items[p.item]?.creationRecord;
-  if(!record||!s.goods.recipes[record.design]?.creation?.equipment||!['equip','unequip','repair'].includes(p.kind)||!only(p,['kind','item','cost','seconds','dc','uses','repair'])||p.kind==='repair'&&(!p.repair||p.repair.tool!=='hunt-smith-tools')||p.kind!=='repair'&&(p.repair!==undefined||p.dc!==0||p.cost!==0))throw Error('invalid portable equipment action');
+  if(!record||!s.goods.recipes[record.design]?.creation?.equipment||!['equip','unequip','repair'].includes(p.kind)||!only(p,['kind','item','cost','seconds','dc','uses','repair'])||p.kind==='repair'&&(!p.repair||s.goods.items[p.repair.tool]?.kind!=='tool')||p.kind!=='repair'&&(p.repair!==undefined||p.dc!==0||p.cost!==0))throw Error('invalid portable equipment action');
  }else{
   const c=t.healthCare,m=own(fieldMedicines,c.medicine?.item)?fieldMedicines[c.medicine.item]:craftedMedicine(s,c.medicine?.item);
   if(!m||s.goods?.items[c.medicine.item]?.kind!=='medicine'||!only(c,['kind','hp','cost','seconds','uses','medicine','remedy'])||c.kind!=='treat'||c.hp!==m.hp||c.cost!==0||c.seconds!==m.seconds||c.medicine.amount!==1||s.goods.items[c.medicine.item].creationRecord&&c.uses>1||!only(c.medicine,['item','amount'])||(m.site?c.remedy!==true:c.remedy!==undefined))throw Error('invalid portable medicine action');
@@ -70,7 +71,16 @@ export function fieldItemView(s,a){
   if(!t.portableItem)continue;
   const item=t.goods?.item??t.healthCare?.medicine?.item;if(!(stock[item]>0)||!(t.goods?.uses??t.healthCare?.uses))continue;
   if(t.goods?.kind==='read'){const b=craftedManuscript(s,item),known=s.actors[a].knowledge;if(b.facts.every(k=>known.includes(k)))continue;}
+  if(['equip','unequip'].includes(t.goods?.kind)&&prepareEquipment(s,a,t.goods).reason)continue;
   options.push({target,item,name:s.goods.items[item].name,intent:t.goods?.kind??'treat',...(t.healthCare?{hp:t.healthCare.hp,...(t.healthCare.remedy?{injury:fieldMedicines[item].site}: {})}:{})});
+ }
+ // Existing authored actions take precedence; new compatible objects
+ // are projected from actual inventory without changing world state.
+ for(const [item,quantity] of Object.entries(stock))if(quantity>0){
+  for(const intent of ['equip','unequip']){
+   const fitting=contextualFitting(s,a,item,intent);
+   if(fitting)options.push({target:fitting.targetId,item,name:s.goods.items[item].name,intent});
+  }
  }
  return options.length?{portableItems:options}:{};
 }

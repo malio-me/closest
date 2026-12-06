@@ -6,7 +6,7 @@ import {freightGoals} from './institutional-freight.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
-import {inspectInstitutions,inspectOrganisation,executeGameplay,lockedGameplayOperation} from './gameplay.mjs';
+import {inspectInstitutions,inspectOrganisation,executeGameplay,lockedGameplayOperation,inspectScene} from './gameplay.mjs';
 const npc=()=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['notice'],living:ordinaryHuman('Founder'),agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:5,nextAt:0}}});
 const entity={kind:'guild',name:'Ashen Guild',summary:'A guild with shared goals.',links:[]};
 const target=(kind,extra={})=>({location:'yard',progress:0,organisation:{id:'guild',kind,seconds:3,cost:0,uses:5,...extra}});
@@ -390,4 +390,36 @@ test('institutional property purchase transfers the original fixed facility exac
  assert.equal(s.economy.balances[buyer],2);assert.equal(s.economy.balances.guild,prior+3);assert.deepEqual(s.goods.items[item].creationRecord,original);assert.equal(s.goods.items[item].facilityTitle.owner,buyer);assert.equal(s.goods.items[item].facilitySale,undefined);assert.equal(quote(3).result.reason,'premises-unavailable');
  perform('establish-office',buyer+'-establish-office',{facility:item,name:'Company headquarters',office:'headquarters'});
  assert.equal(s.organisations[buyer].offices[item].location,'yard');assert.equal(s.goods.stocks[buyer][item],undefined);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+test('administration scene exposes real authorized treasury actions and removes them when funds are exhausted',()=>{
+ let s=joined();s=step(s,'contribute','gift');
+ const scene=state=>inspectScene({text:JSON.stringify(state)},state.campaignId,'player','a',{scene:'administration'});
+ assert.ok(!scene(s).options.some(x=>x.targetId==='pay'));
+ assert.ok(!scene(s).options.some(x=>x.targetId==='appoint'));
+ const appointed=turn(s,'appoint','appoint');assert.equal(appointed.result.status,'committed');s=appointed.state;
+ const before=JSON.stringify(s),visible=scene(s),pay=visible.options.find(x=>x.targetId==='pay'&&x.intent==='withdraw');assert.ok(pay);
+ assert.equal(visible.administration.management.find(x=>x.id==='guild').coins,4);
+ assert.equal(JSON.stringify(s),before);
+ const request=req(s,pay.intent,pay.targetId),paid=lockedGameplayOperation(s,request,'player',{worldTurns:0});assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.guild,1);assert.equal(paid.state.economy.balances.a,9);
+ assert.ok(!scene(paid.state).options.some(x=>x.targetId==='pay'));
+ assert.equal(scene(paid.state).administration.management.find(x=>x.id==='guild').coins,1);
+ assert.deepEqual(lockedGameplayOperation(paid.state,request,'player',{worldTurns:0}),paid);validate(paid.state);
+});
+
+test('strategic leaders independently perform disclosed funded institutional duties and stop at completion',()=>{
+ let s=setup();
+ const foundation=author(s,{facts:{'fact-guild':{entityId:'guild',kind:'fact',text:'The guild is researching the old ruins.',discovery:'narrative'}},professions:{scribe:{skills:[],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},targets:{researchDuty:{location:'yard',progress:0,profession:{kind:'work',profession:'scribe',minimumCP:0,cost:1,seconds:5,dc:1,cp:2,uses:5,requiresSkills:[],requiresQualifications:[],wage:2,fee:0,employer:'guild',reputation:1},affiliation:{id:'guild',roles:['leader'],objective:'research',progress:1,standing:5}}}});
+ assert.equal(foundation.result.status,'committed',JSON.stringify(foundation.result));s=foundation.state;
+ s.actors.b.agency.politicalStrategy=true;s.economy.balances.guild=4;validate(s);
+ const choose=state=>nextNpcTurn(state,'world');
+ assert.equal(choose(s),null);
+ s.actors.b.knowledge.push('fact-guild');validate(s);
+ const poor=structuredClone(s);poor.economy.balances.guild=1;assert.equal(choose(poor),null);
+ const off=structuredClone(s);off.actors.b.agency.politicalStrategy=false;assert.equal(choose(off),null);
+ const before=JSON.stringify(s),request=choose(s);assert.ok(request);assert.equal(JSON.stringify(s),before);
+ let r=resolve(s,request,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,'researchDuty');assert.equal(r.result.success,true);assert.equal(r.state.organisations.guild.objectives.research.progress,1);assert.equal(r.state.economy.balances.guild,2);assert.equal(r.state.economy.balances.b,2);assert.deepEqual(resolve(r.state,request,'world'),r);validate(r.state);
+ s=r.state;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);
+ const next=choose(s);assert.ok(next);r=resolve(s,next,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.affiliation.complete,true);assert.equal(r.state.organisations.guild.objectives.research.progress,2);assert.equal(r.state.economy.balances.guild,0);assert.equal(r.state.economy.balances.b,4);assert.deepEqual(r.state.actors.b.agency.goals,[]);assert.equal(r.state.actors.b.career.scribe.cp,4);validate(r.state);
+ s=r.state;s.economy.balances.guild=4;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);assert.equal(choose(s),null);
 });

@@ -986,8 +986,20 @@ test('earned Arcane middle and apex circles have moderated supernatural growth a
  // Each specimen earns current anatomy from ignition through its own
  // progression. No retrospective health reconstruction.
  const early=firstFive(currentApexSetup()),middle=step(midProof(midReady(10,currentApexSetup()),10),'circle-10');
- let advanced=advancedReady(15,currentApexSetup());advanced=step(advancedProof(advanced,15),'circle-15');
- let apex=renewWorld(apexReady(20,currentApexSetup()));apex=step(step(apex,'unity'),'circle-20');
+ // Compare real contextual breakthroughs with the original earned
+ // specimens, without disturbing their authored route or RNG history.
+ const contextualBreakthrough=(state,n)=>{
+  const portable=structuredClone(state),target='circle-'+n;delete portable.targets[target];validate(portable);
+  const before=JSON.stringify(portable),option=nativeProgressionOptions(portable,'a','player').find(x=>x.kind==='advance-circle'&&x.subject===n);
+  assert.ok(option,JSON.stringify({n,options:nativeProgressionOptions(portable,'a','player')}));assert.equal(option.source,'contextual');assert.equal(JSON.stringify(portable),before);
+  const empty=structuredClone(portable);empty.actors.a.mana=0;
+  assert.ok(!nativeProgressionOptions(empty,'a','player').some(x=>x.kind==='advance-circle'&&x.subject===n));
+  const request=q(portable,option.targetId),out=resolve(portable,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(av(out.state).circle.number,n);assert.equal(out.state.actors.a.mana,portable.actors.a.mana-option.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ };
+ let advanced=advancedReady(15,currentApexSetup());
+ const unfinished=structuredClone(advanced);delete unfinished.targets['circle-15'];assert.ok(!nativeProgressionOptions(unfinished,'a','player').some(x=>x.kind==='advance-circle'&&x.subject===15));
+ advanced=advancedProof(advanced,15);contextualBreakthrough(advanced,15);advanced=step(advanced,'circle-15');
+ let apex=renewWorld(apexReady(20,currentApexSetup()));apex=step(apex,'unity');contextualBreakthrough(apex,20);apex=step(apex,'circle-20');
  const curve=[];
  for(let s of [early,middle,advanced,apex]){
   validate(s);
@@ -1025,4 +1037,22 @@ test('ignition and each early Arcane circle develop the actual body and reserve 
  for(const key of ['hp','stamina','capacity'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
  for(const key of ['perception','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key);
  assert.equal(av(s).circle.number,5);reject(s,'circle-6');ctx.diagnostic(JSON.stringify({earlyArcane:curve}));
+});
+
+
+test('known ordinary spell manual supports portable weaving, practice and proof without a local academy',()=>{
+ let s=know(step(currentArcaneSetup('F'),'ignite'));for(const k of ['flame','lance'])s=step(s,'study-'+k);
+ for(const k of ['weave','practice','prove'])s.targets[k+'-1'].location='remote-school';
+ validate(s);
+ const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.subject==='spell-1'&&['weave-spell','practice-spell','prove-spell'].includes(x.kind)),before=JSON.stringify(s);
+ const weave=options(s).find(x=>x.kind==='weave-spell');assert.ok(weave);assert.equal(weave.source,'contextual');assert.equal(options(s).length,1);assert.equal(JSON.stringify(s),before);
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-manual');assert.equal(options(unknown).length,0);
+ const drained=structuredClone(s);drained.actors.a.mana=0;assert.equal(options(drained).length,0);
+ const restricted=structuredClone(s);restricted.targets['weave-1'].physical={requires:['grip']};assert.throws(()=>validate(restricted),/invalid arcane target/);
+ const local=structuredClone(s);local.targets.localWeave={...structuredClone(local.targets['weave-1']),location:'yard'};validate(local);assert.equal(options(local)[0].targetId,'localWeave');
+ const circle=s.arcane.a.circle,remote=structuredClone(s.targets['weave-1']);
+ const perform=kind=>{const option=options(s).find(x=>x.kind===kind);assert.ok(option,kind);const request=q(s,option.targetId),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.actors.a.mana,s.actors.a.mana-option.manaCost);assert.equal(out.state.time,s.time+option.seconds);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);s=out.state;};
+ perform('weave-spell');assert.equal(s.arcane.a.spells['spell-1'].proven,false);assert.ok(!options(s).some(x=>x.kind==='prove-spell'));
+ while(s.arcane.a.spells['spell-1'].practice<s.arcaneLaws.ac.mastery){s=fill(s);perform('practice-spell');}
+ s=fill(s);perform('prove-spell');assert.equal(s.arcane.a.spells['spell-1'].proven,true);assert.equal(s.arcane.a.circle,circle);assert.deepEqual(s.targets['weave-1'],remote);assert.equal(s.actors.a.location,'yard');assert.equal(options(s).length,0);
 });

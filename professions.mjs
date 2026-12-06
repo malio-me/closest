@@ -1,4 +1,5 @@
 import {validateAssessmentTarget,prepareAssessment,applyAssessment} from './academy-assessments.mjs';
+import {contextualConversations} from './dialogue.mjs';
 import {recordBeastTraining} from './npc-agency.mjs';
 import {provisionSpecies,prepareBeastProvision} from './wildlife-instincts.mjs';
 import {regionAt} from './world-scope.mjs';
@@ -179,7 +180,7 @@ export function validateProfessions(s){
  }
  for(const t of Object.values(s.targets))if(own(t,'profession')){
   const p=t.profession,d=e?.professions?.[p?.profession];
-  if(!rec(p)||!id(p.profession)||!own(e?.professions,p.profession)||!kinds.includes(p.kind)||!uint(p.minimumCP)||!uint(p.cost)||!uint(p.seconds)||!p.seconds||!uint(p.dc)||!uint(p.cp)||!uint(p.uses)||!list(p.requiresSkills)||!list(p.requiresQualifications)||p.requiresSkills.some(x=>!d.skills.includes(x))||p.requiresQualifications.some(x=>!d.qualifications.includes(x))||p.skill!==undefined&&!d.skills.includes(p.skill)||p.kind==='qualify'&&(!d.qualifications.includes(p.qualification)||p.requiresQualifications.includes(p.qualification)||p.cp!==0||p.skill!==undefined)||p.kind!=='qualify'&&own(p,'qualification')||!uint(p.wage)||!uint(p.fee)||!id(p.employer)||!own(e.balances,p.employer)||own(s.actors,p.employer)||!Number.isSafeInteger(p.reputation)||Math.abs(p.reputation)>100||['travel','social','healthCare','nativePractice','nativeChallenge'].some(k=>own(t,k)))throw Error('invalid professional target');
+  if(!rec(p)||!id(p.profession)||!own(e?.professions,p.profession)||!kinds.includes(p.kind)||!uint(p.minimumCP)||!uint(p.cost)||!uint(p.seconds)||!p.seconds||!uint(p.dc)||!uint(p.cp)||!uint(p.uses)||!list(p.requiresSkills)||!list(p.requiresQualifications)||p.requiresSkills.some(x=>!d.skills.includes(x))||p.requiresQualifications.some(x=>!d.qualifications.includes(x))||p.skill!==undefined&&!d.skills.includes(p.skill)||p.kind==='qualify'&&(!d.qualifications.includes(p.qualification)||p.requiresQualifications.includes(p.qualification)||p.cp!==0||p.skill!==undefined)||p.kind!=='qualify'&&own(p,'qualification')||!uint(p.wage)||!uint(p.fee)||!id(p.employer)||!own(e.balances,p.employer)||own(s.actors,p.employer)&&!(p.kind==='apprentice'&&p.mentor?.actor===p.employer&&p.wage===0&&p.reputation===0&&!t.affiliation&&!p.legacyHall&&!p.beastTraining&&!p.surveyReport&&!p.huntReport)||!Number.isSafeInteger(p.reputation)||Math.abs(p.reputation)>100||['travel','social','healthCare','nativePractice','nativeChallenge'].some(k=>own(t,k)))throw Error('invalid professional target');
   if(p.requiresKnowledge!==undefined&&(!list(p.requiresKnowledge)||!p.requiresKnowledge.length||p.requiresKnowledge.some(k=>s.world?.facts[k]?.kind!=='fact')))throw Error('invalid professional knowledge');
   if(p.specialisation!==undefined&&(!id(p.specialisation)||!own(d.specialisations,p.specialisation)))throw Error('invalid professional specialisation');
   if(p.minimumMastery!==undefined&&!masteryRequirements(d,p.minimumMastery))throw Error('invalid professional mastery requirement');
@@ -200,6 +201,10 @@ export function validateProfessions(s){
   }
   if(p.legacyHall!==undefined&&(!id(p.legacyHall)||!validLegacyHallTraining(s,t)))throw Error('invalid legacy hall training');
   if(p.mentor!==undefined){const m=p.mentor;if(p.kind!=='apprentice'||!only(m,['actor','fact','mastery','qualification'])||!s.actors[m.actor]?.agency||s.world?.facts[m.fact]?.kind!=='fact'||!masteryRequirements(d,m.mastery)||m.qualification!==undefined&&!d.qualifications.includes(m.qualification))throw Error('invalid apprenticeship mentor');}
+  if(own(s.actors,p.employer)){
+   const taught=[...new Set([...(p.skill?[p.skill]:[]),...(p.development?.skills??[])])];
+   if(!taught.length||taught.some(skill=>!own(p.mentor.mastery,skill)))throw Error('invalid private tutor expertise');
+  }
   if(p.kind==='qualify'&&p.wage!==0)throw Error('invalid qualification wage');
  }
 }
@@ -227,11 +232,14 @@ function facultyConfidence(s,t,a,b){
 }
 function localMentorshipOptions(s,a){
  const actor=s.actors[a];if(!actor.living?.health.hp)return [];
+ const contextual=new Map(contextualConversations(s,a).map(x=>[x.npcId,x]));
+ const active=new Set(mentorships(s,a).filter(x=>x.status==='active').map(x=>x.target));
  return Object.entries(s.targets).flatMap(([targetId,t])=>{
   const m=t.profession?.mentor,f=t.affiliation,member=f&&s.organisations?.[f.id]?.members[a];
-  if(!m||m.actor===a||t.secret||t.location!==actor.location||!actor.knowledge.includes(m.fact)||!t.profession.uses||!mentorQualified(s,t)||f&&(!member||!f.roles.includes(member.role)||member.standing<(f.minimumStanding??-100))||mentorships(s,a).some(x=>x.target===targetId&&x.status==='active'))return [];
-  const greeting=Object.entries(s.targets).find(([,x])=>x.social?.kind==='greet'&&x.social.npc===m.actor&&!x.secret&&!x.opportunity);
-  return greeting?[{targetId,conversationTarget:greeting[0],mentor:m.actor,name:s.actors[m.actor].living.name,profession:t.profession.profession,skill:t.profession.skill,seconds:t.profession.seconds,fee:t.profession.fee}]:[];
+  if(!m||m.actor===a||t.secret||t.location!==actor.location||!actor.knowledge.includes(m.fact)||!t.profession.uses||!mentorQualified(s,t)||f&&(!member||!f.roles.includes(member.role)||member.standing<(f.minimumStanding??-100))||active.has(targetId))return [];
+  const greeting=Object.entries(s.targets).find(([id,x])=>!id.startsWith('contextual-greet-')&&x.social?.kind==='greet'&&x.social.npc===m.actor&&!x.secret&&!x.opportunity);
+  const conversation=contextual.get(m.actor),conversationTarget=greeting?.[0]??conversation?.targetId;
+  return conversationTarget?[{targetId,conversationTarget,mentor:m.actor,name:conversation?.name??s.actors[m.actor].living.name,profession:t.profession.profession,skill:t.profession.skill,seconds:t.profession.seconds,fee:t.profession.fee}]:[];
  });
 }
 export function prepareMentorshipDialogue(s,q,b,disposition,seconds){

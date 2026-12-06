@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture as fixture,resolve,validate,view,worldView,nextNpcTurn,transact} from './engine.mjs';
-import {emptyWorld} from './world-registry.mjs';
+import {emptyWorld,gmContext} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {decode,digest} from './cloud-adapter.mjs';
 import {prepare,reconcile,inspectWorld} from './bridge.mjs';
@@ -196,4 +196,18 @@ test('local contextual dependencies permit independent contributions without gra
  const hidden=structuredClone(s);hidden.actors.a.knowledge=[];assert.equal(act(hidden,'attempt','finish').result.reason,'capability');
  assert.ok(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='finish'));
  const request=q(s,'attempt','finish'),done=resolve(s,request,'player');assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);assert.equal(done.state.actors.a.mana,s.actors.a.mana-3);assert.equal(done.state.targets.finish.progress,1);assert.equal(done.state.targets.finish.opportunity.uses,0);assert.ok(done.state.actors.a.knowledge.includes('fact-secret'));assert.ok(!done.state.actors.b.knowledge.includes('fact-secret'));assert.deepEqual(resolve(done.state,request,'player'),done);validate(done.state);
+});
+
+test('private GM context carries actual conversational memory and shareable distant knowledge without disclosing it to the player',()=>{
+ const initial=setup(),speaker={...npc(),knowledge:['fact-distant'],agency:{...npc().agency,goals:[],shareable:['fact-distant']}};
+ const authored=author(initial,{entities:{archivist:entity('person','Archivist',[{kind:'actor',id:'b'}]),distant:entity('site','Distant Archive')},facts:{'fact-distant':fact('distant','A distant archive preserves the old trade records.')},actors:{b:speaker},targets:{greet:{location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:5}}}});
+ assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));const s=authored.state,baseline=JSON.stringify(s);
+ const context=gmContext(s,'gm','a');assert.ok(context.facts.some(f=>f.id==='fact-distant'&&!f.knownToPlayer));assert.deepEqual(context.people.find(x=>x.id==='b').shareable,['fact-distant']);assert.equal(context.recentDialogue.length,0);
+ assert.equal(JSON.stringify(s),baseline);assert.throws(()=>gmContext(s,'player','a'),/unauthorized/);assert.deepEqual(worldView(s,'player','a').facts,[]);
+ const speech={...q(s,'interact','greet'),inputs:{purpose:'converse',utterance:'Good afternoon.'}};
+ const talked=resolve(s,speech,'player');assert.equal(talked.result.status,'committed',JSON.stringify(talked.result));
+ const after=gmContext(talked.state,'gm','a'),remembered=after.people.find(x=>x.id==='b').recentMemory;
+ assert.ok(remembered.some(m=>m.actorId==='a'&&m.revision===talked.state.revision));
+ assert.ok(after.recentDialogue.some(d=>d.utterance===speech.inputs.utterance&&d.revision===talked.state.revision));
+ assert.deepEqual(worldView(talked.state,'player','a').facts,[]);assert.deepEqual(resolve(talked.state,speech,'player'),talked);validate(talked.state);
 });

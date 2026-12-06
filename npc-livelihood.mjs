@@ -113,7 +113,7 @@ function policyGoals(s,a,owner,p){
  };
  // Earn enough for the cheapest known needed purchase while preserving
  // savings. Do not inspect remote sellers' stock or wealth.
- const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate);
+ const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate,stockOwner);
  const prices=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='buy'&&t.goods.uses&&supplyDemand(t)>0).map(t=>quote(t));
  const commerce=new Set((p.commerce??[]).flatMap(r=>[r.buy,r.sell]));
  const routes=(p.commerce??[]).filter(r=>actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell]));
@@ -157,6 +157,9 @@ function policyGoals(s,a,owner,p){
      // The existing trade owner selects a specific eligible dose. Protect
      // both that exact lot and the generic manufactured-output reserve.
      const item=selectMedicineDose(s,stockOwner,x.medicineSupply.design,x.medicineSupply.minimumPotency);
+     if(!item||have(item)-(required[item]??0)<x.quantity||have(x.item)+(produced[x.item]??0)-(required[x.item]??0)<x.quantity)continue;
+    }else if(x.creationSupply){
+     const item=creationSupplyItem(s,x,stockOwner);
      if(!item||have(item)-(required[item]??0)<x.quantity||have(x.item)+(produced[x.item]??0)-(required[x.item]??0)<x.quantity)continue;
     }else if(have(x.item)-(required[x.item]??0)<x.quantity)continue;
     priority=40+urgency(cashTarget-coins,cashTarget);motive='survival';

@@ -315,3 +315,21 @@ test('contextual GM education respects actual skills, fees, authority and exact-
  const learned=resolve(s,lesson,'gm');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.deepEqual(learned.state.actors.b.career.smith.skills,['temper']);assert.deepEqual(resolve(learned.state,lesson,'gm'),learned);
  const qualified=resolve(learned.state,q(learned.state,'qualify','exam','b'),'gm');assert.equal(qualified.result.occupation.qualification,'license');assert.equal(qualified.state.economy.balances.b,8);assert.equal(qualified.state.time,s.time+10);validate(qualified.state);
 });
+
+test('contextual private tutoring uses disclosed independent mentors, voluntary consent and actual personal fees',()=>{
+ let s=setup();s.world={gm:'gm',entities:{guild:{kind:'guild',name:'Smiths Guild',summary:'Local training',links:[],revision:0},teacher:{kind:'person',name:'The itinerant smith',summary:'A private tutor.',links:[{kind:'actor',id:'master'}],revision:0}},facts:{'fact-lesson':{entityId:'guild',kind:'fact',text:'Tempering can be taught in a private lesson.',discovery:'narrative',revision:0},'fact-master':{entityId:'teacher',kind:'fact',text:'The itinerant smith is here.',discovery:'narrative',revision:0}}};
+ s.actors.a.knowledge.push('fact-lesson');s.actors.a.attribute=50;
+ s.actors.master={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['fact-lesson','fact-master'],living:ordinaryHuman('Master'),career:{smith:{cp:20,skills:['temper'],qualifications:['license'],reputation:5,mastery:{temper:60}}},agency:{personality:{ambition:30,diligence:80,caution:20,compassion:70,sociability:60},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ s.economy.balances.master=0;
+ Object.assign(s.targets.learn.profession,{employer:'master',fee:3,reputation:0,mentor:{actor:'master',fact:'fact-lesson',mastery:{temper:50},qualification:'license'},development:{skills:['temper'],challenge:30}});
+ validate(s);assert.equal(view(s,'a','player').mentorshipOptions,undefined);
+ s.actors.a.knowledge.push('fact-master');const before=structuredClone(s);
+ const lesson=view(s,'a','player').mentorshipOptions.find(x=>x.targetId==='learn');assert.ok(lesson);assert.equal(lesson.name,'The itinerant smith');assert.ok(lesson.conversationTarget.startsWith('contextual-greet-'));assert.deepEqual(s,before);
+ reject(s,'apprentice','learn','mentorship-consent');
+ const request={...q(s,'interact',lesson.conversationTarget),inputs:{purpose:'request-mentorship',utterance:'Would you teach me tempering for three coins?',target:'learn'}};
+ const refused=resolve(s,request,'player');assert.equal(refused.result.social.outcome,'declined');assert.equal(refused.state.economy.balances.master,0);
+ const accepted=resolve(s,{...request,inputs:{...request.inputs,npcDecision:true}},'gm');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social.mentorship.kind,'accepted');assert.deepEqual(accepted.state.economy,s.economy);
+ s=accepted.state;const poor=structuredClone(s);poor.economy.balances.a=2;reject(poor,'apprentice','learn','funds');
+ const req=q(s,'apprentice','learn'),learned=resolve(s,req,'player');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.equal(learned.result.success,true);assert.equal(learned.state.economy.balances.a,7);assert.equal(learned.state.economy.balances.master,3);assert.equal(learned.state.economy.balances.guild,100);assert.equal(learned.state.actors.a.career.smith.reputation,0);assert.equal(view(learned.state,'a','player').mentorships[0].status,'completed');assert.deepEqual(resolve(learned.state,req,'player'),learned);validate(learned.state);
+ const invalid=structuredClone(before);invalid.targets.learn.profession.wage=1;assert.throws(()=>validate(invalid),/invalid professional target/);
+});

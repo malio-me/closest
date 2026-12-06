@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,readFileSync,copyFileSync,rmSync} from 'node:f
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {currentFixture as fixture,fixture as legacyFixture,resolve,validate} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,resolve,validate,view,inspectLocalActions} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {dialogueRequest} from './gameplay.mjs';
@@ -273,4 +273,164 @@ test('gateway rejects historical rules without opening a write or migrating the 
   assert.deepEqual(await dispatchGateway(d,'player',{...scope,intent:'gameplay-turn',action,worldTurns:0}),{status:'rejected',reason:'legacy-embodiment'});
   assert.equal(readFileSync(path,'utf8'),before);validate(s);
  }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+
+test('WGEN third seed: established traveller trades across regions and explores an emergent realm through the gameplay gateway',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-seeded-realm-'));
+ try{
+  const campaignId='seeded-realm-journey',scope={campaignId,actorId:'a'},path=join(d,campaignId+'.json'),first='seeded-frontier-1',second='seeded-frontier-2',grain='highmere-grain';
+  const call=(intent,extra={},principal='player')=>dispatchGateway(d,principal,{...scope,intent,...extra});
+  const state=()=>JSON.parse(readFileSync(path,'utf8'));
+  // An already established world, followed by the explicitly selected
+  // personal history of a travelling Martial practitioner.
+  const draft=await call('gameplay-world-prepare',{worldOptions:{seed:4,worldRegion:'valedorn'}},'gm');
+  const opening=await call('gameplay-world-view',{},'gm');
+  assert.equal(opening.revision,draft.revision);
+  let v=await call('gameplay-world-finalize',{expectedRevision:draft.revision,creationOptions:{playerName:'Sera Ash',region:'valedorn',playerAge:31,creation:{origin:'commoner',race:'human',family:'none',discipline:'martial',possessions:'none',historicalAttainment:{native:{martial:{realm:6,vital:10}},coins:40,biography:'Sera trained as a Martial practitioner before taking to the trade roads, saving money for her travels.'}}}},'gm');
+  const initial=state();assert.equal(v.location,'valedorn-capital');assert.equal(initial.time,draft.time);assert.equal(initial.martial.a.awake,true);assert.equal(initial.martial.a.vital,10);assert.equal(initial.economy.balances.a,40);
+  assert.ok(initial.backgrounds.a.events.some(x=>x.fact==='fact-player-native-attainment'));
+  assert.ok(!Object.keys(initial.history).some(k=>k.startsWith('foundation-player-native-0')));
+  const act=async(targetId,intent='attempt',options={})=>{
+   const action={...scope,requestId:'realm-journey-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId,intent},envelope={action,worldTurns:0,...options};
+   const out=await call('gameplay-turn',envelope);assert.equal(out.status,'committed',JSON.stringify(out));v=out.current;return {out,envelope};
+  };
+  const survey=async target=>{
+   const context=state().targets[target]?.context;assert.ok(context,'Expected a registered observation: '+target);
+   for(let n=0;n<4;n++){
+    if(context.successFacts.every(k=>state().actors.a.knowledge.includes(k)))return;
+    if((await act(target)).out.success)return;
+   }
+   assert.fail('Survey not completed after four actual attempts: '+target);
+  };
+  await survey(first+'-notice-approach');await act(first+'-road','move');assert.equal(v.location,first+'-town');
+  // Trade with actual independently owned regional markets.
+  await survey(first+'-grain-road-notice');
+  const sourceMarket='market-'+first+'-grain',destMarket='market-'+second+'-grain',beforeTrade=state();
+  await act('seeded-grain-road-buy','buy');
+  assert.equal(state().goods.stocks[sourceMarket][grain],beforeTrade.goods.stocks[sourceMarket][grain]-4);
+  assert.equal(state().goods.stocks.a[grain],4);assert.equal(state().economy.balances.a,beforeTrade.economy.balances.a-4);
+  if(state().targets[second+'-road'].location!==v.location)await act(first+'-return','move');
+  await survey(second+'-notice-approach');await act(second+'-road','move');assert.equal(v.location,second+'-town');
+  await act('seeded-grain-road-sell','sell');
+  assert.equal(state().goods.stocks.a[grain],undefined);assert.equal(state().goods.stocks[destMarket][grain],(beforeTrade.goods.stocks[destMarket][grain]??0)+4);
+  assert.equal(state().economy.balances.a,beforeTrade.economy.balances.a+2);
+  await act(second+'-return','move');if(v.location!==first+'-town')await act(first+'-road','move');
+  assert.equal(v.location,first+'-town');
+  // A public local tradition is not automatic divine patronage or access
+  // to an attendant's private knowledge.
+  const obs=first+'-observance';await survey(obs+'-notice-town');
+  assert.ok(state().actors.a.knowledge.includes('fact-'+first+'-shared-history'));
+  assert.ok(!state().actors.a.knowledge.includes('fact-'+obs+'-rumour'));
+  await act(obs+'-join','join');assert.equal(state().organisations[obs].members.a.role,'member');assert.equal(state().mysticism?.a,undefined);
+  // Wait normally, allowing independent local activity and ordinary
+  // interruption, until the scheduled natural aperture forms.
+  const source=state().dimensionalAnchors['seeded-lattice-1'].emergence,base='natural-'+source.key;
+  for(let n=0;n<20&&!state().dimensionalRifts[base+'-out'];n++){
+   const before=v.time,waiting=await act('wait-600','wait',{worldTurns:1});
+   assert.ok(v.time>before,JSON.stringify(waiting.out));
+  }
+  assert.ok(state().dimensionalRifts[base+'-out']);
+  assert.ok(!state().actors.a.knowledge.includes('fact-'+base+'-region'));
+  const sceneBefore=readFileSync(path,'utf8'),apertureScene=await call('gameplay-scene');
+  assert.ok(apertureScene.options.some(x=>x.targetId===base+'-survey-out'&&x.intent==='attempt'&&x.kind==='survey'));
+  assert.equal(readFileSync(path,'utf8'),sceneBefore);
+  await survey(base+'-survey-out');assert.ok(!(await call('gameplay-scene')).options.some(x=>x.targetId===base+'-survey-out'));
+  await act(base+'-pass-out','move');assert.equal(v.location,base+'-landing');
+  assert.ok((await call('gameplay-scene')).options.some(x=>x.targetId===base+'-survey-site'&&x.intent==='attempt'));
+  await survey(base+'-survey-site');
+  const mineral=state().targets[base+'-gather'].goods.item,beforeGather=state();
+  await act(base+'-gather','gather');assert.equal(state().goods.stocks.a[mineral],2);
+  assert.ok(state().actors.a.living.health.hp<=beforeGather.actors.a.living.health.hp);
+  await act(base+'-enter-town','move');await survey(base+'-survey-town');
+  assert.equal(state().actors[base+'-steward'].controller,'world');
+  assert.ok(state().actors[base+'-steward'].career.governance.skills.includes('administration'));
+  assert.deepEqual(state().actors[base+'-steward'].agency.civilianStewardship,[base+'-town']);
+  const steward=v.conversation.find(x=>x.npcId===base+'-steward');assert.ok(steward,'A resident steward must be available for ordinary conversation');
+  const speech='Good day. I have come through the aperture to visit your settlement.';
+  const greeting={requestId:'realm-steward-greeting',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:steward.targetId,utterance:speech,worldTurns:0};
+  const spoken=await call('gameplay-say',greeting);assert.equal(spoken.status,'committed',JSON.stringify(spoken));
+  assert.equal(spoken.social.dialogue.utterance,speech);assert.ok(spoken.social.dialogue.reply);v=spoken.current;
+  const afterGreeting=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-say',greeting),spoken);assert.equal(readFileSync(path,'utf8'),afterGreeting);
+  const beforeMarket=state();await act(base+'-buy-grain','buy');await act(base+'-sell-mineral','sell');
+  assert.equal(state().goods.stocks[base+'-council'][mineral],(beforeMarket.goods.stocks[base+'-council'][mineral]??0)+1);
+  assert.equal(state().goods.stocks.a[mineral],1);assert.equal(state().economy.balances.a,beforeMarket.economy.balances.a);
+  // A paid granary apprenticeship is funded from the council's actual
+  // trading revenue. The player's sale has already settled independently.
+  await act(base+'-buy-grain','buy');
+  const beforeWork=state(),work=await act(base+'-granary-work','apprentice');
+  assert.equal(state().actors.a.mana,beforeWork.actors.a.mana-1);
+  if(work.out.success){
+   assert.equal(state().economy.balances.a,beforeWork.economy.balances.a+1);
+   assert.equal(state().economy.balances[base+'-council'],beforeWork.economy.balances[base+'-council']-1);
+   assert.ok(state().actors.a.career.governance.skills.includes('administration'));
+  }
+  // Appraisal must be available through the same ordinary scene after
+  // real instruction, not merely because a sample is in inventory.
+  const appraisal=base+'-appraise-town',appraisalFact=state().targets[appraisal].goods.appraisal.fact;
+  assert.ok(!(await call('gameplay-scene')).options.some(x=>x.targetId===appraisal));
+  const training=await act(base+'-survey-training','apprentice');
+  assert.equal(training.out.success,true);
+  const beforeInspection=readFileSync(path,'utf8'),appraisalScene=await call('gameplay-scene');
+  assert.ok(appraisalScene.options.some(x=>x.targetId===appraisal&&x.intent==='appraise'));
+  assert.equal(readFileSync(path,'utf8'),beforeInspection);
+  const assayed=await act(appraisal,'appraise');
+  assert.equal(state().actors.a.knowledge.includes(appraisalFact),assayed.out.success);
+  assert.equal(state().goods.stocks.a[mineral],1);
+  if(assayed.out.success)assert.ok(!(await call('gameplay-scene')).options.some(x=>x.targetId===appraisal));
+  await act(base+'-leave-town','move');await survey(base+'-survey-back');
+  const returned=await act(base+'-pass-back','move');assert.equal(v.location,first+'-town');
+  const saved=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-turn',returned.envelope),returned.out);assert.equal(readFileSync(path,'utf8'),saved);
+  const reopened=await call('gameplay-scene');assert.equal(reopened.location,first+'-town');assert.equal(reopened.revision,state().revision);
+  assert.equal(state().martial.a.realm,initial.martial.a.realm);validate(state());
+  console.log('Seed 4 journey:',state().world.entities[first].name,'realm:',state().world.entities[base+'-realm'].name,'coins:',state().economy.balances.a,'elapsed:',state().time-initial.time,'revision:',state().revision);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+test('GM-authored disclosed residents can converse without a dedicated greeting, preserving knowledge and replay',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-contextual-dialogue-'));try{
+  let s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  const npc={controller:'world',location:'yard',mana:100,attribute:18,proficiency:1,knowledge:['fact-neighbour','fact-secret'],living:ordinaryHuman('Independent neighbour'),agency:{personality:{ambition:50,diligence:50,caution:60,compassion:50,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:['fact-neighbour'],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+  const entity={kind:'person',name:'Independent neighbour',summary:'A locally established resident.',links:[{kind:'actor',id:'neighbour'}]};
+  const fact=text=>({entityId:'neighbour-person',text,kind:'fact',discovery:'narrative'});
+  const register=resolve(s,{campaignId:'alpha',requestId:'add-neighbour',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{neighbour:npc},entities:{'neighbour-person':entity},facts:{'fact-neighbour':fact('A neighbour is standing nearby.'),'fact-secret':fact('A private confidence.')}}},'gm');
+  assert.equal(register.result.status,'committed',JSON.stringify(register.result));s=register.state;
+  const path=join(d,'alpha.json');writeFileSync(path,JSON.stringify(s));
+  const scope={campaignId:'alpha',actorId:'a'},call=(intent,fields={})=>dispatchGateway(d,'player',{...scope,intent,...fields});
+  const before=readFileSync(path,'utf8'),hidden=await call('gameplay-view');assert.equal(hidden.conversation.some(x=>x.npcId==='neighbour'),false);assert.equal(readFileSync(path,'utf8'),before);
+  const reveal=await dispatchGateway(d,'gm',{campaignId:'alpha',intent:'gm-reveal',requestId:'meet-neighbour',expectedRevision:s.revision,rulesVersion:s.rulesVersion,inputs:{actorId:'a',facts:['fact-neighbour']}});
+  assert.equal(reveal.status,'committed',JSON.stringify(reveal));
+  const disclosed=readFileSync(path,'utf8'),v=await call('gameplay-view'),option=v.conversation.find(x=>x.npcId==='neighbour');
+  assert.ok(option?.targetId.startsWith('contextual-greet-'));assert.equal(JSON.parse(disclosed).targets[option.targetId],undefined);assert.equal(readFileSync(path,'utf8'),disclosed);
+  const speech={requestId:'talk-neighbour',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:option.targetId,utterance:'Good morning. It is pleasant here.',worldTurns:0};
+  const talked=await call('gameplay-say',speech);assert.equal(talked.status,'committed',JSON.stringify(talked));assert.equal(talked.social.dialogue.utterance,speech.utterance);assert.ok(talked.social.dialogue.reply);assert.equal(talked.current.time,v.time+10);
+  const committed=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-say',speech),talked);assert.equal(readFileSync(path,'utf8'),committed);
+  const state=JSON.parse(committed);assert.equal(state.actors.neighbour.controller,'world');assert.equal(state.targets[option.targetId].social.npc,'neighbour');assert.equal(state.actors.a.knowledge.includes('fact-secret'),false);validate(state);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+test('contextual equipment fitting works for a GM-authored design without a catalogue entry or authored fitting target',()=>{
+ let s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Artisan');s.actors.a.attribute=100;
+ const location=s.actors.a.location,goods=(kind,extra)=>({location,progress:0,goods:{kind,cost:0,seconds:5,dc:kind==='craft'?1:0,uses:10,...extra}});
+ const reg=resolve(s,{campaignId:'alpha',requestId:'contextual-armor-foundation',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{
+  entities:{supply:{kind:'site',name:'Local smithy',summary:'A small workshop with finite stock.',links:[]}},accounts:['a'],
+  professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},
+  items:{plate:{name:'Metal plate',kind:'material',material:{grade:3,rarity:'common',purity:100,condition:100,origin:'Local smithy',form:'piece',unit:'piece',properties:{hardness:100},traits:[]}},guard:{name:'Custom shoulder guard',kind:'armor'}},
+  stocks:{a:{},supply:{plate:1}},
+  recipes:{'local-guard':{inputs:{plate:1},tools:{},outputs:{guard:1},failure:{},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['plate']},equipment:{slot:'armor',channel:'kinetic',property:'hardness',divisor:10,durability:{property:'hardness',divisor:5,wear:1}}}}},
+  targets:{plate:goods('gather',{vendor:'supply',item:'plate',quantity:1,price:0}),forge:goods('craft',{recipe:'local-guard'})}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:80}}};validate(s);
+ const act=(intent,targetId)=>{const q={campaignId:'alpha',requestId:'fit-'+s.revision+'-'+intent,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.deepEqual(resolve(r.state,q,'player').result,r.result);s=r.state;validate(s);return r.result;};
+ act('gather','plate');const made=act('craft','forge').inventory.creation,item=made.item,target='equip-'+item;
+ assert.equal(s.targets[target],undefined);const snapshot=JSON.stringify(s),options=view(s,'a','player').portableItems;
+ assert.ok(options.some(x=>x.target===target&&x.item===item));assert.ok(inspectLocalActions(s,'a','player').options.some(x=>x.targetId===target&&x.intent==='equip'&&x.item===item));assert.equal(JSON.stringify(s),snapshot);
+ const fitted=act('equip',target);assert.equal(fitted.inventory.equipment.item,item);assert.equal(view(s,'a','player').equipment.armor.capacity,Math.floor(made.properties.hardness/10));assert.equal(s.goods.stocks.a[item],1);
+ const unequip='unequip-'+item;assert.ok(view(s,'a','player').portableItems.some(x=>x.target===unequip));act('unequip',unequip);assert.equal(view(s,'a','player').equipment,undefined);assert.equal(s.goods.stocks.a[item],1);
+ // A portable fitting with one recorded use must remain reusable; the
+ // physical object, not a disposable service count, is the prerequisite.
+ s.targets[target].goods.uses=1;s.targets[unequip].goods.uses=1;validate(s);
+ const time=s.time,wear=s.goods.wear?.[item];
+ for(let i=0;i<2;i++){act('equip',target);assert.equal(s.goods.stocks.a[item],1);act('unequip',unequip);assert.equal(view(s,'a','player').equipment,undefined);}
+ assert.equal(s.time,time+20);assert.equal(s.targets[target].goods.uses,1);assert.equal(s.targets[unequip].goods.uses,1);assert.equal(s.goods.wear?.[item],wear);
 });

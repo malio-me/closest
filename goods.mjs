@@ -1,6 +1,6 @@
 import {protectedFreightStock,institutionalStockAt,localInstitutionalStorage} from './institutional-freight.mjs';
 import {validateFacilityTitle} from './facility-title.mjs';
-import {validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,prepareCreation,finishCreation,resolveCreationMaterials,chooseNpcCreationMaterials,facilityView,creationGradeName} from './material-creation.mjs';
+import {validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,prepareCreation,finishCreation,resolveCreationMaterials,chooseNpcCreationMaterials,facilityView,creationGradeName,retainedToolCapability} from './material-creation.mjs';
 import {validateCommissions,prepareCommission,prepareCommissionSale,applyCommissionAction,settleCommission,commissionView} from './workshop-commissions.mjs';
 import {validCertification,validateDistinctions,prepareCertification,applyCertification,distinctionView} from './artisan-distinction.mjs';
 import {hostInventoryView} from './runic-host.mjs';
@@ -19,19 +19,23 @@ function quantities(g,m){return rec(m)&&Object.entries(m).every(([k,v])=>own(g.i
 // A shop offer may refer to a design rather than one immutable specimen.
  // Select only existing, qualifying portable creations in the actual vendor
  // stock. The same selection informs scarcity and the ordinary trade plan.
-function creationSupplyItems(s,p){
+function creationSupplyItems(s,p,stockOwner=p.vendor){
  const x=p.creationSupply;
- return Object.keys(s.goods.stocks[p.vendor]??{}).filter(k=>{
+ return Object.keys(s.goods.stocks[stockOwner]??{}).filter(k=>{
   const c=s.goods.items[k]?.creationRecord;
   return c?.design===x.design&&!c.facility&&!c.residue&&c.quality>=x.minimumQuality;
  }).sort((a,b)=>s.goods.items[a].creationRecord.quality-s.goods.items[b].creationRecord.quality||a.localeCompare(b));
 }
 // Use the same concrete lot for local procurement and the actual trade.
-export function creationSupplyItem(s,p){return creationSupplyItems(s,p).find(k=>count(s.goods.stocks[p.vendor],k)>=p.quantity);}
+export function creationSupplyItem(s,p,stockOwner=p.kind==='sell'?undefined:p.vendor){
+ if(!stockOwner)return undefined;
+ const equipped=new Set(Object.values(s.goods.equipment?.[stockOwner]??{}));
+ return creationSupplyItems(s,p,stockOwner).find(k=>!equipped.has(k)&&count(s.goods.stocks[stockOwner],k)>=p.quantity);
+}
 // Prices are total lot prices. Only registered trade targets can opt in.
  // Exact integer arithmetic prevents price overflow. A sale values the stock
  // after delivery, so immediately reversing a purchase cannot mint profit.
-export function marketPrice(s,p,estimate='local'){
+export function marketPrice(s,p,estimate='local',stockOwner){
  if(!p.market)return p.price;
  const {stockTarget,minPercent,maxPercent}=p.market;
  let pct;
@@ -47,7 +51,7 @@ export function marketPrice(s,p,estimate='local'){
  // Bounds also constrain remote planning, even if no qualifying lot is offered.
  let adjusted=BigInt(pct);
  if(p.market.materialValue&&estimate==='local'){
-  const item=p.creationSupply?creationSupplyItem(s,p):p.item,m=s.goods.items[item]?.material,v=p.market.materialValue;
+  const item=p.creationSupply?creationSupplyItem(s,p,p.kind==='sell'?stockOwner:p.vendor):p.item,m=s.goods.items[item]?.material,v=p.market.materialValue;
   if(m)adjusted=adjusted*BigInt(m.properties[v.property]??0)*BigInt(m.purity)*BigInt(m.condition)/(BigInt(v.reference)*10000n);
   else adjusted=BigInt(maxPercent);
  }
@@ -83,7 +87,7 @@ function validMaterialValue(s,p){
 }
 function appraisalDefinition(s,p){
  const a=p.appraisal,d=s.economy?.professions?.[a?.profession],item=s.goods?.items?.[p.item];
- return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool');
+ return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool','support'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool')&&(a.support===undefined||rec(a.support)&&Object.keys(a.support).length===2&&id(a.support.property)&&positive(a.support.minimum));
 }
 import {installHuntEquipmentTargets} from './hunt-crafting.mjs';
 import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,craftedManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
@@ -131,7 +135,7 @@ export function validateGoods(s){
   if(p.kind!=='certify'&&own(p,'certification'))throw Error('invalid certification target');
   if(p.kind!=='repair'&&own(p,'repair'))throw Error('invalid repair target');
   if(p.kind!=='appraise'&&own(p,'appraisal'))throw Error('invalid appraisal target');
-  if(p.creationSupply!==undefined){const x=p.creationSupply,r=g?.recipes[x?.design];if(!rec(x)||Object.keys(x).some(k=>!['design','minimumQuality'].includes(k))||p.kind!=='buy'||!r?.creation||(r.creation.process?!positive(p.quantity)||p.quantity>(r.outputs[p.item]??0):p.quantity!==1)||p.medicineSupply||p.huntContract||r.creation.facility||r.creation.medicine||!own(r.outputs,p.item)||Object.keys(r.outputs).length!==1||!positive(x.minimumQuality)||x.minimumQuality>100)throw Error('invalid creation supply offer');}
+  if(p.creationSupply!==undefined){const x=p.creationSupply,r=g?.recipes[x?.design];if(!rec(x)||Object.keys(x).some(k=>!['design','minimumQuality'].includes(k))||!['buy','sell'].includes(p.kind)||!r?.creation||(r.creation.process?!positive(p.quantity)||p.quantity>(r.outputs[p.item]??0):p.quantity!==1)||p.medicineSupply||p.huntContract||r.creation.facility||r.creation.medicine||!own(r.outputs,p.item)||Object.keys(r.outputs).length!==1||!positive(x.minimumQuality)||x.minimumQuality>100)throw Error('invalid creation supply offer');}
   if(p.medicineSupply!==undefined){const m=p.medicineSupply;if(!rec(m)||Object.keys(m).some(k=>!['design','minimumPotency'].includes(k))||!['buy','sell'].includes(p.kind)||p.quantity!==1||p.market||p.huntContract||!validMedicineSupply(s,p.item,m.design,m.minimumPotency))throw Error('invalid medicinal supply offer');}
   if(p.market!==undefined){const m=p.market;if(!['buy','sell'].includes(p.kind)||!rec(m)||Object.keys(m).some(k=>!['stockTarget','minPercent','maxPercent','materialValue'].includes(k))||!validMaterialValue(s,p)||!positive(m.stockTarget)||m.stockTarget>Math.floor(Number.MAX_SAFE_INTEGER/2)||!positive(m.minPercent)||m.minPercent>100||!uint(m.maxPercent)||m.maxPercent<100||m.maxPercent>300||!positive(p.price)||BigInt(p.price)*BigInt(m.maxPercent)>BigInt(Number.MAX_SAFE_INTEGER)*100n)throw Error('invalid market pricing');}
   if(p.institution!==undefined){const i=p.institution;if(!rec(i)||Object.keys(i).some(k=>!['id','wage'].includes(k))||!own(s.organisations,i.id)||!own(g.stocks,i.id)||!own(s.economy?.balances,i.id)||t.affiliation?.id!==i.id||!uint(i.wage)||p.kind!=='craft'&&i.wage!==0||i.id===p.vendor||own(s.civilianSettlements,i.id)||own(s.militaryDepots,i.id)||own(s.genesisSites,i.id)||own(s.dimensionalPockets,i.id)||s.runicArtifacts?.[i.id]?.enterprise)throw Error('invalid institutional goods target');}
@@ -216,7 +220,9 @@ export function prepareGoods(s,a,t,q){
   if(a.knowledge.includes(x.fact))return {reason:'already-appraised'};
   if(!count(m,p.item)||x.tool&&!count(m,x.tool))return {reason:'materials-or-tools'};
   if(!c?.skills.includes(x.skill)||mastery<x.minimumMastery)return {reason:'professional-capability'};
-  return {action,success:{},failure:{},appraisal:{...x,adjustment:Math.floor((mastery-x.challenge)/10)+professionalPrecision(a,s.economy.professions[x.profession],c,[x.skill])}};
+  const capability=x.support?retainedToolCapability(s,stockOwner,x.support.property):null;
+  const support=capability&&capability.value>=x.support.minimum?Math.min(4,1+Number(BigInt(capability.value-x.support.minimum)*3n/BigInt(x.support.minimum))):0;
+  return {action,success:{},failure:{},appraisal:{...x,adjustment:Math.floor((mastery-x.challenge)/10)+professionalPrecision(a,s.economy.professions[x.profession],c,[x.skill])+support,...(support?{instrument:{...capability,bonus:support}}:{})}};
  }
  if(p.kind==='craft'){
   const sale=prepareCommissionSale(s,q,t);if(sale?.reason)return sale;
@@ -251,12 +257,12 @@ export function prepareTrade(s,owner,p,stockOwner=owner){
  if(own(s.civilianSettlements,p.vendor))return {reason:'civilian-stock-access'};
  if(own(s.militaryDepots,p.vendor))return {reason:'military-depot-access'};
  const g=s.goods,m=g.stocks[stockOwner],v=g.stocks[p.vendor];
- const item=p.creationSupply?creationSupplyItem(s,p):p.medicineSupply?selectMedicineDose(s,p.kind==='sell'?stockOwner:p.vendor,p.medicineSupply.design,p.medicineSupply.minimumPotency):p.item;
+ const item=p.creationSupply?creationSupplyItem(s,p,p.kind==='sell'?stockOwner:p.vendor):p.medicineSupply?selectMedicineDose(s,p.kind==='sell'?stockOwner:p.vendor,p.medicineSupply.design,p.medicineSupply.minimumPotency):p.item;
  if(!item)return {reason:'stock'};
  const d={[item]:p.kind==='sell'?-p.quantity:p.quantity},other={[item]:-d[item]};
  if(!fits(m,d)||!fits(v,other))return {reason:'stock'};
  // Free trades have canonical zero coin movement, including after JSON replay.
- const price=marketPrice(s,p),coin=price===0?0:p.kind==='sell'?price:-price;
+ const price=marketPrice(s,p,'local',stockOwner),coin=price===0?0:p.kind==='sell'?price:-price;
  if(coin){const b=s.economy?.balances;if(!own(b,owner)||!fits(b,{[owner]:coin,[p.vendor]:-coin}))return {reason:'funds'};}
  return {success:d,failure:{},vendor:p.vendor,other,coin,...(p.market?{quotedPrice:price}:{})};
 }
@@ -272,7 +278,10 @@ function failedGoodsLearning(s,q,profession,skills,challenge,resolution){
 export function applyGoods(s,q,plan,success,resolution={}){
  const p=s.targets[q.targetId].goods;resolution={...resolution,seconds:p.seconds};
  const owner=plan.owner??q.actorId,stockOwner=plan.stockOwner??owner,m=s.goods.stocks[stockOwner],delta=success?plan.success:plan.failure;
- if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);if(!plan.reading)p.uses--;
+ if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);
+ // Carried fitting is repeatable like reading: the object and equipped
+ // state govern availability, not a finite allotment of dressing actions.
+ if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem))p.uses--;
  // The actual completed transfer is the practice; no extra roll, action,
  // money, qualification or professional standing is created.
  const study=p.tradeStudy,a=s.actors[q.actorId],career=study&&a.career?.[study.profession];
@@ -286,7 +295,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  if(plan.certification){const x=plan.certification,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const distinction=applyCertification(s,q,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'certify:'+s.goods.items[p.item].creationRecord.design,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,distinction,mastery};}
  if(plan.repair){const x=plan.repair,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{...delta},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const repair=restoreEquipment(s,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'repair:'+s.goods.items[p.item].creationRecord.design,seconds:p.seconds});return {kind:p.kind,items:{...delta},coinDelta:0,repair,mastery,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:0}:{})};}
  if(plan.equipment)return {kind:p.kind,items:{},coinDelta:0,...(success?{equipment:applyEquipment(s,q.actorId,plan.equipment)}:{})};
- if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'appraise:'+x.fact,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge)}};}
+ if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'appraise:'+x.fact,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge),...(x.instrument?{instrument:x.instrument}:{})}};}
  // Wear each distinct retained fixed facility once per actual manufacturing
  // attempt, including a failed attempt; its immutable grade remains intact.
  const facilityWear=[];
