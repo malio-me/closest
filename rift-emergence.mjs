@@ -14,7 +14,7 @@ import {advanceCivilians} from './civilian-economy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const key=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,29}$/.test(x);
 const label=x=>typeof x==='string'&&x.trim().length>0&&x.length<=80;
-const validResourceAppraisal=x=>rec(x)&&Object.keys(x).every(k=>['profession','skill'].includes(k))&&label(x.profession)&&label(x.skill);
+const validResourceAppraisal=x=>rec(x)&&Object.keys(x).every(k=>['profession','skill','support'].includes(k))&&label(x.profession)&&label(x.skill)&&(!own(x,'support')||rec(x.support)&&Object.keys(x.support).length===2&&key(x.support.property)&&Number.isSafeInteger(x.support.minimum)&&x.support.minimum>0);
 const validFibre=x=>rec(x)&&Object.keys(x).every(k=>['name','appraisal'].includes(k))&&label(x.name)&&(!own(x,'appraisal')||validResourceAppraisal(x.appraisal));
 const validEcology=e=>rec(e)&&Object.keys(e).every(k=>['producer','grazer','exposure','embodied','fibre'].includes(k))&&(!own(e,'fibre')||validFibre(e.fibre))&&(!own(e,'embodied')||e.embodied===true)&&label(e.producer)&&label(e.grazer)&&Number.isSafeInteger(e.exposure)&&e.exposure>=1&&e.exposure<=100;
 // Technical upper bound only; the combined existing registration budget
