@@ -65,7 +65,7 @@ import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
 import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
-import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates} from './runic.mjs';
+import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,contextualRunicOrder} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
@@ -243,7 +243,7 @@ const conventionalTraining={
  martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique']),
  soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence']),
- runic:new Set(['charge-core','assess-runic','study-glyph','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
+ runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
  dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance','raise-boundary','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune']),
  transmutation:new Set(['assess','open-position','study','nourish','generate-charge','convert-vital','regulate','renew-tissue','activate-adaptation','activate-metamorphosis','align-genesis-pair']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate','align-nexus-pair']),
@@ -347,6 +347,7 @@ function contextualTraining(s,actorId){
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,seconds,dc:8,...fields}});
   };
   const arc=s.arcane?.[actorId],martial=s.martial?.[actorId],soul=s.souls?.[actorId];
+  const order=contextualRunicOrder(s,actorId);if(order)add('runic',order);
   const breakthrough=contextualCircleTransition(s,actorId);if(breakthrough)add('arcane',breakthrough);
   if(arc?.circle>=0&&arc.open.includes('core')){
    offer('arcane','circulate',{effort:10});offer('arcane','stabilize',{effort:10});
@@ -3343,6 +3344,13 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   const matches=t=>plainTraining(t,'martial')&&t.martial.law===m.law&&next.some(p=>p.kind===t.martial.kind&&p.subject===t.martial.subject);
   const candidates=[...localTargets.filter(([,t])=>matches(t)),...Object.entries(portable).filter(([,x])=>x.key==='martial'&&matches(x.target)).map(([id,x])=>[id,x.target])];
   for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-martial'},principal).reason)continue;add('martial',t,id,'growth',10);break;}
+ }
+ // Runic Orders recognise the practitioner's actual proven inscriptions.
+ if(s.embodiedAscension===true&&s.runic?.[actorId]){
+  const m=s.runic[actorId],next=m.order+1;
+  const matches=t=>plainTraining(t,'runic')&&t.runic.law===m.law&&t.runic.kind==='advance-order'&&t.runic.subject===next;
+  const candidates=[...localTargets.filter(([,t])=>matches(t)),...Object.entries(portable).filter(([,x])=>x.key==='runic'&&matches(x.target)).map(([id,x])=>[id,x.target])];
+  for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-runic'},principal).reason)continue;add('runic',t,id,'growth',10);break;}
  }
  // Mature arcanists can choose an earned breakthrough as a voluntary
  // personal goal. Invention and existing duties retain their priority.
