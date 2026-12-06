@@ -452,6 +452,17 @@ test('wear follows the crafted object, reduces delivery, survives transfer and c
  reject(s,'repair','repairBlade','materials-or-tools');s=step(s,'gather','metal');
  const novice=structuredClone(s);novice.actors.a.career.smith.mastery.forging=69;reject(novice,'repair','repairBlade','professional-capability');
  const q=req(s,'repair','repairBlade'),r=resolve(s,q,'player');assert.equal(r.result.success,true);validate(r.state);
+ // The same repair law works away from the registration site with a
+ // suitable carried tool, without a hardcoded toolkit or a workshop.
+ const field=author(s,{targets:{fieldRepairBlade:{...structuredClone(s.targets.repairBlade),location:'deposit',portableItem:true}}});
+ assert.equal(field.result.status,'committed',JSON.stringify(field.result));const f=field.state;
+ assert.notEqual(f.actors.a.location,f.targets.fieldRepairBlade.location);
+ assert.ok(view(f,'a','player').portableItems.some(x=>x.target==='fieldRepairBlade'));
+ const noTool=structuredClone(f);delete noTool.goods.stocks.a.hammer;reject(noTool,'repair','fieldRepairBlade','materials-or-tools');
+ const noSkill=structuredClone(f);noSkill.actors.a.career.smith.mastery.forging=69;reject(noSkill,'repair','fieldRepairBlade','professional-capability');
+ const invalid=structuredClone(f);delete invalid.targets.fieldRepairBlade.goods.repair.tool;assert.throws(()=>validate(invalid),/invalid portable equipment action/);
+ const fq=req(f,'repair','fieldRepairBlade'),fr=resolve(f,fq,'player');assert.equal(fr.result.status,'committed',JSON.stringify(fr.result));assert.equal(fr.result.success,true);validate(fr.state);
+ assert.deepEqual(fr.result.inventory.repair,r.result.inventory.repair);assert.deepEqual(fr.state.goods.stocks.a,r.state.goods.stocks.a);assert.equal(fr.state.actors.a.location,f.actors.a.location);assert.equal(fr.state.time,f.time+5);assert.deepEqual(resolve(fr.state,fq,'player'),fr);
  assert.equal(r.result.inventory.repair.remaining,Math.min(initial.integrity.maximum,remaining+2));assert.equal(r.state.goods.stocks.a.riftMetal,1);assert.equal(r.state.goods.stocks.a.hammer,1);assert.deepEqual(resolve(r.state,q,'player').result,r.result);
  s=step(r.state,'sell','sellBlade');assert.equal(s.goods.wear[blade],initial.integrity.maximum-r.result.inventory.repair.remaining);assert.equal(s.goods.stocks.shop[blade],1);validate(s);
 });
