@@ -366,3 +366,17 @@ test('coarse gameplay permits an independently chosen recurring native exercise 
  const normal=lockedGameplayOperation(s,q(s,'wait-60','wait'),'player',{worldTurns:1});assert.equal(normal.state.martial.b.training.flesh,6);assert.equal(normal.state.actors.b.mana,97);
  const single=structuredClone(s);single.actors.b.agency.goals[0].repeat=false;const one=lockedGameplayOperation(single,request,'player',opts);assert.equal(one.state.martial.b.training.flesh,6);assert.equal(one.state.actors.b.agency.goals[0].done,true);
 });
+
+
+test('known ordinary Martial manual supports paid personal practice away from its original teaching location',()=>{
+ let s=learnManual(techniques(sea(depthSetup())));s=step(s,'circulate');s.embodiedAscension=true;
+ s.targets.study.location='remote-school';s.targets.proveWave.location='remote-school';validate(s);
+ const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.subject==='wave'),before=JSON.stringify(s);
+ const study=options(s).find(x=>x.kind==='study-technique');assert.ok(study);assert.equal(study.source,'contextual');assert.equal(JSON.stringify(s),before);assert.ok(!options(s).some(x=>x.kind==='prove-technique'));
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-manual');assert.equal(options(unknown).length,0);
+ const poor=structuredClone(s);poor.martial.a.vital=0;assert.equal(options(poor).length,0);
+ const restricted=structuredClone(s);restricted.targets.study.physical={requires:['grip']};validate(restricted);assert.equal(options(restricted).length,0);
+ const local=structuredClone(s);local.targets.localStudy={...structuredClone(local.targets.study),location:'yard'};validate(local);assert.equal(options(local).find(x=>x.kind==='study-technique').targetId,'localStudy');
+ const request=q(s,study.targetId),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.martial.a.vital,s.martial.a.vital-3);assert.equal(out.state.time,s.time+study.seconds);assert.equal(out.state.martial.a.depth.techniques.wave.proven,false);assert.deepEqual(out.state.targets.study,s.targets.study);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ s=out.state;const proof=options(s).find(x=>x.kind==='prove-technique');assert.ok(proof);const proved=resolve(s,q(s,proof.targetId),'player');assert.equal(proved.result.status,'committed',JSON.stringify(proved.result));assert.equal(proved.result.success,true);assert.equal(proved.state.martial.a.depth.techniques.wave.proven,true);assert.equal(proved.state.martial.a.vital,s.martial.a.vital-3);assert.equal(proved.state.actors.a.location,'yard');validate(proved.state);
+});
