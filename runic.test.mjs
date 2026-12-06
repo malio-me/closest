@@ -616,6 +616,58 @@ test('a known Runic diagram supports portable drafting and practice by both play
  const turn={...q(npc,'a','npc-turn'),requestId:'manual-npc-draft'},independent=resolve(npc,turn,'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.result.success,true);assert.equal(independent.result.npcAction.targetId,draft.targetId);assert.equal(independent.state.runic.a.patterns.travelDiagram,0);assert.equal(independent.state.actors.a.mana,npc.actors.a.mana-draft.manaCost);assert.deepEqual(independent.state.goods.stocks.a,stock);assert.deepEqual(resolve(independent.state,turn,'world'),independent);validate(independent.state);
  const perform=kind=>{const option=options(s).find(x=>x.kind===kind);assert.ok(option,kind);const request=q(s,option.targetId),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.actors.a.mana,s.actors.a.mana-option.manaCost);assert.equal(out.state.time,s.time+option.seconds);assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;validate(s);};
  perform('draft-pattern');assert.equal(s.runic.a.patterns.travelDiagram,0);
+ const practice=options(s).find(x=>x.kind==='practice-pattern');
+ assert.ok(practice);assert.equal(practice.source,'contextual');
+ // A lesson registered before personal practice is materialised does
+ // not remove the known independent exercise or reveal its invitation.
+ const lessonInput={facts:{'fact-local-instruction':{entityId:'guide',text:'An invitation to the local practice lesson',kind:'fact',discovery:'narrative'}},targets:{localLesson:{...t('practice-pattern','travelDiagram'),opportunity:{intent:'cultivate-runic',motive:'growth',priority:50,knowledge:'fact-local-instruction',opensAt:s.time,closesAt:s.time+30,uses:1}}}};
+ const earlyLesson=gm(s,lessonInput);assert.equal(earlyLesson.result.status,'committed',JSON.stringify(earlyLesson.result));
+ assert.deepEqual(options(earlyLesson.state).map(x=>x.targetId),[practice.targetId]);
+ const earlyReq=q(earlyLesson.state,practice.targetId),earlyPractice=resolve(earlyLesson.state,earlyReq,'player');
+ assert.equal(earlyPractice.result.status,'committed',JSON.stringify(earlyPractice.result));assert.equal(earlyPractice.result.success,true);
+ assert.equal(earlyPractice.state.targets.localLesson.opportunity.uses,1);
+ assert.deepEqual(resolve(earlyPractice.state,earlyReq,'player'),earlyPractice);
+ perform('practice-pattern');
+ assert.ok(s.targets[practice.targetId]);
+ assert.ok(s.runic.a.patterns.travelDiagram<s.runicLaws.ra.mastery);
+ const localRegistration=gm(s,{targets:{localPractice:{...t('practice-pattern','travelDiagram'),location:'yard'}}});
+ assert.equal(localRegistration.result.status,'committed',JSON.stringify(localRegistration.result));
+ const localState=localRegistration.state,localOptions=options(localState);
+ assert.ok(localOptions.some(x=>x.targetId==='localPractice'));
+ assert.ok(localOptions.some(x=>x.targetId===practice.targetId));
+ const existingRequest=q(localState,practice.targetId),existing=resolve(localState,existingRequest,'player');
+ assert.equal(existing.result.status,'committed',JSON.stringify(existing.result));assert.equal(existing.result.success,true);
+ assert.equal(existing.state.targets.localPractice.progress,0);
+ assert.deepEqual(resolve(existing.state,existingRequest,'player'),existing);
+ const localResult=resolve(localState,q(localState,'localPractice'),'player');
+ assert.equal(localResult.result.status,'committed',JSON.stringify(localResult.result));assert.equal(localResult.result.success,true);
+ assert.ok(localResult.state.runic.a.patterns.travelDiagram>localState.runic.a.patterns.travelDiagram);
+ validate(localResult.state);
+ // A separate local invitation retains its actual restrictions even
+ // when an independently learned exercise remains available.
+ const lesson=gm(s,lessonInput);
+ assert.equal(lesson.result.status,'committed',JSON.stringify(lesson.result));
+ assert.deepEqual(options(lesson.state).map(x=>x.targetId),[practice.targetId]);
+ assert.equal(resolve(lesson.state,q(lesson.state,'localLesson'),'player').result.reason,'opportunity-unavailable');
+ const privatePractice=resolve(lesson.state,q(lesson.state,practice.targetId),'player');
+ assert.equal(privatePractice.result.status,'committed',JSON.stringify(privatePractice.result));assert.equal(privatePractice.result.success,true);
+ assert.equal(privatePractice.state.targets.localLesson.opportunity.uses,1);
+ const invitation=resolve(lesson.state,{requestId:'learn-local-instruction',campaignId:s.campaignId,expectedRevision:lesson.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-local-instruction']}},'gm');
+ assert.equal(invitation.result.status,'committed',JSON.stringify(invitation.result));
+ const invited=invitation.state,prior=JSON.stringify(invited),lessonOptions=options(invited),offered=lessonOptions.find(x=>x.targetId==='localLesson');
+ assert.ok(lessonOptions.some(x=>x.targetId===practice.targetId));assert.ok(offered);assert.equal(offered.uses,1);assert.equal(offered.closesAt,lessonInput.targets.localLesson.opportunity.closesAt);assert.equal(JSON.stringify(invited),prior);
+ const tooLate=structuredClone(invited);tooLate.time=offered.closesAt-1;assert.deepEqual(options(tooLate).map(x=>x.targetId),[practice.targetId]);
+ const lessonRequest=q(invited,'localLesson'),lessonResult=resolve(invited,lessonRequest,'player');
+ assert.equal(lessonResult.result.status,'committed',JSON.stringify(lessonResult.result));assert.equal(lessonResult.result.success,true);
+ assert.equal(lessonResult.state.actors.a.mana,invited.actors.a.mana-offered.manaCost);assert.equal(lessonResult.state.time,invited.time+offered.seconds);
+ assert.equal(lessonResult.state.targets.localLesson.opportunity.uses,0);assert.ok(!options(lessonResult.state).some(x=>x.targetId==='localLesson'));
+ assert.deepEqual(resolve(lessonResult.state,lessonRequest,'player'),lessonResult);validate(lessonResult.state);
+ // The same distinction applies to an independent artisan. Without the
+ // invitation, its own growth decision can still use personal knowledge.
+ const worker=structuredClone(lesson.state);worker.actors.a.controller='world';worker.actors.a.agency=structuredClone(npc.actors.a.agency);validate(worker);
+ const workerTurn={...q(worker,'a','npc-turn'),requestId:'independent-practice-near-lesson'},worked=resolve(worker,workerTurn,'world');
+ assert.equal(worked.result.status,'committed',JSON.stringify(worked.result));assert.equal(worked.result.success,true);assert.equal(worked.result.npcAction.targetId,practice.targetId);assert.equal(worked.state.targets.localLesson.opportunity.uses,1);
+ assert.deepEqual(resolve(worked.state,workerTurn,'world'),worked);validate(worked.state);
  while(s.runic.a.patterns.travelDiagram<s.runicLaws.ra.mastery)perform('practice-pattern');
  assert.equal(s.runic.a.order,0);assert.equal(s.runicArtifacts?.travelBench,undefined);assert.deepEqual(s.goods.stocks.a,stock);assert.equal(options(s).length,0);assert.equal(s.actors.a.location,'yard');
 });

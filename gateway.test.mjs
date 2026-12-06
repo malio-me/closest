@@ -393,7 +393,7 @@ test('GM-authored disclosed residents can converse without a dedicated greeting,
   const npc={controller:'world',location:'yard',mana:100,attribute:18,proficiency:1,knowledge:['fact-neighbour','fact-secret'],living:ordinaryHuman('Independent neighbour'),agency:{personality:{ambition:50,diligence:50,caution:60,compassion:50,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:['fact-neighbour'],carePolicy:'open',routine:{interval:60,nextAt:0}}};
   const entity={kind:'person',name:'Independent neighbour',summary:'A locally established resident.',links:[{kind:'actor',id:'neighbour'}]};
   const fact=text=>({entityId:'neighbour-person',text,kind:'fact',discovery:'narrative'});
-  const register=resolve(s,{campaignId:'alpha',requestId:'add-neighbour',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{neighbour:npc},entities:{'neighbour-person':entity},facts:{'fact-neighbour':fact('A neighbour is standing nearby.'),'fact-secret':fact('A private confidence.')}}},'gm');
+  const register=resolve(s,{campaignId:'alpha',requestId:'add-neighbour',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{neighbour:npc},entities:{'neighbour-person':entity},facts:{'fact-neighbour':fact('A neighbour is standing nearby.'),'fact-secret':fact('A private confidence.')},targets:{'private-meeting':{location:'yard',progress:0,secret:'Private appointment',social:{npc:'neighbour',kind:'greet',seconds:60}},'scheduled-meeting':{location:'yard',progress:0,social:{npc:'neighbour',kind:'greet',seconds:60},opportunity:{intent:'interact',motive:'social',priority:50,knowledge:'fact-secret',opensAt:0,closesAt:3600,uses:1}}}}},'gm');
   assert.equal(register.result.status,'committed',JSON.stringify(register.result));s=register.state;
   const path=join(d,'alpha.json');writeFileSync(path,JSON.stringify(s));
   const scope={campaignId:'alpha',actorId:'a'},call=(intent,fields={})=>dispatchGateway(d,'player',{...scope,intent,...fields});
@@ -401,11 +401,11 @@ test('GM-authored disclosed residents can converse without a dedicated greeting,
   const reveal=await dispatchGateway(d,'gm',{campaignId:'alpha',intent:'gm-reveal',requestId:'meet-neighbour',expectedRevision:s.revision,rulesVersion:s.rulesVersion,inputs:{actorId:'a',facts:['fact-neighbour']}});
   assert.equal(reveal.status,'committed',JSON.stringify(reveal));
   const disclosed=readFileSync(path,'utf8'),v=await call('gameplay-view'),option=v.conversation.find(x=>x.npcId==='neighbour');
-  assert.ok(option?.targetId.startsWith('contextual-greet-'));assert.equal(JSON.parse(disclosed).targets[option.targetId],undefined);assert.equal(readFileSync(path,'utf8'),disclosed);
+  assert.ok(option?.targetId.startsWith('contextual-greet-'));assert.ok(!v.conversation.some(x=>['private-meeting','scheduled-meeting'].includes(x.targetId)));assert.equal(JSON.parse(disclosed).targets[option.targetId],undefined);assert.equal(readFileSync(path,'utf8'),disclosed);
   const speech={requestId:'talk-neighbour',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:option.targetId,utterance:'Good morning. It is pleasant here.',worldTurns:0};
   const talked=await call('gameplay-say',speech);assert.equal(talked.status,'committed',JSON.stringify(talked));assert.equal(talked.social.dialogue.utterance,speech.utterance);assert.ok(talked.social.dialogue.reply);assert.equal(talked.current.time,v.time+10);
   const committed=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-say',speech),talked);assert.equal(readFileSync(path,'utf8'),committed);
-  const state=JSON.parse(committed);assert.equal(state.actors.neighbour.controller,'world');assert.equal(state.targets[option.targetId].social.npc,'neighbour');assert.equal(state.actors.a.knowledge.includes('fact-secret'),false);validate(state);
+  const state=JSON.parse(committed);assert.equal(state.actors.neighbour.controller,'world');assert.equal(state.targets[option.targetId].social.npc,'neighbour');assert.equal(state.actors.a.knowledge.includes('fact-secret'),false);assert.equal(state.targets['private-meeting'].progress,0);assert.equal(state.targets['scheduled-meeting'].progress,0);assert.equal(state.targets['scheduled-meeting'].opportunity.uses,1);validate(state);
  }finally{rmSync(d,{recursive:true,force:true});}
 });
 
