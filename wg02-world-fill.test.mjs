@@ -1,4 +1,6 @@
 import {test} from 'node:test';
+import {inheritanceGrades,populationWeights} from './inheritance.mjs';
+import {continentalDisciplines,nativePool} from './world-inheritance.mjs';
 import assert from 'node:assert/strict';
 import {prepareStartingWorld,fillStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {establishedOpeningOptions} from './starting-character.mjs';
@@ -131,18 +133,22 @@ test('an entirely authored world uses current native laws without mandatory cont
  assert.deepEqual(Object.keys(d.state.world.entities),[]);assert.deepEqual(Object.keys(d.state.actors),['a']);assert.deepEqual(Object.keys(d.state.targets),[]);
  assert.equal(d.state.actors.a.living.name,'Reserved player slot');
  for(const key of ['martialLaws','arcaneLaws','soulLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws'])assert.ok(Object.keys(d.state[key]).length,key);
+ for(const system of continentalDisciplines){const p=d.state.inheritancePools[nativePool(system)];assert.equal(p.nativeLaw,system+'-v1');assert.deepEqual(p.weights,populationWeights);for(const grade of inheritanceGrades)assert.ok(p.traits.some(k=>d.state.inheritanceCatalog[k].grade===grade));}
+ assert.equal(d.state.birthRegions,undefined);
  const b=land();delete b.entities['nacre-glass-anchor'];delete b.facts['fact-nacre-glass-anchor'];delete b.dimensionalAnchors;
  b.calendars.common=structuredClone(b.calendars['era-history-nacre-world']);
  d=fill(d,'independent-land',b);
  const city='nacre-harbour',guide='nacre-surveyor',guild='nacre-record-house',bio='fact-'+guide;
  const local=people();
  delete local.targets['nacre-grain-source'];delete local.targets['nacre-grain-import'];
- delete local.dimensionalEnroll;delete local.historicalAttainment[guide];
+ delete local.historicalAttainment[guide];local.inheritanceGenerate={[guide]:[nativePool('dimensional')]};
  local.actors[guide].knowledge=local.actors[guide].knowledge.filter(k=>k!=='fact-nacre-anchor');
  local.actors[guide].agency.shareable=[...local.actors[guide].knowledge];
  local.stocks[guild]={grain:4};local.items={grain:{name:'Nacre grain',kind:'food'}};
  local.targets['nacre-grain-buy']={location:city,progress:0,goods:{kind:'buy',item:'grain',quantity:1,vendor:guild,price:2,cost:0,seconds:60,dc:0,uses:4}};
  d=fill(d,'independent-inhabitants',local);
+ assert.equal(d.state.inheritanceDraws[guide].length,1);assert.equal(d.state.dimensional[guide].proofs.length,0);
+ assert.ok((d.state.actors[guide].living.development.constitutions??[]).every(c=>c.expression==='dormant'));
  const before=structuredClone(d.state);
  // No player-specific continental partner, god, school or transit proposal
  // is installed when choosing any native discipline.
@@ -152,7 +158,7 @@ test('an entirely authored world uses current native laws without mandatory cont
   assert.deepEqual(Object.keys(s.actors),Object.keys(before.actors));assert.deepEqual(s.actors[guide],before.actors[guide]);
   assert.deepEqual(Object.keys(s.world.entities).filter(k=>k!=='person-player'),Object.keys(before.world.entities));
   assert.deepEqual(s.targets,before.targets);assert.equal(s.world.entities['asteria-capital'],undefined);assert.equal(s.world.entities['divine-heavens'],undefined);assert.equal(localCalendarDate(s,city).year,1221);
-  const owner=discipline==='soul'?'souls':discipline;assert.equal(s[owner].a.law,'foundation-'+discipline);validate(s);
+  const owner=discipline==='soul'?'souls':discipline;assert.equal(s[owner].a.law,'foundation-'+discipline);assert.equal(s.inheritanceDraws.a.length,1);assert.equal(s.inheritanceDraws.a[0].pool,nativePool(discipline));assert.ok((s.actors.a.living.development.constitutions??[]).every(c=>c.expression==='dormant'));assert.ok(!Object.values(s.supremeBirths??{}).some(x=>x.child==='a'));validate(s);
  }
  let s=finishStartingWorld(d,{playerName:'Tali',location:city,playerAge:22,creation:{race:'human',origin:'commoner',discipline:'soul',family:'none',possessions:'provisions'}});
  const act=(intent,targetId)=>{const r=resolve(s,{requestId:'authored-journey-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};

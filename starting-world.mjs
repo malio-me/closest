@@ -636,6 +636,10 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era}){
  s=register(s,{martialLaws:martial.martialLaws,martialTechniques:martial.martialTechniques},'authored-martial-law');
  for(const [i,b] of soulFoundation().entries())s=register(s,b,'authored-soul-'+i);
  const sacred=divineFoundation(worldHelpers());s=register(s,{divineFirmamentLaws:sacred.divineFirmamentLaws,mysticismLaws:sacred.mysticismLaws},'authored-sacred-laws');
+ // The shared catalogue and rarity distribution are native mechanics, not
+ // geography or family canon. Birth regions and families remain authored.
+ for(const [i,b] of continentalCatalogueBatches(s).entries())s=register(s,b,'authored-inheritance-'+i);
+ s=register(s,continentalPools(s),'authored-inheritance-pools');
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  const conditions=chooseHistoricalEra(seed,era);
  return {kind:'elyndra-world-draft',foundation:'authored',worldSeed:seed,physicalEndurance,state:s,...(conditions?{era:conditions}:{})};
