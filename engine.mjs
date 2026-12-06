@@ -248,7 +248,7 @@ const conventionalTraining={
  transmutation:new Set(['assess','open-position','study','nourish','generate-charge','convert-vital','regulate','renew-tissue','activate-adaptation','activate-metamorphosis','align-genesis-pair']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate','align-nexus-pair']),
  mysticism:new Set(['petition','commune','consecrate','assess','prepare-rite','discern-sanctum','manifest','sanctify']),
- godhood:new Set(['assess','draw-essence','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation'])
+ godhood:new Set(['assess','draw-essence','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation'])
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
 const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
