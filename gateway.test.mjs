@@ -361,3 +361,25 @@ test('WGEN third seed: established traveller trades across regions and explores 
   console.log('Seed 4 journey:',state().world.entities[first].name,'realm:',state().world.entities[base+'-realm'].name,'coins:',state().economy.balances.a,'elapsed:',state().time-initial.time,'revision:',state().revision);
  }finally{rmSync(d,{recursive:true,force:true});}
 });
+
+test('GM-authored disclosed residents can converse without a dedicated greeting, preserving knowledge and replay',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-contextual-dialogue-'));try{
+  let s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  const npc={controller:'world',location:'yard',mana:100,attribute:18,proficiency:1,knowledge:['fact-neighbour','fact-secret'],living:ordinaryHuman('Independent neighbour'),agency:{personality:{ambition:50,diligence:50,caution:60,compassion:50,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:['fact-neighbour'],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+  const entity={kind:'person',name:'Independent neighbour',summary:'A locally established resident.',links:[{kind:'actor',id:'neighbour'}]};
+  const fact=text=>({entityId:'neighbour-person',text,kind:'fact',discovery:'narrative'});
+  const register=resolve(s,{campaignId:'alpha',requestId:'add-neighbour',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{neighbour:npc},entities:{'neighbour-person':entity},facts:{'fact-neighbour':fact('A neighbour is standing nearby.'),'fact-secret':fact('A private confidence.')}}},'gm');
+  assert.equal(register.result.status,'committed',JSON.stringify(register.result));s=register.state;
+  const path=join(d,'alpha.json');writeFileSync(path,JSON.stringify(s));
+  const scope={campaignId:'alpha',actorId:'a'},call=(intent,fields={})=>dispatchGateway(d,'player',{...scope,intent,...fields});
+  const before=readFileSync(path,'utf8'),hidden=await call('gameplay-view');assert.equal(hidden.conversation.some(x=>x.npcId==='neighbour'),false);assert.equal(readFileSync(path,'utf8'),before);
+  const reveal=await dispatchGateway(d,'gm',{campaignId:'alpha',intent:'gm-reveal',requestId:'meet-neighbour',expectedRevision:s.revision,rulesVersion:s.rulesVersion,inputs:{actorId:'a',facts:['fact-neighbour']}});
+  assert.equal(reveal.status,'committed',JSON.stringify(reveal));
+  const disclosed=readFileSync(path,'utf8'),v=await call('gameplay-view'),option=v.conversation.find(x=>x.npcId==='neighbour');
+  assert.ok(option?.targetId.startsWith('contextual-greet-'));assert.equal(JSON.parse(disclosed).targets[option.targetId],undefined);assert.equal(readFileSync(path,'utf8'),disclosed);
+  const speech={requestId:'talk-neighbour',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:option.targetId,utterance:'Good morning. It is pleasant here.',worldTurns:0};
+  const talked=await call('gameplay-say',speech);assert.equal(talked.status,'committed',JSON.stringify(talked));assert.equal(talked.social.dialogue.utterance,speech.utterance);assert.ok(talked.social.dialogue.reply);assert.equal(talked.current.time,v.time+10);
+  const committed=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-say',speech),talked);assert.equal(readFileSync(path,'utf8'),committed);
+  const state=JSON.parse(committed);assert.equal(state.actors.neighbour.controller,'world');assert.equal(state.targets[option.targetId].social.npc,'neighbour');assert.equal(state.actors.a.knowledge.includes('fact-secret'),false);validate(state);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
