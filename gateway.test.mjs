@@ -332,6 +332,8 @@ test('WGEN third seed: established traveller trades across regions and explores 
   assert.ok(state().actors.a.living.health.hp<=beforeGather.actors.a.living.health.hp);
   await act(base+'-enter-town','move');await survey(base+'-survey-town');
   assert.equal(state().actors[base+'-steward'].controller,'world');
+  assert.ok(state().actors[base+'-steward'].career.governance.skills.includes('administration'));
+  assert.deepEqual(state().actors[base+'-steward'].agency.civilianStewardship,[base+'-town']);
   const steward=v.conversation.find(x=>x.npcId===base+'-steward');assert.ok(steward,'A resident steward must be available for ordinary conversation');
   const speech='Good day. I have come through the aperture to visit your settlement.';
   const greeting={requestId:'realm-steward-greeting',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:steward.targetId,utterance:speech,worldTurns:0};
@@ -341,6 +343,16 @@ test('WGEN third seed: established traveller trades across regions and explores 
   const beforeMarket=state();await act(base+'-buy-grain','buy');await act(base+'-sell-mineral','sell');
   assert.equal(state().goods.stocks[base+'-council'][mineral],(beforeMarket.goods.stocks[base+'-council'][mineral]??0)+1);
   assert.equal(state().goods.stocks.a[mineral],1);assert.equal(state().economy.balances.a,beforeMarket.economy.balances.a);
+  // A paid granary apprenticeship is funded from the council's actual
+  // trading revenue. The player's sale has already settled independently.
+  await act(base+'-buy-grain','buy');
+  const beforeWork=state(),work=await act(base+'-granary-work','apprentice');
+  assert.equal(state().actors.a.mana,beforeWork.actors.a.mana-1);
+  if(work.out.success){
+   assert.equal(state().economy.balances.a,beforeWork.economy.balances.a+1);
+   assert.equal(state().economy.balances[base+'-council'],beforeWork.economy.balances[base+'-council']-1);
+   assert.ok(state().actors.a.career.governance.skills.includes('administration'));
+  }
   await act(base+'-leave-town','move');await survey(base+'-survey-back');
   const returned=await act(base+'-pass-back','move');assert.equal(v.location,first+'-town');
   const saved=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-turn',returned.envelope),returned.out);assert.equal(readFileSync(path,'utf8'),saved);
