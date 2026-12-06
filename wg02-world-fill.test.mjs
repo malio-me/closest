@@ -125,3 +125,33 @@ test('world-first preparation permits a civilian-populated settlement without in
  const move=resolve(s,{requestId:'ebb-to-harbour',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'move',targetId:'nacre-ebb-road'},'player');
  assert.equal(move.result.status,'committed',JSON.stringify(move.result));assert.equal(move.state.actors.a.location,city);assert.equal(move.state.time,s.time+120);validate(move.state);
 });
+
+test('an entirely authored world uses current native laws without mandatory continental geography or player-centred institutions',()=>{
+ let d=prepareStartingWorld({campaignId:'wg02-independent-world',seed:489137,foundation:'authored',physicalEndurance:false});
+ assert.deepEqual(Object.keys(d.state.world.entities),[]);assert.deepEqual(Object.keys(d.state.actors),['a']);assert.deepEqual(Object.keys(d.state.targets),[]);
+ assert.equal(d.state.actors.a.living.name,'Reserved player slot');
+ for(const key of ['martialLaws','arcaneLaws','soulLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws'])assert.ok(Object.keys(d.state[key]).length,key);
+ const b=land();delete b.entities['nacre-glass-anchor'];delete b.facts['fact-nacre-glass-anchor'];delete b.dimensionalAnchors;
+ b.calendars.common=structuredClone(b.calendars['era-history-nacre-world']);
+ d=fill(d,'independent-land',b);
+ const city='nacre-harbour',guide='nacre-surveyor',guild='nacre-record-house',bio='fact-'+guide;
+ const local=people();
+ delete local.targets['nacre-grain-source'];delete local.targets['nacre-grain-import'];
+ delete local.dimensionalEnroll;delete local.historicalAttainment[guide];
+ local.actors[guide].knowledge=local.actors[guide].knowledge.filter(k=>k!=='fact-nacre-anchor');
+ local.actors[guide].agency.shareable=[...local.actors[guide].knowledge];
+ local.stocks[guild]={grain:4};local.items={grain:{name:'Nacre grain',kind:'food'}};
+ d=fill(d,'independent-inhabitants',local);
+ const before=structuredClone(d.state);
+ // No player-specific continental partner, god, school or transit proposal
+ // is installed when choosing any native discipline.
+ for(const discipline of ['covenant','mysticism','dimensional','transmutation','soul']){
+  const s=finishStartingWorld(d,{playerName:'Tali',location:city,playerAge:22,creation:{race:'human',origin:'commoner',discipline,family:'none',possessions:'provisions'}});
+  assert.equal(s.actors.a.location,city);assert.equal(s.time,before.time);assert.equal(s.goods.stocks.a.grain,2);
+  assert.deepEqual(Object.keys(s.actors),Object.keys(before.actors));assert.deepEqual(s.actors[guide],before.actors[guide]);
+  assert.deepEqual(Object.keys(s.world.entities).filter(k=>k!=='person-player'),Object.keys(before.world.entities));
+  assert.deepEqual(s.targets,before.targets);assert.equal(s.world.entities['asteria-capital'],undefined);assert.equal(s.world.entities['divine-heavens'],undefined);assert.equal(localCalendarDate(s,city).year,1221);
+  const owner=discipline==='soul'?'souls':discipline;assert.equal(s[owner].a.law,'foundation-'+discipline);validate(s);
+ }
+ assert.deepEqual(d.state,before);
+});

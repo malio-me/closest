@@ -577,6 +577,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  const helpers=worldHelpers();
  const opening=initializeCharacter(s,creation,region,playerAge,register,generatedWorld?worldSeed:undefined,established,era);if(creation)s=opening.state;
  if(generatedWorld&&creation&&!established){const local=openingCommunity(s,region,worldSeed,creation);s=register(s,local.batch,'opening-community');for(const id of local.members)s.economy.balances[id]=10;opening.facts.push(...local.facts);}
+ if(!established?.authoredWorld){
  if(!worldFirst||!s.transmutation?.a||s.transmutation.a.law==='foundation-transmutation')s=registerGenesisPartner(s,worldFirst);
  const pocket=worldFirst&&s.dimensional?.a?.law!=='foundation-dimensional'?null:spatialPlayerPocket(s);if(pocket)s=register(s,pocket,'spatial-player-pocket');
  const expedition=glassreachExpeditionGates(s,helpers);
@@ -605,6 +606,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  }
  if(!worldFirst||s.mysticism?.a?.law==='foundation-mysticism')s=registerSacredOpportunities(s,false,worldFirst);
  const inheritedTraining=inheritanceTrainingTargets(s,Object.keys(s.actors));if(Object.keys(inheritedTraining).length)s=register(s,{targets:inheritedTraining},'inherited-training');
+ }
  // Ordinary local knowledge only; no automatic access to the GM's facts.
  const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set([...(established?established.facts:['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...(region==='dravaryn'?[reliefInfo]:[])]),...(creation?opening.facts:[])].filter(k=>!s.actors.a.knowledge.includes(k)))]}};
  if(q.inputs.facts.length){const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;}
@@ -621,7 +623,29 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
 // A fresh world is an unpublished draft, not a playable campaign. The
 // reserved fixture slot remains uninitialized until the final selection.
 export function createStartingWorld(options={}){return finishFoundation(buildFoundation(options));}
-export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true,era}={}){
+// An authored draft uses the very same current native definitions, without
+// installing named continental places, peoples, gods or institutions.
+function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era}){
+ if(typeof campaignId!=='string'||!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof physicalEndurance!=='boolean')throw Error('invalid authored world identity');
+ let s=currentFixture(campaignId);s.rng=seed;s.targets={};s.world=emptyWorld('gm');s.actors.a.location='reserved-player';s.actors.a.living=ordinaryHuman('Reserved player slot');
+ const base={accounts:['a'],stocks:{a:{}},lifecycles:{a:{ageSeconds:18*YEAR}},...heritageFoundation(),...faithFoundation()};
+ s=register(s,base,'authored-base');
+ s=register(s,spatialLifeFoundation(),'authored-spatial-life');
+ const martial=martialProductionFoundation();
+ s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'authored-martial-heritage');
+ s=register(s,{martialLaws:martial.martialLaws,martialTechniques:martial.martialTechniques},'authored-martial-law');
+ for(const [i,b] of soulFoundation().entries())s=register(s,b,'authored-soul-'+i);
+ const sacred=divineFoundation(worldHelpers());s=register(s,{divineFirmamentLaws:sacred.divineFirmamentLaws,mysticismLaws:sacred.mysticismLaws},'authored-sacred-laws');
+ validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
+ const conditions=chooseHistoricalEra(seed,era);
+ return {kind:'elyndra-world-draft',foundation:'authored',worldSeed:seed,physicalEndurance,state:s,...(conditions?{era:conditions}:{})};
+}
+export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true,era,foundation:mode='continental'}={}){
+ if(!['continental','authored'].includes(mode))throw Error('unknown world foundation');
+ if(mode==='authored'){
+  if(worldRegion!==undefined||detailedWildlife||Object.keys(beastHeritages).length)throw Error('author independent geography and wildlife through world fill');
+  return prepareAuthoredWorld({campaignId,seed,physicalEndurance,era});
+ }
  const foundation=buildFoundation({campaignId,seed,region:worldRegion,detailedWildlife,beastHeritages,physicalEndurance,generatedWorld:true,era},true);
  validate(foundation.state);const obsolete=currentRulesReason(foundation.state);if(obsolete)throw Error(obsolete);
  return {kind:'elyndra-world-draft',worldSeed:foundation.worldSeed,physicalEndurance,reliefInfo:foundation.reliefInfo,state:foundation.state,...(foundation.era?{era:foundation.era}:{})};
@@ -651,7 +675,7 @@ export function fillStartingWorld(draft,request){
 }
 export function finishStartingWorld(draft,options={}){
  checkDraft(draft);let s=structuredClone(draft.state);
- const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions);
+ const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions,draft.foundation==='authored');
  const a=s.actors.a;a.location=context.location;a.living=mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage,s);if(openingStats)a.attribute=openingStats.attribute;
  s.lifecycles.a={ageSeconds:playerAge*YEAR,registeredAt:s.time};s.economy.balances.a=openingStats?.coins??12;
  return finishFoundation({state:s,worldSeed:draft.worldSeed,region,playerAge,creation,openingStats,physicalEndurance:draft.physicalEndurance,generatedWorld:true,reliefInfo:draft.reliefInfo,worldFirst:true,established:context,era:draft.era===undefined?undefined:chooseHistoricalEra(draft.worldSeed,draft.era)});

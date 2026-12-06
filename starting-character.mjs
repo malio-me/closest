@@ -175,7 +175,7 @@ export function establishedOpeningOptions(s){
  }
  return {locations,jobs:[...jobs.values()],families,training:locations.flatMap(x=>registeredOpeningTraining(s,x.id).map(t=>({...t,location:x.id})))};
 }
-export function resolveEstablishedIdentity(s,{playerName,region,location,playerAge,creation}={},seed,canonicalRegions){
+export function resolveEstablishedIdentity(s,{playerName,region,location,playerAge,creation}={},seed,canonicalRegions,authoredWorld=false){
  if(creation!==undefined&&!rec(creation))throw Error('invalid character creation');
  const o=structuredClone(creation??{origin:'commoner',discipline:'none',family:'random'}),rng={rng:seed},draw=n=>drawPopulation(rng,n),choose=xs=>{if(!xs.length)throw Error('no compatible established opening options');return xs[draw(xs.length)];},randomAll=o.randomize===true;
  delete o.randomize;
@@ -249,7 +249,7 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
  if(o.family==='random')o.family=possible&&draw(3)!==0?'local':'none';
  if(o.family==='local'){if(!possible)throw Error('invalid living parent history');o.parentNames??=Array.from({length:secondary?2:1+draw(2)},()=>populationName(rng));if(!Array.isArray(o.parentNames)||(secondary?o.parentNames.length!==2:![1,2].includes(o.parentNames.length))||o.parentNames.some(n=>typeof n!=='string'||!n.trim()))throw Error('invalid parent names');}
  else if(o.parentNames!==undefined||o.family!==undefined&&o.family!=='none')throw Error('invalid family choice');
- const canonical=canonicalRegions.some(r=>r.id===region)&&loc===region+'-capital';
+ const canonical=!authoredWorld&&canonicalRegions.some(r=>r.id===region)&&loc===region+'-capital';
  const localTraining=catalog.training.filter(t=>t.location===loc&&t.discipline===o.discipline&&(!t.institution||institution?.id===t.institution)&&(!t.family||chosenFamily?.id===t.family));
  if(o.nativeTraining!==undefined&&(!Array.isArray(o.nativeTraining)||!o.nativeTraining.length||o.nativeTraining.length>12||o.nativeTraining.some(id=>typeof id!=='string'||!localTraining.some(t=>t.targetId===id))))throw Error('invalid established training sequence');
  const nativeLaw=o.nativeLaw??(o.nativeTraining?localTraining.find(t=>t.targetId===o.nativeTraining[0]).law:'foundation-'+o.discipline);
@@ -266,11 +266,11 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
  const training=o.nativeHistory&&o.nativeHistory!=='none'&&(o.nativeTraining||!legacy)?{law:nativeLaw,targets:available.map(t=>t.targetId),sequence:o.nativeTraining}:undefined;
  const facts=[...new Set([...localHistoricalFacts(s,loc),...(o.upbringing&&(s.worldScopes?.[o.upbringing]?.kind==='region'||s.worldScopes?.[o.upbringing]?.kind==='world'||regionAt(s,o.upbringing))?localHistoricalFacts(s,o.upbringing):[]),...Object.values(s.targets).filter(t=>t.location===loc&&t.context?.publicNotice).flatMap(t=>t.context.successFacts),s.expandedSettlements?.[loc]?.fact,s.worldScopes?.[region]?.fact,'fact-'+region+'-public',...(canonical?['fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id)]:[])].filter(k=>narrative(s,k)))];
  const familyFact=chosenFamily?[...Object.keys(s.world.facts).filter(k=>s.world.facts[k].entityId===chosenFamily.id&&narrative(s,k))][0]:undefined;
- return {playerName,region,playerAge,creation:o,openingStats:randomAll?{attribute:10+draw(7),coins:6+draw(19)}:undefined,context:{location:loc,parents,family:chosenFamily?.id,familyFact,birthOrder:1+Math.max(0,...siblings.map(k=>k.birthOrder)),institution,facts,training,...(o.nativeLaw||training?{nativeLaw}:{})}};
+ return {playerName,region,playerAge,creation:o,openingStats:randomAll?{attribute:10+draw(7),coins:6+draw(19)}:undefined,context:{location:loc,...(authoredWorld?{authoredWorld:true}:{}),parents,family:chosenFamily?.id,familyFact,birthOrder:1+Math.max(0,...siblings.map(k=>k.birthOrder)),institution,facts,training,...(o.nativeLaw||training?{nativeLaw}:{})}};
 }
 export function initializeCharacter(s,creation,region,age,register,worldSeed,established,era){
  if(!creation)return s;
- const a=s.actors.a,origin=creation.origin,house=creation.house??established?.family,slug=house?.startsWith('house-')?house.slice(6):null,parent=established?established.parents[0]:slug?slug+'-head':null,place=established?.location??(parent?s.actors[parent].location:a.location),heritage=slug?houseHeritages[slug]:null,discipline=creation.discipline??heritage?.system??'none',nativeLaw=established?.nativeLaw??'foundation-'+discipline;
+ const a=s.actors.a,origin=creation.origin,house=creation.house??established?.family,slug=!established?.authoredWorld&&house?.startsWith('house-')?house.slice(6):null,parent=established?established.parents[0]:slug?slug+'-head':null,place=established?.location??(parent?s.actors[parent].location:a.location),heritage=slug?houseHeritages[slug]:null,discipline=creation.discipline??heritage?.system??'none',nativeLaw=established?.nativeLaw??'foundation-'+discipline;
  initialEraPotential(s,a.living,worldSeed,era,creation.upbringing??place,place);
  const job=origin==='experienced-worker'?{profession:creation.profession,skill:creation.skill,years:creation.years??2}:null;
  if(creation.gender!==undefined)a.living.gender=creation.gender.trim();
@@ -311,7 +311,7 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
  }
  if(creation.possessions==='provisions'){
   // Ordinary genesis belongings, never a runtime grant or duplicate stock owner.
-  const item='highmere-grain';if(!s.goods?.items[item])throw Error('starting provisions unavailable');
+  const item=established?.authoredWorld?Object.values(s.civilianSettlements??{}).find(c=>c.location===place)?.food??Object.keys(s.goods?.items??{}).find(k=>s.goods.items[k].kind==='food'):'highmere-grain';if(!s.goods?.items[item])throw Error('starting provisions unavailable');
   s.goods.stocks.a[item]=2;
   const fact='fact-player-possessions';batch.facts[fact]={entityId:person,text:a.living.name+' carries two portions of grain from earlier household supplies.',kind:'fact',discovery:'narrative'};historyFacts.push(fact);
  }
@@ -320,12 +320,12 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
  if(creation.persona!==undefined)batch.personas={a:{profile:creation.persona,historyFacts:[...new Set([bio,...historyFacts])]}};
  if(discipline==='arcane')batch.arcaneEnroll={a:{law:nativeLaw,talent:{group:'arcane',disciplines:['arcane']}}};
  for(const system of ['dimensional','transmutation','covenant'])if(discipline===system)batch[system+'Enroll']={a:{law:nativeLaw,talent:{group:system,disciplines:[system]}}};
- if(discipline==='covenant'&&nativeLaw==='foundation-covenant')batch.targets={...batch.targets,'root-offer-player-song':{location:'elaris-capital',progress:0,covenant:{law:'foundation-covenant',kind:'offer-communion',seconds:30,dc:1,subject:'a',fact:'fact-root-echo-observance'}}};
+ if(!established?.authoredWorld&&discipline==='covenant'&&nativeLaw==='foundation-covenant')batch.targets={...batch.targets,'root-offer-player-song':{location:'elaris-capital',progress:0,covenant:{law:'foundation-covenant',kind:'offer-communion',seconds:30,dc:1,subject:'a',fact:'fact-root-echo-observance'}}};
  if(discipline==='martial')batch.martialEnroll={a:{law:nativeLaw,talent:{group:'martial',disciplines:['martial']}}};
  if(discipline==='soul')batch.soulEnroll={a:{law:nativeLaw,talent:{group:'soul',disciplines:['soul']}}};
  if(discipline==='mysticism'){
   batch.mysticismEnroll={a:{law:nativeLaw,talent:{group:'sacred',disciplines:['mysticism']}}};
-  if(nativeLaw==='foundation-mysticism'){batch.targets??={};for(const [slug,region] of [['hearth','valedorn'],['stars','asteria'],['tides','lythria']])for(const [suffix,site] of [['','sacred-site-'+slug],['-field','wild-'+region+'-sacred-site']])batch.targets[slug+'-answer-player'+suffix]={location:'divine-heavens',progress:0,mysticism:{law:'foundation-mysticism',kind:'answer',seconds:30,dc:1,site,subject:'a'}};}
+  if(!established?.authoredWorld&&nativeLaw==='foundation-mysticism'){batch.targets??={};for(const [slug,region] of [['hearth','valedorn'],['stars','asteria'],['tides','lythria']])for(const [suffix,site] of [['','sacred-site-'+slug],['-field','wild-'+region+'-sacred-site']])batch.targets[slug+'-answer-player'+suffix]={location:'divine-heavens',progress:0,mysticism:{law:'foundation-mysticism',kind:'answer',seconds:30,dc:1,site,subject:'a'}};}
  }
  if(discipline==='runic')batch.runicEnroll={a:{law:nativeLaw}};
  // The native owner derives its correlated sub-aptitudes from the already
@@ -341,8 +341,8 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
   // Genesis establishes only the NPC's prior acquaintance, never the player's feelings or future assent.
   const colleague=s.actors[established?.institution?.colleague??institution+'-worker'];colleague.knowledge=[...new Set([...colleague.knowledge,bio,'fact-player-affiliation'])];colleague.agency.relationships.a={trust:15,respect:15,affection:5,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
  }
- if(discipline==='mysticism'&&nativeLaw==='foundation-mysticism')for(const slug of ['hearth','stars','tides'])for(const suffix of ['','-field'])s.actors['deity-'+slug].agency.goals.push({id:'answer-player'+suffix,intent:'cultivate-mysticism',targetId:slug+'-answer-player'+suffix,motive:'social',priority:100,repeat:true,done:false,cooldown:30});
- if(discipline==='covenant'&&nativeLaw==='foundation-covenant')s.actors['root-echo'].agency.goals.push({id:'share-player-song',intent:'cultivate-covenant',targetId:'root-offer-player-song',motive:'social',priority:81,repeat:true,done:false,cooldown:30});
+ if(discipline==='mysticism'&&!established?.authoredWorld&&nativeLaw==='foundation-mysticism')for(const slug of ['hearth','stars','tides'])for(const suffix of ['','-field'])s.actors['deity-'+slug].agency.goals.push({id:'answer-player'+suffix,intent:'cultivate-mysticism',targetId:slug+'-answer-player'+suffix,motive:'social',priority:100,repeat:true,done:false,cooldown:30});
+ if(!established?.authoredWorld&&discipline==='covenant'&&nativeLaw==='foundation-covenant')s.actors['root-echo'].agency.goals.push({id:'share-player-song',intent:'cultivate-covenant',targetId:'root-offer-player-song',motive:'social',priority:81,repeat:true,done:false,cooldown:30});
  // The player already exists as the constructor's fixture actor. Invoke the
  // very same parent-first transmission routine exactly once at genesis.
  if(parent)transmitNewDescendants(s,['a']);
