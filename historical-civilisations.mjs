@@ -829,19 +829,28 @@ export function eraTransitionBatches(s,era,h){
   const agreements=x.agreements??[],pairs=new Set();
   if(!Array.isArray(agreements)||agreements.length>8)throw Error('invalid historical successor agreements');
   for(const [i,a] of agreements.entries()){
-   if(!record(a)||Object.keys(a).some(k=>!['from','to','type','terms','roadSeconds'].includes(k))||!members.has(a.from)||!members.has(a.to)||a.from===a.to||!['trade','alliance','truce'].includes(a.type)||!label(a.terms,1000)||a.roadSeconds!==undefined&&!int(a.roadSeconds,60,86400))throw Error('invalid historical successor agreement');
+   if(!record(a)||Object.keys(a).some(k=>!['from','to','type','terms','roadSeconds','relocation'].includes(k))||!members.has(a.from)||!members.has(a.to)||a.from===a.to||!['trade','alliance','truce'].includes(a.type)||!label(a.terms,1000)||a.roadSeconds!==undefined&&!int(a.roadSeconds,60,86400))throw Error('invalid historical successor agreement');
+   if(a.relocation!==undefined&&(!a.roadSeconds||!record(a.relocation)||Object.keys(a.relocation).some(k=>!['count','history'].includes(k))||!int(a.relocation.count,1,100000)||!label(a.relocation.history,1000)))throw Error('invalid voluntary historical relocation');
    const pair=[a.from,a.to].sort().join(':')+':'+a.type;if(pairs.has(pair))throw Error('duplicate historical agreement');pairs.add(pair);
    const from=members.get(a.from),to=members.get(a.to),id=key+'-agreement-'+(i+1),f='fact-'+id;
    if(a.roadSeconds&&s.worldScopes[from.region].parent!==s.worldScopes[to.region].parent)throw Error('historical border road requires a shared world');
-   b.facts[f]=fact(key,'Proposed '+a.type+' terms between '+s.world.entities[from.stateId].name+' and '+s.world.entities[to.stateId].name+': '+a.terms);
+   const terms=a.terms+(a.relocation?' Admission of the documented willing cohort of '+a.relocation.count+' displaced people is included.':'');
+   b.facts[f]=fact(key,'Proposed '+a.type+' terms between '+s.world.entities[from.stateId].name+' and '+s.world.entities[to.stateId].name+': '+terms);
    const political=(y,kind,extra={})=>({location:y.capital,progress:0,political:{org:y.authority,kind,treaty:id,seconds:300,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority:85,knowledge:f,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
-   b.targets[id+'-propose']=political(from,'propose-treaty',{other:to.authority,type:a.type,terms:a.terms});
+   b.targets[id+'-propose']=political(from,'propose-treaty',{other:to.authority,type:a.type,terms});
    b.targets[id+'-ratify']=political(to,'ratify-treaty');b.targets[id+'-refuse']=political(to,'reject-treaty');
    for(const [suffix,y,other] of [['from',from,to],['to',to,from]]){
     b.targets[id+'-end-'+suffix]=political(y,'end-treaty');
     b.targets[id+'-notice-'+suffix]=notice(y.capital,'Read the proposed successor agreement.',[f]);
     contacts.push({actor:y.lead,facts:[f]});
     if(a.roadSeconds)b.targets[id+'-road-'+suffix]={location:y.capital,progress:0,travel:{to:other.capital,cost:0,seconds:a.roadSeconds,requires:['walk'],knowledge:f},treatyAccess:{treaty:id,org:y.authority}};
+   }
+   if(a.relocation){
+    const move=id+'-relocate',record='fact-'+move,steward=s.organisations[from.authority].roles.leader.permissions.includes('treasury')?from.lead:from.officer;
+    b.facts[record]=fact(key,a.relocation.history+' The proposed voluntary relocation covers '+a.relocation.count+' displaced people; admission depends on ratification of the accompanying agreement.');
+    b.targets[move]={location:from.capital,progress:0,context:{actorId:steward,description:'Escort the documented willing displaced households to the receiving district.',dc:1,cost:0,seconds:a.roadSeconds,uses:1,requiresKnowledge:[f,record],successFacts:[]},warfare:{kind:'relocate-displaced',settlement:from.p+'-civilian-capital',org:from.authority,destination:to.p+'-civilian-capital',destinationOrg:to.authority,route:id+'-road-from',count:a.relocation.count}};
+    for(const actor of new Set([steward,from.lead,to.lead]))contacts.push({actor,facts:[f,record]});
+    b.targets[move+'-notice']=notice(from.capital,'Read the voluntary relocation register.',[f,record]);
    }
   }
   out.push({batch:b,contacts});
