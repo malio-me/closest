@@ -2136,7 +2136,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(!due(s.actors[q.actorId],s.time)&&!selectedReaction?.immediateResponse)return reject('routine-not-due');
   const selected=selectedReaction??selectNpc(s,q,principal);
   if(!selected)return reject('no-feasible-goal');
-  ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare}=selected);
+  ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare,nativeEnrollment}=selected);
  }else if(historical){
   // Private registration-only path: the caller has restricted the actor,
   // chronology and target to self-contained historical training.
@@ -3645,7 +3645,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    continue;
   }
   const hypothetical=remote?{...s,actors:{...s.actors,[q.actorId]:{...a,location:destination}}}:s;
-  const planning=invention?.state??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
+  // An independently chosen, disclosed local introductory lesson may
+  // enroll an ordinary NPC just as it does a player. Do not enroll during
+  // travel planning, invent an invitation, or mutate an unchosen candidate.
+  const entryKey=goal.intent.startsWith('cultivate-')?goal.intent.slice(10):null;
+  const entry=!remote&&!tactical&&!strategic&&!a.wildlife&&!invention&&!contextualTarget&&!goal.inputs&&goal.source==='opportunity'&&goal.motive==='growth'&&['martial','soul','dimensional','covenant','mysticism'].includes(entryKey)&&!s[trainingOwners[entryKey]]?.[q.actorId]?nativeStudyEnrollment(s,q.actorId,t,entryKey):null;
+  const planning=entry?.state??invention?.state??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
   const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
   let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
   // A duty or personal objective is not a request to use a particular
@@ -3664,7 +3669,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    continue;
   }
   if(goal.source==='military'&&strategicAdjustment(s,q.actorId,goal,planned)<=0)continue;
-  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:invention?.state,formulaShare:growth.shares?.[goal.targetId]};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
+  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:entry?.state??invention?.state,nativeEnrollment:entry?.receipt,formulaShare:growth.shares?.[goal.targetId]};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
   for(const targetId of routeToward(s,a,destination)){
    const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
