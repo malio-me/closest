@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,readFileSync,copyFileSync,rmSync} from 'node:f
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {currentFixture as fixture,fixture as legacyFixture,resolve,validate,view} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,resolve,validate,view,inspectLocalActions} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {dialogueRequest} from './gameplay.mjs';
@@ -399,7 +399,7 @@ test('contextual equipment fitting works for a GM-authored design without a cata
  const act=(intent,targetId)=>{const q={campaignId:'alpha',requestId:'fit-'+s.revision+'-'+intent,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.deepEqual(resolve(r.state,q,'player').result,r.result);s=r.state;validate(s);return r.result;};
  act('gather','plate');const made=act('craft','forge').inventory.creation,item=made.item,target='equip-'+item;
  assert.equal(s.targets[target],undefined);const snapshot=JSON.stringify(s),options=view(s,'a','player').portableItems;
- assert.ok(options.some(x=>x.target===target&&x.item===item));assert.equal(JSON.stringify(s),snapshot);
+ assert.ok(options.some(x=>x.target===target&&x.item===item));assert.ok(inspectLocalActions(s,'a','player').options.some(x=>x.targetId===target&&x.intent==='equip'&&x.item===item));assert.equal(JSON.stringify(s),snapshot);
  const fitted=act('equip',target);assert.equal(fitted.inventory.equipment.item,item);assert.equal(view(s,'a','player').equipment.armor.capacity,Math.floor(made.properties.hardness/10));assert.equal(s.goods.stocks.a[item],1);
  const unequip='unequip-'+item;assert.ok(view(s,'a','player').portableItems.some(x=>x.target===unequip));act('unequip',unequip);assert.equal(view(s,'a','player').equipment,undefined);assert.equal(s.goods.stocks.a[item],1);
 });
