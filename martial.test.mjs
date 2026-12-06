@@ -446,7 +446,8 @@ test('independent Genesis aspirant can pursue a personal perception proof throug
  const result=resolve(s,turn,'world');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
  assert.equal(result.result.npcAction.targetId,'observe-life');assert.equal(result.result.nativeEnrollment.discipline,'transmutation');
  assert.deepEqual(result.state.transmutation.aspirant.proofs,['perception']);assert.equal(result.state.transmutation.a,undefined);
- assert.equal(result.state.targets['observe-life'].context.uses,0);assert.equal(result.state.actors.aspirant.mana,99);assert.equal(result.state.time,s.time+4);
+ // Genesis perception adds its native one-mana expenditure to the ordinary context cost.
+ assert.equal(result.state.targets['observe-life'].context.uses,0);assert.equal(result.state.actors.aspirant.mana,s.actors.aspirant.mana-target.context.cost-1);assert.equal(result.state.time,s.time+4);
  assert.equal(result.state.actors.aspirant.agency.goals[0].done,true);assert.deepEqual(resolve(result.state,turn,'world'),result);
  assert.deepEqual(decodeCurrent(JSON.stringify(result.state),s.campaignId),result.state);
 });
