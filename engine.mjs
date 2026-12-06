@@ -243,7 +243,7 @@ const conventionalTraining={
  martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique']),
  soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence']),
- runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
+ runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','draft-pattern','practice-pattern','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
  dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','attune-anchor','harmonize-resonance','raise-boundary','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune']),
  transmutation:new Set(['assess','open-position','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','renew-tissue','activate-adaptation','activate-metamorphosis','align-genesis-pair']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','study','resonate','regulate','align-nexus-pair']),
@@ -252,6 +252,15 @@ const conventionalTraining={
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
 const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
+const manualPractice={
+ arcane:{definitions:'arcaneSpells',fact:'manual',kinds:['weave-spell','practice-spell','prove-spell'],prefix:'original-spell-'},
+ martial:{definitions:'martialTechniques',fact:'knowledge',kinds:['study-technique','prove-technique'],prefix:'original-technique-'},
+ runic:{definitions:'runicPatterns',fact:'manual',kinds:['draft-pattern','practice-pattern']}
+};
+function knownManualPractice(s,a,key,t){
+ const rule=manualPractice[key],m=s[trainingOwners[key]]?.[a],p=t[key],d=s[rule?.definitions]?.[p?.subject];
+ return !!(rule&&m&&p?.law===m.law&&rule.kinds.includes(p.kind)&&plainTraining(t,key)&&d?.law===m.law&&d[rule.fact]&&s.actors[a].knowledge.includes(d[rule.fact])&&(s.embodiedAscension===true||rule.prefix&&p.subject.startsWith(rule.prefix)));
+}
 // Institution-bound training is not portable self-study. The academy must
 // be disclosed and the actor must have a real local membership; the ordinary
 // action planner still owns the specific affiliation and capability checks.
@@ -445,19 +454,14 @@ function contextualTraining(s,actorId){
  // A genuinely known manual is portable personal knowledge, regardless
  // of who authored its identifier. Only plain self-practice definitions
  // travel; local authored restrictions and external dependencies remain.
- const manualPractice=[
-  ['arcane',s.arcane?.[actorId],s.arcaneSpells,'manual',new Set(['weave-spell','practice-spell','prove-spell']),'original-spell-'],
-  ['martial',s.martial?.[actorId],s.martialTechniques,'knowledge',new Set(['study-technique','prove-technique']),'original-technique-']
- ];
- for(const [key,m,definitions,fact,kinds,prefix] of manualPractice){
-  if(!m)continue;
+ for(const [key,{kinds}] of Object.entries(manualPractice)){
+  const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
   const signature=p=>JSON.stringify([p.kind,p.subject]);
-  const local=new Set(Object.values(s.targets).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&kinds.has(t[key].kind)).map(t=>signature(t[key])));
+  const local=new Set(Object.values(s.targets).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&kinds.includes(t[key].kind)).map(t=>signature(t[key])));
   for(const t of Object.values(s.targets)){
-   const p=t[key],d=definitions?.[p?.subject];
-   if(!p||p.law!==m.law||!kinds.has(p.kind)||!plainTraining(t,key)||!d||d.law!==m.law||!d[fact]||!actor.knowledge.includes(d[fact])||s.embodiedAscension!==true&&!p.subject.startsWith(prefix)||local.has(signature(p)))continue;
-   add(key,{location:actor.location,progress:0,[key]:structuredClone(p)});
-   local.add(signature(p));
+   if(!knownManualPractice(s,actorId,key,t)||local.has(signature(t[key])))continue;
+   add(key,{location:actor.location,progress:0,[key]:structuredClone(t[key])});
+   local.add(signature(t[key]));
   }
  }
  // Hybrid self-practice is a native conversion, not a shared reserve.
@@ -3321,17 +3325,18 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  for(const x of inheritanceTrainingView(s,actorId,(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal)))add(x.system,s.targets[x.targetId],x.targetId,'growth',45);
  for(const [id,t] of localTargets){
   if(id.startsWith('formula-read-')&&t.context?.actorId===actorId&&t.context.uses&&t.location===a.location&&t.context.successFacts.some(k=>!known.has(k)&&(k.startsWith('fact-original-divine-')?!!s.divineFirmaments?.[actorId]:k.startsWith('fact-original-covenant-')?!!s.covenant?.[actorId]:k.startsWith('fact-original-mystic-')?!!s.mysticism?.[actorId]:k.startsWith('fact-original-genesis-')?!!s.transmutation?.[actorId]:k.startsWith('fact-original-spatial-')?!!s.dimensional?.[actorId]:k.startsWith('fact-original-soul-')?!!s.souls?.[actorId]:k.startsWith('fact-original-technique-')?!!s.martial?.[actorId]:k.startsWith('fact-original-pattern-')?!!s.runic?.[actorId]:!!s.arcane?.[actorId]))&&!authored.has(id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
-  if(t.arcane?.subject?.startsWith?.('original-spell-')&&plainTraining(t,'arcane')&&known.has(s.arcaneSpells?.[t.arcane.subject]?.manual))add('arcane',t,id);
-  if(t.martial?.subject?.startsWith?.('original-technique-')&&plainTraining(t,'martial')&&known.has(s.martialTechniques?.[t.martial.subject]?.knowledge))add('martial',t,id);
+  if(knownManualPractice(s,actorId,'arcane',t)||t.arcane?.subject?.startsWith?.('original-spell-')&&plainTraining(t,'arcane')&&known.has(s.arcaneSpells?.[t.arcane.subject]?.manual))add('arcane',t,id);
+  if(knownManualPractice(s,actorId,'martial',t)||t.martial?.subject?.startsWith?.('original-technique-')&&plainTraining(t,'martial')&&known.has(s.martialTechniques?.[t.martial.subject]?.knowledge))add('martial',t,id);
   const runic=t.runic,patternId=runic&&(['draft-pattern','practice-pattern'].includes(runic.kind)?runic.subject:s.runicSites?.[runic.subject]?.pattern);
-  if(patternId?.startsWith('original-pattern-')&&known.has(s.runicPatterns?.[patternId]?.manual)){
+  if(knownManualPractice(s,actorId,'runic',t))add('runic',t,id);
+  else if(patternId?.startsWith('original-pattern-')&&known.has(s.runicPatterns?.[patternId]?.manual)){
    const creator=s.world?.entities[patternId]?.links.some(x=>x.kind==='actor'&&x.id===actorId);
    if(['draft-pattern','practice-pattern'].includes(runic.kind)||creator&&['inscribe','charge-core'].includes(runic.kind)&&runic.subject===patternId+'-site'&&!s.runicArtifacts?.[runic.subject]?.proven)add('runic',t,id);
   }
   if(id.startsWith('original-pattern-')&&t.runicUse?.site&&t.context?.actorId===actorId&&t.location===a.location&&t.context.uses&&s.runicArtifacts?.[t.runicUse.site]?.owner===actorId&&!s.runicArtifacts[t.runicUse.site].proven&&!authored.has(id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
  }
  const portable=contextualTraining(s,actorId);
- for(const [id,x] of Object.entries(portable))if(x.key==='arcane'&&x.target.arcane.subject?.startsWith?.('original-spell-')||x.key==='martial'&&x.target.martial.subject?.startsWith?.('original-technique-'))add(x.key,x.target,id);
+ for(const [id,x] of Object.entries(portable))if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
  // Self-practice is an optional low-priority growth activity, not a
  // mandatory routine or a substitute for advancement proofs. Reuse a
  // previously registered contextual exercise when another actor opened it.
