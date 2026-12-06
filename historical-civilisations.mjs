@@ -60,12 +60,16 @@ function validLineages(v){
 function validRecoveredDesign(r){
  return r===undefined||r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).every(k=>['name','glyphs','material','core'].includes(k))&&label(r.name,100)&&Array.isArray(r.glyphs)&&r.glyphs.length>=1&&r.glyphs.length<=12&&new Set(r.glyphs).size===r.glyphs.length&&r.glyphs.every(k=>label(k,80))&&label(r.material,80)&&(r.core===undefined||label(r.core,80));
 }
+// An optional living survivor belongs to a real local species population.
+function validSurvivor(g){
+ return g===undefined||g&&typeof g==='object'&&!Array.isArray(g)&&Object.keys(g).every(k=>['name','speciesName','speciesHistory','family','population','age','history','anatomy','hp','mana','attribute','personality','system','native','focus','talent'].includes(k))&&label(g.name,100)&&label(g.speciesName,100)&&label(g.speciesHistory,1000)&&identifier(g.family)&&int(g.population,1,100000)&&int(g.age,1,1000000)&&label(g.history,1000)&&Array.isArray(g.anatomy)&&g.anatomy.length>=1&&g.anatomy.length<=20&&new Set(g.anatomy).size===g.anatomy.length&&g.anatomy.every(identifier)&&int(g.hp,1,1000000)&&int(g.mana,0,1000000)&&int(g.attribute,1,1000000)&&Array.isArray(g.personality)&&g.personality.length===5&&g.personality.every(x=>int(x,0,100))&&(g.system===undefined?g.native===undefined&&g.focus===undefined&&g.talent===undefined:mortalPaths.includes(g.system)&&g.native&&typeof g.native==='object'&&!Array.isArray(g.native)&&(g.focus===undefined||label(g.focus,80))&&(g.talent===undefined||['F','E','D','C','B','A','S','SS'].includes(g.talent)));
+}
 function validRemnants(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
  const seen=new Set();
  return v.every(r=>{
-  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!['id','name','period','history','finding','travel','dc','salvage','runicManual','exercises'].includes(k))||!identifier(r.id)||r.id.length>16||seen.has(r.id)||!label(r.name,100)||!label(r.period,100)||!label(r.history,1500)||!label(r.finding,1500)||!int(r.travel,60,86400)||!int(r.dc,1,100)||!validRecoveredDesign(r.runicManual)||r.exercises!==undefined&&(!Array.isArray(r.exercises)||r.exercises.length>12||r.exercises.some(x=>!x||!mortalPaths.includes(x.system)||Object.keys(x).some(k=>!['system','practice'].includes(k))||!validLesson(x.practice)||x.practice.at!==undefined||x.practice.opportunity!==undefined))||r.salvage!==undefined&&(!r.salvage||typeof r.salvage!=='object'||Array.isArray(r.salvage)||Object.keys(r.salvage).some(k=>!['item','quantity'].includes(k))||!identifier(r.salvage.item)||!int(r.salvage.quantity,1,10000)))return false;
+  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!['id','name','period','history','finding','travel','dc','salvage','runicManual','exercises','survivor'].includes(k))||!identifier(r.id)||r.id.length>16||seen.has(r.id)||!label(r.name,100)||!label(r.period,100)||!label(r.history,1500)||!label(r.finding,1500)||!int(r.travel,60,86400)||!int(r.dc,1,100)||!validSurvivor(r.survivor)||!validRecoveredDesign(r.runicManual)||r.exercises!==undefined&&(!Array.isArray(r.exercises)||r.exercises.length>12||r.exercises.some(x=>!x||!mortalPaths.includes(x.system)||Object.keys(x).some(k=>!['system','practice'].includes(k))||!validLesson(x.practice)||x.practice.at!==undefined||x.practice.opportunity!==undefined))||r.salvage!==undefined&&(!r.salvage||typeof r.salvage!=='object'||Array.isArray(r.salvage)||Object.keys(r.salvage).some(k=>!['item','quantity'].includes(k))||!identifier(r.salvage.item)||!int(r.salvage.quantity,1,10000)))return false;
   seen.add(r.id);return true;
  });
 }
@@ -110,6 +114,7 @@ export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[
  const pop=Object.fromEntries(Object.entries(s.biospheres[border].populations).map(([k,n])=>[k,Math.max(1,Math.floor(n/2))]));
  b.worldScopes={[region]:{kind:'region',parent,locations:[capital,village,wild],fact:'fact-'+region,resistance:2+d(3)}};
  b.biospheres={[region]:{capacity:Math.max(1,Object.values(pop).reduce((a,n)=>a+n,0)*2),populations:pop,abstract:true}};
+ for(const r of p.remnants??[])if(r.survivor){const g=r.survivor,k=prefix+'-rem-'+r.id+'-species',f='fact-'+k;b.entities[k]=entity('species',g.speciesName,g.speciesHistory,[link('entity',parent),link('entity',region)]);b.facts[f]=fact(k,g.speciesHistory);(b.wildSpecies??={})[k]={fact:f,family:g.family};pop[k]=g.population;b.biospheres[region].capacity+=g.population*2;}
  b.facts['fact-'+region]=fact(region,title+' occupies a distinct settled region beyond '+s.world.entities[border].name+'. Its cultural life is influenced by '+culture.value+'.');
  b.facts['fact-'+stateId]=fact(stateId,title+' developed through '+p.origin+'. It maintains an independent treasury, local offices, professions and recognised household histories.');
  b.facts['fact-'+capital]=fact(capital,city+' is the administrative and commercial centre of '+title+'.');
@@ -153,7 +158,7 @@ export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[
 // Material remnants of former societies are places and finite resources,
 // not a surviving government, living master or automatic new technique.
 export function eraRemnantBatches(s,land,h){
- const {prefix,profile:p}=land,{region,village}=ids(prefix),{batch,entity,link,fact}=h,out=[];
+ const {prefix,profile:p}=land,{region,village}=ids(prefix),{batch,entity,link,fact,person}=h,out=[];
  for(const r of p.remnants??[]){
   const b=batch(),site=prefix+'-rem-'+r.id,info='fact-'+site,found=info+'-finding';
   b.entities[site]=entity('ruin',r.name,r.history,[link('entity',region),link('entity',village)]);
@@ -164,6 +169,19 @@ export function eraRemnantBatches(s,land,h){
   b.targets[site+'-road']={location:village,progress:0,travel:{to:site,cost:0,seconds:r.travel,requires:['walk'],knowledge:info}};
   b.targets[site+'-return']={location:site,progress:0,travel:{to:village,cost:0,seconds:r.travel,requires:['walk']}};
   b.targets[site+'-survey']={location:site,progress:0,context:{description:'Examine the remains of '+r.name+'.',dc:r.dc,cost:1,seconds:600,uses:1,requiresKnowledge:[info],successFacts:[found],sharedSurvey:true}};
+  if(r.survivor){
+   const g=r.survivor,guardian=site+'-survivor',species=site+'-species',warning=info+'-warning',permission=info+'-permission',pass=site+'-pass',survey=site+'-survey';
+   b.facts[warning]=fact(site,g.name+' independently watches over the site. Historical exploration requires their permission.');
+   b.facts[permission]=fact(site,g.name+' may personally grant temporary permission to examine the historical remains.');
+   const bio=person(b,{id:guardian,name:g.name,location:site,age:g.age,story:g.history,traits:g.personality,share:[warning,permission,'fact-'+species,'fact-'+region]});
+   const a=b.actors[guardian];a.living={name:g.name,origin:'wildlife',health:{hp:g.hp,maxHp:g.hp,injuries:[]}};a.wildlife={species,region,anatomy:[...g.anatomy],aggressive:false};a.mana=g.mana;a.attribute=g.attribute;
+   b.backgrounds[guardian]={events:[{fact:bio,ageSeconds:Math.floor(g.age/2)*YEAR}],careers:{},proofs:[]};
+   b.targets[pass]={location:site,progress:0,social:{npc:guardian,kind:'request-knowledge',topic:permission,seconds:60}};
+   b.targets[site+'-notice'].context.successFacts.push(warning);
+   Object.assign(b.targets[survey].context,{siteSurvey:region,requiresKnowledge:[info,warning,permission],successFacts:['fact-'+region,found]});
+   b.creatureTerritories={[guardian]:{location:site,warning,permission,request:pass,peaceful:true,survey,grace:300,duration:7200}};
+   if(g.system){const law='foundation-'+g.system,profile=g.talent??'A',enrollment=g.system==='runic'?{law,talent:profile}:{law,talent:{group:g.system==='mysticism'?'sacred':g.system,disciplines:[g.system],profile}};if(g.focus!==undefined)enrollment.focus=g.focus;b[g.system+'Enroll']={[guardian]:enrollment};b.historicalAttainment={[guardian]:{fact:bio,native:{[g.system]:structuredClone(g.native)}}};}
+  }
   if(r.salvage){
    const {item,quantity}=r.salvage;if(!s.goods?.items[item])throw Error('unknown historical remnant material');
    b.stocks[site]={[item]:quantity};
