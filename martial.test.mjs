@@ -380,3 +380,22 @@ test('known ordinary Martial manual supports paid personal practice away from it
  const request=q(s,study.targetId),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.martial.a.vital,s.martial.a.vital-3);assert.equal(out.state.time,s.time+study.seconds);assert.equal(out.state.martial.a.depth.techniques.wave.proven,false);assert.deepEqual(out.state.targets.study,s.targets.study);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  s=out.state;const proof=options(s).find(x=>x.kind==='prove-technique');assert.ok(proof);const proved=resolve(s,q(s,proof.targetId),'player');assert.equal(proved.result.status,'committed',JSON.stringify(proved.result));assert.equal(proved.result.success,true);assert.equal(proved.state.martial.a.depth.techniques.wave.proven,true);assert.equal(proved.state.martial.a.vital,s.martial.a.vital-3);assert.equal(proved.state.actors.a.location,'yard');validate(proved.state);
 });
+
+
+test('a disclosed scheduled introductory lesson enrolls only through its actual paid native action',()=>{
+ let s=fixture('scheduled-native-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Disciple');s.actors.a.attribute=50;
+ const opportunity={intent:'cultivate-martial',motive:'growth',priority:50,knowledge:'fact-lesson',opensAt:s.time,closesAt:s.time+30,uses:1};
+ const lesson={...t('condition',{subject:'flesh',effort:2,cost:1,law:'foundation-martial'}),opportunity};
+ const registered=author(s,{martialLaws:{'foundation-martial':law},entities:{school:{kind:'site',name:'Village training yard',summary:'An ordinary training yard.',links:[]}},facts:{'fact-lesson':{entityId:'school',text:'Invitation to a conditioning lesson.',kind:'fact',discovery:'narrative'}},targets:{lesson}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.targetId==='lesson');
+ assert.equal(options(s).length,0);const refused=act(s,'lesson');assert.equal(refused.result.status,'rejected');assert.deepEqual(refused.state,s);
+ const disclosure=resolve(s,{campaignId:s.campaignId,requestId:'lesson-invitation',expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-lesson']}},'gm');assert.equal(disclosure.result.status,'committed',JSON.stringify(disclosure.result));s=disclosure.state;
+ const before=structuredClone(s),choice=options(s)[0];assert.ok(choice);assert.equal(choice.source,'local-enrollment');assert.equal(choice.uses,1);assert.equal(choice.closesAt,opportunity.closesAt);assert.deepEqual(s,before);
+ const remote=structuredClone(s);remote.actors.a.location='elsewhere';assert.equal(options(remote).length,0);assert.equal(act(remote,'lesson').result.status,'rejected');
+ const late=structuredClone(s);late.time=opportunity.closesAt-1;assert.equal(options(late).length,0);assert.deepEqual(act(late,'lesson').state,late);
+ const request=q(s,'lesson'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.nativeEnrollment.discipline,'martial');
+ assert.equal(out.state.time,s.time+choice.seconds);assert.equal(out.state.actors.a.mana,s.actors.a.mana-choice.manaCost);assert.equal(out.state.targets.lesson.opportunity.uses,0);
+ assert.ok(out.state.martial.a.training.flesh>0);assert.equal(out.state.martial.a.awake,false);assert.equal(options(out.state).length,0);
+ assert.deepEqual(resolve(out.state,request,'player'),out);assert.deepEqual(act(out.state,'lesson').state,out.state);validate(out.state);
+});
