@@ -1,7 +1,7 @@
 // WG-02: fresh-world historical authorship. Existing native, calendar,
 // goods and civilian owners receive ordinary definitions, not global buffs.
 import {drawPopulation,drawPopulationPotential,populationName} from './population.mjs';
-import {regionAt} from './world-scope.mjs';
+import {regionAt,scopeContains} from './world-scope.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const levels=['scarce','ordinary','abundant'];
 const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',vitality:'ordinary',spatial:'ordinary',ecology:'ordinary',devotion:'ordinary',culture:'concord'};
@@ -39,17 +39,27 @@ export function chooseHistoricalEra(seed,choice){
  if(choice===undefined)return null; // legacy fixtures retain exact foundations
  if(choice==='random'){const rng={rng:Math.imul(seed^0xc1785739,0x9e3779b1)>>>0};choice=Object.keys(profiles)[drawPopulation(rng,Object.keys(profiles).length)];}
  if(typeof choice==='string'){if(!own(profiles,choice))throw Error('unknown historical era');return {...profiles[choice]};}
- if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year','customCulture','civilisations','histories','localEras','transitions',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
+ if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year','customCulture','civilisations','histories','localEras','transitions','originRecords',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
  const out={...defaults,...choice};
  if(Object.keys(defaults).some(k=>k==='culture'?!own(eraCultures,out[k]):!levels.includes(out[k])))throw Error('invalid historical conditions');
  if(out.customCulture!==undefined&&!validCustomCulture(out.customCulture))throw Error('invalid authored culture');
  if(out.civilisations!==undefined&&(!Array.isArray(out.civilisations)||out.civilisations.length>8))throw Error('invalid authored civilisation list');
  if(out.transitions!==undefined&&(!Array.isArray(out.transitions)||out.transitions.length>8||!Array.isArray(out.civilisations)))throw Error('invalid authored civilisation transitions');
  if(out.histories!==undefined&&(!out.histories||typeof out.histories!=='object'||Array.isArray(out.histories)||Object.values(out.histories).some(h=>!h||typeof h!=='object'||Object.keys(h).some(k=>!['era','year','periods','traditions'].includes(k))||!textList(h.periods,1)||!textList(h.traditions,1)||h.era!==undefined&&!textValue(h.era,100)||h.year!==undefined&&(!Number.isSafeInteger(h.year)||h.year<1||h.year>1000000000))))throw Error('invalid authored historical annals');
+ if(out.originRecords!==undefined){
+  const key=v=>typeof v==='string'&&/^[a-z][a-z0-9-]{0,55}$/.test(v),rec=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  if(!Array.isArray(out.originRecords)||out.originRecords.length>32)throw Error('invalid historical origin records');
+  const seen=new Set();
+  for(const r of out.originRecords){
+   if(!rec(r)||Object.keys(r).some(k=>!['id','scope','name','account','kind','subjects','location','evidence'].includes(k))||!key(r.id)||seen.has(r.id)||!key(r.scope)||!textValue(r.name,100)||!textValue(r.account,1500)||!['fact','belief','rumour'].includes(r.kind)||r.subjects!==undefined&&(!Array.isArray(r.subjects)||r.subjects.length>12||new Set(r.subjects).size!==r.subjects.length||r.subjects.some(k=>!key(k)||k===r.scope))||r.location!==undefined&&!key(r.location))throw Error('invalid historical origin record');
+   const x=r.evidence;if(x!==undefined&&(!rec(x)||Object.keys(x).some(k=>!['location','text','dc','seconds'].includes(k))||!key(x.location)||!textValue(x.text,1500)||!Number.isSafeInteger(x.dc)||x.dc<1||x.dc>1000||!Number.isSafeInteger(x.seconds)||x.seconds<1||x.seconds>86400))throw Error('invalid historical origin evidence');
+   seen.add(r.id);
+  }
+ }
  if(out.localEras!==undefined){
   if(!out.localEras||typeof out.localEras!=='object'||Array.isArray(out.localEras)||Object.keys(out.localEras).length>12)throw Error('invalid local era definitions');
   for(const [key,value] of Object.entries(out.localEras)){
-   if(!/^[a-z][a-z0-9-]{0,55}$/.test(key)||key==='elyndra-world'||value===undefined||value===null||typeof value==='object'&&Object.keys(value).some(k=>['localEras','civilisations','histories','transitions'].includes(k)))throw Error('invalid local era');
+   if(!/^[a-z][a-z0-9-]{0,55}$/.test(key)||key==='elyndra-world'||value===undefined||value===null||typeof value==='object'&&Object.keys(value).some(k=>['localEras','civilisations','histories','transitions','originRecords'].includes(k)))throw Error('invalid local era');
    chooseHistoricalEra(seed,value);
   }
  }
@@ -173,6 +183,26 @@ export function historicalWorldBatch(s,seed,main){
   }
  }
  return b;
+}
+// World-specific origins are ordinary historical records, not a compulsory
+// creation myth or a source of native powers. An account may remain disputed
+// even when a separate material finding is established by an actual survey.
+export function historicalOriginBatches(s,main){
+ return (main?.originRecords??[]).map(r=>{
+  if(!['world','region'].includes(s.worldScopes?.[r.scope]?.kind)||!s.world.entities[r.scope]||(r.subjects??[]).some(k=>!s.world.entities[k]))throw Error('unknown historical origin scope or subject');
+  for(const loc of [r.location,r.evidence?.location].filter(Boolean))if(!scopeContains(s,r.scope,loc))throw Error('historical origin location outside its scope');
+  const id='origin-'+r.id,notice='fact-'+id,account=notice+'-account',finding=notice+'-finding';
+  const b={entities:{[id]:{kind:'archive',name:r.name,summary:'A local record of early existence and its historical interpretation.',links:[r.scope,...(r.subjects??[])].map(id=>({kind:'entity',id}))}},facts:{
+   [notice]:{entityId:id,kind:'fact',discovery:'narrative',text:r.name+' preserves '+(r.kind==='fact'?'an established historical account':r.kind==='belief'?'a local belief':'an unverified report')+'. '+r.account},
+   [account]:{entityId:id,kind:r.kind,discovery:'narrative',text:r.account}
+  },targets:{}};
+  if(r.location)b.targets[id+'-read']={location:r.location,progress:0,context:{publicNotice:true,description:'Read '+r.name+'.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:r.kind==='fact'?[notice,account]:[notice]}};
+  if(r.evidence){
+   const x=r.evidence;b.facts[finding]={entityId:id,kind:'fact',discovery:'resolved',text:x.text};
+   b.targets[id+'-survey']={location:x.location,progress:0,context:{sharedSurvey:true,description:'Investigate the surviving evidence associated with '+r.name+'.',dc:x.dc,cost:1,seconds:x.seconds,uses:1,requiresKnowledge:[notice],successFacts:[finding]}};
+  }
+  return b;
+ });
 }
 export function localHistoricalFacts(s,location){
  const r=s.worldScopes?.[location]?.kind==='region'?location:regionAt(s,location),world=s.worldScopes?.[r]?.parent??(s.worldScopes?.[location]?.kind==='world'?location:'elyndra-world'),local='fact-era-history-'+r,parent='fact-era-history-'+world;

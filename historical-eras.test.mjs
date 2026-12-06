@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,localHistoricalFacts} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {frontierEra} from './historical-societies.mjs';
@@ -131,4 +131,24 @@ test('a locally divine age establishes independent competing traditions in its o
   const org='power-'+slug,god='deity-'+slug;assert.equal(s.actors[org+'-worker'].location,'seeded-frontier-1-town');assert.equal(s.patronages[god].organisation,org);assert.ok(s.divinities[god]);assert.ok(s.actors[god].agency);
  }
  validate(s);
+});
+
+test('independent primordial accounts distinguish belief, fact and earned evidence without imposing a universal origin',()=>{
+ const era={name:'Age of Scattered Records',year:42,civilisations:[],originRecords:[
+ {id:'stone-memory',scope:'elyndra-world',name:'Stone Memory',kind:'belief',account:'Some early communities believed the first peoples emerged from living stone.',location:'asteria-capital',evidence:{location:'asteria-capital',text:'The surviving inscription contains the symbol of a stone-bodied people; it does not establish their origin.',dc:1,seconds:60}},
+ {id:'glass-voyagers',scope:'glassreach-world',name:'Voyager Annals',kind:'fact',account:'The earliest surviving settlement records describe migration from another realm.',location:'glassreach-haven'}
+ ]};
+ const d=prepareStartingWorld({campaignId:'origin-independent-accounts',seed:489137,worldRegion:'asteria',era,physicalEndurance:false}),s=d.state;
+ assert.equal(s.world.facts['fact-origin-stone-memory-account'].kind,'belief');
+ assert.equal(s.world.facts['fact-origin-glass-voyagers-account'].kind,'fact');
+ assert.equal(s.world.facts['fact-origin-stone-memory-finding'].discovery,'resolved');
+ assert.equal(s.world.entities['origin-glass-voyagers'].links[0].id,'glassreach-world');
+ assert.equal(s.actors.a.knowledge.includes('fact-origin-stone-memory-finding'),false);
+ const p=finishStartingWorld(d,{playerName:'Iria',playerAge:20,region:'asteria',creation:{origin:'commoner',race:'human',discipline:'none',family:'none'}});
+ const act=(state,id)=>resolve(state,{requestId:'origin-'+id,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent:'attempt',targetId:id},state.actors.a.controller);
+ const read=act(p,'origin-stone-memory-read');assert.equal(read.result.status,'committed',JSON.stringify(read.result));assert.ok(read.state.actors.a.knowledge.includes('fact-origin-stone-memory'));assert.ok(!read.state.actors.a.knowledge.includes('fact-origin-stone-memory-finding'));
+ const survey=act(read.state,'origin-stone-memory-survey');assert.equal(survey.result.status,'committed',JSON.stringify(survey.result));assert.equal(survey.result.success,true);assert.ok(survey.state.actors.a.knowledge.includes('fact-origin-stone-memory-finding'));assert.equal(survey.state.world.facts['fact-origin-stone-memory-account'].kind,'belief');validate(survey.state);
+ assert.throws(()=>historicalOriginBatches(s,chooseHistoricalEra(1,{...era,originRecords:[{...era.originRecords[0],location:'glassreach-haven'}]})),/outside its scope/);
+ assert.throws(()=>chooseHistoricalEra(1,{...era,originRecords:[era.originRecords[0],era.originRecords[0]]}),/invalid historical origin record/);
+ assert.deepEqual(historicalOriginBatches(s,chooseHistoricalEra(1,'concord')),[]);
 });

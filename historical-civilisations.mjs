@@ -426,6 +426,13 @@ export function eraSacredBatches(s,seed,era,land,h){
   // Keep each registration within the existing 100-entry limit. No
   // independent NPC goal references these optional player-facing actions.
   for(const key of ['read-'+god,'read-sacred-site-'+slug,slug+'-assess-sacred',slug+'-prepare-rite',slug+'-petition-benediction',slug+'-benediction']){publicTargets[key]=b.targets[key];delete b.targets[key];}
+  // Historical proof targets must exist during direct attainment. Later
+  // live rites and other non-goal actions need not share that registration.
+  if(t.temple){
+   const required=new Set(Object.values(b.actors).flatMap(a=>a.agency.goals.map(g=>g.targetId)));
+   required.add(slug+'-past-legate');required.add(slug+'-past-miracle');
+   for(const [key,target] of Object.entries(b.targets))if(!required.has(key)){publicTargets[key]=target;delete b.targets[key];}
+  }
   out.push(b,{targets:publicTargets});
  }
  return out;
