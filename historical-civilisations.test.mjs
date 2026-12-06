@@ -14,6 +14,7 @@ import {prepareRecognition,recognised,publishedPrestige} from './institutional-r
 import {opportunityGoals} from './world-routines.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {prepareRecipeBatch} from './goods.mjs';
+import {prepareRunicUse,prepareRunic} from './runic.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
  const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
@@ -430,4 +431,22 @@ test('lost Arcane and Martial methods and ordinary manufacturing preserve knowle
  assert.equal(s.arcane.a.spells[spell].proven,true);assert.equal(s.arcane.a.circle,0);assert.equal(act('gather',site+'-salvage').success,true);assert.equal(act('move',site+'-return').status,'committed');
  const before=s.goods.stocks.a[material];assert.equal(act('craft',recipe).success,true);assert.equal(s.goods.stocks.a[material]??0,before-1);assert.equal(s.goods.stocks.a[output],1);assert.equal(act('craft',recipe).status,'rejected');
  assert.equal(prepareRecipeBatch(s,'era-polity-lens-elder',recipe).reason,'goods-knowledge');validate(s);
+});
+
+
+test('independent traditions preserve usable and ruined supernatural infrastructure and selectively transmit earlier knowledge',()=>{
+ const p='era-polity-lantern',org=p+'-trad-keepers',mentor=org+'-mentor',working=org+'-works-warm',broken=org+'-works-broken',remnant=p+'-rem-archive',finding='fact-'+remnant+'-finding',privateFact='fact-'+remnant,pattern='continental-warm-pattern-3',material='continental-inscription-plate';
+ const era={name:'Age of the Last Lanterns',year:620,civilisations:[{id:'lantern',base:'withering',ancient:'none',remnants:[{id:'archive',name:'Old Archive',period:'Age of the Glass Roads',history:'The former teaching house was abandoned.',finding:'Preserved records describe a prior technical tradition.',travel:300,dc:1}],traditions:[{id:'keepers',system:'runic',name:'Keepers of the Last Lights',race:'human',age:61,history:'An independent workshop retains two surviving civic inscriptions.',native:{order:5,learnedPatterns:[pattern],learnedGlyphs:['structure-bind','light-illuminate']},knownFacts:[finding,privateFact],shareFacts:[finding],installations:[{id:'warm',name:'Surviving Warmth Hall',history:'The hall still has an intact thermal inscription.',pattern,application:'warm',repairStock:2},{id:'broken',name:'Broken Heating Hall',history:'The inscription survived the fall but no longer functions.',pattern,application:'warm',integrity:0}]}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-last-lights',era}),s=d.state;
+ assert.equal(s.runicArtifacts[working].owner,mentor);assert.ok(s.runicArtifacts[working].integrity>0);assert.equal(s.runicArtifacts[broken].integrity,0);assert.equal(s.runicArtifacts[broken].proven,true);assert.equal(s.runic[mentor].order,5);assert.equal(s.goods.stocks[org][material],2);
+ assert.equal(prepareRunicUse(s,{actorId:mentor},s.targets[working+'-operate']).reason,undefined);
+ assert.equal(prepareRunicUse(s,{actorId:mentor},s.targets[broken+'-operate']).reason,'runic-capability');
+ assert.equal(prepareRunic(s,{actorId:mentor},s.targets[broken+'-repair']).reason,'materials-or-tools');
+ assert.ok(s.actors[mentor].knowledge.includes(privateFact));assert.ok(s.actors[mentor].agency.shareable.includes(finding));assert.ok(!s.actors[mentor].agency.shareable.includes(privateFact));
+ let n=finishStartingWorld(d,{playerName:'Mera',playerAge:24,location:p+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.ok(!n.actors.a.knowledge.includes(finding));const q={requestId:'share-surviving-record',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'interact',targetId:org+'-share-1'},r=resolve(n,q,'player');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.social.outcome,'shared');n=r.state;assert.ok(n.actors.a.knowledge.includes(finding));assert.equal(n.runic.a,undefined);assert.ok(!n.organisations[org].members.a);
+ const npc=n.actors[mentor];npc.agency.goals=npc.agency.goals.filter(g=>g.targetId===working+'-operate');npc.agency.goals[0].priority=100;npc.agency.routine.nextAt=n.time;
+ const turn=resolve(n,{requestId:'operate-surviving-inscription',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:mentor,intent:'npc-turn',targetId:mentor},'world');assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.ok(turn.state.runicArtifacts[working].integrity<n.runicArtifacts[working].integrity);assert.equal(turn.state.runicArtifacts[broken].integrity,0);assert.equal(turn.state.goods.stocks[org][material],2);validate(turn.state);
+ const bad=structuredClone(era);bad.civilisations[0].traditions[0].shareFacts=['fact-unknown'];assert.throws(()=>prepareStartingWorld({...base,campaignId:'historical-invalid-share',era:bad}),/civilisation profile/);
 });

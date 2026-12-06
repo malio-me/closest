@@ -116,12 +116,23 @@ function validRemnants(v){
   seen.add(r.id);return true;
  });
 }
+// A surviving installation is an actual inscription of a living tradition,
+// not a technology score or a passive regional bonus.
+function validInstallations(t){
+ if(t.installations===undefined)return true;
+ if(t.system!=='runic'||!Array.isArray(t.installations)||t.installations.length>6)return false;
+ const seen=new Set();
+ return t.installations.every(x=>{
+  if(!record(x)||Object.keys(x).some(k=>!['id','name','history','pattern','application','integrity','charge','repairStock','repairPrice'].includes(k))||!identifier(x.id)||x.id.length>12||seen.has(x.id)||!label(x.name,100)||!label(x.history,1000)||!label(x.pattern,80)||!label(x.application,80)||x.integrity!==undefined&&!int(x.integrity,0,1000000)||x.charge!==undefined&&!int(x.charge,0,1000000)||x.repairStock!==undefined&&!int(x.repairStock,0,1000000)||x.repairPrice!==undefined&&(!int(x.repairPrice,1,1000000)||!x.repairStock))return false;
+  seen.add(x.id);return true;
+ });
+}
 function validTraditions(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
  const seen=new Set();
  return v.every(t=>{
-  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','focus','curriculum','at','open'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||!t.native||typeof t.native!=='object'||Array.isArray(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','shareFacts','focus','curriculum','at','open','installations'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!validInstallations(t)||t.shareFacts!==undefined&&(!textKeys(t.shareFacts,20)||!t.shareFacts.every(k=>Array.isArray(t.knownFacts)&&t.knownFacts.includes(k)))||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||!t.native||typeof t.native!=='object'||Array.isArray(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
   seen.add(t.id);return true;
  });
 }
@@ -355,7 +366,33 @@ export function eraTraditionBatches(s,seed,era,land,h){
   const profile=eraTalent(rng,era),enrollment=t.system==='runic'?{law,talent:profile}:{law,talent:{group:t.system==='mysticism'?'sacred':t.system,disciplines:[t.system],profile}};
   if(t.focus!==undefined)enrollment.focus=t.focus;
   (b[t.system+'Enroll']??={})[mentor]=enrollment;
-  (b.historicalAttainment??={})[mentor]={fact:bio,native:{[t.system]:structuredClone(t.native)}};
+  const native=structuredClone(t.native);
+  (b.historicalAttainment??={})[mentor]={fact:bio,native:{[t.system]:native}};
+  // Explicitly transmissible knowledge is distinct from the private repertoire.
+  // The ordinary social owner transfers it, not admission or an advancement.
+  for(const [i,key] of (t.shareFacts??[]).entries()){
+   b.actors[mentor].agency.shareable.push(key);
+   b.targets[org+'-share-'+(i+1)]={location:loc,progress:0,social:{npc:mentor,kind:'request-knowledge',topic:key,seconds:60}};
+  }
+  for(const x of t.installations??[]){
+   const site=org+'-works-'+x.id,pattern=s.runicPatterns?.[x.pattern],f='fact-'+site,use=site+'-operate';
+   if(!pattern||pattern.law!==law||!native.learnedPatterns?.includes(x.pattern)||Object.hasOwn(native.inscriptions??{},site))throw Error('historical installation requires known native pattern');
+   b.entities[site]=entity('object',x.name,x.history,[link('entity',loc),link('entity',org),link('actor',mentor)]);
+   b.facts[f]=fact(site,x.history+' The surviving inscription is maintained by the local tradition; use and repair require its actual native capability.');
+   b.actors[mentor].knowledge.push(f);b.actors[mentor].agency.shareable.push(f);
+   (b.runicSites??={})[site]={location:loc,pattern:x.pattern};
+   (native.inscriptions??={})[site]={...(x.integrity!==undefined?{integrity:x.integrity}:{}),...(x.charge!==undefined?{charge:x.charge}:{})};
+   b.targets[site+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the installation record.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[f]}};
+   b.targets[use]={location:loc,progress:0,context:{actorId:mentor,description:'Operate '+x.name+'.',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[f],successFacts:[]},runicUse:{site,application:x.application}};
+   b.actors[mentor].agency.goals.push({id:'operate-'+x.id,intent:'attempt',targetId:use,motive:'duty',priority:72,repeat:false,done:false});
+   b.targets[site+'-repair']={location:loc,progress:0,runic:{law,kind:'repair-artifact',subject:site,seconds:120,dc:8}};
+   if(x.repairStock){
+    const material=pattern.material;
+    if(s.goods.items[material]?.kind!=='material')throw Error('unknown historical repair supply');
+    b.stocks[org][material]=(b.stocks[org][material]??0)+x.repairStock;
+    b.targets[site+'-supplies']={location:loc,progress:0,goods:{kind:'buy',item:material,vendor:org,quantity:1,price:x.repairPrice??2,cost:0,seconds:60,dc:0,uses:x.repairStock}};
+   }
+  }
   for(const [i,lesson] of (t.curriculum??[]).entries()){
    const {at,opportunity,...practice}=structuredClone(lesson),restricted=['arcane','runic','martial','soul'].includes(t.system);
    // Some native laws admit only ordinary disclosed opportunities, not
