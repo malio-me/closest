@@ -51,7 +51,7 @@ export function seededPopulationBatches(s,seed,h,era){
    ['social','values working with others and becoming trusted locally']
   ];
   const origin=d(origins.length),path=d(paths.length),[motive,ambition]=motives[d(motives.length)],g=d(100);
-  const culture=eraCulture(era),influenced=era&&era.culture!=='concord'&&d(4)!==0;
+  const culture=eraCulture(era),influenced=era&&(era.culture!=='concord'||era.customCulture)&&d(4)!==0;
   const preferred=influenced?culture.motives[d(culture.motives.length)]:motive;
   if(influenced){
    const pressure=culture.pressures[d(culture.pressures.length)];

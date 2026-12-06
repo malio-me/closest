@@ -19,7 +19,10 @@ export const eraCultures={
  heroes:{value:'remarkable public achievements, exploration and disputed ideals of heroism',customs:['retell accounts of public feats','recognise local service','debate the obligations of the powerful'],pressures:['expectations of personal sacrifice','rival accounts of celebrated achievements'],motives:['aid','growth','duty','social']},
  brutal:{value:'survival, contested authority and the tension between coercion and mutual aid',customs:['remember households lost to hardship','negotiate mutual protection','record debts and obligations'],pressures:['insecurity and exploitation','conflicts between self-preservation and solidarity'],motives:['survival','survival','growth','aid']}
 };
-export function eraCulture(era){return eraCultures[era?.culture]??eraCultures.concord;}
+export function eraCulture(era){return era?.customCulture??eraCultures[era?.culture]??eraCultures.concord;}
+const textValue=(v,max=400)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
+const textList=(v,min=1,max=12)=>Array.isArray(v)&&v.length>=min&&v.length<=max&&v.every(x=>textValue(x));
+function validCustomCulture(c){return c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).length===4&&textValue(c.value)&&textList(c.customs)&&textList(c.pressures,2)&&Array.isArray(c.motives)&&c.motives.length>0&&c.motives.length<=12&&c.motives.every(m=>['growth','survival','duty','aid','social'].includes(m));}
 const profiles={
  concord:{name:'Concord Era',year:742,...defaults},
  cultivation:{name:'Golden Age of Cultivation',year:316,...defaults,aether:'abundant',spiritual:'abundant',provisions:'abundant',vitality:'abundant',spatial:'abundant',masters:'abundant',education:'abundant',culture:'cultivation'},
@@ -36,10 +39,13 @@ export function chooseHistoricalEra(seed,choice){
  if(choice===undefined)return null; // legacy fixtures retain exact foundations
  if(choice==='random'){const rng={rng:Math.imul(seed^0xc1785739,0x9e3779b1)>>>0};choice=Object.keys(profiles)[drawPopulation(rng,Object.keys(profiles).length)];}
  if(typeof choice==='string'){if(!own(profiles,choice))throw Error('unknown historical era');return {...profiles[choice]};}
- if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
+ if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year','customCulture','civilisations','histories',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
  const out={...defaults,...choice};
  if(Object.keys(defaults).some(k=>k==='culture'?!own(eraCultures,out[k]):!levels.includes(out[k])))throw Error('invalid historical conditions');
- return out;
+ if(out.customCulture!==undefined&&!validCustomCulture(out.customCulture))throw Error('invalid authored culture');
+ if(out.civilisations!==undefined&&(!Array.isArray(out.civilisations)||out.civilisations.length>8))throw Error('invalid authored civilisation list');
+ if(out.histories!==undefined&&(!out.histories||typeof out.histories!=='object'||Array.isArray(out.histories)||Object.values(out.histories).some(h=>!h||typeof h!=='object'||Object.keys(h).some(k=>!['era','year','periods','traditions'].includes(k))||!textList(h.periods,1)||!textList(h.traditions,1)||h.era!==undefined&&!textValue(h.era,100)||h.year!==undefined&&(!Number.isSafeInteger(h.year)||h.year<1||h.year>1000000000))))throw Error('invalid authored historical annals');
+ return structuredClone(out);
 }
 export function eraTalent(rng,era){
  if(!era||era.talent==='ordinary')return drawPopulationPotential(rng);
@@ -92,12 +98,14 @@ export function historicalWorldBatch(s,seed,main){
  const b={entities:{},facts:{},calendars:{}};
  if(!main)return b;
  const rng={rng:(seed^0x64fe2781)>>>0},calendar=s.calendars.common;
+ for(const [id,h] of Object.entries(main.histories??{}))if(s.worldScopes[id]?.kind!=='world'||id==='elyndra-world'&&(h.era!==undefined&&h.era!==main.name||h.year!==undefined&&h.year!==main.year))throw Error('invalid authored history world or main calendar');
  for(const [world,w] of Object.entries(s.worldScopes).filter(([,w])=>w.kind==='world').sort(([a],[b])=>a.localeCompare(b))){
-  const era=world==='elyndra-world'?main:chooseHistoricalEra(drawPopulation(rng,65536),'random');
+  const authored=main.histories?.[world],era=world==='elyndra-world'?main:chooseHistoricalEra(drawPopulation(rng,65536),'random');
+  if(authored&&world!=='elyndra-world'){era.name=authored.era??era.name;era.year=authored.year??era.year;}
   const pool=[...ancient],past=Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]),[age,tradition]=past[0],id='era-history-'+world,name=s.world.entities[world].name;
   b.entities[id]={kind:'archive',name:name+' Historical Annals',summary:'Local chronological traditions and the presently recognised period.',links:[{kind:'entity',id:world}]};
-  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' uses the '+era.name+' calendar; its opening year is '+era.year+'. Earlier local traditions refer to the '+age+', '+past[1][0]+' and '+past[2][0]+'. Their earliest chronology is disputed.'};
-  b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:past.map(x=>x[1]).join(' ')};
+  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' uses the '+era.name+' calendar; its opening year is '+era.year+'. Earlier local traditions refer to '+(authored?authored.periods.join('; '):[age,past[1][0],past[2][0]].join('; '))+'. Their earliest chronology is disputed.'};
+  b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:authored?authored.traditions.join(' '):past.map(x=>x[1]).join(' ')};
   b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:'Influential local traditions emphasise '+eraCulture(era).value+'. Individual households, institutions and dissenters have differing views.'};
   if(world==='elyndra-world')b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'; embodied conditions '+era.vitality+'; spatial conditions '+era.spatial+'; ecological abundance '+era.ecology+'; divine resources '+era.devotion+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
   else b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};

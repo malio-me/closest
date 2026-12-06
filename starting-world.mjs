@@ -1,4 +1,4 @@
-import {eraCivilisationLand,eraCivilisationSociety} from './historical-civilisations.mjs';
+import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety} from './historical-civilisations.mjs';
 import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
 import {chooseHistoricalEra,applyEraDefinitions,historicalWorldBatch,eraMasterBatches} from './historical-eras.mjs';
 import {enduranceDevelopment} from './physical-health.mjs';
@@ -291,12 +291,12 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    s=register(s,b,'era-civic-institution-'+(i+1));
    for(const id of b.accounts)s.economy.balances[id]=s.organisations[id]?250:15;
   }
-  const land=eraCivilisationLand(s,worldSeed,era,helpers);
-  if(land){
-   s=register(s,land.batch,'era-polity-land');
+  for(const plan of eraCivilisationPlans(era)){
+   const land=eraCivilisationLand(s,worldSeed,era,helpers,plan);
+   s=register(s,land.batch,land.prefix+'-land');
    const society=eraCivilisationSociety(s,worldSeed,era,land,helpers);
-   s=register(s,society.batch,'era-polity-society');
-   s=register(s,society.civilian,'era-polity-civilian');
+   s=register(s,society.batch,land.prefix+'-society');
+   s=register(s,society.civilian,land.prefix+'-civilian');
    for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?800:s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
    if(physicalEndurance)for(const id of Object.keys(society.batch.actors)){const actor=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(actor.living.health.maxStamina===undefined)Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
   }

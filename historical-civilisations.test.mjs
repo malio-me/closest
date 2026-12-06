@@ -27,7 +27,28 @@ test('enlightened society has divided authority, a real historic Runic installat
  assert.ok(s.economy.professions['aether-engineering']);
  const art=s.runicArtifacts['era-polity-thermal-works'];assert.equal(art.owner,'era-polity-elder');assert.equal(art.proven,true);
  assert.equal(s.runic['era-polity-elder'].order,5);
- const q={requestId:'test-thermal-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:art.owner,intent:'attempt',targetId:'era-polity-thermal-use'};
+ // Isolate the existing authored goal in a disposable scheduler fixture.
+ // Direct NPC commands must remain rejected; the ordinary autonomous turn
+ // selects and pays for the operation instead.
+ const npc=s.actors[art.owner];npc.agency.routine.nextAt=s.time;npc.agency.goals=npc.agency.goals.filter(g=>g.targetId==='era-polity-thermal-use');npc.agency.goals[0].priority=100;
+ const q={requestId:'test-thermal-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:art.owner,intent:'npc-turn',targetId:art.owner};
  const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.ok(r.state.actors[art.owner].mana<s.actors[art.owner].mana);assert.ok(r.state.runicArtifacts['era-polity-thermal-works'].integrity<art.integrity);
  validate(r.state);
+});
+
+test('GM can author mixed societies and ancient traditions without fixed era, people or technology templates',()=>{
+ const common={title:'Harbour Commonwealth',race:'halfling',secondary:'orc',government:'divided',office:'Harbour chair',profession:'tide-engineering',skill:'sluice-survey',job:'Tide engineer',purpose:'maintaining safe tidal transport',origin:'independent harbour compacts',population:1800,production:35,travel:1800,ancient:'none'};
+ const culture={value:'public engineering and the preservation of oral histories',customs:['recite the tide records'],pressures:['competing water rights','disagreement over public infrastructure'],motives:['aid','growth','duty']};
+ const era={name:'Age of the Drowned Roads',year:51,customCulture:culture,technical:'abundant',civilisations:[{...common,id:'tide',name:'Orun',capitalName:'Seven Locks',weights:[90,10]},{...common,id:'reed',name:'Mire',race:'orc',secondary:'halfling',government:'dynastic',profession:'reed-medicine',skill:'salve-making',job:'Reed healer',purpose:'preserving local healing knowledge',population:380,production:7,travel:10800,ancient:'soul'}],histories:{'elyndra-world':{periods:['Age of the Drowned Roadmakers','Long Flood'],traditions:['Old songs attribute submerged roads to an unknown people.']}}};
+ const d=prepareStartingWorld({...base,campaignId:'era-authored-polities',era}),s=d.state;
+ assert.equal(s.world.entities['era-polity-tide-capital'].name,'Seven Locks');
+ assert.ok(localMortalWeights(s,'era-polity-tide-capital').halfling>localMortalWeights(s,'era-polity-tide-capital').orc);
+ assert.ok(localMortalWeights(s,'era-polity-reed-capital').orc>localMortalWeights(s,'era-polity-reed-capital').halfling);
+ assert.deepEqual(s.organisations['era-polity-tide-authority'].roles.finance.permissions,['treasury']);
+ assert.ok(familyEligible(s,'era-polity-reed-authority','era-polity-reed-heir'));
+ assert.ok(s.economy.professions['tide-engineering']&&s.economy.professions['reed-medicine']);
+ assert.equal(s.runicArtifacts['era-polity-tide-thermal-works'],undefined);
+ assert.match(s.world.facts['fact-era-history-elyndra-world-tradition'].text,/submerged roads/);
+ assert.match(s.world.facts['fact-era-history-elyndra-world-culture'].text,/oral histories/);
+ validate(s);
 });
