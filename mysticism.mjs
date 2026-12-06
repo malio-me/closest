@@ -43,10 +43,26 @@ export function validateMysticism(s){
 }
 // Historical religious attainment is independent of a currently approved
 // petition or usable blessing. Patron and site are established identities.
-export function historicalMysticism(s,a,choice){
+export function historicalMysticism(s,a,choice,world){
  const l=lawFor(s,a),n=choice.consecration,site=s.mysticismSites?.[choice.site];
- if(!only(choice,['consecration','site','charge'])||!int(n,1,Math.min(4,l.maxConsecration))||!site||site.law!==mFor(s,a).law||!known(s,a,site.fact))throw Error('invalid historical sacred attainment');
- return {proofs:mysticismNames.slice(0,n),site:choice.site,patron:site.patron,charge:choice.charge??0};
+ if(!only(choice,['consecration','site','charge',...(n>=7?['legateMission']:[]),...(n>=9?['miracleMission']:[])])||!int(n,1,Math.min(9,l.maxConsecration))||!site||site.law!==mFor(s,a).law||!known(s,a,site.fact))throw Error('invalid historical sacred attainment');
+ const patch={proofs:mysticismNames.slice(0,n),site:choice.site,patron:site.patron,charge:choice.charge??0},spent={site:choice.site,until:Math.max(1,s.time),remaining:0};
+ if(n>=5)patch.vessel={site:choice.site};
+ if(n>=6)patch.manifestation={...spent};
+ if(n>=7){
+  const t=s.targets[choice.legateMission];
+  if(!world?.registered.targets.includes(choice.legateMission)||t?.context?.actorId!==a||t.mysticismUse?.site!==choice.site||t.mysticismUse?.law!==site.law||t.mysticismUse?.mode!=='legate')throw Error('invalid historical sacred legate proof');
+  patch.legate={site:choice.site,mission:choice.legateMission};
+ }
+ if(n>=8)patch.sanctification={...spent};
+ if(n>=9){
+  const t=s.targets[choice.miracleMission],p=t?.mysticism;
+  if(!world?.registered.targets.includes(choice.miracleMission)||p?.kind!=='perform-miracle'||p.site!==choice.site||p.law!==site.law||p.subject!==a||p.purpose!=='miracle'||p.patient===a||!world.registered.actors.includes(p.patient)||!known(s,p.patient,site.fact))throw Error('historical miracle requires independent newly authored patient and shared sacred record');
+  patch.miracle={site:choice.site,mission:choice.miracleMission};
+ }
+ // Prior consecration does not establish current faith, petitions, blessings,
+ // patient consent, manifestation, sanctification, or a temple charter.
+ return patch;
 }
 export function registerMysticism(s,inputs){
  for(const [k,l] of Object.entries(inputs.mysticismLaws??{})){const d=s.mysticismLaws??={};if(!id(k)||own(d,k))throw Error('duplicate Mysticism law');validateLaw(l);d[k]=structuredClone(l);}

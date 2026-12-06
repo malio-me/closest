@@ -56,7 +56,8 @@ function validSacredTraditions(v){
  if(!Array.isArray(v)||v.length>8)return false;
  const seen=new Set();
  return v.every(t=>{
-  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','name','aspect','concept','custodian','age','history','rank','deu','at'].includes(k))||!identifier(t.id)||t.id.length>12||seen.has(t.id)||!label(t.name,100)||!label(t.aspect,150)||!identifier(t.concept)||!label(t.custodian,100)||!int(t.age,1,1000000)||!label(t.history,1000)||!int(t.rank,1,4)||!int(t.deu,0,1000000)||t.at!==undefined&&!['capital','village'].includes(t.at))return false;
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','name','aspect','concept','custodian','age','history','rank','deu','at','temple'].includes(k))||!identifier(t.id)||t.id.length>12||seen.has(t.id)||!label(t.name,100)||!label(t.aspect,150)||!identifier(t.concept)||!label(t.custodian,100)||!int(t.age,1,1000000)||!label(t.history,1000)||!int(t.rank,1,4)||!int(t.deu,0,1000000)||t.at!==undefined&&!['capital','village'].includes(t.at))return false;
+  if(t.temple!==undefined&&(!record(t.temple)||Object.keys(t.temple).some(k=>!['history','capacity','charge'].includes(k))||!label(t.temple.history,1000)||!int(t.temple.capacity,16,1000)||!int(t.temple.charge,0,18)))return false;
   seen.add(t.id);return true;
  });
 }
@@ -389,6 +390,35 @@ export function eraSacredBatches(s,seed,era,land,h){
   }
   b.historicalAttainment={[god]:{fact:bio,native:{godhood:{rank:t.rank,deu:t.deu,...(t.rank>=3?{domain}:{})}}}};
   b.divineEssenceSources[source].capacity=era.devotion==='abundant'?5000000:era.devotion==='scarce'?200000:1000000;
+  if(t.temple){
+   const site='sacred-site-'+slug,law='foundation-mysticism',siteFact='fact-'+site,leg=slug+'-past-legate',miracle=slug+'-past-miracle',commission=slug+'-commission-temple';
+   const rite=(key,kind,extra={},location=loc,seconds=8)=>b.targets[slug+'-'+key]={location,progress:0,mysticism:{law,site,kind,seconds,dc:1,...extra}};
+   const biography='fact-'+worker+'-biography';
+   b.facts[biography].text+=' '+t.temple.history;
+   b.entities['person-'+worker].summary+=' '+t.temple.history;
+   b.targets[leg]={location:loc,progress:0,context:{actorId:worker,description:'Exercise an individually authorized legate capability.',dc:8,cost:0,seconds:4,uses:1,requiresKnowledge:[siteFact],successFacts:[]},mysticismUse:{law,site,mode:'legate'}};
+   rite('past-miracle','perform-miracle',{subject:worker,patient:leader,purpose:'miracle'});
+   b.historicalAttainment[worker]={fact:biography,native:{mysticism:{consecration:9,site,charge:t.temple.charge,legateMission:leg,miracleMission:miracle}}};
+   // Actual qualifications and membership are separate from native proof.
+   const credential={profession:'ritual-service',qualification:'ritual-service-competency'};
+   if(!s.economy.professions[credential.profession]?.qualifications.includes(credential.qualification))throw Error('unknown temple professional qualification');
+   const career=b.backgrounds[worker].careers[credential.profession].record;
+   career.cp=Math.max(career.cp,30);career.qualifications=[credential.qualification];
+   b.organisations[org].roles.keeper={title:'Qualified temple keeper',rank:1,permissions:['treasury']};
+   b.organisations[org].members[worker].role='keeper';
+   b.targets[org+'-work-member'].affiliation.roles=['keeper'];
+   b.mysticismTemples={[site]:{organisation:org,credential,capacity:t.temple.capacity}};
+   rite('commission-temple','commission-temple');
+   rite('petition-temple','petition',{purpose:'temple-charter',mission:commission},loc,30);
+   rite('contribute-temple','contribute-temple',{amount:12});
+   rite('prepare-temple','prepare-rite',{amount:6});
+   rite('suspend-temple','suspend-temple',{},'divine-heavens');
+   rite('decline-request','decline',{subject:worker},'divine-heavens',30);
+   // No automatic petition or agreement. A later local patient service
+   // is authored through the existing sacredServiceActions owner.
+   b.actors[worker].agency.goals=b.actors[worker].agency.goals.filter(g=>!['petition-communion','commune','consecrate'].includes(g.id));
+   b.actors[god].agency.goals=b.actors[god].agency.goals.filter(g=>g.id!=='answer-communion');
+  }
   const publicTargets={
    [slug+'-notice']:{location:loc,progress:0,context:{publicNotice:true,description:'Read the historical fellowship charter.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}},
    [slug+'-join']:{location:loc,progress:0,organisation:{id:org,kind:'join',seconds:120,cost:0,uses:30}}
@@ -609,6 +639,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
    native.site=t.sacredSite;
    if(!b.actors[mentor].knowledge.includes(site.fact))b.actors[mentor].knowledge.push(site.fact);
    for(const [kind,extra] of [['petition',{purpose:'benediction'}],['prepare-rite',{amount:1}],['benediction',{}]])b.targets[org+'-'+kind]={location:loc,progress:0,mysticism:{law,site:t.sacredSite,kind,seconds:8,dc:8,...extra}};
+   for(const kind of ['answer','decline'])b.targets[org+'-'+kind]={location:s.actors[site.patron].location,progress:0,mysticism:{law,site:t.sacredSite,kind,subject:mentor,seconds:30,dc:1}};
   }
   for(const [i,lesson] of (t.curriculum??[]).entries()){
    const {at,opportunity,...practice}=structuredClone(lesson),restricted=['arcane','runic','martial','soul'].includes(t.system);

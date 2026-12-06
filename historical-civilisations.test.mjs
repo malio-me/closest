@@ -15,6 +15,8 @@ import {opportunityGoals} from './world-routines.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {prepareRecipeBatch} from './goods.mjs';
 import {prepareRunicUse,prepareRunic} from './runic.mjs';
+import {prepareMysticism} from './mysticism.mjs';
+import {sacredServiceActions} from './starting-world-divine.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
  const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
@@ -566,4 +568,29 @@ test('historical Runic industry preserves construct proof but requires live agre
  s.goods.stocks[operator][material]=1;turn(operator,site+'-deposit-1','historical-industry-deposit');assert.equal(s.goods.stocks[site][material],1);
  const before=s.runicArtifacts[site].charge,integrity=s.runicArtifacts[site].integrity,coins=s.economy.balances[operator];
  turn(operator,site+'-produce','historical-industry-production');assert.equal(s.goods.stocks[site][output],1);assert.equal(s.goods.stocks[site][material],undefined);assert.ok(s.runicArtifacts[site].charge<before);assert.ok(s.runicArtifacts[site].integrity<integrity);assert.equal(s.economy.balances[operator],coins+2);validate(s);
+});
+
+
+test('historical sacred institutions retain qualified practitioners but require present divine approval, patient consent and funded treatment',()=>{
+ const slug='era-polity-mercy-sac-court',org='power-'+slug,worker=org+'-worker',leader=org+'-leader',god='deity-'+slug,site='sacred-site-'+slug;
+ const era={name:'Age of the Old Mercy Court',year:801,civilisations:[{id:'mercy',base:'withering',ancient:'none',sacredTraditions:[{id:'court',name:'Keeper of Mercy',aspect:'Healing',concept:'mercy',custodian:'Keeper of Records',age:900,history:'A historic divine fellowship survived an earlier collapse.',rank:4,deu:500,temple:{history:'The temple keeper completed an earlier legate mission and a consensual miracle for the present fellowship leader, then lost the former charter.',capacity:60,charge:12}}]}]};
+ let s=prepareStartingWorld({...base,campaignId:'historical-mercy-court',era}).state;
+ assert.equal(s.mysticism[worker].proofs.length,9);assert.equal(s.mysticism[worker].manifestation.remaining,0);assert.equal(s.mysticism[worker].sanctification.remaining,0);assert.equal(s.mysticism[worker].miracle.mission,slug+'-past-miracle');assert.equal(s.mysticismTemples[site].charter,undefined);assert.equal(s.patronageFaith?.[worker],undefined);assert.equal(s.mysticismRequests?.[worker],undefined);assert.equal(s.mysticismBlessings?.[leader],undefined);
+ assert.ok(s.actors[worker].career['ritual-service'].qualifications.includes('ritual-service-competency'));
+ const turn=(actor,targetId,intent='cultivate-mysticism')=>{const a=s.actors[actor];a.agency.goals=[{id:'sacred-decision',targetId,intent,motive:'duty',priority:100,repeat:false,done:false}];a.agency.routine.nextAt=s.time;const r=resolve(s,{requestId:'mercy-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:actor,intent:'npc-turn',targetId:actor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
+ const plan=(actor,id)=>prepareMysticism(s,{actorId:actor,targetId:id},s.targets[id]);
+ assert.ok(plan(worker,slug+'-commission-temple').reason);
+ turn(worker,slug+'-petition-temple');turn(god,slug+'-decline-request');assert.equal(s.mysticismRequests[worker].status,'declined');assert.ok(plan(worker,slug+'-commission-temple').reason);
+ turn(worker,slug+'-petition-temple');turn(god,slug+'-answer-communion');turn(worker,slug+'-commission-temple');assert.equal(s.mysticismTemples[site].charter.active,true);assert.equal(s.mysticismTemples[site].charter.reserve,0);
+ for(let i=0;i<6&&s.mysticism[worker].charge<12;i++)turn(worker,slug+'-prepare-temple');
+ turn(worker,slug+'-contribute-temple');assert.equal(s.mysticismTemples[site].charter.reserve,12);
+ // A live local injury fixture, not a generated historical wound or healed state.
+ s.actors[leader].living.health.hp-=8;
+ const service=sacredServiceActions(s,{site,provider:worker,patient:leader,manager:leader,fee:3}),id=service.service;
+ const r=resolve(s,{requestId:'mercy-service-definition',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:service.inputs},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ for(const who of [worker,leader]){const inspect=Object.keys(service.inputs.targets).find(k=>service.inputs.targets[k].context?.actorId===who);turn(who,inspect,'attempt');}
+ for(let i=0;i<6&&s.mysticism[worker].charge<4;i++)turn(worker,slug+'-prepare-temple');
+ turn(worker,id+'-petition');turn(god,id+'-answer');turn(worker,id+'-offer');assert.ok(plan(worker,id+'-deliver').reason);turn(leader,id+'-accept');assert.ok(plan(worker,id+'-deliver').reason);turn(leader,id+'-fund');
+ const money=s.economy.balances[org],before=s.actors[leader].living.health.hp;turn(worker,id+'-deliver');assert.equal(s.mysticismServices[id].state.status,'completed');assert.equal(s.mysticismTemples[site].charter.reserve,0);assert.equal(s.economy.balances[org],money-3);assert.ok(s.actors[leader].living.health.hp>before);assert.equal(s.mysticism[leader],undefined);
+ turn(god,slug+'-suspend-temple');assert.equal(s.mysticismTemples[site].charter.active,false);validate(s);
 });

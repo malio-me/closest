@@ -890,7 +890,7 @@ test('historical primordial Genesis proof preserves independent scopes without c
  b.worldScopes={realm:{kind:'realm',...define('realm','realm',{resistance:1})},world:{kind:'world',...define('world','world',{parent:'realm',resistance:1})},other:{kind:'world',...define('other','world',{parent:'realm',resistance:1})},region:{kind:'region',...define('region','region',{parent:'world',locations:['yard'],resistance:1})},annex:{kind:'region',...define('annex','region',{parent:'other',locations:['old-archive'],resistance:1})}};
  b.wildSpecies={oldplant:define('oldplant','species',{family:'plant'}),newplant:define('newplant','species',{family:'plant'})};b.biospheres={region:{capacity:100,populations:{oldplant:20}},annex:{capacity:100,populations:{oldplant:10}}};
  const grove=define('grove','site');b.entities.grove.links=[{kind:'actor',id:'elder'}];peer.knowledge.push(grove.fact);
- b.items={fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}};b.stocks={grove:{}};
+ b.items={fruit:{name:'Fruit',kind:'food'},biomass:{name:'Substrate',kind:'material'}};b.stocks={grove:{},elder:{}};
  b.transmutationLaws={ge:law};b.transmutationEnroll=Object.fromEntries(['elder','peer'].map(id=>[id,{law:'ge',talent:{group:'genesis',disciplines:['transmutation'],profile:'C'}}]));
  b.genesisSites={grove:{owner:'elder',law:'ge',location:'yard',fact:grove.fact,output:'fruit'}};
  const target=(kind,subject,extra={})=>({location:'yard',progress:0,transmutation:{law:'ge',kind,subject,seconds:12,dc:1,...extra}});
