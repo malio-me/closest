@@ -986,8 +986,20 @@ test('earned Arcane middle and apex circles have moderated supernatural growth a
  // Each specimen earns current anatomy from ignition through its own
  // progression. No retrospective health reconstruction.
  const early=firstFive(currentApexSetup()),middle=step(midProof(midReady(10,currentApexSetup()),10),'circle-10');
- let advanced=advancedReady(15,currentApexSetup());advanced=step(advancedProof(advanced,15),'circle-15');
- let apex=renewWorld(apexReady(20,currentApexSetup()));apex=step(step(apex,'unity'),'circle-20');
+ // Compare real contextual breakthroughs with the original earned
+ // specimens, without disturbing their authored route or RNG history.
+ const contextualBreakthrough=(state,n)=>{
+  const portable=structuredClone(state),target='circle-'+n;delete portable.targets[target];validate(portable);
+  const before=JSON.stringify(portable),option=nativeProgressionOptions(portable,'a','player').find(x=>x.kind==='advance-circle'&&x.subject===n);
+  assert.ok(option,JSON.stringify({n,options:nativeProgressionOptions(portable,'a','player')}));assert.equal(option.source,'contextual');assert.equal(JSON.stringify(portable),before);
+  const empty=structuredClone(portable);empty.actors.a.mana=0;
+  assert.ok(!nativeProgressionOptions(empty,'a','player').some(x=>x.kind==='advance-circle'&&x.subject===n));
+  const request=q(portable,option.targetId),out=resolve(portable,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(av(out.state).circle.number,n);assert.equal(out.state.actors.a.mana,portable.actors.a.mana-option.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ };
+ let advanced=advancedReady(15,currentApexSetup());
+ const unfinished=structuredClone(advanced);delete unfinished.targets['circle-15'];assert.ok(!nativeProgressionOptions(unfinished,'a','player').some(x=>x.kind==='advance-circle'&&x.subject===15));
+ advanced=advancedProof(advanced,15);contextualBreakthrough(advanced,15);advanced=step(advanced,'circle-15');
+ let apex=renewWorld(apexReady(20,currentApexSetup()));apex=step(apex,'unity');contextualBreakthrough(apex,20);apex=step(apex,'circle-20');
  const curve=[];
  for(let s of [early,middle,advanced,apex]){
   validate(s);
