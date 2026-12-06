@@ -450,3 +450,20 @@ test('independent traditions preserve usable and ruined supernatural infrastruct
  const turn=resolve(n,{requestId:'operate-surviving-inscription',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:mentor,intent:'npc-turn',targetId:mentor},'world');assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.ok(turn.state.runicArtifacts[working].integrity<n.runicArtifacts[working].integrity);assert.equal(turn.state.runicArtifacts[broken].integrity,0);assert.equal(turn.state.goods.stocks[org][material],2);validate(turn.state);
  const bad=structuredClone(era);bad.civilisations[0].traditions[0].shareFacts=['fact-unknown'];assert.throws(()=>prepareStartingWorld({...base,campaignId:'historical-invalid-share',era:bad}),/civilisation profile/);
 });
+
+
+test('historical native institutions preserve independent spatial anchors, finite soul sources, closed spirit history and consent-bound care',()=>{
+ const p='era-polity-crossing',spatial=p+'-trad-survey',soul=p+'-trad-soul',covenant=p+'-trad-spirit',care=p+'-trad-care',patient=p+'-elder';
+ const era={name:'Age of Divergent Traditions',year:601,civilisations:[{id:'crossing',base:'withering',ancient:'none',traditions:[
+ {id:'survey',system:'dimensional',name:'Old Surveyors',race:'human',age:63,history:'The survey school preserves an old spatial reference.',native:{attainment:5,sru:12},anchors:[{id:'marker',name:'Old Meridian Marker',history:'A surviving stable spatial reference.',attuned:true}]},
+ {id:'soul',system:'soul',name:'Memorial School',race:'human',age:64,history:'The school preserves a diminishing source.',native:{stage:8,su:20,essence:0},essenceSources:[{id:'well',name:'Memorial Well',history:'An old source with limited remaining essence.',stock:12,effort:4}]},
+ {id:'spirit',system:'covenant',name:'Wind Accord',race:'human',age:60,history:'A past agreement survives only in the records.',native:{grade:5,cru:10},spirit:{name:'Wind of the Pass',age:200,history:'An independent spirit remembers the earlier crossing.',axis:3,nature:'wind',teaching:'An old teaching on the winds.',pastPact:{history:'Both parties fulfilled an earlier agreement.',duration:120,initiator:2,spirit:2}}},
+ {id:'care',system:'transmutation',name:'House of Regrowth',race:'human',age:65,history:'A local practitioner preserves regenerative methods.',native:{stage:4,gcu:0,metabolic:0},care:{patients:[patient],stock:3}}
+ ]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-native-legacies',era}),s=d.state,anchor=spatial+'-anchor-marker',source=soul+'-essence-well-gather',peer=covenant+'-spirit',pact=covenant+'-past-pact',healer=care+'-mentor';
+ assert.equal(s.dimensionalAnchors[anchor].location,p+'-capital');assert.deepEqual(s.dimensional[spatial+'-mentor'].anchors,[anchor]);assert.equal(s.targets[source].soul.stock,12);
+ assert.equal(s.spirits[peer].axis,3);assert.equal(s.actors[peer].living.origin,'spirit');assert.equal(s.covenant[covenant+'-mentor'].binding,pact);assert.equal(s.covenantPacts[pact].state.status,'closed');assert.equal(s.covenantPacts[pact].state.channeled,true);assert.equal(s.spiritMessages?.[covenant+'-mentor'],undefined);
+ assert.equal(s.goods.stocks[healer][s.transmutationLaws['foundation-transmutation'].substrate],3);assert.equal(s.genesisCare?.[patient],undefined);assert.equal(s.targets[care+'-care-1'].transmutation.patient,patient);validate(s);
+ const invalid=structuredClone(era);invalid.civilisations[0].traditions[0].anchors[0].attuned=true;invalid.civilisations[0].traditions[0].native.attainment=1;
+ assert.throws(()=>prepareStartingWorld({...base,campaignId:'invalid-historical-anchor',era:invalid}));
+});

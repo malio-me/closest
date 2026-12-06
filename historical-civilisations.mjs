@@ -127,12 +127,34 @@ function validInstallations(t){
   seen.add(x.id);return true;
  });
 }
+// Native legacies attach to the institution that actually preserves them.
+// Each definition uses its own native resource and access law.
+function validNativeLegacies(t){
+ const sites=t.anchors??t.essenceSources;
+ if(t.anchors!==undefined&&t.system!=='dimensional'||t.essenceSources!==undefined&&t.system!=='soul')return false;
+ if(sites!==undefined){
+  const seen=new Set();
+  if(!Array.isArray(sites)||sites.length>6||!sites.every(x=>{
+   const extra=t.system==='dimensional'?['attuned']:['stock','effort'];
+   if(!record(x)||Object.keys(x).some(k=>!['id','name','history',...extra].includes(k))||!identifier(x.id)||x.id.length>12||seen.has(x.id)||!label(x.name,100)||!label(x.history,1000))return false;
+   seen.add(x.id);
+   return t.system==='dimensional'?x.attuned===undefined||typeof x.attuned==='boolean':int(x.stock,0,1000000)&&int(x.effort,1,100);
+  }))return false;
+ }
+ if(t.spirit!==undefined){
+  const x=t.spirit;
+  if(t.system!=='covenant'||!record(x)||Object.keys(x).some(k=>!['name','age','history','axis','nature','teaching','pastPact'].includes(k))||!label(x.name,100)||!int(x.age,1,1000000)||!label(x.history,1000)||!int(x.axis,1,8)||!identifier(x.nature)||!label(x.teaching,1000))return false;
+  if(x.pastPact!==undefined&&(!record(x.pastPact)||Object.keys(x.pastPact).some(k=>!['history','duration','initiator','spirit'].includes(k))||!label(x.pastPact.history,1000)||!int(x.pastPact.duration,30,3600)||!int(x.pastPact.initiator,1,6)||!int(x.pastPact.spirit,1,6)))return false;
+ }
+ if(t.care!==undefined&&(t.system!=='transmutation'||!record(t.care)||Object.keys(t.care).some(k=>!['patients','stock'].includes(k))||!textKeys(t.care.patients,6)||!int(t.care.stock,0,10000)))return false;
+ return t.sacredSite===undefined||t.system==='mysticism'&&label(t.sacredSite,80);
+}
 function validTraditions(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
  const seen=new Set();
  return v.every(t=>{
-  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','shareFacts','focus','curriculum','at','open','installations'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!validInstallations(t)||t.shareFacts!==undefined&&(!textKeys(t.shareFacts,20)||!t.shareFacts.every(k=>Array.isArray(t.knownFacts)&&t.knownFacts.includes(k)))||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||!t.native||typeof t.native!=='object'||Array.isArray(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','shareFacts','focus','curriculum','at','open','installations','anchors','essenceSources','spirit','care','sacredSite'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!validInstallations(t)||!validNativeLegacies(t)||t.shareFacts!==undefined&&(!textKeys(t.shareFacts,20)||!t.shareFacts.every(k=>Array.isArray(t.knownFacts)&&t.knownFacts.includes(k)))||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||!t.native||typeof t.native!=='object'||Array.isArray(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
   seen.add(t.id);return true;
  });
 }
@@ -392,6 +414,63 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.stocks[org][material]=(b.stocks[org][material]??0)+x.repairStock;
     b.targets[site+'-supplies']={location:loc,progress:0,goods:{kind:'buy',item:material,vendor:org,quantity:1,price:x.repairPrice??2,cost:0,seconds:60,dc:0,uses:x.repairStock}};
    }
+  }
+  const nativeSite=(x,kind)=>{
+   const site=org+'-'+kind+'-'+x.id,f='fact-'+site;
+   b.entities[site]=entity('site',x.name,x.history,[link('entity',org),link('entity',loc)]);
+   b.facts[f]=fact(site,x.history);
+   b.actors[mentor].knowledge.push(f);b.actors[mentor].agency.shareable.push(f);
+   b.targets[site+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the local record of '+x.name+'.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[f]}};
+   return {site,f};
+  };
+  for(const x of t.anchors??[]){
+   const {site,f}=nativeSite(x,'anchor');
+   (b.dimensionalAnchors??={})[site]={law,location:loc,fact:f};
+   if(x.attuned){const anchors=native.anchors??=[];if(anchors.includes(site))throw Error('duplicate historical attunement');anchors.push(site);}
+   b.targets[site+'-attune']={location:loc,progress:0,dimensional:{law,kind:'attune-anchor',subject:site,seconds:60,dc:8}};
+  }
+  for(const x of t.essenceSources??[]){
+   const {site,f}=nativeSite(x,'essence');
+   b.targets[site+'-gather']={location:loc,progress:0,soul:{law,kind:'gather-essence',stock:x.stock,effort:x.effort,su:0,cost:1,seconds:60,dc:8},opportunity:{knowledge:f,intent:'cultivate-soul',motive:'growth',priority:60,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:Number.MAX_SAFE_INTEGER}};
+  }
+  if(t.spirit){
+   const x=t.spirit,peer=org+'-spirit',teaching='fact-'+peer+'-teaching';
+   const sf=person(b,{id:peer,name:x.name,location:loc,age:x.age,story:x.history,traits:Array.from({length:5},()=>20+d(61)),share:[info]});
+   b.actors[peer].living.origin='spirit';
+   b.facts[teaching]=fact('person-'+peer,x.teaching);
+   b.actors[peer].knowledge.push(teaching);b.actors[peer].agency.shareable.push(teaching);
+   b.actors[mentor].knowledge.push(sf,teaching);
+   b.spirits={[peer]:{fact:sf,axis:x.axis,nature:x.nature}};
+   b.covenantEnroll[peer]={law,talent:{group:'covenant',disciplines:['covenant'],profile:eraTalent(rng,era)}};
+   if(native.spirit!==undefined||native.communionFact!==undefined||native.completedPact!==undefined)throw Error('historical spirit references must not conflict');
+   native.spirit=peer;if(native.grade>=2)native.communionFact=teaching;
+   if(x.pastPact){
+    if(native.grade<4)throw Error('historical pact requires appropriate Covenant attainment');
+    const pact=org+'-past-pact',f='fact-'+pact;
+    b.entities[pact]=entity('object','Historical covenant',x.pastPact.history,[link('actor',mentor),link('actor',peer)]);
+    b.facts[f]=fact(pact,x.pastPact.history);b.actors[mentor].knowledge.push(f);b.actors[peer].knowledge.push(f);
+    b.covenantPacts={[pact]:{law,initiator:mentor,spirit:peer,fact:f,duration:x.pastPact.duration,terms:{initiator:x.pastPact.initiator,spirit:x.pastPact.spirit}}};
+    native.completedPact=pact;
+   }
+   b.targets[org+'-perceive']={location:loc,progress:0,covenant:{law,kind:'perceive-spirit',subject:peer,seconds:60,dc:8},opportunity:{knowledge:info,intent:'cultivate-covenant',motive:'growth',priority:60,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:Number.MAX_SAFE_INTEGER}};
+  }
+  if(t.care){
+   const substrate=s.transmutationLaws[law]?.substrate;
+   if(!substrate||!s.goods.items[substrate])throw Error('unknown Genesis care substrate');
+   if(t.care.stock)b.historicalAttainment[mentor].stock={[substrate]:t.care.stock};
+   for(const [i,patient] of t.care.patients.entries()){
+    if(!s.actors[patient]?.living||s.actors[patient].location!==loc)throw Error('historical care patient must be local');
+    const target=org+'-care-'+(i+1);
+    b.targets[target]={location:loc,progress:0,transmutation:{law,kind:'treat-genesis-tissue',patient,amount:1,seconds:6,dc:8}};
+    for(const kind of ['authorize-genesis-care','revoke-genesis-care'])b.targets[target+'-'+kind]={location:loc,progress:0,transmutation:{law,kind,subject:target,healer:mentor,seconds:2,dc:1}};
+   }
+  }
+  if(t.sacredSite){
+   const site=s.mysticismSites?.[t.sacredSite];
+   if(!site||site.law!==law||site.location!==loc||native.site!==undefined&&native.site!==t.sacredSite)throw Error('historical sacred site must be local');
+   native.site=t.sacredSite;
+   if(!b.actors[mentor].knowledge.includes(site.fact))b.actors[mentor].knowledge.push(site.fact);
+   for(const [kind,extra] of [['petition',{purpose:'benediction'}],['prepare-rite',{amount:1}],['benediction',{}]])b.targets[org+'-'+kind]={location:loc,progress:0,mysticism:{law,site:t.sacredSite,kind,seconds:8,dc:8,...extra}};
   }
   for(const [i,lesson] of (t.curriculum??[]).entries()){
    const {at,opportunity,...practice}=structuredClone(lesson),restricted=['arcane','runic','martial','soul'].includes(t.system);
