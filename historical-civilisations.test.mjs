@@ -7,9 +7,9 @@ import {familyEligible} from './families.mjs';
 import {resolve,validate,view} from './engine.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
 import {eventView} from './world-events.mjs';
-import {civilianGoals,prepareCivilian,applyCivilian,dailyCivilian,advanceCivilians} from './civilian-economy.mjs';
+import {civilianGoals,prepareCivilian,applyCivilian,dailyCivilian,advanceCivilians,civilianPressureAt} from './civilian-economy.mjs';
 import {localCalendarDate} from './immersion.mjs';
-import {advanceNaturalEcology,scopeTotals} from './world-scope.mjs';
+import {advanceNaturalEcology,scopeTotals,changeTerrain,damageHabitatCapacity} from './world-scope.mjs';
 import {prepareRecognition,recognised,publishedPrestige} from './institutional-recognition.mjs';
 import {opportunityGoals} from './world-routines.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
@@ -448,6 +448,9 @@ test('independent traditions preserve usable and ruined supernatural infrastruct
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.social.outcome,'shared');n=r.state;assert.ok(n.actors.a.knowledge.includes(finding));assert.equal(n.runic.a,undefined);assert.ok(!n.organisations[org].members.a);
  const npc=n.actors[mentor];npc.agency.goals=npc.agency.goals.filter(g=>g.targetId===working+'-operate');npc.agency.goals[0].priority=100;npc.agency.routine.nextAt=n.time;
  const turn=resolve(n,{requestId:'operate-surviving-inscription',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:mentor,intent:'npc-turn',targetId:mentor},'world');assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.ok(turn.state.runicArtifacts[working].integrity<n.runicArtifacts[working].integrity);assert.equal(turn.state.runicArtifacts[broken].integrity,0);assert.equal(turn.state.goods.stocks[org][material],2);validate(turn.state);
+ const damaged=structuredClone(turn.state),district=p+'-civilian-capital',region=p+'-region',loc=p+'-capital',prior=dailyCivilian(damaged.civilianSettlements[district],damaged).production;
+ changeTerrain(damaged,region,-100);damageHabitatCapacity(damaged,region,100);
+ const impact=civilianPressureAt(damaged,loc,100);assert.ok(impact.runicDamage.some(x=>x.site===working&&x.integrity===0));assert.equal(damaged.runicArtifacts[working].owner,mentor);assert.equal(damaged.runicArtifacts[working].proven,true);assert.equal(damaged.runicArtifacts[broken].integrity,0);assert.equal(prepareRunicUse(damaged,{actorId:mentor},damaged.targets[working+'-operate']).reason,'runic-capability');assert.ok(prior>0);assert.equal(dailyCivilian(damaged.civilianSettlements[district],damaged).production,0);assert.ok(damaged.civilianSettlements[district].displaced>0);validate(damaged);
  const bad=structuredClone(era);bad.civilisations[0].traditions[0].shareFacts=['fact-unknown'];assert.throws(()=>prepareStartingWorld({...base,campaignId:'historical-invalid-share',era:bad}),/civilisation profile/);
 });
 

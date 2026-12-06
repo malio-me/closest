@@ -7,7 +7,8 @@ const fields=['name','location','founder','food','population','storage','product
 const validFiscal=(s,k,c)=>only(c.fiscal,['reserveCoins','levyPercent','dailyCap'])&&int(c.fiscal.reserveCoins)&&int(c.fiscal.levyPercent,1,25)&&int(c.fiscal.dailyCap,1,STOCK)&&own(s.economy?.balances,k);
 const permission=(s,org,a,p)=>s.organisations[org]?.roles[s.organisations[org]?.members[a]?.role]?.permissions.includes(p);
 import {prepareTravel} from './travel-law.mjs';
-import {regionAt,habitatMaximum} from './world-scope.mjs';
+import {regionAt,habitatMaximum,terrainCondition,annihilatedLocation} from './world-scope.mjs';
+import {damageFixedRunes} from './runic.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {validateCredential,hasCredential} from './professions.mjs';
 import {prepareTrade,applyTrade} from './goods.mjs';
@@ -94,7 +95,8 @@ function productionSupport(s,c){
  return bonus;
 }
 export function dailyCivilian(c,s){
- const base=Math.floor(c.resident*c.productivity*c.infrastructure/10000),bonus=productionSupport(s,c);
+ const capacity=s?Math.min(c.infrastructure,terrainCondition(s,regionAt(s,c.location))):c.infrastructure;
+ const base=Math.floor(c.resident*c.productivity*capacity/10000),bonus=productionSupport(s,c);
  const production=base+Math.floor(base*bonus/100),habitat=s&&s.biospheres?.[regionAt(s,c.location)];
  // Local ordinary food production relies on the actual habitat. Imports,
  // stored provisions and native goods retain their separate owners.
@@ -126,18 +128,20 @@ export function civilianPressure(s,front,amount){
 }
 export function civilianPressureAt(s,location,amount){
  if(!amount)return null;
- const entry=Object.entries(s.civilianSettlements??{}).find(([,c])=>c.location===location);if(!entry)return null;
- const [settlement,c]=entry,damage=Math.min(c.infrastructure,Math.max(0,amount)),moved=Math.min(c.resident,Math.ceil(c.resident*damage/200));
- c.infrastructure-=damage;c.stability=Math.max(0,c.stability-damage);c.resident-=moved;c.displaced+=moved;c.revision=s.revision;civicChange(s,c,-damage,damage);
+ const runicDamage=damageFixedRunes(s,location,amount);
+ const entry=Object.entries(s.civilianSettlements??{}).find(([,c])=>c.location===location);
+ const [settlement,c]=entry??[],damage=c?Math.min(c.infrastructure,Math.max(0,amount)):0,moved=c?Math.min(c.resident,Math.ceil(c.resident*damage/200)):0;
+ if(c){c.infrastructure-=damage;c.stability=Math.max(0,c.stability-damage);c.resident-=moved;c.displaced+=moved;c.revision=s.revision;civicChange(s,c,-damage,damage);}
  const facilityDamage=[];
  // The same resolved pressure damages individual structures in the affected
  // settlement. Use their actual maximum integrity, not arbitrary item deletion.
- for(const [item] of facilitiesAt(s,c.location)){
+ for(const [item] of facilitiesAt(s,location)){
   const integrity=equipmentCondition(s,item);if(!integrity?.remaining)continue;
   const wear=Number((BigInt(integrity.maximum)*BigInt(Math.min(100,Math.max(0,amount)))+99n)/100n);
   if(wear)facilityDamage.push(spendEquipmentWear(s,{item,wear}));
  }
- return {settlement,infrastructureLoss:damage,displaced:moved,...(facilityDamage.length?{facilityDamage}:{})};
+ if(!c&&!facilityDamage.length&&!runicDamage.length)return null;
+ return {...(c?{settlement,infrastructureLoss:damage,displaced:moved}:{location}),...(facilityDamage.length?{facilityDamage}:{}),...(runicDamage.length?{runicDamage}:{})};
 }
 // Anonymous residents are an ordinary exposed cohort, not a second copy
 // of named actors or allocated military personnel. Only an actual lethal
@@ -231,7 +235,7 @@ export function prepareCivilian(s,q,t,departure=s){
   const food=Math.ceil(p.count/10)*Math.max(1,Math.ceil(r.seconds/DAY));
   // Check departure and arrival. Foreign permission must still bind the
   // present territorial owners, rather than former governments.
-  if(owner(s,d)!==p.destinationOrg||owner(departure,c)!==org||owner(departure,d)!==p.destinationOrg||c.displaced<p.count||c.population<=p.count||d.population+p.count>MAX||d.infrastructure<50||d.stability<30||count<food||(departure.goods.stocks[p.settlement][c.food]??0)<food)return bad;
+  if(owner(s,d)!==p.destinationOrg||owner(departure,c)!==org||owner(departure,d)!==p.destinationOrg||c.displaced<p.count||c.population<=p.count||d.population+p.count>MAX||Math.min(d.infrastructure,terrainCondition(s,regionAt(s,d.location)))<50||d.stability<30||count<food||(departure.goods.stocks[p.settlement][c.food]??0)<food)return bad;
   if((s.goods.stocks[p.destination][d.food]??0)<3*Math.ceil((d.resident+d.displaced+p.count)/10))return bad;
   if(org!==p.destinationOrg){
    const treaty=s.politics?.treaties?.[route.treatyAccess?.treaty];
@@ -251,9 +255,9 @@ export function prepareCivilian(s,q,t,departure=s){
  if(p.kind==='relief'){if((ownStock?.[c.food]??0)<p.amount||count>c.storage-p.amount)return bad;}
  else if(p.kind==='release-surplus'){
   if(!ownStock||count-dailyCivilian(c).need*3<p.amount||!Number.isSafeInteger((ownStock[c.food]??0)+p.amount))return bad;
- }else if(p.kind==='rebuild'){if(c.infrastructure===100||(ownStock?.[p.item]??0)<p.amount)return bad;}
+ }else if(p.kind==='rebuild'){if(annihilatedLocation(s,c.location)||c.infrastructure>=terrainCondition(s,regionAt(s,c.location))||(ownStock?.[p.item]??0)<p.amount)return bad;}
  else if(p.kind==='resettle'){
-  if(c.infrastructure<50||c.stability<30||c.displaced<p.count||count<Math.ceil(p.count/10))return bad;
+  if(annihilatedLocation(s,c.location)||Math.min(c.infrastructure,terrainCondition(s,regionAt(s,c.location)))<50||c.stability<30||c.displaced<p.count||count<Math.ceil(p.count/10))return bad;
  }else{
   const u=s.militaryUnits[p.unit];if(s.militaryCampaigns[p.campaign].status!=='ended'||u.location!==c.location||u.custody||u.reserve<p.count)return bad;
  }
@@ -286,7 +290,7 @@ export function applyCivilian(s,z){
   r.destination=p.destination;r.transferred=p.amount;if((to[d.food]??0)-p.amount<dailyCivilian(d).need*3)civicChange(s,d,2,-2);
  }else if(p.kind==='relief'){debit(org,c.food,p.amount);stock[c.food]=(stock[c.food]??0)+p.amount;r.transferred=p.amount;c.stability=Math.min(100,c.stability+5);if((stock[c.food]??0)-p.amount<dailyCivilian(c).need*3)civicChange(s,c,2,-2);}
  else if(p.kind==='release-surplus'){debit(stock,c.food,p.amount);org[c.food]=(org[c.food]??0)+p.amount;r.transferred=p.amount;}
- else if(p.kind==='rebuild'){debit(org,p.item,p.amount);const change=Math.min(100-c.infrastructure,p.amount);c.infrastructure+=change;c.stability=Math.min(100,c.stability+change);r.rebuilt=change;civicChange(s,c,Math.min(5,change),-Math.min(5,change));}
+ else if(p.kind==='rebuild'){debit(org,p.item,p.amount);const change=Math.min(terrainCondition(s,regionAt(s,c.location))-c.infrastructure,p.amount);c.infrastructure+=change;c.stability=Math.min(100,c.stability+change);r.rebuilt=change;civicChange(s,c,Math.min(5,change),-Math.min(5,change));}
  else if(p.kind==='resettle'){const food=Math.ceil(p.count/10);debit(stock,c.food,food);c.displaced-=p.count;c.resident+=p.count;r.resettled=p.count;civicChange(s,c,2,-2);}
  else{const u=s.militaryUnits[p.unit];u.reserve-=p.count;u.released=(u.released??0)+p.count;u.revision=s.revision;c.allocated-=p.count;c.resident+=p.count;r.repatriated=p.count;}
  c.revision=s.revision;return {...r,resident:c.resident,displaced:c.displaced,infrastructure:c.infrastructure,stability:c.stability,...(c.governance?{governance:civicReport(s,c)}:{})};
@@ -327,7 +331,7 @@ export function civilianGoals(s,a){
   }
   else if(p.kind==='purchase-provisions'&&count<need*3){priority=65;motive='aid';}
   else if(p.kind==='relief'&&count<need*3){priority=60+Math.floor(20*(need*3-count)/Math.max(1,need*3));motive='aid';}
-  else if(p.kind==='rebuild'&&c.infrastructure<100)priority=30+Math.floor((100-c.infrastructure)/2);
+  else if(p.kind==='rebuild'&&c.infrastructure<terrainCondition(s,regionAt(s,c.location)))priority=30+Math.floor((100-c.infrastructure)/2);
   else if(p.kind==='resettle'&&c.displaced)priority=40+Math.floor(30*c.displaced/c.population);
   else if(p.kind==='civilian-convoy'){
    const d=s.civilianSettlements[p.destination];

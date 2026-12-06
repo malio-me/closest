@@ -174,3 +174,17 @@ export function prepareRunicFormationAccess(s,q,t,seconds){return prepareGrandAc
 export function advanceRunicMachinery(s,priorTime,observer){return advanceMachinery(s,priorTime,metrics,observer);}
 
 export function runicRoutineRelevant(s,g){return enterpriseRoutineRelevant(s,g,metrics);}
+
+// Fixed inscriptions are exposed structures. Portable and host-bound
+// inscriptions remain with their existing bearer and equipment damage laws.
+export function damageFixedRunes(s,location,pressure){
+ if(!Number.isSafeInteger(pressure)||pressure<=0)return [];
+ const result=[];
+ for(const [site,v] of Object.entries(s.runicArtifacts??{})){
+  const d=s.runicSites[site];if(d.location!==location||d.portable||d.host||!v.integrity)continue;
+  const p=s.runicPatterns[d.pattern],max=s.runicLaws[p.law].materials[p.material].durability;
+  const loss=Math.min(v.integrity,Number((BigInt(max)*BigInt(Math.min(100,pressure))+99n)/100n));
+  if(loss){v.integrity-=loss;result.push({site,integrityLoss:loss,integrity:v.integrity});}
+ }
+ return result;
+}
