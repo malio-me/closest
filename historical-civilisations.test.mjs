@@ -77,3 +77,20 @@ test('WG-02 unpublished world filling connects independently authored societies 
  fill({entities:{['person-'+id]:{kind:'person',name:'Teren Ash',summary:'An independent archivist of lost crossings.',links:[{kind:'actor',id},{kind:'entity',id:loc}]},[org]:{kind:'organisation',name:'Archive of Broken Crossings',summary:'An association preserving records from two worlds.',links:[{kind:'entity',id:loc},{kind:'entity',id:remote}]}},facts:{[bio]:{entityId:'person-'+id,kind:'fact',discovery:'narrative',text:'Teren learned Arcane principles while recording the old crossings.'},['fact-'+org]:{entityId:org,kind:'fact',discovery:'narrative',text:'The archive preserves independent accounts from Salt Lantern and Veil Terrace.'}},actors:{[id]:{controller:'world',location:loc,mana:100,attribute:25,proficiency:2,knowledge:[bio,'fact-'+org],living:{name:'Teren Ash',origin:'mortal',health:{hp:100,maxHp:100,injuries:[]}},agency:{personality:{ambition:65,diligence:90,caution:75,compassion:60,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[bio,'fact-'+org],carePolicy:'trusted',routine:{interval:3600,nextAt:original.time+3600}}}},lifecycles:{[id]:{ageSeconds:65*31536000}},arcaneEnroll:{[id]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'A'}}},historicalAttainment:{[id]:{fact:bio,native:{arcane:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}}}}},'salt-archive');
  const s=draft.state;assert.equal(s.time,original.time);assert.deepEqual(s.actors.a,original.actors.a);assert.equal(s.world.entities['person-player'],undefined);assert.equal(s.arcane[id].circle,4);assert.ok(s.souls['era-polity-veil-elder'].proofs.includes('refine'));assert.equal(s.world.entities[org].links.length,2);validate(s);
 });
+
+test('authored historical elders can use other mortal native paths and establish a functioning local curriculum',()=>{
+ const era={name:'Age of the Living Archives',year:211,civilisations:[
+ {id:'luminous',base:'enlightenment',ancient:'arcane',elder:{name:'Iven of the Glass Archive',race:'elf',age:180,history:'Iven preserved a learned Arcane repertoire and established an independent school of practice.',native:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']},curriculum:[{kind:'ignite',seconds:60,dc:1}]}},
+ {id:'living',base:'heroes',ancient:'transmutation',elder:{name:'Tal of the Living Terraces',race:'human',age:65,history:'Tal studied cellular and regenerative architecture and later established a separate profession of care.',native:{stage:4}}}
+ ]};
+ const draft=prepareStartingWorld({...base,campaignId:'era-native-elders',era}),s=draft.state,loc='era-polity-luminous-capital',org='era-polity-luminous-service',lesson=org+'-native-lesson-1';
+ assert.equal(s.arcane['era-polity-luminous-elder'].circle,4);
+ assert.equal(s.transmutation['era-polity-living-elder'].proofs.length,4);
+ assert.ok(establishedOpeningOptions(s).training.some(t=>t.targetId===lesson&&t.institution===org));
+ let player=finishStartingWorld(draft,{playerName:'Rin',playerAge:22,location:loc,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ const act=(intent,targetId)=>{const q={requestId:'era-lesson-'+player.revision,campaignId:player.campaignId,expectedRevision:player.revision,rulesVersion:player.rulesVersion,actorId:'a',intent,targetId};const r=resolve(player,q,'player');if(r.result.status==='committed')player=r.state;return r.result;};
+ assert.equal(act('cultivate-arcane',lesson).status,'rejected');
+ assert.equal(act('join',org+'-join-capital').status,'committed');
+ const ignition=act('cultivate-arcane',lesson);assert.equal(ignition.status,'committed',JSON.stringify(ignition));assert.equal(ignition.success,true);assert.equal(ignition.nativeEnrollment.discipline,'arcane');assert.equal(player.arcane.a.circle,0);assert.equal(player.arcane['era-polity-luminous-elder'].circle,4);
+ validate(player);
+});

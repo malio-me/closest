@@ -4,6 +4,9 @@ import {drawPopulation,populationName} from './population.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
 import {eraCulture,eraTalent,scopedEra} from './historical-eras.mjs';
 const YEAR=365*86400;
+// Existing historical owners, not a parallel list of ranks or abilities.
+const mortalPaths=['martial','soul','runic','arcane','dimensional','transmutation','covenant','mysticism'];
+const examplePaths=['martial','soul','runic'];
 const profiles={
  cultivation:{title:'Lineage Confederacy',race:'elf',secondary:'human',government:'dynastic',office:'Lineage regent',profession:'lineage-instruction',skill:'method-comparison',job:'Method examiner',purpose:'comparing schools of cultivation and maintaining recognised lineage archives',origin:'mutual protection agreements between independent cultivation families',population:3400,production:32,travel:1800,ancient:'soul'},
  withering:{title:'Archive Protectorate',race:'dwarf',secondary:'halfling',government:'appointed',office:'Chief conservator',profession:'relic-conservation',skill:'text-preservation',job:'Relic conservator',purpose:'recovering damaged manuals and cataloguing dwindling materials',origin:'an alliance of displaced archive households after successive shortages',population:560,production:4,travel:21600,ancient:'soul'},
@@ -29,8 +32,8 @@ export function eraCivilisationPlans(era){
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
   const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder'];
-  if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'))throw Error('invalid authored elder');
-  if(Object.keys(c).some(k=>!allowed.includes(k))||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['martial','soul','runic','none'].includes(p.ancient)||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native','knownFacts','focus','curriculum'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'||p.elder.focus!==undefined&&!label(p.elder.focus,80)||p.elder.knownFacts!==undefined&&(!Array.isArray(p.elder.knownFacts)||new Set(p.elder.knownFacts).size!==p.elder.knownFacts.length||p.elder.knownFacts.some(k=>!label(k,80)))||p.elder.curriculum!==undefined&&(!Array.isArray(p.elder.curriculum)||p.elder.curriculum.length>12||p.elder.curriculum.some(t=>!t||typeof t!=='object'||Array.isArray(t)||Object.hasOwn(t,'law')||!label(t.kind,80)))))throw Error('invalid authored elder');
+  if(Object.keys(c).some(k=>!allowed.includes(k))||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
@@ -166,14 +169,25 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   c.targets[id+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the regional charter, livelihood and provision notices.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region,f]}};
  }
  if(p.ancient==='none')return {batch:b,civilian:c};
- const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus={martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
+ const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus=p.elder?.focus??{martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
  // A separate living master, not the ruler, preserves the noble offensive
  // restriction. Historical attainment is validated by the native owner.
  const native=p.elder?structuredClone(p.elder.native):p.ancient==='martial'?{realm:19,vital:100}:p.ancient==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1','continental-warm-pattern-3'],learnedGlyphs:['structure-bind','light-illuminate']};
  b.facts[f].text+=p.elder?' '+p.elder.history:' This person has established '+(p.ancient==='martial'?'Martial embodiment':p.ancient==='soul'?'Soul Refinement':'Fifth Order inscription practice')+' through earlier personal study. Their age and knowledge confer no civic authority.';
  b.entities['person-'+elder].summary=b.facts[f].text;
- b[p.ancient+'Enroll']={[elder]:p.ancient==='runic'?{law,talent:profile,focus}:{law,talent:{group:p.ancient,disciplines:[p.ancient],profile},focus}};
+ // Known historical references may be private; do not publish or grant them
+ // to other actors merely because a master uses them.
+ for(const key of p.elder?.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown authored elder fact');if(!b.actors[elder].knowledge.includes(key))b.actors[elder].knowledge.push(key);}
+ const enrollment=p.ancient==='runic'?{law,talent:profile}:{law,talent:{group:p.ancient,disciplines:[p.ancient],profile}};
+ if(focus!==undefined)enrollment.focus=focus;
+ b[p.ancient+'Enroll']={[elder]:enrollment};
  b.historicalAttainment={[elder]:{fact:f,native:{[p.ancient]:native}}};
+ // Explicit contextual curriculum, not an automatic entitlement to the
+ // master's abilities. Shared native planners enforce the actual proof,
+ // knowledge, resource and affiliation requirements for each learner.
+ for(const [i,lesson] of (p.elder?.curriculum??[]).entries()){
+  b.targets[service+'-native-lesson-'+(i+1)]={location:capital,progress:0,[p.ancient]:{law,...structuredClone(lesson)},affiliation:{id:service,roles:['leader','member']}};
+ }
  if(p.ancient==='runic'&&p.technology!==false&&!p.elder){
   const site=(prefix+'-thermal-works'),pattern='continental-warm-pattern-3',uses=(prefix+'-thermal-use');
   b.entities[site]=entity('object',title+' Thermal and Light Works','A historically established, working inscription owned by its artisan.',[link('entity',capital),link('actor',elder)]);
