@@ -160,7 +160,7 @@ export function seededRiftSources(seed,frontiers,h){
   const a=pool.splice(draw(pool.length),1)[0],loc=frontiers[i],id='seeded-lattice-'+(i+1),key='wgen-'+seed.toString(16)+'-'+(i+1);
   const opensAt=(1+draw(3))*3600,days=4+draw(4),period=(12+draw(9))*day;
   const schedule={opensAt,closesAt:opensAt+days*day,period,stability:{initial:95,loss:5,interval:day}};
-  const e={key,name:a.name,seed,walkable:true,measuredMinerals:true,mineralAppraisal:{profession:'surveying',skill:'survey'},...schedule,profile:{stratum:i===0?'greater-mortal':'higher',category:a.category,categories:a.categories,aether:a.aether,fabric:a.fabric},ecology:{producer:a.producer,grazer:a.grazer,exposure:a.exposure,...(i===1?{embodied:true}:{})}};
+  const e={key,name:a.name,seed,walkable:true,measuredMinerals:true,mineralAppraisal:{profession:'surveying',skill:'survey',support:{property:'resonance',minimum:10}},...schedule,profile:{stratum:i===0?'greater-mortal':'higher',category:a.category,categories:a.categories,aether:a.aether,fabric:a.fabric},ecology:{producer:a.producer,grazer:a.grazer,exposure:a.exposure,...(i===1?{embodied:true}:{})}};
   // One inhabited trade frontier and one wilder expedition frontier.
   // Community and ecology share the existing atomic registration budget.
   if(i===0)e.community={name:a.town,steward:populationName(rng),population:80+draw(121),productivity:20+draw(21),civic:true,workshop:true,commerce:true,artisan:populationName({rng:(seed^0x7f4a7c15)>>>0})};
