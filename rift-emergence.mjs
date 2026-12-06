@@ -38,7 +38,7 @@ function ruinChambers(x,digest,profile){
  }
  return rooms;
 }
-const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity'].includes(k))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
+const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity','civic'].includes(k))&&(!own(x,'civic')||x.civic===true)&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
  return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein','mineralAppraisal','measuredMinerals','seed','name'].includes(k))&&(!own(e,'seed')||Number.isSafeInteger(e.seed)&&e.seed>=0&&e.seed<=0xffffffff)&&(!own(e,'name')||label(e.name))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein')&&!own(e,'mineralAppraisal')&&!own(e,'measuredMinerals'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein))&&(!own(e,'mineralAppraisal')||validResourceAppraisal(e.mineralAppraisal))&&(!own(e,'measuredMinerals')||e.measuredMinerals===true));
 }
@@ -155,9 +155,7 @@ function batchFor(s,origin,a){
   b.targets[base+'-survey-town']={location:town,progress:0,context:{description:'Learn about the settlement, governing council and local steward.',dc:5,cost:0,seconds:12,uses:1,requiresKnowledge:[townFact],successFacts:[rg,councilFact,stewardFact],sharedSurvey:true,siteSurvey:region}};
   b.actors??={};b.actors[steward]={controller:'world',location:town,mana:100,attribute:30,proficiency:3,knowledge:[rg,townFact,councilFact,stewardFact],living:ordinaryHuman(x.steward),agency:{personality:{ambition:35+digest[13]%31,diligence:65,caution:60,compassion:55,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:e.opensAt}}};
   b.lifecycles??={};b.lifecycles[steward]={ageSeconds:30*365*86400};
-  // A resident is a social participant, not merely an entry in the market.
-  // Ordinary dialogue still checks locality, health and independent agency.
-  b.targets[base+'-greet-steward']={location:town,progress:0,social:{npc:steward,kind:'greet',seconds:10}};
+
   b.accounts=[council,steward];
   b.organisations={[council]:{entryRole:'resident',open:false,entryFact:councilFact,roles:{resident:{title:'Resident',rank:0,permissions:[]},steward:{title:'Steward',rank:1,permissions:['appoint','treasury']}},members:{[steward]:{role:'steward'}},objectives:{}}};
   b.items[food]={name:x.name+' grain',kind:'food'};
@@ -166,6 +164,28 @@ function batchFor(s,origin,a){
   b.civilianSettlements={[town]:{name:x.name,location:town,founder:council,food,population:x.population,storage:need*30,productivity:x.productivity,governance:true}};
   b.targets[base+'-buy-grain']={location:town,progress:0,goods:{kind:'buy',item:food,vendor:council,quantity:1,price:2,cost:0,seconds:5,dc:0,uses:marketStock,requiresKnowledge:[councilFact]}};
   b.targets[base+'-sell-mineral']={location:town,progress:0,goods:{kind:'sell',item:ore,vendor:council,quantity:1,price:2,cost:0,seconds:5,dc:0,uses:quantity,requiresKnowledge:[councilFact,df]}};
+  // Explicit authoring opt-in preserves the reserved identities of older
+  // sources, including already formed settlements in existing campaigns.
+  if(x.civic){
+   b.entities[steward].links.push({kind:'actor',id:steward},{kind:'entity',id:town},{kind:'entity',id:council});
+   const agency=b.actors[steward].agency;
+   agency.civilianStewardship=[town];agency.shareable=[rg,townFact,councilFact,stewardFact];
+   b.targets[base+'-greet-steward']={location:town,progress:0,social:{npc:steward,kind:'greet',seconds:10}};
+   const order=(kind,fields,description)=>({location:town,progress:0,militaryRoutine:true,context:{description,seconds:300,cost:0,dc:1,uses:1,requiresKnowledge:[councilFact],successFacts:[]},warfare:{kind,settlement:town,org:council,...fields}});
+   b.targets[base+'-release-surplus']=order('release-surplus',{amount:4},'Release surplus grain to the council market without breaching the public reserve.');
+   b.targets[base+'-relief']=order('relief',{amount:2},'Transfer council grain to the public granary when local provisions are low.');
+   b.targets[base+'-resettle']=order('resettle',{count:2},'Help displaced households return when conditions permit.');
+   // Actual harvest replenishes finite stock. No coins are created by
+   // releasing grain, nor can the council spend more than it has earned.
+   b.targets[base+'-buy-grain'].goods.uses=1000;
+   b.targets[base+'-buy-grain'].goods.tradeStudy={profession:'commerce',skill:'accounting',challenge:30};
+   b.targets[base+'-sell-mineral'].goods.tradeStudy={profession:'commerce',skill:'accounting',challenge:40};
+   const bio=base+'-steward-history',bioFact=add(bio,'archive',x.steward+' Service Record',x.steward+' learned local administration through years of public granary service.');
+   b.facts[bioFact].discovery='narrative';b.entities[bio].links.push({kind:'actor',id:steward},{kind:'entity',id:town});
+   b.actors[steward].knowledge.push(bioFact);agency.shareable.push(bioFact);
+   b.backgrounds={[steward]:{events:[{fact:bioFact,ageSeconds:26*365*86400}],careers:{governance:{fact:bioFact,record:{cp:12,skills:['administration'],qualifications:[],reputation:8}}},proofs:[]}};
+   b.targets[base+'-granary-work']={location:town,progress:0,profession:{kind:'apprentice',profession:'governance',minimumCP:0,cost:1,seconds:1800,dc:1,cp:1,uses:60,requiresSkills:[],requiresQualifications:[],skill:'administration',requiresKnowledge:[councilFact],wage:1,fee:0,employer:council,reputation:0,development:{skills:['administration'],challenge:40}}};
+  }
  }
  if(e.ecology){
   const {producer,grazer,exposure}=e.ecology,plant=base+'-flora',animal=base+'-grazer',food=base+'-food',shelter=base+'-shelter';
@@ -221,6 +241,7 @@ export function validateEmergences(s){
  for(const [origin,a] of Object.entries(s.dimensionalAnchors??{})){
   if(!own(a,'emergence'))continue;
   if(!validEmergence(a.emergence)||(s.dimensionalLaws?.[a.law]?.maxAttainment??0)<10||keys.has(a.emergence.key))throw Error('invalid natural rift emergence');
+  if(a.emergence.community?.civic&&(!s.economy?.professions?.commerce?.skills.includes('accounting')||!s.economy?.professions?.governance?.skills.includes('administration')))throw Error('invalid frontier civic professions');
   const appraisal=a.emergence.ecology?.fibre?.appraisal;
   if(appraisal&&!s.economy?.professions?.[appraisal.profession]?.skills.includes(appraisal.skill))throw Error('invalid frontier fibre appraisal profession');
   const mineralAppraisal=a.emergence.mineralAppraisal;
