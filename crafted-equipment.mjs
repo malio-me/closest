@@ -48,6 +48,17 @@ export function reconcileEquipment(s){
   if(!Object.keys(slots).length)delete s.goods.equipment[a];
  }
 }
+// Fitting is an ordinary use of an existing realised portable object.
+// A GM-authored design needs no catalogue entry or separate authored
+// fitting target. The caller still uses the normal goods/physical planner.
+export function contextualFitting(s,a,item,kind){
+ if(!['equip','unequip'].includes(kind)||!s.actors[a]?.living?.health.hp)return null;
+ const targetId=kind+'-'+item;
+ if(targetId.length>80||own(s.targets,targetId))return null;
+ const goods={kind,item,cost:0,seconds:5,dc:0,uses:1000};
+ if(!validEquipmentTarget(s,goods)||prepareEquipment(s,a,goods).reason)return null;
+ return {targetId,target:{location:s.actors[a].location,progress:0,portableItem:true,goods}};
+}
 export function validEquipmentTarget(s,p){
  const e=profile(s,p.item);return !!e&&!e.facility&&p.dc===0&&p.institution===undefined&&p.quantity===undefined&&p.vendor===undefined&&p.price===undefined&&p.recipe===undefined;
 }
