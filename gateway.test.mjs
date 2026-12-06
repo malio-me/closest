@@ -332,7 +332,12 @@ test('WGEN third seed: established traveller trades across regions and explores 
   }
   assert.ok(state().dimensionalRifts[base+'-out']);
   assert.ok(!state().actors.a.knowledge.includes('fact-'+base+'-region'));
-  await survey(base+'-survey-out');await act(base+'-pass-out','move');assert.equal(v.location,base+'-landing');
+  const sceneBefore=readFileSync(path,'utf8'),apertureScene=await call('gameplay-scene');
+  assert.ok(apertureScene.options.some(x=>x.targetId===base+'-survey-out'&&x.intent==='attempt'&&x.kind==='survey'));
+  assert.equal(readFileSync(path,'utf8'),sceneBefore);
+  await survey(base+'-survey-out');assert.ok(!(await call('gameplay-scene')).options.some(x=>x.targetId===base+'-survey-out'));
+  await act(base+'-pass-out','move');assert.equal(v.location,base+'-landing');
+  assert.ok((await call('gameplay-scene')).options.some(x=>x.targetId===base+'-survey-site'&&x.intent==='attempt'));
   await survey(base+'-survey-site');
   const mineral=state().targets[base+'-gather'].goods.item,beforeGather=state();
   await act(base+'-gather','gather');assert.equal(state().goods.stocks.a[mineral],2);
@@ -360,6 +365,19 @@ test('WGEN third seed: established traveller trades across regions and explores 
    assert.equal(state().economy.balances[base+'-council'],beforeWork.economy.balances[base+'-council']-1);
    assert.ok(state().actors.a.career.governance.skills.includes('administration'));
   }
+  // Appraisal must be available through the same ordinary scene after
+  // real instruction, not merely because a sample is in inventory.
+  const appraisal=base+'-appraise-town',appraisalFact=state().targets[appraisal].goods.appraisal.fact;
+  assert.ok(!(await call('gameplay-scene')).options.some(x=>x.targetId===appraisal));
+  const training=await act(base+'-survey-training','apprentice');
+  assert.equal(training.out.success,true);
+  const beforeInspection=readFileSync(path,'utf8'),appraisalScene=await call('gameplay-scene');
+  assert.ok(appraisalScene.options.some(x=>x.targetId===appraisal&&x.intent==='appraise'));
+  assert.equal(readFileSync(path,'utf8'),beforeInspection);
+  const assayed=await act(appraisal,'appraise');
+  assert.equal(state().actors.a.knowledge.includes(appraisalFact),assayed.out.success);
+  assert.equal(state().goods.stocks.a[mineral],1);
+  if(assayed.out.success)assert.ok(!(await call('gameplay-scene')).options.some(x=>x.targetId===appraisal));
   await act(base+'-leave-town','move');await survey(base+'-survey-back');
   const returned=await act(base+'-pass-back','move');assert.equal(v.location,first+'-town');
   const saved=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-turn',returned.envelope),returned.out);assert.equal(readFileSync(path,'utf8'),saved);
