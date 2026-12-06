@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,readFileSync,copyFileSync,rmSync} from 'node:f
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {currentFixture as fixture,fixture as legacyFixture,resolve,validate} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,resolve,validate,view} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {dialogueRequest} from './gameplay.mjs';
@@ -382,4 +382,24 @@ test('GM-authored disclosed residents can converse without a dedicated greeting,
   const committed=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-say',speech),talked);assert.equal(readFileSync(path,'utf8'),committed);
   const state=JSON.parse(committed);assert.equal(state.actors.neighbour.controller,'world');assert.equal(state.targets[option.targetId].social.npc,'neighbour');assert.equal(state.actors.a.knowledge.includes('fact-secret'),false);validate(state);
  }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+test('contextual equipment fitting works for a GM-authored design without a catalogue entry or authored fitting target',()=>{
+ let s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Artisan');s.actors.a.attribute=100;
+ const location=s.actors.a.location,goods=(kind,extra)=>({location,progress:0,goods:{kind,cost:0,seconds:5,dc:kind==='craft'?1:0,uses:10,...extra}});
+ const reg=resolve(s,{campaignId:'alpha',requestId:'contextual-armor-foundation',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{
+  entities:{supply:{kind:'site',name:'Local smithy',summary:'A small workshop with finite stock.',links:[]}},accounts:['a'],
+  professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},
+  items:{plate:{name:'Metal plate',kind:'material',material:{grade:3,rarity:'common',purity:100,condition:100,origin:'Local smithy',form:'piece',unit:'piece',properties:{hardness:100},traits:[]}},guard:{name:'Custom shoulder guard',kind:'armor'}},
+  stocks:{a:{},supply:{plate:1}},
+  recipes:{'local-guard':{inputs:{plate:1},tools:{},outputs:{guard:1},failure:{},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['plate']},equipment:{slot:'armor',channel:'kinetic',property:'hardness',divisor:10,durability:{property:'hardness',divisor:5,wear:1}}}}},
+  targets:{plate:goods('gather',{vendor:'supply',item:'plate',quantity:1,price:0}),forge:goods('craft',{recipe:'local-guard'})}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:80}}};validate(s);
+ const act=(intent,targetId)=>{const q={campaignId:'alpha',requestId:'fit-'+s.revision+'-'+intent,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.deepEqual(resolve(r.state,q,'player').result,r.result);s=r.state;validate(s);return r.result;};
+ act('gather','plate');const made=act('craft','forge').inventory.creation,item=made.item,target='equip-'+item;
+ assert.equal(s.targets[target],undefined);const snapshot=JSON.stringify(s),options=view(s,'a','player').portableItems;
+ assert.ok(options.some(x=>x.target===target&&x.item===item));assert.equal(JSON.stringify(s),snapshot);
+ const fitted=act('equip',target);assert.equal(fitted.inventory.equipment.item,item);assert.equal(view(s,'a','player').equipment.armor.capacity,Math.floor(made.properties.hardness/10));assert.equal(s.goods.stocks.a[item],1);
+ const unequip='unequip-'+item;assert.ok(view(s,'a','player').portableItems.some(x=>x.target===unequip));act('unequip',unequip);assert.equal(view(s,'a','player').equipment,undefined);assert.equal(s.goods.stocks.a[item],1);
 });
