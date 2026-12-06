@@ -1,4 +1,4 @@
-import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches} from './historical-civilisations.mjs';
+import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches,eraLineageBatches} from './historical-civilisations.mjs';
 import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
 import {chooseHistoricalEra,applyEraDefinitions,applyLocalEraDefinitions,regionalEra,scopedEra,historicalWorldBatch,eraMasterBatches} from './historical-eras.mjs';
 import {enduranceDevelopment} from './physical-health.mjs';
@@ -302,6 +302,11 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    polityPrefixes.push(land.prefix);
    for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?800:s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
    if(physicalEndurance)for(const id of Object.keys(society.batch.actors)){const actor=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(actor.living.health.maxStamina===undefined)Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
+   for(const [i,b] of eraLineageBatches(s,worldSeed,land,helpers).entries()){
+    s=register(s,b,land.prefix+'-lineage-'+(i+1));
+    for(const id of b.accounts)s.economy.balances[id]=25;
+    if(physicalEndurance)for(const id of Object.keys(b.actors)){const a=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(a.living.health.maxStamina===undefined)Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+   }
    for(const [i,b] of eraRemnantBatches(s,land,helpers).entries())s=register(s,b,land.prefix+'-remnant-'+(i+1));
    for(const [i,b] of eraTraditionBatches(s,worldSeed,regionalEra(s,worldSeed,era,land.prefix+'-region'),land,helpers).entries()){
     s=register(s,b,land.prefix+'-tradition-'+(i+1));

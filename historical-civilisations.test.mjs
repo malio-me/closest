@@ -4,7 +4,7 @@ import {prepareStartingWorld,fillStartingWorld,finishStartingWorld} from './star
 import {establishedOpeningOptions} from './starting-character.mjs';
 import {localMortalWeights,naturalCapabilities} from './species.mjs';
 import {familyEligible} from './families.mjs';
-import {resolve,validate} from './engine.mjs';
+import {resolve,validate,view} from './engine.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
 import {eventView} from './world-events.mjs';
 import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
@@ -343,4 +343,15 @@ test('historically independent traditions within a polity possess separate livin
  const act=(intent,targetId)=>{const r=resolve(n,{requestId:'tradition-'+n.revision+'-'+targetId,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')n=r.state;return r.result;};
  assert.equal(act('cultivate-arcane',a+'-lesson-1').status,'rejected');assert.equal(act('join',a+'-join').status,'committed');const lesson=act('cultivate-arcane',a+'-lesson-1');assert.equal(lesson.status,'committed',JSON.stringify(lesson));assert.equal(lesson.success,true);assert.equal(n.arcane.a.circle,0);assert.equal(n.targets[a+'-lesson-1'].opportunity.uses,0);assert.equal(n.targets[b+'-lesson-1'].opportunity.uses,1);assert.equal(n.arcane[a+'-mentor'].circle,4);validate(n);
  const ruin='era-polity-silent-rem-forge';n=finishStartingWorld(d,{playerName:'Sera',playerAge:24,location:'era-polity-silent-village',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});assert.ok(!n.actors.a.knowledge.includes('fact-'+ruin+'-finding'));assert.equal(act('move',ruin+'-road').status,'committed');assert.equal(act('gather',ruin+'-salvage').status,'rejected');assert.equal(act('attempt',ruin+'-survey').success,true);assert.ok(n.actors.a.knowledge.includes('fact-'+ruin+'-finding'));assert.equal(act('gather',ruin+'-salvage').success,true);assert.equal(n.goods.stocks[ruin]['continental-inscription-plate'],1);assert.equal(n.goods.stocks.a['continental-inscription-plate'],1);assert.equal(act('move',ruin+'-return').status,'committed');validate(n);
+});
+
+
+test('historical bloodlines survive outside political authority and transmit actual dormant native inheritance through descent',()=>{
+ const trait='soul-heritage-essence-legendary',era={name:'Age of the Remaining Houses',year:207,civilisations:[{id:'ashes',base:'withering',ancient:'none',lineages:[{id:'remnant',name:'House of the Quiet Shore',race:'human',founderAge:74,descendantAge:43,history:'A household surviving the dissolution of an ancient school.',constitution:trait}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-lineage',era}),s=d.state,house='era-polity-ashes-lineage-remnant',parent=house+'-child',elder=house+'-elder',loc='era-polity-ashes-village';
+ assert.deepEqual(s.kinship[parent].parents,[elder]);assert.equal(s.families[house].law[0].constitution,trait);assert.equal(s.families[house].succession,undefined);assert.equal(s.organisations[house],undefined);
+ for(const id of [elder,parent]){assert.equal(s.actors[id].living.development.constitutions[0].id,trait);assert.equal(s.actors[id].living.development.constitutions[0].expression,'dormant');assert.equal(s.souls[id],undefined);assert.equal(view(s,id,'world').inheritances,undefined);}
+ assert.ok(establishedOpeningOptions(s).families.some(f=>f.id===house&&!f.noble));
+ const n=finishStartingWorld(d,{playerName:'Ira',playerAge:20,location:loc,creation:{origin:'commoner',familyId:house,parents:[parent],discipline:'soul'}});
+ assert.deepEqual(n.kinship.a.parents,[parent]);assert.equal(n.actors.a.living.development.constitutions[0].id,trait);assert.equal(n.actors.a.living.development.constitutions[0].expression,'dormant');assert.equal(n.inheritanceDraws.a[0].trait,null);assert.equal(n.souls.a.proofs.length,0);assert.equal(view(n,'a','player').inheritances,undefined);assert.ok(!Object.values(n.supremeBirths??{}).some(e=>e.child==='a'));validate(n);
 });

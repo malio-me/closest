@@ -40,6 +40,21 @@ const exampleTraditions={
   {id:'geometry',system:'dimensional',name:'College of Applied Geometry',race:'human',age:57,history:'Transport surveyors developed a school of spatial orientation through practical work.',native:{attainment:2},curriculum:[{kind:'awaken',seconds:60,dc:8}]}
  ]
 };
+// A historical bloodline may survive outside political power. The existing
+// hereditary owner resolves each descendant; the public history is not a
+// disclosure of an individual's dormant constitution.
+const exampleLineages={
+ cultivation:[{id:'stillwater',name:'House Stillwater',race:'human',founderAge:76,descendantAge:43,history:'A surviving household descended from independent teachers of an earlier spiritual tradition.',constitution:'soul-heritage-essence-legendary',chance:6500}]
+};
+function validLineages(v){
+ if(v===undefined)return true;
+ if(!Array.isArray(v)||v.length>8)return false;
+ const seen=new Set();
+ return v.every(t=>{
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','name','race','founderAge','descendantAge','history','constitution','chance','at'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!label(t.name,100)||!identifier(t.race)||!int(t.founderAge,1,1000000)||!int(t.descendantAge,1,1000000)||t.founderAge<=t.descendantAge||!label(t.history,1000)||!label(t.constitution,80)||t.chance!==undefined&&!int(t.chance,1,9999)||t.at!==undefined&&!['capital','village'].includes(t.at))return false;
+  seen.add(t.id);return true;
+ });
+}
 function validRemnants(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
@@ -60,14 +75,14 @@ function validTraditions(v){
 }
 export function eraCivilisationPlans(era){
  if(!era)return [];
- if(era.civilisations===undefined)return Object.hasOwn(profiles,era.culture)?[{prefix:'era-polity',profile:structuredClone({...profiles[era.culture],traditions:exampleTraditions[era.culture]??[]})}]:[];
+ if(era.civilisations===undefined)return Object.hasOwn(profiles,era.culture)?[{prefix:'era-polity',profile:structuredClone({...profiles[era.culture],traditions:exampleTraditions[era.culture]??[],lineages:exampleLineages[era.culture]??[]})}]:[];
  const seen=new Set();
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
-  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions','remnants'];
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions','remnants','lineages'];
   if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native','knownFacts','focus','curriculum'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'||p.elder.focus!==undefined&&!label(p.elder.focus,80)||p.elder.knownFacts!==undefined&&(!Array.isArray(p.elder.knownFacts)||new Set(p.elder.knownFacts).size!==p.elder.knownFacts.length||p.elder.knownFacts.some(k=>!label(k,80)))||p.elder.curriculum!==undefined&&(!Array.isArray(p.elder.curriculum)||p.elder.curriculum.length>12||p.elder.curriculum.some(t=>!validLesson(t)))))throw Error('invalid authored elder');
-  if(!validRemnants(p.remnants)||!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  if(!validLineages(p.lineages)||!validRemnants(p.remnants)||!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
@@ -149,6 +164,29 @@ export function eraRemnantBatches(s,land,h){
    b.stocks[site]={[item]:quantity};
    b.targets[site+'-salvage']={location:site,progress:0,goods:{kind:'gather',vendor:site,item,quantity:1,price:0,cost:1,seconds:120,dc:0,uses:quantity,requiresKnowledge:[found]}};
   }
+  out.push(b);
+ }
+ return out;
+}
+// Independent households preserve actual native ancestry through the same
+// parent-first transmission law as any other family. A survivor may have
+// no cultivation, wealth, office or known expression at all.
+export function eraLineageBatches(s,seed,land,h){
+ const {prefix,profile:p}=land,{capital,village}=ids(prefix),{batch,entity,link,fact,person,relation}=h,rng=makeRng(politySeed(seed,prefix),0x6819da37),d=n=>drawPopulation(rng,n),out=[];
+ for(const t of p.lineages??[]){
+  const b=batch(),house=prefix+'-lineage-'+t.id,ancestor=house+'-elder',descendant=house+'-child',info='fact-'+house,loc=t.at==='capital'?capital:village,rp=racialProfile(t.race,s),trait=s.inheritanceCatalog?.[t.constitution];
+  if(!rp||t.descendantAge<rp.adultYears||t.founderAge-t.descendantAge<rp.adultYears||!trait||trait.nativeLaw==='godhood-v1')throw Error('invalid historical lineage ancestry');
+  b.entities[house]=entity('house',t.name,t.history,[link('entity',loc),link('entity',prefix)]);
+  b.facts[info]=fact(house,t.history+' The household maintains its own genealogical records; descent confers no political office or attained native capability.');
+  b.families[house]={law:[{constitution:t.constitution,lineage:trait.lineage,nativeLaw:trait.nativeLaw,parentExpression:'any',transmission:t.chance===undefined?'certain':'chance',...(t.chance!==undefined?{chance:t.chance}:{})}]};
+  for(const [id,age,parents] of [[ancestor,t.founderAge,[]],[descendant,t.descendantAge,[ancestor]]]){
+   const name=populationName(rng),bio=person(b,{id,name,location:loc,age,story:name+' belongs to '+t.name+'. '+(parents.length?'Their own future and profession remain independent of ancestral reputation.':'They preserve an older branch of the family history.'),traits:Array.from({length:5},()=>20+d(61)),share:[info]});
+   b.actors[id].living=mortalBody(name,t.race,undefined,undefined,s);
+   b.kinship[id]={houses:[house],parents,birthOrder:1,legitimacy:'recognised',fact:bio};
+  }
+  b.actors[ancestor].living.development={ancestry:{lineages:[trait.lineage]},constitutions:[{id:t.constitution,nativeLaw:trait.nativeLaw,origin:'inherited',lineage:trait.lineage,expression:'dormant'}],potential:[]};
+  relation(b,ancestor,descendant,30+d(51),25+d(51));
+  b.targets[house+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the household genealogy.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
   out.push(b);
  }
  return out;
