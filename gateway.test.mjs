@@ -427,4 +427,10 @@ test('contextual equipment fitting works for a GM-authored design without a cata
  assert.ok(options.some(x=>x.target===target&&x.item===item));assert.ok(inspectLocalActions(s,'a','player').options.some(x=>x.targetId===target&&x.intent==='equip'&&x.item===item));assert.equal(JSON.stringify(s),snapshot);
  const fitted=act('equip',target);assert.equal(fitted.inventory.equipment.item,item);assert.equal(view(s,'a','player').equipment.armor.capacity,Math.floor(made.properties.hardness/10));assert.equal(s.goods.stocks.a[item],1);
  const unequip='unequip-'+item;assert.ok(view(s,'a','player').portableItems.some(x=>x.target===unequip));act('unequip',unequip);assert.equal(view(s,'a','player').equipment,undefined);assert.equal(s.goods.stocks.a[item],1);
+ // A portable fitting with one recorded use must remain reusable; the
+ // physical object, not a disposable service count, is the prerequisite.
+ s.targets[target].goods.uses=1;s.targets[unequip].goods.uses=1;validate(s);
+ const time=s.time,wear=s.goods.wear?.[item];
+ for(let i=0;i<2;i++){act('equip',target);assert.equal(s.goods.stocks.a[item],1);act('unequip',unequip);assert.equal(view(s,'a','player').equipment,undefined);}
+ assert.equal(s.time,time+20);assert.equal(s.targets[target].goods.uses,1);assert.equal(s.targets[unequip].goods.uses,1);assert.equal(s.goods.wear?.[item],wear);
 });
