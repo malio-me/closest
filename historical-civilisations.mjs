@@ -105,7 +105,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  if(!dynastic)b.entities[family]=entity('house','House '+name,'A household whose members have independent occupations and loyalties.',[link('entity',capital)]);
  const familyFact=dynastic?'fact-'+authority+'-lineage':history;
  b.facts[familyFact]=fact(family,'House '+name+' preserves accounts of '+p.origin+'. Its younger generations disagree about '+culture.pressures[d(2)]+'.');
- b.entities[service]=entity('organisation',title+' '+p.job+' Guild',p.purpose,[link('entity',capital),link('entity',stateId)]);
+ b.entities[service]=entity('guild',title+' '+p.job+' Guild',p.purpose,[link('entity',capital),link('entity',stateId)]);
  b.facts[jobInfo]=fact(service,'The guild employs workers in '+p.purpose+'. Its instruction, work and finances are independent from the governing house.');
  const knownProfession=s.economy.professions[profession];
  if(knownProfession){if(!knownProfession.skills.includes(skill))throw Error('polity profession requires a registered compatible skill');}
@@ -214,6 +214,9 @@ export function eraCivilisationSociety(s,seed,era,land,h){
    b.actors[elder].agency.goals.push({id:'civic-service',intent:'work',targetId:task,motive:'duty',priority:85,repeat:false,done:false});
   }
   b.targets[petition]={location:capital,progress:0,political:{org:service,kind:'petition-recognition',recognition:key,issuer:authority,objective:'civic-service',minimumStanding:0,title:'Recognised civic service',knowledge:policy,seconds:300,cost:0,uses:1},opportunity:{intent:'petition-recognition',motive:'duty',priority:90,knowledge:policy,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}};
+  // Public editions follow actual grants and revocations; old editions remain
+  // historical records. Publishing cannot itself establish recognition.
+  b.targets[key+'-publish']={location:capital,progress:0,political:{org:authority,kind:'publish-prestige',category:'guild',knowledge:policy,seconds:300,cost:0,uses:Number.MAX_SAFE_INTEGER},opportunity:{intent:'publish-prestige',motive:'duty',priority:80,knowledge:policy,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:Number.MAX_SAFE_INTEGER}};
   b.targets[key+'-notice']={location:capital,progress:0,context:{publicNotice:true,description:'Read the public service recognition charter.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[policy]}};
  }
  if(p.ancient==='none')return result;
