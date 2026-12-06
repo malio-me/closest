@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {candidateGodhoodLaw,divineRanks,divineReferenceDEU,firmamentCounts,firmamentPositions,registerGodhood,validateGodhood,validateGodhoodTarget,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
+import {candidateGodhoodLaw,divineRanks,divineReferenceDEU,firmamentCounts,firmamentPositions,registerGodhood,validateGodhood,validateGodhoodTarget,prepareGodhood,applyGodhood,godhoodView,firmamentTrainingOptions} from './godhood.mjs';
 const a='god',b='custodian',c='rival';
 function setup(profile='F'){const actor=(knowledge=[])=>({location:'realm',mana:100,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});const s={time:0,rng:1234,actors:{god:actor(['spring-fact','domain-fact']),rival:actor(['spring-fact','domain-fact']),custodian:actor(['domain-fact']),other:actor()},divinities:{god:{dp:75},rival:{dp:20}},targets:{},world:{facts:{'spring-fact':{kind:'fact',entityId:'spring'},'domain-fact':{kind:'fact',entityId:'hearth'}}}};registerGodhood(s,{divineFirmamentLaws:{firm:candidateGodhoodLaw()},divineFirmamentEnroll:{god:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile}},rival:{law:'firm',talent:{group:'divine',disciplines:['godhood'],profile:'F'}}},divineEssenceSources:{spring:{law:'firm',location:'realm',fact:'spring-fact',capacity:1000000}},divineDomains:{hearth:{law:'firm',location:'realm',fact:'domain-fact',concept:'hearth',custodian:b}}});validateGodhood(s);return s;}
 const t=(kind,extra={},location='realm')=>({location,progress:0,godhood:{law:'firm',kind,seconds:3,dc:12,...extra}});
@@ -180,4 +180,18 @@ test('independent divinities transmit shaping knowledge and adapt it through the
  const app=inspectDivineMethodApplication(state,'other-god','learner','other-application',own.methodId);assert.ok(app.ready,JSON.stringify(app));const applied=run('other-god',app.targetId,app.intent,app.inputs);
  assert.equal(applied.health.hpDelta,-3);assert.equal(state.goods.stocks['other-god'].sample,1);assert.ok(state.actors['other-god'].knowledge.includes('fact-divine-lab-result'));assert.equal(state.actors['other-god'].living.health.hp,hp-3);assert.equal(state.targets['other-application'].physical.onFailure.damage,9);
  assert.equal(state.divineFirmaments['other-god'].deu,learnerBefore.deu-8000);assert.deepEqual(state.divineFirmaments.god,teacherAfter);assert.deepEqual(state.divinities,dp);assert.deepEqual(state.divineEssenceSources,sources);validate(state);
+});
+
+test('contextual divine transitions require native capability, actual payment and independent domain recognition',()=>{
+ const s=setup(),option=(kind,who=a)=>firmamentTrainingOptions(s,who).find(x=>x.target.godhood.kind===kind),perform=(kind)=>{const x=option(kind);assert.ok(x,kind);const p=plan(s,x.target);assert.equal(p.deu,x.deuCost);const n=m(s).deu;act(s,x.target);assert.equal(m(s).deu,n-p.deu);};
+ assert.equal(option('ignite-spark'),undefined);fill(s);
+ const before=structuredClone(s);assert.equal(option('ignite-spark').deuCost,100);assert.deepEqual(s,before);
+ s.targets.ritual=t('ignite-spark');assert.equal(option('ignite-spark'),undefined);delete s.targets.ritual;
+ perform('ignite-spark');assert.equal(r(s),1);assert.equal(option('stabilize-circulation'),undefined);
+ for(const k of one)act(s,open(k));perform('stabilize-circulation');assert.equal(r(s),2);
+ fill(s);for(const k of two)act(s,open(k));
+ const known=s.actors[a].knowledge;s.actors[a].knowledge=known.filter(k=>k!=='domain-fact');assert.equal(option('petition-domain'),undefined);s.actors[a].knowledge=known;
+ perform('petition-domain');assert.equal(m(s).claim.status,'pending');assert.equal(r(s),2);assert.equal(option('petition-domain'),undefined);assert.ok(plan(s,use()).reason);assert.ok(!option('acknowledge-domain'));assert.ok(!option('anchor-existence'));
+ act(s,accept(),b);act(s,use());assert.equal(r(s),3);fill(s);assert.equal(option('anchor-existence'),undefined);
+ for(const k of three)act(s,open(k));perform('anchor-existence');assert.equal(r(s),4);assert.deepEqual(m(s).anchor,{domain:'hearth',location:'realm'});assert.equal(s.divinities[a].dp,75);
 });
