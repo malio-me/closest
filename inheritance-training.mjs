@@ -36,7 +36,21 @@ export function inheritanceTrainingTargets(s,actors){
 // Only a currently feasible opportunity for this owner is surfaced. Dormant
 // identity is not named. The numeric catalogue slot is not a public catalogue.
 export function inheritanceTrainingView(s,a,prepare){
- return opportunities(s,a).filter(e=>own(s.targets,e.id)&&s.actors[a].location===e.target.location&&(e.phase==='awaken'?e.c.expression==='dormant':e.c.expression==='expressed')&&!prepare(e.id,'cultivate-'+e.system).reason).map(e=>({targetId:e.id,intent:'cultivate-'+e.system,system:e.system,kind:e.phase,label:e.phase==='awaken'?'Attempt constitution awakening':'Develop '+s.inheritanceCatalog[e.c.id].name}));
+ const actor=s.actors[a],entries=opportunities(s,a),seen=new Set(entries.map(e=>e.id));
+ // Independently authored curricula do not require a continental venue.
+ // Only actual disclosed local targets for the owner's own constitution
+ // qualify. Native preparation still checks law, access, costs and proofs.
+ for(const c of actor.living?.development?.constitutions??[]){
+  const system=c.nativeLaw.replace(/-v1$/,'');
+  if(!own(kinds,system)||!s.inheritanceCatalog?.[c.id])continue;
+  for(const [id,t] of Object.entries(s.targets)){
+   const p=t[system];if(seen.has(id)||own(t,'secret')||t.location!==actor.location||p?.subject!==c.id)continue;
+   const phase=p.kind===kinds[system]?'awaken':p.kind===evolution[system]?'evolve':null;
+   if(!phase)continue;
+   entries.push({id,system,phase,c,target:t});seen.add(id);
+  }
+ }
+ return entries.filter(e=>own(s.targets,e.id)&&!own(s.targets[e.id],'secret')&&actor.location===s.targets[e.id].location&&(e.phase==='awaken'?e.c.expression==='dormant':e.c.expression==='expressed')&&!prepare(e.id,'cultivate-'+e.system).reason).map(e=>({targetId:e.id,intent:'cultivate-'+e.system,system:e.system,kind:e.phase,label:e.phase==='awaken'?'Attempt constitution awakening':'Develop '+s.inheritanceCatalog[e.c.id].name}));
 }
 
 // Personal, expressed abilities use the native owner's ordinary action law.

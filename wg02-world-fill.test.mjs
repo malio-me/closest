@@ -146,10 +146,17 @@ test('an entirely authored world uses current native laws without mandatory cont
  local.actors[guide].agency.shareable=[...local.actors[guide].knowledge];
  local.stocks[guild]={grain:4};local.items={grain:{name:'Nacre grain',kind:'food'}};
  local.targets['nacre-grain-buy']={location:city,progress:0,goods:{kind:'buy',item:'grain',quantity:1,vendor:guild,price:2,cost:0,seconds:60,dc:0,uses:4}};
+ const guardian='nacre-guardian',trait='soul-heritage-essence-legendary',lineage=d.state.inheritanceCatalog[trait].lineage,guardianBody=local.actors[guardian].living;
+ guardianBody.development={ancestry:{lineages:[lineage]},constitutions:[{id:trait,nativeLaw:'soul-v1',origin:'inherited',lineage,expression:'dormant'}],potential:[]};
+ local.actors[guardian].agency.routine={interval:3600,nextAt:0};
+ local.targets['nacre-soul-awaken']={location:'nacre-sanctuary',progress:0,soul:{law:'foundation-soul',kind:'awaken-trait',subject:trait,cost:0,su:2,seconds:60,dc:1}};
  d=fill(d,'independent-inhabitants',local);
  assert.equal(d.state.inheritanceDraws[guide].length,1);assert.equal(d.state.dimensional[guide].proofs.length,0);
  assert.ok((d.state.actors[guide].living.development.constitutions??[]).every(c=>c.expression==='dormant'));
  const before=structuredClone(d.state);
+ assert.equal(view(d.state,guardian,'world').inheritanceTraining[0].targetId,'nacre-soul-awaken');
+ assert.equal(view(d.state,guardian,'world').inheritanceTraining[0].label,'Attempt constitution awakening');
+ assert.equal(view(d.state,guardian,'world').inheritances,undefined);
  // No player-specific continental partner, god, school or transit proposal
  // is installed when choosing any native discipline.
  for(const discipline of ['covenant','mysticism','dimensional','transmutation','soul']){
@@ -164,6 +171,7 @@ test('an entirely authored world uses current native laws without mandatory cont
  const act=(intent,targetId)=>{const r=resolve(s,{requestId:'authored-journey-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
  const cash=s.economy.balances.a,stock=s.goods.stocks[guild].grain;
  assert.equal(act('buy','nacre-grain-buy').success,true);assert.equal(s.goods.stocks.a.grain,3);assert.equal(s.goods.stocks[guild].grain,stock-1);assert.equal(s.economy.balances.a,cash-2);
- act('move','nacre-shelf-road');assert.equal(s.actors.a.location,'nacre-sanctuary');act('interact','greet-nacre-guardian');assert.equal(act('interact','nacre-pass').social.outcome,'shared');assert.equal(act('attempt','nacre-survey').success,true);assert.ok(s.actors.a.knowledge.includes('fact-nacre-finding'));validate(s);
+ act('move','nacre-shelf-road');assert.equal(s.actors.a.location,'nacre-sanctuary');act('interact','greet-nacre-guardian');assert.equal(act('interact','nacre-pass').social.outcome,'shared');assert.equal(act('attempt','nacre-survey').success,true);assert.ok(s.actors.a.knowledge.includes('fact-nacre-finding'));assert.equal(view(s,'a','player').inheritanceTraining,undefined);
+ const oldSU=s.souls[guardian].su,oldProofs=[...s.souls[guardian].proofs];const awaken=resolve(s,{requestId:'independent-awakening',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:guardian,intent:'npc-turn',targetId:guardian},'world');assert.equal(awaken.result.status,'committed',JSON.stringify(awaken.result));assert.equal(awaken.result.npcAction.targetId,'nacre-soul-awaken');assert.equal(awaken.result.success,true);s=awaken.state;assert.equal(s.actors[guardian].living.development.constitutions[0].expression,'expressed');assert.equal(s.souls[guardian].su,oldSU-2);assert.deepEqual(s.souls[guardian].proofs,oldProofs);assert.equal(view(s,guardian,'world').inheritanceTraining,undefined);validate(s);
  assert.deepEqual(d.state,before);
 });
