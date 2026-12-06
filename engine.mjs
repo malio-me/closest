@@ -3338,10 +3338,15 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  }
  // A completed personal Soul proof can be consolidated without an
  // authored objective; no automatic trial, manifestation or essence gain.
- if(s.souls?.[actorId]?.proofs.length>=8){
-  for(const [id,x] of Object.entries(portable))if(x.key==='soul'&&soulTransformationKinds.includes(x.target.soul.kind)&&!authored.has(id)){
-   const planning={...s,targets:{...s.targets,[id]:x.target}};
-   if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',x.target,id,'growth',10);break;}
+ if(s.embodiedAscension===true&&s.souls?.[actorId]?.proofs.length>=8){
+  const m=s.souls[actorId],kind=soulTransformationKinds[m.proofs.length];
+  // A prior practitioner may already have realised this same contextual
+  // target. Reuse it instead of starving later compatible practitioners.
+  const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'soul')&&t.soul.law===m.law&&t.soul.kind===kind),...Object.entries(portable).filter(([,x])=>x.key==='soul'&&x.target.soul.kind===kind).map(([id,x])=>[id,x.target])];
+  for(const [id,t] of candidates){
+   if(authored.has(id))continue;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+   if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',t,id,'growth',10);break;}
   }
  }
  // Divine self-development competes with duties, invention and survival.
