@@ -56,9 +56,12 @@ test('GM can author mixed societies and ancient traditions without fixed era, pe
 });
 
 test('an individually authored ancient apex practitioner uses actual native history rather than a title',()=>{
- const era={name:'Age of Deep Accord',year:305,civilisations:[{id:'deep',base:'cultivation',ancient:'martial',elder:{name:'Sava of the Long Shore',race:'elf',age:310,history:'Sava developed their own embodied art over generations and adapted to the Glassreach Realm during an extended residence. They later withdrew from public authority to teach independent practitioners.',native:{realm:24,vital:100,adaptedRealm:'glassreach-realm'}}}]};
+ const era={name:'Age of Deep Accord',year:305,localEras:{'glassreach-world':'withering'},histories:{'era-polity-deep-region':{era:'Age of the Remembered Shore',year:18,periods:['The Old Passage','The Years of Silence'],traditions:['Households preserve songs of an earlier sea.']}},civilisations:[{id:'deep',base:'cultivation',border:'glassreach-region',borderLocation:'glassreach-haven',ancient:'martial',elder:{name:'Sava of the Long Shore',race:'elf',age:310,history:'Sava developed their own embodied art over generations and adapted to the Glassreach Realm during an extended residence. They later withdrew from public authority to teach independent practitioners.',native:{realm:24,vital:100,adaptedRealm:'glassreach-realm'}}}]};
  const d=prepareStartingWorld({...base,campaignId:'era-contextual-apex',era}),s=d.state,id='era-polity-deep-elder';
  assert.equal(s.actors[id].living.name,'Sava of the Long Shore');assert.ok(s.actors[id].agency);
  assert.equal(s.martial[id].mc01.apex.completed.at(-1),'primordial');assert.equal(s.martial[id].mc01.apex.adaptedRealm,'glassreach-realm');
- assert.ok(s.actors[id].living.health.maxHp>100);validate(s);
+ assert.ok(s.actors[id].living.health.maxHp>100);
+ assert.equal(s.worldScopes['era-polity-deep-region'].parent,'glassreach-world');assert.equal(s.targets['era-polity-deep-approach'].location,'glassreach-haven');assert.equal(s.targets['era-polity-deep-return'].travel.to,'glassreach-haven');
+ const player=finishStartingWorld(d,{playerName:'Varo',playerAge:20,location:'era-polity-deep-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.equal(player.actors.a.location,'era-polity-deep-capital');assert.ok(player.actors.a.knowledge.includes('fact-era-history-era-polity-deep-region'));validate(player);
 });

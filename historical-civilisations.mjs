@@ -2,7 +2,7 @@
 // Profiles are examples for genesis, not a new sovereignty or race engine.
 import {drawPopulation,populationName} from './population.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
-import {eraCulture,eraTalent} from './historical-eras.mjs';
+import {eraCulture,eraTalent,scopedEra} from './historical-eras.mjs';
 const YEAR=365*86400;
 const profiles={
  cultivation:{title:'Lineage Confederacy',race:'elf',secondary:'human',government:'dynastic',office:'Lineage regent',profession:'lineage-instruction',skill:'method-comparison',job:'Method examiner',purpose:'comparing schools of cultivation and maintaining recognised lineage archives',origin:'mutual protection agreements between independent cultivation families',population:3400,production:32,travel:1800,ancient:'soul'},
@@ -28,18 +28,20 @@ export function eraCivilisationPlans(era){
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
-  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','culture','elder'];
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder'];
   if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'))throw Error('invalid authored elder');
-  if(Object.keys(c).some(k=>!allowed.includes(k))||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['martial','soul','runic','none'].includes(p.ancient)||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  if(Object.keys(c).some(k=>!allowed.includes(k))||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['martial','soul','runic','none'].includes(p.ancient)||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
 const racialNames={elf:'Elven',human:'Human',dwarf:'Dwarven',halfling:'Halfling',goblin:'Goblin',orc:'Orc',beastfolk:'Beastfolk','era-velari':'Velari'};
 export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[0]){
  if(!plan)return null;const {prefix,profile:p}=plan,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix);
- const culture=p.culture??eraCulture(era);
  const {batch,entity,link,fact}=h,rng=makeRng(politySeed(seed,prefix),0x391827ad),d=n=>drawPopulation(rng,n),b=batch(),name=p.name??populationName(rng).split(' ').at(-1),border=p.border??Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().at(-1),parent=s.worldScopes[border]?.parent;
- if(!parent||!s.biospheres[border]||!s.world.entities[border+'-town'])throw Error('invalid polity border');
+ const boundary=s.worldScopes[border],settled=id=>['city','town','village','settlement','estate'].includes(s.world.entities[id]?.kind);
+ const approach=p.borderLocation??(boundary?.locations?.includes(border+'-town')?border+'-town':boundary?.locations?.find(settled));
+ if(boundary?.kind!=='region'||s.worldScopes[parent]?.kind!=='world'||!s.biospheres[border]||!boundary.locations.includes(approach)||!settled(approach))throw Error('invalid polity border or local approach');
+ const culture=p.culture??eraCulture(scopedEra(era,seed,region,parent));
  const title=name+' '+p.title,city=p.capitalName??name+' '+['Hall','Terrace','Gate','Ward'][d(4)],hamlet=p.villageName??populationName(rng).split(' ').at(-1)+' Crossing';
  b.entities[stateId]=entity('kingdom',title,'A historically independent regional polity established through '+p.origin+'.',[link('entity',region),link('entity',authority)]);
  b.entities[region]=entity('region',name+' Country','Settled territory shaped by '+p.origin+'.',[link('entity',parent),link('entity',stateId),link('entity',capital),link('entity',village),link('entity',wild)]);
@@ -75,8 +77,8 @@ export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[
   b.mortalSpecies={[key]:{...structuredClone(body),nativeWorld:parent,fact:f,settlements:{[capital]:weights[0],[village]:Math.ceil(weights[0]*.8)}}};
  }
  const route=(from,to,seconds)=>({location:from,progress:0,travel:{to,cost:0,seconds,requires:['walk']}});
- b.targets[(prefix+'-approach')]=route(border+'-town',capital,p.travel*2);
- b.targets[(prefix+'-return')]=route(capital,border+'-town',p.travel*2);
+ b.targets[(prefix+'-approach')]=route(approach,capital,p.travel*2);
+ b.targets[(prefix+'-return')]=route(capital,approach,p.travel*2);
  b.targets[(prefix+'-village-road')]=route(capital,village,p.travel);
  b.targets[(prefix+'-village-return')]=route(village,capital,p.travel);
  b.targets[(prefix+'-wild-road')]=route(village,wild,1800);

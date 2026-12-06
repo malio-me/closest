@@ -132,9 +132,9 @@ export function historicalWorldBatch(s,seed,main){
  const b={entities:{},facts:{},calendars:{}};
  if(!main)return b;
  const rng={rng:(seed^0x64fe2781)>>>0},calendar=s.calendars.common;
- for(const [id,h] of Object.entries(main.histories??{}))if(s.worldScopes[id]?.kind!=='world'||id==='elyndra-world'&&(h.era!==undefined&&h.era!==main.name||h.year!==undefined&&h.year!==main.year))throw Error('invalid authored history world or main calendar');
+ for(const [id,h] of Object.entries(main.histories??{}))if(!['region','world'].includes(s.worldScopes[id]?.kind)||id==='elyndra-world'&&(h.era!==undefined&&h.era!==main.name||h.year!==undefined&&h.year!==main.year))throw Error('invalid authored history world or main calendar');
  for(const key of Object.keys(main.localEras??{}))if(!['region','world'].includes(s.worldScopes[key]?.kind))throw Error('unknown local era scope '+key);
- for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>w.kind==='world'||w.kind==='region'&&Object.hasOwn(main.localEras??{},k)).sort(([a],[b])=>a.localeCompare(b))){
+ for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>w.kind==='world'||w.kind==='region'&&(Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k))).sort(([a],[b])=>a.localeCompare(b))){
   const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)};
   if(authored&&world!=='elyndra-world'){era.name=authored.era??era.name;era.year=authored.year??era.year;}
   const pool=[...ancient],past=Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]),[age,tradition]=past[0],id='era-history-'+world,name=s.world.entities[world].name;
