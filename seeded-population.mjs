@@ -138,12 +138,14 @@ export function seededPopulationBatches(s,seed,h,era){
  // New traditional divine inhabitants are genuinely separate from mortal
  // ancestry. No historical ascension or family relationship is fabricated.
  // The existing divine tradition authoring owns both sides of the relation.
- for(let j=0;j<(era?.culture==='divine'?3:1);j++){
- const loc=towns[draw(towns.length)],slug=j?'seeded-tradition-'+(j+1):'seeded-tradition',org='power-'+slug,god='deity-'+slug,leader=org+'-leader',worker=org+'-worker',b=batch(),[race,subtype]=j?races[draw(races.length)]:origin(),age=racialAdultYears({race})+6+draw(25),[name,aspect,concept,custodian]=[
+ const sacredTowns=Object.keys(era?.localEras??{}).length?towns.filter(loc=>eraAt(s,seed,era,loc)?.culture==='divine'):[];
+ const expanded=era?.culture==='divine'||sacredTowns.length>0;
+ for(let j=0;j<(expanded?3:1);j++){
+ const loc=sacredTowns.length?sacredTowns[j%sacredTowns.length]:towns[draw(towns.length)],slug=j?'seeded-tradition-'+(j+1):'seeded-tradition',org='power-'+slug,god='deity-'+slug,leader=org+'-leader',worker=org+'-worker',b=batch(),[race,subtype]=j?races[draw(races.length)]:origin(),age=racialAdultYears({race})+6+draw(25),[name,aspect,concept,custodian]=[
   ['Elariseth','Safe crossings and returning travellers','crossings','Aven of the Threshold'],
   ['Veylora','Remembrance and careful stewardship','remembrance','Iren of the Quiet Archive'],
   ['Mareth','Hearths and winter provisions','provision','Saren of the Granary']
- ][era?.culture==='divine'?j:draw(3)];
+ ][expanded?j:draw(3)];
  b.entities[org]=entity('organisation',name+' Fellowship','An independent mortal tradition whose members decide whether to recognise patronage.',[link('entity',loc)]);
  b.facts['fact-'+org]=fact(org,'A voluntary tradition associated with '+aspect+'. Its proposed patronage grants no automatic blessings.');
  const headName=populationName(rng),workerName=populationName(rng),bio=person(b,{id:leader,name:headName,location:loc,age:38+draw(10),story:headName+' maintains the fellowship and evaluates proposed divine ties.',traits:traits(),job:career('ritual-service',['ritual'],7,8),org,share:['fact-'+org]});

@@ -110,3 +110,25 @@ test('local historical conditions independently govern master populations and fr
  assert.ok(s.actors[quiet+'-steward'].agency.goals.some(g=>g.targetId===quiet+'-era-formation-muster'));
  assert.equal(s.politics?.rivalries.length??0,0);validate(s);
 });
+
+test('historical aptitude survives world-first finalisation and does not require choosing a native discipline',()=>{
+ const era={name:'Age of Unequal Horizons',year:43,localEras:{'seeded-frontier-1':{name:'Age of Geniuses',year:12,talent:'abundant'},'seeded-frontier-2':{name:'Age of Rare Gifts',year:68,talent:'scarce'}}};
+ const d=prepareStartingWorld({campaignId:'era-player-latent',seed:489137,worldRegion:'asteria',physicalEndurance:false,era});
+ const options={playerName:'Nera',playerAge:22,location:'seeded-frontier-1-town',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}};
+ const a=finishStartingWorld(d,options),base=a.actors.a.living.development.potential;
+ assert.equal(base.length,8);assert.equal(a.souls.a,undefined);assert.equal(a.arcane.a,undefined);
+ const trained=finishStartingWorld(d,{...options,creation:{...options.creation,discipline:'soul'}});
+ assert.deepEqual(trained.actors.a.living.development.potential.filter(p=>base.some(x=>x.group===p.group)),base);
+ assert.ok(trained.souls.a);assert.deepEqual(d.state.actors.a.living.name,'Reserved player slot');
+ const migrant=finishStartingWorld(d,{...options,creation:{...options.creation,upbringing:'seeded-frontier-2-town'}});
+ assert.notDeepEqual(migrant.actors.a.living.development.potential,base);
+ validate(a);validate(trained);validate(migrant);
+});
+test('a locally divine age establishes independent competing traditions in its own region',()=>{
+ const era={name:'Age of Independent Shores',year:101,localEras:{'seeded-frontier-1':'divine','seeded-frontier-2':'withering'}};
+ const d=prepareStartingWorld({campaignId:'era-local-divine',seed:489137,worldRegion:'asteria',physicalEndurance:false,era}),s=d.state;
+ for(const slug of ['seeded-tradition','seeded-tradition-2','seeded-tradition-3']){
+  const org='power-'+slug,god='deity-'+slug;assert.equal(s.actors[org+'-worker'].location,'seeded-frontier-1-town');assert.equal(s.patronages[god].organisation,org);assert.ok(s.divinities[god]);assert.ok(s.actors[god].agency);
+ }
+ validate(s);
+});

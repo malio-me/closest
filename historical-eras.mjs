@@ -89,6 +89,20 @@ export function eraTalent(rng,era){
  for(const [i,w] of weights.entries()){if(n<w)return ['F','E','D','C','B','A','S','SS'][i];n-=w;}
  throw Error('invalid historical talent distribution');
 }
+// Fresh-character construction only. No native enrolment, proof, rank or
+// constitution is granted here; future enrolment consumes these same bases.
+export function initialEraPotential(s,living,seed,main,upbringing,opening){
+ if(!main)return;
+ const region=s.worldScopes?.[upbringing]?.kind==='region'?upbringing:regionAt(s,upbringing)??regionAt(s,opening);
+ const conditions=regionalEra(s,seed,main,region);
+ if(conditions.talent==='ordinary')return;
+ let salt=seed^0x287a5cf1;for(const c of region??opening)salt=Math.imul(salt^c.charCodeAt(0),16777619);
+ const rng={rng:salt>>>0},dev=living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};
+ for(const system of ['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism']){
+  if(dev.potential.some(p=>p.disciplines.includes(system)))continue;
+  dev.potential.push({group:system==='mysticism'?'sacred':system,disciplines:[system],profile:eraTalent(rng,conditions)});
+ }
+}
 const scale=(n,level,hi=5,lo=.2)=>Math.max(1,Math.round(n*(level==='abundant'?hi:level==='scarce'?lo:1)));
 const duration=(n,level)=>scale(n,level,.2,5);
 // Only alter newly authored definitions before registration. No changes to
