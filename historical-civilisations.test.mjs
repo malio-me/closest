@@ -8,6 +8,7 @@ import {resolve,validate} from './engine.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
 import {eventView} from './world-events.mjs';
 import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
+import {localCalendarDate} from './immersion.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
  const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
@@ -172,4 +173,29 @@ test('historical price divergence supports independent diplomacy and an actual m
  const supplied=turn(receiver,'trade-relief');assert.equal(supplied.military?.kind,'purchase-provisions',JSON.stringify(supplied));assert.equal(supplied.military.transferred,q);
  assert.equal(s.goods.stocks[district][grain],reserve+q);assert.equal(s.goods.stocks[dst][grain]??0,0);assert.equal(s.economy.balances[district],money-price);assert.equal(s.economy.balances[dst],marketCash+price);
  assert.equal(s.worldEvents[call].status,'resolved');assert.equal(s.worldEvents[call].receipt,'trade-relief');validate(s);
+});
+
+test('independent polity annals use actual founding and culture, remain publicly readable, and preserve inherited versus explicit calendars',()=>{
+ const culture={value:'the independent testimony of river households',pressures:['competing ferry rights','preservation of ancestral records'],motives:['duty','social']};
+ const era={name:'Age of River Compacts',year:82,localEras:{'era-polity-ash-region':'withering'},civilisations:[
+  {id:'reed',base:'enlightenment',name:'Reed',culture,ancient:'none'},
+  {id:'ash',base:'withering',name:'Ash',ancient:'none'}
+ ]};
+ const d=prepareStartingWorld({...base,campaignId:'era-civic-annals',era}),s=d.state,reed='era-polity-reed',ash='era-polity-ash',annals='era-history-'+reed+'-region',other='era-history-'+ash+'-region';
+ assert.match(s.world.facts['fact-'+annals].text,/compact between independent workshops/);
+ assert.match(s.world.facts['fact-'+annals+'-culture'].text,/independent testimony of river households/);
+ assert.equal(s.calendars[annals],undefined);
+ assert.equal(localCalendarDate(s,reed+'-capital').calendar,'common');
+ assert.equal(localCalendarDate(s,ash+'-capital').calendar,other);
+ assert.equal(localCalendarDate(s,ash+'-village').era,'Age of Withering');
+ const notice=annals+'-read-village';
+ assert.equal(s.targets[notice].location,reed+'-village');
+ assert.ok(s.targets[notice].context.successFacts.includes('fact-'+reed+'-authority'));
+ assert.ok(!s.targets[notice].context.successFacts.includes('fact-'+reed+'-elder-biography'));
+ const resident=finishStartingWorld(d,{playerName:'Mira',playerAge:22,location:ash+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none',upbringing:reed+'-region'}});
+ assert.ok(resident.actors.a.knowledge.includes('fact-'+annals));
+ assert.ok(resident.actors.a.knowledge.includes('fact-'+other));
+ assert.ok(!resident.actors.a.knowledge.includes('fact-'+annals+'-tradition'));
+ assert.equal(s.actors.a.living.name,'Reserved player slot');
+ validate(resident);
 });

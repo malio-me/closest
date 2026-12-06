@@ -143,27 +143,39 @@ const ancient=[
  ['Age of the Long Migration','Oral histories recount ancestral migrations, abandoned settlements and encounters with unfamiliar peoples; the earliest chronology remains incomplete.']
 ];
 export function historicalWorldBatch(s,seed,main){
- const b={entities:{},facts:{},calendars:{}};
+ const b={entities:{},facts:{},calendars:{},targets:{}};
  if(!main)return b;
  const rng={rng:(seed^0x64fe2781)>>>0},calendar=s.calendars.common;
  for(const [id,h] of Object.entries(main.histories??{}))if(!['region','world'].includes(s.worldScopes[id]?.kind)||id==='elyndra-world'&&(h.era!==undefined&&h.era!==main.name||h.year!==undefined&&h.year!==main.year))throw Error('invalid authored history world or main calendar');
  for(const key of Object.keys(main.localEras??{}))if(!['region','world'].includes(s.worldScopes[key]?.kind))throw Error('unknown local era scope '+key);
- for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>w.kind==='world'||w.kind==='region'&&(Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k))).sort(([a],[b])=>a.localeCompare(b))){
-  const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)};
+ // A polity's public founding history does not require an independent calendar.
+ const polityAt=k=>{if(!k.startsWith('era-polity-')||!k.endsWith('-region'))return undefined;const p=k.slice(0,-7);return s.world.entities[p]?.kind==='kingdom'&&s.world.facts['fact-'+p]?p:undefined;};
+ const explicit=k=>Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k);
+ for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>w.kind==='world'||w.kind==='region'&&(explicit(k)||polityAt(k))).sort(([a],[b])=>a.localeCompare(b))){
+  const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)},polity=polityAt(world),profile=main.civilisations?.find(c=>'era-polity-'+c.id===polity),culture=profile?.culture??eraCulture(era);
   if(authored&&world!=='elyndra-world'){era.name=authored.era??era.name;era.year=authored.year??era.year;}
-  const pool=[...ancient],past=Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]),[age,tradition]=past[0],id='era-history-'+world,name=s.world.entities[world].name;
+  const pool=[...ancient],past=(!polity||explicit(world))?Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]):[],id='era-history-'+world,name=s.world.entities[world].name;
+  const founding=polity?s.world.facts['fact-'+polity].text:undefined;
+  const earlier=authored?'Earlier local traditions refer to '+authored.periods.join('; ')+'. Their earliest chronology is disputed.':founding?founding+' Earlier chronology remains incomplete.':'Earlier local traditions refer to '+past.map(x=>x[0]).join('; ')+'. Their earliest chronology is disputed.';
   b.entities[id]={kind:'archive',name:name+' Historical Annals',summary:'Local chronological traditions and the presently recognised period.',links:[{kind:'entity',id:world}]};
-  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' at campaign opening uses the '+era.name+' calendar; its opening year is '+era.year+'. Earlier local traditions refer to '+(authored?authored.periods.join('; '):[age,past[1][0],past[2][0]].join('; '))+'. Their earliest chronology is disputed.'};
-  b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:authored?authored.traditions.join(' '):past.map(x=>x[1]).join(' ')};
-  b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:'Influential local traditions emphasise '+eraCulture(era).value+'. Individual households, institutions and dissenters have differing views.'};
+  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' at campaign opening uses the '+era.name+' calendar; its opening year is '+era.year+'. '+earlier};
+  b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:authored?authored.traditions.join(' '):founding?'Local accounts differ about events preceding the recorded foundation. No complete earlier chronology is established.':past.map(x=>x[1]).join(' ')};
+  b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:'Influential local traditions emphasise '+culture.value+'. Individual households, institutions and dissenters have differing views.'};
   b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'; embodied conditions '+era.vitality+'; spatial conditions '+era.spatial+'; ecological abundance '+era.ecology+'; divine resources '+era.devotion+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
-  if(world!=='elyndra-world')b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
+  if(world!=='elyndra-world'&&(w.kind==='world'||explicit(world)))b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
+  if(polity){
+   const records=['fact-'+id,'fact-'+id+'-culture','fact-'+id+'-conditions','fact-'+polity,'fact-'+polity+'-authority','fact-'+polity+'-service'].filter(k=>Object.hasOwn(b.facts,k)||Object.hasOwn(s.world.facts,k));
+   for(const suffix of ['capital','village']){const location=polity+'-'+suffix;if(!w.locations.includes(location))continue;
+    b.targets[id+'-read-'+suffix]={location,progress:0,context:{publicNotice:true,description:'Read the local founding, civic and historical records.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:records}};
+   }
+  }
  }
  return b;
 }
 export function localHistoricalFacts(s,location){
- const r=regionAt(s,location),world=s.worldScopes?.[r]?.parent??'elyndra-world',id='fact-era-history-'+(s.world.facts['fact-era-history-'+r]?r:world);
- return [id,id+'-conditions',id+'-culture'].filter(k=>s.world?.facts[k]?.kind==='fact');
+ const r=s.worldScopes?.[location]?.kind==='region'?location:regionAt(s,location),world=s.worldScopes?.[r]?.parent??(s.worldScopes?.[location]?.kind==='world'?location:'elyndra-world'),local='fact-era-history-'+r,parent='fact-era-history-'+world;
+ const ids=s.world.facts[local]?[local,parent]:[parent];
+ return [...new Set(ids.flatMap(id=>[id,id+'-conditions',id+'-culture']))].filter(k=>s.world?.facts[k]?.kind==='fact');
 }
 
 // Historical specialists are new people, not upgrades to live characters.
