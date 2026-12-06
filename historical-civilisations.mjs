@@ -149,12 +149,29 @@ function validNativeLegacies(t){
  if(t.care!==undefined&&(t.system!=='transmutation'||!record(t.care)||Object.keys(t.care).some(k=>!['patients','stock'].includes(k))||!textKeys(t.care.patients,6)||!int(t.care.stock,0,10000)))return false;
  return t.sacredSite===undefined||t.system==='mysticism'&&label(t.sacredSite,80);
 }
+// An institution can preserve an actual profession and productive method
+// independent of its political surroundings. Ordinary economy owns all flows.
+function validTraditionalEconomy(t){
+ const j=t.profession,w=t.workshop;
+ if(j!==undefined&&(!record(j)||Object.keys(j).some(k=>!['id','skill','cp','reputation'].includes(k))||!identifier(j.id)||!identifier(j.skill)||!int(j.cp,0,1000000)||!int(j.reputation,0,100)))return false;
+ if(w!==undefined){
+  if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
+  for(const kind of ['sales','supplies']){
+   const a=w[kind]??[],seen=new Set();
+   if(!Array.isArray(a)||a.length>6||!a.every(x=>{
+    if(!record(x)||Object.keys(x).some(k=>!(kind==='sales'?['item','price','quantity','uses']:['item','price','quantity','uses','vendor']).includes(k))||!label(x.item,80)||seen.has(x.item)||!int(x.price,1,1000000)||!int(x.quantity,1,1000)||!int(x.uses,1,1000000)||kind==='supplies'&&!label(x.vendor,80))return false;
+    seen.add(x.item);return true;
+   }))return false;
+  }
+ }
+ return t.civicService===undefined||record(t.civicService)&&Object.keys(t.civicService).every(k=>['installation','title'].includes(k))&&label(t.civicService.title,80)&&(t.civicService.installation===undefined?!!w:!!t.installations?.some(x=>x.id===t.civicService.installation));
+}
 function validTraditions(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
  const seen=new Set();
  return v.every(t=>{
-  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','shareFacts','focus','curriculum','at','open','installations','anchors','essenceSources','spirit','care','sacredSite'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!validInstallations(t)||!validNativeLegacies(t)||t.shareFacts!==undefined&&(!textKeys(t.shareFacts,20)||!t.shareFacts.every(k=>Array.isArray(t.knownFacts)&&t.knownFacts.includes(k)))||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||!t.native||typeof t.native!=='object'||Array.isArray(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','shareFacts','focus','curriculum','at','open','installations','anchors','essenceSources','spirit','care','sacredSite','profession','workshop','civicService'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!validInstallations(t)||!validNativeLegacies(t)||!validTraditionalEconomy(t)||t.shareFacts!==undefined&&(!textKeys(t.shareFacts,20)||!t.shareFacts.every(k=>Array.isArray(t.knownFacts)&&t.knownFacts.includes(k)))||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||!t.native||typeof t.native!=='object'||Array.isArray(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
   seen.add(t.id);return true;
  });
 }
@@ -376,13 +393,15 @@ export function eraTraditionBatches(s,seed,era,land,h){
   if(!rp||t.age<rp.adultYears)throw Error('invalid historical tradition mentor');
   b.entities[org]=entity('academy',t.name,t.history,[link('entity',loc),link('entity',prefix),link('actor',mentor)]);
   b.facts[info]=fact(org,t.history+' This institution preserves '+t.system+' instruction independently of the local government. Admission and personal achievement do not follow from historical prestige.');
-  const name=t.mentor??populationName(rng),bio=person(b,{id:mentor,name,location:loc,age:t.age,story:name+' has attained personal capabilities through the tradition of '+t.name+'. '+t.history,traits:Array.from({length:5},()=>20+d(61)),job:career(p.profession,[p.skill],15,24),org,goal:org+'-work',share:[info,'fact-'+prefix]});
+  const profession=t.profession?.id??p.profession,skill=t.profession?.skill??p.skill;
+  if(!s.economy.professions[profession]?.skills.includes(skill))throw Error('unknown historical tradition profession');
+  const name=t.mentor??populationName(rng),bio=person(b,{id:mentor,name,location:loc,age:t.age,story:name+' has attained personal capabilities through the tradition of '+t.name+'. '+t.history,traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],t.profession?.cp??15,t.profession?.reputation??24),org,goal:org+'-work',share:[info,'fact-'+prefix]});
   b.actors[mentor].living=mortalBody(name,t.race,undefined,undefined,s);
   for(const key of t.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown historical tradition fact');if(!b.actors[mentor].knowledge.includes(key))b.actors[mentor].knowledge.push(key);}
   b.organisations[org]=institution(leaderRoles('Tradition keeper','Student'),[[mentor,'leader']]);
   b.organisations[org].open=t.open!==false;b.organisations[org].entryFact=info;
   b.accounts.push(org);b.stocks[org]={};
-  work(b,org+'-work',loc,org,p.profession,p.skill,['leader','member']);
+  work(b,org+'-work',loc,org,profession,skill,['leader','member']);
   if(t.open!==false)b.targets[org+'-join']={location:loc,progress:0,organisation:{id:org,kind:'join',seconds:120,cost:0,uses:100}};
   b.targets[org+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the history and available instruction of '+t.name+'.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
   const profile=eraTalent(rng,era),enrollment=t.system==='runic'?{law,talent:profile}:{law,talent:{group:t.system==='mysticism'?'sacred':t.system,disciplines:[t.system],profile}};
@@ -414,6 +433,39 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.stocks[org][material]=(b.stocks[org][material]??0)+x.repairStock;
     b.targets[site+'-supplies']={location:loc,progress:0,goods:{kind:'buy',item:material,vendor:org,quantity:1,price:x.repairPrice??2,cost:0,seconds:60,dc:0,uses:x.repairStock}};
    }
+  }
+  if(t.workshop){
+   const w=t.workshop,recipe=s.goods.recipes[w.recipe],craft=org+'-craft',roles=['leader','member'];
+   if(!recipe||recipe.manual&&!b.actors[mentor].knowledge.includes(recipe.manual))throw Error('historical workshop requires known recipe');
+   for(const item of [...Object.keys(w.stock),...Object.keys(w.reserve)])if(!s.goods.items[item]||s.goods.items[item].creationRecord)throw Error('unknown historical workshop stock');
+   for(const [item,n] of Object.entries(w.stock))b.stocks[org][item]=(b.stocks[org][item]??0)+n;
+   b.targets[craft]={location:loc,progress:0,goods:{kind:'craft',recipe:w.recipe,seconds:w.seconds,cost:1,dc:w.dc,uses:Number.MAX_SAFE_INTEGER,institution:{id:org,wage:w.wage},requiresKnowledge:[info,...(recipe.manual?[recipe.manual]:[])]},affiliation:{id:org,roles}};
+   const policy={coinReserve:w.coinReserve,stock:structuredClone(w.reserve),opportunities:{[craft]:info}};
+   for(const [i,x] of (w.supplies??[]).entries()){
+    // Vendor and stock already belong to another real entity. The quote
+    // cannot fabricate inventory and ordinary trade validates every purchase.
+    if(!s.goods.items[x.item]||!s.goods.stocks[x.vendor]||!Object.hasOwn(s.economy.balances,x.vendor))throw Error('unknown historical workshop supplier');
+    const id=org+'-supply-'+(i+1);
+    b.targets[id]={location:loc,progress:0,goods:{kind:'buy',...x,seconds:60,cost:0,dc:0,institution:{id:org,wage:0},requiresKnowledge:[info]},affiliation:{id:org,roles}};
+    policy.opportunities[id]=info;
+   }
+   for(const [i,x] of (w.sales??[]).entries()){
+    if(!Object.hasOwn(recipe.outputs,x.item)||recipe.creation)throw Error('historical retail requires ordinary recipe output');
+    b.targets[org+'-retail-'+(i+1)]={location:loc,progress:0,goods:{kind:'buy',vendor:org,...x,seconds:60,cost:0,dc:0,requiresKnowledge:[info]}};
+   }
+   b.organisations[org].livelihood=policy;
+  }
+  if(t.civicService){
+   const x=t.civicService,key=org+'-recognition',policy='fact-'+key,authority=prefix+'-authority',task=org+'-civic-service';
+   const source=x.installation?org+'-works-'+x.installation+'-operate':org+'-craft';
+   b.organisations[org].objectives['civic-service']={description:'Demonstrate the tradition’s actual productive or native capability.',required:1,progress:0};
+   b.targets[task]={...structuredClone(b.targets[source]),affiliation:{id:org,roles:['leader','member'],objective:'civic-service',progress:1,standing:2}};
+   b.facts[policy]=fact(authority,'The civil authority may independently recognise demonstrated service by '+t.name+'. Historical prestige or personal attainment is not an award.');
+   b.actors[mentor].knowledge.push(policy);b.actors[mentor].agency.shareable.push(policy);
+   b.actors[mentor].agency.politicalStrategy=true;
+   b.actors[mentor].agency.goals.push({id:'civic-service',intent:x.installation?'attempt':'craft',targetId:task,motive:'duty',priority:85,repeat:false,done:false});
+   b.targets[key+'-petition']={location:capital,progress:0,political:{org,kind:'petition-recognition',recognition:key,issuer:authority,objective:'civic-service',minimumStanding:0,title:x.title,knowledge:policy,seconds:300,cost:0,uses:1},opportunity:{intent:'petition-recognition',motive:'duty',priority:90,knowledge:policy,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}};
+   b.targets[key+'-notice']={location:capital,progress:0,context:{publicNotice:true,description:'Read the civil recognition terms.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[policy]}};
   }
   const nativeSite=(x,kind)=>{
    const site=org+'-'+kind+'-'+x.id,f='fact-'+site;
