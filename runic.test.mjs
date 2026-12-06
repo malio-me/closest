@@ -632,6 +632,23 @@ test('a known Runic diagram supports portable drafting and practice by both play
  assert.equal(localResult.result.status,'committed',JSON.stringify(localResult.result));assert.equal(localResult.result.success,true);
  assert.ok(localResult.state.runic.a.patterns.travelDiagram>localState.runic.a.patterns.travelDiagram);
  validate(localResult.state);
+ // A later local invitation is a genuine constraint, not an invalid
+ // target shape. A stale contextual exercise cannot evade it.
+ const lesson=gm(s,{facts:{'fact-local-instruction':{entityId:'guide',text:'An invitation to the local practice lesson',kind:'fact',discovery:'narrative'}},targets:{localLesson:{...t('practice-pattern','travelDiagram'),opportunity:{intent:'cultivate-runic',motive:'growth',priority:50,knowledge:'fact-local-instruction',opensAt:s.time,closesAt:s.time+30,uses:1}}}});
+ assert.equal(lesson.result.status,'committed',JSON.stringify(lesson.result));
+ assert.equal(options(lesson.state).length,0);
+ assert.equal(resolve(lesson.state,q(lesson.state,practice.targetId),'player').result.reason,'native-practice-authored');
+ assert.equal(resolve(lesson.state,q(lesson.state,'localLesson'),'player').result.reason,'opportunity-unavailable');
+ const invitation=resolve(lesson.state,{requestId:'learn-local-instruction',campaignId:s.campaignId,expectedRevision:lesson.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-local-instruction']}},'gm');
+ assert.equal(invitation.result.status,'committed',JSON.stringify(invitation.result));
+ const invited=invitation.state,prior=JSON.stringify(invited),lessonOptions=options(invited);
+ assert.equal(lessonOptions.length,1);assert.equal(lessonOptions[0].targetId,'localLesson');assert.equal(lessonOptions[0].uses,1);assert.equal(lessonOptions[0].closesAt,s.time+30);assert.equal(JSON.stringify(invited),prior);
+ const tooLate=structuredClone(invited);tooLate.time=s.time+29;assert.equal(options(tooLate).length,0);
+ const lessonRequest=q(invited,'localLesson'),lessonResult=resolve(invited,lessonRequest,'player');
+ assert.equal(lessonResult.result.status,'committed',JSON.stringify(lessonResult.result));assert.equal(lessonResult.result.success,true);
+ assert.equal(lessonResult.state.actors.a.mana,invited.actors.a.mana-lessonOptions[0].manaCost);assert.equal(lessonResult.state.time,invited.time+lessonOptions[0].seconds);
+ assert.equal(lessonResult.state.targets.localLesson.opportunity.uses,0);assert.equal(options(lessonResult.state).length,0);
+ assert.deepEqual(resolve(lessonResult.state,lessonRequest,'player'),lessonResult);validate(lessonResult.state);
  while(s.runic.a.patterns.travelDiagram<s.runicLaws.ra.mastery)perform('practice-pattern');
  assert.equal(s.runic.a.order,0);assert.equal(s.runicArtifacts?.travelBench,undefined);assert.deepEqual(s.goods.stocks.a,stock);assert.equal(options(s).length,0);assert.equal(s.actors.a.location,'yard');
 });
