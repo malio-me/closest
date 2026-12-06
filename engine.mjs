@@ -2662,7 +2662,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof'],
   covenant:['proofs','open','study','cru','strain','assessed','perceived','communion','attuned','binding','harmony'],
   mysticism:['proofs','assessed','charge','patron','site'],
-  godhood:['proofs','open','deu','assessed','claim','domain','anchor']
+  godhood:['proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof']
  };
  for(const [id,p] of Object.entries(plans)){
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
@@ -2684,7 +2684,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    if(system==='godhood'&&Object.hasOwn(input,'rank'))patch=historicalGodhood(s,id,input,world);
    if(!Object.hasOwn(owners,system)||!record(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed[system].includes(k)))throw Error('invalid historical native fields');
    if(system==='runic'&&!Object.hasOwn(input,'learnedPatterns')&&Object.hasOwn(patch,'historicalOrder'))throw Error('historical Runic order requires native authoring');
-   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
+   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
    const owner=owners[system],current=s[owner]?.[id];
    if(!current)throw Error('historical native enrollment required');
    before[owner]={...s[owner],[id]:structuredClone(current)};

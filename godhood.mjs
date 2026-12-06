@@ -55,14 +55,32 @@ export function validateGodhood(s){
 // or manufacture a pending custodian response.
 export function historicalGodhood(s,a,choice,world){
  const m=mFor(s,a),l=lawFor(s,a),n=choice.rank;
- if(!only(choice,['rank','deu','domain'])||!int(n,1,Math.min(4,l.maxRank)))throw Error('invalid historical Divine Firmament rank');
+ const fields={domain:3,reservoir:5,authorityMission:6,oppositionMission:8,satellite:9,network:10,personalLawMission:12,continuity:13,restorationMission:14,reciprocityMission:15,sovereigntyMission:16};
+ if(!only(choice,['rank','deu',...Object.keys(fields)])||!int(n,1,l.maxRank)||Object.entries(fields).some(([k,min])=>own(choice,k)&&n<min))throw Error('invalid historical Divine Firmament rank');
  const open=['origin','spark'],seen=new Set(open),add=k=>{if(seen.has(k))return;const p=early[k];if(!p||p[0]>=l.maxRank)throw Error('invalid historical firmament position');for(const x of p[2])add(x);seen.add(k);open.push(k);};
  for(const k of required(n-1))add(k);
  const patch={proofs:divineRanks.slice(0,n),open,deu:choice.deu??0};
- if(n>=3){const d=domain(s,choice.domain);if(!d||!world.registered.divineDomains.includes(choice.domain)||!world.registered.actors.includes(d.custodian)||d.custodian===a||!known(s,a,d.fact))throw Error('historical divine domain requires newly authored recognition');
-  patch.domain=choice.domain;patch.claim={domain:choice.domain,status:'spent',until:Math.max(1,s.time)};
-  if(n>=4)patch.anchor={domain:choice.domain,location:d.location};
- }else if(choice.domain!==undefined)throw Error('unexpected historical divine domain');
+ const fresh=(key,id)=>world.registered[key]?.includes(id);
+ const recognised=k=>{const d=domain(s,k);if(!d||d.law!==m.law||!fresh('divineDomains',k)||!fresh('actors',d.custodian)||d.custodian===a||!known(s,a,d.fact))throw Error('historical divine domain requires newly authored recognition');return d;};
+ const target=(k,kind)=>{const t=s.targets[k];if(!fresh('targets',k)||t?.godhood?.kind!==kind||t.godhood.law!==m.law)throw Error('historical divine proof requires newly authored native target');return t.godhood;};
+ const mission=(k,mode,domainId)=>{const t=s.targets[k];if(!fresh('targets',k)||t?.context?.actorId!==a||t.godhoodUse?.mode!==mode||t.godhoodUse.domain!==domainId||t.godhoodUse.law!==m.law)throw Error('historical divine proof requires a personal native application');return {mission:k};};
+ const spent=k=>({domain:k,status:'spent',until:Math.max(1,s.time)});
+ if(n>=3){const d=recognised(choice.domain);patch.domain=choice.domain;patch.claim=spent(choice.domain);if(n>=4)patch.anchor={domain:choice.domain,location:d.location};}
+ if(n>=5)patch.reservoir={balance:choice.reservoir??0,returned:true};
+ if(n>=6)patch.authority=mission(choice.authorityMission,'authority',patch.domain);
+ // Historical attainment does not start a live manifestation or grant.
+ if(n>=7)patch.manifestation={until:Math.max(1,s.time),remaining:0,guard:false};
+ if(n>=8){const p=target(choice.oppositionMission,'oppose-manifestation');if(p.subject!==patch.domain||p.rival===a||!fresh('actors',p.rival))throw Error('historical opposition requires independent new rival');patch.opposition={mission:choice.oppositionMission,rival:p.rival};}
+ if(n>=9){const d=recognised(choice.satellite),primary=domain(s,patch.domain);if(d.concept!==primary.concept||d.location===primary.location)throw Error('invalid historical satellite');patch.satellite=choice.satellite;patch.jurisdiction=spent(choice.satellite);}
+ if(n>=10)patch.network={balance:choice.network??0,routed:true};
+ if(n>=11)patch.kingdom={site:patch.satellite};
+ if(n>=12)patch.personalLaw={...mission(choice.personalLawMission,'personal-law',patch.satellite),concept:domain(s,patch.domain).concept};
+ if(n>=13)patch.continuity={balance:choice.continuity??0,restored:true};
+ if(n>=14){const p=target(choice.restorationMission,'restore-essence-source');if(!fresh('divineEssenceSources',p.source)||![patch.domain,patch.satellite].includes(p.subject))throw Error('invalid historical restoration source');patch.primordial={mission:choice.restorationMission,source:p.source};}
+ if(n>=15){const p=target(choice.reciprocityMission,'deliver-accord');if(!fresh('actors',p.recipient)||p.recipient===a||!fresh('divineDomains',p.destination)||![patch.domain,patch.satellite].includes(p.subject))throw Error('invalid historical reciprocity');patch.reciprocity={mission:choice.reciprocityMission,recipient:p.recipient};}
+ if(n>=16){const p=target(choice.sovereigntyMission,'integrate-sovereignty');if(!fresh('divineEssenceSources',p.primary)||!fresh('divineEssenceSources',p.satellite))throw Error('invalid historical sovereignty sources');patch.sovereigntyProof={mission:choice.sovereigntyMission};}
+ // The native validators check all references, resource capacities and
+ // independent peers together after all historical participants are initialized.
  return patch;
 }
 export function registerGodhood(s,inputs){

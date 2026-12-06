@@ -153,6 +153,9 @@ test('an entirely authored world uses current native laws without mandatory cont
  d=fill(d,'independent-inhabitants',local);
  assert.equal(d.state.inheritanceDraws[guide].length,1);assert.equal(d.state.dimensional[guide].proofs.length,0);
  assert.ok((d.state.actors[guide].living.development.constitutions??[]).every(c=>c.expression==='dormant'));
+ d=fill(d,'independent-historical-law',{soulLaws:{'nacre-spiritual-tradition':structuredClone(d.state.soulLaws['foundation-soul'])}});
+ const former=finishStartingWorld(d,{playerName:'Tali',location:city,playerAge:22,creation:{race:'human',origin:'commoner',discipline:'soul',family:'none',nativeLaw:'nacre-spiritual-tradition',historicalAttainment:{biography:'Tali learned an independent spiritual tradition before arriving at the harbour.',native:{soul:{stage:1,su:0,essence:0}}}}});assert.equal(former.souls.a.law,'nacre-spiritual-tradition');assert.equal(former.souls.a.proofs.length,1);assert.ok(!Object.values(d.state.targets).some(t=>t.soul?.law==='nacre-spiritual-tradition'));validate(former);
+ assert.throws(()=>finishStartingWorld(d,{playerName:'Tali',location:city,playerAge:22,creation:{race:'human',origin:'commoner',discipline:'soul',family:'none',nativeLaw:'nacre-spiritual-tradition',nativeHistory:'introductory'}}),/invalid local native law/);
  const before=structuredClone(d.state);
  assert.equal(view(d.state,guardian,'world').inheritanceTraining[0].targetId,'nacre-soul-awaken');
  assert.equal(view(d.state,guardian,'world').inheritanceTraining[0].label,'Attempt constitution awakening');
