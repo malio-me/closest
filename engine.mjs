@@ -4,7 +4,7 @@ import {historicalGenesis} from './transmutation.mjs';
 import {historicalCovenant} from './covenant.mjs';
 import {historicalMysticism} from './mysticism.mjs';
 import {historicalGodhood} from './godhood.mjs';
-import {historicalMC01} from './martial-mc01.mjs';
+import {historicalMC01,mcCompletionCandidates} from './martial-mc01.mjs';
 import {historicalArcane} from './arcane.mjs';
 import {historicalSoul} from './soul.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
@@ -240,7 +240,7 @@ export function currentRulesReason(s){
 // Do not copy finite essence sources, named opponents, gifts, consent,
 // secret techniques, or world-specific advancement proofs between places.
 const conventionalTraining={
- martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','express-gift','study-technique','prove-technique']),
+ martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique']),
  soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence']),
  runic:new Set(['charge-core','assess-runic','study-glyph','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
@@ -352,7 +352,14 @@ function contextualTraining(s,actorId){
    offer('arcane','circulate',{effort:10});offer('arcane','stabilize',{effort:10});
    if(arc.circle>=2&&s.arcaneLaws[arc.law].refinementLaw)offer('arcane','form-mana-barrier',{},5);
   }
-  if(martial?.awake)offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
+  if(martial?.awake){
+   offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
+   for(const p of mcCompletionCandidates(s,actorId)){
+    if(Object.values(s.targets).some(t=>t.location===actor.location&&t.martial?.law===martial.law&&t.martial.kind===p.kind&&t.martial.subject===p.subject))continue;
+    const target={location:actor.location,progress:0,martial:{law:martial.law,seconds:30,dc:8,cost:0,...p}};
+    if(!prepareMartial(s,{actorId},target).reason)add('martial',target);
+   }
+  }
   const transformation=contextualSoulTransformation(s,actorId);if(transformation)add('soul',transformation);
   if(soul?.proofs.length){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
@@ -3328,6 +3335,14 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(planAction(s,{actorId,targetId:id,intent:d.intent},principal).reason)continue;
    add(d.system,t,id,'growth',10);break;
   }
+ }
+ // Martial architecture advances only on earned native evidence and paid
+ // Vital Force; no automatic acquisition of pathways or technique proofs.
+ if(s.embodiedAscension===true&&s.martial?.[actorId]?.mc01){
+  const m=s.martial[actorId],next=mcCompletionCandidates(s,actorId);
+  const matches=t=>plainTraining(t,'martial')&&t.martial.law===m.law&&next.some(p=>p.kind===t.martial.kind&&p.subject===t.martial.subject);
+  const candidates=[...localTargets.filter(([,t])=>matches(t)),...Object.entries(portable).filter(([,x])=>x.key==='martial'&&matches(x.target)).map(([id,x])=>[id,x.target])];
+  for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-martial'},principal).reason)continue;add('martial',t,id,'growth',10);break;}
  }
  // Mature arcanists can choose an earned breakthrough as a voluntary
  // personal goal. Invention and existing duties retain their priority.
