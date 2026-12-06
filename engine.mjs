@@ -4061,6 +4061,19 @@ function inspectLocalActionsPrepared(s,actorId,principal){
    ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),
   });
  }
+ // Carried-item actions remain available away from the place of
+ // manufacture. Preview the same exact action planner; an unregistered
+ // fitting exists only in this read-only proposal until committed.
+ for(const item of fieldItemView(s,actorId).portableItems??[]){
+  const targetId=item.target,intent=item.intent;
+  if(options.some(x=>x.targetId===targetId&&x.intent===intent))continue;
+  const fitting=Object.hasOwn(s.targets,targetId)?null:contextualFitting(s,actorId,item.item,intent);
+  if(!Object.hasOwn(s.targets,targetId)&&(!fitting||fitting.targetId!==targetId))continue;
+  const planning=fitting?{...s,targets:{...s.targets,[targetId]:fitting.target}}:s;
+  const plan=planAction(planning,{actorId,targetId,intent},principal);
+  if(plan.reason)continue;
+  options.push({targetId,intent,name:item.name,kind:'portable-item',item:item.item,seconds:plan.action.seconds,mana:plan.action.cost});
+ }
  return {revision:s.revision,time:s.time,options};
 }
 // Explicit read-only discovery of genuinely feasible personal
