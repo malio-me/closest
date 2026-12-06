@@ -442,25 +442,22 @@ function contextualTraining(s,actorId){
    add(key,target);known.add(JSON.stringify(p));
   }
  }
- // A known original formula is portable personal knowledge. Reuse the
- // native training definitions at the practitioner's current location.
- const m=s.arcane?.[actorId];
- if(m)for(const [spellId,spell] of Object.entries(s.arcaneSpells??{})){
-  if(!spellId.startsWith('original-spell-')||spell.law!==m.law||!actor.knowledge.includes(spell.manual))continue;
-  for(const kind of ['weave','practice','prove']){
-   const source=s.targets[spellId+'-'+kind];
-   if(!source||Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,'arcane')&&t.arcane.kind===kind+'-spell'&&t.arcane.subject===spellId))continue;
-   add('arcane',{location:actor.location,progress:0,arcane:structuredClone(source.arcane)});
-  }
- }
- // Personal manuals are portable knowledge, not a portable instructor.
- const martial=s.martial?.[actorId];
- if(martial)for(const [id,tech] of Object.entries(s.martialTechniques??{})){
-  if(!id.startsWith('original-technique-')||tech.law!==martial.law||!actor.knowledge.includes(tech.knowledge))continue;
-  for(const kind of ['study','prove']){
-   const source=s.targets[id+'-'+kind];
-   if(!source||Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,'martial')&&t.martial.kind===kind+'-technique'&&t.martial.subject===id))continue;
-   add('martial',{location:actor.location,progress:0,martial:structuredClone(source.martial)});
+ // A genuinely known manual is portable personal knowledge, regardless
+ // of who authored its identifier. Only plain self-practice definitions
+ // travel; local authored restrictions and external dependencies remain.
+ const manualPractice=[
+  ['arcane',s.arcane?.[actorId],s.arcaneSpells,'manual',new Set(['weave-spell','practice-spell','prove-spell']),'original-spell-'],
+  ['martial',s.martial?.[actorId],s.martialTechniques,'knowledge',new Set(['study-technique','prove-technique']),'original-technique-']
+ ];
+ for(const [key,m,definitions,fact,kinds,prefix] of manualPractice){
+  if(!m)continue;
+  const signature=p=>JSON.stringify([p.kind,p.subject]);
+  const local=new Set(Object.values(s.targets).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&kinds.has(t[key].kind)).map(t=>signature(t[key])));
+  for(const t of Object.values(s.targets)){
+   const p=t[key],d=definitions?.[p?.subject];
+   if(!p||p.law!==m.law||!kinds.has(p.kind)||!plainTraining(t,key)||!d||d.law!==m.law||!d[fact]||!actor.knowledge.includes(d[fact])||s.embodiedAscension!==true&&!p.subject.startsWith(prefix)||local.has(signature(p)))continue;
+   add(key,{location:actor.location,progress:0,[key]:structuredClone(p)});
+   local.add(signature(p));
   }
  }
  // Hybrid self-practice is a native conversion, not a shared reserve.
