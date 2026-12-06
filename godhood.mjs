@@ -128,6 +128,19 @@ export function firmamentTrainingOptions(s,actorId){
   const plan=prepareGodhood(s,{actorId},target);
   if(plan&&!plan.reason)result.push({target,intent:godhoodIntent,deuCost:plan.deu,gain:plan.gain??0,...(plan.positions?{positions:[...plan.positions]}:{})});
  };
+ // Internal progression is a personal capability, not a requirement to
+ // return to a particular temple or training catalogue. Existing local
+ // authored actions retain priority, including any special restrictions.
+ const offer=p=>{
+  if(Object.values(s.targets??{}).some(t=>t.location===a.location&&t.godhood?.law===m.law&&t.godhood.kind===p.kind&&t.godhood.subject===p.subject))return;
+  consider(p);
+ };
+ if(r===0)offer({kind:'ignite-spark'});
+ if(r===1)offer({kind:'stabilize-circulation'});
+ if(r===2)for(const [subject,d] of Object.entries(s.divineDomains??{})){
+  if(d.location===a.location&&d.law===m.law&&known(s,actorId,d.fact))offer({kind:'petition-domain',subject});
+ }
+ if(r===3&&m.domain&&domain(s,m.domain)?.location===a.location&&known(s,actorId,domain(s,m.domain).fact))offer({kind:'anchor-existence',subject:m.domain});
  for(const [key,v] of Object.entries(early))if(v[0]===r&&r<l.maxRank&&!open.has(key)&&v[2].every(k=>open.has(k))&&!own(apexPositions,key))consider({kind:'open-position',subject:key});
  if(l.apex&&r>=12&&r<16){
   for(const group of apexGroups){
