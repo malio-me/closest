@@ -11,11 +11,11 @@ export function validateCreatureTerritories(s){
  for(const k of ['creatureTerritories','creaturePassages','creatureBreaths'])if(own(s,k)&&!rec(s[k]))throw Error('invalid creature territory registry');
  for(const [a,p] of Object.entries(s.creatureTerritories??{})){
   const x=s.actors[a],social=s.targets[p?.request]?.social,breath=s.targets[p?.breath];
-  const peaceful=p?.peaceful===true,kind=s.wildSpecies?.[x?.wildlife?.species]?.family;
+  const peaceful=p?.peaceful===true;
   if(!id(a)||!only(p,['location','warning','permission','request','breath','grace','duration','recovery','peaceful','survey'])||!x?.agency||!x.wildlife||!scopeContains(s,x.wildlife.region,p.location)||!own(s.world?.facts,p.warning)||!own(s.world?.facts,p.permission)||!x.knowledge.includes(p.permission)||!x.agency.shareable.includes(p.permission)||social?.npc!==a||social.kind!=='request-knowledge'||social.topic!==p.permission||s.targets[p.request].location!==p.location||!int(p.grace,60,3600)||!int(p.duration,600,86400))throw Error('invalid creature territory');
   if(peaceful){
    const survey=s.targets[p.survey],c=survey?.context;
-   if(!['treant','spirit-beast'].includes(kind)||x.wildlife.aggressive!==false||own(p,'breath')||own(p,'recovery')||!id(p.survey)||survey.location!==p.location||c?.sharedSurvey!==true||c.siteSurvey!==x.wildlife.region||!c.requiresKnowledge.includes(p.warning)||!c.requiresKnowledge.includes(p.permission)||!c.successFacts.some(k=>s.world.facts[k]?.discovery==='resolved'))throw Error('invalid peaceful creature territory');
+   if(x.wildlife.aggressive!==false||own(p,'breath')||own(p,'recovery')||!id(p.survey)||survey.location!==p.location||c?.sharedSurvey!==true||c.siteSurvey!==x.wildlife.region||!c.requiresKnowledge.includes(p.warning)||!c.requiresKnowledge.includes(p.permission)||!c.successFacts.some(k=>s.world.facts[k]?.discovery==='resolved'))throw Error('invalid peaceful creature territory');
   }else if(own(p,'peaceful')||own(p,'survey')||x.wildlife.species!=='species-auroral-dragon'||!x.wildlife.anatomy.includes('breath-organ')||!int(p.recovery,30,3600)||breath?.context?.actorId!==a||breath.location!==p.location||breath.context.cost<8||breath.combat?.kind!=='strike'||breath.combat.damageKind!=='magical'||!breath.combat.requires?.includes('breath-organ')||!breath.combat.repeatable)throw Error('invalid creature territory');
  }
  for(const [a,visitors] of Object.entries(s.creaturePassages??{})){
