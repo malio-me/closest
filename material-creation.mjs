@@ -209,6 +209,19 @@ export function facilityView(s,a){
  for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:facilityOwner(v),access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,gradeName:creationGradeName(s,x),quality:x.quality,properties:{...x.properties},...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{})});}
  return seen.size?{facilities:[...seen.values()]}:{};
 }
+// A retained tool's realised property is shared by crafting and field
+// work. Its actual quality, purity and condition are authoritative.
+export function retainedToolCapability(s,stockOwner,property,consumed={}){
+ let value=0,item;
+ for(const [key,n] of Object.entries(s.goods?.stocks?.[stockOwner]??{})){
+  const t=s.goods.items[key];
+  if(t.kind!=='tool'||n<=(consumed[key]??0))continue;
+  const m=t.material,x=t.creationRecord;
+  const effective=x?x.properties[property]??0:m?Number(BigInt(m.properties[property]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n):0;
+  if(effective>value){value=effective;item=key;}
+ }
+ return {item,value};
+}
 export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreationMaterials(s,s.goods.recipes[recipe]),institutionOwner=stockOwner){
  if(!selected)return {reason:'material-selection'};
  const r=selected.recipe,d=r.creation;if(!d)return null;
@@ -231,14 +244,7 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
  // A facility condition is a measurable capability of any available retained
  // tool, not a workstation name or recipe-specific item requirement.
  for(const [property,minimum] of Object.entries(d.capabilities??{})){
-  let best=0,chosen;
-  for(const [key,n] of Object.entries(s.goods.stocks[stockOwner]??{})){
-   const item=s.goods.items[key];
-   if(item.kind!=='tool'||n<=(r.inputs[key]??0))continue;
-   const m=item.material,x=item.creationRecord;
-   const value=x?x.properties[property]??0:m?Number(BigInt(m.properties[property]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n):0;
-   if(value>best){best=value;chosen=key;}
-  }
+  let {item:chosen,value:best}=retainedToolCapability(s,stockOwner,property,r.inputs);
   for(const [key,item] of localFacilities(s,a,institutionOwner)){const value=effectiveFacilityProperty(s,key,property);if(value>best){best=value;chosen=key;}}
   if(best<minimum)return {reason:'workshop-capability'};
   tools[property]={item:chosen,value:best};
