@@ -316,12 +316,12 @@ test('WGEN third seed: established traveller trades across regions and explores 
   assert.ok(state().actors.a.knowledge.includes('fact-'+first+'-shared-history'));
   assert.ok(!state().actors.a.knowledge.includes('fact-'+obs+'-rumour'));
   await act(obs+'-join','join');assert.equal(state().organisations[obs].members.a.role,'member');assert.equal(state().mysticism?.a,undefined);
-  // The traveller takes a three-hour layover. The natural aperture is
-  // produced by normal shared chronology, not a GM time edit or reroll.
+  // Wait normally, allowing independent local activity and ordinary
+  // interruption, until the scheduled natural aperture forms.
   const source=state().dimensionalAnchors['seeded-lattice-1'].emergence,base='natural-'+source.key;
-  if(!state().dimensionalRifts[base+'-out']){
-   const waiting=await act('wait-600','wait',{repeat:18,maxSeconds:10800});
-   assert.equal(waiting.out.activity.elapsed,10800);
+  for(let n=0;n<20&&!state().dimensionalRifts[base+'-out'];n++){
+   const before=v.time,waiting=await act('wait-600','wait',{worldTurns:1});
+   assert.ok(v.time>before,JSON.stringify(waiting.out));
   }
   assert.ok(state().dimensionalRifts[base+'-out']);
   assert.ok(!state().actors.a.knowledge.includes('fact-'+base+'-region'));
@@ -332,6 +332,12 @@ test('WGEN third seed: established traveller trades across regions and explores 
   assert.ok(state().actors.a.living.health.hp<=beforeGather.actors.a.living.health.hp);
   await act(base+'-enter-town','move');await survey(base+'-survey-town');
   assert.equal(state().actors[base+'-steward'].controller,'world');
+  const steward=v.conversation.find(x=>x.npcId===base+'-steward');assert.ok(steward,'A resident steward must be available for ordinary conversation');
+  const speech='Good day. I have come through the aperture to visit your settlement.';
+  const greeting={requestId:'realm-steward-greeting',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:steward.targetId,utterance:speech,worldTurns:0};
+  const spoken=await call('gameplay-say',greeting);assert.equal(spoken.status,'committed',JSON.stringify(spoken));
+  assert.equal(spoken.social.dialogue.utterance,speech);assert.ok(spoken.social.dialogue.reply);v=spoken.current;
+  const afterGreeting=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-say',greeting),spoken);assert.equal(readFileSync(path,'utf8'),afterGreeting);
   const beforeMarket=state();await act(base+'-buy-grain','buy');await act(base+'-sell-mineral','sell');
   assert.equal(state().goods.stocks[base+'-council'][mineral],(beforeMarket.goods.stocks[base+'-council'][mineral]??0)+1);
   assert.equal(state().goods.stocks.a[mineral],1);assert.equal(state().economy.balances.a,beforeMarket.economy.balances.a);
