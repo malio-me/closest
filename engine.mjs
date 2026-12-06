@@ -261,12 +261,14 @@ function knownManualPractice(s,a,key,t){
  const rule=manualPractice[key],m=s[trainingOwners[key]]?.[a],p=t[key],d=s[rule?.definitions]?.[p?.subject];
  return !!(rule&&m&&p?.law===m.law&&rule.kinds.includes(p.kind)&&plainTraining(t,key)&&d?.law===m.law&&d[rule.fact]&&s.actors[a].knowledge.includes(d[rule.fact])&&(s.embodiedAscension===true||rule.prefix&&p.subject.startsWith(rule.prefix)));
 }
-// A disclosed, time-limited local lesson is available through the same
-// native planner and opportunity owner; it is never a portable exercise.
-function scheduledManualPractice(s,a,key,t){
- if(!t.opportunity||!opportunityAvailable(s,s.actors[a],t)||!opportunityIntent(t,'cultivate-'+key))return false;
+// A disclosed, time-limited local lesson uses the same conventional
+// training definition and exact opportunity owner. Do not remove its
+// restrictions from the real target, or copy it between locations.
+function scheduledNativeTraining(s,a,key,t){
+ if(!t?.opportunity||!opportunityAvailable(s,s.actors[a],t)||!opportunityIntent(t,'cultivate-'+key))return false;
  const {opportunity,...practice}=t;
- return knownManualPractice(s,a,key,practice);
+ if(manualPractice[key]?.kinds.includes(practice[key]?.kind))return knownManualPractice(s,a,key,practice);
+ return plainTraining(practice,key);
 }
 // Institution-bound training is not portable self-study. The academy must
 // be disclosed and the actor must have a real local membership; the ordinary
@@ -331,7 +333,7 @@ function nativeStudyEnrollment(s,a,t,key){
   if(key==='arcane'?p.kind!=='ignite':p.kind!=='study-glyph'||s.runicLaws?.[p.law]?.glyphs[p.subject]?.minimum!==0)return null;
  }else{
   // Existing plain local introductions grant neither teacher access nor hidden discovery.
-  if(!genesis&&(!plainTraining(t,key)||!(key==='martial'?p.kind==='condition':key==='soul'||key==='dimensional'?p.kind==='awaken':key==='covenant'?p.kind==='perceive-spirit':key==='mysticism'&&p.kind==='petition'&&p.purpose==='communion')))return null;
+  if(!genesis&&(!(plainTraining(t,key)||scheduledNativeTraining(s,a,key,t))||!(key==='martial'?p.kind==='condition':key==='soul'||key==='dimensional'?p.kind==='awaken':key==='covenant'?p.kind==='perceive-spirit':key==='mysticism'&&p.kind==='petition'&&p.purpose==='communion')))return null;
  }
  const n=structuredClone(s),enroll={law:p.law};
  if(key!=='runic'&&!actor.living.development?.potential.some(x=>x.disciplines.includes(key)))enroll.talent={group:key,disciplines:[key]};
@@ -507,7 +509,7 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
-  if(t.location!==actor.location||!plainTraining(t,key)&&!academicTraining(s,actorId,t,key)&&!(source==='registered'&&(key==='runic'&&registeredRunicTraining(s,actorId,t)||scheduledManualPractice(s,actorId,key,t))))return;
+  if(t.location!==actor.location||!plainTraining(t,key)&&!academicTraining(s,actorId,t,key)&&!(source==='registered'&&(key==='runic'&&registeredRunicTraining(s,actorId,t)||scheduledNativeTraining(s,actorId,key,t))))return;
   if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t))return;
   const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];
