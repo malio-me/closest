@@ -2,7 +2,7 @@
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent} from './historical-eras.mjs';
+import {eraTalent,eraCulture} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -51,6 +51,12 @@ export function seededPopulationBatches(s,seed,h,era){
    ['social','values working with others and becoming trusted locally']
   ];
   const origin=d(origins.length),path=d(paths.length),[motive,ambition]=motives[d(motives.length)],g=d(100);
+  const culture=eraCulture(era),influenced=era&&era.culture!=='concord'&&d(4)!==0;
+  const preferred=influenced?culture.motives[d(culture.motives.length)]:motive;
+  if(influenced){
+   const pressure=culture.pressures[d(culture.pressures.length)];
+   b.facts[bio].text+=' Their upbringing was affected by '+pressure+'. Their own response is shaped by personal priorities rather than a universal cultural obligation.';
+  }
   actor.living.gender=g<49?'woman':g<98?'man':'nonbinary';
   const f='fact-'+a+'-arrival',begin='fact-'+a+'-apprenticeship',adult=racialAdultYears(actor.living,s),elapsed=age-adult;
   const start=adult+d(Math.max(1,elapsed-2)),settled=origin===0?0:origin===2?start:adult+d(Math.max(1,elapsed));
@@ -61,7 +67,7 @@ export function seededPopulationBatches(s,seed,h,era){
   actor.knowledge.push(f,begin);actor.agency.shareable.push(f,begin);
   b.backgrounds[a].events=[{fact:begin,ageSeconds:start*year},{fact:f,ageSeconds:settled*year},{fact:bio,ageSeconds:age*year}].sort((x,y)=>x.ageSeconds-y.ageSeconds);
   b.backgrounds[a].careers[job].fact=begin;
-  return {motive,priority:65+d(26)};
+  return {motive:preferred,priority:65+d(26)};
  }
  for(const [i,[system,job,skill,focus]] of paths.entries()){
   const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=populationName(rng),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
