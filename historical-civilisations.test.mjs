@@ -5,6 +5,7 @@ import {establishedOpeningOptions} from './starting-character.mjs';
 import {localMortalWeights,naturalCapabilities} from './species.mjs';
 import {familyEligible} from './families.mjs';
 import {resolve,validate} from './engine.mjs';
+import {livelihoodGoals} from './npc-livelihood.mjs';
 import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
@@ -119,4 +120,35 @@ test('independent historical districts have real fiscal authority, finite provis
  const plan=prepareCivilian(plentiful,{actorId:finance},plentiful.targets[capital+'-convoy']);
  assert.equal(plan.reason,undefined);assert.equal(plan.p.destination,village);
  validate(n);
+});
+
+test('historical price divergence supports independent diplomacy and an actual merchant journey',()=>{
+ const era={name:'Age of the Separated Harvests',year:91,localEras:{'era-polity-rich-region':'cultivation','era-polity-poor-region':'withering'},civilisations:[{id:'rich',base:'enlightenment',ancient:'none',population:560,production:40},{id:'poor',base:'withering',ancient:'none',population:560,production:4}]};
+ const draft=prepareStartingWorld({...base,campaignId:'era-regional-trade',era});let s=draft.state;
+ const key='era-commerce-2',merchant=key+'-merchant',source='era-polity-rich-leader',receiver='era-polity-poor-leader',buy=key+'-buy',sell=key+'-sell',grain='highmere-grain',src=s.targets[buy].goods.vendor,dst=s.targets[sell].goods.vendor;
+ assert.equal(s.politics?.treaties?.[key],undefined);assert.deepEqual(livelihoodGoals(s,merchant),[]);
+ const turn=(id,requestId)=>{s.actors[id].agency.routine.nextAt=s.time;const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};const r=resolve(s,q,'world');if(r.result.status==='committed'){s=r.state;assert.deepEqual(resolve(s,q,'world').result,r.result);}return r.result;};
+ // Counterfactual personalities are confined to this disposable test.
+ // Neither acceptance nor refusal is imposed by world generation.
+ s.actors[source].agency.goals=[];s.actors[receiver].agency.goals=[];
+ Object.assign(s.actors[receiver].agency.personality,{diligence:100,sociability:100,caution:0});
+ assert.equal(turn(source,'trade-offer').political?.status,'offered');
+ assert.deepEqual(livelihoodGoals(s,merchant),[]);
+ const refusal=structuredClone(s);Object.assign(refusal.actors[receiver].agency.personality,{diligence:0,sociability:0,caution:100});refusal.actors[receiver].agency.routine.nextAt=refusal.time;
+ const refused=resolve(refusal,{requestId:'trade-refuse',campaignId:refusal.campaignId,expectedRevision:refusal.revision,rulesVersion:refusal.rulesVersion,actorId:receiver,intent:'npc-turn',targetId:receiver},'world');
+ assert.equal(refused.result.political?.status,'rejected');assert.deepEqual(livelihoodGoals(refused.state,merchant),[]);
+ assert.equal(turn(receiver,'trade-accept').political?.status,'active');
+ const before={src:s.goods.stocks[src][grain],dst:s.goods.stocks[dst][grain],cash:s.economy.balances[merchant],sourceCash:s.economy.balances[src],destCash:s.economy.balances[dst]};
+ const q=s.targets[buy].goods.quantity;
+ assert.equal(turn(merchant,'trade-buy').success,true);
+ assert.equal(s.goods.stocks[src][grain],before.src-q);assert.equal(s.goods.stocks[merchant][grain],q);
+ assert.equal(s.economy.balances[merchant],before.cash-s.targets[buy].goods.price);
+ const ended=structuredClone(s);ended.politics.treaties[key].status='ended';assert.deepEqual(livelihoodGoals(ended,merchant),[]);
+ const location=s.targets[sell].location;let legs=0;
+ while(s.actors[merchant].location!==location&&legs<10){const r=turn(merchant,'trade-leg-'+(++legs));assert.ok(r.movement,JSON.stringify(r));}
+ assert.ok(legs>=2);assert.equal(s.actors[merchant].location,location);
+ assert.equal(turn(merchant,'trade-sell').success,true);
+ assert.equal(s.goods.stocks[dst][grain],before.dst+q);assert.equal(s.goods.stocks[merchant][grain]??0,0);
+ assert.equal(s.economy.balances[src],before.sourceCash+s.targets[buy].goods.price);assert.equal(s.economy.balances[dst],before.destCash-s.targets[sell].goods.price);
+ assert.equal(s.economy.balances[merchant],before.cash+s.targets[sell].goods.price-s.targets[buy].goods.price);validate(s);
 });

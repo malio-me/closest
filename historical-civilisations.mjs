@@ -1,5 +1,7 @@
 // WG-02: distinct inhabited polities authored into the existing world.
 // Profiles are examples for genesis, not a new sovereignty or race engine.
+import {routeToward} from './world-routines.mjs';
+import {regionAt} from './world-scope.mjs';
 import {drawPopulation,populationName} from './population.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
 import {eraCulture,eraTalent,scopedEra} from './historical-eras.mjs';
@@ -224,4 +226,39 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   b.targets[(prefix+'-plate-buy')]={location:capital,progress:0,goods:{kind:'buy',item:'continental-inscription-plate',vendor:service,quantity:1,price:2,cost:0,seconds:60,dc:0,uses:120}};
  }
  return result;
+}
+
+
+// Derive an optional commercial relationship from actual public markets,
+// not era labels. No treaty or shipment exists until ordinary actions commit.
+// Only public, ordinary land routes are considered by this genesis example;
+// contextual authors may use the existing owners for other routes and goods.
+export function eraCommercialBatches(s,seed,prefixes,h){
+ const {batch,fact,person,career}=h,food='highmere-grain',out=[];
+ const districts=prefixes.map(prefix=>{const settlement=prefix+'-civilian-capital',market=settlement+'-market',loc=s.civilianSettlements[settlement].location;return {prefix,settlement,market,loc,org:prefix+'-authority',leader:prefix+'-leader',buy:s.targets[market+'-buy'].goods,sell:s.targets[market+'-sell'].goods,world:s.worldScopes[regionAt(s,loc)]?.parent};});
+ const publicRoads=Object.fromEntries(Object.entries(s.targets).filter(([,t])=>t.travel&&!t.secret&&!t.travel.concealed&&!t.travel.knowledge&&!t.travel.rift&&!t.dimensionalGateAccess&&!t.treatyAccess&&!t.beastUtility&&!t.wildlifeInstinct&&!t.affiliation));
+ const roadState={...s,targets:publicRoads};
+ for(const [i,dest] of districts.entries()){
+  const candidates=districts.filter(src=>src!==dest&&src.world===dest.world&&src.buy.item===food&&dest.sell.item===food&&src.buy.quantity===dest.sell.quantity&&src.buy.price<dest.sell.price&&(s.goods.stocks[src.market][food]??0)>=src.buy.quantity&&s.economy.balances[dest.market]>=dest.sell.price).sort((a,b)=>a.buy.price-b.buy.price||a.prefix.localeCompare(b.prefix));
+  if(!candidates.length)continue;
+  const key='era-commerce-'+(i+1),id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i),name=populationName(rng);
+  // A real two-way public path is required. The ordinary movement planner
+  // remains authoritative at runtime, including collapse and changing access.
+  const src=candidates.find(src=>{const traveler={...s.actors[dest.leader],location:src.loc};const reverse={...traveler,location:dest.loc};return routeToward(roadState,traveler,dest.loc).length&&routeToward(roadState,reverse,src.loc).length;});
+  if(!src)continue;
+  const b=batch(),terms='Mutual permission for the receiving authority’s registered merchants to buy grain at '+s.world.entities[src.loc].name+' and sell it at '+s.world.entities[dest.loc].name+'. Existing stock, lawful travel and available funds govern every exchange.';
+  b.facts[charter]=fact(src.org,'A proposed commercial charter: '+terms+' Either authority can refuse or end the arrangement.');
+  const political=(location,org,kind,extra={})=>({location,progress:0,political:{org,kind,treaty:key,seconds:300,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority:95,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
+  b.targets[key+'-propose']=political(src.loc,src.org,'propose-treaty',{other:dest.org,type:'trade',terms});
+  b.targets[key+'-ratify']=political(dest.loc,dest.org,'ratify-treaty');
+  b.targets[key+'-refuse']=political(dest.loc,dest.org,'reject-treaty');
+  for(const x of [src,dest])b.targets[key+'-end-'+(x===src?'source':'destination')]={location:x.loc,progress:0,political:{org:x.org,kind:'end-treaty',treaty:key,seconds:300,cost:0,uses:1}};
+  for(const [target,x,quote] of [[buy,src,src.buy],[sell,dest,dest.sell]])b.targets[target]={location:x.loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[charter],tradeStudy:{profession:'commerce',skill:'accounting',challenge:40}},treatyAccess:{treaty:key,org:dest.org}};
+  const biography=person(b,{id,name,location:src.loc,age:30+drawPopulation(rng,20),story:name+' is a registered resident of '+s.world.entities[dest.loc].name+' working abroad as an independent merchant. A proposed charter may allow trade in grain.',traits:[65,80,65,45,70],job:career('commerce',['accounting'],8,8),org:dest.org,share:[charter]});
+  b.backgrounds[id].memberships={[dest.org]:{fact:biography,role:'member',standing:1}};
+  b.actors[id].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:charter,[sell]:charter},commerce:[{buy,sell,margin:1}]};
+  for(const [suffix,x] of [['source',src],['destination',dest]])b.targets[key+'-notice-'+suffix]={location:x.loc,progress:0,context:{publicNotice:true,description:'Read the proposed trade charter and published quotations.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[charter]}};
+  out.push({batch:b,merchant:id,coins:Math.max(25,src.buy.price+2),contacts:[src.leader,dest.leader],charter});
+ }
+ return out;
 }
