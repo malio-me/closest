@@ -36,7 +36,7 @@ export function inheritanceTrainingTargets(s,actors){
 // Only a currently feasible opportunity for this owner is surfaced. Dormant
 // identity is not named. The numeric catalogue slot is not a public catalogue.
 export function inheritanceTrainingView(s,a,prepare){
- const actor=s.actors[a],entries=opportunities(s,a),seen=new Set(entries.map(e=>e.id));
+ const actor=s.actors[a],entries=opportunities(s,a).filter(e=>own(s.targets,e.id)&&s.targets[e.id][e.system]?.law===e.target[e.system].law&&s.targets[e.id][e.system]?.kind===e.target[e.system].kind&&s.targets[e.id][e.system]?.subject===e.c.id),seen=new Set(entries.map(e=>e.id));
  // Independently authored curricula do not require a continental venue.
  // Only actual disclosed local targets for the owner's own constitution
  // qualify. Native preparation still checks law, access, costs and proofs.
