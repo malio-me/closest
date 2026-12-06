@@ -43,8 +43,13 @@ export function registerCivilians(s,inputs){
  if(!own(inputs,'civilianSettlements'))return;
  const dest=s.civilianSettlements??={};
  for(const [k,c] of Object.entries(inputs.civilianSettlements)){
-  if(!id(k)||own(dest,k)||!only(c,[...fields,'fiscal','governance'])||fields.some(f=>!own(c,f))||!own(inputs.entities,k)||!own(s.goods?.stocks,k)||!int(c.population,1,MAX)||c.governance!==undefined&&c.governance!==true)throw Error('invalid new civilian settlement');
-  dest[k]={...structuredClone(c),resident:c.population,displaced:0,allocated:0,infrastructure:100,stability:80,shortageDays:0,revision:s.revision,...(c.governance?{governance:{confidence:{[c.founder]:60},grievances:0,serviceDays:{}}}:{})};
+  if(!id(k)||own(dest,k)||!only(c,[...fields,'fiscal','governance','initialCondition'])||fields.some(f=>!own(c,f))||!own(inputs.entities,k)||!own(s.goods?.stocks,k)||!int(c.population,1,MAX)||c.governance!==undefined&&c.governance!==true)throw Error('invalid new civilian settlement');
+  // A newly registered district can have a real pre-existing historical condition.
+  // The declaration is consumed at registration; ongoing state remains here.
+  const {initialCondition:initial,...definition}=c;
+  if(initial!==undefined&&(!only(initial,['displaced','infrastructure','stability','confidence','grievances'])||Object.entries(initial).some(([f,v])=>!int(v,0,f==='displaced'?c.population:100))||!c.governance&&(own(initial,'confidence')||own(initial,'grievances'))))throw Error('invalid initial civilian condition');
+  const displaced=initial?.displaced??0;
+  dest[k]={...structuredClone(definition),resident:c.population-displaced,displaced,allocated:0,infrastructure:initial?.infrastructure??100,stability:initial?.stability??80,shortageDays:0,revision:s.revision,...(c.governance?{governance:{confidence:{[c.founder]:initial?.confidence??60},grievances:initial?.grievances??0,serviceDays:{}}}:{})};
  }
 }
 export function allocateRecruits(s,u){

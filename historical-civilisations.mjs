@@ -73,6 +73,13 @@ function validPolityEcology(v){
  }
  return v.species.reduce((sum,x)=>sum+x.population,0)<=v.capacity&&v.species.every(x=>x.prey===undefined||seen.has(x.prey));
 }
+// Historical conditions are authored separately for each inhabited district.
+function validDistricts(v){
+ if(v===undefined)return true;
+ if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['capital','village'].includes(k)))return false;
+ return Object.values(v).every(d=>d&&typeof d==='object'&&!Array.isArray(d)&&Object.entries(d).every(([k,x])=>k==='history'?label(x,1500):k==='population'?int(x,20,100000):k==='production'?int(x,1,100):k==='reserveDays'||k==='marketDays'?int(x,0,40):k==='displaced'?int(x,0,100000):['infrastructure','stability','confidence','grievances'].includes(k)&&int(x,0,100)));
+}
+function validReconstruction(v){return v===undefined||v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>['material','stock'].includes(k))&&label(v.material,80)&&int(v.stock,0,1000000);}
 function validLineages(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
@@ -116,9 +123,9 @@ export function eraCivilisationPlans(era){
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
-  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions','remnants','lineages','sacredTraditions','ecology','food','crop'];
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions','remnants','lineages','sacredTraditions','ecology','food','crop','districts','reconstruction'];
   if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native','knownFacts','focus','curriculum'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'||p.elder.focus!==undefined&&!label(p.elder.focus,80)||p.elder.knownFacts!==undefined&&(!Array.isArray(p.elder.knownFacts)||new Set(p.elder.knownFacts).size!==p.elder.knownFacts.length||p.elder.knownFacts.some(k=>!label(k,80)))||p.elder.curriculum!==undefined&&(!Array.isArray(p.elder.curriculum)||p.elder.curriculum.length>12||p.elder.curriculum.some(t=>!validLesson(t)))))throw Error('invalid authored elder');
-  if(!validPolityEcology(p.ecology)||p.food!==undefined&&!label(p.food,80)||p.crop!==undefined&&(!p.crop||typeof p.crop!=='object'||Array.isArray(p.crop)||Object.keys(p.crop).some(k=>!['name','history'].includes(k))||!label(p.crop.name,100)||!label(p.crop.history,1000)||p.food!==undefined)||!validSacredTraditions(p.sacredTraditions)||!validLineages(p.lineages)||!validRemnants(p.remnants)||!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  if(!validDistricts(p.districts)||!validReconstruction(p.reconstruction)||!validPolityEcology(p.ecology)||p.food!==undefined&&!label(p.food,80)||p.crop!==undefined&&(!p.crop||typeof p.crop!=='object'||Array.isArray(p.crop)||Object.keys(p.crop).some(k=>!['name','history'].includes(k))||!label(p.crop.name,100)||!label(p.crop.history,1000)||p.food!==undefined)||!validSacredTraditions(p.sacredTraditions)||!validLineages(p.lineages)||!validRemnants(p.remnants)||!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
@@ -385,6 +392,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  b.organisations[service]=institution(leaderRoles('Guild convenor','Guild worker'),[[elder,'leader'],[artisan,'member']]);
  b.organisations[service].open=true;b.organisations[service].entryFact=jobInfo;
  b.accounts.push(authority,service);b.stocks[authority]={};b.stocks[service]={};
+ if(p.reconstruction){const {material,stock}=p.reconstruction;if(s.goods.items[material]?.kind!=='material')throw Error('unknown historical reconstruction material');if(stock)b.stocks[authority][material]=stock;}
  work(b,authority+'-work',capital,authority,'governance','administration',Object.keys(roles));
  for(const [suffix,loc] of [['',capital],['-village',village]]){
   const target=service+suffix+'-work';work(b,target,loc,service,profession,skill,['leader','member']);
@@ -403,13 +411,17 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  const food=p.crop?prefix+'-crop':p.food??'highmere-grain';
  c.civilianSettlements={};c.worldEventLaws={};
  b.actors[lead].agency.politicalStrategy=true;
- for(const [suffix,loc,number] of [['capital',capital,p.population],['village',village,Math.ceil(p.population/5)]]){
+ for(const [suffix,loc,defaultPopulation] of [['capital',capital,p.population],['village',village,Math.ceil(p.population/5)]]){
+  const district=p.districts?.[suffix]??{},number=district.population??defaultPopulation;
+  if((district.displaced??0)>number)throw Error('historical displacement exceeds district population');
   const id=(prefix+'-civilian-')+suffix,market=id+'-market',f='fact-'+id,need=Math.ceil(number/10);
   c.entities[id]=entity('settlement',s.world.entities[loc].name+' Provision District','Local household economy and finite reserves.',[link('entity',loc),link('entity',authority)]);
   c.entities[market]=entity('market',s.world.entities[loc].name+' Provisions Market','Finite local trade.',[link('entity',loc)]);
-  c.facts[f]=fact(id,'The district serves '+number+' residents. Provision and fiscal outcomes depend on actual production, reserves and expenditure.');
-  c.accounts.push(id,market);c.stocks[id]={[food]:need*(era.provisions==='scarce'?2:era.provisions==='abundant'?24:8)};c.stocks[market]={[food]:need*(era.provisions==='scarce'?1:8)};
-  c.civilianSettlements[id]={name:s.world.entities[loc].name,location:loc,founder:authority,food,population:number,storage:need*40,productivity:p.production,governance:true,fiscal:{reserveCoins:50,levyPercent:dynastic?20:8,dailyCap:20}};
+  c.facts[f]=fact(id,'The district contains '+number+' people including displaced households. Provision and fiscal outcomes depend on actual production, reserves and expenditure.'+(district.history?' '+district.history:''));
+  const reserve=need*(district.reserveDays??(era.provisions==='scarce'?2:era.provisions==='abundant'?24:8)),marketStock=need*(district.marketDays??(era.provisions==='scarce'?1:8));
+  c.accounts.push(id,market);c.stocks[id]=reserve?{[food]:reserve}:{};c.stocks[market]=marketStock?{[food]:marketStock}:{};
+  const initialCondition=Object.fromEntries(['displaced','infrastructure','stability','confidence','grievances'].filter(k=>district[k]!==undefined).map(k=>[k,district[k]]));
+  c.civilianSettlements[id]={name:s.world.entities[loc].name,location:loc,founder:authority,food,population:number,storage:need*40,productivity:district.production??p.production,governance:true,fiscal:{reserveCoins:50,levyPercent:dynastic?20:8,dailyCap:20},...(Object.keys(initialCondition).length?{initialCondition}:{})};
   for(const [kind,price] of [['buy',era.provisions==='scarce'?18:4],['sell',era.provisions==='scarce'?10:2]])c.targets[market+'-'+kind]={location:loc,progress:0,goods:{kind,item:food,quantity:4,vendor:market,price,cost:0,seconds:60,dc:0,uses:400,requiresKnowledge:[f]}};
   c.targets[id+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the regional charter, livelihood and provision notices.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region,f]}};
   // The civilian owner handles funding, actual stock purchases and fiscal
@@ -428,6 +440,16 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   c.targets[id+'-surplus']=order('sell-provisions',{purchase:market+'-bulk-sell'},'Sell only surplus provisions above protected subsistence.');
   c.targets[id+'-fund']=order('fund-settlement',{amount:50},'Transfer government funds to the public district.');
   c.targets[id+'-levy']=order('collect-levy',{amount:5},'Collect a limited lawful levy from an adequately supplied district.');
+  // No free recovery: ordinary treasury permission, finite materials,
+  // subsistence stocks and infrastructure requirements remain authoritative.
+  if(p.reconstruction&&(district.infrastructure??100)<100){
+   const missing=100-district.infrastructure,amount=Math.min(10,missing);
+   c.targets[id+'-rebuild']=order('rebuild',{item:p.reconstruction.material,amount},'Rebuild damaged public infrastructure with actual construction materials.');
+  }
+  if(district.displaced){
+   const count=Math.min(10,district.displaced);
+   c.targets[id+'-resettle']=order('resettle',{count},'Resettle displaced residents when shelter, stability and food permit.');
+  }
   stewardship.settlements.push(id);stewardship.facts.push(f);
 
  }
