@@ -12,12 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0ae5b4983d9c10cfcfaa7392016671003ccc96ce
+          ref: 00c4a23a495b07db1eecba1b8eeee9aeefca7347
           persist-credentials: false
       - name: Prepare temporary working source
         run: git archive --format=zip --output="$RUNNER_TEMP/elyndra-source.zip" HEAD
       - uses: actions/upload-artifact@v4
         with:
-          name: elyndra-source-0ae5b49
+          name: elyndra-source-00c4a23
           path: ${{ runner.temp }}/elyndra-source.zip
           retention-days: 1
