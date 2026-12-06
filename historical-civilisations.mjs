@@ -793,3 +793,58 @@ export function eraCommercialBatches(s,seed,prefixes,h){
  }
  return out;
 }
+
+// Shared predecessors are historical records, not live sovereigns. Present
+// successors retain their separate territories, accounts and political agency.
+export function eraTransitionBatches(s,era,h){
+ const {batch,entity,link,fact}=h,out=[],seen=new Set();
+ for(const x of era.transitions??[]){
+  if(!record(x)||Object.keys(x).some(k=>!['id','name','history','successors','community','agreements'].includes(k))||!identifier(x.id)||x.id.length>16||seen.has(x.id)||!label(x.name,100)||!label(x.history,1500)||!Array.isArray(x.successors)||x.successors.length<2||x.successors.length>8)throw Error('invalid historical transition');
+  seen.add(x.id);const key='era-transition-'+x.id,shared='fact-'+key,b=batch(),members=new Map(),contacts=[];
+  for(const y of x.successors){
+   if(!record(y)||Object.keys(y).some(k=>!['polity','history','capitalWeight','villageWeight'].includes(k))||!identifier(y.polity)||members.has(y.polity)||!label(y.history,1500)||['capitalWeight','villageWeight'].some(k=>y[k]!==undefined&&(!x.community||!int(y[k],1,10000))))throw Error('invalid historical successor');
+   const p='era-polity-'+y.polity,idsHere=ids(p);
+   if(!era.civilisations.some(c=>c.id===y.polity)||!s.organisations[idsHere.authority]||!s.civilianSettlements[p+'-civilian-capital'])throw Error('unknown historical successor');
+   members.set(y.polity,{...idsHere,p,history:y.history,capitalWeight:y.capitalWeight,villageWeight:y.villageWeight});
+  }
+  b.entities[key]=entity('archive',x.name,x.history,[...members.values()].map(y=>link('entity',y.stateId)));
+  b.facts[shared]=fact(key,x.history);
+  const notice=(location,description,facts)=>({location,progress:0,context:{publicNotice:true,description,dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:facts}});
+  if(x.community!==undefined){
+   const c=x.community,settlements={};
+   if(!record(c)||Object.keys(c).some(k=>!['name','race','history'].includes(k))||!label(c.name,100)||!identifier(c.race)||!racialProfile(c.race,s)||!label(c.history,1500))throw Error('invalid historical diaspora');
+   for(const y of members.values())for(const district of ['capital','village'])if(y[district+'Weight'])settlements[y[district]]=y[district+'Weight'];
+   if(!Object.keys(settlements).length)throw Error('historical diaspora requires established communities');
+   // Population weights are not new bodies or duplicated headcounts.
+   b.mortalSubtypes={[key+'-community']:{race:c.race,name:c.name,functions:[],settlements}};
+   b.facts[shared+'-community']=fact(key,c.history);
+  }
+  for(const y of members.values()){
+   const f=shared+'-'+y.p.slice('era-polity-'.length);
+   b.facts[f]=fact(y.stateId,y.history);
+   const facts=[shared,f,...(x.community?[shared+'-community']:[])];
+   for(const district of ['capital','village'])b.targets[key+'-'+y.p.slice('era-polity-'.length)+'-'+district]={...notice(y[district],'Read the local account of the predecessor and its successor.',facts)};
+   contacts.push({actor:y.lead,facts},{actor:y.officer,facts});
+  }
+  const agreements=x.agreements??[],pairs=new Set();
+  if(!Array.isArray(agreements)||agreements.length>8)throw Error('invalid historical successor agreements');
+  for(const [i,a] of agreements.entries()){
+   if(!record(a)||Object.keys(a).some(k=>!['from','to','type','terms','roadSeconds'].includes(k))||!members.has(a.from)||!members.has(a.to)||a.from===a.to||!['trade','alliance','truce'].includes(a.type)||!label(a.terms,1000)||a.roadSeconds!==undefined&&!int(a.roadSeconds,60,86400))throw Error('invalid historical successor agreement');
+   const pair=[a.from,a.to].sort().join(':')+':'+a.type;if(pairs.has(pair))throw Error('duplicate historical agreement');pairs.add(pair);
+   const from=members.get(a.from),to=members.get(a.to),id=key+'-agreement-'+(i+1),f='fact-'+id;
+   if(a.roadSeconds&&s.worldScopes[from.region].parent!==s.worldScopes[to.region].parent)throw Error('historical border road requires a shared world');
+   b.facts[f]=fact(key,'Proposed '+a.type+' terms between '+s.world.entities[from.stateId].name+' and '+s.world.entities[to.stateId].name+': '+a.terms);
+   const political=(y,kind,extra={})=>({location:y.capital,progress:0,political:{org:y.authority,kind,treaty:id,seconds:300,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority:85,knowledge:f,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
+   b.targets[id+'-propose']=political(from,'propose-treaty',{other:to.authority,type:a.type,terms:a.terms});
+   b.targets[id+'-ratify']=political(to,'ratify-treaty');b.targets[id+'-refuse']=political(to,'reject-treaty');
+   for(const [suffix,y,other] of [['from',from,to],['to',to,from]]){
+    b.targets[id+'-end-'+suffix]=political(y,'end-treaty');
+    b.targets[id+'-notice-'+suffix]=notice(y.capital,'Read the proposed successor agreement.',[f]);
+    contacts.push({actor:y.lead,facts:[f]});
+    if(a.roadSeconds)b.targets[id+'-road-'+suffix]={location:y.capital,progress:0,travel:{to:other.capital,cost:0,seconds:a.roadSeconds,requires:['walk'],knowledge:f},treatyAccess:{treaty:id,org:y.authority}};
+   }
+  }
+  out.push({batch:b,contacts});
+ }
+ return out;
+}

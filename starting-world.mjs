@@ -1,4 +1,4 @@
-import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches,eraLineageBatches,eraSacredBatches} from './historical-civilisations.mjs';
+import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches,eraLineageBatches,eraSacredBatches,eraTransitionBatches} from './historical-civilisations.mjs';
 import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
 import {chooseHistoricalEra,applyEraDefinitions,applyLocalEraDefinitions,regionalEra,scopedEra,historicalWorldBatch,eraMasterBatches} from './historical-eras.mjs';
 import {enduranceDevelopment} from './physical-health.mjs';
@@ -317,6 +317,16 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
     s=register(s,b,land.prefix+'-tradition-'+(i+1));
     for(const id of b.accounts)s.economy.balances[id]=s.organisations[id]?(land.profile.traditions?.[i]?.treasury??800):25;
     if(physicalEndurance)for(const id of Object.keys(b.actors)){const a=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(a.living.health.maxStamina===undefined)Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+   }
+  }
+  for(const [i,transition] of eraTransitionBatches(s,era,helpers).entries()){
+   s=register(s,transition.batch,'era-transition-'+(i+1));
+   for(const [j,{actor,facts}] of transition.contacts.entries()){
+    const fresh=facts.filter(f=>!s.actors[actor].knowledge.includes(f));
+    if(!fresh.length)continue;
+    const q={requestId:'era-transition-'+(i+1)+'-contact-'+(j+1),campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:actor,facts:fresh}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+    s.actors[actor].agency.shareable.push(...fresh.filter(f=>!s.actors[actor].agency.shareable.includes(f)));
    }
   }
   for(const [i,commerce] of eraCommercialBatches(s,worldSeed,polityPrefixes,helpers).entries()){

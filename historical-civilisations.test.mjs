@@ -501,3 +501,22 @@ test('successor institutions keep property without inherited power and depend on
  const lost=structuredClone(era);delete lost.civilisations[0].traditions[0].members[0].knownFacts;delete lost.civilisations[0].traditions[0].members[0].shareFacts;
  const dormant=prepareStartingWorld({...base,campaignId:'historical-dormant-workshop',era:lost}).state;assert.ok(!livelihoodGoals(dormant,artisan).some(g=>g.targetId===craft));assert.equal(dormant.goods.stocks[org][material],2);assert.equal(dormant.goods.stocks[org][output],undefined);
 });
+
+
+test('fragmented successor societies preserve shared diaspora and negotiate actual border access without shared sovereignty',()=>{
+ const a='era-polity-north',b='era-polity-south',key='era-transition-accord',agreement=key+'-agreement-1',community=key+'-community';
+ const era={name:'Age of Broken Crowns',year:702,civilisations:[
+ {id:'north',base:'enlightenment',ancient:'runic',government:'divided',districts:{capital:{population:100,displaced:30,infrastructure:40}}},
+ {id:'south',base:'withering',ancient:'none',government:'appointed',districts:{capital:{population:150,displaced:10,infrastructure:90}}}
+ ],transitions:[{id:'accord',name:'Earlier United Crown',history:'The old crown fractured into independent states.',successors:[{polity:'north',history:'The northern officials claim continuity through their old offices.',capitalWeight:20},{polity:'south',history:'Southern communities reject the former central administration.',capitalWeight:80,villageWeight:40}],community:{race:'human',name:'Families of the old crown',history:'Dispersed families preserve a shared identity in distinct settlements.'},agreements:[{from:'north',to:'south',type:'truce',terms:'Registered members may use the restored border crossing while the truce remains active.',roadSeconds:600}]}]};
+ let s=prepareStartingWorld({...base,campaignId:'historical-fragmented-crown',era}).state;
+ assert.equal(s.world.entities[key].kind,'archive');assert.equal(s.organisations[key],undefined);assert.equal(s.mortalSubtypes[community].settlements[a+'-capital'],20);assert.equal(s.mortalSubtypes[community].settlements[b+'-capital'],80);
+ assert.equal(s.civilianSettlements[a+'-civilian-capital'].displaced,30);assert.equal(s.civilianSettlements[b+'-civilian-capital'].displaced,10);assert.equal(s.civilianSettlements[a+'-civilian-capital'].founder,a+'-authority');assert.ok(s.runicArtifacts[a+'-thermal-works']);assert.equal(s.runicArtifacts[b+'-thermal-works'],undefined);
+ assert.ok(s.actors[a+'-leader'].knowledge.includes('fact-'+key+'-north'));assert.ok(!s.actors[a+'-leader'].knowledge.includes('fact-'+key+'-south'));
+ const road=s.targets[agreement+'-road-from'];assert.equal(prepareTreatyAccess(s,road,a+'-leader').reason,'treaty-access');
+ const turn=(actor,target,kind,id)=>{s.actors[actor].agency.goals=[{id:'decision',targetId:target,intent:kind,motive:'duty',priority:100,repeat:false,done:false}];s.actors[actor].agency.politicalStrategy=false;s.actors[actor].agency.routine.nextAt=s.time;const r=resolve(s,{requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:actor,intent:'npc-turn',targetId:actor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
+ assert.equal(turn(a+'-leader',agreement+'-propose','propose-treaty','successor-proposal').political.kind,'propose-treaty');
+ assert.equal(s.politics.treaties[agreement].status,'offered');assert.equal(prepareTreatyAccess(s,road,a+'-leader').reason,'treaty-access');
+ assert.equal(turn(b+'-leader',agreement+'-ratify','ratify-treaty','successor-ratification').political.kind,'ratify-treaty');assert.equal(s.politics.treaties[agreement].status,'active');assert.equal(prepareTreatyAccess(s,road,a+'-leader'),null);assert.equal(prepareTreatyAccess(s,road,b+'-leader').reason,'treaty-access');
+ assert.equal(turn(b+'-leader',agreement+'-end-to','end-treaty','successor-withdrawal').political.kind,'end-treaty');assert.equal(prepareTreatyAccess(s,road,a+'-leader').reason,'treaty-access');validate(s);
+});
