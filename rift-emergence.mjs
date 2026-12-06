@@ -232,6 +232,8 @@ function batchFor(s,origin,a){
   const pf=add(plant,'species',producer,'An edible native producer adapted to this realm; harvesting removes living population.');
   const gf=add(animal,'species',grazer,'A native grazer dependent on the local producer population.');
   const sf=add(shelter,'site',name+' Sheltered Refuge','A sheltered local resting site, away from direct frontier exposure.');
+  // Residents know their established local refuge; visitors still survey it.
+  if(e.community?.artisan&&b.actors?.[base+'-artisan'])b.actors[base+'-artisan'].knowledge.push(sf);
   // Adaptation uses the already stable frontier digest and its actual
   // environment, not a fresh roll when an individual is encountered.
   const resonant=['rich','extreme'].includes(e.profile.aether)&&digest[7]%3!==0;
@@ -438,6 +440,18 @@ function expeditionGoals(s,actorId){
 }
 export function frontierProvisionGoals(s,actorId){
  const a=s.actors[actorId],p=a.agency.personality,stock=s.goods?.stocks?.[actorId],h=a.living.health;
+ // Established local workers can recover between real paid operations.
+ // Travel and care still resolve through the ordinary scheduler and owners.
+ if(a.agency.livelihood&&actorId.startsWith('natural-')&&actorId.endsWith('-artisan')){
+  const base=actorId.slice(0,-'-artisan'.length),region=s.worldScopes?.[base+'-region'];
+  if(region?.locations.includes(a.location)&&h.hp){
+   const candidates=[...(h.hp<Math.ceil(h.maxHp*0.75)?[base+'-rest']:[]),...(a.mana<25?[base+'-recover-mana']:[])];
+   for(const targetId of candidates){
+    const t=s.targets[targetId],care=t?.healthCare;
+    if(care?.uses&&(!care.knowledge||a.knowledge.includes(care.knowledge)))return [{id:targetId,source:'frontier-provision',targetId,intent:'rest',motive:'survival',priority:95,repeat:false,done:false}];
+   }
+  }
+ }
  const expedition=expeditionGoals(s,actorId);
  if(expedition.length)return expedition;
  if(!stock||h.hp<Math.ceil(h.maxHp*0.9)||a.mana<1)return [];
