@@ -54,3 +54,11 @@ test('GM can author mixed societies and ancient traditions without fixed era, pe
  assert.notDeepEqual(s.actors['era-polity-tide-leader'].agency.personality,s.actors['era-polity-reed-leader'].agency.personality);
  validate(s);
 });
+
+test('an individually authored ancient apex practitioner uses actual native history rather than a title',()=>{
+ const era={name:'Age of Deep Accord',year:305,civilisations:[{id:'deep',base:'cultivation',ancient:'martial',elder:{name:'Sava of the Long Shore',race:'elf',age:310,history:'Sava developed their own embodied art over generations and adapted to the Glassreach Realm during an extended residence. They later withdrew from public authority to teach independent practitioners.',native:{realm:24,vital:100,adaptedRealm:'glassreach-realm'}}}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-contextual-apex',era}),s=d.state,id='era-polity-deep-elder';
+ assert.equal(s.actors[id].living.name,'Sava of the Long Shore');assert.ok(s.actors[id].agency);
+ assert.equal(s.martial[id].mc01.apex.completed.at(-1),'primordial');assert.equal(s.martial[id].mc01.apex.adaptedRealm,'glassreach-realm');
+ assert.ok(s.actors[id].living.health.maxHp>100);validate(s);
+});

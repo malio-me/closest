@@ -28,7 +28,8 @@ export function eraCivilisationPlans(era){
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
-  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','culture'];
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','culture','elder'];
+  if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'))throw Error('invalid authored elder');
   if(Object.keys(c).some(k=>!allowed.includes(k))||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['martial','soul','runic','none'].includes(p.ancient)||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
@@ -99,7 +100,8 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  const knownProfession=s.economy.professions[profession];
  if(knownProfession){if(!knownProfession.skills.includes(skill))throw Error('polity profession requires a registered compatible skill');}
  else b.professions={[profession]:{skills:[skill],qualifications:[],levels:[{cp:0,title:'Junior '+p.job},{cp:20,title:p.job},{cp:60,title:'Senior '+p.job}]}};
- const race=p.race,rp=racialProfile(race,s),baseAge=rp.adultYears,leaderAge=baseAge+34+d(10),heirAge=baseAge+3+d(5),elderRace=p.ancient==='soul'?'elf':race,ep=racialProfile(elderRace,s),elderAge=elderRace==='elf'?210+d(65):Math.min(ep.typicalLifespan-3,ep.adultYears+37+d(12));
+ const race=p.race,rp=racialProfile(race,s),baseAge=rp.adultYears,leaderAge=baseAge+34+d(10),heirAge=baseAge+3+d(5),elderRace=p.elder?.race??(p.ancient==='soul'?'elf':race),ep=racialProfile(elderRace,s),elderAge=p.elder?.age??(elderRace==='elf'?210+d(65):Math.min(ep.typicalLifespan-3,ep.adultYears+37+d(12)));
+ if(!ep||elderAge<ep.adultYears)throw Error('invalid historical elder identity');
  const names={};
  for(const [id,loc,ancestry,age,job,org,goal,role] of [
   [lead,capital,race,leaderAge,career('governance',['administration'],20,20),authority,authority+'-work','leader'],
@@ -108,7 +110,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   [artisan,village,p.secondary,racialProfile(p.secondary,s).adultYears+8+d(12),career(profession,[skill],10,12),service,service+'-village-work','member'],
   [elder,capital,elderRace,elderAge,career(profession,[skill],30,40),service,service+'-work','leader']
  ]){
-  const given=populationName(rng).split(' ')[0],nameHere=[lead,child].includes(id)?given+' '+name:populationName(rng);
+  const given=populationName(rng).split(' ')[0],nameHere=id===elder&&p.elder?p.elder.name:[lead,child].includes(id)?given+' '+name:populationName(rng);
   names[id]=nameHere;
   const pressure=culture.pressures[d(2)],view=['supports the prevailing tradition but questions its administration','prefers practical cooperation to ideological disputes','opposes some inherited expectations and seeks independent opportunity'][d(3)];
   const bio=person(b,{id,name:nameHere,location:loc,age,story:nameHere+' has lived through local changes arising from '+p.origin+'. Their experience of '+pressure+' matters to them; they '+view+'.',traits:traits(),job,org,goal,share:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region]});
@@ -165,12 +167,12 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus={martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
  // A separate living master, not the ruler, preserves the noble offensive
  // restriction. Historical attainment is validated by the native owner.
- const native=p.ancient==='martial'?{realm:19,vital:100}:p.ancient==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1','continental-warm-pattern-3'],learnedGlyphs:['structure-bind','light-illuminate']};
- b.facts[f].text+=' This person has established '+(p.ancient==='martial'?'Martial embodiment':p.ancient==='soul'?'Soul Refinement':'Fifth Order inscription practice')+' through earlier personal study. Their age and knowledge confer no civic authority.';
+ const native=p.elder?structuredClone(p.elder.native):p.ancient==='martial'?{realm:19,vital:100}:p.ancient==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1','continental-warm-pattern-3'],learnedGlyphs:['structure-bind','light-illuminate']};
+ b.facts[f].text+=p.elder?' '+p.elder.history:' This person has established '+(p.ancient==='martial'?'Martial embodiment':p.ancient==='soul'?'Soul Refinement':'Fifth Order inscription practice')+' through earlier personal study. Their age and knowledge confer no civic authority.';
  b.entities['person-'+elder].summary=b.facts[f].text;
  b[p.ancient+'Enroll']={[elder]:p.ancient==='runic'?{law,talent:profile,focus}:{law,talent:{group:p.ancient,disciplines:[p.ancient],profile},focus}};
  b.historicalAttainment={[elder]:{fact:f,native:{[p.ancient]:native}}};
- if(p.ancient==='runic'&&p.technology!==false){
+ if(p.ancient==='runic'&&p.technology!==false&&!p.elder){
   const site=(prefix+'-thermal-works'),pattern='continental-warm-pattern-3',uses=(prefix+'-thermal-use');
   b.entities[site]=entity('object',title+' Thermal and Light Works','A historically established, working inscription owned by its artisan.',[link('entity',capital),link('actor',elder)]);
   b.facts['fact-'+site]=fact(site,'The artisan maintains a combined thermal and light inscription; operation requires actual mana and integrity.');

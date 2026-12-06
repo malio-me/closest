@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,localHistoricalFacts} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
-import {validate} from './engine.mjs';
+import {validate,resolve} from './engine.mjs';
 import {frontierEra} from './historical-societies.mjs';
 import {calendarDate,localCalendarDate} from './immersion.mjs';
 test('historical era selection is seeded, open to coherent authored combinations and preserves legacy fixtures',()=>{
@@ -78,4 +78,17 @@ test('local historical ages alter actual education, market stock and local cultu
  assert.ok(s.world.facts['fact-era-history-glassreach-world-conditions']);
  const player=finishStartingWorld(d,{playerName:'Ira',playerAge:20,location:'seeded-frontier-2-town',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
  assert.ok(player.actors.a.knowledge.includes('fact-era-history-seeded-frontier-2-conditions'));validate(player);
+});
+
+test('historical recognition appends a local era at the actual time without rewriting old dates, people or reserves',()=>{
+ const d=prepareStartingWorld({campaignId:'era-succession',seed:489137,worldRegion:'asteria',physicalEndurance:false,era:'concord'});
+ const s=finishStartingWorld(d,{playerName:'Ira',playerAge:20,region:'asteria',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ const q={requestId:'era-notice',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'attempt',targetId:'survey-glassreach-atlas'};
+ const action=resolve(s,q,'player');assert.equal(action.result.status,'committed');const n=action.state,old=calendarDate(n,'era-history-glassreach-world');
+ const fact='fact-era-recognition-test',record={requestId:'record-era-cause',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:'gm-register',inputs:{facts:{[fact]:{entityId:'era-history-glassreach-world',kind:'fact',discovery:'narrative',text:'The local annals recognise the newly completed survey of Glassreach as the beginning of a new civil reckoning.'}}}};
+ const established=resolve(n,record,'gm');assert.equal(established.result.status,'committed');
+ const before=established.state,request={requestId:'recognise-era',campaignId:before.campaignId,expectedRevision:before.revision,rulesVersion:before.rulesVersion,intent:'gm-register',inputs:{calendarSuccessions:{'era-history-glassreach-world':{era:'Age of New Surveys',year:1,fact}}}};
+ const r=resolve(before,request,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.time,before.time);assert.deepEqual(r.state.actors,before.actors);assert.deepEqual(r.state.goods,before.goods);
+ assert.equal(localCalendarDate(r.state,'glassreach-haven').era,'Age of New Surveys');assert.equal(calendarDate(r.state,'era-history-glassreach-world',before.time-1).era,old.era);
+ assert.deepEqual(calendarDate(r.state),calendarDate(before));assert.equal(resolve(r.state,request,'gm').state,r.state);validate(r.state);
 });
