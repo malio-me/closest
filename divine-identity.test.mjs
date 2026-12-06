@@ -71,6 +71,12 @@ test('ascended identity independently cultivates native Firmament, resolves cust
   const funding=(await available(a)).find(x=>x.targetId==='fundShrine');assert.equal(funding.dpCost,500);assert.equal(funding.deuCost,1000);
   const localFunding=(await divineScene(a)).options.find(x=>x.targetId==='fundShrine');assert.equal(localFunding.dpCost,funding.dpCost);assert.equal(localFunding.deuCost,funding.deuCost);assert.equal(localFunding.name,'Fund shrine');
   const progression=inspectProgression(await provider.read(),ps.campaignId,'player',a).options;assert.ok(progression.some(x=>x.intent==='cultivate-godhood'&&x.kind==='draw-essence'&&x.deuGain>0));for(const x of progression.filter(x=>x.intent==='cultivate-godhood'))assert.ok(Number.isSafeInteger(x.deuCost)&&x.deuCost>=0);
+  const divineOptions=(await divineScene(a)).options;
+  for(const expected of progression.filter(x=>x.intent==='cultivate-godhood')){
+   const option=divineOptions.find(x=>x.targetId===expected.targetId&&x.intent===expected.intent);assert.ok(option);
+   assert.equal(option.deuCost,expected.deuCost);assert.equal(option.deuGain,expected.deuGain);assert.equal(option.seconds,expected.seconds);assert.deepEqual(option.expenditure,expected.expenditure);
+  }
+
   const dp=ps.divinities[a].dp,deu=ps.divineFirmaments[a].deu,paid=await player(a,'patronage','fundShrine');
   assert.equal(ps.divinities[a].dp,dp-500);assert.equal(ps.divineFirmaments[a].deu,deu-1000);assert.equal(ps.patronageShrines[shrine].status,'funded');assert.equal(ps.goods.stocks[church].stone,4);
   const panel=paid.out.action.windows.find(x=>x.kind==='patronage');assert.ok(panel.rows.some(x=>x.label==='Divinity points spent'&&x.value===500));assert.ok(panel.rows.some(x=>x.label==='Divine essence spent'&&x.value===1000));
