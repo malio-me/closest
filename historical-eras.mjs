@@ -1,14 +1,14 @@
 // WG-02: fresh-world historical authorship. Existing native, calendar,
 // goods and civilian owners receive ordinary definitions, not global buffs.
-import {drawPopulation,drawPopulationPotential} from './population.mjs';
+import {drawPopulation,drawPopulationPotential,populationName} from './population.mjs';
 import {regionAt} from './world-scope.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const levels=['scarce','ordinary','abundant'];
-const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary'};
+const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary'};
 const profiles={
  concord:{name:'Concord Era',year:742,...defaults},
- cultivation:{name:'Golden Age of Cultivation',year:316,...defaults,aether:'abundant',spiritual:'abundant',provisions:'abundant'},
- withering:{name:'Age of Withering',year:187,...defaults,aether:'scarce',spiritual:'scarce',provisions:'scarce'},
+ cultivation:{name:'Golden Age of Cultivation',year:316,...defaults,aether:'abundant',spiritual:'abundant',provisions:'abundant',masters:'abundant'},
+ withering:{name:'Age of Withering',year:187,...defaults,aether:'scarce',spiritual:'scarce',provisions:'scarce',masters:'scarce'},
  enlightenment:{name:'Age of Enlightenment',year:224,...defaults,technical:'abundant',provisions:'abundant'},
  geniuses:{name:'Age of Geniuses',year:93,...defaults,talent:'abundant'}
 };
@@ -34,12 +34,12 @@ const duration=(n,level)=>scale(n,level,.5,2);
 // Only alter newly authored definitions before registration. No changes to
 // live actors, native thresholds, evidence, combat, finite use accounting or
 // personal reserve capacity. Named institutions and actual resources remain.
-export function applyEraDefinitions(batch,era){
+export function applyEraDefinitions(batch,era,{inheritedCurriculum=false}={}){
  if(!era)return batch;
  for(const t of Object.values(batch.targets??{})){
-  const a=t.arcane;if(a&&['study-principle','circulate'].includes(a.kind))a.seconds=duration(a.seconds,era.aether);
-  const soul=t.soul;if(soul&&['study-perception','study-resonance','study-refinement','meditate'].includes(soul.kind))soul.seconds=duration(soul.seconds,era.spiritual);
-  const r=t.runic;if(r&&r.kind==='study-glyph')r.seconds=duration(r.seconds,era.technical);
+  const a=t.arcane;if(!inheritedCurriculum&&a&&['study-principle','circulate'].includes(a.kind))a.seconds=duration(a.seconds,era.aether);
+  const soul=t.soul;if(!inheritedCurriculum&&soul&&['study-perception','study-resonance','study-refinement','meditate'].includes(soul.kind))soul.seconds=duration(soul.seconds,era.spiritual);
+  const r=t.runic;if(!inheritedCurriculum&&r&&r.kind==='study-glyph')r.seconds=duration(r.seconds,era.technical);
   const p=t.profession;if(p?.kind==='apprentice'&&p.profession==='scholarship')p.seconds=duration(p.seconds,era.technical);
  }
  for(const [owner,stock] of Object.entries(batch.stocks??{})){
@@ -79,4 +79,29 @@ export function historicalWorldBatch(s,seed,main){
 export function localHistoricalFacts(s,location){
  const r=regionAt(s,location),world=s.worldScopes?.[r]?.parent??'elyndra-world',id='fact-era-history-'+world;
  return [id,id+'-conditions'].filter(k=>s.world?.facts[k]?.kind==='fact');
+}
+
+// Historical specialists are new people, not upgrades to live characters.
+// One represented survivor remains possible in a diminished era; the wider
+// population is abstract. No era imposes a ceiling on individual attainment.
+export function eraMasterBatches(s,seed,era,h){
+ if(!era||era.masters==='ordinary')return [];
+ const rng={rng:Math.imul(seed^0x17cf58a9,0x9e3779b1)>>>0},d=n=>drawPopulation(rng,n),{batch,person,career}=h;
+ const paths=['martial','arcane','soul','runic'],count=era.masters==='abundant'?4+d(3):1;
+ const out=[];
+ for(let i=0;i<count;i++){
+  const system=paths[(i+(seed>>>0)%paths.length)%paths.length],source='seeded-native-'+system,peer=s.actors[source],target=s.targets[source+'-livelihood'];
+  if(!peer||!target?.profession)throw Error('missing historical specialist context');
+  const b=batch(),id='era-master-'+(i+1),loc=peer.location,job=target.profession,org=job.employer,law='foundation-'+system,name=populationName(rng),race=d(2)?'elf':'human',age=race==='elf'?65+d(116):28+d(49),profile=eraTalent(rng,era);
+  const focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
+  const native=system==='martial'?{realm:18+d(3),vital:100}:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  const attainment=system==='martial'?'advanced Martial cultivation through the intent and embodiment disciplines':system==='arcane'?'an established Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Refinement':'an established Fifth Order Runic practice';
+  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(era.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
+  const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
+  b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:2}};
+  b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
+  b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
+  out.push(b);
+ }
+ return out;
 }

@@ -27,6 +27,9 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  const d=prepareStartingWorld({campaignId:'historical-era-test',seed:489137,worldRegion:'asteria',physicalEndurance:false,era:'cultivation'});
  assert.equal(calendarDate(d.state).era,'Golden Age of Cultivation');
  assert.equal(d.state.actors.a.living.name,'Reserved player slot');
+ const masters=Object.keys(d.state.actors).filter(k=>k.startsWith('era-master-'));assert.ok(masters.length>=4);
+ assert.ok(masters.some(k=>d.state.arcane[k]?.circle>=4));assert.ok(masters.some(k=>d.state.souls[k]?.proofs.includes('refine')));
+ assert.ok(masters.every(k=>d.state.actors[k].agency&&d.state.backgrounds[k]));
  assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,150);
  assert.ok(d.state.world.facts['fact-era-history-elyndra-world']);
  const key=Object.keys(d.state.calendars).find(k=>k.startsWith('era-history-'));assert.ok(key);

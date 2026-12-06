@@ -1,4 +1,4 @@
-import {chooseHistoricalEra,applyEraDefinitions,historicalWorldBatch} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,historicalWorldBatch,eraMasterBatches} from './historical-eras.mjs';
 import {enduranceDevelopment} from './physical-health.mjs';
 import {adventurerProfession,adventurerFoundation} from './adventurer-contracts.mjs';
 import {huntCraftProfessions,huntCraftFoundation} from './hunt-crafting.mjs';
@@ -275,6 +275,10 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
   }
+  for(const [i,b] of eraMasterBatches(s,worldSeed,era,helpers).entries()){
+   s=register(s,b,'era-master-'+(i+1));
+   for(const id of b.accounts)s.economy.balances[id]=20;
+  }
   const civic=seededCivilisation(s,worldSeed,helpers);
   for(const [i,b] of civic.batches.entries()){
    s=register(s,applyEraDefinitions(b,era),'seeded-civic-'+(i+1));
@@ -310,7 +314,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    if(physicalEndurance===true)for(const id of Object.keys(school.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
   for(const [i,order] of seededIndependentOrders(s,worldSeed,helpers).entries()){
-   s=register(s,applyEraDefinitions(order.batch,era),'seeded-sect-'+(i+1));
+   s=register(s,applyEraDefinitions(order.batch,era,{inheritedCurriculum:true}),'seeded-sect-'+(i+1));
    for(const id of order.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
    for(const actorId of order.contacts){
     const facts=[order.info],q={requestId:'sect-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
