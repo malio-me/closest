@@ -406,6 +406,12 @@ test('a disclosed scheduled introductory lesson enrolls only through its actual 
  assert.deepEqual(resolve(ordinaryResult.state,ordinaryTurn,'world'),ordinaryResult);assert.deepEqual(decodeCurrent(JSON.stringify(ordinaryResult.state),s.campaignId),ordinaryResult.state);
  const blocked=structuredClone(ordinaryState);blocked.actors.resident.mana=0;assert.equal(nextNpcTurn(blocked,'world'),null);
  const distantOrdinary=structuredClone(ordinaryState);distantOrdinary.actors.resident.location='elsewhere';assert.equal(nextNpcTurn(distantOrdinary,'world'),null);
+ // Combat competence is not a restriction on peaceful personal ambitions.
+ const tactical=structuredClone(ordinaryState);tactical.actors.resident.agency.combatTactics=true;validate(tactical);
+ const tacticalTurn=nextNpcTurn(tactical,'world');assert.ok(tacticalTurn);
+ const tacticalResult=resolve(tactical,tacticalTurn,'world');assert.equal(tacticalResult.result.status,'committed',JSON.stringify(tacticalResult.result));assert.equal(tacticalResult.result.success,true);
+ assert.equal(tacticalResult.result.nativeEnrollment.discipline,'martial');assert.equal(tacticalResult.result.npcAction.targetId,'self-conditioning');assert.equal(tacticalResult.state.actors.resident.agency.combatTactics,true);assert.equal(tacticalResult.state.actors.resident.mana,99);assert.deepEqual(decodeCurrent(JSON.stringify(tacticalResult.state),s.campaignId),tacticalResult.state);
+
 
  const shared=resolve(authored.state,{campaignId:s.campaignId,requestId:'shared-lesson-invitation',expectedRevision:authored.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-lesson']}},'gm');assert.equal(shared.result.status,'committed',JSON.stringify(shared.result));
  const npc=shared.state,unknown=structuredClone(npc);unknown.actors.resident.knowledge=[];assert.equal(nextNpcTurn(unknown,'world'),null);
