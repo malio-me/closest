@@ -278,7 +278,10 @@ function failedGoodsLearning(s,q,profession,skills,challenge,resolution){
 export function applyGoods(s,q,plan,success,resolution={}){
  const p=s.targets[q.targetId].goods;resolution={...resolution,seconds:p.seconds};
  const owner=plan.owner??q.actorId,stockOwner=plan.stockOwner??owner,m=s.goods.stocks[stockOwner],delta=success?plan.success:plan.failure;
- if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);if(!plan.reading)p.uses--;
+ if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);
+ // Carried fitting is repeatable like reading: the object and equipped
+ // state govern availability, not a finite allotment of dressing actions.
+ if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem))p.uses--;
  // The actual completed transfer is the practice; no extra roll, action,
  // money, qualification or professional standing is created.
  const study=p.tradeStudy,a=s.actors[q.actorId],career=study&&a.career?.[study.profession];
