@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
+import {prepareStartingWorld,fillStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {establishedOpeningOptions} from './starting-character.mjs';
 import {localMortalWeights,naturalCapabilities} from './species.mjs';
 import {familyEligible} from './families.mjs';
@@ -64,4 +64,16 @@ test('an individually authored ancient apex practitioner uses actual native hist
  assert.equal(s.worldScopes['era-polity-deep-region'].parent,'glassreach-world');assert.equal(s.targets['era-polity-deep-approach'].location,'glassreach-haven');assert.equal(s.targets['era-polity-deep-return'].travel.to,'glassreach-haven');
  const player=finishStartingWorld(d,{playerName:'Varo',playerAge:20,location:'era-polity-deep-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
  assert.equal(player.actors.a.location,'era-polity-deep-capital');assert.ok(player.actors.a.knowledge.includes('fact-era-history-era-polity-deep-region'));validate(player);
+});
+
+test('WG-02 unpublished world filling connects independently authored societies through an actual historical guild and native practitioners',()=>{
+ const era={name:'Age of the Salt Compacts',year:82,localEras:{'glassreach-world':'withering'},civilisations:[
+ {id:'salt',base:'enlightenment',name:'Namar',capitalName:'Salt Lantern',ancient:'none'},
+ {id:'veil',base:'cultivation',name:'Istren',capitalName:'Veil Terrace',border:'glassreach-region',borderLocation:'glassreach-haven',ancient:'soul',elder:{name:'Esh of the Quiet Bell',race:'elf',age:280,history:'Esh preserves the memory of the broken crossings.',native:{stage:8,su:20,essence:12}}}
+ ]};
+ let draft=prepareStartingWorld({...base,campaignId:'wg02-salt-compacts',era});
+ const original=draft.state,loc='era-polity-salt-capital',remote='era-polity-veil-capital',id='salt-archivist',bio='fact-salt-archivist',org='salt-crossing-archive';
+ const fill=(inputs,requestId)=>{const s=draft.state,r=fillStartingWorld(draft,{requestId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs});assert.equal(r.result.status,'committed',JSON.stringify(r.result));draft=r.draft;};
+ fill({entities:{['person-'+id]:{kind:'person',name:'Teren Ash',summary:'An independent archivist of lost crossings.',links:[{kind:'actor',id},{kind:'entity',id:loc}]},[org]:{kind:'organisation',name:'Archive of Broken Crossings',summary:'An association preserving records from two worlds.',links:[{kind:'entity',id:loc},{kind:'entity',id:remote}]}},facts:{[bio]:{entityId:'person-'+id,kind:'fact',discovery:'narrative',text:'Teren learned Arcane principles while recording the old crossings.'},['fact-'+org]:{entityId:org,kind:'fact',discovery:'narrative',text:'The archive preserves independent accounts from Salt Lantern and Veil Terrace.'}},actors:{[id]:{controller:'world',location:loc,mana:100,attribute:25,proficiency:2,knowledge:[bio,'fact-'+org],living:{name:'Teren Ash',origin:'mortal',health:{hp:100,maxHp:100,injuries:[]}},agency:{personality:{ambition:65,diligence:90,caution:75,compassion:60,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[bio,'fact-'+org],carePolicy:'trusted',routine:{interval:3600,nextAt:original.time+3600}}}},lifecycles:{[id]:{ageSeconds:65*31536000}},arcaneEnroll:{[id]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'A'}}},historicalAttainment:{[id]:{fact:bio,native:{arcane:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}}}}},'salt-archive');
+ const s=draft.state;assert.equal(s.time,original.time);assert.deepEqual(s.actors.a,original.actors.a);assert.equal(s.world.entities['person-player'],undefined);assert.equal(s.arcane[id].circle,4);assert.ok(s.souls['era-polity-veil-elder'].proofs.includes('refine'));assert.equal(s.world.entities[org].links.length,2);validate(s);
 });
