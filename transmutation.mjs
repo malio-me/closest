@@ -78,10 +78,10 @@ export function validateTransmutation(s){
 }
 // Foundational and integrated Genesis attainment, with actual organ choices
 // rather than a generic automatic grant of every biological modification.
-export function historicalGenesis(s,a,choice){
+export function historicalGenesis(s,a,choice,world){
  const m=s.transmutation[a],l=s.transmutationLaws[m.law],n=choice.stage;
- if(!only(choice,['stage','organ','modifications','integrated','adaptationProof','refinement','gcu','metabolic','strain'])||!int(n,1,Math.min(9,l.maxStage)))throw Error('invalid historical Genesis stage');
- const {stage,organ,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical Genesis structure');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
+ if(!only(choice,['stage','organ','modifications','integrated','adaptationProof','refinement','gcu','metabolic','strain','legacy'])||!int(n,1,Math.min(13,l.maxStage))||n<=9&&own(choice,'legacy')||n>9&&!rec(choice.legacy))throw Error('invalid historical Genesis stage');
+ const {stage,organ,legacy,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical Genesis structure');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
  const axis=(k,c,nodes=0,loci=0)=>{add(k+'-axis');for(let i=1;i<=c;i++)add(k+'-channel-'+i);for(let i=1;i<=nodes;i++)add(k+'-node-'+i);for(let i=1;i<=loci;i++)add(k+'-locus-'+i);};
  const complete=(k,num)=>axis(k,4,Math.min(12,num),num);
  add('genesis-core');
@@ -93,6 +93,26 @@ export function historicalGenesis(s,a,choice){
  if(n>=7){complete('cellular',12);complete('metabolic',12);}
  if(n>=8){complete('regenerative',12);complete('immune',12);}
  if(n>=9){complete('endocrine',16);complete('integrative',16);}
+ if(n>=10){
+  if(!world||!only(legacy,['fact',...(n>=11?['partner']:[]),...(n===13?['site','cycles','stock']:[])])||!world.registered.facts.includes(legacy.fact)||!s.actors[a].knowledge.includes(legacy.fact)||s.world.facts[legacy.fact]?.kind!=='fact'||!['endurance','resilience','regulation'].includes(choice.refinement))throw Error('invalid historical Genesis legacy');
+  complete('hereditary',20);complete('endocrine',20);
+  const imprint='genesis-imprint-'+choice.refinement,development=s.actors[a].living.development;
+  if(own(s.inheritanceCatalog,imprint)||development.constitutions.some(c=>c.id===imprint))throw Error('conflicting historical Genesis imprint');
+  development.constitutions.push({id:imprint,nativeLaw:'transmutation-v1',origin:'acquired',expression:'expressed'});
+  rest.hereditary=choice.refinement;
+ }
+ if(n>=11){
+  const peer=legacy.partner;
+  if(peer===a||!world.registered.actors.includes(peer)||s.transmutation?.[peer]?.law!==m.law||!s.actors[peer].knowledge.includes(legacy.fact))throw Error('historical symbiosis requires independent new practitioner and shared record');
+  complete('immune',24);complete('integrative',24);rest.symbioticProof=peer;
+ }
+ if(n>=12){complete('cellular',28);complete('regenerative',28);rest.metamorphicProof=choice.refinement;}
+ if(n===13){
+  const site=s.genesisSites?.[legacy.site],stock=s.goods?.stocks[legacy.site];
+  if(!site||site.owner!==a||site.law!==m.law||site.fact!==legacy.fact||!world.registered.entities.includes(legacy.site)||site.growth||!stock||Object.keys(stock).length||!int(legacy.cycles,1,Number.MAX_SAFE_INTEGER)||!int(legacy.stock,0,24)||BigInt(legacy.stock)>6n*BigInt(legacy.cycles))throw Error('invalid historical living architecture');
+  complete('hereditary',32);complete('integrative',32);complete('cellular',32);complete('regenerative',32);add('cellular-integration');add('regenerative-integration');
+  site.growth={cycles:legacy.cycles};if(legacy.stock)stock[site.output]=legacy.stock;rest.architectureProof=legacy.site;
+ }
  return {...rest,proofs:proofs.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,l.study]))};
 }
 export function registerTransmutation(s,inputs){

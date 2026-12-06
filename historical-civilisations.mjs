@@ -146,6 +146,7 @@ function validNativeLegacies(t){
   if(t.system!=='covenant'||!record(x)||Object.keys(x).some(k=>!['name','age','history','axis','nature','teaching','pastPact'].includes(k))||!label(x.name,100)||!int(x.age,1,1000000)||!label(x.history,1000)||!int(x.axis,1,8)||!identifier(x.nature)||!label(x.teaching,1000))return false;
   if(x.pastPact!==undefined&&(!record(x.pastPact)||Object.keys(x.pastPact).some(k=>!['history','duration','initiator','spirit'].includes(k))||!label(x.pastPact.history,1000)||!int(x.pastPact.duration,30,3600)||!int(x.pastPact.initiator,1,6)||!int(x.pastPact.spirit,1,6)))return false;
  }
+ if(t.livingSite!==undefined){const x=t.livingSite;if(t.system!=='transmutation'||t.native?.stage!==13||!record(x)||Object.keys(x).some(k=>!['id','name','history','output','partner','cycles','stock','substrate'].includes(k))||!identifier(x.id)||x.id.length>12||!label(x.name,100)||!label(x.history,1000)||!label(x.output,80)||!identifier(x.partner)||!t.members?.some(m=>m.id===x.partner&&m.native?.stage>=1)||!int(x.cycles,1,1000000)||!int(x.stock,0,24)||x.stock>6*x.cycles||!int(x.substrate,0,10000))return false;}
  if(t.care!==undefined&&(t.system!=='transmutation'||!record(t.care)||Object.keys(t.care).some(k=>!['patients','stock'].includes(k))||!textKeys(t.care.patients,6)||!int(t.care.stock,0,10000)))return false;
  return t.sacredSite===undefined||t.system==='mysticism'&&label(t.sacredSite,80);
 }
@@ -183,7 +184,7 @@ function validTraditions(v){
  if(!Array.isArray(v)||v.length>8)return false;
  const seen=new Set();
  return v.every(t=>{
-  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','shareFacts','focus','curriculum','at','open','installations','anchors','essenceSources','spirit','care','sacredSite','profession','workshop','civicService','members','nominee','treasury'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!validInstallations(t)||!validNativeLegacies(t)||!validTraditionalEconomy(t)||!validContinuity(t)||t.shareFacts!==undefined&&(!textKeys(t.shareFacts,20)||!t.shareFacts.every(k=>Array.isArray(t.knownFacts)&&t.knownFacts.includes(k)))||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||t.native!==null&&!record(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','shareFacts','focus','curriculum','at','open','installations','anchors','essenceSources','spirit','care','sacredSite','profession','workshop','civicService','members','nominee','treasury','livingSite'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!validInstallations(t)||!validNativeLegacies(t)||!validTraditionalEconomy(t)||!validContinuity(t)||t.shareFacts!==undefined&&(!textKeys(t.shareFacts,20)||!t.shareFacts.every(k=>Array.isArray(t.knownFacts)&&t.knownFacts.includes(k)))||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||t.native!==null&&!record(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
   seen.add(t.id);return true;
  });
 }
@@ -552,10 +553,22 @@ export function eraTraditionBatches(s,seed,era,land,h){
    }
    b.targets[org+'-perceive']={location:loc,progress:0,covenant:{law,kind:'perceive-spirit',subject:peer,seconds:60,dc:8},opportunity:{knowledge:info,intent:'cultivate-covenant',motive:'growth',priority:60,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:Number.MAX_SAFE_INTEGER}};
   }
+  if(t.livingSite){
+   const x=t.livingSite,{site,f}=nativeSite(x,'living'),peer=org+'-member-'+x.partner,l=s.transmutationLaws[law];
+   if(!['food','material'].includes(s.goods.items[x.output]?.kind)||x.output===l.substrate||!l.infrastructure||native.legacy!==undefined)throw Error('invalid historical Genesis architecture output');
+   b.genesisSites={[site]:{owner:mentor,law,location:loc,fact:f,output:x.output}};b.stocks[site]={};
+   b.actors[peer].knowledge.push(f);b.actors[peer].agency.shareable.push(f);
+   native.legacy={fact:f,partner:peer,site,cycles:x.cycles,stock:x.stock};
+   if(x.substrate)b.historicalAttainment[mentor].stock={[l.substrate]:x.substrate};
+   for(const [kind,seconds,extra] of [['cultivate-architecture',8,{}],['harvest-architecture',2,{amount:1}],['commission-genesis-site',8,{organisation:org}],['dispatch-genesis-stock',8,{amount:1}]]){
+    const target=site+'-'+kind;
+    b.targets[target]={location:loc,progress:0,transmutation:{law,kind,subject:site,seconds,dc:8,...extra}};
+   }
+  }
   if(t.care){
    const substrate=s.transmutationLaws[law]?.substrate;
    if(!substrate||!s.goods.items[substrate])throw Error('unknown Genesis care substrate');
-   if(t.care.stock)b.historicalAttainment[mentor].stock={[substrate]:t.care.stock};
+   if(t.care.stock){const stock=b.historicalAttainment[mentor].stock??={};stock[substrate]=(stock[substrate]??0)+t.care.stock;}
    for(const [i,patient] of t.care.patients.entries()){
     if(!s.actors[patient]?.living||s.actors[patient].location!==loc)throw Error('historical care patient must be local');
     const target=org+'-care-'+(i+1);
