@@ -417,7 +417,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  const incomplete=structuredClone(s);delete incomplete.targets.primordial;assert.equal(available(incomplete),undefined);
  s=learn(s,'primordial');assert.equal(available(s).targetId,'primordial');delete s.targets.primordial;validate(s);
  const before=JSON.stringify(s),option=available(s);assert.ok(option);assert.equal(option.source,'contextual');assert.equal(JSON.stringify(s),before);
- const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(available(empty),undefined);
+ const drainedBreakthrough=structuredClone(s);drainedBreakthrough.martial.a.vital=0;assert.equal(available(drainedBreakthrough),undefined);
  const request=q(s,option.targetId),earned=resolve(s,request,'player');assert.equal(earned.result.status,'committed',JSON.stringify(earned.result));assert.equal(earned.result.success,true);assert.equal(rank(earned.state),24);assert.equal(earned.state.martial.a.vital,s.martial.a.vital-apex.primordial.cost);assert.deepEqual(resolve(earned.state,request,'player'),earned);validate(earned.state);s=step(earned.state,'fill');
  assert.equal(currentRulesReason(s),null);assert.equal(currentRulesReason(mage),null);
  assert.equal(s.martial.a.open.length,576);assert.ok(s.actors.a.living.health.maxHp>mage.actors.a.living.health.maxHp);
