@@ -597,3 +597,25 @@ test('earned Runic orders improve the artisan while a proven charged design owns
  const empty=structuredClone(s);empty.runicArtifacts['site-4'].charge=0;assert.equal(resolve(empty,req,'player').result.status,'rejected');
  ctx.diagnostic(JSON.stringify({runicScaling:curve,chargedOutput:{old:old.bonus,revised:power.bonus,charge:planned.charge,wear:planned.wear}}));
 });
+
+
+test('a known Runic diagram supports portable drafting and practice by both player and independent artisan',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ let s=study(setup(),'thermal-warm');s.embodiedAscension=true;
+ const registered=gm(s,{entities:{guide:entity('Travel diagram'),bench:entity('Distant inscription bench')},facts:{'fact-travel-diagram':{entityId:'guide',text:'A known warming diagram',kind:'fact',discovery:'narrative'}},runicPatterns:{travelDiagram:{law:'ra',name:'Travel warmer',glyphs:['thermal-warm'],material:'plate',manual:'fact-travel-diagram'}},runicSites:{travelBench:{location:'remote-school',pattern:'travelDiagram'}},targets:{travelDraft:{...t('draft-pattern','travelDiagram'),location:'remote-school'},travelPractice:{...t('practice-pattern','travelDiagram'),location:'remote-school'},travelInscribe:{...t('inscribe','travelBench'),location:'remote-school'}}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.subject==='travelDiagram'||x.subject==='travelBench');
+ assert.equal(options(s).length,0);
+ const disclosed=resolve(s,{requestId:'learn-travel-diagram',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-travel-diagram']}},'gm');assert.equal(disclosed.result.status,'committed');s=disclosed.state;
+ const before=JSON.stringify(s),draft=options(s).find(x=>x.kind==='draft-pattern');assert.ok(draft);assert.equal(draft.source,'contextual');assert.equal(options(s).length,1);assert.equal(JSON.stringify(s),before);
+ const drained=structuredClone(s);drained.actors.a.mana=0;assert.equal(options(drained).length,0);
+ const restricted=structuredClone(s);restricted.targets.travelDraft.physical={requires:['grip']};validate(restricted);assert.equal(options(restricted).length,0);
+ const local=structuredClone(s);local.targets.localDraft={...structuredClone(local.targets.travelDraft),location:'yard'};validate(local);assert.equal(options(local)[0].targetId,'localDraft');
+ const stock=structuredClone(s.goods.stocks.a);
+ const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:90,diligence:90,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};validate(npc);
+ const turn={...q(npc,'a','npc-turn'),requestId:'manual-npc-draft'},independent=resolve(npc,turn,'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.result.success,true);assert.equal(independent.result.npcAction.targetId,draft.targetId);assert.equal(independent.state.runic.a.patterns.travelDiagram,0);assert.equal(independent.state.actors.a.mana,npc.actors.a.mana-draft.manaCost);assert.deepEqual(independent.state.goods.stocks.a,stock);assert.deepEqual(resolve(independent.state,turn,'world'),independent);validate(independent.state);
+ const perform=kind=>{const option=options(s).find(x=>x.kind===kind);assert.ok(option,kind);const request=q(s,option.targetId),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.actors.a.mana,s.actors.a.mana-option.manaCost);assert.equal(out.state.time,s.time+option.seconds);assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;validate(s);};
+ perform('draft-pattern');assert.equal(s.runic.a.patterns.travelDiagram,0);
+ while(s.runic.a.patterns.travelDiagram<s.runicLaws.ra.mastery)perform('practice-pattern');
+ assert.equal(s.runic.a.order,0);assert.equal(s.runicArtifacts?.travelBench,undefined);assert.deepEqual(s.goods.stocks.a,stock);assert.equal(options(s).length,0);assert.equal(s.actors.a.location,'yard');
+});
