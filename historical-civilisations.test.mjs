@@ -417,7 +417,7 @@ test('lost Arcane and Martial methods and ordinary manufacturing preserve knowle
  let s=finishStartingWorld(d,{playerName:'Lena',playerAge:24,location:loc,creation:{race:'human',origin:'commoner',discipline:'arcane',family:'none'}});
  const act=(intent,targetId)=>{const r=resolve(s,{requestId:'lens-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')s=r.state;return r.result;};
  assert.equal(s.arcaneSpells[spell].manual,found);assert.equal(s.martialTechniques[technique].knowledge,found);assert.equal(s.goods.recipes[recipe].manual,found);assert.equal(prepareRecipeBatch(s,'a',recipe).reason,'goods-knowledge');
- assert.equal(act('craft',recipe).status,'rejected');assert.equal(act('attempt',site+'-notice').success,true);assert.equal(act('move',site+'-road').status,'committed');
+ assert.equal(act('craft',recipe).status,'rejected');assert.ok(s.actors.a.knowledge.includes('fact-'+site));assert.equal(act('move',site+'-road').status,'committed');
  assert.equal(act('cultivate-arcane',site+'-principle-1').status,'rejected');assert.equal(act('attempt',site+'-survey').success,true);
  assert.equal(s.arcane.a.spells[spell],undefined);assert.equal(s.actors.a.knowledge.includes(found),true);assert.equal(s.actors['era-polity-lens-elder'].knowledge.includes(found),false);
  assert.equal(act('cultivate-arcane',site+'-weave-spell').status,'rejected');
