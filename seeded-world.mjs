@@ -163,7 +163,7 @@ export function seededRiftSources(seed,frontiers,h){
   const e={key,name:a.name,seed,walkable:true,measuredMinerals:true,mineralAppraisal:{profession:'surveying',skill:'survey'},...schedule,profile:{stratum:i===0?'greater-mortal':'higher',category:a.category,categories:a.categories,aether:a.aether,fabric:a.fabric},ecology:{producer:a.producer,grazer:a.grazer,exposure:a.exposure,...(i===1?{embodied:true}:{})}};
   // One inhabited trade frontier and one wilder expedition frontier.
   // Community and ecology share the existing atomic registration budget.
-  if(i===0)e.community={name:a.town,steward:populationName(rng),population:80+draw(121),productivity:20+draw(21),civic:true};
+  if(i===0)e.community={name:a.town,steward:populationName(rng),population:80+draw(121),productivity:20+draw(21),civic:true,workshop:true};
   else e.secondaryVein=a.vein;
   anchor(id,loc,a.name+' Lattice',e);
  }
