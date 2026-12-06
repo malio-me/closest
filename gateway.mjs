@@ -27,7 +27,7 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
   }finally{rmSync(temporary,{recursive:true,force:true});}
  };
  const read=()=>{const value=JSON.parse(readFileSync(draftPath,'utf8'));if(value.state?.campaignId!==q.campaignId||value.kind!=='elyndra-world-draft')throw Error('invalid world draft scope');validate(value.state);const obsolete=currentRulesReason(value.state);if(obsolete)throw Error(obsolete);return value;};
- const summary=value=>({campaignId:q.campaignId,stage:'world-before-character',seed:value.worldSeed,revision:value.state.revision,time:value.state.time,actors:Object.keys(value.state.actors).length-1,entities:Object.keys(value.state.world.entities).length,organisations:Object.keys(value.state.organisations??{}).length});
+ const summary=value=>({campaignId:q.campaignId,stage:'world-before-character',era:value.state.calendars.common.era,year:value.state.calendars.common.year,seed:value.worldSeed,revision:value.state.revision,time:value.state.time,actors:Object.keys(value.state.actors).length-1,entities:Object.keys(value.state.world.entities).length,organisations:Object.keys(value.state.organisations??{}).length});
  if(q.intent==='gameplay-world-view'){if(existsSync(path))throw Error('campaign already finalized');const value=read(),s=value.state;return {...summary(value),rulesVersion:s.rulesVersion,characterOptions:establishedOpeningOptions(s),regions:Object.entries(s.world.entities).filter(([,e])=>['kingdom','region','city','settlement','realm','world'].includes(e.kind)).map(([id,e])=>({id,name:e.name,kind:e.kind,summary:e.summary})),population:Object.entries(s.civilianSettlements??{}).map(([id,c])=>({id,location:c.location,cohorts:c.cohorts})),institutions:Object.keys(s.organisations??{}).map(id=>({id,name:s.world.entities[id]?.name,kind:s.world.entities[id]?.kind,members:Object.keys(s.organisations[id].members).length,treasury:s.economy?.balances[id]})),nativeEnrollments:Object.fromEntries(['martial','arcane','souls','runic','dimensional','transmutation','covenant','mysticism','divineFirmaments'].map(k=>[k,Object.keys(s[k]??{}).filter(id=>id!=='a').map(id=>({id,location:s.actors[id].location}))])),world:gmContext(s,'gm','a',q.selection)};}
  // A draft has one short, exclusive writer. All writes are synchronous
  // inside the lock, never overwrite a published campaign, and keep the
@@ -38,8 +38,8 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
   if(q.intent==='gameplay-world-prepare'){
    if(existsSync(draftPath))throw Error('world draft already exists');
    const options=q.worldOptions??{};
-   if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>!['seed','worldRegion','detailedWildlife','beastHeritages','physicalEndurance'].includes(k)))throw Error('invalid world options');
-   const value=prepareStartingWorld({seed:randomBytes(4).readUInt32LE(0),...options,campaignId:q.campaignId});publish(draftPath,value);return summary(value);
+   if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>!['seed','worldRegion','detailedWildlife','beastHeritages','physicalEndurance','era'].includes(k)))throw Error('invalid world options');
+   const value=prepareStartingWorld({seed:randomBytes(4).readUInt32LE(0),era:'random',...options,campaignId:q.campaignId});publish(draftPath,value);return summary(value);
   }
   const value=read();
   if(q.intent==='gameplay-world-fill'){

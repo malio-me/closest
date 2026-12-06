@@ -2,6 +2,10 @@
 
 Persistent fantasy RPG engine. Run `node --test *.test.mjs` (Node.js 22+, Linux for local transaction locking).
 
+## Historical starting eras — WG-02 (initial executable package)
+
+New staged gateway drafts accept `worldOptions.era`: `random`, `concord`, `cultivation`, `withering`, `enlightenment`, `geniuses`, or an authored `{name,year,aether,spiritual,technical,provisions,talent}` with optional condition fields (`scarce`, `ordinary`, `abundant`). Omitted gateway choice selects a seeded era; the legacy programmatic constructor defaults remain unchanged. The first package authorises era-specific dates, local annals and other-world calendars, actual native instruction duration, generated provision stocks, civic productivity and grouped potential for generated specialists. These are initial contextual authoring coefficients, not universal laws. The GM must still substantively fill the draft per WG-02. Era transitions, broader political/beast/divine histories and cross-system environmental integration remain open. Existing campaigns are unchanged.
+
 ## Current operational contract — G03 / H01
 
 The sections below are chronological implementation notes, not a current list of missing functionality. Their historical test counts, early candidate limits and "future work" statements describe the revision at which each section was written. For current scope, approved amendments and outstanding work use [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md), [AGENTS.md](AGENTS.md), the native law implementations and [PANEL_STANDARD.md](PANEL_STANDARD.md). Do not restore an earlier candidate rule merely because it appears in the historical notes.

@@ -1,7 +1,8 @@
 // WGEN-01: generation into existing native, history, population and faith owners.
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
-import {drawPopulation,populationName,drawPopulationPotential} from './population.mjs';
+import {drawPopulation,populationName} from './population.mjs';
+import {eraTalent} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -15,11 +16,11 @@ const paths=[
  ['transmutation','civil-service','relief','regulation'],
  ['covenant','archive-service','interpretation','communication']
 ];
-export function seededPopulationBatches(s,seed,h){
+export function seededPopulationBatches(s,seed,h,era){
  const rng={rng:(seed^0x734f210b)>>>0},draw=n=>drawPopulation(rng,n),pool=races.map(x=>[...x]),{batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
  const towns=Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map(k=>k+'-town');
  const out=[],year=365*86400,realm='divine-heavens';
- const aptitude=()=>drawPopulationPotential(rng);
+ const aptitude=()=>eraTalent(rng,era);
  const traits=()=>Array.from({length:5},()=>25+draw(51));
  const origin=()=>pool.splice(draw(pool.length),1)[0];
  const nativeGoal=(b,a,system,targetId,priority,repeat=false)=>b.actors[a].agency.goals.push({id:targetId,intent:'cultivate-'+system,targetId,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
