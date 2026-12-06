@@ -1,6 +1,7 @@
 // Seeded civilisation content, using ordinary civilian, goods, political
 // and ancestral owners. Opening stocks are finite assets; later exchanges
 // and all native events must resolve through the engine.
+import {eraCulture,regionalEra} from './historical-eras.mjs';
 import {drawPopulation,populationName} from './population.mjs';
 import {addAncestralPrelude} from './starting-world-ancestors.mjs';
 const frontiers=s=>Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort();
@@ -170,17 +171,18 @@ function seededSatellite(s,seed,id,index,h){
 // Culture is authored through existing world facts, independent people,
 // institutions, work and political opportunities. Beliefs are not facts
 // about divine existence; religious affiliation is not native enrollment.
-export function seededRegionalTraditions(s,seed,h){
+export function seededRegionalTraditions(s,seed,h,mainEra){
  const {batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
  return frontiers(s).map((id,index)=>{
+  const era=regionalEra(s,seed,mainEra,id);
   const rng={rng:(seed^Math.imul(index+1,0xd168aaad)^0x53c59a1b)>>>0},d=n=>drawPopulation(rng,n),pick=x=>x[d(x.length)],b=batch();
   const town=id+'-town',village=id+'-satellite',council=id+'-council',guild=id+'-guild',org=id+'-observance',keeper=org+'-keeper',attendant=org+'-attendant',local=s.world.entities[id].summary,place=s.world.entities[town].name,hamlet=s.world.entities[village].name;
   const culture=local.includes('river marsh')?{names:['Lanterns of the Ford','Remembered Crossings'],events:['a flood separated the riverside settlements','a ferry crossing was lost during high water'],customs:['leave a lantern for returning travellers','read the names of those who helped maintain the crossings'],belief:'The river carries the remembered obligations of the living.',issue:'custody of the crossing records'}:local.includes('upland woodland')?{names:['Keepers of the First Grove','Circle of the Shared Bough'],events:['a failed harvest brought the woodland households together','a dispute over a common woodland boundary divided the settlements'],customs:['share the first garden harvest with neighbours','recite the names of former commons stewards'],belief:'The living grove remembers hospitality and broken promises.',issue:'stewardship of the commons records'}:local.includes('windswept plateau')?{names:['The Returning Road','Hearths of the High Pass'],events:['a winter convoy failed to reach the upland road','an unusually severe winter cut off the settlements'],customs:['set aside a portion of grain for stranded travellers','read the names of absent household members before winter'],belief:'A traveller’s safe return honours the ancestors who kept the roads.',issue:'custody of the winter supply registers'}:{names:['Keepers of the Returning Tide','The Shore Lantern Fellowship'],events:['a storm interrupted supply between the coastal settlements','a damaged landing forced households to share their stores'],customs:['light a shore lantern in memory of absent mariners','share provisions in remembrance of storm relief'],belief:'The returning tide symbolises the obligations of those who wait.',issue:'control of the harbour memorial registers'};
-  const name=pick(culture.names),history='fact-'+id+'-shared-history',info='fact-'+org,belief=info+'-belief',rumour=info+'-rumour',dispute=info+'-dispute',charter=info+'-charter',event=pick(culture.events),custom=pick(culture.customs),years=15+d(20),contested=d(2)===0;
+  const name=pick(culture.names),history='fact-'+id+'-shared-history',info='fact-'+org,belief=info+'-belief',rumour=info+'-rumour',dispute=info+'-dispute',charter=info+'-charter',event=pick(culture.events),custom=pick(era&&(era.culture!=='concord'||era.customCulture)?[...culture.customs,...eraCulture(era).customs]:culture.customs),years=15+d(20),contested=era?.conflict==='abundant'?d(5)!==0:era?.conflict==='scarce'?d(5)===0:d(2)===0;
   const keeperName=populationName(rng),attendantName=populationName(rng),traits=()=>Array.from({length:5},()=>25+d(51));
   b.entities[org]=entity('religious-order',name,'A local voluntary tradition concerned with remembrance, ordinary service and household provisions.',[link('entity',town),link('entity',village),link('entity',guild),link('entity',council)]);
   b.facts[history]=fact(id,years+' years before the current era, '+event+'. Households in '+place+' and '+hamlet+' coordinated relief. The later observance preserves this shared episode; the surviving registers are held by different institutions.');
-  b.facts[info]=fact(org,name+' maintains a voluntary communal observance: residents may '+custom+'. Membership and ceremony do not establish supernatural ability, patronage or divine favour.');
+  b.facts[info]=fact(org,name+' maintains a voluntary communal observance: residents may '+custom+'. '+(era&&(era.culture!=='concord'||era.customCulture)?'The fellowship debates '+eraCulture(era).pressures[index%2]+' in a society influenced by '+eraCulture(era).value+'. ':'')+'Membership and ceremony do not establish supernatural ability, patronage or divine favour.');
   b.facts[belief]={entityId:org,text:culture.belief,kind:'belief',discovery:'narrative'};
   b.facts[rumour]={entityId:org,text:'Some residents claim that an unnamed presence guided relief during the old crisis. The claim has not been verified.',kind:'rumour',discovery:'narrative'};
   b.facts[dispute]=fact(org,contested?'The fellowship and '+s.world.entities[guild].name+' dispute '+culture.issue+'. Their current leaders may pursue a settlement or formal rivalry.':'The fellowship and '+s.world.entities[guild].name+' maintain separate copies of the old registers and are discussing cooperative access.');

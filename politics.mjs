@@ -1,7 +1,7 @@
 import {contractIntents,validContractTarget,validateInstitutionalContracts,prepareContract,applyContract,contractView,institutionalContractGoals} from './institutional-contracts.mjs';
 export {institutionalContractGoals};
-import {recognitionIntents,validRecognitionTarget,validateRecognitions,recognised,prepareRecognition,applyRecognition,recognitionView,recognitionGoals,validatePrestigeEditions} from './institutional-recognition.mjs';
-export {recognitionGoals};
+import {recognitionIntents,validRecognitionTarget,validateRecognitions,recognised,prepareRecognition,applyRecognition,recognitionView,recognitionGoals,validatePrestigeEditions,recognitionPetitionReady} from './institutional-recognition.mjs';
+export {recognitionGoals,recognitionPetitionReady};
 import {createHash} from 'node:crypto';
 import {deceased} from './lifecycle.mjs';
 import {familyEligible,familyVacancyOrder,personalBonds} from './families.mjs';
@@ -173,8 +173,9 @@ export function applyPolitics(s,q,{p,dynastic}){
 export function politicalOpportunityAllowed(s,a,t){
  const p=t.political,n=a.agency;
  if(!p||n?.politicalStrategy!==true)return true;
- if(t.location!==a.location)return false;
  const actor=Object.keys(s.actors).find(k=>s.actors[k]===a),o=s.organisations[p.org],traits=n.personality;
+ if(p.kind==='petition-recognition')return recognitionPetitionReady(s,actor,t);
+ if(t.location!==a.location)return false;
  const disposition=other=>{const r=n.relationships[other];return (r?.trust??0)+(r?.respect??0)-(r?.resentment??0);};
  if(['ratify-treaty','reject-treaty'].includes(p.kind)){
   const r=s.politics?.treaties[p.treaty];

@@ -434,3 +434,26 @@ test('contextual equipment fitting works for a GM-authored design without a cata
  for(let i=0;i<2;i++){act('equip',target);assert.equal(s.goods.stocks.a[item],1);act('unequip',unequip);assert.equal(view(s,'a','player').equipment,undefined);}
  assert.equal(s.time,time+20);assert.equal(s.targets[target].goods.uses,1);assert.equal(s.targets[unequip].goods.uses,1);assert.equal(s.goods.wear?.[item],wear);
 });
+
+test('the existing GM gateway prepares, fills and publishes an independently authored world',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-authored-world-')),campaignId='independent';
+ try{
+  const call=(intent,extra={},principal='gm')=>dispatchGateway(d,principal,{campaignId,intent,...extra});
+  let v=await call('gameplay-world-prepare',{worldOptions:{foundation:'authored',seed:82,physicalEndurance:false}});
+  assert.equal(v.foundation,'authored');assert.equal(v.era,null);assert.equal(v.actors,0);assert.equal(v.entities,0);
+  assert.equal((await call('gameplay-world-view')).characterOptions.locations.length,0);
+  await assert.rejects(call('gameplay-world-finalize',{expectedRevision:v.revision,creationOptions:{}},'player'),/scope/);
+  const entity=(kind,name)=>({kind,name,summary:name,links:[]}),npc={controller:'world',location:'salt-harbour',mana:100,attribute:30,proficiency:2,knowledge:['fact-harbour'],living:ordinaryHuman('Harbour keeper'),agency:{personality:{ambition:30,diligence:80,caution:50,compassion:70,sociability:70},relationships:{},goals:[],memory:[],consents:[],shareable:['fact-harbour'],carePolicy:'trusted',routine:{interval:3600,nextAt:3600}}};
+  const fill=await call('gameplay-world-fill',{registration:{campaignId,requestId:'establish-salt-harbour',expectedRevision:v.revision,rulesVersion:'b02b',intent:'gm-register',inputs:{entities:{'salt-harbour':entity('city','Salt Harbour'),'salt-shelf':entity('wilderness','Salt Shelf')},facts:{'fact-harbour':{entityId:'salt-harbour',text:'Salt Harbour maintains the shelf road.',kind:'fact',discovery:'narrative'},'fact-shelf':{entityId:'salt-shelf',text:'The shelf bears ancient salt strata.',kind:'fact',discovery:'narrative'}},actors:{keeper:npc},lifecycles:{keeper:{ageSeconds:32*365*86400}},calendars:{common:{name:'Harbour calendar',era:'Age of Salt',year:48,day:0,second:0,weekday:0,weekdays:['Firstday'],months:[{name:'White Tide',days:90,season:'wet'}]}},targets:{'shelf-road':{location:'salt-harbour',progress:0,travel:{to:'salt-shelf',cost:0,seconds:120,requires:['walk']}},'shelf-notice':{location:'salt-shelf',progress:0,context:{publicNotice:true,description:'Read the shelf record.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:['fact-shelf']}}}}}});
+  assert.equal(fill.result.status,'committed',JSON.stringify(fill.result));assert.equal(fill.era,'Age of Salt');
+  v=await call('gameplay-world-view');assert.ok(v.characterOptions.locations.some(x=>x.id==='salt-harbour'));assert.equal(v.actors,1);
+  const start=await call('gameplay-world-finalize',{expectedRevision:v.revision,creationOptions:{playerName:'Rei',location:'salt-harbour',playerAge:26,creation:{race:'human',origin:'commoner',discipline:'martial',family:'none',historicalAttainment:{native:{martial:{realm:6,vital:10}},biography:'Practised bodily conditioning and awakened vital energy in the harbour.'}}}});
+  assert.equal(start.location,'salt-harbour');
+  const state=()=>JSON.parse(readFileSync(join(d,campaignId+'.json'),'utf8'));
+  const initial=state();assert.equal(initial.martial.a.awake,true);assert.equal(initial.martial.a.vital,10);assert.deepEqual(Object.keys(initial.actors),['a','keeper']);
+  assert.equal(initial.world.entities['valedorn-capital'],undefined);assert.ok(!initial.actors.a.knowledge.includes('fact-shelf'));
+  const action={campaignId,actorId:'a',requestId:'walk-to-shelf',expectedRevision:start.revision,rulesVersion:start.rulesVersion,intent:'move',targetId:'shelf-road'};
+  const moved=await call('gameplay-turn',{actorId:'a',action,worldTurns:0},'player');assert.equal(moved.status,'committed',JSON.stringify(moved));assert.equal(moved.current.location,'salt-shelf');assert.equal(state().time,initial.time+120);
+  const read=await call('gameplay-turn',{actorId:'a',action:{...action,requestId:'read-shelf',expectedRevision:moved.current.revision,intent:'attempt',targetId:'shelf-notice'},worldTurns:0},'player');assert.equal(read.status,'committed',JSON.stringify(read));assert.ok(state().actors.a.knowledge.includes('fact-shelf'));validate(state());
+ }finally{rmSync(d,{recursive:true,force:true});}
+});

@@ -1,0 +1,293 @@
+// WG-02: distinct inhabited polities authored into the existing world.
+// Profiles are examples for genesis, not a new sovereignty or race engine.
+import {routeToward} from './world-routines.mjs';
+import {regionAt} from './world-scope.mjs';
+import {drawPopulation,populationName} from './population.mjs';
+import {mortalBody,racialProfile} from './species.mjs';
+import {eraCulture,eraTalent,scopedEra} from './historical-eras.mjs';
+const YEAR=365*86400;
+// Existing historical owners, not a parallel list of ranks or abilities.
+const mortalPaths=['martial','soul','runic','arcane','dimensional','transmutation','covenant','mysticism'];
+const examplePaths=['martial','soul','runic'];
+const profiles={
+ cultivation:{title:'Lineage Confederacy',race:'elf',secondary:'human',government:'dynastic',office:'Lineage regent',profession:'lineage-instruction',skill:'method-comparison',job:'Method examiner',purpose:'comparing schools of cultivation and maintaining recognised lineage archives',origin:'mutual protection agreements between independent cultivation families',population:3400,production:32,travel:1800,ancient:'soul'},
+ withering:{title:'Archive Protectorate',race:'dwarf',secondary:'halfling',government:'appointed',office:'Chief conservator',profession:'relic-conservation',skill:'text-preservation',job:'Relic conservator',purpose:'recovering damaged manuals and cataloguing dwindling materials',origin:'an alliance of displaced archive households after successive shortages',population:560,production:4,travel:21600,ancient:'soul'},
+ enlightenment:{title:'Works Republic',race:'dwarf',secondary:'goblin',government:'divided',office:'Works director',profession:'aether-engineering',skill:'apparatus-inspection',job:'Aether engineer',purpose:'inspecting engineered apparatus and maintaining transport and heating works',origin:'a compact between independent workshops and transport associations',population:7200,production:55,travel:900,ancient:'runic'},
+ geniuses:{title:'Merit Collegiate',race:'human',secondary:'elf',government:'appointed',office:'Chief examiner',profession:'method-research',skill:'comparative-analysis',job:'Method researcher',purpose:'comparing original methods and administering public technical evaluations',origin:'a federation of independent research schools after a dispute over hereditary access',population:4800,production:26,travel:3600,ancient:'runic'},
+ war:{title:'March Confederation',race:'orc',secondary:'human',government:'divided',office:'March marshal',profession:'convoy-logistics',skill:'supply-routing',job:'Convoy planner',purpose:'arranging convoy routes and provisions for defensive formations',origin:'mutual defence and evacuation compacts among vulnerable settlements',population:2100,production:6,travel:28800,ancient:'martial'},
+ beasts:{title:'Kin-Territory Compact',race:'era-velari',secondary:'beastfolk',government:'dynastic',office:'Territorial elder',profession:'territory-stewardship',skill:'migration-records',job:'Territory surveyor',purpose:'recording migrations, negotiating passage and maintaining habitat boundaries',origin:'an agreement among native sapient lineages and neighbouring migrant communities',population:1900,production:22,travel:10800,ancient:'martial'},
+ divine:{title:'Sacred Household League',race:'elf',secondary:'human',government:'divided',office:'Household speaker',profession:'sacred-jurisprudence',skill:'charter-interpretation',job:'Sacred charter interpreter',purpose:'interpreting obligations between independent sacred houses and civic authorities',origin:'a truce between competing ancestral observances and ordinary civic communities',population:3900,production:21,travel:7200,ancient:'soul'},
+ heroes:{title:'Expedition League',race:'beastfolk',secondary:'human',government:'appointed',office:'Expedition convener',profession:'expedition-cartography',skill:'route-recording',job:'Expedition cartographer',purpose:'surveying routes and maintaining independent exploration records',origin:'cooperative expeditions that established safe routes between isolated communities',population:2500,production:25,travel:2700,ancient:'martial'},
+ brutal:{title:'Fortress Dominion',race:'orc',secondary:'dwarf',government:'dynastic',office:'Fortress lord',profession:'shelter-logistics',skill:'reserve-accounting',job:'Reserve assessor',purpose:'accounting for protection dues, reserves and refuge arrangements',origin:'the consolidation of refuge settlements under an influential protection household',population:780,production:5,travel:25200,ancient:'martial'}
+};
+const makeRng=(seed,salt)=>({rng:Math.imul(seed^salt,0x9e3779b1)>>>0});
+const ids=prefix=>({region:prefix+'-region',capital:prefix+'-capital',village:prefix+'-village',wild:prefix+'-wilds',stateId:prefix,authority:prefix+'-authority',houseId:prefix+'-house',service:prefix+'-service',elder:prefix+'-elder',lead:prefix+'-leader',child:prefix+'-heir',officer:prefix+'-officer',artisan:prefix+'-artisan'});
+const politySeed=(seed,prefix)=>{if(prefix==='era-polity')return seed;let h=seed;for(const c of prefix)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
+const label=(v,n=300)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;
+const identifier=v=>typeof v==='string'&&/^[a-z][a-z0-9-]{0,30}$/.test(v)&&!['constructor','prototype'].includes(v);
+const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+// Optional finite institutional instruction is an ordinary opportunity, not
+// a new native progression or teacher-consent mechanism.
+const validLesson=t=>t&&typeof t==='object'&&!Array.isArray(t)&&!Object.hasOwn(t,'law')&&label(t.kind,80)&&(t.at===undefined||['capital','village'].includes(t.at))&&(t.opportunity===undefined||t.opportunity&&typeof t.opportunity==='object'&&!Array.isArray(t.opportunity)&&Object.keys(t.opportunity).every(k=>['opensAt','closesAt','uses','priority'].includes(k))&&int(t.opportunity.opensAt,0,Number.MAX_SAFE_INTEGER)&&int(t.opportunity.closesAt,t.opportunity.opensAt+1,Number.MAX_SAFE_INTEGER)&&int(t.opportunity.uses,1,Number.MAX_SAFE_INTEGER)&&int(t.opportunity.priority,0,100));
+export function eraCivilisationPlans(era){
+ if(!era)return [];
+ if(era.civilisations===undefined)return Object.hasOwn(profiles,era.culture)?[{prefix:'era-polity',profile:structuredClone(profiles[era.culture])}]:[];
+ const seen=new Set();
+ return era.civilisations.map(c=>{
+  if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
+  const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition'];
+  if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native','knownFacts','focus','curriculum'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'||p.elder.focus!==undefined&&!label(p.elder.focus,80)||p.elder.knownFacts!==undefined&&(!Array.isArray(p.elder.knownFacts)||new Set(p.elder.knownFacts).size!==p.elder.knownFacts.length||p.elder.knownFacts.some(k=>!label(k,80)))||p.elder.curriculum!==undefined&&(!Array.isArray(p.elder.curriculum)||p.elder.curriculum.length>12||p.elder.curriculum.some(t=>!validLesson(t)))))throw Error('invalid authored elder');
+  if(Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
+ });
+}
+const racialNames={elf:'Elven',human:'Human',dwarf:'Dwarven',halfling:'Halfling',goblin:'Goblin',orc:'Orc',beastfolk:'Beastfolk','era-velari':'Velari'};
+export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[0]){
+ if(!plan)return null;const {prefix,profile:p}=plan,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix);
+ const {batch,entity,link,fact}=h,rng=makeRng(politySeed(seed,prefix),0x391827ad),d=n=>drawPopulation(rng,n),b=batch(),name=p.name??populationName(rng).split(' ').at(-1),border=p.border??Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().at(-1),parent=s.worldScopes[border]?.parent;
+ const boundary=s.worldScopes[border],settled=id=>['city','town','village','settlement','estate'].includes(s.world.entities[id]?.kind);
+ const approach=p.borderLocation??(boundary?.locations?.includes(border+'-town')?border+'-town':boundary?.locations?.find(settled));
+ if(boundary?.kind!=='region'||s.worldScopes[parent]?.kind!=='world'||!s.biospheres[border]||!boundary.locations.includes(approach)||!settled(approach))throw Error('invalid polity border or local approach');
+ const culture=p.culture??eraCulture(scopedEra(era,seed,region,parent));
+ const title=name+' '+p.title,city=p.capitalName??name+' '+['Hall','Terrace','Gate','Ward'][d(4)],hamlet=p.villageName??populationName(rng).split(' ').at(-1)+' Crossing';
+ b.entities[stateId]=entity('kingdom',title,'A historically independent regional polity established through '+p.origin+'.',[link('entity',region),link('entity',authority)]);
+ b.entities[region]=entity('region',name+' Country','Settled territory shaped by '+p.origin+'.',[link('entity',parent),link('entity',stateId),link('entity',capital),link('entity',village),link('entity',wild)]);
+ b.entities[capital]=entity('city',city,'The principal settlement of '+title+'.',[link('entity',region),link('entity',stateId)]);
+ b.entities[village]=entity('village',hamlet,'An outlying settlement with independent households and local employment.',[link('entity',region),link('entity',capital)]);
+ b.entities[wild]=entity('wilderness',name+' Borderlands','Contiguous habitat with the neighbouring frontier.',[link('entity',region),link('entity',border)]);
+ // Same adjoining ecosystem, with its own population ledger. No duplicated
+ // embodied animals or copied claims. Distant ecology is abstract.
+ const pop=Object.fromEntries(Object.entries(s.biospheres[border].populations).map(([k,n])=>[k,Math.max(1,Math.floor(n/2))]));
+ b.worldScopes={[region]:{kind:'region',parent,locations:[capital,village,wild],fact:'fact-'+region,resistance:2+d(3)}};
+ b.biospheres={[region]:{capacity:Math.max(1,Object.values(pop).reduce((a,n)=>a+n,0)*2),populations:pop,abstract:true}};
+ b.facts['fact-'+region]=fact(region,title+' occupies a distinct settled region beyond '+s.world.entities[border].name+'. Its cultural life is influenced by '+culture.value+'.');
+ b.facts['fact-'+stateId]=fact(stateId,title+' developed through '+p.origin+'. It maintains an independent treasury, local offices, professions and recognised household histories.');
+ b.facts['fact-'+capital]=fact(capital,city+' is the administrative and commercial centre of '+title+'.');
+ b.facts['fact-'+village]=fact(village,hamlet+' is linked by a maintained road to '+city+'.');
+ // Documented community weights, not a census of represented actors.
+ // Standard races use local ancestry variants with no invented talent effects.
+ b.mortalSubtypes={};
+ const weights=p.weights??[72,22];
+ for(const [race,weight] of [[p.race,weights[0]],[p.secondary,weights[1]]]){
+  if(race===p.race&&!racialProfile(race,s)&&(race==='era-velari'||p.species))continue;
+  if(!racialProfile(race,s))throw Error('unregistered polity species');
+  const key=prefix+'-'+race,description=(racialNames[race]??racialProfile(race,s).name)+' families of '+name;
+  b.mortalSubtypes[key]={race,name:description,functions:[],settlements:{[capital]:weight,[village]:Math.ceil(weight*.8)}};
+ }
+ if(!racialProfile(p.race,s)&&(p.race==='era-velari'||p.species)){
+  const key=p.race,f='fact-'+key;
+  const spec=p.species??{name:'Velari',adultYears:26,typicalLifespan:240,startingAgeLimit:400,baseHP:135,kinetic:15,environment:20,functions:['climb-rock'],history:'The Velari are a native sapient people whose own lineages and settlements long predate this compact.'};
+  const {history,...body}=spec;
+  if(!label(history)||!label(body.name,100)||Object.keys(body).some(k=>!['name','adultYears','typicalLifespan','startingAgeLimit','baseHP','kinetic','environment','functions'].includes(k)))throw Error('invalid authored polity species');
+  b.entities[key]=entity('species',body.name,history,[link('entity',parent),link('entity',region)]);
+  b.facts[f]=fact(key,history);
+  b.mortalSpecies={[key]:{...structuredClone(body),nativeWorld:parent,fact:f,settlements:{[capital]:weights[0],[village]:Math.ceil(weights[0]*.8)}}};
+ }
+ const route=(from,to,seconds)=>({location:from,progress:0,travel:{to,cost:0,seconds,requires:['walk']}});
+ b.targets[(prefix+'-approach')]=route(approach,capital,p.travel*2);
+ b.targets[(prefix+'-return')]=route(capital,approach,p.travel*2);
+ b.targets[(prefix+'-village-road')]=route(capital,village,p.travel);
+ b.targets[(prefix+'-village-return')]=route(village,capital,p.travel);
+ b.targets[(prefix+'-wild-road')]=route(village,wild,1800);
+ b.targets[(prefix+'-wild-return')]=route(wild,village,1800);
+ // Authority link is resolved by the later society registration; do not
+ // reference an entity that does not yet exist in this transaction.
+ b.entities[stateId].links.pop();
+ return {batch:b,profile:p,name,title,prefix};
+}
+
+export function eraCivilisationSociety(s,seed,era,land,h){
+ const {profile:p,name,title,prefix}=land,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix),culture=p.culture??eraCulture(era),{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h,b=batch(),rng=makeRng(politySeed(seed,prefix),0x911c08eb),d=n=>drawPopulation(rng,n),info='fact-'+authority,history='fact-'+houseId,jobInfo='fact-'+service,profession=p.profession,skill=p.skill,dynastic=p.government==='dynastic',divided=p.government==='divided',family=dynastic?authority:houseId,traits=()=>Array.from({length:5},()=>15+d(71));
+ const form=dynastic?'Authority passes through recognised descent and the recorded succession law.':divided?'Appointment, finance and command are divided between independent office holders; no single office possesses all three permissions.':'Office is not hereditary; ordinary membership and appointment use the recognised institutional succession rules.';
+ b.entities[authority]=entity(dynastic?'noble-house':'organisation',title+' Government',form,[link('entity',stateId),link('entity',capital)]);
+ b.facts[info]=fact(authority,form+' The senior office is '+p.office+'. Public responsibilities include provision and local administration.');
+ if(!dynastic)b.entities[family]=entity('house','House '+name,'A household whose members have independent occupations and loyalties.',[link('entity',capital)]);
+ const familyFact=dynastic?'fact-'+authority+'-lineage':history;
+ b.facts[familyFact]=fact(family,'House '+name+' preserves accounts of '+p.origin+'. Its younger generations disagree about '+culture.pressures[d(2)]+'.');
+ b.entities[service]=entity('guild',title+' '+p.job+' Guild',p.purpose,[link('entity',capital),link('entity',stateId)]);
+ b.facts[jobInfo]=fact(service,'The guild employs workers in '+p.purpose+'. Its instruction, work and finances are independent from the governing house.');
+ const knownProfession=s.economy.professions[profession];
+ if(knownProfession){if(!knownProfession.skills.includes(skill))throw Error('polity profession requires a registered compatible skill');}
+ else b.professions={[profession]:{skills:[skill],qualifications:[],levels:[{cp:0,title:'Junior '+p.job},{cp:20,title:p.job},{cp:60,title:'Senior '+p.job}]}};
+ const race=p.race,rp=racialProfile(race,s),baseAge=rp.adultYears,leaderAge=baseAge+34+d(10),heirAge=baseAge+3+d(5),elderRace=p.elder?.race??(p.ancient==='soul'?'elf':race),ep=racialProfile(elderRace,s),elderAge=p.elder?.age??(elderRace==='elf'?210+d(65):Math.min(ep.typicalLifespan-3,ep.adultYears+37+d(12)));
+ if(!ep||elderAge<ep.adultYears)throw Error('invalid historical elder identity');
+ const names={};
+ for(const [id,loc,ancestry,age,job,org,goal,role] of [
+  [lead,capital,race,leaderAge,career('governance',['administration'],20,20),authority,authority+'-work','leader'],
+  [child,capital,race,heirAge,career('governance',['administration'],4,3),authority,authority+'-work','member'],
+  [officer,capital,p.secondary,racialProfile(p.secondary,s).adultYears+15+d(18),career('governance',['administration'],13,12),authority,authority+'-work','officer'],
+  [artisan,village,p.secondary,racialProfile(p.secondary,s).adultYears+8+d(12),career(profession,[skill],10,12),service,service+'-village-work','member'],
+  [elder,capital,elderRace,elderAge,career(profession,[skill],30,40),service,service+'-work','leader']
+ ]){
+  const given=populationName(rng).split(' ')[0],nameHere=id===elder&&p.elder?p.elder.name:[lead,child].includes(id)?given+' '+name:populationName(rng);
+  names[id]=nameHere;
+  const pressure=culture.pressures[d(2)],view=['supports the prevailing tradition but questions its administration','prefers practical cooperation to ideological disputes','opposes some inherited expectations and seeks independent opportunity'][d(3)];
+  const bio=person(b,{id,name:nameHere,location:loc,age,story:nameHere+' has lived through local changes arising from '+p.origin+'. Their experience of '+pressure+' matters to them; they '+view+'.',traits:traits(),job,org,goal,share:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region]});
+  // The registered species owner supplies actual physiology. Local variants
+  // carry community affiliation, never a compulsory temperament.
+  const subtype=!s.mortalSubtypes[prefix+'-'+ancestry]?undefined:prefix+'-'+ancestry;
+  b.actors[id].living=mortalBody(nameHere,ancestry,subtype,undefined,s);
+  b.actors[id].living.gender=['woman','man','nonbinary'][d(3)];
+  b.actors[id].agency.goals[0].motive=culture.motives[d(culture.motives.length)];
+  const event='fact-'+id+'-formative';
+  b.facts[event]=fact('person-'+id,nameHere+' learned their occupation within '+title+' and developed an individual response to '+pressure+'.');
+  b.actors[id].knowledge.push(event);b.actors[id].agency.shareable.push(event);
+  b.backgrounds[id].events.unshift({fact:event,ageSeconds:(racialProfile(ancestry,s).adultYears-1)*YEAR});
+  if(id===lead||id===child)b.kinship[id]={houses:[family],parents:id===child?[lead]:[],birthOrder:1,legitimacy:'recognised',fact:bio};
+ }
+ relation(b,lead,child,15+d(66),20+d(61));relation(b,lead,officer,10+d(71),15+d(66));
+ b.families[family]={law:[],...(dynastic?{organisation:authority,succession:{legitimacy:['recognised'],descendantOf:lead,vacancy:'seniority'}}:{})};
+ const roles=leaderRoles(p.office,'Resident associate');
+ if(divided){
+  roles.leader.permissions=['appoint'];roles.finance={title:'Treasury commissioner',rank:1,permissions:['treasury']};roles.command={title:'Defence delegate',rank:1,permissions:['command']};
+ }
+ b.organisations[authority]=institution(roles,[[lead,'leader'],[child,divided?'command':'member'],[officer,divided?'finance':'member']]);
+ b.organisations[authority].open=true;b.organisations[authority].entryFact=info;
+ b.organisations[service]=institution(leaderRoles('Guild convenor','Guild worker'),[[elder,'leader'],[artisan,'member']]);
+ b.organisations[service].open=true;b.organisations[service].entryFact=jobInfo;
+ b.accounts.push(authority,service);b.stocks[authority]={};b.stocks[service]={};
+ work(b,authority+'-work',capital,authority,'governance','administration',Object.keys(roles));
+ for(const [suffix,loc] of [['',capital],['-village',village]]){
+  const target=service+suffix+'-work';work(b,target,loc,service,profession,skill,['leader','member']);
+  b.targets[target].profession.wage=era.technical==='abundant'?8:era.provisions==='scarce'?2:4;
+  const trainee=structuredClone(b.targets[target]);trainee.profession.kind='apprentice';trainee.profession.requiresSkills=[];trainee.profession.skill=skill;trainee.profession.wage=0;trainee.profession.dc=6;
+  b.targets[service+suffix+'-apprentice']=trainee;
+ }
+ for(const [id,loc] of [[authority,capital],[service,capital],[service,village]])b.targets[id+'-join-'+(prefix==='era-polity'?loc:loc===capital?'capital':'village')]={location:loc,progress:0,organisation:{id,kind:'join',seconds:120,cost:0,uses:100}};
+ if(dynastic)b.targets[authority+'-join']=structuredClone(b.targets[authority+'-join-'+(prefix==='era-polity'?capital:'capital')]);
+ // Explicit lawful succession actions, not a guarantee of acceptance.
+ b.targets[authority+'-nominate']={location:capital,progress:0,political:{org:authority,kind:'nominate-successor',incoming:child,fallback:'member',seconds:300,cost:0,uses:1}};
+ for(const kind of ['accept-succession','reject-succession'])b.targets[authority+'-'+kind]={location:capital,progress:0,political:{org:authority,kind,seconds:300,cost:0,uses:1}};
+ // A living polity owns its actual civilian needs, reserves, local market,
+ // independently authored work and ordinary fiscal capabilities.
+ const c=batch(),steward=divided?officer:lead,stewardship={settlements:[],facts:[]};
+ c.civilianSettlements={};c.worldEventLaws={};
+ b.actors[lead].agency.politicalStrategy=true;
+ for(const [suffix,loc,number] of [['capital',capital,p.population],['village',village,Math.ceil(p.population/5)]]){
+  const id=(prefix+'-civilian-')+suffix,market=id+'-market',f='fact-'+id,need=Math.ceil(number/10);
+  c.entities[id]=entity('settlement',s.world.entities[loc].name+' Provision District','Local household economy and finite reserves.',[link('entity',loc),link('entity',authority)]);
+  c.entities[market]=entity('market',s.world.entities[loc].name+' Provisions Market','Finite local trade.',[link('entity',loc)]);
+  c.facts[f]=fact(id,'The district serves '+number+' residents. Provision and fiscal outcomes depend on actual production, reserves and expenditure.');
+  c.accounts.push(id,market);c.stocks[id]={'highmere-grain':need*(era.provisions==='scarce'?2:era.provisions==='abundant'?24:8)};c.stocks[market]={'highmere-grain':need*(era.provisions==='scarce'?1:8)};
+  c.civilianSettlements[id]={name:s.world.entities[loc].name,location:loc,founder:authority,food:'highmere-grain',population:number,storage:need*40,productivity:p.production,governance:true,fiscal:{reserveCoins:50,levyPercent:dynastic?20:8,dailyCap:20}};
+  for(const [kind,price] of [['buy',era.provisions==='scarce'?18:4],['sell',era.provisions==='scarce'?10:2]])c.targets[market+'-'+kind]={location:loc,progress:0,goods:{kind,item:'highmere-grain',quantity:4,vendor:market,price,cost:0,seconds:60,dc:0,uses:400,requiresKnowledge:[f]}};
+  c.targets[id+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the regional charter, livelihood and provision notices.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region,f]}};
+  // The civilian owner handles funding, actual stock purchases and fiscal
+  // reserves. Both public quotes and bulk orders use the same finite market.
+  const lot=Math.max(4,Math.min(100,Math.ceil(need/4)));
+  for(const kind of ['buy','sell']){
+   const key=market+'-bulk-'+kind,quote=c.targets[market+'-'+kind];
+   c.targets[key]={...structuredClone(quote),goods:{...quote.goods,quantity:lot,price:Math.ceil(quote.goods.price*lot/4)}};
+  }
+  const order=(kind,fields,description)=>({location:loc,progress:0,militaryRoutine:true,context:{description,seconds:300,cost:0,dc:1,uses:1,requiresKnowledge:[f],successFacts:[]},warfare:{kind,settlement:id,org:authority,...fields}});
+  c.targets[id+'-provision']=order('purchase-provisions',{purchase:market+'-bulk-buy'},'Purchase provisions for the district reserve.');
+  // The existing event owner opens an actual local provisioning call when
+  // supplies reach the threshold. A real purchase or inbound convoy can
+  // answer it; a notice itself neither creates grain nor restores reserves.
+  c.worldEventLaws[id+'-supply-call']={name:s.world.entities[loc].name+' Provisioning Call',location:loc,fact:f,settlement:id,condition:'provisions',threshold:need*2,duration:3*86400,response:id+'-provision'};
+  c.targets[id+'-surplus']=order('sell-provisions',{purchase:market+'-bulk-sell'},'Sell only surplus provisions above protected subsistence.');
+  c.targets[id+'-fund']=order('fund-settlement',{amount:50},'Transfer government funds to the public district.');
+  c.targets[id+'-levy']=order('collect-levy',{amount:5},'Collect a limited lawful levy from an adequately supplied district.');
+  stewardship.settlements.push(id);stewardship.facts.push(f);
+
+ }
+ // Capital and outlying settlements share a government, not one ledger.
+ // An actual convoy consumes travel time and transfers existing provisions.
+ for(const [from,to,road] of [['capital','village','village-road'],['village','capital','village-return']]){
+  const src=prefix+'-civilian-'+from,dst=prefix+'-civilian-'+to,route=prefix+'-'+road,location=c.civilianSettlements[src].location,journey=s.targets[route].travel,amount=Math.max(1,Math.ceil(c.civilianSettlements[dst].population/10));
+  c.targets[src+'-convoy']={location,progress:0,militaryRoutine:true,context:{actorId:steward,description:'Carry protected surplus to the other district.',seconds:journey.seconds,cost:journey.cost,dc:1,uses:1,requiresKnowledge:[...stewardship.facts],successFacts:[]},warfare:{kind:'civilian-convoy',settlement:src,org:authority,destination:dst,route,amount}};
+ }
+ const result={batch:b,civilian:c,stewards:{[steward]:stewardship}};
+ // Optional civic recognition is earned by collective service, never by age,
+ // native rank or assumed allegiance. Ordinary work remains independent.
+ const civicProof=p.civicRecognition?{id:service,roles:['leader','member'],objective:'civic-service',progress:1,standing:2}:null;
+ const historicWorks=p.ancient==='runic'&&p.technology!==false&&!p.elder;
+ if(civicProof){
+  const key=prefix+'-civic-recognition',petition=key+'-petition',policy='fact-'+key,task=service+'-civic-service';
+  b.organisations[service].objectives['civic-service']={description:historicWorks?'Demonstrate the actual thermal inscription in civic service.':'Complete a documented assignment in the guild’s established profession.',required:1,progress:0};
+  b.facts[policy]=fact(authority,'The civic authority may recognise the independent guild for demonstrated public service. Recognition requires completed work and a separately considered petition; it conveys no government office or personal native rank.');
+  for(const a of [lead,elder,artisan]){b.actors[a].knowledge.push(policy);b.actors[a].agency.shareable.push(policy);}
+  b.actors[elder].agency.politicalStrategy=true;
+  if(!historicWorks){
+   b.targets[task]={...structuredClone(b.targets[service+'-work']),affiliation:structuredClone(civicProof)};
+   b.actors[elder].agency.goals.push({id:'civic-service',intent:'work',targetId:task,motive:'duty',priority:85,repeat:false,done:false});
+  }
+  b.targets[petition]={location:capital,progress:0,political:{org:service,kind:'petition-recognition',recognition:key,issuer:authority,objective:'civic-service',minimumStanding:0,title:'Recognised civic service',knowledge:policy,seconds:300,cost:0,uses:1},opportunity:{intent:'petition-recognition',motive:'duty',priority:90,knowledge:policy,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}};
+  // Public editions follow actual grants and revocations; old editions remain
+  // historical records. Publishing cannot itself establish recognition.
+  b.targets[key+'-publish']={location:capital,progress:0,political:{org:authority,kind:'publish-prestige',category:'guild',knowledge:policy,seconds:300,cost:0,uses:Number.MAX_SAFE_INTEGER},opportunity:{intent:'publish-prestige',motive:'duty',priority:80,knowledge:policy,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:Number.MAX_SAFE_INTEGER}};
+  b.targets[key+'-notice']={location:capital,progress:0,context:{publicNotice:true,description:'Read the public service recognition charter.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[policy]}};
+ }
+ if(p.ancient==='none')return result;
+ const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus=p.elder?.focus??{martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
+ // A separate living master, not the ruler, preserves the noble offensive
+ // restriction. Historical attainment is validated by the native owner.
+ const native=p.elder?structuredClone(p.elder.native):p.ancient==='martial'?{realm:19,vital:100}:p.ancient==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1','continental-warm-pattern-3'],learnedGlyphs:['structure-bind','light-illuminate']};
+ b.facts[f].text+=p.elder?' '+p.elder.history:' This person has established '+(p.ancient==='martial'?'Martial embodiment':p.ancient==='soul'?'Soul Refinement':'Fifth Order inscription practice')+' through earlier personal study. Their age and knowledge confer no civic authority.';
+ b.entities['person-'+elder].summary=b.facts[f].text;
+ // Known historical references may be private; do not publish or grant them
+ // to other actors merely because a master uses them.
+ for(const key of p.elder?.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown authored elder fact');if(!b.actors[elder].knowledge.includes(key))b.actors[elder].knowledge.push(key);}
+ const enrollment=p.ancient==='runic'?{law,talent:profile}:{law,talent:{group:p.ancient,disciplines:[p.ancient],profile}};
+ if(focus!==undefined)enrollment.focus=focus;
+ b[p.ancient+'Enroll']={[elder]:enrollment};
+ b.historicalAttainment={[elder]:{fact:f,native:{[p.ancient]:native}}};
+ // Explicit contextual curriculum, not an automatic entitlement to the
+ // master's abilities. Shared native planners enforce the actual proof,
+ // knowledge, resource and affiliation requirements for each learner.
+ for(const [i,lesson] of (p.elder?.curriculum??[]).entries()){
+  const {at,opportunity,...practice}=structuredClone(lesson);
+  b.targets[service+'-native-lesson-'+(i+1)]={location:at==='village'?village:capital,progress:0,[p.ancient]:{law,...practice},affiliation:{id:service,roles:['leader','member']},...(opportunity?{opportunity:{...opportunity,intent:'cultivate-'+p.ancient,motive:'growth',knowledge:jobInfo}}:{})};
+ }
+ if(historicWorks){
+  const site=(prefix+'-thermal-works'),pattern='continental-warm-pattern-3',uses=(prefix+'-thermal-use');
+  b.entities[site]=entity('object',title+' Thermal and Light Works','A historically established, working inscription owned by its artisan.',[link('entity',capital),link('actor',elder)]);
+  b.facts['fact-'+site]=fact(site,'The artisan maintains a combined thermal and light inscription; operation requires actual mana and integrity.');
+  b.runicSites={[site]:{location:capital,pattern}};
+  native.inscriptions={[site]:{}};
+  b.actors[elder].knowledge.push('fact-'+site);b.actors[elder].agency.shareable.push('fact-'+site);
+  b.targets[uses]={location:capital,progress:0,context:{actorId:elder,description:'Operate the thermal inscription.',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-'+site],successFacts:[]},runicUse:{site,application:'warm'},...(civicProof?{affiliation:structuredClone(civicProof)}:{})};
+  b.actors[elder].agency.goals.push({id:'operate-works',intent:'attempt',targetId:uses,motive:'duty',priority:72,repeat:false,done:false});
+  b.targets[(prefix+'-thermal-repair')]={location:capital,progress:0,runic:{law,kind:'repair-artifact',subject:site,seconds:120,dc:8}};
+  b.stocks[service]['continental-inscription-plate']=era.technical==='abundant'?120:20;
+  b.targets[(prefix+'-plate-buy')]={location:capital,progress:0,goods:{kind:'buy',item:'continental-inscription-plate',vendor:service,quantity:1,price:2,cost:0,seconds:60,dc:0,uses:120}};
+ }
+ return result;
+}
+
+
+// Derive an optional commercial relationship from actual public markets,
+// not era labels. No treaty or shipment exists until ordinary actions commit.
+// Only public, ordinary land routes are considered by this genesis example;
+// contextual authors may use the existing owners for other routes and goods.
+export function eraCommercialBatches(s,seed,prefixes,h){
+ const {batch,fact,person,career}=h,food='highmere-grain',out=[];
+ const districts=prefixes.map(prefix=>{const settlement=prefix+'-civilian-capital',market=settlement+'-market',loc=s.civilianSettlements[settlement].location;return {prefix,settlement,market,loc,org:prefix+'-authority',leader:prefix+'-leader',buy:s.targets[market+'-buy'].goods,sell:s.targets[market+'-sell'].goods,world:s.worldScopes[regionAt(s,loc)]?.parent};});
+ const publicRoads=Object.fromEntries(Object.entries(s.targets).filter(([,t])=>t.travel&&!t.secret&&!t.travel.concealed&&!t.travel.knowledge&&!t.travel.rift&&!t.dimensionalGateAccess&&!t.treatyAccess&&!t.beastUtility&&!t.wildlifeInstinct&&!t.affiliation));
+ const roadState={...s,targets:publicRoads};
+ for(const [i,dest] of districts.entries()){
+  const candidates=districts.filter(src=>src!==dest&&src.world===dest.world&&src.buy.item===food&&dest.sell.item===food&&src.buy.quantity===dest.sell.quantity&&src.buy.price<dest.sell.price&&(s.goods.stocks[src.market][food]??0)>=src.buy.quantity&&s.economy.balances[dest.market]>=dest.sell.price).sort((a,b)=>a.buy.price-b.buy.price||a.prefix.localeCompare(b.prefix));
+  if(!candidates.length)continue;
+  const key='era-commerce-'+(i+1),id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i),name=populationName(rng);
+  // A real two-way public path is required. The ordinary movement planner
+  // remains authoritative at runtime, including collapse and changing access.
+  const src=candidates.find(src=>{const traveler={...s.actors[dest.leader],location:src.loc};const reverse={...traveler,location:dest.loc};return routeToward(roadState,traveler,dest.loc).length&&routeToward(roadState,reverse,src.loc).length;});
+  if(!src)continue;
+  const b=batch(),terms='Mutual permission for the receiving authority’s registered merchants to buy grain at '+s.world.entities[src.loc].name+' and sell it at '+s.world.entities[dest.loc].name+'. Existing stock, lawful travel and available funds govern every exchange.';
+  b.facts[charter]=fact(src.org,'A proposed commercial charter: '+terms+' Either authority can refuse or end the arrangement.');
+  const political=(location,org,kind,extra={})=>({location,progress:0,political:{org,kind,treaty:key,seconds:300,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority:95,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
+  b.targets[key+'-propose']=political(src.loc,src.org,'propose-treaty',{other:dest.org,type:'trade',terms});
+  b.targets[key+'-ratify']=political(dest.loc,dest.org,'ratify-treaty');
+  b.targets[key+'-refuse']=political(dest.loc,dest.org,'reject-treaty');
+  b.worldEventLaws={[key+'-negotiation']:{name:'Commercial charter deliberation',location:dest.loc,fact:charter,duration:7*86400,treaty:key}};
+  for(const x of [src,dest])b.targets[key+'-end-'+(x===src?'source':'destination')]={location:x.loc,progress:0,political:{org:x.org,kind:'end-treaty',treaty:key,seconds:300,cost:0,uses:1}};
+  for(const [target,x,quote] of [[buy,src,src.buy],[sell,dest,dest.sell]])b.targets[target]={location:x.loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[charter],tradeStudy:{profession:'commerce',skill:'accounting',challenge:40}},treatyAccess:{treaty:key,org:dest.org}};
+  const biography=person(b,{id,name,location:src.loc,age:30+drawPopulation(rng,20),story:name+' is a registered resident of '+s.world.entities[dest.loc].name+' working abroad as an independent merchant. A proposed charter may allow trade in grain.',traits:[65,80,65,45,70],job:career('commerce',['accounting'],8,8),org:dest.org,share:[charter]});
+  b.backgrounds[id].memberships={[dest.org]:{fact:biography,role:'member',standing:1}};
+  b.actors[id].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:charter,[sell]:charter},commerce:[{buy,sell,margin:1}]};
+  for(const [suffix,x] of [['source',src],['destination',dest]])b.targets[key+'-notice-'+suffix]={location:x.loc,progress:0,context:{publicNotice:true,description:'Read the proposed trade charter and published quotations.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[charter]}};
+  out.push({batch:b,merchant:id,coins:Math.max(25,src.buy.price+2),contacts:[src.leader,dest.leader],charter});
+ }
+ return out;
+}

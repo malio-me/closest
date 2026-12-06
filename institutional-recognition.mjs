@@ -17,6 +17,13 @@ const factId=(org,key)=>'fact-recognition-'+createHash('sha256').update(JSON.str
 const keyTarget=(key,kind)=>'recognition-'+createHash('sha256').update(JSON.stringify([key,kind])).digest('hex').slice(0,32);
 const decisions=['grant-recognition','refuse-recognition','revoke-recognition'];
 const sourceProof=(s,p,a)=>alive(s,a)&&authority(s,p.org,a)&&!own(s.organisations[p.issuer].members,a)&&s.organisations[p.org].objectives[p.objective]?.required===s.organisations[p.org].objectives[p.objective]?.progress&&s.organisations[p.org].members[a].standing>=p.minimumStanding;
+// A representative can decide to travel on a disclosed charter using only
+// their own institution's completed service and standing. The foreign
+// authority's current whereabouts are checked only at the actual petition.
+export function recognitionPetitionReady(s,a,t){
+ const p=t?.political,actor=s.actors[a];
+ return !!(p?.kind==='petition-recognition'&&p.uses&&actor?.knowledge.includes(p.knowledge)&&!s.politics?.recognitions?.[p.recognition]&&sourceProof(s,p,a));
+}
 const rivals=(s,a,b)=>(s.politics?.rivalries??[]).some(r=>r.from===a&&r.to===b||r.from===b&&r.to===a);
 const categories=['guild','company','sect','clan','noble-house','academy'];
 const editionKey=(org,category,revision)=>'prestige-'+createHash('sha256').update(JSON.stringify([org,category,revision])).digest('hex').slice(0,32);
@@ -63,7 +70,7 @@ export function prepareRecognition(s,a,t,q,p){
  }
  const x=s.politics?.recognitions?.[key];
  if(p.kind==='petition-recognition'){
-  if(x||!a.knowledge.includes(p.knowledge)||!sourceProof(s,p,actor)||!Object.keys(s.organisations[p.issuer].members).some(b=>b!==actor&&alive(s,b)&&authority(s,p.issuer,b)&&s.actors[b].location===t.location&&!own(s.organisations[p.org].members,b)))return {reason:'recognition-unavailable'};
+  if(!recognitionPetitionReady(s,actor,t)||!Object.keys(s.organisations[p.issuer].members).some(b=>b!==actor&&alive(s,b)&&authority(s,p.issuer,b)&&s.actors[b].location===t.location&&!own(s.organisations[p.org].members,b)))return {reason:'recognition-unavailable'};
   if(decisions.some(kind=>own(s.targets,keyTarget(key,kind)))||own(s.world.facts,factId(p.org,key)))return {reason:'recognition-unavailable'};
  }else{
   if(!x||x.issuer!==p.org||x.representative===actor||own(s.organisations[x.applicant].members,actor))return {reason:'recognition-unavailable'};

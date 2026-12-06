@@ -11,12 +11,24 @@ export function validateCreatureTerritories(s){
  for(const k of ['creatureTerritories','creaturePassages','creatureBreaths'])if(own(s,k)&&!rec(s[k]))throw Error('invalid creature territory registry');
  for(const [a,p] of Object.entries(s.creatureTerritories??{})){
   const x=s.actors[a],social=s.targets[p?.request]?.social,breath=s.targets[p?.breath];
-  const peaceful=p?.peaceful===true,kind=s.wildSpecies?.[x?.wildlife?.species]?.family;
+  const peaceful=p?.peaceful===true;
   if(!id(a)||!only(p,['location','warning','permission','request','breath','grace','duration','recovery','peaceful','survey'])||!x?.agency||!x.wildlife||!scopeContains(s,x.wildlife.region,p.location)||!own(s.world?.facts,p.warning)||!own(s.world?.facts,p.permission)||!x.knowledge.includes(p.permission)||!x.agency.shareable.includes(p.permission)||social?.npc!==a||social.kind!=='request-knowledge'||social.topic!==p.permission||s.targets[p.request].location!==p.location||!int(p.grace,60,3600)||!int(p.duration,600,86400))throw Error('invalid creature territory');
-  if(peaceful){
+  // Territorial policy and innate attack capability are independent.
+  // Explicit non-peaceful policies use the existing biological/native
+  // combat owner, including its actual cost, anatomy and recovery.
+  if(own(p,'peaceful')&&typeof p.peaceful!=='boolean')throw Error('invalid creature disposition');
+  if(peaceful&&(x.wildlife.aggressive!==false||own(p,'breath')||own(p,'recovery')||!own(p,'survey')))throw Error('invalid peaceful creature territory');
+  if(own(p,'survey')){
    const survey=s.targets[p.survey],c=survey?.context;
-   if(!['treant','spirit-beast'].includes(kind)||x.wildlife.aggressive!==false||own(p,'breath')||own(p,'recovery')||!id(p.survey)||survey.location!==p.location||c?.sharedSurvey!==true||c.siteSurvey!==x.wildlife.region||!c.requiresKnowledge.includes(p.warning)||!c.requiresKnowledge.includes(p.permission)||!c.successFacts.some(k=>s.world.facts[k]?.discovery==='resolved'))throw Error('invalid peaceful creature territory');
-  }else if(own(p,'peaceful')||own(p,'survey')||x.wildlife.species!=='species-auroral-dragon'||!x.wildlife.anatomy.includes('breath-organ')||!int(p.recovery,30,3600)||breath?.context?.actorId!==a||breath.location!==p.location||breath.context.cost<8||breath.combat?.kind!=='strike'||breath.combat.damageKind!=='magical'||!breath.combat.requires?.includes('breath-organ')||!breath.combat.repeatable)throw Error('invalid creature territory');
+   if(!id(p.survey)||survey?.location!==p.location||c?.sharedSurvey!==true||c.siteSurvey!==x.wildlife.region||!c.requiresKnowledge.includes(p.warning)||!c.requiresKnowledge.includes(p.permission)||!c.successFacts.some(k=>s.world.facts[k]?.discovery==='resolved'))throw Error('invalid guarded survey');
+  }
+  if(!peaceful){
+   if(own(p,'breath')||own(p,'recovery')||!own(p,'peaceful')){
+    // Keep the established Auroral breath contract and receipt format for
+    // older campaigns. New creatures use registered natural abilities.
+    if(x.wildlife.species!=='species-auroral-dragon'||!x.wildlife.anatomy.includes('breath-organ')||!int(p.recovery,30,3600)||breath?.context?.actorId!==a||breath.location!==p.location||breath.context.cost<8||breath.combat?.kind!=='strike'||breath.combat.damageKind!=='magical'||!breath.combat.requires?.includes('breath-organ')||!breath.combat.repeatable||breath.combat.naturalForm)throw Error('invalid creature territory');
+   }else if(p.peaceful!==false)throw Error('invalid creature territory');
+  }
  }
  for(const [a,visitors] of Object.entries(s.creaturePassages??{})){
   const p=s.creatureTerritories?.[a];if(!p||!rec(visitors))throw Error('invalid creature passage');
@@ -45,11 +57,19 @@ export function territorySurveyAllowed(s,who,targetId,seconds){
  }
  return true;
 }
+// An area definition has a fixed footprint. Ignore departed or dead
+// recipients as the combat planner does; do not retarget or concentrate
+// the attack on the unprotected survivors.
+export function territorialCombatRecipients(s,t){
+ const c=t.combat;
+ return c?.kind==='strike'?[c.opponent]:c?.kind==='area'?c.opponents.filter(who=>live(s,who)&&s.actors[who].location===t.location):[];
+}
 export function prepareCreatureTerritory(s,q,t){
  if(t.context?.sharedSurvey&&!territorySurveyAllowed(s,q.actorId,q.targetId,t.context.seconds))return {reason:'creature-permission'};
- const p=s.creatureTerritories?.[q.actorId];if(!p||t.combat?.kind!=='strike')return null;
+ const p=s.creatureTerritories?.[q.actorId];if(!p||!['strike','area'].includes(t.combat?.kind))return null;
  if(t.location!==p.location)return {reason:'creature-territory'};
- const who=t.combat.opponent;if(!hostile(s,q.actorId,who)){
+ for(const who of territorialCombatRecipients(s,t)){
+  if(hostile(s,q.actorId,who))continue;
   if(passageActive(s,q.actorId,who))return {reason:'creature-safe-conduct'};
   if(p.peaceful)return {reason:'creature-nonhostile'};
   const at=arrival(s,who,p.location);if(at<0||s.time-at<p.grace)return {reason:'creature-warning-period'};

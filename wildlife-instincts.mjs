@@ -1,3 +1,4 @@
+import {territorialCombatRecipients} from './creature-territory.mjs';
 // Opt-in animal survival policy. Uses shared time, health, population and
 // action receipts; no additional turn clock, inventory or hidden healing.
 import {scopeContains,untrackedPopulation,regionAt} from './world-scope.mjs';
@@ -64,12 +65,14 @@ function recentArrival(s,b,loc){let at=-1;for(const h of Object.values(s.history
 export function prepareInstinct(s,q,t){
  const z=t.wildlifeInstinct,a=q.actorId,x=s.actors[a],p=x.wildlife?.instinct;
  if(z&&(!p||z.actor!==a||!live(s,a)))return {reason:'wildlife-owner'};
- if(x.wildlife&&t.combat?.kind==='strike'&&beastCompanionTruce(s,a,t.combat.opponent)&&!wildlifeDefenceOpponents(s,a).includes(t.combat.opponent))return {reason:'beast-companion-truce'};
+ const recipients=x.wildlife?territorialCombatRecipients(s,t):[],defence=recipients.length?wildlifeDefenceOpponents(s,a):[];
+ if(recipients.some(who=>beastCompanionTruce(s,a,who)&&!defence.includes(who)))return {reason:'beast-companion-truce'};
  if(!p)return null;
  // Home feeding and refuge opportunities do not move with the animal.
  if(x.wildlife.region!==regionAt(s,p.range))return z?{reason:'wildlife-away-from-refuge'}:null;
- if(t.combat?.kind==='strike'&&p.warningSeconds&&!provoked(s,a,t.combat.opponent)&&!wildlifeDefenceOpponents(s,a).includes(t.combat.opponent)){
-  const at=recentArrival(s,t.combat.opponent,t.location);
+ if(p.warningSeconds)for(const who of recipients){
+  if(provoked(s,a,who)||defence.includes(who))continue;
+  const at=recentArrival(s,who,t.location);
   if(t.location!==p.range||at<0||s.time-at<p.warningSeconds)return {reason:'wildlife-warning-period'};
  }
  if(!z)return null;

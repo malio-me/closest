@@ -1,3 +1,4 @@
+import {prepareTreatyAccess} from './politics.mjs';
 import {institutionalStockAt,localInstitutionalStorage} from './institutional-freight.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
@@ -116,7 +117,7 @@ function policyGoals(s,a,owner,p){
  const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate,stockOwner);
  const prices=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='buy'&&t.goods.uses&&supplyDemand(t)>0).map(t=>quote(t));
  const commerce=new Set((p.commerce??[]).flatMap(r=>[r.buy,r.sell]));
- const routes=(p.commerce??[]).filter(r=>actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell]));
+ const routes=(p.commerce??[]).filter(r=>actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
  for(const r of routes){
   const b=s.targets[r.buy],x=s.targets[r.sell],lot=b.goods.quantity;
   if(!b.goods.uses||!x.goods.uses)continue;

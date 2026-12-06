@@ -36,3 +36,16 @@ test('peaceful guardian grants personal time-bounded non-extractive survey acces
  assert.equal(creatureTerritoryView(s,'a').creatureTerritories[0].safeConduct,false);
  assert.equal(prepareCreatureTerritory(s,{actorId:'g',targetId:'strike'},{location:'clearing',combat:{kind:'strike',opponent:'a'}}),null);
 });
+
+test('territorial area policy protects each local recipient without reallocating native output',()=>{
+ const actor=(location='shelf')=>({location,living:{health:{hp:100}},agency:{memory:[]}});
+ const s={time:1000,revision:4,actors:{g:actor(),visitor:actor(),intruder:actor(),away:actor('port')},history:{arrive:{result:{departure:{actorId:'intruder',time:500},movement:{to:'shelf'}}}},creatureTerritories:{g:{location:'shelf',peaceful:false,grace:300,duration:7200}},creaturePassages:{g:{visitor:{revision:2,until:2000}}}};
+ const q={actorId:'g',targetId:'area'},target={location:'shelf',combat:{kind:'area',opponents:['intruder','visitor','away']}};
+ assert.equal(prepareCreatureTerritory(s,q,target).reason,'creature-safe-conduct');
+ s.actors.visitor.agency.memory=[];s.actors.g.agency.memory.push({actorId:'visitor',revision:3,outcome:'attacked-miss'});
+ assert.equal(prepareCreatureTerritory(s,q,target),null);
+ s.creatureTerritories.g.peaceful=true;assert.equal(prepareCreatureTerritory(s,q,target).reason,'creature-nonhostile');
+ s.actors.g.agency.memory.push({actorId:'intruder',revision:4,outcome:'attacked-hit'});assert.equal(prepareCreatureTerritory(s,q,target),null);
+ s.creatureTerritories.g.peaceful=false;s.actors.g.agency.memory=[];s.creaturePassages={};s.actors.visitor.location='port';s.time=700;assert.equal(prepareCreatureTerritory(s,q,target).reason,'creature-warning-period');
+ s.time=800;assert.equal(prepareCreatureTerritory(s,q,target),null);assert.deepEqual(target.combat.opponents,['intruder','visitor','away']);
+});

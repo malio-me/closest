@@ -206,7 +206,7 @@ export function prepareEvolution(s,q,t){
 export function applyEvolution(s,q,t,success){
  if(!t.biologicalEvolution||!success||s.actors[q.actorId].living.health.hp===0||s.lifecycles?.[q.actorId]?.death)return null;
  const form=t.biologicalEvolution.form,f=formSpec(form,s),a=s.actors[q.actorId],before=a.living.health.maxHp;
- a.living=advanceHealth(a.living,before+f.hp);
+ a.living=advanceHealth(a.living,before+f.hp,s);
  const prior=s.biologicalForms?.[q.actorId];
  (s.biologicalForms??={})[q.actorId]={form,receipt:q.requestId,targetId:q.targetId,revision:s.revision,...(prior?{prior}: {})};
  // Recovery cannot be evaded by transformation; prepareEvolution requires it to have elapsed.

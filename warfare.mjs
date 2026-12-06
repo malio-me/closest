@@ -1,12 +1,13 @@
 // Formation-level warfare owns anonymous personnel only. Named actors retain
 // their original health, lifecycle, agency, inventory and action ownership.
 import {prepareTravel} from './travel-law.mjs';
+import {prepareTreatyAccess} from './politics.mjs';
 import {registerLogistics,validateLogistics,projectedMilitary,prepareDepot,applyDepot,depotView,validConvoy,prepareConvoy,applyConvoy} from './military-logistics.mjs';
 import {validateFormationSupport,prepareFormationBattle,applyFormationBattle,prepareSiege,applySiege} from './military-battle.mjs';
 import {recurringOrders,validateMilitaryIntel,prepareRecon,applyRecon} from './military-strategy.mjs';
 import {oppositionDC,impactBudget,moraleImpact} from './military-balance.mjs';
 import {validateNativeField,nativeFormationBonus,consumeNativeSupport,clearNativeField,settleNativeField,formationPressure,protectFormationChannels} from './military-native.mjs';
-import {settlementKinds,captiveCount,validSettlement,validateSettlement,activeSurrender,prepareSettlement,applySettlement,recordOccupation,validateOccupation,prisonerView} from './military-settlement.mjs';
+import {settlementKinds,captiveCount,validSettlement,validateSettlement,activeSurrender,prepareSettlement,applySettlement,recordOccupation,archiveOccupation,validateOccupation,prisonerView} from './military-settlement.mjs';
 import {registerCivilians,allocateRecruits,validateCivilians,civilianKinds,validCivilianOrder,prepareCivilian,applyCivilian,civilianPressure,civilianView,sharedCivicOrder} from './civilian-economy.mjs';
 import {newFront,validateTerritorialContinuity,ownerAt,isCurrentFront,opposingSides,validCoalitions,militaryParticipant,militaryHostile,militaryEnemies,militaryAllied,militaryCanDeclare,militaryPeace} from './military-territory.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
@@ -109,7 +110,8 @@ export function prepareWarfare(s,q,t){
   if(!treasury(s,u.org,a))return bad;
   if((s.goods?.stocks[u.org]?.[u.supplyItem]??0)<p.amount||u.supplies>STOCK-p.amount)return {reason:'military-supply'};
  }else if(['march','withdraw'].includes(p.kind)){
-  const route=s.targets[p.route],travel=prepareTravel(s.actors[a],route,departure);
+  const route=s.targets[p.route],access=prepareTreatyAccess(s,route,a);if(access?.reason)return access;
+  const travel=prepareTravel(s.actors[a],route,departure);
   if(travel.reason)return travel;
   if(p.kind==='withdraw'){
    const owner=ownerAt(s,travel.to);
@@ -166,7 +168,7 @@ export function applyWarfare(s,q,z,success){
  else if(['march','withdraw'].includes(p.kind)){r.suppliesSpent=spend(u,ration(u));u.location=z.travel.to;delete u.assembly;clearNativeField(u);if(p.kind==='withdraw')u.morale=Math.max(0,u.morale-5);r.location=u.location;}
  else if(p.kind==='rally'){r.suppliesSpent=spend(u,ration(u));u.morale=Math.min(100,u.morale+15);}
  else if(p.kind==='recover-wounded'){r.suppliesSpent=spend(u,Math.max(1,Math.ceil(u.wounded/10)));const healed=Math.max(1,Math.floor(u.wounded/4));u.wounded-=healed;u.active+=healed;r.recovered=healed;}
- else if(p.kind==='capture'){r.suppliesSpent=spend(u,ration(u));const f=s.militaryFronts[p.front];Object.assign(r,recordOccupation(s,f,u.org));r.front=p.front;}
+ else if(p.kind==='capture'){r.suppliesSpent=spend(u,ration(u));const f=s.militaryFronts[p.front];Object.assign(r,recordOccupation(s,f,u.org));r.front=p.front;const historicalFact=archiveOccupation(s,q,p.front,r);if(historicalFact)r.historicalFact=historicalFact;}
  else {
   const v=s.militaryUnits[p.opponent],a=u.active,b=v.active;
   r.suppliesSpent=spend(u,ration(u));r.defenderSuppliesSpent=spend(v,ration(v));

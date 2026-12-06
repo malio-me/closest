@@ -1,0 +1,329 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareStartingWorld,fillStartingWorld,finishStartingWorld} from './starting-world.mjs';
+import {establishedOpeningOptions} from './starting-character.mjs';
+import {localMortalWeights,naturalCapabilities} from './species.mjs';
+import {familyEligible} from './families.mjs';
+import {resolve,validate} from './engine.mjs';
+import {livelihoodGoals} from './npc-livelihood.mjs';
+import {eventView} from './world-events.mjs';
+import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
+import {localCalendarDate} from './immersion.mjs';
+import {prepareRecognition,recognised,publishedPrestige} from './institutional-recognition.mjs';
+import {opportunityGoals} from './world-routines.mjs';
+import {prepareTreatyAccess} from './politics.mjs';
+const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
+test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
+ const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
+ assert.equal(s.world.entities['era-polity'].kind,'kingdom');
+ assert.ok(localMortalWeights(s,loc)['era-velari']>localMortalWeights(s,loc).beastfolk);
+ assert.equal(s.actors['era-polity-leader'].living.race,'era-velari');
+ assert.ok(naturalCapabilities(s.actors['era-polity-leader'].living,s).includes('climb-rock'));
+ assert.equal(familyEligible(s,org,'era-polity-heir'),true);
+ assert.equal(familyEligible(s,org,'era-polity-officer'),false);
+ assert.ok(s.martial['era-polity-elder'].awake);
+ assert.ok(establishedOpeningOptions(s).jobs.some(j=>j.location==='era-polity-village'&&j.profession==='territory-stewardship'));
+ const player=finishStartingWorld(d,{playerName:'Dara',playerAge:30,location:loc,creation:{race:'era-velari',origin:'commoner',discipline:'none',family:'none'}});
+ assert.equal(player.actors.a.location,loc);assert.equal(player.actors.a.living.race,'era-velari');validate(player);
+});
+test('enlightened society has divided authority, a real historic Runic installation, faster routes and independent paid engineering',()=>{
+ const d=prepareStartingWorld({...base,campaignId:'era-polity-works',era:'enlightenment'}),s=d.state,o=s.organisations['era-polity-authority'];
+ assert.deepEqual(o.roles.leader.permissions,['appoint']);assert.deepEqual(o.roles.finance.permissions,['treasury']);assert.deepEqual(o.roles.command.permissions,['command']);
+ assert.equal(s.civilianSettlements['era-polity-civilian-capital'].population,7200);
+ assert.equal(s.targets['era-polity-village-road'].travel.seconds,900);
+ assert.ok(s.economy.professions['aether-engineering']);
+ const art=s.runicArtifacts['era-polity-thermal-works'];assert.equal(art.owner,'era-polity-elder');assert.equal(art.proven,true);
+ assert.equal(s.runic['era-polity-elder'].order,5);
+ // Isolate the existing authored goal in a disposable scheduler fixture.
+ // Direct NPC commands must remain rejected; the ordinary autonomous turn
+ // selects and pays for the operation instead.
+ const npc=s.actors[art.owner];npc.agency.routine.nextAt=s.time;npc.agency.goals=npc.agency.goals.filter(g=>g.targetId==='era-polity-thermal-use');npc.agency.goals[0].priority=100;
+ const q={requestId:'test-thermal-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:art.owner,intent:'npc-turn',targetId:art.owner};
+ const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.ok(r.state.actors[art.owner].mana<s.actors[art.owner].mana);assert.ok(r.state.runicArtifacts['era-polity-thermal-works'].integrity<art.integrity);
+ validate(r.state);
+});
+
+test('GM can author mixed societies and ancient traditions without fixed era, people or technology templates',()=>{
+ const common={title:'Harbour Commonwealth',race:'halfling',secondary:'orc',government:'divided',office:'Harbour chair',profession:'tide-engineering',skill:'sluice-survey',job:'Tide engineer',purpose:'maintaining safe tidal transport',origin:'independent harbour compacts',population:1800,production:35,travel:1800,ancient:'none'};
+ const culture={value:'public engineering and the preservation of oral histories',customs:['recite the tide records'],pressures:['competing water rights','disagreement over public infrastructure'],motives:['aid','growth','duty']};
+ const era={name:'Age of the Drowned Roads',year:51,customCulture:culture,technical:'abundant',civilisations:[{...common,id:'tide',name:'Orun',capitalName:'Seven Locks',weights:[90,10]},{...common,id:'reed',name:'Mire',race:'orc',secondary:'halfling',government:'dynastic',profession:'reed-medicine',skill:'salve-making',job:'Reed healer',purpose:'preserving local healing knowledge',population:380,production:7,travel:10800,ancient:'soul'}],histories:{'elyndra-world':{periods:['Age of the Drowned Roadmakers','Long Flood'],traditions:['Old songs attribute submerged roads to an unknown people.']}}};
+ const d=prepareStartingWorld({...base,campaignId:'era-authored-polities',era}),s=d.state;
+ assert.equal(s.world.entities['era-polity-tide-capital'].name,'Seven Locks');
+ assert.ok(localMortalWeights(s,'era-polity-tide-capital').halfling>localMortalWeights(s,'era-polity-tide-capital').orc);
+ assert.ok(localMortalWeights(s,'era-polity-reed-capital').orc>localMortalWeights(s,'era-polity-reed-capital').halfling);
+ assert.deepEqual(s.organisations['era-polity-tide-authority'].roles.finance.permissions,['treasury']);
+ assert.ok(familyEligible(s,'era-polity-reed-authority','era-polity-reed-heir'));
+ assert.ok(s.economy.professions['tide-engineering']&&s.economy.professions['reed-medicine']);
+ assert.equal(s.runicArtifacts?.['era-polity-tide-thermal-works'],undefined);
+ assert.match(s.world.facts['fact-era-history-elyndra-world-tradition'].text,/submerged roads/);
+ assert.match(s.world.facts['fact-era-history-elyndra-world-culture'].text,/oral histories/);
+ assert.notEqual(s.actors['era-polity-tide-leader'].living.name,s.actors['era-polity-reed-leader'].living.name);
+ assert.notDeepEqual(s.actors['era-polity-tide-leader'].agency.personality,s.actors['era-polity-reed-leader'].agency.personality);
+ validate(s);
+});
+
+test('an individually authored ancient apex practitioner uses actual native history rather than a title',()=>{
+ const era={name:'Age of Deep Accord',year:305,localEras:{'glassreach-world':'withering'},histories:{'era-polity-deep-region':{era:'Age of the Remembered Shore',year:18,periods:['The Old Passage','The Years of Silence'],traditions:['Households preserve songs of an earlier sea.']}},civilisations:[{id:'deep',base:'cultivation',border:'glassreach-region',borderLocation:'glassreach-haven',ancient:'martial',elder:{name:'Sava of the Long Shore',race:'elf',age:310,history:'Sava developed their own embodied art over generations and adapted to the Glassreach Realm during an extended residence. They later withdrew from public authority to teach independent practitioners.',native:{realm:24,vital:100,adaptedRealm:'glassreach-realm'}}}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-contextual-apex',era}),s=d.state,id='era-polity-deep-elder';
+ assert.equal(s.actors[id].living.name,'Sava of the Long Shore');assert.ok(s.actors[id].agency);
+ assert.equal(s.martial[id].mc01.apex.completed.at(-1),'primordial');assert.equal(s.martial[id].mc01.apex.adaptedRealm,'glassreach-realm');
+ assert.ok(s.actors[id].living.health.maxHp>100);
+ assert.equal(s.worldScopes['era-polity-deep-region'].parent,'glassreach-world');assert.equal(s.targets['era-polity-deep-approach'].location,'glassreach-haven');assert.equal(s.targets['era-polity-deep-return'].travel.to,'glassreach-haven');
+ const player=finishStartingWorld(d,{playerName:'Varo',playerAge:20,location:'era-polity-deep-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.equal(player.actors.a.location,'era-polity-deep-capital');assert.ok(player.actors.a.knowledge.includes('fact-era-history-era-polity-deep-region'));validate(player);
+});
+
+test('WG-02 unpublished world filling connects independently authored societies through an actual historical guild and native practitioners',()=>{
+ const era={name:'Age of the Salt Compacts',year:82,localEras:{'glassreach-world':'withering'},civilisations:[
+ {id:'salt',base:'enlightenment',name:'Namar',capitalName:'Salt Lantern',ancient:'none'},
+ {id:'veil',base:'cultivation',name:'Istren',capitalName:'Veil Terrace',border:'glassreach-region',borderLocation:'glassreach-haven',ancient:'soul',elder:{name:'Esh of the Quiet Bell',race:'elf',age:280,history:'Esh preserves the memory of the broken crossings.',native:{stage:8,su:20,essence:12}}}
+ ]};
+ let draft=prepareStartingWorld({...base,campaignId:'wg02-salt-compacts',era});
+ const original=draft.state,loc='era-polity-salt-capital',remote='era-polity-veil-capital',id='salt-archivist',bio='fact-salt-archivist',org='salt-crossing-archive';
+ const fill=(inputs,requestId)=>{const s=draft.state,r=fillStartingWorld(draft,{requestId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs});assert.equal(r.result.status,'committed',JSON.stringify(r.result));draft=r.draft;};
+ fill({entities:{['person-'+id]:{kind:'person',name:'Teren Ash',summary:'An independent archivist of lost crossings.',links:[{kind:'actor',id},{kind:'entity',id:loc}]},[org]:{kind:'organisation',name:'Archive of Broken Crossings',summary:'An association preserving records from two worlds.',links:[{kind:'entity',id:loc},{kind:'entity',id:remote}]}},facts:{[bio]:{entityId:'person-'+id,kind:'fact',discovery:'narrative',text:'Teren learned Arcane principles while recording the old crossings.'},['fact-'+org]:{entityId:org,kind:'fact',discovery:'narrative',text:'The archive preserves independent accounts from Salt Lantern and Veil Terrace.'}},actors:{[id]:{controller:'world',location:loc,mana:100,attribute:25,proficiency:2,knowledge:[bio,'fact-'+org],living:{name:'Teren Ash',origin:'mortal',health:{hp:100,maxHp:100,injuries:[]}},agency:{personality:{ambition:65,diligence:90,caution:75,compassion:60,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[bio,'fact-'+org],carePolicy:'trusted',routine:{interval:3600,nextAt:original.time+3600}}}},lifecycles:{[id]:{ageSeconds:65*31536000}},arcaneEnroll:{[id]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'A'}}},historicalAttainment:{[id]:{fact:bio,native:{arcane:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}}}}},'salt-archive');
+ const s=draft.state;assert.equal(s.time,original.time);assert.deepEqual(s.actors.a,original.actors.a);assert.equal(s.world.entities['person-player'],undefined);assert.equal(s.arcane[id].circle,4);assert.ok(s.souls['era-polity-veil-elder'].proofs.includes('refine'));assert.equal(s.world.entities[org].links.length,2);validate(s);
+});
+
+test('authored historical elders can use other mortal native paths and establish a functioning local curriculum',()=>{
+ const era={name:'Age of the Living Archives',year:211,civilisations:[
+ {id:'luminous',base:'enlightenment',ancient:'arcane',elder:{name:'Iven of the Glass Archive',race:'elf',age:180,history:'Iven preserved a learned Arcane repertoire and established an independent school of practice.',native:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']},curriculum:[{kind:'ignite',seconds:60,dc:1}]}},
+ {id:'living',base:'heroes',ancient:'transmutation',elder:{name:'Tal of the Living Terraces',race:'human',age:65,history:'Tal studied cellular and regenerative architecture and later established a separate profession of care.',native:{stage:4}}}
+ ]};
+ const draft=prepareStartingWorld({...base,campaignId:'era-native-elders',era}),s=draft.state,loc='era-polity-luminous-capital',org='era-polity-luminous-service',lesson=org+'-native-lesson-1';
+ assert.equal(s.arcane['era-polity-luminous-elder'].circle,4);
+ assert.equal(s.transmutation['era-polity-living-elder'].proofs.length,4);
+ assert.ok(establishedOpeningOptions(s).training.some(t=>t.targetId===lesson&&t.institution===org));
+ let player=finishStartingWorld(draft,{playerName:'Rin',playerAge:22,location:loc,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ const act=(intent,targetId)=>{const q={requestId:'era-lesson-'+player.revision,campaignId:player.campaignId,expectedRevision:player.revision,rulesVersion:player.rulesVersion,actorId:'a',intent,targetId};const r=resolve(player,q,'player');if(r.result.status==='committed')player=r.state;return r.result;};
+ assert.equal(act('cultivate-arcane',lesson).status,'rejected');
+ assert.equal(act('join',org+'-join-capital').status,'committed');
+ const ignition=act('cultivate-arcane',lesson);assert.equal(ignition.status,'committed',JSON.stringify(ignition));assert.equal(ignition.success,true);assert.equal(ignition.nativeEnrollment.discipline,'arcane');assert.equal(player.arcane.a.circle,0);assert.equal(player.arcane['era-polity-luminous-elder'].circle,4);
+ validate(player);
+});
+
+test('independent historical districts have real fiscal authority, finite provision orders and autonomous convoy options',()=>{
+ const era={name:'Age of the Divided Stores',year:74,provisions:'scarce',civilisations:[{id:'stores',base:'enlightenment',ancient:'none',population:560,production:4}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-civic-stewards',era}),s=d.state,prefix='era-polity-stores',org=prefix+'-authority',leader=prefix+'-leader',finance=prefix+'-officer',capital=prefix+'-civilian-capital',village=prefix+'-civilian-village',market=capital+'-market',food='highmere-grain';
+ assert.deepEqual(s.actors[finance].agency.civilianStewardship,[capital,village]);
+ assert.equal(s.actors[leader].agency.civilianStewardship,undefined);
+ assert.equal(prepareCivilian(s,{actorId:leader},s.targets[capital+'-provision']).reason,'civilian-capability');
+ assert.ok(civilianGoals(s,finance).some(g=>g.targetId===capital+'-provision'));
+ // Isolate a real independent administrative turn in a disposable fixture;
+ // its selected supply action is still determined by the existing planner.
+ s.actors[finance].agency.goals=[];s.actors[finance].agency.routine.nextAt=s.time;
+ const before={grain:s.goods.stocks[capital][food],market:s.goods.stocks[market][food],money:s.economy.balances[capital],vendor:s.economy.balances[market]},q={requestId:'era-civic-buy',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:finance,intent:'npc-turn',targetId:finance};
+ const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+ const quote=s.targets[market+'-bulk-buy'].goods,n=r.state;
+ assert.equal(n.goods.stocks[capital][food],before.grain+quote.quantity);assert.equal(n.goods.stocks[market][food],before.market-quote.quantity);
+ assert.equal(n.economy.balances[capital],before.money-quote.price);assert.equal(n.economy.balances[market],before.vendor+quote.price);
+ assert.deepEqual(resolve(n,q,'world').result,r.result);
+ // A counterfactual plentiful capital makes a real convoy available; the
+ // live policy never assumes that food exists or creates it from a notice.
+ const plentiful=structuredClone(n);plentiful.goods.stocks[capital][food]=plentiful.civilianSettlements[capital].storage;
+ assert.ok(civilianGoals(plentiful,finance).some(g=>g.targetId===capital+'-convoy'));
+ const plan=prepareCivilian(plentiful,{actorId:finance},plentiful.targets[capital+'-convoy']);
+ assert.equal(plan.reason,undefined);assert.equal(plan.p.destination,village);
+ validate(n);
+});
+
+test('historical price divergence supports independent diplomacy and an actual merchant journey',()=>{
+ const era={name:'Age of the Separated Harvests',year:91,localEras:{'era-polity-rich-region':'cultivation','era-polity-poor-region':'withering'},civilisations:[{id:'rich',base:'enlightenment',ancient:'none',population:560,production:40},{id:'poor',base:'withering',ancient:'none',population:100,production:4}]};
+ const draft=prepareStartingWorld({...base,campaignId:'era-regional-trade',era});let s=draft.state;
+ const key='era-commerce-2',merchant=key+'-merchant',source='era-polity-rich-leader',receiver='era-polity-poor-leader',buy=key+'-buy',sell=key+'-sell',grain='highmere-grain',src=s.targets[buy].goods.vendor,dst=s.targets[sell].goods.vendor;
+ const district='era-polity-poor-civilian-capital',call=district+'-supply-call',negotiation=key+'-negotiation';
+ // A depleted market is a counterfactual starting condition confined to
+ // this test. Only a real delivery can replenish it during the journey.
+ delete s.goods.stocks[dst][grain];validate(s);
+ assert.equal(s.politics?.treaties?.[key],undefined);assert.deepEqual(livelihoodGoals(s,merchant),[]);
+ const turn=(id,requestId)=>{s.actors[id].agency.routine.nextAt=s.time;const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};const r=resolve(s,q,'world');if(r.result.status==='committed'){s=r.state;assert.deepEqual(resolve(s,q,'world').result,r.result);}return r.result;};
+ // Counterfactual personalities are confined to this disposable test.
+ // Neither acceptance nor refusal is imposed by world generation.
+ s.actors[source].agency.goals=[];s.actors[receiver].agency.goals=[];
+ Object.assign(s.actors[receiver].agency.personality,{diligence:100,sociability:100,caution:0});
+ assert.equal(turn(source,'trade-offer').political?.status,'offered');
+ assert.equal(s.worldEvents[negotiation].status,'open');assert.equal(s.worldEvents[call].status,'open');
+ assert.equal(eventView(s,receiver).worldEvents.find(e=>e.id===negotiation).status,'open');
+ assert.equal(eventView(s,merchant).worldEvents?.some(e=>e.id===call)??false,false);
+ assert.equal(prepareCivilian(s,{actorId:receiver},s.targets[district+'-provision']).reason!==undefined,true);
+ assert.deepEqual(livelihoodGoals(s,merchant),[]);
+ const refusal=structuredClone(s);Object.assign(refusal.actors[receiver].agency.personality,{diligence:0,sociability:0,caution:100});refusal.actors[receiver].agency.routine.nextAt=refusal.time;
+ const refused=resolve(refusal,{requestId:'trade-refuse',campaignId:refusal.campaignId,expectedRevision:refusal.revision,rulesVersion:refusal.rulesVersion,actorId:receiver,intent:'npc-turn',targetId:receiver},'world');
+ assert.equal(refused.result.political?.status,'rejected');assert.deepEqual(livelihoodGoals(refused.state,merchant),[]);
+ assert.equal(refused.state.worldEvents[negotiation].status,'resolved');assert.equal(eventView(refused.state,receiver).worldEvents.find(e=>e.id===negotiation).decision,'rejected');
+ assert.equal(turn(receiver,'trade-accept').political?.status,'active');
+ assert.equal(s.worldEvents[negotiation].status,'resolved');assert.equal(eventView(s,receiver).worldEvents.find(e=>e.id===negotiation).decision,'active');
+ const before={src:s.goods.stocks[src][grain],dst:s.goods.stocks[dst][grain]??0,cash:s.economy.balances[merchant],sourceCash:s.economy.balances[src],destCash:s.economy.balances[dst]};
+ const q=s.targets[buy].goods.quantity;
+ assert.equal(turn(merchant,'trade-buy').success,true);
+ assert.equal(s.goods.stocks[src][grain],before.src-q);assert.equal(s.goods.stocks[merchant][grain],q);
+ assert.equal(s.economy.balances[merchant],before.cash-s.targets[buy].goods.price);
+ const ended=structuredClone(s);ended.actors[receiver].agency.routine.nextAt=ended.time;
+ ended.actors[receiver].agency.goals=[{id:'terminate',intent:'end-treaty',targetId:key+'-end-destination',motive:'duty',priority:100,repeat:false,done:false}];
+ const terminated=resolve(ended,{requestId:'trade-end',campaignId:ended.campaignId,expectedRevision:ended.revision,rulesVersion:ended.rulesVersion,actorId:receiver,intent:'npc-turn',targetId:receiver},'world');
+ assert.equal(terminated.result.political?.status,'ended',JSON.stringify(terminated.result));assert.deepEqual(livelihoodGoals(terminated.state,merchant),[]);
+ assert.equal(terminated.state.goods.stocks[merchant][grain],q);assert.equal(s.politics.treaties[key].status,'active');
+ const location=s.targets[sell].location;let legs=0;
+ while(s.actors[merchant].location!==location&&legs<10){const r=turn(merchant,'trade-leg-'+(++legs));assert.ok(r.movement,JSON.stringify(r));}
+ assert.ok(legs>=2);assert.equal(s.actors[merchant].location,location);
+ assert.equal(turn(merchant,'trade-sell').success,true);
+ assert.equal(s.goods.stocks[dst][grain],before.dst+q);assert.equal(s.goods.stocks[merchant][grain]??0,0);
+ assert.equal(s.economy.balances[src],before.sourceCash+s.targets[buy].goods.price);assert.equal(s.economy.balances[dst],before.destCash-s.targets[sell].goods.price);
+ assert.equal(s.economy.balances[merchant],before.cash+s.targets[sell].goods.price-s.targets[buy].goods.price);
+ // A sale replenishes the finite market, not the civilian granary. The
+ // accountable official must still pay for the district's own provisions.
+ assert.equal(s.worldEvents[call].status,'open');const reserve=s.goods.stocks[district][grain]??0,money=s.economy.balances[district],marketCash=s.economy.balances[dst],price=s.targets[dst+'-bulk-buy'].goods.price;
+ const supplied=turn(receiver,'trade-relief');assert.equal(supplied.military?.kind,'purchase-provisions',JSON.stringify(supplied));assert.equal(supplied.military.transferred,q);
+ assert.equal(s.goods.stocks[district][grain],reserve+q);assert.equal(s.goods.stocks[dst][grain]??0,0);assert.equal(s.economy.balances[district],money-price);assert.equal(s.economy.balances[dst],marketCash+price);
+ assert.equal(s.worldEvents[call].status,'resolved');assert.equal(s.worldEvents[call].receipt,'trade-relief');validate(s);
+});
+
+test('independent polity annals use actual founding and culture, remain publicly readable, and preserve inherited versus explicit calendars',()=>{
+ const culture={value:'the independent testimony of river households',pressures:['competing ferry rights','preservation of ancestral records'],motives:['duty','social']};
+ const era={name:'Age of River Compacts',year:82,localEras:{'era-polity-ash-region':'withering','glassreach-world':'concord'},histories:{'glassreach-world':{era:'Age of Lantern Roads',year:155,periods:['The Age of Sheltered Passage'],traditions:['The oldest records disagree about the first routes.']}},civilisations:[
+  {id:'reed',base:'enlightenment',name:'Reed',culture,ancient:'none'},
+  {id:'ash',base:'withering',name:'Ash',ancient:'none'},
+  {id:'lamp',base:'cultivation',name:'Lamp',border:'glassreach-region',borderLocation:'glassreach-haven',ancient:'none'}
+ ]};
+ const d=prepareStartingWorld({...base,campaignId:'era-civic-annals',era}),s=d.state,reed='era-polity-reed',ash='era-polity-ash',annals='era-history-'+reed+'-region',other='era-history-'+ash+'-region';
+ assert.match(s.world.facts['fact-'+annals].text,/compact between independent workshops/);
+ assert.match(s.world.facts['fact-'+annals+'-culture'].text,/independent testimony of river households/);
+ assert.equal(s.calendars[annals],undefined);
+ assert.equal(localCalendarDate(s,reed+'-capital').calendar,'common');
+ assert.equal(localCalendarDate(s,ash+'-capital').calendar,other);
+ assert.equal(localCalendarDate(s,ash+'-village').era,'Age of Withering');
+ assert.equal(localCalendarDate(s,'era-polity-lamp-capital').era,'Age of Lantern Roads');
+ assert.match(s.world.facts['fact-era-history-era-polity-lamp-region'].text,/Age of Lantern Roads calendar; its opening year is 155/);
+ const notice=annals+'-read-village';
+ assert.equal(s.targets[notice].location,reed+'-village');
+ assert.ok(s.targets[notice].context.successFacts.includes('fact-'+reed+'-authority'));
+ assert.ok(!s.targets[notice].context.successFacts.includes('fact-'+reed+'-elder-biography'));
+ const resident=finishStartingWorld(d,{playerName:'Mira',playerAge:22,location:ash+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none',upbringing:reed+'-region'}});
+ assert.ok(resident.actors.a.knowledge.includes('fact-'+annals));
+ assert.ok(resident.actors.a.knowledge.includes('fact-'+other));
+ assert.ok(!resident.actors.a.knowledge.includes('fact-'+annals+'-tradition'));
+ assert.equal(s.actors.a.living.name,'Reserved player slot');
+ // A visitor's travel and reading must actually resolve through existing owners.
+ let visitor=resident;
+ const act=(intent,targetId)=>{const q={requestId:'annals-'+visitor.revision,campaignId:visitor.campaignId,expectedRevision:visitor.revision,rulesVersion:visitor.rulesVersion,actorId:'a',intent,targetId};const r=resolve(visitor,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));visitor=r.state;return r.result;};
+ assert.ok(!visitor.actors.a.knowledge.includes('fact-'+reed+'-authority'));
+ act('move',ash+'-return');act('move',reed+'-approach');act('move',reed+'-village-road');
+ assert.equal(act('attempt',notice).success,true);
+ assert.ok(visitor.actors.a.knowledge.includes('fact-'+reed+'-authority'));
+ assert.ok(visitor.actors.a.knowledge.includes('fact-'+reed+'-service'));
+ assert.ok(!visitor.actors.a.knowledge.includes('fact-'+reed+'-elder-biography'));
+ validate(visitor);validate(resident);
+});
+
+test('historical institutional instruction has local finite seats shared by independently acting NPCs and players',()=>{
+ const era={name:'Age of the Far Schools',year:61,civilisations:[{id:'school',base:'enlightenment',ancient:'arcane',elder:{name:'Eran of the Reed Schools',race:'elf',age:180,history:'Eran established an affiliated village curriculum so local guild workers could study preserved Arcane principles.',native:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']},curriculum:[{kind:'ignite',seconds:60,dc:1,at:'village',opportunity:{opensAt:0,closesAt:86400,uses:1,priority:100}}]}}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-finite-instruction',era}),prefix='era-polity-school',org=prefix+'-service',loc=prefix+'-village',lesson=org+'-native-lesson-1',student=prefix+'-artisan',elder=prefix+'-elder';
+ const opening=finishStartingWorld(d,{playerName:'Lira',playerAge:22,location:loc,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.equal(opening.targets[lesson].location,loc);assert.equal(opening.targets[lesson].opportunity.uses,1);
+ assert.equal(opening.arcane[student],undefined);assert.equal(opening.arcane.a,undefined);assert.equal(opening.arcane[elder].circle,4);
+ const act=(s,intent,targetId,actorId='a')=>resolve(s,{requestId:'finite-'+s.revision+'-'+actorId+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId},actorId==='a'?'player':'world');
+ assert.equal(act(opening,'cultivate-arcane',lesson).result.status,'rejected');
+ const admitted=act(opening,'join',org+'-join-village');assert.equal(admitted.result.status,'committed',JSON.stringify(admitted.result));
+ const playerFirst=act(admitted.state,'cultivate-arcane',lesson);assert.equal(playerFirst.result.success,true,JSON.stringify(playerFirst.result));
+ assert.equal(playerFirst.result.nativeEnrollment.discipline,'arcane');assert.equal(playerFirst.state.targets[lesson].opportunity.uses,0);assert.equal(playerFirst.state.arcane.a.circle,0);assert.equal(playerFirst.state.arcane[student],undefined);
+ // Counterfactual independent NPC selection in a disposable copy.
+ const npcFirst=structuredClone(admitted.state);npcFirst.actors[student].agency.goals=[];npcFirst.actors[student].agency.routine.nextAt=npcFirst.time;Object.assign(npcFirst.actors[student].agency.personality,{ambition:100,diligence:100});
+ const selected=act(npcFirst,'npc-turn',student,student);assert.equal(selected.result.success,true,JSON.stringify(selected.result));
+ assert.equal(selected.result.nativeEnrollment?.discipline,'arcane',JSON.stringify(selected.result));
+ assert.equal(selected.state.arcane[student].circle,0);assert.equal(selected.state.targets[lesson].opportunity.uses,0);
+ assert.equal(act(selected.state,'cultivate-arcane',lesson).result.status,'rejected');assert.equal(selected.state.arcane.a,undefined);
+ const expired=structuredClone(admitted.state);expired.targets[lesson].opportunity.closesAt=expired.time;
+ assert.equal(act(expired,'cultivate-arcane',lesson).result.status,'rejected');assert.equal(expired.arcane.a,undefined);
+ validate(playerFirst.state);validate(selected.state);assert.equal(d.state.actors.a.living.name,'Reserved player slot');
+});
+
+test('an ancient guild earns civic recognition through an actual native application and an independent political decision',()=>{
+ const era={name:'Age of the Public Works',year:93,civilisations:[{id:'works',base:'enlightenment',civicRecognition:true}]};
+ const draft=prepareStartingWorld({...base,campaignId:'era-earned-civic-recognition',era});
+ const prefix='era-polity-works',org=prefix+'-service',authority=prefix+'-authority',elder=prefix+'-elder',leader=prefix+'-leader',site=prefix+'-thermal-works',key=prefix+'-civic-recognition',petition=key+'-petition';
+ const s=draft.state,objective=()=>s.organisations[org].objectives['civic-service'];
+ assert.equal(objective().progress,0);assert.equal(s.politics?.recognitions?.[key],undefined);
+ assert.equal(s.organisations[authority].members[elder],undefined);
+ assert.equal(prepareRecognition(s,s.actors[elder],s.targets[petition],{actorId:elder},s.targets[petition].political).reason,'recognition-unavailable');
+ const act=(state,actorId,id)=>{state.actors[actorId].agency.routine.nextAt=state.time;const q={requestId:id,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(state,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.deepEqual(resolve(r.state,q,'world').result,r.result);return r;};
+ const sample=finishStartingWorld(draft,{playerName:'Cera',playerAge:22,location:prefix+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});sample.actors[elder].agency.goals=sample.actors[elder].agency.goals.filter(g=>g.targetId===prefix+'-thermal-use');sample.actors[elder].agency.goals[0].priority=100;
+ const before={mana:sample.actors[elder].mana,integrity:sample.runicArtifacts[site].integrity};
+ const service=act(sample,elder,'civic-native-service');assert.equal(service.result.success,true,JSON.stringify(service.result));assert.equal(service.result.affiliation?.objective,'civic-service');assert.equal(service.result.affiliation.complete,true);
+ assert.ok(service.state.actors[elder].mana<before.mana);assert.ok(service.state.runicArtifacts[site].integrity<before.integrity);
+ assert.equal(service.state.politics?.recognitions?.[key],undefined);
+ const proposed=act(service.state,elder,'civic-petition');assert.equal(proposed.result.political?.status,'pending',JSON.stringify(proposed.result));
+ assert.equal(proposed.state.targets[petition].opportunity.uses,0);
+ const branch=structuredClone(proposed.state);branch.actors[leader].agency.goals=[];Object.assign(branch.actors[leader].agency.personality,{diligence:0,sociability:0,caution:100});
+ const refused=act(branch,leader,'civic-refusal');assert.equal(refused.result.political?.status,'refused',JSON.stringify(refused.result));assert.equal(recognised(refused.state,key,org,authority),false);
+ const accepting=structuredClone(proposed.state);accepting.actors[leader].agency.goals=[];Object.assign(accepting.actors[leader].agency.personality,{diligence:100,sociability:100,caution:0});
+ const granted=act(accepting,leader,'civic-recognition');assert.equal(granted.result.political?.status,'granted',JSON.stringify(granted.result));assert.equal(recognised(granted.state,key,org,authority),true);
+ assert.ok(granted.state.actors[elder].knowledge.includes(granted.result.political.fact));assert.equal(granted.state.organisations[authority].members[elder],undefined);assert.equal(granted.state.runic[elder].order,5);
+ const edition=act(granted.state,leader,'civic-register');assert.equal(edition.result.political?.kind,'publish-prestige',JSON.stringify(edition.result));assert.equal(edition.result.political.entries[0].institution,org);
+ assert.equal(publishedPrestige(edition.state,'a').length,0);
+ const read=(state,publication,id)=>{const r=resolve(state,{requestId:id,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent:'attempt',targetId:publication.edition+'-read'},'player');assert.equal(r.result.success,true,JSON.stringify(r.result));return r.state;};
+ const known=read(edition.state,edition.result.political,'read-civic-register');assert.equal(publishedPrestige(known,'a')[0].entries[0].institution,org);
+ const control=Object.entries(known.targets).find(([,t])=>t.political?.recognition===key&&t.political.kind==='revoke-recognition')[0];
+ const choice=structuredClone(known);choice.actors[leader].agency.goals=[{id:'reconsider-civic-honour',targetId:control,intent:'revoke-recognition',motive:'duty',priority:100,repeat:false,done:false}];
+ const revoked=act(choice,leader,'civic-revocation');assert.equal(revoked.result.political?.status,'revoked',JSON.stringify(revoked.result));assert.equal(recognised(revoked.state,key,org,authority),false);
+ const updated=act(revoked.state,leader,'updated-civic-register');assert.equal(updated.result.political?.kind,'publish-prestige',JSON.stringify(updated.result));assert.equal(updated.result.political.entries.length,0);assert.equal(publishedPrestige(updated.state,'a')[0].entries.length,1);
+ const current=read(updated.state,updated.result.political,'read-updated-civic-register');assert.equal(publishedPrestige(current,'a')[0].entries.length,0);assert.ok(current.world.facts[edition.result.political.fact]);assert.ok(current.world.facts[granted.result.political.fact]);
+ assert.equal(objective().progress,0);validate(refused.state);validate(current);
+});
+
+test('the optional civic charter also supports ordinary institutions without granting native enrollment',()=>{
+ const d=prepareStartingWorld({...base,campaignId:'era-ordinary-civic-recognition',era:{name:'Age of the Commons',year:20,civilisations:[{id:'commons',base:'heroes',ancient:'none',civicRecognition:true},{id:'free',base:'heroes',ancient:'none'}]}});
+ const s=d.state,prefix='era-polity-commons',org=prefix+'-service',elder=prefix+'-elder',task=org+'-civic-service';
+ assert.equal(s.organisations[org].objectives['civic-service'].progress,0);assert.equal(s.targets[task].profession.kind,'work');
+ assert.equal(s.organisations['era-polity-free-service'].objectives['civic-service'],undefined);
+ s.actors[elder].agency.goals=s.actors[elder].agency.goals.filter(g=>g.targetId===task);s.actors[elder].agency.goals[0].priority=100;s.actors[elder].agency.routine.nextAt=s.time;
+ const r=resolve(s,{requestId:'ordinary-civic-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:elder,intent:'npc-turn',targetId:elder},'world');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.result.affiliation?.complete,true);
+ assert.equal(r.state.organisations[org].objectives['civic-service'].progress,1);assert.ok(r.state.economy.balances[elder]>s.economy.balances[elder]);assert.equal(r.state.martial[elder],undefined);validate(r.state);
+});
+
+test('historical guild service can lead to foreign recognition, independently ratified trade and finite exchange through ordinary routes',()=>{
+ const era={name:'Age of the Border Charters',year:57,civilisations:[{id:'forge',base:'enlightenment',civicRecognition:true},{id:'shore',base:'heroes',ancient:'none'}]};
+ let d=prepareStartingWorld({...base,campaignId:'era-foreign-recognition',era});
+ const source='era-polity-forge',dest='era-polity-shore',guild=source+'-service',foreign=dest+'-authority',elder=source+'-elder',leader=dest+'-leader',loc=dest+'-capital',policy='fact-foreign-works-charter',honour='foreign-works-recognition',treaty='foreign-works-trade';
+ const petition='foreign-works-petition',offer='foreign-works-offer',ratify='foreign-works-ratify',refuse='foreign-works-refuse',purchase='foreign-works-purchase';
+ const fill=(intent,inputs,id)=>{const s=d.state,r=fillStartingWorld(d,{requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs});assert.equal(r.result.status,'committed',JSON.stringify(r.result));d=r.draft;};
+ const political=(org,kind,extra,priority=100)=>({location:loc,progress:0,political:{org,kind,seconds:30,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority,knowledge:policy,opensAt:0,closesAt:30*86400,uses:1}});
+ const quote=d.state.targets[dest+'-civilian-capital-market-buy'].goods;
+ fill('gm-register',{facts:{[policy]:{entityId:foreign,text:'The Shore authority invites independent guilds with demonstrated public works to petition for recognition. A separate trade agreement may follow.',kind:'fact',discovery:'narrative'}},targets:{
+  [petition]:political(guild,'petition-recognition',{recognition:honour,issuer:foreign,objective:'civic-service',minimumStanding:2,title:'Recognised foreign works',knowledge:policy}),
+  [offer]:political(guild,'propose-treaty',{treaty,other:foreign,type:'trade',terms:'Members of the recognised guild may purchase grain through the foreign market.',requiresRecognition:honour}),
+  [ratify]:political(foreign,'ratify-treaty',{treaty}),[refuse]:political(foreign,'reject-treaty',{treaty}),
+  [purchase]:{location:loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[policy]},treatyAccess:{treaty,org:guild},opportunity:{intent:'buy',motive:'duty',priority:95,knowledge:policy,opensAt:0,closesAt:30*86400,uses:1}},
+  'foreign-works-end':{location:loc,progress:0,political:{org:foreign,kind:'end-treaty',treaty,seconds:30,cost:0,uses:1}}
+ }},'foreign-register');
+ for(const actorId of [elder,leader])fill('gm-reveal',{actorId,facts:[policy]},'foreign-disclose-'+actorId);
+ let s=d.state;
+ assert.ok(!opportunityGoals(s,s.actors[elder]).some(g=>g.targetId===petition));assert.equal(s.politics?.treaties?.[treaty],undefined);
+ const turn=(state,actorId,id)=>{state.actors[actorId].agency.routine.nextAt=state.time;const q={requestId:id,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(state,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));return r;};
+ s.actors[elder].agency.goals=s.actors[elder].agency.goals.filter(g=>g.targetId===source+'-thermal-use');s.actors[elder].agency.goals[0].priority=100;
+ Object.assign(s.actors[elder].agency.personality,{ambition:0,diligence:100,caution:20});
+ const completed=turn(s,elder,'foreign-service');assert.equal(completed.result.affiliation?.complete,true,JSON.stringify(completed.result));s=completed.state;
+ assert.ok(opportunityGoals(s,s.actors[elder]).some(g=>g.targetId===petition));
+ // A remote official's absence is not secretly known to a representative.
+ const absent=structuredClone(s);absent.actors[leader].location=dest+'-village';
+ const departure=turn(s,elder,'foreign-departure'),counterfactual=turn(absent,elder,'foreign-departure-absent');
+ assert.ok(departure.result.movement,JSON.stringify(departure.result));assert.deepEqual(counterfactual.result.movement,departure.result.movement);s=departure.state;
+ let legs=1;while(s.actors[elder].location!==loc&&legs<10){const r=turn(s,elder,'foreign-leg-'+(++legs));assert.ok(r.result.movement,JSON.stringify(r.result));s=r.state;}
+ assert.equal(s.actors[elder].location,loc);assert.ok(legs>=2);
+ assert.equal(prepareTreatyAccess(s,s.targets[purchase],elder).reason,'treaty-access');
+ const pending=turn(s,elder,'foreign-petition');assert.equal(pending.result.political?.status,'pending',JSON.stringify(pending.result));s=pending.state;
+ const hostile=structuredClone(s);hostile.actors[leader].agency.goals=[];Object.assign(hostile.actors[leader].agency.personality,{diligence:0,sociability:0,caution:100});
+ assert.equal(turn(hostile,leader,'foreign-refusal').result.political?.status,'refused');
+ s.actors[leader].agency.goals=[];Object.assign(s.actors[leader].agency.personality,{diligence:100,sociability:100,caution:0});
+ const granted=turn(s,leader,'foreign-grant');assert.equal(granted.result.political?.status,'granted',JSON.stringify(granted.result));s=granted.state;
+ assert.equal(s.organisations[foreign].members[elder],undefined);assert.equal(s.politics?.treaties?.[treaty],undefined);
+ const proposed=turn(s,elder,'foreign-offer');assert.equal(proposed.result.political?.status,'offered',JSON.stringify(proposed.result));s=proposed.state;
+ assert.equal(prepareTreatyAccess(s,s.targets[purchase],elder).reason,'treaty-access');
+ const agreed=turn(s,leader,'foreign-ratify');assert.equal(agreed.result.political?.status,'active',JSON.stringify(agreed.result));s=agreed.state;
+ const before={coins:s.economy.balances[elder],vendor:s.economy.balances[quote.vendor],stock:s.goods.stocks[quote.vendor][quote.item],personal:s.goods.stocks[elder][quote.item]??0};
+ const bought=turn(s,elder,'foreign-buy');assert.equal(bought.result.success,true,JSON.stringify(bought.result));s=bought.state;
+ assert.equal(s.economy.balances[elder],before.coins-quote.price);assert.equal(s.economy.balances[quote.vendor],before.vendor+quote.price);
+ assert.equal(s.goods.stocks[quote.vendor][quote.item],before.stock-quote.quantity);assert.equal(s.goods.stocks[elder][quote.item],before.personal+quote.quantity);
+ s.actors[leader].agency.goals=[{id:'end-foreign-trade',targetId:'foreign-works-end',intent:'end-treaty',motive:'duty',priority:100,repeat:false,done:false}];
+ const ended=turn(s,leader,'foreign-end');assert.equal(ended.result.political?.status,'ended',JSON.stringify(ended.result));assert.equal(prepareTreatyAccess(ended.state,ended.state.targets[purchase],elder).reason,'treaty-access');assert.equal(recognised(ended.state,honour,guild,foreign),true);validate(ended.state);
+});

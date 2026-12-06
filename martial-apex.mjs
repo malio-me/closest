@@ -33,7 +33,7 @@ export function prepareApex(s,a,l,m,p,c,rank){const d=config(l),fail={reason:'ma
  if(b.hp&&s.actors[a].living.health.maxHp>Number.MAX_SAFE_INTEGER-b.hp)return {reason:'overflow'};return null;
 }
 export function applyApex(s,a,l,m,p){const d=config(l);if(p.kind==='raise-domain'){m.mc01.apex.field={location:s.actors[a].location,until:s.time+d.domain.duration};return;}
- const b=d[p.subject],v=m.mc01.apex??={completed:[]};v.completed.push(p.subject);if(b.hp)s.actors[a].living=advanceHealth(s.actors[a].living,s.actors[a].living.health.maxHp+b.hp);if(p.subject==='worldborne')v.adaptedRealm=s.actors[a].location;
+ const b=d[p.subject],v=m.mc01.apex??={completed:[]};v.completed.push(p.subject);if(b.hp)s.actors[a].living=advanceHealth(s.actors[a].living,s.actors[a].living.health.maxHp+b.hp,s);if(p.subject==='worldborne')v.adaptedRealm=s.actors[a].location;
 }
 export const apexReserve=(l,m)=>['heavenly','primordial'].reduce((n,k)=>n+(earned(m,k)?config(l)[k].reserve:0),0);
 export function apexStudyAllowed(l,m,k){const d=config(l);if(!d)return true;const i=apexStages.findIndex(x=>d[x].technique===k);return i<0|| (i===0?m.mc01?.embodiment?.length===5:earned(m,apexStages[i-1]));}

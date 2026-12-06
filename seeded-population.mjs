@@ -1,7 +1,8 @@
 // WGEN-01: generation into existing native, history, population and faith owners.
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
-import {drawPopulation,populationName,drawPopulationPotential} from './population.mjs';
+import {drawPopulation,populationName} from './population.mjs';
+import {eraTalent,eraCulture,eraAt} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -15,11 +16,11 @@ const paths=[
  ['transmutation','civil-service','relief','regulation'],
  ['covenant','archive-service','interpretation','communication']
 ];
-export function seededPopulationBatches(s,seed,h){
+export function seededPopulationBatches(s,seed,h,era){
  const rng={rng:(seed^0x734f210b)>>>0},draw=n=>drawPopulation(rng,n),pool=races.map(x=>[...x]),{batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
  const towns=Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map(k=>k+'-town');
  const out=[],year=365*86400,realm='divine-heavens';
- const aptitude=()=>drawPopulationPotential(rng);
+ const aptitude=loc=>eraTalent(rng,eraAt(s,seed,era,loc));
  const traits=()=>Array.from({length:5},()=>25+draw(51));
  const origin=()=>pool.splice(draw(pool.length),1)[0];
  const nativeGoal=(b,a,system,targetId,priority,repeat=false)=>b.actors[a].agency.goals.push({id:targetId,intent:'cultivate-'+system,targetId,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
@@ -50,6 +51,12 @@ export function seededPopulationBatches(s,seed,h){
    ['social','values working with others and becoming trusted locally']
   ];
   const origin=d(origins.length),path=d(paths.length),[motive,ambition]=motives[d(motives.length)],g=d(100);
+  const localEra=eraAt(s,seed,era,loc),culture=eraCulture(localEra),influenced=localEra&&(localEra.culture!=='concord'||localEra.customCulture)&&d(4)!==0;
+  const preferred=influenced?culture.motives[d(culture.motives.length)]:motive;
+  if(influenced){
+   const pressure=culture.pressures[d(culture.pressures.length)];
+   b.facts[bio].text+=' Their upbringing was affected by '+pressure+'. Their own response is shaped by personal priorities rather than a universal cultural obligation.';
+  }
   actor.living.gender=g<49?'woman':g<98?'man':'nonbinary';
   const f='fact-'+a+'-arrival',begin='fact-'+a+'-apprenticeship',adult=racialAdultYears(actor.living,s),elapsed=age-adult;
   const start=adult+d(Math.max(1,elapsed-2)),settled=origin===0?0:origin===2?start:adult+d(Math.max(1,elapsed));
@@ -60,10 +67,10 @@ export function seededPopulationBatches(s,seed,h){
   actor.knowledge.push(f,begin);actor.agency.shareable.push(f,begin);
   b.backgrounds[a].events=[{fact:begin,ageSeconds:start*year},{fact:f,ageSeconds:settled*year},{fact:bio,ageSeconds:age*year}].sort((x,y)=>x.ageSeconds-y.ageSeconds);
   b.backgrounds[a].careers[job].fact=begin;
-  return {motive,priority:65+d(26)};
+  return {motive:preferred,priority:65+d(26)};
  }
  for(const [i,[system,job,skill,focus]] of paths.entries()){
-  const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=populationName(rng),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
+  const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=populationName(rng),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(loc),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
   const bio=person(b,{id,name,location:loc,age,race,subtype,story:name+' is an independent '+job+' worker pursuing '+system+' training outside hereditary political office.',traits:traits(),job:career(job,[skill],2+draw(8),2+draw(7)),share:[guildFact,'fact-'+loc.slice(0,-5)]});
   const motivation=history(b,id,loc,bio,job,age);
   const assignment=id+'-livelihood';work(b,assignment,loc,guild,job,skill,['member']);
@@ -117,7 +124,7 @@ export function seededPopulationBatches(s,seed,h){
    b.facts[song]=fact(spiritEntity,'A remembered encounter at the local crossing.');
    b.actors[spirit].knowledge.push(info,song);b.actors[spirit].agency.shareable.push(song);
    b.spirits={[spirit]:{fact:info,axis:1,nature:'rootwater'}};
-   b.covenantEnroll[spirit]={law,talent:{group:'spiritual',disciplines:['covenant'],profile:aptitude()},focus:'communication'};
+   b.covenantEnroll[spirit]={law,talent:{group:'spiritual',disciplines:['covenant'],profile:aptitude(loc)},focus:'communication'};
    native(b,id,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    native(b,spirit,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    native(b,spirit,system,loc,'offer','offer-communion',{subject:id,fact:song},98,true);
@@ -131,11 +138,14 @@ export function seededPopulationBatches(s,seed,h){
  // New traditional divine inhabitants are genuinely separate from mortal
  // ancestry. No historical ascension or family relationship is fabricated.
  // The existing divine tradition authoring owns both sides of the relation.
- const loc=towns[draw(towns.length)],slug='seeded-tradition',org='power-'+slug,god='deity-'+slug,leader=org+'-leader',worker=org+'-worker',b=batch(),[race,subtype]=origin(),age=racialAdultYears({race})+6+draw(25),[name,aspect,concept,custodian]=[
+ const sacredTowns=Object.keys(era?.localEras??{}).length?towns.filter(loc=>eraAt(s,seed,era,loc)?.culture==='divine'):[];
+ const expanded=era?.culture==='divine'||sacredTowns.length>0;
+ for(let j=0;j<(expanded?3:1);j++){
+ const loc=sacredTowns.length?sacredTowns[j%sacredTowns.length]:towns[draw(towns.length)],slug=j?'seeded-tradition-'+(j+1):'seeded-tradition',org='power-'+slug,god='deity-'+slug,leader=org+'-leader',worker=org+'-worker',b=batch(),[race,subtype]=j?races[draw(races.length)]:origin(),age=racialAdultYears({race})+6+draw(25),[name,aspect,concept,custodian]=[
   ['Elariseth','Safe crossings and returning travellers','crossings','Aven of the Threshold'],
   ['Veylora','Remembrance and careful stewardship','remembrance','Iren of the Quiet Archive'],
   ['Mareth','Hearths and winter provisions','provision','Saren of the Granary']
- ][draw(3)];
+ ][expanded?j:draw(3)];
  b.entities[org]=entity('organisation',name+' Fellowship','An independent mortal tradition whose members decide whether to recognise patronage.',[link('entity',loc)]);
  b.facts['fact-'+org]=fact(org,'A voluntary tradition associated with '+aspect+'. Its proposed patronage grants no automatic blessings.');
  const headName=populationName(rng),workerName=populationName(rng),bio=person(b,{id:leader,name:headName,location:loc,age:38+draw(10),story:headName+' maintains the fellowship and evaluates proposed divine ties.',traits:traits(),job:career('ritual-service',['ritual'],7,8),org,share:['fact-'+org]});
@@ -144,7 +154,7 @@ export function seededPopulationBatches(s,seed,h){
  const assignment=worker+'-livelihood';work(b,assignment,loc,org,'ritual-service','ritual',['member']);
  b.actors[worker].agency.goals.push({id:'earn-livelihood',intent:'work',targetId:assignment,motive:motivation.motive,priority:motivation.priority,repeat:true,done:false,cooldown:86400});
  b.accounts.push(org);b.stocks[org]={};b.organisations[org]=institution(leaderRoles('Fellowship steward','Attendant'),[[leader,'leader'],[worker,'member']]);b.organisations[org].open=true;b.organisations[org].entryFact='fact-'+org;
- attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,aptitude()],focus:'legacy',mysticProfile:aptitude()});
+ attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,aptitude(loc)],focus:'legacy',mysticProfile:aptitude(loc)});
  b.inheritanceGenerate={[worker]:[nativePool('mysticism')],[god]:[nativePool('godhood')]};
  // Separate public actions fit the existing atomic registration limit;
  // no NPC goals reference these optional player-facing targets yet.
@@ -155,5 +165,7 @@ export function seededPopulationBatches(s,seed,h){
  for(const id of ['read-'+god,'read-sacred-site-'+slug,slug+'-assess-sacred',slug+'-prepare-rite',slug+'-petition-benediction',slug+'-benediction']){
   publicTargets[id]=b.targets[id];delete b.targets[id];
  }
- out.push(b,{targets:publicTargets});return out;
+ out.push(b,{targets:publicTargets});
+ }
+ return out;
 }

@@ -1,3 +1,4 @@
+import {regionalEra} from './historical-eras.mjs';
 // Regional educational institutions use the established academy, profession,
 // cultivation, mentorship and sponsorship owners. No attained spell, rank,
 // qualification or consent is supplied by enrollment.
@@ -36,12 +37,13 @@ function establishedTeacher(s,b,id,system,seed,age,fact){
  b.backgrounds[id].events.push({fact:key,ageSeconds:(age-3)*YEAR});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
  (b.historicalAttainment??={})[id]={fact:key,native:{[system]:native}};
 }
-export function seededSchools(s,seed,h){
+export function seededSchools(s,seed,h,mainEra){
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation,route}=h;
  return Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map((id,index)=>{
+  const era=regionalEra(s,seed,mainEra,id);
   const rng={rng:(seed^Math.imul(index+1,0x4b1d27eb)^0x17a832c9)>>>0},d=n=>drawPopulation(rng,n),pick=x=>x[d(x.length)],b=batch(),academy=id+'-school',town=id+'-town',village=id+'-satellite',local=s.world.entities[id].summary,profile=Object.entries(profiles).find(([k])=>local.includes(k))[1],{profession,skill,purpose}=profile,system=pick(profile.systems),law='foundation-'+system;
   const faculty=academy+'-faculty',student=academy+'-student',sponsor=id+'-satellite-authority',issuer=id+'-satellite-leader',info='fact-'+academy,history=info+'-history',name=s.world.entities[village].name+' '+profile.title;
-  const open=index===0||d(2)===0,tuition=open?1+d(2):3+d(4),capacity=3+d(6),minimum=20+d(3)*5;
+  const open=era?.education==='abundant'?d(5)!==0:era?.education==='scarce'?d(5)===0:index===0||d(2)===0,baseTuition=open?1+d(2):3+d(4),baseCapacity=3+d(6),tuition=era?.education==='abundant'?Math.max(1,Math.floor(baseTuition/2)):era?.education==='scarce'?baseTuition*4:baseTuition,capacity=era?.education==='abundant'?baseCapacity*4:era?.education==='scarce'?Math.max(2,Math.ceil(baseCapacity/3)):baseCapacity,minimum=20+d(3)*5;
   const paths=open?[{kind:'open'}]:[{kind:'professional',profession,subject:skill,minimum},...(system==='arcane'?[{kind:'arcane',subject:'academy-luminous-lance'}]:system==='runic'?[{kind:'runic',law,subject:'structure-bind'}]:system==='martial'?[{kind:'martial',law,proofs:['flesh'],awake:false}]:[{kind:'soul',law,minimum:2}])];
   const facultyName=populationName(rng),studentName=populationName(rng),traits=()=>Array.from({length:5},()=>25+d(51)),age=19+d(9),facultyAge=37+d(17);
   const affiliation={id:academy,roles:['member'],standing:1};

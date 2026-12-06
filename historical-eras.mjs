@@ -1,0 +1,219 @@
+// WG-02: fresh-world historical authorship. Existing native, calendar,
+// goods and civilian owners receive ordinary definitions, not global buffs.
+import {drawPopulation,drawPopulationPotential,populationName} from './population.mjs';
+import {regionAt} from './world-scope.mjs';
+const own=(o,k)=>Object.hasOwn(o,k);
+const levels=['scarce','ordinary','abundant'];
+const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',vitality:'ordinary',spatial:'ordinary',ecology:'ordinary',devotion:'ordinary',culture:'concord'};
+// Cultural patterns describe institutions and common pressures, not universal
+// morality, innate racial traits or a prescribed player personality.
+export const eraCultures={
+ concord:{value:'negotiated duties, trade and civic service',customs:['witness public agreements','honour dependable public service','debate local obligations'],pressures:['conflicting obligations to family and public office','access to stable employment'],motives:['duty','social','growth']},
+ cultivation:{value:'personal mastery, lineages of instruction and spiritual achievement',customs:['exchange accounts of breakthroughs','honour founding teachers','hold public demonstrations of learned arts'],pressures:['competition for distinguished mentors','expectations of family attainment'],motives:['growth','growth','duty','social']},
+ withering:{value:'preservation, resource stewardship and contested access to fading traditions',customs:['recite preserved teachings','record the use of scarce supplies','share or petition for reserve provisions'],pressures:['scarce supplies and inaccessible instruction','disagreement over preserving or sharing lost methods'],motives:['survival','duty','aid','growth']},
+ enlightenment:{value:'invention, empirical scholarship, craftsmanship and public infrastructure',customs:['exhibit new designs','debate practical discoveries','recognise excellent craftsmanship'],pressures:['competition for workshop access','disagreement over control of inventions'],motives:['growth','social','duty','aid']},
+ geniuses:{value:'innovation, individual distinction and intense competition for recognition',customs:['compare original methods','recognise unusual discoveries','debate assessments of ability'],pressures:['comparison with unusually accomplished peers','expectations of early distinction'],motives:['growth','growth','social','survival']},
+ war:{value:'security, discipline, loyalty and contested allegiances',customs:['remember absent soldiers','hold household provisioning assemblies','debate obligations to local protectors'],pressures:['the cost of defence and insecurity of travel','divided loyalties between communities'],motives:['survival','duty','aid','growth']},
+ beasts:{value:'knowledge of powerful creatures, territorial customs and negotiated coexistence',customs:['record seasonal creature movements','maintain boundary observances','honour successful wildlife stewardship'],pressures:['dangerous creature territories','disputes over hunting and habitat access'],motives:['survival','growth','duty','aid']},
+ divine:{value:'competing sacred traditions, ancestry, patronage and independent obligations',customs:['honour ancestral services','debate rival sacred interpretations','commemorate contested religious histories'],pressures:['competing obligations to patrons and kin','disagreement over religious authority'],motives:['duty','growth','social','survival']},
+ heroes:{value:'remarkable public achievements, exploration and disputed ideals of heroism',customs:['retell accounts of public feats','recognise local service','debate the obligations of the powerful'],pressures:['expectations of personal sacrifice','rival accounts of celebrated achievements'],motives:['aid','growth','duty','social']},
+ brutal:{value:'survival, contested authority and the tension between coercion and mutual aid',customs:['remember households lost to hardship','negotiate mutual protection','record debts and obligations'],pressures:['insecurity and exploitation','conflicts between self-preservation and solidarity'],motives:['survival','survival','growth','aid']}
+};
+export function eraCulture(era){return era?.customCulture??eraCultures[era?.culture]??eraCultures.concord;}
+const textValue=(v,max=400)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
+const textList=(v,min=1,max=12)=>Array.isArray(v)&&v.length>=min&&v.length<=max&&v.every(x=>textValue(x));
+function validCustomCulture(c){return c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).length===4&&textValue(c.value)&&textList(c.customs)&&textList(c.pressures,2)&&Array.isArray(c.motives)&&c.motives.length>0&&c.motives.length<=12&&c.motives.every(m=>['growth','survival','duty','aid','social'].includes(m));}
+const profiles={
+ concord:{name:'Concord Era',year:742,...defaults},
+ cultivation:{name:'Golden Age of Cultivation',year:316,...defaults,aether:'abundant',spiritual:'abundant',provisions:'abundant',vitality:'abundant',spatial:'abundant',masters:'abundant',education:'abundant',culture:'cultivation'},
+ withering:{name:'Age of Withering',year:187,...defaults,aether:'scarce',spiritual:'scarce',provisions:'scarce',vitality:'scarce',spatial:'scarce',masters:'scarce',education:'scarce',culture:'withering'},
+ enlightenment:{name:'Age of Enlightenment',year:224,...defaults,technical:'abundant',spatial:'abundant',provisions:'abundant',education:'abundant',culture:'enlightenment'},
+ geniuses:{name:'Age of Geniuses',year:93,...defaults,talent:'abundant',education:'abundant',culture:'geniuses'},
+ war:{name:'Age of Endless War',year:81,...defaults,conflict:'abundant',provisions:'scarce',education:'scarce',culture:'war'},
+ beasts:{name:'Age of Beast Supremacy',year:462,...defaults,conflict:'abundant',ecology:'abundant',vitality:'abundant',culture:'beasts'},
+ divine:{name:'Age of Divine Wars',year:133,...defaults,conflict:'abundant',spiritual:'abundant',devotion:'abundant',culture:'divine'},
+ heroes:{name:'Age of Heroes',year:207,...defaults,masters:'abundant',culture:'heroes'},
+ brutal:{name:'Age of Brutality',year:56,...defaults,conflict:'abundant',provisions:'scarce',education:'scarce',culture:'brutal'}
+};
+export function chooseHistoricalEra(seed,choice){
+ if(choice===undefined)return null; // legacy fixtures retain exact foundations
+ if(choice==='random'){const rng={rng:Math.imul(seed^0xc1785739,0x9e3779b1)>>>0};choice=Object.keys(profiles)[drawPopulation(rng,Object.keys(profiles).length)];}
+ if(typeof choice==='string'){if(!own(profiles,choice))throw Error('unknown historical era');return {...profiles[choice]};}
+ if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year','customCulture','civilisations','histories','localEras',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
+ const out={...defaults,...choice};
+ if(Object.keys(defaults).some(k=>k==='culture'?!own(eraCultures,out[k]):!levels.includes(out[k])))throw Error('invalid historical conditions');
+ if(out.customCulture!==undefined&&!validCustomCulture(out.customCulture))throw Error('invalid authored culture');
+ if(out.civilisations!==undefined&&(!Array.isArray(out.civilisations)||out.civilisations.length>8))throw Error('invalid authored civilisation list');
+ if(out.histories!==undefined&&(!out.histories||typeof out.histories!=='object'||Array.isArray(out.histories)||Object.values(out.histories).some(h=>!h||typeof h!=='object'||Object.keys(h).some(k=>!['era','year','periods','traditions'].includes(k))||!textList(h.periods,1)||!textList(h.traditions,1)||h.era!==undefined&&!textValue(h.era,100)||h.year!==undefined&&(!Number.isSafeInteger(h.year)||h.year<1||h.year>1000000000))))throw Error('invalid authored historical annals');
+ if(out.localEras!==undefined){
+  if(!out.localEras||typeof out.localEras!=='object'||Array.isArray(out.localEras)||Object.keys(out.localEras).length>12)throw Error('invalid local era definitions');
+  for(const [key,value] of Object.entries(out.localEras)){
+   if(!/^[a-z][a-z0-9-]{0,55}$/.test(key)||key==='elyndra-world'||value===undefined||value===null||typeof value==='object'&&Object.keys(value).some(k=>['localEras','civilisations','histories'].includes(k)))throw Error('invalid local era');
+   chooseHistoricalEra(seed,value);
+  }
+ }
+ return structuredClone(out);
+}
+// A single deterministic context selection serves material authoring and annals.
+export function scopedEra(main,seed,scope,world='elyndra-world'){
+ if(!main)return null;
+ const local=main.localEras?.[scope]??main.localEras?.[world];
+ let h=seed^0x64fe2781;for(const c of world)h=Math.imul(h^c.charCodeAt(0),16777619);
+ return local!==undefined?chooseHistoricalEra(h>>>0,local):world==='elyndra-world'?main:chooseHistoricalEra(h>>>0,'random');
+}
+export function regionalEra(s,seed,main,scope){
+ return scopedEra(main,seed,scope,s.worldScopes?.[scope]?.kind==='world'?scope:s.worldScopes?.[scope]?.parent??'elyndra-world');
+}
+export function eraAt(s,seed,main,location){return regionalEra(s,seed,main,regionAt(s,location));}
+// Only newly authored definitions; travel, trade and resources remain owned
+// by their ordinary laws. A batch can contain multiple local opportunities.
+export function applyLocalEraDefinitions(s,batch,seed,main,options={}){
+ if(!main)return batch;
+ const scopes={...s.worldScopes,...batch.worldScopes},at=loc=>Object.keys(scopes).find(k=>scopes[k].kind==='region'&&scopes[k].locations.includes(loc));
+ const local=loc=>{const r=at(loc);return scopedEra(main,seed,r,scopes[r]?.parent??'elyndra-world');};
+ for(const [id,t] of Object.entries(batch.targets??{}))applyEraDefinitions({targets:{[id]:t}},local(t.location),options);
+ const location=id=>batch.civilianSettlements?.[id]?.location??s.civilianSettlements?.[id]?.location??(batch.entities?.[id]?.links??s.world?.entities?.[id]?.links??[]).find(l=>l.kind==='entity'&&at(l.id))?.id??Object.values(batch.targets??{}).find(t=>t.goods?.vendor===id)?.location;
+ for(const [id,stock] of Object.entries(batch.stocks??{})){
+  const c=batch.civilianSettlements?.[id],entities=batch.entities?.[id]?{[id]:batch.entities[id]}:{};
+  applyEraDefinitions({entities,actors:batch.actors,stocks:{[id]:stock},...(c?{civilianSettlements:{[id]:c}}:{})},local(location(id)),options);
+ }
+ for(const [id,c] of Object.entries(batch.civilianSettlements??{}))if(!Object.hasOwn(batch.stocks??{},id))applyEraDefinitions({civilianSettlements:{[id]:c}},local(c.location),options);
+ for(const [id,v] of Object.entries(batch.divineEssenceSources??{}))applyEraDefinitions({divineEssenceSources:{[id]:v}},local(v.location??Object.values(batch.actors??{})[0]?.location),options);
+ return batch;
+}
+export function eraTalent(rng,era){
+ if(!era||era.talent==='ordinary')return drawPopulationPotential(rng);
+ // Provisional grouped potential distribution, not a rank or entitlement.
+ const weights=era.talent==='abundant'?[95,125,150,170,180,160,95,25]:[530,250,120,60,25,12,2,1];
+ let n=drawPopulation(rng,1000);
+ for(const [i,w] of weights.entries()){if(n<w)return ['F','E','D','C','B','A','S','SS'][i];n-=w;}
+ throw Error('invalid historical talent distribution');
+}
+// Fresh-character construction only. No native enrolment, proof, rank or
+// constitution is granted here; future enrolment consumes these same bases.
+export function initialEraPotential(s,living,seed,main,upbringing,opening){
+ if(!main)return;
+ const region=['region','world'].includes(s.worldScopes?.[upbringing]?.kind)?upbringing:regionAt(s,upbringing)??regionAt(s,opening);
+ const conditions=regionalEra(s,seed,main,region);
+ if(conditions.talent==='ordinary')return;
+ let salt=seed^0x287a5cf1;for(const c of region??opening)salt=Math.imul(salt^c.charCodeAt(0),16777619);
+ const rng={rng:salt>>>0},dev=living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};
+ for(const system of ['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism']){
+  if(dev.potential.some(p=>p.disciplines.includes(system)))continue;
+  dev.potential.push({group:system==='mysticism'?'sacred':system,disciplines:[system],profile:eraTalent(rng,conditions)});
+ }
+}
+const scale=(n,level,hi=5,lo=.2)=>Math.max(1,Math.round(n*(level==='abundant'?hi:level==='scarce'?lo:1)));
+const duration=(n,level)=>scale(n,level,.2,5);
+// Only alter newly authored definitions before registration. No changes to
+// live actors, native thresholds, evidence, combat, finite use accounting or
+// personal reserve capacity. Named institutions and actual resources remain.
+export function applyEraDefinitions(batch,era,{inheritedCurriculum=false}={}){
+ if(!era)return batch;
+ for(const t of Object.values(batch.targets??{})){
+  const a=t.arcane;if(!inheritedCurriculum&&a&&['study-principle','circulate'].includes(a.kind))a.seconds=duration(a.seconds,era.aether);
+  const soul=t.soul;if(!inheritedCurriculum&&soul&&['study-perception','study-resonance','study-refinement','meditate'].includes(soul.kind))soul.seconds=duration(soul.seconds,era.spiritual);
+  const r=t.runic;if(!inheritedCurriculum&&r&&r.kind==='study-glyph')r.seconds=duration(r.seconds,era.technical);
+  // Personal exercises use the appropriate local conditions; no proof,
+  // spell casting, divine assent, battle or paid material cost is changed.
+  if(!inheritedCurriculum){
+   const exercises=[['martial',['condition','circulate'],era.vitality],['dimensional',['study','recover','stabilize'],era.spatial],['transmutation',['study','regulate'],era.vitality],['covenant',['study','resonate','regulate'],era.spiritual],['mysticism',['prepare-rite'],era.devotion],['godhood',['draw-essence','stabilize-circulation'],era.devotion]];
+   for(const [system,kinds,condition] of exercises){const q=t[system];if(q&&kinds.includes(q.kind))q.seconds=Math.min(3600,duration(q.seconds,condition));}
+  }
+  const p=t.profession;if(p?.kind==='apprentice'&&p.profession==='scholarship')p.seconds=duration(p.seconds,era.technical);
+ }
+ for(const [owner,stock] of Object.entries(batch.stocks??{})){
+  if(!batch.entities?.[owner]||batch.actors?.[owner])continue;
+  if(stock['genesis-nutrient-fruit'])stock['genesis-nutrient-fruit']=scale(stock['genesis-nutrient-fruit'],era.provisions);
+  if(stock['highmere-grain'])stock['highmere-grain']=scale(stock['highmere-grain'],era.provisions);
+ }
+ for(const source of Object.values(batch.divineEssenceSources??{}))source.capacity=scale(source.capacity,era.devotion,5,.2);
+ for(const [id,c] of Object.entries(batch.civilianSettlements??{})){
+  c.productivity=Math.min(100,scale(scale(c.productivity,era.technical,3,.4),era.provisions,2,.35));
+  if(batch.stocks?.[id]?.[c.food])batch.stocks[id][c.food]=Math.min(c.storage,batch.stocks[id][c.food]);
+ }
+ return batch;
+}
+const ancient=[
+ ['Age of Root and Stone','Old traditions describe immense living forests and stone-bodied wanderers; scholars dispute whether the accounts concern distinct species or manifestations.'],
+ ['Age of the Deep','Coastal and cavern traditions speak of ancient leviathans and buried settlements; their dates and relationship remain uncertain.'],
+ ['Age of First Light','Early religious traditions describe independent luminous spirits and primordial sanctuaries; no universal origin is established.'],
+ ['Age of the Lost Artificers','Fragmentary traditions attribute ancient structures to vanished engineers and nonmortal constructs; the makers remain disputed.'],
+ ['Age of the Old Beasts','Early accounts remember powerful native beasts and forgotten mortal communities; no single species is known to have ruled every world.'],
+ ['Age of the Long Migration','Oral histories recount ancestral migrations, abandoned settlements and encounters with unfamiliar peoples; the earliest chronology remains incomplete.']
+];
+export function historicalWorldBatch(s,seed,main){
+ const b={entities:{},facts:{},calendars:{},targets:{}};
+ if(!main)return b;
+ const rng={rng:(seed^0x64fe2781)>>>0},calendar=s.calendars.common;
+ for(const [id,h] of Object.entries(main.histories??{}))if(!['region','world'].includes(s.worldScopes[id]?.kind)||id==='elyndra-world'&&(h.era!==undefined&&h.era!==main.name||h.year!==undefined&&h.year!==main.year))throw Error('invalid authored history world or main calendar');
+ for(const key of Object.keys(main.localEras??{}))if(!['region','world'].includes(s.worldScopes[key]?.kind))throw Error('unknown local era scope '+key);
+ // A polity's public founding history does not require an independent calendar.
+ const polityAt=k=>{if(!k.startsWith('era-polity-')||!k.endsWith('-region'))return undefined;const p=k.slice(0,-7);return s.world.entities[p]?.kind==='kingdom'&&s.world.facts['fact-'+p]?p:undefined;};
+ const explicit=k=>Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k);
+ for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>w.kind==='world'||w.kind==='region'&&(explicit(k)||polityAt(k))).sort(([a],[b])=>a.localeCompare(b))){
+  const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)},polity=polityAt(world),profile=main.civilisations?.find(c=>'era-polity-'+c.id===polity),culture=profile?.culture??eraCulture(era);
+  const reckoning=authored??(w.kind==='region'&&!explicit(world)?main.histories?.[w.parent]:undefined);
+  if(reckoning&&world!=='elyndra-world'){era.name=reckoning.era??era.name;era.year=reckoning.year??era.year;}
+  const pool=[...ancient],past=(!polity||explicit(world))?Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]):[],id='era-history-'+world,name=s.world.entities[world].name;
+  const founding=polity?s.world.facts['fact-'+polity].text:undefined;
+  const earlier=authored?'Earlier local traditions refer to '+authored.periods.join('; ')+'. Their earliest chronology is disputed.':founding?founding+' Earlier chronology remains incomplete.':'Earlier local traditions refer to '+past.map(x=>x[0]).join('; ')+'. Their earliest chronology is disputed.';
+  b.entities[id]={kind:'archive',name:name+' Historical Annals',summary:'Local chronological traditions and the presently recognised period.',links:[{kind:'entity',id:world}]};
+  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' at campaign opening uses the '+era.name+' calendar; its opening year is '+era.year+'. '+earlier};
+  b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:authored?authored.traditions.join(' '):founding?'Local accounts differ about events preceding the recorded foundation. No complete earlier chronology is established.':past.map(x=>x[1]).join(' ')};
+  b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:'Influential local traditions emphasise '+culture.value+'. Individual households, institutions and dissenters have differing views.'};
+  b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'; embodied conditions '+era.vitality+'; spatial conditions '+era.spatial+'; ecological abundance '+era.ecology+'; divine resources '+era.devotion+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
+  if(world!=='elyndra-world'&&(w.kind==='world'||explicit(world)))b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
+  if(polity){
+   const records=['fact-'+id,'fact-'+id+'-culture','fact-'+id+'-conditions','fact-'+polity,'fact-'+polity+'-authority','fact-'+polity+'-service'].filter(k=>Object.hasOwn(b.facts,k)||Object.hasOwn(s.world.facts,k));
+   for(const suffix of ['capital','village']){const location=polity+'-'+suffix;if(!w.locations.includes(location))continue;
+    b.targets[id+'-read-'+suffix]={location,progress:0,context:{publicNotice:true,description:'Read the local founding, civic and historical records.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:records}};
+   }
+  }
+ }
+ return b;
+}
+export function localHistoricalFacts(s,location){
+ const r=s.worldScopes?.[location]?.kind==='region'?location:regionAt(s,location),world=s.worldScopes?.[r]?.parent??(s.worldScopes?.[location]?.kind==='world'?location:'elyndra-world'),local='fact-era-history-'+r,parent='fact-era-history-'+world;
+ const ids=s.world.facts[local]?[local,parent]:[parent];
+ return [...new Set(ids.flatMap(id=>[id,id+'-conditions',id+'-culture']))].filter(k=>s.world?.facts[k]?.kind==='fact');
+}
+
+// Historical specialists are new people, not upgrades to live characters.
+// One represented survivor remains possible in a diminished era; the wider
+// population is abstract. No era imposes a ceiling on individual attainment.
+export function eraMasterBatches(s,seed,era,h){
+ if(!era)return [];
+ const rng={rng:Math.imul(seed^0x17cf58a9,0x9e3779b1)>>>0},d=n=>drawPopulation(rng,n),{batch,person,career}=h;
+ const paths=['martial','arcane','soul','runic'],cohorts=[];
+ // The existing specialist occupations are anchor points, not a cap on
+ // GM-authored masters. Each local region supplies its own conditions.
+ if(!Object.keys(era.localEras??{}).length){
+  const count=era.masters==='abundant'?12+d(7):era.masters==='scarce'?1:0;
+  for(let i=0;i<count;i++)cohorts.push({system:paths[(i+(seed>>>0)%paths.length)%paths.length],conditions:era,rng});
+ }else{
+  const locations=[...new Set(paths.map(system=>s.actors['seeded-native-'+system]?.location).filter(Boolean))].sort();
+  for(const loc of locations){
+   const conditions=eraAt(s,seed,era,loc),localPaths=paths.filter(system=>s.actors['seeded-native-'+system]?.location===loc);
+   let salt=seed^0x17cf58a9;for(const c of loc)salt=Math.imul(salt^c.charCodeAt(0),16777619);
+   const localRng={rng:salt>>>0},count=conditions.masters==='abundant'?localPaths.length*3+drawPopulation(localRng,localPaths.length+1):conditions.masters==='scarce'?1:0;
+   for(let i=0;i<count;i++)cohorts.push({system:localPaths[i%localPaths.length],conditions,rng:localRng});
+  }
+ }
+ const out=[];
+ for(const [i,cohort] of cohorts.entries()){
+  const {system,conditions,rng}=cohort,d=n=>drawPopulation(rng,n),source='seeded-native-'+system,peer=s.actors[source],target=s.targets[source+'-livelihood'];
+  if(!peer||!target?.profession)throw Error('missing historical specialist context');
+  const b=batch(),id='era-master-'+(i+1),loc=peer.location,job=target.profession,org=job.employer,law='foundation-'+system,name=populationName(rng),race=d(2)?'elf':'human',age=race==='elf'?65+d(116):28+d(49),profile=eraTalent(rng,conditions);
+  const focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
+  const native=system==='martial'?{realm:18+d(3),vital:100}:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  const attainment=system==='martial'?'advanced Martial cultivation through the intent and embodiment disciplines':system==='arcane'?'an established Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Refinement':'an established Fifth Order Runic practice';
+  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
+  const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
+  b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:2}};
+  b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
+  b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
+  out.push(b);
+ }
+ return out;
+}

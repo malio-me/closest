@@ -94,7 +94,7 @@ import {registerPatronage,patronageIntent,validatePatronage,preparePatronage,app
 import {divineIntents,validateDivinities,prepareAscension,applyAscension,divineView} from './divine-identity.mjs';
 import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,recordDeath,lifecycleView,estateGoals} from './lifecycle.mjs';
 import {validateFamilies,prepareKinship,familyView} from './families.mjs';
-import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView,publishHouseVacancies,houseSuccessionGoals,recognitionGoals,institutionalContractGoals} from './politics.mjs';
+import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView,publishHouseVacancies,houseSuccessionGoals,recognitionGoals,recognitionPetitionReady,institutionalContractGoals} from './politics.mjs';
 import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView,institutionalOptions,organisationAdministration,validOrganisationInputs,organisationIntents,recruitmentGoals,institutionalDutyGoals} from './organisations.mjs';
 import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,finishWildUnmaking,scopeContains,annihilatedLocation,scopeTotals,collapseHabitat,reservedWildlife,realmAtlasView,riftAtlasView,damageHabitatCapacity,applyWildlifeRelocation} from './world-scope.mjs';
 import {advanceRiftEmergence,localSurveyOptions,localPassageOptions,frontierOptions,advanceFrontierEncounters,frontierEncounters} from './rift-emergence.mjs';
@@ -290,7 +290,7 @@ function registeredRunicTraining(s,a,t){
 }
 function institutionalTraining(s,a,t,key){
  const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a];
- return !!o&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation'].includes(k))&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&!prepareAffiliation(s,t,a)?.reason;
+ return !!o&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation','opportunity'].includes(k))&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&(!t.opportunity||opportunityAvailable(s,actor,t)&&opportunityIntent(t,'cultivate-'+key))&&!prepareAffiliation(s,t,a)?.reason;
 }
 // First native study is an explicit action, not a new rank or a background
 // edit. The ordinary native registration owner assigns any missing aptitude
@@ -3633,12 +3633,14 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(strategic&&(t.warfare||t.combat?.kind==='battlefield')&&destination!==a.location)continue;
   if(t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,goal.intent)))continue;
   const remote=destination!==a.location&&!remoteSoulAction(s,{...q,intent:goal.intent},t)&&!remoteArcaneAction(s,{...q,intent:goal.intent},t);
-  // Travelling merchants act on their known commercial route rather than
-  // inspecting a distant vendor's actual funds or stock through simulation.
-  if(remote&&goal.source==='commerce'){
+  // Travel on disclosed commercial or recognition opportunities without
+  // simulating a distant vendor's stock or foreign official's whereabouts.
+  if(remote&&(goal.source==='commerce'||goal.intent==='petition-recognition')){
+   if(goal.intent==='petition-recognition'&&!recognitionPetitionReady(s,q.actorId,t))continue;
+   const destinationCost=goal.source==='commerce'?t.goods.cost:t.political.cost;
    for(const targetId of routeToward(s,a,destination)){
     const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
-    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=t.goods.cost){
+    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=destinationCost&&(!t.opportunity||leg.action.seconds+(t.political?.seconds??t.goods.seconds)<=t.opportunity.closesAt-s.time)){
      const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;
     }
    }
