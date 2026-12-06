@@ -406,3 +406,20 @@ test('administration scene exposes real authorized treasury actions and removes 
  assert.equal(scene(paid.state).administration.management.find(x=>x.id==='guild').coins,1);
  assert.deepEqual(lockedGameplayOperation(paid.state,request,'player',{worldTurns:0}),paid);validate(paid.state);
 });
+
+test('strategic leaders independently perform disclosed funded institutional duties and stop at completion',()=>{
+ let s=setup();
+ const foundation=author(s,{facts:{'fact-guild':{entityId:'guild',kind:'fact',text:'The guild is researching the old ruins.',discovery:'narrative'}},professions:{scribe:{skills:[],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},targets:{researchDuty:{location:'yard',progress:0,profession:{kind:'work',profession:'scribe',minimumCP:0,cost:1,seconds:5,dc:1,cp:2,uses:5,requiresSkills:[],requiresQualifications:[],wage:2,fee:0,employer:'guild',reputation:1},affiliation:{id:'guild',roles:['leader'],objective:'research',progress:1,standing:5}}}});
+ assert.equal(foundation.result.status,'committed',JSON.stringify(foundation.result));s=foundation.state;
+ s.actors.b.agency.politicalStrategy=true;s.economy.balances.guild=4;validate(s);
+ const choose=state=>nextNpcTurn(state,'world');
+ assert.equal(choose(s),null);
+ s.actors.b.knowledge.push('fact-guild');validate(s);
+ const poor=structuredClone(s);poor.economy.balances.guild=1;assert.equal(choose(poor),null);
+ const off=structuredClone(s);off.actors.b.agency.politicalStrategy=false;assert.equal(choose(off),null);
+ const before=JSON.stringify(s),request=choose(s);assert.ok(request);assert.equal(JSON.stringify(s),before);
+ let r=resolve(s,request,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,'researchDuty');assert.equal(r.result.success,true);assert.equal(r.state.organisations.guild.objectives.research.progress,1);assert.equal(r.state.economy.balances.guild,2);assert.equal(r.state.economy.balances.b,2);assert.deepEqual(resolve(r.state,request,'world'),r);validate(r.state);
+ s=r.state;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);
+ const next=choose(s);assert.ok(next);r=resolve(s,next,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.affiliation.complete,true);assert.equal(r.state.organisations.guild.objectives.research.progress,2);assert.equal(r.state.economy.balances.guild,0);assert.equal(r.state.economy.balances.b,4);assert.deepEqual(r.state.actors.b.agency.goals,[]);assert.equal(r.state.actors.b.career.scribe.cp,4);validate(r.state);
+ s=r.state;s.economy.balances.guild=4;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);assert.equal(choose(s),null);
+});
