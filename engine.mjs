@@ -69,7 +69,7 @@ import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyR
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
-import {arcaneIntent,validateArcane,prepareArcane,applyArcane,prepareArcaneUse,applyArcaneUse,arcaneView,originalFormula} from './arcane.mjs';
+import {arcaneIntent,validateArcane,prepareArcane,applyArcane,prepareArcaneUse,applyArcaneUse,arcaneView,originalFormula,contextualCircleTransition} from './arcane.mjs';
 import {expressionRetainedAction} from './soul-expressions.mjs';
 import {cycleRenewalAllowed} from './soul-origin.mjs';
 import {engraveDiscovery} from './soul-architecture.mjs';
@@ -347,6 +347,7 @@ function contextualTraining(s,actorId){
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,seconds,dc:8,...fields}});
   };
   const arc=s.arcane?.[actorId],martial=s.martial?.[actorId],soul=s.souls?.[actorId];
+  const breakthrough=contextualCircleTransition(s,actorId);if(breakthrough)add('arcane',breakthrough);
   if(arc?.circle>=0&&arc.open.includes('core')){
    offer('arcane','circulate',{effort:10});offer('arcane','stabilize',{effort:10});
    if(arc.circle>=2&&s.arcaneLaws[arc.law].refinementLaw)offer('arcane','form-mana-barrier',{},5);
@@ -3326,6 +3327,13 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(planAction(s,{actorId,targetId:id,intent:d.intent},principal).reason)continue;
    add(d.system,t,id,'growth',10);break;
   }
+ }
+ // Mature arcanists can choose an earned breakthrough as a voluntary
+ // personal goal. Invention and existing duties retain their priority.
+ if(s.arcane?.[actorId]?.circle>=5){
+  const next=s.arcane[actorId].circle+1;
+  const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'arcane')&&t.arcane.law===s.arcane[actorId].law&&t.arcane.kind==='advance-circle'&&t.arcane.subject===next),...Object.entries(portable).filter(([,x])=>x.key==='arcane'&&x.target.arcane.kind==='advance-circle').map(([id,x])=>[id,x.target])];
+  for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-arcane'},principal).reason)continue;add('arcane',t,id,'growth',10);break;}
  }
  // Divine self-development competes with duties, invention and survival.
  // Reuse the local native planner for actual structural steps and finite
