@@ -7,6 +7,8 @@ import {partyView} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans} from './families.mjs';
 import {validDialogue,contextualDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
+import {activeCombatGuard,activeControl} from './combat.mjs';
+import {activeRecovery} from './combat-timing.mjs';
 import {contextualWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function eligible(s,q,principal){
@@ -131,6 +133,9 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // actions retain their established autonomous follow-up cadence.
  let interruption=lostPhysicalFreedom(s,n,q.actorId)?'danger':(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null;
  if(interruption)return {state:n,result:first.result,interruption};
+ // A local combat exchange must not be stretched by unrelated serial
+ // off-screen work. Leave that work due for ordinary world passage.
+ const encounterOnly=!!(first.result.combat||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
  const incoming=[],control=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
@@ -138,7 +143,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   const parallel=n.time===first.state.time&&n.time>s.time;
   if(n.history[q.requestId].result.waiting?.period?.boundary||completeBy!==undefined&&n.time>=completeBy&&!parallel)break;
   const coarse=first.result.waiting?.period||first.result.sustained;
-  const out=resolveScheduledNpcTurn(n,'world',{...(i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred,occupied}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});if(!out)break;
+  const out=resolveScheduledNpcTurn(n,'world',{...(encounterOnly?{focusActor:q.actorId,encounterOnly}:i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred,occupied}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});if(!out)break;
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
   // Only impacts on the player are observable here. Do not expose remote
   // NPC actions, attacker statistics, private goals or unseen combatants.

@@ -605,3 +605,21 @@ test('an independent surrender returns a live decision to its recipient without 
  const captured=lockedGameplayOperation(n,accept,'player',{worldTurns:0});assert.equal(captured.result.status,'committed');assert.equal(captured.state.history[accept.requestId].result.combat.acceptedSurrender,true);assert.equal(captured.state.actors.b.combatHold.phase,'captured');assert.equal(captured.state.actors.b.combatSurrender,undefined);validate(captured.state);
  assert.equal(lockedGameplayOperation(n,request,'player',{worldTurns:5}).state,n);validate(n);
 });
+
+
+// A live encounter in a mature world must not spend the fighter's short
+// defensive window on an arbitrarily overdue distant NPC's routine.
+test('combat follow-ups retain the local exchange clock while distant work stays due',()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.time=1200;s.actors.a.living=ordinaryHuman('Traveller');
+ const npc=(name,location,targetId,nextAt)=>({controller:'world',location,mana:100,attribute:30,proficiency:2,knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:60,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[{id:'task',targetId,intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt}}});
+ s.actors.b=npc('Local assailant','yard','local-blow',1203);s.actors.c=npc('Distant worker','elsewhere','remote-work',0);
+ for(const a of Object.values(s.actors))Object.assign(a.living.health,{stamina:100,maxStamina:100});
+ s.targets['local-blow']={location:'yard',progress:0,context:{actorId:'b',description:'A local blow',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:12,damageKind:'kinetic',repeatable:true}};
+ s.targets['remote-work']={location:'elsewhere',progress:0,context:{actorId:'c',description:'Distant activity',dc:1,cost:1,seconds:30,uses:1,requiresKnowledge:[],successFacts:[]}};
+ validate(s);assert.equal(nextNpcTurn(s,'world',{focusActor:'a'}).actorId,'c');
+ const plan=inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',{stance:'brace'});assert.equal(plan.ready,true);
+ const request={...q,requestId:'local-brace',intent:plan.intent,targetId:plan.targetId,inputs:plan.inputs},guard=lockedGameplayOperation(s,request,'player',{worldTurns:1});
+ assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.state.time,1200+plan.seconds);assert.equal(guard.state.revision,1);assert.deepEqual(guard.state.actors.c,s.actors.c);
+ const n=guard.state,wait={...q,requestId:'combat-wait',expectedRevision:n.revision,intent:'wait',targetId:'wait-1'},reply=lockedGameplayOperation(n,wait,'player',{worldTurns:1});
+ assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.equal(reply.state.time,n.time+6);assert.ok(reply.state.history[wait.requestId].result.gameplayIncoming?.length);assert.deepEqual(reply.state.actors.c,s.actors.c);assert.equal(nextNpcTurn(reply.state,'world').actorId,'c');assert.equal(lockedGameplayOperation(reply.state,wait,'player',{worldTurns:1}).state,reply.state);validate(reply.state);
+});

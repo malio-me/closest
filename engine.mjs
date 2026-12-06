@@ -4024,7 +4024,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  }
  return participant&&occupied?{start:earliest,end:earliest+p.action.seconds,participant}:start;
 }
-function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied}={}){
+function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,encounterOnly=false}={}){
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
@@ -4033,7 +4033,7 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
  // With a one-turn budget, sufficiently overdue distant actors must still
  // be able to act. No new queue, saved cursor or extra elapsed time.
  const dueOrder=id=>s.actors[id].agency.routine.nextAt-300*relevance(id);
- const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
+ const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
  let requestId=`routine-${s.revision}`,i=0;
  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
@@ -4043,6 +4043,9 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
   if(selected){
+   // During an actual player combat exchange, preserve the chosen NPC
+   // response rather than substitute an unrelated serial world task.
+   if(encounterOnly&&!selected.planned.combat&&selected.goal.source!=='combat'&&selected.goal.tactic!=='retreat'&&selected.goal.tactic!=='pursuit')continue;
    const encounter=parallelEncounter(s,parallelBefore,parallelFocus,actorId,selected,occupied,deferred);
    if(encounter===null)continue;
    if(encounter!==undefined)return {q,selected,parallelStart:encounter.start,encounter:encounter.encounter};
