@@ -4182,7 +4182,10 @@ export function inspectOrganisationAction(s,actorId,principal,targetId,intent,in
 }
 function ownOrganisationMember(s,id,a){return Object.hasOwn(s.organisations[id].members,a);}
 export function inspectCivicOrders(s,actorId,principal){
- validate(s);if(!authorized(s,principal,actorId))throw Error('unauthorized');
+ validate(s);return inspectCivicOrdersPrepared(s,actorId,principal);
+}
+function inspectCivicOrdersPrepared(s,actorId,principal){
+ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  const plan=(targetId,intent)=>planAction(s,{actorId,targetId,intent},principal);
  // Command orders are authored to the actual commander, not a public
  // catalogue of enemy intentions. The ordinary planner checks authority,
@@ -4190,8 +4193,8 @@ export function inspectCivicOrders(s,actorId,principal){
  const actor=s.actors[actorId],militaryOptions=Object.entries(s.targets).filter(([targetId,t])=>t.warfare&&t.context?.actorId===actorId&&t.location===actor.location&&!Object.hasOwn(t,'secret')&&!plan(targetId,'attempt').reason).map(([targetId,t])=>{
   const p=t.warfare;return {targetId,intent:'attempt',kind:p.kind,description:t.context.description,seconds:t.context.seconds,...(p.campaign?{campaign:p.campaign}:{}),...(p.unit?{unit:p.unit}:{}),...(p.count!==undefined?{count:p.count}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
  });
- const judicialOptions=justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason);
- return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!plan(targetId,'attempt').reason),institutionalOptions:institutionalOptions(s,actorId,plan),militaryOptions,judicialOptions,...organisationAdministration(s,actorId)};
+ const judicialOptions=justiceOptions(s,actorId,q=>!Object.hasOwn(s.targets[q.targetId],'secret')&&!planAction(s,q,principal).reason);
+ return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!Object.hasOwn(s.targets[targetId],'secret')&&!plan(targetId,'attempt').reason),institutionalOptions:institutionalOptions(s,actorId,plan),militaryOptions,judicialOptions,...organisationAdministration(s,actorId)};
 }
 function nonemptyView(key,rows){return rows.length?{[key]:rows}:{};}
 export function view(s,actorId,principal){
@@ -4226,7 +4229,9 @@ function gameplaySceneDataPrepared(s,actorId,principal,{local=false,scene}={}){
  if(local){
   data.local=inspectLocalActionsPrepared(s,actorId,principal);
   if(scene==='training')data.training=nativeProgressionOptionsPrepared(s,actorId,principal);
+  if(scene==='administration')data.administration=inspectCivicOrdersPrepared(s,actorId,principal);
   if(scene==='divine'){
+   data.divineTraining=nativeProgressionOptionsPrepared(s,actorId,principal).filter(x=>x.intent==='cultivate-godhood');
    data.patronage=inspectPatronageActionsPrepared(s,actorId,principal);
    data.continuity=continuityOptionsPrepared(s,actorId,principal);
   }
