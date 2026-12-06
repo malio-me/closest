@@ -274,3 +274,72 @@ test('gateway rejects historical rules without opening a write or migrating the 
   assert.equal(readFileSync(path,'utf8'),before);validate(s);
  }finally{rmSync(d,{recursive:true,force:true});}
 });
+
+
+test('WGEN third seed: established traveller trades across regions and explores an emergent realm through the gameplay gateway',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-seeded-realm-'));
+ try{
+  const campaignId='seeded-realm-journey',scope={campaignId,actorId:'a'},path=join(d,campaignId+'.json'),first='seeded-frontier-1',second='seeded-frontier-2',grain='highmere-grain';
+  const call=(intent,extra={},principal='player')=>dispatchGateway(d,principal,{...scope,intent,...extra});
+  const state=()=>JSON.parse(readFileSync(path,'utf8'));
+  // An already established world, followed by the explicitly selected
+  // personal history of a travelling Martial practitioner.
+  const draft=await call('gameplay-world-prepare',{worldOptions:{seed:4,worldRegion:'valedorn'}},'gm');
+  const opening=await call('gameplay-world-view',{},'gm');
+  assert.equal(opening.revision,draft.revision);
+  let v=await call('gameplay-world-finalize',{expectedRevision:draft.revision,creationOptions:{playerName:'Sera Ash',region:'valedorn',playerAge:31,creation:{origin:'commoner',race:'human',family:'none',discipline:'martial',possessions:'none',historicalAttainment:{native:{martial:{realm:6,vital:10}},coins:40,biography:'Sera trained as a Martial practitioner before taking to the trade roads, saving money for her travels.'}}}},'gm');
+  const initial=state();assert.equal(v.location,'valedorn-capital');assert.equal(initial.time,draft.time);assert.equal(initial.martial.a.awake,true);assert.equal(initial.martial.a.vital,10);assert.equal(initial.economy.balances.a,40);
+  assert.ok(initial.backgrounds.a.events.some(x=>x.fact==='fact-player-native-attainment'));
+  assert.ok(!Object.keys(initial.history).some(k=>k.startsWith('foundation-player-native-0')));
+  const act=async(targetId,intent='attempt',options={})=>{
+   const action={...scope,requestId:'realm-journey-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId,intent},envelope={action,worldTurns:0,...options};
+   const out=await call('gameplay-turn',envelope);assert.equal(out.status,'committed',JSON.stringify(out));v=out.current;return {out,envelope};
+  };
+  const survey=async target=>{for(let n=0;n<4;n++)if((await act(target)).out.success)return;assert.fail('Survey not completed after four actual attempts: '+target);};
+  await act(first+'-notice-approach');await act(first+'-road','move');assert.equal(v.location,first+'-town');
+  // Trade with actual independently owned regional markets.
+  await act(first+'-grain-road-notice');
+  const sourceMarket='market-'+first+'-grain',destMarket='market-'+second+'-grain',beforeTrade=state();
+  await act('seeded-grain-road-buy','buy');
+  assert.equal(state().goods.stocks[sourceMarket][grain],beforeTrade.goods.stocks[sourceMarket][grain]-4);
+  assert.equal(state().goods.stocks.a[grain],4);assert.equal(state().economy.balances.a,beforeTrade.economy.balances.a-4);
+  if(state().targets[second+'-road'].location!==v.location)await act(first+'-return','move');
+  await act(second+'-notice-approach');await act(second+'-road','move');assert.equal(v.location,second+'-town');
+  await act('seeded-grain-road-sell','sell');
+  assert.equal(state().goods.stocks.a[grain],undefined);assert.equal(state().goods.stocks[destMarket][grain],(beforeTrade.goods.stocks[destMarket][grain]??0)+4);
+  assert.equal(state().economy.balances.a,beforeTrade.economy.balances.a+2);
+  await act(second+'-return','move');if(v.location!==first+'-town')await act(first+'-road','move');
+  assert.equal(v.location,first+'-town');
+  // A public local tradition is not automatic divine patronage or access
+  // to an attendant's private knowledge.
+  const obs=first+'-observance';await act(obs+'-notice-town');
+  assert.ok(state().actors.a.knowledge.includes('fact-'+first+'-shared-history'));
+  assert.ok(!state().actors.a.knowledge.includes('fact-'+obs+'-rumour'));
+  await act(obs+'-join','join');assert.equal(state().organisations[obs].members.a.role,'member');assert.equal(state().mysticism?.a,undefined);
+  // The traveller takes a three-hour layover. The natural aperture is
+  // produced by normal shared chronology, not a GM time edit or reroll.
+  const source=state().dimensionalAnchors['seeded-lattice-1'].emergence,base='natural-'+source.key;
+  if(!state().dimensionalRifts[base+'-out']){
+   const waiting=await act('wait-600','wait',{repeat:18,maxSeconds:10800});
+   assert.equal(waiting.out.activity.elapsed,10800);
+  }
+  assert.ok(state().dimensionalRifts[base+'-out']);
+  assert.ok(!state().actors.a.knowledge.includes('fact-'+base+'-region'));
+  await survey(base+'-survey-out');await act(base+'-pass-out','move');assert.equal(v.location,base+'-landing');
+  await survey(base+'-survey-site');
+  const mineral=state().targets[base+'-gather'].goods.item,beforeGather=state();
+  await act(base+'-gather','gather');assert.equal(state().goods.stocks.a[mineral],2);
+  assert.ok(state().actors.a.living.health.hp<=beforeGather.actors.a.living.health.hp);
+  await act(base+'-enter-town','move');await survey(base+'-survey-town');
+  assert.equal(state().actors[base+'-steward'].controller,'world');
+  const beforeMarket=state();await act(base+'-buy-grain','buy');await act(base+'-sell-mineral','sell');
+  assert.equal(state().goods.stocks[base+'-council'][mineral],(beforeMarket.goods.stocks[base+'-council'][mineral]??0)+1);
+  assert.equal(state().goods.stocks.a[mineral],1);assert.equal(state().economy.balances.a,beforeMarket.economy.balances.a);
+  await act(base+'-leave-town','move');await survey(base+'-survey-back');
+  const returned=await act(base+'-pass-back','move');assert.equal(v.location,first+'-town');
+  const saved=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-turn',returned.envelope),returned.out);assert.equal(readFileSync(path,'utf8'),saved);
+  const reopened=await call('gameplay-scene');assert.equal(reopened.location,first+'-town');assert.equal(reopened.revision,state().revision);
+  assert.equal(state().martial.a.realm,initial.martial.a.realm);validate(state());
+  console.log('Seed 4 journey:',state().world.entities[first].name,'realm:',state().world.entities[base+'-realm'].name,'coins:',state().economy.balances.a,'elapsed:',state().time-initial.time,'revision:',state().revision);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
