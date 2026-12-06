@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {chooseHistoricalEra,applyEraDefinitions,eraTalent,historicalWorldBatch,localHistoricalFacts} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate} from './engine.mjs';
-import {calendarDate} from './immersion.mjs';
+import {calendarDate,localCalendarDate} from './immersion.mjs';
 test('historical era selection is seeded, open to coherent authored combinations and preserves legacy fixtures',()=>{
  assert.equal(chooseHistoricalEra(1),null);
  assert.deepEqual(chooseHistoricalEra(42,'random'),chooseHistoricalEra(42,'random'));
@@ -29,7 +29,9 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  assert.equal(d.state.actors.a.living.name,'Reserved player slot');
  assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,150);
  assert.ok(d.state.world.facts['fact-era-history-elyndra-world']);
- assert.ok(Object.keys(d.state.calendars).some(k=>k.startsWith('era-history-')));
+ const key=Object.keys(d.state.calendars).find(k=>k.startsWith('era-history-'));assert.ok(key);
+ const world=key.slice('era-history-'.length),region=Object.values(d.state.worldScopes).find(x=>x.kind==='region'&&x.parent===world);assert.ok(region);
+ assert.deepEqual(localCalendarDate(d.state,region.locations[0]),calendarDate(d.state,key));
  const s=finishStartingWorld(d,{playerName:'Iria',playerAge:15,region:'asteria',creation:{origin:'commoner',race:'human',discipline:'none',family:'none'}});
  validate(s);assert.equal(calendarDate(s).era,'Golden Age of Cultivation');
  assert.ok(s.actors.a.knowledge.includes('fact-era-history-elyndra-world'));

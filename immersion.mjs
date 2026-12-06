@@ -1,4 +1,5 @@
 // Narrative identity and civil calendars share the engine's existing state and clock.
+import {regionAt} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -16,6 +17,11 @@ export function calendarDate(s,key='common',time=s.time){
  const elapsed=BigInt(time)+BigInt(c.second),days=elapsed/86400n,second=Number(elapsed%86400n),yearDays=c.months.reduce((n,m)=>n+m.days,0),absolute=BigInt(c.day)+days;
  const y=BigInt(c.year)+absolute/BigInt(yearDays);let d=Number(absolute%BigInt(yearDays)),i=0;while(d>=c.months[i].days)d-=c.months[i++].days;
  return {calendar:key,name:c.name,era:c.era,year:y<=BigInt(Number.MAX_SAFE_INTEGER)?Number(y):y.toString(),month:c.months[i].name,day:d+1,weekday:c.weekdays[Number((BigInt(c.weekday)+days)%BigInt(c.weekdays.length))],season:c.months[i].season,hour:Math.floor(second/3600),minute:Math.floor(second/60)%60,second:second%60};
+}
+// Era labels are local to worlds, but all calendars project the same clock.
+export function localCalendarDate(s,location){
+ const region=regionAt(s,location),world=s.worldScopes?.[region]?.parent,key='era-history-'+world;
+ return calendarDate(s,own(s.calendars??{},key)?key:'common');
 }
 export function validateImmersion(s){
  if(s.calendars!==undefined&&(!rec(s.calendars)||!own(s.calendars,'common')))throw Error('invalid calendar registry');
@@ -35,4 +41,4 @@ export function registerImmersion(s,inputs){
 export function calendarAllows(s,t,seconds){const w=t.calendarWindow;if(!w)return true;const d=calendarDate(s,w.calendar),now=d.hour*3600+d.minute*60+d.second;return (!w.weekdays||w.weekdays.includes(d.weekday))&&(!w.months||w.months.includes(d.month))&&now>=w.start&&now<w.end&&seconds<=w.end-now;}
 // Reflection is a player-authorized narrative change, never a mechanical reward.
 export function reflect(s,a,inputs){const p=s.personas?.[a];if(!p||!only(inputs,['fact','profile'])||!known(s,a,inputs.fact)||!profile(inputs.profile)||JSON.stringify(p.current)===JSON.stringify(inputs.profile))throw Error('invalid player reflection');p.current=structuredClone(inputs.profile);p.reflections.push({fact:inputs.fact,profile:structuredClone(p.current),revision:s.revision});return {persona:structuredClone(p.current)};}
-export function immersionView(s,a){const date=calendarDate(s),p=s.personas?.[a];return {...(date?{date}:{}),...(p?{persona:{...structuredClone(p.current),history:p.historyFacts.filter(f=>known(s,a,f)).map(f=>({fact:f,text:s.world.facts[f].text})),reflections:structuredClone(p.reflections)}}:{})};}
+export function immersionView(s,a){const date=localCalendarDate(s,s.actors[a]?.location),p=s.personas?.[a];return {...(date?{date}:{}),...(p?{persona:{...structuredClone(p.current),history:p.historyFacts.filter(f=>known(s,a,f)).map(f=>({fact:f,text:s.world.facts[f].text})),reflections:structuredClone(p.reflections)}}:{})};}

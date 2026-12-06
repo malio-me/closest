@@ -287,7 +287,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=[x.settlement];actor.agency.politicalStrategy=true;
   }
   for(const [i,tradition] of seededRegionalTraditions(s,worldSeed,helpers).entries()){
-   s=register(s,tradition.batch,'seeded-tradition-'+(i+1));
+   s=register(s,applyEraDefinitions(tradition.batch,era),'seeded-tradition-'+(i+1));
    for(const id of tradition.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
    for(const [actorId,facts] of Object.entries(tradition.contacts)){
     const q={requestId:'foundation-tradition-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
@@ -301,7 +301,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    if(physicalEndurance===true)for(const id of Object.keys(tradition.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
   for(const [i,school] of seededSchools(s,worldSeed,{...helpers,route}).entries()){
-   s=register(s,school.batch,'seeded-school-'+(i+1));
+   s=register(s,applyEraDefinitions(school.batch,era),'seeded-school-'+(i+1));
    for(const id of school.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
    for(const actorId of school.contacts){
     const facts=[school.info,school.history],q={requestId:'school-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
@@ -310,7 +310,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    if(physicalEndurance===true)for(const id of Object.keys(school.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
   for(const [i,order] of seededIndependentOrders(s,worldSeed,helpers).entries()){
-   s=register(s,order.batch,'seeded-sect-'+(i+1));
+   s=register(s,applyEraDefinitions(order.batch,era),'seeded-sect-'+(i+1));
    for(const id of order.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
    for(const actorId of order.contacts){
     const facts=[order.info],q={requestId:'sect-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
