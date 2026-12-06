@@ -430,3 +430,23 @@ test('a disclosed scheduled introductory lesson enrolls only through its actual 
  assert.ok(out.state.martial.a.training.flesh>0);assert.equal(out.state.martial.a.awake,false);assert.equal(options(out.state).length,0);
  assert.deepEqual(resolve(out.state,request,'player'),out);assert.deepEqual(act(out.state,'lesson').state,out.state);assert.deepEqual(decodeCurrent(JSON.stringify(out.state),s.campaignId),out.state);
 });
+
+
+import {spatialLifeFoundation} from './world-native-spatial-life.mjs';
+test('independent Genesis aspirant can pursue a personal perception proof through the ordinary native entry owner',()=>{
+ let s=currentFixture('npc-genesis-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+ const aspirant={controller:'world',location:'yard',mana:100,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman('Life artisan'),agency:{personality:{ambition:90,diligence:90,caution:20,compassion:50,sociability:20},relationships:{},goals:[{id:'perception',intent:'attempt',targetId:'observe-life',motive:'growth',priority:80,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
+ const target={location:'yard',progress:0,context:{actorId:'aspirant',description:'Observe living cells through the Genesis core.',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:'foundation-transmutation',application:'perceive'}};
+ const registered=author(s,{...spatialLifeFoundation(),actors:{aspirant},targets:{'observe-life':target}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
+ const empty=structuredClone(s);empty.actors.aspirant.mana=0;assert.equal(nextNpcTurn(empty,'world'),null);
+ const remote=structuredClone(s);remote.actors.aspirant.location='elsewhere';assert.equal(nextNpcTurn(remote,'world'),null);
+ const before=JSON.stringify(s),turn=nextNpcTurn(s,'world');assert.ok(turn);assert.equal(JSON.stringify(s),before);
+ const result=resolve(s,turn,'world');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
+ assert.equal(result.result.npcAction.targetId,'observe-life');assert.equal(result.result.nativeEnrollment.discipline,'transmutation');
+ assert.deepEqual(result.state.transmutation.aspirant.proofs,['perception']);assert.equal(result.state.transmutation.a,undefined);
+ assert.equal(result.state.targets['observe-life'].context.uses,0);assert.equal(result.state.actors.aspirant.mana,99);assert.equal(result.state.time,s.time+4);
+ assert.equal(result.state.actors.aspirant.agency.goals[0].done,true);assert.deepEqual(resolve(result.state,turn,'world'),result);
+ assert.deepEqual(decodeCurrent(JSON.stringify(result.state),s.campaignId),result.state);
+});
