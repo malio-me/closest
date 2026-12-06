@@ -55,12 +55,17 @@ function validLineages(v){
   seen.add(t.id);return true;
  });
 }
+// Recovered designs are ordinary native definitions gated by the actual
+// archaeological finding. The diagram is neither learned mastery nor an artifact.
+function validRecoveredDesign(r){
+ return r===undefined||r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).every(k=>['name','glyphs','material','core'].includes(k))&&label(r.name,100)&&Array.isArray(r.glyphs)&&r.glyphs.length>=1&&r.glyphs.length<=12&&new Set(r.glyphs).size===r.glyphs.length&&r.glyphs.every(k=>label(k,80))&&label(r.material,80)&&(r.core===undefined||label(r.core,80));
+}
 function validRemnants(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
  const seen=new Set();
  return v.every(r=>{
-  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!['id','name','period','history','finding','travel','dc','salvage'].includes(k))||!identifier(r.id)||r.id.length>16||seen.has(r.id)||!label(r.name,100)||!label(r.period,100)||!label(r.history,1500)||!label(r.finding,1500)||!int(r.travel,60,86400)||!int(r.dc,1,100)||r.salvage!==undefined&&(!r.salvage||typeof r.salvage!=='object'||Array.isArray(r.salvage)||Object.keys(r.salvage).some(k=>!['item','quantity'].includes(k))||!identifier(r.salvage.item)||!int(r.salvage.quantity,1,10000)))return false;
+  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!['id','name','period','history','finding','travel','dc','salvage','runicManual','exercises'].includes(k))||!identifier(r.id)||r.id.length>16||seen.has(r.id)||!label(r.name,100)||!label(r.period,100)||!label(r.history,1500)||!label(r.finding,1500)||!int(r.travel,60,86400)||!int(r.dc,1,100)||!validRecoveredDesign(r.runicManual)||r.exercises!==undefined&&(!Array.isArray(r.exercises)||r.exercises.length>12||r.exercises.some(x=>!x||!mortalPaths.includes(x.system)||Object.keys(x).some(k=>!['system','practice'].includes(k))||!validLesson(x.practice)||x.practice.at!==undefined||x.practice.opportunity!==undefined))||r.salvage!==undefined&&(!r.salvage||typeof r.salvage!=='object'||Array.isArray(r.salvage)||Object.keys(r.salvage).some(k=>!['item','quantity'].includes(k))||!identifier(r.salvage.item)||!int(r.salvage.quantity,1,10000)))return false;
   seen.add(r.id);return true;
  });
 }
@@ -163,6 +168,23 @@ export function eraRemnantBatches(s,land,h){
    const {item,quantity}=r.salvage;if(!s.goods?.items[item])throw Error('unknown historical remnant material');
    b.stocks[site]={[item]:quantity};
    b.targets[site+'-salvage']={location:site,progress:0,goods:{kind:'gather',vendor:site,item,quantity:1,price:0,cost:1,seconds:120,dc:0,uses:quantity,requiresKnowledge:[found]}};
+  }
+  // The existing opportunity owner limits discovery to characters who
+  // actually know the finding; the native planner still requires every
+  // prerequisite, cost and earned proof. Surviving texts are not consumed
+  // globally when one character succeeds in reading or practising them.
+  const exercise=(id,system,practice,uses=Number.MAX_SAFE_INTEGER)=>{
+   b.targets[id]={location:site,progress:0,[system]:{law:'foundation-'+system,...practice},opportunity:{intent:'cultivate-'+system,motive:'growth',priority:65,knowledge:found,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses}};
+  };
+  for(const [i,x] of (r.exercises??[]).entries())exercise(site+'-exercise-'+(i+1),x.system,structuredClone(x.practice));
+  if(r.runicManual){
+   const pattern=site+'-design',surface=site+'-surface',law='foundation-runic';
+   b.runicPatterns={[pattern]:{law,...structuredClone(r.runicManual),manual:found}};
+   b.entities[surface]=entity('object',r.runicManual.name+' restoration surface','An uninscribed surface suitable for reconstructing the recovered design with new materials.',[link('entity',site)]);
+   b.runicSites={[surface]:{location:site,pattern}};
+   for(const [i,glyph] of r.runicManual.glyphs.entries())exercise(site+'-glyph-'+(i+1),'runic',{kind:'study-glyph',subject:glyph,seconds:300,dc:8});
+   for(const kind of ['draft-pattern','practice-pattern'])exercise(site+'-'+kind,'runic',{kind,subject:pattern,seconds:300,dc:8});
+   exercise(site+'-inscribe','runic',{kind:'inscribe',subject:surface,seconds:300,dc:8},1);
   }
   out.push(b);
  }
