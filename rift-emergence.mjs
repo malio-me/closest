@@ -155,6 +155,9 @@ function batchFor(s,origin,a){
   b.targets[base+'-survey-town']={location:town,progress:0,context:{description:'Learn about the settlement, governing council and local steward.',dc:5,cost:0,seconds:12,uses:1,requiresKnowledge:[townFact],successFacts:[rg,councilFact,stewardFact],sharedSurvey:true,siteSurvey:region}};
   b.actors??={};b.actors[steward]={controller:'world',location:town,mana:100,attribute:30,proficiency:3,knowledge:[rg,townFact,councilFact,stewardFact],living:ordinaryHuman(x.steward),agency:{personality:{ambition:35+digest[13]%31,diligence:65,caution:60,compassion:55,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:e.opensAt}}};
   b.lifecycles??={};b.lifecycles[steward]={ageSeconds:30*365*86400};
+  // A resident is a social participant, not merely an entry in the market.
+  // Ordinary dialogue still checks locality, health and independent agency.
+  b.targets[base+'-greet-steward']={location:town,progress:0,social:{npc:steward,kind:'greet',seconds:10}};
   b.accounts=[council,steward];
   b.organisations={[council]:{entryRole:'resident',open:false,entryFact:councilFact,roles:{resident:{title:'Resident',rank:0,permissions:[]},steward:{title:'Steward',rank:1,permissions:['appoint','treasury']}},members:{[steward]:{role:'steward'}},objectives:{}}};
   b.items[food]={name:x.name+' grain',kind:'food'};
