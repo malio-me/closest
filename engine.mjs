@@ -3645,7 +3645,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // may enroll an ordinary NPC just as it does a player. The same entry
   // law governs eligibility; never enroll remotely or on mere inspection.
   const entryKey=goal.intent==='attempt'&&genesisIntroduction(t,q.actorId)?'transmutation':goal.intent.startsWith('cultivate-')?goal.intent.slice(10):null;
-  const entry=!remote&&!tactical&&!strategic&&!a.wildlife&&!invention&&!contextualTarget&&!goal.inputs&&(!goal.source||goal.source==='opportunity'&&goal.motive==='growth')&&['arcane','runic','martial','soul','dimensional','transmutation','covenant','mysticism'].includes(entryKey)&&!s[trainingOwners[entryKey]]?.[q.actorId]?nativeStudyEnrollment(s,q.actorId,t,entryKey):null;
+  const entry=!remote&&!a.wildlife&&!invention&&!contextualTarget&&!goal.inputs&&(!goal.source||goal.source==='opportunity'&&goal.motive==='growth')&&['arcane','runic','martial','soul','dimensional','transmutation','covenant','mysticism'].includes(entryKey)&&!s[trainingOwners[entryKey]]?.[q.actorId]?nativeStudyEnrollment(s,q.actorId,t,entryKey):null;
   const planning=entry?.state??invention?.state??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
   const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
   let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
