@@ -124,16 +124,17 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  for(const kind of ['accept-succession','reject-succession'])b.targets[authority+'-'+kind]={location:capital,progress:0,political:{org:authority,kind,seconds:300,cost:0,uses:1}};
  // A living polity owns its actual civilian needs, reserves, local market,
  // independently authored work and ordinary fiscal capabilities.
- b.civilianSettlements={};
+ const c=batch();
+ c.civilianSettlements={};
  for(const [suffix,loc,number] of [['capital',capital,p.population],['village',village,Math.ceil(p.population/5)]]){
   const id='era-polity-civilian-'+suffix,market=id+'-market',f='fact-'+id,need=Math.ceil(number/10);
-  b.entities[id]=entity('settlement',s.world.entities[loc].name+' Provision District','Local household economy and finite reserves.',[link('entity',loc),link('entity',authority)]);
-  b.entities[market]=entity('market',s.world.entities[loc].name+' Provisions Market','Finite local trade.',[link('entity',loc)]);
-  b.facts[f]=fact(id,'The district serves '+number+' residents. Provision and fiscal outcomes depend on actual production, reserves and expenditure.');
-  b.accounts.push(id,market);b.stocks[id]={'highmere-grain':need*(era.provisions==='scarce'?2:era.provisions==='abundant'?24:8)};b.stocks[market]={'highmere-grain':need*(era.provisions==='scarce'?1:8)};
-  b.civilianSettlements[id]={name:s.world.entities[loc].name,location:loc,founder:authority,food:'highmere-grain',population:number,storage:need*40,productivity:p.production,governance:true,fiscal:{reserveCoins:50,levyPercent:dynastic?20:8,dailyCap:20}};
-  for(const [kind,price] of [['buy',era.provisions==='scarce'?18:4],['sell',era.provisions==='scarce'?10:2]])b.targets[market+'-'+kind]={location:loc,progress:0,goods:{kind,item:'highmere-grain',quantity:4,vendor:market,price,cost:0,seconds:60,dc:0,uses:400,requiresKnowledge:[f]}};
-  b.targets[id+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the regional charter, livelihood and provision notices.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region,f]}};
+  c.entities[id]=entity('settlement',s.world.entities[loc].name+' Provision District','Local household economy and finite reserves.',[link('entity',loc),link('entity',authority)]);
+  c.entities[market]=entity('market',s.world.entities[loc].name+' Provisions Market','Finite local trade.',[link('entity',loc)]);
+  c.facts[f]=fact(id,'The district serves '+number+' residents. Provision and fiscal outcomes depend on actual production, reserves and expenditure.');
+  c.accounts.push(id,market);c.stocks[id]={'highmere-grain':need*(era.provisions==='scarce'?2:era.provisions==='abundant'?24:8)};c.stocks[market]={'highmere-grain':need*(era.provisions==='scarce'?1:8)};
+  c.civilianSettlements[id]={name:s.world.entities[loc].name,location:loc,founder:authority,food:'highmere-grain',population:number,storage:need*40,productivity:p.production,governance:true,fiscal:{reserveCoins:50,levyPercent:dynastic?20:8,dailyCap:20}};
+  for(const [kind,price] of [['buy',era.provisions==='scarce'?18:4],['sell',era.provisions==='scarce'?10:2]])c.targets[market+'-'+kind]={location:loc,progress:0,goods:{kind,item:'highmere-grain',quantity:4,vendor:market,price,cost:0,seconds:60,dc:0,uses:400,requiresKnowledge:[f]}};
+  c.targets[id+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the regional charter, livelihood and provision notices.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region,f]}};
  }
  const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus={martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
  // A separate living master, not the ruler, preserves the noble offensive
@@ -156,5 +157,5 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   b.stocks[service]['continental-inscription-plate']=era.technical==='abundant'?120:20;
   b.targets['era-polity-plate-buy']={location:capital,progress:0,goods:{kind:'buy',item:'continental-inscription-plate',vendor:service,quantity:1,price:2,cost:0,seconds:60,dc:0,uses:120}};
  }
- return b;
+ return {batch:b,civilian:c};
 }

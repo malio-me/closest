@@ -27,7 +27,7 @@ export function validateEmbodimentState(l,m,c){const list=m.mc01.embodiment;if(l
 }
 export function validateEmbodimentTarget(l,p){const d=l.mc01?.embodiment;if(!d||!embodimentStages.includes(p.subject)||p.vitalCost!==d[p.subject].cost)throw Error('invalid MC-01 embodiment target');}
 export function prepareEmbodiment(s,a,l,m,p,c,rank){const i=embodimentStages.indexOf(p.subject),b=l.mc01.embodiment[p.subject];if(rank!==13+i||!evidence(l,m,c,i))return {reason:'martial-capability'};if(i===0&&s.actors[a].living.health.maxHp>Number.MAX_SAFE_INTEGER-b.hp)return {reason:'overflow'};return null;}
-export function applyEmbodiment(s,a,l,m,p){(m.mc01.embodiment??=[]).push(p.subject);if(p.subject==='physique')s.actors[a].living=advanceHealth(s.actors[a].living,s.actors[a].living.health.maxHp+l.mc01.embodiment.physique.hp);}
+export function applyEmbodiment(s,a,l,m,p){(m.mc01.embodiment??=[]).push(p.subject);if(p.subject==='physique')s.actors[a].living=advanceHealth(s.actors[a].living,s.actors[a].living.health.maxHp+l.mc01.embodiment.physique.hp,s);}
 export const embodimentReserve=(l,m)=>earned(m,'physique')?l.mc01.embodiment.physique.reserve:0;
 export function embodimentUseAllowed(l,m,technique,application){const d=l.mc01?.embodiment;if(!d)return true;const k=embodimentStages.slice(2).find(k=>d[k].technique===technique);const required=application==='projection'?'external':embodimentStages.slice(2).includes(application)?application:null;return (!k||earned(m,k))&&(!required||earned(m,required));}
 export function embodimentStudyAllowed(l,m,technique){const d=l.mc01?.embodiment;if(!d)return true;const i=embodimentStages.findIndex((k,i)=>i>=2&&d[k].technique===technique);return i<0||earned(m,embodimentStages[i-1]);}
