@@ -19,19 +19,23 @@ function quantities(g,m){return rec(m)&&Object.entries(m).every(([k,v])=>own(g.i
 // A shop offer may refer to a design rather than one immutable specimen.
  // Select only existing, qualifying portable creations in the actual vendor
  // stock. The same selection informs scarcity and the ordinary trade plan.
-function creationSupplyItems(s,p){
+function creationSupplyItems(s,p,stockOwner=p.vendor){
  const x=p.creationSupply;
- return Object.keys(s.goods.stocks[p.vendor]??{}).filter(k=>{
+ return Object.keys(s.goods.stocks[stockOwner]??{}).filter(k=>{
   const c=s.goods.items[k]?.creationRecord;
   return c?.design===x.design&&!c.facility&&!c.residue&&c.quality>=x.minimumQuality;
  }).sort((a,b)=>s.goods.items[a].creationRecord.quality-s.goods.items[b].creationRecord.quality||a.localeCompare(b));
 }
 // Use the same concrete lot for local procurement and the actual trade.
-export function creationSupplyItem(s,p){return creationSupplyItems(s,p).find(k=>count(s.goods.stocks[p.vendor],k)>=p.quantity);}
+export function creationSupplyItem(s,p,stockOwner=p.kind==='sell'?undefined:p.vendor){
+ if(!stockOwner)return undefined;
+ const equipped=new Set(Object.values(s.goods.equipment?.[stockOwner]??{}));
+ return creationSupplyItems(s,p,stockOwner).find(k=>!equipped.has(k)&&count(s.goods.stocks[stockOwner],k)>=p.quantity);
+}
 // Prices are total lot prices. Only registered trade targets can opt in.
  // Exact integer arithmetic prevents price overflow. A sale values the stock
  // after delivery, so immediately reversing a purchase cannot mint profit.
-export function marketPrice(s,p,estimate='local'){
+export function marketPrice(s,p,estimate='local',stockOwner){
  if(!p.market)return p.price;
  const {stockTarget,minPercent,maxPercent}=p.market;
  let pct;
@@ -47,7 +51,7 @@ export function marketPrice(s,p,estimate='local'){
  // Bounds also constrain remote planning, even if no qualifying lot is offered.
  let adjusted=BigInt(pct);
  if(p.market.materialValue&&estimate==='local'){
-  const item=p.creationSupply?creationSupplyItem(s,p):p.item,m=s.goods.items[item]?.material,v=p.market.materialValue;
+  const item=p.creationSupply?creationSupplyItem(s,p,p.kind==='sell'?stockOwner:p.vendor):p.item,m=s.goods.items[item]?.material,v=p.market.materialValue;
   if(m)adjusted=adjusted*BigInt(m.properties[v.property]??0)*BigInt(m.purity)*BigInt(m.condition)/(BigInt(v.reference)*10000n);
   else adjusted=BigInt(maxPercent);
  }
@@ -131,7 +135,7 @@ export function validateGoods(s){
   if(p.kind!=='certify'&&own(p,'certification'))throw Error('invalid certification target');
   if(p.kind!=='repair'&&own(p,'repair'))throw Error('invalid repair target');
   if(p.kind!=='appraise'&&own(p,'appraisal'))throw Error('invalid appraisal target');
-  if(p.creationSupply!==undefined){const x=p.creationSupply,r=g?.recipes[x?.design];if(!rec(x)||Object.keys(x).some(k=>!['design','minimumQuality'].includes(k))||p.kind!=='buy'||!r?.creation||(r.creation.process?!positive(p.quantity)||p.quantity>(r.outputs[p.item]??0):p.quantity!==1)||p.medicineSupply||p.huntContract||r.creation.facility||r.creation.medicine||!own(r.outputs,p.item)||Object.keys(r.outputs).length!==1||!positive(x.minimumQuality)||x.minimumQuality>100)throw Error('invalid creation supply offer');}
+  if(p.creationSupply!==undefined){const x=p.creationSupply,r=g?.recipes[x?.design];if(!rec(x)||Object.keys(x).some(k=>!['design','minimumQuality'].includes(k))||!['buy','sell'].includes(p.kind)||!r?.creation||(r.creation.process?!positive(p.quantity)||p.quantity>(r.outputs[p.item]??0):p.quantity!==1)||p.medicineSupply||p.huntContract||r.creation.facility||r.creation.medicine||!own(r.outputs,p.item)||Object.keys(r.outputs).length!==1||!positive(x.minimumQuality)||x.minimumQuality>100)throw Error('invalid creation supply offer');}
   if(p.medicineSupply!==undefined){const m=p.medicineSupply;if(!rec(m)||Object.keys(m).some(k=>!['design','minimumPotency'].includes(k))||!['buy','sell'].includes(p.kind)||p.quantity!==1||p.market||p.huntContract||!validMedicineSupply(s,p.item,m.design,m.minimumPotency))throw Error('invalid medicinal supply offer');}
   if(p.market!==undefined){const m=p.market;if(!['buy','sell'].includes(p.kind)||!rec(m)||Object.keys(m).some(k=>!['stockTarget','minPercent','maxPercent','materialValue'].includes(k))||!validMaterialValue(s,p)||!positive(m.stockTarget)||m.stockTarget>Math.floor(Number.MAX_SAFE_INTEGER/2)||!positive(m.minPercent)||m.minPercent>100||!uint(m.maxPercent)||m.maxPercent<100||m.maxPercent>300||!positive(p.price)||BigInt(p.price)*BigInt(m.maxPercent)>BigInt(Number.MAX_SAFE_INTEGER)*100n)throw Error('invalid market pricing');}
   if(p.institution!==undefined){const i=p.institution;if(!rec(i)||Object.keys(i).some(k=>!['id','wage'].includes(k))||!own(s.organisations,i.id)||!own(g.stocks,i.id)||!own(s.economy?.balances,i.id)||t.affiliation?.id!==i.id||!uint(i.wage)||p.kind!=='craft'&&i.wage!==0||i.id===p.vendor||own(s.civilianSettlements,i.id)||own(s.militaryDepots,i.id)||own(s.genesisSites,i.id)||own(s.dimensionalPockets,i.id)||s.runicArtifacts?.[i.id]?.enterprise)throw Error('invalid institutional goods target');}
@@ -251,12 +255,12 @@ export function prepareTrade(s,owner,p,stockOwner=owner){
  if(own(s.civilianSettlements,p.vendor))return {reason:'civilian-stock-access'};
  if(own(s.militaryDepots,p.vendor))return {reason:'military-depot-access'};
  const g=s.goods,m=g.stocks[stockOwner],v=g.stocks[p.vendor];
- const item=p.creationSupply?creationSupplyItem(s,p):p.medicineSupply?selectMedicineDose(s,p.kind==='sell'?stockOwner:p.vendor,p.medicineSupply.design,p.medicineSupply.minimumPotency):p.item;
+ const item=p.creationSupply?creationSupplyItem(s,p,p.kind==='sell'?stockOwner:p.vendor):p.medicineSupply?selectMedicineDose(s,p.kind==='sell'?stockOwner:p.vendor,p.medicineSupply.design,p.medicineSupply.minimumPotency):p.item;
  if(!item)return {reason:'stock'};
  const d={[item]:p.kind==='sell'?-p.quantity:p.quantity},other={[item]:-d[item]};
  if(!fits(m,d)||!fits(v,other))return {reason:'stock'};
  // Free trades have canonical zero coin movement, including after JSON replay.
- const price=marketPrice(s,p),coin=price===0?0:p.kind==='sell'?price:-price;
+ const price=marketPrice(s,p,'local',stockOwner),coin=price===0?0:p.kind==='sell'?price:-price;
  if(coin){const b=s.economy?.balances;if(!own(b,owner)||!fits(b,{[owner]:coin,[p.vendor]:-coin}))return {reason:'funds'};}
  return {success:d,failure:{},vendor:p.vendor,other,coin,...(p.market?{quotedPrice:price}:{})};
 }
