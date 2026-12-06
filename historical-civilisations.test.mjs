@@ -34,6 +34,7 @@ test('enlightened society has divided authority, a real historic Runic installat
  assert.ok(s.economy.professions['aether-engineering']);
  const art=s.runicArtifacts['era-polity-thermal-works'];assert.equal(art.owner,'era-polity-elder');assert.equal(art.proven,true);
  assert.equal(s.runic['era-polity-elder'].order,5);
+ const geometry='era-polity-trad-geometry';assert.equal(s.dimensional[geometry+'-mentor'].proofs.length,2);assert.ok(s.organisations[geometry].members[geometry+'-mentor']);assert.equal(s.targets[geometry+'-lesson-1'].opportunity.uses,12);
  // Isolate the existing authored goal in a disposable scheduler fixture.
  // Direct NPC commands must remain rejected; the ordinary autonomous turn
  // selects and pays for the operation instead.
@@ -326,4 +327,19 @@ test('historical guild service can lead to foreign recognition, independently ra
  assert.equal(s.goods.stocks[quote.vendor][quote.item],before.stock-quote.quantity);assert.equal(s.goods.stocks[elder][quote.item],before.personal+quote.quantity);
  s.actors[leader].agency.goals=[{id:'end-foreign-trade',targetId:'foreign-works-end',intent:'end-treaty',motive:'duty',priority:100,repeat:false,done:false}];
  const ended=turn(s,leader,'foreign-end');assert.equal(ended.result.political?.status,'ended',JSON.stringify(ended.result));assert.equal(prepareTreatyAccess(ended.state,ended.state.targets[purchase],elder).reason,'treaty-access');assert.equal(recognised(ended.state,honour,guild,foreign),true);validate(ended.state);
+});
+
+
+test('historically independent traditions within a polity possess separate living masters, finite lessons and local access',()=>{
+ const era={name:'Age of Competing Disciplines',year:108,education:'scarce',civilisations:[{id:'roads',base:'cultivation',ancient:'none',traditions:[
+  {id:'stars',system:'arcane',name:'Star Readers',mentor:'Ilan Star',race:'elf',age:150,history:'Preserves a repertoire recovered from older teaching houses.',native:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']},curriculum:[{kind:'ignite',seconds:60,dc:1}]},
+  {id:'stone',system:'dimensional',name:'Stone Surveyors',race:'human',age:55,history:'Preserves local orientation and survey methods.',native:{attainment:2},at:'village',curriculum:[{kind:'awaken',seconds:60,dc:1}]}
+ ]},{id:'silent',base:'withering',ancient:'none',traditions:[]}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-native-traditions',era}),s=d.state,a='era-polity-roads-trad-stars',b='era-polity-roads-trad-stone';
+ assert.equal(s.arcane[a+'-mentor'].circle,4);assert.equal(s.dimensional[b+'-mentor'].proofs.length,2);
+ assert.ok(s.actors[a+'-mentor'].agency);assert.ok(s.actors[b+'-mentor'].agency);assert.ok(!s.organisations[a].members[b+'-mentor']);assert.ok(!s.organisations[b].members[a+'-mentor']);assert.ok(!Object.keys(s.organisations).some(k=>k.startsWith('era-polity-silent-trad-')));
+ assert.equal(s.targets[a+'-lesson-1'].opportunity.uses,1);assert.equal(s.targets[b+'-lesson-1'].location,'era-polity-roads-village');
+ let n=finishStartingWorld(d,{playerName:'Arin',playerAge:24,location:'era-polity-roads-capital',creation:{race:'human',origin:'commoner',discipline:'arcane',family:'none'}});
+ const act=(intent,targetId)=>{const r=resolve(n,{requestId:'tradition-'+n.revision+'-'+targetId,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')n=r.state;return r.result;};
+ assert.equal(act('cultivate-arcane',a+'-lesson-1').status,'rejected');assert.equal(act('join',a+'-join').status,'committed');const lesson=act('cultivate-arcane',a+'-lesson-1');assert.equal(lesson.status,'committed',JSON.stringify(lesson));assert.equal(lesson.success,true);assert.equal(n.arcane.a.circle,0);assert.equal(n.targets[a+'-lesson-1'].opportunity.uses,0);assert.equal(n.targets[b+'-lesson-1'].opportunity.uses,1);assert.equal(n.arcane[a+'-mentor'].circle,4);validate(n);
 });

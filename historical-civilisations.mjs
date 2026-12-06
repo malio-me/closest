@@ -29,16 +29,36 @@ const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 // Optional finite institutional instruction is an ordinary opportunity, not
 // a new native progression or teacher-consent mechanism.
 const validLesson=t=>t&&typeof t==='object'&&!Array.isArray(t)&&!Object.hasOwn(t,'law')&&label(t.kind,80)&&(t.at===undefined||['capital','village'].includes(t.at))&&(t.opportunity===undefined||t.opportunity&&typeof t.opportunity==='object'&&!Array.isArray(t.opportunity)&&Object.keys(t.opportunity).every(k=>['opensAt','closesAt','uses','priority'].includes(k))&&int(t.opportunity.opensAt,0,Number.MAX_SAFE_INTEGER)&&int(t.opportunity.closesAt,t.opportunity.opensAt+1,Number.MAX_SAFE_INTEGER)&&int(t.opportunity.uses,1,Number.MAX_SAFE_INTEGER)&&int(t.opportunity.priority,0,100));
+// Representative traditions, not a compulsory roster or a native rank ladder.
+// Authored polities can replace or omit all of these institutions.
+const exampleTraditions={
+ cultivation:[
+  {id:'lattice',system:'dimensional',name:'School of the Open Lattice',race:'elf',age:140,history:'Generations of surveyors developed a distinct tradition of spatial orientation and perception.',native:{attainment:2},curriculum:[{kind:'awaken',seconds:60,dc:8}]},
+  {id:'living',system:'transmutation',name:'Living Architecture Fellowship',race:'human',age:62,history:'Independent healers preserved methods of personal cellular and regenerative development.',native:{stage:4},curriculum:[{kind:'assess',seconds:60,dc:8}]}
+ ],
+ enlightenment:[
+  {id:'geometry',system:'dimensional',name:'College of Applied Geometry',race:'human',age:57,history:'Transport surveyors developed a school of spatial orientation through practical work.',native:{attainment:2},curriculum:[{kind:'awaken',seconds:60,dc:8}]}
+ ]
+};
+function validTraditions(v){
+ if(v===undefined)return true;
+ if(!Array.isArray(v)||v.length>8)return false;
+ const seen=new Set();
+ return v.every(t=>{
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','system','name','mentor','race','age','history','native','knownFacts','focus','curriculum','at','open'].includes(k))||!identifier(t.id)||t.id.length>16||seen.has(t.id)||!mortalPaths.includes(t.system)||!label(t.name,100)||t.mentor!==undefined&&!label(t.mentor,100)||!identifier(t.race)||!int(t.age,1,1000000)||!label(t.history,1500)||!t.native||typeof t.native!=='object'||Array.isArray(t.native)||t.at!==undefined&&!['capital','village'].includes(t.at)||t.open!==undefined&&typeof t.open!=='boolean'||t.focus!==undefined&&!label(t.focus,80)||t.knownFacts!==undefined&&(!Array.isArray(t.knownFacts)||new Set(t.knownFacts).size!==t.knownFacts.length||t.knownFacts.some(k=>!label(k,80)))||t.curriculum!==undefined&&(!Array.isArray(t.curriculum)||t.curriculum.length>12||t.curriculum.some(l=>!validLesson(l))))return false;
+  seen.add(t.id);return true;
+ });
+}
 export function eraCivilisationPlans(era){
  if(!era)return [];
- if(era.civilisations===undefined)return Object.hasOwn(profiles,era.culture)?[{prefix:'era-polity',profile:structuredClone(profiles[era.culture])}]:[];
+ if(era.civilisations===undefined)return Object.hasOwn(profiles,era.culture)?[{prefix:'era-polity',profile:structuredClone({...profiles[era.culture],traditions:exampleTraditions[era.culture]??[]})}]:[];
  const seen=new Set();
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
-  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition'];
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions'];
   if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native','knownFacts','focus','curriculum'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'||p.elder.focus!==undefined&&!label(p.elder.focus,80)||p.elder.knownFacts!==undefined&&(!Array.isArray(p.elder.knownFacts)||new Set(p.elder.knownFacts).size!==p.elder.knownFacts.length||p.elder.knownFacts.some(k=>!label(k,80)))||p.elder.curriculum!==undefined&&(!Array.isArray(p.elder.curriculum)||p.elder.curriculum.length>12||p.elder.curriculum.some(t=>!validLesson(t)))))throw Error('invalid authored elder');
-  if(Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  if(!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
@@ -97,6 +117,40 @@ export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[
  return {batch:b,profile:p,name,title,prefix};
 }
 
+// Each surviving tradition is an ordinary local institution with its own
+// mentor, material accounts, historical attainment and disclosed lessons.
+// Native registration validates every compact history; no rank or permission
+// is inferred from the institution's age, prestige or historical label.
+function addNativeTraditions(s,b,p,prefix,capital,village,era,rng,h){
+ const {entity,link,fact,person,career,institution,leaderRoles,work}=h,d=n=>drawPopulation(rng,n);
+ for(const t of p.traditions??[]){
+  const org=prefix+'-trad-'+t.id,mentor=org+'-mentor',info='fact-'+org,loc=t.at==='village'?village:capital,law='foundation-'+t.system,rp=racialProfile(t.race,s);
+  if(!rp||t.age<rp.adultYears)throw Error('invalid historical tradition mentor');
+  b.entities[org]=entity('academy',t.name,t.history,[link('entity',loc),link('entity',prefix),link('actor',mentor)]);
+  b.facts[info]=fact(org,t.history+' This institution preserves '+t.system+' instruction independently of the local government. Admission and personal achievement do not follow from historical prestige.');
+  const name=t.mentor??populationName(rng),bio=person(b,{id:mentor,name,location:loc,age:t.age,story:name+' has attained personal capabilities through the tradition of '+t.name+'. '+t.history,traits:Array.from({length:5},()=>20+d(61)),job:career(p.profession,[p.skill],15,24),org,goal:org+'-work',share:[info,'fact-'+prefix]});
+  b.actors[mentor].living=mortalBody(name,t.race,undefined,undefined,s);
+  for(const key of t.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown historical tradition fact');if(!b.actors[mentor].knowledge.includes(key))b.actors[mentor].knowledge.push(key);}
+  b.organisations[org]=institution(leaderRoles('Tradition keeper','Student'),[[mentor,'leader']]);
+  b.organisations[org].open=t.open!==false;b.organisations[org].entryFact=info;
+  b.accounts.push(org);b.stocks[org]={};
+  work(b,org+'-work',loc,org,p.profession,p.skill,['leader','member']);
+  if(t.open!==false)b.targets[org+'-join']={location:loc,progress:0,organisation:{id:org,kind:'join',seconds:120,cost:0,uses:100}};
+  b.targets[org+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the history and available instruction of '+t.name+'.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
+  const profile=eraTalent(rng,era),enrollment=t.system==='runic'?{law,talent:profile}:{law,talent:{group:t.system==='mysticism'?'sacred':t.system,disciplines:[t.system],profile}};
+  if(t.focus!==undefined)enrollment.focus=t.focus;
+  (b[t.system+'Enroll']??={})[mentor]=enrollment;
+  (b.historicalAttainment??={})[mentor]={fact:bio,native:{[t.system]:structuredClone(t.native)}};
+  for(const [i,lesson] of (t.curriculum??[]).entries()){
+   const {at,opportunity,...practice}=structuredClone(lesson),restricted=['arcane','runic','martial','soul'].includes(t.system);
+   // Some native laws admit only ordinary disclosed opportunities, not
+   // affiliation metadata. Preserve their exact target grammar.
+   if(!restricted&&t.open===false)throw Error('closed tradition requires a native institutional access law');
+   const window=opportunity??{opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:era.education==='abundant'?12:era.education==='scarce'?1:4,priority:60};
+   b.targets[org+'-lesson-'+(i+1)]={location:at==='village'?village:at==='capital'?capital:loc,progress:0,[t.system]:{law,...practice},...(restricted?{affiliation:{id:org,roles:['leader','member']}}:{}),opportunity:{...window,intent:'cultivate-'+t.system,motive:'growth',knowledge:info}};
+  }
+ }
+}
 export function eraCivilisationSociety(s,seed,era,land,h){
  const {profile:p,name,title,prefix}=land,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix),culture=p.culture??eraCulture(era),{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h,b=batch(),rng=makeRng(politySeed(seed,prefix),0x911c08eb),d=n=>drawPopulation(rng,n),info='fact-'+authority,history='fact-'+houseId,jobInfo='fact-'+service,profession=p.profession,skill=p.skill,dynastic=p.government==='dynastic',divided=p.government==='divided',family=dynastic?authority:houseId,traits=()=>Array.from({length:5},()=>15+d(71));
  const form=dynastic?'Authority passes through recognised descent and the recorded succession law.':divided?'Appointment, finance and command are divided between independent office holders; no single office possesses all three permissions.':'Office is not hereditary; ordinary membership and appointment use the recognised institutional succession rules.';
@@ -219,6 +273,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   b.targets[key+'-publish']={location:capital,progress:0,political:{org:authority,kind:'publish-prestige',category:'guild',knowledge:policy,seconds:300,cost:0,uses:Number.MAX_SAFE_INTEGER},opportunity:{intent:'publish-prestige',motive:'duty',priority:80,knowledge:policy,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:Number.MAX_SAFE_INTEGER}};
   b.targets[key+'-notice']={location:capital,progress:0,context:{publicNotice:true,description:'Read the public service recognition charter.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[policy]}};
  }
+ addNativeTraditions(s,b,p,prefix,capital,village,era,rng,h);
  if(p.ancient==='none')return result;
  const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus=p.elder?.focus??{martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
  // A separate living master, not the ruler, preserves the noble offensive
@@ -231,8 +286,8 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  for(const key of p.elder?.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown authored elder fact');if(!b.actors[elder].knowledge.includes(key))b.actors[elder].knowledge.push(key);}
  const enrollment=p.ancient==='runic'?{law,talent:profile}:{law,talent:{group:p.ancient,disciplines:[p.ancient],profile}};
  if(focus!==undefined)enrollment.focus=focus;
- b[p.ancient+'Enroll']={[elder]:enrollment};
- b.historicalAttainment={[elder]:{fact:f,native:{[p.ancient]:native}}};
+ (b[p.ancient+'Enroll']??={})[elder]=enrollment;
+ (b.historicalAttainment??={})[elder]={fact:f,native:{[p.ancient]:native}};
  // Explicit contextual curriculum, not an automatic entitlement to the
  // master's abilities. Shared native planners enforce the actual proof,
  // knowledge, resource and affiliation requirements for each learner.
