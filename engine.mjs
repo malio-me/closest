@@ -76,7 +76,7 @@ import {engraveDiscovery} from './soul-architecture.mjs';
 import {retainSoul,disembodiedAction,remoteSoulAction} from './soul-apex.mjs';
 import {applySpiritualWard} from './soul-refinement.mjs';
 import {prepareAppliedSoulInsight,applySoulInsight} from './soul.mjs';
-import {soulIntent,validateSoul,prepareSoul,applySoul,prepareSoulAccess,applySoulAccess,soulAfter,soulView} from './soul.mjs';
+import {soulIntent,validateSoul,prepareSoul,applySoul,prepareSoulAccess,applySoulAccess,soulAfter,soulView,contextualSoulTransformation,soulTransformationKinds} from './soul.mjs';
 import {inheritanceView} from './inheritance.mjs';
 import {heritageProtection} from './martial-heritage.mjs';
 import {supremeProtection,supremeAfter,prepareSupremeUse} from './martial-supreme.mjs';
@@ -241,7 +241,7 @@ export function currentRulesReason(s){
 // secret techniques, or world-specific advancement proofs between places.
 const conventionalTraining={
  martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','express-gift','study-technique','prove-technique']),
- soul:new Set(['awaken','assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward']),
+ soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence']),
  runic:new Set(['charge-core','assess-runic','study-glyph','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
  dimensional:new Set(['awaken','assess','open-position','study','recover','stabilize','harmonize-resonance','raise-boundary','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune']),
@@ -353,6 +353,7 @@ function contextualTraining(s,actorId){
    if(arc.circle>=2&&s.arcaneLaws[arc.law].refinementLaw)offer('arcane','form-mana-barrier',{},5);
   }
   if(martial?.awake)offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
+  const transformation=contextualSoulTransformation(s,actorId);if(transformation)add('soul',transformation);
   if(soul?.proofs.length){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
    if(soul.proofs.length>=3&&s.soulLaws[soul.law].refinementLaw)offer('soul','raise-soul-ward',{cost:0,su:10},5);
@@ -3334,6 +3335,14 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   const next=s.arcane[actorId].circle+1;
   const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'arcane')&&t.arcane.law===s.arcane[actorId].law&&t.arcane.kind==='advance-circle'&&t.arcane.subject===next),...Object.entries(portable).filter(([,x])=>x.key==='arcane'&&x.target.arcane.kind==='advance-circle').map(([id,x])=>[id,x.target])];
   for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-arcane'},principal).reason)continue;add('arcane',t,id,'growth',10);break;}
+ }
+ // A completed personal Soul proof can be consolidated without an
+ // authored objective; no automatic trial, manifestation or essence gain.
+ if(s.souls?.[actorId]?.proofs.length>=8){
+  for(const [id,x] of Object.entries(portable))if(x.key==='soul'&&soulTransformationKinds.includes(x.target.soul.kind)&&!authored.has(id)){
+   const planning={...s,targets:{...s.targets,[id]:x.target}};
+   if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',x.target,id,'growth',10);break;}
+  }
  }
  // Divine self-development competes with duties, invention and survival.
  // Reuse the local native planner for actual structural steps and finite
