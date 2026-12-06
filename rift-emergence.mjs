@@ -38,7 +38,7 @@ function ruinChambers(x,digest,profile){
  }
  return rooms;
 }
-const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity','civic','workshop','artisan'].includes(k))&&(!own(x,'civic')||x.civic===true)&&(!own(x,'workshop')||x.workshop===true&&x.civic===true)&&(!own(x,'artisan')||x.workshop===true&&label(x.artisan))&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
+const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity','civic','workshop','artisan','commerce'].includes(k))&&(!own(x,'civic')||x.civic===true)&&(!own(x,'workshop')||x.workshop===true&&x.civic===true)&&(!own(x,'artisan')||x.workshop===true&&label(x.artisan))&&(!own(x,'commerce')||x.workshop===true&&x.commerce===true)&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
  return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein','mineralAppraisal','measuredMinerals','seed','name'].includes(k))&&(!own(e,'seed')||Number.isSafeInteger(e.seed)&&e.seed>=0&&e.seed<=0xffffffff)&&(!own(e,'name')||label(e.name))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein')&&!own(e,'mineralAppraisal')&&!own(e,'measuredMinerals'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein))&&(!own(e,'mineralAppraisal')||validResourceAppraisal(e.mineralAppraisal))&&(!own(e,'measuredMinerals')||e.measuredMinerals===true));
 }
@@ -204,10 +204,23 @@ function batchFor(s,origin,a){
    // the tool's realised quality and capabilities.
    b.recipes[fabricate]={inputs:{crystal:2},outputs:{[tool]:1},tools:{},failure:{},creation:{profession:'smithing',skills:['forging'],challenge:35,knowledge:[appraisalFact],alternatives:{crystal:{unit:'piece',category:'mineral',form:'refined crystal',minimumPurity:60,properties:{hardness:10,resonance:10}}},properties:{hardness:['crystal'],resonance:['crystal']}}};
    for(const recipe of [refine,fabricate])b.targets[recipe]={location:town,progress:0,goods:{kind:'craft',recipe,cost:2,seconds:600,dc:8,uses:60,requiresKnowledge:[councilFact,appraisalFact]}};
+   if(x.commerce){
+    // The council trades real crafted stock, never the output templates.
+    // Reciprocal quotations share a scarcity curve but retain a spread.
+    const quote=(kind,item,design,quantity,price,stockTarget)=>({location:town,progress:0,goods:{kind,item,vendor:council,quantity,price,cost:0,seconds:60,dc:0,uses:1000,requiresKnowledge:[councilFact],creationSupply:{design,minimumQuality:1},market:{stockTarget,minPercent:70,maxPercent:140},tradeStudy:{profession:'commerce',skill:'accounting',challenge:35}}});
+    b.targets[base+'-buy-refined']=quote('buy',refined,refine,2,4,8);
+    b.targets[base+'-sell-refined']=quote('sell',refined,refine,2,2,8);
+    b.targets[base+'-buy-tool']=quote('buy',tool,fabricate,1,7,2);
+    b.targets[base+'-sell-tool']=quote('sell',tool,fabricate,1,4,2);
+   }
    if(x.artisan){
     const artisan=base+'-artisan',bio=add(artisan,'person',x.artisan,x.artisan+' is a resident mineral worker with experience in surveying, crystal refinement and toolmaking.');
     b.facts[bio].discovery='narrative';b.entities[artisan].links.push({kind:'actor',id:artisan},{kind:'entity',id:town});
     b.actors[artisan]={controller:'world',location:town,mana:100,attribute:26,proficiency:3,knowledge:[bio,rg,townFact,councilFact,af,df],living:ordinaryHuman(x.artisan),agency:{personality:{ambition:55+digest[15]%26,diligence:75,caution:60,compassion:45,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[bio,townFact,councilFact,df],carePolicy:'open',routine:{interval:1800,nextAt:e.opensAt+600},livelihood:{coinReserve:0,stock:{[ore]:2,[refined]:2,[tool]:1},opportunities:{[base+'-gather']:df,[analysis]:df,[refine]:councilFact,[fabricate]:councilFact}}}};
+    // The finished tool is the artisan's intended product, not a
+    // permanent personal reserve. His independent recurring sale can
+    // execute only when the existing market has funds for a real lot.
+    if(x.commerce)b.actors[artisan].agency.goals.push({id:'sell-workshop-output',intent:'sell',targetId:base+'-sell-tool',motive:'growth',priority:70,repeat:true,done:false,cooldown:1800});
     b.lifecycles[artisan]={ageSeconds:39*365*86400};b.accounts.push(artisan);b.stocks[artisan]={};
     b.backgrounds[artisan]={events:[{fact:bio,ageSeconds:33*365*86400}],careers:{smithing:{fact:bio,record:{cp:14,skills:['forging'],qualifications:[],reputation:10}},[e.mineralAppraisal.profession]:{fact:bio,record:{cp:7,skills:[e.mineralAppraisal.skill],qualifications:[],reputation:5}}},proofs:[]};
     b.targets[base+'-greet-artisan']={location:town,progress:0,social:{npc:artisan,kind:'greet',seconds:10}};
