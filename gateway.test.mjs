@@ -295,16 +295,23 @@ test('WGEN third seed: established traveller trades across regions and explores 
    const action={...scope,requestId:'realm-journey-'+v.revision,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId,intent},envelope={action,worldTurns:0,...options};
    const out=await call('gameplay-turn',envelope);assert.equal(out.status,'committed',JSON.stringify(out));v=out.current;return {out,envelope};
   };
-  const survey=async target=>{for(let n=0;n<4;n++)if((await act(target)).out.success)return;assert.fail('Survey not completed after four actual attempts: '+target);};
-  await act(first+'-notice-approach');await act(first+'-road','move');assert.equal(v.location,first+'-town');
+  const survey=async target=>{
+   const context=state().targets[target]?.context;assert.ok(context,'Expected a registered observation: '+target);
+   for(let n=0;n<4;n++){
+    if(context.successFacts.every(k=>state().actors.a.knowledge.includes(k)))return;
+    if((await act(target)).out.success)return;
+   }
+   assert.fail('Survey not completed after four actual attempts: '+target);
+  };
+  await survey(first+'-notice-approach');await act(first+'-road','move');assert.equal(v.location,first+'-town');
   // Trade with actual independently owned regional markets.
-  await act(first+'-grain-road-notice');
+  await survey(first+'-grain-road-notice');
   const sourceMarket='market-'+first+'-grain',destMarket='market-'+second+'-grain',beforeTrade=state();
   await act('seeded-grain-road-buy','buy');
   assert.equal(state().goods.stocks[sourceMarket][grain],beforeTrade.goods.stocks[sourceMarket][grain]-4);
   assert.equal(state().goods.stocks.a[grain],4);assert.equal(state().economy.balances.a,beforeTrade.economy.balances.a-4);
   if(state().targets[second+'-road'].location!==v.location)await act(first+'-return','move');
-  await act(second+'-notice-approach');await act(second+'-road','move');assert.equal(v.location,second+'-town');
+  await survey(second+'-notice-approach');await act(second+'-road','move');assert.equal(v.location,second+'-town');
   await act('seeded-grain-road-sell','sell');
   assert.equal(state().goods.stocks.a[grain],undefined);assert.equal(state().goods.stocks[destMarket][grain],(beforeTrade.goods.stocks[destMarket][grain]??0)+4);
   assert.equal(state().economy.balances.a,beforeTrade.economy.balances.a+2);
@@ -312,7 +319,7 @@ test('WGEN third seed: established traveller trades across regions and explores 
   assert.equal(v.location,first+'-town');
   // A public local tradition is not automatic divine patronage or access
   // to an attendant's private knowledge.
-  const obs=first+'-observance';await act(obs+'-notice-town');
+  const obs=first+'-observance';await survey(obs+'-notice-town');
   assert.ok(state().actors.a.knowledge.includes('fact-'+first+'-shared-history'));
   assert.ok(!state().actors.a.knowledge.includes('fact-'+obs+'-rumour'));
   await act(obs+'-join','join');assert.equal(state().organisations[obs].members.a.role,'member');assert.equal(state().mysticism?.a,undefined);
