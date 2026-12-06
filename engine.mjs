@@ -290,7 +290,7 @@ function registeredRunicTraining(s,a,t){
 }
 function institutionalTraining(s,a,t,key){
  const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a];
- return !!o&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation'].includes(k))&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&!prepareAffiliation(s,t,a)?.reason;
+ return !!o&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation','opportunity'].includes(k))&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&(!t.opportunity||opportunityAvailable(s,actor,t)&&opportunityIntent(t,'cultivate-'+key))&&!prepareAffiliation(s,t,a)?.reason;
 }
 // First native study is an explicit action, not a new rank or a background
 // edit. The ordinary native registration owner assigns any missing aptitude

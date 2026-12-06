@@ -211,3 +211,25 @@ test('independent polity annals use actual founding and culture, remain publicly
  assert.ok(!visitor.actors.a.knowledge.includes('fact-'+reed+'-elder-biography'));
  validate(visitor);validate(resident);
 });
+
+test('historical institutional instruction has local finite seats shared by independently acting NPCs and players',()=>{
+ const era={name:'Age of the Far Schools',year:61,civilisations:[{id:'school',base:'enlightenment',ancient:'arcane',elder:{name:'Eran of the Reed Schools',race:'elf',age:180,history:'Eran established an affiliated village curriculum so local guild workers could study preserved Arcane principles.',native:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']},curriculum:[{kind:'ignite',seconds:60,dc:1,at:'village',opportunity:{opensAt:0,closesAt:86400,uses:1,priority:100}}]}}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-finite-instruction',era}),prefix='era-polity-school',org=prefix+'-service',loc=prefix+'-village',lesson=org+'-native-lesson-1',student=prefix+'-artisan',elder=prefix+'-elder';
+ const opening=finishStartingWorld(d,{playerName:'Lira',playerAge:22,location:loc,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.equal(opening.targets[lesson].location,loc);assert.equal(opening.targets[lesson].opportunity.uses,1);
+ assert.equal(opening.arcane[student],undefined);assert.equal(opening.arcane.a,undefined);assert.equal(opening.arcane[elder].circle,4);
+ const act=(s,intent,targetId,actorId='a')=>resolve(s,{requestId:'finite-'+s.revision+'-'+actorId+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId},actorId==='a'?'player':'world');
+ assert.equal(act(opening,'cultivate-arcane',lesson).result.status,'rejected');
+ const admitted=act(opening,'join',org+'-join-village');assert.equal(admitted.result.status,'committed',JSON.stringify(admitted.result));
+ const playerFirst=act(admitted.state,'cultivate-arcane',lesson);assert.equal(playerFirst.result.success,true,JSON.stringify(playerFirst.result));
+ assert.equal(playerFirst.result.nativeEnrollment.discipline,'arcane');assert.equal(playerFirst.state.targets[lesson].opportunity.uses,0);assert.equal(playerFirst.state.arcane.a.circle,0);assert.equal(playerFirst.state.arcane[student],undefined);
+ // Counterfactual independent NPC selection in a disposable copy.
+ const npcFirst=structuredClone(admitted.state);npcFirst.actors[student].agency.goals=[];npcFirst.actors[student].agency.routine.nextAt=npcFirst.time;Object.assign(npcFirst.actors[student].agency.personality,{ambition:100,diligence:100});
+ const selected=act(npcFirst,'npc-turn',student,student);assert.equal(selected.result.success,true,JSON.stringify(selected.result));
+ assert.equal(selected.result.nativeEnrollment?.discipline,'arcane',JSON.stringify(selected.result));
+ assert.equal(selected.state.arcane[student].circle,0);assert.equal(selected.state.targets[lesson].opportunity.uses,0);
+ assert.equal(act(selected.state,'cultivate-arcane',lesson).result.status,'rejected');assert.equal(selected.state.arcane.a,undefined);
+ const expired=structuredClone(admitted.state);expired.targets[lesson].opportunity.closesAt=expired.time;
+ assert.equal(act(expired,'cultivate-arcane',lesson).result.status,'rejected');assert.equal(expired.arcane.a,undefined);
+ validate(playerFirst.state);validate(selected.state);assert.equal(d.state.actors.a.living.name,'Reserved player slot');
+});
