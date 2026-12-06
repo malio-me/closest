@@ -3641,18 +3641,18 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    continue;
   }
   const hypothetical=remote?{...s,actors:{...s.actors,[q.actorId]:{...a,location:destination}}}:s;
-  // An independently chosen, disclosed local introductory lesson may
-  // enroll an ordinary NPC just as it does a player. Do not enroll during
-  // travel planning, invent an invitation, or mutate an unchosen candidate.
-  const entryKey=goal.intent.startsWith('cultivate-')?goal.intent.slice(10):null;
-  const entry=!remote&&!tactical&&!strategic&&!a.wildlife&&!invention&&!contextualTarget&&!goal.inputs&&goal.source==='opportunity'&&goal.motive==='growth'&&['martial','soul','dimensional','covenant','mysticism'].includes(entryKey)&&!s[trainingOwners[entryKey]]?.[q.actorId]?nativeStudyEnrollment(s,q.actorId,t,entryKey):null;
+  // A selected authored introductory goal or disclosed growth opportunity
+  // may enroll an ordinary NPC just as it does a player. The same entry
+  // law governs eligibility; never enroll remotely or on mere inspection.
+  const entryKey=goal.intent==='attempt'&&genesisIntroduction(t,q.actorId)?'transmutation':goal.intent.startsWith('cultivate-')?goal.intent.slice(10):null;
+  const entry=!remote&&!a.wildlife&&!invention&&!contextualTarget&&!goal.inputs&&(!goal.source||goal.source==='opportunity'&&goal.motive==='growth')&&['arcane','runic','martial','soul','dimensional','transmutation','covenant','mysticism'].includes(entryKey)&&!s[trainingOwners[entryKey]]?.[q.actorId]?nativeStudyEnrollment(s,q.actorId,t,entryKey):null;
   const planning=entry?.state??invention?.state??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
   const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
   let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
   // A duty or personal objective is not a request to use a particular
   // formula. If the ordinary route fails, consider a personally proven
   // alternative while preserving the same goal, context and permissions.
-  if(planned.reason&&!remote&&!tactical&&!strategic&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget){
+  if(planned.reason&&!entry&&!remote&&!tactical&&!strategic&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget){
    const alternative=npcApplicationAlternative(s,q.actorId,goal.targetId,principal,applicationMethods());
    if(alternative){selected={...selected,inputs:alternative.inputs};planned=alternative.planned;}
   }
