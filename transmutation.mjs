@@ -1,7 +1,7 @@
 import {innateGenesis,genesisCapacity,metabolicCapacity,genesisGain,tissueYield,validateGenesisRefinement,validateGenesisBatch,prepareGenesisBatch,genesisRefinementView} from './transmutation-refinement.mjs';
 import {consentKinds,infrastructureKinds,validateGenesisInfrastructure,validateGenesisInfrastructureTarget,prepareGenesisConsent,applyGenesisConsent,prepareGenesisInfrastructure,consumeGenesisConsent,applyGenesisInfrastructure,spendSanctuaryWards,genesisInfrastructureView} from './transmutation-infrastructure.mjs';
 import {genesisGift,genesisIdentityKinds,validateGenesisIdentityLaw,enrollGenesisIdentity,validGenesisIdentity,genesisIdentityEffects,validateGenesisIdentityTarget,prepareGenesisIdentity,applyGenesisIdentity,genesisIdentityView} from './transmutation-identity.mjs';
-import {registerWorldScopes,validateWorldScopes,scopeView} from './world-scope.mjs';
+import {registerWorldScopes,validateWorldScopes,scopeView,scopeLeaves,worldAnnihilated} from './world-scope.mjs';
 import {apexKinds,apexReady,validApexTransmutation,validateLifeDominions,validateApexTarget,prepareApexTransmutation,applyApexTransmutation,apexTransmutationView} from './transmutation-apex.mjs';
 import {advancedKinds,advancedReady,validAdvancedTransmutation,validateGenesisSites,validateAdvancedTarget,prepareAdvancedTransmutation,prepareMetamorphicUse,applyAdvancedTransmutation,advancedTransmutationView} from './transmutation-advanced.mjs';
 import {intermediateKinds,intermediateReady,validIntermediateTransmutation,validateIntermediateTarget,prepareIntermediateTransmutation,applyIntermediateTransmutation,biologicalEffects,intermediateTransmutationView} from './transmutation-middle.mjs';
@@ -80,7 +80,7 @@ export function validateTransmutation(s){
 // rather than a generic automatic grant of every biological modification.
 export function historicalGenesis(s,a,choice,world){
  const m=s.transmutation[a],l=s.transmutationLaws[m.law],n=choice.stage;
- if(!only(choice,['stage','organ','modifications','integrated','adaptationProof','refinement','gcu','metabolic','strain','legacy'])||!int(n,1,Math.min(13,l.maxStage))||n<=9&&own(choice,'legacy')||n>9&&!rec(choice.legacy))throw Error('invalid historical Genesis stage');
+ if(!only(choice,['stage','organ','modifications','integrated','adaptationProof','refinement','gcu','metabolic','strain','legacy'])||!int(n,1,l.maxStage)||n<=9&&own(choice,'legacy')||n>9&&!rec(choice.legacy))throw Error('invalid historical Genesis stage');
  const {stage,organ,legacy,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical Genesis structure');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
  const axis=(k,c,nodes=0,loci=0)=>{add(k+'-axis');for(let i=1;i<=c;i++)add(k+'-channel-'+i);for(let i=1;i<=nodes;i++)add(k+'-node-'+i);for(let i=1;i<=loci;i++)add(k+'-locus-'+i);};
  const complete=(k,num)=>axis(k,4,Math.min(12,num),num);
@@ -94,7 +94,7 @@ export function historicalGenesis(s,a,choice,world){
  if(n>=8){complete('regenerative',12);complete('immune',12);}
  if(n>=9){complete('endocrine',16);complete('integrative',16);}
  if(n>=10){
-  if(!world||!only(legacy,['fact',...(n>=11?['partner']:[]),...(n===13?['site','cycles','stock']:[])])||!world.registered.facts.includes(legacy.fact)||!s.actors[a].knowledge.includes(legacy.fact)||s.world.facts[legacy.fact]?.kind!=='fact'||!['endurance','resilience','regulation'].includes(choice.refinement))throw Error('invalid historical Genesis legacy');
+  if(!world||!only(legacy,['fact',...(n>=11?['partner']:[]),...(n>=13?['site','cycles','stock']:[]),...(n>=14?['apex']:[])])||!world.registered.facts.includes(legacy.fact)||!s.actors[a].knowledge.includes(legacy.fact)||s.world.facts[legacy.fact]?.kind!=='fact'||!['endurance','resilience','regulation'].includes(choice.refinement))throw Error('invalid historical Genesis legacy');
   complete('hereditary',20);complete('endocrine',20);
   const imprint='genesis-imprint-'+choice.refinement,development=s.actors[a].living.development;
   if(own(s.inheritanceCatalog,imprint)||development.constitutions.some(c=>c.id===imprint))throw Error('conflicting historical Genesis imprint');
@@ -107,11 +107,37 @@ export function historicalGenesis(s,a,choice,world){
   complete('immune',24);complete('integrative',24);rest.symbioticProof=peer;
  }
  if(n>=12){complete('cellular',28);complete('regenerative',28);rest.metamorphicProof=choice.refinement;}
- if(n===13){
+ if(n>=13){
   const site=s.genesisSites?.[legacy.site],stock=s.goods?.stocks[legacy.site];
   if(!site||site.owner!==a||site.law!==m.law||site.fact!==legacy.fact||!world.registered.entities.includes(legacy.site)||site.growth||!stock||Object.keys(stock).length||!int(legacy.cycles,1,Number.MAX_SAFE_INTEGER)||!int(legacy.stock,0,24)||BigInt(legacy.stock)>6n*BigInt(legacy.cycles))throw Error('invalid historical living architecture');
   complete('hereditary',32);complete('integrative',32);complete('cellular',32);complete('regenerative',32);add('cellular-integration');add('regenerative-integration');
   site.growth={cycles:legacy.cycles};if(legacy.stock)stock[site.output]=legacy.stock;rest.architectureProof=legacy.site;
+ }
+ if(n>=14){
+  const x=legacy.apex,fields=['speciesMission','dominionMission','genesisMission','primordialMission'].slice(0,n-13);
+  if(!only(x,fields)||fields.some(k=>!own(x,k)))throw Error('invalid historical Genesis apex record');
+  const mission=(key,kind,scopeKind)=>{
+   const t=s.targets[x[key]],p=t?.transmutation,scope=s.worldScopes?.[p?.subject],known=s.actors[a].knowledge;
+   if(!world.registered.targets.includes(x[key])||p?.kind!==kind||p.law!==m.law||scope?.kind!==scopeKind||!known.includes(scope.fact)||worldAnnihilated(s,p.subject))throw Error('invalid historical Genesis apex mission');
+   validateApexTarget(s,l,t);
+   for(const species of [p.from,p.to,p.species].filter(Boolean))if(!known.includes(s.wildSpecies[species]?.fact))throw Error('historical Genesis species knowledge required');
+   return p.subject;
+  };
+  const integrate=axes=>{for(const k of axes){complete(k,32);add(k+'-integration');}};
+  integrate(['hereditary','immune','endocrine']);rest.speciesProof=mission('speciesMission','reconstruct-species','region');
+  if(n>=15){integrate(['neural','metabolic','circulatory']);rest.dominionProof=mission('dominionMission','assert-life-dominion','region');}
+  if(n>=16){
+   integrate(genesisAxes);add('sanctuary-seed');
+   rest.genesisProof=mission('genesisMission','form-biosphere','world');
+   if(!scopeLeaves(s,rest.genesisProof).includes(rest.dominionProof))throw Error('historical Genesis formation requires prior regional dominion in the world');
+  }
+  if(n>=17){
+   rest.primordialProof=mission('primordialMission','unify-primordial','realm');
+   const regions=scopeLeaves(s,rest.primordialProof);
+   if(!scopeLeaves(s,rest.genesisProof).every(k=>regions.includes(k))||Object.values(s.worldScopes).filter(k=>k.parent===rest.primordialProof&&k.kind==='world').length<2)throw Error('historical primordial formation requires multiple worlds');
+  }
+  // These are completed personal achievements, not present dominions,
+  // changes to living populations, or ongoing sanctuary effects.
  }
  return {...rest,proofs:proofs.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,l.study]))};
 }

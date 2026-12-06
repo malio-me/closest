@@ -842,7 +842,7 @@ export function eraCommercialBatches(s,seed,prefixes,h){
 // successors retain their separate territories, accounts and political agency.
 export function eraTransitionBatches(s,era,h){
  const {batch,entity,link,fact}=h,out=[],seen=new Set();
- for(const x of era.transitions??[]){
+ for(const x of era?.transitions??[]){
   if(!record(x)||Object.keys(x).some(k=>!['id','name','history','successors','community','agreements'].includes(k))||!identifier(x.id)||x.id.length>16||seen.has(x.id)||!label(x.name,100)||!label(x.history,1500)||!Array.isArray(x.successors)||x.successors.length<2||x.successors.length>8)throw Error('invalid historical transition');
   seen.add(x.id);const key='era-transition-'+x.id,shared='fact-'+key,b=batch(),members=new Map(),contacts=[];
   for(const y of x.successors){
