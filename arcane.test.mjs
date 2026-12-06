@@ -1048,7 +1048,7 @@ test('known ordinary spell manual supports portable weaving, practice and proof 
  const weave=options(s).find(x=>x.kind==='weave-spell');assert.ok(weave);assert.equal(weave.source,'contextual');assert.equal(options(s).length,1);assert.equal(JSON.stringify(s),before);
  const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-manual');assert.equal(options(unknown).length,0);
  const drained=structuredClone(s);drained.actors.a.mana=0;assert.equal(options(drained).length,0);
- const restricted=structuredClone(s);restricted.targets['weave-1'].physical={requires:['grip']};validate(restricted);assert.equal(options(restricted).length,0);
+ const restricted=structuredClone(s);restricted.targets['weave-1'].physical={requires:['grip']};assert.throws(()=>validate(restricted),/invalid arcane target/);
  const local=structuredClone(s);local.targets.localWeave={...structuredClone(local.targets['weave-1']),location:'yard'};validate(local);assert.equal(options(local)[0].targetId,'localWeave');
  const circle=s.arcane.a.circle,remote=structuredClone(s.targets['weave-1']);
  const perform=kind=>{const option=options(s).find(x=>x.kind===kind);assert.ok(option,kind);const request=q(s,option.targetId),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.actors.a.mana,s.actors.a.mana-option.manaCost);assert.equal(out.state.time,s.time+option.seconds);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);s=out.state;};
