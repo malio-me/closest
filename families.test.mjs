@@ -7,6 +7,7 @@ import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
+import {runGmBatch,reconcileGmBatch} from './gm-turn.mjs';
 const law={constitution:'ember',lineage:'ash',nativeLaw:'guided-practice-v1',parentExpression:'any',transmission:'certain'};
 const trait=(expression='expressed',origin='inherited')=>({id:'ember',nativeLaw:law.nativeLaw,origin,...(origin==='inherited'?{lineage:'ash'}:{}),expression});
 const developmental=c=>({ancestry:{lineages:['ash']},constitutions:[c],potential:[]});
@@ -196,6 +197,12 @@ test('local marriage customs and voluntary family planning connect to actual rec
  const later=structuredClone(funded);later.time=later.lifecycles[child].registeredAt+18*31536000-7200;
  const quiet={...req(later,'wait','wait-period-86400'),requestId:'child-majority'};
  const matured=lockedGameplayOperation(later,quiet,'player',{maxSeconds:86400,worldTurns:1});assert.equal(matured.result.activity.stop,'period-boundary');assert.equal(matured.result.activity.elapsed,7200);assert.equal(view(matured.state,'a','player').familyDependents,undefined);assert.equal(matured.state.economy.balances.a,5);
+ // An ordinary multi-action GM batch must yield on the same known family
+ // milestone, even without a calendar wait or an activity budget.
+ const near=structuredClone(funded);near.time=near.lifecycles[child].registeredAt+18*31536000-30;
+ const gmWait=(requestId)=>({principal:'player',action:{...req(near,'wait','wait-60'),requestId},options:{worldTurns:0}});
+ const batch={campaignId:near.campaignId,actorId:'a',expectedRevision:near.revision,steps:[gmWait('majority-wait'),gmWait('majority-later')]};
+ const crossed=runGmBatch(near,batch);assert.equal(crossed.result.status,'committed');assert.equal(crossed.result.stop,'interruption');assert.equal(crossed.result.steps.length,1);assert.equal(crossed.state.time,near.time+60);assert.equal(crossed.state.history['majority-later'],undefined);assert.equal(view(crossed.state,'a','player').familyDependents,undefined);assert.equal(crossed.state.economy.balances.a,5);assert.deepEqual(reconcileGmBatch(crossed.state,batch,'gm').steps,crossed.result.steps);validate(crossed.state);
  const unknownChild=structuredClone(sole);unknownChild.actors.a.knowledge=unknownChild.actors.a.knowledge.filter(k=>k!==unknownChild.kinship[child].fact);assert.equal(resolve(unknownChild,direct,'player').result.reason,'family-dependent');
  const forgedParentage=structuredClone(sole);forgedParentage.kinship[child].parents=['b'];assert.throws(()=>resolve(forgedParentage,direct,'player'),/invalid population family plan/);
  // A genuinely unrelated dependent is created through the existing owner,
