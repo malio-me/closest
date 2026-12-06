@@ -10,6 +10,8 @@ import {eventView} from './world-events.mjs';
 import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {prepareRecognition,recognised,publishedPrestige} from './institutional-recognition.mjs';
+import {opportunityGoals} from './world-routines.mjs';
+import {prepareTreatyAccess} from './politics.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
  const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
@@ -277,4 +279,51 @@ test('the optional civic charter also supports ordinary institutions without gra
  const r=resolve(s,{requestId:'ordinary-civic-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:elder,intent:'npc-turn',targetId:elder},'world');
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.result.affiliation?.complete,true);
  assert.equal(r.state.organisations[org].objectives['civic-service'].progress,1);assert.ok(r.state.economy.balances[elder]>s.economy.balances[elder]);assert.equal(r.state.martial[elder],undefined);validate(r.state);
+});
+
+test('historical guild service can lead to foreign recognition, independently ratified trade and finite exchange through ordinary routes',()=>{
+ const era={name:'Age of the Border Charters',year:57,civilisations:[{id:'forge',base:'enlightenment',civicRecognition:true},{id:'shore',base:'heroes',ancient:'none'}]};
+ let d=prepareStartingWorld({...base,campaignId:'era-foreign-recognition',era});
+ const source='era-polity-forge',dest='era-polity-shore',guild=source+'-service',foreign=dest+'-authority',elder=source+'-elder',leader=dest+'-leader',loc=dest+'-capital',policy='fact-foreign-works-charter',honour='foreign-works-recognition',treaty='foreign-works-trade';
+ const petition='foreign-works-petition',offer='foreign-works-offer',ratify='foreign-works-ratify',refuse='foreign-works-refuse',purchase='foreign-works-purchase';
+ const fill=(intent,inputs,id)=>{const s=d.state,r=fillStartingWorld(d,{requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs});assert.equal(r.result.status,'committed',JSON.stringify(r.result));d=r.draft;};
+ const political=(org,kind,extra,priority=100)=>({location:loc,progress:0,political:{org,kind,seconds:30,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority,knowledge:policy,opensAt:0,closesAt:30*86400,uses:1}});
+ const quote=d.state.targets[dest+'-civilian-capital-market-buy'].goods;
+ fill('gm-register',{facts:{[policy]:{entityId:foreign,text:'The Shore authority invites independent guilds with demonstrated public works to petition for recognition. A separate trade agreement may follow.',kind:'fact',discovery:'narrative'}},targets:{
+  [petition]:political(guild,'petition-recognition',{recognition:honour,issuer:foreign,objective:'civic-service',minimumStanding:2,title:'Recognised foreign works'}),
+  [offer]:political(guild,'propose-treaty',{treaty,other:foreign,type:'trade',terms:'Members of the recognised guild may purchase grain through the foreign market.',requiresRecognition:honour}),
+  [ratify]:political(foreign,'ratify-treaty',{treaty}),[refuse]:political(foreign,'reject-treaty',{treaty}),
+  [purchase]:{location:loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[policy]},treatyAccess:{treaty,org:guild},opportunity:{intent:'buy',motive:'duty',priority:95,knowledge:policy,opensAt:0,closesAt:30*86400,uses:1}},
+  'foreign-works-end':{location:loc,progress:0,political:{org:foreign,kind:'end-treaty',treaty,seconds:30,cost:0,uses:1}}
+ }},'foreign-register');
+ for(const actorId of [elder,leader])fill('gm-reveal',{actorId,facts:[policy]},'foreign-disclose-'+actorId);
+ let s=d.state;
+ assert.ok(!opportunityGoals(s,s.actors[elder]).some(g=>g.targetId===petition));assert.equal(s.politics?.treaties?.[treaty],undefined);
+ const turn=(state,actorId,id)=>{state.actors[actorId].agency.routine.nextAt=state.time;const q={requestId:id,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(state,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));return r;};
+ s.actors[elder].agency.goals=s.actors[elder].agency.goals.filter(g=>g.targetId===source+'-thermal-use');s.actors[elder].agency.goals[0].priority=100;
+ Object.assign(s.actors[elder].agency.personality,{ambition:0,diligence:100,caution:20});
+ const completed=turn(s,elder,'foreign-service');assert.equal(completed.result.affiliation?.complete,true,JSON.stringify(completed.result));s=completed.state;
+ assert.ok(opportunityGoals(s,s.actors[elder]).some(g=>g.targetId===petition));
+ // A remote official's absence is not secretly known to a representative.
+ const absent=structuredClone(s);absent.actors[leader].location=dest+'-village';
+ const departure=turn(s,elder,'foreign-departure'),counterfactual=turn(absent,elder,'foreign-departure-absent');
+ assert.ok(departure.result.movement,JSON.stringify(departure.result));assert.deepEqual(counterfactual.result.movement,departure.result.movement);s=departure.state;
+ let legs=1;while(s.actors[elder].location!==loc&&legs<10){const r=turn(s,elder,'foreign-leg-'+(++legs));assert.ok(r.result.movement,JSON.stringify(r.result));s=r.state;}
+ assert.equal(s.actors[elder].location,loc);assert.ok(legs>=2);
+ assert.equal(prepareTreatyAccess(s,s.targets[purchase],elder).reason,'treaty-access');
+ const pending=turn(s,elder,'foreign-petition');assert.equal(pending.result.political?.status,'pending',JSON.stringify(pending.result));s=pending.state;
+ const hostile=structuredClone(s);hostile.actors[leader].agency.goals=[];Object.assign(hostile.actors[leader].agency.personality,{diligence:0,sociability:0,caution:100});
+ assert.equal(turn(hostile,leader,'foreign-refusal').result.political?.status,'refused');
+ s.actors[leader].agency.goals=[];Object.assign(s.actors[leader].agency.personality,{diligence:100,sociability:100,caution:0});
+ const granted=turn(s,leader,'foreign-grant');assert.equal(granted.result.political?.status,'granted',JSON.stringify(granted.result));s=granted.state;
+ assert.equal(s.organisations[foreign].members[elder],undefined);assert.equal(s.politics?.treaties?.[treaty],undefined);
+ const proposed=turn(s,elder,'foreign-offer');assert.equal(proposed.result.political?.status,'offered',JSON.stringify(proposed.result));s=proposed.state;
+ assert.equal(prepareTreatyAccess(s,s.targets[purchase],elder).reason,'treaty-access');
+ const agreed=turn(s,leader,'foreign-ratify');assert.equal(agreed.result.political?.status,'active',JSON.stringify(agreed.result));s=agreed.state;
+ const before={coins:s.economy.balances[elder],vendor:s.economy.balances[quote.vendor],stock:s.goods.stocks[quote.vendor][quote.item],personal:s.goods.stocks[elder][quote.item]??0};
+ const bought=turn(s,elder,'foreign-buy');assert.equal(bought.result.success,true,JSON.stringify(bought.result));s=bought.state;
+ assert.equal(s.economy.balances[elder],before.coins-quote.price);assert.equal(s.economy.balances[quote.vendor],before.vendor+quote.price);
+ assert.equal(s.goods.stocks[quote.vendor][quote.item],before.stock-quote.quantity);assert.equal(s.goods.stocks[elder][quote.item],before.personal+quote.quantity);
+ s.actors[leader].agency.goals=[{id:'end-foreign-trade',targetId:'foreign-works-end',intent:'end-treaty',motive:'duty',priority:100,repeat:false,done:false}];
+ const ended=turn(s,leader,'foreign-end');assert.equal(ended.result.political?.status,'ended',JSON.stringify(ended.result));assert.equal(prepareTreatyAccess(ended.state,ended.state.targets[purchase],elder).reason,'treaty-access');assert.equal(recognised(ended.state,honour,guild,foreign),true);validate(ended.state);
 });
