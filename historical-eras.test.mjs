@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,localHistoricalFacts} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate} from './engine.mjs';
+import {frontierEra} from './historical-societies.mjs';
 import {calendarDate,localCalendarDate} from './immersion.mjs';
 test('historical era selection is seeded, open to coherent authored combinations and preserves legacy fixtures',()=>{
  assert.equal(chooseHistoricalEra(1),null);
@@ -18,7 +19,7 @@ test('historical era selection is seeded, open to coherent authored combinations
 test('native instruction changes at authored opportunities without altering proof, cost, rank or unrelated attacks',()=>{
  const make=()=>({targets:{study:{arcane:{kind:'study-principle',seconds:300,effort:2,dc:8}},soul:{soul:{kind:'meditate',seconds:600,effort:2}},runic:{runic:{kind:'study-glyph',seconds:300}},attack:{arcaneUse:{seconds:3}}},entities:{market:{}},stocks:{market:{'genesis-nutrient-fruit':20}}});
  const golden=applyEraDefinitions(make(),chooseHistoricalEra(1,'cultivation')),scarce=applyEraDefinitions(make(),chooseHistoricalEra(1,'withering')),tech=applyEraDefinitions(make(),chooseHistoricalEra(1,'enlightenment'));
- assert.equal(golden.targets.study.arcane.seconds,60);assert.equal(scarce.targets.study.arcane.seconds,600);
+ assert.equal(golden.targets.study.arcane.seconds,60);assert.equal(scarce.targets.study.arcane.seconds,1500);
  assert.equal(golden.targets.study.arcane.effort,2);assert.equal(golden.targets.soul.soul.seconds,120);
  assert.equal(tech.targets.runic.runic.seconds,60);assert.equal(golden.targets.attack.arcaneUse.seconds,3);
  assert.equal(golden.stocks.market['genesis-nutrient-fruit'],100);assert.equal(scarce.stocks.market['genesis-nutrient-fruit'],4);
@@ -30,7 +31,7 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  const masters=Object.keys(d.state.actors).filter(k=>k.startsWith('era-master-'));assert.ok(masters.length>=12);
  assert.ok(masters.some(k=>d.state.arcane[k]?.circle>=4));assert.ok(masters.some(k=>d.state.souls[k]?.proofs.includes('refine')));
  assert.ok(masters.every(k=>d.state.actors[k].agency&&d.state.backgrounds[k]));
- assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,150);
+ assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,60);
  assert.ok(d.state.world.facts['fact-era-history-elyndra-world']);
  const key=Object.keys(d.state.calendars).find(k=>k.startsWith('era-history-'));assert.ok(key);
  const world=key.slice('era-history-'.length),region=Object.values(d.state.worldScopes).find(x=>x.kind==='region'&&x.parent===world);assert.ok(region);
@@ -38,4 +39,30 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  const s=finishStartingWorld(d,{playerName:'Iria',playerAge:15,region:'asteria',creation:{origin:'commoner',race:'human',discipline:'none',family:'none'}});
  validate(s);assert.equal(calendarDate(s).era,'Golden Age of Cultivation');
  assert.ok(s.actors.a.knowledge.includes('fact-era-history-elyndra-world'));assert.ok(s.actors.a.knowledge.includes('fact-era-history-elyndra-world-culture'));
+});
+
+test('native practice and creature environments reflect distinct historical conditions without rewriting costs',()=>{
+ const era=chooseHistoricalEra(9,'cultivation');
+ const targets=Object.fromEntries([['martial','condition'],['dimensional','recover'],['transmutation','regulate'],['covenant','resonate'],['mysticism','prepare-rite'],['godhood','draw-essence']].map(([k,kind])=>[k,{[k]:{kind,seconds:300}}]));
+ applyEraDefinitions({targets},era);
+ for(const k of ['martial','dimensional','transmutation','covenant'])assert.equal(targets[k][k].seconds,60);
+ assert.equal(targets.mysticism.mysticism.seconds,300);
+ const divine=chooseHistoricalEra(9,'divine');applyEraDefinitions({targets},divine);
+ assert.equal(targets.godhood.godhood.seconds,60);
+ const b={biospheres:{r:{capacity:100,populations:{plant:50,pred:4,grazer:10}}},wildSpecies:{plant:{family:'plant'},pred:{family:'canid'},grazer:{family:'stag'}},entities:{},organisations:{},targets:{road:{travel:{seconds:300}}}};
+ frontierEra(b,chooseHistoricalEra(1,'beasts'));assert.equal(b.biospheres.r.populations.grazer,80);assert.equal(b.biospheres.r.capacity,800);assert.equal(b.targets.road.travel.seconds,900);
+});
+test('war society registers real conscription pools, rival political actions and funded career opportunities',()=>{
+ const d=prepareStartingWorld({campaignId:'era-war-society',seed:489137,worldRegion:'asteria',physicalEndurance:false,era:'war'}),s=d.state;
+ const ids=Object.keys(s.militaryUnits).filter(k=>k.endsWith('-era-formation'));assert.equal(ids.length,2);
+ for(const id of ids){const u=s.militaryUnits[id],c=s.civilianSettlements[u.sourceSettlement];assert.ok(c.allocated>=u.capacity);assert.equal(u.active,0);assert.ok(s.actors[u.commander].agency.goals.some(g=>g.targetId===id+'-rivalry'));assert.ok(s.goods.stocks[u.org]['highmere-grain']>0);}
+ assert.equal(s.militaryCampaigns['era-frontier-conflict'].status,'planned');
+ assert.ok(Object.keys(s.organisations).some(k=>k.endsWith('-era-institution')));validate(s);
+});
+test('divine age creates distinct independently owned mortal traditions and divine identities',()=>{
+ const d=prepareStartingWorld({campaignId:'era-divine-society',seed:489137,worldRegion:'asteria',physicalEndurance:false,era:'divine'}),s=d.state;
+ for(const slug of ['seeded-tradition','seeded-tradition-2','seeded-tradition-3']){
+  const god='deity-'+slug;assert.ok(s.divinities[god]);assert.equal(s.patronages[god].organisation,'power-'+slug);assert.ok(s.actors[god].agency);assert.ok(s.divineEssenceSources['essence-'+slug].capacity===5000000);
+ }
+ validate(s);
 });

@@ -1,3 +1,4 @@
+import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
 import {chooseHistoricalEra,applyEraDefinitions,historicalWorldBatch,eraMasterBatches} from './historical-eras.mjs';
 import {enduranceDevelopment} from './physical-health.mjs';
 import {adventurerProfession,adventurerFoundation} from './adventurer-contracts.mjs';
@@ -285,6 +286,21 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    for(const id of b.accounts??[])s.economy.balances[id]=s.civilianSettlements?.[id]?60:id.startsWith('market-')?100:s.organisations[id]?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
+  for(const [i,b] of eraCivicInstitutions(s,worldSeed,era,helpers).entries()){
+   s=register(s,b,'era-civic-institution-'+(i+1));
+   for(const id of b.accounts)s.economy.balances[id]=s.organisations[id]?250:15;
+  }
+  const conflict=eraConflictBatch(s,era,helpers);
+  if(conflict){
+   s=register(s,conflict.batch,'era-frontier-conflict');
+   for(const [actorId,facts] of Object.entries(conflict.knowledge)){
+    const q={requestId:'era-conflict-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+    s.actors[actorId].agency.shareable.push(...facts);
+    s.actors[actorId].agency.goals.push(...conflict.goals[actorId]);
+    s.actors[actorId].agency.militaryStrategy={objective:'defend',campaigns:[conflict.campaign]};
+   }
+  }
   for(const [actorId,x] of Object.entries(civic.stewards)){
    const q={requestId:'foundation-civic-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:x.facts}};
    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
@@ -491,7 +507,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  if(generatedWorld){
   s=register(s,{entities:{'seeded-world-origin':entity('archive','Campaign genesis record','Private world generation provenance.')},facts:{'fact-seeded-world-origin':fact('seeded-world-origin','World generation v1; seed '+worldSeed+'; '+(worldFirst?'frontier connection ':'origin ')+region+'.')}},'seeded-world-origin');
   const frontiers=seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife});
-  for(const [i,b] of frontiers.entries())s=register(s,b,'seeded-frontier-'+(i+1));
+  for(const [i,b] of frontiers.entries())s=register(s,frontierEra(b,era),'seeded-frontier-'+(i+1));
   for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers).entries())s=register(s,b,'seeded-institution-'+(i+1));
   s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers),'seeded-rift-sources');
  }

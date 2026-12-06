@@ -4,7 +4,7 @@ import {drawPopulation,drawPopulationPotential,populationName} from './populatio
 import {regionAt} from './world-scope.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const levels=['scarce','ordinary','abundant'];
-const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',culture:'concord'};
+const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',vitality:'ordinary',spatial:'ordinary',ecology:'ordinary',devotion:'ordinary',culture:'concord'};
 // Cultural patterns describe institutions and common pressures, not universal
 // morality, innate racial traits or a prescribed player personality.
 export const eraCultures={
@@ -22,13 +22,13 @@ export const eraCultures={
 export function eraCulture(era){return eraCultures[era?.culture]??eraCultures.concord;}
 const profiles={
  concord:{name:'Concord Era',year:742,...defaults},
- cultivation:{name:'Golden Age of Cultivation',year:316,...defaults,aether:'abundant',spiritual:'abundant',provisions:'abundant',masters:'abundant',education:'abundant',culture:'cultivation'},
- withering:{name:'Age of Withering',year:187,...defaults,aether:'scarce',spiritual:'scarce',provisions:'scarce',masters:'scarce',education:'scarce',culture:'withering'},
- enlightenment:{name:'Age of Enlightenment',year:224,...defaults,technical:'abundant',provisions:'abundant',education:'abundant',culture:'enlightenment'},
+ cultivation:{name:'Golden Age of Cultivation',year:316,...defaults,aether:'abundant',spiritual:'abundant',provisions:'abundant',vitality:'abundant',spatial:'abundant',masters:'abundant',education:'abundant',culture:'cultivation'},
+ withering:{name:'Age of Withering',year:187,...defaults,aether:'scarce',spiritual:'scarce',provisions:'scarce',vitality:'scarce',spatial:'scarce',masters:'scarce',education:'scarce',culture:'withering'},
+ enlightenment:{name:'Age of Enlightenment',year:224,...defaults,technical:'abundant',spatial:'abundant',provisions:'abundant',education:'abundant',culture:'enlightenment'},
  geniuses:{name:'Age of Geniuses',year:93,...defaults,talent:'abundant',education:'abundant',culture:'geniuses'},
  war:{name:'Age of Endless War',year:81,...defaults,conflict:'abundant',provisions:'scarce',education:'scarce',culture:'war'},
- beasts:{name:'Age of Beast Supremacy',year:462,...defaults,conflict:'abundant',culture:'beasts'},
- divine:{name:'Age of Divine Wars',year:133,...defaults,conflict:'abundant',spiritual:'abundant',culture:'divine'},
+ beasts:{name:'Age of Beast Supremacy',year:462,...defaults,conflict:'abundant',ecology:'abundant',vitality:'abundant',culture:'beasts'},
+ divine:{name:'Age of Divine Wars',year:133,...defaults,conflict:'abundant',spiritual:'abundant',devotion:'abundant',culture:'divine'},
  heroes:{name:'Age of Heroes',year:207,...defaults,masters:'abundant',culture:'heroes'},
  brutal:{name:'Age of Brutality',year:56,...defaults,conflict:'abundant',provisions:'scarce',education:'scarce',culture:'brutal'}
 };
@@ -60,6 +60,12 @@ export function applyEraDefinitions(batch,era,{inheritedCurriculum=false}={}){
   const a=t.arcane;if(!inheritedCurriculum&&a&&['study-principle','circulate'].includes(a.kind))a.seconds=duration(a.seconds,era.aether);
   const soul=t.soul;if(!inheritedCurriculum&&soul&&['study-perception','study-resonance','study-refinement','meditate'].includes(soul.kind))soul.seconds=duration(soul.seconds,era.spiritual);
   const r=t.runic;if(!inheritedCurriculum&&r&&r.kind==='study-glyph')r.seconds=duration(r.seconds,era.technical);
+  // Personal exercises use the appropriate local conditions; no proof,
+  // spell casting, divine assent, battle or paid material cost is changed.
+  if(!inheritedCurriculum){
+   const exercises=[['martial',['condition','circulate'],era.vitality],['dimensional',['study','recover','stabilize'],era.spatial],['transmutation',['study','regulate'],era.vitality],['covenant',['study','resonate','regulate'],era.spiritual],['mysticism',['prepare-rite'],era.devotion],['godhood',['draw-essence','stabilize-circulation'],era.devotion]];
+   for(const [system,kinds,condition] of exercises){const q=t[system];if(q&&kinds.includes(q.kind))q.seconds=Math.min(3600,duration(q.seconds,condition));}
+  }
   const p=t.profession;if(p?.kind==='apprentice'&&p.profession==='scholarship')p.seconds=duration(p.seconds,era.technical);
  }
  for(const [owner,stock] of Object.entries(batch.stocks??{})){
@@ -67,6 +73,7 @@ export function applyEraDefinitions(batch,era,{inheritedCurriculum=false}={}){
   if(stock['genesis-nutrient-fruit'])stock['genesis-nutrient-fruit']=scale(stock['genesis-nutrient-fruit'],era.provisions);
   if(stock['highmere-grain'])stock['highmere-grain']=scale(stock['highmere-grain'],era.provisions);
  }
+ for(const source of Object.values(batch.divineEssenceSources??{}))source.capacity=scale(source.capacity,era.devotion,5,.2);
  for(const [id,c] of Object.entries(batch.civilianSettlements??{})){
   c.productivity=Math.min(100,scale(scale(c.productivity,era.technical,3,.4),era.provisions,2,.35));
   if(batch.stocks?.[id]?.[c.food])batch.stocks[id][c.food]=Math.min(c.storage,batch.stocks[id][c.food]);
@@ -92,7 +99,7 @@ export function historicalWorldBatch(s,seed,main){
   b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' uses the '+era.name+' calendar; its opening year is '+era.year+'. Earlier local traditions refer to the '+age+', '+past[1][0]+' and '+past[2][0]+'. Their earliest chronology is disputed.'};
   b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:past.map(x=>x[1]).join(' ')};
   b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:'Influential local traditions emphasise '+eraCulture(era).value+'. Individual households, institutions and dissenters have differing views.'};
-  if(world==='elyndra-world')b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
+  if(world==='elyndra-world')b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'; embodied conditions '+era.vitality+'; spatial conditions '+era.spatial+'; ecological abundance '+era.ecology+'; divine resources '+era.devotion+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
   else b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
  }
  return b;
