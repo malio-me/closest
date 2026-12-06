@@ -104,7 +104,7 @@ import {validateEvents,prepareEvent,advanceEvents,eventView,localEventBoundary} 
 import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,activeJudicialCustody,recordCustodyDeparture,custodyRouteAllowed,judicialApprehension} from './justice.mjs';
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
-import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView} from './crafted-equipment.mjs';
+import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting} from './crafted-equipment.mjs';
 import {reconcileRunicHosts} from './runic-host.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships} from './professions.mjs';
@@ -2101,6 +2101,11 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
  }else{
   if(npc)return reject('npc-autonomous');
+  if(['equip','unequip'].includes(q.intent)&&!Object.hasOwn(s.targets,q.targetId)&&q.targetId.startsWith(q.intent+'-')){
+   const option=contextualFitting(s,q.actorId,q.targetId.slice(q.intent.length+1),q.intent);
+   if(!option||option.targetId!==q.targetId)return reject('equipment-unavailable');
+   contextualTarget=option.target;
+  }
   if(q.targetId.startsWith('contextual-greet-')){
    const option=contextualConversations(s,q.actorId).find(x=>x.targetId===q.targetId);
    if(!option||q.intent!=='interact')return reject('unsupported');
