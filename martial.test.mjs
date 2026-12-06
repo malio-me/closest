@@ -394,6 +394,19 @@ test('a disclosed scheduled introductory lesson enrolls only through its actual 
  // not an automatically granted enrollment or an extra lesson slot.
  const resident={controller:'world',location:'yard',mana:100,attribute:50,proficiency:1,knowledge:['fact-lesson'],living:ordinaryHuman('Local apprentice'),agency:{personality:{ambition:90,diligence:90,caution:20,compassion:30,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
  const authored=author(s,{actors:{resident}});assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));
+ // A GM-authored personal ambition needs no fabricated scheduled invitation.
+ const personal=structuredClone(resident);personal.knowledge=[];personal.agency.goals=[{id:'begin-training',intent:'cultivate-martial',targetId:'self-conditioning',motive:'growth',priority:80,repeat:false,done:false}];
+ const ordinary=author(s,{actors:{resident:personal},targets:{'self-conditioning':t('condition',{subject:'flesh',effort:2,cost:1,law:martialWorldLaw})}});
+ assert.equal(ordinary.result.status,'committed',JSON.stringify(ordinary.result));
+ const ordinaryState=ordinary.state,ordinarySnapshot=JSON.stringify(ordinaryState),ordinaryTurn=nextNpcTurn(ordinaryState,'world');
+ assert.ok(ordinaryTurn);assert.equal(JSON.stringify(ordinaryState),ordinarySnapshot);
+ const ordinaryResult=resolve(ordinaryState,ordinaryTurn,'world');assert.equal(ordinaryResult.result.status,'committed',JSON.stringify(ordinaryResult.result));assert.equal(ordinaryResult.result.success,true);
+ assert.equal(ordinaryResult.result.npcAction.targetId,'self-conditioning');assert.equal(ordinaryResult.result.nativeEnrollment.discipline,'martial');assert.ok(ordinaryResult.state.martial.resident.training.flesh>0);assert.equal(ordinaryResult.state.actors.resident.agency.goals[0].done,true);
+ assert.equal(ordinaryResult.state.actors.resident.mana,99);assert.equal(ordinaryResult.state.time,ordinaryState.time+3);assert.equal(ordinaryResult.state.targets.lesson.opportunity.uses,1);
+ assert.deepEqual(resolve(ordinaryResult.state,ordinaryTurn,'world'),ordinaryResult);assert.deepEqual(decodeCurrent(JSON.stringify(ordinaryResult.state),s.campaignId),ordinaryResult.state);
+ const blocked=structuredClone(ordinaryState);blocked.actors.resident.mana=0;assert.equal(nextNpcTurn(blocked,'world'),null);
+ const distantOrdinary=structuredClone(ordinaryState);distantOrdinary.actors.resident.location='elsewhere';assert.equal(nextNpcTurn(distantOrdinary,'world'),null);
+
  const shared=resolve(authored.state,{campaignId:s.campaignId,requestId:'shared-lesson-invitation',expectedRevision:authored.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-lesson']}},'gm');assert.equal(shared.result.status,'committed',JSON.stringify(shared.result));
  const npc=shared.state,unknown=structuredClone(npc);unknown.actors.resident.knowledge=[];assert.equal(nextNpcTurn(unknown,'world'),null);
  const distant=structuredClone(npc);distant.actors.resident.location='elsewhere';assert.equal(nextNpcTurn(distant,'world'),null);
