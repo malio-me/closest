@@ -664,6 +664,23 @@ test('intelligent dragon independently grants safe conduct and respects it until
 });
 
 import {passageActive,prepareCreatureTerritory} from './creature-territory.mjs';
+test('a disclosed individual creature can converse without an authored greeting and negotiate real safe conduct',()=>{
+ let s=start('asteria'),dragon='dragon-veyrath',id='person-'+dragon,bio='fact-'+dragon+'-biography',greeting='greet-'+dragon;
+ // Disposable production-world specimen: author the dragon as a creature,
+ // with no bespoke greeting. Keep all actual territorial and species laws.
+ delete s.targets[greeting];s.world.entities[id].kind='creature';validate(s);
+ const act=(intent,targetId,inputs)=>{const q={...req(s,intent,targetId),...(inputs?{inputs}:{})},r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.deepEqual(resolve(r.state,q,'player'),r);s=r.state;validate(s);return r.result;};
+ act('move','road-auroral-reach');act('attempt','read-auroral-warning');
+ assert.ok(!view(s,'a','player').localConversation?.some(x=>x.npcId===dragon));
+ const reveal=resolve(s,{requestId:'meet-territorial-creature',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[bio]}},'gm');
+ assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ const snapshot=JSON.stringify(s),option=view(s,'a','player').localConversation.find(x=>x.npcId===dragon);assert.ok(option?.targetId.startsWith('contextual-greet-'));assert.equal(option.name,s.world.entities[id].name);assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(passageActive(s,dragon,'a'),false);const before=s.time,spoken=act('interact',option.targetId,{purpose:'converse',utterance:'Greetings, Veyrath.'});
+ assert.equal(spoken.social.outcome,'welcomed');assert.ok(spoken.social.dialogue.reply);assert.equal(s.time,before+10);assert.equal(passageActive(s,dragon,'a'),false);
+ const permission=act('interact','request-auroral-conduct');assert.equal(permission.social.outcome,'shared');assert.equal(passageActive(s,dragon,'a'),true);assert.equal(permission.creaturePassage.visitor,'a');
+ assert.equal(s.actors[dragon].controller,'world');assert.equal(s.goods.stocks[dragon]!==undefined,true);
+});
+
 test('dragon warnings allow departure or diplomacy, while uninvited lingering and expired conduct permit territorial defence',()=>{
  let s=start('asteria'),a='dragon-veyrath',breath='auroral-breath-player',claws='auroral-claws-player';
  const act=(intent,targetId)=>{const r=resolve(s,req(s,intent,targetId),'player');s=r.state;validate(s);return r.result;};
