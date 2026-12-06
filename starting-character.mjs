@@ -1,6 +1,6 @@
 import {localHistoricalFacts,initialEraPotential} from './historical-eras.mjs';
 import {racialProfile,validSubtype,validMixedHeritage,mortalBody,mortalDescent,raceOf,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
-import {regionAt} from './world-scope.mjs';
+import {regionAt,annihilatedLocation} from './world-scope.mjs';
 import {registeredOpeningTraining,openingTrainingReady} from './engine.mjs';
 import {houseHeritages} from './starting-world-heritage.mjs';
 import {transmitNewDescendants} from './families.mjs';
@@ -143,7 +143,12 @@ const resident=(s,id)=>s.actors[id]?.living?.origin==='mortal'&&s.actors[id].liv
 const narrative=(s,id)=>s.world.facts[id]?.kind==='fact'&&s.world.facts[id].discovery==='narrative';
 const placeKinds=new Set(['city','settlement','estate','village','town']);
 export function establishedOpeningOptions(s){
- const locations=Object.entries(s.world.entities).filter(([id,e])=>placeKinds.has(e.kind)&&Object.values(s.actors).some(a=>a.location===id&&a.agency&&a.living?.origin==='mortal')).map(([id,e])=>({id,name:e.name,region:regionAt(s,id)??s.expandedSettlements?.[id]?.region??id.replace(/-capital$/,''),ancestry:localMortalWeights(s,id)}));
+ // An inhabited settlement can be represented by a civilian cohort without
+ // requiring a named actor merely to make it eligible for an opening. Dead
+ // residents, the reserved player and destroyed worlds do not qualify.
+ const inhabited=new Set(Object.entries(s.actors).filter(([id,a])=>id!=='a'&&a.agency&&resident(s,id)).map(([,a])=>a.location));
+ for(const c of Object.values(s.civilianSettlements??{}))if(c.resident>0)inhabited.add(c.location);
+ const locations=Object.entries(s.world.entities).filter(([id,e])=>placeKinds.has(e.kind)&&inhabited.has(id)&&!annihilatedLocation(s,id)).map(([id,e])=>({id,name:e.name,region:regionAt(s,id)??s.expandedSettlements?.[id]?.region??id.replace(/-capital$/,''),ancestry:localMortalWeights(s,id)}));
  const where=new Set(locations.map(x=>x.id)),jobs=new Map();
  for(const t of Object.values(s.targets)){
   const p=t.profession,org=p&&s.organisations?.[p.employer],role=org?.entryRole;

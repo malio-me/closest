@@ -101,3 +101,27 @@ test('an original territorial sovereign independently negotiates with a mortal i
  assert.equal(prepareCreatureTerritory(s,q,area).reason,'creature-safe-conduct');
  assert.equal(act('attempt','nacre-survey').success,true);validate(s);
 });
+
+test('world-first preparation permits a civilian-populated settlement without inventing named NPCs or opening opportunities',()=>{
+ let d=specimen();const b=land(),village='nacre-ebb-village',empty='nacre-empty-village',city='nacre-harbour',org='nacre-record-house',cohort='nacre-ebb-residents',vacant='nacre-empty-residents';
+ for(const [id,name] of [[village,'Ebb Crossing'],[empty,'Abandoned Crossing']]){
+  b.entities[id]=entity('village',name,'A village on the Sheltered Terraces.',[link('nacre-terrace')]);
+  b.facts['fact-'+id]=fact(id,name+' lies on a road to Shell Lantern.');
+  b.worldScopes['nacre-terrace'].locations.push(id);
+ }
+ b.targets['nacre-ebb-road']=route(village,city,120);
+ b.targets['nacre-ebb-return']=route(city,village,120);
+ d=fill(d,'cohort-land',b);d=fill(d,'cohort-people',people());
+ d=fill(d,'cohort-settlements',{entities:{[cohort]:entity('organisation','Ebb Crossing residents','Anonymous civilian population.',[link(village)]),[vacant]:entity('organisation','Abandoned Crossing residents','Former resident population.',[link(empty)])},stocks:{[cohort]:{'highmere-grain':20},[vacant]:{}},civilianSettlements:{[cohort]:{name:'Ebb Crossing',location:village,founder:org,food:'highmere-grain',population:80,storage:100,productivity:8,governance:true},[vacant]:{name:'Abandoned Crossing',location:empty,founder:org,food:'highmere-grain',population:20,storage:100,productivity:1,governance:true}}});
+ // Counterfactual empty site: no live named resident and no civilian residents.
+ const emptyState=structuredClone(d.state);Object.assign(emptyState.civilianSettlements[vacant],{resident:0,displaced:20});
+ assert.ok(!establishedOpeningOptions(emptyState).locations.some(x=>x.id===empty));
+ assert.ok(!Object.values(d.state.actors).some(a=>a.location===village));
+ const catalog=establishedOpeningOptions(d.state);
+ assert.ok(catalog.locations.some(x=>x.id===village));assert.ok(!catalog.jobs.some(x=>x.location===village));assert.ok(!catalog.training.some(x=>x.location===village));
+ const s=finishStartingWorld(d,{playerName:'Maren',location:village,playerAge:25,creation:{origin:'commoner',race:'human',discipline:'none',family:'none'}});
+ assert.equal(s.actors.a.location,village);assert.equal(s.civilianSettlements[cohort].resident,80);assert.deepEqual(s.goods.stocks[cohort],d.state.goods.stocks[cohort]);
+ assert.equal(d.state.actors.a.living.name,'Reserved player slot');assert.equal(s.time,d.state.time);assert.ok(s.actors.a.knowledge.includes('fact-era-history-nacre-world'));assert.equal(localCalendarDate(s,village).era,'Age of the Listening Shelves');
+ const move=resolve(s,{requestId:'ebb-to-harbour',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'move',targetId:'nacre-ebb-road'},'player');
+ assert.equal(move.result.status,'committed',JSON.stringify(move.result));assert.equal(move.state.actors.a.location,city);assert.equal(move.state.time,s.time+120);validate(move.state);
+});
