@@ -1,5 +1,6 @@
 // Portable actions are narrowly limited to real inventory-backed self-care
 // and equipment fitting/repair. No remote access to workshops or other actors.
+import {contextualFitting,prepareEquipment} from './crafted-equipment.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 export const fieldMedicines={
@@ -70,7 +71,16 @@ export function fieldItemView(s,a){
   if(!t.portableItem)continue;
   const item=t.goods?.item??t.healthCare?.medicine?.item;if(!(stock[item]>0)||!(t.goods?.uses??t.healthCare?.uses))continue;
   if(t.goods?.kind==='read'){const b=craftedManuscript(s,item),known=s.actors[a].knowledge;if(b.facts.every(k=>known.includes(k)))continue;}
+  if(['equip','unequip'].includes(t.goods?.kind)&&prepareEquipment(s,a,t.goods).reason)continue;
   options.push({target,item,name:s.goods.items[item].name,intent:t.goods?.kind??'treat',...(t.healthCare?{hp:t.healthCare.hp,...(t.healthCare.remedy?{injury:fieldMedicines[item].site}: {})}:{})});
+ }
+ // Existing authored actions take precedence; new compatible objects
+ // are projected from actual inventory without changing world state.
+ for(const [item,quantity] of Object.entries(stock))if(quantity>0){
+  for(const intent of ['equip','unequip']){
+   const fitting=contextualFitting(s,a,item,intent);
+   if(fitting)options.push({target:fitting.targetId,item,name:s.goods.items[item].name,intent});
+  }
  }
  return options.length?{portableItems:options}:{};
 }
