@@ -177,9 +177,10 @@ test('historical price divergence supports independent diplomacy and an actual m
 
 test('independent polity annals use actual founding and culture, remain publicly readable, and preserve inherited versus explicit calendars',()=>{
  const culture={value:'the independent testimony of river households',pressures:['competing ferry rights','preservation of ancestral records'],motives:['duty','social']};
- const era={name:'Age of River Compacts',year:82,localEras:{'era-polity-ash-region':'withering'},civilisations:[
+ const era={name:'Age of River Compacts',year:82,localEras:{'era-polity-ash-region':'withering','glassreach-world':'concord'},histories:{'glassreach-world':{era:'Age of Lantern Roads',year:155,periods:['The Age of Sheltered Passage'],traditions:['The oldest records disagree about the first routes.']}},civilisations:[
   {id:'reed',base:'enlightenment',name:'Reed',culture,ancient:'none'},
-  {id:'ash',base:'withering',name:'Ash',ancient:'none'}
+  {id:'ash',base:'withering',name:'Ash',ancient:'none'},
+  {id:'lamp',base:'cultivation',name:'Lamp',border:'glassreach-region',borderLocation:'glassreach-haven',ancient:'none'}
  ]};
  const d=prepareStartingWorld({...base,campaignId:'era-civic-annals',era}),s=d.state,reed='era-polity-reed',ash='era-polity-ash',annals='era-history-'+reed+'-region',other='era-history-'+ash+'-region';
  assert.match(s.world.facts['fact-'+annals].text,/compact between independent workshops/);
@@ -188,6 +189,8 @@ test('independent polity annals use actual founding and culture, remain publicly
  assert.equal(localCalendarDate(s,reed+'-capital').calendar,'common');
  assert.equal(localCalendarDate(s,ash+'-capital').calendar,other);
  assert.equal(localCalendarDate(s,ash+'-village').era,'Age of Withering');
+ assert.equal(localCalendarDate(s,'era-polity-lamp-capital').era,'Age of Lantern Roads');
+ assert.match(s.world.facts['fact-era-history-era-polity-lamp-region'].text,/Age of Lantern Roads calendar; its opening year is 155/);
  const notice=annals+'-read-village';
  assert.equal(s.targets[notice].location,reed+'-village');
  assert.ok(s.targets[notice].context.successFacts.includes('fact-'+reed+'-authority'));
@@ -197,5 +200,14 @@ test('independent polity annals use actual founding and culture, remain publicly
  assert.ok(resident.actors.a.knowledge.includes('fact-'+other));
  assert.ok(!resident.actors.a.knowledge.includes('fact-'+annals+'-tradition'));
  assert.equal(s.actors.a.living.name,'Reserved player slot');
- validate(resident);
+ // A visitor's travel and reading must actually resolve through existing owners.
+ let visitor=resident;
+ const act=(intent,targetId)=>{const q={requestId:'annals-'+visitor.revision,campaignId:visitor.campaignId,expectedRevision:visitor.revision,rulesVersion:visitor.rulesVersion,actorId:'a',intent,targetId};const r=resolve(visitor,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));visitor=r.state;return r.result;};
+ assert.ok(!visitor.actors.a.knowledge.includes('fact-'+reed+'-authority'));
+ act('move',ash+'-return');act('move',reed+'-approach');act('move',reed+'-village-road');
+ assert.equal(act('attempt',notice).success,true);
+ assert.ok(visitor.actors.a.knowledge.includes('fact-'+reed+'-authority'));
+ assert.ok(visitor.actors.a.knowledge.includes('fact-'+reed+'-service'));
+ assert.ok(!visitor.actors.a.knowledge.includes('fact-'+reed+'-elder-biography'));
+ validate(visitor);validate(resident);
 });

@@ -93,7 +93,7 @@ export function eraTalent(rng,era){
 // constitution is granted here; future enrolment consumes these same bases.
 export function initialEraPotential(s,living,seed,main,upbringing,opening){
  if(!main)return;
- const region=s.worldScopes?.[upbringing]?.kind==='region'?upbringing:regionAt(s,upbringing)??regionAt(s,opening);
+ const region=['region','world'].includes(s.worldScopes?.[upbringing]?.kind)?upbringing:regionAt(s,upbringing)??regionAt(s,opening);
  const conditions=regionalEra(s,seed,main,region);
  if(conditions.talent==='ordinary')return;
  let salt=seed^0x287a5cf1;for(const c of region??opening)salt=Math.imul(salt^c.charCodeAt(0),16777619);
@@ -153,7 +153,8 @@ export function historicalWorldBatch(s,seed,main){
  const explicit=k=>Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k);
  for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>w.kind==='world'||w.kind==='region'&&(explicit(k)||polityAt(k))).sort(([a],[b])=>a.localeCompare(b))){
   const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)},polity=polityAt(world),profile=main.civilisations?.find(c=>'era-polity-'+c.id===polity),culture=profile?.culture??eraCulture(era);
-  if(authored&&world!=='elyndra-world'){era.name=authored.era??era.name;era.year=authored.year??era.year;}
+  const reckoning=authored??(w.kind==='region'&&!explicit(world)?main.histories?.[w.parent]:undefined);
+  if(reckoning&&world!=='elyndra-world'){era.name=reckoning.era??era.name;era.year=reckoning.year??era.year;}
   const pool=[...ancient],past=(!polity||explicit(world))?Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]):[],id='era-history-'+world,name=s.world.entities[world].name;
   const founding=polity?s.world.facts['fact-'+polity].text:undefined;
   const earlier=authored?'Earlier local traditions refer to '+authored.periods.join('; ')+'. Their earliest chronology is disputed.':founding?founding+' Earlier chronology remains incomplete.':'Earlier local traditions refer to '+past.map(x=>x[0]).join('; ')+'. Their earliest chronology is disputed.';
