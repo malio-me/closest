@@ -6,7 +6,7 @@ import {freightGoals} from './institutional-freight.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
-import {inspectInstitutions,inspectOrganisation,executeGameplay,lockedGameplayOperation} from './gameplay.mjs';
+import {inspectInstitutions,inspectOrganisation,executeGameplay,lockedGameplayOperation,inspectScene} from './gameplay.mjs';
 const npc=()=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['notice'],living:ordinaryHuman('Founder'),agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:5,nextAt:0}}});
 const entity={kind:'guild',name:'Ashen Guild',summary:'A guild with shared goals.',links:[]};
 const target=(kind,extra={})=>({location:'yard',progress:0,organisation:{id:'guild',kind,seconds:3,cost:0,uses:5,...extra}});
@@ -390,4 +390,19 @@ test('institutional property purchase transfers the original fixed facility exac
  assert.equal(s.economy.balances[buyer],2);assert.equal(s.economy.balances.guild,prior+3);assert.deepEqual(s.goods.items[item].creationRecord,original);assert.equal(s.goods.items[item].facilityTitle.owner,buyer);assert.equal(s.goods.items[item].facilitySale,undefined);assert.equal(quote(3).result.reason,'premises-unavailable');
  perform('establish-office',buyer+'-establish-office',{facility:item,name:'Company headquarters',office:'headquarters'});
  assert.equal(s.organisations[buyer].offices[item].location,'yard');assert.equal(s.goods.stocks[buyer][item],undefined);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+test('administration scene exposes real authorized treasury actions and removes them when funds are exhausted',()=>{
+ let s=joined();s=step(s,'contribute','gift');
+ const scene=state=>inspectScene({text:JSON.stringify(state)},state.campaignId,'player','a',{scene:'administration'});
+ assert.ok(!scene(s).options.some(x=>x.targetId==='pay'));
+ assert.ok(!scene(s).options.some(x=>x.targetId==='appoint'));
+ const appointed=turn(s,'appoint','appoint');assert.equal(appointed.result.status,'committed');s=appointed.state;
+ const before=JSON.stringify(s),visible=scene(s),pay=visible.options.find(x=>x.targetId==='pay'&&x.intent==='withdraw');assert.ok(pay);
+ assert.equal(visible.administration.management.find(x=>x.id==='guild').coins,4);
+ assert.equal(JSON.stringify(s),before);
+ const request=req(s,pay.intent,pay.targetId),paid=lockedGameplayOperation(s,request,'player',{worldTurns:0});assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.guild,1);assert.equal(paid.state.economy.balances.a,9);
+ assert.ok(!scene(paid.state).options.some(x=>x.targetId==='pay'));
+ assert.equal(scene(paid.state).administration.management.find(x=>x.id==='guild').coins,1);
+ assert.deepEqual(lockedGameplayOperation(paid.state,request,'player',{worldTurns:0}),paid);validate(paid.state);
 });
