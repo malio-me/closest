@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
+import {establishedOpeningOptions} from './starting-character.mjs';
+import {localMortalWeights,naturalCapabilities} from './species.mjs';
+import {familyEligible} from './families.mjs';
+import {resolve,validate} from './engine.mjs';
+const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
+test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
+ const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
+ assert.equal(s.world.entities['era-polity'].kind,'kingdom');
+ assert.ok(localMortalWeights(s,loc)['era-velari']>localMortalWeights(s,loc).beastfolk);
+ assert.equal(s.actors['era-polity-leader'].living.race,'era-velari');
+ assert.ok(naturalCapabilities(s.actors['era-polity-leader'].living,s).includes('climb-rock'));
+ assert.equal(familyEligible(s,org,'era-polity-heir'),true);
+ assert.equal(familyEligible(s,org,'era-polity-officer'),false);
+ assert.ok(s.martial['era-polity-elder'].awake);
+ assert.ok(establishedOpeningOptions(s).jobs.some(j=>j.location==='era-polity-village'&&j.profession==='territory-stewardship'));
+ const player=finishStartingWorld(d,{playerName:'Dara',playerAge:30,location:loc,creation:{race:'era-velari',origin:'commoner',discipline:'none',family:'none'}});
+ assert.equal(player.actors.a.location,loc);assert.equal(player.actors.a.living.race,'era-velari');validate(player);
+});
+test('enlightened society has divided authority, a real historic Runic installation, faster routes and independent paid engineering',()=>{
+ const d=prepareStartingWorld({...base,campaignId:'era-polity-works',era:'enlightenment'}),s=d.state,o=s.organisations['era-polity-authority'];
+ assert.deepEqual(o.roles.leader.permissions,['appoint']);assert.deepEqual(o.roles.finance.permissions,['treasury']);assert.deepEqual(o.roles.command.permissions,['command']);
+ assert.equal(s.civilianSettlements['era-polity-civilian-capital'].population,7200);
+ assert.equal(s.targets['era-polity-village-road'].travel.seconds,900);
+ assert.ok(s.economy.professions['aether-engineering']);
+ const art=s.runicArtifacts['era-polity-thermal-works'];assert.equal(art.owner,'era-polity-elder');assert.equal(art.proven,true);
+ assert.equal(s.runic['era-polity-elder'].order,5);
+ const q={requestId:'test-thermal-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:art.owner,intent:'attempt',targetId:'era-polity-thermal-use'};
+ const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.ok(r.state.actors[art.owner].mana<s.actors[art.owner].mana);assert.ok(r.state.runicArtifacts['era-polity-thermal-works'].integrity<art.integrity);
+ validate(r.state);
+});
