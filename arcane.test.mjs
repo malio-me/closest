@@ -1038,3 +1038,21 @@ test('ignition and each early Arcane circle develop the actual body and reserve 
  for(const key of ['perception','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key);
  assert.equal(av(s).circle.number,5);reject(s,'circle-6');ctx.diagnostic(JSON.stringify({earlyArcane:curve}));
 });
+
+
+test('known ordinary spell manual supports portable weaving, practice and proof without a local academy',()=>{
+ let s=know(step(currentArcaneSetup('F'),'ignite'));for(const k of ['flame','lance'])s=step(s,'study-'+k);
+ for(const k of ['weave','practice','prove'])s.targets[k+'-1'].location='remote-school';
+ validate(s);
+ const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.subject==='spell-1'&&['weave-spell','practice-spell','prove-spell'].includes(x.kind)),before=JSON.stringify(s);
+ const weave=options(s).find(x=>x.kind==='weave-spell');assert.ok(weave);assert.equal(weave.source,'contextual');assert.equal(options(s).length,1);assert.equal(JSON.stringify(s),before);
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-manual');assert.equal(options(unknown).length,0);
+ const drained=structuredClone(s);drained.actors.a.mana=0;assert.equal(options(drained).length,0);
+ const restricted=structuredClone(s);restricted.targets['weave-1'].physical={requires:['grip']};validate(restricted);assert.equal(options(restricted).length,0);
+ const local=structuredClone(s);local.targets.localWeave={...structuredClone(local.targets['weave-1']),location:'yard'};validate(local);assert.equal(options(local)[0].targetId,'localWeave');
+ const circle=s.arcane.a.circle,remote=structuredClone(s.targets['weave-1']);
+ const perform=kind=>{const option=options(s).find(x=>x.kind===kind);assert.ok(option,kind);const request=q(s,option.targetId),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.actors.a.mana,s.actors.a.mana-option.manaCost);assert.equal(out.state.time,s.time+option.seconds);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);s=out.state;};
+ perform('weave-spell');assert.equal(s.arcane.a.spells['spell-1'].proven,false);assert.ok(!options(s).some(x=>x.kind==='prove-spell'));
+ while(s.arcane.a.spells['spell-1'].practice<s.arcaneLaws.ac.mastery){s=fill(s);perform('practice-spell');}
+ s=fill(s);perform('prove-spell');assert.equal(s.arcane.a.spells['spell-1'].proven,true);assert.equal(s.arcane.a.circle,circle);assert.deepEqual(s.targets['weave-1'],remote);assert.equal(s.actors.a.location,'yard');assert.equal(options(s).length,0);
+});
