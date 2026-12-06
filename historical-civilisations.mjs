@@ -5,6 +5,7 @@ import {regionAt} from './world-scope.mjs';
 import {drawPopulation,populationName} from './population.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
 import {eraCulture,eraTalent,scopedEra} from './historical-eras.mjs';
+import {attachDivineTradition} from './starting-world-divine.mjs';
 const YEAR=365*86400;
 // Existing historical owners, not a parallel list of ranks or abilities.
 const mortalPaths=['martial','soul','runic','arcane','dimensional','transmutation','covenant','mysticism'];
@@ -46,6 +47,19 @@ const exampleTraditions={
 const exampleLineages={
  cultivation:[{id:'stillwater',name:'House Stillwater',race:'human',founderAge:76,descendantAge:43,history:'A surviving household descended from independent teachers of an earlier spiritual tradition.',constitution:'soul-heritage-essence-legendary',chance:6500}]
 };
+// Established divine beings and present-day mortal worship are separate.
+const exampleSacredTraditions={
+ divine:[{id:'lantern',name:'Serath of the Last Lantern',aspect:'Remembrance of vanished communities',concept:'remembrance',custodian:'Keeper of the Old Annals',age:1500,history:'Serath developed divine existence and established a domain during the age of the old sanctuaries. The former mortal community no longer exists; the present fellowship must decide its own relationship.',rank:4,deu:500}]
+};
+function validSacredTraditions(v){
+ if(v===undefined)return true;
+ if(!Array.isArray(v)||v.length>8)return false;
+ const seen=new Set();
+ return v.every(t=>{
+  if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).some(k=>!['id','name','aspect','concept','custodian','age','history','rank','deu','at'].includes(k))||!identifier(t.id)||t.id.length>12||seen.has(t.id)||!label(t.name,100)||!label(t.aspect,150)||!identifier(t.concept)||!label(t.custodian,100)||!int(t.age,1,1000000)||!label(t.history,1000)||!int(t.rank,1,4)||!int(t.deu,0,1000000)||t.at!==undefined&&!['capital','village'].includes(t.at))return false;
+  seen.add(t.id);return true;
+ });
+}
 function validLineages(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
@@ -84,14 +98,14 @@ function validTraditions(v){
 }
 export function eraCivilisationPlans(era){
  if(!era)return [];
- if(era.civilisations===undefined)return Object.hasOwn(profiles,era.culture)?[{prefix:'era-polity',profile:structuredClone({...profiles[era.culture],traditions:exampleTraditions[era.culture]??[],lineages:exampleLineages[era.culture]??[]})}]:[];
+ if(era.civilisations===undefined)return Object.hasOwn(profiles,era.culture)?[{prefix:'era-polity',profile:structuredClone({...profiles[era.culture],traditions:exampleTraditions[era.culture]??[],lineages:exampleLineages[era.culture]??[],sacredTraditions:exampleSacredTraditions[era.culture]??[]})}]:[];
  const seen=new Set();
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
-  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions','remnants','lineages'];
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions','remnants','lineages','sacredTraditions'];
   if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native','knownFacts','focus','curriculum'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'||p.elder.focus!==undefined&&!label(p.elder.focus,80)||p.elder.knownFacts!==undefined&&(!Array.isArray(p.elder.knownFacts)||new Set(p.elder.knownFacts).size!==p.elder.knownFacts.length||p.elder.knownFacts.some(k=>!label(k,80)))||p.elder.curriculum!==undefined&&(!Array.isArray(p.elder.curriculum)||p.elder.curriculum.length>12||p.elder.curriculum.some(t=>!validLesson(t)))))throw Error('invalid authored elder');
-  if(!validLineages(p.lineages)||!validRemnants(p.remnants)||!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  if(!validSacredTraditions(p.sacredTraditions)||!validLineages(p.lineages)||!validRemnants(p.remnants)||!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
@@ -228,6 +242,44 @@ export function eraLineageBatches(s,seed,land,h){
   relation(b,ancestor,descendant,30+d(51),25+d(51));
   b.targets[house+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the household genealogy.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
   out.push(b);
+ }
+ return out;
+}
+// Reuse the existing divine, patronage and Mysticism construction rather
+// than inventing historical worship state. Native history is separate from
+// contemporary assent, affiliation, DP and sacred permissions.
+export function eraSacredBatches(s,seed,era,land,h){
+ const {prefix,profile:p}=land,{capital,village}=ids(prefix),{batch,entity,link,fact,person,career,institution,leaderRoles,work}=h,rng=makeRng(politySeed(seed,prefix),0x6598c11b),d=n=>drawPopulation(rng,n),out=[];
+ for(const t of p.sacredTraditions??[]){
+  const b=batch(),slug=prefix+'-sac-'+t.id,org='power-'+slug,god='deity-'+slug,leader=org+'-leader',worker=org+'-worker',loc=t.at==='village'?village:capital,info='fact-'+org;
+  b.entities[org]=entity('organisation',t.name+' Fellowship','An independent local sacred tradition.',[link('entity',loc),link('entity',prefix)]);
+  b.facts[info]=fact(org,t.history+' The present fellowship decides its own relationship with this deity independently of the civil government.');
+  for(const [id,role] of [[leader,'leader'],[worker,'member']]){
+   const name=populationName(rng);
+   person(b,{id,name,location:loc,age:35+d(12),story:name+' serves the local fellowship and has an independent view of its history and future.',traits:Array.from({length:5},()=>20+d(61)),job:career('ritual-service',['ritual'],7,8),org,goal:org+'-work-'+role,share:[info]});
+   work(b,org+'-work-'+role,loc,org,'ritual-service','ritual',[role]);
+  }
+  b.accounts.push(org);b.stocks[org]={};
+  b.organisations[org]=institution(leaderRoles('Fellowship keeper','Attendant'),[[leader,'leader'],[worker,'member']]);b.organisations[org].open=true;b.organisations[org].entryFact=info;
+  attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[t.name,t.aspect,t.concept,t.custodian,eraTalent(rng,era)],focus:'legacy',mysticProfile:eraTalent(rng,era)});
+  const domain='domain-'+slug,source='essence-'+slug,bio='fact-'+god+'-biography';
+  b.lifecycles[god].ageSeconds=t.age*YEAR;
+  b.facts[bio].text=t.history;b.entities['person-'+god].summary=t.history;
+  b.backgrounds[god]={events:[{fact:bio,ageSeconds:Math.floor(t.age/2)*YEAR}],careers:{},proofs:[]};
+  if(t.rank>=3){
+   b.entities[domain].summary='An independently recognised historical native domain.';
+   b.facts['fact-'+domain].text='Earlier recognition of '+t.name+' in the domain of '+t.aspect+' is preserved in the historical record. Present patronage and sacred permission remain independent.';
+  }
+  b.historicalAttainment={[god]:{fact:bio,native:{godhood:{rank:t.rank,deu:t.deu,...(t.rank>=3?{domain}:{})}}}};
+  b.divineEssenceSources[source].capacity=era.devotion==='abundant'?5000000:era.devotion==='scarce'?200000:1000000;
+  const publicTargets={
+   [slug+'-notice']:{location:loc,progress:0,context:{publicNotice:true,description:'Read the historical fellowship charter.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}},
+   [slug+'-join']:{location:loc,progress:0,organisation:{id:org,kind:'join',seconds:120,cost:0,uses:30}}
+  };
+  // Keep each registration within the existing 100-entry limit. No
+  // independent NPC goal references these optional player-facing actions.
+  for(const key of ['read-'+god,'read-sacred-site-'+slug,slug+'-assess-sacred',slug+'-prepare-rite',slug+'-petition-benediction',slug+'-benediction']){publicTargets[key]=b.targets[key];delete b.targets[key];}
+  out.push(b,{targets:publicTargets});
  }
  return out;
 }
