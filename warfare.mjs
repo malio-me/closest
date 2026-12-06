@@ -1,6 +1,7 @@
 // Formation-level warfare owns anonymous personnel only. Named actors retain
 // their original health, lifecycle, agency, inventory and action ownership.
 import {prepareTravel} from './travel-law.mjs';
+import {prepareTreatyAccess} from './politics.mjs';
 import {registerLogistics,validateLogistics,projectedMilitary,prepareDepot,applyDepot,depotView,validConvoy,prepareConvoy,applyConvoy} from './military-logistics.mjs';
 import {validateFormationSupport,prepareFormationBattle,applyFormationBattle,prepareSiege,applySiege} from './military-battle.mjs';
 import {recurringOrders,validateMilitaryIntel,prepareRecon,applyRecon} from './military-strategy.mjs';
@@ -109,7 +110,8 @@ export function prepareWarfare(s,q,t){
   if(!treasury(s,u.org,a))return bad;
   if((s.goods?.stocks[u.org]?.[u.supplyItem]??0)<p.amount||u.supplies>STOCK-p.amount)return {reason:'military-supply'};
  }else if(['march','withdraw'].includes(p.kind)){
-  const route=s.targets[p.route],travel=prepareTravel(s.actors[a],route,departure);
+  const route=s.targets[p.route],access=prepareTreatyAccess(s,route,a);if(access?.reason)return access;
+  const travel=prepareTravel(s.actors[a],route,departure);
   if(travel.reason)return travel;
   if(p.kind==='withdraw'){
    const owner=ownerAt(s,travel.to);
