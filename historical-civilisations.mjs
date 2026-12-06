@@ -17,27 +17,27 @@ const profiles={
 };
 const makeRng=(seed,salt)=>({rng:Math.imul(seed^salt,0x9e3779b1)>>>0});
 const ids=prefix=>({region:prefix+'-region',capital:prefix+'-capital',village:prefix+'-village',wild:prefix+'-wilds',stateId:prefix,authority:prefix+'-authority',houseId:prefix+'-house',service:prefix+'-service',elder:prefix+'-elder',lead:prefix+'-leader',child:prefix+'-heir',officer:prefix+'-officer',artisan:prefix+'-artisan'});
-const idKeys=Object.keys(ids('era-polity'));
+const politySeed=(seed,prefix)=>{if(prefix==='era-polity')return seed;let h=seed;for(const c of prefix)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
 const label=(v,n=300)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;
 const identifier=v=>typeof v==='string'&&/^[a-z][a-z0-9-]{0,30}$/.test(v)&&!['constructor','prototype'].includes(v);
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 export function eraCivilisationPlans(era){
  if(!era)return [];
  if(era.civilisations===undefined)return Object.hasOwn(profiles,era.culture)?[{prefix:'era-polity',profile:structuredClone(profiles[era.culture])}]:[];
- const seen=new Set(),jobs=new Set();
+ const seen=new Set();
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
   const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','culture'];
-  if(Object.keys(c).some(k=>!allowed.includes(k))||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['martial','soul','runic','none'].includes(p.ancient)||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k)))||jobs.has(p.profession))throw Error('invalid authored civilisation profile');
-  seen.add(c.id);jobs.add(p.profession);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
+  if(Object.keys(c).some(k=>!allowed.includes(k))||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['martial','soul','runic','none'].includes(p.ancient)||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
 const racialNames={elf:'Elven',human:'Human',dwarf:'Dwarven',halfling:'Halfling',goblin:'Goblin',orc:'Orc',beastfolk:'Beastfolk','era-velari':'Velari'};
 export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[0]){
  if(!plan)return null;const {prefix,profile:p}=plan,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix);
  const culture=p.culture??eraCulture(era);
- const {batch,entity,link,fact}=h,rng=makeRng(seed,0x391827ad),d=n=>drawPopulation(rng,n),b=batch(),name=p.name??populationName(rng).split(' ').at(-1),border=p.border??Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().at(-1),parent=s.worldScopes[border]?.parent;
+ const {batch,entity,link,fact}=h,rng=makeRng(politySeed(seed,prefix),0x391827ad),d=n=>drawPopulation(rng,n),b=batch(),name=p.name??populationName(rng).split(' ').at(-1),border=p.border??Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().at(-1),parent=s.worldScopes[border]?.parent;
  if(!parent||!s.biospheres[border]||!s.world.entities[border+'-town'])throw Error('invalid polity border');
  const title=name+' '+p.title,city=p.capitalName??name+' '+['Hall','Terrace','Gate','Ward'][d(4)],hamlet=p.villageName??populationName(rng).split(' ').at(-1)+' Crossing';
  b.entities[stateId]=entity('kingdom',title,'A historically independent regional polity established through '+p.origin+'.',[link('entity',region),link('entity',authority)]);
@@ -87,7 +87,7 @@ export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[
 }
 
 export function eraCivilisationSociety(s,seed,era,land,h){
- const {profile:p,name,title,prefix}=land,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix),culture=p.culture??eraCulture(era),{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h,b=batch(),rng=makeRng(seed,0x911c08eb),d=n=>drawPopulation(rng,n),info='fact-'+authority,history='fact-'+houseId,jobInfo='fact-'+service,profession=p.profession,skill=p.skill,dynastic=p.government==='dynastic',divided=p.government==='divided',family=dynastic?authority:houseId,traits=()=>Array.from({length:5},()=>15+d(71));
+ const {profile:p,name,title,prefix}=land,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix),culture=p.culture??eraCulture(era),{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h,b=batch(),rng=makeRng(politySeed(seed,prefix),0x911c08eb),d=n=>drawPopulation(rng,n),info='fact-'+authority,history='fact-'+houseId,jobInfo='fact-'+service,profession=p.profession,skill=p.skill,dynastic=p.government==='dynastic',divided=p.government==='divided',family=dynastic?authority:houseId,traits=()=>Array.from({length:5},()=>15+d(71));
  const form=dynastic?'Authority passes through recognised descent and the recorded succession law.':divided?'Appointment, finance and command are divided between independent office holders; no single office possesses all three permissions.':'Office is not hereditary; ordinary membership and appointment use the recognised institutional succession rules.';
  b.entities[authority]=entity(dynastic?'noble-house':'organisation',title+' Government',form,[link('entity',stateId),link('entity',capital)]);
  b.facts[info]=fact(authority,form+' The senior office is '+p.office+'. Public responsibilities include provision and local administration.');
@@ -96,7 +96,9 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  b.facts[familyFact]=fact(family,'House '+name+' preserves accounts of '+p.origin+'. Its younger generations disagree about '+culture.pressures[d(2)]+'.');
  b.entities[service]=entity('organisation',title+' '+p.job+' Guild',p.purpose,[link('entity',capital),link('entity',stateId)]);
  b.facts[jobInfo]=fact(service,'The guild employs workers in '+p.purpose+'. Its instruction, work and finances are independent from the governing house.');
- b.professions={[profession]:{skills:[skill],qualifications:[],levels:[{cp:0,title:'Junior '+p.job},{cp:20,title:p.job},{cp:60,title:'Senior '+p.job}]}};
+ const knownProfession=s.economy.professions[profession];
+ if(knownProfession){if(!knownProfession.skills.includes(skill))throw Error('polity profession requires a registered compatible skill');}
+ else b.professions={[profession]:{skills:[skill],qualifications:[],levels:[{cp:0,title:'Junior '+p.job},{cp:20,title:p.job},{cp:60,title:'Senior '+p.job}]}};
  const race=p.race,rp=racialProfile(race,s),baseAge=rp.adultYears,leaderAge=baseAge+34+d(10),heirAge=baseAge+3+d(5),elderRace=p.ancient==='soul'?'elf':race,ep=racialProfile(elderRace,s),elderAge=elderRace==='elf'?210+d(65):Math.min(ep.typicalLifespan-3,ep.adultYears+37+d(12));
  const names={};
  for(const [id,loc,ancestry,age,job,org,goal,role] of [
@@ -140,8 +142,8 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   const trainee=structuredClone(b.targets[target]);trainee.profession.kind='apprentice';trainee.profession.requiresSkills=[];trainee.profession.skill=skill;trainee.profession.wage=0;trainee.profession.dc=6;
   b.targets[service+suffix+'-apprentice']=trainee;
  }
- for(const [id,loc] of [[authority,capital],[service,capital],[service,village]])b.targets[id+'-join-'+loc]={location:loc,progress:0,organisation:{id,kind:'join',seconds:120,cost:0,uses:100}};
- if(dynastic)b.targets[authority+'-join']=structuredClone(b.targets[authority+'-join-'+capital]);
+ for(const [id,loc] of [[authority,capital],[service,capital],[service,village]])b.targets[id+'-join-'+(prefix==='era-polity'?loc:loc===capital?'capital':'village')]={location:loc,progress:0,organisation:{id,kind:'join',seconds:120,cost:0,uses:100}};
+ if(dynastic)b.targets[authority+'-join']=structuredClone(b.targets[authority+'-join-'+(prefix==='era-polity'?capital:'capital')]);
  // Explicit lawful succession actions, not a guarantee of acceptance.
  b.targets[authority+'-nominate']={location:capital,progress:0,political:{org:authority,kind:'nominate-successor',incoming:child,fallback:'member',seconds:300,cost:0,uses:1}};
  for(const kind of ['accept-succession','reject-succession'])b.targets[authority+'-'+kind]={location:capital,progress:0,political:{org:authority,kind,seconds:300,cost:0,uses:1}};

@@ -1,7 +1,7 @@
 // WG-02: contextual genesis authoring through existing owners.
 import {drawPopulation,populationName} from './population.mjs';
 import {eraCulture} from './historical-eras.mjs';
-const active=e=>e&&e.culture!=='concord';
+const active=e=>e&&(e.culture!=='concord'||e.customCulture||e.technical!=='ordinary'||e.ecology!=='ordinary'||e.conflict!=='ordinary');
 const fronts=s=>Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort();
 export function frontierEra(b,era){
  if(!active(era))return b;

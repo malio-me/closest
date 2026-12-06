@@ -47,8 +47,10 @@ test('GM can author mixed societies and ancient traditions without fixed era, pe
  assert.deepEqual(s.organisations['era-polity-tide-authority'].roles.finance.permissions,['treasury']);
  assert.ok(familyEligible(s,'era-polity-reed-authority','era-polity-reed-heir'));
  assert.ok(s.economy.professions['tide-engineering']&&s.economy.professions['reed-medicine']);
- assert.equal(s.runicArtifacts['era-polity-tide-thermal-works'],undefined);
+ assert.equal(s.runicArtifacts?.['era-polity-tide-thermal-works'],undefined);
  assert.match(s.world.facts['fact-era-history-elyndra-world-tradition'].text,/submerged roads/);
  assert.match(s.world.facts['fact-era-history-elyndra-world-culture'].text,/oral histories/);
+ assert.notEqual(s.actors['era-polity-tide-leader'].living.name,s.actors['era-polity-reed-leader'].living.name);
+ assert.notDeepEqual(s.actors['era-polity-tide-leader'].agency.personality,s.actors['era-polity-reed-leader'].agency.personality);
  validate(s);
 });
