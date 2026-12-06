@@ -14,7 +14,7 @@ const profiles={
 };
 export function chooseHistoricalEra(seed,choice){
  if(choice===undefined)return null; // legacy fixtures retain exact foundations
- if(choice==='random'){const rng={rng:(seed^0xc1785739)>>>0};choice=Object.keys(profiles)[drawPopulation(rng,Object.keys(profiles).length)];}
+ if(choice==='random'){const rng={rng:Math.imul(seed^0xc1785739,0x9e3779b1)>>>0};choice=Object.keys(profiles)[drawPopulation(rng,Object.keys(profiles).length)];}
  if(typeof choice==='string'){if(!own(profiles,choice))throw Error('unknown historical era');return {...profiles[choice]};}
  if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
  const out={...defaults,...choice};
