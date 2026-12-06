@@ -390,6 +390,21 @@ test('a disclosed scheduled introductory lesson enrolls only through its actual 
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.targetId==='lesson');
  assert.equal(options(s).length,0);const refused=act(s,'lesson');assert.equal(refused.result.status,'rejected');assert.deepEqual(refused.state,s);
+ // An independently motivated resident receives the same opportunity,
+ // not an automatically granted enrollment or an extra lesson slot.
+ const resident={controller:'world',location:'yard',mana:100,attribute:50,proficiency:1,knowledge:['fact-lesson'],living:ordinaryHuman('Local apprentice'),agency:{personality:{ambition:90,diligence:90,caution:20,compassion:30,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
+ const authored=author(s,{actors:{resident}});assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));
+ const npc=authored.state,unknown=structuredClone(npc);unknown.actors.resident.knowledge=[];assert.equal(nextNpcTurn(unknown,'world'),null);
+ const distant=structuredClone(npc);distant.actors.resident.location='elsewhere';assert.equal(nextNpcTurn(distant,'world'),null);
+ const unready=structuredClone(npc);unready.actors.resident.mana=0;assert.equal(nextNpcTurn(unready,'world'),null);
+ const snapshot=JSON.stringify(npc),turn=nextNpcTurn(npc,'world');assert.ok(turn);assert.equal(JSON.stringify(npc),snapshot);
+ const trained=resolve(npc,turn,'world');assert.equal(trained.result.status,'committed',JSON.stringify(trained.result));assert.equal(trained.result.success,true);
+ assert.equal(trained.result.npcAction.targetId,'lesson');assert.equal(trained.result.nativeEnrollment.discipline,'martial');
+ assert.ok(trained.state.martial.resident.training.flesh>0);assert.equal(trained.state.martial.resident.awake,false);
+ assert.equal(trained.state.martial.a,undefined);assert.equal(trained.state.actors.resident.mana,99);assert.equal(trained.state.time,npc.time+3);
+ assert.equal(trained.state.targets.lesson.opportunity.uses,0);assert.equal(trained.state.actors.resident.agency.routine.nextAt,trained.state.time+1);
+ assert.deepEqual(resolve(trained.state,turn,'world'),trained);validate(trained.state);
+
  const disclosure=resolve(s,{campaignId:s.campaignId,requestId:'lesson-invitation',expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-lesson']}},'gm');assert.equal(disclosure.result.status,'committed',JSON.stringify(disclosure.result));s=disclosure.state;
  const before=structuredClone(s),choice=options(s)[0];assert.ok(choice);assert.equal(choice.source,'local-enrollment');assert.equal(choice.uses,1);assert.equal(choice.closesAt,opportunity.closesAt);assert.deepEqual(s,before);
  const remote=structuredClone(s);remote.actors.a.location='elsewhere';assert.equal(options(remote).length,0);assert.equal(act(remote,'lesson').result.status,'rejected');
