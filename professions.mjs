@@ -201,6 +201,10 @@ export function validateProfessions(s){
   }
   if(p.legacyHall!==undefined&&(!id(p.legacyHall)||!validLegacyHallTraining(s,t)))throw Error('invalid legacy hall training');
   if(p.mentor!==undefined){const m=p.mentor;if(p.kind!=='apprentice'||!only(m,['actor','fact','mastery','qualification'])||!s.actors[m.actor]?.agency||s.world?.facts[m.fact]?.kind!=='fact'||!masteryRequirements(d,m.mastery)||m.qualification!==undefined&&!d.qualifications.includes(m.qualification))throw Error('invalid apprenticeship mentor');}
+  if(own(s.actors,p.employer)){
+   const taught=[...new Set([...(p.skill?[p.skill]:[]),...(p.development?.skills??[])])];
+   if(!taught.length||taught.some(skill=>!own(p.mentor.mastery,skill)))throw Error('invalid private tutor expertise');
+  }
   if(p.kind==='qualify'&&p.wage!==0)throw Error('invalid qualification wage');
  }
 }
