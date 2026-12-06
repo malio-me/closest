@@ -383,18 +383,19 @@ test('known ordinary Martial manual supports paid personal practice away from it
 
 
 test('a disclosed scheduled introductory lesson enrolls only through its actual paid native action',()=>{
- let s=fixture('scheduled-native-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Disciple');s.actors.a.attribute=50;
+ let s=currentFixture('scheduled-native-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Disciple');s.actors.a.attribute=50;
  const opportunity={intent:'cultivate-martial',motive:'growth',priority:50,knowledge:'fact-lesson',opensAt:s.time,closesAt:s.time+30,uses:1};
  const lesson={...t('condition',{subject:'flesh',effort:2,cost:1,law:'foundation-martial'}),opportunity};
- const registered=author(s,{martialLaws:{'foundation-martial':law},entities:{school:{kind:'site',name:'Village training yard',summary:'An ordinary training yard.',links:[]}},facts:{'fact-lesson':{entityId:'school',text:'Invitation to a conditioning lesson.',kind:'fact',discovery:'narrative'}},targets:{lesson}});
- assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const registered=author(s,{...martialProductionFoundation(),entities:{school:{kind:'site',name:'Village training yard',summary:'An ordinary training yard.',links:[]}},facts:{'fact-lesson':{entityId:'school',text:'Invitation to a conditioning lesson.',kind:'fact',discovery:'narrative'}},targets:{lesson}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
  const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.targetId==='lesson');
  assert.equal(options(s).length,0);const refused=act(s,'lesson');assert.equal(refused.result.status,'rejected');assert.deepEqual(refused.state,s);
  // An independently motivated resident receives the same opportunity,
  // not an automatically granted enrollment or an extra lesson slot.
  const resident={controller:'world',location:'yard',mana:100,attribute:50,proficiency:1,knowledge:['fact-lesson'],living:ordinaryHuman('Local apprentice'),agency:{personality:{ambition:90,diligence:90,caution:20,compassion:30,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
  const authored=author(s,{actors:{resident}});assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));
- const npc=authored.state,unknown=structuredClone(npc);unknown.actors.resident.knowledge=[];assert.equal(nextNpcTurn(unknown,'world'),null);
+ const shared=resolve(authored.state,{campaignId:s.campaignId,requestId:'shared-lesson-invitation',expectedRevision:authored.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-lesson']}},'gm');assert.equal(shared.result.status,'committed',JSON.stringify(shared.result));
+ const npc=shared.state,unknown=structuredClone(npc);unknown.actors.resident.knowledge=[];assert.equal(nextNpcTurn(unknown,'world'),null);
  const distant=structuredClone(npc);distant.actors.resident.location='elsewhere';assert.equal(nextNpcTurn(distant,'world'),null);
  const unready=structuredClone(npc);unready.actors.resident.mana=0;assert.equal(nextNpcTurn(unready,'world'),null);
  const snapshot=JSON.stringify(npc),turn=nextNpcTurn(npc,'world');assert.ok(turn);assert.equal(JSON.stringify(npc),snapshot);
@@ -403,7 +404,9 @@ test('a disclosed scheduled introductory lesson enrolls only through its actual 
  assert.ok(trained.state.martial.resident.training.flesh>0);assert.equal(trained.state.martial.resident.awake,false);
  assert.equal(trained.state.martial.a,undefined);assert.equal(trained.state.actors.resident.mana,99);assert.equal(trained.state.time,npc.time+3);
  assert.equal(trained.state.targets.lesson.opportunity.uses,0);assert.equal(trained.state.actors.resident.agency.routine.nextAt,trained.state.time+1);
- assert.deepEqual(resolve(trained.state,turn,'world'),trained);validate(trained.state);
+ assert.deepEqual(resolve(trained.state,turn,'world'),trained);assert.deepEqual(decodeCurrent(JSON.stringify(trained.state),s.campaignId),trained.state);
+ assert.equal(options(trained.state).length,0);assert.deepEqual(act(trained.state,'lesson').state,trained.state);
+ const playerFirst=act(npc,'lesson');assert.equal(playerFirst.result.status,'committed',JSON.stringify(playerFirst.result));assert.equal(playerFirst.result.success,true);assert.equal(playerFirst.state.targets.lesson.opportunity.uses,0);assert.equal(nextNpcTurn(playerFirst.state,'world'),null);assert.equal(playerFirst.state.martial.resident,undefined);validate(playerFirst.state);
 
  const disclosure=resolve(s,{campaignId:s.campaignId,requestId:'lesson-invitation',expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-lesson']}},'gm');assert.equal(disclosure.result.status,'committed',JSON.stringify(disclosure.result));s=disclosure.state;
  const before=structuredClone(s),choice=options(s)[0];assert.ok(choice);assert.equal(choice.source,'local-enrollment');assert.equal(choice.uses,1);assert.equal(choice.closesAt,opportunity.closesAt);assert.deepEqual(s,before);
@@ -412,5 +415,5 @@ test('a disclosed scheduled introductory lesson enrolls only through its actual 
  const request=q(s,'lesson'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.nativeEnrollment.discipline,'martial');
  assert.equal(out.state.time,s.time+choice.seconds);assert.equal(out.state.actors.a.mana,s.actors.a.mana-choice.manaCost);assert.equal(out.state.targets.lesson.opportunity.uses,0);
  assert.ok(out.state.martial.a.training.flesh>0);assert.equal(out.state.martial.a.awake,false);assert.equal(options(out.state).length,0);
- assert.deepEqual(resolve(out.state,request,'player'),out);assert.deepEqual(act(out.state,'lesson').state,out.state);validate(out.state);
+ assert.deepEqual(resolve(out.state,request,'player'),out);assert.deepEqual(act(out.state,'lesson').state,out.state);assert.deepEqual(decodeCurrent(JSON.stringify(out.state),s.campaignId),out.state);
 });
