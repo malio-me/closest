@@ -2,7 +2,7 @@
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -20,7 +20,7 @@ export function seededPopulationBatches(s,seed,h,era){
  const rng={rng:(seed^0x734f210b)>>>0},draw=n=>drawPopulation(rng,n),pool=races.map(x=>[...x]),{batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
  const towns=Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map(k=>k+'-town');
  const out=[],year=365*86400,realm='divine-heavens';
- const aptitude=()=>eraTalent(rng,era);
+ const aptitude=loc=>eraTalent(rng,eraAt(s,seed,era,loc));
  const traits=()=>Array.from({length:5},()=>25+draw(51));
  const origin=()=>pool.splice(draw(pool.length),1)[0];
  const nativeGoal=(b,a,system,targetId,priority,repeat=false)=>b.actors[a].agency.goals.push({id:targetId,intent:'cultivate-'+system,targetId,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
@@ -51,7 +51,7 @@ export function seededPopulationBatches(s,seed,h,era){
    ['social','values working with others and becoming trusted locally']
   ];
   const origin=d(origins.length),path=d(paths.length),[motive,ambition]=motives[d(motives.length)],g=d(100);
-  const culture=eraCulture(era),influenced=era&&(era.culture!=='concord'||era.customCulture)&&d(4)!==0;
+  const localEra=eraAt(s,seed,era,loc),culture=eraCulture(localEra),influenced=localEra&&(localEra.culture!=='concord'||localEra.customCulture)&&d(4)!==0;
   const preferred=influenced?culture.motives[d(culture.motives.length)]:motive;
   if(influenced){
    const pressure=culture.pressures[d(culture.pressures.length)];
@@ -70,7 +70,7 @@ export function seededPopulationBatches(s,seed,h,era){
   return {motive:preferred,priority:65+d(26)};
  }
  for(const [i,[system,job,skill,focus]] of paths.entries()){
-  const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=populationName(rng),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
+  const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=populationName(rng),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(loc),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
   const bio=person(b,{id,name,location:loc,age,race,subtype,story:name+' is an independent '+job+' worker pursuing '+system+' training outside hereditary political office.',traits:traits(),job:career(job,[skill],2+draw(8),2+draw(7)),share:[guildFact,'fact-'+loc.slice(0,-5)]});
   const motivation=history(b,id,loc,bio,job,age);
   const assignment=id+'-livelihood';work(b,assignment,loc,guild,job,skill,['member']);
@@ -124,7 +124,7 @@ export function seededPopulationBatches(s,seed,h,era){
    b.facts[song]=fact(spiritEntity,'A remembered encounter at the local crossing.');
    b.actors[spirit].knowledge.push(info,song);b.actors[spirit].agency.shareable.push(song);
    b.spirits={[spirit]:{fact:info,axis:1,nature:'rootwater'}};
-   b.covenantEnroll[spirit]={law,talent:{group:'spiritual',disciplines:['covenant'],profile:aptitude()},focus:'communication'};
+   b.covenantEnroll[spirit]={law,talent:{group:'spiritual',disciplines:['covenant'],profile:aptitude(loc)},focus:'communication'};
    native(b,id,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    native(b,spirit,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    native(b,spirit,system,loc,'offer','offer-communion',{subject:id,fact:song},98,true);
@@ -152,7 +152,7 @@ export function seededPopulationBatches(s,seed,h,era){
  const assignment=worker+'-livelihood';work(b,assignment,loc,org,'ritual-service','ritual',['member']);
  b.actors[worker].agency.goals.push({id:'earn-livelihood',intent:'work',targetId:assignment,motive:motivation.motive,priority:motivation.priority,repeat:true,done:false,cooldown:86400});
  b.accounts.push(org);b.stocks[org]={};b.organisations[org]=institution(leaderRoles('Fellowship steward','Attendant'),[[leader,'leader'],[worker,'member']]);b.organisations[org].open=true;b.organisations[org].entryFact='fact-'+org;
- attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,aptitude()],focus:'legacy',mysticProfile:aptitude()});
+ attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,aptitude(loc)],focus:'legacy',mysticProfile:aptitude(loc)});
  b.inheritanceGenerate={[worker]:[nativePool('mysticism')],[god]:[nativePool('godhood')]};
  // Separate public actions fit the existing atomic registration limit;
  // no NPC goals reference these optional player-facing targets yet.

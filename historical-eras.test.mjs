@@ -66,3 +66,16 @@ test('divine age creates distinct independently owned mortal traditions and divi
  }
  validate(s);
 });
+
+test('local historical ages alter actual education, market stock and local cultural knowledge',()=>{
+ const era={name:'Age of Diverging Shores',year:91,localEras:{'seeded-frontier-1':'cultivation','seeded-frontier-2':'withering','glassreach-world':'withering'}};
+ const d=prepareStartingWorld({campaignId:'era-local-conditions',seed:489137,worldRegion:'asteria',physicalEndurance:false,era}),s=d.state;
+ assert.equal(s.goods.stocks['market-glassreach']['highmere-grain'],2);
+ assert.equal(calendarDate(s,'era-history-glassreach-world').era,'Age of Withering');
+ assert.equal(calendarDate(s,'era-history-seeded-frontier-1').era,'Golden Age of Cultivation');
+ assert.equal(calendarDate(s,'era-history-seeded-frontier-2').era,'Age of Withering');
+ const a=s.organisations['seeded-frontier-1-school'].academy,b=s.organisations['seeded-frontier-2-school'].academy;assert.ok(a.capacity>b.capacity);assert.ok(a.tuition<b.tuition);
+ assert.ok(s.world.facts['fact-era-history-glassreach-world-conditions']);
+ const player=finishStartingWorld(d,{playerName:'Ira',playerAge:20,location:'seeded-frontier-2-town',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.ok(player.actors.a.knowledge.includes('fact-era-history-seeded-frontier-2-conditions'));validate(player);
+});

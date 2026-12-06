@@ -39,13 +39,47 @@ export function chooseHistoricalEra(seed,choice){
  if(choice===undefined)return null; // legacy fixtures retain exact foundations
  if(choice==='random'){const rng={rng:Math.imul(seed^0xc1785739,0x9e3779b1)>>>0};choice=Object.keys(profiles)[drawPopulation(rng,Object.keys(profiles).length)];}
  if(typeof choice==='string'){if(!own(profiles,choice))throw Error('unknown historical era');return {...profiles[choice]};}
- if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year','customCulture','civilisations','histories',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
+ if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year','customCulture','civilisations','histories','localEras',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
  const out={...defaults,...choice};
  if(Object.keys(defaults).some(k=>k==='culture'?!own(eraCultures,out[k]):!levels.includes(out[k])))throw Error('invalid historical conditions');
  if(out.customCulture!==undefined&&!validCustomCulture(out.customCulture))throw Error('invalid authored culture');
  if(out.civilisations!==undefined&&(!Array.isArray(out.civilisations)||out.civilisations.length>8))throw Error('invalid authored civilisation list');
  if(out.histories!==undefined&&(!out.histories||typeof out.histories!=='object'||Array.isArray(out.histories)||Object.values(out.histories).some(h=>!h||typeof h!=='object'||Object.keys(h).some(k=>!['era','year','periods','traditions'].includes(k))||!textList(h.periods,1)||!textList(h.traditions,1)||h.era!==undefined&&!textValue(h.era,100)||h.year!==undefined&&(!Number.isSafeInteger(h.year)||h.year<1||h.year>1000000000))))throw Error('invalid authored historical annals');
+ if(out.localEras!==undefined){
+  if(!out.localEras||typeof out.localEras!=='object'||Array.isArray(out.localEras)||Object.keys(out.localEras).length>12)throw Error('invalid local era definitions');
+  for(const [key,value] of Object.entries(out.localEras)){
+   if(!/^[a-z][a-z0-9-]{0,55}$/.test(key)||key==='elyndra-world'||value===undefined||value===null||typeof value==='object'&&Object.keys(value).some(k=>['localEras','civilisations','histories'].includes(k)))throw Error('invalid local era');
+   chooseHistoricalEra(seed,value);
+  }
+ }
  return structuredClone(out);
+}
+// A single deterministic context selection serves material authoring and annals.
+export function scopedEra(main,seed,scope,world='elyndra-world'){
+ if(!main)return null;
+ const local=main.localEras?.[scope]??main.localEras?.[world];
+ let h=seed^0x64fe2781;for(const c of world)h=Math.imul(h^c.charCodeAt(0),16777619);
+ return local!==undefined?chooseHistoricalEra(h>>>0,local):world==='elyndra-world'?main:chooseHistoricalEra(h>>>0,'random');
+}
+export function regionalEra(s,seed,main,scope){
+ return scopedEra(main,seed,scope,s.worldScopes?.[scope]?.kind==='world'?scope:s.worldScopes?.[scope]?.parent??'elyndra-world');
+}
+export function eraAt(s,seed,main,location){return regionalEra(s,seed,main,regionAt(s,location));}
+// Only newly authored definitions; travel, trade and resources remain owned
+// by their ordinary laws. A batch can contain multiple local opportunities.
+export function applyLocalEraDefinitions(s,batch,seed,main,options={}){
+ if(!main)return batch;
+ const scopes={...s.worldScopes,...batch.worldScopes},at=loc=>Object.keys(scopes).find(k=>scopes[k].kind==='region'&&scopes[k].locations.includes(loc));
+ const local=loc=>{const r=at(loc);return scopedEra(main,seed,r,scopes[r]?.parent??'elyndra-world');};
+ for(const [id,t] of Object.entries(batch.targets??{}))applyEraDefinitions({targets:{[id]:t}},local(t.location),options);
+ const location=id=>batch.civilianSettlements?.[id]?.location??s.civilianSettlements?.[id]?.location??(batch.entities?.[id]?.links??s.world?.entities?.[id]?.links??[]).find(l=>l.kind==='entity'&&at(l.id))?.id??Object.values(batch.targets??{}).find(t=>t.goods?.vendor===id)?.location;
+ for(const [id,stock] of Object.entries(batch.stocks??{})){
+  const c=batch.civilianSettlements?.[id],entities=batch.entities?.[id]?{[id]:batch.entities[id]}:{};
+  applyEraDefinitions({entities,actors:batch.actors,stocks:{[id]:stock},...(c?{civilianSettlements:{[id]:c}}:{})},local(location(id)),options);
+ }
+ for(const [id,c] of Object.entries(batch.civilianSettlements??{}))if(!Object.hasOwn(batch.stocks??{},id))applyEraDefinitions({civilianSettlements:{[id]:c}},local(c.location),options);
+ for(const [id,v] of Object.entries(batch.divineEssenceSources??{}))applyEraDefinitions({divineEssenceSources:{[id]:v}},local(v.location??Object.values(batch.actors??{})[0]?.location),options);
+ return batch;
 }
 export function eraTalent(rng,era){
  if(!era||era.talent==='ordinary')return drawPopulationPotential(rng);
@@ -99,21 +133,22 @@ export function historicalWorldBatch(s,seed,main){
  if(!main)return b;
  const rng={rng:(seed^0x64fe2781)>>>0},calendar=s.calendars.common;
  for(const [id,h] of Object.entries(main.histories??{}))if(s.worldScopes[id]?.kind!=='world'||id==='elyndra-world'&&(h.era!==undefined&&h.era!==main.name||h.year!==undefined&&h.year!==main.year))throw Error('invalid authored history world or main calendar');
- for(const [world,w] of Object.entries(s.worldScopes).filter(([,w])=>w.kind==='world').sort(([a],[b])=>a.localeCompare(b))){
-  const authored=main.histories?.[world],era=world==='elyndra-world'?main:chooseHistoricalEra(drawPopulation(rng,65536),'random');
+ for(const key of Object.keys(main.localEras??{}))if(!['region','world'].includes(s.worldScopes[key]?.kind))throw Error('unknown local era scope '+key);
+ for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>w.kind==='world'||w.kind==='region'&&Object.hasOwn(main.localEras??{},k)).sort(([a],[b])=>a.localeCompare(b))){
+  const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)};
   if(authored&&world!=='elyndra-world'){era.name=authored.era??era.name;era.year=authored.year??era.year;}
   const pool=[...ancient],past=Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]),[age,tradition]=past[0],id='era-history-'+world,name=s.world.entities[world].name;
   b.entities[id]={kind:'archive',name:name+' Historical Annals',summary:'Local chronological traditions and the presently recognised period.',links:[{kind:'entity',id:world}]};
-  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' uses the '+era.name+' calendar; its opening year is '+era.year+'. Earlier local traditions refer to '+(authored?authored.periods.join('; '):[age,past[1][0],past[2][0]].join('; '))+'. Their earliest chronology is disputed.'};
+  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' at campaign opening uses the '+era.name+' calendar; its opening year is '+era.year+'. Earlier local traditions refer to '+(authored?authored.periods.join('; '):[age,past[1][0],past[2][0]].join('; '))+'. Their earliest chronology is disputed.'};
   b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:authored?authored.traditions.join(' '):past.map(x=>x[1]).join(' ')};
   b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:'Influential local traditions emphasise '+eraCulture(era).value+'. Individual households, institutions and dissenters have differing views.'};
-  if(world==='elyndra-world')b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'; embodied conditions '+era.vitality+'; spatial conditions '+era.spatial+'; ecological abundance '+era.ecology+'; divine resources '+era.devotion+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
-  else b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
+  b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'; embodied conditions '+era.vitality+'; spatial conditions '+era.spatial+'; ecological abundance '+era.ecology+'; divine resources '+era.devotion+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
+  if(world!=='elyndra-world')b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
  }
  return b;
 }
 export function localHistoricalFacts(s,location){
- const r=regionAt(s,location),world=s.worldScopes?.[r]?.parent??'elyndra-world',id='fact-era-history-'+world;
+ const r=regionAt(s,location),world=s.worldScopes?.[r]?.parent??'elyndra-world',id='fact-era-history-'+(s.world.facts['fact-era-history-'+r]?r:world);
  return [id,id+'-conditions',id+'-culture'].filter(k=>s.world?.facts[k]?.kind==='fact');
 }
 

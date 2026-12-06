@@ -1,6 +1,6 @@
 import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety} from './historical-civilisations.mjs';
 import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
-import {chooseHistoricalEra,applyEraDefinitions,historicalWorldBatch,eraMasterBatches} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,applyLocalEraDefinitions,regionalEra,scopedEra,historicalWorldBatch,eraMasterBatches} from './historical-eras.mjs';
 import {enduranceDevelopment} from './physical-health.mjs';
 import {adventurerProfession,adventurerFoundation} from './adventurer-contracts.mjs';
 import {huntCraftProfessions,huntCraftFoundation} from './hunt-crafting.mjs';
@@ -273,7 +273,7 @@ function resolveAncestralPrelude(s,slug,helpers,z){
 const worldHelpers=()=>({batch,entity,link,fact,person,career,institution,leaderRoles,work,relation});
 function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers,era).entries()){
-   s=register(s,applyEraDefinitions(b,era),'seeded-population-'+(i+1));
+   s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-population-'+(i+1));
    for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
   }
@@ -283,7 +283,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   }
   const civic=seededCivilisation(s,worldSeed,helpers);
   for(const [i,b] of civic.batches.entries()){
-   s=register(s,applyEraDefinitions(b,era),'seeded-civic-'+(i+1));
+   s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-civic-'+(i+1));
    for(const id of b.accounts??[])s.economy.balances[id]=s.civilianSettlements?.[id]?60:id.startsWith('market-')?100:s.organisations[id]?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
@@ -294,7 +294,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   for(const plan of eraCivilisationPlans(era)){
    const land=eraCivilisationLand(s,worldSeed,era,helpers,plan);
    s=register(s,land.batch,land.prefix+'-land');
-   const society=eraCivilisationSociety(s,worldSeed,era,land,helpers);
+   const society=eraCivilisationSociety(s,worldSeed,regionalEra(s,worldSeed,era,land.prefix+'-region'),land,helpers);
    s=register(s,society.batch,land.prefix+'-society');
    s=register(s,society.civilian,land.prefix+'-civilian');
    for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?800:s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
@@ -317,7 +317,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=[x.settlement];actor.agency.politicalStrategy=true;
   }
   for(const [i,tradition] of seededRegionalTraditions(s,worldSeed,helpers,era).entries()){
-   s=register(s,applyEraDefinitions(tradition.batch,era),'seeded-tradition-'+(i+1));
+   s=register(s,applyLocalEraDefinitions(s,tradition.batch,worldSeed,era),'seeded-tradition-'+(i+1));
    for(const id of tradition.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
    for(const [actorId,facts] of Object.entries(tradition.contacts)){
     const q={requestId:'foundation-tradition-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
@@ -331,7 +331,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    if(physicalEndurance===true)for(const id of Object.keys(tradition.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
   for(const [i,school] of seededSchools(s,worldSeed,{...helpers,route},era).entries()){
-   s=register(s,applyEraDefinitions(school.batch,era),'seeded-school-'+(i+1));
+   s=register(s,applyLocalEraDefinitions(s,school.batch,worldSeed,era),'seeded-school-'+(i+1));
    for(const id of school.batch.accounts)s.economy.balances[id]=s.organisations[id]?100:10;
    for(const actorId of school.contacts){
     const facts=[school.info,school.history],q={requestId:'school-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
@@ -340,7 +340,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    if(physicalEndurance===true)for(const id of Object.keys(school.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
   for(const [i,order] of seededIndependentOrders(s,worldSeed,helpers).entries()){
-   s=register(s,applyEraDefinitions(order.batch,era,{inheritedCurriculum:true}),'seeded-sect-'+(i+1));
+   s=register(s,applyLocalEraDefinitions(s,order.batch,worldSeed,era,{inheritedCurriculum:true}),'seeded-sect-'+(i+1));
    for(const id of order.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
    for(const actorId of order.contacts){
     const facts=[order.info],q={requestId:'sect-knowledge-'+(i+1)+'-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
@@ -449,8 +449,8 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
    s.actors[actorId].agency.politicalStrategy=true;s.actors[actorId].agency.shareable.push(charter.info);
   }
  }
- s=register(s,glassreachCivilization({...helpers,route}),'glassreach-civilization');
- const industry=glassreachIndustry(helpers);s=register(s,industry.batch,'glassreach-industry');
+ s=register(s,applyLocalEraDefinitions(s,glassreachCivilization({...helpers,route}),worldSeed,era),'glassreach-civilization');
+ const industry=glassreachIndustry(helpers);s=register(s,applyLocalEraDefinitions(s,industry.batch,worldSeed,era),'glassreach-industry');
  for(const [actorId,goals] of Object.entries(industry.goals))s.actors[actorId].agency.goals.push(...goals);
  if(!beastHeritages||typeof beastHeritages!=='object'||Array.isArray(beastHeritages)||Object.keys(beastHeritages).some(k=>!['wildlife-valedorn','wildlife-asteria','wildlife-dravaryn','wildlife-lythria','wildlife-elaris','wildlife-crownwind'].includes(k)))throw Error('invalid beast heritage selection');
  // One deliberately rare encounter in the normal opening world. Other
@@ -517,7 +517,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  if(generatedWorld){
   s=register(s,{entities:{'seeded-world-origin':entity('archive','Campaign genesis record','Private world generation provenance.')},facts:{'fact-seeded-world-origin':fact('seeded-world-origin','World generation v1; seed '+worldSeed+'; '+(worldFirst?'frontier connection ':'origin ')+region+'.')}},'seeded-world-origin');
   const frontiers=seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife});
-  for(const [i,b] of frontiers.entries())s=register(s,frontierEra(b,era),'seeded-frontier-'+(i+1));
+  for(const [i,b] of frontiers.entries())s=register(s,frontierEra(b,scopedEra(era,worldSeed,Object.keys(b.worldScopes)[0])),'seeded-frontier-'+(i+1));
   for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers).entries())s=register(s,b,'seeded-institution-'+(i+1));
   s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers),'seeded-rift-sources');
  }
