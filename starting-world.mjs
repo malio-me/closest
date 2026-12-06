@@ -568,7 +568,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   s=registerSacredOpportunities(s,true);
   s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);
   if(era)s=register(s,historicalWorldBatch(s,worldSeed,era),'historical-annals');
-  for(const [i,b] of historicalOriginBatches(s,era).entries())s=register(s,b,'historical-origin-'+i);
+  for(const [i,b] of historicalOriginBatches(s,era,worldHelpers()).entries())s=register(s,b,'historical-origin-'+i);
  }
  return {state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo:relief.info,worldFirst,era};
 }
@@ -643,7 +643,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]&&(!worldFirst||a.living.health.maxStamina===undefined)){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
  if(creation?.historicalAttainment){const {biography,knownFacts,...attainment}=creation.historicalAttainment;initializeGenesisHistoricalAttainment(s,attainment);}
  else s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
- if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);if(era)s=register(s,historicalWorldBatch(s,worldSeed,era),'historical-annals');for(const [i,b] of historicalOriginBatches(s,era).entries())s=register(s,b,'historical-origin-'+i);}
+ if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);if(era)s=register(s,historicalWorldBatch(s,worldSeed,era),'historical-annals');for(const [i,b] of historicalOriginBatches(s,era,worldHelpers()).entries())s=register(s,b,'historical-origin-'+i);}
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
 }
 
@@ -706,7 +706,7 @@ export function fillStartingWorld(draft,request){
 }
 export function finishStartingWorld(draft,options={}){
  checkDraft(draft);let s=structuredClone(draft.state);
- if(draft.foundation==='authored')for(const [i,b] of historicalOriginBatches(s,chooseHistoricalEra(draft.worldSeed,draft.era)).entries())s=register(s,b,'historical-origin-'+i);
+ if(draft.foundation==='authored')for(const [i,b] of historicalOriginBatches(s,chooseHistoricalEra(draft.worldSeed,draft.era),worldHelpers()).entries())s=register(s,b,'historical-origin-'+i);
  const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions,draft.foundation==='authored');
  const a=s.actors.a;a.location=context.location;a.living=mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage,s);if(openingStats)a.attribute=openingStats.attribute;
  s.lifecycles.a={ageSeconds:playerAge*YEAR,registeredAt:s.time};s.economy.balances.a=openingStats?.coins??12;
