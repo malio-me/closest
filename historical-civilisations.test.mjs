@@ -6,6 +6,7 @@ import {localMortalWeights,naturalCapabilities} from './species.mjs';
 import {familyEligible} from './families.mjs';
 import {resolve,validate} from './engine.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
+import {eventView} from './world-events.mjs';
 import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
@@ -123,9 +124,13 @@ test('independent historical districts have real fiscal authority, finite provis
 });
 
 test('historical price divergence supports independent diplomacy and an actual merchant journey',()=>{
- const era={name:'Age of the Separated Harvests',year:91,localEras:{'era-polity-rich-region':'cultivation','era-polity-poor-region':'withering'},civilisations:[{id:'rich',base:'enlightenment',ancient:'none',population:560,production:40},{id:'poor',base:'withering',ancient:'none',population:560,production:4}]};
+ const era={name:'Age of the Separated Harvests',year:91,localEras:{'era-polity-rich-region':'cultivation','era-polity-poor-region':'withering'},civilisations:[{id:'rich',base:'enlightenment',ancient:'none',population:560,production:40},{id:'poor',base:'withering',ancient:'none',population:100,production:4}]};
  const draft=prepareStartingWorld({...base,campaignId:'era-regional-trade',era});let s=draft.state;
  const key='era-commerce-2',merchant=key+'-merchant',source='era-polity-rich-leader',receiver='era-polity-poor-leader',buy=key+'-buy',sell=key+'-sell',grain='highmere-grain',src=s.targets[buy].goods.vendor,dst=s.targets[sell].goods.vendor;
+ const district='era-polity-poor-civilian-capital',call=district+'-supply-call',negotiation=key+'-negotiation';
+ // A depleted market is a counterfactual starting condition confined to
+ // this test. Only a real delivery can replenish it during the journey.
+ delete s.goods.stocks[dst][grain];validate(s);
  assert.equal(s.politics?.treaties?.[key],undefined);assert.deepEqual(livelihoodGoals(s,merchant),[]);
  const turn=(id,requestId)=>{s.actors[id].agency.routine.nextAt=s.time;const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};const r=resolve(s,q,'world');if(r.result.status==='committed'){s=r.state;assert.deepEqual(resolve(s,q,'world').result,r.result);}return r.result;};
  // Counterfactual personalities are confined to this disposable test.
@@ -133,22 +138,38 @@ test('historical price divergence supports independent diplomacy and an actual m
  s.actors[source].agency.goals=[];s.actors[receiver].agency.goals=[];
  Object.assign(s.actors[receiver].agency.personality,{diligence:100,sociability:100,caution:0});
  assert.equal(turn(source,'trade-offer').political?.status,'offered');
+ assert.equal(s.worldEvents[negotiation].status,'open');assert.equal(s.worldEvents[call].status,'open');
+ assert.equal(eventView(s,receiver).worldEvents.find(e=>e.id===negotiation).status,'open');
+ assert.equal(eventView(s,merchant).worldEvents?.some(e=>e.id===call)??false,false);
+ assert.equal(prepareCivilian(s,{actorId:receiver},s.targets[district+'-provision']).reason!==undefined,true);
  assert.deepEqual(livelihoodGoals(s,merchant),[]);
  const refusal=structuredClone(s);Object.assign(refusal.actors[receiver].agency.personality,{diligence:0,sociability:0,caution:100});refusal.actors[receiver].agency.routine.nextAt=refusal.time;
  const refused=resolve(refusal,{requestId:'trade-refuse',campaignId:refusal.campaignId,expectedRevision:refusal.revision,rulesVersion:refusal.rulesVersion,actorId:receiver,intent:'npc-turn',targetId:receiver},'world');
  assert.equal(refused.result.political?.status,'rejected');assert.deepEqual(livelihoodGoals(refused.state,merchant),[]);
+ assert.equal(refused.state.worldEvents[negotiation].status,'resolved');assert.equal(eventView(refused.state,receiver).worldEvents.find(e=>e.id===negotiation).decision,'rejected');
  assert.equal(turn(receiver,'trade-accept').political?.status,'active');
- const before={src:s.goods.stocks[src][grain],dst:s.goods.stocks[dst][grain],cash:s.economy.balances[merchant],sourceCash:s.economy.balances[src],destCash:s.economy.balances[dst]};
+ assert.equal(s.worldEvents[negotiation].status,'resolved');assert.equal(eventView(s,receiver).worldEvents.find(e=>e.id===negotiation).decision,'active');
+ const before={src:s.goods.stocks[src][grain],dst:s.goods.stocks[dst][grain]??0,cash:s.economy.balances[merchant],sourceCash:s.economy.balances[src],destCash:s.economy.balances[dst]};
  const q=s.targets[buy].goods.quantity;
  assert.equal(turn(merchant,'trade-buy').success,true);
  assert.equal(s.goods.stocks[src][grain],before.src-q);assert.equal(s.goods.stocks[merchant][grain],q);
  assert.equal(s.economy.balances[merchant],before.cash-s.targets[buy].goods.price);
- const ended=structuredClone(s);ended.politics.treaties[key].status='ended';assert.deepEqual(livelihoodGoals(ended,merchant),[]);
+ const ended=structuredClone(s);ended.actors[receiver].agency.routine.nextAt=ended.time;
+ ended.actors[receiver].agency.goals=[{id:'terminate',intent:'end-treaty',targetId:key+'-end-destination',motive:'duty',priority:100,repeat:false,done:false}];
+ const terminated=resolve(ended,{requestId:'trade-end',campaignId:ended.campaignId,expectedRevision:ended.revision,rulesVersion:ended.rulesVersion,actorId:receiver,intent:'npc-turn',targetId:receiver},'world');
+ assert.equal(terminated.result.political?.status,'ended',JSON.stringify(terminated.result));assert.deepEqual(livelihoodGoals(terminated.state,merchant),[]);
+ assert.equal(terminated.state.goods.stocks[merchant][grain],q);assert.equal(s.politics.treaties[key].status,'active');
  const location=s.targets[sell].location;let legs=0;
  while(s.actors[merchant].location!==location&&legs<10){const r=turn(merchant,'trade-leg-'+(++legs));assert.ok(r.movement,JSON.stringify(r));}
  assert.ok(legs>=2);assert.equal(s.actors[merchant].location,location);
  assert.equal(turn(merchant,'trade-sell').success,true);
  assert.equal(s.goods.stocks[dst][grain],before.dst+q);assert.equal(s.goods.stocks[merchant][grain]??0,0);
  assert.equal(s.economy.balances[src],before.sourceCash+s.targets[buy].goods.price);assert.equal(s.economy.balances[dst],before.destCash-s.targets[sell].goods.price);
- assert.equal(s.economy.balances[merchant],before.cash+s.targets[sell].goods.price-s.targets[buy].goods.price);validate(s);
+ assert.equal(s.economy.balances[merchant],before.cash+s.targets[sell].goods.price-s.targets[buy].goods.price);
+ // A sale replenishes the finite market, not the civilian granary. The
+ // accountable official must still pay for the district's own provisions.
+ assert.equal(s.worldEvents[call].status,'open');const reserve=s.goods.stocks[district][grain]??0,money=s.economy.balances[district],marketCash=s.economy.balances[dst],price=s.targets[dst+'-bulk-buy'].goods.price;
+ const supplied=turn(receiver,'trade-relief');assert.equal(supplied.military?.kind,'purchase-provisions',JSON.stringify(supplied));assert.equal(supplied.military.transferred,q);
+ assert.equal(s.goods.stocks[district][grain],reserve+q);assert.equal(s.goods.stocks[dst][grain]??0,0);assert.equal(s.economy.balances[district],money-price);assert.equal(s.economy.balances[dst],marketCash+price);
+ assert.equal(s.worldEvents[call].status,'resolved');assert.equal(s.worldEvents[call].receipt,'trade-relief');validate(s);
 });

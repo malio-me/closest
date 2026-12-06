@@ -159,7 +159,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  // A living polity owns its actual civilian needs, reserves, local market,
  // independently authored work and ordinary fiscal capabilities.
  const c=batch(),steward=divided?officer:lead,stewardship={settlements:[],facts:[]};
- c.civilianSettlements={};
+ c.civilianSettlements={};c.worldEventLaws={};
  b.actors[lead].agency.politicalStrategy=true;
  for(const [suffix,loc,number] of [['capital',capital,p.population],['village',village,Math.ceil(p.population/5)]]){
   const id=(prefix+'-civilian-')+suffix,market=id+'-market',f='fact-'+id,need=Math.ceil(number/10);
@@ -179,6 +179,10 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   }
   const order=(kind,fields,description)=>({location:loc,progress:0,militaryRoutine:true,context:{description,seconds:300,cost:0,dc:1,uses:1,requiresKnowledge:[f],successFacts:[]},warfare:{kind,settlement:id,org:authority,...fields}});
   c.targets[id+'-provision']=order('purchase-provisions',{purchase:market+'-bulk-buy'},'Purchase provisions for the district reserve.');
+  // The existing event owner opens an actual local provisioning call when
+  // supplies reach the threshold. A real purchase or inbound convoy can
+  // answer it; a notice itself neither creates grain nor restores reserves.
+  c.worldEventLaws[id+'-supply-call']={name:s.world.entities[loc].name+' Provisioning Call',location:loc,fact:f,settlement:id,condition:'provisions',threshold:need*2,duration:3*86400,response:id+'-provision'};
   c.targets[id+'-surplus']=order('sell-provisions',{purchase:market+'-bulk-sell'},'Sell only surplus provisions above protected subsistence.');
   c.targets[id+'-fund']=order('fund-settlement',{amount:50},'Transfer government funds to the public district.');
   c.targets[id+'-levy']=order('collect-levy',{amount:5},'Collect a limited lawful levy from an adequately supplied district.');
@@ -252,6 +256,7 @@ export function eraCommercialBatches(s,seed,prefixes,h){
   b.targets[key+'-propose']=political(src.loc,src.org,'propose-treaty',{other:dest.org,type:'trade',terms});
   b.targets[key+'-ratify']=political(dest.loc,dest.org,'ratify-treaty');
   b.targets[key+'-refuse']=political(dest.loc,dest.org,'reject-treaty');
+  b.worldEventLaws={[key+'-negotiation']:{name:'Commercial charter deliberation',location:dest.loc,fact:charter,duration:7*86400,treaty:key}};
   for(const x of [src,dest])b.targets[key+'-end-'+(x===src?'source':'destination')]={location:x.loc,progress:0,political:{org:x.org,kind:'end-treaty',treaty:key,seconds:300,cost:0,uses:1}};
   for(const [target,x,quote] of [[buy,src,src.buy],[sell,dest,dest.sell]])b.targets[target]={location:x.loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[charter],tradeStudy:{profession:'commerce',skill:'accounting',challenge:40}},treatyAccess:{treaty:key,org:dest.org}};
   const biography=person(b,{id,name,location:src.loc,age:30+drawPopulation(rng,20),story:name+' is a registered resident of '+s.world.entities[dest.loc].name+' working abroad as an independent merchant. A proposed charter may allow trade in grain.',traits:[65,80,65,45,70],job:career('commerce',['accounting'],8,8),org:dest.org,share:[charter]});
