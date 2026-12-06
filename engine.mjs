@@ -109,7 +109,7 @@ import {reconcileRunicHosts} from './runic-host.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
-import {validDialogue,dialogueView,contextualDialogue,validContextualCare} from './dialogue.mjs';
+import {validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
 import {reactiveCombatGoals,combatAwareness,tacticalAllowed,tacticalAdjustment} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
@@ -2101,6 +2101,11 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
  }else{
   if(npc)return reject('npc-autonomous');
+  if(q.targetId.startsWith('contextual-greet-')){
+   const option=contextualConversations(s,q.actorId).find(x=>x.targetId===q.targetId);
+   if(!option||q.intent!=='interact')return reject('unsupported');
+   if(!Object.hasOwn(s.targets,q.targetId))contextualTarget=option.target;
+  }
   if(!Object.hasOwn(s.targets,q.targetId)&&q.targetId.startsWith('native-training-')){
    const option=contextualTraining(s,q.actorId)[q.targetId];
    if(!option||q.intent!=='cultivate-'+option.key||q.inputs!=null&&!validSustained(q))return reject('unsupported');
