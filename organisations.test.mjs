@@ -423,3 +423,17 @@ test('strategic leaders independently perform disclosed funded institutional dut
  const next=choose(s);assert.ok(next);r=resolve(s,next,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.affiliation.complete,true);assert.equal(r.state.organisations.guild.objectives.research.progress,2);assert.equal(r.state.economy.balances.guild,0);assert.equal(r.state.economy.balances.b,4);assert.deepEqual(r.state.actors.b.agency.goals,[]);assert.equal(r.state.actors.b.career.scribe.cp,4);validate(r.state);
  s=r.state;s.economy.balances.guild=4;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);assert.equal(choose(s),null);
 });
+
+import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
+import {nativeProgressionOptions} from './engine.mjs';
+test('disclosed institutional instruction permits a new member to earn native entry through the ordinary action',()=>{
+ let s=fixture('institutional-native-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Student');s.actors.a.attribute=50;
+ const d=definition(),fact='fact-guild-training';d.organisations.guild.entryFact=fact;d.facts={[fact]:{entityId:'guild',text:'The guild teaches physical conditioning to members.',kind:'fact',discovery:'narrative'}};
+ d.targets['first-conditioning']={location:'yard',progress:0,martial:{law:martialWorldLaw,kind:'condition',subject:'flesh',effort:2,seconds:3,cost:1,dc:1,vitalCost:0},affiliation:{id:'guild',roles:['member'],standing:1}};
+ const r=author(s,{...d,...martialProductionFoundation()});assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const options=()=>nativeProgressionOptions(s,'a','player').filter(x=>x.targetId==='first-conditioning');assert.equal(options().length,0);
+ const reveal=resolve(s,{requestId:'read-charter',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[fact]}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ assert.equal(options().length,0);const blocked=act(s,'cultivate-martial','first-conditioning');assert.equal(blocked.result.status,'rejected');assert.equal(blocked.state,s);assert.equal(s.martial?.a,undefined);
+ s=step(s,'join','join');const before=JSON.stringify(s);assert.equal(options().length,1);assert.equal(JSON.stringify(s),before);
+ const q=req(s,'cultivate-martial','first-conditioning'),out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.nativeEnrollment.discipline,'martial');assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);assert.equal(out.state.organisations.guild.members.a.standing,1);assert.ok(out.state.martial.a.training.flesh>0);assert.equal(out.state.martial.a.awake,false);assert.deepEqual(resolve(out.state,q,'player'),out);
+});

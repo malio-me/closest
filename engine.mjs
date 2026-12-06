@@ -288,9 +288,9 @@ function registeredRunicTraining(s,a,t){
  if(p.kind==='charge-core'&&s.runicArtifacts?.[p.subject]?.owner!==a)return false;
  return true;
 }
-function academicTraining(s,a,t,key){
+function institutionalTraining(s,a,t,key){
  const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a];
- return ['arcane','runic'].includes(key)&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation'].includes(k))&&!!o?.academy&&!!o.members[a]&&actor.location===t.location&&actor.knowledge.includes('fact-'+f.id);
+ return !!o&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation'].includes(k))&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&!prepareAffiliation(s,t,a)?.reason;
 }
 // First native study is an explicit action, not a new rank or a background
 // edit. The ordinary native registration owner assigns any missing aptitude
@@ -326,14 +326,18 @@ function nativeStudyEnrollment(s,a,t,key){
  if(!p||s[trainingOwners[key]]?.[a]||p.law!=='foundation-'+key)return null;
  const actor=s.actors[a];
  if(actor?.living?.origin!=='mortal'||!actor.living.health.hp||!populationAdult(s,a)||actor.location!==t.location)return null;
- const academic=academicTraining(s,a,t,key);
- if(academic){
-  const o=s.organisations[t.affiliation.id],c=actor.career?.scholarship;
-  if(o.members[a].standing<3||!c?.skills.includes('research')||(c.mastery?.research??10)<20)return null;
+ const institutional=institutionalTraining(s,a,t,key),academic=institutional&&!!s.organisations[t.affiliation.id].academy;
+ if(key==='arcane'||key==='runic'){
+  if(!institutional)return null;
+  if(academic){
+   const o=s.organisations[t.affiliation.id],c=actor.career?.scholarship;
+   if(o.members[a].standing<3||!c?.skills.includes('research')||(c.mastery?.research??10)<20)return null;
+  }
   if(key==='arcane'?p.kind!=='ignite':p.kind!=='study-glyph'||s.runicLaws?.[p.law]?.glyphs[p.subject]?.minimum!==0)return null;
  }else{
-  // Existing plain local introductions grant neither teacher access nor hidden discovery.
-  if(!genesis&&(!(plainTraining(t,key)||scheduledNativeTraining(s,a,key,t))||!(key==='martial'?p.kind==='condition':key==='soul'||key==='dimensional'?p.kind==='awaken':key==='covenant'?p.kind==='perceive-spirit':key==='mysticism'&&p.kind==='petition'&&p.purpose==='communion')))return null;
+  // A known institutional curriculum and ordinary local introductions use
+  // the same first proof. Neither grants access beyond its real target.
+  if(!genesis&&(!(institutional||plainTraining(t,key)||scheduledNativeTraining(s,a,key,t))||!(key==='martial'?p.kind==='condition':key==='soul'||key==='dimensional'?p.kind==='awaken':key==='covenant'?p.kind==='perceive-spirit':key==='mysticism'&&p.kind==='petition'&&p.purpose==='communion')))return null;
  }
  const n=structuredClone(s),enroll={law:p.law};
  if(key!=='runic'&&!actor.living.development?.potential.some(x=>x.disciplines.includes(key)))enroll.talent={group:key,disciplines:[key]};
@@ -510,7 +514,7 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
-  if(t.location!==actor.location||!plainTraining(t,key)&&!academicTraining(s,actorId,t,key)&&!(source==='registered'&&(key==='runic'&&registeredRunicTraining(s,actorId,t)||scheduledNativeTraining(s,actorId,key,t))))return;
+  if(t.location!==actor.location||!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(source==='registered'&&(key==='runic'&&registeredRunicTraining(s,actorId,t)||scheduledNativeTraining(s,actorId,key,t))))return;
   if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t))return;
   const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];
@@ -4020,7 +4024,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  }
  return participant&&occupied?{start:earliest,end:earliest+p.action.seconds,participant}:start;
 }
-function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied}={}){
+function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,encounterOnly=false}={}){
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
@@ -4029,7 +4033,7 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
  // With a one-turn budget, sufficiently overdue distant actors must still
  // be able to act. No new queue, saved cursor or extra elapsed time.
  const dueOrder=id=>s.actors[id].agency.routine.nextAt-300*relevance(id);
- const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
+ const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
  let requestId=`routine-${s.revision}`,i=0;
  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
@@ -4039,6 +4043,9 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
   if(selected){
+   // During an actual player combat exchange, preserve the chosen NPC
+   // response rather than substitute an unrelated serial world task.
+   if(encounterOnly&&!selected.planned.combat&&selected.goal.source!=='combat'&&selected.goal.tactic!=='retreat'&&selected.goal.tactic!=='pursuit')continue;
    const encounter=parallelEncounter(s,parallelBefore,parallelFocus,actorId,selected,occupied,deferred);
    if(encounter===null)continue;
    if(encounter!==undefined)return {q,selected,parallelStart:encounter.start,encounter:encounter.encounter};
