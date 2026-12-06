@@ -1,6 +1,6 @@
 import {protectedFreightStock,institutionalStockAt,localInstitutionalStorage} from './institutional-freight.mjs';
 import {validateFacilityTitle} from './facility-title.mjs';
-import {validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,prepareCreation,finishCreation,resolveCreationMaterials,chooseNpcCreationMaterials,facilityView,creationGradeName} from './material-creation.mjs';
+import {validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,prepareCreation,finishCreation,resolveCreationMaterials,chooseNpcCreationMaterials,facilityView,creationGradeName,retainedToolCapability} from './material-creation.mjs';
 import {validateCommissions,prepareCommission,prepareCommissionSale,applyCommissionAction,settleCommission,commissionView} from './workshop-commissions.mjs';
 import {validCertification,validateDistinctions,prepareCertification,applyCertification,distinctionView} from './artisan-distinction.mjs';
 import {hostInventoryView} from './runic-host.mjs';
@@ -87,7 +87,7 @@ function validMaterialValue(s,p){
 }
 function appraisalDefinition(s,p){
  const a=p.appraisal,d=s.economy?.professions?.[a?.profession],item=s.goods?.items?.[p.item];
- return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool');
+ return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool','support'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool')&&(a.support===undefined||rec(a.support)&&Object.keys(a.support).length===2&&id(a.support.property)&&positive(a.support.minimum));
 }
 import {installHuntEquipmentTargets} from './hunt-crafting.mjs';
 import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,craftedManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
@@ -220,7 +220,9 @@ export function prepareGoods(s,a,t,q){
   if(a.knowledge.includes(x.fact))return {reason:'already-appraised'};
   if(!count(m,p.item)||x.tool&&!count(m,x.tool))return {reason:'materials-or-tools'};
   if(!c?.skills.includes(x.skill)||mastery<x.minimumMastery)return {reason:'professional-capability'};
-  return {action,success:{},failure:{},appraisal:{...x,adjustment:Math.floor((mastery-x.challenge)/10)+professionalPrecision(a,s.economy.professions[x.profession],c,[x.skill])}};
+  const capability=x.support?retainedToolCapability(s,stockOwner,x.support.property):null;
+  const support=capability&&capability.value>=x.support.minimum?Math.min(4,1+Number(BigInt(capability.value-x.support.minimum)*3n/BigInt(x.support.minimum))):0;
+  return {action,success:{},failure:{},appraisal:{...x,adjustment:Math.floor((mastery-x.challenge)/10)+professionalPrecision(a,s.economy.professions[x.profession],c,[x.skill])+support,...(support?{instrument:{...capability,bonus:support}}:{})}};
  }
  if(p.kind==='craft'){
   const sale=prepareCommissionSale(s,q,t);if(sale?.reason)return sale;
@@ -290,7 +292,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  if(plan.certification){const x=plan.certification,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const distinction=applyCertification(s,q,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'certify:'+s.goods.items[p.item].creationRecord.design,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,distinction,mastery};}
  if(plan.repair){const x=plan.repair,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{...delta},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const repair=restoreEquipment(s,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'repair:'+s.goods.items[p.item].creationRecord.design,seconds:p.seconds});return {kind:p.kind,items:{...delta},coinDelta:0,repair,mastery,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:0}:{})};}
  if(plan.equipment)return {kind:p.kind,items:{},coinDelta:0,...(success?{equipment:applyEquipment(s,q.actorId,plan.equipment)}:{})};
- if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'appraise:'+x.fact,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge)}};}
+ if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'appraise:'+x.fact,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge),...(x.instrument?{instrument:x.instrument}:{})}};}
  // Wear each distinct retained fixed facility once per actual manufacturing
  // attempt, including a failed attempt; its immutable grade remains intact.
  const facilityWear=[];
