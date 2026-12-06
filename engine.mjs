@@ -3327,6 +3327,25 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    add(d.system,t,id,'growth',10);break;
   }
  }
+ // Divine self-development competes with duties, invention and survival.
+ // Reuse the local native planner for actual structural steps and finite
+ // essence drawing; never generate another custodian's recognition.
+ const firmament=s.divineFirmaments?.[actorId];
+ if(firmament&&firmament.proofs.length<s.divineFirmamentLaws[firmament.law].maxRank){
+  const structural=new Set(['ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence']);
+  const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'godhood')&&t.godhood.law===firmament.law),...Object.entries(portable).filter(([,x])=>x.key==='godhood').map(([id,x])=>[id,x.target])];
+  const feasible=(id,t)=>{
+   if(authored.has(id))return false;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+   return !planAction(planning,{actorId,targetId:id,intent:'cultivate-godhood'},principal).reason;
+  };
+  const next=candidates.find(([id,t])=>structural.has(t.godhood.kind)&&feasible(id,t));
+  if(next)add('godhood',next[1],next[0],'growth',10);
+  else if(!firmament.claim||firmament.claim.until<=s.time||!['pending','acknowledged'].includes(firmament.claim.status)){
+   const draw=candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t));
+   if(draw)add('godhood',draw[1],draw[0],'growth',10);
+  }
+ }
  // Replenish only when a known unfinished original technique needs the
  // reserve. Ordinary circulation remains a real competing action.
  const martial=s.martial?.[actorId];
