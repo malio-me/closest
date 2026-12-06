@@ -315,7 +315,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    }
    for(const [i,b] of eraTraditionBatches(s,worldSeed,regionalEra(s,worldSeed,era,land.prefix+'-region'),land,helpers).entries()){
     s=register(s,b,land.prefix+'-tradition-'+(i+1));
-    for(const id of b.accounts)s.economy.balances[id]=s.organisations[id]?800:25;
+    for(const id of b.accounts)s.economy.balances[id]=s.organisations[id]?(land.profile.traditions?.[i]?.treasury??800):25;
     if(physicalEndurance)for(const id of Object.keys(b.actors)){const a=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(a.living.health.maxStamina===undefined)Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
    }
   }
