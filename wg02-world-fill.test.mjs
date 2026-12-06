@@ -141,6 +141,7 @@ test('an entirely authored world uses current native laws without mandatory cont
  local.actors[guide].knowledge=local.actors[guide].knowledge.filter(k=>k!=='fact-nacre-anchor');
  local.actors[guide].agency.shareable=[...local.actors[guide].knowledge];
  local.stocks[guild]={grain:4};local.items={grain:{name:'Nacre grain',kind:'food'}};
+ local.targets['nacre-grain-buy']={location:city,progress:0,goods:{kind:'buy',item:'grain',quantity:1,vendor:guild,price:2,cost:0,seconds:60,dc:0,uses:4}};
  d=fill(d,'independent-inhabitants',local);
  const before=structuredClone(d.state);
  // No player-specific continental partner, god, school or transit proposal
@@ -153,5 +154,10 @@ test('an entirely authored world uses current native laws without mandatory cont
   assert.deepEqual(s.targets,before.targets);assert.equal(s.world.entities['asteria-capital'],undefined);assert.equal(s.world.entities['divine-heavens'],undefined);assert.equal(localCalendarDate(s,city).year,1221);
   const owner=discipline==='soul'?'souls':discipline;assert.equal(s[owner].a.law,'foundation-'+discipline);validate(s);
  }
+ let s=finishStartingWorld(d,{playerName:'Tali',location:city,playerAge:22,creation:{race:'human',origin:'commoner',discipline:'soul',family:'none',possessions:'provisions'}});
+ const act=(intent,targetId)=>{const r=resolve(s,{requestId:'authored-journey-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
+ const cash=s.economy.balances.a,stock=s.goods.stocks[guild].grain;
+ assert.equal(act('buy','nacre-grain-buy').success,true);assert.equal(s.goods.stocks.a.grain,3);assert.equal(s.goods.stocks[guild].grain,stock-1);assert.equal(s.economy.balances.a,cash-2);
+ act('move','nacre-shelf-road');assert.equal(s.actors.a.location,'nacre-sanctuary');act('interact','greet-nacre-guardian');assert.equal(act('interact','nacre-pass').social.outcome,'shared');assert.equal(act('attempt','nacre-survey').success,true);assert.ok(s.actors.a.knowledge.includes('fact-nacre-finding'));validate(s);
  assert.deepEqual(d.state,before);
 });

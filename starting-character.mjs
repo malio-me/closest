@@ -175,6 +175,14 @@ export function establishedOpeningOptions(s){
  }
  return {locations,jobs:[...jobs.values()],families,training:locations.flatMap(x=>registeredOpeningTraining(s,x.id).map(t=>({...t,location:x.id})))};
 }
+// Optional opening supplies come from the established community, not a
+// globally registered native material or a distant market's inventory.
+function localOpeningFood(s,location){
+ const food=k=>s.goods?.items[k]?.kind==='food';
+ const local=Object.values(s.civilianSettlements??{}).find(c=>c.location===location&&c.resident>0&&food(c.food));
+ if(local)return local.food;
+ return Object.values(s.targets).find(t=>t.location===location&&!t.secret&&t.goods?.kind==='buy'&&food(t.goods.item)&&!t.affiliation&&!t.treatyAccess&&!t.opportunity&&!t.goods.requiresKnowledge?.length)?.goods.item;
+}
 export function resolveEstablishedIdentity(s,{playerName,region,location,playerAge,creation}={},seed,canonicalRegions,authoredWorld=false){
  if(creation!==undefined&&!rec(creation))throw Error('invalid character creation');
  const o=structuredClone(creation??{origin:'commoner',discipline:'none',family:'random'}),rng={rng:seed},draw=n=>drawPopulation(rng,n),choose=xs=>{if(!xs.length)throw Error('no compatible established opening options');return xs[draw(xs.length)];},randomAll=o.randomize===true;
@@ -244,7 +252,7 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
  if(o.persona==='random'||o.persona===undefined)o.persona=randomPersona(choose);
  if(o.upbringing==='random')o.upbringing=choose(catalog.locations).id;
  if(o.upbringing!==undefined&&!s.world.entities[o.upbringing])throw Error('invalid upbringing');
- if(o.possessions==='random')o.possessions=choose(['none','provisions']);if(o.possessions!==undefined&&!['none','provisions'].includes(o.possessions))throw Error('invalid possessions');
+ if(o.possessions==='random')o.possessions=authoredWorld&&!localOpeningFood(s,loc)?'none':choose(['none','provisions']);if(o.possessions!==undefined&&!['none','provisions'].includes(o.possessions))throw Error('invalid possessions');
  const secondary=o.mixedHeritage&&racialProfile(o.mixedHeritage.race,s),possible=[profile,...(secondary?[secondary]:[])].every(p=>playerAge+p.adultYears+3<=p.typicalLifespan);
  if(o.family==='random')o.family=possible&&draw(3)!==0?'local':'none';
  if(o.family==='local'){if(!possible)throw Error('invalid living parent history');o.parentNames??=Array.from({length:secondary?2:1+draw(2)},()=>populationName(rng));if(!Array.isArray(o.parentNames)||(secondary?o.parentNames.length!==2:![1,2].includes(o.parentNames.length))||o.parentNames.some(n=>typeof n!=='string'||!n.trim()))throw Error('invalid parent names');}
@@ -311,7 +319,7 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
  }
  if(creation.possessions==='provisions'){
   // Ordinary genesis belongings, never a runtime grant or duplicate stock owner.
-  const item=established?.authoredWorld?Object.values(s.civilianSettlements??{}).find(c=>c.location===place)?.food??Object.keys(s.goods?.items??{}).find(k=>s.goods.items[k].kind==='food'):'highmere-grain';if(!s.goods?.items[item])throw Error('starting provisions unavailable');
+  const item=established?.authoredWorld?localOpeningFood(s,place):'highmere-grain';if(!s.goods?.items[item])throw Error('starting provisions unavailable');
   s.goods.stocks.a[item]=2;
   const fact='fact-player-possessions';batch.facts[fact]={entityId:person,text:a.living.name+' carries two portions of grain from earlier household supplies.',kind:'fact',discovery:'narrative'};historyFacts.push(fact);
  }
