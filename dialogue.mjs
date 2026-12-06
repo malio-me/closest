@@ -179,7 +179,9 @@ export function dialogueDecision(s,q,npcId,disposition){
 }
 // Ordinary conversation is available with a disclosed local person, not
 // dependent on a bespoke greeting definition for every GM-authored actor.
-// Explicit authored greetings (including concealed ones) retain priority.
+// Only an ordinary public authored greeting replaces contextual conversation.
+// A private or scheduled meeting is a separate opportunity, not a ban on
+// speaking to a disclosed, locally present person.
 export function contextualConversations(s,a){
  const actor=s.actors[a];if(!actor?.living?.health.hp||actor.agency||!s.world)return [];
  const known=new Map();
@@ -192,7 +194,7 @@ export function contextualConversations(s,a){
   const links=entity.links.filter(l=>l.kind==='actor');
   if(links.length===1&&!known.has(links[0].id))known.set(links[0].id,entity.name);
  }
- const authored=new Set(Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet').map(([,t])=>t.social.npc));
+ const authored=new Set(Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity).map(([,t])=>t.social.npc));
  return [...known.keys()].sort().flatMap(npcId=>{
   const npc=s.actors[npcId];
   if(npcId===a||authored.has(npcId)||!npc?.agency||!npc.living?.health.hp||npc.location!==actor.location||!populationCanConverse(s,npcId))return [];
