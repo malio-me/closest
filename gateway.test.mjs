@@ -434,3 +434,29 @@ test('contextual equipment fitting works for a GM-authored design without a cata
  for(let i=0;i<2;i++){act('equip',target);assert.equal(s.goods.stocks.a[item],1);act('unequip',unequip);assert.equal(view(s,'a','player').equipment,undefined);}
  assert.equal(s.time,time+20);assert.equal(s.targets[target].goods.uses,1);assert.equal(s.targets[unequip].goods.uses,1);assert.equal(s.goods.wear?.[item],wear);
 });
+
+
+test('disclosed spiritual and divine individuals can converse without a fabricated mortal identity or native pact',async()=>{
+ const d=mkdtempSync(join(tmpdir(),'elyndra-contextual-nonhuman-'));try{
+  let s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  const person=(name,knowledge,divine=false)=>({controller:'world',location:'yard',mana:100,attribute:18,proficiency:1,knowledge,living:{...ordinaryHuman(name),...(divine?{origin:'divine'}:{})},agency:{personality:{ambition:50,diligence:50,caution:60,compassion:50,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
+  const entity=(kind,name,actor)=>({kind,name,summary:'A distinct local individual.',links:[{kind:'actor',id:actor}]});
+  const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+  const register=resolve(s,{campaignId:'alpha',requestId:'nonhuman-encounter',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{wind:person('Hidden wind name',['fact-wind']),deity:person('Hidden divine name',['fact-deity'],true),stranger:person('Unknown stranger',[])},entities:{wind:entity('spirit','The Wind Keeper','wind'),deity:entity('deity','The Lantern Bearer','deity'),shrine:entity('site','A shrine','stranger'),falseSpirit:entity('spirit','A spirit story','stranger')},facts:{'fact-wind':fact('wind','A wind spirit stands nearby.'),'fact-deity':fact('deity','A divine individual is present.'),'fact-shrine':fact('shrine','A nearby shrine.'),'fact-story':fact('falseSpirit','A local tale.')},spirits:{wind:{fact:'fact-wind',axis:1,nature:'wind'}},divinities:{deity:{origin:'traditional'}}}},'gm');
+  assert.equal(register.result.status,'committed',JSON.stringify(register.result));s=register.state;
+  const path=join(d,'alpha.json');writeFileSync(path,JSON.stringify(s));
+  const scope={campaignId:'alpha',actorId:'a'},call=(intent,fields={})=>dispatchGateway(d,'player',{...scope,intent,...fields});
+  const before=readFileSync(path,'utf8'),hidden=await call('gameplay-view');assert.ok(!hidden.conversation.some(x=>['wind','deity','stranger'].includes(x.npcId)));assert.equal(readFileSync(path,'utf8'),before);
+  const reveal=await dispatchGateway(d,'gm',{campaignId:'alpha',intent:'gm-reveal',requestId:'meet-nonhumans',expectedRevision:s.revision,rulesVersion:s.rulesVersion,inputs:{actorId:'a',facts:['fact-wind','fact-deity','fact-shrine','fact-story']}});
+  assert.equal(reveal.status,'committed',JSON.stringify(reveal));
+  let v=await call('gameplay-view');assert.ok(!v.conversation.some(x=>x.npcId==='stranger'));
+  for(const [npcId,name] of [['wind','The Wind Keeper'],['deity','The Lantern Bearer']]){
+   const option=v.conversation.find(x=>x.npcId===npcId);assert.ok(option?.targetId.startsWith('contextual-greet-'));assert.equal(option.name,name);
+   const speech={requestId:'talk-'+npcId,expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:option.targetId,utterance:'Good morning.',worldTurns:0};
+   const result=await call('gameplay-say',speech);assert.equal(result.status,'committed',JSON.stringify(result));assert.equal(result.social.npcId,npcId);assert.equal(result.social.dialogue.utterance,speech.utterance);assert.equal(result.current.time,v.time+10);
+   const saved=readFileSync(path,'utf8');assert.deepEqual(await call('gameplay-say',speech),result);assert.equal(readFileSync(path,'utf8'),saved);v=await call('gameplay-view');
+  }
+  const state=JSON.parse(readFileSync(path,'utf8'));assert.equal(state.covenant?.a,undefined);assert.equal(state.mysticism?.a,undefined);assert.equal(state.divinities.deity.dp,0);assert.equal(state.actors.wind.agency.memory.length,1);assert.equal(state.actors.deity.agency.memory.length,1);assert.equal(state.actors.stranger.agency.memory.length,0);
+  const remote=structuredClone(state);remote.actors.wind.location='elsewhere';assert.ok(!view(remote,'a','player').localConversation?.some(x=>x.npcId==='wind'));validate(state);
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
