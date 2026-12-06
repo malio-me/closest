@@ -8,6 +8,7 @@ import {decode} from './cloud-adapter.mjs';
 import {routeToward} from './world-routines.mjs';
 import {calendarDate} from './immersion.mjs';
 import {dailyCivilian,civilianPressure} from './civilian-economy.mjs';
+import {eventGoals,eventView} from './world-events.mjs';
 const npc=name=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['notice'],living:ordinaryHuman(name),agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}});
 const entity=name=>({kind:'guild',name,summary:'An independent institution',links:[]});
 const institution=founder=>({entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Master',rank:2,permissions:['appoint','treasury']}},members:{[founder]:{role:'leader'}},objectives:{}});
@@ -826,4 +827,27 @@ test('territorial passage follows actual treaty permissions, including a restric
  assert.equal(turn(ended,'b','practice','remoteWork').result.reason,'no-feasible-goal');
  assert.equal(ended.actors.b.location,'border');
  validate(ended);validate(moved.state);
+});
+
+test('a change of territorial control preserves civilian recovery needs and allows an independent new authority to answer the same call',()=>{
+ let s=setup();s.economy.balances.east=1000;s.economy.balances.west=1000;
+ s.goods={items:{grain:{name:'Grain',kind:'food'},timber:{name:'Timber',kind:'material'}},recipes:{},stocks:{east:{grain:100,timber:10},west:{grain:100,timber:10}}};
+ const order=(actorId,warfare)=>({location:'yard',progress:0,context:{actorId,description:'Territorial order',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',...warfare}});
+ const repair=(org,actorId)=>({location:'yard',progress:0,militaryRoutine:true,context:{actorId,description:'Repair civilian shelter',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:['fact-recovery'],successFacts:[]},warfare:{kind:'rebuild',settlement:'town',org,item:'timber',amount:10}});
+ const r=author(s,{entities:{town:entity('Border residents')},stocks:{town:{grain:100}},facts:{'fact-recovery':{entityId:'town',kind:'fact',discovery:'narrative',text:'Damaged shelter requires material reconstruction, whichever authority governs the town.'}},civilianSettlements:{town:{name:'Border residents',location:'yard',founder:'west',food:'grain',population:100,storage:200,productivity:10,governance:true}},militaryCampaigns:{war:{name:'Border dispute',sides:['east','west']}},militaryUnits:{guard:{org:'east',commander:'b',name:'East guard',kind:'infantry',location:'yard',capacity:20,training:50,supplyItem:'grain'}},militaryFronts:{front:{campaign:'war',location:'yard',terrain:'plain',owner:'west'}},targets:{declare:order('b',{kind:'declare',org:'east'}),muster:order('b',{kind:'muster',unit:'guard',count:20,coins:20}),supply:order('b',{kind:'resupply',unit:'guard',amount:20}),capture:order('b',{kind:'capture',unit:'guard',front:'front'}),observe:{location:'yard',progress:0,context:{actorId:'a',description:'Observe damage',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}},oldRepair:repair('west','c'),newRepair:repair('east','b')},worldEventLaws:{recovery:{name:'Shelter repair',location:'yard',fact:'fact-recovery',settlement:'town',condition:'infrastructure',threshold:80,duration:3600,response:'oldRepair'}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ for(const a of ['b','c']){const reveal=resolve(s,{requestId:'reveal-recovery-'+a,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:a,facts:['fact-recovery']}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;}
+ // Existing civilian pressure owner represents prior damage, not a transfer
+ // of confidence or population to the occupying institution.
+ s=npcStep(s,'b','declare-rivalry','rival');s=npcStep(s,'b','attempt','declare');s=npcStep(s,'b','attempt','muster');s=npcStep(s,'b','attempt','supply');
+ const pressure=civilianPressure(s,'front',20);assert.equal(pressure.displaced,10);
+ s=step(s,'attempt','observe');assert.equal(s.worldEvents.recovery.status,'open');assert.equal(eventView(s,'c').worldEvents[0].response,'oldRepair');
+ assert.ok(eventGoals(s,s.actors.c).some(g=>g.targetId==='oldRepair'));assert.ok(!eventGoals(s,s.actors.b).some(g=>g.targetId==='newRepair'));
+ const oldConfidence=s.civilianSettlements.town.governance.confidence.west,stock=structuredClone(s.goods.stocks),membership=structuredClone(s.organisations);
+ s=npcStep(s,'b','attempt','capture');assert.equal(s.militaryFronts.front.owner,'east');assert.equal(s.worldEvents.recovery.status,'open');assert.equal(s.worldEvents.recovery.openingInfrastructure,80);assert.deepEqual(s.goods.stocks,stock);assert.deepEqual(s.organisations,membership);
+ assert.equal(s.civilianSettlements.town.governance.confidence.west,oldConfidence);assert.equal(view(s,'b','world').civilianSettlements[0].governance.confidence,35);
+ assert.equal(turn(s,'c','attempt','oldRepair').result.reason,'no-feasible-goal');assert.ok(!eventGoals(s,s.actors.c).some(g=>g.targetId==='oldRepair'));
+ assert.equal(eventView(s,'b').worldEvents[0].response,'newRepair');assert.ok(eventGoals(s,s.actors.b).some(g=>g.targetId==='newRepair'));assert.equal(eventView(s,'a').worldEvents,undefined);
+ s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;const request=req(s,'npc-turn','b','b'),out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'newRepair');s=out.state;
+ assert.equal(s.worldEvents.recovery.status,'resolved');assert.equal(s.worldEvents.recovery.actor,'b');assert.equal(s.goods.stocks.east.timber,undefined);assert.equal(s.goods.stocks.west.timber,10);assert.equal(s.civilianSettlements.town.infrastructure,90);assert.equal(s.civilianSettlements.town.displaced,10);assert.equal(s.civilianSettlements.town.governance.confidence.east,40);assert.equal(s.civilianSettlements.town.governance.confidence.west,oldConfidence);assert.deepEqual(resolve(s,request,'world').result,out.result);validate(s);
 });

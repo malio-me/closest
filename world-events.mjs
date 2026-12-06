@@ -1,6 +1,7 @@
 // A finite event is an actual condition and a response, not a separate quest inventory.
 import {riftDisrupted,riftWindow} from './rift-window.mjs';
 import {dailyCivilian} from './civilian-economy.mjs';
+import {ownerAt} from './military-territory.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b,MAX=Number.MAX_SAFE_INTEGER;
 // A relief order can depend on the loss of a particular charted route.
 // It does not confiscate stock, fabricate demand or alter the rift itself.
@@ -45,6 +46,14 @@ const provisionCount=(s,l)=>s.goods.stocks[l.settlement][s.civilianSettlements[l
 const measure=(s,l)=>{const c=s.civilianSettlements[l.settlement];return provisions(l)?provisionCount(s,l):condition(l)==='infrastructure'?c.infrastructure:condition(l)==='displacement'?c.displaced:c.governance.grievances;};
 const openingField=l=>provisions(l)?'openingProvisions':condition(l)==='infrastructure'?'openingInfrastructure':condition(l)==='displacement'?'openingDisplaced':'openingGrievances';
 const serviceKind=l=>condition(l)==='infrastructure'?'rebuild':condition(l)==='displacement'?'resettle':'civic-service';
+// A civilian need belongs to the settlement, not its former administration.
+// After an actual change of control, a disclosed equivalent order may answer
+// the existing call; never transfer an office, credential, treasury or order.
+function civicResponses(s,l){
+ const original=s.targets[l.response],p=original.warfare,c=s.civilianSettlements[l.settlement],authority=ownerAt(s,c.location)??c.founder;
+ if(!authority||!p.org||authority===p.org)return [l.response];
+ return Object.entries(s.targets).filter(([,t])=>{const x=t.warfare;return t.location===l.location&&!t.secret&&x?.settlement===l.settlement&&x.org===authority&&(provisions(l)?provisioningKinds.includes(x.kind):x.kind===p.kind&&(x.kind!=='civic-service'||x.service===p.service))&&t.context?.requiresKnowledge.includes(l.fact);}).map(([key])=>key);
+}
 const qualifies=(l,level)=>provisions(l)||condition(l)==='infrastructure'?level<=l.threshold:level>=l.threshold;
 const validOpening=(l,e)=>{const field=openingField(l),value=e[field];return !own(e,'openingStock')&&['openingGrievances','openingInfrastructure','openingDisplaced','openingProvisions'].every(k=>k===field||!own(e,k))&&int(value,0,provisions(l)?1000000000:condition(l)==='displacement'?1000000:100)&&qualifies(l,value);};
 const responseSeconds=(s,l)=>civic(l)?s.targets[l.response].context.seconds:s.targets[l.response].goods.seconds;
@@ -129,7 +138,7 @@ export function advanceEvents(s,q,result){
   }
   const level=civic(l)?measure(s,l):s.goods.stocks[l.stockOwner][l.item]??0;
   if(e?.status==='open'){
-   if((provisions(l)?s.actors[q.actorId]?.knowledge.includes(l.fact):q.targetId===l.response)&&s.time<=e.closesAt&&delivered(l,result,q.actorId)){Object.assign(e,{status:'resolved',closedAt:s.time,closedRevision:s.revision,actor:q.actorId,receipt:q.requestId});changed.push({id:key,status:'resolved',actor:q.actorId});}
+   if((provisions(l)?s.actors[q.actorId]?.knowledge.includes(l.fact):q.targetId===l.response||civic(l)&&s.actors[q.actorId]?.knowledge.includes(l.fact)&&civicResponses(s,l).includes(q.targetId))&&s.time<=e.closesAt&&delivered(l,result,q.actorId)){Object.assign(e,{status:'resolved',closedAt:s.time,closedRevision:s.revision,actor:q.actorId,receipt:q.requestId});changed.push({id:key,status:'resolved',actor:q.actorId});}
    else if(s.time>=e.closesAt){Object.assign(e,{status:'expired',closedAt:s.time,closedRevision:s.revision});changed.push({id:key,status:'expired'});}
    else if(provisions(l)&&!qualifies(l,level)){Object.assign(e,{status:'recovered',closedAt:s.time,closedRevision:s.revision,closingProvisions:level});changed.push({id:key,status:'recovered'});}
   }else if(!e&&(civic(l)?qualifies(l,level)&&s.targets[l.response].context.uses===1&&(!provisions(l)||s.civilianSettlements[l.settlement].resident+s.civilianSettlements[l.settlement].displaced>0):level<=l.threshold)&&disrupted(s,l)&&s.time<=MAX-l.duration){(s.worldEvents??={})[key]={status:'open',openedAt:s.time,closesAt:s.time+l.duration,openedRevision:s.revision,...(civic(l)?{[openingField(l)]:level}:{openingStock:level})};changed.push({id:key,status:'open'});}
@@ -138,15 +147,17 @@ export function advanceEvents(s,q,result){
 }
 export function eventGoals(s,a){
  const who=Object.keys(s.actors).find(k=>s.actors[k]===a);
- return Object.entries(s.worldEventLaws??{}).filter(([key,l])=>{
-  if(diplomatic(l)||aperture(l))return false; // Existing political opportunities own the decision.
+ return Object.entries(s.worldEventLaws??{}).flatMap(([key,l])=>{
+  if(diplomatic(l)||aperture(l))return []; // Existing political opportunities own the decision.
   const e=s.worldEvents?.[key],t=s.targets[l.response];
-  if(e?.status!=='open'||s.time>=e.closesAt||!a.knowledge.includes(l.fact))return false;
-  if(!civic(l))return (s.goods.stocks[who]?.[l.item]??0)>=t.goods.quantity;
-  // The existing action planner checks authority, credentials, materials,
-  // treasury and daily service limits; candidates never grant permission.
-  return a.location===l.location&&s.time+responseSeconds(s,l)<=e.closesAt&&t.context.uses===1&&(!own(t.context,'actorId')||t.context.actorId===who)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k));
- }).map(([key,l])=>({id:'event-'+key,source:'event',targetId:l.response,intent:responseKind(l),motive:civic(l)?'aid':'growth',priority:85,repeat:true,done:false}));
+  if(e?.status!=='open'||s.time>=e.closesAt||!a.knowledge.includes(l.fact))return [];
+  const goal=(targetId,id)=>({id,source:'event',targetId,intent:responseKind(l),motive:civic(l)?'aid':'growth',priority:85,repeat:true,done:false});
+  if(!civic(l))return (s.goods.stocks[who]?.[l.item]??0)>=t.goods.quantity?[goal(l.response,'event-'+key)]:[];
+  if(a.location!==l.location)return [];
+  // The civilian action planner still owns authority, credentials, supplies,
+  // compensation and daily limits. A notice cannot confer those rights.
+  return civicResponses(s,l).flatMap((targetId,i)=>{const x=s.targets[targetId],c=x.context;return s.time+c.seconds<=e.closesAt&&c.uses===1&&(!own(c,'actorId')||c.actorId===who)&&c.requiresKnowledge.every(k=>a.knowledge.includes(k))?[goal(targetId,'event-'+key+(i?'-'+i:''))]:[];});
+ });
 }
 // Find the first actual disrupted instant at or after a candidate. This
 // uses the existing aperture law, including instability and severance.
@@ -202,5 +213,5 @@ export function localEventBoundary(s,a,end){
  return earliest;
 }
 export function eventView(s,a){
- const actor=s.actors[a],items=Object.entries(s.worldEventLaws??{}).filter(([key,l])=>s.worldEvents?.[key]&&actor.knowledge.includes(l.fact)&&(!provisions(l)||actor.location===l.location)).map(([id,l])=>{const e=s.worldEvents[id];if(aperture(l))return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='open'&&actor.location===l.location?{response:l.response,intent:'attempt',survey:true}:{}),...(e.actor===a?{completedByYou:true}:{})};if(diplomatic(l))return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='resolved'?{decision:s.history[e.receipt].result.political.status}:{}),...(e.actor===a?{completedByYou:true}:{})};return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='open'&&s.time<e.closesAt?{response:l.response,intent:responseKind(l),...(civic(l)?{settlement:l.settlement,...(condition(l)==='grievances'?{service:s.targets[l.response].warfare.service,wage:s.targets[l.response].warfare.wage}:provisions(l)?{recovery:s.targets[l.response].warfare.kind,condition:condition(l)}:{recovery:serviceKind(l),condition:condition(l),opening:e[openingField(l)],current:measure(s,l)})}:{quantity:s.targets[l.response].goods.quantity,price:s.targets[l.response].goods.price})}:{}),...(e.actor===a?{completedByYou:true}:{})};});return items.length?{worldEvents:items}:{};
+ const actor=s.actors[a],items=Object.entries(s.worldEventLaws??{}).filter(([key,l])=>s.worldEvents?.[key]&&actor.knowledge.includes(l.fact)&&(!provisions(l)||actor.location===l.location)).map(([id,l])=>{const e=s.worldEvents[id];if(aperture(l))return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='open'&&actor.location===l.location?{response:l.response,intent:'attempt',survey:true}:{}),...(e.actor===a?{completedByYou:true}:{})};if(diplomatic(l))return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='resolved'?{decision:s.history[e.receipt].result.political.status}:{}),...(e.actor===a?{completedByYou:true}:{})};const response=civic(l)?civicResponses(s,l).find(k=>k===l.response||actor.location===l.location&&s.targets[k].context.requiresKnowledge.every(f=>actor.knowledge.includes(f))):l.response,order=s.targets[response??l.response];return {id,name:l.name,location:l.location,status:e.status==='open'&&s.time>=e.closesAt?'expired':e.status,closesAt:e.closesAt,...(e.status==='open'&&s.time<e.closesAt?{...(response?{response,intent:responseKind(l)}:{}),...(civic(l)?{settlement:l.settlement,...(condition(l)==='grievances'?{service:order.warfare.service,...(response?{wage:order.warfare.wage}:{})}:provisions(l)?{recovery:order.warfare.kind,condition:condition(l)}:{recovery:serviceKind(l),condition:condition(l),opening:e[openingField(l)],current:measure(s,l)})}:{quantity:order.goods.quantity,price:order.goods.price})}:{}),...(e.actor===a?{completedByYou:true}:{})};});return items.length?{worldEvents:items}:{};
 }
