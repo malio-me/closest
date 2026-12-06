@@ -5,6 +5,7 @@ import {establishedOpeningOptions} from './starting-character.mjs';
 import {localMortalWeights,naturalCapabilities} from './species.mjs';
 import {familyEligible} from './families.mjs';
 import {resolve,validate} from './engine.mjs';
+import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
  const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
@@ -93,4 +94,29 @@ test('authored historical elders can use other mortal native paths and establish
  assert.equal(act('join',org+'-join-capital').status,'committed');
  const ignition=act('cultivate-arcane',lesson);assert.equal(ignition.status,'committed',JSON.stringify(ignition));assert.equal(ignition.success,true);assert.equal(ignition.nativeEnrollment.discipline,'arcane');assert.equal(player.arcane.a.circle,0);assert.equal(player.arcane['era-polity-luminous-elder'].circle,4);
  validate(player);
+});
+
+test('independent historical districts have real fiscal authority, finite provision orders and autonomous convoy options',()=>{
+ const era={name:'Age of the Divided Stores',year:74,provisions:'scarce',civilisations:[{id:'stores',base:'enlightenment',ancient:'none',population:560,production:4}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-civic-stewards',era}),s=d.state,prefix='era-polity-stores',org=prefix+'-authority',leader=prefix+'-leader',finance=prefix+'-officer',capital=prefix+'-civilian-capital',village=prefix+'-civilian-village',market=capital+'-market',food='highmere-grain';
+ assert.deepEqual(s.actors[finance].agency.civilianStewardship,[capital,village]);
+ assert.equal(s.actors[leader].agency.civilianStewardship,undefined);
+ assert.equal(prepareCivilian(s,{actorId:leader},s.targets[capital+'-provision']).reason,'civilian-capability');
+ assert.ok(civilianGoals(s,finance).some(g=>g.targetId===capital+'-provision'));
+ // Isolate a real independent administrative turn in a disposable fixture;
+ // its selected supply action is still determined by the existing planner.
+ s.actors[finance].agency.goals=[];s.actors[finance].agency.routine.nextAt=s.time;
+ const before={grain:s.goods.stocks[capital][food],market:s.goods.stocks[market][food],money:s.economy.balances[capital],vendor:s.economy.balances[market]},q={requestId:'era-civic-buy',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:finance,intent:'npc-turn',targetId:finance};
+ const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+ const quote=s.targets[market+'-bulk-buy'].goods,n=r.state;
+ assert.equal(n.goods.stocks[capital][food],before.grain+quote.quantity);assert.equal(n.goods.stocks[market][food],before.market-quote.quantity);
+ assert.equal(n.economy.balances[capital],before.money-quote.price);assert.equal(n.economy.balances[market],before.vendor+quote.price);
+ assert.deepEqual(resolve(n,q,'world').result,r.result);
+ // A counterfactual plentiful capital makes a real convoy available; the
+ // live policy never assumes that food exists or creates it from a notice.
+ const plentiful=structuredClone(n);plentiful.goods.stocks[capital][food]=plentiful.civilianSettlements[capital].storage;
+ assert.ok(civilianGoals(plentiful,finance).some(g=>g.targetId===capital+'-convoy'));
+ const plan=prepareCivilian(plentiful,{actorId:finance},plentiful.targets[capital+'-convoy']);
+ assert.equal(plan.reason,undefined);assert.equal(plan.p.destination,village);
+ validate(n);
 });

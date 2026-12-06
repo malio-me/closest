@@ -297,6 +297,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    const society=eraCivilisationSociety(s,worldSeed,regionalEra(s,worldSeed,era,land.prefix+'-region'),land,helpers);
    s=register(s,society.batch,land.prefix+'-society');
    s=register(s,society.civilian,land.prefix+'-civilian');
+   Object.assign(civic.stewards,society.stewards);
    for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?800:s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
    if(physicalEndurance)for(const id of Object.keys(society.batch.actors)){const actor=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(actor.living.health.maxStamina===undefined)Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
   }
@@ -314,7 +315,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   for(const [actorId,x] of Object.entries(civic.stewards)){
    const q={requestId:'foundation-civic-knowledge-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:x.facts}};
    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
-   const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=[x.settlement];actor.agency.politicalStrategy=true;
+   const actor=s.actors[actorId];actor.agency.shareable.push(...x.facts);actor.agency.civilianStewardship=x.settlements??[x.settlement];actor.agency.politicalStrategy=true;
   }
   for(const [i,tradition] of seededRegionalTraditions(s,worldSeed,helpers,era).entries()){
    s=register(s,applyLocalEraDefinitions(s,tradition.batch,worldSeed,era),'seeded-tradition-'+(i+1));

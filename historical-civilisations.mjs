@@ -156,8 +156,9 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  for(const kind of ['accept-succession','reject-succession'])b.targets[authority+'-'+kind]={location:capital,progress:0,political:{org:authority,kind,seconds:300,cost:0,uses:1}};
  // A living polity owns its actual civilian needs, reserves, local market,
  // independently authored work and ordinary fiscal capabilities.
- const c=batch();
+ const c=batch(),steward=divided?officer:lead,stewardship={settlements:[],facts:[]};
  c.civilianSettlements={};
+ b.actors[lead].agency.politicalStrategy=true;
  for(const [suffix,loc,number] of [['capital',capital,p.population],['village',village,Math.ceil(p.population/5)]]){
   const id=(prefix+'-civilian-')+suffix,market=id+'-market',f='fact-'+id,need=Math.ceil(number/10);
   c.entities[id]=entity('settlement',s.world.entities[loc].name+' Provision District','Local household economy and finite reserves.',[link('entity',loc),link('entity',authority)]);
@@ -167,8 +168,29 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   c.civilianSettlements[id]={name:s.world.entities[loc].name,location:loc,founder:authority,food:'highmere-grain',population:number,storage:need*40,productivity:p.production,governance:true,fiscal:{reserveCoins:50,levyPercent:dynastic?20:8,dailyCap:20}};
   for(const [kind,price] of [['buy',era.provisions==='scarce'?18:4],['sell',era.provisions==='scarce'?10:2]])c.targets[market+'-'+kind]={location:loc,progress:0,goods:{kind,item:'highmere-grain',quantity:4,vendor:market,price,cost:0,seconds:60,dc:0,uses:400,requiresKnowledge:[f]}};
   c.targets[id+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the regional charter, livelihood and provision notices.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region,f]}};
+  // The civilian owner handles funding, actual stock purchases and fiscal
+  // reserves. Both public quotes and bulk orders use the same finite market.
+  const lot=Math.max(4,Math.min(100,Math.ceil(need/4)));
+  for(const kind of ['buy','sell']){
+   const key=market+'-bulk-'+kind,quote=c.targets[market+'-'+kind];
+   c.targets[key]={...structuredClone(quote),goods:{...quote.goods,quantity:lot,price:Math.ceil(quote.goods.price*lot/4)}};
+  }
+  const order=(kind,fields,description)=>({location:loc,progress:0,militaryRoutine:true,context:{description,seconds:300,cost:0,dc:1,uses:1,requiresKnowledge:[f],successFacts:[]},warfare:{kind,settlement:id,org:authority,...fields}});
+  c.targets[id+'-provision']=order('purchase-provisions',{purchase:market+'-bulk-buy'},'Purchase provisions for the district reserve.');
+  c.targets[id+'-surplus']=order('sell-provisions',{purchase:market+'-bulk-sell'},'Sell only surplus provisions above protected subsistence.');
+  c.targets[id+'-fund']=order('fund-settlement',{amount:50},'Transfer government funds to the public district.');
+  c.targets[id+'-levy']=order('collect-levy',{amount:5},'Collect a limited lawful levy from an adequately supplied district.');
+  stewardship.settlements.push(id);stewardship.facts.push(f);
+
  }
- if(p.ancient==='none')return {batch:b,civilian:c};
+ // Capital and outlying settlements share a government, not one ledger.
+ // An actual convoy consumes travel time and transfers existing provisions.
+ for(const [from,to,road] of [['capital','village','village-road'],['village','capital','village-return']]){
+  const src=prefix+'-civilian-'+from,dst=prefix+'-civilian-'+to,route=prefix+'-'+road,location=c.civilianSettlements[src].location,journey=s.targets[route].travel,amount=Math.max(1,Math.ceil(c.civilianSettlements[dst].population/10));
+  c.targets[src+'-convoy']={location,progress:0,militaryRoutine:true,context:{actorId:steward,description:'Carry protected surplus to the other district.',seconds:journey.seconds,cost:journey.cost,dc:1,uses:1,requiresKnowledge:[...stewardship.facts],successFacts:[]},warfare:{kind:'civilian-convoy',settlement:src,org:authority,destination:dst,route,amount}};
+ }
+ const result={batch:b,civilian:c,stewards:{[steward]:stewardship}};
+ if(p.ancient==='none')return result;
  const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus=p.elder?.focus??{martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
  // A separate living master, not the ruler, preserves the noble offensive
  // restriction. Historical attainment is validated by the native owner.
@@ -201,5 +223,5 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   b.stocks[service]['continental-inscription-plate']=era.technical==='abundant'?120:20;
   b.targets[(prefix+'-plate-buy')]={location:capital,progress:0,goods:{kind:'buy',item:'continental-inscription-plate',vendor:service,quantity:1,price:2,cost:0,seconds:60,dc:0,uses:120}};
  }
- return {batch:b,civilian:c};
+ return result;
 }
