@@ -39,7 +39,19 @@ test('ascended identity independently cultivates native Firmament, resolves cust
  const revealed=resolve(s,{requestId:'reveal-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:a,facts:['fact-spring','fact-hearth']}},'gm');assert.equal(revealed.result.status,'committed');s=revealed.state;
  const run=(target,intent='cultivate-godhood')=>act(s,intent,target,a),take=(target,intent)=>{const result=run(target,intent);assert.equal(result.result.status,'committed',JSON.stringify(result.result));s=result.state;return result.result;};
  const fill=()=>{while(s.divineFirmaments[a].deu<view(s,a,'player').godhood.essence.capacity)take('draw');};
- assert.equal(run('spark').result.reason,'divine-essence');fill();
+ assert.equal(run('spark').result.reason,'divine-essence');
+ {
+  const independent=structuredClone(s);
+  for(const id of ['a',a]){independent.actors[id].controller='world';independent.actors[id].agency=structuredClone(npc().agency);independent.actors[id].agency.personality={ambition:90,diligence:90,caution:20,compassion:20,sociability:20};}
+  delete independent.targets.spark;delete independent.targets.draw;validate(independent);
+  const inactive=structuredClone(independent);inactive.actors[a].agency.personality={ambition:0,diligence:0,caution:20,compassion:20,sociability:20};
+  const idle=resolve(inactive,q(inactive,'npc-turn',a,a),'world');assert.equal(idle.result.reason,'no-feasible-goal');assert.equal(idle.state,inactive);
+  const request=q(independent,'npc-turn',a,a),drawn=resolve(independent,request,'world');assert.equal(drawn.result.status,'committed',JSON.stringify(drawn.result));assert.equal(drawn.result.godhood.kind,'draw-essence');assert.equal(drawn.result.success,true);assert.equal(drawn.state.divineFirmaments[a].proofs.length,0);
+  const gain=drawn.state.divineFirmaments[a].deu;assert.ok(gain>0);assert.equal(independent.divineEssenceSources.spring.remaining-drawn.state.divineEssenceSources.spring.remaining,gain);assert.deepEqual(resolve(drawn.state,request,'world'),drawn);validate(drawn.state);
+  const next=structuredClone(drawn.state);next.time=Math.max(next.time,next.actors[a].agency.routine.nextAt);
+  const sparkReq=q(next,'npc-turn',a,a),spark=resolve(next,sparkReq,'world');assert.equal(spark.result.status,'committed',JSON.stringify(spark.result));assert.equal(spark.result.godhood.kind,'ignite-spark');assert.equal(spark.result.success,true);assert.equal(spark.state.divineFirmaments[a].proofs.length,1);assert.equal(spark.state.divineFirmaments[a].deu,gain-spark.result.godhood.deuSpent);assert.equal(spark.state.divinities[a].dp,0);assert.deepEqual(spark.state.actors[a].agency.goals,[]);assert.deepEqual(resolve(spark.state,sparkReq,'world'),spark);validate(spark.state);
+ }
+ fill();
  {
   const portable=structuredClone(s);delete portable.targets.spark;validate(portable);
   const before=JSON.stringify(portable),scene=inspectScene({text:before},portable.campaignId,'player',a,{scene:'divine'});
