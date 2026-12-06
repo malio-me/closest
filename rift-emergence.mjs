@@ -38,7 +38,7 @@ function ruinChambers(x,digest,profile){
  }
  return rooms;
 }
-const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity','civic'].includes(k))&&(!own(x,'civic')||x.civic===true)&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
+const validCommunity=x=>rec(x)&&Object.keys(x).every(k=>['name','steward','population','productivity','civic','workshop'].includes(k))&&(!own(x,'civic')||x.civic===true)&&(!own(x,'workshop')||x.workshop===true&&x.civic===true)&&label(x.name)&&label(x.steward)&&Number.isSafeInteger(x.population)&&x.population>=10&&x.population<=1000000&&Number.isSafeInteger(x.productivity)&&x.productivity>=1&&x.productivity<=100;
 export function validEmergence(e){
  return rec(e)&&Object.keys(e).every(k=>['key','opensAt','closesAt','period','stability','profile','ecology','walkable','destination','ruin','community','secondaryVein','mineralAppraisal','measuredMinerals','seed','name'].includes(k))&&(!own(e,'seed')||Number.isSafeInteger(e.seed)&&e.seed>=0&&e.seed<=0xffffffff)&&(!own(e,'name')||label(e.name))&&(!own(e,'walkable')||e.walkable===true)&&key(e.key)&&validRiftWindow(e)&&(own(e,'destination')?typeof e.destination==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(e.destination)&&!own(e,'profile')&&!own(e,'ecology')&&!own(e,'ruin')&&!own(e,'community')&&!own(e,'secondaryVein')&&!own(e,'mineralAppraisal')&&!own(e,'measuredMinerals'):validRealmProfile(e.profile)&&(!own(e,'ecology')||validEcology(e.ecology))&&(!own(e,'ruin')||validRuin(e.ruin)&&(!e.ruin.resident||e.ecology?.embodied===true))&&(!own(e,'community')||validCommunity(e.community))&&(!own(e,'secondaryVein')||label(e.secondaryVein))&&(!own(e,'mineralAppraisal')||validResourceAppraisal(e.mineralAppraisal))&&(!own(e,'measuredMinerals')||e.measuredMinerals===true));
 }
@@ -186,6 +186,25 @@ function batchFor(s,origin,a){
    b.backgrounds={[steward]:{events:[{fact:bioFact,ageSeconds:26*365*86400}],careers:{governance:{fact:bioFact,record:{cp:12,skills:['administration'],qualifications:[],reputation:8}}},proofs:[]}};
    b.targets[base+'-granary-work']={location:town,progress:0,profession:{kind:'apprentice',profession:'governance',minimumCP:0,cost:1,seconds:1800,dc:1,cp:1,uses:60,requiresSkills:[],requiresQualifications:[],skill:'administration',requiresKnowledge:[councilFact],wage:1,fee:0,employer:council,reputation:0,development:{skills:['administration'],challenge:40}}};
   }
+  if(x.workshop){
+   const refined=base+'-refined-template',tool=base+'-tool-template',refine=base+'-refine',fabricate=base+'-fabricate',appraise=base+'-appraise-mineral',analysis=base+'-appraise-town',appraisalFact=b.targets[appraise].goods.appraisal.fact;
+   // A local training and workshop opportunity uses the same profession
+   // and material owners as the mainland. No free ore, mastery or tools.
+   const training=(profession,skill)=>({location:town,progress:0,profession:{kind:'apprentice',profession,minimumCP:0,cost:1,seconds:1800,dc:1,cp:1,uses:60,requiresSkills:[],requiresQualifications:[],skill,requiresKnowledge:[councilFact],wage:0,fee:0,employer:council,reputation:0,development:{skills:[skill],challenge:35}}});
+   b.targets[base+'-survey-training']=training(e.mineralAppraisal.profession,e.mineralAppraisal.skill);
+   b.targets[base+'-smith-training']=training('smithing','forging');
+   b.targets[analysis]={...structuredClone(b.targets[appraise]),location:town};
+   const m=b.items[ore].material;
+   b.items[refined]={name:name+' Refined Crystal',kind:'material',material:{grade:m.grade,rarity:m.rarity,purity:95,condition:100,origin:town,properties:{...m.properties},traits:['spatially resonant'],form:'refined crystal',unit:'piece',category:'mineral',unitMass:5}};
+   b.items[tool]={name:name+' Resonant Engraving Tool',kind:'tool'};
+   b.recipes??={};
+   b.recipes[refine]={inputs:{[ore]:2},outputs:{[refined]:20},tools:{},failure:{},creation:{profession:'smithing',skills:['forging'],challenge:30,knowledge:[appraisalFact],process:{measured:true,purity:95,recovery:90}}};
+   // The actual refined lot is selected by the ordinary workshop planner,
+   // not the unowned output template; its measured properties determine
+   // the tool's realised quality and capabilities.
+   b.recipes[fabricate]={inputs:{crystal:2},outputs:{[tool]:1},tools:{},failure:{},creation:{profession:'smithing',skills:['forging'],challenge:35,knowledge:[appraisalFact],alternatives:{crystal:{unit:'piece',category:'mineral',form:'refined crystal',minimumPurity:60,properties:{hardness:10,resonance:10}}},properties:{hardness:['crystal'],resonance:['crystal']}}};
+   for(const recipe of [refine,fabricate])b.targets[recipe]={location:town,progress:0,goods:{kind:'craft',recipe,cost:2,seconds:600,dc:8,uses:60,requiresKnowledge:[councilFact,appraisalFact]}};
+  }
  }
  if(e.ecology){
   const {producer,grazer,exposure}=e.ecology,plant=base+'-flora',animal=base+'-grazer',food=base+'-food',shelter=base+'-shelter';
@@ -233,7 +252,7 @@ function batchFor(s,origin,a){
  }
  return {base,out,b};
 }
-const existing=(s,k)=>k==='entities'||k==='facts'?s.world?.[k]:k==='items'||k==='stocks'?s.goods?.[k]:k==='accounts'?s.economy?.balances:s[k];
+const existing=(s,k)=>k==='entities'||k==='facts'?s.world?.[k]:['items','recipes','stocks'].includes(k)?s.goods?.[k]:k==='accounts'?s.economy?.balances:s[k];
 // Reserve generated identities while a source is latent. Existing output
 // is never replaced: stocks, progress, facts and ecological history persist.
 export function validateEmergences(s){
@@ -241,6 +260,7 @@ export function validateEmergences(s){
  for(const [origin,a] of Object.entries(s.dimensionalAnchors??{})){
   if(!own(a,'emergence'))continue;
   if(!validEmergence(a.emergence)||(s.dimensionalLaws?.[a.law]?.maxAttainment??0)<10||keys.has(a.emergence.key))throw Error('invalid natural rift emergence');
+  if(a.emergence.community?.workshop&&(!a.emergence.measuredMinerals||!a.emergence.mineralAppraisal||!s.economy?.professions?.smithing?.skills.includes('forging')))throw Error('invalid frontier workshop');
   if(a.emergence.community?.civic&&(!s.economy?.professions?.commerce?.skills.includes('accounting')||!s.economy?.professions?.governance?.skills.includes('administration')))throw Error('invalid frontier civic professions');
   const appraisal=a.emergence.ecology?.fibre?.appraisal;
   if(appraisal&&!s.economy?.professions?.[appraisal.profession]?.skills.includes(appraisal.skill))throw Error('invalid frontier fibre appraisal profession');
