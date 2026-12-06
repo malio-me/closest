@@ -156,18 +156,32 @@ export function localHistoricalFacts(s,location){
 // One represented survivor remains possible in a diminished era; the wider
 // population is abstract. No era imposes a ceiling on individual attainment.
 export function eraMasterBatches(s,seed,era,h){
- if(!era||era.masters==='ordinary')return [];
+ if(!era)return [];
  const rng={rng:Math.imul(seed^0x17cf58a9,0x9e3779b1)>>>0},d=n=>drawPopulation(rng,n),{batch,person,career}=h;
- const paths=['martial','arcane','soul','runic'],count=era.masters==='abundant'?12+d(7):1;
+ const paths=['martial','arcane','soul','runic'],cohorts=[];
+ // The existing specialist occupations are anchor points, not a cap on
+ // GM-authored masters. Each local region supplies its own conditions.
+ if(!Object.keys(era.localEras??{}).length){
+  const count=era.masters==='abundant'?12+d(7):era.masters==='scarce'?1:0;
+  for(let i=0;i<count;i++)cohorts.push({system:paths[(i+(seed>>>0)%paths.length)%paths.length],conditions:era,rng});
+ }else{
+  const locations=[...new Set(paths.map(system=>s.actors['seeded-native-'+system]?.location).filter(Boolean))].sort();
+  for(const loc of locations){
+   const conditions=eraAt(s,seed,era,loc),localPaths=paths.filter(system=>s.actors['seeded-native-'+system]?.location===loc);
+   let salt=seed^0x17cf58a9;for(const c of loc)salt=Math.imul(salt^c.charCodeAt(0),16777619);
+   const localRng={rng:salt>>>0},count=conditions.masters==='abundant'?localPaths.length*3+drawPopulation(localRng,localPaths.length+1):conditions.masters==='scarce'?1:0;
+   for(let i=0;i<count;i++)cohorts.push({system:localPaths[i%localPaths.length],conditions,rng:localRng});
+  }
+ }
  const out=[];
- for(let i=0;i<count;i++){
-  const system=paths[(i+(seed>>>0)%paths.length)%paths.length],source='seeded-native-'+system,peer=s.actors[source],target=s.targets[source+'-livelihood'];
+ for(const [i,cohort] of cohorts.entries()){
+  const {system,conditions,rng}=cohort,d=n=>drawPopulation(rng,n),source='seeded-native-'+system,peer=s.actors[source],target=s.targets[source+'-livelihood'];
   if(!peer||!target?.profession)throw Error('missing historical specialist context');
-  const b=batch(),id='era-master-'+(i+1),loc=peer.location,job=target.profession,org=job.employer,law='foundation-'+system,name=populationName(rng),race=d(2)?'elf':'human',age=race==='elf'?65+d(116):28+d(49),profile=eraTalent(rng,era);
+  const b=batch(),id='era-master-'+(i+1),loc=peer.location,job=target.profession,org=job.employer,law='foundation-'+system,name=populationName(rng),race=d(2)?'elf':'human',age=race==='elf'?65+d(116):28+d(49),profile=eraTalent(rng,conditions);
   const focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
   const native=system==='martial'?{realm:18+d(3),vital:100}:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
   const attainment=system==='martial'?'advanced Martial cultivation through the intent and embodiment disciplines':system==='arcane'?'an established Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Refinement':'an established Fifth Order Runic practice';
-  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(era.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
+  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
   const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
   b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:2}};
   b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};

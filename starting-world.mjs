@@ -300,7 +300,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?800:s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
    if(physicalEndurance)for(const id of Object.keys(society.batch.actors)){const actor=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(actor.living.health.maxStamina===undefined)Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
   }
-  const conflict=eraConflictBatch(s,era,helpers);
+  const conflict=eraConflictBatch(s,era,helpers,worldSeed);
   if(conflict){
    s=register(s,conflict.batch,'era-frontier-conflict');
    for(const [actorId,facts] of Object.entries(conflict.knowledge)){

@@ -80,16 +80,21 @@ export function eraCivicInstitutions(s,seed,mainEra,h){
 }
 // Formations allocate actual anonymous residents; political rivalry,
 // declaration, mobilization and supplies must be resolved by their owners.
-export function eraConflictBatch(s,era,h){
- if(!era||era.conflict!=='abundant'||!['war','brutal','divine'].includes(era.culture))return null;
- const ids=fronts(s).slice(0,2);if(ids.length<2)return null;
+export function eraConflictBatch(s,era,h,seed){
+ if(!era)return null;
+ const regions=fronts(s),local=id=>regionalEra(s,seed??0,era,id),pressure=id=>local(id).conflict==='abundant';
+ // Choose a real same-world frontier pair with local conflict pressure.
+ // A quiet neighbour can prepare a reserve without adopting its rival's culture.
+ const stressed=regions.find(pressure);if(!stressed)return null;
+ const other=regions.find(id=>id!==stressed&&s.worldScopes[id].parent===s.worldScopes[stressed].parent);
+ if(!other)return null;const ids=[stressed,other];
  const {batch,fact}=h,b=batch(),campaign='era-frontier-conflict',orgs=ids.map(id=>id+'-council'),goals={},knowledge={};
  b.militaryCampaigns={[campaign]:{name:'Frontier Provision and Authority Dispute',sides:orgs}};
  b.militaryUnits={};b.militaryFronts={};
  for(const [i,id] of ids.entries()){
   const org=orgs[i],loc=id+'-town',commander=id+'-steward',unit=id+'-era-formation',settlement=id+'-civilian',info='fact-'+unit,front=id+'-era-front',count=Math.max(2,Math.floor(s.civilianSettlements[settlement].resident/4));
   b.facts[info]=fact(org,'The council has allocated '+count+' residents to its defence reserve amid a dispute over provisioning and territorial authority. Mobilisation and hostilities depend on independent decisions.');
-  b.militaryUnits[unit]={org,commander,name:s.world.entities[loc].name+' Defence Formation',kind:'mixed',location:loc,capacity:count,training:era.culture==='war'?75:45,supplyItem:'highmere-grain',sourceSettlement:settlement};
+  b.militaryUnits[unit]={org,commander,name:s.world.entities[loc].name+' Defence Formation',kind:'mixed',location:loc,capacity:count,training:local(id).culture==='war'?75:45,supplyItem:'highmere-grain',sourceSettlement:settlement};
   b.militaryFronts[front]={campaign,location:loc,terrain:'fortified',owner:org};
   const rivalry=unit+'-rivalry';
   b.targets[rivalry]={location:loc,progress:0,political:{org,kind:'declare-rivalry',other:orgs[1-i],seconds:300,cost:0,uses:1}};
@@ -98,7 +103,9 @@ export function eraConflictBatch(s,era,h){
   b.targets[unit+'-muster']=order('muster',{unit,count,coins:count});
   b.targets[unit+'-supply']=order('resupply',{unit,amount:Math.max(2,Math.ceil(count/5))});
   const goal=(suffix,intent,motive,priority)=>({id:unit+'-'+suffix,targetId:unit+'-'+suffix,intent,motive,priority,repeat:false,done:false});
-  goals[commander]=[goal('rivalry','declare-rivalry','survival',98),goal('muster','attempt','duty',97),goal('supply','attempt','duty',96),goal('declare','attempt','growth',90)];
+  // A threatened neighbour prepares supplies and defenders, but does not
+  // acquire an offensive agenda from another region's historical conditions.
+  goals[commander]=[...(pressure(id)?[goal('rivalry','declare-rivalry','survival',98)]:[]),goal('muster','attempt','duty',97),goal('supply','attempt','duty',96),...(pressure(id)?[goal('declare','attempt','growth',90)]:[])];
   knowledge[commander]=[info];
   b.targets[unit+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the local defence and provisioning notice.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
  }

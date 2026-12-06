@@ -92,3 +92,21 @@ test('historical recognition appends a local era at the actual time without rewr
  assert.equal(localCalendarDate(r.state,'glassreach-haven').era,'Age of New Surveys');assert.equal(calendarDate(r.state,'era-history-glassreach-world',before.time-1).era,old.era);
  assert.deepEqual(calendarDate(r.state),calendarDate(before));assert.equal(resolve(r.state,request,'gm').state,r.state);validate(r.state);
 });
+
+test('local historical conditions independently govern master populations and frontier military agendas',()=>{
+ const era={name:'Age of Divided Horizons',year:71,localEras:{'seeded-frontier-1':'cultivation','seeded-frontier-2':'war'}};
+ const d=prepareStartingWorld({campaignId:'local-era-population',seed:489137,worldRegion:'asteria',physicalEndurance:false,era}),s=d.state;
+ const masters=Object.entries(s.actors).filter(([id])=>id.startsWith('era-master-'));
+ assert.ok(masters.length>=3);
+ assert.ok(masters.every(([,a])=>a.location==='seeded-frontier-1-town'));
+ assert.ok(masters.every(([id])=>s.martial[id]?.awake||s.arcane[id]?.circle>=4||s.souls[id]?.proofs.includes('refine')||s.runic[id]?.order>=5));
+ const stressed='seeded-frontier-2',quiet='seeded-frontier-1';
+ assert.equal(s.militaryCampaigns['era-frontier-conflict'].status,'planned');
+ assert.equal(s.militaryUnits[stressed+'-era-formation'].training,75);
+ assert.equal(s.militaryUnits[quiet+'-era-formation'].training,45);
+ assert.ok(s.actors[stressed+'-steward'].agency.goals.some(g=>g.intent==='declare-rivalry'));
+ assert.ok(!s.actors[quiet+'-steward'].agency.goals.some(g=>g.targetId===quiet+'-era-formation-rivalry'));
+ assert.ok(!s.actors[quiet+'-steward'].agency.goals.some(g=>g.targetId===quiet+'-era-formation-declare'));
+ assert.ok(s.actors[quiet+'-steward'].agency.goals.some(g=>g.targetId===quiet+'-era-formation-muster'));
+ assert.equal(s.politics?.rivalries.length??0,0);validate(s);
+});
