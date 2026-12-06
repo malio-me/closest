@@ -1,5 +1,6 @@
 import {opposingSides,militaryHostile,militaryEnemies} from './military-territory.mjs';
 import {createHash} from 'node:crypto';
+import {localCalendarDate} from './immersion.mjs';
 // Anonymous military surrender and postwar settlement. Custody is not a
 // transfer of named character control, nor an additional source of soldiers.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),int=(x,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -114,8 +115,8 @@ export function archiveOccupation(s,q,front,change){
  const key='occupation-'+createHash('sha256').update(JSON.stringify([front,s.revision])).digest('hex').slice(0,32),fact='fact-'+key,read=key+'-read';
  // Reserved generated identities must not overwrite an authored record.
  if(own(world.facts,fact)||own(s.targets,read))return;
- const location=world.entities[f.location]?.name??f.location;
- world.facts[fact]={entityId:archive,kind:'fact',discovery:'narrative',revision:s.revision,text:'At '+location+', territorial control passed from '+world.entities[change.previousOwner].name+' to '+world.entities[change.owner].name+' during '+s.militaryCampaigns[f.campaign].name+' (world time '+s.time+', revision '+s.revision+'). This records control at that time, not a permanent claim, personal allegiance or the present situation.'};
+ const location=world.entities[f.location]?.name??f.location,date=localCalendarDate(s,f.location),when=date?date.day+' '+date.month+', '+date.era+' '+date.year:'world time '+s.time;
+ world.facts[fact]={entityId:archive,kind:'fact',discovery:'narrative',revision:s.revision,text:'At '+location+', territorial control passed from '+world.entities[change.previousOwner].name+' to '+world.entities[change.owner].name+' during '+s.militaryCampaigns[f.campaign].name+' on '+when+'. This records control at that time, not a permanent claim, personal allegiance or the present situation.'};
  s.targets[read]={location:f.location,progress:0,context:{publicNotice:true,description:'Read the recorded change of territorial control at '+location+'.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[fact]}};
  return fact;
 }
