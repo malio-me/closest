@@ -182,19 +182,24 @@ export function dialogueDecision(s,q,npcId,disposition){
 // Explicit authored greetings (including concealed ones) retain priority.
 export function contextualConversations(s,a){
  const actor=s.actors[a];if(!actor?.living?.health.hp||actor.agency||!s.world)return [];
- const known=new Set();
+ const known=new Map();
  for(const k of actor.knowledge){
-  const entity=s.world.entities[s.world.facts[k]?.entityId];
-  for(const link of entity?.links??[])if(link.kind==='actor')known.add(link.id);
+  const fact=s.world.facts[k],entity=s.world.entities[fact?.entityId];
+  // A rumour, family or institutional record can reference private actors
+  // without identifying them. Only a disclosed individual person record
+  // is a basis for conversation; retain its disclosed name or alias.
+  if(fact?.kind!=='fact'||entity?.kind!=='person')continue;
+  const links=entity.links.filter(l=>l.kind==='actor');
+  if(links.length===1&&!known.has(links[0].id))known.set(links[0].id,entity.name);
  }
  const authored=new Set(Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet').map(([,t])=>t.social.npc));
- return [...known].sort().flatMap(npcId=>{
+ return [...known.keys()].sort().flatMap(npcId=>{
   const npc=s.actors[npcId];
   if(npcId===a||authored.has(npcId)||!npc?.agency||!npc.living?.health.hp||npc.location!==actor.location||!populationCanConverse(s,npcId))return [];
   const targetId='contextual-greet-'+createHash('sha256').update(JSON.stringify([a,npcId])).digest('hex').slice(0,32);
   const existing=s.targets[targetId];
   if(existing&&(existing.social?.npc!==npcId||existing.social.kind!=='greet'||existing.secret||existing.opportunity))return [];
-  return [{targetId,npcId,name:npc.living.name,target:existing??{location:npc.location,progress:0,social:{npc:npcId,kind:'greet',seconds:10}}}];
+  return [{targetId,npcId,name:known.get(npcId),target:existing??{location:npc.location,progress:0,social:{npc:npcId,kind:'greet',seconds:10}}}];
  });
 }
 export function dialogueView(s,a){
