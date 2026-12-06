@@ -13,6 +13,7 @@ import {advanceNaturalEcology,scopeTotals} from './world-scope.mjs';
 import {prepareRecognition,recognised,publishedPrestige} from './institutional-recognition.mjs';
 import {opportunityGoals} from './world-routines.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
+import {prepareRecipeBatch} from './goods.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
  const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
@@ -406,4 +407,27 @@ test('historical destruction and recovery are distinct within a polity and use a
  const next=structuredClone(s),plan=prepareCivilian(next,{actorId:finance},repair);assert.equal(plan.reason,undefined);const receipt=applyCivilian(next,plan);assert.equal(receipt.rebuilt,10);assert.equal(next.civilianSettlements[cap].infrastructure,50);assert.equal(next.goods.stocks[org][material]??0,0);assert.equal(prepareCivilian(next,{actorId:finance},repair).reason,'civilian-capability');
  const returnPlan=prepareCivilian(next,{actorId:finance},resettle);assert.equal(returnPlan.reason,undefined);const returned=applyCivilian(next,returnPlan);assert.equal(returned.resettled,10);assert.equal(next.civilianSettlements[cap].resident,70);assert.equal(next.civilianSettlements[cap].displaced,30);assert.equal(next.goods.stocks[cap][food],19);assert.deepEqual(next.civilianSettlements[village],b);validate(next);
  const bad=structuredClone(era);bad.civilisations[0].districts.capital.displaced=101;assert.throws(()=>prepareStartingWorld({...base,campaignId:'era-invalid-displacement',era:bad}),/displacement/);
+});
+
+
+test('lost Arcane and Martial methods and ordinary manufacturing preserve knowledge, personal mastery and material costs',()=>{
+ const material='continental-inscription-plate',output='ancient-lens-frame',era={name:'Age of the Forgotten Lensmakers',year:510,civilisations:[{id:'lens',base:'withering',ancient:'none',remnants:[{id:'hall',name:'The Abandoned Lens Hall',period:'Age of the Lensmakers',history:'The old school and workshops disappeared during the migration.',finding:'Surviving diagrams explain a light spell, a circulation technique and the making of a lens frame.',travel:300,dc:1,salvage:{item:material,quantity:2},arcaneManual:{name:'Lensmakers Light',components:['light','lance'],seconds:2},martialManual:{name:'Lensmakers Steady Breath',pathways:['meridian-primary-1'],sea:false,benchmark:20,vitalCost:2,modifier:2,applications:['reinforce']},manufacture:{items:{[output]:{name:'Lens frame',kind:'tool'}},recipe:{inputs:{[material]:1},outputs:{[output]:1},failure:{},tools:{}},seconds:60,cost:0,dc:1},exercises:[{system:'arcane',practice:{kind:'ignite',seconds:60,dc:1}}]}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-lensmakers',era}),site='era-polity-lens-rem-hall',found='fact-'+site+'-finding',spell=site+'-spell',technique=site+'-technique',recipe=site+'-manufacture',loc='era-polity-lens-village';
+ let s=finishStartingWorld(d,{playerName:'Lena',playerAge:24,location:loc,creation:{race:'human',origin:'commoner',discipline:'arcane',family:'none'}});
+ const act=(intent,targetId)=>{const r=resolve(s,{requestId:'lens-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')s=r.state;return r.result;};
+ assert.equal(s.arcaneSpells[spell].manual,found);assert.equal(s.martialTechniques[technique].knowledge,found);assert.equal(s.goods.recipes[recipe].manual,found);assert.equal(prepareRecipeBatch(s,'a',recipe).reason,'goods-knowledge');
+ assert.equal(act('craft',recipe).status,'rejected');assert.equal(act('attempt',site+'-notice').success,true);assert.equal(act('move',site+'-road').status,'committed');
+ assert.equal(act('cultivate-arcane',site+'-principle-1').status,'rejected');assert.equal(act('attempt',site+'-survey').success,true);
+ assert.equal(s.arcane.a.spells[spell],undefined);assert.equal(s.actors.a.knowledge.includes(found),true);assert.equal(s.actors['era-polity-lens-elder'].knowledge.includes(found),false);
+ assert.equal(act('cultivate-arcane',site+'-weave-spell').status,'rejected');
+ assert.equal(act('cultivate-arcane',site+'-exercise-1').success,true);
+ const law=s.arcaneLaws['foundation-arcane'];
+ for(const [i,k] of ['light','lance'].entries()){for(let n=0;n<12&&(s.arcane.a.study[k]??0)<law.principles[k].study;n++)assert.equal(act('cultivate-arcane',site+'-principle-'+(i+1)).status,'committed');assert.equal(s.arcane.a.study[k],law.principles[k].study);}
+ for(let n=0;n<12&&!s.arcane.a.spells[spell];n++)assert.equal(act('cultivate-arcane',site+'-weave-spell').status,'committed');
+ assert.ok(s.arcane.a.spells[spell]);assert.equal(s.arcane.a.spells[spell].proven,false);
+ for(let n=0;n<12&&s.arcane.a.spells[spell].practice<law.mastery;n++)assert.equal(act('cultivate-arcane',site+'-practice-spell').status,'committed');
+ for(let n=0;n<12&&!s.arcane.a.spells[spell].proven;n++)assert.equal(act('cultivate-arcane',site+'-prove-spell').status,'committed');
+ assert.equal(s.arcane.a.spells[spell].proven,true);assert.equal(s.arcane.a.circle,0);assert.equal(act('gather',site+'-salvage').success,true);assert.equal(act('move',site+'-return').status,'committed');
+ const before=s.goods.stocks.a[material];assert.equal(act('craft',recipe).success,true);assert.equal(s.goods.stocks.a[material]??0,before-1);assert.equal(s.goods.stocks.a[output],1);assert.equal(act('craft',recipe).status,'rejected');
+ assert.equal(prepareRecipeBatch(s,'era-polity-lens-elder',recipe).reason,'goods-knowledge');validate(s);
 });

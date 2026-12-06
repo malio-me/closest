@@ -100,6 +100,7 @@ export function validateGoods(s){
   for(const [k,r] of Object.entries(g.recipes)){
    if(!id(k)||!rec(r)||!validRecipeInputs(s,r)||!quantities(g,r.outputs)||!Object.keys(r.outputs).length||!quantities(g,r.failure)||!quantities(g,r.tools))throw Error('invalid recipe');
    if(r.credential!==undefined)validateCredential(s,r.credential);
+   if(r.manual!==undefined&&(!id(r.manual)||s.world?.facts[r.manual]?.kind!=='fact'))throw Error('invalid recipe manual');
    if([...Object.keys(r.outputs),...Object.keys(r.failure)].some(k=>g.items[k].creationRecord))throw Error('crafted identity cannot be reproduced');
    validateCreation(s,r);
   }
@@ -173,6 +174,7 @@ export function prepareRecipeBatch(s,a,recipe,units=1,stockOwner=a,individualCre
  const g=s.goods,r=g?.recipes[recipe],actor=s.actors[a],m=g?.stocks[stockOwner];
  if(!actor?.living||!own(g?.stocks,stockOwner))return {reason:'inventory-unavailable'};
  if(!r||!positive(units)||units>4||r.creation&&(!individualCreation||units!==1))return {reason:'unsupported'};
+ if(r.manual&&!actor.knowledge.includes(r.manual))return {reason:'goods-knowledge'};
  if(r.credential&&!hasCredential(actor,r.credential))return {reason:'professional-capability'};
  const scale=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v*units]));
  const inputs=scale(selectedInputs??r.inputs),outputs=scale(r.outputs),failure=scale(r.failure);

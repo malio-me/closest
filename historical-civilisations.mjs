@@ -94,6 +94,15 @@ function validLineages(v){
 function validRecoveredDesign(r){
  return r===undefined||r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).every(k=>['name','glyphs','material','core'].includes(k))&&label(r.name,100)&&Array.isArray(r.glyphs)&&r.glyphs.length>=1&&r.glyphs.length<=12&&new Set(r.glyphs).size===r.glyphs.length&&r.glyphs.every(k=>label(k,80))&&label(r.material,80)&&(r.core===undefined||label(r.core,80));
 }
+// Lost methods use native definition validators; only historical authoring
+// fields are checked here. Knowledge is attached to the actual finding.
+const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const textKeys=(v,max)=>Array.isArray(v)&&v.length>0&&v.length<=max&&new Set(v).size===v.length&&v.every(k=>label(k,80));
+function validArcaneManual(v){return v===undefined||record(v)&&Object.keys(v).every(k=>['name','components','seconds','sustained'].includes(k))&&label(v.name,100)&&textKeys(v.components,24)&&v.components.length>=2&&int(v.seconds,1,1000)&&(v.sustained===undefined||v.sustained===true);}
+function validMartialManual(v){return v===undefined||record(v)&&Object.keys(v).every(k=>['name','pathways','sea','benchmark','vitalCost','modifier','applications'].includes(k))&&label(v.name,100)&&textKeys(v.pathways,100)&&typeof v.sea==='boolean'&&int(v.benchmark,1,1000000)&&int(v.vitalCost,1,1000000)&&int(v.modifier,1,100)&&textKeys(v.applications,24);}
+function validManufacture(v){
+ return v===undefined||record(v)&&Object.keys(v).every(k=>['recipe','items','at','seconds','dc','cost'].includes(k))&&record(v.recipe)&&Object.keys(v.recipe).every(k=>['inputs','outputs','failure','tools','credential','creation'].includes(k))&&(v.items===undefined||record(v.items)&&Object.keys(v.items).length<=12&&Object.entries(v.items).every(([k,x])=>label(k,80)&&record(x)&&label(x.name,100)&&label(x.kind,80)))&&['inputs','outputs','failure','tools'].every(k=>record(v.recipe[k]))&&(v.at===undefined||['site','capital','village'].includes(v.at))&&int(v.seconds,1,86400)&&int(v.dc,1,1000)&&int(v.cost,0,1000000);
+}
 // An optional living survivor belongs to a real local species population.
 function validSurvivor(g){
  return g===undefined||g&&typeof g==='object'&&!Array.isArray(g)&&Object.keys(g).every(k=>['name','speciesName','speciesHistory','family','population','age','history','anatomy','hp','mana','attribute','personality','system','native','focus','talent'].includes(k))&&label(g.name,100)&&label(g.speciesName,100)&&label(g.speciesHistory,1000)&&identifier(g.family)&&int(g.population,1,100000)&&int(g.age,1,1000000)&&label(g.history,1000)&&Array.isArray(g.anatomy)&&g.anatomy.length>=1&&g.anatomy.length<=20&&new Set(g.anatomy).size===g.anatomy.length&&g.anatomy.every(identifier)&&int(g.hp,1,1000000)&&int(g.mana,0,1000000)&&int(g.attribute,1,1000000)&&Array.isArray(g.personality)&&g.personality.length===5&&g.personality.every(x=>int(x,0,100))&&(g.system===undefined?g.native===undefined&&g.focus===undefined&&g.talent===undefined:mortalPaths.includes(g.system)&&g.native&&typeof g.native==='object'&&!Array.isArray(g.native)&&(g.focus===undefined||label(g.focus,80))&&(g.talent===undefined||['F','E','D','C','B','A','S','SS'].includes(g.talent)));
@@ -103,7 +112,7 @@ function validRemnants(v){
  if(!Array.isArray(v)||v.length>8)return false;
  const seen=new Set();
  return v.every(r=>{
-  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!['id','name','period','history','finding','travel','dc','salvage','runicManual','exercises','survivor'].includes(k))||!identifier(r.id)||r.id.length>16||seen.has(r.id)||!label(r.name,100)||!label(r.period,100)||!label(r.history,1500)||!label(r.finding,1500)||!int(r.travel,60,86400)||!int(r.dc,1,100)||!validSurvivor(r.survivor)||!validRecoveredDesign(r.runicManual)||r.exercises!==undefined&&(!Array.isArray(r.exercises)||r.exercises.length>12||r.exercises.some(x=>!x||!mortalPaths.includes(x.system)||Object.keys(x).some(k=>!['system','practice'].includes(k))||!validLesson(x.practice)||x.practice.at!==undefined||x.practice.opportunity!==undefined))||r.salvage!==undefined&&(!r.salvage||typeof r.salvage!=='object'||Array.isArray(r.salvage)||Object.keys(r.salvage).some(k=>!['item','quantity'].includes(k))||!identifier(r.salvage.item)||!int(r.salvage.quantity,1,10000)))return false;
+  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!['id','name','period','history','finding','travel','dc','salvage','runicManual','arcaneManual','martialManual','manufacture','exercises','survivor'].includes(k))||!identifier(r.id)||r.id.length>16||seen.has(r.id)||!label(r.name,100)||!label(r.period,100)||!label(r.history,1500)||!label(r.finding,1500)||!int(r.travel,60,86400)||!int(r.dc,1,100)||!validSurvivor(r.survivor)||!validRecoveredDesign(r.runicManual)||!validArcaneManual(r.arcaneManual)||!validMartialManual(r.martialManual)||!validManufacture(r.manufacture)||r.exercises!==undefined&&(!Array.isArray(r.exercises)||r.exercises.length>12||r.exercises.some(x=>!x||!mortalPaths.includes(x.system)||Object.keys(x).some(k=>!['system','practice'].includes(k))||!validLesson(x.practice)||x.practice.at!==undefined||x.practice.opportunity!==undefined))||r.salvage!==undefined&&(!r.salvage||typeof r.salvage!=='object'||Array.isArray(r.salvage)||Object.keys(r.salvage).some(k=>!['item','quantity'].includes(k))||!identifier(r.salvage.item)||!int(r.salvage.quantity,1,10000)))return false;
   seen.add(r.id);return true;
  });
 }
@@ -199,7 +208,7 @@ export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[
 // Material remnants of former societies are places and finite resources,
 // not a surviving government, living master or automatic new technique.
 export function eraRemnantBatches(s,land,h){
- const {prefix,profile:p}=land,{region,village}=ids(prefix),{batch,entity,link,fact,person}=h,out=[];
+ const {prefix,profile:p}=land,{region,capital,village}=ids(prefix),{batch,entity,link,fact,person}=h,out=[];
  for(const r of p.remnants??[]){
   const b=batch(),site=prefix+'-rem-'+r.id,info='fact-'+site,found=info+'-finding';
   b.entities[site]=entity('ruin',r.name,r.history,[link('entity',region),link('entity',village)]);
@@ -244,6 +253,23 @@ export function eraRemnantBatches(s,land,h){
    for(const [i,glyph] of r.runicManual.glyphs.entries())exercise(site+'-glyph-'+(i+1),'runic',{kind:'study-glyph',subject:glyph,seconds:300,dc:8});
    for(const kind of ['draft-pattern','practice-pattern'])exercise(site+'-'+kind,'runic',{kind,subject:pattern,seconds:300,dc:8});
    exercise(site+'-inscribe','runic',{kind:'inscribe',subject:surface,seconds:300,dc:8},1);
+  }
+  if(r.arcaneManual){
+   const spell=site+'-spell',law='foundation-arcane',manual=structuredClone(r.arcaneManual);
+   b.arcaneSpells={[spell]:{law,...manual,manual:found}};
+   for(const [i,subject] of manual.components.entries())exercise(site+'-principle-'+(i+1),'arcane',{kind:'study-principle',subject,effort:10,seconds:300,dc:8});
+   for(const kind of ['weave-spell','practice-spell','prove-spell'])exercise(site+'-'+kind,'arcane',{kind,subject:spell,seconds:Math.max(300,manual.seconds),dc:8,...(kind==='practice-spell'?{effort:10}:{})});
+  }
+  if(r.martialManual){
+   const technique=site+'-technique',law='foundation-martial',manual=structuredClone(r.martialManual);
+   b.martialTechniques={[technique]:{law,...manual,knowledge:found}};
+   for(const kind of ['study-technique','prove-technique'])exercise(site+'-'+kind,'martial',{kind,subject:technique,seconds:300,dc:8,cost:0,vitalCost:manual.vitalCost,...(kind==='study-technique'?{effort:10}:{})});
+  }
+  if(r.manufacture){
+   const {recipe,items,at,seconds,dc,cost}=structuredClone(r.manufacture),key=site+'-manufacture';
+   if(items)b.items=items;
+   b.recipes={[key]:{...recipe,manual:found}};
+   b.targets[key]={location:at==='capital'?capital:at==='site'?site:village,progress:0,goods:{kind:'craft',recipe:key,cost,seconds,dc,uses:Number.MAX_SAFE_INTEGER,requiresKnowledge:[found]}};
   }
   out.push(b);
  }
