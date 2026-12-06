@@ -79,7 +79,7 @@ function validDistricts(v){
  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['capital','village'].includes(k)))return false;
  return Object.values(v).every(d=>d&&typeof d==='object'&&!Array.isArray(d)&&Object.entries(d).every(([k,x])=>k==='history'?label(x,1500):k==='population'?int(x,20,100000):k==='production'?int(x,1,100):k==='reserveDays'||k==='marketDays'?int(x,0,40):k==='displaced'?int(x,0,100000):['infrastructure','stability','confidence','grievances'].includes(k)&&int(x,0,100)));
 }
-function validReconstruction(v){return v===undefined||v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>['material','stock'].includes(k))&&label(v.material,80)&&int(v.stock,0,1000000);}
+function validReconstruction(v){return v===undefined||v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>['material','stock','reclaim'].includes(k))&&label(v.material,80)&&int(v.stock,0,1000000)&&(v.reclaim===undefined||typeof v.reclaim==='boolean');}
 function validLineages(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
@@ -682,6 +682,10 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   c.targets[id+'-levy']=order('collect-levy',{amount:5},'Collect a limited lawful levy from an adequately supplied district.');
   // No free recovery: ordinary treasury permission, finite materials,
   // subsistence stocks and infrastructure requirements remain authoritative.
+  if(p.reconstruction?.reclaim&&suffix==='capital'){
+   const task=order('reclaim-terrain',{item:p.reconstruction.material,amount:10},'Coordinate regional land reclamation using labour, construction materials and provisions.');
+   task.context.seconds=3600;c.targets[id+'-reclaim']=task;
+  }
   if(p.reconstruction&&(district.infrastructure??100)<100){
    const missing=100-district.infrastructure,amount=Math.min(10,missing);
    c.targets[id+'-rebuild']=order('rebuild',{item:p.reconstruction.material,amount},'Rebuild damaged public infrastructure with actual construction materials.');

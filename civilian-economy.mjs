@@ -7,7 +7,7 @@ const fields=['name','location','founder','food','population','storage','product
 const validFiscal=(s,k,c)=>only(c.fiscal,['reserveCoins','levyPercent','dailyCap'])&&int(c.fiscal.reserveCoins)&&int(c.fiscal.levyPercent,1,25)&&int(c.fiscal.dailyCap,1,STOCK)&&own(s.economy?.balances,k);
 const permission=(s,org,a,p)=>s.organisations[org]?.roles[s.organisations[org]?.members[a]?.role]?.permissions.includes(p);
 import {prepareTravel} from './travel-law.mjs';
-import {regionAt,habitatMaximum,terrainCondition,annihilatedLocation} from './world-scope.mjs';
+import {regionAt,habitatMaximum,terrainCondition,annihilatedLocation,changeTerrain} from './world-scope.mjs';
 import {damageFixedRunes} from './runic.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {validateCredential,hasCredential} from './professions.mjs';
@@ -160,7 +160,7 @@ export function unmakeCivilianResidents(s,region,damage,observerLocation){
  if(remote.deceased)local.push(remote);
  return local;
 }
-export const civilianKinds=['relief','rebuild','resettle','release-surplus','repatriate','civilian-convoy','collect-levy','fund-settlement','purchase-provisions','sell-provisions','civic-service','purchase-service-supplies','relocate-displaced'];
+export const civilianKinds=['relief','rebuild','resettle','release-surplus','repatriate','civilian-convoy','collect-levy','fund-settlement','purchase-provisions','sell-provisions','civic-service','purchase-service-supplies','relocate-displaced','reclaim-terrain'];
 export const sharedCivicOrder=t=>t?.militaryRoutine===true&&t.context&&!own(t.context,'actorId')&&civilianKinds.includes(t.warfare?.kind)&&!own(t.warfare,'campaign')&&!['repatriate','civilian-convoy','relocate-displaced'].includes(t.warfare.kind);
 export function validCivilianOrder(s,t){
  const p=t.warfare,c=s.civilianSettlements?.[p.settlement],w=s.militaryCampaigns?.[p.campaign],a=t.context.actorId;
@@ -196,6 +196,7 @@ export function validCivilianOrder(s,t){
   const u=s.militaryUnits?.[p.unit];return only(p,[...keys,'unit','count'])&&u?.sourceSettlement===p.settlement&&u.org===p.org&&u.commander===a&&int(p.count,1,MAX);
  }
  if(p.kind==='resettle')return only(p,[...keys,'count'])&&int(p.count,1,MAX);
+ if(p.kind==='reclaim-terrain')return !own(p,'campaign')&&only(p,[...keys,'item','amount'])&&!!regionAt(s,c.location)&&s.goods?.items[p.item]?.kind==='material'&&int(p.amount,10,50)&&p.amount%10===0&&t.context.seconds>=360*p.amount&&t.context.requiresKnowledge.length>0;
  if(p.kind==='rebuild')return only(p,[...keys,'item','amount'])&&own(s.goods?.items,p.item)&&s.goods.items[p.item].kind==='material'&&int(p.amount,1,100);
  return only(p,[...keys,'amount'])&&int(p.amount,1,STOCK);
 }
@@ -255,6 +256,13 @@ export function prepareCivilian(s,q,t,departure=s){
  if(p.kind==='relief'){if((ownStock?.[c.food]??0)<p.amount||count>c.storage-p.amount)return bad;}
  else if(p.kind==='release-surplus'){
   if(!ownStock||count-dailyCivilian(c).need*3<p.amount||!Number.isSafeInteger((ownStock[c.food]??0)+p.amount))return bad;
+ }else if(p.kind==='reclaim-terrain'){
+  const region=regionAt(s,c.location),gain=p.amount/10,scope=s.worldScopes[region];
+  // Regional reclamation is coordinated ordinary work, not a supernatural
+  // reversal of annihilation or a means to seize another authority's land.
+  if(!scope||annihilatedLocation(s,c.location)||terrainCondition(s,region)+gain>100||c.resident<10*gain||c.stability<30||(ownStock?.[p.item]??0)<p.amount||count<dailyCivilian(c).need*3+gain)return bad;
+  if(scope.locations.some(loc=>ownerAt(s,loc)&&ownerAt(s,loc)!==org)||Object.values(s.civilianSettlements).some(d=>regionAt(s,d.location)===region&&owner(s,d)!==org))return bad;
+  return {p,certain:true,region,gain};
  }else if(p.kind==='rebuild'){if(annihilatedLocation(s,c.location)||c.infrastructure>=terrainCondition(s,regionAt(s,c.location))||(ownStock?.[p.item]??0)<p.amount)return bad;}
  else if(p.kind==='resettle'){
   if(annihilatedLocation(s,c.location)||Math.min(c.infrastructure,terrainCondition(s,regionAt(s,c.location)))<50||c.stability<30||c.displaced<p.count||count<Math.ceil(p.count/10))return bad;
@@ -290,7 +298,10 @@ export function applyCivilian(s,z){
   r.destination=p.destination;r.transferred=p.amount;if((to[d.food]??0)-p.amount<dailyCivilian(d).need*3)civicChange(s,d,2,-2);
  }else if(p.kind==='relief'){debit(org,c.food,p.amount);stock[c.food]=(stock[c.food]??0)+p.amount;r.transferred=p.amount;c.stability=Math.min(100,c.stability+5);if((stock[c.food]??0)-p.amount<dailyCivilian(c).need*3)civicChange(s,c,2,-2);}
  else if(p.kind==='release-surplus'){debit(stock,c.food,p.amount);org[c.food]=(org[c.food]??0)+p.amount;r.transferred=p.amount;}
- else if(p.kind==='rebuild'){debit(org,p.item,p.amount);const change=Math.min(terrainCondition(s,regionAt(s,c.location))-c.infrastructure,p.amount);c.infrastructure+=change;c.stability=Math.min(100,c.stability+change);r.rebuilt=change;civicChange(s,c,Math.min(5,change),-Math.min(5,change));}
+ else if(p.kind==='reclaim-terrain'){
+  debit(org,p.item,p.amount);debit(stock,c.food,z.gain);
+  r.terrain=changeTerrain(s,z.region,z.gain);r.materialConsumed=p.amount;r.provisionsConsumed=z.gain;
+ }else if(p.kind==='rebuild'){debit(org,p.item,p.amount);const change=Math.min(terrainCondition(s,regionAt(s,c.location))-c.infrastructure,p.amount);c.infrastructure+=change;c.stability=Math.min(100,c.stability+change);r.rebuilt=change;civicChange(s,c,Math.min(5,change),-Math.min(5,change));}
  else if(p.kind==='resettle'){const food=Math.ceil(p.count/10);debit(stock,c.food,food);c.displaced-=p.count;c.resident+=p.count;r.resettled=p.count;civicChange(s,c,2,-2);}
  else{const u=s.militaryUnits[p.unit];u.reserve-=p.count;u.released=(u.released??0)+p.count;u.revision=s.revision;c.allocated-=p.count;c.resident+=p.count;r.repatriated=p.count;}
  c.revision=s.revision;return {...r,resident:c.resident,displaced:c.displaced,infrastructure:c.infrastructure,stability:c.stability,...(c.governance?{governance:civicReport(s,c)}:{})};
@@ -331,6 +342,7 @@ export function civilianGoals(s,a){
   }
   else if(p.kind==='purchase-provisions'&&count<need*3){priority=65;motive='aid';}
   else if(p.kind==='relief'&&count<need*3){priority=60+Math.floor(20*(need*3-count)/Math.max(1,need*3));motive='aid';}
+  else if(p.kind==='reclaim-terrain'&&terrainCondition(s,regionAt(s,c.location))<100&&prepareCivilian(s,{actorId:a},t).reason===undefined)priority=45+Math.floor((100-terrainCondition(s,regionAt(s,c.location)))/2);
   else if(p.kind==='rebuild'&&c.infrastructure<terrainCondition(s,regionAt(s,c.location)))priority=30+Math.floor((100-c.infrastructure)/2);
   else if(p.kind==='resettle'&&c.displaced)priority=40+Math.floor(30*c.displaced/c.population);
   else if(p.kind==='civilian-convoy'){
