@@ -58,8 +58,10 @@ export function historicalRunic(s,a,choice,world,fact){
  for(const k of learnedPatterns){const p=pattern(s,m,k);if(!p||p.manual&&!known(s,a,p.manual))throw Error('unknown historical pattern');for(const g of p.glyphs)learn(g);patterns[k]=l.mastery;}
  for(const [k,condition] of Object.entries(inscriptions??{})){
   const site=s.runicSites?.[k],p=site&&pattern(s,m,site.pattern);
-  if(!world.registered.runicSites.includes(k)||!world.registered.entities.includes(k)||site?.host||!p||!own(patterns,site.pattern)||own(s.runicArtifacts,k)||!only(condition,['integrity','charge'])||!s.world.entities[k].links.some(x=>x.kind==='actor'&&x.id===a))throw Error('invalid historical inscription');
-  (s.runicArtifacts??={})[k]={owner:a,integrity:condition.integrity??l.materials[p.material].durability,charge:condition.charge??0,proven:true,...(l.maxOrder>=10?{creator:a}:{}),...(site.components?{components:inscriptionMaterials(s,site)}:{})};
+  if(!world.registered.runicSites.includes(k)||!world.registered.entities.includes(k)||site?.host||!p||!own(patterns,site.pattern)||own(s.runicArtifacts,k)||!only(condition,['integrity','charge','construct'])||!s.world.entities[k].links.some(x=>x.kind==='actor'&&x.id===a))throw Error('invalid historical inscription');
+  const c=condition.construct;
+  if(c!==undefined&&(!only(c,['operator','fact'])||choice.order<13||l.maxOrder!==16||!p.core||site.portable||c.operator===a||!world.registered.actors.includes(c.operator)||s.actors[c.operator]?.controller!=='world'||!world.registered.facts.includes(c.fact)||s.world.facts[c.fact]?.entityId!==k||!known(s,a,c.fact)||!known(s,c.operator,c.fact)))throw Error('invalid historical construct proof');
+  (s.runicArtifacts??={})[k]={owner:a,integrity:condition.integrity??l.materials[p.material].durability,charge:condition.charge??0,proven:true,...(l.maxOrder>=10?{creator:a}:{}),...(site.components?{components:inscriptionMaterials(s,site)}:{}),...(c?{apex:{operator:c.operator,construct:true}}:{})};
  }
  return {...rest,study,patterns,historicalOrder:{order:choice.order,fact}};
 }

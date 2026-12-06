@@ -123,7 +123,8 @@ function validInstallations(t){
  if(t.system!=='runic'||!Array.isArray(t.installations)||t.installations.length>6)return false;
  const seen=new Set();
  return t.installations.every(x=>{
-  if(!record(x)||Object.keys(x).some(k=>!['id','name','history','pattern','application','integrity','charge','repairStock','repairPrice'].includes(k))||!identifier(x.id)||x.id.length>12||seen.has(x.id)||!label(x.name,100)||!label(x.history,1000)||!label(x.pattern,80)||!label(x.application,80)||x.integrity!==undefined&&!int(x.integrity,0,1000000)||x.charge!==undefined&&!int(x.charge,0,1000000)||x.repairStock!==undefined&&!int(x.repairStock,0,1000000)||x.repairPrice!==undefined&&(!int(x.repairPrice,1,1000000)||!x.repairStock))return false;
+  if(!record(x)||Object.keys(x).some(k=>!['id','name','history','pattern','application','integrity','charge','repairStock','repairPrice','industry'].includes(k))||!identifier(x.id)||x.id.length>12||seen.has(x.id)||!label(x.name,100)||!label(x.history,1000)||!label(x.pattern,80)||!label(x.application,80)||x.integrity!==undefined&&!int(x.integrity,0,1000000)||x.charge!==undefined&&!int(x.charge,0,1000000)||x.repairStock!==undefined&&!int(x.repairStock,0,1000000)||x.repairPrice!==undefined&&(!int(x.repairPrice,1,1000000)||!x.repairStock))return false;
+  if(x.industry!==undefined){const d=x.industry;if(t.native?.order<13||!record(d)||Object.keys(d).some(k=>!['operator','manager','recipe','batch','wage'].includes(k))||!identifier(d.operator)||!identifier(d.manager)||d.operator===d.manager||!t.members?.some(m=>m.id===d.operator)||!t.members?.some(m=>m.id===d.manager)||!label(d.recipe,80)||!int(d.batch,1,4)||!int(d.wage,0,1000))return false;}
   seen.add(x.id);return true;
  });
 }
@@ -474,6 +475,31 @@ export function eraTraditionBatches(s,seed,era,land,h){
    b.targets[use]={location:loc,progress:0,context:{actorId:mentor,description:'Operate '+x.name+'.',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[f],successFacts:[]},runicUse:{site,application:x.application}};
    b.actors[mentor].agency.goals.push({id:'operate-'+x.id,intent:'attempt',targetId:use,motive:'duty',priority:72,repeat:false,done:false});
    b.targets[site+'-repair']={location:loc,progress:0,runic:{law,kind:'repair-artifact',subject:site,seconds:120,dc:8}};
+   if(x.industry){
+    const d=x.industry,l=s.runicLaws[law],recipe=s.goods.recipes[d.recipe],operator=org+'-member-'+d.operator,manager=org+'-member-'+d.manager;
+    if(!l.industry||!l.enterprise||!pattern.core||!recipe||native.order<13||!pattern.glyphs.some(k=>l.glyphs[k].kind==='root'&&l.glyphs[k].application===x.application))throw Error('invalid historical Runic industrial method');
+    // The historical record identifies a completed construct and its former
+    // operator, not an active enterprise or present willingness to work.
+    b.actors[operator].knowledge.push(f);b.actors[operator].agency.shareable.push(f);
+    native.inscriptions[site].construct={operator,fact:f};
+    b.stocks[site]={};
+    // Separate institutional financial authority from the artifact owner.
+    b.organisations[org].roles.steward??={title:'Industrial steward',rank:1,permissions:['treasury']};
+    b.organisations[org].members[manager].role='steward';
+    if(!b.targets[org+'-work'].affiliation.roles.includes('steward'))b.targets[org+'-work'].affiliation.roles.push('steward');
+    const terms={organisation:org,role:'member',wage:d.wage},method={other:d.recipe,application:x.application,amount:d.batch};
+    const action=(kind,extra={},seconds=8)=>({location:loc,progress:0,runic:{law,kind,subject:site,seconds,dc:1,...extra}});
+    b.targets[site+'-authorize']=action('authorize-production',method);
+    b.targets[site+'-offer']=action('offer-enterprise',terms);
+    b.targets[site+'-accept']=action('accept-enterprise',terms);
+    b.targets[site+'-produce']=action('enterprise-produce',method,Math.max(8,2*d.batch));
+    b.targets[site+'-close']=action('close-enterprise');
+    b.targets[site+'-maintain']=action('enterprise-maintain');
+    b.targets[site+'-charge']=action('enterprise-charge',{amount:1});
+    for(const [i,item] of [...new Set([...Object.keys(recipe.inputs),...Object.keys(recipe.tools),pattern.material])].entries())b.targets[site+'-deposit-'+(i+1)]=action('enterprise-deposit',{item,amount:1});
+    for(const [i,item] of Object.keys(recipe.outputs).entries())b.targets[site+'-withdraw-'+(i+1)]=action('enterprise-withdraw',{item,amount:1});
+    b.facts[f]=fact(site,x.history+' A completed construct was previously operated by '+b.actors[operator].living.name+'. Its present production and institutional agreement must be authorised separately.');
+   }
    if(x.repairStock){
     const material=pattern.material;
     if(s.goods.items[material]?.kind!=='material')throw Error('unknown historical repair supply');
@@ -481,6 +507,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.targets[site+'-supplies']={location:loc,progress:0,goods:{kind:'buy',item:material,vendor:org,quantity:1,price:x.repairPrice??2,cost:0,seconds:60,dc:0,uses:x.repairStock}};
    }
   }
+  for(const x of t.installations??[])if(x.industry&&b.organisations[org].members[org+'-member-'+x.industry.operator].role!=='member')throw Error('historical Runic operator cannot also be industrial steward');
   if(t.workshop){
    const w=t.workshop,recipe=s.goods.recipes[w.recipe],craft=org+'-craft',roles=['leader','member'];
    if(!recipe)throw Error('unknown historical workshop recipe');
