@@ -2,7 +2,7 @@ import {deepenMartialLaw,deepenSupremeLaw,architectureTechniqueCost} from './mar
 import {martialHeritage} from './martial-heritage.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,currentRulesReason,resolve,resolveEncounter,validate,view} from './engine.mjs';
+import {fixture,currentRulesReason,resolve,resolveEncounter,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {realms,meridians,gates,meridianGroups,gateGroups} from './martial-mc01.mjs';
@@ -412,7 +412,13 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  const mageStart=currentApexSetup();
  let mage=renewWorld(apexReady(20,mageStart));mage=arcStep(arcStep(mage,'unity'),'circle-20');mage=arcFill(mage);
  assert.equal(mage.actors.a.living.health.maxHp,336075);assert.equal(mage.actors.a.living.health.maxStamina,1209610);
- let s=worldReady(true,true);s=step(s,'fill');s=learn(s,'primordial');s=step(s,'primordial');s=step(s,'fill');
+ let s=worldReady(true,true);s=step(s,'fill');
+ const available=state=>nativeProgressionOptions(state,'a','player').find(x=>x.kind==='advance-apex'&&x.subject==='primordial');
+ const incomplete=structuredClone(s);delete incomplete.targets.primordial;assert.equal(available(incomplete),undefined);
+ s=learn(s,'primordial');assert.equal(available(s).targetId,'primordial');delete s.targets.primordial;validate(s);
+ const before=JSON.stringify(s),option=available(s);assert.ok(option);assert.equal(option.source,'contextual');assert.equal(JSON.stringify(s),before);
+ const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(available(empty),undefined);
+ const request=q(s,option.targetId),earned=resolve(s,request,'player');assert.equal(earned.result.status,'committed',JSON.stringify(earned.result));assert.equal(earned.result.success,true);assert.equal(rank(earned.state),24);assert.equal(earned.state.martial.a.vital,s.martial.a.vital-apex.primordial.cost);assert.deepEqual(resolve(earned.state,request,'player'),earned);validate(earned.state);s=step(earned.state,'fill');
  assert.equal(currentRulesReason(s),null);assert.equal(currentRulesReason(mage),null);
  assert.equal(s.martial.a.open.length,576);assert.ok(s.actors.a.living.health.maxHp>mage.actors.a.living.health.maxHp);
  // Join the two independently advanced disposable participants, retaining
