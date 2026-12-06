@@ -60,6 +60,19 @@ function validSacredTraditions(v){
   seen.add(t.id);return true;
  });
 }
+// The history of a region may have left a wholly different ecosystem.
+ // Extinct species remain registered for historical knowledge but have no
+ // living population and cannot reproduce from zero. No secondary census.
+function validPolityEcology(v){
+ if(v===undefined)return true;
+ if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['description','capacity','species'].includes(k))||!label(v.description,1000)||!int(v.capacity,1,1000000000)||!Array.isArray(v.species)||v.species.length>20)return false;
+ const seen=new Set();
+ for(const x of v.species){
+  if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!['id','name','history','family','population','reproduction','prey','daily'].includes(k))||!identifier(x.id)||x.id.length>16||seen.has(x.id)||!label(x.name,100)||!label(x.history,1000)||!identifier(x.family)||!int(x.population,0,v.capacity)||x.reproduction!==undefined&&!int(x.reproduction,1,1000)||x.prey!==undefined&&(!identifier(x.prey)||x.prey===x.id||!int(x.daily,1,100))||x.prey===undefined&&x.daily!==undefined)return false;
+  seen.add(x.id);
+ }
+ return v.species.reduce((sum,x)=>sum+x.population,0)<=v.capacity&&v.species.every(x=>x.prey===undefined||seen.has(x.prey));
+}
 function validLineages(v){
  if(v===undefined)return true;
  if(!Array.isArray(v)||v.length>8)return false;
@@ -103,9 +116,9 @@ export function eraCivilisationPlans(era){
  return era.civilisations.map(c=>{
   if(!c||typeof c!=='object'||Array.isArray(c)||!identifier(c.id)||seen.has(c.id)||c.base!==undefined&&!Object.hasOwn(profiles,c.base))throw Error('invalid authored polity identity');
   const defaults=c.base?profiles[c.base]:{},p={...defaults,...c};
-  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions','remnants','lineages','sacredTraditions'];
+  const allowed=['id','base','title','race','secondary','government','office','profession','skill','job','purpose','origin','population','production','travel','ancient','technology','name','capitalName','villageName','weights','species','border','borderLocation','culture','elder','civicRecognition','traditions','remnants','lineages','sacredTraditions','ecology','food','crop'];
   if(p.elder!==undefined&&(!p.elder||typeof p.elder!=='object'||Array.isArray(p.elder)||Object.keys(p.elder).some(k=>!['name','race','age','history','native','knownFacts','focus','curriculum'].includes(k))||!label(p.elder.name,100)||!identifier(p.elder.race)||!int(p.elder.age,1,1000000)||!label(p.elder.history,1500)||!p.elder.native||typeof p.elder.native!=='object'||Array.isArray(p.elder.native)||p.ancient==='none'||p.elder.focus!==undefined&&!label(p.elder.focus,80)||p.elder.knownFacts!==undefined&&(!Array.isArray(p.elder.knownFacts)||new Set(p.elder.knownFacts).size!==p.elder.knownFacts.length||p.elder.knownFacts.some(k=>!label(k,80)))||p.elder.curriculum!==undefined&&(!Array.isArray(p.elder.curriculum)||p.elder.curriculum.length>12||p.elder.curriculum.some(t=>!validLesson(t)))))throw Error('invalid authored elder');
-  if(!validSacredTraditions(p.sacredTraditions)||!validLineages(p.lineages)||!validRemnants(p.remnants)||!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
+  if(!validPolityEcology(p.ecology)||p.food!==undefined&&!label(p.food,80)||p.crop!==undefined&&(!p.crop||typeof p.crop!=='object'||Array.isArray(p.crop)||Object.keys(p.crop).some(k=>!['name','history'].includes(k))||!label(p.crop.name,100)||!label(p.crop.history,1000)||p.food!==undefined)||!validSacredTraditions(p.sacredTraditions)||!validLineages(p.lineages)||!validRemnants(p.remnants)||!validTraditions(p.traditions)||Object.keys(c).some(k=>!allowed.includes(k))||p.civicRecognition!==undefined&&typeof p.civicRecognition!=='boolean'||!['title','office','job','purpose','origin'].every(k=>label(p[k]))||!['name','capitalName','villageName'].every(k=>p[k]===undefined||label(p[k],100))||!['race','secondary','profession','skill'].every(k=>identifier(p[k]))||p.race===p.secondary||!['dynastic','appointed','divided'].includes(p.government)||!int(p.population,20,100000)||!int(p.production,1,100)||!int(p.travel,60,86400)||!['none',...mortalPaths].includes(p.ancient)||p.ancient!=='none'&&!examplePaths.includes(p.ancient)&&!p.elder||p.technology!==undefined&&(typeof p.technology!=='boolean'||p.technology&&p.ancient!=='runic')||p.weights!==undefined&&(!Array.isArray(p.weights)||p.weights.length!==2||p.weights.some(x=>!int(x,1,10000)))||p.border!==undefined&&!identifier(p.border)||p.borderLocation!==undefined&&!identifier(p.borderLocation)||p.culture!==undefined&&(!p.culture||!label(p.culture.value)||!Array.isArray(p.culture.pressures)||p.culture.pressures.length<2||p.culture.pressures.some(x=>!label(x))||!Array.isArray(p.culture.motives)||!p.culture.motives.length||p.culture.motives.some(x=>!['growth','survival','duty','aid','social'].includes(x))||Object.keys(p.culture).some(k=>!['value','pressures','motives'].includes(k))) )throw Error('invalid authored civilisation profile');
   seen.add(c.id);return {prefix:'era-polity-'+c.id,profile:structuredClone(p)};
  });
 }
@@ -116,20 +129,27 @@ export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[
  const boundary=s.worldScopes[border],settled=id=>['city','town','village','settlement','estate'].includes(s.world.entities[id]?.kind);
  const approach=p.borderLocation??(boundary?.locations?.includes(border+'-town')?border+'-town':boundary?.locations?.find(settled));
  if(boundary?.kind!=='region'||s.worldScopes[parent]?.kind!=='world'||!s.biospheres[border]||!boundary.locations.includes(approach)||!settled(approach))throw Error('invalid polity border or local approach');
- const culture=p.culture??eraCulture(scopedEra(era,seed,region,parent));
+ const localEra=scopedEra(era,seed,region,parent),culture=p.culture??eraCulture(localEra);
  const title=name+' '+p.title,city=p.capitalName??name+' '+['Hall','Terrace','Gate','Ward'][d(4)],hamlet=p.villageName??populationName(rng).split(' ').at(-1)+' Crossing';
  b.entities[stateId]=entity('kingdom',title,'A historically independent regional polity established through '+p.origin+'.',[link('entity',region),link('entity',authority)]);
  b.entities[region]=entity('region',name+' Country','Settled territory shaped by '+p.origin+'.',[link('entity',parent),link('entity',stateId),link('entity',capital),link('entity',village),link('entity',wild)]);
  b.entities[capital]=entity('city',city,'The principal settlement of '+title+'.',[link('entity',region),link('entity',stateId)]);
  b.entities[village]=entity('village',hamlet,'An outlying settlement with independent households and local employment.',[link('entity',region),link('entity',capital)]);
- b.entities[wild]=entity('wilderness',name+' Borderlands','Contiguous habitat with the neighbouring frontier.',[link('entity',region),link('entity',border)]);
+ b.entities[wild]=entity('wilderness',name+' Borderlands',p.ecology?.description??'Contiguous habitat with the neighbouring frontier.',[link('entity',region),link('entity',border)]);
  // Same adjoining ecosystem, with its own population ledger. No duplicated
  // embodied animals or copied claims. Distant ecology is abstract.
- const pop=Object.fromEntries(Object.entries(s.biospheres[border].populations).map(([k,n])=>[k,Math.max(1,Math.floor(n/2))]));
+ const pop=p.ecology?{}:Object.fromEntries(Object.entries(s.biospheres[border].populations).map(([k,n])=>[k,Math.max(1,Math.floor(n*(localEra?.ecology==='abundant'?1:localEra?.ecology==='scarce'?.25:.5)))]));
  b.worldScopes={[region]:{kind:'region',parent,locations:[capital,village,wild],fact:'fact-'+region,resistance:2+d(3)}};
  b.biospheres={[region]:{capacity:Math.max(1,Object.values(pop).reduce((a,n)=>a+n,0)*2),populations:pop,abstract:true}};
- for(const r of p.remnants??[])if(r.survivor){const g=r.survivor,k=prefix+'-rem-'+r.id+'-species',f='fact-'+k;b.entities[k]=entity('species',g.speciesName,g.speciesHistory,[link('entity',parent),link('entity',region)]);b.facts[f]=fact(k,g.speciesHistory);(b.wildSpecies??={})[k]={fact:f,family:g.family};pop[k]=g.population;b.biospheres[region].capacity+=g.population*2;}
- b.facts['fact-'+region]=fact(region,title+' occupies a distinct settled region beyond '+s.world.entities[border].name+'. Its cultural life is influenced by '+culture.value+'.');
+ if(p.ecology){
+  const eco=p.ecology,habitat={capacity:eco.capacity,populations:pop},key=id=>prefix+'-eco-'+id;
+  b.biospheres[region]=habitat;
+  for(const x of eco.species){const k=key(x.id),f='fact-'+k;b.entities[k]=entity('species',x.name,x.history,[link('entity',parent),link('entity',region)]);b.facts[f]=fact(k,x.history);(b.wildSpecies??={})[k]={fact:f,family:x.family};if(x.population)pop[k]=x.population;if(x.reproduction!==undefined)(habitat.reproduction??={})[k]=x.reproduction;if(x.prey!==undefined)(habitat.diet??={})[k]={prey:key(x.prey),daily:x.daily};}
+ }
+ if(p.crop){const item=prefix+'-crop',record='fact-'+item;b.items={[item]:{name:p.crop.name,kind:'food'}};b.entities[item]=entity('object',p.crop.name,p.crop.history,[link('entity',region)]);b.facts[record]=fact(item,p.crop.history);}
+ if(p.food!==undefined&&s.goods?.items[p.food]?.kind!=='food')throw Error('unknown polity food');
+ for(const r of p.remnants??[])if(r.survivor){const g=r.survivor,k=prefix+'-rem-'+r.id+'-species',f='fact-'+k;b.entities[k]=entity('species',g.speciesName,g.speciesHistory,[link('entity',parent),link('entity',region)]);b.facts[f]=fact(k,g.speciesHistory);(b.wildSpecies??={})[k]={fact:f,family:g.family};pop[k]=g.population;if(!p.ecology)b.biospheres[region].capacity+=g.population*2;}
+ b.facts['fact-'+region]=fact(region,title+' occupies a distinct settled region beyond '+s.world.entities[border].name+'. Its cultural life is influenced by '+culture.value+'.'+(p.ecology?' '+p.ecology.description:'')+(p.crop?' '+p.crop.history:''));
  b.facts['fact-'+stateId]=fact(stateId,title+' developed through '+p.origin+'. It maintains an independent treasury, local offices, professions and recognised household histories.');
  b.facts['fact-'+capital]=fact(capital,city+' is the administrative and commercial centre of '+title+'.');
  b.facts['fact-'+village]=fact(village,hamlet+' is linked by a maintained road to '+city+'.');
@@ -380,6 +400,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  // A living polity owns its actual civilian needs, reserves, local market,
  // independently authored work and ordinary fiscal capabilities.
  const c=batch(),steward=divided?officer:lead,stewardship={settlements:[],facts:[]};
+ const food=p.crop?prefix+'-crop':p.food??'highmere-grain';
  c.civilianSettlements={};c.worldEventLaws={};
  b.actors[lead].agency.politicalStrategy=true;
  for(const [suffix,loc,number] of [['capital',capital,p.population],['village',village,Math.ceil(p.population/5)]]){
@@ -387,9 +408,9 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   c.entities[id]=entity('settlement',s.world.entities[loc].name+' Provision District','Local household economy and finite reserves.',[link('entity',loc),link('entity',authority)]);
   c.entities[market]=entity('market',s.world.entities[loc].name+' Provisions Market','Finite local trade.',[link('entity',loc)]);
   c.facts[f]=fact(id,'The district serves '+number+' residents. Provision and fiscal outcomes depend on actual production, reserves and expenditure.');
-  c.accounts.push(id,market);c.stocks[id]={'highmere-grain':need*(era.provisions==='scarce'?2:era.provisions==='abundant'?24:8)};c.stocks[market]={'highmere-grain':need*(era.provisions==='scarce'?1:8)};
-  c.civilianSettlements[id]={name:s.world.entities[loc].name,location:loc,founder:authority,food:'highmere-grain',population:number,storage:need*40,productivity:p.production,governance:true,fiscal:{reserveCoins:50,levyPercent:dynastic?20:8,dailyCap:20}};
-  for(const [kind,price] of [['buy',era.provisions==='scarce'?18:4],['sell',era.provisions==='scarce'?10:2]])c.targets[market+'-'+kind]={location:loc,progress:0,goods:{kind,item:'highmere-grain',quantity:4,vendor:market,price,cost:0,seconds:60,dc:0,uses:400,requiresKnowledge:[f]}};
+  c.accounts.push(id,market);c.stocks[id]={[food]:need*(era.provisions==='scarce'?2:era.provisions==='abundant'?24:8)};c.stocks[market]={[food]:need*(era.provisions==='scarce'?1:8)};
+  c.civilianSettlements[id]={name:s.world.entities[loc].name,location:loc,founder:authority,food,population:number,storage:need*40,productivity:p.production,governance:true,fiscal:{reserveCoins:50,levyPercent:dynastic?20:8,dailyCap:20}};
+  for(const [kind,price] of [['buy',era.provisions==='scarce'?18:4],['sell',era.provisions==='scarce'?10:2]])c.targets[market+'-'+kind]={location:loc,progress:0,goods:{kind,item:food,quantity:4,vendor:market,price,cost:0,seconds:60,dc:0,uses:400,requiresKnowledge:[f]}};
   c.targets[id+'-notice']={location:loc,progress:0,context:{publicNotice:true,description:'Read the regional charter, livelihood and provision notices.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region,f]}};
   // The civilian owner handles funding, actual stock purchases and fiscal
   // reserves. Both public quotes and bulk orders use the same finite market.
@@ -480,11 +501,12 @@ export function eraCivilisationSociety(s,seed,era,land,h){
 // Only public, ordinary land routes are considered by this genesis example;
 // contextual authors may use the existing owners for other routes and goods.
 export function eraCommercialBatches(s,seed,prefixes,h){
- const {batch,fact,person,career}=h,food='highmere-grain',out=[];
+ const {batch,fact,person,career}=h,out=[];
  const districts=prefixes.map(prefix=>{const settlement=prefix+'-civilian-capital',market=settlement+'-market',loc=s.civilianSettlements[settlement].location;return {prefix,settlement,market,loc,org:prefix+'-authority',leader:prefix+'-leader',buy:s.targets[market+'-buy'].goods,sell:s.targets[market+'-sell'].goods,world:s.worldScopes[regionAt(s,loc)]?.parent};});
  const publicRoads=Object.fromEntries(Object.entries(s.targets).filter(([,t])=>t.travel&&!t.secret&&!t.travel.concealed&&!t.travel.knowledge&&!t.travel.rift&&!t.dimensionalGateAccess&&!t.treatyAccess&&!t.beastUtility&&!t.wildlifeInstinct&&!t.affiliation));
  const roadState={...s,targets:publicRoads};
  for(const [i,dest] of districts.entries()){
+  const food=dest.sell.item,commodity=s.goods.items[food].name;
   const candidates=districts.filter(src=>src!==dest&&src.world===dest.world&&src.buy.item===food&&dest.sell.item===food&&src.buy.quantity===dest.sell.quantity&&src.buy.price<dest.sell.price&&(s.goods.stocks[src.market][food]??0)>=src.buy.quantity&&s.economy.balances[dest.market]>=dest.sell.price).sort((a,b)=>a.buy.price-b.buy.price||a.prefix.localeCompare(b.prefix));
   if(!candidates.length)continue;
   const key='era-commerce-'+(i+1),id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i),name=populationName(rng);
@@ -492,7 +514,7 @@ export function eraCommercialBatches(s,seed,prefixes,h){
   // remains authoritative at runtime, including collapse and changing access.
   const src=candidates.find(src=>{const traveler={...s.actors[dest.leader],location:src.loc};const reverse={...traveler,location:dest.loc};return routeToward(roadState,traveler,dest.loc).length&&routeToward(roadState,reverse,src.loc).length;});
   if(!src)continue;
-  const b=batch(),terms='Mutual permission for the receiving authority’s registered merchants to buy grain at '+s.world.entities[src.loc].name+' and sell it at '+s.world.entities[dest.loc].name+'. Existing stock, lawful travel and available funds govern every exchange.';
+  const b=batch(),terms='Mutual permission for the receiving authority’s registered merchants to buy '+commodity+' at '+s.world.entities[src.loc].name+' and sell it at '+s.world.entities[dest.loc].name+'. Existing stock, lawful travel and available funds govern every exchange.';
   b.facts[charter]=fact(src.org,'A proposed commercial charter: '+terms+' Either authority can refuse or end the arrangement.');
   const political=(location,org,kind,extra={})=>({location,progress:0,political:{org,kind,treaty:key,seconds:300,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority:95,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
   b.targets[key+'-propose']=political(src.loc,src.org,'propose-treaty',{other:dest.org,type:'trade',terms});
@@ -501,7 +523,7 @@ export function eraCommercialBatches(s,seed,prefixes,h){
   b.worldEventLaws={[key+'-negotiation']:{name:'Commercial charter deliberation',location:dest.loc,fact:charter,duration:7*86400,treaty:key}};
   for(const x of [src,dest])b.targets[key+'-end-'+(x===src?'source':'destination')]={location:x.loc,progress:0,political:{org:x.org,kind:'end-treaty',treaty:key,seconds:300,cost:0,uses:1}};
   for(const [target,x,quote] of [[buy,src,src.buy],[sell,dest,dest.sell]])b.targets[target]={location:x.loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[charter],tradeStudy:{profession:'commerce',skill:'accounting',challenge:40}},treatyAccess:{treaty:key,org:dest.org}};
-  const biography=person(b,{id,name,location:src.loc,age:30+drawPopulation(rng,20),story:name+' is a registered resident of '+s.world.entities[dest.loc].name+' working abroad as an independent merchant. A proposed charter may allow trade in grain.',traits:[65,80,65,45,70],job:career('commerce',['accounting'],8,8),org:dest.org,share:[charter]});
+  const biography=person(b,{id,name,location:src.loc,age:30+drawPopulation(rng,20),story:name+' is a registered resident of '+s.world.entities[dest.loc].name+' working abroad as an independent merchant. A proposed charter may allow trade in '+commodity+'.',traits:[65,80,65,45,70],job:career('commerce',['accounting'],8,8),org:dest.org,share:[charter]});
   b.backgrounds[id].memberships={[dest.org]:{fact:biography,role:'member',standing:1}};
   b.actors[id].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:charter,[sell]:charter},commerce:[{buy,sell,margin:1}]};
   for(const [suffix,x] of [['source',src],['destination',dest]])b.targets[key+'-notice-'+suffix]={location:x.loc,progress:0,context:{publicNotice:true,description:'Read the proposed trade charter and published quotations.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[charter]}};

@@ -9,6 +9,7 @@ import {livelihoodGoals} from './npc-livelihood.mjs';
 import {eventView} from './world-events.mjs';
 import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
 import {localCalendarDate} from './immersion.mjs';
+import {advanceNaturalEcology,scopeTotals} from './world-scope.mjs';
 import {prepareRecognition,recognised,publishedPrestige} from './institutional-recognition.mjs';
 import {opportunityGoals} from './world-routines.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
@@ -384,4 +385,13 @@ test('historical divine existence and domain attainment do not predetermine cont
  let n=structuredClone(s);
  const turn=(actor,target)=>{const a=n.actors[actor];a.agency.goals=a.agency.goals.filter(g=>g.targetId===target);a.agency.routine.nextAt=n.time;const r=resolve(n,{requestId:'sacred-'+actor+'-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:actor,intent:'npc-turn',targetId:actor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));n=r.state;return r.result;};
  turn(god,slug+'-offer');assert.equal(n.patronages[god].status,'offered');assert.equal(n.patronageFaith?.[worker],undefined);turn(leader,slug+'-recognise');assert.equal(n.patronages[god].status,'recognised');assert.equal(n.patronageFaith?.[worker],undefined);assert.equal(n.mysticism[worker].proofs.length,0);validate(n);
+});
+
+
+test('historical regional ecology and local food survive creation as distinct living material conditions',()=>{
+ const era={name:'Age of the Salt Gardens',year:416,civilisations:[{id:'salt',base:'withering',ancient:'none',crop:{name:'Saltroot tubers',history:'After the old flood, residents developed salt-tolerant crops instead of grain.'},ecology:{description:'The old forest vanished beneath the salt marsh. Only the surviving marsh species reproduce here.',capacity:120,species:[{id:'reed',name:'Salt reed',history:'A surviving marsh producer.',family:'plant',population:40,reproduction:3},{id:'grazer',name:'Reed grazer',history:'An animal that feeds on salt reeds.',family:'marsh-grazer',population:8,prey:'reed',daily:2,reproduction:1},{id:'oldtree',name:'Silver canopy',history:'A former forest species no longer surviving in the region.',family:'plant',population:0,reproduction:4}]}},{id:'grain',base:'enlightenment',ancient:'none'}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-salt-gardens',era}),s=d.state,region='era-polity-salt-region',prey='era-polity-salt-eco-reed',grazer='era-polity-salt-eco-grazer',extinct='era-polity-salt-eco-oldtree',crop='era-polity-salt-crop',district='era-polity-salt-civilian-capital',market=district+'-market';
+ assert.equal(s.biospheres[region].capacity,120);assert.deepEqual(s.biospheres[region].populations,{[prey]:40,[grazer]:8});assert.ok(s.wildSpecies[extinct]);assert.equal(scopeTotals(s,region).population,48);assert.equal(s.civilianSettlements[district].food,crop);assert.equal(s.goods.items[crop].kind,'food');assert.ok(s.goods.stocks[district][crop]>0);assert.equal(s.targets[market+'-buy'].goods.item,crop);assert.equal(s.civilianSettlements['era-polity-grain-civilian-capital'].food,'highmere-grain');assert.ok(!Object.keys(s.targets).some(k=>k.startsWith('era-commerce-')&&s.targets[k].goods?.item===crop));
+ const future=structuredClone(s);future.time+=86400;advanceNaturalEcology(future,s.time,new Set([region]));assert.equal(future.biospheres[region].populations[prey],41);assert.equal(future.biospheres[region].populations[grazer],9);assert.equal(future.biospheres[region].populations[extinct],undefined);assert.deepEqual(future.biospheres['era-polity-grain-region'],s.biospheres['era-polity-grain-region']);
+ let n=finishStartingWorld(d,{playerName:'Mira',playerAge:24,location:'era-polity-salt-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});const q={requestId:'buy-saltroots',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'buy',targetId:market+'-buy'},r=resolve(n,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);assert.equal(r.state.goods.stocks.a[crop],(n.goods.stocks.a[crop]??0)+4);assert.equal(r.state.goods.stocks[market][crop],n.goods.stocks[market][crop]-4);validate(r.state);
 });
