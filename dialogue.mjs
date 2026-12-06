@@ -188,11 +188,15 @@ export function contextualConversations(s,a){
  for(const k of actor.knowledge){
   const fact=s.world.facts[k],entity=s.world.entities[fact?.entityId];
   // A rumour, family or institutional record can reference private actors
-  // without identifying them. Only a disclosed individual person record
-  // is a basis for conversation; retain its disclosed name or alias.
-  if(fact?.kind!=='fact'||entity?.kind!=='person')continue;
+  // without identifying them. Disclosed individual identities may be mortal,
+  // spiritual, divine or intelligent creatures. Special identity categories
+  // must correspond to the actual native/creature owner, not just a label.
+  if(fact?.kind!=='fact'||!entity)continue;
   const links=entity.links.filter(l=>l.kind==='actor');
-  if(links.length===1&&!known.has(links[0].id))known.set(links[0].id,entity.name);
+  if(links.length!==1)continue;
+  const npcId=links[0].id,kind=entity.kind;
+  if(!(kind==='person'||kind==='spirit'&&s.spirits?.[npcId]||['god','deity','divinity','divine'].includes(kind)&&s.divinities?.[npcId]||kind==='creature'&&s.creatureTerritories?.[npcId]))continue;
+  if(!known.has(npcId))known.set(npcId,entity.name);
  }
  const authored=new Set(Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity).map(([,t])=>t.social.npc));
  return [...known.keys()].sort().flatMap(npcId=>{
