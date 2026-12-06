@@ -56,13 +56,16 @@ test('an original territorial sovereign independently negotiates with a mortal i
  b.facts['fact-'+org]=fact(org,'The Shelf Court maintains independent stewardship and negotiates access with the harbour.');
  g.knowledge.push('fact-'+org);g.agency.shareable.push('fact-'+org);g.agency.politicalStrategy=true;e.agency.politicalStrategy=true;
  b.organisations[org]={roles:{leader:{title:'Shelf sovereign',rank:2,permissions:['appoint','treasury','command']},member:{title:'Steward',rank:0,permissions:[]}},members:{[guardian]:{role:'leader'}},entryRole:'member',open:false,objectives:{}};
- b.accounts.push(org);b.stocks[org]={};b.accountEndowments[org]={coins:60,fact:'fact-'+org};
+ b.accounts.push(org);b.stocks[org]={'highmere-grain':4};b.accountEndowments[org]={coins:60,fact:'fact-'+org};
  const political=(location,org,kind,extra)=>({location,progress:0,political:{org,kind,seconds:60,cost:0,uses:1,...extra}});
  b.targets['nacre-accord-offer']=political(site,org,'propose-treaty',{treaty,other:house,type:'trade',terms:'Permit mutually agreed archival and provision exchange; individual sanctuary permission remains separate.'});
  b.targets['nacre-accord-accept']=political(city,house,'ratify-treaty',{treaty});
  b.targets['nacre-accord-refuse']=political(city,house,'reject-treaty',{treaty});
  const goal=(id,intent,targetId,priority=100,repeat=false)=>({id,intent,targetId,motive:'duty',priority,repeat,done:false});
- g.agency.goals=[goal('offer','propose-treaty','nacre-accord-offer')];e.agency.goals=[goal('accept','ratify-treaty','nacre-accord-accept'),goal('refuse','reject-treaty','nacre-accord-refuse')];
+ g.agency.goals=[goal('offer','propose-treaty','nacre-accord-offer')];e.agency.goals=[];
+ // Both decisions are disclosed opportunities, not preset response goals.
+ // Existing political preference decides which one is taken.
+ for(const targetId of ['nacre-accord-accept','nacre-accord-refuse']){const t=b.targets[targetId];t.opportunity={intent:t.political.kind,motive:'duty',priority:100,knowledge:'fact-'+house,opensAt:0,closesAt:86400,uses:1};}
  g.agency.routine={interval:1,nextAt:0};e.agency.routine={interval:1,nextAt:0};
  b.entities['person-'+visitor]=entity('person','Meren Flint','An independent prospector who visits the shelf without requesting access.',[link(visitor,'actor'),link(city)]);
  b.facts[biography]=fact('person-'+visitor,'Meren works independently and has heard the shelf warning.');
@@ -70,15 +73,21 @@ test('an original territorial sovereign independently negotiates with a mortal i
  b.lifecycles[visitor]={ageSeconds:40*YEAR};
  b.targets[attack]={location:site,progress:0,context:{actorId:guardian,description:'Shell resonance warning strike.',dc:1,cost:9,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:visitor,damage:24,damageKind:'spiritual',requires:['shell'],naturalForm:species,repeatable:true,fatal:false}};
  g.agency.goals.push(goal('defence','attempt',attack,50,true));
- b.targets['nacre-charter-exchange']={...structuredClone(b.targets['nacre-grain-import']),treatyAccess:{treaty,org:house}};
+ b.targets['nacre-charter-exchange']={location:city,progress:0,goods:{kind:'buy',item:'highmere-grain',quantity:2,vendor:org,price:4,cost:0,seconds:60,dc:0,uses:10,requiresKnowledge:['fact-'+house]},treatyAccess:{treaty,org:house}};
  d=fill(d,'sovereign-people',b);
  let s=finishStartingWorld(d,{playerName:'Neris',playerAge:22,location:city,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
  const act=(intent,targetId,actorId='a',principal='player')=>{const q={requestId:'sovereign-'+s.revision+'-'+actorId+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId};const r=resolve(s,q,principal);if(r.result.status==='committed'){s=r.state;assert.deepEqual(resolve(s,q,principal).result,r.result);}return r.result;};
  const turn=id=>act('npc-turn',id,id,'world');
  assert.equal(s.politics?.treaties?.[treaty],undefined);assert.equal(act('join','nacre-join').status,'committed');
- assert.equal(act('sell','nacre-charter-exchange').reason,'treaty-access');
+ assert.equal(act('buy','nacre-charter-exchange').reason,'treaty-access');
  const offered=turn(guardian);assert.equal(offered.political?.status,'offered',JSON.stringify(offered));assert.equal(s.politics.treaties[treaty].proposedBy,guardian);
+ // Counterfactual preference in a disposable test copy, not a live NPC edit.
+ const dissent=structuredClone(s);Object.assign(dissent.actors[guide].agency.personality,{diligence:0,sociability:0,caution:100});
+ const refusal=resolve(dissent,{requestId:'sovereign-dissent',campaignId:dissent.campaignId,expectedRevision:dissent.revision,rulesVersion:dissent.rulesVersion,actorId:guide,intent:'npc-turn',targetId:guide},'world');
+ assert.equal(refusal.result.political?.status,'rejected',JSON.stringify(refusal.result));assert.equal(s.politics.treaties[treaty].status,'offered');
  const accepted=turn(guide);assert.equal(accepted.political?.status,'active',JSON.stringify(accepted));
+ const stock=s.goods.stocks[org]['highmere-grain'],money=s.economy.balances[org],purse=s.economy.balances.a;
+ const exchange=act('buy','nacre-charter-exchange');assert.equal(exchange.success,true,JSON.stringify(exchange));assert.equal(s.goods.stocks[org]['highmere-grain'],stock-2);assert.equal(s.economy.balances[org],money+4);assert.equal(s.economy.balances.a,purse-4);
  assert.equal(passageActive(s,guardian,'a'),false);assert.equal(passageActive(s,guardian,guide),false);
  const arrived=turn(visitor);assert.equal(arrived.movement?.to,site,JSON.stringify(arrived));
  const q={actorId:guardian,targetId:attack};assert.equal(prepareCreatureTerritory(s,q,s.targets[attack]).reason,'creature-warning-period');
@@ -88,5 +97,7 @@ test('an original territorial sovereign independently negotiates with a mortal i
  assert.equal(act('move','nacre-shelf-road').status,'committed');assert.equal(act('attempt','nacre-survey').reason,'creature-permission');
  assert.equal(act('interact','greet-'+guardian).social?.outcome,'welcomed');assert.equal(act('interact','nacre-pass').social?.outcome,'shared');assert.ok(passageActive(s,guardian,'a'));
  assert.equal(prepareCreatureTerritory(s,{actorId:guardian,targetId:attack},{...s.targets[attack],combat:{...s.targets[attack].combat,opponent:'a'}}).reason,'creature-safe-conduct');
+ const area={location:site,combat:{kind:'area',opponents:[visitor,'a']}};
+ assert.equal(prepareCreatureTerritory(s,q,area).reason,'creature-safe-conduct');
  assert.equal(act('attempt','nacre-survey').success,true);validate(s);
 });

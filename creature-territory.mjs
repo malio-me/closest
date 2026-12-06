@@ -57,11 +57,19 @@ export function territorySurveyAllowed(s,who,targetId,seconds){
  }
  return true;
 }
+// An area definition has a fixed footprint. Ignore departed or dead
+// recipients as the combat planner does; do not retarget or concentrate
+// the attack on the unprotected survivors.
+export function territorialCombatRecipients(s,t){
+ const c=t.combat;
+ return c?.kind==='strike'?[c.opponent]:c?.kind==='area'?c.opponents.filter(who=>live(s,who)&&s.actors[who].location===t.location):[];
+}
 export function prepareCreatureTerritory(s,q,t){
  if(t.context?.sharedSurvey&&!territorySurveyAllowed(s,q.actorId,q.targetId,t.context.seconds))return {reason:'creature-permission'};
- const p=s.creatureTerritories?.[q.actorId];if(!p||t.combat?.kind!=='strike')return null;
+ const p=s.creatureTerritories?.[q.actorId];if(!p||!['strike','area'].includes(t.combat?.kind))return null;
  if(t.location!==p.location)return {reason:'creature-territory'};
- const who=t.combat.opponent;if(!hostile(s,q.actorId,who)){
+ for(const who of territorialCombatRecipients(s,t)){
+  if(hostile(s,q.actorId,who))continue;
   if(passageActive(s,q.actorId,who))return {reason:'creature-safe-conduct'};
   if(p.peaceful)return {reason:'creature-nonhostile'};
   const at=arrival(s,who,p.location);if(at<0||s.time-at<p.grace)return {reason:'creature-warning-period'};
