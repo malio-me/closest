@@ -248,6 +248,10 @@ export function localContextualChange(before,after,actorId,chosenTarget){
    if(before.targets[k].progress===0&&after.targets[k].progress>0)return true;
   }
   const c=t.context,o=t.opportunity;
+  // Completion can unlock a disclosed personal task even when no road
+  // changes. Return control before another queued routine consumes time.
+  const dependency=c?.requiresCompletion;
+  if(dependency&&dependency!==chosenTarget&&(!own(c,'actorId')||c.actorId===actorId)&&c.uses>0&&next.context?.uses>0&&c.requiresKnowledge.every(k=>known.has(k))&&(!o||o.intent==='attempt'&&known.has(o.knowledge)&&next.opportunity?.uses>0&&o.opensAt<=after.time&&o.closesAt>=after.time)&&before.targets[dependency]?.progress===0&&after.targets[dependency]?.progress>0)return true;
   if(c&&o?.intent==='attempt'&&!own(c,'actorId')&&known.has(o.knowledge)&&c.requiresKnowledge.every(k=>known.has(k))&&o.uses>0&&next.opportunity.uses===0)return true;
  }
  return false;
@@ -255,6 +259,7 @@ export function localContextualChange(before,after,actorId,chosenTarget){
 function personalMilestones(s,a){
  return JSON.stringify({dependents:familyDependents(s,a).map(x=>x.child),bonds:personalBonds(s,a).map(x=>[x.id,x.status]),plans:familyPlans(s,a).map(x=>[x.id,x.status])});
 }
+export function personalMilestoneChanged(before,after,a){return personalMilestones(before,a)!==personalMilestones(after,a);}
 function localPartyChanges(before,after,a,revision){
  const prior=partyView(before,a),current=partyView(after,a),changes=[];
  for(const p of prior){
@@ -270,7 +275,7 @@ function activityInterruption(before,after,q,r){
  if(r.success===false)return 'failed-action';
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
- if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
+ if(personalMilestoneChanged(before,after,q.actorId))return 'personal-milestone';
  if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
  if(r.occupation?.mentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
