@@ -460,13 +460,14 @@ function contextualTraining(s,actorId){
    add(key,target);known.add(JSON.stringify(p));
   }
  }
- // A genuinely known manual is portable personal knowledge, regardless
- // of who authored its identifier. Only plain self-practice definitions
- // travel; local authored restrictions and external dependencies remain.
+ // A genuinely known manual is portable personal knowledge. An ordinary
+ // local self-practice definition avoids redundant generation; an academy
+ // lesson, private invitation or restricted exercise is a separate option.
+ // Never copy those restrictions or benefits to a personal exercise.
  for(const [key,{kinds}] of Object.entries(manualPractice)){
   const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
   const signature=p=>JSON.stringify([p.kind,p.subject]);
-  const local=new Set(Object.values(s.targets).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&kinds.includes(t[key].kind)).map(t=>signature(t[key])));
+  const local=new Set(Object.values(s.targets).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&kinds.includes(t[key].kind)&&plainTraining(t,key)).map(t=>signature(t[key])));
   for(const t of Object.values(s.targets)){
    if(!knownManualPractice(s,actorId,key,t)||local.has(signature(t[key])))continue;
    add(key,{location:actor.location,progress:0,[key]:structuredClone(t[key])});
@@ -2775,13 +2776,8 @@ function planAction(s,q,principal,remaining){
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||(!waiting&&!Object.hasOwn(s.targets,q.targetId))||(!waiting&&!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=waiting?{location:a.location,progress:0}:s.targets[q.targetId];
- // A contextual manual exercise may already have been materialised on an
- // earlier visit. A subsequently authored local exercise has the same
- // precedence as it would have had before the first contextual action.
- if(q.targetId.startsWith('native-training-')){
-  const key=Object.keys(manualPractice).find(k=>manualPractice[k].kinds.includes(t[k]?.kind));
-  if(key&&t.location===a.location&&Object.entries(s.targets).some(([id,other])=>!id.startsWith('native-training-')&&other.location===a.location&&other[key]?.law===t[key].law&&other[key].kind===t[key].kind&&other[key].subject===t[key].subject))return fail('native-practice-authored');
- }
+ // Personal practice and restricted local instruction remain independent.
+ // Each selected target is checked against its own native and access laws.
  // No registered target, progression, recovery or knowledge reward is
  // created by waiting. Never let a wait identifier shadow a real target.
  if(waiting&&(!waitSeconds||Object.hasOwn(s.targets,q.targetId)||a.agency||!a.living?.health.hp))return fail('invalid-wait');
