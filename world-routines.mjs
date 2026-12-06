@@ -1,7 +1,7 @@
 import {validNaturalRequirement} from './species.mjs';
 import {prepareGateTravel} from './dimensional-infrastructure.mjs';
 import {estateIntents} from './lifecycle.mjs';
-import {politicalIntents,politicalOpportunityAllowed} from './politics.mjs';
+import {politicalIntents,politicalOpportunityAllowed,prepareTreatyAccess} from './politics.mjs';
 // Trusted world definitions. Movement, opportunity consumption and routine time
 // are consequences of the existing transaction, not a second simulation.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -46,7 +46,7 @@ export {prepareTravel};
 // Every executed leg is independently checked again; no speculative movement.
 export function routeToward(s,a,destination){
  if(a.location===destination)return [];
- const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a);const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(!t.beastUtility||t.beastUtility.actor===actorId)&&(!t.wildlifeInstinct||t.wildlifeInstinct.actor===actorId)&&t.travel.cost<=a.mana&&!prepareTravel(a,t,s).reason&&(!t.dimensionalGateAccess||actorId&&a.location===t.location&&!prepareGateTravel(s,actorId,t)?.reason));
+ const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a);const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(!t.treatyAccess||actorId&&!prepareTreatyAccess(s,t,actorId)?.reason)&&(!t.beastUtility||t.beastUtility.actor===actorId)&&(!t.wildlifeInstinct||t.wildlifeInstinct.actor===actorId)&&t.travel.cost<=a.mana&&!prepareTravel(a,t,s).reason&&(!t.dimensionalGateAccess||actorId&&a.location===t.location&&!prepareGateTravel(s,actorId,t)?.reason));
  const dist=new Map([[destination,0]]);
  for(let i=0;i<routes.length;i++){
   let changed=false;

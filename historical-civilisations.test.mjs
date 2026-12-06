@@ -290,7 +290,7 @@ test('historical guild service can lead to foreign recognition, independently ra
  const political=(org,kind,extra,priority=100)=>({location:loc,progress:0,political:{org,kind,seconds:30,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority,knowledge:policy,opensAt:0,closesAt:30*86400,uses:1}});
  const quote=d.state.targets[dest+'-civilian-capital-market-buy'].goods;
  fill('gm-register',{facts:{[policy]:{entityId:foreign,text:'The Shore authority invites independent guilds with demonstrated public works to petition for recognition. A separate trade agreement may follow.',kind:'fact',discovery:'narrative'}},targets:{
-  [petition]:political(guild,'petition-recognition',{recognition:honour,issuer:foreign,objective:'civic-service',minimumStanding:2,title:'Recognised foreign works'}),
+  [petition]:political(guild,'petition-recognition',{recognition:honour,issuer:foreign,objective:'civic-service',minimumStanding:2,title:'Recognised foreign works',knowledge:policy}),
   [offer]:political(guild,'propose-treaty',{treaty,other:foreign,type:'trade',terms:'Members of the recognised guild may purchase grain through the foreign market.',requiresRecognition:honour}),
   [ratify]:political(foreign,'ratify-treaty',{treaty}),[refuse]:political(foreign,'reject-treaty',{treaty}),
   [purchase]:{location:loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[policy]},treatyAccess:{treaty,org:guild},opportunity:{intent:'buy',motive:'duty',priority:95,knowledge:policy,opensAt:0,closesAt:30*86400,uses:1}},

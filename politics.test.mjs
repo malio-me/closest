@@ -5,6 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
+import {routeToward} from './world-routines.mjs';
 import {dailyCivilian,civilianPressure} from './civilian-economy.mjs';
 const npc=name=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:['notice'],living:ordinaryHuman(name),agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}});
 const entity=name=>({kind:'guild',name,summary:'An independent institution',links:[]});
@@ -788,4 +789,23 @@ test('contextual paid institutional task conserves money and awards only actual 
  s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
  const request=req(s,'npc-turn','b','b'),done=resolve(s,request,'world');
  assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.npcAction.targetId,'task');assert.equal(done.result.success,true);assert.deepEqual(done.result.discovery.reward,{payer:'east',coins:8});assert.equal(done.state.economy.balances.east,12);assert.equal(done.state.economy.balances.b,s.economy.balances.b+8);assert.equal(done.state.economy.balances.a,s.economy.balances.a);assert.equal(done.state.organisations.east.objectives.research.progress,1);assert.equal(done.state.organisations.east.members.b.standing,2);assert.equal(done.state.targets.task.opportunity.uses,0);assert.equal(act(done.state,'attempt','task').result.reason,'opportunity-unavailable');assert.deepEqual(resolve(done.state,request,'world'),done);validate(done.state);
+});
+
+test('territorial passage follows actual treaty permissions, including a restricted downstream crossing',()=>{
+ let s=joined();
+ const routes={borderApproach:{location:'yard',progress:0,travel:{to:'border',cost:0,seconds:2}},borderCrossing:{location:'border',progress:0,travel:{to:'town',cost:0,seconds:2},treatyAccess:{org:'east',treaty:'accord'}},openRoad:{location:'yard',progress:0,travel:{to:'town',cost:0,seconds:20}},remoteWork:{location:'town',progress:0}};
+ const authored=author(s,{targets:routes});assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));s=authored.state;
+ assert.deepEqual(routeToward(s,s.actors.b,'town'),['openRoad']);
+ s=npcStep(s,'b','propose-treaty','offer');assert.deepEqual(routeToward(s,s.actors.b,'town'),['openRoad']);
+ s=npcStep(s,'c','ratify-treaty','ratify');
+ assert.equal(routeToward(s,s.actors.b,'town')[0],'borderApproach');
+ assert.deepEqual(routeToward(s,s.actors.c,'town'),['openRoad']);
+ const traveler=turn(s,'b','practice','remoteWork');assert.equal(traveler.result.npcAction?.targetId,'borderApproach',JSON.stringify(traveler.result));s=traveler.state;
+ assert.equal(s.actors.b.location,'border');assert.deepEqual(routeToward(s,s.actors.b,'town'),['borderCrossing']);
+ const moved=turn(s,'b','practice','remoteWork');assert.equal(moved.result.npcAction?.targetId,'borderCrossing',JSON.stringify(moved.result));assert.equal(moved.state.actors.b.location,'town');
+ const ended=npcStep(s,'c','end-treaty','end');
+ assert.deepEqual(routeToward(ended,ended.actors.b,'town'),[]);
+ assert.equal(turn(ended,'b','practice','remoteWork').result.reason,'no-feasible-goal');
+ assert.equal(ended.actors.b.location,'border');
+ validate(ended);validate(moved.state);
 });
