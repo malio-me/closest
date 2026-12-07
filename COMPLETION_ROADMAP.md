@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 original portable workpieces
+
+PR #44 e59147b protected native suite actually executed 12/12 (47787203558); full ordinary suite still running at inspection. Close original creation gap: a new core-bearing Runic design can explicitly be a standalone portable artifact at existing Order VI gate, distinct from fixed workpieces and held host-bound inscriptions. Existing paid draft, practice, physical inscription, actual core expenditure and proof route unchanged. Original construct integration now starts with an actual original portable design rather than a GM-authored chassis. No automatic awakening, free mastery, new construction owner or alteration of existing identifiers. Focused new regression requested; earlier full suite allowed to finish.
+
 ## 7 December — A05 autonomous construct upkeep and integrated regression
 
 PR #44 dbf72d7 focused ordinary regression 359/359 (47786315691), including exact accepted specialist repair and further creator calibration. Mobile constructs can now independently select a paid local recharge to fund a genuine existing route objective when the movement planner fails solely for native power; existing authored local charging targets take precedence. No idle refills, fabricated reserve, mastery, or route bypass. Broader ordinary and protected native regression requested for the connected original Creation and exceptional artifact package. Independent combat/body architecture beyond this native path remains future work, not a universal construct ladder.
