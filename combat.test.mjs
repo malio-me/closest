@@ -342,6 +342,7 @@ test('attained personal spatial, covenant, sacred and divine structures retain t
  assert.equal(apply('spiritual',divine.spiritual+10).plan.onSuccess.damage,10);
  assert.equal(apply('magical',divine.magical).plan.onSuccess.damage,0);
  assert.deepEqual(s,before,'intrinsic resistance cannot spend or create reserves or mutate a pact/grant');
+ const actual=applyPhysical(s.actors.b,apply('magical',divine.magical+10).plan,true);assert.equal(actual.hpDelta,-10);assert.equal(s.actors.b.living.health.hp,90);
  delete s.covenant;delete s.mysticism;
  assert.equal(resist().spiritual,divine.spiritual,'hybrid structures never stack resistance');
  assert.equal(resist().magical,divine.magical);
