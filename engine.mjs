@@ -11,7 +11,7 @@ import {recordInstitutionalContract,contractContributionAllowed} from './institu
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven} from './covenant-middle.mjs';
 import {protectCovenantExposure,covenantProtectionCapacity} from './covenant-apex.mjs';
-import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady} from './creation-convergence.mjs';
+import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign,covenantCalibrationTarget} from './creation-convergence.mjs';
 import {localNaturalRoutes} from './travel-law.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {tempoProfile} from './combat-timing.mjs';
@@ -65,7 +65,7 @@ import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
 import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
-import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,contextualRunicOrder} from './runic.mjs';
+import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel,mobileChargeForTravel} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
@@ -105,11 +105,12 @@ import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,a
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting} from './crafted-equipment.mjs';
-import {reconcileRunicHosts} from './runic-host.mjs';
+import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact} from './runic-host.mjs';
+import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
-import {validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
+import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
 import {reactiveCombatGoals,combatAwareness,tacticalAllowed,tacticalAdjustment} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
@@ -273,19 +274,19 @@ function scheduledNativeTraining(s,a,key,t){
 // Institution-bound training is not portable self-study. The academy must
 // be disclosed and the actor must have a real local membership; the ordinary
 // action planner still owns the specific affiliation and capability checks.
-const registeredRunicKinds=new Set(['draft-pattern','practice-pattern','inscribe','charge-core','advance-order']);
-function registeredRunicTraining(s,a,t){
+const registeredRunicKinds=new Set(['draft-pattern','practice-pattern','inscribe','charge-core','advance-order','repair-artifact','calibrate-artifact']);
+function registeredRunicTraining(s,a,t,targetId){
  const p=t.runic,m=s.runic?.[a];if(!p||!m||m.law!==p.law||!registeredRunicKinds.has(p.kind)||Object.keys(t).some(k=>!['location','progress','runic','affiliation'].includes(k)))return false;
  if(t.affiliation){const o=s.organisations?.[t.affiliation.id];if(!o?.academy||!o.members[a]||!s.actors[a].knowledge.includes('fact-'+t.affiliation.id))return false;}
  if(p.kind==='advance-order')return true;
- const site=['inscribe','charge-core'].includes(p.kind)?s.runicSites?.[p.subject]:null;
+ const site=['inscribe','charge-core','repair-artifact','calibrate-artifact'].includes(p.kind)?s.runicSites?.[p.subject]:null;
  const pattern=s.runicPatterns?.[site?.pattern??p.subject];
  // Do not advertise a concealed manual, a foreign workpiece, or an
  // unowned hosted/portable inscription. Local public fixed benches use
  // the original native preparation and material checks.
  if(!pattern||pattern.manual&&!s.actors[a].knowledge.includes(pattern.manual))return false;
  if(p.kind==='inscribe'&&(site?.portable||site?.host))return false;
- if(p.kind==='charge-core'&&s.runicArtifacts?.[p.subject]?.owner!==a)return false;
+ if(['charge-core','repair-artifact','calibrate-artifact'].includes(p.kind)&&s.runicArtifacts?.[p.subject]?.owner!==a&&!constructServicePermission(s,{actorId:a,targetId},t))return false;
  return true;
 }
 function institutionalTraining(s,a,t,key){
@@ -493,6 +494,7 @@ function contextualTraining(s,actorId){
  for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
  for(const x of runicEvolutionCandidates(s,actorId))add('runic',x);
  for(const x of portableChargeCandidates(s,actorId))add('runic',x);
+ for(const x of portableMaintenanceCandidates(s,actorId))add('runic',x);
  for(const {key,target} of personalGiftCandidates(s,actorId))add(key,target);
  return result;
 }
@@ -514,8 +516,8 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
-  if(t.location!==actor.location||!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(source==='registered'&&(key==='runic'&&registeredRunicTraining(s,actorId,t)||scheduledNativeTraining(s,actorId,key,t))))return;
-  if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t))return;
+  if(t.location!==actor.location||!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t,id)||source==='registered'&&scheduledNativeTraining(s,actorId,key,t)))return;
+  if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t,id))return;
   const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];
   if(key==='runic'&&p.kind==='evolve-runic-trait'&&!runicProofs.some(x=>x.runic.subject===p.subject&&x.runic.other===p.other&&x.runic.amount===p.amount))return;
@@ -600,7 +602,7 @@ function originalManuscriptPlan(s,a,x){
 function validPhysicalComponent(x){
  if(record(x)&&Object.hasOwn(x,'slot')){
   const r=x.requirements;
-  return Object.keys(x).length===4&&['slot','property','quantity','requirements'].every(k=>Object.hasOwn(x,k))&&validId(x.slot)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&record(r)&&Object.keys(r).every(k=>['unit','category','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'].includes(k))&&validId(r.unit)&&record(r.properties)&&Object.hasOwn(r.properties,x.property)&&Number.isSafeInteger(r.properties[x.property])&&r.properties[x.property]>=1;
+  return Object.keys(x).every(k=>['slot','property','quantity','requirements','contributor'].includes(k))&&['slot','property','quantity','requirements'].every(k=>Object.hasOwn(x,k))&&(!Object.hasOwn(x,'contributor')||record(x.contributor)&&Object.keys(x.contributor).length===2&&validId(x.contributor.design)&&Number.isSafeInteger(x.contributor.minimumQuality)&&x.contributor.minimumQuality>=1&&x.contributor.minimumQuality<=100)&&validId(x.slot)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&record(r)&&(r.component===true?x.quantity===1&&Object.keys(r).every(k=>['component','minimumGrade','properties'].includes(k)):Object.keys(r).every(k=>['unit','category','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'].includes(k))&&validId(r.unit))&&record(r.properties)&&Object.hasOwn(r.properties,x.property)&&Number.isSafeInteger(r.properties[x.property])&&r.properties[x.property]>=1;
  }
  return record(x)&&Object.keys(x).every(k=>['material','property','quantity','interchangeable'].includes(k))&&validId(x.material)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&(!Object.hasOwn(x,'interchangeable')||x.interchangeable===true);
 }
@@ -636,7 +638,7 @@ function originalPhysicalPlan(s,a,x){
  const r=parent?s.goods?.recipes[parent.id]:base,d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
  // Preserve the demonstrated design. A new process can stand on its own;
  // new material properties derive only from actual compatible stock.
- if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour'].includes(kind)||d.facility||kind==='medicine'&&d.medicine)||d.process||d.manuscript||d.distinction||d.insight&&!d.medicine||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour','component'].includes(kind)||d.facility||kind==='medicine'&&d.medicine)||d.process||d.manuscript||d.distinction||d.insight&&!d.medicine||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  const known=k=>actor.knowledge.includes(k);
  if([...(d.knowledge??[]),...(p.requiresKnowledge??[]),...(d.insight?[d.insight]:[])].some(k=>!known(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===(parent?.id??p.recipe)))return null;
@@ -668,6 +670,14 @@ function originalPhysicalPlan(s,a,x){
    recipe.inputs[slot]=quantity;
    recipe.creation.alternatives={...(recipe.creation.alternatives??{}),[slot]:structuredClone(requirements)};
    recipe.creation.properties[property]=[slot];
+   if(component.contributor){
+    const c=component.contributor,process=s.goods.recipes[c.design]?.creation;
+    // A contributed material is not another actor's borrowed attainment.
+    // Require actual independent workmanship through the existing selector
+    // and provenance owner. Do not disclose a private process's knowledge.
+    if(!contributorDesign(s,c.design,requirements.component===true)||(process.knowledge??[]).some(k=>!known(k)))return null;
+    recipe.creation.contributors={...(recipe.creation.contributors??{}),[slot]:structuredClone(c)};
+   }
    continue;
   }
   const {material,property,quantity:amount,interchangeable}=component,item=s.goods.items[material],m=item?.material;
@@ -690,11 +700,12 @@ function originalPhysicalPlan(s,a,x){
   recipe.creation.native=[...(d.native??[]),...structuredClone(native)];
   if(!validConvergence(s,recipe)||!nativeCreationReady(s,a,recipe.creation))return null;
  }
+ if(!validConvergence(s,recipe))return null;
  const complexity=Math.max(1,physicalComponents(x).length+(x.substitutions?.length??0),native.length);
  recipe.creation.challenge=Math.min(100,d.challenge+10*complexity);
  const seconds=Math.max(p.seconds,parent?.target.goods.seconds??0)*(1+complexity);if(!Number.isSafeInteger(seconds))return null;
  const nativeIdentity=native.map(n=>[n.system,n.subject,n.minimum,n.application]);
- const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[])]).slice(0,32);
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements,...(c.contributor?['contributor',c.contributor.design,c.contributor.minimumQuality]:[])]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[])]).slice(0,32);
  return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds,parent);
 }
 // Both established workshops and original designs report the same native
@@ -710,7 +721,7 @@ export function inspectOriginalPhysical(s,actorId,principal,design,materials){
  // Complete unselected abstract slots from the actor's known owned stock,
  // while retaining explicitly chosen lots. The returned inputs are the
  // exact selection that the ordinary crafting transaction will consume.
- if(Object.entries(recipe.creation.alternatives??{}).some(([slot,r])=>Object.hasOwn(r,'unit')&&!Object.hasOwn(materials??{},slot))){
+ if(Object.entries(recipe.creation.alternatives??{}).some(([slot,r])=>(Object.hasOwn(r,'unit')||r.component===true)&&!Object.hasOwn(materials??{},slot))){
   const selected=chooseNpcCreationMaterials(x.state,recipe,actorId,actorId,{fixed:materials??{}});
   if(selected===null)return {ready:false,reason:'materials-or-tools'};
   materials={...(materials??{}),...selected};
@@ -1208,14 +1219,20 @@ export function inspectDivineMethodApplication(s,actorId,principal,targetId,meth
 // Draft, practice, material expenditure, charge and proof remain ordinary
 // Runic actions. No fabricated artifact or new invention resource.
 function validRunicDesign(x){
- return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'core')||validId(x.core));
+ return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core','host','components','portable'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'core')||validId(x.core))&&(!Object.hasOwn(x,'portable')||x.portable===true&&!Object.hasOwn(x,'host')&&Object.hasOwn(x,'core'))&&(!Object.hasOwn(x,'host')||record(x.host)&&Object.keys(x.host).length===3&&validId(x.host.item)&&validId(x.host.property)&&Number.isSafeInteger(x.host.minimum)&&x.host.minimum>0);
 }
 function originalRunicPlan(s,a,x){
  if(!validRunicDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
  const actor=s.actors[a],m=s.runic?.[a],design=originalRunicPattern(s,a,x);if(!design)return null;
  const {pattern,applications,charge}=design;
  if(s.goods?.items[pattern.material]?.kind!=='material'||pattern.core&&!['core','material'].includes(s.goods?.items[pattern.core]?.kind))return null;
- const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
+ if(x.host&&(m.order<6||!hostSound(s,a,{host:x.host})))return null;
+ if(x.portable&&(m.order<6||!pattern.core))return null;
+ // The grammar is still native; the workpiece can specify compatible measured lots.
+ const components=Object.hasOwn(x,'components')?x.components:undefined;
+ if(Object.hasOwn(x,'components')&&(!record(components)||!validInscriptionMaterials({...s,runicPatterns:{preview:pattern}},{pattern:'preview',components})))return null;
+ const materialIdentity=components?['components',...['substrate','core'].filter(k=>Object.hasOwn(components,k)).map(k=>{const b=components[k];return [k,b.item,b.quantity,b.unit,Object.entries(b.properties).sort(([a],[b])=>a.localeCompare(b))];})]:[];
+ const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null,...(x.host?['host',x.host.item,x.host.property,x.host.minimum]:x.portable?['portable']:[]),...materialIdentity]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
  if(s.runicPatterns?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]?{id,site,targetId,state:s}:null;
  if(Object.entries(s.runicPatterns??{}).some(([k,p])=>p.law===m.law&&(Object.hasOwn(m.patterns,k)||p.manual&&actor.knowledge.includes(p.manual))&&p.material===pattern.material&&p.core===pattern.core&&JSON.stringify([...p.glyphs].sort())===JSON.stringify([...pattern.glyphs].sort())))return null;
  const n=structuredClone(s),targets={},location=actor.location;
@@ -1228,7 +1245,7 @@ function originalRunicPlan(s,a,x){
  // workpiece, not a claim of new remote targets or unlimited utility.
  for(let i=0;i<applications.length;i++)targets[id+'-use-'+i]={location,progress:0,context:{actorId:a,description:'Demonstrate '+applications[i]+' using '+pattern.name,dc:8,cost:0,seconds:2,uses:1,requiresKnowledge:[manual],successFacts:[]},runicUse:{site,application:applications[i]}};
  try{
-  applyRegistration(n,{entities:{[id]:{kind:'manual',name:pattern.name,summary:'Original Runic design by '+actor.living.name+'.',links:[{kind:'actor',id:a}]},[site]:{kind:'object',name:pattern.name+' workpiece',summary:'Local inscription workpiece; not yet constructed.',links:[]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original pattern '+pattern.name+': '+pattern.glyphs.join(', ')+'.'}},runicPatterns:{[id]:pattern},runicSites:{[site]:{location,pattern:id}},targets});
+  applyRegistration(n,{entities:{[id]:{kind:'manual',name:pattern.name,summary:'Original Runic design by '+actor.living.name+'.',links:[{kind:'actor',id:a}]},[site]:{kind:'object',name:pattern.name+' workpiece',summary:'Local inscription workpiece; not yet constructed.',links:[]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original pattern '+pattern.name+': '+pattern.glyphs.join(', ')+'.'}},runicPatterns:{[id]:pattern},runicSites:{[site]:{location,pattern:id,...(x.host?{portable:true,host:structuredClone(x.host)}:x.portable?{portable:true}:{}),...(components?{components:structuredClone(components)}:{})}},targets});
   applyReveal(n,{actorId:a,facts:[manual]});validateRunic(n);validateRegistry(n);
  }catch{return null;}
  return {id,site,targetId,state:n};
@@ -1555,13 +1572,17 @@ function composeCombat(s,a,x,awareness){
  }
  if(x.runicCast){
   const {site:id,application,opponent,tempo,against,investment}=x.runicCast,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],l=p&&s.runicLaws[p.law];
-  if(!actor.living?.health.hp||!site||site.host||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||s.runic?.[a]?.law!==p.law||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  if(!actor.living?.health.hp||!site||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||s.runic?.[a]?.law!==p.law||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  // A bound inscription is delivered only by its actual equipped host.
+  // The shared weapon and Runic planners still check damage channel,
+  // integrity, charge, grip, duration and all native expenditure.
+  if(site.host&&(opponent===undefined||!hostSound(s,a,site)||s.goods.equipment?.[a]?.weapon!==site.host.item))return null;
   // Only roots whose actual application can deliver harm or an opposing
   // force. Utility, life and sensory inscriptions are not generic weapons.
   const guard=opponent===undefined,thermal=['warm','cool','ignite','quench','radiate','frost','vaporize'],motion=['push','pull','vibrate','redirect'],structural=['brace','harden','reinforce'];
   const compatible=p.glyphs.some(k=>{const g=l.glyphs[k];return g?.kind==='root'&&g.application===application&&(guard&&against==='kinetic'?g.family==='structure'&&structural.includes(application):g.family==='thermal'&&thermal.includes(application)||g.family==='motion'&&motion.includes(application));});
   if(!compatible||!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
-  const target={location:actor.location,progress:0,context:{actorId:a,description:p.name+' · '+application+(guard?' interception':' discharge'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},runicUse:{site:id,application},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:p.name+' · '+application+(guard?' interception':' discharge'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},runicUse:{site:id,application},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(site.host?{weapon:true,requires:['grip']}: {})}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;return composedTarget(s,a,'direct-runic-cast',target);
  }
  if(x.arcaneCast){
@@ -1772,9 +1793,9 @@ function nativeCombatChoices(s,a,awareness){
   const m=s.divineFirmaments[a];if(m.proofs.length>=7&&m.manifestation?.remaining>0&&m.manifestation.until>s.time)offer('divineCast',{domain:divine.domain,mode:'manifestation'},['kinetic','magical','spiritual'],true,['magical','spiritual']);
  }
  for(const [site,artifact] of Object.entries(s.runicArtifacts??{})){
-  const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||def.host||!def.portable&&def.location!==actor.location)continue;
+  const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||!def.portable&&def.location!==actor.location||def.host&&(!hostSound(s,a,def)||equipped?.item!==def.host.item))continue;
   const pattern=s.runicPatterns[def.pattern],law=s.runicLaws[pattern.law];
-  for(const application of new Set(pattern.glyphs.filter(k=>law.glyphs[k]?.kind==='root').map(k=>law.glyphs[k].application)))offer('runicCast',{site,application},['kinetic','magical'],true);
+  for(const application of new Set(pattern.glyphs.filter(k=>law.glyphs[k]?.kind==='root').map(k=>law.glyphs[k].application)))offer('runicCast',{site,application},def.host?[]:['kinetic','magical'],true);
  }
  // Covenant's independent exact permission is not a fallback capability.
  // Its existing authorised target remains eligible through ordinary NPC goals.
@@ -2249,7 +2270,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     const soulTraining=planned.soul&&soul?{...planned.soul,p:{...planned.soul.p,su:Math.min(planned.soul.p.su,soul.su)}}:planned.soul;
     const spatial=s.dimensional?.[id],law=spatial&&s.dimensionalLaws[spatial.law],dimensional=planned.dimensional&&law?{...planned.dimensional,sru:Math.min(planned.dimensional.sru,spatial.sru),strain:Math.min(planned.dimensional.strain,Math.max(0,law.strain-spatial.strain))}:null;
     const artifact=planned.runicUse&&s.runicArtifacts?.[planned.runicUse.site];
-    const runicUse=artifact&&artifact.owner===id?{...planned.runicUse,cost,charge:Math.min(artifact.charge,planned.runicUse.charge),wear:Math.min(artifact.integrity,planned.runicUse.wear)}:null;
+    const runicUse=artifact&&(artifact.owner===id||portableSpiritUse(s,id,planned.t))?{...planned.runicUse,cost,charge:Math.min(artifact.charge,planned.runicUse.charge),wear:Math.min(artifact.integrity,planned.runicUse.wear)}:null;
     const genesis=s.transmutation?.[id],genesisLaw=genesis&&s.transmutationLaws[genesis.law];
     const transmutation=planned.transmutation&&genesisLaw?{...planned.transmutation,gcu:Math.min(genesis.gcu,planned.transmutation.gcu),metabolic:Math.min(genesis.metabolic,planned.transmutation.metabolic),strain:Math.min(planned.transmutation.strain,Math.max(0,genesisLaw.strain-genesis.strain)),metamorph:!!planned.transmutation.metamorph&&!!genesis.form?.remaining}:null;
     // Interruption never resurrects a revoked grant or spends a different
@@ -2458,7 +2479,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  advanceRiftEmergence(n,applyRegistration);
  advanceFrontierEncounters(n,q.actorId,applyRegistration);
  const machinery=advanceRunicMachinery(n,s.time,q.actorId);if(machinery.length)result.machinery=machinery;
- reconcileEquipment(n);reconcileRunicHosts(n);reconcileControl(n);
+ reconcileEquipment(n);reconcileRunicHosts(n);reconcileArtifactSpirits(n);reconcileControl(n);
  const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
  publishHouseVacancies(n,s.revision);
  n.history[q.requestId]={fingerprint,result};
@@ -2783,6 +2804,11 @@ function planAction(s,q,principal,remaining){
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||(!waiting&&!Object.hasOwn(s.targets,q.targetId))||(!waiting&&!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=waiting?{location:a.location,progress:0}:s.targets[q.targetId];
+ // A tethered spirit may converse and make its own spiritual decisions,
+ // but cannot walk off with the host or perform ordinary bodily work.
+ const artifactBinding=s.spirits?.[q.actorId]?.artifact;
+ if(artifactBinding&&(!artifactSpiritActive(s,q.actorId)||!['interact','cultivate-covenant'].includes(q.intent)&&!(artifactBinding.mobile===true&&(q.intent==='move'||q.intent==='cultivate-runic'&&t.runic?.kind==='charge-core'&&t.runic.subject===artifactBinding.site))&&!(q.intent==='attempt'&&(t.runicUse?.construct===true&&t.runicUse.site===artifactBinding.site&&!s.runicSites[artifactBinding.site].portable||portableSpiritUse(s,q.actorId,t)))))return fail('artifact-spirit-bound');
+ if(t.combat?.opponent&&!artifactSpiritActive(s,t.combat.opponent))return fail('artifact-spirit-bound');
  // Personal practice and restricted local instruction remain independent.
  // Each selected target is checked against its own native and access laws.
  // No registered target, progression, recovery or knowledge reward is
@@ -2835,6 +2861,8 @@ function planAction(s,q,principal,remaining){
  let transmutation=prepareTransmutation(s,q,nativeTarget);if(transmutation?.reason)return fail(transmutation.reason);
  let dimensional=prepareDimensional(s,q,nativeTarget);if(dimensional?.reason)return fail(dimensional.reason);
  const runic=runicAction?prepareRunic(s,q,t):null;if(runic?.reason)return fail(runic.reason);
+ const cooperativeCalibration=runic&&t.runic.kind==='calibrate-artifact'&&Object.hasOwn(t.runic,'pact');
+ if(cooperativeCalibration){const work=covenantCalibrationTarget(s,t);if(!work||work.context.actorId!==q.actorId||work.context.uses!==1)return fail('covenant-capability');covenant=prepareCovenant(s,q,work);if(!covenant||covenant.reason)return fail(covenant?.reason??'covenant-capability');}
  let runicUse=prepareRunicUse(s,q,t);if(runicUse?.reason)return fail(runicUse.reason);
  const arcane=arcaneAction?prepareArcane(s,q,t):null;if(arcane?.reason)return fail(arcane.reason);
  let arcaneUse=prepareArcaneUse(s,q,nativeTarget);if(arcaneUse?.reason)return fail(arcaneUse.reason);
@@ -2886,6 +2914,7 @@ function planAction(s,q,principal,remaining){
  const interception=moveIntent&&!screen?interceptionSupport(s,q.actorId,q.targetId,travel.action.seconds):null;
  if(travel?.mount&&(screen||interception))return fail('mount-contested');
  if(interception){if(travel.action.seconds>Number.MAX_SAFE_INTEGER-interception.delay)return fail('overflow');travel={...travel,action:{...travel.action,seconds:travel.action.seconds+interception.delay}};}
+ if(moveIntent&&mobileArtifact(s,q.actorId)){if(travel.mount)return fail('artifact-spirit-bound');runicUse=prepareMobileRunicTravel(s,q.actorId,travel.action.seconds);if(runicUse.reason)return fail(runicUse.reason);}
  if(moveIntent&&t.travel.rift&&!canCrossRift(s.dimensionalRifts[t.travel.rift],s.time,travel.action.seconds))return fail('rift-closed');
  if(gateTravel&&prepareGateTravel(s,q.actorId,t,travel.action.seconds)?.reason)return fail('dimensional-gate-access');
  if(travel&&!spatialTravelAllowed(s,q.actorId,a.location,travel.to,dimensional))return fail('dimensional-access');
@@ -2900,11 +2929,11 @@ function planAction(s,q,principal,remaining){
  if(embodiedFeat&&physical)physical.feat=embodiedFeat;
  const native=careIntent||socialIntent||moveIntent?null:challengeIntent?prepareChallenge(a,t,q.intent):prepareNative(a,t,q.targetId);
  if(native?.reason)return fail(native.reason);
- let action=waiting?{cost:0,seconds:period?.seconds??waitSeconds,dc:0,...(period?{period:{requested:waitSeconds,boundary:period.boundary}}:{})}:patronage?patronage.action:godhood&&!precision?.godhood?godhood.action:mysticism&&!precision?.mysticism?mysticism.action:covenant&&!precision?.covenant?covenant.action:transmutation&&!precision?.transmutation?transmutation.action:dimensional&&!precision?.dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
+ let action=waiting?{cost:0,seconds:period?.seconds??waitSeconds,dc:0,...(period?{period:{requested:waitSeconds,boundary:period.boundary}}:{})}:patronage?patronage.action:godhood&&!precision?.godhood?godhood.action:mysticism&&!precision?.mysticism?mysticism.action:covenant&&!precision?.covenant&&!cooperativeCalibration?covenant.action:transmutation&&!precision?.transmutation?transmutation.action:dimensional&&!precision?.dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
  if(warfare)action={...action,dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
  const investment=prepareInvestment(s,q,t,nativePlans);if(investment.reason)return fail(investment.reason);nativePlans.investment=investment.factor;
- if(runicUse){const cost=runicUse.cost+(creationRunic?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
+ if(runicUse){const cost=runicUse.cost+(creationRunic||moveIntent?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  if(arcaneUse){const cost=arcaneUse.cost+(creationArcane?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  const preparationSeconds=remaining===undefined?action.seconds:t.context?.seconds??action.seconds;
  if(remaining!==undefined)action={...action,seconds:remaining};
@@ -3313,6 +3342,31 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
  }
  // Avoid expensive native planning for actors with neither a native discipline nor a workshop career.
+ // A mobile construct can fund its own intended journey without acquiring
+ // a Runic discipline or a separately authored charging station. Only
+ // attempt this when an existing local route goal fails for native power.
+ const body=mobileArtifact(s,actorId);
+ if(body&&body.v.integrity&&a.mana>0){
+  for(const g of n.goals){
+   const route=s.targets[g.targetId];
+   if(g.done||g.intent!=='move'||!route?.travel||route.location!==a.location||g.nextAt>s.time||g.requiresKnowledge&&!known.has(g.requiresKnowledge))continue;
+   const movement={actorId,intent:'move',targetId:g.targetId,...(g.inputs?{inputs:g.inputs}:{})};
+   if(planAction(s,movement,principal).reason!=='runic-capability')continue;
+   // Prepare the ordinary route with hypothetical charge, then calculate
+   // its actual duration and mana cost. Only real affordable charging
+   // actions are proposed; the hypothetical state is never committed.
+   const funded={...s,runicArtifacts:{...s.runicArtifacts,[body.id]:{...body.v,charge:Math.min(Number.MAX_SAFE_INTEGER,body.v.charge+a.mana)}}};
+   const routePlan=planAction(funded,movement,principal);if(routePlan.reason)continue;
+   const candidates=mobileChargeForTravel(s,actorId,routePlan.action.seconds,routePlan.action.cost);
+   if(!candidates)continue;
+   for(const {targetId,target} of candidates){
+    const id=targetId??'native-training-'+hash(['runic',target]).slice(0,32);
+    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:target}};
+    if(!authored.has(id)&&!planAction(planning,{actorId,intent:'cultivate-runic',targetId:id},principal).reason){if(!s.targets[id])targets[id]=target;choices.push({id,source:'native-development',targetId:id,intent:'cultivate-runic',motive:'survival',priority:45,repeat:false,done:false});}
+   }
+   if(choices.some(x=>x.intent==='cultivate-runic'&&x.motive==='survival'))break;
+  }
+ }
  if(!Object.values(trainingOwners).some(owner=>s[owner]?.[actorId])&&(!Object.keys(a.career??{}).length||!s.goods?.stocks[actorId]))return {choices,targets,shares,applications};
  // Actual useful tasks compete with invention. Select only a known local
  // unfinished observation with a genuine new finding; never fabricate a
@@ -4285,7 +4339,7 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
  if(materials!==undefined&&(p.kind!=='craft'||!record(materials)||!Object.keys(materials).length||Object.keys(materials).length>32||Object.entries(materials).some(([k,v])=>!validId(k)||!validId(v)||!Object.hasOwn(stock,v)||!stock[v])))return {...header,ready:false,reason:'material-selection'};
  // All local designs use the same known, owned-lot allocator as original
  // designs and autonomous workers. Keep explicitly selected components.
- if(Object.entries(r?.creation?.alternatives??{}).some(([slot,rule])=>Object.hasOwn(rule,'unit')&&!Object.hasOwn(materials??{},slot))){
+ if(Object.entries(r?.creation?.alternatives??{}).some(([slot,rule])=>(Object.hasOwn(rule,'unit')||rule.component===true)&&!Object.hasOwn(materials??{},slot))){
   const selected=chooseNpcCreationMaterials(planning,r,actorId,actorId,{fixed:materials??{}});
   if(selected!==null)materials={...(materials??{}),...selected};
  }

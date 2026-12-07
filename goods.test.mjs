@@ -1569,3 +1569,43 @@ test('contextual road confrontation: established arcanist and armed Martial esco
  // including exchanges and any unexercised capabilities, for GM assessment.
  ctx.diagnostic(JSON.stringify({encounter:'stonecut-road',elapsed:s.time-start,endpoint:ended()??'time-limit',initial:Object.fromEntries(['mage','escort'].map(id=>[id,record(initial,id)])),receipts,final:Object.fromEntries(['mage','escort'].map(id=>[id,record(s,id)])),weapon:{item:blade,wear:s.goods.wear?.[blade]??0}}));
 });
+
+test('original cooperative invention can require a newly specified independently made material, with real selection, trade and provenance',()=>{
+ let s=processFixture(95,true);const self=act(s,'craft','refineOre');assert.equal(self.result.success,true);s=self.state;const ownLot=self.result.inventory.creation.item;
+ s.actors.b={...structuredClone(s.actors.a),controller:'refiner',living:ordinaryHuman('Independent refiner'),knowledge:[],career:{smith:{cp:0,skills:['forging','metallurgy'],qualifications:[],reputation:0,mastery:{metallurgy:95}}}};
+ s.goods.stocks.b={};s.economy.balances.b=10;s.economy.balances.a=20;
+ const o=author(s,{recipes:{plainFrame:{inputs:{riftMetal:1},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['riftMetal']}}}},targets:{plainFrame:target('craft',{recipe:'plainFrame',dc:1})}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(o.state,'craft','plainFrame');
+ const other=(state,intent,targetId)=>{const r=act(state,intent,targetId,'b','refiner');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);return r.state;};
+ s=other(s,'gather','rawOre');s=other(s,'buy','hammer');const made=act(s,'craft','refineOre','b','refiner');assert.equal(made.result.success,true,JSON.stringify(made.result));s=made.state;const lot=made.result.inventory.creation.item;
+ const trade=author(s,{targets:{sellIndependent:target('sell',{item:lot,vendor:'shop',quantity:20,price:2}),buyIndependent:target('buy',{item:lot,vendor:'shop',quantity:20,price:3})}});assert.equal(trade.result.status,'committed',JSON.stringify(trade.result));s=trade.state;
+ const design={workshop:'plainFrame',name:'Cooperative spatial frame',components:[{slot:'spatial-insert',property:'spatial',quantity:10,requirements:{unit:'gram',form:'ingot',properties:{spatial:80}},contributor:{design:'refine',minimumQuality:50}}]};
+ const inspect=(state,x=design,materials)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',x,materials);
+ assert.equal(inspect(s).ready,false);assert.equal(inspect(s,design,{'spatial-insert':ownLot}).reason,'creation-contributor');
+ s=other(s,'sell','sellIndependent');s=step(s,'buy','buyIndependent');
+ const invalid=structuredClone(design);invalid.components[0].contributor.design='plainFrame';assert.equal(inspect(s,invalid).ready,false);
+ const plan=inspect(s);assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(plan.inputs.materials,{'spatial-insert':lot});
+ const independent=structuredClone(design);delete independent.components[0].contributor;const plain=inspect(s,independent);assert.equal(plain.ready,true,JSON.stringify(plain));assert.notEqual(plan.designId,plain.designId);
+ const request={...req(s,'craft',plan.targetId),inputs:plan.inputs},built=resolve(s,request,'player');assert.equal(built.result.success,true,JSON.stringify(built.result));const x=built.result.inventory.creation;
+ assert.deepEqual(x.contributors,{'spatial-insert':{item:lot,maker:'b'}});assert.equal(built.state.goods.stocks.a[lot],10);assert.equal(built.state.goods.stocks.a[ownLot],s.goods.stocks.a[ownLot]);assert.ok(x.properties.spatial>0);assert.deepEqual(resolve(built.state,request,'player').result,built.result);validate(built.state);
+});
+
+test('cooperative subassemblies preserve finished workmanship and nested maker provenance without borrowing native powers',()=>{
+ let s=creationFixture(95,true);s.actors.a.attribute=100;
+ const mat={name:'Core crystal',kind:'material',material:{grade:5,rarity:'rare',purity:100,condition:100,origin:'Finite supply',form:'crystal',unit:'piece',properties:{resonance:120},traits:[]}};
+ const o=author(s,{entities:{coreSupply:{kind:'site',name:'Core supply',summary:'Finite crystals',links:[]}},items:{coreCrystal:mat,coreTemplate:{name:'Resonant core',kind:'component'},fakeCore:{name:'Unworked core',kind:'component'}},stocks:{coreSupply:{coreCrystal:2,fakeCore:1}},recipes:{makeCore:{inputs:{coreCrystal:1},outputs:{coreTemplate:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{resonance:['coreCrystal']}}}},targets:{gatherCore:target('gather',{vendor:'coreSupply',item:'coreCrystal',quantity:1,price:0}),gatherFake:target('gather',{vendor:'coreSupply',item:'fakeCore',quantity:1,price:0}),makeCore:target('craft',{recipe:'makeCore',dc:1})}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
+ s=step(s,'craft','createSword');s=step(step(s,'gather','metal'),'gather','channel');
+ s=step(s,'gather','gatherCore');const self=act(s,'craft','makeCore');assert.equal(self.result.success,true);s=self.state;const ownCore=self.result.inventory.creation.item;
+ s.actors.b={...structuredClone(s.actors.a),controller:'specialist',living:ordinaryHuman('Independent core maker'),knowledge:[],career:{smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:95}}}};
+ s.goods.stocks.b={};s.economy.balances.b=10;s.economy.balances.a=20;
+ const other=(state,intent,targetId)=>{const result=act(state,intent,targetId,'b','specialist');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);return result.state;};
+ s=other(s,'gather','gatherCore');s=other(s,'buy','hammer');const made=act(s,'craft','makeCore','b','specialist');assert.equal(made.result.success,true,JSON.stringify(made.result));s=made.state;const core=made.result.inventory.creation.item;
+ const trade=author(s,{targets:{sellCore:target('sell',{item:core,vendor:'shop',quantity:1,price:2}),buyCore:target('buy',{item:core,vendor:'shop',quantity:1,price:3})}});assert.equal(trade.result.status,'committed',JSON.stringify(trade.result));s=step(trade.state,'gather','gatherFake');
+ const design={workshop:'createSword',name:'Composite resonant blade',components:[{slot:'resonant-core',property:'resonance',quantity:1,requirements:{component:true,minimumGrade:1,properties:{resonance:60}},contributor:{design:'makeCore',minimumQuality:50}}]};
+ const inspect=(state,materials)=>inspectPhysicalDesign({text:JSON.stringify(state)},state.campaignId,'player','a',design,materials);
+ assert.equal(inspect(s).ready,false);assert.equal(inspect(s,{'resonant-core':ownCore}).reason,'creation-contributor');assert.equal(inspect(s,{'resonant-core':'fakeCore'}).reason,'material-selection');
+ s=other(s,'sell','sellCore');s=step(s,'buy','buyCore');
+ const plan=inspect(s);assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(plan.inputs.materials,{'resonant-core':core});
+ const q={...req(s,'craft',plan.targetId),inputs:plan.inputs},built=resolve(s,q,'player');assert.equal(built.result.success,true,JSON.stringify(built.result));const x=built.result.inventory.creation;
+ assert.deepEqual(x.contributors,{'resonant-core':{item:core,maker:'b'}});assert.equal(x.properties.resonance,Math.floor(made.result.inventory.creation.properties.resonance*x.quality/100));assert.equal(built.state.goods.stocks.a[core],undefined);assert.equal(built.state.goods.stocks.a[ownCore],1);assert.equal(built.state.goods.items[core].creationRecord.maker,'b');assert.equal(x.nativeWork,undefined);
+ assert.deepEqual(resolve(built.state,q,'player').result,built.result);validate(built.state);assert.deepEqual(decode(JSON.stringify(built.state),built.state.campaignId),built.state);
+});

@@ -1,10 +1,11 @@
-import {covenantCreationTarget} from './creation-convergence.mjs';
+import {artifactSpiritActive} from './runic-host.mjs';
+import {covenantCreationTarget,covenantCalibrationTarget} from './creation-convergence.mjs';
 // Intermediate Spirit Covenant Arts. Terms and permission are owned by independent actors.
 import {prepareTravel} from './travel-law.mjs';
 import {innateCovenant} from './covenant-refinement.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
-const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
+const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&artifactSpiritActive(s,a);
 const local=(s,a,b)=>live(s,a)&&live(s,b)&&s.actors[a].location===s.actors[b].location;
 const known=(s,a,f)=>s.actors[a]?.knowledge.includes(f);
 const mFor=(s,a)=>s.covenant?.[a],rank=m=>m?.proofs.length??0;
@@ -23,7 +24,7 @@ export function intermediateCovenantReady(l,m,n){const count=g=>m.open.filter(k=
 const middleActorKeys=['refinement','coordination','projection','embodiment','additionalAttunement','attunementOffer'];
 const middlePactKeys=['amendment','extended','permission','coordinated','projected','embodied','embodimentUsed','renewal'];
 const modes=['cooperative','projection','embodiment'];
-function permissionTarget(s,k){const t=s.targets[k];return t?.covenantUse?t:covenantCreationTarget(s,t);}
+function permissionTarget(s,k){const t=s.targets[k];return t?.covenantUse?t:covenantCreationTarget(s,t)??covenantCalibrationTarget(s,t);}
 function targetUse(s,k,p,mode){const t=permissionTarget(s,k);return t?.covenantUse?.pact===p&&t.covenantUse.mode===mode?t:null;}
 export function validMiddleActor(s,a,l,m){const r=rank(m);
  if(l.maxGrade<9)return !middleActorKeys.some(k=>own(m,k));
@@ -116,7 +117,7 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  return spend((remote?8:6)+focus,(remote?3:2)+focus,{pactId,permission:{mode,target:p.target,until,source:s.actors[a].location},action:{...plan.action,cost:remote?4:2}});}
  if(k==='embody-spirit'){
  const route=s.targets[p.route],leg=prepareTravel(s.actors[a],route??{});
- if(a!==spirit||ir<8||!c.projected||!live(s,initiator)||local(s,a,initiator)||route?.location!==s.actors[a].location||leg.reason||leg.to!==s.actors[initiator].location||plan.action.seconds<leg.action.seconds)return bad;
+ if(a!==spirit||s.spirits?.[a]?.artifact||ir<8||!c.projected||!live(s,initiator)||local(s,a,initiator)||route?.location!==s.actors[a].location||leg.reason||leg.to!==s.actors[initiator].location||plan.action.seconds<leg.action.seconds)return bad;
  return spend(12,4,{pactId,embody:true,travel:{to:leg.to},action:{...plan.action,cost:leg.action.cost+6}});}
  if(k==='channel-harmony'&&p.mode){
  const mode=p.mode,n=mode==='cooperative'?7:mode==='projection'?8:9,x=c.permission,remote=mode==='projection',natural=remote&&naturalProjection(s,a,l,m),conventional=gate(n)&&(!remote||c.coordinated);

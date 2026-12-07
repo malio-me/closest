@@ -1,3 +1,4 @@
+import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './runic-host.mjs';
 import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
 import {infrastructureKinds,validateCovenantInfrastructure,registerCovenantInfrastructure,validateInfrastructureTarget,prepareInfrastructure,consumeInfrastructure,applyInfrastructure,covenantInfrastructureView,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {covenantSilenceResistance,validateCovenantIdentityLaw,enrollCovenantIdentity,validCovenantIdentity,covenantGift,covenantIdentityEffects,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,covenantIdentityView} from './covenant-identity.mjs';
@@ -9,7 +10,7 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
 const unique=a=>Array.isArray(a)&&new Set(a).size===a.length;
-const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
+const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&artifactSpiritActive(s,a);
 const local=(s,a,b)=>live(s,a)&&live(s,b)&&s.actors[a].location===s.actors[b].location;
 const known=(s,a,f)=>s.actors[a]?.knowledge.includes(f);
 const grade=m=>m.proofs.length;
@@ -59,7 +60,7 @@ function validPact(s,k,p){
 export function validateCovenant(s){
  for(const k of ['covenantLaws','covenant','spirits','covenantPacts','spiritMessages'])if(own(s,k)&&!rec(s[k]))throw Error('invalid Covenant registry');
  for(const [k,l] of Object.entries(s.covenantLaws??{})){if(!id(k))throw Error('invalid Covenant law identity');validLaw(l);}
- for(const [a,d] of Object.entries(s.spirits??{})){if(!id(a)||!s.actors[a]?.living||!only(d,['fact','axis','nature'])||!int(d.axis,1,8)||!id(d.nature)||s.world?.facts[d.fact]?.kind!=='fact'||!s.world.entities[s.world.facts[d.fact].entityId]?.links?.some(x=>x.kind==='actor'&&x.id===a)||!known(s,a,d.fact))throw Error('invalid independent spirit');}
+ for(const [a,d] of Object.entries(s.spirits??{})){if(!id(a)||!s.actors[a]?.living||!only(d,['fact','axis','nature','artifact'])||own(d,'artifact')&&!validArtifactSpirit(s,a,d.artifact)||!int(d.axis,1,8)||!id(d.nature)||s.world?.facts[d.fact]?.kind!=='fact'||!s.world.entities[s.world.facts[d.fact].entityId]?.links?.some(x=>x.kind==='actor'&&x.id===a)||!known(s,a,d.fact))throw Error('invalid independent spirit');}
  for(const [a,m] of Object.entries(s.covenant??{})){const l=lawFor(s,a);if(!s.actors[a]?.living||!l||!own(profiles,potential(s,a))||!only(m,['law','proofs','open','study','cru','strain','assessed','perceived','communion','attuned','binding','harmony','refinement','coordination','projection','embodiment','additionalAttunement','attunementOffer','aspect','transformation','network','integration','sovereignScope','worldManifestation','realmManifestation','evolutions'])||!unique(m.proofs)||grade(m)>l.maxGrade||!m.proofs.every((p,i)=>p===proofs[i]&&ready(l,m,i+1))||!unique(m.open)||m.open.includes('core')!==(grade(m)>0)||!m.open.every(k=>own(l.positions,k)&&l.positions[k].minimum<=grade(m)&&l.positions[k].requires.every(x=>m.open.includes(x)))||!only(m.study,principles)||Object.entries(m.study).some(([k,v])=>!int(v,1,l.study)||principles.indexOf(k)+1>grade(m))||!int(m.cru,0,resonanceCapacity(s,a,l,m))||!int(m.strain,0,l.maxStrain)||typeof m.assessed!=='boolean'||burden(s,a)>covenantCapacity(l,m)||!validMiddleActor(s,a,l,m)||!validateAdvancedActor(s,a,l,m)||!validateApexActor(s,a,l,m)||!validCovenantIdentity(s,a,l,m))throw Error('invalid Covenant actor');
  if(grade(m)>0?(!spirit(s,m.perceived)||!known(s,a,spirit(s,m.perceived).fact)):own(m,'perceived'))throw Error('invalid Covenant perception');
  if(grade(m)>=2?(!only(m.communion,['spirit','fact'])||m.communion.spirit!==m.perceived||!known(s,a,m.communion.fact)||s.world?.facts[m.communion.fact]?.kind!=='fact'):own(m,'communion'))throw Error('invalid Covenant communion');
@@ -99,7 +100,7 @@ export function registerCovenant(s,inputs){
  if(old!==undefined){if(own(p,'talent')||!own(profiles,old))throw Error('existing Covenant potential');}else{const t=p.talent;if(!only(t,['group','disciplines','profile'])||!id(t.group)||!unique(t.disciplines)||!t.disciplines.includes('covenant')||!t.disciplines.every(id)||own(t,'profile')&&!own(profiles,t.profile))throw Error('invalid Covenant potential');const dev=actor.living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};if(dev.potential.some(g=>g.group===t.group||g.disciplines.some(k=>t.disciplines.includes(k))))throw Error('overlapping potential');dev.potential.push({...t,profile:t.profile??draw(s)});}
  enrollCovenantIdentity(s,a,l,p);
  d[a]={law:p.law,proofs:[],open:[],study:{},cru:0,strain:0,assessed:false};}
- for(const k of ['spirits','covenantPacts'])for(const [i,v] of Object.entries(inputs[k]??{})){const d=s[k]??={};if(!id(i)||own(d,i)||k==='covenantPacts'&&own(v,'state'))throw Error('invalid Covenant registration');d[i]=structuredClone(v);}
+ for(const k of ['spirits','covenantPacts'])for(const [i,v] of Object.entries(inputs[k]??{})){const d=s[k]??={};if(!id(i)||own(d,i)||k==='covenantPacts'&&own(v,'state'))throw Error('invalid Covenant registration');d[i]=structuredClone(v);if(k==='spirits'&&v.artifact){if(!own(inputs.actors,i))throw Error('invalid artifact awakening');bindMobileArtifact(s,i,v.artifact);if(!artifactSpiritActive(s,i))throw Error('invalid artifact awakening');}}
  registerCovenantNetworks(s,inputs);registerCovenantInfrastructure(s,inputs);
 }
 const kinds=['assess','perceive-spirit','open-position','open-nexus-batch','study','resonate','regulate','offer-communion','receive-communion','attune-spirit','offer-pact','accept-pact','seal-pact','contribute-resonance','withdraw-pact','settle-pact',...middleKinds,...advancedKinds,...apexKinds,...identityKinds,...infrastructureKinds];

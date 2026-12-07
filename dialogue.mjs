@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {mobileArtifact,artifactSpiritActive} from './runic-host.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {householdPartners} from './families.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
@@ -86,10 +87,26 @@ function promises(s,a){
  return receipts.filter(x=>x.kind==='promised'&&(x.promisor===a||x.beneficiary===a)&&!ended.has(x.id)).map(x=>({...x,status:s.time>x.due?'overdue':'outstanding'}));
 }
 const living=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death;
+// An independent construct can accept or request ordinary specialist work
+// on its own body. A live, exact service agreement is the permission;
+// neither the maker nor a Covenant partner has automatic bodily access.
+function constructService(s,t,promisor,beneficiary,fact){
+ const body=mobileArtifact(s,beneficiary),p=t?.runic,m=s.runic?.[promisor],pattern=body&&s.runicPatterns[body.site.pattern],l=s.runicLaws?.[pattern?.law];
+ if(!body||!p||!['repair-artifact','calibrate-artifact','charge-core'].includes(p.kind)||p.subject!==body.id||p.law!==pattern.law||p.pact!==undefined||promisor===beneficiary||!living(s,beneficiary)||!living(s,promisor)||s.actors[promisor].location!==t.location||s.actors[beneficiary].location!==t.location||!s.world?.entities[s.world.facts[fact]?.entityId]?.links.some(x=>x.kind==='actor'&&x.id===beneficiary)||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(fact))||m?.law!==p.law||m.order<5||m.patterns[body.site.pattern]!==l.mastery)return null;
+ if(p.kind==='calibrate-artifact'&&(body.v.creator!==promisor||!body.v.integrity)||p.kind==='charge-core'&&(!body.v.integrity||!pattern.core))return null;
+ return body;
+}
+export function constructServicePermission(s,q,t){
+ const p=t?.runic,beneficiary=s.runicArtifacts?.[p?.subject]?.owner;
+ if(!beneficiary||beneficiary===q.actorId||!q.targetId||t.secret||!s.history||!mobileArtifact(s,beneficiary))return null;
+ return promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.beneficiary===beneficiary&&x.target===q.targetId&&x.intent==='cultivate-runic'&&x.body===p.subject&&x.due>=s.time+p.seconds&&constructService(s,t,q.actorId,beneficiary,x.fact))??null;
+}
 function serviceTerms(s,p,promisor,beneficiary){
  const t=s.targets[p.target],fact=s.world?.facts[p.fact];
  if(!t||t.secret||t.location!==s.actors[promisor].location||!fact||fact.kind!=='fact'||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(p.fact)))return null;
  if(t.opportunity&&(!t.opportunity.uses||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(t.opportunity.knowledge))))return null;
+ const body=constructService(s,t,promisor,beneficiary,p.fact);
+ if(body&&artifactSpiritActive(s,beneficiary))return {intent:'cultivate-runic',body:body.id};
  if(t.healthCare?.kind==='treat'&&t.healthCare.patient===beneficiary&&t.healthCare.knowledge===p.fact&&t.healthCare.uses)return {intent:'treat'};
  const work=t.profession?.kind==='work'&&t.profession.uses?t.profession:null;
  const goods=['craft','repair','gather'].includes(t.goods?.kind)&&t.goods.uses&&t.goods.institution?t.goods:null;
@@ -123,6 +140,7 @@ export function fulfilledService(s,q,result){
  if(!result.success)return null;
  const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent);
  if(!l)return null;
+ if(l.intent==='cultivate-runic'&&(result.runicCultivation?.site!==l.body||result.runicCultivation?.patient!==l.beneficiary))return null;
  if(l.intent==='work'&&!result.occupation||l.intent==='treat'&&result.health?.patientId!==l.beneficiary||['craft','repair','gather'].includes(l.intent)&&result.inventory?.institution!==l.organisation)return null;
  const {status,...record}=l;
  const late=s.time>l.due;

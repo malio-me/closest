@@ -183,8 +183,8 @@ test('native restoration accepts compatible measured replacement stock without r
  reject(r.state,'measuredRepair');
 });
 
-function manufacturedRunicHost(layered=false){
- let s=midThrough(6);s.economy??={professions:{},balances:{}};s.economy.professions??={};s.economy.balances??={};
+function manufacturedRunicHost(layered=false,initial){
+ let s=initial??midThrough(6);s.economy??={professions:{},balances:{}};s.economy.professions??={};s.economy.balances??={};
  const material={grade:6,rarity:'rare',purity:100,condition:100,origin:'Test mine',form:'ingot',properties:{hardness:120,resonance:100},traits:[]};
  const o=gm(s,{entities:{forgeDepot:entity('Forge depot')},items:{steel:{name:'Resonant steel',kind:'material',material},blank:{name:'Runic blade',kind:'weapon'}},stocks:{forgeDepot:{steel:2},b:{}},accounts:['a','b','forgeDepot'],professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},recipes:{blade:{inputs:{steel:2},outputs:{blank:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],properties:{hardness:['steel'],resonance:['steel']},challenge:70,equipment:{slot:'weapon',channel:'magical',system:'runic',property:'hardness',divisor:20,durability:{property:'hardness',divisor:10,wear:1},...(layered?{inscription:{property:'resonance',divisor:10,maximumLayers:2}}:{})}}}},targets:{getSteel:{location:'yard',progress:0,goods:{kind:'gather',item:'steel',vendor:'forgeDepot',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},forgeBlade:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:0,seconds:2,dc:1,uses:1}}}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:95}}};s.actors.a.attribute=100;
@@ -670,4 +670,186 @@ test('a known Runic diagram supports portable drafting and practice by both play
  assert.deepEqual(resolve(worked.state,workerTurn,'world'),worked);validate(worked.state);
  while(s.runic.a.patterns.travelDiagram<s.runicLaws.ra.mastery)perform('practice-pattern');
  assert.equal(s.runic.a.order,0);assert.equal(s.runicArtifacts?.travelBench,undefined);assert.deepEqual(s.goods.stocks.a,stock);assert.equal(options(s).length,0);assert.equal(s.actors.a.location,'yard');
+});
+
+test('original bound Runic design creates a real enchanted weapon and permits contextual discharge without a bespoke attack',async()=>{
+ const {inspectOriginalRunic,inspectCombatComposition}=await import('./engine.mjs');
+ let {s,item}=manufacturedRunicHost();
+ const lot={grade:5,rarity:'rare',purity:100,condition:100,origin:'Independent quarry',form:'ingot',unit:'gram',properties:{tolerance:100,durability:100},traits:['runic-family-thermal','runic-family-light']};
+ const stockSetup=gm(s,{entities:{edgeQuarry:entity('Edge quarry')},items:{edgeMetal:{name:'Compatible edge metal',kind:'material',material:lot}},stocks:{edgeQuarry:{edgeMetal:6}},targets:{collectEdgeMetal:{location:'yard',progress:0,goods:{kind:'gather',item:'edgeMetal',vendor:'edgeQuarry',quantity:6,price:0,cost:0,seconds:1,dc:0,uses:1}}}});assert.equal(stockSetup.result.status,'committed',JSON.stringify(stockSetup.result));s=stockSetup.state;
+ const design={name:'Twin thermal light edge',glyphs:['thermal-warm','light-illuminate','precision-1'],material:'plate',core:'crystal',host:{item,property:'resonance',minimum:20},components:{substrate:{item:'edgeMetal',quantity:3,unit:'gram',properties:{tolerance:'tolerance',durability:'durability'}}}};
+ assert.equal(inspectOriginalRunic(s,'a','player',{...design,components:{substrate:{...design.components.substrate,unit:'piece'}}}).ready,false);
+ const preview=inspectOriginalRunic(s,'a','player',design);assert.equal(preview.ready,true,JSON.stringify(preview));
+ const absent=structuredClone(s);delete absent.goods.stocks.a[item];assert.equal(inspectOriginalRunic(absent,'a','player',design).ready,false);
+ const invalid={...design,host:{...design.host,minimum:100000}};assert.equal(inspectOriginalRunic(s,'a','player',invalid).ready,false);
+ const draftReq={...q(s,preview.targetId),inputs:preview.inputs},drafted=resolve(s,draftReq,'player');assert.equal(drafted.result.success,true,JSON.stringify(drafted.result));s=drafted.state;
+ const id=preview.patternId,site=preview.siteId;
+ assert.deepEqual(s.runicSites[site].host,design.host);assert.equal(s.runicSites[site].portable,true);assert.equal(s.runicArtifacts[site],undefined);
+ assert.deepEqual(resolve(s,draftReq,'player'),drafted);
+ while(s.runic.a.patterns[id]<s.runicLaws.ra.mastery)s=step(s,id+'-practice');
+ const stock=s.goods.stocks.a.plate,cores=s.goods.stocks.a.crystal;
+ assert.deepEqual(s.runicSites[site].components,design.components);reject(s,id+'-inscribe','materials-or-tools');s=step(s,'collectEdgeMetal','gather');
+ s=step(s,id+'-inscribe');assert.equal(s.goods.stocks.a.plate,stock);assert.equal(s.goods.stocks.a.edgeMetal,3);assert.equal(s.goods.stocks.a.crystal,cores-1);assert.equal(s.goods.stocks.a[item],1);assert.deepEqual(s.runicArtifacts[site].components,{edgeMetal:3,crystal:1});
+ const cast={runicCast:{site,application:'warm',opponent:'b',tempo:'quick',investment:1}};
+ const disclosure=gm(s,{entities:{knownPeer:{kind:'person',name:'Known peer',summary:'An encountered peer.',links:[{kind:'actor',id:'b'}]}},facts:{'fact-known-peer':{entityId:'knownPeer',kind:'fact',discovery:'narrative',text:'The peer is present.'}},targets:{fitEdge:{location:'yard',progress:0,goods:{kind:'equip',item,cost:0,seconds:1,dc:0,uses:1}},rechargeEdge:t('charge-core',site,{amount:20})}});
+ assert.equal(disclosure.result.status,'committed',JSON.stringify(disclosure.result));s=disclosure.state;s.actors.a.knowledge.push('fact-known-peer');
+ const inspect=(state,spec=cast)=>inspectCombatComposition(state,'a','player',spec);
+ assert.equal(inspect(s).ready,false);
+ s=step(s,id+'-charge');s=step(s,id+'-use-0','attempt');
+ assert.equal(inspect(s).ready,false);s=step(s,'fitEdge','equip');assert.equal(inspect(s).ready,false);
+ s=step(s,'rechargeEdge');const ready=inspect(s);assert.equal(ready.ready,true,JSON.stringify(ready));assert.equal(inspect(s,{runicCast:{...cast.runicCast,application:'illuminate'}}).ready,false);
+ const request={...q(s,ready.targetId,'attempt'),inputs:ready.inputs},hit=resolve(s,request,'player');
+ assert.equal(hit.result.success,true,JSON.stringify(hit.result));assert.equal(hit.result.combat.weapon.item,item);assert.ok(hit.result.runeUse.chargeDelta<0);assert.ok(hit.result.runeUse.integrityDelta<0);assert.equal(hit.result.combat.weapon.integrity.wear,1);
+ assert.equal(hit.state.runicArtifacts[site].charge,s.runicArtifacts[site].charge+hit.result.runeUse.chargeDelta);
+ assert.deepEqual(resolve(hit.state,request,'player'),hit);validate(hit.state);
+ const broken=structuredClone(s);broken.goods.wear={[item]:Math.floor(s.goods.items[item].creationRecord.properties.hardness/10)};assert.equal(inspect(broken).ready,false);
+});
+
+test('portable enchanted equipment can undergo paid native calibration without a new artifact or automatic advancement',()=>{
+ let initial=midThrough(6,middleSetup(2,{focus:'glyph-comprehension'}));
+ initial.runicLaws.ra=withRunicRefinement(initial.runicLaws.ra);validate(initial);
+ let {s,item}=manufacturedRunicHost(false,initial);
+ const site={location:'yard',pattern:'pattern-4',portable:true,host:{item,property:'resonance',minimum:20}};
+ const calibrationMaterial={item:'refinedStock',unit:'gram',quantity:3,properties:{tolerance:'tolerance',durability:'durability'}};
+ const lot={grade:5,rarity:'rare',purity:100,condition:100,origin:'Independent quarry',form:'ingot',unit:'gram',properties:{tolerance:100,durability:100},traits:['runic-family-thermal','runic-family-light']};
+ const o=gm(s,{entities:{refinableEdge:entity('Refinable edge'),refinementQuarry:entity('Refinement quarry')},items:{refinedStock:{name:'Refined calibration stock',kind:'material',material:lot}},stocks:{refinementQuarry:{refinedStock:6}},runicSites:{refinableEdge:site},targets:{collectRefinement:{location:'yard',progress:0,goods:{kind:'gather',item:'refinedStock',vendor:'refinementQuarry',quantity:6,price:0,cost:0,seconds:1,dc:0,uses:1}},makeEdge:t('inscribe','refinableEdge'),chargeEdge:t('charge-core','refinableEdge',{amount:20}),proveEdge:context('refinableEdge','warm'),refineEdge:{...t('calibrate-artifact','refinableEdge',{calibrationMaterial}),location:'annex'}}});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
+ s=step(s,'makeEdge');s=step(s,'chargeEdge');s=step(s,'out','move');reject(s,'refineEdge');s=step(s,'back','move');s=step(s,'proveEdge','attempt');s=step(s,'out','move');reject(s,'refineEdge','materials-or-tools');s=step(s,'back','move');s=step(s,'collectRefinement','gather');s=step(s,'out','move');
+ const invalid=structuredClone(s);invalid.targets.refineEdge.runic.calibrationMaterial.properties.durability='missing';assert.throws(()=>validate(invalid),/invalid Runic calibration target/);
+ const absent=structuredClone(s);delete absent.goods.stocks.a[item];reject(absent,'refineEdge');
+ const broken=structuredClone(s);broken.goods.wear={[item]:Math.floor(s.goods.items[item].creationRecord.properties.hardness/10)};reject(broken,'refineEdge');
+ const mana=s.actors.a.mana,stock=s.goods.stocks.a.plate,charge=s.runicArtifacts.refinableEdge.charge,order=s.runic.a.order,request=q(s,'refineEdge'),done=resolve(s,request,'player');
+ assert.equal(done.result.success,true,JSON.stringify(done.result));s=done.state;assert.equal(s.actors.a.mana,mana-4);assert.equal(s.goods.stocks.a.plate,stock);assert.equal(s.goods.stocks.a.refinedStock,3);assert.deepEqual(done.result.runicCultivation.consumed,['refinedStock','refinedStock','refinedStock']);assert.equal(s.goods.stocks.a[item],1);assert.equal(s.runicArtifacts.refinableEdge.charge,charge);assert.equal(s.runicArtifacts.refinableEdge.calibration.level,1);assert.equal(s.runic.a.order,order);assert.deepEqual(resolve(s,request,'player'),done);validate(s);
+});
+
+test('a twice calibrated enchanted host can awaken one independently acting spirit; transfer preserves identity rather than granting obedience',async()=>{
+ let initial=midThrough(6,middleSetup(2,{focus:'glyph-comprehension'}));initial.runicLaws.ra=withRunicRefinement(initial.runicLaws.ra);validate(initial);
+ let {s,item}=manufacturedRunicHost(false,initial);s.economy.balances.b=10;s.economy.balances.forgeDepot=10;
+ const site={location:'yard',pattern:'pattern-4',portable:true,host:{item,property:'resonance',minimum:20}};
+ const o=gm(s,{entities:{voiceEdge:entity('Voice edge')},runicSites:{voiceEdge:site},targets:{makeVoice:t('inscribe','voiceEdge'),chargeVoice:t('charge-core','voiceEdge',{amount:20}),proveVoice:context('voiceEdge','warm'),refineVoice:t('calibrate-artifact','voiceEdge'),repairVoice:t('repair-artifact','voiceEdge'),sellVoice:{location:'yard',progress:0,goods:{kind:'sell',item,vendor:'forgeDepot',quantity:1,price:1,cost:0,seconds:1,dc:0,uses:1}},buyVoice:{location:'yard',progress:0,goods:{kind:'buy',item,vendor:'forgeDepot',quantity:1,price:1,cost:0,seconds:1,dc:0,uses:1}}}});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;s=step(step(step(s,'makeVoice'),'chargeVoice'),'proveVoice','attempt');
+ const first=q(s,'refineVoice');s=resolve(s,first,'player').state;
+ const actor={controller:'world',location:'yard',mana:0,attribute:10,proficiency:0,knowledge:['fact-voice','fact-secret-voice'],living:{...ordinaryHuman('Aster'),origin:'spirit'},agency:{personality:{ambition:30,diligence:70,caution:90,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:['fact-voice'],carePolicy:'never',routine:{interval:1,nextAt:0}}};
+ actor.agency.goals.push({id:'meet-witness',intent:'interact',targetId:'greetWitness',motive:'social',priority:90,repeat:false,done:false},{id:'warm-witness',intent:'attempt',targetId:'warmWitness',motive:'aid',priority:10,repeat:false,done:false});
+ const witness={controller:'world',location:'yard',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Witness'),agency:{personality:{ambition:10,diligence:40,caution:10,compassion:50,sociability:80},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never'}};
+ const binding={entities:{voice:{kind:'person',name:'Aster',summary:'An independent awakened voice',links:[{kind:'actor',id:'voice'}]}},facts:{'fact-voice':{entityId:'voice',kind:'fact',discovery:'narrative',text:'Aster has awakened within the blade.'},'fact-secret-voice':{entityId:'voice',kind:'fact',discovery:'narrative',text:'Aster has a private memory.'}},actors:{voice:actor,witness},spirits:{voice:{fact:'fact-voice',axis:2,nature:'inscription',artifact:{site:'voiceEdge',receipt:first.requestId}}},targets:{warmWitness:context('voiceEdge','warm',{actorId:'voice'}),greetWitness:{location:'yard',progress:0,social:{npc:'witness',kind:'greet',seconds:1}},greetVoice:{location:'yard',progress:0,social:{npc:'voice',kind:'greet',seconds:1}},askVoice:{location:'yard',progress:0,social:{npc:'voice',kind:'request-knowledge',topic:'fact-secret-voice',seconds:1}}}};
+ assert.equal(gm(s,binding).result.status,'rejected');
+ const second=q(s,'refineVoice'),calibrated=resolve(s,second,'player');assert.equal(calibrated.result.success,true,JSON.stringify(calibrated.result));s=calibrated.state;binding.spirits.voice.artifact.receipt=second.requestId;
+ const awake=gm(s,binding);assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));s=awake.state;
+ assert.equal(s.spirits.voice.artifact.site,'voiceEdge');assert.equal(s.covenantPacts,undefined);
+ const turn=nextNpcTurn(s,'world');assert.equal(turn?.actorId,'voice');const independent=resolve(s,turn,'world');assert.equal(independent.result.status,'committed',JSON.stringify(independent.result));assert.equal(independent.result.npcAction.targetId,'greetWitness');s=independent.state;assert.equal(s.actors.voice.agency.goals[0].done,true);assert.equal(s.actors.witness.agency.memory.at(-1).actorId,'voice');validate(s);
+ const {prepareRunicUse}=await import('./runic.mjs');const ownWork=s.targets.warmWitness,plan=(state,target=ownWork)=>prepareRunicUse(state,{actorId:'voice'},target);
+ assert.equal(plan(s).reason,undefined);assert.equal(plan(s,{...ownWork,context:{...ownWork.context,actorId:'a'}}).reason,'runic-capability');assert.equal(plan(s,{...ownWork,combat:{kind:'strike',weapon:true}}).reason,'runic-capability');
+ const drained=structuredClone(s);drained.runicArtifacts.voiceEdge.charge=0;assert.equal(plan(drained).reason,'runic-capability');
+ const stored=structuredClone(s);delete stored.goods.stocks.a[item];assert.equal(plan(stored).reason,'runic-capability');
+ s=step(s,'greetVoice','interact');const beforeUse=structuredClone(s.runicArtifacts.voiceEdge),initiative=nextNpcTurn(s,'world');assert.equal(initiative?.actorId,'voice');const warmth=resolve(s,initiative,'world');assert.equal(warmth.result.success,true,JSON.stringify(warmth.result));assert.equal(warmth.result.npcAction.targetId,'warmWitness');s=warmth.state;assert.equal(s.actors.voice.mana,0);assert.equal(s.runic?.voice,undefined);assert.equal(s.runicArtifacts.voiceEdge.owner,'a');assert.equal(s.goods.stocks.a[item],1);assert.ok(s.runicArtifacts.voiceEdge.charge<beforeUse.charge);assert.ok(s.runicArtifacts.voiceEdge.integrity<beforeUse.integrity);assert.deepEqual(resolve(s,initiative,'world'),warmth);validate(s);
+ const declined=act(s,'askVoice','interact');assert.equal(declined.result.social.outcome,'declined');s=declined.state;assert.ok(!s.actors.a.knowledge.includes('fact-secret-voice'));
+ const greet=act(s,'greetVoice','interact');assert.equal(greet.result.social.outcome,'reserved');s=greet.state;
+ s=step(s,'out','move');assert.equal(s.actors.voice.location,'annex');s=step(s,'back','move');
+ const damaged=structuredClone(s);damaged.runicArtifacts.voiceEdge.integrity=0;validate(damaged);reject(damaged,'greetVoice','access','interact');const repaired=step(damaged,'repairVoice');assert.ok(repaired.runicArtifacts.voiceEdge.integrity>0);assert.equal(act(repaired,'greetVoice','interact').result.status,'committed');
+ const memory=structuredClone(s.actors.voice.agency.memory);s=step(s,'sellVoice','sell');reject(s,'greetVoice','access','interact');s=buyer(s,'buyVoice','buy');assert.equal(s.runicArtifacts.voiceEdge.owner,'b');assert.deepEqual(s.actors.voice.agency.memory,memory);
+ const reply=resolve(s,{...q(s,'askVoice','interact'),actorId:'b'},'buyer');assert.equal(reply.result.social.outcome,'declined');validate(reply.state);
+ assert.deepEqual(resolve(reply.state,{...q(s,'askVoice','interact'),actorId:'b'},'buyer').result,reply.result);
+});
+
+test('a proven fixed construct can awaken its own operator consciousness and use refined native capabilities by independent initiative',async()=>{
+ let s=apexThrough(13,readyRoute(apexSetup({focus:'glyph-comprehension'})));
+ s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);validate(s);
+ const setup=gm(s,{targets:{refineConstruct:t('calibrate-artifact','triple'),rechargeConstruct:t('charge-core','triple',{amount:20})}});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));s=setup.state;
+ s=step(s,'repairTriple');s=step(s,'refineConstruct');const request=q(s,'refineConstruct'),cal=resolve(s,request,'player');assert.equal(cal.result.success,true,JSON.stringify(cal.result));s=cal.state;
+ const mind={controller:'world',location:'yard',mana:0,attribute:80,proficiency:0,knowledge:['fact-construct-mind'],living:{...ordinaryHuman('Hearth'),origin:'spirit'},agency:{personality:{ambition:60,diligence:90,caution:30,compassion:70,sociability:30},relationships:{},goals:[{id:'warm-room',intent:'attempt',targetId:'selfWarm',motive:'aid',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:['fact-construct-mind'],carePolicy:'never',routine:{interval:1,nextAt:0}}};
+ const binding={entities:{hearthMind:{kind:'person',name:'Hearth',summary:'The independent consciousness of a fixed construct.',links:[{kind:'actor',id:'hearthMind'}]}},facts:{'fact-construct-mind':{entityId:'hearthMind',kind:'fact',discovery:'narrative',text:'Hearth has awakened within the thermal regulator.'}},actors:{hearthMind:mind},spirits:{hearthMind:{fact:'fact-construct-mind',axis:1,nature:'thermal',artifact:{site:'triple',receipt:request.requestId}}},targets:{selfWarm:{...context('triple','warm',{actorId:'hearthMind'}),runicUse:{site:'triple',application:'warm',construct:true}},greetHearth:{location:'yard',progress:0,social:{npc:'hearthMind',kind:'greet',seconds:1}}}};
+ const awake=gm(s,binding);assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));s=awake.state;
+ assert.equal(s.runicArtifacts.triple.apex.operator,'c');assert.equal(s.actors.hearthMind.mana,0);assert.equal(s.runic?.hearthMind,undefined);
+ const {prepareRunicUse}=await import('./runic.mjs');
+ if(prepareRunicUse(s,{actorId:'hearthMind'},s.targets.selfWarm).reason)s=step(s,'rechargeConstruct');
+ const before=structuredClone(s.runicArtifacts.triple),turn=nextNpcTurn(s,'world');assert.equal(turn?.actorId,'hearthMind');const done=resolve(s,turn,'world');assert.equal(done.result.success,true,JSON.stringify(done.result));assert.equal(done.result.npcAction.targetId,'selfWarm');s=done.state;
+ assert.ok(s.runicArtifacts.triple.charge<before.charge);assert.ok(s.runicArtifacts.triple.integrity<before.integrity);assert.equal(s.actors.hearthMind.agency.goals[0].done,true);assert.equal(s.runicArtifacts.triple.apex.operator,'c');assert.deepEqual(resolve(s,turn,'world'),done);validate(s);
+ s=step(s,'out','move');assert.equal(s.actors.hearthMind.location,'yard');s=step(s,'back','move');const broken=structuredClone(s);broken.runicArtifacts.triple.integrity=0;reject(broken,'greetHearth','access','interact');validate(broken);
+});
+
+
+test('contextual portable maintenance repairs and calibrates the actual held inscription without a bespoke target',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ let initial=midThrough(6,middleSetup(2,{focus:'glyph-comprehension'}));initial.runicLaws.ra=withRunicRefinement(initial.runicLaws.ra);validate(initial);
+ let {s,item}=manufacturedRunicHost(false,initial);
+ const site={location:'yard',pattern:'pattern-4',portable:true,host:{item,property:'resonance',minimum:20}};
+ const o=gm(s,{entities:{journeyEdge:entity('Journey edge')},runicSites:{journeyEdge:site},targets:{makeJourneyEdge:t('inscribe','journeyEdge'),chargeJourneyEdge:t('charge-core','journeyEdge',{amount:20}),proveJourneyEdge:context('journeyEdge','warm')}});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;s=step(step(step(s,'makeJourneyEdge'),'chargeJourneyEdge'),'proveJourneyEdge','attempt');s=step(s,'out','move');
+ const find=(state,kind)=>nativeProgressionOptions(state,'a','player').find(x=>x.kind===kind&&x.subject==='journeyEdge');
+ const before=JSON.stringify(s),cal=find(s,'calibrate-artifact');assert.ok(cal);assert.equal(cal.source,'contextual');assert.ok(cal.expenditure.some(x=>x.resource==='material'&&x.owner==='plate'&&x.amount===1));assert.equal(JSON.stringify(s),before);
+ const missing=structuredClone(s);delete missing.goods.stocks.a[item];assert.equal(find(missing,'calibrate-artifact'),undefined);
+ const restricted=gm(s,{targets:{restrictedCal:{...t('calibrate-artifact','journeyEdge'),location:'yard'}}});assert.equal(restricted.result.status,'committed');assert.equal(find(restricted.state,'calibrate-artifact'),undefined);
+ const request=q(s,cal.targetId),done=resolve(s,request,'player');assert.equal(done.result.success,true,JSON.stringify(done.result));assert.equal(done.state.runicArtifacts.journeyEdge.calibration.level,1);assert.deepEqual(resolve(done.state,request,'player'),done);s=done.state;validate(s);
+ const charge=find(s,'charge-core');assert.ok(charge);s=step(s,charge.targetId);assert.ok(s.runicArtifacts.journeyEdge.charge>done.state.runicArtifacts.journeyEdge.charge);
+ const repair=find(s,'repair-artifact');assert.ok(repair);s=step(s,repair.targetId);assert.ok(s.runicArtifacts.journeyEdge.integrity>done.state.runicArtifacts.journeyEdge.integrity);
+ assert.equal(s.goods.stocks.a[item],1);assert.equal(s.runicArtifacts.journeyEdge.creator,'a');validate(s);
+});
+
+
+test('a separately built powered construct awakens as its own body and travels independently with finite native charge and wear',async()=>{
+ const {prepareMobileRunicTravel}=await import('./runic.mjs');
+ let s=apexThrough(13,readyRoute(apexSetup({focus:'glyph-comprehension'})));
+ s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);s.runicLaws.ra.materials.plate.families.push('motion','structure');validate(s);
+ const {inspectOriginalRunic}=await import('./engine.mjs');
+ const design={name:'Articulated powered chassis',glyphs:['motion-guide','structure-brace'],material:'plate',core:'crystal',portable:true};
+ const setup=gm(s,{targets:{learnGuide:t('study-glyph','motion-guide'),learnBrace:t('study-glyph','structure-brace')}});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));s=setup.state;
+ for(const [glyph,target] of [['motion-guide','learnGuide'],['structure-brace','learnBrace']])while((s.runic.a.study[glyph]??0)<s.runicLaws.ra.glyphs[glyph].study)s=step(s,target);
+ const {core,...unpowered}=design;assert.equal(inspectOriginalRunic(s,'a','player',unpowered).ready,false);
+ const snapshot=JSON.stringify(s),preview=inspectOriginalRunic(s,'a','player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),snapshot);
+ const bodyId=preview.siteId,patternId=preview.patternId,draftRequest={...q(s,preview.targetId),inputs:preview.inputs},draft=resolve(s,draftRequest,'player');assert.equal(draft.result.success,true,JSON.stringify(draft.result));s=draft.state;
+ assert.deepEqual(resolve(s,draftRequest,'player'),draft);assert.equal(s.runicSites[bodyId].portable,true);assert.equal(s.runicSites[bodyId].host,undefined);assert.equal(s.runicArtifacts[bodyId],undefined);
+ while(s.runic.a.patterns[patternId]<s.runicLaws.ra.mastery)s=step(s,patternId+'-practice');
+ const buildStock=s.goods.stocks.a.plate;s=step(s,patternId+'-inscribe');assert.equal(s.goods.stocks.a.plate,buildStock-1);
+ const work=gm(s,{targets:{chargeBody:t('charge-core',bodyId,{amount:80}),refineBody:t('calibrate-artifact',bodyId),chargeSelf:{...t('charge-core',bodyId,{amount:8}),location:'annex'}}});
+ assert.equal(work.result.status,'committed',JSON.stringify(work.result));s=work.state;
+ s=step(step(step(s,'chargeBody'),patternId+'-use-0','attempt'),patternId+'-use-1','attempt');s=step(s,'refineBody');const request=q(s,'refineBody'),cal=resolve(s,request,'player');assert.equal(cal.result.success,true,JSON.stringify(cal.result));s=cal.state;
+ const mind={controller:'world',location:'yard',mana:12,attribute:80,proficiency:0,knowledge:['fact-walker'],living:{...ordinaryHuman('Walker'),origin:'spirit'},agency:{personality:{ambition:60,diligence:90,caution:30,compassion:70,sociability:30},relationships:{},goals:[{id:'explore',intent:'move',targetId:'out',motive:'growth',priority:100,repeat:false,done:false},{id:'recharge',intent:'cultivate-runic',targetId:'chargeSelf',motive:'survival',priority:50,repeat:false,done:false}],memory:[],consents:[],shareable:['fact-walker'],carePolicy:'never',routine:{interval:1,nextAt:0}}};
+ const binding={entities:{walker:{kind:'person',name:'Walker',summary:'An autonomous articulated body.',links:[{kind:'actor',id:'walker'}]}},facts:{'fact-walker':{entityId:'walker',kind:'fact',discovery:'narrative',text:'Walker awakened in the constructed chassis.'}},actors:{walker:mind},spirits:{walker:{fact:'fact-walker',axis:2,nature:'motion',artifact:{site:bodyId,receipt:request.requestId,mobile:true}}}};
+ const wrong=structuredClone(binding);wrong.spirits.walker.artifact.site='triple';assert.equal(gm(s,wrong).result.status,'rejected');
+ const awake=gm(s,binding);assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));s=awake.state;assert.equal(s.runicArtifacts[bodyId].owner,'walker');assert.equal(s.runicArtifacts[bodyId].creator,'a');assert.equal(s.runic?.walker,undefined);
+ const drained=structuredClone(s);drained.runicArtifacts[bodyId].charge=0;drained.actors.walker.mana=0;assert.equal(prepareMobileRunicTravel(drained,'walker',5).reason,'runic-capability');assert.equal(nextNpcTurn(drained,'world'),null);
+ const low=structuredClone(s);low.runicArtifacts[bodyId].charge=0;low.actors.walker.mana=100;const refuelTurn=nextNpcTurn(low,'world');assert.equal(refuelTurn?.actorId,'walker');const refuel=resolve(low,refuelTurn,'world');assert.equal(refuel.result.success,true,JSON.stringify(refuel.result));assert.equal(refuel.result.runicCultivation.kind,'charge-core');assert.ok(['chargeBody',patternId+'-charge'].includes(refuel.result.npcAction.targetId));assert.equal(refuel.state.runicArtifacts[bodyId].charge,-refuel.result.manaDelta);assert.equal(refuel.state.actors.walker.location,'yard');assert.equal(refuel.state.runic?.walker,undefined);assert.deepEqual(resolve(refuel.state,refuelTurn,'world'),refuel);validate(refuel.state);
+ const waypoint=gm(low,{entities:{waypoint:entity('Waystation')},targets:{returnWalker:{location:'waypoint',progress:0,travel:{to:'yard',cost:2,seconds:5}}}});assert.equal(waypoint.result.status,'committed',JSON.stringify(waypoint.result));const remote=waypoint.state;remote.actors.walker.location='waypoint';remote.actors.walker.agency.goals=[{id:'return-home',intent:'move',targetId:'returnWalker',motive:'growth',priority:100,repeat:false,done:false}];validate(remote);const contextualTurn=nextNpcTurn(remote,'world');assert.equal(contextualTurn?.actorId,'walker');const contextual=resolve(remote,contextualTurn,'world');assert.equal(contextual.result.success,true,JSON.stringify(contextual.result));assert.ok(contextual.result.npcAction.targetId.startsWith('native-training-'));assert.equal(contextual.state.runicArtifacts[bodyId].charge,-contextual.result.manaDelta);assert.equal(contextual.state.actors.walker.location,'waypoint');assert.equal(contextual.state.runic?.walker,undefined);validate(contextual.state);
+ const chargedPreview=structuredClone(remote);chargedPreview.runicArtifacts[bodyId].charge=80;const required=prepareMobileRunicTravel(chargedPreview,'walker',5).charge;assert.ok(required>contextual.state.runicArtifacts[bodyId].charge);
+ const insufficient=structuredClone(remote);insufficient.actors.walker.mana=required+1;assert.equal(nextNpcTurn(insufficient,'world'),null);
+ const hiddenGoal=structuredClone(remote);hiddenGoal.actors.walker.agency.goals[0].requiresKnowledge='fact-walker';assert.equal(nextNpcTurn(hiddenGoal,'world')?.actorId,'walker');
+ let returnState=contextual.state,cycles=1,journey;for(let i=0;i<10;i++){
+  returnState=step(returnState,returnState.actors.a.location==='yard'?'out':'back','move');
+  const journeyTurn=nextNpcTurn(returnState,'world');assert.equal(journeyTurn?.actorId,'walker');const next=resolve(returnState,journeyTurn,'world');assert.equal(next.result.success,true,JSON.stringify(next.result));validate(next.state);
+  if(next.result.movement){journey=next;assert.equal(next.result.manaDelta,-2);assert.equal(next.state.actors.walker.location,'yard');assert.equal(next.state.runicArtifacts[bodyId].charge,returnState.runicArtifacts[bodyId].charge-required);break;}
+  assert.equal(next.result.runicCultivation.kind,'charge-core');assert.equal(next.state.runicArtifacts[bodyId].charge-returnState.runicArtifacts[bodyId].charge,-next.result.manaDelta);assert.equal(next.state.actors.walker.location,'waypoint');cycles++;returnState=next.state;
+ }assert.ok(journey);assert.ok(cycles>1);assert.equal(journey.state.actors.walker.mana,remote.actors.walker.mana-required-2);
+ const immobile=structuredClone(low);immobile.runicArtifacts[bodyId].integrity=0;assert.equal(nextNpcTurn(immobile,'world'),null);
+ const before=structuredClone(s.runicArtifacts[bodyId]),turn=nextNpcTurn(s,'world');assert.equal(turn?.actorId,'walker');const moved=resolve(s,turn,'world');assert.equal(moved.result.success,true,JSON.stringify(moved.result));assert.equal(moved.result.npcAction.targetId,'out');s=moved.state;assert.equal(s.actors.walker.location,'annex');assert.equal(s.actors.a.location,'yard');assert.ok(s.runicArtifacts[bodyId].charge<before.charge);assert.ok(s.runicArtifacts[bodyId].integrity<before.integrity);assert.deepEqual(resolve(s,turn,'world'),moved);validate(s);
+ reject(s,'chargeBody');s=step(s,'out','move');const chargeBefore=s.runicArtifacts[bodyId].charge,energy=s.actors.walker.mana,chargeTurn=nextNpcTurn(s,'world');assert.equal(chargeTurn?.actorId,'walker');const charged=resolve(s,chargeTurn,'world');assert.equal(charged.result.success,true,JSON.stringify(charged.result));assert.equal(charged.result.npcAction.targetId,'chargeSelf');assert.equal(charged.state.runicArtifacts[bodyId].charge,chargeBefore+8);assert.equal(charged.state.actors.walker.mana,energy-8);assert.equal(charged.state.runic?.walker,undefined);validate(charged.state);
+ s=charged.state;
+ const workshop=gm(s,{targets:{repairWalker:{...t('repair-artifact',bodyId),location:'annex'},refineWalker:{...t('calibrate-artifact',bodyId),location:'annex'},greetWalker:{location:'annex',progress:0,social:{npc:'walker',kind:'greet',seconds:1}}}});
+ assert.equal(workshop.result.status,'committed',JSON.stringify(workshop.result));s=workshop.state;
+ const reveal=resolve(s,{requestId:'know-walker',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-walker']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ reject(s,'repairWalker');reject(s,'refineWalker');
+ const offer=(state,target,decision)=>resolve(state,{...q(state,'greetWalker','interact'),inputs:{purpose:'promise-service',utterance:'May I restore your body?',target,fact:'fact-walker',days:1,npcDecision:decision}},'gm');
+ const declined=offer(s,'repairWalker',false);assert.equal(declined.result.social.outcome,'declined');s=declined.state;reject(s,'repairWalker');
+ const agreed=offer(s,'repairWalker',true);assert.equal(agreed.result.social.outcome,'accepted',JSON.stringify(agreed.result));s=agreed.state;
+ const {nativeProgressionOptions}=await import('./engine.mjs');assert.ok(nativeProgressionOptions(s,'a','player').some(x=>x.targetId==='repairWalker'));reject(s,'refineWalker');
+ const absent=structuredClone(s);absent.actors.walker.location='yard';reject(absent,'repairWalker');
+ const noStock=structuredClone(s);delete noStock.goods.stocks.a.plate;reject(noStock,'repairWalker','materials-or-tools');
+ const expired=structuredClone(s);expired.time=agreed.result.social.commitment.due;reject(expired,'repairWalker');
+ const withdraw=resolve(s,{...q(s,'greetWalker','interact'),inputs:{purpose:'withdraw-promise',utterance:'I cannot undertake the repair.',promise:agreed.result.social.commitment.id}},'player');assert.equal(withdraw.result.social.outcome,'withdrawn');reject(withdraw.state,'repairWalker');
+ const bodyBefore=structuredClone(s.runicArtifacts[bodyId]),stock=s.goods.stocks.a.plate,repairRequest=q(s,'repairWalker'),repair=resolve(s,repairRequest,'player');assert.equal(repair.result.success,true,JSON.stringify(repair.result));assert.equal(repair.result.commitment.kind,'fulfilled');assert.equal(repair.result.runicCultivation.patient,'walker');assert.equal(repair.state.goods.stocks.a.plate,stock-1);assert.ok(repair.state.runicArtifacts[bodyId].integrity>bodyBefore.integrity);assert.equal(repair.state.runicArtifacts[bodyId].owner,'walker');assert.equal(repair.state.runicArtifacts[bodyId].charge,bodyBefore.charge);assert.deepEqual(resolve(repair.state,repairRequest,'player'),repair);s=repair.state;reject(s,'repairWalker');
+ const consent=offer(s,'refineWalker',true);assert.equal(consent.result.social.outcome,'accepted');s=consent.state;const refinement=resolve(s,q(s,'refineWalker'),'player');assert.equal(refinement.result.success,true,JSON.stringify(refinement.result));assert.equal(refinement.result.commitment.kind,'fulfilled');assert.equal(refinement.state.runicArtifacts[bodyId].calibration.level,3);assert.equal(refinement.state.runicArtifacts[bodyId].owner,'walker');assert.equal(refinement.state.runic?.walker,undefined);validate(refinement.state);
+ // A construct without any personal mana is not permanently stranded.
+ // A specialist pays their own reserve for an exact voluntary recharge.
+ const empty=structuredClone(refinement.state);empty.runicArtifacts[bodyId].charge=0;empty.actors.walker.mana=0;
+ const charging=gm(empty,{targets:{assistCharge:{...t('charge-core',bodyId,{amount:20}),location:'annex'}}});
+ assert.equal(charging.result.status,'committed',JSON.stringify(charging.result));s=charging.state;
+ reject(s,'assistCharge');const noConsent=offer(s,'assistCharge',false);assert.equal(noConsent.result.social.outcome,'declined');reject(noConsent.state,'assistCharge');
+ const agreedCharge=offer(noConsent.state,'assistCharge',true);assert.equal(agreedCharge.result.social.outcome,'accepted',JSON.stringify(agreedCharge.result));s=agreedCharge.state;
+ assert.ok(nativeProgressionOptions(s,'a','player').some(x=>x.targetId==='assistCharge'));
+ const noMana=structuredClone(s);noMana.actors.a.mana=19;reject(noMana,'assistCharge','resource');
+ const broken=structuredClone(s);broken.runicArtifacts[bodyId].integrity=0;reject(broken,'assistCharge');
+ const full=structuredClone(s);full.runicArtifacts[bodyId].charge=250;validate(full);reject(full,'assistCharge');
+ const chargeRequest=q(s,'assistCharge'),paid=resolve(s,chargeRequest,'player');assert.equal(paid.result.success,true,JSON.stringify(paid.result));assert.equal(paid.result.commitment.kind,'fulfilled');assert.equal(paid.result.runicCultivation.patient,'walker');assert.equal(paid.result.manaDelta,-20);assert.equal(paid.state.runicArtifacts[bodyId].charge,20);assert.equal(paid.state.actors.walker.mana,0);assert.equal(paid.state.runicArtifacts[bodyId].integrity,s.runicArtifacts[bodyId].integrity);assert.equal(paid.state.runicArtifacts[bodyId].owner,'walker');assert.equal(paid.state.runic?.walker,undefined);assert.deepEqual(resolve(paid.state,chargeRequest,'player'),paid);reject(paid.state,'assistCharge');validate(paid.state);
 });

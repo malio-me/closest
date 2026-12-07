@@ -20,7 +20,8 @@ export function validateMaterial(s,item){
 }
 // An explicit unit defines a property-only slot independently of any item
 // identity. Legacy exemplar slots keep their existing meaning.
-const abstractSlot=(r,slot)=>own(r.creation?.alternatives?.[slot],'unit');
+const componentSlot=(r,slot)=>r.creation?.alternatives?.[slot]?.component===true;
+const abstractSlot=(r,slot)=>own(r.creation?.alternatives?.[slot],'unit')||componentSlot(r,slot);
 export function validRecipeInputs(s,r){
  return rec(r.inputs)&&Object.keys(r.inputs).length>0&&Object.entries(r.inputs).every(([slot,n])=>id(slot)&&int(n,1)&&(abstractSlot(r,slot)||own(s.goods.items,slot)));
 }
@@ -34,11 +35,17 @@ function compatibleMaterial(s,r,slot,key){
  // A legacy common-unit process must never silently discard such a measure.
  if(process&&(process.measured===true?!int(m?.unitMass,1):m?.unitMass!==undefined))return false;
  if(!rule)return slot===key;
+ // A finished subassembly is a unique portable creation, not a mass lot.
+ // Only realised workmanship properties are carried into assembly.
+ if(componentSlot(r,slot)){
+  const x=item.creationRecord;
+  return !process&&item.kind==='component'&&!!x&&!x.facility&&!x.residue&&!m&&x.quantity===undefined&&(rule.minimumGrade===undefined||x.grade>=rule.minimumGrade)&&Object.entries(rule.properties??{}).every(([p,n])=>own(x.properties,p)&&x.properties[p]>=n)&&Object.entries(r.creation.properties??{}).every(([p,slots])=>!slots.includes(slot)||own(x.properties,p));
+ }
  return !!m&&item.kind==='material'&&m.unit===(abstractSlot(r,slot)?rule.unit:exemplar?.material?.unit)&&(rule.category===undefined||m.category===rule.category)&&(rule.form===undefined||m.form===rule.form)&&(rule.minimumGrade===undefined||m.grade>=rule.minimumGrade)&&(rule.minimumPurity===undefined||m.purity>=rule.minimumPurity)&&(rule.minimumCondition===undefined||m.condition>=rule.minimumCondition)&&(rule.traits??[]).every(t=>m.traits.includes(t))&&Object.entries(rule.properties??{}).every(([p,n])=>own(m.properties,p)&&m.properties[p]>=n)&&Object.entries(r.creation.properties??{}).every(([p,slots])=>!slots.includes(slot)||own(m.properties,p));
 }
 function validAlternatives(s,r){
  const choices=r.creation.alternatives;
- return choices===undefined||rec(choices)&&Object.keys(choices).length>0&&Object.keys(choices).length<=32&&Object.entries(choices).every(([slot,v])=>own(r.inputs,slot)&&only(v,['unit','form','category','minimumGrade','minimumPurity','minimumCondition','traits','properties'])&&(abstractSlot(r,slot)?id(v.unit):!!s.goods.items[slot]?.material&&s.goods.items[slot].kind==='material')&&(v.category===undefined||id(v.category))&&(v.form===undefined||label(v.form))&&(v.minimumGrade===undefined||int(v.minimumGrade,1))&&(v.minimumPurity===undefined||int(v.minimumPurity,1,100))&&(v.minimumCondition===undefined||int(v.minimumCondition,1,100))&&(v.traits===undefined||Array.isArray(v.traits)&&v.traits.every(label)&&new Set(v.traits).size===v.traits.length)&&(v.properties===undefined||properties(v.properties))&&(abstractSlot(r,slot)||compatibleMaterial(s,r,slot,slot)));
+ return choices===undefined||rec(choices)&&Object.keys(choices).length>0&&Object.keys(choices).length<=32&&Object.entries(choices).every(([slot,v])=>own(r.inputs,slot)&&(componentSlot(r,slot)?!r.creation.process&&r.inputs[slot]===1&&only(v,['component','minimumGrade','properties'])&&(v.minimumGrade===undefined||int(v.minimumGrade,1))&&properties(v.properties)&&Object.keys(v.properties).length>0:only(v,['unit','form','category','minimumGrade','minimumPurity','minimumCondition','traits','properties'])&&(abstractSlot(r,slot)?id(v.unit):!!s.goods.items[slot]?.material&&s.goods.items[slot].kind==='material')&&(v.category===undefined||id(v.category))&&(v.form===undefined||label(v.form))&&(v.minimumGrade===undefined||int(v.minimumGrade,1))&&(v.minimumPurity===undefined||int(v.minimumPurity,1,100))&&(v.minimumCondition===undefined||int(v.minimumCondition,1,100))&&(v.traits===undefined||Array.isArray(v.traits)&&v.traits.every(label)&&new Set(v.traits).size===v.traits.length)&&(v.properties===undefined||properties(v.properties))&&(abstractSlot(r,slot)||compatibleMaterial(s,r,slot,slot))));
 }
 // Only the selected slot identities are variable, not quantity, design, tools
 // or outputs. Aggregate same-lot allocations before any stock check.
@@ -161,7 +168,7 @@ export function validateCreation(s,r){
  }
 }
 function finishedGrade(s,r,quality){
- const ceiling=r.creation.manuscript?.subjectGrade??Math.max(1,...Object.keys(r.inputs).map(k=>s.goods.items[k].material?.grade??1));
+ const ceiling=r.creation.manuscript?.subjectGrade??Math.max(1,...Object.keys(r.inputs).map(k=>s.goods.items[k].material?.grade??(s.goods.items[k].kind==='component'?s.goods.items[k].creationRecord?.grade:undefined)??1));
  return Math.max(1,Number(BigInt(ceiling)*BigInt(quality)/100n));
 }
 export function validateCreatedItem(s,k,item){
@@ -298,7 +305,7 @@ function processedProfile(s,r,quality){
 function derivedProperties(s,r,quality){
  const derived={};
  for(const [prop,sources] of Object.entries(r.creation.properties??{})){
-  const effective=sources.map(k=>{const m=s.goods.items[k].material;return BigInt(m.properties[prop])*BigInt(m.purity)*BigInt(m.condition)/10000n;});
+  const effective=sources.map(k=>{const item=s.goods.items[k],m=item.material;return m?BigInt(m.properties[prop])*BigInt(m.purity)*BigInt(m.condition)/10000n:BigInt(item.creationRecord.properties[prop]);});
   const base=effective.reduce((a,b)=>a<b?a:b);derived[prop]=Number(base*BigInt(quality)/100n);
  }
  return derived;

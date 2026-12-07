@@ -4,6 +4,10 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+export function contributorDesign(s,key,component=false){
+ const r=s.goods?.recipes[key],d=r?.creation;
+ return !!d&&(component?!d.process&&!d.facility&&s.goods.items[Object.keys(r.outputs)[0]]?.kind==='component':!!d.process);
+}
 export function validConvergence(s,r){
  const d=r.creation,n=d.native,cs=d.contributors;
  if(n!==undefined&&(!Array.isArray(n)||!n.length||n.length>8||new Set(n.map(x=>x?.system+':'+x?.subject)).size!==n.length||!n.every(x=>{
@@ -32,7 +36,7 @@ export function validConvergence(s,r){
   return false;
  })))return false;
  const paid=(n??[]).filter(x=>x.application);if(new Set(paid.map(x=>x.system)).size!==paid.length)return false;
- if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&(s.goods.items[slot]?.material||own(d.alternatives?.[slot],'unit'))&&only(c,['design','minimumQuality'])&&s.goods.recipes[c.design]?.creation?.process&&int(c.minimumQuality,1,100))))return false;
+ if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&(s.goods.items[slot]?.material||own(d.alternatives?.[slot],'unit')||d.alternatives?.[slot]?.component===true)&&only(c,['design','minimumQuality'])&&contributorDesign(s,c.design,d.alternatives?.[slot]?.component===true)&&int(c.minimumQuality,1,100))))return false;
  return true;
 }
 export function nativeCreationReady(s,a,d){
@@ -114,6 +118,12 @@ export function prepareCreationRunic(s,q,t,creation,prepareRunicUse){
 // ability or grant mastery; the ordinary material/creation law still applies.
 // Project the exact registered craft opportunity into the existing
 // cooperative authorization contract. No extra target or permission owner.
+// Adapt one exact native workshop opportunity to the existing Covenant permission.
+export function covenantCalibrationTarget(s,t){
+ const p=t?.runic,b=s.covenantPacts?.[p?.pact],site=s.runicSites?.[p?.subject],v=s.runicArtifacts?.[p?.subject];
+ if(p?.kind!=='calibrate-artifact'||!b||p.seconds<4||!site||!(site.host||!site.portable&&v?.apex?.construct)||!v?.proven||v.creator!==b.initiator||s.spirits?.[b.spirit]?.artifact?.site!==p.subject)return null;
+ return {location:t.location,progress:t.progress,context:{actorId:b.initiator,seconds:p.seconds,cost:0,dc:p.dc,uses:t.progress?0:1,requiresKnowledge:[b.fact],successFacts:[]},covenantUse:{law:b.law,pact:p.pact,mode:'cooperative'}};
+}
 export function covenantCreationTarget(s,t){
  const g=t?.goods,d=s.goods?.recipes[g?.recipe]?.creation;
  if(g?.kind!=='craft'||g.seconds<4||g.uses>1)return null;
