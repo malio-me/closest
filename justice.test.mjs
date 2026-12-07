@@ -320,3 +320,25 @@ test('independent statutory review can reduce nonmonetary confinement without in
   validateJustice(JSON.parse(JSON.stringify(s)));
  }
 });
+
+
+test('a combined local theft sentence retains a real restitution obligation after the fine is paid',()=>{
+ const s=setup();s.justiceLaws.law.restitutionRequired=true;
+ assert.throws(()=>validateJustice(s),/justice offense/);
+ s.world.facts.lead={entityId:'court'};s.targets.sale.goods={kind:'gather',uses:1,price:0,item:'ore',quantity:1,vendor:'store',theft:{actor:'seller'}};s.justiceActions.sale.lead='lead';
+ assert.throws(()=>validateJustice(s),/restitution procedure/);
+ s.targets.return={location:'port',progress:0,context:{sharedJustice:true,uses:1,requiresKnowledge:['law-fact']}};s.justiceActions.return={law:'law',kind:'return-property'};
+ validateJustice(s);
+ const req=q('seller','sale','gather');s.targets.sale.goods.uses=0;s.targets.sale.progress=1;s.revision++;s.time++;
+ const result={success:true,inventory:{kind:'gather',items:{ore:1},coinDelta:0,theft:{source:'store',item:'ore',quantity:1}}};const justice=applyJustice(s,req,result);s.history.sale={result:{...result,justice,revision:s.revision}};
+ s.actors.inspector.knowledge.push('lead');act(s,'inspector','investigate');const sentence=act(s,'judge','adjudicate');
+ assert.equal(sentence.fine,6);assert.equal(sentence.restitutionRequired,true);
+ act(s,'seller','pay');assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,true);
+ s.goods={stocks:{seller:{ore:1},store:{}}};
+ const returnRequest={...q('seller','return'),inputs:{justiceCase:'sale'}};
+ assert.equal(prepareJustice(s,returnRequest),null);s.revision++;s.time++;
+ const returned=applyJustice(s,returnRequest,{success:true});s.history.return={result:{success:true,justice:returned,revision:s.revision}};
+ assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,false);assert.equal(s.goods.stocks.store.ore,1);
+ assert.equal(s.economy.balances.seller,4);assert.equal(s.economy.balances.court,26);
+ assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');validateJustice(s);
+});
