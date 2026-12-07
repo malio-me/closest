@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — W05 culturally distinct sentences
+
+PR #44 merged at 759f8e5 with explicit user approval; A05/E03 creation and consolidated GM guidance now authoritative. Continue W05 through the existing justice owner: permit optional zero-fine custody-only statutes and theft-specific restitution-only statutes, distinct from existing monetary fines and mixed sentences. Retain actual independent evidence, investigation, judgment, apprehension/capture, physical return, local authority and ordinary receipts. No fictitious zero-coin settlement or global morality law; existing case monetary status remains assessed for nonmonetary sentences, while custody/restitution fields express the actual consequence. Existing paid laws unchanged. Focused justice coverage authored, execution pending; no campaign migration or full regression requested.
+
 ## 7 December — A05/E03 consolidation complete; GM operating direction
 
 PR #44 exact functional candidate 031fc4a passed 2,240/2,240 ordinary and 12/12 actually executed protected native tests (47800773032). No confirmed failures remain; creation package is ready for merge approval. The only subsequent changes consolidate existing GM guidance in NARRATIVE_STANDARD.md (read-first operating guide) and link it from AGENTS.md, with explicit user corrections for fantasy-first narration/worldbuilding and full moral, personality, cultural and social variation across individuals and societies. No code or campaign changes, no new mechanics, no further comprehensive regression requested for this documentation-only update. Existing normal CI may run its ordinary smoke check. Preserve detailed NC-01, CC-01, WG-01, WG-02 and LC-01. No merge or migration without explicit approval.

@@ -234,3 +234,26 @@ test('explicit attempted-injury statute uses a real committed miss without inven
  validateJustice(s);assert.equal(justiceView(s,'seller').justiceCases[0].attempted,true);
  assert.equal(applyJustice(s,req,result),undefined);
 });
+
+
+test('a custody-only statute imposes no invented fine or payment transaction',()=>{
+ const s=setup();s.justiceLaws.law.fine=0;s.justiceLaws.law.custody={seconds:60};delete s.justiceActions.pay;
+ validateJustice(s);act(s,'seller','sale',{success:true,inventory:{kind:'sell'}});act(s,'inspector','investigate');const sentence=act(s,'judge','adjudicate');
+ assert.equal(sentence.fine,undefined);assert.equal(sentence.custodySeconds,60);assert.equal(justiceView(s,'seller').justiceCases[0].fine,undefined);assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);
+ const invalid=structuredClone(s);invalid.justiceLaws.law.enforcement={graceSeconds:60,reserveCoins:0};assert.throws(()=>validateJustice(invalid),/justice law/);
+ const pay=structuredClone(s);pay.justiceActions.pay={law:'law',kind:'pay',offense:'sale'};assert.throws(()=>validateJustice(pay),/justice action/);assert.equal(prepareJustice(pay,q('seller','pay')).reason,'justice-capability');
+ const empty=structuredClone(s);delete empty.justiceLaws.law.custody;assert.throws(()=>validateJustice(empty),/justice law/);
+});
+
+test('restitution-only local law is restricted to actual theft and has a physical return procedure',()=>{
+ const s=setup();s.justiceLaws.law.fine=0;s.justiceLaws.law.restitutionOnly=true;delete s.justiceActions.pay;
+ assert.throws(()=>validateJustice(s),/justice offense/);
+ s.world.facts['lead']={entityId:'court'};s.targets.sale.goods={kind:'gather',uses:1,price:0,item:'ore',quantity:1,vendor:'store',theft:{actor:'seller'}};s.justiceActions.sale.lead='lead';
+ assert.throws(()=>validateJustice(s),/restitution procedure/);
+ s.targets.return={location:'port',progress:0,context:{sharedJustice:true,uses:1,requiresKnowledge:['law-fact']}};s.justiceActions.return={law:'law',kind:'return-property'};
+ validateJustice(s);
+ const req=q('seller','sale','gather');s.targets.sale.goods.uses=0;s.targets.sale.progress=1;s.revision++;s.time++;
+ const result={success:true,inventory:{kind:'gather',items:{ore:1},coinDelta:0,theft:{source:'store',item:'ore',quantity:1}}};const justice=applyJustice(s,req,result);s.history.sale={result:{...result,justice,revision:s.revision}};
+ s.actors.inspector.knowledge.push('lead');act(s,'inspector','investigate');const sentence=act(s,'judge','adjudicate');assert.equal(sentence.restitutionRequired,true);assert.equal(sentence.fine,undefined);assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,true);
+ const returnRequest={...q('seller','return'),inputs:{justiceCase:'sale'}};assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');assert.equal(s.economy.balances.seller,10);validateJustice(s);
+});
