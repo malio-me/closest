@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 finite voluntary external charging
+
+Exact 0187d9c full ordinary and protected native regression 47797598250 still running at inspection. Close the genuine upkeep dead-end of an intact autonomous construct with neither core charge nor personal mana: the existing exact accepted local specialist service can authorize a native core recharge. Qualified practitioner pays their actual mana, core capacity and integrity remain authoritative; consent and fulfilment use existing receipts, no transferred ownership, automatic refill, new resource or rank. Focused coverage requested for new head while earlier full regression finishes.
+
 ## 7 December — A05 route funding closure
 
 Exact 99214cb focused 371/372 (47796572002), including all five ordinary refinement corrections. Remaining failure was a test assuming one contextual recharge could fund a route needing more than one core throughput cycle. Resolve successive actual paid NPC recharge turns before movement, verify total conservation including ordinary travel cost, and preserve the real goal throughout. Derive recharge need from the already prepared route's duration and reserve its ordinary mana cost; respect the established singular goal knowledge gate and authored charge targets. Request full ordinary and protected native regression at this corrected candidate. No extra subsystem or campaign changes.

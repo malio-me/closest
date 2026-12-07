@@ -92,8 +92,8 @@ const living=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death;
 // neither the maker nor a Covenant partner has automatic bodily access.
 function constructService(s,t,promisor,beneficiary,fact){
  const body=mobileArtifact(s,beneficiary),p=t?.runic,m=s.runic?.[promisor],pattern=body&&s.runicPatterns[body.site.pattern],l=s.runicLaws?.[pattern?.law];
- if(!body||!p||!['repair-artifact','calibrate-artifact'].includes(p.kind)||p.subject!==body.id||p.law!==pattern.law||p.pact!==undefined||promisor===beneficiary||!living(s,beneficiary)||!living(s,promisor)||s.actors[promisor].location!==t.location||s.actors[beneficiary].location!==t.location||!s.world?.entities[s.world.facts[fact]?.entityId]?.links.some(x=>x.kind==='actor'&&x.id===beneficiary)||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(fact))||m?.law!==p.law||m.order<5||m.patterns[body.site.pattern]!==l.mastery)return null;
- if(p.kind==='calibrate-artifact'&&(body.v.creator!==promisor||!body.v.integrity))return null;
+ if(!body||!p||!['repair-artifact','calibrate-artifact','charge-core'].includes(p.kind)||p.subject!==body.id||p.law!==pattern.law||p.pact!==undefined||promisor===beneficiary||!living(s,beneficiary)||!living(s,promisor)||s.actors[promisor].location!==t.location||s.actors[beneficiary].location!==t.location||!s.world?.entities[s.world.facts[fact]?.entityId]?.links.some(x=>x.kind==='actor'&&x.id===beneficiary)||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(fact))||m?.law!==p.law||m.order<5||m.patterns[body.site.pattern]!==l.mastery)return null;
+ if(p.kind==='calibrate-artifact'&&(body.v.creator!==promisor||!body.v.integrity)||p.kind==='charge-core'&&(!body.v.integrity||!pattern.core))return null;
  return body;
 }
 export function constructServicePermission(s,q,t){
