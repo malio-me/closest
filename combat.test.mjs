@@ -302,3 +302,48 @@ test('first visible ordinary preparation allows independent responses without fa
   assert.equal(out.result.combat.exchange,undefined,JSON.stringify(options));assert.equal(out.state.revision,1);assert.equal(out.state.actors.b.living.health.stamina,s.actors.b.living.health.stamina);
  }
 });
+
+
+test('attained personal spatial, covenant, sacred and divine structures retain typed resistance without funded wards',async()=>{
+ const {createStartingWorld}=await import('./starting-world.mjs');
+ const {intrinsicDurability,applyIntrinsicDurability}=await import('./native-durability.mjs');
+ const world=createStartingWorld({campaignId:'typed-intrinsic-unit',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'}});
+ // Isolated calculation snapshots with actual current native laws. These
+ // are not campaign actors, earned progression trajectories or live grants.
+ const s=setup();s.embodiedAscension=true;s.actors.b.mana=0;
+ const law=(key)=>{const pair=Object.entries(world[key]).find(([,v])=>v.refinementLaw);assert.ok(pair,key);s[key]={[pair[0]]:pair[1]};return pair;};
+ const [sp,sl]=law('dimensionalLaws'),[co,cl]=law('covenantLaws'),[my]=law('mysticismLaws'),[di]=law('divineFirmamentLaws');
+ const proofs=n=>Array(n).fill('unit-proof');
+ const resist=()=>intrinsicDurability(s,'b');
+ const hit=(kind,damage)=>({onSuccess:{damage,damageKind:kind}});
+ const apply=(kind,damage)=>applyIntrinsicDurability(s,'b',{combatImpact:true},hit(kind,damage),true);
+ s.dimensional={b:{law:sp,proofs:proofs(8),open:['nucleus-1'],integrity:sl.integrity,strain:0,sru:0}};
+ assert.equal(resist().magical,undefined);
+ const boundary=Object.keys(sl.positions).find(k=>sl.positions[k].group==='boundary');assert.ok(boundary);
+ s.dimensional.b.open.push(boundary);
+ const spatial=resist().magical;assert.ok(spatial>0);
+ assert.equal(resist().spiritual,0);
+ assert.equal(apply('magical',spatial+10).plan.onSuccess.damage,10);
+ s.dimensional.b.integrity=Math.floor(sl.integrity/2);assert.ok(resist().magical<spatial);
+ delete s.dimensional;
+ s.covenant={b:{law:co,proofs:proofs(8),open:['core'],cru:0,strain:0}};
+ const resonance=resist().spiritual;assert.ok(resonance>0);assert.equal(resist().magical,undefined);
+ assert.equal(apply('spiritual',resonance+10).report.system,'covenant');
+ s.covenant.b.strain=cl.maxStrain;assert.equal(resist().spiritual,0);
+ s.covenant.b.strain=0;
+ s.mysticism={b:{law:my,proofs:proofs(8),patron:'unit-patron',charge:0}};
+ assert.equal(resist().magical,undefined);
+ s.mysticism.b.vessel={site:'unit-site'};
+ const sacred=resist().magical;assert.ok(sacred>0);
+ assert.ok(resist().spiritual>=resonance);
+ s.divineFirmaments={b:{law:di,proofs:proofs(8),open:['spark'],deu:0}};
+ const divine=resist();assert.ok(divine.magical>sacred);assert.ok(divine.spiritual>resonance);
+ const before=structuredClone(s);
+ assert.equal(apply('spiritual',divine.spiritual+10).plan.onSuccess.damage,10);
+ assert.equal(apply('magical',divine.magical).plan.onSuccess.damage,0);
+ assert.deepEqual(s,before,'intrinsic resistance cannot spend or create reserves or mutate a pact/grant');
+ delete s.covenant;delete s.mysticism;
+ assert.equal(resist().spiritual,divine.spiritual,'hybrid structures never stack resistance');
+ assert.equal(resist().magical,divine.magical);
+ s.embodiedAscension=false;assert.equal(resist().spiritual,0);assert.equal(resist().magical,undefined);
+});
