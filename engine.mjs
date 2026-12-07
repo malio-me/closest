@@ -105,7 +105,7 @@ import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,a
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting} from './crafted-equipment.mjs';
-import {reconcileRunicHosts,hostSound} from './runic-host.mjs';
+import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits} from './runic-host.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
@@ -2472,7 +2472,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  advanceRiftEmergence(n,applyRegistration);
  advanceFrontierEncounters(n,q.actorId,applyRegistration);
  const machinery=advanceRunicMachinery(n,s.time,q.actorId);if(machinery.length)result.machinery=machinery;
- reconcileEquipment(n);reconcileRunicHosts(n);reconcileControl(n);
+ reconcileEquipment(n);reconcileRunicHosts(n);reconcileArtifactSpirits(n);reconcileControl(n);
  const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
  publishHouseVacancies(n,s.revision);
  n.history[q.requestId]={fingerprint,result};
@@ -2797,6 +2797,10 @@ function planAction(s,q,principal,remaining){
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||(!waiting&&!Object.hasOwn(s.targets,q.targetId))||(!waiting&&!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=waiting?{location:a.location,progress:0}:s.targets[q.targetId];
+ // A tethered spirit may converse and make its own spiritual decisions,
+ // but cannot walk off with the host or perform ordinary bodily work.
+ if(s.spirits?.[q.actorId]?.artifact&&(!artifactSpiritActive(s,q.actorId)||!['interact','cultivate-covenant'].includes(q.intent)))return fail('artifact-spirit-bound');
+ if(t.combat?.opponent&&!artifactSpiritActive(s,t.combat.opponent))return fail('artifact-spirit-bound');
  // Personal practice and restricted local instruction remain independent.
  // Each selected target is checked against its own native and access laws.
  // No registered target, progression, recovery or knowledge reward is

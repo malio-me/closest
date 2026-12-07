@@ -1,3 +1,4 @@
+import {artifactSpiritActive} from './runic-host.mjs';
 import {regionAt,untrackedPopulation} from './world-scope.mjs';
 import {wildlifeWitnesses} from './wildlife-instincts.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
@@ -261,7 +262,7 @@ export function prepareInteraction(s,a,t,q){
   return {reason:'unsupported'};
  }
  if(!consent&&!populationAdult(s,npcId)&&!(p.kind==='greet'&&ordinaryDialogue(q.inputs)&&populationCanConverse(s,npcId)))return {reason:'population-minor'};
- if(npc.location!==a.location)return {reason:'access'};
+ if(npc.location!==a.location||!artifactSpiritActive(s,npcId))return {reason:'access'};
  if(npc.living.health.hp===0)return {reason:'patient-unresponsive'};
  const seconds=consent?p.consentSeconds:p.seconds;
  if(consent&&(!p.uses||s.time>Number.MAX_SAFE_INTEGER-seconds-p.consentWindow))return {reason:!p.uses?'supplies':'overflow'};

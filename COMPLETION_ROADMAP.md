@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 exceptional artifact consciousness
+
+PR #44 778647f passed 297/297 ordinary focused tests (47777830714). A first exceptional awakening path reuses existing independent spirit registration and actor agency. Require an actual proven portable host-bound inscription and a successful level-two paid calibration receipt tied to that site and creator. At most one consciousness per physical host. GM authors the independent personality and knowledge; no automatic awakening, pact, control or transferable loyalty. The spirit follows physical possession, becomes unavailable when stored or the host is broken, and retains its own memories and decisions across trade. Bound spirits may converse and use ordinary Covenant actions but do not independently walk away or perform bodily work. Initial path is deliberately limited to Runic-bound spirits; further native awakening routes or independent artifact forms require distinct established mechanics, not a universal artifact ladder. Focused regression requested; latest changes unverified.
+
 ## 7 December — A05 original enchanted equipment and contextual discharge
 
 PR #44 c2f27b5 focused ordinary 208/208 (47776843605). Original Runic pattern design may bind an actual held crafted host, subject to existing Order VI portability, inscription architecture, material and charge rules. Contextual direct Runic combat permits an equipped proven bound weapon, with native law, real charge, inscription wear and weapon wear settled by existing owners. Independent NPCs can consider the same attack through their existing tactical planner. No automatic native attainment or guard via bound weapon; no new artifact system. Focused Runic and goods regression requested; new head unverified. Evolving/sentient artifacts remain open.

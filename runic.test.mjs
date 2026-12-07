@@ -714,3 +714,24 @@ test('portable enchanted equipment can undergo paid native calibration without a
  const mana=s.actors.a.mana,stock=s.goods.stocks.a.plate,charge=s.runicArtifacts.refinableEdge.charge,order=s.runic.a.order,request=q(s,'refineEdge'),done=resolve(s,request,'player');
  assert.equal(done.result.success,true,JSON.stringify(done.result));s=done.state;assert.equal(s.actors.a.mana,mana-4);assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.goods.stocks.a[item],1);assert.equal(s.runicArtifacts.refinableEdge.charge,charge);assert.equal(s.runicArtifacts.refinableEdge.calibration.level,1);assert.equal(s.runic.a.order,order);assert.deepEqual(resolve(s,request,'player'),done);validate(s);
 });
+
+test('a twice calibrated enchanted host can awaken one independently acting spirit; transfer preserves identity rather than granting obedience',()=>{
+ let initial=midThrough(6,middleSetup(2,{focus:'glyph-comprehension'}));initial.runicLaws.ra=withRunicRefinement(initial.runicLaws.ra);validate(initial);
+ let {s,item}=manufacturedRunicHost(false,initial);s.economy.balances.b=10;s.economy.balances.forgeDepot=10;
+ const site={location:'yard',pattern:'pattern-4',portable:true,host:{item,property:'resonance',minimum:20}};
+ const o=gm(s,{entities:{voiceEdge:entity('Voice edge')},runicSites:{voiceEdge:site},targets:{makeVoice:t('inscribe','voiceEdge'),chargeVoice:t('charge-core','voiceEdge',{amount:20}),proveVoice:context('voiceEdge','warm'),refineVoice:t('calibrate-artifact','voiceEdge'),sellVoice:{location:'yard',progress:0,goods:{kind:'sell',item,vendor:'forgeDepot',quantity:1,price:1,cost:0,seconds:1,dc:0,uses:1}},buyVoice:{location:'yard',progress:0,goods:{kind:'buy',item,vendor:'forgeDepot',quantity:1,price:1,cost:0,seconds:1,dc:0,uses:1}}}});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;s=step(step(step(s,'makeVoice'),'chargeVoice'),'proveVoice','attempt');
+ const first=q(s,'refineVoice');s=resolve(s,first,'player').state;
+ const actor={controller:'world',location:'yard',mana:0,attribute:10,proficiency:0,knowledge:['fact-voice','fact-secret-voice'],living:{...ordinaryHuman('Aster'),origin:'spirit'},agency:{personality:{ambition:30,diligence:70,caution:90,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:['fact-voice'],carePolicy:'never',routine:{interval:1,nextAt:0}}};
+ const binding={entities:{voice:{kind:'person',name:'Aster',summary:'An independent awakened voice',links:[{kind:'actor',id:'voice'}]}},facts:{'fact-voice':{entityId:'voice',kind:'fact',discovery:'narrative',text:'Aster has awakened within the blade.'},'fact-secret-voice':{entityId:'voice',kind:'fact',discovery:'narrative',text:'Aster has a private memory.'}},actors:{voice:actor},spirits:{voice:{fact:'fact-voice',axis:2,nature:'inscription',artifact:{site:'voiceEdge',receipt:first.requestId}}},targets:{greetVoice:{location:'yard',progress:0,social:{npc:'voice',kind:'greet',seconds:1}},askVoice:{location:'yard',progress:0,social:{npc:'voice',kind:'request-knowledge',topic:'fact-secret-voice',seconds:1}}}};
+ assert.equal(gm(s,binding).result.status,'rejected');
+ const second=q(s,'refineVoice'),calibrated=resolve(s,second,'player');assert.equal(calibrated.result.success,true,JSON.stringify(calibrated.result));s=calibrated.state;binding.spirits.voice.artifact.receipt=second.requestId;
+ const awake=gm(s,binding);assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));s=awake.state;
+ assert.equal(s.spirits.voice.artifact.site,'voiceEdge');assert.equal(s.covenantPacts,undefined);
+ const declined=act(s,'askVoice','interact');assert.equal(declined.result.social.outcome,'declined');s=declined.state;assert.ok(!s.actors.a.knowledge.includes('fact-secret-voice'));
+ const greet=act(s,'greetVoice','interact');assert.equal(greet.result.social.outcome,'reserved');s=greet.state;
+ s=step(s,'out','move');assert.equal(s.actors.voice.location,'annex');s=step(s,'back','move');
+ const memory=structuredClone(s.actors.voice.agency.memory);s=step(s,'sellVoice','sell');reject(s,'greetVoice','access','interact');s=buyer(s,'buyVoice','buy');assert.equal(s.runicArtifacts.voiceEdge.owner,'b');assert.deepEqual(s.actors.voice.agency.memory,memory);
+ const reply=resolve(s,{...q(s,'askVoice','interact'),actorId:'b'},'buyer');assert.equal(reply.result.social.outcome,'declined');validate(reply.state);
+ assert.deepEqual(resolve(reply.state,{...q(s,'askVoice','interact'),actorId:'b'},'buyer').result,reply.result);
+});

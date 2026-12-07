@@ -54,3 +54,26 @@ export function validateHostArchitecture(s,metrics){
   if(profile&&(x.layers>profile.maximumLayers||x.load>profile.capacity))throw Error('inscription architecture capacity');
  }
 }
+
+// Exceptional awakened consciousness is an independent Covenant spirit
+// tethered to one actual portable host. Possession is not consent.
+export function artifactSpiritActive(s,a){
+ const binding=s.spirits?.[a]?.artifact;if(!binding)return true;
+ const site=s.runicSites?.[binding.site],holder=site?.host&&actorOwner(s,site.host.item);
+ return !!holder&&hostSound(s,holder,site)&&s.actors[a]?.location===s.actors[holder].location;
+}
+export function validArtifactSpirit(s,a,binding){
+ if(!rec(binding)||Object.keys(binding).length!==2||typeof binding.site!=='string'||typeof binding.receipt!=='string')return false;
+ const site=s.runicSites?.[binding.site],v=s.runicArtifacts?.[binding.site],receipt=s.history[binding.receipt]?.result,x=receipt?.runicCultivation,actor=s.actors[a];
+ if(!site?.host||!site.portable||!v?.proven||!(v.calibration?.level>=2)||receipt?.success!==true||x?.kind!=='calibrate-artifact'||x.site!==binding.site||x.creator!==v.creator||!(x.calibration?.level>=2)||!actor?.agency||actor.living.origin!=='spirit'||a===v.creator)return false;
+ if(Object.entries(s.spirits??{}).some(([other,d])=>other!==a&&d.artifact&&s.runicSites[d.artifact.site]?.host?.item===site.host.item))return false;
+ const holder=actorOwner(s,site.host.item);
+ return !holder||actor.location===s.actors[holder].location;
+}
+export function reconcileArtifactSpirits(s){
+ for(const [a,d] of Object.entries(s.spirits??{})){
+  if(!d.artifact)continue;
+  const site=s.runicSites[d.artifact.site],holder=actorOwner(s,site.host.item);
+  if(holder)s.actors[a].location=s.actors[holder].location;
+ }
+}
