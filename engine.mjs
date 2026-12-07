@@ -65,7 +65,7 @@ import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
 import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
-import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,contextualRunicOrder} from './runic.mjs';
+import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
@@ -274,19 +274,19 @@ function scheduledNativeTraining(s,a,key,t){
 // Institution-bound training is not portable self-study. The academy must
 // be disclosed and the actor must have a real local membership; the ordinary
 // action planner still owns the specific affiliation and capability checks.
-const registeredRunicKinds=new Set(['draft-pattern','practice-pattern','inscribe','charge-core','advance-order']);
+const registeredRunicKinds=new Set(['draft-pattern','practice-pattern','inscribe','charge-core','advance-order','repair-artifact','calibrate-artifact']);
 function registeredRunicTraining(s,a,t){
  const p=t.runic,m=s.runic?.[a];if(!p||!m||m.law!==p.law||!registeredRunicKinds.has(p.kind)||Object.keys(t).some(k=>!['location','progress','runic','affiliation'].includes(k)))return false;
  if(t.affiliation){const o=s.organisations?.[t.affiliation.id];if(!o?.academy||!o.members[a]||!s.actors[a].knowledge.includes('fact-'+t.affiliation.id))return false;}
  if(p.kind==='advance-order')return true;
- const site=['inscribe','charge-core'].includes(p.kind)?s.runicSites?.[p.subject]:null;
+ const site=['inscribe','charge-core','repair-artifact','calibrate-artifact'].includes(p.kind)?s.runicSites?.[p.subject]:null;
  const pattern=s.runicPatterns?.[site?.pattern??p.subject];
  // Do not advertise a concealed manual, a foreign workpiece, or an
  // unowned hosted/portable inscription. Local public fixed benches use
  // the original native preparation and material checks.
  if(!pattern||pattern.manual&&!s.actors[a].knowledge.includes(pattern.manual))return false;
  if(p.kind==='inscribe'&&(site?.portable||site?.host))return false;
- if(p.kind==='charge-core'&&s.runicArtifacts?.[p.subject]?.owner!==a)return false;
+ if(['charge-core','repair-artifact','calibrate-artifact'].includes(p.kind)&&s.runicArtifacts?.[p.subject]?.owner!==a)return false;
  return true;
 }
 function institutionalTraining(s,a,t,key){
@@ -494,6 +494,7 @@ function contextualTraining(s,actorId){
  for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
  for(const x of runicEvolutionCandidates(s,actorId))add('runic',x);
  for(const x of portableChargeCandidates(s,actorId))add('runic',x);
+ for(const x of portableMaintenanceCandidates(s,actorId))add('runic',x);
  for(const {key,target} of personalGiftCandidates(s,actorId))add(key,target);
  return result;
 }
@@ -515,7 +516,7 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
-  if(t.location!==actor.location||!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(source==='registered'&&(key==='runic'&&registeredRunicTraining(s,actorId,t)||scheduledNativeTraining(s,actorId,key,t))))return;
+  if(t.location!==actor.location||!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t)||source==='registered'&&scheduledNativeTraining(s,actorId,key,t)))return;
   if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t))return;
   const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];

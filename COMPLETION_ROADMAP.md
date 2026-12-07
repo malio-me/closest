@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 contextual artifact upkeep and measured refinement
+
+PR #44 c7f0c77 focused regression 357/357 (47783873253) after correcting three fixture defects in 7046f5d. Original designs and paid calibration now accept actual compatible measured lots; portable consciousness requires intact inscription as well as host. Extend owned proven portable workpieces with contextual local repair, calibration and hosted charging using existing Runic planners and material costs. Authored maintenance opportunities take precedence; no automatic spirit permission or new rank. New focused regression pending. Mobile independent embodiment remains a separate design issue.
+
 ## 7 December — A05 independent awakened constructs
 
 PR #44 93b2764 focused regression 356/356 (47779957034). Extend awakening to proven fixed native constructs with actual level-two calibration receipt, one consciousness per installation. Fixed spirits retain independent NPC goals and can operate their own construct using ordinary paid Runic operation without replacing its existing commissioned operator, obtaining creator mastery, or moving the installation. Calibrated construct use applies existing efficiency and wear refinement. Cooperative calibration also supports fixed awakened constructs. No parallel automation or resources. New regression pending; mobile independent bodies remain a separate design question.

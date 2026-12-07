@@ -763,3 +763,21 @@ test('a proven fixed construct can awaken its own operator consciousness and use
  assert.ok(s.runicArtifacts.triple.charge<before.charge);assert.ok(s.runicArtifacts.triple.integrity<before.integrity);assert.equal(s.actors.hearthMind.agency.goals[0].done,true);assert.equal(s.runicArtifacts.triple.apex.operator,'c');assert.deepEqual(resolve(s,turn,'world'),done);validate(s);
  s=step(s,'out','move');assert.equal(s.actors.hearthMind.location,'yard');s=step(s,'back','move');const broken=structuredClone(s);broken.runicArtifacts.triple.integrity=0;reject(broken,'greetHearth','access','interact');validate(broken);
 });
+
+
+test('contextual portable maintenance repairs and calibrates the actual held inscription without a bespoke target',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ let initial=midThrough(6,middleSetup(2,{focus:'glyph-comprehension'}));initial.runicLaws.ra=withRunicRefinement(initial.runicLaws.ra);validate(initial);
+ let {s,item}=manufacturedRunicHost(false,initial);
+ const site={location:'yard',pattern:'pattern-4',portable:true,host:{item,property:'resonance',minimum:20}};
+ const o=gm(s,{entities:{journeyEdge:entity('Journey edge')},runicSites:{journeyEdge:site},targets:{makeJourneyEdge:t('inscribe','journeyEdge'),chargeJourneyEdge:t('charge-core','journeyEdge',{amount:20}),proveJourneyEdge:context('journeyEdge','warm')}});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;s=step(step(step(s,'makeJourneyEdge'),'chargeJourneyEdge'),'proveJourneyEdge','attempt');s=step(s,'out','move');
+ const find=(state,kind)=>nativeProgressionOptions(state,'a','player').find(x=>x.kind===kind&&x.subject==='journeyEdge');
+ const before=JSON.stringify(s),cal=find(s,'calibrate-artifact');assert.ok(cal);assert.equal(cal.source,'contextual');assert.ok(cal.expenditure.some(x=>x.resource==='material'&&x.owner==='plate'&&x.amount===1));assert.equal(JSON.stringify(s),before);
+ const missing=structuredClone(s);delete missing.goods.stocks.a[item];assert.equal(find(missing,'calibrate-artifact'),undefined);
+ const restricted=gm(s,{targets:{restrictedCal:{...t('calibrate-artifact','journeyEdge'),location:'yard'}}});assert.equal(restricted.result.status,'committed');assert.equal(find(restricted.state,'calibrate-artifact'),undefined);
+ const request=q(s,cal.targetId),done=resolve(s,request,'player');assert.equal(done.result.success,true,JSON.stringify(done.result));assert.equal(done.state.runicArtifacts.journeyEdge.calibration.level,1);assert.deepEqual(resolve(done.state,request,'player'),done);s=done.state;validate(s);
+ const charge=find(s,'charge-core');assert.ok(charge);s=step(s,charge.targetId);assert.ok(s.runicArtifacts.journeyEdge.charge>done.state.runicArtifacts.journeyEdge.charge);
+ const repair=find(s,'repair-artifact');assert.ok(repair);s=step(s,repair.targetId);assert.ok(s.runicArtifacts.journeyEdge.integrity>done.state.runicArtifacts.journeyEdge.integrity);
+ assert.equal(s.goods.stocks.a[item],1);assert.equal(s.runicArtifacts.journeyEdge.creator,'a');validate(s);
+});

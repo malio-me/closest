@@ -103,6 +103,25 @@ const extension=(l,p)=>{const mod=f=>p.glyphs.map(k=>l.glyphs[k]).find(g=>g.kind
 const coreCapacity=(l,p)=>p.core?l.cores[p.core].capacity+extension(l,p).capacity:0;
 // A carried core can receive the owner's mana without a fixed workshop.
 // Repair, construction, host access and transfers retain their own rules.
+// Owner-local workshop work can be declared without a bespoke target. Respect any
+// authored opportunity for this workpiece; never synthesize a pact or special workshop.
+export function portableMaintenanceCandidates(s,a){
+ const actor=s.actors[a],m=s.runic?.[a],l=s.runicLaws?.[m?.law];if(!actor?.living?.health.hp||!l?.refinementLaw)return [];
+ const out=[];
+ for(const [subject,v] of Object.entries(s.runicArtifacts??{})){
+  const site=s.runicSites[subject],p=s.runicPatterns[site.pattern];
+  if(!site.portable||v.owner!==a||v.creator!==a||!v.proven||p.law!==m.law||p.manual&&!actor.knowledge.includes(p.manual)||!hostPossessed(s,a,site))continue;
+  for(const kind of ['repair-artifact','calibrate-artifact','charge-core']){
+   if(kind==='charge-core'&&(!site.host||!p.core))continue;
+   if(Object.entries(s.targets).some(([id,t])=>t.runic?.law===m.law&&t.runic.kind===kind&&t.runic.subject===subject&&(t.location===actor.location||!id.startsWith('native-training-')&&kind!=='charge-core')))continue;
+   const extra={};if(kind==='charge-core'){extra.amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);if(extra.amount<1)continue;}
+   else if(site.components?.substrate){const b=site.components.substrate;if(s.goods?.stocks[a]?.[b.item]>=b.quantity)extra[kind==='repair-artifact'?'repairMaterial':'calibrationMaterial']=structuredClone(b);}
+   const t={location:actor.location,progress:0,runic:{law:m.law,kind,subject,seconds:10,dc:8,...extra}};
+   const plan=prepareRunic(s,{actorId:a},t);if(!plan.reason&&actor.mana>=plan.action.cost)out.push(t);
+  }
+ }
+ return out;
+}
 export function portableChargeCandidates(s,a){
  const actor=s.actors[a],m=s.runic?.[a],l=s.runicLaws?.[m?.law];
  if(s.embodiedAscension!==true||!actor?.living?.health.hp||!l)return [];
