@@ -105,7 +105,7 @@ import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,a
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting} from './crafted-equipment.mjs';
-import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact} from './runic-host.mjs';
+import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships} from './professions.mjs';
@@ -1572,15 +1572,14 @@ function composeCombat(s,a,x,awareness){
  }
  if(x.runicCast){
   const {site:id,application,opponent,tempo,against,investment}=x.runicCast,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],l=p&&s.runicLaws[p.law];
-  if(!actor.living?.health.hp||!site||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||s.runic?.[a]?.law!==p.law||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  if(!actor.living?.health.hp||!site||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||(s.runic?.[a]?.law!==p.law&&mobileArtifact(s,a)?.id!==id)||p.manual&&!actor.knowledge.includes(p.manual))return null;
   // A bound inscription is delivered only by its actual equipped host.
   // The shared weapon and Runic planners still check damage channel,
   // integrity, charge, grip, duration and all native expenditure.
   if(site.host&&(opponent===undefined||!hostSound(s,a,site)||s.goods.equipment?.[a]?.weapon!==site.host.item))return null;
   // Only roots whose actual application can deliver harm or an opposing
   // force. Utility, life and sensory inscriptions are not generic weapons.
-  const guard=opponent===undefined,thermal=['warm','cool','ignite','quench','radiate','frost','vaporize'],motion=['push','pull','vibrate','redirect'],structural=['brace','harden','reinforce'];
-  const compatible=p.glyphs.some(k=>{const g=l.glyphs[k];return g?.kind==='root'&&g.application===application&&(guard&&against==='kinetic'?g.family==='structure'&&structural.includes(application):g.family==='thermal'&&thermal.includes(application)||g.family==='motion'&&motion.includes(application));});
+  const guard=opponent===undefined,compatible=runicCombatApplication(p,l,application,guard,against);
   if(!compatible||!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
   const target={location:actor.location,progress:0,context:{actorId:a,description:p.name+' · '+application+(guard?' interception':' discharge'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},runicUse:{site:id,application},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(site.host?{weapon:true,requires:['grip']}: {})}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;return composedTarget(s,a,'direct-runic-cast',target);

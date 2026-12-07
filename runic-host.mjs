@@ -83,11 +83,20 @@ export function artifactSpiritActive(s,a){
  if(site&&!site.portable)return !!s.runicArtifacts?.[binding.site]?.integrity&&s.actors[a]?.location===site.location;
  return !!holder&&!!s.runicArtifacts?.[binding.site]?.integrity&&hostSound(s,holder,site)&&s.actors[a]?.location===s.actors[holder].location;
 }
+// Direct combat applications retain their existing native root compatibility.
+export function runicCombatApplication(p,l,application,guard,against){
+ const thermal=['warm','cool','ignite','quench','radiate','frost','vaporize'],motion=['push','pull','vibrate','redirect'],structural=['brace','harden','reinforce'];
+ return p.glyphs.some(k=>{const g=l.glyphs[k];return g?.kind==='root'&&g.application===application&&(guard&&against==='kinetic'?g.family==='structure'&&structural.includes(application):g.family==='thermal'&&thermal.includes(application)||g.family==='motion'&&motion.includes(application));});
+}
 // A portable awakened mind may express an existing charged root itself.
 // This is neither the bearer's attack nor movement of a separate body.
 export function portableSpiritUse(s,a,t){
  const b=s.spirits?.[a]?.artifact,r=t?.runicUse,site=s.runicSites?.[b?.site],v=s.runicArtifacts?.[b?.site],p=site&&s.runicPatterns?.[site.pattern];
- return !!(b&&r&&site?.portable&&(site.host||mobileArtifact(s,a))&&v?.proven&&v.calibration?.level>=2&&p?.core&&r.site===b.site&&Object.keys(r).every(k=>['site','application'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&t.context?.actorId===a&&t.location===s.actors[a]?.location&&s.actors[a]?.controller==='world'&&artifactSpiritActive(s,a));
+ const mobile=mobileArtifact(s,a),c=t?.combat,l=p&&s.runicLaws[p.law];
+ // Only a separately embodied mobile construct, never a carried voice,
+ // can employ its own actual roots in ordinary actor-targeted combat.
+ const combat=!c||!!(mobile&&c.scaling==='native'&&!c.weapon&&!c.embodiedWard&&(c.kind==='strike'&&c.damageKind==='magical'||c.kind==='guard'&&c.mode==='counter')&&p&&l&&runicCombatApplication(p,l,r?.application,c.kind==='guard',c.against));
+ return !!(b&&r&&site?.portable&&(site.host||mobile)&&v?.proven&&v.calibration?.level>=2&&p?.core&&r.site===b.site&&Object.keys(r).every(k=>['site','application'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','runicUse','combat'].includes(k))&&combat&&t.context?.actorId===a&&t.location===s.actors[a]?.location&&s.actors[a]?.controller==='world'&&artifactSpiritActive(s,a));
 }
 export function validArtifactSpirit(s,a,binding){
  if(!rec(binding)||Object.keys(binding).length!==(binding.mobile===true?3:2)||Object.keys(binding).some(k=>!['site','receipt','mobile'].includes(k))||own(binding,'mobile')&&binding.mobile!==true||typeof binding.site!=='string'||typeof binding.receipt!=='string')return false;
