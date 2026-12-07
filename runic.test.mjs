@@ -671,3 +671,32 @@ test('a known Runic diagram supports portable drafting and practice by both play
  while(s.runic.a.patterns.travelDiagram<s.runicLaws.ra.mastery)perform('practice-pattern');
  assert.equal(s.runic.a.order,0);assert.equal(s.runicArtifacts?.travelBench,undefined);assert.deepEqual(s.goods.stocks.a,stock);assert.equal(options(s).length,0);assert.equal(s.actors.a.location,'yard');
 });
+
+test('original bound Runic design creates a real enchanted weapon and permits contextual discharge without a bespoke attack',async()=>{
+ const {inspectOriginalRunic,inspectCombatComposition}=await import('./engine.mjs');
+ let {s,item}=manufacturedRunicHost();
+ const design={name:'Twin thermal light edge',glyphs:['thermal-warm','light-illuminate','precision-1'],material:'plate',core:'crystal',host:{item,property:'resonance',minimum:20}};
+ const preview=inspectOriginalRunic(s,'a','player',design);assert.equal(preview.ready,true,JSON.stringify(preview));
+ const absent=structuredClone(s);delete absent.goods.stocks.a[item];assert.equal(inspectOriginalRunic(absent,'a','player',design).ready,false);
+ const invalid={...design,host:{...design.host,minimum:100000}};assert.equal(inspectOriginalRunic(s,'a','player',invalid).ready,false);
+ const draftReq={...q(s,preview.targetId),inputs:preview.inputs},drafted=resolve(s,draftReq,'player');assert.equal(drafted.result.success,true,JSON.stringify(drafted.result));s=drafted.state;
+ const id=preview.patternId,site=preview.siteId;
+ assert.deepEqual(s.runicSites[site].host,design.host);assert.equal(s.runicSites[site].portable,true);assert.equal(s.runicArtifacts[site],undefined);
+ assert.deepEqual(resolve(s,draftReq,'player'),drafted);
+ while(s.runic.a.patterns[id]<s.runicLaws.ra.mastery)s=step(s,id+'-practice');
+ const stock=s.goods.stocks.a.plate,cores=s.goods.stocks.a.crystal;
+ s=step(s,id+'-inscribe');assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.goods.stocks.a.crystal,cores-1);assert.equal(s.goods.stocks.a[item],1);
+ const cast={runicCast:{site,application:'warm',opponent:'b',tempo:'quick',investment:1}};
+ const disclosure=gm(s,{entities:{knownPeer:{kind:'person',name:'Known peer',summary:'An encountered peer.',links:[{kind:'actor',id:'b'}]}},facts:{'fact-known-peer':{entityId:'knownPeer',kind:'fact',discovery:'narrative',text:'The peer is present.'}},targets:{fitEdge:{location:'yard',progress:0,goods:{kind:'equip',item,cost:0,seconds:1,dc:0,uses:1}},rechargeEdge:t('charge-core',site,{amount:20})}});
+ assert.equal(disclosure.result.status,'committed',JSON.stringify(disclosure.result));s=disclosure.state;s.actors.a.knowledge.push('fact-known-peer');
+ const inspect=(state,spec=cast)=>inspectCombatComposition(state,'a','player',spec);
+ assert.equal(inspect(s).ready,false);
+ s=step(s,id+'-charge');s=step(s,id+'-use-0','attempt');
+ assert.equal(inspect(s).ready,false);s=step(s,'fitEdge','equip');assert.equal(inspect(s).ready,false);
+ s=step(s,'rechargeEdge');const ready=inspect(s);assert.equal(ready.ready,true,JSON.stringify(ready));assert.equal(inspect(s,{runicCast:{...cast.runicCast,application:'illuminate'}}).ready,false);
+ const request={...q(s,ready.targetId,'attempt'),inputs:ready.inputs},hit=resolve(s,request,'player');
+ assert.equal(hit.result.success,true,JSON.stringify(hit.result));assert.equal(hit.result.combat.weapon.item,item);assert.ok(hit.result.runeUse.chargeDelta<0);assert.ok(hit.result.runeUse.integrityDelta<0);assert.equal(hit.result.combat.weapon.integrity.wear,1);
+ assert.equal(hit.state.runicArtifacts[site].charge,s.runicArtifacts[site].charge+hit.result.runeUse.chargeDelta);
+ assert.deepEqual(resolve(hit.state,request,'player'),hit);validate(hit.state);
+ const broken=structuredClone(s);broken.goods.wear={[item]:Math.floor(s.goods.items[item].creationRecord.properties.hardness/10)};assert.equal(inspect(broken).ready,false);
+});

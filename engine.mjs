@@ -105,7 +105,7 @@ import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,a
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting} from './crafted-equipment.mjs';
-import {reconcileRunicHosts} from './runic-host.mjs';
+import {reconcileRunicHosts,hostSound} from './runic-host.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
@@ -1217,14 +1217,15 @@ export function inspectDivineMethodApplication(s,actorId,principal,targetId,meth
 // Draft, practice, material expenditure, charge and proof remain ordinary
 // Runic actions. No fabricated artifact or new invention resource.
 function validRunicDesign(x){
- return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'core')||validId(x.core));
+ return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core','host'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'core')||validId(x.core))&&(!Object.hasOwn(x,'host')||record(x.host)&&Object.keys(x.host).length===3&&validId(x.host.item)&&validId(x.host.property)&&Number.isSafeInteger(x.host.minimum)&&x.host.minimum>0);
 }
 function originalRunicPlan(s,a,x){
  if(!validRunicDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
  const actor=s.actors[a],m=s.runic?.[a],design=originalRunicPattern(s,a,x);if(!design)return null;
  const {pattern,applications,charge}=design;
  if(s.goods?.items[pattern.material]?.kind!=='material'||pattern.core&&!['core','material'].includes(s.goods?.items[pattern.core]?.kind))return null;
- const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
+ if(x.host&&(m.order<6||!hostSound(s,a,{host:x.host})))return null;
+ const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null,...(x.host?['host',x.host.item,x.host.property,x.host.minimum]:[])]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
  if(s.runicPatterns?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]?{id,site,targetId,state:s}:null;
  if(Object.entries(s.runicPatterns??{}).some(([k,p])=>p.law===m.law&&(Object.hasOwn(m.patterns,k)||p.manual&&actor.knowledge.includes(p.manual))&&p.material===pattern.material&&p.core===pattern.core&&JSON.stringify([...p.glyphs].sort())===JSON.stringify([...pattern.glyphs].sort())))return null;
  const n=structuredClone(s),targets={},location=actor.location;
@@ -1237,7 +1238,7 @@ function originalRunicPlan(s,a,x){
  // workpiece, not a claim of new remote targets or unlimited utility.
  for(let i=0;i<applications.length;i++)targets[id+'-use-'+i]={location,progress:0,context:{actorId:a,description:'Demonstrate '+applications[i]+' using '+pattern.name,dc:8,cost:0,seconds:2,uses:1,requiresKnowledge:[manual],successFacts:[]},runicUse:{site,application:applications[i]}};
  try{
-  applyRegistration(n,{entities:{[id]:{kind:'manual',name:pattern.name,summary:'Original Runic design by '+actor.living.name+'.',links:[{kind:'actor',id:a}]},[site]:{kind:'object',name:pattern.name+' workpiece',summary:'Local inscription workpiece; not yet constructed.',links:[]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original pattern '+pattern.name+': '+pattern.glyphs.join(', ')+'.'}},runicPatterns:{[id]:pattern},runicSites:{[site]:{location,pattern:id}},targets});
+  applyRegistration(n,{entities:{[id]:{kind:'manual',name:pattern.name,summary:'Original Runic design by '+actor.living.name+'.',links:[{kind:'actor',id:a}]},[site]:{kind:'object',name:pattern.name+' workpiece',summary:'Local inscription workpiece; not yet constructed.',links:[]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original pattern '+pattern.name+': '+pattern.glyphs.join(', ')+'.'}},runicPatterns:{[id]:pattern},runicSites:{[site]:{location,pattern:id,...(x.host?{portable:true,host:structuredClone(x.host)}:{})}},targets});
   applyReveal(n,{actorId:a,facts:[manual]});validateRunic(n);validateRegistry(n);
  }catch{return null;}
  return {id,site,targetId,state:n};
@@ -1564,13 +1565,17 @@ function composeCombat(s,a,x,awareness){
  }
  if(x.runicCast){
   const {site:id,application,opponent,tempo,against,investment}=x.runicCast,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],l=p&&s.runicLaws[p.law];
-  if(!actor.living?.health.hp||!site||site.host||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||s.runic?.[a]?.law!==p.law||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  if(!actor.living?.health.hp||!site||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||s.runic?.[a]?.law!==p.law||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  // A bound inscription is delivered only by its actual equipped host.
+  // The shared weapon and Runic planners still check damage channel,
+  // integrity, charge, grip, duration and all native expenditure.
+  if(site.host&&(opponent===undefined||!hostSound(s,a,site)||s.goods.equipment?.[a]?.weapon!==site.host.item))return null;
   // Only roots whose actual application can deliver harm or an opposing
   // force. Utility, life and sensory inscriptions are not generic weapons.
   const guard=opponent===undefined,thermal=['warm','cool','ignite','quench','radiate','frost','vaporize'],motion=['push','pull','vibrate','redirect'],structural=['brace','harden','reinforce'];
   const compatible=p.glyphs.some(k=>{const g=l.glyphs[k];return g?.kind==='root'&&g.application===application&&(guard&&against==='kinetic'?g.family==='structure'&&structural.includes(application):g.family==='thermal'&&thermal.includes(application)||g.family==='motion'&&motion.includes(application));});
   if(!compatible||!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
-  const target={location:actor.location,progress:0,context:{actorId:a,description:p.name+' · '+application+(guard?' interception':' discharge'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},runicUse:{site:id,application},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:p.name+' · '+application+(guard?' interception':' discharge'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},runicUse:{site:id,application},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(site.host?{weapon:true,requires:['grip']}: {})}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;return composedTarget(s,a,'direct-runic-cast',target);
  }
  if(x.arcaneCast){
@@ -1781,9 +1786,9 @@ function nativeCombatChoices(s,a,awareness){
   const m=s.divineFirmaments[a];if(m.proofs.length>=7&&m.manifestation?.remaining>0&&m.manifestation.until>s.time)offer('divineCast',{domain:divine.domain,mode:'manifestation'},['kinetic','magical','spiritual'],true,['magical','spiritual']);
  }
  for(const [site,artifact] of Object.entries(s.runicArtifacts??{})){
-  const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||def.host||!def.portable&&def.location!==actor.location)continue;
+  const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||!def.portable&&def.location!==actor.location||def.host&&(!hostSound(s,a,def)||equipped?.item!==def.host.item))continue;
   const pattern=s.runicPatterns[def.pattern],law=s.runicLaws[pattern.law];
-  for(const application of new Set(pattern.glyphs.filter(k=>law.glyphs[k]?.kind==='root').map(k=>law.glyphs[k].application)))offer('runicCast',{site,application},['kinetic','magical'],true);
+  for(const application of new Set(pattern.glyphs.filter(k=>law.glyphs[k]?.kind==='root').map(k=>law.glyphs[k].application)))offer('runicCast',{site,application},def.host?[]:['kinetic','magical'],true);
  }
  // Covenant's independent exact permission is not a fallback capability.
  // Its existing authorised target remains eligible through ordinary NPC goals.

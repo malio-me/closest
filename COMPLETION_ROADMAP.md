@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 original enchanted equipment and contextual discharge
+
+PR #44 c2f27b5 focused ordinary 208/208 (47776843605). Original Runic pattern design may bind an actual held crafted host, subject to existing Order VI portability, inscription architecture, material and charge rules. Contextual direct Runic combat permits an equipped proven bound weapon, with native law, real charge, inscription wear and weapon wear settled by existing owners. Independent NPCs can consider the same attack through their existing tactical planner. No automatic native attainment or guard via bound weapon; no new artifact system. Focused Runic and goods regression requested; new head unverified. Evolving/sentient artifacts remain open.
+
 ## 7 December — A05 finished cooperative subassemblies
 
 PR #44 exact 60a5ecd focused regression 207/207 (47776213728). Extend the existing abstract slot and contributor owners to portable unique crafted `component` items, distinct from measured material lots. One actual component per slot, realised property and grade gates, optional independent maker/workmanship requirement, ordinary trade and consumption, nested provenance retained. No inherited native effects, new currency or separate assembly owner; old material and design identities unchanged. Focused regression requested, not yet verified.
