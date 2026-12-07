@@ -183,8 +183,8 @@ test('native restoration accepts compatible measured replacement stock without r
  reject(r.state,'measuredRepair');
 });
 
-function manufacturedRunicHost(layered=false){
- let s=midThrough(6);s.economy??={professions:{},balances:{}};s.economy.professions??={};s.economy.balances??={};
+function manufacturedRunicHost(layered=false,initial){
+ let s=initial??midThrough(6);s.economy??={professions:{},balances:{}};s.economy.professions??={};s.economy.balances??={};
  const material={grade:6,rarity:'rare',purity:100,condition:100,origin:'Test mine',form:'ingot',properties:{hardness:120,resonance:100},traits:[]};
  const o=gm(s,{entities:{forgeDepot:entity('Forge depot')},items:{steel:{name:'Resonant steel',kind:'material',material},blank:{name:'Runic blade',kind:'weapon'}},stocks:{forgeDepot:{steel:2},b:{}},accounts:['a','b','forgeDepot'],professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},recipes:{blade:{inputs:{steel:2},outputs:{blank:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],properties:{hardness:['steel'],resonance:['steel']},challenge:70,equipment:{slot:'weapon',channel:'magical',system:'runic',property:'hardness',divisor:20,durability:{property:'hardness',divisor:10,wear:1},...(layered?{inscription:{property:'resonance',divisor:10,maximumLayers:2}}:{})}}}},targets:{getSteel:{location:'yard',progress:0,goods:{kind:'gather',item:'steel',vendor:'forgeDepot',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},forgeBlade:{location:'yard',progress:0,goods:{kind:'craft',recipe:'blade',cost:0,seconds:2,dc:1,uses:1}}}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;s.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:95}}};s.actors.a.attribute=100;
@@ -699,4 +699,18 @@ test('original bound Runic design creates a real enchanted weapon and permits co
  assert.equal(hit.state.runicArtifacts[site].charge,s.runicArtifacts[site].charge+hit.result.runeUse.chargeDelta);
  assert.deepEqual(resolve(hit.state,request,'player'),hit);validate(hit.state);
  const broken=structuredClone(s);broken.goods.wear={[item]:Math.floor(s.goods.items[item].creationRecord.properties.hardness/10)};assert.equal(inspect(broken).ready,false);
+});
+
+test('portable enchanted equipment can undergo paid native calibration without a new artifact or automatic advancement',()=>{
+ let initial=midThrough(6,middleSetup(2,{focus:'glyph-comprehension'}));
+ initial.runicLaws.ra=withRunicRefinement(initial.runicLaws.ra);validate(initial);
+ let {s,item}=manufacturedRunicHost(false,initial);
+ const site={location:'yard',pattern:'pattern-4',portable:true,host:{item,property:'resonance',minimum:20}};
+ const o=gm(s,{entities:{refinableEdge:entity('Refinable edge')},runicSites:{refinableEdge:site},targets:{makeEdge:t('inscribe','refinableEdge'),chargeEdge:t('charge-core','refinableEdge',{amount:20}),proveEdge:context('refinableEdge','warm'),refineEdge:{...t('calibrate-artifact','refinableEdge'),location:'annex'}}});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
+ s=step(s,'makeEdge');s=step(s,'chargeEdge');s=step(s,'out','move');reject(s,'refineEdge');s=step(s,'back','move');s=step(s,'proveEdge','attempt');s=step(s,'out','move');
+ const absent=structuredClone(s);delete absent.goods.stocks.a[item];reject(absent,'refineEdge');
+ const broken=structuredClone(s);broken.goods.wear={[item]:Math.floor(s.goods.items[item].creationRecord.properties.hardness/10)};reject(broken,'refineEdge');
+ const mana=s.actors.a.mana,stock=s.goods.stocks.a.plate,charge=s.runicArtifacts.refinableEdge.charge,order=s.runic.a.order,request=q(s,'refineEdge'),done=resolve(s,request,'player');
+ assert.equal(done.result.success,true,JSON.stringify(done.result));s=done.state;assert.equal(s.actors.a.mana,mana-4);assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.goods.stocks.a[item],1);assert.equal(s.runicArtifacts.refinableEdge.charge,charge);assert.equal(s.runicArtifacts.refinableEdge.calibration.level,1);assert.equal(s.runic.a.order,order);assert.deepEqual(resolve(s,request,'player'),done);validate(s);
 });
