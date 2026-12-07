@@ -174,13 +174,13 @@ const ancient=[
 export function historicalWorldBatch(s,seed,main,{authoredOnly=false}={}){
  const b={entities:{},facts:{},calendars:{},targets:{}};
  if(!main)return b;
- const rng={rng:(seed^0x64fe2781)>>>0},calendar=s.calendars.common;
- for(const [id,h] of Object.entries(main.histories??{}))if(!['region','world'].includes(s.worldScopes[id]?.kind)||id==='elyndra-world'&&(h.era!==undefined&&h.era!==main.name||h.year!==undefined&&h.year!==main.year))throw Error('invalid authored history world or main calendar');
- for(const key of Object.keys(main.localEras??{}))if(!['region','world'].includes(s.worldScopes[key]?.kind))throw Error('unknown local era scope '+key);
+ const rng={rng:(seed^0x64fe2781)>>>0},calendar=s.calendars?.common;
+ for(const [id,h] of Object.entries(main.histories??{}))if(!['region','world'].includes(s.worldScopes?.[id]?.kind)||id==='elyndra-world'&&(h.era!==undefined&&h.era!==main.name||h.year!==undefined&&h.year!==main.year))throw Error('invalid authored history world or main calendar');
+ for(const key of Object.keys(main.localEras??{}))if(!['region','world'].includes(s.worldScopes?.[key]?.kind))throw Error('unknown local era scope '+key);
  // A polity's public founding history does not require an independent calendar.
  const polityAt=k=>{if(!k.startsWith('era-polity-')||!k.endsWith('-region'))return undefined;const p=k.slice(0,-7);return s.world.entities[p]?.kind==='kingdom'&&s.world.facts['fact-'+p]?p:undefined;};
  const explicit=k=>Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k);
- for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>(!authoredOnly&&w.kind==='world')||['world','region'].includes(w.kind)&&(explicit(k)||polityAt(k))).sort(([a],[b])=>a.localeCompare(b))){
+ for(const [world,w] of Object.entries(s.worldScopes??{}).filter(([k,w])=>(!authoredOnly&&w.kind==='world')||['world','region'].includes(w.kind)&&(explicit(k)||polityAt(k))).sort(([a],[b])=>a.localeCompare(b))){
   const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)},polity=polityAt(world),profile=main.civilisations?.find(c=>'era-polity-'+c.id===polity),culture=profile?.culture??eraCulture(era);
   const reckoning=authored??(w.kind==='region'&&!explicit(world)?main.histories?.[w.parent]:undefined);
   if(reckoning&&world!=='elyndra-world'){era.name=reckoning.era??era.name;era.year=reckoning.year??era.year;}
