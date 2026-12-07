@@ -271,6 +271,19 @@ function resolveAncestralPrelude(s,slug,helpers,z){
 // Fresh campaign only. Opening treasury balances are genesis assets, not GM
 // patches to existing saves; subsequent finances are governed by the engine.
 const worldHelpers=()=>({batch,entity,link,fact,person,career,institution,leaderRoles,work,relation});
+function registerHistoricalWorld(s,seed,era,physicalEndurance,authoredOnly=false){
+ if(!era)return s;
+ // Ordered authoring permits a later origin to reference an earlier record,
+ // species or refuge. Each transaction uses the current authoritative draft.
+ for(const [i,record] of (era.originRecords??[]).entries()){
+  const [b]=historicalOriginBatches(s,{originRecords:[record]},worldHelpers());
+  s=register(s,b,'historical-origin-'+i);
+  if(physicalEndurance)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living.origin==='mortal'&&!s.spirits?.[id]&&a.living.health.maxStamina===undefined){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+ }
+ const annals=historicalWorldBatch(s,seed,era,{authoredOnly});
+ if(Object.keys(annals.entities).length)s=register(s,annals,'historical-annals');
+ return s;
+}
 function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers,era).entries()){
    s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-population-'+(i+1));
@@ -567,8 +580,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   s=registerGenesisPartner(s);
   s=registerSacredOpportunities(s,true);
   s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);
-  if(era)s=register(s,historicalWorldBatch(s,worldSeed,era),'historical-annals');
-  for(const [i,b] of historicalOriginBatches(s,era,worldHelpers()).entries())s=register(s,b,'historical-origin-'+i);
+  s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);
  }
  return {state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo:relief.info,worldFirst,era};
 }
@@ -643,7 +655,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]&&(!worldFirst||a.living.health.maxStamina===undefined)){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
  if(creation?.historicalAttainment){const {biography,knownFacts,...attainment}=creation.historicalAttainment;initializeGenesisHistoricalAttainment(s,attainment);}
  else s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
- if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);if(era)s=register(s,historicalWorldBatch(s,worldSeed,era),'historical-annals');for(const [i,b] of historicalOriginBatches(s,era,worldHelpers()).entries())s=register(s,b,'historical-origin-'+i);}
+ if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);}
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
 }
 
@@ -706,7 +718,7 @@ export function fillStartingWorld(draft,request){
 }
 export function finishStartingWorld(draft,options={}){
  checkDraft(draft);let s=structuredClone(draft.state);
- if(draft.foundation==='authored')for(const [i,b] of historicalOriginBatches(s,chooseHistoricalEra(draft.worldSeed,draft.era),worldHelpers()).entries())s=register(s,b,'historical-origin-'+i);
+ if(draft.foundation==='authored')s=registerHistoricalWorld(s,draft.worldSeed,chooseHistoricalEra(draft.worldSeed,draft.era),draft.physicalEndurance,true);
  const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions,draft.foundation==='authored');
  const a=s.actors.a;a.location=context.location;a.living=mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage,s);if(openingStats)a.attribute=openingStats.attribute;
  s.lifecycles.a={ageSeconds:playerAge*YEAR,registeredAt:s.time};s.economy.balances.a=openingStats?.coins??12;

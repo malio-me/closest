@@ -52,7 +52,7 @@ export function chooseHistoricalEra(seed,choice){
   if(!Array.isArray(out.originRecords)||out.originRecords.length>32)throw Error('invalid historical origin records');
   const seen=new Set();
   for(const r of out.originRecords){
-   if(!rec(r)||Object.keys(r).some(k=>!['id','scope','name','account','kind','subjects','location','evidence','ancestralSpecies','witness','lineage','habitat','anchor'].includes(k))||!key(r.id)||seen.has(r.id)||!key(r.scope)||!textValue(r.name,100)||!textValue(r.account,1500)||!['fact','belief','rumour'].includes(r.kind)||r.subjects!==undefined&&(!Array.isArray(r.subjects)||r.subjects.length>12||new Set(r.subjects).size!==r.subjects.length||r.subjects.some(k=>!key(k)||k===r.scope))||r.location!==undefined&&!key(r.location))throw Error('invalid historical origin record');
+   if(!rec(r)||Object.keys(r).some(k=>!['id','scope','name','account','kind','subjects','location','evidence','ancestralSpecies','witness','lineage','habitat','anchor','receptions'].includes(k))||!key(r.id)||seen.has(r.id)||!key(r.scope)||!textValue(r.name,100)||!textValue(r.account,1500)||!['fact','belief','rumour'].includes(r.kind)||r.subjects!==undefined&&(!Array.isArray(r.subjects)||r.subjects.length>12||new Set(r.subjects).size!==r.subjects.length||r.subjects.some(k=>!key(k)||k===r.scope))||r.location!==undefined&&!key(r.location))throw Error('invalid historical origin record');
    const x=r.evidence;if(x!==undefined&&(!rec(x)||Object.keys(x).some(k=>!['location','text','dc','seconds','relic'].includes(k))||!key(x.location)||!textValue(x.text,1500)||!Number.isSafeInteger(x.dc)||x.dc<1||x.dc>1000||!Number.isSafeInteger(x.seconds)||x.seconds<1||x.seconds>86400))throw Error('invalid historical origin evidence');
    const relic=x?.relic;
    if(relic!==undefined&&(!rec(relic)||Object.keys(relic).some(k=>!['name','quantity'].includes(k))||!textValue(relic.name,100)||!Number.isSafeInteger(relic.quantity)||relic.quantity<1||relic.quantity>10000))throw Error('invalid origin relic');
@@ -67,6 +67,8 @@ export function chooseHistoricalEra(seed,choice){
    if(habitat!==undefined&&(!r.ancestralSpecies||!rec(habitat)||Object.keys(habitat).some(k=>!['name','history','approach','travel','capacity','population'].includes(k))||!textValue(habitat.name,100)||!textValue(habitat.history,1500)||!key(habitat.approach)||!integer(habitat.travel,60,86400)||!integer(habitat.capacity,1,1000000000)||!integer(habitat.population,1,habitat.capacity)))throw Error('invalid primordial habitat');
    const anchor=r.anchor;if(anchor!==undefined&&(!rec(anchor)||Object.keys(anchor).some(k=>!['name','history','location','attuned'].includes(k))||!textValue(anchor.name,100)||!textValue(anchor.history,1500)||!key(anchor.location)||anchor.attuned!==undefined&&typeof anchor.attuned!=='boolean'||anchor.attuned&&(!v?.native?.dimensional||v.location!==anchor.location)))throw Error('invalid primordial anchor');
    if(v?.wildlife?.guarded&&(!x||x.location!==v.location||!r.location))throw Error('guarded origin requires a local survey and public warning');
+   const receptions=r.receptions;
+   if(receptions!==undefined&&(!Array.isArray(receptions)||receptions.length>8||new Set(receptions.map(y=>y?.location)).size!==receptions.length||receptions.some(y=>!rec(y)||Object.keys(y).some(k=>!['location','subject','account','kind','sourceKnown'].includes(k))||!key(y.location)||!key(y.subject)||!textValue(y.account,1500)||!['fact','belief','rumour'].includes(y.kind)||y.sourceKnown!==undefined&&typeof y.sourceKnown!=='boolean')))throw Error('invalid historical reception');
    const f=r.lineage;
    if(f!==undefined&&(!v?.race||!rec(f)||Object.keys(f).some(k=>!['name','history','constitution','chance','descendants'].includes(k))||!textValue(f.name,100)||!textValue(f.history,1500)||!key(f.constitution)||f.chance!==undefined&&!integer(f.chance,1,9999)||!Array.isArray(f.descendants)||!f.descendants.length||f.descendants.length>4||f.descendants.some((d,i)=>!rec(d)||Object.keys(d).some(k=>!['name','age','location','history','personality'].includes(k))||!textValue(d.name,100)||!integer(d.age,1,1000000)||!key(d.location)||!textValue(d.history,1500)||!Array.isArray(d.personality)||d.personality.length!==5||!d.personality.every(n=>integer(n,0,100))||d.age>=(i?f.descendants[i-1].age:v.age))))throw Error('invalid primordial lineage');
    seen.add(r.id);
@@ -169,7 +171,7 @@ const ancient=[
  ['Age of the Old Beasts','Early accounts remember powerful native beasts and forgotten mortal communities; no single species is known to have ruled every world.'],
  ['Age of the Long Migration','Oral histories recount ancestral migrations, abandoned settlements and encounters with unfamiliar peoples; the earliest chronology remains incomplete.']
 ];
-export function historicalWorldBatch(s,seed,main){
+export function historicalWorldBatch(s,seed,main,{authoredOnly=false}={}){
  const b={entities:{},facts:{},calendars:{},targets:{}};
  if(!main)return b;
  const rng={rng:(seed^0x64fe2781)>>>0},calendar=s.calendars.common;
@@ -178,19 +180,19 @@ export function historicalWorldBatch(s,seed,main){
  // A polity's public founding history does not require an independent calendar.
  const polityAt=k=>{if(!k.startsWith('era-polity-')||!k.endsWith('-region'))return undefined;const p=k.slice(0,-7);return s.world.entities[p]?.kind==='kingdom'&&s.world.facts['fact-'+p]?p:undefined;};
  const explicit=k=>Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k);
- for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>w.kind==='world'||w.kind==='region'&&(explicit(k)||polityAt(k))).sort(([a],[b])=>a.localeCompare(b))){
+ for(const [world,w] of Object.entries(s.worldScopes).filter(([k,w])=>(!authoredOnly&&w.kind==='world')||['world','region'].includes(w.kind)&&(explicit(k)||polityAt(k))).sort(([a],[b])=>a.localeCompare(b))){
   const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)},polity=polityAt(world),profile=main.civilisations?.find(c=>'era-polity-'+c.id===polity),culture=profile?.culture??eraCulture(era);
   const reckoning=authored??(w.kind==='region'&&!explicit(world)?main.histories?.[w.parent]:undefined);
   if(reckoning&&world!=='elyndra-world'){era.name=reckoning.era??era.name;era.year=reckoning.year??era.year;}
-  const pool=[...ancient],past=(!polity||explicit(world))?Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]):[],id='era-history-'+world,name=s.world.entities[world].name;
+  const pool=[...ancient],past=!authoredOnly&&(!polity||explicit(world))?Array.from({length:3},()=>pool.splice(drawPopulation(rng,pool.length),1)[0]):[],id='era-history-'+world,name=s.world.entities[world].name;
   const founding=polity?s.world.facts['fact-'+polity].text:undefined;
-  const earlier=authored?'Earlier local traditions refer to '+authored.periods.join('; ')+'. Their earliest chronology is disputed.':founding?founding+' Earlier chronology remains incomplete.':'Earlier local traditions refer to '+past.map(x=>x[0]).join('; ')+'. Their earliest chronology is disputed.';
-  b.entities[id]={kind:'archive',name:name+' Historical Annals',summary:'Local chronological traditions and the presently recognised period.',links:[{kind:'entity',id:world}]};
-  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+' at campaign opening uses the '+era.name+' calendar; its opening year is '+era.year+'. '+earlier};
-  b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:authored?authored.traditions.join(' '):founding?'Local accounts differ about events preceding the recorded foundation. No complete earlier chronology is established.':past.map(x=>x[1]).join(' ')};
+  const earlier=authored?'Earlier local traditions refer to '+authored.periods.join('; ')+'. Their earliest chronology is disputed.':founding?founding+' Earlier chronology remains incomplete.':past.length?'Earlier local traditions refer to '+past.map(x=>x[0]).join('; ')+'. Their earliest chronology is disputed.':'No earlier chronology has been authored.';
+  b.entities[id]={kind:'archive',name:name+' Historical Annals',summary:'Local chronological traditions and the presently recognised period.',links:[{kind:'entity',id:world},...Object.entries(s.world.entities).filter(([k,x])=>k.startsWith('origin-')&&x.kind==='archive'&&x.links.some(l=>l.kind==='entity'&&l.id===world)).map(([id])=>({kind:'entity',id}))]};
+  b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+(calendar?' at campaign opening uses the '+era.name+' calendar; its opening year is '+era.year+'. ':' records the opening period as '+era.name+', year '+era.year+'. ')+earlier};
+  b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:authored?authored.traditions.join(' '):founding?'Local accounts differ about events preceding the recorded foundation. No complete earlier chronology is established.':past.length?past.map(x=>x[1]).join(' '):'No earlier tradition has been authored.'};
   b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:'Influential local traditions emphasise '+culture.value+'. Individual households, institutions and dissenters have differing views.'};
   b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'; embodied conditions '+era.vitality+'; spatial conditions '+era.spatial+'; ecological abundance '+era.ecology+'; divine resources '+era.devotion+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
-  if(world!=='elyndra-world'&&(w.kind==='world'||explicit(world)))b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
+  if(calendar&&world!=='elyndra-world'&&(w.kind==='world'||explicit(world)))b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
   if(polity){
    const records=['fact-'+id,'fact-'+id+'-culture','fact-'+id+'-conditions','fact-'+polity,'fact-'+polity+'-authority','fact-'+polity+'-service'].filter(k=>Object.hasOwn(b.facts,k)||Object.hasOwn(s.world.facts,k));
    for(const suffix of ['capital','village']){const location=polity+'-'+suffix;if(!w.locations.includes(location))continue;
@@ -198,6 +200,7 @@ export function historicalWorldBatch(s,seed,main){
    }
   }
  }
+ if(!Object.keys(b.calendars).length)delete b.calendars;
  return b;
 }
 // World-specific origins are ordinary historical records, not a compulsory
@@ -209,7 +212,7 @@ export function historicalOriginBatches(s,main,h){
   const id='origin-'+r.id,notice='fact-'+id,account=notice+'-account',finding=notice+'-finding',site=id+'-site',habitatRegion=id+'-region';
   if(r.habitat&&(s.worldScopes[r.scope].kind!=='world'||!scopeContains(s,r.scope,r.habitat.approach)||!s.world.entities[r.habitat.approach]))throw Error('invalid primordial habitat approach');
   for(const loc of [r.location,r.evidence?.location,r.witness?.location,r.anchor?.location].filter(Boolean))if(!(r.habitat&&loc===site)&&!scopeContains(s,r.scope,loc))throw Error('historical origin location outside its scope');
-  const b={entities:{[id]:{kind:'archive',name:r.name,summary:'A local record of early existence and its historical interpretation.',links:[r.scope,...(r.subjects??[])].map(id=>({kind:'entity',id}))}},facts:{
+  const b={entities:{[id]:{kind:'archive',name:r.name,summary:'A local record of early existence and its historical interpretation.',links:[...new Set([r.scope,...(r.subjects??[]),...[r.location,r.evidence?.location].filter(Boolean)])].map(id=>({kind:'entity',id}))}},facts:{
    [notice]:{entityId:id,kind:'fact',discovery:'narrative',text:r.name+' preserves '+(r.kind==='fact'?'an established historical account':r.kind==='belief'?'a local belief':'an unverified report')+'. '+r.account},
    [account]:{entityId:id,kind:r.kind,discovery:'narrative',text:r.account}
   },targets:{}};
@@ -308,6 +311,19 @@ export function historicalOriginBatches(s,main,h){
     b.stocks={...(b.stocks??{}),[id]:{[item]:x.relic.quantity}};
     b.targets[id+'-recover']={location:x.location,progress:0,goods:{kind:'gather',vendor:id,item,quantity:1,price:0,cost:1,seconds:120,dc:0,uses:x.relic.quantity,requiresKnowledge:[finding]}};
    }
+  }
+  // Later societies can remember the same origin differently. Their
+  // locally public account is a fact about a tradition, not proof of it.
+  for(const [i,x] of (r.receptions??[]).entries()){
+   const subject=s.world.entities[x.subject],local=s.world.entities[x.location],region=regionAt(s,x.location);
+   if(!subject||!['kingdom','organisation','house','archive','region','world','city','town','village','settlement'].includes(subject.kind)||!local||!['city','town','village','settlement','estate'].includes(local.kind)||!region)throw Error('invalid later historical reception location or subject');
+   // Connect to an actual local community; no inferred jurisdiction or
+   // permission, and no requirement that the source and reader share a world.
+   const links=[...new Set([id,x.subject,x.location])],archive=id+'-reception-'+(i+1),f='fact-'+archive,interpretation=f+'-account';
+   b.entities[archive]=h.entity('archive',local.name+' account of '+r.name,'A later interpretation of an earlier historical tradition.',links.map(k=>h.link('entity',k)));
+   b.facts[f]=h.fact(archive,subject.name+' preserves '+(x.kind==='fact'?'an established account':x.kind==='belief'?'a local belief':'an unverified report')+'. '+x.account);
+   b.facts[interpretation]={entityId:archive,kind:x.kind,discovery:'narrative',text:x.account};
+   b.targets[archive+'-read']={location:x.location,progress:0,context:{publicNotice:true,description:'Read the local historical interpretation.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[f,...(x.kind==='fact'?[interpretation]:[]),...(x.sourceKnown?[notice]:[])]}};
   }
   return b;
  });

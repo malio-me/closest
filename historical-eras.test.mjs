@@ -183,3 +183,16 @@ test('a primordial refuge supports an original living species, independent multi
  const act=(intent,targetId)=>{const r=resolve(n,{requestId:'refuge-'+n.revision+'-'+targetId,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')n=r.state;return r.result;};
  assert.equal(act('move',id+'-approach').status,'committed');assert.equal(act('attempt',id+'-survey').status,'rejected');assert.equal(act('interact','greet-'+guardian).social.outcome,'welcomed');assert.equal(act('interact',id+'-pass').creaturePassage.creature,guardian);assert.equal(act('attempt',id+'-survey').success,true);assert.ok(n.actors.a.knowledge.includes('fact-'+anchor));assert.equal(act('gather',id+'-recover').success,true);assert.equal(n.goods.stocks.a[id+'-relic'],1);assert.equal(n.biospheres[region].populations[species],3);assert.equal(n.dimensional.a,undefined);validate(n);
 });
+
+test('successor civilisations preserve distinct accounts of a shared origin and can reference earlier registered records without granting discoveries',()=>{
+ const root='origin-first-shore',loc='era-polity-east-capital',west='era-polity-west-capital';
+ const era={name:'Age of Divergent Shores',year:205,civilisations:[{id:'east',base:'withering',ancient:'none'},{id:'west',base:'enlightenment',ancient:'none'}],originRecords:[
+ {id:'first-shore',scope:'elyndra-world',name:'First Shore Records',kind:'belief',account:'The earliest songs attribute the plateau to a vanished people.',ancestralSpecies:{name:'Shore Builders',history:'Old fossil beds preserve a vanished species.',family:'lithic'},location:loc,evidence:{location:loc,text:'The old fragment records a shore settlement, not a creation event.',dc:1,seconds:60},receptions:[{location:loc,subject:'era-polity-east',kind:'belief',account:'The eastern households honour the builders as ancestors.',sourceKnown:true},{location:west,subject:'era-polity-west',kind:'rumour',account:'Western surveyors dispute whether the builders inhabited the plateau.',sourceKnown:true}]},
+ {id:'later-survey',scope:'elyndra-world',name:'Later Survey',kind:'fact',account:'Later historians compared their records with the First Shore archive.',subjects:[root,root+'-species'],location:west}
+ ]};
+ const d=prepareStartingWorld({campaignId:'primordial-successor-accounts',seed:489137,worldRegion:'asteria',era,physicalEndurance:false}),s=d.state;
+ assert.equal(s.world.facts['fact-'+root+'-account'].kind,'belief');assert.equal(s.world.facts['fact-'+root+'-reception-1-account'].kind,'belief');assert.equal(s.world.facts['fact-'+root+'-reception-2-account'].kind,'rumour');
+ assert.ok(s.world.entities['origin-later-survey'].links.some(l=>l.id===root));assert.ok(s.world.entities['era-history-elyndra-world'].links.some(l=>l.id===root));
+ const n=finishStartingWorld(d,{playerName:'Ira',playerAge:24,location:west,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.ok(n.actors.a.knowledge.includes('fact-'+root+'-reception-2'));assert.ok(n.actors.a.knowledge.includes('fact-'+root));assert.ok(!n.actors.a.knowledge.includes('fact-'+root+'-reception-1'));assert.ok(!n.actors.a.knowledge.includes('fact-'+root+'-finding'));assert.equal(n.actors.a.knowledge.includes('fact-'+root+'-account'),false);validate(n);
+});
