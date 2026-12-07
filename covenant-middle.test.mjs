@@ -309,7 +309,7 @@ test('artifact spirit cooperation uses exact voluntary permission and cannot act
  // Native planner fixture; actual creation and awakening are exercised by runic.test.
  s.actors.a.controller='player';s.spirits.spirit.artifact={site:'edge',receipt:'prior'};
  s.runicSites={edge:{host:{item:'blade',property:'hardness',minimum:1},portable:true}};
- s.runicArtifacts={edge:{creator:'a',owner:'a',proven:true,calibration:{level:2}}};
+ s.runicArtifacts={edge:{creator:'a',owner:'a',integrity:10,proven:true,calibration:{level:2}}};
  s.goods={items:{blade:{kind:'weapon',creationRecord:{design:'bladeDesign',properties:{hardness:100}}}},recipes:{bladeDesign:{creation:{equipment:{slot:'weapon',channel:'magical',property:'hardness',divisor:10,durability:{property:'hardness',divisor:10,wear:1}}}}},stocks:{a:{blade:1}}};
  const work={location:'grove',progress:0,runic:{kind:'calibrate-artifact',law:'ra',subject:'edge',pact:'pact2',seconds:8,dc:1}};
  s.targets.refineEdge=work;const target=covenantCalibrationTarget(s,work);assert.ok(target);assert.equal(target.context.actorId,a);
@@ -321,7 +321,7 @@ test('artifact spirit cooperation uses exact voluntary permission and cannot act
  const cooperativePlan=getPlan(s,target,a,'refineEdge');assert.equal(cooperativePlan.reason,undefined,JSON.stringify(cooperativePlan));assert.ok(cooperativePlan.cru>0);assert.ok(cooperativePlan.modifier>=6);
  delete s.goods.stocks.a.blade;assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');
  s.goods.stocks.a.blade=1;s.goods.wear={blade:10};assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');
- delete s.goods.wear;consumeMiddlePermission(s,cooperativePlan);assert.equal(c.permission,undefined);assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');
+ delete s.goods.wear;s.runicArtifacts.edge.integrity=0;assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');s.runicArtifacts.edge.integrity=10;consumeMiddlePermission(s,cooperativePlan);assert.equal(c.permission,undefined);assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');
  assert.equal(covenantCalibrationTarget(s,{...work,runic:{...work.runic,subject:'other'}}),null);
  assert.equal(covenantCalibrationTarget(s,{...work,progress:1}).context.uses,0);
 });
