@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — W05 regionally distinct judicial consequences
+
+PR #44 merged with explicit user approval at 759f8e5. Resume W05 social/institutional consequences through the existing evidence, judgment, stock and custody owners. A local statute can now prescribe confinement without a coin fine, or restitution-only for an actual taking of property. No automatic capture, zero-value payment, unrelated punishment, universal morality or new custody owner. Existing positive fines and statutory review/collection remain intact. The existing real local offense-to-independent-court trajectory now covers both additional sentencing forms, actual property transfer and replay. Choices of local law and penalty remain GM-authored; no universal punishment code. Focused justice regression requested; actual results pending. Do not migrate campaigns or initiate another full regression for this package.
+
 ## 7 December — A05/E03 consolidation complete; GM operating direction
 
 PR #44 exact functional candidate 031fc4a passed 2,240/2,240 ordinary and 12/12 actually executed protected native tests (47800773032). No confirmed failures remain; creation package is ready for merge approval. The only subsequent changes consolidate existing GM guidance in NARRATIVE_STANDARD.md (read-first operating guide) and link it from AGENTS.md, with explicit user corrections for fantasy-first narration/worldbuilding and full moral, personality, cultural and social variation across individuals and societies. No code or campaign changes, no new mechanics, no further comprehensive regression requested for this documentation-only update. Existing normal CI may run its ordinary smoke check. Preserve detailed NC-01, CC-01, WG-01, WG-02 and LC-01. No merge or migration without explicit approval.
