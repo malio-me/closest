@@ -57,8 +57,28 @@ export function validateHostArchitecture(s,metrics){
 
 // Exceptional awakened consciousness is an independent Covenant spirit
 // tethered to one actual portable host. Possession is not consent.
+// A separately constructed mobile body is a standalone native portable
+// artifact, not a held weapon or a fixed installation. Its creator's
+// earned pattern and calibration remain the provenance.
+function mobileArchitecture(s,site,v){
+ const p=site&&s.runicPatterns?.[site.pattern],l=s.runicLaws?.[p?.law],m=s.runic?.[v?.creator];
+ return !!(site?.portable&&!site.host&&p?.core&&l?.refinementLaw&&m?.law===p.law&&m.order>=12&&['motion','structure'].every(f=>p.glyphs.some(k=>l.glyphs[k]?.kind==='root'&&l.glyphs[k].family===f)));
+}
+export function mobileArtifact(s,a){
+ const b=s.spirits?.[a]?.artifact,site=s.runicSites?.[b?.site],v=s.runicArtifacts?.[b?.site];
+ return b?.mobile===true&&v?.owner===a&&mobileArchitecture(s,site,v)?{id:b.site,site,v}:null;
+}
+export function bindMobileArtifact(s,a,b){
+ if(b.mobile!==true)return;
+ const site=s.runicSites?.[b.site],v=s.runicArtifacts?.[b.site],creator=s.actors[v?.creator];
+ if(!mobileArchitecture(s,site,v)||v.owner!==v.creator||v.offer||v.salePrice!==undefined||!v.integrity||!creator?.living?.health.hp||creator.location!==s.actors[a]?.location)throw Error('invalid mobile construct awakening');
+ // The body belongs to the newly awakened actor, not to its maker.
+ v.owner=a;
+ if(!validArtifactSpirit(s,a,b))throw Error('invalid mobile construct evidence');
+}
 export function artifactSpiritActive(s,a){
  const binding=s.spirits?.[a]?.artifact;if(!binding)return true;
+ if(binding.mobile===true)return !!mobileArtifact(s,a)?.v.integrity;
  const site=s.runicSites?.[binding.site],holder=site?.host&&actorOwner(s,site.host.item);
  if(site&&!site.portable)return !!s.runicArtifacts?.[binding.site]?.integrity&&s.actors[a]?.location===site.location;
  return !!holder&&!!s.runicArtifacts?.[binding.site]?.integrity&&hostSound(s,holder,site)&&s.actors[a]?.location===s.actors[holder].location;
@@ -67,20 +87,21 @@ export function artifactSpiritActive(s,a){
 // This is neither the bearer's attack nor movement of a separate body.
 export function portableSpiritUse(s,a,t){
  const b=s.spirits?.[a]?.artifact,r=t?.runicUse,site=s.runicSites?.[b?.site],v=s.runicArtifacts?.[b?.site],p=site&&s.runicPatterns?.[site.pattern];
- return !!(b&&r&&site?.portable&&site.host&&v?.proven&&v.calibration?.level>=2&&p?.core&&r.site===b.site&&Object.keys(r).every(k=>['site','application'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&t.context?.actorId===a&&t.location===s.actors[a]?.location&&s.actors[a]?.controller==='world'&&artifactSpiritActive(s,a));
+ return !!(b&&r&&site?.portable&&(site.host||mobileArtifact(s,a))&&v?.proven&&v.calibration?.level>=2&&p?.core&&r.site===b.site&&Object.keys(r).every(k=>['site','application'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&t.context?.actorId===a&&t.location===s.actors[a]?.location&&s.actors[a]?.controller==='world'&&artifactSpiritActive(s,a));
 }
 export function validArtifactSpirit(s,a,binding){
- if(!rec(binding)||Object.keys(binding).length!==2||typeof binding.site!=='string'||typeof binding.receipt!=='string')return false;
+ if(!rec(binding)||Object.keys(binding).length!==(binding.mobile===true?3:2)||Object.keys(binding).some(k=>!['site','receipt','mobile'].includes(k))||own(binding,'mobile')&&binding.mobile!==true||typeof binding.site!=='string'||typeof binding.receipt!=='string')return false;
  const site=s.runicSites?.[binding.site],v=s.runicArtifacts?.[binding.site],receipt=s.history[binding.receipt]?.result,x=receipt?.runicCultivation,actor=s.actors[a];
- if(!site||!(site.host&&site.portable||!site.portable&&v?.apex?.construct)||!v?.proven||!(v.calibration?.level>=2)||receipt?.success!==true||x?.kind!=='calibrate-artifact'||x.site!==binding.site||x.creator!==v.creator||!(x.calibration?.level>=2)||!actor?.agency||actor.living.origin!=='spirit'||a===v.creator||actor.controller!=='world')return false;
+ if(!site||!(site.host&&site.portable||!site.portable&&v?.apex?.construct||binding.mobile===true&&mobileArtifact(s,a))||!v?.proven||!(v.calibration?.level>=2)||receipt?.success!==true||x?.kind!=='calibrate-artifact'||x.site!==binding.site||x.creator!==v.creator||!(x.calibration?.level>=2)||!actor?.agency||actor.living.origin!=='spirit'||a===v.creator||actor.controller!=='world')return false;
  if(Object.entries(s.spirits??{}).some(([other,d])=>other!==a&&d.artifact&&(d.artifact.site===binding.site||site.host&&s.runicSites[d.artifact.site]?.host?.item===site.host.item)))return false;
+ if(binding.mobile===true)return !!mobileArtifact(s,a)&&!v.offer&&v.salePrice===undefined;
  if(!site.portable)return actor.location===site.location;
  const holder=actorOwner(s,site.host.item);
  return !holder||actor.location===s.actors[holder].location;
 }
 export function reconcileArtifactSpirits(s){
  for(const [a,d] of Object.entries(s.spirits??{})){
-  if(!d.artifact)continue;
+  if(!d.artifact||d.artifact.mobile)continue;
   const site=s.runicSites[d.artifact.site];if(!site.portable)continue;
   const holder=actorOwner(s,site.host.item);
   if(holder)s.actors[a].location=s.actors[holder].location;

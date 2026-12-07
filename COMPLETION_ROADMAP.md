@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 autonomous powered mobile construct bodies
+
+PR #44 f866990 focused 357/358: portable independent expression fixture asked for a second NPC turn before routine due; advance ordinary time through a real interaction. Introduce a distinct mobile awakening option for a proven standalone portable Runic body with motion and structure roots, Order XII creator and paid level-two calibration evidence. At awakening the body belongs to the independent actor, not its maker; ordinary world travel consumes calibrated native core charge and wear at existing two-second rate. Self-charging spends personal mana without granting artisan mastery. No held equipment locomotion, fixed installation relocation, automatic combat or body transfer. External voluntary specialist body repair remains open. New regression pending; provisional body architecture and power rates reuse existing native mechanics.
+
 ## 7 December — A05 independently expressive portable artifacts
 
 PR #44 286161b contextual maintenance focused regression 358/358 (47784197231). A proven charged portable awakened inscription may independently express its own existing native root through an exact actor-bound local noncombat context. Use actual host possession, intact host and inscription, native charge, calibrated wear, time and ordinary NPC choice. No bearer mana, transfer, creator mastery, automatic obedience, physical movement or combat permission. Other actors cannot substitute their context for the spirit's. Existing fixed construct route unchanged. Focused regression pending; autonomous mobile physical bodies remain distinct.

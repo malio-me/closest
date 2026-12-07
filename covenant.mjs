@@ -1,4 +1,4 @@
-import {validArtifactSpirit,artifactSpiritActive} from './runic-host.mjs';
+import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './runic-host.mjs';
 import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
 import {infrastructureKinds,validateCovenantInfrastructure,registerCovenantInfrastructure,validateInfrastructureTarget,prepareInfrastructure,consumeInfrastructure,applyInfrastructure,covenantInfrastructureView,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {covenantSilenceResistance,validateCovenantIdentityLaw,enrollCovenantIdentity,validCovenantIdentity,covenantGift,covenantIdentityEffects,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,covenantIdentityView} from './covenant-identity.mjs';
@@ -100,7 +100,7 @@ export function registerCovenant(s,inputs){
  if(old!==undefined){if(own(p,'talent')||!own(profiles,old))throw Error('existing Covenant potential');}else{const t=p.talent;if(!only(t,['group','disciplines','profile'])||!id(t.group)||!unique(t.disciplines)||!t.disciplines.includes('covenant')||!t.disciplines.every(id)||own(t,'profile')&&!own(profiles,t.profile))throw Error('invalid Covenant potential');const dev=actor.living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};if(dev.potential.some(g=>g.group===t.group||g.disciplines.some(k=>t.disciplines.includes(k))))throw Error('overlapping potential');dev.potential.push({...t,profile:t.profile??draw(s)});}
  enrollCovenantIdentity(s,a,l,p);
  d[a]={law:p.law,proofs:[],open:[],study:{},cru:0,strain:0,assessed:false};}
- for(const k of ['spirits','covenantPacts'])for(const [i,v] of Object.entries(inputs[k]??{})){const d=s[k]??={};if(!id(i)||own(d,i)||k==='covenantPacts'&&own(v,'state'))throw Error('invalid Covenant registration');d[i]=structuredClone(v);if(k==='spirits'&&v.artifact&&(!own(inputs.actors,i)||!artifactSpiritActive(s,i)))throw Error('invalid artifact awakening');}
+ for(const k of ['spirits','covenantPacts'])for(const [i,v] of Object.entries(inputs[k]??{})){const d=s[k]??={};if(!id(i)||own(d,i)||k==='covenantPacts'&&own(v,'state'))throw Error('invalid Covenant registration');d[i]=structuredClone(v);if(k==='spirits'&&v.artifact){if(!own(inputs.actors,i))throw Error('invalid artifact awakening');bindMobileArtifact(s,i,v.artifact);if(!artifactSpiritActive(s,i))throw Error('invalid artifact awakening');}}
  registerCovenantNetworks(s,inputs);registerCovenantInfrastructure(s,inputs);
 }
 const kinds=['assess','perceive-spirit','open-position','open-nexus-batch','study','resonate','regulate','offer-communion','receive-communion','attune-spirit','offer-pact','accept-pact','seal-pact','contribute-resonance','withdraw-pact','settle-pact',...middleKinds,...advancedKinds,...apexKinds,...identityKinds,...infrastructureKinds];
