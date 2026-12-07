@@ -3349,21 +3349,22 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  if(body&&body.v.integrity&&a.mana>0){
   for(const g of n.goals){
    const route=s.targets[g.targetId];
-   if(g.done||g.intent!=='move'||!route?.travel||route.location!==a.location||g.nextAt>s.time||g.requiresKnowledge?.some(k=>!known.has(k)))continue;
+   if(g.done||g.intent!=='move'||!route?.travel||route.location!==a.location||g.nextAt>s.time||g.requiresKnowledge&&!known.has(g.requiresKnowledge))continue;
    const movement={actorId,intent:'move',targetId:g.targetId,...(g.inputs?{inputs:g.inputs}:{})};
    if(planAction(s,movement,principal).reason!=='runic-capability')continue;
-   const candidates=mobileChargeForTravel(s,actorId,route.travel.seconds);
+   // Prepare the ordinary route with hypothetical charge, then calculate
+   // its actual duration and mana cost. Only real affordable charging
+   // actions are proposed; the hypothetical state is never committed.
+   const funded={...s,runicArtifacts:{...s.runicArtifacts,[body.id]:{...body.v,charge:Math.min(Number.MAX_SAFE_INTEGER,body.v.charge+a.mana)}}};
+   const routePlan=planAction(funded,movement,principal);if(routePlan.reason)continue;
+   const candidates=mobileChargeForTravel(s,actorId,routePlan.action.seconds,routePlan.action.cost);
    if(!candidates)continue;
-   // The same movement planner must approve the route once its real
-   // reserve can be paid; no hidden route or access restriction is waived.
-   const funded={...s,runicArtifacts:{...s.runicArtifacts,[body.id]:{...body.v,charge:body.v.charge+a.mana}}};
-   if(planAction(funded,movement,principal).reason)continue;
    for(const {targetId,target} of candidates){
     const id=targetId??'native-training-'+hash(['runic',target]).slice(0,32);
     const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:target}};
     if(!authored.has(id)&&!planAction(planning,{actorId,intent:'cultivate-runic',targetId:id},principal).reason){if(!s.targets[id])targets[id]=target;choices.push({id,source:'native-development',targetId:id,intent:'cultivate-runic',motive:'survival',priority:45,repeat:false,done:false});}
    }
-   break;
+   if(choices.some(x=>x.intent==='cultivate-runic'&&x.motive==='survival'))break;
   }
  }
  if(!Object.values(trainingOwners).some(owner=>s[owner]?.[actorId])&&(!Object.keys(a.career??{}).length||!s.goods?.stocks[actorId]))return {choices,targets,shares,applications};

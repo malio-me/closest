@@ -86,12 +86,12 @@ export function prepareRunic(s,q,t){const result=prepareRunicBase(s,q,t);if(!res
 // rate, so exhausted or worn cores cannot move for free.
 // Body-owned charging is not artisan advancement. Offer an exact payable
 // recharge for a known locomotion need, not an arbitrary idle refill.
-export function mobileChargeForTravel(s,a,seconds){
+export function mobileChargeForTravel(s,a,seconds,routeMana=0){
  const body=mobileArtifact(s,a),actor=s.actors[a];if(!body||!actor?.living?.health.hp||!Number.isSafeInteger(seconds)||seconds<1)return null;
  const {id,site,v}=body,p=s.runicPatterns[site.pattern],l=s.runicLaws[p.law],d=calibratedMetrics(l,v,metrics(l,p)),scale=Math.ceil(seconds/2),need=d.mu*scale-v.charge;
- if(!Number.isSafeInteger(need)||need<1||need>actor.mana||need>coreCapacity(l,p)-v.charge||v.integrity<d.wear*scale||d.mu>l.cores[p.core].throughput)return null;
+ if(!Number.isSafeInteger(need)||need<1||need>actor.mana-routeMana||need>coreCapacity(l,p)-v.charge||v.integrity<d.wear*scale||d.mu>l.cores[p.core].throughput)return null;
  const local=Object.entries(s.targets).filter(([key,t])=>!key.startsWith('native-training-')&&t.location===actor.location&&t.runic?.kind==='charge-core'&&t.runic.subject===id);
- if(local.length)return local.map(([targetId,target])=>({targetId,target}));
+ if(local.length)return local.filter(([,t])=>t.runic.amount<=actor.mana-routeMana).map(([targetId,target])=>({targetId,target}));
  const target={location:actor.location,progress:0,runic:{law:p.law,kind:'charge-core',subject:id,amount:Math.min(need,l.cores[p.core].throughput),seconds:10,dc:8}};
  return [{target}];
 }

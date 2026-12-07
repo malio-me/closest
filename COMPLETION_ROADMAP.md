@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 route funding closure
+
+Exact 99214cb focused 371/372 (47796572002), including all five ordinary refinement corrections. Remaining failure was a test assuming one contextual recharge could fund a route needing more than one core throughput cycle. Resolve successive actual paid NPC recharge turns before movement, verify total conservation including ordinary travel cost, and preserve the real goal throughout. Derive recharge need from the already prepared route's duration and reserve its ordinary mana cost; respect the established singular goal knowledge gate and authored charge targets. Request full ordinary and protected native regression at this corrected candidate. No extra subsystem or campaign changes.
+
 ## 7 December — A05 integration defect corrections
 
 Full ordinary suite e59147b 2234/2240 (47787203558); protected native 12/12. Latest original design focused d09fe96 358/359 (47789279948). Five ordinary calibration failures caused by unnecessary service-history lookup on non-mobile bodies; restrict lookup to a distinct autonomous body and require history. Autonomous recharge candidate was unreachable for actors without a native discipline or career; select body-owned charging before that growth gate. Test existing local targets taking precedence and a contextual charge at a separate waystation, followed by a paid ordinary route; preserve ordinary route mana cost in addition to native charge/wear. No changes to rank, consent, campaign data or CI. Focused Runic, refinement and goods/Covenant regression requested before final consolidation.
