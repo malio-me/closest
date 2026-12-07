@@ -9,7 +9,12 @@ const officer=(s,a,o,permission)=>live(s,a)&&s.organisations[o]?.roles[s.organis
 const reviewKinds=['petition-relief','grant-relief','deny-relief'];
 export const sharedJusticeKinds=Object.freeze(['investigate','adjudicate','pardon','pay','collect-fine','admit-custody','return-property','report-crime',...reviewKinds]);
 const reviewOfficer=(s,a,l)=>!!l.review&&officer(s,a,l.review.jurisdiction,'appoint');
-const fineDue=(l,c)=>c.relief===true?l.review.fine:l.fine;
+const fineDue=(l,c)=>c.relief===true?(l.review.fine??l.fine):l.fine;
+const custodyDue=(l,c)=>c.relief===true?(l.review?.custodySeconds??l.custody.seconds):l.custody.seconds;
+function validReview(s,l){
+ const r=l.review;
+ return only(r,['jurisdiction','fine','custodySeconds'])&&own(s.organisations,r.jurisdiction)&&r.jurisdiction!==l.jurisdiction&&(own(r,'fine')||own(r,'custodySeconds'))&&(!own(r,'fine')||int(r.fine,1,l.fine-1))&&(!own(r,'custodySeconds')||int(r.custodySeconds,60,(l.custody?.seconds??0)-1));
+}
 // Optional statutory collection is limited to an assessed, overdue fine.
 // It never creates money, seizes possessions or overrides an active appeal.
 const dueAt=(s,l)=>s.time+l.enforcement.graceSeconds;
@@ -83,7 +88,7 @@ export function registerJustice(s,inputs){
 }
 export function validateJustice(s){
  for(const k of ['justiceLaws','justiceActions','justiceCases'])if(own(s,k)&&!rec(s[k]))throw Error('invalid justice registry');
- for(const [i,l] of Object.entries(s.justiceLaws??{}))if(!id(i)||!only(l,['jurisdiction','location','fact','fine','review','enforcement','custody','restitutionOnly','discretionaryPardon'])||!own(s.organisations,l.jurisdiction)||!own(s.economy?.balances,l.jurisdiction)||!id(l.location)||s.world?.facts[l.fact]?.entityId!==l.jurisdiction||!int(l.fine,0,1000000)||own(l,'discretionaryPardon')&&l.discretionaryPardon!==true||l.fine===0&&(!l.custody&&l.restitutionOnly!==true||own(l,'review')||own(l,'enforcement'))||own(l,'restitutionOnly')&&(l.restitutionOnly!==true||l.fine!==0||own(l,'custody'))||own(l,'review')&&(!only(l.review,['jurisdiction','fine'])||!own(s.organisations,l.review.jurisdiction)||l.review.jurisdiction===l.jurisdiction||!int(l.review.fine,1,l.fine-1))||own(l,'enforcement')&&(!only(l.enforcement,['graceSeconds','reserveCoins'])||!int(l.enforcement.graceSeconds,60,30*86400)||!int(l.enforcement.reserveCoins,0,1000000)))throw Error('invalid justice law');
+ for(const [i,l] of Object.entries(s.justiceLaws??{}))if(!id(i)||!only(l,['jurisdiction','location','fact','fine','review','enforcement','custody','restitutionOnly','discretionaryPardon'])||!own(s.organisations,l.jurisdiction)||!own(s.economy?.balances,l.jurisdiction)||!id(l.location)||s.world?.facts[l.fact]?.entityId!==l.jurisdiction||!int(l.fine,0,1000000)||own(l,'discretionaryPardon')&&l.discretionaryPardon!==true||l.fine===0&&(!l.custody&&l.restitutionOnly!==true||own(l,'enforcement'))||own(l,'restitutionOnly')&&(l.restitutionOnly!==true||l.fine!==0||own(l,'custody'))||own(l,'review')&&!validReview(s,l)||own(l,'enforcement')&&(!only(l.enforcement,['graceSeconds','reserveCoins'])||!int(l.enforcement.graceSeconds,60,30*86400)||!int(l.enforcement.reserveCoins,0,1000000)))throw Error('invalid justice law');
  for(const l of Object.values(s.justiceLaws??{}))if(own(l,'custody')&&(!only(l.custody,['seconds','escapeRoutes'])||!int(l.custody.seconds,60,30*86400)||own(l.custody,'escapeRoutes')&&(!Array.isArray(l.custody.escapeRoutes)||new Set(l.custody.escapeRoutes).size!==l.custody.escapeRoutes.length||l.custody.escapeRoutes.some(k=>!id(k)||s.targets[k]?.location!==l.location||!s.targets[k].travel?.knowledge||s.targets[k].travel.to===l.location))))throw Error('invalid custody term');
  for(const [i,a] of Object.entries(s.justiceActions??{})){
   const t=s.targets[i],l=s.justiceLaws?.[a?.law];if(!t||!l||t.location!==l.location||!only(a,['law','kind','offense','lead','reserveOnly','attempts','witnesses','recipient','publicSettlement'])||!(a.kind==='offense'||sharedJusticeKinds.includes(a.kind))||reviewKinds.includes(a.kind)&&(!l.review||!t.context?.sharedJustice)||a.kind==='collect-fine'&&(!l.enforcement||!t.context?.sharedJustice)||a.kind==='admit-custody'&&(!l.custody||!t.context?.sharedJustice)||a.kind==='return-property'&&!t.context?.sharedJustice||l.fine===0&&a.kind==='pay'||a.kind==='pardon'&&(!l.discretionaryPardon||!t.context?.sharedJustice))throw Error('invalid justice action');
@@ -95,7 +100,7 @@ export function validateJustice(s){
  }
  for(const [law,l] of Object.entries(s.justiceLaws??{}))if(l.restitutionOnly&&!Object.values(s.justiceActions??{}).some(a=>a.law===law&&a.kind==='return-property'))throw Error('missing restitution procedure');
  for(const [i,c] of Object.entries(s.justiceCases??{})){
-  const target=offenseTarget(s,i),a=s.justiceActions?.[target],l=s.justiceLaws?.[a?.law],harvest=!!s.targets[target]?.goods?.harvest;if(a?.kind!=='offense'||!l||harvest!==own(c,'offenseTarget')||harvest&&(!id(i)||!id(c.offenseTarget)||i===target)||!only(c,['offenseTarget','suspect','revision','time','status','receipt','investigator','investigatedAt','judge','judgedAt','paidAt','appealedAt','reviewer','reviewedAt','relief','dueAt','assessmentReceipt','collection','custody','restitution','pardonReceipt'])||!own(s.actors,c.suspect)||!int(c.revision,1,s.revision)||!int(c.time,0,s.time)||!['uninvestigated','investigated','assessed','appealed','paid','pardoned'].includes(c.status))throw Error('invalid justice case');
+  const target=offenseTarget(s,i),a=s.justiceActions?.[target],l=s.justiceLaws?.[a?.law],harvest=!!s.targets[target]?.goods?.harvest;if(a?.kind!=='offense'||!l||harvest!==own(c,'offenseTarget')||harvest&&(!id(i)||!id(c.offenseTarget)||i===target)||!only(c,['offenseTarget','suspect','revision','time','status','receipt','investigator','investigatedAt','judge','judgedAt','paidAt','appealedAt','reviewer','reviewedAt','relief','dueAt','assessmentReceipt','collection','custody','restitution','pardonReceipt','reviewReceipt'])||!own(s.actors,c.suspect)||!int(c.revision,1,s.revision)||!int(c.time,0,s.time)||!['uninvestigated','investigated','assessed','appealed','paid','pardoned'].includes(c.status))throw Error('invalid justice case');
   const receipt=s.history?.[c.receipt]?.result;if(!id(c.receipt)||receipt?.revision!==c.revision||receipt.justice?.caseId!==i||receipt.justice?.suspect!==c.suspect||receipt.justice?.kind!=='offense'||!offenseEvidence(s.targets[target],receipt,c.suspect,a)||harvest&&receipt.justice.offenseTarget!==target)throw Error('invalid offense receipt');
   if(c.status==='uninvestigated'){if(Object.keys(c).length!==5+Number(harvest))throw Error('invalid undiscovered case');continue;}
   if(!own(s.actors,c.investigator)||[c.suspect,caseVictim(s,i)].includes(c.investigator)||!int(c.investigatedAt,c.revision+1,s.revision))throw Error('invalid investigation');
@@ -109,6 +114,10 @@ export function validateJustice(s){
   if(own(c,'pardonReceipt'))throw Error('invalid judicial pardon');
   const appealed=own(c,'appealedAt'),reviewed=own(c,'reviewedAt');
   if(appealed&&(!l.review||!int(c.appealedAt,c.judgedAt+1,s.revision))||c.status==='appealed'!== (appealed&&!reviewed)||reviewed&&(!appealed||!own(s.actors,c.reviewer)||[c.suspect,c.investigator,c.judge,caseVictim(s,i)].includes(c.reviewer)||!int(c.reviewedAt,c.appealedAt+1,s.revision)||typeof c.relief!=='boolean')||!reviewed&&(own(c,'reviewer')||own(c,'relief')))throw Error('invalid judicial review');
+  if(l.review?.custodySeconds!==undefined&&reviewed){
+   const r=s.history?.[c.reviewReceipt]?.result;
+   if(!id(c.reviewReceipt)||r?.success!==true||r.revision!==c.reviewedAt||r.justice?.caseId!==i||r.justice.kind!==(c.relief?'grant-relief':'deny-relief')||r.justice.reviewer!==c.reviewer||r.justice.custodySeconds!==custodyDue(l,c))throw Error('invalid custody review receipt');
+  }else if(own(c,'reviewReceipt'))throw Error('invalid custody review receipt');
   if(c.status==='paid'?(l.fine===0||!int(c.paidAt,(c.reviewedAt??c.judgedAt)+1,s.revision)):own(c,'paidAt'))throw Error('invalid fine settlement');
   if(own(c,'restitution')){
    const x=c.restitution,g=s.targets[target].goods,z=s.history?.[x?.receipt]?.result;
@@ -116,7 +125,7 @@ export function validateJustice(s){
   }
   if(c.custody){
    const x=c.custody,z=s.history?.[x.receipt]?.result,h=s.history?.[x.capture]?.result?.combat;
-   if(!l.custody||!only(x,['officer','receipt','capture','location','start','until','departure'])||!own(s.actors,x.officer)||[c.suspect,c.judge,caseVictim(s,i)].includes(x.officer)||x.location!==l.location||!int(x.start,c.time,s.time)||x.until!==x.start+l.custody.seconds||!Number.isSafeInteger(x.until)||z?.success!==true||z.revision<=c.judgedAt||z.justice?.kind!=='admit-custody'||z.justice.caseId!==i||z.justice.custodyUntil!==x.until||z.justice.officer!==x.officer||z.justice.capture!==x.capture||h?.kind!=='control'||!['capture','maintain'].includes(h.mode)||h.phase!=='captured'||h.established!==true||h.actorId!==x.officer||h.opponent!==c.suspect||h.until<=x.start)throw Error('invalid judicial custody evidence');
+   if(!l.custody||!only(x,['officer','receipt','capture','location','start','until','departure'])||!own(s.actors,x.officer)||[c.suspect,c.judge,caseVictim(s,i)].includes(x.officer)||x.location!==l.location||!int(x.start,c.time,s.time)||x.until!==x.start+custodyDue(l,c)||!Number.isSafeInteger(x.until)||z?.success!==true||z.revision<=c.judgedAt||z.justice?.kind!=='admit-custody'||z.justice.caseId!==i||z.justice.custodyUntil!==x.until||z.justice.officer!==x.officer||z.justice.capture!==x.capture||h?.kind!=='control'||!['capture','maintain'].includes(h.mode)||h.phase!=='captured'||h.established!==true||h.actorId!==x.officer||h.opponent!==c.suspect||h.until<=x.start)throw Error('invalid judicial custody evidence');
    if(own(x,'departure')){
     const d=x.departure,r=s.history?.[d?.receipt]?.result;
     if(!only(d,['receipt','time'])||!int(d.time,x.start,x.until-1)||d.time>s.time||r?.justiceCustody?.caseId!==i||r.justiceCustody.kind!=='departed-custody'||r.movement?.from!==x.location||r.movement.to===x.location)throw Error('invalid custody departure');
@@ -147,7 +156,7 @@ export function prepareJustice(s,q){
  if(a.kind==='investigate')return c.status==='uninvestigated'&&![c.suspect,caseVictim(s,key)].includes(who)&&officer(s,who,l.jurisdiction,'command')&&(!shared&&!['gather','attempt'].includes(offenseIntent(s.targets[target]))||offense.lead&&s.actors[who].knowledge.includes(offense.lead))?null:bad;
  if(a.kind==='pardon')return l.discretionaryPardon&&c.status==='investigated'&&![c.suspect,c.investigator,caseVictim(s,key)].includes(who)&&officer(s,who,l.jurisdiction,'appoint')?null:bad;
  if(a.kind==='adjudicate')return c.status==='investigated'&&![c.suspect,c.investigator,caseVictim(s,key)].includes(who)&&officer(s,who,l.jurisdiction,'appoint')&&(!l.enforcement||Number.isSafeInteger(dueAt(s,l)+s.targets[q.targetId].context.seconds))?null:bad;
- if(a.kind==='petition-relief')return l.review&&c.status==='assessed'&&!own(c,'appealedAt')&&who===c.suspect?null:bad;
+ if(a.kind==='petition-relief')return l.review&&c.status==='assessed'&&!own(c,'appealedAt')&&who===c.suspect&&!(l.review.custodySeconds!==undefined&&c.custody)?null:bad;
  if(['grant-relief','deny-relief'].includes(a.kind))return c.status==='appealed'&&reviewOfficer(s,who,l)&&![c.suspect,c.investigator,c.judge,caseVictim(s,key)].includes(who)&&(!l.enforcement||Number.isSafeInteger(dueAt(s,l)+s.targets[q.targetId].context.seconds))?null:bad;
  if(a.kind==='return-property'){
   if(who!==c.suspect)return bad;
@@ -156,7 +165,7 @@ export function prepareJustice(s,q){
  if(a.kind==='admit-custody'){
   if(!l.custody||!['assessed','paid'].includes(c.status)||c.custody||[c.suspect,c.judge,caseVictim(s,key)].includes(who)||!officer(s,who,l.jurisdiction,'command')||activeJudicialCustody(s,c.suspect)||s.actors[who].location!==l.location||s.actors[c.suspect].location!==l.location)return bad;
   const h=activeControl(s,who),end=s.time+s.targets[q.targetId].context.seconds;
-  return h?.role==='holder'&&h.phase==='captured'&&h.victim===c.suspect&&h.until>end&&Number.isSafeInteger(end+l.custody.seconds)?null:bad;
+  return h?.role==='holder'&&h.phase==='captured'&&h.victim===c.suspect&&h.until>end&&Number.isSafeInteger(end+custodyDue(l,c))?null:bad;
  }
  if(a.kind==='collect-fine'){
   if(!enforceable(s,l,c)||[c.suspect,c.judge,c.reviewer].includes(who)||!officer(s,who,l.jurisdiction,'command')||!live(s,c.suspect)||s.actors[c.suspect].location!==l.location||s.actors[who].location!==l.location)return bad;
@@ -196,23 +205,23 @@ export function applyJustice(s,q,result){
  }
  if(a.kind==='admit-custody'){
   const h=activeControl(s,who);if(h?.role!=='holder'||h.phase!=='captured'||h.victim!==c.suspect)return;
-  c.custody={officer:who,receipt:q.requestId,capture:h.receipt,location:l.location,start:s.time,until:s.time+l.custody.seconds};delete s.actors[c.suspect].combatHold;
+  c.custody={officer:who,receipt:q.requestId,capture:h.receipt,location:l.location,start:s.time,until:s.time+custodyDue(l,c)};delete s.actors[c.suspect].combatHold;
   return {kind:a.kind,caseId:key,status:c.status,officer:who,capture:h.receipt,custodyUntil:c.custody.until};
  }
  if(a.kind==='investigate'){c.status='investigated';c.investigator=who;c.investigatedAt=s.revision;}
  if(a.kind==='pardon'){c.status='pardoned';c.judge=who;c.judgedAt=s.revision;c.pardonReceipt=q.requestId;return {kind:a.kind,caseId:key,status:c.status,judge:who};}
  if(a.kind==='adjudicate'){c.status='assessed';c.judge=who;c.judgedAt=s.revision;}
  if(a.kind==='petition-relief'){c.status='appealed';c.appealedAt=s.revision;}
- if(['grant-relief','deny-relief'].includes(a.kind)){c.status='assessed';c.reviewer=who;c.reviewedAt=s.revision;c.relief=a.kind==='grant-relief';}
+ if(['grant-relief','deny-relief'].includes(a.kind)){c.status='assessed';c.reviewer=who;c.reviewedAt=s.revision;c.relief=a.kind==='grant-relief';if(l.review.custodySeconds!==undefined)c.reviewReceipt=q.requestId;}
  if(l.enforcement&&['adjudicate','grant-relief','deny-relief'].includes(a.kind)){c.dueAt=dueAt(s,l);c.assessmentReceipt=q.requestId;}
  if(a.kind==='pay'||a.kind==='collect-fine'){
   const fine=fineDue(l,c),debtor=c.suspect;s.economy.balances[debtor]-=fine;s.economy.balances[l.jurisdiction]+=fine;c.status='paid';c.paidAt=s.revision;
   if(a.kind==='collect-fine')c.collection={actor:who,receipt:q.requestId,time:s.time};
  }
- return {kind:a.kind,caseId:key,status:c.status,...(a.kind==='adjudicate'&&l.custody?{custodySeconds:l.custody.seconds}:{}),...(l.fine>0&&['adjudicate','pay','collect-fine',...reviewKinds].includes(a.kind)?{fine:fineDue(l,c)}:{}),...(a.kind==='adjudicate'&&l.restitutionOnly?{restitutionRequired:true}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt}:{}),...(a.kind==='collect-fine'?{collector:who,collectedFrom:c.suspect,collectedAt:s.time}:{})};
+ return {kind:a.kind,caseId:key,status:c.status,...(l.custody&&['adjudicate','grant-relief','deny-relief'].includes(a.kind)?{custodySeconds:custodyDue(l,c)}:{}),...(l.review?.custodySeconds!==undefined&&['grant-relief','deny-relief'].includes(a.kind)?{reviewer:who}:{}),...(l.fine>0&&['adjudicate','pay','collect-fine',...reviewKinds].includes(a.kind)?{fine:fineDue(l,c)}:{}),...(a.kind==='adjudicate'&&l.restitutionOnly?{restitutionRequired:true}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt}:{}),...(a.kind==='collect-fine'?{collector:who,collectedFrom:c.suspect,collectedAt:s.time}:{})};
 }
 export function justiceView(s,who){
- const cases=Object.entries(s.justiceCases??{}).flatMap(([key,c])=>{const l=s.justiceLaws[caseLaw(s,key)],official=officer(s,who,l.jurisdiction,'command')||officer(s,who,l.jurisdiction,'appoint');if(c.suspect!==who&&(!official||c.status==='uninvestigated')&&!(own(c,'appealedAt')&&reviewOfficer(s,who,l)&&s.actors[who].knowledge.includes(l.fact)))return [];return [{id:key,law:caseLaw(s,key),suspect:c.suspect,...(caseVictim(s,key)?{victim:caseVictim(s,key)}:{}),...(s.history?.[c.receipt]?.result?.justice?.attempted?{attempted:true}:{}),status:c.status,...(l.fine>0&&['assessed','appealed','paid'].includes(c.status)?{fine:fineDue(l,c)}:{}),...(l.restitutionOnly&&c.status==='assessed'?{restitutionRequired:!c.restitution}:{}),...(own(c,'relief')?{relief:c.relief}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt,overdue:enforceable(s,l,c)}:{}),...(c.collection?{collected:true}:{}),...(c.restitution?{propertyReturned:true}:{}),...(c.custody?{custodyUntil:c.custody.until,custodyStatus:c.custody.departure?'departed':c.custody.until<=s.time?'served':'confined'}:l.custody&&['assessed','paid'].includes(c.status)?{custodySeconds:l.custody.seconds}:{})}];});
+ const cases=Object.entries(s.justiceCases??{}).flatMap(([key,c])=>{const l=s.justiceLaws[caseLaw(s,key)],official=officer(s,who,l.jurisdiction,'command')||officer(s,who,l.jurisdiction,'appoint');if(c.suspect!==who&&(!official||c.status==='uninvestigated')&&!(own(c,'appealedAt')&&reviewOfficer(s,who,l)&&s.actors[who].knowledge.includes(l.fact)))return [];return [{id:key,law:caseLaw(s,key),suspect:c.suspect,...(caseVictim(s,key)?{victim:caseVictim(s,key)}:{}),...(s.history?.[c.receipt]?.result?.justice?.attempted?{attempted:true}:{}),status:c.status,...(l.fine>0&&['assessed','appealed','paid'].includes(c.status)?{fine:fineDue(l,c)}:{}),...(l.restitutionOnly&&c.status==='assessed'?{restitutionRequired:!c.restitution}:{}),...(own(c,'relief')?{relief:c.relief}:{}),...(own(c,'dueAt')?{dueAt:c.dueAt,overdue:enforceable(s,l,c)}:{}),...(c.collection?{collected:true}:{}),...(c.restitution?{propertyReturned:true}:{}),...(c.custody?{custodyUntil:c.custody.until,custodyStatus:c.custody.departure?'departed':c.custody.until<=s.time?'served':'confined'}:l.custody&&['assessed','appealed','paid'].includes(c.status)?{custodySeconds:custodyDue(l,c)}:{})}];});
  return cases.length?{justiceCases:cases}:{};
 }
 
@@ -267,7 +276,7 @@ export function justiceGoals(s,who){
    return p.diligence>=60&&(x.kind==='pardon')===mercy;
   }
   if(['pay','return-property'].includes(x.kind))return p.caution+p.diligence>=100;
-  if(x.kind==='petition-relief')return balance<l.fine&&p.caution+p.diligence>=100;
+  if(x.kind==='petition-relief')return (balance<l.fine||l.review.custodySeconds!==undefined)&&p.caution+p.diligence>=100;
   if(['grant-relief','deny-relief'].includes(x.kind)){// The reviewer knows the submitted petition, not the private wallet.
    const grant=p.compassion>=p.caution;return p.diligence>=60&&(x.kind==='grant-relief')===grant;}
   return p.diligence>=60;

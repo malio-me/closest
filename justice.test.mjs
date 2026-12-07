@@ -289,3 +289,34 @@ test('optional local pardon is an independent judgment, not an erasure of the of
  assert.equal(prepareJustice(s,q('seller','pay')).reason,'justice-capability');assert.equal(prepareJustice(s,req).reason,'justice-capability');assert.equal(prepareJustice(s,q('judge','adjudicate')).reason,'justice-capability');validateJustice(s);
  const forged=structuredClone(s);delete forged.history.pardon;assert.throws(()=>validateJustice(forged),/judicial pardon/);
 });
+
+
+test('independent statutory review can reduce nonmonetary confinement without inventing a fine',()=>{
+ for(const fine of [0,6])for(const grant of [false,true]){
+  const s=setup();s.justiceLaws.law.fine=fine;s.justiceLaws.law.custody={seconds:180};
+  if(!fine)delete s.justiceActions.pay;
+  s.justiceLaws.law.review={jurisdiction:'crown',custodySeconds:60};
+  s.actors.reviewer=actor();s.organisations.crown={roles:{sovereign:{permissions:['appoint']}},members:{reviewer:{role:'sovereign'}}};
+  for(const a of Object.values(s.actors))a.location='port';
+  s.actors.seller.agency={personality:{caution:70,diligence:80},relationships:{}};
+  for(const [target,kind] of [['petition','petition-relief'],['grant','grant-relief'],['deny','deny-relief'],['admit','admit-custody']]){
+   s.targets[target]={location:'port',progress:0,context:{sharedJustice:true,description:kind,seconds:1,uses:1,requiresKnowledge:['law-fact'],successFacts:[]}};s.justiceActions[target]={law:'law',kind};
+  }
+  validateJustice(s);act(s,'seller','sale',{success:true,inventory:{kind:'sell'}});act(s,'inspector','investigate');act(s,'judge','adjudicate');
+  const request=(who,targetId)=>({...q(who,targetId),inputs:{justiceCase:'sale'}});
+  const run=(who,targetId)=>{const req=request(who,targetId);assert.equal(prepareJustice(s,req),null);s.revision++;s.time++;const justice=applyJustice(s,req,{success:true});s.history[targetId]={result:{success:true,revision:s.revision,justice}};validateJustice(s);return justice;};
+  assert.ok(justiceGoals(s,'seller').some(g=>g.targetId==='petition'));
+  assert.equal(prepareJustice(s,request('reviewer','grant')).reason,'justice-capability');
+  run('seller','petition');
+  assert.equal(prepareJustice(s,request('inspector','admit')).reason,'justice-capability');
+  assert.equal(prepareJustice(s,request('judge','grant')).reason,'justice-capability');
+  const ruling=run('reviewer',grant?'grant':'deny');
+  assert.equal(ruling.custodySeconds,grant?60:180);assert.equal(ruling.fine,fine||undefined);
+  assert.equal(justiceView(s,'seller').justiceCases[0].custodySeconds,grant?60:180);
+  assert.equal(s.justiceCases.sale.receipt,'sale');assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);
+  assert.equal(prepareJustice(s,request('seller','petition')).reason,'justice-capability');
+  const invalid=structuredClone(s);delete invalid.history[grant?'grant':'deny'];assert.throws(()=>validateJustice(invalid),/custody review receipt/);
+  const bad=structuredClone(s);bad.justiceLaws.law.review.custodySeconds=180;assert.throws(()=>validateJustice(bad),/justice law/);
+  validateJustice(JSON.parse(JSON.stringify(s)));
+ }
+});
