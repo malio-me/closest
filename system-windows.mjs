@@ -177,6 +177,7 @@ export function actionWindows(r){
  if(r.social?.bond){const b=r.social.bond;out.push(panel('family-bond','Personal bond',[row('Decision',label(b.kind)),row('Confirm by',b.until)]));}
  if(r.social?.support)out.push(panel(r.social.support.partyExpense?'party-expense':'household-support',r.social.support.partyExpense?'Field expense settled':r.social.support.dependent?'Parental provision':'Voluntary household aid',[row('Amount',r.social.support.amount,'coins')]));
  if(r.partyReward)out.push(panel('party-reward','Shared field reward',[row('Gross reward',r.partyReward.gross,'coins'),...r.partyReward.payments.map(x=>row(label(x.companion),x.amount,'coins')),row('Retained',r.partyReward.retained,'coins'),...(r.partyReward.unpaid??[]).map(x=>row('Unpaid '+label(x.companion),x.amount,'coins'))]));
+ if(r.social?.exchange){const x=r.social.exchange;out.push(panel('personal-exchange',x.price?'Personal exchange':'Gift transferred',[row('Item',label(x.item)),row('Quantity',x.quantity),row('From',label(x.from)),row('To',label(x.to)),...(x.price?[row('Payment',x.price,'coins')]:[])]));}
  if(r.social?.loan){const l=r.social.loan;out.push(panel('social-obligation','Personal agreement',[row('Decision',label(l.kind)),row('Principal',l.amount,'coins'),row('Due at',l.due),row('Late settlement',l.late===undefined?undefined:l.late?'Yes':'No')]));}
  if(r.social?.dialogue)out.push(panel('dialogue','Conversation',[],[],{dialogue:structuredClone(r.social.dialogue)}));
  else if(r.social?.topic)out.push(panel('knowledge','Information shared',[row('Fact',r.social.topic)]));

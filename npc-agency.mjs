@@ -6,7 +6,7 @@ import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectCh
 import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
-import {ordinaryDialogue,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
+import {ordinaryDialogue,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareExchangeDialogue,applyExchangeDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
 import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,partyWitnesses} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
 import {arenaGoals} from './academy-arena.mjs';
@@ -273,7 +273,7 @@ export function prepareInteraction(s,a,t,q){
    if(q.actorId!==p.leader||!s.targets[p.report].profession.uses||expeditionDecision(s,q.targetId)?.outcome!=='accepted')return {reason:'expedition-agreement'};
    return {npcId,outcome:'withdrawn',expedition:true,window:0,action:{cost:0,seconds,dc:0}};
   }
-  if(consent||p.kind!=='greet'||['withdraw-expedition','request-expedition'].includes(q.inputs.purpose))return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??prepareMentorshipDialogue(s,q,npcId,disposition,seconds)??preparePartyDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
+  if(consent||p.kind!=='greet'||['withdraw-expedition','request-expedition'].includes(q.inputs.purpose))return {reason:'unsupported'};const d=prepareLoanDialogue(s,q,npcId,disposition,seconds)??prepareExchangeDialogue(s,q,npcId,disposition)??prepareServiceDialogue(s,q,npcId,disposition,seconds)??prepareFamilyDialogue(s,q,npcId,disposition,seconds)??prepareMentorshipDialogue(s,q,npcId,disposition,seconds)??preparePartyDialogue(s,q,npcId,disposition,seconds)??dialogueDecision(s,q,npcId,disposition);if(d.reason)return d;return {npcId,...d,window:0,action:{cost:0,seconds,dc:0}};
  }
  let outcome,topic;
  if(consent)outcome=carePossible(npc)&&(q.inputs?.npcDecision??willingCare(npc,q.actorId))?'accepted':'declined';
@@ -300,10 +300,11 @@ export function applyInteraction(s,q,p){
  else if(p.outcome==='shared'&&!s.actors[q.actorId].knowledge.includes(p.topic))s.actors[q.actorId].knowledge.push(p.topic);
  if(p.loan)applyLoanDialogue(s,p.loan);
  if(p.support)applyHouseholdSupport(s,p.support);
+ if(p.exchange)applyExchangeDialogue(s,p.exchange);
  if(p.marriage?.fee){s.economy.balances[p.marriage.payer]-=p.marriage.fee;s.economy.balances[p.marriage.recipient]+=p.marriage.fee;}
  if(p.delta)adjust(n,q.actorId,p.delta);
  if(!p.directProvision)remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
- return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true,expeditionRecord:{agreement:q.targetId,leader:s.targets[q.targetId].social.leader,companion:p.npcId,time:s.time}}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{}),...(p.party?{party:p.party}:{}),...(p.mount?{mount:p.mount}:{}),...(p.beastBreeding?{beastBreeding:p.beastBreeding}:{})};
+ return {npcId:p.npcId,outcome:p.outcome,...(p.expedition?{expedition:true,expeditionRecord:{agreement:q.targetId,leader:s.targets[q.targetId].social.leader,companion:p.npcId,time:s.time}}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.exchange?{exchange:p.exchange}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{}),...(p.party?{party:p.party}:{}),...(p.mount?{mount:p.mount}:{}),...(p.beastBreeding?{beastBreeding:p.beastBreeding}:{})};
 }
 
 // An observed assault changes the defender's own disposition, not its decisions.

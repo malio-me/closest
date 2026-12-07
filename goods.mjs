@@ -268,6 +268,21 @@ export function prepareTrade(s,owner,p,stockOwner=owner){
  if(coin){const b=s.economy?.balances;if(!own(b,owner)||!fits(b,{[owner]:coin,[p.vendor]:-coin}))return {reason:'funds'};}
  return {success:d,failure:{},vendor:p.vendor,other,coin,...(p.market?{quotedPrice:price}:{})};
 }
+// Exact private goods exchanged by two consenting local living actors.
+ // The inventory and currency owners are the same ones used by market trade.
+export function preparePersonalTrade(s,x){
+ const {from,to,item,quantity,price}=x,g=s.goods,seller=s.actors[from],buyer=s.actors[to];
+ if(from===to||!seller?.living?.health.hp||!buyer?.living?.health.hp||s.lifecycles?.[from]?.death||s.lifecycles?.[to]?.death||seller.location!==buyer.location||!own(g?.items,item)||g.items[item].creationRecord?.facility||!positive(quantity)||!uint(price)||!own(g.stocks,from))return {reason:'exchange-capability'};
+ if(Object.values(g.equipment?.[from]??{}).includes(item))return {reason:'equipped'};
+ if(count(g.stocks[from],item)-quantity<(seller.agency?.livelihood?.stock?.[item]??0))return {reason:'stock'};
+ if(price&&(!own(s.economy?.balances,to)||s.economy.balances[to]-price<(buyer.agency?.livelihood?.coinReserve??0)))return {reason:'funds'};
+ return prepareTrade(s,from,{kind:'sell',vendor:to,item,quantity,price});
+}
+export function applyPersonalTrade(s,x){
+ const plan=preparePersonalTrade(s,x);if(plan.reason)throw Error('invalid personal exchange');
+ s.goods.stocks[x.to]??={};
+ applyTrade(s,x.from,plan);
+}
 export function applyTrade(s,owner,plan,stockOwner=owner){
  change(s.goods.stocks[stockOwner],plan.success);change(s.goods.stocks[plan.vendor],plan.other);
  if(plan.coin){s.economy.balances[owner]+=plan.coin;s.economy.balances[plan.vendor]-=plan.coin;}
