@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 voluntary spirit-assisted artifact evolution
+
+PR #44 0fd69c3 ordinary focused regression 312/312 (47778973278). Extend exact Covenant cooperation to optional Runic calibration of the consenting spirit's own host by its qualified creator. Separate paid authorization, ordinary mana and materials plus cooperative CRU in one resolution, native calibration limits retained. Dormant stored/broken hosts cannot act as cooperative peers across Covenant tiers; tethered spirits cannot embody by walking away. Focused regression requested; exact-head tests pending.
+
 ## 7 December — A05 exceptional artifact consciousness
 
 PR #44 778647f passed 297/297 ordinary focused tests (47777830714). A first exceptional awakening path reuses existing independent spirit registration and actor agency. Require an actual proven portable host-bound inscription and a successful level-two paid calibration receipt tied to that site and creator. At most one consciousness per physical host. GM authors the independent personality and knowledge; no automatic awakening, pact, control or transferable loyalty. The spirit follows physical possession, becomes unavailable when stored or the host is broken, and retains its own memories and decisions across trade. Bound spirits may converse and use ordinary Covenant actions but do not independently walk away or perform bodily work. Initial path is deliberately limited to Runic-bound spirits; further native awakening routes or independent artifact forms require distinct established mechanics, not a universal artifact ladder. Focused regression requested; latest changes unverified.

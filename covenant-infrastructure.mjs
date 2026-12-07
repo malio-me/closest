@@ -1,10 +1,11 @@
+import {artifactSpiritActive} from './runic-host.mjs';
 import {resonanceCapacity} from './covenant-refinement.mjs';
 // Covenant continuity and voluntary institutional service. One actor, one death, one treasury.
 import {hasCredential} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,MAX=Number.MAX_SAFE_INTEGER;
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
-const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
+const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&artifactSpiritActive(s,a);
 const linked=(s,a)=>!!s.reincarnations?.[a]||Object.entries(s.divinities??{}).some(([k,d])=>k===a||d.mortal===a);
 const mFor=(s,a)=>s.covenant?.[a],law=(s,a)=>s.covenantLaws?.[mFor(s,a)?.law],rank=(s,a)=>mFor(s,a)?.proofs.length??0;
 const known=(s,a,f)=>s.actors[a]?.knowledge.includes(f);

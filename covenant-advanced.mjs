@@ -1,8 +1,9 @@
+import {artifactSpiritActive} from './runic-host.mjs';
 import {remoteCovenantNetwork} from './covenant-identity.mjs';
 // Advanced native Covenant: self-owned spirit transformations and consent-based networks.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
-const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
+const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&artifactSpiritActive(s,a);
 const known=(s,a,f)=>s.actors[a]?.knowledge.includes(f),rank=(s,a)=>s.covenant?.[a]?.proofs.length??0;
 const local=(s,a,b)=>live(s,a)&&live(s,b)&&s.actors[a].location===s.actors[b].location;
 const pact=(s,k)=>s.covenantPacts?.[k];

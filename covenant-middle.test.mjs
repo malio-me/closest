@@ -301,3 +301,27 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  assert.equal(state.covenant['other-a'].proofs.length,7);
  validate(state);
 });
+
+test('artifact spirit cooperation uses exact voluntary permission and cannot act through a stored or broken host',async()=>{
+ const {covenantCalibrationTarget}=await import('./creation-convergence.mjs');
+ const {consumeMiddlePermission}=await import('./covenant-middle.mjs');
+ const s=readyVII(ext()),c=s.covenantPacts.pact2.state;
+ // Native planner fixture; actual creation and awakening are exercised by runic.test.
+ s.actors.a.controller='player';s.spirits.spirit.artifact={site:'edge',receipt:'prior'};
+ s.runicSites={edge:{host:{item:'blade',property:'hardness',minimum:1},portable:true}};
+ s.runicArtifacts={edge:{creator:'a',owner:'a',proven:true,calibration:{level:2}}};
+ s.goods={items:{blade:{kind:'weapon',creationRecord:{design:'bladeDesign',properties:{hardness:100}}}},recipes:{bladeDesign:{creation:{equipment:{slot:'weapon',channel:'magical',property:'hardness',divisor:10,durability:{property:'hardness',divisor:10,wear:1}}}}},stocks:{a:{blade:1}}};
+ const work={location:'grove',progress:0,runic:{kind:'calibrate-artifact',law:'ra',subject:'edge',pact:'pact2',seconds:8,dc:1}};
+ s.targets.refineEdge=work;const target=covenantCalibrationTarget(s,work);assert.ok(target);assert.equal(target.context.actorId,a);
+ assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');
+ const authorization=auth('refineEdge');assert.equal(plan(s,authorization,a).reason,'covenant-capability');
+ const permission=plan(s,authorization,b);assert.equal(permission.reason,undefined,JSON.stringify(permission));assert.ok(permission.cru>0);
+ s.actors[b].mana-=permission.action.cost;s.time+=permission.action.seconds;applyCovenant(s,{actorId:b},permission,true);
+ assert.equal(c.permission.target,'refineEdge');assert.equal(getPlan(s,target,a,'cooperative').reason,'covenant-capability');
+ const cooperativePlan=getPlan(s,target,a,'refineEdge');assert.equal(cooperativePlan.reason,undefined,JSON.stringify(cooperativePlan));assert.ok(cooperativePlan.cru>0);assert.ok(cooperativePlan.modifier>=6);
+ delete s.goods.stocks.a.blade;assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');
+ s.goods.stocks.a.blade=1;s.goods.wear={blade:10};assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');
+ delete s.goods.wear;consumeMiddlePermission(s,cooperativePlan);assert.equal(c.permission,undefined);assert.equal(getPlan(s,target,a,'refineEdge').reason,'covenant-capability');
+ assert.equal(covenantCalibrationTarget(s,{...work,runic:{...work.runic,subject:'other'}}),null);
+ assert.equal(covenantCalibrationTarget(s,{...work,progress:1}).context.uses,0);
+});

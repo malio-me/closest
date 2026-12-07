@@ -118,6 +118,12 @@ export function prepareCreationRunic(s,q,t,creation,prepareRunicUse){
 // ability or grant mastery; the ordinary material/creation law still applies.
 // Project the exact registered craft opportunity into the existing
 // cooperative authorization contract. No extra target or permission owner.
+// Adapt one exact native workshop opportunity to the existing Covenant permission.
+export function covenantCalibrationTarget(s,t){
+ const p=t?.runic,b=s.covenantPacts?.[p?.pact],site=s.runicSites?.[p?.subject],v=s.runicArtifacts?.[p?.subject];
+ if(p?.kind!=='calibrate-artifact'||!b||p.seconds<4||!site?.host||!v?.proven||v.creator!==b.initiator||s.spirits?.[b.spirit]?.artifact?.site!==p.subject)return null;
+ return {location:t.location,progress:t.progress,context:{actorId:b.initiator,seconds:p.seconds,cost:0,dc:p.dc,uses:t.progress?0:1,requiresKnowledge:[b.fact],successFacts:[]},covenantUse:{law:b.law,pact:p.pact,mode:'cooperative'}};
+}
 export function covenantCreationTarget(s,t){
  const g=t?.goods,d=s.goods?.recipes[g?.recipe]?.creation;
  if(g?.kind!=='craft'||g.seconds<4||g.uses>1)return null;
