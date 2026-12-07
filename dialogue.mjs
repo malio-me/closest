@@ -98,7 +98,7 @@ function constructService(s,t,promisor,beneficiary,fact){
 }
 export function constructServicePermission(s,q,t){
  const p=t?.runic,beneficiary=s.runicArtifacts?.[p?.subject]?.owner;
- if(!beneficiary||!q.targetId||t.secret)return null;
+ if(!beneficiary||beneficiary===q.actorId||!q.targetId||t.secret||!s.history||!mobileArtifact(s,beneficiary))return null;
  return promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.beneficiary===beneficiary&&x.target===q.targetId&&x.intent==='cultivate-runic'&&x.body===p.subject&&x.due>=s.time+p.seconds&&constructService(s,t,q.actorId,beneficiary,x.fact))??null;
 }
 function serviceTerms(s,p,promisor,beneficiary){

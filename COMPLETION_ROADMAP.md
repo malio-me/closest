@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 integration defect corrections
+
+Full ordinary suite e59147b 2234/2240 (47787203558); protected native 12/12. Latest original design focused d09fe96 358/359 (47789279948). Five ordinary calibration failures caused by unnecessary service-history lookup on non-mobile bodies; restrict lookup to a distinct autonomous body and require history. Autonomous recharge candidate was unreachable for actors without a native discipline or career; select body-owned charging before that growth gate. Test existing local targets taking precedence and a contextual charge at a separate waystation, followed by a paid ordinary route; preserve ordinary route mana cost in addition to native charge/wear. No changes to rank, consent, campaign data or CI. Focused Runic, refinement and goods/Covenant regression requested before final consolidation.
+
 ## 7 December — A05 original portable workpieces
 
 PR #44 e59147b protected native suite actually executed 12/12 (47787203558); full ordinary suite still running at inspection. Close original creation gap: a new core-bearing Runic design can explicitly be a standalone portable artifact at existing Order VI gate, distinct from fixed workpieces and held host-bound inscriptions. Existing paid draft, practice, physical inscription, actual core expenditure and proof route unchanged. Original construct integration now starts with an actual original portable design rather than a GM-authored chassis. No automatic awakening, free mastery, new construction owner or alteration of existing identifiers. Focused new regression requested; earlier full suite allowed to finish.
