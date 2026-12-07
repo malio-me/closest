@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 voluntary mobile construct specialist maintenance
+
+PR #44 1790319 focused ordinary regression 359/359 (47785740026). Existing dialogue service agreements now authorize exact local mobile body repair or creator calibration, with actual consent, deadline, known actor identity, native mastery, material/mana expenditure and successful service fulfilment. No new consent ledger, body ownership change, forced access, free repair or innate artisan rank. An accepted repair remains possible after dormancy if the agreement is still valid and the actor alive. Calibration retains original creator limits. New regression pending.
+
 ## 7 December — A05 autonomous powered mobile construct bodies
 
 PR #44 f866990 focused 357/358: portable independent expression fixture asked for a second NPC turn before routine due; advance ordinary time through a real interaction. Introduce a distinct mobile awakening option for a proven standalone portable Runic body with motion and structure roots, Order XII creator and paid level-two calibration evidence. At awakening the body belongs to the independent actor, not its maker; ordinary world travel consumes calibrated native core charge and wear at existing two-second rate. Self-charging spends personal mana without granting artisan mastery. No held equipment locomotion, fixed installation relocation, automatic combat or body transfer. External voluntary specialist body repair remains open. New regression pending; provisional body architecture and power rates reuse existing native mechanics.
