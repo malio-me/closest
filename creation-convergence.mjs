@@ -4,6 +4,10 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+export function contributorDesign(s,key,component=false){
+ const r=s.goods?.recipes[key],d=r?.creation;
+ return !!d&&(component?!d.process&&!d.facility&&s.goods.items[Object.keys(r.outputs)[0]]?.kind==='component':!!d.process);
+}
 export function validConvergence(s,r){
  const d=r.creation,n=d.native,cs=d.contributors;
  if(n!==undefined&&(!Array.isArray(n)||!n.length||n.length>8||new Set(n.map(x=>x?.system+':'+x?.subject)).size!==n.length||!n.every(x=>{
@@ -32,7 +36,7 @@ export function validConvergence(s,r){
   return false;
  })))return false;
  const paid=(n??[]).filter(x=>x.application);if(new Set(paid.map(x=>x.system)).size!==paid.length)return false;
- if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&(s.goods.items[slot]?.material||own(d.alternatives?.[slot],'unit'))&&only(c,['design','minimumQuality'])&&s.goods.recipes[c.design]?.creation?.process&&int(c.minimumQuality,1,100))))return false;
+ if(cs!==undefined&&(!rec(cs)||!Object.keys(cs).length||!Object.entries(cs).every(([slot,c])=>own(r.inputs,slot)&&(s.goods.items[slot]?.material||own(d.alternatives?.[slot],'unit')||d.alternatives?.[slot]?.component===true)&&only(c,['design','minimumQuality'])&&contributorDesign(s,c.design,d.alternatives?.[slot]?.component===true)&&int(c.minimumQuality,1,100))))return false;
  return true;
 }
 export function nativeCreationReady(s,a,d){

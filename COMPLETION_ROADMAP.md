@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 finished cooperative subassemblies
+
+PR #44 exact 60a5ecd focused regression 207/207 (47776213728). Extend the existing abstract slot and contributor owners to portable unique crafted `component` items, distinct from measured material lots. One actual component per slot, realised property and grade gates, optional independent maker/workmanship requirement, ordinary trade and consumption, nested provenance retained. No inherited native effects, new currency or separate assembly owner; old material and design identities unchanged. Focused regression requested, not yet verified.
+
 ## 7 December — A05 original cooperative Creation continuation
 
 WG-02 PR #43 user-approved merge main 7fb6f8a, verified candidate 68a0e44: 2,231 ordinary and 12 actually executed protected native tests, no failures (47765531777). Resume existing A05/E02/E03 rather than repeat historical generation or practical continuity. Original physical designs already support multiple paid native processes and inherited contributor constraints; the remaining functional gap is adding a new independent material contributor to an original property-defined slot. Extend the existing convergence, material selection, trade and provenance owners, with actual independently processed stock and minimum workmanship. No separate cooperative crafting system, automatic consent, borrowed native power or campaign changes. Focused regression requested. More advanced cooperative work remains open; do not expand the entire Creation catalogue or claim complete A05 calibration.

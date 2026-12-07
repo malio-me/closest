@@ -11,7 +11,7 @@ import {recordInstitutionalContract,contractContributionAllowed} from './institu
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven} from './covenant-middle.mjs';
 import {protectCovenantExposure,covenantProtectionCapacity} from './covenant-apex.mjs';
-import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady} from './creation-convergence.mjs';
+import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign} from './creation-convergence.mjs';
 import {localNaturalRoutes} from './travel-law.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {tempoProfile} from './combat-timing.mjs';
@@ -600,7 +600,7 @@ function originalManuscriptPlan(s,a,x){
 function validPhysicalComponent(x){
  if(record(x)&&Object.hasOwn(x,'slot')){
   const r=x.requirements;
-  return Object.keys(x).every(k=>['slot','property','quantity','requirements','contributor'].includes(k))&&['slot','property','quantity','requirements'].every(k=>Object.hasOwn(x,k))&&(!Object.hasOwn(x,'contributor')||record(x.contributor)&&Object.keys(x.contributor).length===2&&validId(x.contributor.design)&&Number.isSafeInteger(x.contributor.minimumQuality)&&x.contributor.minimumQuality>=1&&x.contributor.minimumQuality<=100)&&validId(x.slot)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&record(r)&&Object.keys(r).every(k=>['unit','category','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'].includes(k))&&validId(r.unit)&&record(r.properties)&&Object.hasOwn(r.properties,x.property)&&Number.isSafeInteger(r.properties[x.property])&&r.properties[x.property]>=1;
+  return Object.keys(x).every(k=>['slot','property','quantity','requirements','contributor'].includes(k))&&['slot','property','quantity','requirements'].every(k=>Object.hasOwn(x,k))&&(!Object.hasOwn(x,'contributor')||record(x.contributor)&&Object.keys(x.contributor).length===2&&validId(x.contributor.design)&&Number.isSafeInteger(x.contributor.minimumQuality)&&x.contributor.minimumQuality>=1&&x.contributor.minimumQuality<=100)&&validId(x.slot)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&record(r)&&(r.component===true?x.quantity===1&&Object.keys(r).every(k=>['component','minimumGrade','properties'].includes(k)):Object.keys(r).every(k=>['unit','category','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'].includes(k))&&validId(r.unit))&&record(r.properties)&&Object.hasOwn(r.properties,x.property)&&Number.isSafeInteger(r.properties[x.property])&&r.properties[x.property]>=1;
  }
  return record(x)&&Object.keys(x).every(k=>['material','property','quantity','interchangeable'].includes(k))&&validId(x.material)&&validId(x.property)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&(!Object.hasOwn(x,'interchangeable')||x.interchangeable===true);
 }
@@ -636,7 +636,7 @@ function originalPhysicalPlan(s,a,x){
  const r=parent?s.goods?.recipes[parent.id]:base,d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
  // Preserve the demonstrated design. A new process can stand on its own;
  // new material properties derive only from actual compatible stock.
- if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour'].includes(kind)||d.facility||kind==='medicine'&&d.medicine)||d.process||d.manuscript||d.distinction||d.insight&&!d.medicine||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour','component'].includes(kind)||d.facility||kind==='medicine'&&d.medicine)||d.process||d.manuscript||d.distinction||d.insight&&!d.medicine||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  const known=k=>actor.knowledge.includes(k);
  if([...(d.knowledge??[]),...(p.requiresKnowledge??[]),...(d.insight?[d.insight]:[])].some(k=>!known(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===(parent?.id??p.recipe)))return null;
@@ -673,7 +673,7 @@ function originalPhysicalPlan(s,a,x){
     // A contributed material is not another actor's borrowed attainment.
     // Require actual independent workmanship through the existing selector
     // and provenance owner. Do not disclose a private process's knowledge.
-    if(!process?.process||(process.knowledge??[]).some(k=>!known(k)))return null;
+    if(!contributorDesign(s,c.design,requirements.component===true)||(process.knowledge??[]).some(k=>!known(k)))return null;
     recipe.creation.contributors={...(recipe.creation.contributors??{}),[slot]:structuredClone(c)};
    }
    continue;
@@ -719,7 +719,7 @@ export function inspectOriginalPhysical(s,actorId,principal,design,materials){
  // Complete unselected abstract slots from the actor's known owned stock,
  // while retaining explicitly chosen lots. The returned inputs are the
  // exact selection that the ordinary crafting transaction will consume.
- if(Object.entries(recipe.creation.alternatives??{}).some(([slot,r])=>Object.hasOwn(r,'unit')&&!Object.hasOwn(materials??{},slot))){
+ if(Object.entries(recipe.creation.alternatives??{}).some(([slot,r])=>(Object.hasOwn(r,'unit')||r.component===true)&&!Object.hasOwn(materials??{},slot))){
   const selected=chooseNpcCreationMaterials(x.state,recipe,actorId,actorId,{fixed:materials??{}});
   if(selected===null)return {ready:false,reason:'materials-or-tools'};
   materials={...(materials??{}),...selected};
@@ -4294,7 +4294,7 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
  if(materials!==undefined&&(p.kind!=='craft'||!record(materials)||!Object.keys(materials).length||Object.keys(materials).length>32||Object.entries(materials).some(([k,v])=>!validId(k)||!validId(v)||!Object.hasOwn(stock,v)||!stock[v])))return {...header,ready:false,reason:'material-selection'};
  // All local designs use the same known, owned-lot allocator as original
  // designs and autonomous workers. Keep explicitly selected components.
- if(Object.entries(r?.creation?.alternatives??{}).some(([slot,rule])=>Object.hasOwn(rule,'unit')&&!Object.hasOwn(materials??{},slot))){
+ if(Object.entries(r?.creation?.alternatives??{}).some(([slot,rule])=>(Object.hasOwn(rule,'unit')||rule.component===true)&&!Object.hasOwn(materials??{},slot))){
   const selected=chooseNpcCreationMaterials(planning,r,actorId,actorId,{fixed:materials??{}});
   if(selected!==null)materials={...(materials??{}),...selected};
  }
