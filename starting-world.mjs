@@ -1,6 +1,6 @@
-import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches} from './historical-civilisations.mjs';
+import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches,eraLineageBatches,eraSacredBatches,eraTransitionBatches} from './historical-civilisations.mjs';
 import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
-import {chooseHistoricalEra,applyEraDefinitions,applyLocalEraDefinitions,regionalEra,scopedEra,historicalWorldBatch,eraMasterBatches} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,applyLocalEraDefinitions,regionalEra,scopedEra,historicalWorldBatch,historicalOriginBatches,eraMasterBatches} from './historical-eras.mjs';
 import {enduranceDevelopment} from './physical-health.mjs';
 import {adventurerProfession,adventurerFoundation} from './adventurer-contracts.mjs';
 import {huntCraftProfessions,huntCraftFoundation} from './hunt-crafting.mjs';
@@ -271,6 +271,19 @@ function resolveAncestralPrelude(s,slug,helpers,z){
 // Fresh campaign only. Opening treasury balances are genesis assets, not GM
 // patches to existing saves; subsequent finances are governed by the engine.
 const worldHelpers=()=>({batch,entity,link,fact,person,career,institution,leaderRoles,work,relation});
+function registerHistoricalWorld(s,seed,era,physicalEndurance,authoredOnly=false){
+ if(!era)return s;
+ // Ordered authoring permits a later origin to reference an earlier record,
+ // species or refuge. Each transaction uses the current authoritative draft.
+ for(const [i,record] of (era.originRecords??[]).entries()){
+  const [b]=historicalOriginBatches(s,{originRecords:[record]},worldHelpers());
+  s=register(s,b,'historical-origin-'+i);
+  if(physicalEndurance)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living.origin==='mortal'&&!s.spirits?.[id]&&a.living.health.maxStamina===undefined){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+ }
+ const annals=historicalWorldBatch(s,seed,era,{authoredOnly});
+ if(Object.keys(annals.entities).length)s=register(s,annals,'historical-annals');
+ return s;
+}
 function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers,era).entries()){
    s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-population-'+(i+1));
@@ -302,6 +315,32 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    polityPrefixes.push(land.prefix);
    for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?800:s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
    if(physicalEndurance)for(const id of Object.keys(society.batch.actors)){const actor=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(actor.living.health.maxStamina===undefined)Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
+   for(const [i,b] of eraLineageBatches(s,worldSeed,land,helpers).entries()){
+    s=register(s,b,land.prefix+'-lineage-'+(i+1));
+    for(const id of b.accounts)s.economy.balances[id]=25;
+    if(physicalEndurance)for(const id of Object.keys(b.actors)){const a=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(a.living.health.maxStamina===undefined)Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+   }
+   for(const [i,b] of eraRemnantBatches(s,land,helpers).entries())s=register(s,b,land.prefix+'-remnant-'+(i+1));
+   for(const [i,b] of eraSacredBatches(s,worldSeed,regionalEra(s,worldSeed,era,land.prefix+'-region'),land,helpers).entries()){
+    s=register(s,b,land.prefix+'-sacred-'+(i+1));
+    for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:25;
+    if(physicalEndurance)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living.origin==='mortal'&&a.living.health.maxStamina===undefined){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
+   }
+   for(const [i,b] of eraTraditionBatches(s,worldSeed,regionalEra(s,worldSeed,era,land.prefix+'-region'),land,helpers).entries()){
+    s=register(s,b,land.prefix+'-tradition-'+(i+1));
+    for(const id of b.accounts)s.economy.balances[id]=s.organisations[id]?(land.profile.traditions?.[i]?.treasury??800):25;
+    if(physicalEndurance)for(const id of Object.keys(b.actors)){const a=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(a.living.health.maxStamina===undefined)Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
+   }
+  }
+  for(const [i,transition] of eraTransitionBatches(s,era,helpers).entries()){
+   s=register(s,transition.batch,'era-transition-'+(i+1));
+   for(const [j,{actor,facts}] of transition.contacts.entries()){
+    const fresh=facts.filter(f=>!s.actors[actor].knowledge.includes(f));
+    if(!fresh.length)continue;
+    const q={requestId:'era-transition-'+(i+1)+'-contact-'+(j+1),campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:actor,facts:fresh}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+    s.actors[actor].agency.shareable.push(...fresh.filter(f=>!s.actors[actor].agency.shareable.includes(f)));
+   }
   }
   for(const [i,commerce] of eraCommercialBatches(s,worldSeed,polityPrefixes,helpers).entries()){
    s=register(s,commerce.batch,'era-commercial-'+(i+1));
@@ -541,7 +580,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   s=registerGenesisPartner(s);
   s=registerSacredOpportunities(s,true);
   s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);
-  if(era)s=register(s,historicalWorldBatch(s,worldSeed,era),'historical-annals');
+  s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);
  }
  return {state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo:relief.info,worldFirst,era};
 }
@@ -616,7 +655,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  if(physicalEndurance===true)for(const [id,a] of Object.entries(s.actors))if(a.living?.health&&a.living.origin!=='divine'&&a.living.health.hp>0&&!s.spirits?.[id]&&(!worldFirst||a.living.health.maxStamina===undefined)){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
  if(creation?.historicalAttainment){const {biography,knownFacts,...attainment}=creation.historicalAttainment;initializeGenesisHistoricalAttainment(s,attainment);}
  else s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
- if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);if(era)s=register(s,historicalWorldBatch(s,worldSeed,era),'historical-annals');}
+ if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);}
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
 }
 
@@ -679,6 +718,7 @@ export function fillStartingWorld(draft,request){
 }
 export function finishStartingWorld(draft,options={}){
  checkDraft(draft);let s=structuredClone(draft.state);
+ if(draft.foundation==='authored')s=registerHistoricalWorld(s,draft.worldSeed,chooseHistoricalEra(draft.worldSeed,draft.era),draft.physicalEndurance,true);
  const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions,draft.foundation==='authored');
  const a=s.actors.a;a.location=context.location;a.living=mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage,s);if(openingStats)a.attribute=openingStats.attribute;
  s.lifecycles.a={ageSeconds:playerAge*YEAR,registeredAt:s.time};s.economy.balances.a=openingStats?.coins??12;

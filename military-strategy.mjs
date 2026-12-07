@@ -5,7 +5,7 @@ import {fieldEffects} from './military-native.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),DAY=86400;
 const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const objectives=['defend','conquer','preserve'];
-export const recurringOrders=['muster','resupply','stock-depot','draw-depot','convoy','march','withdraw','rally','recover-wounded','recon','engage','battle','breach','repair-wall','demobilize','requisition','supply-prisoners','relief','rebuild','resettle','release-surplus','repatriate','civilian-convoy','collect-levy','fund-settlement','purchase-provisions','sell-provisions','civic-service','purchase-service-supplies'];
+export const recurringOrders=['muster','resupply','stock-depot','draw-depot','convoy','march','withdraw','rally','recover-wounded','recon','engage','battle','breach','repair-wall','demobilize','requisition','supply-prisoners','relief','rebuild','resettle','release-surplus','repatriate','civilian-convoy','collect-levy','fund-settlement','purchase-provisions','sell-provisions','civic-service','purchase-service-supplies','reclaim-terrain'];
 const militaryOrder=t=>t.warfare??(t.combat?.kind==='battlefield'?t.combat:null);
 const known=(s,a,t)=>t.context?.actorId===a&&t.context.requiresKnowledge.every(k=>s.actors[a].knowledge.includes(k));
 export function validateMilitaryStrategy(s,a){

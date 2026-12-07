@@ -2659,10 +2659,10 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   soul:['proofs','open','su','essence','perception','resonance','refinement','coherence','integrity','consciousness','authority','assessed','architecture'],
   runic:['order','study','patterns','assessed','architecture','foundry','historicalOrder'],
   dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture','pocket','riftHistory','sanctuary','authority','inner'],
-  transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof'],
+  transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof','hereditary','symbioticProof','metamorphicProof','speciesProof','dominionProof','genesisProof','primordialProof'],
   covenant:['proofs','open','study','cru','strain','assessed','perceived','communion','attuned','binding','harmony'],
-  mysticism:['proofs','assessed','charge','patron','site'],
-  godhood:['proofs','open','deu','assessed','claim','domain','anchor']
+  mysticism:['proofs','assessed','charge','patron','site','vessel','manifestation','legate','sanctification','miracle'],
+  godhood:['proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof']
  };
  for(const [id,p] of Object.entries(plans)){
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
@@ -2678,13 +2678,15 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    if(system==='soul'&&Object.hasOwn(input,'stage')){const {law,...state}=historicalSoul(s,id,input);patch=state;}
    if(system==='runic'&&Object.hasOwn(input,'learnedPatterns'))patch=historicalRunic(s,id,input,world,p.fact);
    if(system==='dimensional'&&Object.hasOwn(input,'attainment'))patch=historicalDimensional(s,id,input);
-   if(system==='transmutation'&&Object.hasOwn(input,'stage'))patch=historicalGenesis(s,id,input);
+   if(system==='transmutation'&&Object.hasOwn(input,'stage'))patch=historicalGenesis(s,id,input,world);
    if(system==='covenant'&&Object.hasOwn(input,'grade'))patch=historicalCovenant(s,id,input,world);
-   if(system==='mysticism'&&Object.hasOwn(input,'consecration'))patch=historicalMysticism(s,id,input);
+   if(system==='mysticism'&&Object.hasOwn(input,'consecration'))patch=historicalMysticism(s,id,input,world);
    if(system==='godhood'&&Object.hasOwn(input,'rank'))patch=historicalGodhood(s,id,input,world);
    if(!Object.hasOwn(owners,system)||!record(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed[system].includes(k)))throw Error('invalid historical native fields');
+   if(system==='transmutation'&&!Object.hasOwn(input,'stage')&&['hereditary','symbioticProof','metamorphicProof','speciesProof','dominionProof','genesisProof','primordialProof'].some(k=>Object.hasOwn(patch,k)))throw Error('historical advanced Genesis requires native authoring');
+   if(system==='mysticism'&&!Object.hasOwn(input,'consecration')&&['vessel','manifestation','legate','sanctification','miracle'].some(k=>Object.hasOwn(patch,k)))throw Error('historical advanced Mysticism requires native authoring');
    if(system==='runic'&&!Object.hasOwn(input,'learnedPatterns')&&Object.hasOwn(patch,'historicalOrder'))throw Error('historical Runic order requires native authoring');
-   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
+   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
    const owner=owners[system],current=s[owner]?.[id];
    if(!current)throw Error('historical native enrollment required');
    before[owner]={...s[owner],[id]:structuredClone(current)};
@@ -2703,6 +2705,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   beforeByActor[id]=before;
   records[id]={fact:p.fact,systems:Object.keys(p.native??{}),...(p.stock?{stock:structuredClone(p.stock)}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
  }
+ for(const p of Object.values(plans)){const x=p.native?.transmutation;if(x?.stage>=11&&(!plans[x.legacy.partner]?.native?.transmutation||!s.transmutation[x.legacy.partner]?.proofs.length))throw Error('historical symbiosis partner requires independently attained Genesis proof');}
  // Check the whole newly authored batch once with the actual native owners.
  // A later actor's own state can be referenced without ordering artefacts.
  validateMartial(s);validateArcane(s);validateSoul(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);

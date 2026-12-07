@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,localHistoricalFacts} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {frontierEra} from './historical-societies.mjs';
@@ -131,4 +131,76 @@ test('a locally divine age establishes independent competing traditions in its o
   const org='power-'+slug,god='deity-'+slug;assert.equal(s.actors[org+'-worker'].location,'seeded-frontier-1-town');assert.equal(s.patronages[god].organisation,org);assert.ok(s.divinities[god]);assert.ok(s.actors[god].agency);
  }
  validate(s);
+});
+
+test('independent primordial accounts distinguish belief, fact and earned evidence without imposing a universal origin',()=>{
+ const era={name:'Age of Scattered Records',year:42,civilisations:[],originRecords:[
+ {id:'stone-memory',scope:'elyndra-world',name:'Stone Memory',kind:'belief',account:'Some early communities believed the first peoples emerged from living stone.',location:'seeded-frontier-1-town',ancestralSpecies:{name:'Stone Wanderers',family:'lithic',history:'Fossil impressions establish a vanished stone-bodied species, but not the origin of other peoples.'},witness:{name:'Ilyr',race:'elf',age:310,location:'seeded-frontier-1-town',history:'Ilyr studied the old inscriptions over many generations.',personality:[30,90,60,65,30],native:{soul:{stage:8,su:20,essence:12}}},evidence:{location:'seeded-frontier-1-town',text:'The surviving inscription contains the symbol of a stone-bodied people; it does not establish their origin.',dc:1,seconds:60,relic:{name:'Ancient lithic fragment',quantity:2}}},
+ {id:'glass-voyagers',scope:'glassreach-world',name:'Voyager Annals',kind:'fact',account:'The earliest surviving settlement records describe migration from another realm.',location:'glassreach-haven'},
+ {id:'old-drake',scope:'elyndra-world',name:'The Long Watch',kind:'rumour',account:'Local accounts describe a solitary drake that remembers vanished roads.',witness:{name:'The Long Watcher',age:450,location:'asteria-ruin',history:'An independent ancient survivor of the local drake population.',personality:[20,80,70,40,20],wildlife:{species:'species-glasswing',anatomy:['head','torso','wings','tail','scales'],hp:150,mana:80,attribute:22}}}
+ ]};
+ const d=prepareStartingWorld({campaignId:'origin-independent-accounts',seed:489137,worldRegion:'asteria',era,physicalEndurance:false}),s=d.state;
+ assert.equal(s.world.facts['fact-origin-stone-memory-account'].kind,'belief');
+ assert.equal(s.world.facts['fact-origin-glass-voyagers-account'].kind,'fact');
+ assert.equal(s.world.facts['fact-origin-stone-memory-finding'].discovery,'resolved');
+ assert.equal(s.world.entities['origin-glass-voyagers'].links[0].id,'glassreach-world');
+ assert.equal(s.actors.a.knowledge.includes('fact-origin-stone-memory-finding'),false);
+ assert.equal(s.wildSpecies['origin-stone-memory-species'].family,'lithic');assert.ok(Object.values(s.biospheres).every(b=>!b.populations['origin-stone-memory-species']));
+ assert.ok(s.souls['origin-stone-memory-witness'].proofs.includes('refine'));assert.equal(s.actors['origin-old-drake-witness'].wildlife.species,'species-glasswing');assert.equal(s.actors['origin-old-drake-witness'].living.origin,'wildlife');
+ const p=finishStartingWorld(d,{playerName:'Iria',playerAge:20,location:'seeded-frontier-1-town',creation:{origin:'commoner',race:'human',discipline:'none',family:'none'}});
+ const act=(state,id,intent='attempt')=>resolve(state,{requestId:'origin-'+id+'-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent,targetId:id},state.actors.a.controller);
+ assert.ok(p.actors.a.knowledge.includes('fact-origin-stone-memory'));assert.ok(!p.actors.a.knowledge.includes('fact-origin-stone-memory-finding'));assert.equal(act(p,'origin-stone-memory-recover','gather').result.status,'rejected');
+ const survey=act(p,'origin-stone-memory-survey');assert.equal(survey.result.status,'committed',JSON.stringify(survey.result));assert.equal(survey.result.success,true);assert.ok(survey.state.actors.a.knowledge.includes('fact-origin-stone-memory-finding'));assert.equal(survey.state.world.facts['fact-origin-stone-memory-account'].kind,'belief');const recovered=act(survey.state,'origin-stone-memory-recover','gather');assert.equal(recovered.result.success,true,JSON.stringify(recovered.result));assert.equal(recovered.state.goods.stocks.a['origin-stone-memory-relic'],1);assert.equal(recovered.state.goods.stocks['origin-stone-memory']['origin-stone-memory-relic'],1);validate(recovered.state);
+ assert.throws(()=>historicalOriginBatches(s,chooseHistoricalEra(1,{...era,originRecords:[{...era.originRecords[0],location:'glassreach-haven'}]})),/outside its scope/);
+ assert.throws(()=>chooseHistoricalEra(1,{...era,originRecords:[era.originRecords[0],era.originRecords[0]]}),/invalid historical origin record/);
+ assert.deepEqual(historicalOriginBatches(s,chooseHistoricalEra(1,'concord')),[]);
+});
+
+test('primordial families preserve real multigeneration inheritance and independently embodied spirits and gods',()=>{
+ const trait='soul-heritage-essence-legendary',loc='seeded-frontier-1-town',remote='glassreach-haven';
+ const era={name:'Age of Scattered Houses',year:72,civilisations:[],originRecords:[
+  {id:'old-line',scope:'elyndra-world',name:'The Crossing Line',kind:'fact',account:'A family preserved its bloodline through migration after a former society disappeared.',location:loc,witness:{name:'Elar',race:'elf',age:390,location:loc,history:'Elar remembers the crossing and attained personal spiritual perception.',personality:[30,80,60,70,35],native:{soul:{stage:8,su:20,essence:12}}},lineage:{name:'House of the Crossing',history:'Three living generations record a family migration between worlds.',constitution:trait,descendants:[{name:'Teral',age:260,location:remote,history:'Teral established a new household in Glassreach.',personality:[60,80,50,60,45]},{name:'Liora',age:95,location:remote,history:'Liora grew up in Glassreach and has not yet entered a native discipline.',personality:[45,60,70,50,80]}]}},
+  {id:'old-wind',scope:'glassreach-world',name:'First Winds',kind:'belief',account:'The local people describe independent winds before written history.',witness:{name:'Wind of the Hollow',spirit:{axis:3,nature:'wind'},age:1800,location:remote,history:'An independent spirit recalls several periods of habitation.',personality:[30,80,65,70,20]}},
+  {id:'old-light',scope:'glassreach-world',name:'The Last Light',kind:'rumour',account:'Travellers remember an isolated deity without a temple.',witness:{name:'Neral',divine:true,age:2100,location:remote,history:'An independent divine inhabitant ignited a spark and developed the early Firmament.',personality:[35,90,75,55,25],native:{godhood:{rank:2,deu:0}}}}
+ ]};
+ const d=prepareStartingWorld({campaignId:'primordial-living-lines',seed:489137,worldRegion:'asteria',era,physicalEndurance:false}),s=d.state,house='origin-old-line-house',elder='origin-old-line-witness',parent='origin-old-line-descendant-1',child='origin-old-line-descendant-2';
+ assert.deepEqual(s.kinship[parent].parents,[elder]);assert.deepEqual(s.kinship[child].parents,[parent]);assert.equal(s.actors[child].location,remote);
+ for(const id of [parent,child]){assert.equal(s.actors[id].living.development.constitutions[0].id,trait);assert.equal(s.actors[id].living.development.constitutions[0].expression,'dormant');assert.equal(s.souls[id],undefined);}
+ assert.equal(s.families[house].organisation,undefined);assert.ok(s.souls[elder].proofs.includes('refine'));
+ const spirit='origin-old-wind-witness',god='origin-old-light-witness';
+ assert.equal(s.actors[spirit].living.origin,'spirit');assert.equal(s.spirits[spirit].nature,'wind');assert.equal(s.covenant?.[spirit],undefined);
+ assert.equal(s.divinities[god].origin,'traditional');assert.equal(s.divinities[god].dp,0);assert.equal(s.divineFirmaments[god].proofs.length,2);assert.equal(s.patronages[god],undefined);assert.equal(s.divineFirmaments[god].domain,undefined);validate(s);
+ const n=finishStartingWorld(d,{playerName:'Ira',playerAge:35,location:remote,creation:{origin:'commoner',familyId:house,parents:[child],discipline:'soul'}});
+ assert.deepEqual(n.kinship.a.parents,[child]);assert.equal(n.actors.a.living.development.constitutions[0].id,trait);assert.equal(n.actors.a.living.development.constitutions[0].expression,'dormant');assert.equal(n.souls.a.proofs.length,0);validate(n);
+});
+
+test('a primordial refuge supports an original living species, independent multi-native guardian and usable ancient spatial legacy',()=>{
+ const id='origin-lithic-refuge',town='seeded-frontier-1-town',site=id+'-site',guardian=id+'-witness',region=id+'-region',species=id+'-species',anchor=id+'-anchor';
+ const era={name:'Age of the Remaining Sanctuaries',year:82,civilisations:[],originRecords:[{id:'lithic-refuge',scope:'elyndra-world',name:'The Deep Refuge',kind:'fact',account:'A secluded lithic people survived beyond the settlements.',location:town,ancestralSpecies:{name:'Living Basalt Colossi',family:'lithic',history:'Stone-bodied beings survived the disappearance of the ancient plateau.'},habitat:{name:'Basalt Hollow',history:'A secluded remnant of the ancient plateau.',approach:town,travel:180,capacity:80,population:3},witness:{name:'Varel of the Hollow',age:2800,location:site,history:'Varel remembers the earlier plateau and independently developed soul and spatial capabilities.',personality:[30,80,25,80,60],wildlife:{species,anatomy:['shell','limbs','head','heart'],hp:800,mana:100,attribute:32,guarded:true},native:{soul:{stage:8,su:20,essence:12},dimensional:{attainment:5,sru:12}}},anchor:{name:'Old Meridian',history:'A surviving stable spatial reference from the early plateau.',location:site,attuned:true},evidence:{location:site,text:'The ancient reference and preserved inscriptions show the refuge was occupied before the nearby towns.',dc:1,seconds:60,relic:{name:'Plateau fragment',quantity:2}}}]};
+ const d=prepareStartingWorld({campaignId:'primordial-refuge',seed:489137,worldRegion:'asteria',era,physicalEndurance:false}),s=d.state;
+ assert.equal(s.biospheres[region].populations[species],3);assert.equal(s.actors[guardian].wildlife.region,region);assert.ok(s.actors[guardian].living.health.maxHp>800,'native embodiment must increase the authored base health');assert.ok(s.souls[guardian].proofs.includes('refine'));assert.equal(s.dimensional[guardian].proofs.length,5);assert.deepEqual(s.dimensional[guardian].anchors,[anchor]);assert.equal(s.dimensionalAnchors[anchor].location,site);assert.ok(s.creatureTerritories[guardian]);validate(s);
+ let n=finishStartingWorld(d,{playerName:'Ira',playerAge:24,location:town,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ const act=(intent,targetId)=>{const r=resolve(n,{requestId:'refuge-'+n.revision+'-'+targetId,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')n=r.state;return r.result;};
+ assert.equal(act('move',id+'-approach').status,'committed');assert.equal(act('attempt',id+'-survey').status,'rejected');assert.equal(act('interact','greet-'+guardian).social.outcome,'welcomed');assert.equal(act('interact',id+'-pass').creaturePassage.creature,guardian);assert.equal(act('attempt',id+'-survey').success,true);assert.ok(n.actors.a.knowledge.includes('fact-'+anchor));assert.equal(act('gather',id+'-recover').success,true);assert.equal(n.goods.stocks.a[id+'-relic'],1);assert.equal(n.biospheres[region].populations[species],3);assert.equal(n.dimensional.a,undefined);validate(n);
+});
+
+test('successor civilisations preserve distinct accounts of a shared origin and can reference earlier registered records without granting discoveries',()=>{
+ const root='origin-first-shore',loc='era-polity-east-capital',west='era-polity-west-capital';
+ const era={name:'Age of Divergent Shores',year:205,civilisations:[{id:'east',base:'withering',ancient:'none'},{id:'west',base:'enlightenment',ancient:'none'}],originRecords:[
+ {id:'first-shore',scope:'elyndra-world',name:'First Shore Records',kind:'belief',account:'The earliest songs attribute the plateau to a vanished people.',ancestralSpecies:{name:'Shore Builders',history:'Old fossil beds preserve a vanished species.',family:'lithic'},location:loc,evidence:{location:loc,text:'The old fragment records a shore settlement, not a creation event.',dc:1,seconds:60},receptions:[{location:loc,subject:'era-polity-east',kind:'belief',account:'The eastern households honour the builders as ancestors.',sourceKnown:true},{location:west,subject:'era-polity-west',kind:'rumour',account:'Western surveyors dispute whether the builders inhabited the plateau.',sourceKnown:true}]},
+ {id:'later-survey',scope:'elyndra-world',name:'Later Survey',kind:'fact',account:'Later historians compared their records with the First Shore archive.',subjects:[root,root+'-species'],location:west}
+ ]};
+ const d=prepareStartingWorld({campaignId:'primordial-successor-accounts',seed:489137,worldRegion:'asteria',era,physicalEndurance:false}),s=d.state;
+ assert.equal(s.world.facts['fact-'+root+'-account'].kind,'belief');assert.equal(s.world.facts['fact-'+root+'-reception-1-account'].kind,'belief');assert.equal(s.world.facts['fact-'+root+'-reception-2-account'].kind,'rumour');
+ assert.ok(s.world.entities['origin-later-survey'].links.some(l=>l.id===root));assert.ok(s.world.entities['era-history-elyndra-world'].links.some(l=>l.id===root));
+ const n=finishStartingWorld(d,{playerName:'Ira',playerAge:24,location:west,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.ok(n.actors.a.knowledge.includes('fact-'+root+'-reception-2'));assert.ok(n.actors.a.knowledge.includes('fact-'+root));assert.ok(!n.actors.a.knowledge.includes('fact-'+root+'-reception-1'));assert.ok(!n.actors.a.knowledge.includes('fact-'+root+'-finding'));assert.equal(n.actors.a.knowledge.includes('fact-'+root+'-account'),false);validate(n);
+});
+
+test('independently authored annals use supplied history without a continental calendar or invented ancient traditions',()=>{
+ const state={world:{entities:{'remote-world':{name:'The Distant World'},'other-world':{name:'The Unrecorded World'}},facts:{}},worldScopes:{'remote-world':{kind:'world'},'other-world':{kind:'world'}}};
+ const era=chooseHistoricalEra(2,{name:'Age of Mists',year:51,histories:{'remote-world':{era:'Age of the Quiet Sea',year:12,periods:['The Silence'],traditions:['The inhabitants preserve accounts of independent migrations.']}}});
+ const batch=historicalWorldBatch(state,2,era,{authoredOnly:true});
+ assert.deepEqual(Object.keys(batch.entities),['era-history-remote-world']);assert.equal(batch.calendars,undefined);
+ assert.match(batch.facts['fact-era-history-remote-world'].text,/Age of the Quiet Sea, year 12/);assert.match(batch.facts['fact-era-history-remote-world-tradition'].text,/independent migrations/);
 });

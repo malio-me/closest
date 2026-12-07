@@ -58,8 +58,10 @@ export function historicalRunic(s,a,choice,world,fact){
  for(const k of learnedPatterns){const p=pattern(s,m,k);if(!p||p.manual&&!known(s,a,p.manual))throw Error('unknown historical pattern');for(const g of p.glyphs)learn(g);patterns[k]=l.mastery;}
  for(const [k,condition] of Object.entries(inscriptions??{})){
   const site=s.runicSites?.[k],p=site&&pattern(s,m,site.pattern);
-  if(!world.registered.runicSites.includes(k)||!world.registered.entities.includes(k)||site?.host||!p||!own(patterns,site.pattern)||own(s.runicArtifacts,k)||!only(condition,['integrity','charge'])||!s.world.entities[k].links.some(x=>x.kind==='actor'&&x.id===a))throw Error('invalid historical inscription');
-  (s.runicArtifacts??={})[k]={owner:a,integrity:condition.integrity??l.materials[p.material].durability,charge:condition.charge??0,proven:true,...(l.maxOrder>=10?{creator:a}:{}),...(site.components?{components:inscriptionMaterials(s,site)}:{})};
+  if(!world.registered.runicSites.includes(k)||!world.registered.entities.includes(k)||site?.host||!p||!own(patterns,site.pattern)||own(s.runicArtifacts,k)||!only(condition,['integrity','charge','construct'])||!s.world.entities[k].links.some(x=>x.kind==='actor'&&x.id===a))throw Error('invalid historical inscription');
+  const c=condition.construct;
+  if(c!==undefined&&(!only(c,['operator','fact'])||choice.order<13||l.maxOrder!==16||!p.core||site.portable||c.operator===a||!world.registered.actors.includes(c.operator)||s.actors[c.operator]?.controller!=='world'||!world.registered.facts.includes(c.fact)||s.world.facts[c.fact]?.entityId!==k||!known(s,a,c.fact)||!known(s,c.operator,c.fact)))throw Error('invalid historical construct proof');
+  (s.runicArtifacts??={})[k]={owner:a,integrity:condition.integrity??l.materials[p.material].durability,charge:condition.charge??0,proven:true,...(l.maxOrder>=10?{creator:a}:{}),...(site.components?{components:inscriptionMaterials(s,site)}:{}),...(c?{apex:{operator:c.operator,construct:true}}:{})};
  }
  return {...rest,study,patterns,historicalOrder:{order:choice.order,fact}};
 }
@@ -174,3 +176,17 @@ export function prepareRunicFormationAccess(s,q,t,seconds){return prepareGrandAc
 export function advanceRunicMachinery(s,priorTime,observer){return advanceMachinery(s,priorTime,metrics,observer);}
 
 export function runicRoutineRelevant(s,g){return enterpriseRoutineRelevant(s,g,metrics);}
+
+// Fixed inscriptions are exposed structures. Portable and host-bound
+// inscriptions remain with their existing bearer and equipment damage laws.
+export function damageFixedRunes(s,location,pressure){
+ if(!Number.isSafeInteger(pressure)||pressure<=0)return [];
+ const result=[];
+ for(const [site,v] of Object.entries(s.runicArtifacts??{})){
+  const d=s.runicSites[site];if(d.location!==location||d.portable||d.host||!v.integrity)continue;
+  const p=s.runicPatterns[d.pattern],max=s.runicLaws[p.law].materials[p.material].durability;
+  const loss=Math.min(v.integrity,Number((BigInt(max)*BigInt(Math.min(100,pressure))+99n)/100n));
+  if(loss){v.integrity-=loss;result.push({site,integrityLoss:loss,integrity:v.integrity});}
+ }
+ return result;
+}

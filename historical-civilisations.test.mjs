@@ -4,14 +4,19 @@ import {prepareStartingWorld,fillStartingWorld,finishStartingWorld} from './star
 import {establishedOpeningOptions} from './starting-character.mjs';
 import {localMortalWeights,naturalCapabilities} from './species.mjs';
 import {familyEligible} from './families.mjs';
-import {resolve,validate} from './engine.mjs';
+import {resolve,validate,view} from './engine.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
 import {eventView} from './world-events.mjs';
-import {civilianGoals,prepareCivilian} from './civilian-economy.mjs';
+import {civilianGoals,prepareCivilian,applyCivilian,dailyCivilian,advanceCivilians,civilianPressureAt} from './civilian-economy.mjs';
 import {localCalendarDate} from './immersion.mjs';
+import {advanceNaturalEcology,scopeTotals,changeTerrain,damageHabitatCapacity} from './world-scope.mjs';
 import {prepareRecognition,recognised,publishedPrestige} from './institutional-recognition.mjs';
 import {opportunityGoals} from './world-routines.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
+import {prepareRecipeBatch} from './goods.mjs';
+import {prepareRunicUse,prepareRunic} from './runic.mjs';
+import {prepareMysticism} from './mysticism.mjs';
+import {sacredServiceActions} from './starting-world-divine.mjs';
 const base={seed:489137,worldRegion:'asteria',physicalEndurance:false};
 test('era-dependent society has real species composition, lineage authority and a playable noncanonical settlement',()=>{
  const d=prepareStartingWorld({...base,campaignId:'era-polity-beasts',era:'beasts'}),s=d.state,org='era-polity-authority',loc='era-polity-capital';
@@ -34,6 +39,7 @@ test('enlightened society has divided authority, a real historic Runic installat
  assert.ok(s.economy.professions['aether-engineering']);
  const art=s.runicArtifacts['era-polity-thermal-works'];assert.equal(art.owner,'era-polity-elder');assert.equal(art.proven,true);
  assert.equal(s.runic['era-polity-elder'].order,5);
+ const geometry='era-polity-trad-geometry';assert.equal(s.dimensional[geometry+'-mentor'].proofs.length,2);assert.ok(s.organisations[geometry].members[geometry+'-mentor']);assert.equal(s.targets[geometry+'-lesson-1'].opportunity.uses,12);
  // Isolate the existing authored goal in a disposable scheduler fixture.
  // Direct NPC commands must remain rejected; the ordinary autonomous turn
  // selects and pays for the operation instead.
@@ -326,4 +332,265 @@ test('historical guild service can lead to foreign recognition, independently ra
  assert.equal(s.goods.stocks[quote.vendor][quote.item],before.stock-quote.quantity);assert.equal(s.goods.stocks[elder][quote.item],before.personal+quote.quantity);
  s.actors[leader].agency.goals=[{id:'end-foreign-trade',targetId:'foreign-works-end',intent:'end-treaty',motive:'duty',priority:100,repeat:false,done:false}];
  const ended=turn(s,leader,'foreign-end');assert.equal(ended.result.political?.status,'ended',JSON.stringify(ended.result));assert.equal(prepareTreatyAccess(ended.state,ended.state.targets[purchase],elder).reason,'treaty-access');assert.equal(recognised(ended.state,honour,guild,foreign),true);validate(ended.state);
+});
+
+
+test('historically independent traditions within a polity possess separate living masters, finite lessons and local access',()=>{
+ const era={name:'Age of Competing Disciplines',year:108,education:'scarce',civilisations:[{id:'roads',base:'cultivation',ancient:'none',traditions:[
+  {id:'stars',system:'arcane',name:'Star Readers',mentor:'Ilan Star',race:'elf',age:150,history:'Preserves a repertoire recovered from older teaching houses.',native:{circle:4,learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']},curriculum:[{kind:'ignite',seconds:60,dc:1}]},
+  {id:'stone',system:'dimensional',name:'Stone Surveyors',race:'human',age:55,history:'Preserves local orientation and survey methods.',native:{attainment:2},at:'village',curriculum:[{kind:'awaken',seconds:60,dc:1}]}
+ ]},{id:'silent',base:'withering',ancient:'none',traditions:[],remnants:[{id:'forge',name:'The Silent Forge',period:'Age of Living Steel',history:'The workshops collapsed during the last migration.',finding:'Maker marks and a preserved lighting diagram identify a former guild whose institutions no longer survive.',travel:300,dc:1,salvage:{item:'continental-inscription-plate',quantity:2},runicManual:{name:'Silent Forge Lamp',glyphs:['light-illuminate'],material:'continental-inscription-plate'},exercises:[{system:'arcane',practice:{kind:'ignite',seconds:60,dc:1}}]}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-native-traditions',era}),s=d.state,a='era-polity-roads-trad-stars',b='era-polity-roads-trad-stone';
+ assert.equal(s.arcane[a+'-mentor'].circle,4);assert.equal(s.dimensional[b+'-mentor'].proofs.length,2);
+ assert.ok(s.actors[a+'-mentor'].agency);assert.ok(s.actors[b+'-mentor'].agency);assert.ok(!s.organisations[a].members[b+'-mentor']);assert.ok(!s.organisations[b].members[a+'-mentor']);assert.ok(!Object.keys(s.organisations).some(k=>k.startsWith('era-polity-silent-trad-')));
+ assert.equal(s.targets[a+'-lesson-1'].opportunity.uses,1);assert.equal(s.targets[b+'-lesson-1'].location,'era-polity-roads-village');
+ let n=finishStartingWorld(d,{playerName:'Arin',playerAge:24,location:'era-polity-roads-capital',creation:{race:'human',origin:'commoner',discipline:'arcane',family:'none'}});
+ const act=(intent,targetId)=>{const r=resolve(n,{requestId:'tradition-'+n.revision+'-'+targetId,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')n=r.state;return r.result;};
+ assert.equal(act('cultivate-arcane',a+'-lesson-1').status,'rejected');assert.equal(act('join',a+'-join').status,'committed');const lesson=act('cultivate-arcane',a+'-lesson-1');assert.equal(lesson.status,'committed',JSON.stringify(lesson));assert.equal(lesson.success,true);assert.equal(n.arcane.a.circle,0);assert.equal(n.targets[a+'-lesson-1'].opportunity.uses,0);assert.equal(n.targets[b+'-lesson-1'].opportunity.uses,1);assert.equal(n.arcane[a+'-mentor'].circle,4);validate(n);
+ const ruin='era-polity-silent-rem-forge';n=finishStartingWorld(d,{playerName:'Sera',playerAge:24,location:'era-polity-silent-village',creation:{race:'human',origin:'commoner',discipline:'runic',family:'none'}});assert.ok(!n.actors.a.knowledge.includes('fact-'+ruin+'-finding'));assert.equal(act('move',ruin+'-road').status,'committed');assert.equal(act('gather',ruin+'-salvage').status,'rejected');assert.equal(act('cultivate-runic',ruin+'-glyph-1').status,'rejected');assert.equal(act('cultivate-runic',ruin+'-draft-pattern').status,'rejected');assert.equal(act('attempt',ruin+'-survey').success,true);assert.equal(n.runic.a.patterns[ruin+'-design'],undefined);assert.equal(n.runicArtifacts?.[ruin+'-surface'],undefined);assert.ok(n.actors.a.knowledge.includes('fact-'+ruin+'-finding'));assert.equal(act('gather',ruin+'-salvage').success,true);assert.equal(n.goods.stocks[ruin]['continental-inscription-plate'],1);assert.equal(n.goods.stocks.a['continental-inscription-plate'],1);
+ const law=n.runicLaws['foundation-runic'],pattern=ruin+'-design';
+ assert.equal(n.runicPatterns[pattern].manual,'fact-'+ruin+'-finding');
+ assert.equal(act('cultivate-runic',ruin+'-draft-pattern').status,'rejected');
+ for(let i=0;i<12&&(n.runic.a.study['light-illuminate']??0)<law.glyphs['light-illuminate'].study;i++)assert.equal(act('cultivate-runic',ruin+'-glyph-1').status,'committed');
+ assert.equal(n.runic.a.study['light-illuminate'],law.glyphs['light-illuminate'].study);
+ assert.equal(act('cultivate-runic',ruin+'-draft-pattern').success,true);
+ assert.equal(act('cultivate-runic',ruin+'-inscribe').status,'rejected');
+ for(let i=0;i<12&&n.runic.a.patterns[pattern]<law.mastery;i++)assert.equal(act('cultivate-runic',ruin+'-practice-pattern').status,'committed');
+ assert.equal(n.runic.a.patterns[pattern],law.mastery);assert.equal(act('cultivate-runic',ruin+'-inscribe').success,true);assert.equal(n.runicArtifacts[ruin+'-surface'].owner,'a');assert.equal(n.runicArtifacts[ruin+'-surface'].proven,false);assert.equal(n.goods.stocks.a['continental-inscription-plate'],undefined);assert.equal(n.runic.a.order,0);assert.equal(act('move',ruin+'-return').status,'committed');validate(n);
+});
+
+
+test('historical bloodlines survive outside political authority and transmit actual dormant native inheritance through descent',()=>{
+ const trait='soul-heritage-essence-legendary',era={name:'Age of the Remaining Houses',year:207,civilisations:[{id:'ashes',base:'withering',ancient:'none',lineages:[{id:'remnant',name:'House of the Quiet Shore',race:'human',founderAge:74,descendantAge:43,history:'A household surviving the dissolution of an ancient school.',constitution:trait}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-lineage',era}),s=d.state,house='era-polity-ashes-lineage-remnant',parent=house+'-child',elder=house+'-elder',loc='era-polity-ashes-village';
+ assert.deepEqual(s.kinship[parent].parents,[elder]);assert.equal(s.families[house].law[0].constitution,trait);assert.equal(s.families[house].succession,undefined);assert.equal(s.organisations[house],undefined);
+ for(const id of [elder,parent]){assert.equal(s.actors[id].living.development.constitutions[0].id,trait);assert.equal(s.actors[id].living.development.constitutions[0].expression,'dormant');assert.equal(s.souls[id],undefined);assert.equal(view(s,id,'world').inheritances,undefined);}
+ assert.ok(establishedOpeningOptions(s).families.some(f=>f.id===house&&!f.noble));
+ const n=finishStartingWorld(d,{playerName:'Ira',playerAge:20,location:loc,creation:{origin:'commoner',familyId:house,parents:[parent],discipline:'soul'}});
+ assert.deepEqual(n.kinship.a.parents,[parent]);assert.equal(n.actors.a.living.development.constitutions[0].id,trait);assert.equal(n.actors.a.living.development.constitutions[0].expression,'dormant');assert.equal(n.inheritanceDraws.a[0].trait,null);assert.equal(n.souls.a.proofs.length,0);assert.equal(view(n,'a','player').inheritances,undefined);assert.ok(!Object.values(n.supremeBirths??{}).some(e=>e.child==='a'));validate(n);
+});
+
+
+test('a civilisation can preserve an ancient independent nonmortal witness and its actual territorial authority',()=>{
+ const era={name:'Age of the Last Witnesses',year:301,civilisations:[{id:'shelf',base:'withering',ancient:'none',remnants:[{id:'court',name:'The Listening Court',period:'Age of White Stone',history:'The former city fell and its old court now lies beyond the village.',finding:'The oldest inscriptions record a council of beings that predated the current polity.',travel:180,dc:1,survivor:{name:'Oral of the White Court',speciesName:'White Court colossi',speciesHistory:'Ancient mineral-bodied creatures that inhabited the old city before its decline.',family:'stone-colossus',population:2,age:2700,history:'Oral remembers the old council and developed spiritual perception through centuries of independent practice.',anatomy:['shell','head','limbs','heart'],hp:800,mana:100,attribute:32,personality:[35,84,20,78,80],system:'soul',native:{stage:8,su:20,essence:12},focus:'spiritual-perception',talent:'S'}}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-last-witness',era}),site='era-polity-shelf-rem-court',guardian=site+'-survivor',region='era-polity-shelf-region',species=site+'-species';
+ assert.equal(d.state.biospheres[region].populations[species],2);assert.equal(d.state.actors[guardian].living.origin,'wildlife');assert.equal(d.state.lifecycles[guardian].ageSeconds,2700*365*86400);assert.ok(d.state.souls[guardian].proofs.includes('refine'));assert.ok(d.state.actors[guardian].agency);assert.ok(!Object.values(d.state.organisations).some(o=>o.members[guardian]));
+ let s=finishStartingWorld(d,{playerName:'Ria',playerAge:24,location:'era-polity-shelf-village',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ const act=(intent,targetId)=>{const r=resolve(s,{requestId:'witness-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')s=r.state;return r.result;};
+ assert.equal(act('move',site+'-road').status,'committed');assert.equal(act('attempt',site+'-survey').status,'rejected');assert.equal(act('interact','greet-'+guardian).social.outcome,'welcomed');const permission=act('interact',site+'-pass');assert.equal(permission.social.outcome,'shared');assert.equal(permission.creaturePassage.creature,guardian);assert.equal(act('attempt',site+'-survey').success,true);assert.ok(s.actors.a.knowledge.includes('fact-'+site+'-finding'));assert.equal(s.biospheres[region].populations[species],2);assert.equal(s.souls[guardian].proofs.length,d.state.souls[guardian].proofs.length);validate(s);
+});
+
+
+test('historical divine existence and domain attainment do not predetermine contemporary worship or patronage',()=>{
+ const era={name:'Age of the Broken Sanctuaries',year:307,civilisations:[{id:'bells',base:'withering',ancient:'none',sacredTraditions:[{id:'echo',name:'Elyra of the Old Bells',aspect:'Remembering lost settlements',concept:'memory',custodian:'Keeper of the Archive',age:1600,history:'Elyra established divine existence and a domain before the former city was abandoned.',rank:4,deu:500,at:'village'}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-sacred-history',era}),slug='era-polity-bells-sac-echo',god='deity-'+slug,org='power-'+slug,leader=org+'-leader',worker=org+'-worker',domain='domain-'+slug,loc='era-polity-bells-village',s=d.state;
+ assert.equal(s.lifecycles[god].ageSeconds,1600*365*86400);assert.equal(s.divineFirmaments[god].proofs.length,4);assert.equal(s.divineFirmaments[god].domain,domain);assert.equal(s.divineFirmaments[god].deu,500);assert.equal(s.patronages[god].status,'unrecognised');assert.equal(s.patronages[god].organisation,org);assert.equal(s.actors[worker].location,loc);assert.equal(s.mysticism[worker].proofs.length,0);assert.equal(s.patronageFaith?.[worker],undefined);assert.equal(s.divinities[god].dp,0);assert.ok(!s.organisations['era-polity-bells-authority'].members[leader]);
+ // Independent actual actions, not an inferred historic or present consent.
+ let n=structuredClone(s);
+ const turn=(actor,target)=>{const a=n.actors[actor];a.agency.goals=a.agency.goals.filter(g=>g.targetId===target);a.agency.routine.nextAt=n.time;const r=resolve(n,{requestId:'sacred-'+actor+'-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:actor,intent:'npc-turn',targetId:actor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));n=r.state;return r.result;};
+ turn(god,slug+'-offer');assert.equal(n.patronages[god].status,'offered');assert.equal(n.patronageFaith?.[worker],undefined);turn(leader,slug+'-recognise');assert.equal(n.patronages[god].status,'recognised');assert.equal(n.patronageFaith?.[worker],undefined);assert.equal(n.mysticism[worker].proofs.length,0);validate(n);
+});
+
+
+test('historical regional ecology and local food survive creation as distinct living material conditions',()=>{
+ const era={name:'Age of the Salt Gardens',year:416,civilisations:[{id:'salt',base:'withering',ancient:'none',crop:{name:'Saltroot tubers',history:'After the old flood, residents developed salt-tolerant crops instead of grain.'},ecology:{description:'The old forest vanished beneath the salt marsh. Only the surviving marsh species reproduce here.',capacity:120,species:[{id:'reed',name:'Salt reed',history:'A surviving marsh producer.',family:'plant',population:40,reproduction:3},{id:'grazer',name:'Reed grazer',history:'An animal that feeds on salt reeds.',family:'marsh-grazer',population:8,prey:'reed',daily:2,reproduction:1},{id:'oldtree',name:'Silver canopy',history:'A former forest species no longer surviving in the region.',family:'plant',population:0,reproduction:4}]}},{id:'grain',base:'enlightenment',ancient:'none'}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-salt-gardens',era}),s=d.state,region='era-polity-salt-region',prey='era-polity-salt-eco-reed',grazer='era-polity-salt-eco-grazer',extinct='era-polity-salt-eco-oldtree',crop='era-polity-salt-crop',district='era-polity-salt-civilian-capital',market=district+'-market';
+ assert.equal(s.biospheres[region].capacity,120);assert.deepEqual(s.biospheres[region].populations,{[prey]:40,[grazer]:8});assert.ok(s.wildSpecies[extinct]);assert.equal(scopeTotals(s,region).population,48);assert.equal(s.civilianSettlements[district].food,crop);assert.equal(s.goods.items[crop].kind,'food');assert.ok(s.goods.stocks[district][crop]>0);assert.equal(s.targets[market+'-buy'].goods.item,crop);assert.equal(s.civilianSettlements['era-polity-grain-civilian-capital'].food,'highmere-grain');assert.ok(!Object.keys(s.targets).some(k=>k.startsWith('era-commerce-')&&s.targets[k].goods?.item===crop));
+ const future=structuredClone(s);future.time+=86400;advanceNaturalEcology(future,s.time,new Set([region]));assert.equal(future.biospheres[region].populations[prey],41);assert.equal(future.biospheres[region].populations[grazer],9);assert.equal(future.biospheres[region].populations[extinct],undefined);assert.deepEqual(future.biospheres['era-polity-grain-region'],s.biospheres['era-polity-grain-region']);
+ let n=finishStartingWorld(d,{playerName:'Mira',playerAge:24,location:'era-polity-salt-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});const q={requestId:'buy-saltroots',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'buy',targetId:market+'-buy'},r=resolve(n,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);assert.equal(r.state.goods.stocks.a[crop],(n.goods.stocks.a[crop]??0)+4);assert.equal(r.state.goods.stocks[market][crop],n.goods.stocks[market][crop]-4);validate(r.state);
+});
+
+
+test('historical destruction and recovery are distinct within a polity and use actual civilian stocks and conditions',()=>{
+ const era={name:'Age of the Shattered Causeways',year:402,civilisations:[{id:'causeway',base:'enlightenment',ancient:'none',districts:{capital:{population:100,production:20,reserveDays:2,marketDays:0,displaced:40,infrastructure:40,stability:35,confidence:25,grievances:70,history:'A flood destroyed the old capital and displaced many households.'},village:{population:100,production:20,reserveDays:8,infrastructure:100,stability:80}},reconstruction:{material:'continental-inscription-plate',stock:10,reclaim:true}}]};
+ const d=prepareStartingWorld({...base,campaignId:'era-shattered-causeways',era}),s=d.state,p='era-polity-causeway',cap=p+'-civilian-capital',village=p+'-civilian-village',org=p+'-authority',finance=p+'-officer',food=s.civilianSettlements[cap].food,material='continental-inscription-plate',a=s.civilianSettlements[cap],b=s.civilianSettlements[village];
+ assert.equal(a.resident,60);assert.equal(a.displaced,40);assert.equal(a.infrastructure,40);assert.equal(a.governance.confidence[org],25);assert.equal(a.governance.grievances,70);assert.equal(b.resident,100);assert.equal(b.infrastructure,100);assert.equal(s.goods.stocks[cap][food],20);assert.equal(s.goods.stocks[cap+'-market'][food]??0,0);assert.ok(dailyCivilian(a,s).production<dailyCivilian(b,s).production);
+ const n=structuredClone(s);n.time+=86400;advanceCivilians(s,n,new Set([cap,village]));assert.ok(n.goods.stocks[cap][food]<20);assert.ok(n.goods.stocks[village][food]>=80);
+ const repair=s.targets[cap+'-rebuild'],resettle=s.targets[cap+'-resettle'];assert.ok(civilianGoals(s,finance).some(g=>g.targetId===cap+'-rebuild'));assert.equal(prepareCivilian(s,{actorId:finance},resettle).reason,'civilian-capability');
+ const next=structuredClone(s),plan=prepareCivilian(next,{actorId:finance},repair);assert.equal(plan.reason,undefined);const receipt=applyCivilian(next,plan);assert.equal(receipt.rebuilt,10);assert.equal(next.civilianSettlements[cap].infrastructure,50);assert.equal(next.goods.stocks[org][material]??0,0);assert.equal(prepareCivilian(next,{actorId:finance},repair).reason,'civilian-capability');
+ const returnPlan=prepareCivilian(next,{actorId:finance},resettle);assert.equal(returnPlan.reason,undefined);const returned=applyCivilian(next,returnPlan);assert.equal(returned.resettled,10);assert.equal(next.civilianSettlements[cap].resident,70);assert.equal(next.civilianSettlements[cap].displaced,30);assert.equal(next.goods.stocks[cap][food],19);assert.deepEqual(next.civilianSettlements[village],b);validate(next);
+ const reclamation=structuredClone(s),region=p+'-region',reclaim=reclamation.targets[cap+'-reclaim'];
+ changeTerrain(reclamation,region,-60);damageHabitatCapacity(reclamation,region,60);
+ const habitat=structuredClone(reclamation.biospheres[region]),infrastructure=reclamation.civilianSettlements[cap].infrastructure,foodBefore=reclamation.goods.stocks[cap][food];
+ assert.equal(prepareCivilian(reclamation,{actorId:finance},repair).reason,'civilian-capability');
+ assert.equal(prepareCivilian(reclamation,{actorId:finance},reclaim).reason,'civilian-capability'); // subsistence reserve is too low
+ reclamation.goods.stocks[cap][food]=40;
+ const occupied=structuredClone(reclamation);occupied.militaryFronts??={};occupied.militaryFronts['test-occupation']={location:p+'-village',owner:'foreign'};assert.equal(prepareCivilian(occupied,{actorId:finance},reclaim).reason,'civilian-capability');
+ const z=prepareCivilian(reclamation,{actorId:finance},reclaim);assert.equal(z.reason,undefined);const reclaimed=applyCivilian(reclamation,z);assert.equal(reclaimed.terrain.after,41);assert.equal(reclaimed.materialConsumed,10);assert.equal(reclamation.goods.stocks[org][material]??0,0);assert.equal(reclamation.goods.stocks[cap][food],39);assert.deepEqual(reclamation.biospheres[region],habitat);assert.equal(reclamation.civilianSettlements[cap].infrastructure,infrastructure);assert.equal(prepareCivilian(reclamation,{actorId:finance},reclaim).reason,'civilian-capability');assert.equal(foodBefore,20);validate(reclamation);
+ const bad=structuredClone(era);bad.civilisations[0].districts.capital.displaced=101;assert.throws(()=>prepareStartingWorld({...base,campaignId:'era-invalid-displacement',era:bad}),/displacement/);
+});
+
+
+test('lost Arcane and Martial methods and ordinary manufacturing preserve knowledge, personal mastery and material costs',()=>{
+ const material='continental-inscription-plate',output='ancient-lens-frame',era={name:'Age of the Forgotten Lensmakers',year:510,civilisations:[{id:'lens',base:'withering',ancient:'none',remnants:[{id:'hall',name:'The Abandoned Lens Hall',period:'Age of the Lensmakers',history:'The old school and workshops disappeared during the migration.',finding:'Surviving diagrams explain a light spell, a circulation technique and the making of a lens frame.',travel:300,dc:1,salvage:{item:material,quantity:2},arcaneManual:{name:'Lensmakers Light',components:['light','lance'],seconds:2},martialManual:{name:'Lensmakers Steady Breath',pathways:['meridian-primary-1'],sea:false,benchmark:20,vitalCost:2,modifier:2,applications:['reinforce']},manufacture:{items:{[output]:{name:'Lens frame',kind:'tool'}},recipe:{inputs:{[material]:1},outputs:{[output]:1},failure:{},tools:{}},seconds:60,cost:0,dc:1},exercises:[{system:'arcane',practice:{kind:'ignite',seconds:60,dc:1}}]}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-lensmakers',era}),site='era-polity-lens-rem-hall',found='fact-'+site+'-finding',spell=site+'-spell',technique=site+'-technique',recipe=site+'-manufacture',loc='era-polity-lens-village';
+ let s=finishStartingWorld(d,{playerName:'Lena',playerAge:24,location:loc,creation:{race:'human',origin:'commoner',discipline:'arcane',family:'none'}});
+ const act=(intent,targetId)=>{const r=resolve(s,{requestId:'lens-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');if(r.result.status==='committed')s=r.state;return r.result;};
+ assert.equal(s.arcaneSpells[spell].manual,found);assert.equal(s.martialTechniques[technique].knowledge,found);assert.equal(s.goods.recipes[recipe].manual,found);assert.equal(prepareRecipeBatch(s,'a',recipe).reason,'goods-knowledge');
+ assert.equal(act('craft',recipe).status,'rejected');assert.ok(s.actors.a.knowledge.includes('fact-'+site));assert.equal(act('move',site+'-road').status,'committed');
+ assert.equal(act('cultivate-arcane',site+'-principle-1').status,'rejected');assert.equal(act('attempt',site+'-survey').success,true);
+ assert.equal(s.arcane.a.spells[spell],undefined);assert.equal(s.actors.a.knowledge.includes(found),true);assert.equal(s.actors['era-polity-lens-elder'].knowledge.includes(found),false);
+ assert.equal(act('cultivate-arcane',site+'-weave-spell').status,'rejected');
+ assert.equal(act('cultivate-arcane',site+'-exercise-1').success,true);
+ const law=s.arcaneLaws['foundation-arcane'];
+ for(const [i,k] of ['light','lance'].entries()){for(let n=0;n<12&&(s.arcane.a.study[k]??0)<law.principles[k].study;n++)assert.equal(act('cultivate-arcane',site+'-principle-'+(i+1)).status,'committed');assert.equal(s.arcane.a.study[k],law.principles[k].study);}
+ for(let n=0;n<12&&!s.arcane.a.spells[spell];n++)assert.equal(act('cultivate-arcane',site+'-weave-spell').status,'committed');
+ assert.ok(s.arcane.a.spells[spell]);assert.equal(s.arcane.a.spells[spell].proven,false);
+ for(let n=0;n<12&&s.arcane.a.spells[spell].practice<law.mastery;n++)assert.equal(act('cultivate-arcane',site+'-practice-spell').status,'committed');
+ for(let n=0;n<12&&!s.arcane.a.spells[spell].proven;n++)assert.equal(act('cultivate-arcane',site+'-prove-spell').status,'committed');
+ assert.equal(s.arcane.a.spells[spell].proven,true);assert.equal(s.arcane.a.circle,0);assert.equal(act('gather',site+'-salvage').success,true);assert.equal(act('move',site+'-return').status,'committed');
+ const before=s.goods.stocks.a[material];assert.equal(act('craft',recipe).success,true);assert.equal(s.goods.stocks.a[material]??0,before-1);assert.equal(s.goods.stocks.a[output],1);assert.equal(act('craft',recipe).status,'rejected');
+ assert.equal(prepareRecipeBatch(s,'era-polity-lens-elder',recipe).reason,'goods-knowledge');validate(s);
+});
+
+
+test('independent traditions preserve usable and ruined supernatural infrastructure and selectively transmit earlier knowledge',()=>{
+ const p='era-polity-lantern',org=p+'-trad-keepers',mentor=org+'-mentor',working=org+'-works-warm',broken=org+'-works-broken',remnant=p+'-rem-archive',finding='fact-'+remnant+'-finding',privateFact='fact-'+remnant,pattern='continental-warm-pattern-3',material='continental-inscription-plate';
+ const era={name:'Age of the Last Lanterns',year:620,civilisations:[{id:'lantern',base:'withering',ancient:'none',remnants:[{id:'archive',name:'Old Archive',period:'Age of the Glass Roads',history:'The former teaching house was abandoned.',finding:'Preserved records describe a prior technical tradition.',travel:300,dc:1}],traditions:[{id:'keepers',system:'runic',name:'Keepers of the Last Lights',race:'human',age:61,history:'An independent workshop retains two surviving civic inscriptions.',native:{order:5,learnedPatterns:[pattern],learnedGlyphs:['structure-bind','light-illuminate']},knownFacts:[finding,privateFact],shareFacts:[finding],installations:[{id:'warm',name:'Surviving Warmth Hall',history:'The hall still has an intact thermal inscription.',pattern,application:'warm',repairStock:2},{id:'broken',name:'Broken Heating Hall',history:'The inscription survived the fall but no longer functions.',pattern,application:'warm',integrity:0}]}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-last-lights',era}),s=d.state;
+ assert.equal(s.runicArtifacts[working].owner,mentor);assert.ok(s.runicArtifacts[working].integrity>0);assert.equal(s.runicArtifacts[broken].integrity,0);assert.equal(s.runicArtifacts[broken].proven,true);assert.equal(s.runic[mentor].order,5);assert.equal(s.goods.stocks[org][material],2);
+ assert.equal(prepareRunicUse(s,{actorId:mentor},s.targets[working+'-operate']).reason,undefined);
+ assert.equal(prepareRunicUse(s,{actorId:mentor},s.targets[broken+'-operate']).reason,'runic-capability');
+ assert.equal(prepareRunic(s,{actorId:mentor},s.targets[broken+'-repair']).reason,'materials-or-tools');
+ assert.ok(s.actors[mentor].knowledge.includes(privateFact));assert.ok(s.actors[mentor].agency.shareable.includes(finding));assert.ok(!s.actors[mentor].agency.shareable.includes(privateFact));
+ let n=finishStartingWorld(d,{playerName:'Mera',playerAge:24,location:p+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.ok(!n.actors.a.knowledge.includes(finding));const q={requestId:'share-surviving-record',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'interact',targetId:org+'-share-1'},r=resolve(n,q,'player');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.social.outcome,'shared');n=r.state;assert.ok(n.actors.a.knowledge.includes(finding));assert.equal(n.runic.a,undefined);assert.ok(!n.organisations[org].members.a);
+ const npc=n.actors[mentor];npc.agency.goals=npc.agency.goals.filter(g=>g.targetId===working+'-operate');npc.agency.goals[0].priority=100;npc.agency.routine.nextAt=n.time;
+ const turn=resolve(n,{requestId:'operate-surviving-inscription',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:mentor,intent:'npc-turn',targetId:mentor},'world');assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.ok(turn.state.runicArtifacts[working].integrity<n.runicArtifacts[working].integrity);assert.equal(turn.state.runicArtifacts[broken].integrity,0);assert.equal(turn.state.goods.stocks[org][material],2);validate(turn.state);
+ const damaged=structuredClone(turn.state),district=p+'-civilian-capital',region=p+'-region',loc=p+'-capital',prior=dailyCivilian(damaged.civilianSettlements[district],damaged).production;
+ changeTerrain(damaged,region,-100);damageHabitatCapacity(damaged,region,100);
+ const impact=civilianPressureAt(damaged,loc,100);assert.ok(impact.runicDamage.some(x=>x.site===working&&x.integrity===0));assert.equal(damaged.runicArtifacts[working].owner,mentor);assert.equal(damaged.runicArtifacts[working].proven,true);assert.equal(damaged.runicArtifacts[broken].integrity,0);assert.equal(prepareRunicUse(damaged,{actorId:mentor},damaged.targets[working+'-operate']).reason,'runic-capability');assert.ok(prior>0);assert.equal(dailyCivilian(damaged.civilianSettlements[district],damaged).production,0);assert.ok(damaged.civilianSettlements[district].displaced>0);validate(damaged);
+ const bad=structuredClone(era);bad.civilisations[0].traditions[0].shareFacts=['fact-unknown'];assert.throws(()=>prepareStartingWorld({...base,campaignId:'historical-invalid-share',era:bad}),/civilisation profile/);
+});
+
+
+test('historical native institutions preserve independent spatial anchors, finite soul sources, closed spirit history and consent-bound care',()=>{
+ const p='era-polity-crossing',spatial=p+'-trad-survey',soul=p+'-trad-soul',covenant=p+'-trad-spirit',care=p+'-trad-care',patient=p+'-elder';
+ const era={name:'Age of Divergent Traditions',year:601,civilisations:[{id:'crossing',base:'withering',ancient:'none',traditions:[
+ {id:'survey',system:'dimensional',name:'Old Surveyors',race:'human',age:63,history:'The survey school preserves an old spatial reference.',native:{attainment:5,sru:12},anchors:[{id:'marker',name:'Old Meridian Marker',history:'A surviving stable spatial reference.',attuned:true}]},
+ {id:'soul',system:'soul',name:'Memorial School',race:'human',age:64,history:'The school preserves a diminishing source.',native:{stage:8,su:20,essence:0},essenceSources:[{id:'well',name:'Memorial Well',history:'An old source with limited remaining essence.',stock:12,effort:4}]},
+ {id:'spirit',system:'covenant',name:'Wind Accord',race:'human',age:60,history:'A past agreement survives only in the records.',native:{grade:5,cru:10},spirit:{name:'Wind of the Pass',age:200,history:'An independent spirit remembers the earlier crossing.',axis:3,nature:'wind',teaching:'An old teaching on the winds.',pastPact:{history:'Both parties fulfilled an earlier agreement.',duration:120,initiator:2,spirit:2}}},
+ {id:'care',system:'transmutation',name:'House of Regrowth',race:'human',age:65,history:'A local practitioner preserves regenerative methods.',native:{stage:4,gcu:0,metabolic:0},care:{patients:[patient],stock:3}}
+ ]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-native-legacies',era}),s=d.state,anchor=spatial+'-anchor-marker',source=soul+'-essence-well-gather',peer=covenant+'-spirit',pact=covenant+'-past-pact',healer=care+'-mentor';
+ assert.equal(s.dimensionalAnchors[anchor].location,p+'-capital');assert.deepEqual(s.dimensional[spatial+'-mentor'].anchors,[anchor]);assert.equal(s.targets[source].soul.stock,12);
+ assert.equal(s.spirits[peer].axis,3);assert.equal(s.actors[peer].living.origin,'spirit');assert.equal(s.covenant[covenant+'-mentor'].binding,pact);assert.equal(s.covenantPacts[pact].state.status,'closed');assert.equal(s.covenantPacts[pact].state.channeled,true);assert.equal(s.spiritMessages?.[covenant+'-mentor'],undefined);
+ assert.equal(s.goods.stocks[healer][s.transmutationLaws['foundation-transmutation'].substrate],3);assert.equal(s.genesisCare?.[patient],undefined);assert.equal(s.targets[care+'-care-1'].transmutation.patient,patient);validate(s);
+ const invalid=structuredClone(era);invalid.civilisations[0].traditions[0].anchors[0].attuned=true;invalid.civilisations[0].traditions[0].native.attainment=1;
+ assert.throws(()=>prepareStartingWorld({...base,campaignId:'invalid-historical-anchor',era:invalid}));
+});
+
+
+test('historical guilds turn preserved methods into finite paid production, retail trade and independently earned civic recognition',()=>{
+ const p='era-polity-lensguild',org=p+'-trad-makers',mentor=org+'-mentor',material='continental-inscription-plate',output='historical-lens-frame',recipe=p+'-rem-hall-manufacture',manual='fact-'+p+'-rem-hall-finding';
+ const era={name:'Age of the Returning Workshops',year:630,civilisations:[{id:'lensguild',base:'withering',ancient:'none',remnants:[{id:'hall',name:'Lost Lens Hall',period:'Earlier Age',history:'The earlier guild disbanded.',finding:'The frame recipe survives.',travel:300,dc:1,manufacture:{items:{[output]:{name:'Lens frame',kind:'tool'}},recipe:{inputs:{[material]:1},outputs:{[output]:1},failure:{},tools:{}},seconds:60,cost:0,dc:1}}],traditions:[{id:'makers',system:'arcane',name:'Guild of Lensmakers',race:'human',age:65,history:'The guild preserves the old manufacturing method without inheriting political authority.',native:{circle:0,learnedSpells:[]},knownFacts:[manual],workshop:{recipe,stock:{[material]:2},reserve:{[output]:1},coinReserve:20,wage:3,seconds:60,dc:1,sales:[{item:output,price:5,quantity:1,uses:2}]},civicService:{title:'Recognised lensmaking service'}}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-lens-guild',era});let s=finishStartingWorld(d,{playerName:'Mera',playerAge:24,location:p+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ const craft=org+'-craft',task=org+'-civic-service',key=org+'-recognition',petition=key+'-petition',retail=org+'-retail-1',authority=p+'-authority';
+ assert.equal(s.organisations[org].objectives['civic-service'].progress,0);assert.equal(prepareRecognition(s,s.actors[mentor],s.targets[petition],{actorId:mentor},s.targets[petition].political).reason,'recognition-unavailable');
+ assert.equal(s.goods.stocks[org][material],2);assert.equal(s.goods.stocks[org][output],undefined);assert.equal(s.goods.recipes[recipe].manual,manual);
+ const before={coins:s.economy.balances[mentor],treasury:s.economy.balances[org]};
+ s.actors[mentor].agency.goals=s.actors[mentor].agency.goals.filter(g=>g.targetId===task);s.actors[mentor].agency.goals[0].priority=100;s.actors[mentor].agency.routine.nextAt=s.time;
+ const turn=(a,id)=>{s.actors[a].agency.routine.nextAt=s.time;const q={requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'npc-turn',targetId:a};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
+ const produced=turn(mentor,'historical-paid-craft');assert.equal(produced.success,true,JSON.stringify(produced));assert.equal(s.goods.stocks[org][material],1);assert.equal(s.goods.stocks[org][output],1);assert.equal(s.economy.balances[mentor],before.coins+3);assert.equal(s.economy.balances[org],before.treasury-3);assert.equal(s.organisations[org].objectives['civic-service'].progress,1);
+ const bought=resolve(s,{requestId:'historical-retail',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'buy',targetId:retail},'player');assert.equal(bought.result.success,true,JSON.stringify(bought.result));s=bought.state;assert.equal(s.goods.stocks.a[output],1);assert.equal(s.goods.stocks[org][output],undefined);assert.ok(livelihoodGoals(s,mentor).some(g=>g.targetId===craft));assert.equal(s.politics?.recognitions?.[key],undefined);
+ assert.equal(prepareRecognition(s,s.actors[mentor],s.targets[petition],{actorId:mentor},s.targets[petition].political).reason,undefined);assert.equal(s.organisations[authority].members[mentor],undefined);assert.equal(s.arcane[mentor].circle,0);validate(s);
+});
+
+
+test('successor institutions keep property without inherited power and depend on living holders of technical knowledge',()=>{
+ const p='era-polity-successor',org=p+'-trad-keepers',leader=org+'-mentor',artisan=org+'-member-artisan',clerk=org+'-member-clerk',material='continental-inscription-plate',output='successor-lens-frame',recipe=p+'-rem-hall-manufacture',manual='fact-'+p+'-rem-hall-finding';
+ const era={name:'Age of the Dispersed Schools',year:640,civilisations:[{id:'successor',base:'withering',ancient:'none',remnants:[{id:'hall',name:'Earlier School',period:'Earlier Age',history:'The old masters disappeared.',finding:'A frame-making method survives in the records.',travel:300,dc:1,manufacture:{items:{[output]:{name:'Lens frame',kind:'tool'}},recipe:{inputs:{[material]:1},outputs:{[output]:1},failure:{},tools:{}},seconds:60,cost:0,dc:1}}],traditions:[{id:'keepers',system:'arcane',name:'Successor Workshop',race:'human',age:58,history:'The surviving institution retains its premises but no master occupies its leadership.',native:null,treasury:20,members:[{id:'artisan',name:'Nera',race:'human',age:32,history:'An independent junior practitioner knows the surviving manufacturing record.',native:{circle:0,learnedSpells:[]},knownFacts:[manual],shareFacts:[manual]},{id:'clerk',name:'Tarin',race:'human',age:27,history:'A clerk has no native attainment or knowledge of the old method.'}],nominee:'clerk',workshop:{recipe,stock:{[material]:2},reserve:{[output]:1},coinReserve:5,wage:2,seconds:60,dc:1}}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-successor-workshop',era});let s=finishStartingWorld(d,{playerName:'Eda',playerAge:24,location:p+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ const craft=org+'-craft';assert.equal(s.arcane[leader],undefined);assert.equal(s.arcane[clerk],undefined);assert.equal(s.arcane[artisan].circle,0);assert.equal(s.economy.balances[org],20);assert.equal(s.goods.stocks[org][material],2);
+ assert.ok(!livelihoodGoals(s,leader).some(g=>g.targetId===craft));assert.ok(!livelihoodGoals(s,clerk).some(g=>g.targetId===craft));assert.ok(livelihoodGoals(s,artisan).some(g=>g.targetId===craft));
+ const turn=(a,id)=>{s.actors[a].agency.routine.nextAt=s.time;const r=resolve(s,{requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'npc-turn',targetId:a},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
+ s.actors[leader].agency.goals=s.actors[leader].agency.goals.filter(g=>g.targetId===org+'-nominate');s.actors[leader].agency.goals[0].priority=100;
+ assert.equal(turn(leader,'successor-nomination').political?.incoming,clerk);
+ Object.assign(s.actors[clerk].agency.personality,{ambition:100,caution:0});
+ assert.equal(turn(clerk,'successor-acceptance').political?.successor,clerk);assert.equal(s.organisations[org].members[clerk].role,'leader');assert.equal(s.organisations[org].members[leader].role,'member');assert.equal(s.arcane[clerk],undefined);assert.ok(!s.actors[clerk].knowledge.includes(manual));
+ assert.equal(s.economy.balances[org],20);assert.equal(s.goods.stocks[org][material],2);
+ assert.equal(turn(artisan,'successor-production').success,true);assert.equal(s.goods.stocks[org][output],1);assert.equal(s.goods.stocks[org][material],1);assert.equal(s.economy.balances[org],18);validate(s);
+ const lost=structuredClone(era);delete lost.civilisations[0].traditions[0].members[0].knownFacts;delete lost.civilisations[0].traditions[0].members[0].shareFacts;
+ const dormant=prepareStartingWorld({...base,campaignId:'historical-dormant-workshop',era:lost}).state;assert.ok(!livelihoodGoals(dormant,artisan).some(g=>g.targetId===craft));assert.equal(dormant.goods.stocks[org][material],2);assert.equal(dormant.goods.stocks[org][output],undefined);
+});
+
+
+test('fragmented successor societies preserve shared diaspora and negotiate actual border access without shared sovereignty',()=>{
+ const a='era-polity-north',b='era-polity-south',key='era-transition-accord',agreement=key+'-agreement-1',community=key+'-community';
+ const era={name:'Age of Broken Crowns',year:702,civilisations:[
+ {id:'north',base:'enlightenment',ancient:'runic',government:'divided',districts:{capital:{population:100,displaced:30,infrastructure:40}}},
+ {id:'south',base:'withering',ancient:'none',government:'appointed',districts:{capital:{population:150,displaced:10,infrastructure:90}}}
+ ],transitions:[{id:'accord',name:'Earlier United Crown',history:'The old crown fractured into independent states.',successors:[{polity:'north',history:'The northern officials claim continuity through their old offices.',capitalWeight:20},{polity:'south',history:'Southern communities reject the former central administration.',capitalWeight:80,villageWeight:40}],community:{race:'human',name:'Families of the old crown',history:'Dispersed families preserve a shared identity in distinct settlements.'},agreements:[{from:'north',to:'south',type:'truce',terms:'Registered members may use the restored border crossing while the truce remains active.',roadSeconds:600,relocation:{count:10,history:'Ten displaced residents independently choose to travel to the receiving district.'}}]}]};
+ let s=prepareStartingWorld({...base,campaignId:'historical-fragmented-crown',era}).state;
+ assert.equal(s.world.entities[key].kind,'archive');assert.equal(s.organisations[key],undefined);assert.equal(s.mortalSubtypes[community].settlements[a+'-capital'],20);assert.equal(s.mortalSubtypes[community].settlements[b+'-capital'],80);
+ assert.equal(s.civilianSettlements[a+'-civilian-capital'].displaced,30);assert.equal(s.civilianSettlements[b+'-civilian-capital'].displaced,10);assert.equal(s.civilianSettlements[a+'-civilian-capital'].founder,a+'-authority');assert.ok(s.runicArtifacts[a+'-thermal-works']);assert.equal(s.runicArtifacts[b+'-thermal-works'],undefined);
+ assert.ok(s.actors[a+'-leader'].knowledge.includes('fact-'+key+'-north'));assert.ok(!s.actors[a+'-leader'].knowledge.includes('fact-'+key+'-south'));
+ const road=s.targets[agreement+'-road-from'],migration=s.targets[agreement+'-relocate'],escort=a+'-officer',source=a+'-civilian-capital',destination=b+'-civilian-capital';assert.equal(prepareTreatyAccess(s,road,a+'-leader').reason,'treaty-access');
+ assert.equal(prepareCivilian(s,{actorId:escort},migration).reason,'treaty-access');
+ const turn=(actor,target,kind,id)=>{s.actors[actor].agency.goals=[{id:'decision',targetId:target,intent:kind,motive:'duty',priority:100,repeat:false,done:false}];s.actors[actor].agency.politicalStrategy=false;s.actors[actor].agency.routine.nextAt=s.time;const r=resolve(s,{requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:actor,intent:'npc-turn',targetId:actor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
+ assert.equal(turn(a+'-leader',agreement+'-propose','propose-treaty','successor-proposal').political.kind,'propose-treaty');
+ assert.equal(s.politics.treaties[agreement].status,'offered');assert.equal(prepareTreatyAccess(s,road,a+'-leader').reason,'treaty-access');
+ assert.equal(turn(b+'-leader',agreement+'-ratify','ratify-treaty','successor-ratification').political.kind,'ratify-treaty');assert.equal(s.politics.treaties[agreement].status,'active');assert.equal(prepareTreatyAccess(s,road,a+'-leader'),null);assert.equal(prepareTreatyAccess(s,road,b+'-leader').reason,'treaty-access');
+ const before=s.goods.stocks[source][s.civilianSettlements[source].food];
+ const total=s.civilianSettlements[source].population+s.civilianSettlements[destination].population;
+ const closed=structuredClone(s);closed.politics.treaties[agreement].status='ended';assert.equal(prepareCivilian(closed,{actorId:escort},closed.targets[agreement+'-relocate']).reason,'treaty-access');
+ const scarce=structuredClone(s);delete scarce.goods.stocks[destination][scarce.civilianSettlements[destination].food];assert.equal(prepareCivilian(scarce,{actorId:escort},scarce.targets[agreement+'-relocate']).reason,'civilian-capability');
+ const occupied=structuredClone(s);occupied.militaryFronts??={};occupied.militaryFronts['test-occupation']={location:b+'-capital',owner:a+'-authority'};assert.equal(prepareCivilian(occupied,{actorId:escort},occupied.targets[agreement+'-relocate']).reason,'civilian-capability');
+ const moved=turn(escort,agreement+'-relocate','attempt','successor-relocation');assert.equal(moved.success,true,JSON.stringify(moved));assert.equal(s.civilianSettlements[source].displaced,20);assert.equal(s.civilianSettlements[destination].displaced,20);assert.equal(s.civilianSettlements[source].population+s.civilianSettlements[destination].population,total);assert.equal(s.civilianSettlements[source].resident,70);assert.equal(s.civilianSettlements[destination].resident,140);assert.equal(s.goods.stocks[source][s.civilianSettlements[source].food],before-1);assert.equal(s.actors[escort].location,b+'-capital');assert.equal(s.targets[agreement+'-relocate'].context.uses,0);
+ assert.equal(turn(b+'-leader',agreement+'-end-to','end-treaty','successor-withdrawal').political.kind,'end-treaty');assert.equal(prepareTreatyAccess(s,road,a+'-leader').reason,'treaty-access');validate(s);
+});
+
+
+test('historical Genesis architecture preserves real living stock and completed personal proofs without active symbiosis or institutional permission',()=>{
+ const p='era-polity-garden',org=p+'-trad-garden',mentor=org+'-mentor',peer=org+'-member-peer',site=org+'-living-grove',output='genesis-nutrient-fruit';
+ const era={name:'Age of Living Groves',year:740,civilisations:[{id:'garden',base:'withering',ancient:'none',traditions:[{id:'garden',system:'transmutation',name:'Living Garden',race:'human',age:75,history:'The two practitioners once cooperated; the relationship ended before the present age.',native:{stage:13,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:12,metabolic:12},members:[{id:'peer',name:'Sera',race:'human',age:70,history:'A separate practitioner remembers the completed cooperation.',native:{stage:1}}],livingSite:{id:'grove',name:'Ancient Fruit Grove',history:'The owner developed the living structure after the earlier completed cooperation.',output,partner:'peer',cycles:4,stock:7,substrate:12}}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-living-grove',era});let s=finishStartingWorld(d,{playerName:'Eda',playerAge:24,location:p+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.equal(s.transmutation[mentor].proofs.length,13);assert.equal(s.transmutation[mentor].symbioticProof,peer);assert.equal(s.transmutation[peer].proofs.length,1);assert.equal(s.transmutation[mentor].bond,undefined);assert.equal(s.transmutation[peer].bond,undefined);assert.equal(s.transmutation[mentor].form,undefined);assert.equal(s.transmutation[mentor].architectureProof,site);assert.equal(s.genesisSites[site].growth.cycles,4);assert.equal(s.goods.stocks[site][output],7);assert.ok(!s.genesisEnterprises?.[site]);assert.equal(s.goods.stocks[org][output],undefined);
+ const turn=(target,id)=>{const a=s.actors[mentor];a.agency.goals=[{id:'garden-work',intent:'cultivate-transmutation',targetId:target,motive:'duty',priority:100,repeat:false,done:false}];a.agency.routine.nextAt=s.time;const r=resolve(s,{requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:mentor,intent:'npc-turn',targetId:mentor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
+ turn(site+'-commission-genesis-site','historical-garden-commission');assert.equal(s.genesisEnterprises[site].organisation,org);assert.equal(s.goods.stocks[org][output],undefined);
+ turn(site+'-dispatch-genesis-stock','historical-garden-dispatch');assert.equal(s.goods.stocks[site][output],6);assert.equal(s.goods.stocks[org][output],1);validate(s);
+ const bad=structuredClone(era);bad.civilisations[0].traditions[0].livingSite.stock=25;assert.throws(()=>prepareStartingWorld({...base,campaignId:'invalid-historical-grove',era:bad}),/civilisation profile/);
+});
+
+
+test('historical Runic industry preserves construct proof but requires live agreement, actual charge and warehouse materials',()=>{
+ const p='era-polity-forge',org=p+'-trad-foundry',owner=org+'-mentor',operator=org+'-member-operator',manager=org+'-member-steward',site=org+'-works-furnace',pattern='continental-warm-pattern-4',material='continental-inscription-plate',output='historical-forge-frame',recipe=p+'-rem-workshop-manufacture',manual='fact-'+p+'-rem-workshop-finding';
+ const era={name:'Age of the Old Furnaces',year:780,civilisations:[{id:'forge',base:'withering',ancient:'none',remnants:[{id:'workshop',name:'Old Workshop',period:'Earlier Age',history:'The old design remains.',finding:'A frame manufacturing method survives.',travel:300,dc:1,manufacture:{items:{[output]:{name:'Frame',kind:'tool'}},recipe:{inputs:{[material]:1},outputs:{[output]:1},failure:{},tools:{}},seconds:60,cost:0,dc:1}}],traditions:[{id:'foundry',system:'runic',name:'Old Foundry',race:'human',age:65,history:'The old furnace was tested before the current leadership.',native:{order:13,learnedPatterns:[pattern]},members:[{id:'operator',name:'Rena',race:'human',age:39,history:'An independent former operator knows the original method.',knownFacts:[manual]},{id:'steward',name:'Taren',race:'human',age:42,history:'A separate financial steward.'}],installations:[{id:'furnace',name:'Old Furnace',history:'A proven charged construct.',pattern,application:'warm',charge:20,industry:{operator:'operator',manager:'steward',recipe,batch:1,wage:2}}]}]}]};
+ const d=prepareStartingWorld({...base,campaignId:'historical-industrial-foundry',era});let s=finishStartingWorld(d,{playerName:'Eda',playerAge:24,location:p+'-capital',creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
+ assert.equal(s.runicArtifacts[site].apex.construct,true);assert.equal(s.runicArtifacts[site].apex.operator,operator);assert.equal(s.runicArtifacts[site].enterprise,undefined);assert.equal(s.runicArtifacts[site].production,undefined);assert.deepEqual(s.goods.stocks[site],{});
+ assert.equal(prepareRunic(s,{actorId:operator},s.targets[site+'-produce']).reason,'enterprise-access');
+ const turn=(actor,target,id)=>{const a=s.actors[actor];a.agency.goals=[{id:'industrial-action',intent:'cultivate-runic',targetId:target,motive:'duty',priority:100,repeat:false,done:false}];a.agency.routine.nextAt=s.time;const r=resolve(s,{requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:actor,intent:'npc-turn',targetId:actor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
+ turn(owner,site+'-authorize','historical-industry-authorize');turn(owner,site+'-offer','historical-industry-offer');assert.equal(s.runicArtifacts[site].enterprise.accepted,false);
+ assert.equal(prepareRunic(s,{actorId:owner},s.targets[site+'-accept']).reason,'enterprise-access');turn(manager,site+'-accept','historical-industry-accept');assert.equal(s.runicArtifacts[site].enterprise.accepted,true);
+ assert.ok(prepareRunic(s,{actorId:operator},s.targets[site+'-produce']).reason);
+ // Fixture supplies a real personal material, then deposits through the native warehouse action.
+ s.goods.stocks[operator][material]=1;turn(operator,site+'-deposit-1','historical-industry-deposit');assert.equal(s.goods.stocks[site][material],1);
+ const before=s.runicArtifacts[site].charge,integrity=s.runicArtifacts[site].integrity,coins=s.economy.balances[operator];
+ turn(operator,site+'-produce','historical-industry-production');assert.equal(s.goods.stocks[site][output],1);assert.equal(s.goods.stocks[site][material],undefined);assert.ok(s.runicArtifacts[site].charge<before);assert.ok(s.runicArtifacts[site].integrity<integrity);assert.equal(s.economy.balances[operator],coins+2);validate(s);
+});
+
+
+test('historical sacred institutions retain qualified practitioners but require present divine approval, patient consent and funded treatment',()=>{
+ const slug='era-polity-mercy-sac-court',org='power-'+slug,worker=org+'-worker',leader=org+'-leader',god='deity-'+slug,site='sacred-site-'+slug;
+ const era={name:'Age of the Old Mercy Court',year:801,civilisations:[{id:'mercy',base:'withering',ancient:'none',sacredTraditions:[{id:'court',name:'Keeper of Mercy',aspect:'Healing',concept:'mercy',custodian:'Keeper of Records',age:900,history:'A historic divine fellowship survived an earlier collapse.',rank:4,deu:500,temple:{history:'The temple keeper completed an earlier legate mission and a consensual miracle for the present fellowship leader, then lost the former charter.',capacity:60,charge:12}}]}]};
+ let s=prepareStartingWorld({...base,campaignId:'historical-mercy-court',era}).state;
+ assert.equal(s.mysticism[worker].proofs.length,9);assert.equal(s.mysticism[worker].manifestation.remaining,0);assert.equal(s.mysticism[worker].sanctification.remaining,0);assert.equal(s.mysticism[worker].miracle.mission,slug+'-past-miracle');assert.equal(s.mysticismTemples[site].charter,undefined);assert.equal(s.patronageFaith?.[worker],undefined);assert.equal(s.mysticismRequests?.[worker],undefined);assert.equal(s.mysticismBlessings?.[leader],undefined);
+ assert.ok(s.actors[worker].career['ritual-service'].qualifications.includes('ritual-service-competency'));
+ const turn=(actor,targetId,intent='cultivate-mysticism')=>{const a=s.actors[actor];a.agency.goals=[{id:'sacred-decision',targetId,intent,motive:'duty',priority:100,repeat:false,done:false}];a.agency.routine.nextAt=s.time;const r=resolve(s,{requestId:'mercy-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:actor,intent:'npc-turn',targetId:actor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
+ const plan=(actor,id)=>prepareMysticism(s,{actorId:actor,targetId:id},s.targets[id]);
+ assert.ok(plan(worker,slug+'-commission-temple').reason);
+ turn(worker,slug+'-petition-temple');turn(god,slug+'-decline-request');assert.equal(s.mysticismRequests[worker].status,'declined');assert.ok(plan(worker,slug+'-commission-temple').reason);
+ turn(worker,slug+'-petition-temple');turn(god,slug+'-answer-communion');turn(worker,slug+'-commission-temple');assert.equal(s.mysticismTemples[site].charter.active,true);assert.equal(s.mysticismTemples[site].charter.reserve,0);
+ for(let i=0;i<6&&s.mysticism[worker].charge<12;i++)turn(worker,slug+'-prepare-temple');
+ turn(worker,slug+'-contribute-temple');assert.equal(s.mysticismTemples[site].charter.reserve,12);
+ // A live local injury fixture, not a generated historical wound or healed state.
+ s.actors[leader].living.health.hp-=8;
+ const service=sacredServiceActions(s,{site,provider:worker,patient:leader,manager:leader,fee:3}),id=service.service;
+ const r=resolve(s,{requestId:'mercy-service-definition',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:service.inputs},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ for(const who of [worker,leader]){const inspect=Object.keys(service.inputs.targets).find(k=>service.inputs.targets[k].context?.actorId===who);turn(who,inspect,'attempt');}
+ for(let i=0;i<6&&s.mysticism[worker].charge<4;i++)turn(worker,slug+'-prepare-temple');
+ turn(worker,id+'-petition');turn(god,id+'-answer');turn(worker,id+'-offer');assert.ok(plan(worker,id+'-deliver').reason);turn(leader,id+'-accept');assert.ok(plan(worker,id+'-deliver').reason);turn(leader,id+'-fund');
+ const money=s.economy.balances[org],before=s.actors[leader].living.health.hp;turn(worker,id+'-deliver');assert.equal(s.mysticismServices[id].state.status,'completed');assert.equal(s.mysticismTemples[site].charter.reserve,0);assert.equal(s.economy.balances[org],money-3);assert.ok(s.actors[leader].living.health.hp>before);assert.equal(s.mysticism[leader],undefined);
+ turn(god,slug+'-suspend-temple');assert.equal(s.mysticismTemples[site].charter.active,false);validate(s);
 });
