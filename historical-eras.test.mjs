@@ -155,3 +155,21 @@ test('independent primordial accounts distinguish belief, fact and earned eviden
  assert.throws(()=>chooseHistoricalEra(1,{...era,originRecords:[era.originRecords[0],era.originRecords[0]]}),/invalid historical origin record/);
  assert.deepEqual(historicalOriginBatches(s,chooseHistoricalEra(1,'concord')),[]);
 });
+
+test('primordial families preserve real multigeneration inheritance and independently embodied spirits and gods',()=>{
+ const trait='soul-heritage-essence-legendary',loc='seeded-frontier-1-town',remote='glassreach-haven';
+ const era={name:'Age of Scattered Houses',year:72,civilisations:[],originRecords:[
+  {id:'old-line',scope:'elyndra-world',name:'The Crossing Line',kind:'fact',account:'A family preserved its bloodline through migration after a former society disappeared.',location:loc,witness:{name:'Elar',race:'elf',age:390,location:loc,history:'Elar remembers the crossing and attained personal spiritual perception.',personality:[30,80,60,70,35],native:{soul:{stage:8,su:20,essence:12}}},lineage:{name:'House of the Crossing',history:'Three living generations record a family migration between worlds.',constitution:trait,descendants:[{name:'Teral',age:260,location:remote,history:'Teral established a new household in Glassreach.',personality:[60,80,50,60,45]},{name:'Liora',age:95,location:remote,history:'Liora grew up in Glassreach and has not yet entered a native discipline.',personality:[45,60,70,50,80]}]}},
+  {id:'old-wind',scope:'glassreach-world',name:'First Winds',kind:'belief',account:'The local people describe independent winds before written history.',witness:{name:'Wind of the Hollow',spirit:{axis:3,nature:'wind'},age:1800,location:remote,history:'An independent spirit recalls several periods of habitation.',personality:[30,80,65,70,20]}},
+  {id:'old-light',scope:'glassreach-world',name:'The Last Light',kind:'rumour',account:'Travellers remember an isolated deity without a temple.',witness:{name:'Neral',divine:true,age:2100,location:remote,history:'An independent divine inhabitant ignited a spark and developed the early Firmament.',personality:[35,90,75,55,25],native:{godhood:{rank:2,deu:0}}}}
+ ]};
+ const d=prepareStartingWorld({campaignId:'primordial-living-lines',seed:489137,worldRegion:'asteria',era,physicalEndurance:false}),s=d.state,house='origin-old-line-house',elder='origin-old-line-witness',parent='origin-old-line-descendant-1',child='origin-old-line-descendant-2';
+ assert.deepEqual(s.kinship[parent].parents,[elder]);assert.deepEqual(s.kinship[child].parents,[parent]);assert.equal(s.actors[child].location,remote);
+ for(const id of [parent,child]){assert.equal(s.actors[id].living.development.constitutions[0].id,trait);assert.equal(s.actors[id].living.development.constitutions[0].expression,'dormant');assert.equal(s.souls[id],undefined);}
+ assert.equal(s.families[house].organisation,undefined);assert.ok(s.souls[elder].proofs.includes('refine'));
+ const spirit='origin-old-wind-witness',god='origin-old-light-witness';
+ assert.equal(s.actors[spirit].living.origin,'spirit');assert.equal(s.spirits[spirit].nature,'wind');assert.equal(s.covenant?.[spirit],undefined);
+ assert.equal(s.divinities[god].origin,'traditional');assert.equal(s.divinities[god].dp,0);assert.equal(s.divineFirmaments[god].proofs.length,2);assert.equal(s.patronages[god],undefined);assert.equal(s.divineFirmaments[god].domain,undefined);validate(s);
+ const n=finishStartingWorld(d,{playerName:'Ira',playerAge:35,location:remote,creation:{origin:'commoner',familyId:house,parents:[child],discipline:'soul'}});
+ assert.deepEqual(n.kinship.a.parents,[child]);assert.equal(n.actors.a.living.development.constitutions[0].id,trait);assert.equal(n.actors.a.living.development.constitutions[0].expression,'dormant');assert.equal(n.souls.a.proofs.length,0);validate(n);
+});

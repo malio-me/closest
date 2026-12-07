@@ -52,15 +52,19 @@ export function chooseHistoricalEra(seed,choice){
   if(!Array.isArray(out.originRecords)||out.originRecords.length>32)throw Error('invalid historical origin records');
   const seen=new Set();
   for(const r of out.originRecords){
-   if(!rec(r)||Object.keys(r).some(k=>!['id','scope','name','account','kind','subjects','location','evidence','ancestralSpecies','witness'].includes(k))||!key(r.id)||seen.has(r.id)||!key(r.scope)||!textValue(r.name,100)||!textValue(r.account,1500)||!['fact','belief','rumour'].includes(r.kind)||r.subjects!==undefined&&(!Array.isArray(r.subjects)||r.subjects.length>12||new Set(r.subjects).size!==r.subjects.length||r.subjects.some(k=>!key(k)||k===r.scope))||r.location!==undefined&&!key(r.location))throw Error('invalid historical origin record');
+   if(!rec(r)||Object.keys(r).some(k=>!['id','scope','name','account','kind','subjects','location','evidence','ancestralSpecies','witness','lineage'].includes(k))||!key(r.id)||seen.has(r.id)||!key(r.scope)||!textValue(r.name,100)||!textValue(r.account,1500)||!['fact','belief','rumour'].includes(r.kind)||r.subjects!==undefined&&(!Array.isArray(r.subjects)||r.subjects.length>12||new Set(r.subjects).size!==r.subjects.length||r.subjects.some(k=>!key(k)||k===r.scope))||r.location!==undefined&&!key(r.location))throw Error('invalid historical origin record');
    const x=r.evidence;if(x!==undefined&&(!rec(x)||Object.keys(x).some(k=>!['location','text','dc','seconds','relic'].includes(k))||!key(x.location)||!textValue(x.text,1500)||!Number.isSafeInteger(x.dc)||x.dc<1||x.dc>1000||!Number.isSafeInteger(x.seconds)||x.seconds<1||x.seconds>86400))throw Error('invalid historical origin evidence');
    const relic=x?.relic;
    if(relic!==undefined&&(!rec(relic)||Object.keys(relic).some(k=>!['name','quantity'].includes(k))||!textValue(relic.name,100)||!Number.isSafeInteger(relic.quantity)||relic.quantity<1||relic.quantity>10000))throw Error('invalid origin relic');
    const sp=r.ancestralSpecies;
    if(sp!==undefined&&(!rec(sp)||Object.keys(sp).some(k=>!['name','history','family'].includes(k))||!textValue(sp.name,100)||!textValue(sp.history,1500)||!key(sp.family)))throw Error('invalid ancestral species');
    const v=r.witness,integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-   if(v!==undefined&&(!rec(v)||Object.keys(v).some(k=>!['name','history','age','location','race','wildlife','personality','native','talent'].includes(k))||!textValue(v.name,100)||!textValue(v.history,1500)||!integer(v.age,1,1000000)||!key(v.location)||!Array.isArray(v.personality)||v.personality.length!==5||!v.personality.every(n=>integer(n,0,100))||(v.race===undefined)===(v.wildlife===undefined)||v.race!==undefined&&!key(v.race)||v.native!==undefined&&(!rec(v.native)||Object.keys(v.native).length!==1||!['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism'].includes(Object.keys(v.native)[0]))||v.talent!==undefined&&(!v.native||!['F','E','D','C','B','A','S','SS'].includes(v.talent))))throw Error('invalid ancient witness');
+   if(v!==undefined&&(!rec(v)||Object.keys(v).some(k=>!['name','history','age','location','race','wildlife','spirit','divine','personality','native','talent'].includes(k))||!textValue(v.name,100)||!textValue(v.history,1500)||!integer(v.age,1,1000000)||!key(v.location)||!Array.isArray(v.personality)||v.personality.length!==5||!v.personality.every(n=>integer(n,0,100))||['race','wildlife','spirit','divine'].filter(k=>v[k]!==undefined).length!==1||v.race!==undefined&&!key(v.race)||v.native!==undefined&&(!rec(v.native)||Object.keys(v.native).length!==1||!['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism','godhood'].includes(Object.keys(v.native)[0]))||v.talent!==undefined&&(!v.native||!['F','E','D','C','B','A','S','SS'].includes(v.talent))))throw Error('invalid ancient witness');
    if(v?.wildlife!==undefined){const a=v.wildlife;if(!rec(a)||Object.keys(a).some(k=>!['species','anatomy','hp','mana','attribute'].includes(k))||!key(a.species)||!Array.isArray(a.anatomy)||!a.anatomy.length||a.anatomy.length>20||new Set(a.anatomy).size!==a.anatomy.length||!a.anatomy.every(key)||!integer(a.hp,1,1000000)||!integer(a.mana,0,1000000)||!integer(a.attribute,1,1000000))throw Error('invalid ancient wildlife witness');}
+   if(v?.spirit!==undefined&&(!rec(v.spirit)||Object.keys(v.spirit).some(k=>!['axis','nature'].includes(k))||!integer(v.spirit.axis,1,8)||!key(v.spirit.nature)))throw Error('invalid ancient spirit witness');
+   if(v?.divine!==undefined&&v.divine!==true||v?.native&&(own(v.native,'godhood')!==(v.divine===true)))throw Error('invalid ancient divine witness');
+   const f=r.lineage;
+   if(f!==undefined&&(!v?.race||!rec(f)||Object.keys(f).some(k=>!['name','history','constitution','chance','descendants'].includes(k))||!textValue(f.name,100)||!textValue(f.history,1500)||!key(f.constitution)||f.chance!==undefined&&!integer(f.chance,1,9999)||!Array.isArray(f.descendants)||!f.descendants.length||f.descendants.length>4||f.descendants.some((d,i)=>!rec(d)||Object.keys(d).some(k=>!['name','age','location','history','personality'].includes(k))||!textValue(d.name,100)||!integer(d.age,1,1000000)||!key(d.location)||!textValue(d.history,1500)||!Array.isArray(d.personality)||d.personality.length!==5||!d.personality.every(n=>integer(n,0,100))||d.age>=(i?f.descendants[i-1].age:v.age))))throw Error('invalid primordial lineage');
    seen.add(r.id);
   }
  }
@@ -218,6 +222,8 @@ export function historicalOriginBatches(s,main,h){
    const bio=h.person(personal,{id:who,name:v.name,location:v.location,age:v.age,story:v.history,traits:v.personality,share:[notice,account]});
    const a=personal.actors[who];
    if(v.race){const p=racialProfile(v.race,s);if(!p||v.age<p.adultYears)throw Error('invalid ancient witness race or age');a.living=mortalBody(v.name,v.race,undefined,undefined,s);}
+   else if(v.spirit){a.living.origin='spirit';personal.spirits={[who]:{fact:bio,axis:v.spirit.axis,nature:v.spirit.nature}};}
+   else if(v.divine){a.living.origin='divine';personal.divinities={[who]:{origin:'traditional'}};}
    else{
     const x=v.wildlife,region=regionAt(s,v.location);
     if(!s.wildSpecies?.[x.species]||!(s.biospheres?.[region]?.populations[x.species]>0))throw Error('ancient witness needs a living species population');
@@ -225,10 +231,30 @@ export function historicalOriginBatches(s,main,h){
     a.wildlife={species:x.species,region,anatomy:[...x.anatomy],aggressive:false};a.mana=x.mana;a.attribute=x.attribute;
    }
    personal.backgrounds[who]={events:[{fact:bio,ageSeconds:Math.floor(v.age/2)*YEAR}],careers:{},proofs:[]};
+   if(r.lineage){
+    const f=r.lineage,house=id+'-house',genealogy='fact-'+house,trait=s.inheritanceCatalog?.[f.constitution],p=racialProfile(v.race,s);
+    if(!trait||trait.nativeLaw==='godhood-v1')throw Error('unknown mortal primordial inheritance');
+    personal.entities[house]=h.entity('house',f.name,f.history,[h.link('entity',id),h.link('entity',v.location)]);
+    personal.facts[genealogy]=h.fact(house,f.history+' The recorded descendants inherit only through the household law, not through historical reputation.');
+    personal.families[house]={law:[{constitution:f.constitution,lineage:trait.lineage,nativeLaw:trait.nativeLaw,parentExpression:'any',transmission:f.chance===undefined?'certain':'chance',...(f.chance!==undefined?{chance:f.chance}:{})}]};
+    personal.kinship[who]={houses:[house],parents:[],birthOrder:1,legitimacy:'recognised',fact:bio};
+    a.living.development={ancestry:{lineages:[trait.lineage]},constitutions:[{id:f.constitution,nativeLaw:trait.nativeLaw,origin:'inherited',lineage:trait.lineage,expression:'dormant'}],potential:[]};
+    a.knowledge.push(genealogy);a.agency.shareable.push(genealogy);
+    let parent=who,age=v.age;
+    for(const [i,d] of f.descendants.entries()){
+     if(d.age<p.adultYears||age-d.age<p.adultYears||!regionAt(s,d.location)||!s.world.entities[d.location])throw Error('invalid primordial descendant chronology or location');
+     const child=id+'-descendant-'+(i+1),df=h.person(personal,{id:child,name:d.name,location:d.location,age:d.age,story:d.history,traits:d.personality,share:[genealogy]});
+     personal.actors[child].living=mortalBody(d.name,v.race,undefined,undefined,s);
+     personal.kinship[child]={houses:[house],parents:[parent],birthOrder:1,legitimacy:'recognised',fact:df};
+     h.relation(personal,parent,child,50,50);
+     parent=child;age=d.age;
+    }
+    b.entities[id].links.push(h.link('entity',house));
+   }
    for(const [k,values] of Object.entries(personal))if(Array.isArray(values))b[k]=[...(b[k]??[]),...values];else b[k]={...(b[k]??{}),...values};
    b.entities[id].links.push({kind:'actor',id:who});
    b.targets[id+'-ask']={location:v.location,progress:0,social:{npc:who,kind:'request-knowledge',topic:account,seconds:120}};
-   if(v.native){const system=Object.keys(v.native)[0],profile=v.talent??'A',law='foundation-'+system;b[system+'Enroll']={[who]:system==='runic'?{law,talent:profile}:{law,talent:{group:system==='mysticism'?'sacred':system,disciplines:[system],profile}}};b.historicalAttainment={[who]:{fact:bio,native:structuredClone(v.native)}};}
+   if(v.native){const system=Object.keys(v.native)[0],profile=v.talent??'A',law='foundation-'+system;b[system==='godhood'?'divineFirmamentEnroll':system+'Enroll']={[who]:system==='runic'?{law,talent:profile}:{law,talent:{group:system==='mysticism'?'sacred':system==='godhood'?'divine':system,disciplines:[system],profile}}};b.historicalAttainment={[who]:{fact:bio,native:structuredClone(v.native)}};}
   }
   if(r.location)b.targets[id+'-read']={location:r.location,progress:0,context:{publicNotice:true,description:'Read '+r.name+'.',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:r.kind==='fact'?[notice,account]:[notice]}};
   if(r.evidence){
