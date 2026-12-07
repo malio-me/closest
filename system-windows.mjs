@@ -113,7 +113,8 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  if(martial&&v.martial.realm){
   martial.rows.unshift(row('Realm',v.martial.realm.name),row('Next realm',v.martial.realm.next));
   martial.rows=martial.rows.filter(x=>x.value!==undefined&&x.value!==null);
-  martial.meters=[meter('Vital Force',v.martial.vital,v.martial.capacity)].filter(Boolean);
+  const conditioning=v.martial.conditioning;
+  martial.meters=[...(conditioning?[meter(label(conditioning.tissue)+' conditioning',conditioning.current,conditioning.required)]:[]),meter('Vital Force',v.martial.vital,v.martial.capacity)].filter(Boolean);
  }
  if(v.memberships?.length)all.push(panel('affiliations','Institutional affiliations',v.memberships.flatMap(m=>[row(m.name,m.title),row('Standing',m.standing)])));
  if(v.families?.length||v.relatives?.length||v.socialParents?.length||v.socialChildren?.length)all.push(panel('family','Family record',[...(v.families??[]).map(f=>row('Family',f.name)),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy)),...(v.socialParents??[]).map(r=>row(r.name,label(r.kind))),...(v.socialChildren??[]).map(r=>row(r.name,'Raised under your care'))]));

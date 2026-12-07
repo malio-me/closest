@@ -407,7 +407,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   if(physicalEndurance===true)for(const id of Object.keys(ancestral.batch.actors)){const a=s.actors[id];if(a.living.health.hp>0){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
  return s;
 }
-function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false,generatedWorld=false,era:eraChoice}={},worldFirst=false){
+function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false,generatedWorld=false,era:eraChoice,progressionDifficulty='standard'}={},worldFirst=false){
  if(typeof generatedWorld!=='boolean')throw Error('invalid world generation option');
  const worldSeed=seed;
  const era=chooseHistoricalEra(worldSeed,eraChoice);
@@ -441,7 +441,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  Object.assign(base,heritageFoundation(),academyNativeFoundation(),faithFoundation());
  s=register(s,base,'base');
  s=register(s,spatialLifeFoundation(),'spatial-life-laws');
- const martial=martialProductionFoundation();
+ const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'mc01-heritage');
  s=register(s,{martialLaws:martial.martialLaws,martialTechniques:martial.martialTechniques},'mc01-law');
  for(const [i,b] of soulFoundation().entries())s=register(s,b,'soul-foundation-'+i);
@@ -664,13 +664,13 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
 export function createStartingWorld(options={}){return finishFoundation(buildFoundation(options));}
 // An authored draft uses the very same current native definitions, without
 // installing named continental places, peoples, gods or institutions.
-function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era}){
+function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progressionDifficulty}){
  if(typeof campaignId!=='string'||!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof physicalEndurance!=='boolean')throw Error('invalid authored world identity');
  let s=currentFixture(campaignId);s.rng=seed;s.targets={};s.world=emptyWorld('gm');s.actors.a.location='reserved-player';s.actors.a.living=ordinaryHuman('Reserved player slot');
  const base={accounts:['a'],stocks:{a:{}},lifecycles:{a:{ageSeconds:18*YEAR}},...heritageFoundation(),...faithFoundation()};
  s=register(s,base,'authored-base');
  s=register(s,spatialLifeFoundation(),'authored-spatial-life');
- const martial=martialProductionFoundation();
+ const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'authored-martial-heritage');
  s=register(s,{martialLaws:martial.martialLaws,martialTechniques:martial.martialTechniques},'authored-martial-law');
  for(const [i,b] of soulFoundation().entries())s=register(s,b,'authored-soul-'+i);
@@ -683,13 +683,13 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era}){
  const conditions=chooseHistoricalEra(seed,era);
  return {kind:'elyndra-world-draft',foundation:'authored',worldSeed:seed,physicalEndurance,state:s,...(conditions?{era:conditions}:{})};
 }
-export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true,era,foundation:mode='continental'}={}){
+export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true,era,foundation:mode='continental',progressionDifficulty='standard'}={}){
  if(!['continental','authored'].includes(mode))throw Error('unknown world foundation');
  if(mode==='authored'){
   if(worldRegion!==undefined||detailedWildlife||Object.keys(beastHeritages).length)throw Error('author independent geography and wildlife through world fill');
-  return prepareAuthoredWorld({campaignId,seed,physicalEndurance,era});
+  return prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progressionDifficulty});
  }
- const foundation=buildFoundation({campaignId,seed,region:worldRegion,detailedWildlife,beastHeritages,physicalEndurance,generatedWorld:true,era},true);
+ const foundation=buildFoundation({campaignId,seed,region:worldRegion,detailedWildlife,beastHeritages,physicalEndurance,generatedWorld:true,era,progressionDifficulty},true);
  validate(foundation.state);const obsolete=currentRulesReason(foundation.state);if(obsolete)throw Error(obsolete);
  return {kind:'elyndra-world-draft',worldSeed:foundation.worldSeed,physicalEndurance,reliefInfo:foundation.reliefInfo,state:foundation.state,...(foundation.era?{era:foundation.era}:{})};
 }
