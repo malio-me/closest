@@ -265,3 +265,19 @@ test('restitution-only local law is restricted to actual theft and has a physica
  assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,false);assert.equal(justiceView(s,'seller').justiceCases[0].propertyReturned,true);
  assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);validateJustice(s);
 });
+
+
+test('optional local pardon is an independent judgment, not an erasure of the offense or a fake fine settlement',()=>{
+ const s=sold();act(s,'inspector','investigate');s.justiceLaws.law.discretionaryPardon=true;
+ s.actors.judge.location=s.actors.seller.location='port';s.actors.judge.agency={personality:{diligence:60,caution:10,compassion:100},relationships:{}};
+ for(const [key,kind] of [['sentence','adjudicate'],['pardon','pardon']]){s.targets[key]={location:'port',progress:0,context:{sharedJustice:true,uses:1,requiresKnowledge:['law-fact'],description:kind,seconds:1}};s.justiceActions[key]={law:'law',kind};}
+ validateJustice(s);const req={...q('judge','pardon'),inputs:{justiceCase:'sale'}};
+ assert.equal(prepareJustice(s,req),null);assert.equal(prepareJustice(s,{...req,actorId:'inspector'}).reason,'justice-capability');
+ assert.equal(prepareJustice(s,{...req,actorId:'seller'}).reason,'justice-capability');
+ assert.deepEqual(justiceGoals(s,'judge').map(g=>g.targetId),['pardon']);
+ s.actors.judge.agency.personality.compassion=0;assert.deepEqual(justiceGoals(s,'judge').map(g=>g.targetId),['sentence']);
+ s.revision++;s.time++;const r=applyJustice(s,req,{success:true});s.history.pardon={result:{success:true,revision:s.revision,justice:r}};
+ assert.equal(r.status,'pardoned');assert.equal(s.justiceCases.sale.receipt,'sale');assert.equal(justiceView(s,'seller').justiceCases[0].fine,undefined);assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);
+ assert.equal(prepareJustice(s,q('seller','pay')).reason,'justice-capability');assert.equal(prepareJustice(s,req).reason,'justice-capability');assert.equal(prepareJustice(s,q('judge','adjudicate')).reason,'justice-capability');validateJustice(s);
+ const forged=structuredClone(s);delete forged.history.pardon;assert.throws(()=>validateJustice(forged),/judicial pardon/);
+});

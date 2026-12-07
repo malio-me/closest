@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — W05 independent judicial discretion
+
+Exact d4b4011 focused tests 145/145 (47807326739); continue the same regional justice package. Optional local discretionaryPardon permits a competent independent judge to choose an actual recorded pardon after investigation, rather than requiring punishment for every proven offense. Preserve offense, witness knowledge, independent investigation and judgment, forbid further fine, custody or restitution settlement of the pardoned case, and validate its actual receipt. Background disposition and known loyalty influence choice; direct GM-authorised local shared judgment/review actions use the existing scoped contextual NPC response path and exact case selection. No universal mercy, automatic punishment, reclassification of truth, morality engine or campaign migration. Focused coverage requested, pending.
+
 ## 7 December — W05 culturally distinct sentences
 
 PR #44 merged at 759f8e5 with explicit user approval; A05/E03 creation and consolidated GM guidance now authoritative. Continue W05 through the existing justice owner: permit optional zero-fine custody-only statutes and theft-specific restitution-only statutes, distinct from existing monetary fines and mixed sentences. Retain actual independent evidence, investigation, judgment, apprehension/capture, physical return, local authority and ordinary receipts. No fictitious zero-coin settlement or global morality law; existing case monetary status remains assessed for nonmonetary sentences, while custody/restitution fields express the actual consequence. Existing paid laws unchanged. Focused justice coverage authored, execution pending; no campaign migration or full regression requested.
