@@ -105,7 +105,7 @@ import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,a
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting} from './crafted-equipment.mjs';
-import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits} from './runic-host.mjs';
+import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships} from './professions.mjs';
@@ -2269,7 +2269,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     const soulTraining=planned.soul&&soul?{...planned.soul,p:{...planned.soul.p,su:Math.min(planned.soul.p.su,soul.su)}}:planned.soul;
     const spatial=s.dimensional?.[id],law=spatial&&s.dimensionalLaws[spatial.law],dimensional=planned.dimensional&&law?{...planned.dimensional,sru:Math.min(planned.dimensional.sru,spatial.sru),strain:Math.min(planned.dimensional.strain,Math.max(0,law.strain-spatial.strain))}:null;
     const artifact=planned.runicUse&&s.runicArtifacts?.[planned.runicUse.site];
-    const runicUse=artifact&&artifact.owner===id?{...planned.runicUse,cost,charge:Math.min(artifact.charge,planned.runicUse.charge),wear:Math.min(artifact.integrity,planned.runicUse.wear)}:null;
+    const runicUse=artifact&&(artifact.owner===id||portableSpiritUse(s,id,planned.t))?{...planned.runicUse,cost,charge:Math.min(artifact.charge,planned.runicUse.charge),wear:Math.min(artifact.integrity,planned.runicUse.wear)}:null;
     const genesis=s.transmutation?.[id],genesisLaw=genesis&&s.transmutationLaws[genesis.law];
     const transmutation=planned.transmutation&&genesisLaw?{...planned.transmutation,gcu:Math.min(genesis.gcu,planned.transmutation.gcu),metabolic:Math.min(genesis.metabolic,planned.transmutation.metabolic),strain:Math.min(planned.transmutation.strain,Math.max(0,genesisLaw.strain-genesis.strain)),metamorph:!!planned.transmutation.metamorph&&!!genesis.form?.remaining}:null;
     // Interruption never resurrects a revoked grant or spends a different
@@ -2806,7 +2806,7 @@ function planAction(s,q,principal,remaining){
  // A tethered spirit may converse and make its own spiritual decisions,
  // but cannot walk off with the host or perform ordinary bodily work.
  const artifactBinding=s.spirits?.[q.actorId]?.artifact;
- if(artifactBinding&&(!artifactSpiritActive(s,q.actorId)||!['interact','cultivate-covenant'].includes(q.intent)&&!(q.intent==='attempt'&&t.runicUse?.construct===true&&t.runicUse.site===artifactBinding.site&&!s.runicSites[artifactBinding.site].portable)))return fail('artifact-spirit-bound');
+ if(artifactBinding&&(!artifactSpiritActive(s,q.actorId)||!['interact','cultivate-covenant'].includes(q.intent)&&!(q.intent==='attempt'&&(t.runicUse?.construct===true&&t.runicUse.site===artifactBinding.site&&!s.runicSites[artifactBinding.site].portable||portableSpiritUse(s,q.actorId,t)))))return fail('artifact-spirit-bound');
  if(t.combat?.opponent&&!artifactSpiritActive(s,t.combat.opponent))return fail('artifact-spirit-bound');
  // Personal practice and restricted local instruction remain independent.
  // Each selected target is checked against its own native and access laws.

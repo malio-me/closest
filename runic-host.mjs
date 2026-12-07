@@ -63,6 +63,12 @@ export function artifactSpiritActive(s,a){
  if(site&&!site.portable)return !!s.runicArtifacts?.[binding.site]?.integrity&&s.actors[a]?.location===site.location;
  return !!holder&&!!s.runicArtifacts?.[binding.site]?.integrity&&hostSound(s,holder,site)&&s.actors[a]?.location===s.actors[holder].location;
 }
+// A portable awakened mind may express an existing charged root itself.
+// This is neither the bearer's attack nor movement of a separate body.
+export function portableSpiritUse(s,a,t){
+ const b=s.spirits?.[a]?.artifact,r=t?.runicUse,site=s.runicSites?.[b?.site],v=s.runicArtifacts?.[b?.site],p=site&&s.runicPatterns?.[site.pattern];
+ return !!(b&&r&&site?.portable&&site.host&&v?.proven&&v.calibration?.level>=2&&p?.core&&r.site===b.site&&Object.keys(r).every(k=>['site','application'].includes(k))&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&t.context?.actorId===a&&t.location===s.actors[a]?.location&&s.actors[a]?.controller==='world'&&artifactSpiritActive(s,a));
+}
 export function validArtifactSpirit(s,a,binding){
  if(!rec(binding)||Object.keys(binding).length!==2||typeof binding.site!=='string'||typeof binding.receipt!=='string')return false;
  const site=s.runicSites?.[binding.site],v=s.runicArtifacts?.[binding.site],receipt=s.history[binding.receipt]?.result,x=receipt?.runicCultivation,actor=s.actors[a];
