@@ -658,3 +658,26 @@ test('a committed refusal returns the conversation to the GM rather than executi
  assert.equal(accepted.result.stop,'complete');assert.equal(accepted.result.steps.length,2);assert.equal(accepted.result.steps[0].social.outcome,'accepted');
  assert.equal(accepted.state.actors.b.living.health.hp,70);assert.equal(accepted.state.actors.a.mana,98);assert.equal(accepted.state.actors.b.agency.consents.length,0);assert.equal(accepted.state.time,7);validate(accepted.state);
 });
+
+
+test('direct local negotiated goods exchanges and gifts use real personal stock and money exactly once',()=>{
+ const s=loanFixture();s.world={gm:'gm',entities:{},facts:{}};s.goods={items:{ore:{name:'Ore',kind:'material'},herb:{name:'Herb',kind:'material'}},recipes:{},stocks:{a:{ore:3},b:{herb:2}}};
+ const terms={purpose:'offer-exchange',direction:'give',item:'ore',quantity:2,price:7,utterance:'Will you buy two pieces of ore for seven coins?'};
+ const q1={...q(s,'interact','greet'),inputs:terms};
+ const sale=resolve(s,q1,'player');assert.equal(sale.result.social.outcome,'accepted',JSON.stringify(sale.result));
+ assert.deepEqual(sale.result.social.exchange,{from:'a',to:'b',item:'ore',quantity:2,price:7});
+ assert.deepEqual(sale.state.goods.stocks,{a:{ore:1},b:{herb:2,ore:2}});assert.deepEqual(sale.state.economy.balances,{a:17,b:23});
+ assert.equal(sale.state.time,s.time+2);assert.deepEqual(resolve(decode(JSON.stringify(sale.state),s.campaignId),q1,'player').result,sale.result);
+ const offer={...terms,direction:'receive',item:'herb',quantity:1,price:3,utterance:'May I buy an herb for three coins?'};
+ const purchase=dialogue(sale.state,offer);assert.equal(purchase.result.social.outcome,'accepted');assert.deepEqual(purchase.state.economy.balances,{a:14,b:26});
+ assert.deepEqual(purchase.state.goods.stocks,{a:{ore:1,herb:1},b:{herb:1,ore:2}});
+ const gift=dialogue(purchase.state,{...terms,quantity:1,price:0,utterance:'Here, take the remaining ore.'});
+ assert.equal(gift.result.social.outcome,'accepted');assert.deepEqual(gift.state.goods.stocks.a,{herb:1});assert.deepEqual(gift.state.economy.balances,purchase.state.economy.balances);validate(gift.state);
+ const refusal=resolve(s,{...q1,inputs:{...terms,npcDecision:false}},'gm');assert.equal(refusal.result.social.outcome,'declined');assert.deepEqual(refusal.state.goods,s.goods);
+ assert.equal(resolve(s,{...q1,inputs:{...terms,npcDecision:true}},'player').result.reason,'unauthorized');
+ const unavailable=resolve(s,{...q1,inputs:{...terms,quantity:4,npcDecision:true}},'gm');assert.equal(unavailable.result.social.outcome,'declined');assert.equal(unavailable.result.social.exchange,undefined);assert.deepEqual(unavailable.state.goods,s.goods);
+ const tooExpensive=resolve(s,{...q1,inputs:{...terms,price:31,npcDecision:true}},'gm');assert.equal(tooExpensive.result.social.outcome,'declined');assert.deepEqual(tooExpensive.state.economy,s.economy);
+ const distant=structuredClone(s);distant.actors.b.location='away';assert.equal(resolve(distant,q1,'player').result.reason,'access');
+ const empty=structuredClone(s);delete empty.goods.stocks.b;
+ const delivered=dialogue(empty,{...terms,price:0});assert.equal(delivered.result.social.outcome,'accepted');assert.deepEqual(delivered.state.goods.stocks.b,{ore:2});validate(delivered.state);
+});

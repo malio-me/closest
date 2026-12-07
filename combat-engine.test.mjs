@@ -1617,3 +1617,39 @@ test('funded Arcane and spiritual wards deteriorate with native control, not by 
  assert.equal(part.report.absorbed,50);assert.equal(impaired.souls.a.su,100);
  assert.equal(applySpiritualWard(impaired,'a',{...scene,committedContactSU:100},spiritual,true).report,undefined);
 });
+
+
+test('a lawful custody appeal settles before actual apprehension and funds only the reviewed confinement term',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=currentSetup();
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});}
+ s.actors.c={...structuredClone(s.actors.b),controller:'magistrate',living:ordinaryHuman('Magistrate')};delete s.actors.c.combatCoordinates;
+ s.actors.d={...structuredClone(s.actors.b),controller:'reviewer',living:ordinaryHuman('Reviewer')};delete s.actors.d.combatCoordinates;
+ const gm=(intent,inputs)=>{s=commit(resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent,inputs},'gm'));};
+ const entity=(name,links=[])=>({kind:'guild',name,summary:name,links});
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,seconds:1,cost:0,dc:1,uses:1,requiresKnowledge:['fact-local-law'],successFacts:[]}});
+ const roles={member:{title:'Member',rank:0,permissions:[]},officer:{title:'Officer',rank:1,permissions:['command']},judge:{title:'Judge',rank:2,permissions:['appoint','treasury']}};
+ const organisation=members=>({entryRole:'member',open:false,roles,members,objectives:{}});
+ gm('gm-register',{entities:{court:entity('Local court'),tribunal:entity('Review tribunal'),'person-a':{...entity('Officer',[{kind:'actor',id:'a'}]),kind:'person'},'person-b':{...entity('Accused',[{kind:'actor',id:'b'}]),kind:'person'}},facts:{'fact-local-law':fact('court','Unauthorised entry merits confinement; the review tribunal may shorten the term.'),'fact-local-lead':fact('court','The officer observed the entry.'),'fact-person-a':fact('person-a','Recognised officer'),'fact-person-b':fact('person-b','Recognised accused')},accounts:['court','tribunal']});
+ // A disposable fixture represents already established court memberships.
+ // Live registration cannot install existing people as institutional founders.
+ const membership=role=>({role,joinedAt:s.revision,standing:0});
+ s.organisations={court:organisation({a:membership('officer'),c:membership('judge')}),tribunal:organisation({d:membership('judge')})};validate(s);
+ gm('gm-register',{targets:{entry:{location:'yard',progress:0,context:{actorId:'b',description:'Enter the restricted enclosure',seconds:1,cost:0,dc:1,uses:1,requiresKnowledge:['fact-local-law'],successFacts:[]}},investigate:procedure('Investigate the recorded entry'),sentence:procedure('Pass sentence'),petition:procedure('Petition for mitigation'),grant:procedure('Grant mitigation'),admit:procedure('Admit the captured accused')},justiceLaws:{local:{jurisdiction:'court',location:'yard',fact:'fact-local-law',fine:0,custody:{seconds:180},review:{jurisdiction:'tribunal',custodySeconds:60}}},justiceActions:{entry:{law:'local',kind:'offense',lead:'fact-local-lead',witnesses:['a']},investigate:{law:'local',kind:'investigate'},sentence:{law:'local',kind:'adjudicate'},petition:{law:'local',kind:'petition-relief'},grant:{law:'local',kind:'grant-relief'},admit:{law:'local',kind:'admit-custody'}}});
+ for(const id of ['a','b','c','d'])gm('gm-reveal',{actorId:id,facts:['fact-local-law',...(id==='a'?['fact-person-b']:id==='b'?['fact-person-a']:[])]});
+ const apply=(id,who,inputs)=>{const q={...req(s,id,who),...(inputs?{inputs}:{})},r=resolve(s,q,s.actors[who].controller);s=commit(r);assert.equal(r.result.success,true,JSON.stringify(r.result));return {q,result:r.result};};
+ const inputs={justiceCase:'entry'};
+ assert.equal(apply('entry','b').result.justice.kind,'offense');assert.equal(apply('investigate','a',inputs).result.justice.kind,'investigate');
+ assert.equal(apply('sentence','c',inputs).result.justice.custodySeconds,180);apply('petition','b',inputs);
+ assert.equal(resolve(s,{...req(s,'admit','a'),inputs},'player').result.reason,'justice-capability');
+ assert.equal(apply('grant','d',inputs).result.justice.custodySeconds,60);
+ for(const [who,mode,opponent] of [['b','surrender','a'],['a','capture','b']]){
+  const p=inspectComposition({text:JSON.stringify(s)},s.campaignId,s.actors[who].controller,who,{control:{mode,opponent}});assert.ok(p.ready,JSON.stringify(p));apply(p.targetId,who,p.inputs);
+ }
+ const capture=s.actors.b.combatHold.receipt;
+ const {q,result}=apply('admit','a',inputs);assert.equal(result.justice.capture,capture);assert.equal(result.justice.custodyUntil,s.time+60);assert.equal(s.actors.b.combatHold,undefined);
+ assert.equal(view(s,'b','defender').justiceCases[0].custodyStatus,'confined');assert.equal(s.economy.balances.court,0);
+ assert.deepEqual(resolve(s,q,'player'),{state:s,result});assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+ const forged=structuredClone(s);forged.justiceCases.entry.custody.until+=120;assert.throws(()=>validate(forged),/judicial custody evidence/);
+});

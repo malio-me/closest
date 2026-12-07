@@ -842,6 +842,21 @@ test('a separately built powered construct awakens as its own body and travels i
  const consent=offer(s,'refineWalker',true);assert.equal(consent.result.social.outcome,'accepted');s=consent.state;const refinement=resolve(s,q(s,'refineWalker'),'player');assert.equal(refinement.result.success,true,JSON.stringify(refinement.result));assert.equal(refinement.result.commitment.kind,'fulfilled');assert.equal(refinement.state.runicArtifacts[bodyId].calibration.level,3);assert.equal(refinement.state.runicArtifacts[bodyId].owner,'walker');assert.equal(refinement.state.runic?.walker,undefined);validate(refinement.state);
  // A construct without any personal mana is not permanently stranded.
  // A specialist pays their own reserve for an exact voluntary recharge.
+ // The same independent body may now use its proved structure root to
+ // defend itself via the shared counter owner, without artisan enrollment.
+ const defence=structuredClone(refinement.state);
+ const guard={...context(bodyId,'brace',{actorId:'walker'}),location:'annex',combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',repeatable:true}};
+ const registered=gm(defence,{targets:{walkerGuard:guard}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ const ready=registered.state,chargeForGuard=ready.runicArtifacts[bodyId].charge,integrityForGuard=ready.runicArtifacts[bodyId].integrity;
+ const {prepareRunicUse}=await import('./runic.mjs');
+ const insufficientGuard=structuredClone(ready);insufficientGuard.runicArtifacts[bodyId].charge=0;
+ assert.equal(prepareRunicUse(insufficientGuard,{actorId:'walker'},guard).reason,'runic-capability');
+ const wrongGuard=structuredClone(guard);wrongGuard.combat.against='magical';
+ assert.equal(prepareRunicUse(ready,{actorId:'walker'},wrongGuard).reason,'runic-capability');
+ const ward=enterpriseTurn(ready,'walker','attempt','walkerGuard');
+ assert.equal(ward.result.npcAction.targetId,'walkerGuard');assert.equal(ward.state.actors.walker.combatGuard.counter.system,'runic');assert.equal(ward.state.actors.walker.combatGuard.counter.against,'kinetic');
+ assert.ok(ward.result.runeUse.chargeDelta<0);assert.ok(ward.result.runeUse.integrityDelta<0);assert.equal(ward.state.runicArtifacts[bodyId].charge,chargeForGuard+ward.result.runeUse.chargeDelta);assert.equal(ward.state.runicArtifacts[bodyId].integrity,integrityForGuard+ward.result.runeUse.integrityDelta);assert.equal(ward.state.runic?.walker,undefined);assert.deepEqual(resolve(ward.state,ward.req,'world').result,ward.result);
  const empty=structuredClone(refinement.state);empty.runicArtifacts[bodyId].charge=0;empty.actors.walker.mana=0;
  const charging=gm(empty,{targets:{assistCharge:{...t('charge-core',bodyId,{amount:20}),location:'annex'}}});
  assert.equal(charging.result.status,'committed',JSON.stringify(charging.result));s=charging.state;

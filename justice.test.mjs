@@ -171,7 +171,7 @@ test('real protected-site extraction and contextual trespass use the same local 
  const gm=(intent,inputs)=>{const r=resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent,inputs},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;};
  const contextual=(description,extra={})=>({location:'yard',progress:0,context:{actorId:'a',description,seconds:5,cost:1,dc:1,uses:1,requiresKnowledge:['fact-law'],successFacts:[],...extra}});
  const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,seconds:3,cost:0,dc:1,uses:1,requiresKnowledge:['fact-law'],successFacts:[]}});
- gm('gm-register',{entities:{court:entity('guild','Local court'),quarry:entity('site','Protected quarry'),archive:entity('site','Closed archive')},facts:{'fact-law':fact('court','Taking protected ore or entering the closed archive incurs a fine.'),'fact-lead':fact('court','The protected site access and extraction records warrant inspection.'),'fact-inscription':fact('archive','An old inscription lies inside.','resolved')},actors:{inspector:npc('Inspector'),judge:npc('Magistrate')},accounts:['a','court'],organisations:{court:{entryRole:'member',open:false,roles:{member:{title:'Clerk',rank:0,permissions:[]},inspector:{title:'Inspector',rank:1,permissions:['command']},judge:{title:'Magistrate',rank:2,permissions:['appoint','treasury']}},members:{inspector:{role:'inspector'},judge:{role:'judge'}},objectives:{}}},items:{ore:{name:'Protected ore',kind:'material'}},stocks:{a:{},quarry:{ore:2}},targets:{extract:{location:'yard',progress:0,goods:{kind:'gather',item:'ore',vendor:'quarry',quantity:1,price:0,cost:0,dc:0,seconds:5,uses:1,requiresKnowledge:['fact-law']}},enter:contextual('Enter a restricted archive',{successFacts:['fact-inscription']}),blocked:contextual('Attempt a blocked entrance',{minimumAttribute:1000}),investigate:procedure('Inspect the actual offense record'),adjudicate:procedure('Review the independent investigation'),pay:procedure('Settle the assessed fine')},justiceLaws:{law:{jurisdiction:'court',location:'yard',fact:'fact-law',fine:6}},justiceActions:{extract:{law:'law',kind:'offense',lead:'fact-lead'},enter:{law:'law',kind:'offense',lead:'fact-lead'},blocked:{law:'law',kind:'offense',lead:'fact-lead'},investigate:{law:'law',kind:'investigate'},adjudicate:{law:'law',kind:'adjudicate'},pay:{law:'law',kind:'pay'}}});
+ gm('gm-register',{entities:{court:entity('guild','Local court'),quarry:entity('site','Protected quarry'),archive:entity('site','Closed archive')},facts:{'fact-law':fact('court','Taking protected ore or entering the closed archive may incur a fine; the magistrate can pardon.'),'fact-lead':fact('court','The protected site access and extraction records warrant inspection.'),'fact-inscription':fact('archive','An old inscription lies inside.','resolved')},actors:{inspector:npc('Inspector'),judge:npc('Magistrate')},accounts:['a','court'],organisations:{court:{entryRole:'member',open:false,roles:{member:{title:'Clerk',rank:0,permissions:[]},inspector:{title:'Inspector',rank:1,permissions:['command']},judge:{title:'Magistrate',rank:2,permissions:['appoint','treasury']}},members:{inspector:{role:'inspector'},judge:{role:'judge'}},objectives:{}}},items:{ore:{name:'Protected ore',kind:'material'}},stocks:{a:{},quarry:{ore:2}},targets:{extract:{location:'yard',progress:0,goods:{kind:'gather',item:'ore',vendor:'quarry',quantity:1,price:0,cost:0,dc:0,seconds:5,uses:1,requiresKnowledge:['fact-law']}},enter:contextual('Enter a restricted archive',{successFacts:['fact-inscription']}),blocked:contextual('Attempt a blocked entrance',{minimumAttribute:1000}),investigate:procedure('Inspect the actual offense record'),adjudicate:procedure('Review the independent investigation'),pardon:procedure('Issue a discretionary pardon'),pay:procedure('Settle the assessed fine')},justiceLaws:{law:{jurisdiction:'court',location:'yard',fact:'fact-law',fine:6,discretionaryPardon:true}},justiceActions:{extract:{law:'law',kind:'offense',lead:'fact-lead'},enter:{law:'law',kind:'offense',lead:'fact-lead'},blocked:{law:'law',kind:'offense',lead:'fact-lead'},investigate:{law:'law',kind:'investigate'},adjudicate:{law:'law',kind:'adjudicate'},pardon:{law:'law',kind:'pardon'},pay:{law:'law',kind:'pay'}}});
  s.economy.balances.a=20; // ordinary disposable opening purse
  gm('gm-reveal',{actorId:'a',facts:['fact-law']});
  const act=(q,principal='player')=>{const r=resolve(s,q,principal);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
@@ -188,6 +188,14 @@ test('real protected-site extraction and contextual trespass use the same local 
   // its own ordinary scheduled decision and must meet the authority gates.
   const inspect=act(request('npc-turn','inspector','inspector'),'world');assert.equal(inspect.justice.kind,'investigate');
   const investigated=inspect.justice.caseId;
+  // The GM can portray a particular lawful judge differently from the
+  // autonomous default, but cannot choose a ruling for another actor.
+  const pardon=request('attempt','pardon','judge',{justiceCase:investigated});
+  assert.equal(resolve(s,pardon,'player').result.reason,'unauthorized');
+  const branch=resolve(s,pardon,'gm');
+  assert.equal(branch.result.status,'committed',JSON.stringify(branch.result));assert.equal(branch.result.justice.status,'pardoned');
+  assert.equal(branch.state.time,s.time+3);assert.equal(branch.state.economy.balances.a,s.economy.balances.a);assert.equal(branch.state.justiceCases[investigated].receipt,s.justiceCases[investigated].receipt);
+  assert.deepEqual(resolve(branch.state,pardon,'gm'),branch);validate(branch.state);
   const judgment=act(request('npc-turn','judge','judge'),'world');assert.equal(judgment.justice.caseId,investigated);assert.equal(judgment.justice.kind,'adjudicate');
   const payment=request('attempt','pay','a',{justiceCase:investigated});const paid=act(payment);assert.equal(paid.justice.status,'paid');assert.deepEqual(resolve(s,payment,'player'),{state:s,result:paid});
  }
@@ -233,4 +241,104 @@ test('explicit attempted-injury statute uses a real committed miss without inven
  s.history.attempted={result:{...result,justice,revision:s.revision}};
  validateJustice(s);assert.equal(justiceView(s,'seller').justiceCases[0].attempted,true);
  assert.equal(applyJustice(s,req,result),undefined);
+});
+
+
+test('a custody-only statute imposes no invented fine or payment transaction',()=>{
+ const s=setup();s.justiceLaws.law.fine=0;s.justiceLaws.law.custody={seconds:60};delete s.justiceActions.pay;
+ validateJustice(s);act(s,'seller','sale',{success:true,inventory:{kind:'sell'}});act(s,'inspector','investigate');const sentence=act(s,'judge','adjudicate');
+ assert.equal(sentence.fine,undefined);assert.equal(sentence.custodySeconds,60);assert.equal(justiceView(s,'seller').justiceCases[0].fine,undefined);assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);
+ const invalid=structuredClone(s);invalid.justiceLaws.law.enforcement={graceSeconds:60,reserveCoins:0};assert.throws(()=>validateJustice(invalid),/justice law/);
+ const pay=structuredClone(s);pay.justiceActions.pay={law:'law',kind:'pay',offense:'sale'};assert.throws(()=>validateJustice(pay),/justice action/);assert.equal(prepareJustice(pay,q('seller','pay')).reason,'justice-capability');
+ const empty=structuredClone(s);delete empty.justiceLaws.law.custody;assert.throws(()=>validateJustice(empty),/justice law/);
+});
+
+test('restitution-only local law is restricted to actual theft and has a physical return procedure',()=>{
+ const s=setup();s.justiceLaws.law.fine=0;s.justiceLaws.law.restitutionOnly=true;delete s.justiceActions.pay;
+ assert.throws(()=>validateJustice(s),/justice offense/);
+ s.world.facts['lead']={entityId:'court'};s.targets.sale.goods={kind:'gather',uses:1,price:0,item:'ore',quantity:1,vendor:'store',theft:{actor:'seller'}};s.justiceActions.sale.lead='lead';
+ assert.throws(()=>validateJustice(s),/restitution procedure/);
+ s.targets.return={location:'port',progress:0,context:{sharedJustice:true,uses:1,requiresKnowledge:['law-fact']}};s.justiceActions.return={law:'law',kind:'return-property'};
+ validateJustice(s);
+ const req=q('seller','sale','gather');s.targets.sale.goods.uses=0;s.targets.sale.progress=1;s.revision++;s.time++;
+ const result={success:true,inventory:{kind:'gather',items:{ore:1},coinDelta:0,theft:{source:'store',item:'ore',quantity:1}}};const justice=applyJustice(s,req,result);s.history.sale={result:{...result,justice,revision:s.revision}};
+ s.actors.inspector.knowledge.push('lead');act(s,'inspector','investigate');const sentence=act(s,'judge','adjudicate');assert.equal(sentence.restitutionRequired,true);assert.equal(sentence.fine,undefined);assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,true);
+ const returnRequest={...q('seller','return'),inputs:{justiceCase:'sale'}};assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');
+ s.goods={stocks:{seller:{},store:{}}};assert.equal(prepareJustice(s,returnRequest).reason,'stock');
+ // The fixture now represents the actual recovered stolen lot; returning
+ // it uses ordinary stock transfer, with no coin movement.
+ s.goods.stocks.seller.ore=1;assert.equal(prepareJustice(s,returnRequest),null);
+ s.revision++;s.time++;const returned=applyJustice(s,returnRequest,{success:true});s.history.return={result:{success:true,justice:returned,revision:s.revision}};
+ assert.equal(returned.kind,'return-property');assert.equal(s.goods.stocks.seller.ore,undefined);assert.equal(s.goods.stocks.store.ore,1);
+ assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,false);assert.equal(justiceView(s,'seller').justiceCases[0].propertyReturned,true);
+ assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);validateJustice(s);
+});
+
+
+test('optional local pardon is an independent judgment, not an erasure of the offense or a fake fine settlement',()=>{
+ const s=sold();act(s,'inspector','investigate');s.justiceLaws.law.discretionaryPardon=true;
+ s.actors.judge.location=s.actors.seller.location='port';s.actors.judge.agency={personality:{diligence:60,caution:10,compassion:100},relationships:{}};
+ for(const [key,kind] of [['sentence','adjudicate'],['pardon','pardon']]){s.targets[key]={location:'port',progress:0,context:{sharedJustice:true,uses:1,requiresKnowledge:['law-fact'],description:kind,seconds:1}};s.justiceActions[key]={law:'law',kind};}
+ validateJustice(s);const req={...q('judge','pardon'),inputs:{justiceCase:'sale'}};
+ assert.equal(prepareJustice(s,req),null);assert.equal(prepareJustice(s,{...req,actorId:'inspector'}).reason,'justice-capability');
+ assert.equal(prepareJustice(s,{...req,actorId:'seller'}).reason,'justice-capability');
+ assert.deepEqual(justiceGoals(s,'judge').map(g=>g.targetId),['pardon']);
+ s.actors.judge.agency.personality.compassion=0;assert.deepEqual(justiceGoals(s,'judge').map(g=>g.targetId),['sentence']);
+ s.revision++;s.time++;const r=applyJustice(s,req,{success:true});s.history.pardon={result:{success:true,revision:s.revision,justice:r}};
+ assert.equal(r.status,'pardoned');assert.equal(s.justiceCases.sale.receipt,'sale');assert.equal(justiceView(s,'seller').justiceCases[0].fine,undefined);assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);
+ assert.equal(prepareJustice(s,q('seller','pay')).reason,'justice-capability');assert.equal(prepareJustice(s,req).reason,'justice-capability');assert.equal(prepareJustice(s,q('judge','adjudicate')).reason,'justice-capability');validateJustice(s);
+ const forged=structuredClone(s);delete forged.history.pardon;assert.throws(()=>validateJustice(forged),/judicial pardon/);
+});
+
+
+test('independent statutory review can reduce nonmonetary confinement without inventing a fine',()=>{
+ for(const fine of [0,6])for(const grant of [false,true]){
+  const s=setup();s.justiceLaws.law.fine=fine;s.justiceLaws.law.custody={seconds:180};
+  if(!fine)delete s.justiceActions.pay;
+  s.justiceLaws.law.review={jurisdiction:'crown',custodySeconds:60};
+  s.actors.reviewer=actor();s.organisations.crown={roles:{sovereign:{permissions:['appoint']}},members:{reviewer:{role:'sovereign'}}};
+  for(const a of Object.values(s.actors))a.location='port';
+  s.actors.seller.agency={personality:{caution:70,diligence:80},relationships:{}};
+  for(const [target,kind] of [['petition','petition-relief'],['grant','grant-relief'],['deny','deny-relief'],['admit','admit-custody']]){
+   s.targets[target]={location:'port',progress:0,context:{sharedJustice:true,description:kind,seconds:1,uses:1,requiresKnowledge:['law-fact'],successFacts:[]}};s.justiceActions[target]={law:'law',kind};
+  }
+  validateJustice(s);act(s,'seller','sale',{success:true,inventory:{kind:'sell'}});act(s,'inspector','investigate');act(s,'judge','adjudicate');
+  const request=(who,targetId)=>({...q(who,targetId),inputs:{justiceCase:'sale'}});
+  const run=(who,targetId)=>{const req=request(who,targetId);assert.equal(prepareJustice(s,req),null);s.revision++;s.time++;const justice=applyJustice(s,req,{success:true});s.history[targetId]={result:{success:true,revision:s.revision,justice}};validateJustice(s);return justice;};
+  assert.ok(justiceGoals(s,'seller').some(g=>g.targetId==='petition'));
+  assert.equal(prepareJustice(s,request('reviewer','grant')).reason,'justice-capability');
+  run('seller','petition');
+  assert.equal(prepareJustice(s,request('inspector','admit')).reason,'justice-capability');
+  assert.equal(prepareJustice(s,request('judge','grant')).reason,'justice-capability');
+  const ruling=run('reviewer',grant?'grant':'deny');
+  assert.equal(ruling.custodySeconds,grant?60:180);assert.equal(ruling.fine,fine||undefined);
+  assert.equal(justiceView(s,'seller').justiceCases[0].custodySeconds,grant?60:180);
+  assert.equal(s.justiceCases.sale.receipt,'sale');assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);
+  assert.equal(prepareJustice(s,request('seller','petition')).reason,'justice-capability');
+  const invalid=structuredClone(s);delete invalid.history[grant?'grant':'deny'];assert.throws(()=>validateJustice(invalid),/custody review receipt/);
+  const bad=structuredClone(s);bad.justiceLaws.law.review.custodySeconds=180;assert.throws(()=>validateJustice(bad),/justice law/);
+  validateJustice(JSON.parse(JSON.stringify(s)));
+ }
+});
+
+
+test('a combined local theft sentence retains a real restitution obligation after the fine is paid',()=>{
+ const s=setup();s.justiceLaws.law.restitutionRequired=true;
+ assert.throws(()=>validateJustice(s),/justice offense/);
+ s.world.facts.lead={entityId:'court'};s.targets.sale.goods={kind:'gather',uses:1,price:0,item:'ore',quantity:1,vendor:'store',theft:{actor:'seller'}};s.justiceActions.sale.lead='lead';
+ assert.throws(()=>validateJustice(s),/restitution procedure/);
+ s.targets.return={location:'port',progress:0,context:{sharedJustice:true,uses:1,requiresKnowledge:['law-fact']}};s.justiceActions.return={law:'law',kind:'return-property'};
+ validateJustice(s);
+ const req=q('seller','sale','gather');s.targets.sale.goods.uses=0;s.targets.sale.progress=1;s.revision++;s.time++;
+ const result={success:true,inventory:{kind:'gather',items:{ore:1},coinDelta:0,theft:{source:'store',item:'ore',quantity:1}}};const justice=applyJustice(s,req,result);s.history.sale={result:{...result,justice,revision:s.revision}};
+ s.actors.inspector.knowledge.push('lead');act(s,'inspector','investigate');const sentence=act(s,'judge','adjudicate');
+ assert.equal(sentence.fine,6);assert.equal(sentence.restitutionRequired,true);
+ act(s,'seller','pay');assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,true);
+ s.goods={stocks:{seller:{ore:1},store:{}}};
+ const returnRequest={...q('seller','return'),inputs:{justiceCase:'sale'}};
+ assert.equal(prepareJustice(s,returnRequest),null);s.revision++;s.time++;
+ const returned=applyJustice(s,returnRequest,{success:true});s.history.return={result:{success:true,justice:returned,revision:s.revision}};
+ assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,false);assert.equal(s.goods.stocks.store.ore,1);
+ assert.equal(s.economy.balances.seller,4);assert.equal(s.economy.balances.court,26);
+ assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');validateJustice(s);
 });

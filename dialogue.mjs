@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {preparePersonalTrade,applyPersonalTrade} from './goods.mjs';
 import {mobileArtifact,artifactSpiritActive} from './runic-host.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {householdPartners} from './families.mjs';
@@ -8,14 +9,15 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 // A contextual judgement is accepted only from the authenticated GM by the shared resolver.
-const contextualPurposes=new Set(['converse','ask','apologise','offer-friendship','request-loan','request-household-aid','request-service','promise-service','request-mentorship','invite-party','share-party-expense','request-expedition','propose-household','confirm-household','marry','plan-family']);
+const contextualPurposes=new Set(['converse','ask','apologise','offer-friendship','request-loan','request-household-aid','offer-exchange','request-service','promise-service','request-mentorship','invite-party','share-party-expense','request-expedition','propose-household','confirm-household','marry','plan-family']);
 export function validContextualCare(q){return q?.intent==='request-care'&&rec(q.inputs)&&Object.keys(q.inputs).length===1&&typeof q.inputs.npcDecision==='boolean';}
 export function contextualDialogue(s,q,principal){return (validContextualCare(q)||q?.intent==='interact'&&typeof q.inputs?.npcDecision==='boolean'&&contextualPurposes.has(q.inputs.purpose))&&id(principal)&&s.world?.gm===principal&&!!s.actors[q.actorId]&&!s.actors[q.actorId].agency;}
 export function ordinaryDialogue(p){return !p||['converse','ask','thank','apologise','offer-friendship','end-friendship'].includes(p.purpose);}
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
- const fields=p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic','withhold']:[];
+ const fields=p.purpose==='offer-exchange'?['item','quantity','direction','price']:p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic','withhold']:[];
  if(!Object.keys(p).every(k=>['utterance','purpose',...fields,'npcDecision'].includes(k))||own(p,'npcDecision')&&((!contextualPurposes.has(p.purpose)&&!(['leave-household','withdraw-family-plan'].includes(p.purpose)&&p.npcDecision===true))||typeof p.npcDecision!=='boolean'))return false;
+ if(p.purpose==='offer-exchange')return id(p.item)&&bounded(p.quantity,1,Number.MAX_SAFE_INTEGER)&&['give','receive'].includes(p.direction)&&bounded(p.price,0,Number.MAX_SAFE_INTEGER);
  if(p.purpose==='invite-party')return ['rewardShare','expenseShare'].every(k=>!own(p,k)||bounded(p[k],0,100));
  if(p.purpose==='share-party-expense')return id(p.agreement)&&id(p.receipt);
  if(p.purpose==='plan-beast-breeding')return id(p.partner);
@@ -79,6 +81,22 @@ export function applyLoanDialogue(s,l){
  const from=l.kind==='issued'?l.lender:l.borrower,to=l.kind==='issued'?l.borrower:l.lender;
  s.economy.balances[from]-=l.amount;s.economy.balances[to]+=l.amount;
 }
+// Exact local personal exchanges use ordinary stock and currency. An offer
+// does not disclose the counterparty's inventory or oblige acceptance.
+export function prepareExchangeDialogue(s,q,npcId,disposition){
+ const p=q.inputs;if(p.purpose!=='offer-exchange')return null;
+ const a=q.actorId,npc=s.actors[npcId],n=npc.agency,person=n.personality;
+ if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {reason:'exchange-capability'};
+ const giving=p.direction==='give',from=giving?a:npcId,to=giving?npcId:a;
+ const reply=(outcome,text,exchange)=>({outcome,dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply:text},...(exchange?{exchange}:{})});
+ // Default willingness is deliberately provisional; authenticated GM
+ // interpretation can vary by individual, situation and local custom.
+ const willing=p.npcDecision??(giving&&p.price===0?disposition>=-Math.floor(person.sociability/2):p.price===0?disposition+person.compassion>=100:disposition>=0);
+ const terms={from,to,item:p.item,quantity:p.quantity,price:p.price};
+ if(!willing||preparePersonalTrade(s,terms).reason)return reply('declined','I cannot agree to that exchange.');
+ return reply('accepted','Agreed.',terms);
+}
+export function applyExchangeDialogue(s,x){if(x)applyPersonalTrade(s,x);}
 // A service promise commits a person to an existing disclosed opportunity.
 // It is neither an authorisation nor a substitute for the actual work.
 function promises(s,a){
