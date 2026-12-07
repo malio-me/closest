@@ -61,7 +61,7 @@ export function artifactSpiritActive(s,a){
  const binding=s.spirits?.[a]?.artifact;if(!binding)return true;
  const site=s.runicSites?.[binding.site],holder=site?.host&&actorOwner(s,site.host.item);
  if(site&&!site.portable)return !!s.runicArtifacts?.[binding.site]?.integrity&&s.actors[a]?.location===site.location;
- return !!holder&&hostSound(s,holder,site)&&s.actors[a]?.location===s.actors[holder].location;
+ return !!holder&&!!s.runicArtifacts?.[binding.site]?.integrity&&hostSound(s,holder,site)&&s.actors[a]?.location===s.actors[holder].location;
 }
 export function validArtifactSpirit(s,a,binding){
  if(!rec(binding)||Object.keys(binding).length!==2||typeof binding.site!=='string'||typeof binding.receipt!=='string')return false;

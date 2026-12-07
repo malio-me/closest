@@ -675,7 +675,10 @@ test('a known Runic diagram supports portable drafting and practice by both play
 test('original bound Runic design creates a real enchanted weapon and permits contextual discharge without a bespoke attack',async()=>{
  const {inspectOriginalRunic,inspectCombatComposition}=await import('./engine.mjs');
  let {s,item}=manufacturedRunicHost();
- const design={name:'Twin thermal light edge',glyphs:['thermal-warm','light-illuminate','precision-1'],material:'plate',core:'crystal',host:{item,property:'resonance',minimum:20}};
+ const lot={grade:5,rarity:'rare',purity:100,condition:100,origin:'Independent quarry',form:'ingot',unit:'gram',properties:{tolerance:100,durability:100},traits:['runic-family-thermal','runic-family-light']};
+ const stockSetup=gm(s,{items:{edgeMetal:{name:'Compatible edge metal',kind:'material',material:lot}},stocks:{forgeDepot:{edgeMetal:6}},targets:{collectEdgeMetal:{location:'yard',progress:0,goods:{kind:'gather',item:'edgeMetal',vendor:'forgeDepot',quantity:6,price:0,cost:0,seconds:1,dc:0,uses:1}}}});assert.equal(stockSetup.result.status,'committed',JSON.stringify(stockSetup.result));s=stockSetup.state;
+ const design={name:'Twin thermal light edge',glyphs:['thermal-warm','light-illuminate','precision-1'],material:'plate',core:'crystal',host:{item,property:'resonance',minimum:20},components:{substrate:{item:'edgeMetal',quantity:3,unit:'gram',properties:{tolerance:'tolerance',durability:'durability'}}}};
+ assert.equal(inspectOriginalRunic(s,'a','player',{...design,components:{substrate:{...design.components.substrate,unit:'piece'}}}).ready,false);
  const preview=inspectOriginalRunic(s,'a','player',design);assert.equal(preview.ready,true,JSON.stringify(preview));
  const absent=structuredClone(s);delete absent.goods.stocks.a[item];assert.equal(inspectOriginalRunic(absent,'a','player',design).ready,false);
  const invalid={...design,host:{...design.host,minimum:100000}};assert.equal(inspectOriginalRunic(s,'a','player',invalid).ready,false);
@@ -685,7 +688,8 @@ test('original bound Runic design creates a real enchanted weapon and permits co
  assert.deepEqual(resolve(s,draftReq,'player'),drafted);
  while(s.runic.a.patterns[id]<s.runicLaws.ra.mastery)s=step(s,id+'-practice');
  const stock=s.goods.stocks.a.plate,cores=s.goods.stocks.a.crystal;
- s=step(s,id+'-inscribe');assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.goods.stocks.a.crystal,cores-1);assert.equal(s.goods.stocks.a[item],1);
+ assert.deepEqual(s.runicSites[site].components,design.components);reject(s,id+'-inscribe','materials-or-tools');s=step(s,'collectEdgeMetal','gather');
+ s=step(s,id+'-inscribe');assert.equal(s.goods.stocks.a.plate,stock);assert.equal(s.goods.stocks.a.edgeMetal,3);assert.equal(s.goods.stocks.a.crystal,cores-1);assert.equal(s.goods.stocks.a[item],1);assert.deepEqual(s.runicArtifacts[site].components,{edgeMetal:3,crystal:1});
  const cast={runicCast:{site,application:'warm',opponent:'b',tempo:'quick',investment:1}};
  const disclosure=gm(s,{entities:{knownPeer:{kind:'person',name:'Known peer',summary:'An encountered peer.',links:[{kind:'actor',id:'b'}]}},facts:{'fact-known-peer':{entityId:'knownPeer',kind:'fact',discovery:'narrative',text:'The peer is present.'}},targets:{fitEdge:{location:'yard',progress:0,goods:{kind:'equip',item,cost:0,seconds:1,dc:0,uses:1}},rechargeEdge:t('charge-core',site,{amount:20})}});
  assert.equal(disclosure.result.status,'committed',JSON.stringify(disclosure.result));s=disclosure.state;s.actors.a.knowledge.push('fact-known-peer');
@@ -706,20 +710,23 @@ test('portable enchanted equipment can undergo paid native calibration without a
  initial.runicLaws.ra=withRunicRefinement(initial.runicLaws.ra);validate(initial);
  let {s,item}=manufacturedRunicHost(false,initial);
  const site={location:'yard',pattern:'pattern-4',portable:true,host:{item,property:'resonance',minimum:20}};
- const o=gm(s,{entities:{refinableEdge:entity('Refinable edge')},runicSites:{refinableEdge:site},targets:{makeEdge:t('inscribe','refinableEdge'),chargeEdge:t('charge-core','refinableEdge',{amount:20}),proveEdge:context('refinableEdge','warm'),refineEdge:{...t('calibrate-artifact','refinableEdge'),location:'annex'}}});
+ const calibrationMaterial={item:'refinedStock',unit:'gram',quantity:3,properties:{tolerance:'tolerance',durability:'durability'}};
+ const lot={grade:5,rarity:'rare',purity:100,condition:100,origin:'Independent quarry',form:'ingot',unit:'gram',properties:{tolerance:100,durability:100},traits:['runic-family-thermal','runic-family-light']};
+ const o=gm(s,{entities:{refinableEdge:entity('Refinable edge')},items:{refinedStock:{name:'Refined calibration stock',kind:'material',material:lot}},stocks:{forgeDepot:{refinedStock:6}},runicSites:{refinableEdge:site},targets:{collectRefinement:{location:'yard',progress:0,goods:{kind:'gather',item:'refinedStock',vendor:'forgeDepot',quantity:6,price:0,cost:0,seconds:1,dc:0,uses:1}},makeEdge:t('inscribe','refinableEdge'),chargeEdge:t('charge-core','refinableEdge',{amount:20}),proveEdge:context('refinableEdge','warm'),refineEdge:{...t('calibrate-artifact','refinableEdge',{calibrationMaterial}),location:'annex'}}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
- s=step(s,'makeEdge');s=step(s,'chargeEdge');s=step(s,'out','move');reject(s,'refineEdge');s=step(s,'back','move');s=step(s,'proveEdge','attempt');s=step(s,'out','move');
+ s=step(s,'makeEdge');s=step(s,'chargeEdge');s=step(s,'out','move');reject(s,'refineEdge');s=step(s,'back','move');s=step(s,'proveEdge','attempt');s=step(s,'out','move');reject(s,'refineEdge','materials-or-tools');s=step(s,'back','move');s=step(s,'collectRefinement','gather');s=step(s,'out','move');
+ const invalid=structuredClone(s);invalid.targets.refineEdge.runic.calibrationMaterial.properties.durability='missing';assert.throws(()=>validate(invalid),/invalid Runic calibration target/);
  const absent=structuredClone(s);delete absent.goods.stocks.a[item];reject(absent,'refineEdge');
  const broken=structuredClone(s);broken.goods.wear={[item]:Math.floor(s.goods.items[item].creationRecord.properties.hardness/10)};reject(broken,'refineEdge');
  const mana=s.actors.a.mana,stock=s.goods.stocks.a.plate,charge=s.runicArtifacts.refinableEdge.charge,order=s.runic.a.order,request=q(s,'refineEdge'),done=resolve(s,request,'player');
- assert.equal(done.result.success,true,JSON.stringify(done.result));s=done.state;assert.equal(s.actors.a.mana,mana-4);assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.goods.stocks.a[item],1);assert.equal(s.runicArtifacts.refinableEdge.charge,charge);assert.equal(s.runicArtifacts.refinableEdge.calibration.level,1);assert.equal(s.runic.a.order,order);assert.deepEqual(resolve(s,request,'player'),done);validate(s);
+ assert.equal(done.result.success,true,JSON.stringify(done.result));s=done.state;assert.equal(s.actors.a.mana,mana-4);assert.equal(s.goods.stocks.a.plate,stock);assert.equal(s.goods.stocks.a.refinedStock,3);assert.deepEqual(done.result.runicCultivation.consumed,['refinedStock','refinedStock','refinedStock']);assert.equal(s.goods.stocks.a[item],1);assert.equal(s.runicArtifacts.refinableEdge.charge,charge);assert.equal(s.runicArtifacts.refinableEdge.calibration.level,1);assert.equal(s.runic.a.order,order);assert.deepEqual(resolve(s,request,'player'),done);validate(s);
 });
 
 test('a twice calibrated enchanted host can awaken one independently acting spirit; transfer preserves identity rather than granting obedience',()=>{
  let initial=midThrough(6,middleSetup(2,{focus:'glyph-comprehension'}));initial.runicLaws.ra=withRunicRefinement(initial.runicLaws.ra);validate(initial);
  let {s,item}=manufacturedRunicHost(false,initial);s.economy.balances.b=10;s.economy.balances.forgeDepot=10;
  const site={location:'yard',pattern:'pattern-4',portable:true,host:{item,property:'resonance',minimum:20}};
- const o=gm(s,{entities:{voiceEdge:entity('Voice edge')},runicSites:{voiceEdge:site},targets:{makeVoice:t('inscribe','voiceEdge'),chargeVoice:t('charge-core','voiceEdge',{amount:20}),proveVoice:context('voiceEdge','warm'),refineVoice:t('calibrate-artifact','voiceEdge'),sellVoice:{location:'yard',progress:0,goods:{kind:'sell',item,vendor:'forgeDepot',quantity:1,price:1,cost:0,seconds:1,dc:0,uses:1}},buyVoice:{location:'yard',progress:0,goods:{kind:'buy',item,vendor:'forgeDepot',quantity:1,price:1,cost:0,seconds:1,dc:0,uses:1}}}});
+ const o=gm(s,{entities:{voiceEdge:entity('Voice edge')},runicSites:{voiceEdge:site},targets:{makeVoice:t('inscribe','voiceEdge'),chargeVoice:t('charge-core','voiceEdge',{amount:20}),proveVoice:context('voiceEdge','warm'),refineVoice:t('calibrate-artifact','voiceEdge'),repairVoice:t('repair-artifact','voiceEdge'),sellVoice:{location:'yard',progress:0,goods:{kind:'sell',item,vendor:'forgeDepot',quantity:1,price:1,cost:0,seconds:1,dc:0,uses:1}},buyVoice:{location:'yard',progress:0,goods:{kind:'buy',item,vendor:'forgeDepot',quantity:1,price:1,cost:0,seconds:1,dc:0,uses:1}}}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;s=step(step(step(s,'makeVoice'),'chargeVoice'),'proveVoice','attempt');
  const first=q(s,'refineVoice');s=resolve(s,first,'player').state;
  const actor={controller:'world',location:'yard',mana:0,attribute:10,proficiency:0,knowledge:['fact-voice','fact-secret-voice'],living:{...ordinaryHuman('Aster'),origin:'spirit'},agency:{personality:{ambition:30,diligence:70,caution:90,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:['fact-voice'],carePolicy:'never',routine:{interval:1,nextAt:0}}};
@@ -734,6 +741,7 @@ test('a twice calibrated enchanted host can awaken one independently acting spir
  const declined=act(s,'askVoice','interact');assert.equal(declined.result.social.outcome,'declined');s=declined.state;assert.ok(!s.actors.a.knowledge.includes('fact-secret-voice'));
  const greet=act(s,'greetVoice','interact');assert.equal(greet.result.social.outcome,'reserved');s=greet.state;
  s=step(s,'out','move');assert.equal(s.actors.voice.location,'annex');s=step(s,'back','move');
+ const damaged=structuredClone(s);damaged.runicArtifacts.voiceEdge.integrity=0;validate(damaged);reject(damaged,'greetVoice','access','interact');const repaired=step(damaged,'repairVoice');assert.ok(repaired.runicArtifacts.voiceEdge.integrity>0);assert.equal(act(repaired,'greetVoice','interact').result.status,'committed');
  const memory=structuredClone(s.actors.voice.agency.memory);s=step(s,'sellVoice','sell');reject(s,'greetVoice','access','interact');s=buyer(s,'buyVoice','buy');assert.equal(s.runicArtifacts.voiceEdge.owner,'b');assert.deepEqual(s.actors.voice.agency.memory,memory);
  const reply=resolve(s,{...q(s,'askVoice','interact'),actorId:'b'},'buyer');assert.equal(reply.result.social.outcome,'declined');validate(reply.state);
  assert.deepEqual(resolve(reply.state,{...q(s,'askVoice','interact'),actorId:'b'},'buyer').result,reply.result);
