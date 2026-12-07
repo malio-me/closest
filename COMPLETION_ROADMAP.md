@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 autonomous construct upkeep and integrated regression
+
+PR #44 dbf72d7 focused ordinary regression 359/359 (47786315691), including exact accepted specialist repair and further creator calibration. Mobile constructs can now independently select a paid local recharge to fund a genuine existing route objective when the movement planner fails solely for native power; existing authored local charging targets take precedence. No idle refills, fabricated reserve, mastery, or route bypass. Broader ordinary and protected native regression requested for the connected original Creation and exceptional artifact package. Independent combat/body architecture beyond this native path remains future work, not a universal construct ladder.
+
 ## 7 December — A05 voluntary mobile construct specialist maintenance
 
 PR #44 1790319 focused ordinary regression 359/359 (47785740026). Existing dialogue service agreements now authorize exact local mobile body repair or creator calibration, with actual consent, deadline, known actor identity, native mastery, material/mana expenditure and successful service fulfilment. No new consent ledger, body ownership change, forced access, free repair or innate artisan rank. An accepted repair remains possible after dormancy if the agreement is still valid and the actor alive. Calibration retains original creator limits. New regression pending.

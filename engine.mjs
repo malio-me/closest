@@ -65,7 +65,7 @@ import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
 import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
-import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel} from './runic.mjs';
+import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel,mobileChargeForTravel} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
@@ -3381,6 +3381,30 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(['draft-pattern','practice-pattern'].includes(runic.kind)||creator&&['inscribe','charge-core'].includes(runic.kind)&&runic.subject===patternId+'-site'&&!s.runicArtifacts?.[runic.subject]?.proven)add('runic',t,id);
   }
   if(id.startsWith('original-pattern-')&&t.runicUse?.site&&t.context?.actorId===actorId&&t.location===a.location&&t.context.uses&&s.runicArtifacts?.[t.runicUse.site]?.owner===actorId&&!s.runicArtifacts[t.runicUse.site].proven&&!authored.has(id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
+ }
+ // A mobile construct can fund its own intended journey without acquiring
+ // a Runic discipline or a separately authored charging station. Only
+ // attempt this when an existing local route goal fails for native power.
+ const body=mobileArtifact(s,actorId);
+ if(body&&body.v.integrity&&a.mana>0){
+  for(const g of n.goals){
+   const route=s.targets[g.targetId];
+   if(g.done||g.intent!=='move'||!route?.travel||route.location!==a.location||g.nextAt>s.time||g.requiresKnowledge?.some(k=>!known.has(k)))continue;
+   const movement={actorId,intent:'move',targetId:g.targetId,...(g.inputs?{inputs:g.inputs}:{})};
+   if(planAction(s,movement,principal).reason!=='runic-capability')continue;
+   const candidates=mobileChargeForTravel(s,actorId,route.travel.seconds);
+   if(!candidates)continue;
+   // The same movement planner must approve the route once its real
+   // reserve can be paid; no hidden route or access restriction is waived.
+   const funded={...s,runicArtifacts:{...s.runicArtifacts,[body.id]:{...body.v,charge:body.v.charge+a.mana}}};
+   if(planAction(funded,movement,principal).reason)continue;
+   for(const {targetId,target} of candidates){
+    const id=targetId??'native-training-'+hash(['runic',target]).slice(0,32);
+    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:target}};
+    if(!planAction(planning,{actorId,intent:'cultivate-runic',targetId:id},principal).reason)add('runic',target,id,'survival',45);
+   }
+   break;
+  }
  }
  const portable=contextualTraining(s,actorId);
  for(const [id,x] of Object.entries(portable))if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
