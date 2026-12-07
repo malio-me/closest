@@ -255,5 +255,13 @@ test('restitution-only local law is restricted to actual theft and has a physica
  const req=q('seller','sale','gather');s.targets.sale.goods.uses=0;s.targets.sale.progress=1;s.revision++;s.time++;
  const result={success:true,inventory:{kind:'gather',items:{ore:1},coinDelta:0,theft:{source:'store',item:'ore',quantity:1}}};const justice=applyJustice(s,req,result);s.history.sale={result:{...result,justice,revision:s.revision}};
  s.actors.inspector.knowledge.push('lead');act(s,'inspector','investigate');const sentence=act(s,'judge','adjudicate');assert.equal(sentence.restitutionRequired,true);assert.equal(sentence.fine,undefined);assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,true);
- const returnRequest={...q('seller','return'),inputs:{justiceCase:'sale'}};assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');assert.equal(s.economy.balances.seller,10);validateJustice(s);
+ const returnRequest={...q('seller','return'),inputs:{justiceCase:'sale'}};assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');
+ s.goods={stocks:{seller:{},store:{}}};assert.equal(prepareJustice(s,returnRequest).reason,'stock');
+ // The fixture now represents the actual recovered stolen lot; returning
+ // it uses ordinary stock transfer, with no coin movement.
+ s.goods.stocks.seller.ore=1;assert.equal(prepareJustice(s,returnRequest),null);
+ s.revision++;s.time++;const returned=applyJustice(s,returnRequest,{success:true});s.history.return={result:{success:true,justice:returned,revision:s.revision}};
+ assert.equal(returned.kind,'return-property');assert.equal(s.goods.stocks.seller.ore,undefined);assert.equal(s.goods.stocks.store.ore,1);
+ assert.equal(justiceView(s,'seller').justiceCases[0].restitutionRequired,false);assert.equal(justiceView(s,'seller').justiceCases[0].propertyReturned,true);
+ assert.equal(prepareJustice(s,returnRequest).reason,'justice-capability');assert.equal(s.economy.balances.seller,10);assert.equal(s.economy.balances.court,20);validateJustice(s);
 });
