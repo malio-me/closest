@@ -60,20 +60,23 @@ export function validateHostArchitecture(s,metrics){
 export function artifactSpiritActive(s,a){
  const binding=s.spirits?.[a]?.artifact;if(!binding)return true;
  const site=s.runicSites?.[binding.site],holder=site?.host&&actorOwner(s,site.host.item);
+ if(site&&!site.portable)return !!s.runicArtifacts?.[binding.site]?.integrity&&s.actors[a]?.location===site.location;
  return !!holder&&hostSound(s,holder,site)&&s.actors[a]?.location===s.actors[holder].location;
 }
 export function validArtifactSpirit(s,a,binding){
  if(!rec(binding)||Object.keys(binding).length!==2||typeof binding.site!=='string'||typeof binding.receipt!=='string')return false;
  const site=s.runicSites?.[binding.site],v=s.runicArtifacts?.[binding.site],receipt=s.history[binding.receipt]?.result,x=receipt?.runicCultivation,actor=s.actors[a];
- if(!site?.host||!site.portable||!v?.proven||!(v.calibration?.level>=2)||receipt?.success!==true||x?.kind!=='calibrate-artifact'||x.site!==binding.site||x.creator!==v.creator||!(x.calibration?.level>=2)||!actor?.agency||actor.living.origin!=='spirit'||a===v.creator)return false;
- if(Object.entries(s.spirits??{}).some(([other,d])=>other!==a&&d.artifact&&s.runicSites[d.artifact.site]?.host?.item===site.host.item))return false;
+ if(!site||!(site.host&&site.portable||!site.portable&&v?.apex?.construct)||!v?.proven||!(v.calibration?.level>=2)||receipt?.success!==true||x?.kind!=='calibrate-artifact'||x.site!==binding.site||x.creator!==v.creator||!(x.calibration?.level>=2)||!actor?.agency||actor.living.origin!=='spirit'||a===v.creator||actor.controller!=='world')return false;
+ if(Object.entries(s.spirits??{}).some(([other,d])=>other!==a&&d.artifact&&(d.artifact.site===binding.site||site.host&&s.runicSites[d.artifact.site]?.host?.item===site.host.item)))return false;
+ if(!site.portable)return actor.location===site.location;
  const holder=actorOwner(s,site.host.item);
  return !holder||actor.location===s.actors[holder].location;
 }
 export function reconcileArtifactSpirits(s){
  for(const [a,d] of Object.entries(s.spirits??{})){
   if(!d.artifact)continue;
-  const site=s.runicSites[d.artifact.site],holder=actorOwner(s,site.host.item);
+  const site=s.runicSites[d.artifact.site];if(!site.portable)continue;
+  const holder=actorOwner(s,site.host.item);
   if(holder)s.actors[a].location=s.actors[holder].location;
  }
 }

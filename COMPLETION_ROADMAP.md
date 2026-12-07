@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 7 December — A05 independent awakened constructs
+
+PR #44 93b2764 focused regression 356/356 (47779957034). Extend awakening to proven fixed native constructs with actual level-two calibration receipt, one consciousness per installation. Fixed spirits retain independent NPC goals and can operate their own construct using ordinary paid Runic operation without replacing its existing commissioned operator, obtaining creator mastery, or moving the installation. Calibrated construct use applies existing efficiency and wear refinement. Cooperative calibration also supports fixed awakened constructs. No parallel automation or resources. New regression pending; mobile independent bodies remain a separate design question.
+
 ## 7 December — A05 voluntary spirit-assisted artifact evolution
 
 PR #44 0fd69c3 ordinary focused regression 312/312 (47778973278). Extend exact Covenant cooperation to optional Runic calibration of the consenting spirit's own host by its qualified creator. Separate paid authorization, ordinary mana and materials plus cooperative CRU in one resolution, native calibration limits retained. Dormant stored/broken hosts cannot act as cooperative peers across Covenant tiers; tethered spirits cannot embody by walking away. Focused regression requested; exact-head tests pending.

@@ -2799,7 +2799,8 @@ function planAction(s,q,principal,remaining){
  const a=s.actors[q.actorId],t=waiting?{location:a.location,progress:0}:s.targets[q.targetId];
  // A tethered spirit may converse and make its own spiritual decisions,
  // but cannot walk off with the host or perform ordinary bodily work.
- if(s.spirits?.[q.actorId]?.artifact&&(!artifactSpiritActive(s,q.actorId)||!['interact','cultivate-covenant'].includes(q.intent)))return fail('artifact-spirit-bound');
+ const artifactBinding=s.spirits?.[q.actorId]?.artifact;
+ if(artifactBinding&&(!artifactSpiritActive(s,q.actorId)||!['interact','cultivate-covenant'].includes(q.intent)&&!(q.intent==='attempt'&&t.runicUse?.construct===true&&t.runicUse.site===artifactBinding.site&&!s.runicSites[artifactBinding.site].portable)))return fail('artifact-spirit-bound');
  if(t.combat?.opponent&&!artifactSpiritActive(s,t.combat.opponent))return fail('artifact-spirit-bound');
  // Personal practice and restricted local instruction remain independent.
  // Each selected target is checked against its own native and access laws.

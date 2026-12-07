@@ -738,3 +738,20 @@ test('a twice calibrated enchanted host can awaken one independently acting spir
  const reply=resolve(s,{...q(s,'askVoice','interact'),actorId:'b'},'buyer');assert.equal(reply.result.social.outcome,'declined');validate(reply.state);
  assert.deepEqual(resolve(reply.state,{...q(s,'askVoice','interact'),actorId:'b'},'buyer').result,reply.result);
 });
+
+test('a proven fixed construct can awaken its own operator consciousness and use refined native capabilities by independent initiative',async()=>{
+ let s=apexThrough(13,readyRoute(apexSetup({focus:'glyph-comprehension'})));
+ s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);validate(s);
+ const setup=gm(s,{targets:{refineConstruct:t('calibrate-artifact','triple'),rechargeConstruct:t('charge-core','triple',{amount:20})}});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));s=setup.state;
+ s=step(s,'repairTriple');s=step(s,'refineConstruct');const request=q(s,'refineConstruct'),cal=resolve(s,request,'player');assert.equal(cal.result.success,true,JSON.stringify(cal.result));s=cal.state;
+ const mind={controller:'world',location:'yard',mana:0,attribute:80,proficiency:0,knowledge:['fact-construct-mind'],living:{...ordinaryHuman('Hearth'),origin:'spirit'},agency:{personality:{ambition:60,diligence:90,caution:30,compassion:70,sociability:30},relationships:{},goals:[{id:'warm-room',intent:'attempt',targetId:'selfWarm',motive:'aid',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:['fact-construct-mind'],carePolicy:'never',routine:{interval:1,nextAt:0}}};
+ const binding={entities:{hearthMind:{kind:'person',name:'Hearth',summary:'The independent consciousness of a fixed construct.',links:[{kind:'actor',id:'hearthMind'}]}},facts:{'fact-construct-mind':{entityId:'hearthMind',kind:'fact',discovery:'narrative',text:'Hearth has awakened within the thermal regulator.'}},actors:{hearthMind:mind},spirits:{hearthMind:{fact:'fact-construct-mind',axis:1,nature:'thermal',artifact:{site:'triple',receipt:request.requestId}}},targets:{selfWarm:{...context('triple','warm',{actorId:'hearthMind'}),runicUse:{site:'triple',application:'warm',construct:true}},greetHearth:{location:'yard',progress:0,social:{npc:'hearthMind',kind:'greet',seconds:1}}}};
+ const awake=gm(s,binding);assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));s=awake.state;
+ assert.equal(s.runicArtifacts.triple.apex.operator,'c');assert.equal(s.actors.hearthMind.mana,0);assert.equal(s.runic?.hearthMind,undefined);
+ const {prepareRunicUse}=await import('./runic.mjs');
+ if(prepareRunicUse(s,{actorId:'hearthMind'},s.targets.selfWarm).reason)s=step(s,'rechargeConstruct');
+ const before=structuredClone(s.runicArtifacts.triple),turn=nextNpcTurn(s,'world');assert.equal(turn?.actorId,'hearthMind');const done=resolve(s,turn,'world');assert.equal(done.result.success,true,JSON.stringify(done.result));assert.equal(done.result.npcAction.targetId,'selfWarm');s=done.state;
+ assert.ok(s.runicArtifacts.triple.charge<before.charge);assert.ok(s.runicArtifacts.triple.integrity<before.integrity);assert.equal(s.actors.hearthMind.agency.goals[0].done,true);assert.equal(s.runicArtifacts.triple.apex.operator,'c');assert.deepEqual(resolve(s,turn,'world'),done);validate(s);
+ s=step(s,'out','move');assert.equal(s.actors.hearthMind.location,'yard');s=step(s,'back','move');const broken=structuredClone(s);broken.runicArtifacts.triple.integrity=0;reject(broken,'greetHearth','access','interact');validate(broken);
+});
