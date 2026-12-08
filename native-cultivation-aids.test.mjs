@@ -61,8 +61,32 @@ test('the Velmar Soul focus supports actual local perception study after awakeni
  const s=make('soul','lythria'),a='velmar-head',house='house-velmar',item='ancestral-soul-focus',m=s.souls[a],q={actorId:a};
  assert.equal(s.goods.stocks[house][item],1);
  if(!m.proofs.length){const p=prepareSoul(s,q,s.targets['velmar-initiation']);assert.equal(p.reason,undefined);applySoul(s,q,p,true);}
+ if(m.su<1){const rest=prepareSoul(s,q,s.targets['velmar-meditate']);assert.equal(rest.reason,undefined);applySoul(s,q,rest,true);}
  const t=s.targets['velmar-study-perception'],p=prepareSoul(s,q,t),base=p.gain;
  assert.equal(p.reason,undefined);
  const aid=prepareCultivationAid(s,q,{...t,cultivationAid:{kind:'treasure',item}},{soul:p});
  assert.equal(aid.factor,4);assert.equal(p.gain,4*base);assert.equal(s.goods.stocks[house][item],1);validate(s);
+});
+
+test('concentrated compatible rare material uses two portions for a faster native attempt',()=>{
+ let s=make();s.actors.a.attribute=100;s.economy.balances.a=100;
+ const item='cinderwake-core-shard',merchant='guild-adventurers';
+ s.goods.stocks[merchant][item]=2;
+ for(let i=0;i<2;i++)s=step(s,'buy','buy-recovered-'+item).state;
+ const base=practice(s),plain=prepareArcane(s,{actorId:'a'},base);
+ const option=nativeProgressionOptions(s,'a','player').find(x=>x.cultivationAid?.item===item&&x.cultivationAid.intensive&&x.kind==='study-principle'&&x.subject==='flame');
+ assert.ok(option);assert.equal(option.cultivationAid.factor,12);assert.equal(option.cultivationAid.amount,2);
+ const t={...base,cultivationAid:{kind:'material',item,intensive:true}},p=prepareArcane(s,{actorId:'a'},base);
+ const aid=prepareCultivationAid(s,{actorId:'a'},t,{arcane:p});assert.equal(aid.difficultyIncrease,8);assert.equal(p.action.dc,plain.action.dc+8);
+ const req=q(s,'cultivate-arcane',option.targetId),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.cultivationAid.factor,12);assert.equal(out.state.goods.stocks.a[item],undefined);assert.equal(out.state.arcane.a.study.flame,plain.gain*12);assert.equal(out.state.arcane.a.circle,0);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});
+test('concentrated absorption rejects ordinary materials, insufficient stock and redundant acceleration',()=>{
+ const s=make(),base=practice(s),actorId='a',item='cinderwake-core-shard',makePlan=()=>prepareArcane(s,{actorId},base);
+ const t={...base,cultivationAid:{kind:'material',item,intensive:true}};
+ s.goods.stocks.a[item]=1;assert.equal(prepareCultivationAid(s,{actorId},t,{arcane:makePlan()}).reason,'cultivation-aid');
+ s.goods.stocks.a['lucent-quartz']=2;assert.equal(prepareCultivationAid(s,{actorId},{...t,cultivationAid:{kind:'material',item:'lucent-quartz',intensive:true}},{arcane:makePlan()}).reason,'cultivation-aid');
+ s.goods.stocks.a[item]=2;const p=makePlan();p.sustainedRemaining=p.gain*6;
+ assert.equal(prepareCultivationAid(s,{actorId},t,{arcane:p}).reason,'cultivation-aid');
+ assert.equal(s.goods.stocks.a[item],2);
 });
