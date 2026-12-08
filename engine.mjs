@@ -29,7 +29,7 @@ import {circleView} from './academy-circles.mjs';
 import {validateSponsoredTraining,prepareSponsoredTraining,sponsoredTrainingUntil,validateSponsorships,prepareSponsorship,applySponsorship,sponsorshipView} from './academy-sponsorship.mjs';
 import {validateArenaMatches,prepareArena,applyArena,arenaView} from './academy-arena.mjs';
 import {publishedRegisters} from './starting-world-registers.mjs';
-import {applyArchitectureTrauma,architectureWoundView} from './native-trauma.mjs';
+import {applyArchitectureTrauma,architectureWoundView,nativeWound} from './native-trauma.mjs';
 import {strategicAdjustment} from './military-strategy.mjs';
 import {applyBattlefield,unmakeMilitaryResidents} from './military-native.mjs';
 import {advanceMilitary} from './military-logistics.mjs';
@@ -256,12 +256,12 @@ export function currentRulesReason(s){
 // Do not copy finite essence sources, named opponents, gifts, consent,
 // secret techniques, or world-specific advancement proofs between places.
 const conventionalTraining={
- martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique']),
- soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward']),
- arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence']),
+ martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique','restore-meridian']),
+ soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward','restore-soul-anchor']),
+ arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence','restore-circuit']),
  runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','draft-pattern','practice-pattern','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
- dimensional:new Set(['awaken','assess','open-position','open-lattice-batch','study','recover','stabilize','attune-anchor','harmonize-resonance','raise-boundary','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune']),
- transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','renew-tissue','activate-adaptation','activate-metamorphosis','align-genesis-pair']),
+ dimensional:new Set(['awaken','assess','open-position','open-lattice-batch','study','recover','stabilize','attune-anchor','harmonize-resonance','raise-boundary','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune','restore-lattice']),
+ transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','renew-tissue','activate-adaptation','activate-metamorphosis','align-genesis-pair','restore-genesis-core']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','open-nexus-batch','study','resonate','regulate','align-nexus-pair']),
  mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','study-liturgy','discern-sanctum','manifest','sanctify']),
  godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation'])
@@ -391,6 +391,19 @@ function contextualTraining(s,actorId){
    if(Object.values(s.targets).some(t=>t.location===actor.location&&t[key]?.law===m.law&&t[key].kind===kind&&Object.entries(fields).every(([k,v])=>t[key][k]===v)))return;
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,seconds,dc:8,...fields}});
   };
+  // Reconstruction is a personal action on an existing exact wound.
+  // Native planners still check all attained capabilities and costs.
+  for(const injury of actor.living.health.injuries){
+   for(const [key,kind,fields] of [
+    ['martial','restore-meridian',{cost:4,vitalCost:12}],
+    ['soul','restore-soul-anchor',{cost:4,su:12}],
+    ['arcane','restore-circuit',{}],
+    ['dimensional','restore-lattice',{}],
+    ['transmutation','restore-genesis-core',{}]
+   ]){
+    if(nativeWound(s,actorId,key,injury.id))established(key,kind,{subject:injury.id,...fields},60);
+   }
+  }
   const arc=s.arcane?.[actorId],martial=s.martial?.[actorId],soul=s.souls?.[actorId];
   const order=contextualRunicOrder(s,actorId);if(order)add('runic',order);
   const breakthrough=contextualCircleTransition(s,actorId);if(breakthrough)add('arcane',breakthrough);
@@ -560,6 +573,7 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
   if(plan.reason)return;
   const expenditure=combatExpenditure(plan);
   if(plan.cultivationAid?.amount)expenditure.push({resource:'material',amount:plan.cultivationAid.amount,owner:plan.cultivationAid.item});
+  if(plan.cultivationAid?.protection)expenditure.push({resource:'medicine',amount:plan.cultivationAid.protection.amount,owner:plan.cultivationAid.protection.item});
   const addCost=(resource,amount,owner='actor')=>{if(Number.isSafeInteger(amount)&&amount>0)expenditure.push({resource,amount,owner});};
   // These two cultivation plans debit their native target parameters,
   // unlike the corresponding combat-use plans.
