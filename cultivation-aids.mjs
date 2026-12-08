@@ -8,6 +8,16 @@ import {annihilatedLocation} from './world-scope.mjs';
 // Native law owns progress and proof. Goods own physical stock, quality,
 // provenance and wear. An assisted session is an explicit alternative.
 const specs={martial:['martial','martialLaws',['condition','refine-pathway','study-technique']],soul:['souls','soulLaws',['study-perception','study-resonance','study-refinement']],arcane:['arcane','arcaneLaws',['study-principle','practice-spell']],runic:['runic','runicLaws',['study-glyph','practice-pattern']],dimensional:['dimensional','dimensionalLaws',['study']],transmutation:['transmutation','transmutationLaws',['study']],covenant:['covenant','covenantLaws',['study']],mysticism:['mysticism','mysticismLaws',['study-liturgy']],godhood:['divineFirmaments','divineFirmamentLaws',['refine-firmament']]};
+// Only explicit personal transitions are supported. External applications,
+ // new permissions, pacts and world claims never become aided shortcuts.
+const transitions={
+ martial:['prove','awaken-vital','prove-network','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex'],
+ soul:['perceive','fortify','resonate','condense','core','palace','refine'],
+ arcane:['advance-circle'],runic:['advance-order'],
+ dimensional:['attune-anchor'],transmutation:['attune','cellular'],
+ covenant:['attune-spirit'],mysticism:['consecrate'],
+ godhood:['ignite-spark','stabilize-circulation','anchor-existence']
+};
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const property=k=>'cultivation-'+k;
 const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>k.startsWith('cultivation-')&&v>=40);
@@ -19,7 +29,7 @@ const concentrated=(x,k,v)=>x.kind==='material'&&x.material?.grade>=5&&v>=160&&x
 const hazards={martial:'physical-exhaustion-or-vital-loss',soul:'coherence-loss',arcane:'stability-loss',runic:'mana-loss',dimensional:'strain-and-lattice-wear',transmutation:'regulatory-strain-and-metabolic-loss',covenant:'resonance-strain',mysticism:'sacred-charge-loss',godhood:'divine-essence-loss'};
 function practice(s,t){
  const key=Object.keys(specs).find(k=>t[k]),p=key&&t[key],l=p&&s[specs[key][1]]?.[p.law];
- return l?.groupedAptitude&&specs[key][2].includes(p.kind)?{key,p,l}:null;
+ return l?.groupedAptitude&&(specs[key][2].includes(p.kind)||transitions[key].includes(p.kind))?{key,p,l,breakthrough:transitions[key].includes(p.kind)}:null;
 }
 function value(s,item,key,kind){
  const x=s.goods?.items[item],prop=property(key);
@@ -32,7 +42,7 @@ function value(s,item,key,kind){
 }
 export function validCultivationAid(s,t){
  const a=t.cultivationAid,k=practice(s,t);
- if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material')||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
+ if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
  const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool';
 }
 function access(s,a,t,k){
@@ -63,8 +73,17 @@ function access(s,a,t,k){
 export function prepareCultivationAid(s,q,t,plans){
  if(!t.cultivationAid)return null;
  if(!validCultivationAid(s,t))return {reason:'cultivation-aid'};
- const {key,p,l}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key);
- if(!m||!plan||!support)return {reason:'cultivation-aid'};
+ const {key,p,l,breakthrough}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key);
+ if(!m||!plan||plan.reason||!support)return {reason:'cultivation-aid'};
+ if(breakthrough){
+  // The caller has already obtained the normal, payable native proof plan.
+  // Certain repeated spatial/Genesis applications are not first breakthroughs.
+  if(['dimensional','transmutation','covenant'].includes(key)&&!plan.proof||plan.action.dc<=0||!Number.isSafeInteger(plan.modifier))return {reason:'cultivation-aid'};
+  const {factor,...paid}=support,proofModifier=Math.min(5,factor-1);
+  if(!Number.isSafeInteger(plan.modifier+proofModifier))return {reason:'cultivation-aid'};
+  plan.modifier+=proofModifier;
+  return {...paid,system:key,mode:'breakthrough',proofModifier};
+ }
  const field=plan.sustainedGainField??(['transmutation','covenant'].includes(key)?'studyGain':'gain');
  const remaining=plan.sustainedRemaining??(key==='mysticism'?l.liturgyRequirements?.[m.proofs.length]-(m.liturgy?.[m.proofs.length]??0):key==='godhood'?l.alignmentRequirements?.[m.proofs.length]-(m.alignment?.[m.proofs.length]??0):key==='covenant'?l.studyRequirements?.[p.subject]-(m.study[p.subject]??0):undefined);
  if(!Number.isSafeInteger(remaining)||remaining<=0||!Number.isSafeInteger(plan[field])||plan[field]<=0)return {reason:'cultivation-aid'};
@@ -88,10 +107,10 @@ export function applyCultivationAid(s,p){
  const condition=p.wear?spendEquipmentWear(s,p):null;
  return {...p,...(condition?{condition}:{})};
 }
-// Only already authored local exercises are cloned, with all their
+// Only authored or already derived local exercises are cloned, with all their
 // institutional or household restrictions intact. A consumed or transferred
 // item makes a previously registered assisted option unusable.
-export function cultivationAidCandidates(s,a){
+export function cultivationAidCandidates(s,a,contextual=[]){
  const actor=s.actors[a];if(!actor||!s.goods)return [];
  const stock=Object.entries(s.goods.stocks[a]??{}).filter(([id,n])=>n>0&&hasCultivationProperty(s.goods.items[id])).map(([id])=>id);
  const facilities=localFacilities(s,a).filter(([,x])=>hasCultivationProperty(x)).map(([id])=>id);
@@ -100,7 +119,7 @@ export function cultivationAidCandidates(s,a){
  const household=groups.filter(id=>s.families?.[id]&&!prepareKinship(s,{kinshipAccess:{family:id}},a)?.reason&&Object.keys(s.goods.stocks[id]??{}).some(k=>hasCultivationProperty(s.goods.items[k])));
  if(!stock.some(id=>['material','medicine','tool'].includes(s.goods.items[id]?.kind))&&!facilities.length&&!household.length)return [];
  const result=[];
- for(const t of Object.values(s.targets)){
+ for(const t of [...Object.values(s.targets),...contextual]){
   if(t.location!==actor.location||t.cultivationAid||!Object.keys(t).every(k=>['location','progress','affiliation','kinshipAccess','sponsorshipAccess',...Object.keys(specs)].includes(k)))continue;
   const d=practice(s,t);if(!d||s[specs[d.key][0]]?.[a]?.law!==d.p.law)continue;
   const family=t.kinshipAccess?.family,items=family&&household.includes(family)?Object.keys(s.goods.stocks[family]??{}):stock;
@@ -109,7 +128,7 @@ export function cultivationAidCandidates(s,a){
    if(best)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:best.item}}});
    // Autonomous actors do not silently choose a risky alternative to their
    // existing ordinary practice. Explicit authored goals still use the planner.
-   if(kind==='material'&&!actor.agency){
+   if(kind==='material'&&!actor.agency&&!d.breakthrough){
     const intensive=ids.map(item=>({item,kind,intensive:true,value:value(s,item,d.key,kind)})).filter(x=>x.value>=160).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind,intensive:true}},d.key));
     if(intensive)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:intensive.item,intensive:true}}});
    }
