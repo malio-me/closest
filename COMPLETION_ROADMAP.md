@@ -1,5 +1,11 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 sustained Soul identity and spiritual contact
+
+Exact 16c8a64 ordinary CI passed 230/230 (job 147647306944); protected milestone passed. Actual earned Runic Order V fixed core dealt 57 then 43 HP over two paid attacks, restored 20 charge for 20 mana and repaired four integrity through two mana plus material, total 24 seconds. No artificial opponent reset.
+
+Soul's existing coherence and integrity condition units were receiving raw delivered HP loss despite the much larger attained body scale. A comparable advanced spiritual contact could therefore erase identity while leaving most living HP intact. Use the native Soul body curve's integer square root as candidate pressure divisor for actual delivered spiritual combat HP loss only; minimum positive pressure one, before existing native identity protections, no change to HP loss, noncombat exposure, costs, proof or historical laws. Keep the established independent coherence/identity and SU recovery owners; no new pool or generic cross-system conversion. Add actual current-law earned Soul Projection peer encounter, repeated funded contact, measured old-rule overflow comparison, separate stabilization/meditation, renewed attack and decisive separately earned novice disparity. Peer fixtures copy an earned opening rather than edit rank. Focused CI requested; no claim of measured new encounter before execution. Continue integrated native combat/advanced capability work across Spatial, Genesis, Covenant, Sacred and Firmament rather than reopen completed routes. No migration or merge.
+
 ## 8 December — A04 integrated local Runic combat maintenance
 
 Exact 3fb6713 ordinary CI passed 196/196 (job 147627240564, no failures/skips); protected milestone job passed. The actual earned apex recovery scenario resolved ten seconds of deliberate bodily recovery per practitioner, then one-second Martial circulation and two-second Arcane circulation, followed by separately paid native interception and renewed contact. Martial recovered 134,000 HP and 65,546 stamina, Arcane 1,092 HP and 60,480 stamina; both retained earned anatomy. Numerical rates remain candidate calibration.
