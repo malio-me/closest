@@ -83,7 +83,7 @@ test('continental field opportunities preserve actual opponents, distinct native
  for(const k of ['flame','focus-amplified','martial','soul','arcane-counter'])assert.equal(h.act('attempt','wild-asteria-native-'+k).status,'rejected');
 });
 
-test('Soul practitioner earns twelve transformations from public native actions and compares live projection and dominion delivery',ctx=>{
+test('Soul practitioner earns all eighteen transformations from public native actions and compares live projection and dominion delivery',ctx=>{
  const h=harness(fresh('soul','elaris')),p='elaris-soul-',step=k=>h.step('cultivate-soul',p+k),m=()=>h.state.souls.a,l=h.state.soulLaws['foundation-soul'];
  const refill=n=>{for(let i=0;m().su<n&&i<50;i++)step('meditate');assert.ok(m().su>=n);};
  const open=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill(l.structureCost);step(g+'-'+i);}};
@@ -117,6 +117,58 @@ test('Soul practitioner earns twelve transformations from public native actions 
  assert.equal(h.state.actors.a.combatGuard.counter.against,'spiritual');
  const beforeStrike=m().su,hit=h.step('attempt',prefix+'soul-domain');
  assert.ok(hit.combat.damage>0);assert.equal(m().su,beforeStrike-su(domain));
+ // Continue the already earned Dominion rather than authoring an apex
+ // character. All 268 structures, the six trials, real map discoveries
+ // and finite Essence withdrawals use existing ordinary world targets.
+ const back=Object.keys(h.state.targets).find(id=>h.state.targets[id].location===h.state.actors.a.location&&h.state.targets[id].travel?.to==='elaris-capital');
+ assert.ok(back);h.step('move',back);
+ const ready=id=>nativeProgressionOptions(h.state,'a','player').some(o=>o.targetId===id);
+ const sources=['elaris-soul-essence','elaris-soul-apex-essence','silver-echo-soul-essence','star-veil-soul-essence'];
+ const stock=()=>sources.reduce((n,id)=>n+h.state.targets[id].soul.stock,0);
+ const openingStock=stock(),openingEssence=m().essence;
+ const fill=(prefix,n)=>{
+  for(let i=0;m().essence<n&&i<30;i++){
+   const id=sources.find(id=>h.state.targets[id].location===h.state.actors.a.location&&h.state.targets[id].soul.stock>0);
+   assert.ok(id,'No local finite Essence source');h.step('cultivate-soul',id);
+  }
+  assert.ok(m().essence>=n,prefix+' Essence');
+ };
+ // Every structural dependency is already defined in the native law.
+ for(const [g,n] of [['facet',12],['channel',36],['node',72],['anchor',144],['veil',3]])open(g,n);
+ assert.equal(m().open.length,268);
+ assert.equal(ready('elaris-soul-integrate-identity'),false);
+ assert.equal(ready('elaris-soul-apex-essence'),true);
+ fill(p,100);refill(100);
+ const renewDomain=()=>{for(const form of ['project-soul','incarnate-soul','split-soul','raise-soul-domain']){
+  const active=m().manifestations?.[{ 'project-soul':'projection','incarnate-soul':'incarnation','split-soul':'split','raise-soul-domain':'domain'}[form]];
+  if(active?.location===h.state.actors.a.location&&active.until>h.state.time)continue;
+  step(form);
+ }};
+ renewDomain();assert.equal(ready('elaris-soul-integrate-identity'),true);
+ step('integrate-identity');advance('true-soul',12);
+ step('anchor-existence');advance('undying-soul',13);
+ // The three-second proof sequence fits the existing domain duration.
+ step('prove-sovereignty');advance('sovereign-soul',14);
+ h.step('attempt','soul-discover-silver-echo');
+ h.step('move','road-silver-echo');
+ const at=(prefix,k)=>h.step('cultivate-soul',prefix+k);
+ const first='silver-echo-soul-',second='star-veil-soul-';
+ fill(first,100);while(m().su<100)at(first,'meditate');
+ assert.equal(ready(first+'bind-world'),true);at(first,'bind-world');at(first,'world-soul');
+ assert.equal(m().proofs.length,16);
+ h.step('attempt','soul-discover-star-veil');h.step('move','road-star-veil');
+ fill(second,80);while(m().su<100)at(second,'meditate');
+ at(second,'trace-astral');at(second,'astral-soul');
+ const location=h.state.actors.a.location;
+ h.step('attempt','soul-trace-remote-echo');
+ assert.equal(h.state.actors.a.location,location);
+ assert.ok(h.state.actors.a.knowledge.includes('fact-soul-astral-echo'));
+ at(second,'unify-origin');at(second,'primordial-soul');
+ assert.equal(m().proofs.length,18);assert.equal(m().open.length,268);
+ assert.equal(m().apex.world,'soul-silver-echo-realm');assert.equal(m().apex.astral.origin,'soul-star-veil-realm');
+ assert.equal(openingStock-stock(),m().essence-openingEssence+l.essenceCosts.slice(12).reduce((a,b)=>a+b,0));
+ assert.equal(view(h.state,'a','player').soul.transformation.name,'Primordial Soul');
+ validate(h.state);
 });
 
 test('ordinary settlement mana rest is renewable, bounded, local and replay safe without granting a native resource',()=>{

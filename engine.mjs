@@ -301,6 +301,15 @@ function scheduledNativeTraining(s,a,key,t){
 // Institution-bound training is not portable self-study. The academy must
 // be disclosed and the actor must have a real local membership; the ordinary
 // action planner still owns the specific affiliation and capability checks.
+// Finite Soul sources and location-bound apex trials are discoverable
+// only as existing local registered actions, never copied to a new site.
+const soulPresenceKinds=['project-soul','incarnate-soul','split-soul','raise-soul-domain'];
+const soulApexTrialKinds=['integrate-identity','anchor-existence','prove-sovereignty','bind-world','trace-astral','unify-origin'];
+const registeredSoulKinds=new Set(['gather-essence',...soulPresenceKinds,...soulApexTrialKinds,'mend-identity']);
+function registeredSoulTraining(s,a,t){
+ const p=t.soul,m=s.souls?.[a],actor=s.actors[a];
+ return !!(m&&p?.law===m.law&&t.location===actor.location&&registeredSoulKinds.has(p.kind)&&Object.keys(t).every(k=>['location','progress','soul'].includes(k))&&(p.kind!=='trace-astral'||actor.knowledge.includes(p.subject)));
+}
 const registeredRunicKinds=new Set(['draft-pattern','practice-pattern','inscribe','charge-core','advance-order','repair-artifact','calibrate-artifact']);
 function registeredRunicTraining(s,a,t,targetId){
  const p=t.runic,m=s.runic?.[a];if(!p||!m||m.law!==p.law||!registeredRunicKinds.has(p.kind)||Object.keys(t).some(k=>!['location','progress','runic','affiliation'].includes(k)))return false;
@@ -575,7 +584,7 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
-  if(t.location!==actor.location||!t.cultivationAid&&!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t,id)||source==='registered'&&scheduledNativeTraining(s,actorId,key,t)))return;
+  if(t.location!==actor.location||!t.cultivationAid&&!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t,id)||source==='registered'&&(key==='soul'&&registeredSoulTraining(s,actorId,t)||scheduledNativeTraining(s,actorId,key,t))))return;
   if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t,id))return;
   const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];
@@ -3560,6 +3569,20 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(authored.has(id))continue;
    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
    if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',t,id,'growth',10);break;}
+  }
+ }
+ // An independent Soul practitioner can pursue the next existing
+ // native trial rather than waiting for a separately authored NPC goal.
+ // Only necessary local presences, exact apex evidence, and finite
+ // Essence for the next transformation compete as ordinary growth.
+ const spirit=s.souls?.[actorId],r=spirit?.proofs.length;
+ if(s.embodiedAscension===true&&r>=8&&r<18){
+  const l=s.soulLaws[spirit.law],trial=r<12?soulPresenceKinds[r-8]:soulApexTrialKinds[r-12];
+  const earned=r<12?(spirit.manifestations?.trials.length??0)>r-8:(spirit.apex?.trials.length??0)>r-12;
+  const needed=spirit.essence<l.essenceCosts[r]?['gather-essence']:earned?[]:[trial,...(r<12?soulPresenceKinds.slice(0,r-8):[12,14].includes(r)?[...soulPresenceKinds].reverse():[])];
+  for(const kind of needed){
+   const next=localTargets.find(([id,t])=>!authored.has(id)&&registeredSoulTraining(s,actorId,t)&&t.soul.kind===kind&&!planAction(s,{actorId,targetId:id,intent:'cultivate-soul'},principal).reason);
+   if(next){add('soul',next[1],next[0],'growth',10);break;}
   }
  }
  // Divine self-development competes with duties, invention and survival.
