@@ -124,6 +124,33 @@ function knownLineage(v,actorId){
  for(const r of v.socialChildren??[])add(actorId,r.id,r.kind);
  return {subject:actorId,nodes:[...nodes.values()],edges};
 }
+// Expand only already authorised records, with separate native anatomy,
+// possessions and professional requirements. No generic rank conversion.
+function recordDetails(all,v,actorId){
+ const section=(title,rows)=>({title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null&&x.value!=='')});
+ const attach=(kind,sections)=>{const p=all.find(x=>x.kind===kind),shown=sections.filter(x=>x.rows.length);if(p&&shown.length)p.sections=shown;};
+ const groups=(o,formed='open')=>Object.entries(o??{}).map(([k,x])=>row(label(k),num(x)?x:num(x[formed])&&num(x.total)?x[formed]+' / '+x.total:undefined));
+ const list=x=>x?.length?x.map(label).join(' · '):undefined;
+ const timed=(title,x)=>x?section(title,[row('Status',typeof x.active==='boolean'?(x.active?'Active':'Inactive'):undefined),row('Remaining uses',x.remaining),row('Expires at',x.until)]):section(title,[]);
+ const m=v.martial?.anatomy;
+ if(m)attach('martial',[section('Meridian anatomy',[row('Meridians',num(m.meridians)&&num(m.totalMeridians)?m.meridians+' / '+m.totalMeridians:undefined),row('Gates',num(m.gates)&&num(m.totalGates)?m.gates+' / '+m.totalGates:undefined),row('Refined meridians',m.refined),...(m.dantians??[]).map(d=>row(d.name,d.formed?'Formed':'Unformed'))])]);
+ attach('arcane',[section('Opened magical structures',[row('Structures',list(v.arcane?.structures))]),timed('Sustained circuit',v.arcane?.intermediate?.sustained)]);
+ attach('soul',[section('Soul anatomy',groups(v.soul?.anatomy,'formed')),section('Soul condition',[row('Integrity',v.soul?.integrity),row('Consciousness',v.soul?.consciousness),row('Authority',v.soul?.authority)]),...Object.entries(v.soul?.manifestations??{}).map(([k,x])=>timed(label(k),x))]);
+ attach('dimensional',[section('Spatial lattice',groups(v.dimensional?.lattice)),section('Spatial architecture',[row('Anchor capacity',v.dimensional?.anchorCapacity),row('Load capacity',v.dimensional?.loadCapacity),row('Established anchors',list(v.dimensional?.anchors)),row('Pocket occupancy',v.dimensional?.pocket?.used),row('Pocket capacity',v.dimensional?.pocket?.capacity)]),...['boundary','sanctuary','authority'].map(k=>timed(label(k),v.dimensional?.[k]))]);
+ attach('transmutation',[section('Genesis matrix',groups(v.transmutation?.matrix?.axes)),section('Biological adaptations',[row('Strain',v.transmutation?.strain?.current),row('Strain limit',v.transmutation?.strain?.maximum),row('Modifications',list(v.transmutation?.modifications)),row('Integrated modifications',list(v.transmutation?.integrated)),row('Metamorphic form',label(v.transmutation?.metamorphosis?.kind))]),timed('Metamorphosis',v.transmutation?.metamorphosis)]);
+ attach('covenant',[section('Covenant nexus',groups(v.covenant?.nexus?.groups)),section('Known pacts',(v.covenant?.pacts??[]).map(p=>row(label(p.id),p.overdue?'Overdue':label(p.state?.status)??'Not sealed'))),section('Resonance strain',[row('Current',v.covenant?.strain?.current),row('Limit',v.covenant?.strain?.maximum)])]);
+ attach('mysticism',['manifestation','sanctification','domain','incarnation','sanctum'].map(k=>timed(label(k),v.mysticism?.[k])));
+ attach('godhood',[section('Divine firmament',groups(v.godhood?.firmament?.groups,'opened')),section('Established domain',[row('Domain',label(v.godhood?.domain)),row('Reservoir balance',v.godhood?.reservoir?.balance,'DEU')]),timed('Manifestation',v.godhood?.manifestation)]);
+ attach('arcane-spells',Object.values(v.arcane?.spells??{}).map(x=>section(x.name,[row('Formula status',x.proven?'Proven':'Unproven'),row('Minimum circle',x.minimum),row('Effective minimum',x.effectiveMinimum),row('Applications',list(x.applications)),row('Sustained circuit required',x.sustained?'Yes':undefined)])));
+ attach('runic-patterns',Object.entries(v.runic?.patterns??{}).map(([k,x])=>section(label(k),[row('Applications',list(x.applications)),row('Glyph load',x.load),row('Nominal activation cost',x.mu,'MU'),row('Wear',x.wear)])));
+ const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
+ if(Object.keys(runes).length)all.push(panel('runic-artifacts','Owned Runic artifacts',Object.entries(runes).map(([k,x])=>row(label(k),x.proven?'Proven':'Unproven')),[],{sections:Object.entries(runes).map(([k,x])=>section(label(k),[row('Pattern',label(x.pattern)),row('Charge',x.charge),row('Charge capacity',x.capacity),row('Integrity',x.integrity),row('Grade',x.grade),row('Location',label(x.location))]))}));
+ attach('inventory',(v.inventory??[]).map(x=>section(x.name,[row('Quantity',x.quantity,x.material?.unit),row('Grade',x.material?x.material.grade:x.creation?.gradeName??x.creation?.grade),row('Rarity',label(x.material?.rarity)),row('Form',label(x.material?.form)),row('Purity',x.material?.purity,'%'),row('Condition',x.material?.condition,'%'),row('Origin',x.material?.origin),row('Workmanship',x.creation?.quality,'%'),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),...Object.entries(x.material?(x.material.properties??{}):(x.creation?.properties??{})).map(([k,n])=>row(label(k),n)),row('Known traits',list(x.material?.traits))])));
+ const gear=Object.entries(v.equipment??{});
+ if(gear.length)all.push(panel('equipment','Equipped possessions',gear.map(([k,x])=>row(label(k),v.inventory?.find(i=>i.item===x.item)?.name??label(x.item))),[],{sections:gear.map(([k,x])=>section(label(k),[row('Delivery channel',label(x.channel)),row('Capacity',x.capacity),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),row('Known technique',x.technique?.name),row('Activation mana',x.technique?.mana,'MU'),row('Remaining cooldown',x.technique?.remainingCooldown,'s')]))}));
+ attach('career',(v.career??[]).map(c=>section(c.title,[row('Profession',label(c.profession)),row('Progress',c.cp,'CP'),row('Next progress requirement',c.nextCP,'CP'),row('Reputation',c.reputation),row('Required qualifications',list(c.nextRecognition?.qualifications)),row('Required reputation',c.nextRecognition?.reputation),row('Required distinctions',c.nextRecognition?.distinctions),...Object.entries(c.nextRecognition?.mastery??{}).map(([k,n])=>row('Required '+label(k)+' mastery',n))])));
+ attach('affiliations',(v.memberships??[]).map(x=>section(x.name,[row('Position',x.title),row('Role',label(x.role)),row('Standing',x.standing)])));
+}
 export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
@@ -155,6 +182,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  if(!noble&&Object.keys(v.runic?.study??{}).length)all.push(panel('runic-glyphs','Glyph comprehension',Object.entries(v.runic.study).map(([k,n])=>row(label(k),v.runic.studyRequirements?.[k]===undefined?n:n+' / '+v.runic.studyRequirements[k]))));
  if(!noble&&Object.keys(v.runic?.patterns??{}).length)all.push(panel('runic-patterns','Inscription practice',Object.entries(v.runic.patterns).flatMap(([k,x])=>[row(label(k),x.requiredPractice===undefined?x.practice:x.practice+' / '+x.requiredPractice),row('Minimum order',x.minimum)])));
  all.push(...specialisedRecords(v,academies));
+ recordDetails(all,v,actorId);
  const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue||x.lineage?.edges.length);
  const available=usable.map(x=>({kind:x.kind,title:x.title}));
  // Show a live condition by default even during dialogue or aftermath.

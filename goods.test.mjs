@@ -277,8 +277,8 @@ test('independent artisan chooses compatible stock for an authorised recipe with
  assert.deepEqual(r.result.inventory.creation.selection,{channel:'riftMetal'});assert.deepEqual(r.result.inventory.creation.components,{riftMetal:3});assert.equal(r.state.goods.stocks.b.riftMetal,1);assert.equal(r.state.goods.stocks.a.channel,1);
 });
 
-function appraisalFixture(){
- let s=creationFixture(40);
+function appraisalFixture(current=false){
+ let s=creationFixture(40,current);
  const facts={'fact-resonance':{entityId:'deposit',text:'This ore has spatial resonance 140.',kind:'fact',discovery:'resolved'},'fact-origin':{entityId:'deposit',text:'Ore came from a rift deposit.',kind:'fact',discovery:'resolved'},'fact-survey':{entityId:'deposit',text:'The northern seam is located.',kind:'fact',discovery:'narrative'}};
  const o=author(s,{facts,targets:{survey:target('gather',{vendor:'deposit',item:'riftMetal',quantity:2,price:0,requiresKnowledge:['fact-survey']})}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
  s.goods.items.riftMetal.appraisal={'property-spatial':'fact-resonance',origin:'fact-origin'};
@@ -1680,4 +1680,14 @@ test('visible native blade contact allows an independently chosen peer disarm be
  const unseen=structuredClone(s);unseen.actors.b.knowledge=[];
  const full=resolveEncounter(unseen,request,'player');assert.equal(full.result.status,'committed',JSON.stringify(full.result));validate(full.state);
  assert.equal(full.result.combat.exchange,undefined);assert.ok(full.state.goods.wear[blade]>0);assert.equal(full.state.martial.a.vital,s.martial.a.vital-3);
+});
+
+test('LC-01 held material record reveals appraised attributes only after the ordinary paid action',async()=>{
+ const {inspectGameplay}=await import('./gameplay.mjs');
+ const {renderGameplay}=await import('./gameplay-renderer.mjs');
+ const opening=appraisalFixture(true),snapshot=JSON.stringify(opening),inspect=n=>inspectGameplay({text:JSON.stringify(n)},n.campaignId,'player','a',{records:['inventory','career']}),ore=n=>inspect(n).status.windows.find(x=>x.kind==='inventory').sections.find(x=>x.title==='Rift metal').rows;
+ assert.ok(ore(opening).some(r=>r.label==='hardness'&&r.value===160));assert.ok(!ore(opening).some(r=>r.label==='spatial'||r.label==='Origin'));
+ const html=renderGameplay(inspect(opening)),detail=html.split('<summary>Rift metal</summary>')[1].split('</details>')[0];assert.match(detail,/hardness/);assert.doesNotMatch(detail,/Test rift deposit|<dt>spatial<\/dt>/);assert.equal(JSON.stringify(opening),snapshot);
+ const out=act(opening,'appraise','assay');assert.equal(out.result.success,true);assert.ok(ore(out.state).some(r=>r.label==='spatial'&&r.value===140));assert.ok(!ore(out.state).some(r=>r.label==='Origin'));
+ const origin=act(out.state,'appraise','traceOrigin');assert.equal(origin.result.success,true);assert.ok(ore(origin.state).some(r=>r.label==='Origin'&&r.value==='Test rift deposit'));assert.deepEqual(origin.state.goods.stocks.a,opening.goods.stocks.a);
 });
