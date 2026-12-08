@@ -623,3 +623,14 @@ test('combat follow-ups retain the local exchange clock while distant work stays
  const n=guard.state,wait={...q,requestId:'combat-wait',expectedRevision:n.revision,intent:'wait',targetId:'wait-1'},reply=lockedGameplayOperation(n,wait,'player',{worldTurns:1});
  assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.equal(reply.state.time,n.time+6);assert.ok(reply.state.history[wait.requestId].result.gameplayIncoming?.length);assert.deepEqual(reply.state.actors.c,s.actors.c);assert.equal(nextNpcTurn(reply.state,'world').actorId,'c');assert.equal(lockedGameplayOperation(reply.state,wait,'player',{worldTurns:1}).state,reply.state);validate(reply.state);
 });
+
+test('LC-01 zero-cost failed action remains visible, and known history and temperament stay contextual',()=>{
+ const action=actionWindows({status:'committed',revision:1,elapsed:1,success:false});
+ const current={revision:1,location:'yard',status:{windows:[]}},result={status:'committed',receiptRevision:1,action,current};
+ assert.match(renderGameplay(result),/Attempt unsuccessful/);
+ assert.doesNotMatch(renderGameplay(result,{afterReceiptRevision:1}),/Attempt unsuccessful/);
+ const v={revision:1,time:1,location:'yard',living:{name:'Traveller'},persona:{traits:['Curious','Reserved']},background:{events:[{ageSeconds:2*31536000,text:'Known childhood'}]}};
+ const ordinary=contextualWindows(v);assert.ok(ordinary.windows[0].rows.some(r=>r.label==='Temperament'&&r.value==='Curious · Reserved'));assert.ok(!ordinary.windows.some(w=>w.kind==='history'));
+ const chronicle=contextualWindows(v,{records:['history']});assert.deepEqual(chronicle.windows[0].rows,[{label:'Age 2',value:'Known childhood'}]);
+ assert.deepEqual(contextualWindows(v,{scene:'dialogue'}).windows,[]);
+});

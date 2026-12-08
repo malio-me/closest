@@ -108,7 +108,23 @@ function specialisedRecords(v,academies){
 }
 const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['native-recovery','ordinary-recovery'],combat:['resources','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice']};
 const validSelection=x=>x===undefined||Array.isArray(x)&&x.length<=40&&x.every(k=>typeof k==='string');
-export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[]}={}){
+// Only the already disclosed genealogy is available here. Keep actual
+// parentage and social care separate, and never infer an edge from a shared
+// house, surname or legitimacy label. The subject ID comes from the scoped
+// gameplay projection, not an arbitrary actor search.
+function knownLineage(v,actorId){
+ if(!actorId||!v.living?.name||!v.kinship&&!v.socialParents?.length&&!v.socialChildren?.length)return undefined;
+ const nodes=new Map([[actorId,{id:actorId,name:v.living.name,subject:true,...(v.kinship?{legitimacy:v.kinship.legitimacy}:{})}]]);
+ for(const r of v.relatives??[])nodes.set(r.id,{id:r.id,name:r.name,legitimacy:r.legitimacy});
+ for(const r of [...(v.socialParents??[]),...(v.socialChildren??[])])if(!nodes.has(r.id))nodes.set(r.id,{id:r.id,name:r.name});
+ const edges=[],add=(from,to,kind)=>{if(nodes.has(from)&&nodes.has(to)&&!edges.some(e=>e.from===from&&e.to===to&&e.kind===kind))edges.push({from,to,kind});};
+ for(const parent of v.kinship?.parents??[])add(parent,actorId,'parent');
+ for(const r of v.relatives??[])for(const parent of r.parents??[])add(parent,r.id,'parent');
+ for(const r of v.socialParents??[])add(r.id,actorId,r.kind);
+ for(const r of v.socialChildren??[])add(actorId,r.id,r.kind);
+ return {subject:actorId,nodes:[...nodes.values()],edges};
+}
+export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
  if(base){
@@ -116,6 +132,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   for(const c of v.career??[])rows.push(row('Profession',c.title));
   for(const m of v.memberships??[])rows.push(row('Affiliation',m.name+' · '+m.title));
   for(const f of v.families??[])rows.push(row('Family',f.name));
+  if(v.persona?.traits?.length)rows.push(row('Temperament',v.persona.traits.join(' · ')));
   if(h?.injuries?.length)rows.push(row('Condition',h.injuries.length+' recorded injuries'));
   all.unshift(panel('character',base.title,rows));
   all.push(panel('resources','Personal resources',[row('Coins',v.coins),...(!noble?[row('Mana',v.mana)]:[]),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP'),meter('Stamina',h?.stamina,h?.maxStamina)]));
@@ -128,7 +145,9 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   martial.meters=[...(conditioning?[meter(label(conditioning.tissue)+' conditioning',conditioning.current,conditioning.required)]:[]),meter('Vital Force',v.martial.vital,v.martial.capacity)].filter(Boolean);
  }
  if(v.memberships?.length)all.push(panel('affiliations','Institutional affiliations',v.memberships.flatMap(m=>[row(m.name,m.title),row('Standing',m.standing)])));
- if(v.families?.length||v.relatives?.length||v.socialParents?.length||v.socialChildren?.length)all.push(panel('family','Family record',[...(v.families??[]).map(f=>row('Family',f.name)),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy)),...(v.socialParents??[]).map(r=>row(r.name,label(r.kind))),...(v.socialChildren??[]).map(r=>row(r.name,'Raised under your care'))]));
+ const lineage=knownLineage(v,actorId);
+ if(v.families?.length||v.relatives?.length||v.socialParents?.length||v.socialChildren?.length||lineage?.edges.length)all.push(panel('family','Family record',[...(v.families??[]).map(f=>row('Family',f.name)),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy)),...(v.socialParents??[]).map(r=>row(r.name,label(r.kind))),...(v.socialChildren??[]).map(r=>row(r.name,'Raised under your care'))],[],lineage?{lineage}:{}));
+ if(v.background?.events?.length)all.push(panel('history','Personal chronicle',v.background.events.map(e=>row('Age '+Math.floor(e.ageSeconds/31536000),e.text))));
  if(v.personalBonds?.length||v.familyPlans?.length||v.familyDependents?.length)all.push(panel('relationships','Personal relationships',[...(v.personalBonds??[]).map(x=>row(x.name,label(x.kind??x.status))),...(v.familyPlans??[]).map(x=>row('Family agreement',label(x.status??x.kind))),...(v.familyDependents??[]).map(x=>row(x.name??'Dependent',label(x.status??x.kind)))]));
  if(!noble&&Object.keys(v.arcane?.spells??{}).length)all.push(panel('arcane-spells','Personal spell repertoire',Object.values(v.arcane.spells).flatMap(x=>[row(x.name,x.proven?'Proven':'Unproven'),row('Principles',x.components?.map(label).join(' · ')),row('Practice',x.requiredPractice===undefined?x.practice:x.practice+' / '+x.requiredPractice),row('Mana cost',x.mu,'MU'),row('Complexity',x.complexity),row('Casting time',x.seconds,'seconds')])));
  if(!noble&&v.martial?.techniqueMastery?.length)all.push(panel('martial-techniques','Applied technique mastery',v.martial.techniqueMastery.flatMap(x=>[row(label(x.technique)+' · '+label(x.application),x.stage),row('Demonstrated mastery',x.points),row('Next benchmark',x.next),row('Training experience',x.training?.experience),row('Inherited mastery',x.inherited)])));
@@ -136,7 +155,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  if(!noble&&Object.keys(v.runic?.study??{}).length)all.push(panel('runic-glyphs','Glyph comprehension',Object.entries(v.runic.study).map(([k,n])=>row(label(k),v.runic.studyRequirements?.[k]===undefined?n:n+' / '+v.runic.studyRequirements[k]))));
  if(!noble&&Object.keys(v.runic?.patterns??{}).length)all.push(panel('runic-patterns','Inscription practice',Object.entries(v.runic.patterns).flatMap(([k,x])=>[row(label(k),x.requiredPractice===undefined?x.practice:x.practice+' / '+x.requiredPractice),row('Minimum order',x.minimum)])));
  all.push(...specialisedRecords(v,academies));
- const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue);
+ const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue||x.lineage?.edges.length);
  const available=usable.map(x=>({kind:x.kind,title:x.title}));
  // Show a live condition by default even during dialogue or aftermath.
  // Explicit record selections retain their existing meaning.
