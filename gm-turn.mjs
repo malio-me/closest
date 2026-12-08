@@ -3,7 +3,7 @@ import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {lockedTransaction, resolve, currentRulesReason, contextualNpcCombat} from './engine.mjs';
+import {lockedTransaction, resolve, currentRulesReason} from './engine.mjs';
 import {inspectScene, lockedGameplayOperation,reconcileGameplay,localContextualChange} from './gameplay.mjs';
 import {reconcileState} from './bridge.mjs';
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
@@ -13,6 +13,10 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
 const scope=s=>({revision:s.revision,time:s.time});
+// Route authenticated in-scene NPC decisions through the existing resolver.
+// Scope alone does not authorise an action: resolve retains the native,
+// institutional, research and composed-combat decision gates.
+const directNpc=(s,q,principal)=>gmAuthorized(s,principal)&&s.actors[q.actorId]?.controller==='world'&&!!s.actors[q.actorId].agency;
 export function compactScene(s,actorId,selection={}){
  const v=inspectScene({text:JSON.stringify(s)},s.campaignId,s.actors[actorId]?.controller,actorId,selection);
  const {facts,status,...scene}=v;
@@ -37,7 +41,7 @@ function batchIds(s,batch){
   if(!object(step)||!object(step.action)||!id(step.action.requestId)||ids.has(step.action.requestId)||step.action.campaignId!==s.campaignId||step.action.rulesVersion!==s.rulesVersion)throw Error('invalid GM step');
   ids.add(step.action.requestId);
   if(gmAuthoring.has(step.action.intent)){if(step.principal!=='gm'||step.options!==undefined)throw Error('invalid authoring scope');}
-  else if(contextualNpcCombat(s,step.action,step.principal)){if(step.options!==undefined)throw Error('invalid NPC combat scope');}
+  else if(directNpc(s,step.action,step.principal)){if(step.options!==undefined)throw Error('invalid NPC decision scope');}
   else if(step.action.actorId!==batch.actorId||![s.actors[batch.actorId].controller,'gm'].includes(step.principal)||step.principal==='gm'&&typeof step.action.inputs?.npcDecision!=='boolean'||step.options!==undefined&&!object(step.options))throw Error('invalid player scope');
  }
  return ids;
@@ -50,14 +54,14 @@ export function runGmBatch(s,batch){
  for(const step of batch.steps){
   const q={...step.action,expectedRevision:n.revision};
   if(Object.hasOwn(n.history,q.requestId)){steps.push({requestId:q.requestId,status:'rejected',reason:'request-collision'});stop='rejected';break;}
-  const author=gmAuthoring.has(q.intent),npcCombat=contextualNpcCombat(n,q,step.principal);
+  const author=gmAuthoring.has(q.intent),npcDecision=directNpc(n,q,step.principal);
   const before=n;
-  if(npcCombat&&n.actors[q.actorId].location!==n.actors[batch.actorId].location){steps.push({requestId:q.requestId,status:'rejected',reason:'npc-scene-access'});stop='rejected';break;}
-  const out=author||npcCombat?resolve(n,q,'gm'):lockedGameplayOperation(n,q,step.principal,step.options);
+  if(npcDecision&&n.actors[q.actorId].location!==n.actors[batch.actorId].location){steps.push({requestId:q.requestId,status:'rejected',reason:'npc-scene-access'});stop='rejected';break;}
+  const out=author||npcDecision?resolve(n,q,'gm'):lockedGameplayOperation(n,q,step.principal,step.options);
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason});stop='rejected';break;}
   n=out.state;const r=out.result,receipt=n.history[q.requestId].result;
-  steps.push({requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(author?{world:r.world}:npcCombat?{success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
+  steps.push({requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(author?{world:r.world}:npcDecision?{success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
@@ -80,7 +84,7 @@ export function reconcileGmBatch(s,batch,principal){
   const q={...step.action,expectedRevision:revision};
   if(!Object.hasOwn(s.history,q.requestId)){missing=true;continue;}
   if(missing)throw Error('noncontiguous batch receipts');
-  const author=gmAuthoring.has(q.intent),npcCombat=contextualNpcCombat(s,q,step.principal),direct=author||npcCombat;
+  const author=gmAuthoring.has(q.intent),npcDecision=directNpc(s,q,step.principal),direct=author||npcDecision;
   const r=direct?reconcileState(s,q,'gm'):reconcileGameplay(snapshot,q,step.principal,step.options??{});
   const receipt=s.history[q.requestId].result;
   // The existing encounter resolver may journal one independently paid
@@ -91,7 +95,7 @@ export function reconcileGmBatch(s,batch,principal){
   if(!direct&&!receipt.gameplayActivity&&!receipt.gameplaySpan)throw Error('legacy gameplay receipt lacks exact batch span');
   if(!direct&&receipt.gameplaySpan&&receipt.gameplaySpan.worldTurns!==(step.options?.worldTurns??1))throw Error('batch world-turn budget conflict');
   revision=direct?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.gameplaySpan.endRevision;
-  steps.push({requestId:q.requestId,status:'committed',receiptRevision:receipt.revision,...(author?{world:r.world}:npcCombat?{success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
+  steps.push({requestId:q.requestId,status:'committed',receiptRevision:receipt.revision,...(author?{world:r.world}:npcDecision?{success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
  }
  return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:batch.steps.slice(steps.length).map(x=>x.action.requestId)};
 }
