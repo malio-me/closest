@@ -1,4 +1,4 @@
-import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {spatialCapacity,spatialRecovery,innateDimensional} from './dimensional-refinement.mjs';
 // DA-01 identity: correlated aptitude, inherited native architecture, and earned evolution.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -98,3 +98,5 @@ export function prepareDimensionalIdentity(s,q,l,m,plan,spend){
 }
 export function applyDimensionalIdentity(s,a,m,p){if(p.harmony){m.sru+=p.harmony.gain;m.strain-=p.harmony.relief;}else if(p.renew)m.authority.until=p.renew;else if(p.pair)m.open.push(...p.pair);else if(p.echo)m.anchors.push(p.echo);else if(p.replenish)m.sanctuary.remaining+=p.replenish;else if(p.kind==='awaken-dimensional-trait')trait(s,a,p.p.subject).expression='expressed';else {const ar=m.architecture??={};(ar[p.p.subject]??=[]).push(p.evolution);}}
 export function dimensionalIdentityView(s,a,l,m){if(!l.identity)return {};return {constitutions:expressed(s,a,l).map(([id,t])=>({id,family:t.family,...(t.gift?{gift:t.gift}:{}),stage:m.architecture?.[id]?.length??0,...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.architecture?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(dimensionalAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'dimensional',dimensionalAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
