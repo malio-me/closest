@@ -217,3 +217,31 @@ test('already certain breakthroughs do not consume aid, and proof cannot use int
  assert.equal(resolve(s,q(s,'cultivate-martial','aided-certain'),'player').result.reason,'cultivation-aid');
  assert.equal(prepareCultivationAid(s,{actorId:a},{...target,cultivationAid:{kind:'material',item,intensive:true}},{martial:prepareMartial(s,{actorId:a},base)}).reason,'cultivation-aid');assert.equal(s.goods.stocks.a[item],2);
 });
+
+test('Sacred and Firmament aids cannot substitute for personal liturgy or alignment',()=>{
+ const s=make('martial','valedorn'),a='power-hearth-worker',g='deity-hearth',item='oathgrave-sigil-fragment';
+ const m=s.mysticism[a],site=s.targets['hearth-benediction'].mysticism.site;
+ Object.assign(m,historicalMysticism(s,a,{consecration:1,site}));
+ const l=s.mysticismLaws[m.law],q={actorId:a};
+ const t=Object.values(s.targets).find(t=>t.location===s.actors[a].location&&t.mysticism?.law===m.law&&t.mysticism.kind==='consecrate');assert.ok(t);
+ s.goods.stocks[a]??={};s.goods.stocks[a][item]=1;
+ const assisted={...t,cultivationAid:{kind:'material',item}};
+ assert.equal(prepareMysticism(s,q,t).reason,'sacred-liturgy');
+ assert.equal(prepareCultivationAid(s,q,assisted,{mysticism:prepareMysticism(s,q,t)}).reason,'cultivation-aid');
+ m.liturgy[1]=l.liturgyRequirements[1];
+ const plain=prepareMysticism(s,q,t),p=prepareMysticism(s,q,t);assert.equal(plain.reason,undefined);
+ const support=prepareCultivationAid(s,q,assisted,{mysticism:p});assert.equal(support.mode,'breakthrough');assert.equal(p.charge,plain.charge);assert.equal(p.action.cost,plain.action.cost);
+ const requests=structuredClone(s.mysticismRequests);s.actors[a].mana-=p.action.cost;s.time+=p.action.seconds;applyMysticism(s,q,p,true);applyCultivationAid(s,support);
+ assert.equal(m.proofs.length,2);assert.deepEqual(s.mysticismRequests,requests);assert.equal(s.goods.stocks[a][item],undefined);
+ const d=s.divineFirmaments[g],dl=s.divineFirmamentLaws[d.law],dq={actorId:g};d.deu=1000;
+ const gt=Object.values(s.targets).find(t=>t.location===s.actors[g].location&&t.godhood?.law===d.law&&t.godhood.kind==='ignite-spark');assert.ok(gt);
+ s.goods.stocks[g]??={};s.goods.stocks[g][item]=1;
+ const ga={...gt,cultivationAid:{kind:'material',item}};
+ assert.equal(prepareGodhood(s,dq,gt).reason,'firmament-alignment');
+ assert.equal(prepareCultivationAid(s,dq,ga,{godhood:prepareGodhood(s,dq,gt)}).reason,'cultivation-aid');
+ d.alignment=[dl.alignmentRequirements[0]];
+ const dp=prepareGodhood(s,dq,gt);assert.equal(dp.reason,undefined);
+ const cost=dp.deu,aid=prepareCultivationAid(s,dq,ga,{godhood:dp});assert.equal(aid.mode,'breakthrough');assert.equal(dp.deu,cost);
+ const sources=structuredClone(s.divineEssenceSources);s.time+=dp.action.seconds;applyGodhood(s,dq,dp,true);applyCultivationAid(s,aid);
+ assert.equal(d.proofs.length,1);assert.equal(d.deu,1000-cost);assert.deepEqual(s.divineEssenceSources,sources);validate(s);
+});
