@@ -273,10 +273,10 @@ const conventionalTraining={
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence','restore-circuit','evolve-arcane-trait']),
  runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','draft-pattern','practice-pattern','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
  dimensional:new Set(['awaken','assess','open-position','open-lattice-batch','study','recover','stabilize','attune-anchor','harmonize-resonance','raise-boundary','release-boundary','establish-sanctuary','release-sanctuary','assert-spatial-authority','release-spatial-authority','establish-dominion','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune','restore-lattice','evolve-dimensional-trait']),
- transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','renew-tissue','activate-adaptation','activate-metamorphosis','align-genesis-pair','restore-genesis-core','evolve-genesis-trait']),
- covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','open-nexus-batch','study','resonate','regulate','align-nexus-pair','evolve-covenant-trait']),
- mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','study-liturgy','discern-sanctum','manifest','sanctify','evolve-mysticism-trait']),
- godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','evolve-divine-trait'])
+ transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','reconstruct-tissue','renew-tissue','activate-adaptation','activate-metamorphosis','align-genesis-pair','restore-genesis-core','evolve-genesis-trait']),
+ covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','open-nexus-batch','study','resonate','regulate','propose-renewal','accept-renewal','reject-renewal','seal-renewal','align-nexus-pair','evolve-covenant-trait']),
+ mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','study-liturgy','discern-sanctum','manifest','sanctify','establish-domain','incarnate','dismiss-manifestation','dismiss-incarnation','evolve-mysticism-trait']),
+ godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','evolve-divine-trait'])
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
 const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
@@ -491,7 +491,13 @@ function contextualTraining(s,actorId){
     const organs=genesis.modifications??[];
     for(let i=0;i<organs.length;i++)for(let j=i+1;j<organs.length;j++)established('transmutation','integrate-systems',{subject:organs[i],other:organs[j]},12);
    }
-   const nutrient=s.transmutationLaws[genesis.law].nutrient;
+   const law=s.transmutationLaws[genesis.law],nutrient=law.nutrient;
+   // Tissue repair is an attained personal action; the existing native
+   // planner decides actual healing, substrate and regulatory expenditure.
+   if(actor.living.health.hp<actor.living.health.maxHp&&(s.goods?.stocks[actorId]?.[law.substrate]??0)>0){
+    if(genesis.proofs.includes('tissue'))established('transmutation','reconstruct-tissue',{amount:1},8);
+    if(law.identity?.traits['heart-of-unending-renewal']&&actor.living.development?.constitutions?.some(c=>c.id==='heart-of-unending-renewal'))established('transmutation','renew-tissue',{subject:'heart-of-unending-renewal',amount:1},8);
+   }
    if((s.goods?.stocks[actorId]?.[nutrient]??0)>0)offer('transmutation','nourish',{amount:1});
    if(genesis.proofs.includes('adaptation'))offer('transmutation','activate-adaptation',{subject:genesis.adaptationProof},6);
    if(genesis.proofs.includes('metamorphosis'))offer('transmutation','activate-metamorphosis',{subject:genesis.refinement},6);
@@ -499,6 +505,13 @@ function contextualTraining(s,actorId){
   const spiritLaw=s.covenant?.[actorId];
   if(spiritLaw?.proofs.length){
    offer('covenant','resonate',{amount:2});offer('covenant','regulate',{amount:2});
+   // A known fulfilled pact supplies its own exact terms. Renewal never
+   // synthesizes the other participant's acceptance or a technique grant.
+   if(s.covenantLaws[spiritLaw.law].maxGrade>=9)for(const [subject,pact] of Object.entries(s.covenantPacts??{})){
+    const peer=pact.initiator===actorId?pact.spirit:pact.spirit===actorId?pact.initiator:null,c=pact.state;
+    if(!peer||pact.law!==spiritLaw.law||!actor.knowledge.includes(pact.fact)||s.actors[peer]?.location!==actor.location||c?.status!=='fulfilled'||!c.channeled||c.until<=s.time)continue;
+    for(const kind of ['propose-renewal','accept-renewal','reject-renewal','seal-renewal'])established('covenant',kind,{subject},4);
+   }
    const subject=spiritLaw.perceived,peer=s.actors[subject],message=s.spiritMessages?.[actorId];
    if(peer?.location===actor.location&&peer.living?.health.hp&&actor.knowledge.includes(s.spirits?.[subject]?.fact)){
     if(spiritLaw.proofs.length===1&&message?.spirit===subject&&message.until>=s.time+8)established('covenant','receive-communion',{subject},8);
@@ -508,8 +521,17 @@ function contextualTraining(s,actorId){
   const divine=s.divineFirmaments?.[actorId],domain=s.divineDomains?.[divine?.domain];
   if(divine?.proofs.length>=7&&domain?.location===actor.location&&actor.knowledge.includes(domain.fact)){
    offer('godhood','manifest-authority',{subject:divine.domain},5);offer('godhood','fortify-manifestation',{subject:divine.domain},3);
+   if(divine.manifestation)established('godhood','dismiss-authority',{subject:divine.domain},3);
+  }
+  if(divine?.reservoir?.balance>0&&domain?.location===actor.location&&actor.knowledge.includes(domain.fact)&&divine.proofs.length>=5){
+   const cap=godhoodView(s,actorId).godhood.essence.capacity,amount=Math.min(1000000,divine.reservoir.balance,cap-divine.deu);
+   if(amount>0&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='withdraw-domain'&&t.godhood.subject===divine.domain))established('godhood','withdraw-domain',{subject:divine.domain,amount},5);
   }
   const sacred=s.mysticism?.[actorId],req=s.mysticismRequests?.[actorId],site=s.mysticismSites?.[req?.site];
+  if(sacred)for(const [kind,field] of [['dismiss-manifestation','manifestation'],['dismiss-incarnation','incarnation']]){
+   const subject=sacred[field]?.site,d=s.mysticismSites?.[subject];
+   if(d?.location===actor.location&&d.patron===sacred.patron&&actor.knowledge.includes(d.fact))established('mysticism',kind,{site:subject},3);
+  }
   if(s.mysticismLaws?.[sacred?.law]?.liturgyRequirements)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&(!sacred.patron||d.patron===sacred.patron)&&d.location===actor.location&&actor.knowledge.includes(d.fact))offer('mysticism','study-liturgy',{site,amount:6},300);
   if(sacred?.proofs.length>=2)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&d.patron===sacred.patron&&d.location===actor.location&&actor.knowledge.includes(d.fact))offer('mysticism','prepare-rite',{site,amount:2},10);
   if(sacred?.proofs.length===1)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&d.patron===sacred.patron&&d.location===actor.location&&actor.knowledge.includes(d.fact))established('mysticism','consecrate',{site},8);
@@ -521,6 +543,8 @@ function contextualTraining(s,actorId){
   if(req?.status==='approved'&&site?.location===actor.location&&actor.knowledge.includes(site.fact)&&sacred?.patron===site.patron){
    if(sacred.proofs.length>=6&&req.purpose==='manifestation')offer('mysticism','manifest',{site:req.site},5);
    if(sacred.proofs.length>=8&&req.purpose==='sanctification')offer('mysticism','sanctify',{site:req.site},5);
+   if(sacred.proofs.length>=10&&req.purpose==='domain')established('mysticism','establish-domain',{site:req.site},5);
+   if(sacred.proofs.length>=14&&req.purpose==='incarnation')established('mysticism','incarnate',{site:req.site},5);
   }
  }
  // Only conventional internal anatomy travels with the practitioner.

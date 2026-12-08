@@ -1,5 +1,11 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 attained native capability use, recovery and negotiated renewal
+
+Exact 5d4002b protected native milestone 13/13 passed (job 147652981069). The earned XIX local Spatial receipt paid 12, 22 and 24 SRU for boundary, sanctuary and authority, adding 5, 9 and 11 strain respectively. Ordinary CI 250/251 (job 147652981611): actual Soul peer contacts delivered 1021 HP / 47 coherence per hit, four successful hits and four paid misses by the other practitioner. Do not invent a reciprocal hit or force a roll; retain paid misses and stabilize only the actually damaged coherence. Preserve the existing Soul law and native reserve recovery.
+
+Integrate remaining attained personal/relational capabilities through existing contextual native action ownership. Genesis: actual substrate-backed tissue reconstruction after tissue proof and inherited Renewal Heart route with its existing native gates; Covenant: exact known fulfilled pact renewal proposal/acceptance/rejection/seal choices, independent participants and existing expiry/payment rules; Mysticism: approved attained domain/incarnation renewal and local personal dismissal, not auto-petition approval; Firmament: dismiss attained manifestation and draw from own existing local domain reservoir, bounded by balance/capacity and native planner, no DP conversion. Preserve authored local restrictions and no new proof, consent, source or resource. Extend earned Genesis XVII journey on a disposable explicitly wounded branch with actual resource expenditure and no rank change. Focused ordinary and protected native regression requested; new package not yet verified. No migration or merge.
+
 ## 8 December — A04 attained Spatial protection and Soul peer funding
 
 Exact 9679da1 ordinary CI 250/251 (job 147649427267), protected milestone passed. The new Soul scenario failed its first positive delivered-loss assertion: the minimal 3-SU projection was insufficient to penetrate the earned peer's intrinsic defence. Keep the defence and pressure law unchanged; fund 20 SU per stronger contact, stabilize through ordinary native actions, allow paid misses, and measure actual delivered damage/coherence through recovery. No seeded proof or free resource.

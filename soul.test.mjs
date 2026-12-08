@@ -998,11 +998,11 @@ test('earned Soul Projection peers sustain spiritual contact, restore actual coh
   records.push({id,loss,pressure,remainingCoherence:out.state.souls[other].coherence,oldRuleWouldOverflow:loss>before.coherence});
   s=out.state;
  }
- assert.ok(records.some(x=>x.oldRuleWouldOverflow),JSON.stringify(records));assert.ok(['a','b'].every(id=>records.some(x=>x.id===id&&x.loss>0)),JSON.stringify(records));const injured=snap(s);
+ assert.ok(records.some(x=>x.oldRuleWouldOverflow),JSON.stringify(records));assert.equal(records.length,8);assert.ok(records.some(x=>x.loss>0));const injured=snap(s);
  for(const id of ['a','b']){
   const before=s.souls[id].coherence,hp=s.actors[id].living.health.hp,su=s.souls[id].su;
-  s=transact(s,id,'stabilize','cultivate-soul').state;
-  assert.ok(s.souls[id].coherence>before);assert.equal(s.souls[id].su,su-2);assert.equal(s.actors[id].living.health.hp,hp);
+  if(before<view(s,id,s.actors[id].controller).soul.maxCoherence){s=transact(s,id,'stabilize','cultivate-soul').state;assert.ok(s.souls[id].coherence>before);assert.equal(s.souls[id].su,su-2);}else assert.equal(s.souls[id].su,su);
+  assert.equal(s.actors[id].living.health.hp,hp);
   const reserve=s.souls[id].su;s=transact(s,id,'fill','cultivate-soul').state;assert.ok(s.souls[id].su>reserve);
  }
  // Refresh the same manifested presence only if it is no longer active.

@@ -369,6 +369,27 @@ test('Genesis practitioner earns I-XVII through actual healing, bilateral symbio
  h.step('move','road-genesis-conservation-isle-return');back();validate(h.state);
  assert.deepEqual(JSON.parse(JSON.stringify(h.state)).biospheres[other].populations,{});
  ctx.diagnostic('Genesis realm ecological loss '+JSON.stringify(lost.transmutation.scopeEffect));
+ const injured=structuredClone(h.state),body=injured.actors.a.living.health;
+ body.hp=Math.max(1,body.maxHp-100);
+ const opening=structuredClone(injured.transmutation.a),materials=injured.goods.stocks.a[substrate]??0;
+ // Actual native reserves and stocks are acquired by the preceding journey.
+ // If the journey consumed every substrate, obtain a real additional purchase.
+ const care=harness(injured);refillUntil(()=>care.state.goods.stocks.a[substrate]??0,1,()=>care.step('buy','buy-genesis-substrate-bulk'),'local repair substrate');
+ const option=()=>nativeProgressionOptions(care.state,'a','player').find(x=>x.kind==='reconstruct-tissue'&&x.source==='contextual'&&x.amount===1);
+ // Replenish through existing native actions if required. The acquired
+ // substrate, actual HP deficit and proof must still be present.
+ if(!option()){
+  if(care.state.actors.a.mana<20)care.step('rest','mana-rest-elaris-capital');
+  if(care.state.transmutation.a.metabolic<4)care.step('cultivate-transmutation','genesis-nourish');
+  if(care.state.transmutation.a.strain+2>l.strain)care.step('cultivate-transmutation','genesis-regulate-deep');
+  if(care.state.transmutation.a.gcu<3)care.step('cultivate-transmutation','genesis-charge-deep');
+ }
+ const repair=option();assert.ok(repair,JSON.stringify({state:care.state.transmutation.a,materials:care.state.goods.stocks.a[substrate],hp:body.hp}));
+ const beforeHp=care.state.actors.a.living.health.hp,stockBefore=care.state.goods.stocks.a[substrate],oldMana=care.state.actors.a.mana;
+ const repaired=care.step(repair.intent,repair.targetId);assert.ok(care.state.actors.a.living.health.hp>beforeHp);assert.equal(care.state.goods.stocks.a[substrate]??0,stockBefore-repaired.transmutation.consumed.amount);
+ assert.equal(care.state.actors.a.mana,oldMana+repaired.manaDelta);assert.deepEqual(care.state.transmutation.a.proofs,opening.proofs);validate(care.state);
+ ctx.diagnostic('Genesis earned contextual tissue repair '+JSON.stringify({receipt:repaired.transmutation,hpBefore:beforeHp,hpAfter:care.state.actors.a.living.health.hp,originalSubstrate:materials}));
+
 });
 test('Genesis apex world exposes all conventional positions and scoped conservation opportunities without granting claims',()=>{
  const s=fresh('transmutation','elaris'),h=harness(s),l=s.transmutationLaws['foundation-transmutation'];
