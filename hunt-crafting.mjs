@@ -195,3 +195,25 @@ export function cultivationRestorativeFoundation(){
   }
  return b;
 }
+
+
+// A few genuine heavenly treasures occur as finite physical deposits rather
+// than infinitely supplied merchant goods. The local survey and gather use
+// the existing world fact, time, inventory and discovery transaction laws.
+export function heavenlyTreasureFoundation(h){
+ const {entity,link,fact}=h,b={entities:{},facts:{},items:{},stocks:{},targets:{}};
+ for(const [key,location,warning,name,form,properties,description] of [
+  ['tidevault-pressure-pearl','tidevault-shore','fact-tidevault-warning','Tidevault Pressure Pearl','pearl',{'native-structure-martial':900,'native-heritage-martial':800,'native-structure-dimensional':700,'native-reconstruction-martial':600},'A pearl formed within a pressure-sealed mineral cavity at the shore, its internal layers carry a rare pattern of immense pressure and resilient circulation.'],
+  ['ashglass-dream-prism','ashglass-cavern','fact-ashglass-warning','Ashglass Dream Prism','crystal',{'native-insight-perception-soul':950,'native-insight-orientation-dimensional':850,'native-heritage-soul':650,'native-reconstruction-soul':600},'A naturally condensed prism in a secluded cavern seam. Its mineral reflections reveal the distinction between spiritual perception and spatial orientation.'],
+  ['redspire-genesis-bloom','redspire-ledge','fact-redspire-warning','Redspire Genesis Bloom','herb',{'native-insight-vital-transmutation':900,'native-heritage-transmutation':800,'native-reconstruction-transmutation':700,'native-structure-transmutation':750},'A single mature bloom growing from a mineral-rich crevice, its unusually differentiated living tissue offers a rare pattern of Genesis development.']
+ ]){
+  const deposit=key+'-deposit',discovery='fact-'+deposit;
+  b.entities[deposit]=entity('wilderness',name+' deposit',description,[link('entity',location)]);
+  b.facts[discovery]={...fact(deposit,description+' The deposit contains one recoverable specimen.'),discovery:'resolved'};
+  b.items[key]={name,kind:'material',material:{...material(9,'heavenly',98,100,location,form,properties,['heavenly-treasure']),source:deposit}};
+  b.stocks[deposit]={[key]:1};
+  b.targets['survey-'+key]={location,progress:0,context:{description:'Examine the unusual natural formation for a recoverable treasure.',dc:18,cost:3,seconds:900,uses:1,requiresKnowledge:[warning],successFacts:[discovery],sharedSurvey:true}};
+  b.targets['gather-'+key]={location,progress:0,goods:{kind:'gather',cost:2,seconds:300,dc:0,uses:1,item:key,quantity:1,vendor:deposit,price:0,requiresKnowledge:[discovery]}};
+ }
+ return b;
+}
