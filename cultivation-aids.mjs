@@ -273,8 +273,7 @@ export function cultivationAidCandidates(s,a,contextual=[]){
    const best=ids.map(item=>({item,kind,value:value(s,item,d.key,kind,d.recovery)})).filter(x=>x.value>=40).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind}},d.key));
    if(best)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:best.item}}});
    if(kind==='material'&&!actor.agency&&!d.breakthrough&&!d.recovery&&d.p.seconds>=60&&s[specs[d.key][0]][a].assessed){
-    const exceptional=ids.filter(item=>value(s,item,d.key,kind,'potential')>=600).find(item=>access(s,a,{...t,cultivationAid:{kind,item,potential:true}},d.key));
-    if(exceptional)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:exceptional,potential:true}}});
+    for(const item of ids.filter(item=>value(s,item,d.key,kind,'potential')>=600&&access(s,a,{...t,cultivationAid:{kind,item,potential:true}},d.key)))result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item,potential:true}}});
    }
    if(d.insight&&['material','medicine'].includes(kind)){
     const insight=ids.map(item=>({item,value:value(s,item,d.key,kind,'insight-'+d.insight)})).filter(x=>x.value>=120).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{kind,item:x.item,insight:true}},d.key));
