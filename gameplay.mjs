@@ -272,7 +272,7 @@ function activityInterruption(before,after,q,r){
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
  if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
- if(r.occupation?.mentorship)return 'mentorship-completed';
+ if(r.occupation?.mentorship||r.trainingMentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;
 }

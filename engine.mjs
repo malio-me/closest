@@ -2505,7 +2505,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Historical sessions have actual personal costs and outcomes but are not
  // current actions, NPC turns, patron rewards, events or world time.
  if(historical)return {state:n,result};
- if(planned.trainingMentorship){const lesson=planned.trainingMentorship;result.trainingMentorship=lesson;const teacher=n.actors[lesson.mentor].agency;teacher.memory.push({revision:n.revision,time:n.time,actorId:q.actorId,targetId:q.targetId,intent:q.intent,outcome:success?'lesson-taught':'lesson-attempted'});if(teacher.memory.length>64)teacher.memory.splice(0,teacher.memory.length-64);if(teacher.routine){delete teacher.routine.pending;teacher.routine.nextAt=Math.max(teacher.routine.nextAt,n.time+1);}}
+ if(planned.trainingMentorship){const lesson=planned.trainingMentorship;result.trainingMentorship=lesson;const teacher=n.actors[lesson.mentor].agency;teacher.memory.push({revision:n.revision,time:n.time,actorId:q.actorId,targetId:q.targetId,intent:q.intent,outcome:success?'lesson-taught':'lesson-attempted'});if(teacher.routine){delete teacher.routine.pending;teacher.routine.nextAt=Math.max(teacher.routine.nextAt,n.time+1);}}
  recordHuntContribution(s,q,t,result);
  if(affiliation&&q.intent!=='request-care'&&achieved(result))result.affiliation=applyAffiliation(n,q.actorId,affiliation);
  const circleContest=applyCirclePrize(n,q,circlePrize,success)??recordCircleFinish(n,q,result);if(circleContest)result.circleContest=circleContest;
@@ -2934,7 +2934,7 @@ function planAction(s,q,principal,remaining){
  const politics=politicsIntent?preparePolitics(s,a,t,q):null;if(politics?.reason)return fail(politics.reason);
  const affiliation=prepareAffiliation(s,t,q.actorId);if(affiliation?.reason)return fail(affiliation.reason);
  const trainingMentorship=prepareNativeMentorship(s,q,t,{martial,soul,arcane,runic,dimensional,transmutation,covenant,mysticism,godhood});if(trainingMentorship?.reason)return fail(trainingMentorship.reason);
- if(trainingMentorship&&activeControl(s,trainingMentorship.mentor))return fail('mentorship-unavailable');
+ if(trainingMentorship&&(activeControl(s,trainingMentorship.mentor)||activeRecovery(s,trainingMentorship.mentor)))return fail('mentorship-unavailable');
  if(!!t.organisation!==organisationIntent)return fail('unsupported');
  const organisation=organisationIntent?prepareOrganisation(s,a,t,q):null;if(organisation?.reason)return fail(organisation.reason);
  if(!!t.goods!==goodsIntent)return fail('unsupported');

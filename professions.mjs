@@ -1,3 +1,4 @@
+import {prepareSponsoredTraining} from './academy-sponsorship.mjs';
 import {validateAssessmentTarget,prepareAssessment,applyAssessment} from './academy-assessments.mjs';
 import {contextualConversations} from './dialogue.mjs';
 import {recordBeastTraining} from './npc-agency.mjs';
@@ -246,7 +247,7 @@ export function nativeLesson(s,a,b,t){
   }else if(key==='godhood'){
    rank=n.proofs.length;const i=m.proofs.length;proven=p.kind==='refine-firmament'&&rank>i&&n.alignment?.[i]===l.alignmentRequirements?.[i]&&!!l.alignmentRequirements?.[i];
   }
-  if(!proven||manual&&(!teacher.knowledge.includes(manual)||!student.knowledge.includes(manual)))continue;
+  if(!proven||manual&&(!teacher.knowledge.includes(manual)||!student.knowledge.includes(manual))||prepareSponsoredTraining(s,a,t,p.seconds)?.reason)continue;
   const f=t.affiliation,o=s.organisations?.[f?.id],member=o?.members[a];
   if(f&&(!member||!f.roles.includes(member.role)||member.standing<(f.minimumStanding??-100)||!student.knowledge.includes(o.entryFact??'fact-'+f.id)))continue;
   // A higher standing or a family title never substitutes for native proof.
@@ -254,22 +255,26 @@ export function nativeLesson(s,a,b,t){
   // when the teacher occupies an actual senior role.
   const shared=Object.entries(s.organisations??{}).filter(([id,o])=>o.members[a]&&o.members[b]&&student.knowledge.includes(o.entryFact??'fact-'+id)&&teacher.knowledge.includes(o.entryFact??'fact-'+id)&&(o.roles[o.members[b].role]?.rank??0)>(o.roles[o.members[a].role]?.rank??0));
   const family=shared.some(([id])=>s.world?.entities[id]?.kind==='noble-house'),institution=shared.some(([id,o])=>o.academy||o.circle||['sect','cultivation-sect','guild','order'].includes(s.world?.entities[id]?.kind));
-  return {key,rank,seconds:p.seconds,factor:family?5:institution?4:3,kind:family?'family-mentor':institution?'institutional-mentor':'native-mentor'};
+  const remaining=key==='mysticism'?l.liturgyRequirements[m.proofs.length]-(m.liturgy?.[m.proofs.length]??0):key==='covenant'?l.studyRequirements[p.subject]-(m.study[p.subject]??0):undefined;
+  if(remaining!==undefined&&remaining<=0)continue;
+  return {key,rank,seconds:p.seconds,remaining,factor:family?5:institution?4:3,kind:family?'family-mentor':institution?'institutional-mentor':'native-mentor'};
  }
  return null;
 }
 export function prepareNativeMentorship(s,q,t,plans){
+ if(!Object.values(plans).some(x=>x?.gain>0||x?.studyGain>0))return null;
  const record=mentorships(s,q.actorId).find(x=>x.student===q.actorId&&x.target===q.targetId&&x.status==='active'&&x.native===true);
  if(!record)return null;
  const lesson=nativeLesson(s,q.actorId,record.mentor,t),plan=lesson&&plans[lesson.key];
  if(!lesson||!plan||s.time+lesson.seconds>record.until)return {reason:'mentorship-unavailable'};
  // Do not batch teacher time or multiply already-completed evidence. The
  // native owner provides the exact remaining workload; retain its costs.
- const field=plan.sustainedGainField??(lesson.key==='transmutation'||lesson.key==='covenant'?'studyGain':'gain'),remaining=plan.sustainedRemaining;
+ const field=plan.sustainedGainField??(lesson.key==='transmutation'||lesson.key==='covenant'?'studyGain':'gain'),remaining=plan.sustainedRemaining??lesson.remaining;
  if(!Number.isSafeInteger(remaining)||remaining<=0||!Number.isSafeInteger(plan[field])||plan[field]<=0)return {reason:'mentorship-capability'};
  const quality=plan.trainingEnvironment?.factor??1;
- plan[field]=Math.min(remaining,Math.floor(plan[field]*Math.max(quality,lesson.factor)/quality));
- if(lesson.factor>=quality)plan.trainingEnvironment={kind:lesson.kind,factor:lesson.factor};
+ const suppressed=quality<1;
+ plan[field]=Math.min(remaining,Math.floor(plan[field]*(suppressed?lesson.factor:Math.max(quality,lesson.factor)/quality)));
+ if(!suppressed&&lesson.factor>=quality)plan.trainingEnvironment={kind:lesson.kind,factor:lesson.factor};
  delete plan.sustainedRemaining;
  return {id:record.id,mentor:record.mentor,student:record.student,target:record.target,system:lesson.key,factor:Math.max(quality,lesson.factor)};
 }
@@ -291,8 +296,10 @@ function localMentorshipOptions(s,a){
  const actor=s.actors[a];if(!actor.living?.health.hp)return [];
  const contextual=new Map(contextualConversations(s,a).map(x=>[x.npcId,x]));
  const active=new Set(mentorships(s,a).filter(x=>x.status==='active').map(x=>x.target));
- const nativeOptions=[];
- for(const [b,conversation] of contextual)for(const [targetId,t] of Object.entries(s.targets)){
+ const nativeOptions=[],teachers=new Map(contextual);
+ if(!actor.agency)for(const [targetId,t] of Object.entries(s.targets))if(t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&t.location===actor.location&&s.actors[t.social.npc]?.location===actor.location&&s.actors[t.social.npc]?.agency)teachers.set(t.social.npc,{targetId,name:s.actors[t.social.npc].living.name});
+ const nativeTargets=Object.entries(s.targets).filter(([id,t])=>!active.has(id)&&t.location===actor.location&&['martial','soul','arcane','runic','dimensional','transmutation','covenant','mysticism','godhood'].some(key=>t[key]));
+ for(const [b,conversation] of teachers)for(const [targetId,t] of nativeTargets){
   if(active.has(targetId)||t.location!==actor.location)continue;
   const lesson=nativeLesson(s,a,b,t);if(lesson)nativeOptions.push({targetId,conversationTarget:conversation.targetId,mentor:b,name:conversation.name??s.actors[b].living.name,discipline:lesson.key,subject:t[lesson.key].subject??t[lesson.key].kind,seconds:lesson.seconds,fee:0,factor:lesson.factor});
  }
