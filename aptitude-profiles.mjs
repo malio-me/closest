@@ -9,12 +9,12 @@ export function groupedAptitudeGrade(grades,b,i,j,clusters){
 // A permanent improvement uses the existing broad and correlated family
 // entries. Preserve every possible original focus; if ambiguity would change
 // the result, refuse rather than inventing a different talent distribution.
-export function planAptitudeImprovement(s,a,system,families,focused){
+export function planAptitudeImprovement(s,a,system,families,focused,familyKey=k=>system+'-'+k){
  const ps=s.actors[a]?.living?.development?.potential??[],grades=['F','E','D','C','B','A','S','SS'];
  const broad=ps.find(g=>g.disciplines.includes(system));
  if(!broad||broad.disciplines.length!==1)return null;
  const b=grades.indexOf(broad.profile);if(b<0||b>=grades.length-1)return null;
- const entries=families.map(k=>ps.find(g=>g.group===system+'-'+k&&g.disciplines.length===1&&g.disciplines[0]===system+'-'+k));
+ const entries=families.map(k=>ps.find(g=>g.group===familyKey(k)&&g.disciplines.length===1&&g.disciplines[0]===familyKey(k)));
  if(entries.some(g=>!g))return null;
  const possible=families.map((_,j)=>j).filter(j=>entries.every((g,i)=>g.profile===focused(b,i,j)));
  if(!possible.length)return null;
