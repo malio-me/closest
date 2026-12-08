@@ -28,9 +28,27 @@ const recoveryKinds={
  covenant:{resonate:'recovery',regulate:'stabilization'},
  mysticism:{'prepare-rite':'recovery'},godhood:{'draw-essence':'recovery'}
 };
+// Only native internal construction and genuine inherited expressions.
+const structureKinds={
+ martial:['open-pathway','open-gate','open-linked-pathways','form-chamber'],
+ soul:['open-structure'],arcane:['open-structure'],runic:[],
+ dimensional:['open-position','open-lattice-batch'],
+ transmutation:['open-position','open-genesis-batch'],
+ covenant:['open-position','open-nexus-batch'],mysticism:[],
+ godhood:['open-position','open-firmament-batch','open-inherited-anatomy']
+};
+const heritageKinds={
+ martial:['awaken-trait','evolve-constitution'],soul:['awaken-trait','evolve-soul-constitution'],
+ arcane:['awaken-arcane-trait','evolve-arcane-trait'],runic:['awaken-runic-trait'],
+ dimensional:['awaken-dimensional-trait','evolve-dimensional-trait'],
+ transmutation:['awaken-genesis-trait','evolve-genesis-trait'],
+ covenant:['awaken-covenant-trait','evolve-covenant-trait'],
+ mysticism:['awaken-mysticism-trait','evolve-mysticism-trait'],
+ godhood:['awaken-divine-trait','evolve-divine-trait']
+};
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const property=(k,mode)=>mode?'native-'+mode+'-'+k:'cultivation-'+k;
-const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>/^(cultivation-|native-recovery-|native-stabilization-|native-protection-|native-reconstruction-)/.test(k)&&v>=40);
+const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>/^(cultivation-|native-recovery-|native-stabilization-|native-protection-|native-reconstruction-|native-structure-|native-heritage-|native-insight-)/.test(k)&&v>=40);
 const aidFactor=(x,kind,v)=>1+Math.min(kind==='material'&&(x.material?.grade??0)>=5?5:3,Math.floor(v/40));
 // Concentrated absorption is an explicit risky use of two compatible rare
 // trophies. Affinity is derived from actual material properties, not rank.
@@ -39,8 +57,9 @@ const concentrated=(x,k,v)=>x.kind==='material'&&x.material?.grade>=5&&v>=160&&x
 const hazards={martial:'physical-exhaustion-or-vital-loss',soul:'coherence-loss',arcane:'stability-loss',runic:'mana-loss',dimensional:'strain-and-lattice-wear',transmutation:'regulatory-strain-and-metabolic-loss',covenant:'resonance-strain',mysticism:'sacred-charge-loss',godhood:'divine-essence-loss'};
 function practice(s,t){
  const key=Object.keys(specs).find(k=>t[k]),p=key&&t[key],l=p&&s[specs[key][1]]?.[p.law];
- const recovery=p&&recoveryKinds[key][p.kind];
- return l?.groupedAptitude&&(specs[key][2].includes(p.kind)||transitions[key].includes(p.kind)||recovery)?{key,p,l,breakthrough:transitions[key].includes(p.kind),recovery}:null;
+ const recovery=p&&(recoveryKinds[key][p.kind]??(structureKinds[key].includes(p.kind)?'structure':heritageKinds[key].includes(p.kind)?'heritage':undefined));
+ const insight=p&&specs[key][2].includes(p.kind)?(key==='soul'?p.kind.slice(6):p.subject):undefined;
+ return l?.groupedAptitude&&(specs[key][2].includes(p.kind)||transitions[key].includes(p.kind)||recovery)?{key,p,l,breakthrough:transitions[key].includes(p.kind),recovery,insight}:null;
 }
 function value(s,item,key,kind,mode){
  const x=s.goods?.items[item],prop=property(key,mode);
@@ -53,14 +72,14 @@ function value(s,item,key,kind,mode){
 }
 export function validCultivationAid(s,t){
  const a=t.cultivationAid,k=practice(s,t);
- if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive','protection'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough||k.recovery)||a.protection!==undefined&&(!a.intensive||typeof a.protection!=='string'||a.protection===a.item||s.goods.items[a.protection]?.kind!=='medicine'||!s.goods.items[a.protection]?.creationRecord)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
+ if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive','protection','insight'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough||k.recovery)||a.insight!==undefined&&(a.insight!==true||!k.insight||a.intensive||!['material','medicine'].includes(a.kind))||a.protection!==undefined&&(!a.intensive||typeof a.protection!=='string'||a.protection===a.item||s.goods.items[a.protection]?.kind!=='medicine'||!s.goods.items[a.protection]?.creationRecord)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
  const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool';
 }
 function access(s,a,t,k,modeOverride){
  const d=t.cultivationAid,x=s.goods.items[d.item],actor=s.actors[a];
  if(actor.location!==t.location||annihilatedLocation(s,t.location))return null;
  if(t.kinshipAccess&&prepareKinship(s,t,a)?.reason)return null;
- const mode=modeOverride??practice(s,t)?.recovery,v=value(s,d.item,k,d.kind,mode);
+ const descriptor=practice(s,t),mode=modeOverride??(d.insight?'insight-'+descriptor.insight:descriptor?.recovery),v=value(s,d.item,k,d.kind,mode);
  if(v<40||Object.values(x.appraisal??{}).some(f=>!actor.knowledge.includes(f))||d.intensive&&!concentrated(x,k,v))return null;
  if(d.kind==='facility'){
   const owner=facilityOwner(x),o=s.organisations?.[owner];
@@ -86,6 +105,33 @@ export function prepareCultivationAid(s,q,t,plans){
  if(!validCultivationAid(s,t))return {reason:'cultivation-aid'};
  const {key,p,l,breakthrough,recovery}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key);
  if(!m||!plan||plan.reason||!support)return {reason:'cultivation-aid'};
+ if(recovery==='structure'||recovery==='heritage'){
+  if(!['material','medicine'].includes(support.kind)||support.value<120)return {reason:'cultivation-aid'};
+  // The ordinary native planner has already established eligibility,
+  // including original reserve, sequence, rank and inherited identity.
+  // Exceptional catalysts ease construction stress and its investment;
+  // they cannot create extra positions or an unowned constitution.
+  const discount=Math.min(60,Math.floor(support.value/40)*10);
+  const fields={martial:[['p','vitalCost']],soul:[['p','su']],arcane:[['action','cost']],runic:[['action','cost']],dimensional:[[null,'sru'],[null,'strain']],transmutation:[[null,'gcu'],[null,'strain']],covenant:[[null,'cru'],[null,'strain']],mysticism:[[null,'charge']],godhood:[[null,'deu']]}[key];
+  const effects=[];
+  for(const [container,field] of fields){
+   const base=container?plan[container]?.[field]:plan[field];
+   if(!Number.isSafeInteger(base)||base<=0)continue;
+   const cost=Number((BigInt(base)*BigInt(100-discount)+99n)/100n);
+   // Structural strain may be absorbed entirely when it is one unit.
+   const actual=field==='strain'?Math.floor(base*(100-discount)/100):Math.max(1,cost);
+   if(actual>=base)continue;
+   if(container)plan[container]={...plan[container],[field]:actual};else plan[field]=actual;
+   effects.push({field,base,cost:actual});
+  }
+  // A zero-cost native awakening still has a real resolution hurdle.
+  // Catalyst affects that roll only when no native investment is reduced.
+  const proofModifier=effects.length?0:Math.min(5,Math.floor(support.value/40));
+  if(proofModifier&&(!Number.isSafeInteger(plan.modifier+proofModifier)||plan.action.dc<=0))return {reason:'cultivation-aid'};
+  plan.modifier+=proofModifier;
+  const {factor,...paid}=support;
+  return {...paid,system:key,mode:recovery,...(p.subject!==undefined?{subject:p.subject}:p.group!==undefined?{group:p.group}:{}),...(effects.length?{effects}:{proofModifier})};
+ }
  if(recovery==='reconstruction'){
   // A real, already eligible native reconstruction is supported by a
   // compatible regenerative substrate. Do not remove injury gates or
@@ -141,6 +187,16 @@ export function prepareCultivationAid(s,q,t,plans){
  // Do not expose an intensive session when ordinary absorption would
  // already finish the preparation. The native action owns the roll and
  // its failure effects; both portions are spent even on failure.
+ if(t.cultivationAid.insight){
+  // A specifically resonant treasure contains a finite insight, not a
+  // universal learning multiplier. It adds bounded native preparation.
+  if(support.value<120)return {reason:'cultivation-aid'};
+  const base=plan[field],gain=Number([BigInt(remaining),BigInt(base)+BigInt(support.value)*10n].reduce((a,b)=>a<b?a:b));
+  if(gain<=base)return {reason:'cultivation-aid'};
+  plan[field]=gain;delete plan.sustainedRemaining;
+  const {factor,...paid}=support;
+  return {...paid,system:key,mode:'insight',subject:p.subject??p.kind.slice(6),insightGain:gain-base};
+ }
  let protection;
  if(support.intensive){
   if(t.cultivationAid.protection){
@@ -183,6 +239,10 @@ export function cultivationAidCandidates(s,a,contextual=[]){
   for(const [kind,ids] of [['material',stock],['medicine',stock],['facility',facilities],['treasure',items]]){
    const best=ids.map(item=>({item,kind,value:value(s,item,d.key,kind,d.recovery)})).filter(x=>x.value>=40).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind}},d.key));
    if(best)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:best.item}}});
+   if(d.insight&&['material','medicine'].includes(kind)){
+    const insight=ids.map(item=>({item,value:value(s,item,d.key,kind,'insight-'+d.insight)})).filter(x=>x.value>=120).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{kind,item:x.item,insight:true}},d.key));
+    if(insight)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:insight.item,insight:true}}});
+   }
    // Autonomous actors do not silently choose a risky alternative to their
    // existing ordinary practice. Explicit authored goals still use the planner.
    if(kind==='material'&&!actor.agency&&!d.breakthrough&&!d.recovery){
