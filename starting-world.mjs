@@ -4,7 +4,7 @@ import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-so
 import {chooseHistoricalEra,applyEraDefinitions,applyLocalEraDefinitions,regionalEra,scopedEra,historicalWorldBatch,historicalOriginBatches,eraMasterBatches} from './historical-eras.mjs';
 import {enduranceDevelopment} from './physical-health.mjs';
 import {adventurerProfession,adventurerFoundation} from './adventurer-contracts.mjs';
-import {huntCraftProfessions,huntCraftFoundation,cultivationRestorativeFoundation} from './hunt-crafting.mjs';
+import {huntCraftProfessions,huntCraftFoundation,cultivationRestorativeFoundation,heavenlyTreasureFoundation} from './hunt-crafting.mjs';
 import {greatBestiary} from './starting-world-bestiary.mjs';
 import {griffinHighlands} from './starting-world-highlands.mjs';
 import {dragonTerritory} from './starting-world-dragons.mjs';
@@ -545,6 +545,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  for(const b of greatBestiary({...helpers,route,detailedWildlife,progressionDifficulty}))s=register(s,b,'bestiary-'+Object.keys(b.worldScopes)[0]);
  const craft=huntCraftFoundation(helpers,progressionDifficulty);s=register(s,craft,'hunt-craft-foundation');
  if(progressionDifficulty==='high')s=register(s,cultivationRestorativeFoundation(),'cultivation-restoratives');
+ if(progressionDifficulty==='high')s=register(s,heavenlyTreasureFoundation(helpers),'heavenly-treasures');
  const weaponActions={targets:{}};for(const [key,x] of Object.entries(s.targets)){if(x.combat?.hunterKit&&['resonance-flare','spirit-seal'].includes(x.combat.hunterKit)){const id=key.replace('-counter-'+x.combat.hunterKit,'-weapon-counter');const t=structuredClone(x);delete t.combat.hunterKit;t.combat.weapon=true;t.combat.damage=18;weaponActions.targets[id]=t;const special=structuredClone(t);special.combat.weaponPower=true;special.context.requiresKnowledge.push(x.combat.hunterKit==='resonance-flare'?'fact-ember-resonance':'fact-oath-severance');weaponActions.targets[id.replace('-weapon-counter','-weapon-release')]=special;}}
  for(const [key,t] of Object.entries(weaponActions.targets))if(key.endsWith('-weapon-counter')&&t.combat.damageKind==='magical'){
   const native=structuredClone(t);native.context.cost=0;native.combat.scaling='native';native.arcaneUse={spell:'academy-flame-lance',application:'heat'};weaponActions.targets[key.replace('-weapon-counter','-flame-focus')]=native;
