@@ -88,7 +88,7 @@ export function registerMysticism(s,inputs){
  registerMysticismInfrastructure(s,inputs);
 }
 export function validateMysticismTarget(s,t){
- if(own(t,'mysticism')){const p=t.mysticism,l=s.mysticismLaws?.[p?.law],base=['law','kind','seconds','dc'],fields=x=>only(p,[...base,...x]);if(!l||!only(t,['location','progress','mysticism','secret','opportunity'])||!kinds.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid Mysticism target');
+ if(own(t,'mysticism')){const p=t.mysticism,l=s.mysticismLaws?.[p?.law],base=['law','kind','seconds','dc'],fields=x=>only(p,[...base,...x]);if(!l||!only(t,['location','progress','mysticism','secret','opportunity','cultivationAid'])||!kinds.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid Mysticism target');
  if(mysticIdentityKinds.includes(p.kind)){if(!validMysticIdentityTarget(s,l,t,p,fields))throw Error('invalid Mysticism identity target');return;}
  if(p.kind==='assess'){if(!fields([]))throw Error('invalid Mysticism assessment');return;}
  const site=s.mysticismSites?.[p.site];if(!site||site.law!==p.law)throw Error('invalid Mysticism target site');
