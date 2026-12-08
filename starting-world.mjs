@@ -143,7 +143,7 @@ function politicalBatches(r,opening,generatedWorld=false){
  }
  return batches;
 }
-function academyBatch(r){
+function academyBatch(r,progressionDifficulty='standard'){
  const b=batch(),id=r.id,capital=id+'-capital',academy=id+'-academy',professor=id+'-professor';
  b.entities[academy]=entity('academy',r.academy,academyPaths[id].summary+' Admissions and inter-academy assessment are institutionally administered.',[link('entity',id),link('entity',capital),link('actor',professor),...r.students.map((_,i)=>link('actor',id+'-student-'+(i+1)))]);
  b.facts['fact-'+academy]=fact(academy,r.academy+': '+academyPaths[id].summary+' '+r.professor+' leads the initial faculty.');
@@ -160,7 +160,7 @@ function academyBatch(r){
  b.accounts.push(academy);b.stocks[academy]={};
  b.organisations[academy]=institution({member:role('Student',0),leader:role('Faculty chair',2,['appoint','treasury']),assistant:role('Faculty member',1)},[[professor,'leader'],[assistant,'assistant'],...students.map(s=>[s,'member'])]);
  b.organisations[academy].open=true;b.organisations[academy].academy=structuredClone(academyPolicies[id]);
- addAcademyPaths(b,id,academy,students);
+ addAcademyPaths(b,id,academy,students,progressionDifficulty);
  addFoundationArena(b,id,academy,students,professor);
  const circles=circleBatch(r);for(const k of ['entities','facts','actors','targets','stocks','organisations','lifecycles','backgrounds'])Object.assign(b[k],circles[k]);b.accounts.push(...circles.accounts);for(const a of Object.keys(circles.actors))b.organisations[academy].members[a]={role:'member'};
  // Returning students are acquainted with the two publicly active societies;
@@ -449,7 +449,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  s=register(s,continentalPools(s),'continental-inheritance-pools');
  s=register(s,{arcaneSpells:{'academy-focused-lance':{law:'foundation-arcane',name:'Focused Flame Lance',components:['flame','lance','focus'],seconds:3}}},'refined-arcane-spell');
  s=register(s,{arcaneSpells:advancedArcaneSpells()},'advanced-arcane-spells');
- for(const r of regions){for(const politics of politicalBatches(r,generatedWorld&&creation?.house?{house:creation.house,age:playerAge,seed:worldSeed,ancestry:{race:creation.race??'human',subtype:creation.subtype,mixedHeritage:creation.mixedHeritage}}:undefined,generatedWorld))s=register(s,politics,r.id+'-politics-'+Object.keys(politics.families)[0]);const academy=applyEraDefinitions(academyBatch(r),era),extra={targets:{}};for(const [key,t] of Object.entries(academy.targets))if(t.travel||t.social||key.startsWith('join-')||key.startsWith('leave-')||key.includes('-arcane-alternate-')||key.includes('-honours-')||key.endsWith('-public-preparation')||key.endsWith('-research-apprentice')||key.endsWith('-research-exam')===false&&key.endsWith('-public-preparation')){extra.targets[key]=t;delete academy.targets[key];}s=register(s,academy,r.id+'-academy');s=register(s,extra,r.id+'-academy-facilities');}
+ for(const r of regions){for(const politics of politicalBatches(r,generatedWorld&&creation?.house?{house:creation.house,age:playerAge,seed:worldSeed,ancestry:{race:creation.race??'human',subtype:creation.subtype,mixedHeritage:creation.mixedHeritage}}:undefined,generatedWorld))s=register(s,politics,r.id+'-politics-'+Object.keys(politics.families)[0]);const academy=applyEraDefinitions(academyBatch(r,progressionDifficulty),era),extra={targets:{}};for(const [key,t] of Object.entries(academy.targets))if(t.travel||t.social||key.startsWith('join-')||key.startsWith('leave-')||key.includes('-arcane-alternate-')||key.includes('-honours-')||key.endsWith('-public-preparation')||key.endsWith('-research-apprentice')||key.endsWith('-research-exam')===false&&key.endsWith('-public-preparation')){extra.targets[key]=t;delete academy.targets[key];}s=register(s,academy,r.id+'-academy');s=register(s,extra,r.id+'-academy-facilities');}
  s=register(s,continentalBirthRegions(regions),'continental-birth-regions');
  // Trial realm links require the registered Dravaryn capital; train only after regional entities exist.
  for(const [i,b] of martialTrainingBatches(martial.martialLaws['foundation-martial'],martial.martialTechniques,{entity,link,fact,route}).entries())s=register(s,b,'mc01-training-'+i);
@@ -471,7 +471,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  for(const p of regionalPowers)s=register(s,buildRegionalPower(p,{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}),'power-'+p[0]);
  for(const c of mortalCommunities)s=register(s,communityBatch(c),'community-'+c.id);
  for(const r of regions)s=register(s,regionalCircleContest(r),r.id+'-circle-contest');
- for(const r of regions){const grants=regionalSponsorships(r),id=r.id,academy=id+'-academy',house='house-'+r.houses[0][0],source=s.targets[id+'-arcane-alternate-essence'];grants.targets[id+'-patron-training']={...structuredClone(source),arcane:{...source.arcane,effort:4},sponsorshipAccess:{academy,sponsor:house}};s=register(s,grants,id+'-sponsorships');}
+ for(const r of regions){const grants=regionalSponsorships(r),id=r.id,academy=id+'-academy',house='house-'+r.houses[0][0],source=s.targets[id+'-arcane-alternate-essence'];grants.targets[id+'-patron-training']={...structuredClone(source),arcane:{...source.arcane,effort:progressionDifficulty==='high'?12:4},sponsorshipAccess:{academy,sponsor:house}};if(progressionDifficulty==='high'){const run=s.targets[id+'-honours-runic'];grants.targets[id+'-patron-runic-training']={...structuredClone(run),runic:{...run.runic,effort:8},sponsorshipAccess:{academy,sponsor:house}};}s=register(s,grants,id+'-sponsorships');}
  const roads={targets:{}};
  for(const [a,b,seconds] of [['valedorn','asteria',172800],['valedorn','dravaryn',259200],['valedorn','lythria',172800],['asteria','elaris',172800],['lythria','elaris',259200]]){
   roads.targets['road-'+a+'-'+b]=route(a+'-capital',b+'-capital',seconds);roads.targets['road-'+b+'-'+a]=route(b+'-capital',a+'-capital',seconds);

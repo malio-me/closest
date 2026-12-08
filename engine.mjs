@@ -25,7 +25,7 @@ import {racialProtection,validateMortalSpecies,racialAdultYears} from './species
 import {validateAcademicAssessments,assessmentView} from './academy-assessments.mjs';
 import {validateCircleContests,prepareCirclePrize,applyCirclePrize,recordCircleFinish,circleContestView} from './academy-circle-contests.mjs';
 import {circleView} from './academy-circles.mjs';
-import {validateSponsoredTraining,prepareSponsoredTraining,validateSponsorships,prepareSponsorship,applySponsorship,sponsorshipView} from './academy-sponsorship.mjs';
+import {validateSponsoredTraining,prepareSponsoredTraining,sponsoredTrainingUntil,validateSponsorships,prepareSponsorship,applySponsorship,sponsorshipView} from './academy-sponsorship.mjs';
 import {validateArenaMatches,prepareArena,applyArena,arenaView} from './academy-arena.mjs';
 import {publishedRegisters} from './starting-world-registers.mjs';
 import {applyArchitectureTrauma,architectureWoundView} from './native-trauma.mjs';
@@ -186,7 +186,8 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  // An academy study may aggregate only a nonnegative standing award, never
  // institutional objectives, finite opportunities or borrowed effects.
  const affiliation=p.affiliation,academy=affiliation&&s.organisations?.[affiliation.id]?.academy&&!affiliation.objective&&(affiliation.standing??0)>=0;
- if(!p.certain||!native?.sustainedRemaining||!Number.isSafeInteger(unitGain)||unitGain<=0||!Object.keys(p.t).every(k=>['location','progress',key].includes(k)||k==='affiliation'&&academy)||p.exertion.cost||activeRecovery(s,q.actorId))return {reason:'sustained-not-safe'};
+ const sponsorUntil=sponsoredTrainingUntil(s,q.actorId,p.t),sponsored=academy&&Number.isSafeInteger(sponsorUntil);
+ if(!p.certain||!native?.sustainedRemaining||!Number.isSafeInteger(unitGain)||unitGain<=0||!Object.keys(p.t).every(k=>['location','progress',key].includes(k)||k==='affiliation'&&academy||k==='sponsorshipAccess'&&sponsored)||p.exertion.cost||activeRecovery(s,q.actorId))return {reason:'sustained-not-safe'};
  // Use the same quiet-period boundaries and hostility checks as waiting.
  const unit=p.action.seconds,limit=Math.min(30*86400,completeBy-s.time,Number.MAX_SAFE_INTEGER-s.time),mana=p.action.cost;
  // Each native owner supplies the ordinary prepared expenditure. Only
@@ -195,7 +196,7 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  const nativeCost=costs[key],cost=nativeCost?.[2]??0;
  const reserve=nativeCost?s[trainingOwners[key]][q.actorId][nativeCost[1]]:0;
  if(!Number.isSafeInteger(cost)||cost<0||native.strain||native.metabolic||native.consume?.length||native.consume?.amount||native.charge)return {reason:'sustained-not-safe'};
- const bounds=[['requested',requested],['benchmark-ready',Math.ceil(native.sustainedRemaining/unitGain)],['resource',mana?Math.floor(a.mana/mana):Number.MAX_SAFE_INTEGER],...(cost?[[nativeCost[0],Math.floor(reserve/cost)]]:[]),['time-limit',Math.floor(limit/unit)],['overflow',Number.MAX_SAFE_INTEGER-p.t.progress]];
+ const bounds=[['requested',requested],['benchmark-ready',Math.ceil(native.sustainedRemaining/unitGain)],['resource',mana?Math.floor(a.mana/mana):Number.MAX_SAFE_INTEGER],...(cost?[[nativeCost[0],Math.floor(reserve/cost)]]:[]),...(sponsored?[['sponsorship-end',Math.floor((sponsorUntil-s.time)/unit)]]:[]),['time-limit',Math.floor(limit/unit)],['overflow',Number.MAX_SAFE_INTEGER-p.t.progress]];
  let sessions=Math.min(...bounds.map(x=>x[1]));if(sessions<1)return {reason:bounds.find(x=>x[1]===sessions)[0]};
  const period=quietPeriod(s,q.actorId,sessions*unit);if(period.reason)return period;
  const beforeBoundary=Math.floor(period.seconds/unit);if(beforeBoundary<1)return {reason:'period-boundary'};
@@ -294,7 +295,7 @@ function registeredRunicTraining(s,a,t,targetId){
 }
 function institutionalTraining(s,a,t,key){
  const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a];
- return !!o&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation','opportunity'].includes(k))&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&(!t.opportunity||opportunityAvailable(s,actor,t)&&opportunityIntent(t,'cultivate-'+key))&&!prepareAffiliation(s,t,a)?.reason;
+ return !!o&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation','opportunity','sponsorshipAccess'].includes(k))&&!prepareSponsoredTraining(s,a,t,t[key].seconds)?.reason&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&(!t.opportunity||opportunityAvailable(s,actor,t)&&opportunityIntent(t,'cultivate-'+key))&&!prepareAffiliation(s,t,a)?.reason;
 }
 // First native study is an explicit action, not a new rank or a background
 // edit. The ordinary native registration owner assigns any missing aptitude
