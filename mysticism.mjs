@@ -161,7 +161,7 @@ export function applyMysticism(s,q,plan,success){
  if(advancedKinds.includes(kind)||['use-domain','use-mandate'].includes(kind)){const result=applyAdvanced(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...result};}
  if(middleKinds.includes(kind)||['use-manifestation','use-legate','use-sanctified'].includes(kind)){applyMiddle(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{})};}
  if(kind==='use-blessing'){s.mysticismBlessings[a].status='spent';return {kind,success,modifier:plan.modifier};}
- if(!success)return {kind,success,chargeSpent:plan.charge};
+ if(!success){const backlash=plan.intensiveCultivation?Math.min(m.charge,Math.ceil(cap(s,a,l,m)/20)):0;if(backlash)m.charge-=backlash;return {kind,success,chargeSpent:plan.charge+backlash,...(backlash?{backlash:{charge:backlash},charge:m.charge}:{})};}
  if(kind==='assess')m.assessed=true;
  else if(kind==='petition')(s.mysticismRequests??={})[a]={site:p.site,purpose:p.purpose,beneficiary:plan.beneficiary,status:'pending',until:s.time+l.permissionSeconds,...(p.mission?{mission:p.mission}:{})};
  else if(kind==='answer'||kind==='decline')s.mysticismRequests[plan.subject].status=kind==='answer'?'approved':'declined';
