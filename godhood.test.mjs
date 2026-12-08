@@ -131,7 +131,9 @@ test('independent divinities transmit shaping knowledge and adapt it through the
   independent.actors[id].agency.personality.ambition=0;independent.actors[id].agency.personality.caution=100;independent.divineFirmaments[id].deu=2000;
   const q={...request(independent,id),actorId:id,intent:'npc-turn'},out=resolve(independent,q,'world');
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.kind,'guard');assert.equal(out.state.actors[id].combatGuard.counter.system,'godhood');assert.equal(out.state.actors[id].combatGuard.counter.against,'kinetic');
-  assert.equal(out.state.divineFirmaments[id].deu,0);assert.equal(out.state.actors[id].mana,independent.actors[id].mana-2);assert.deepEqual(out.state.divinities,independent.divinities);assert.deepEqual(out.state.divineEssenceSources,independent.divineEssenceSources);validate(out.state);assert.deepEqual(resolve(out.state,q,'world'),out);
+  // The newly accessible domain interception is cheaper than an anchor.
+  // Respect the independently selected lawful response and its actual cost.
+  assert.equal(out.result.godhood.kind,'use-domain');assert.equal(out.result.godhood.deuSpent,1000);assert.equal(out.state.divineFirmaments[id].deu,1000);assert.equal(out.state.actors[id].mana,independent.actors[id].mana-2);assert.deepEqual(out.state.divinities,independent.divinities);assert.deepEqual(out.state.divineEssenceSources,independent.divineEssenceSources);validate(out.state);assert.deepEqual(resolve(out.state,q,'world'),out);
  }
  for(const [i,id] of peers.entries()){
   const domain=combat.divineFirmaments[id].domain;

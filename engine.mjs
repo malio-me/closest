@@ -1554,17 +1554,17 @@ export function inspectNativeApplications(s,actorId,principal){
  }
  return {revision:s.revision,time:s.time,options};
 }
-function validCovenantCombat(x){return record(x)&&Object.keys(x).every(k=>['pact','mode','opponent','tempo','investment'].includes(k))&&validId(x.pact)&&['cooperative','embodiment'].includes(x.mode)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);}
+function validCovenantCombat(x){return record(x)&&Object.keys(x).every(k=>['pact','mode','opponent','tempo','investment'].includes(k))&&validId(x.pact)&&['cooperative','projection','embodiment'].includes(x.mode)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);}
 function covenantCombatPlan(s,a,x){
  if(!validCovenantCombat(x))return null;
- const actor=s.actors[a],m=s.covenant?.[a],p=s.covenantPacts?.[x.pact],c=p?.state,spirit=s.actors[p?.spirit],minimum=x.mode==='cooperative'?'coordination':'embodiment';
- if(!actor?.living?.health.hp||!m?.proofs.includes(minimum)||p?.initiator!==a||p.law!==m.law||c?.status!=='fulfilled'||!c.extended||c.until<=s.time||!actor.knowledge.includes(p.fact)||!spirit?.living?.health.hp||spirit.location!==actor.location||x.mode==='embodiment'&&!c.embodied)return null;
+ const actor=s.actors[a],m=s.covenant?.[a],p=s.covenantPacts?.[x.pact],c=p?.state,spirit=s.actors[p?.spirit],minimum=({cooperative:'coordination',projection:'projection',embodiment:'embodiment'})[x.mode];
+ if(!actor?.living?.health.hp||!m?.proofs.includes(minimum)||p?.initiator!==a||p.law!==m.law||c?.status!=='fulfilled'||!c.extended||c.until<=s.time||!actor.knowledge.includes(p.fact)||!spirit?.living?.health.hp||(x.mode==='projection')===(spirit.location===actor.location)||x.mode==='embodiment'&&!c.embodied)return null;
  const guard=x.opponent===undefined;if(!guard&&!disclosedCombatOpponent(s,a,x.opponent))return null;
  const applicationId='covenant-combat-'+hash([a,x,s.revision]).slice(0,32),targetId=applicationId+'-prepare',authorizationId=applicationId+'-authorize';
  const target={location:actor.location,progress:0,context:{actorId:a,description:x.mode+' · '+(guard?'spiritual interception':x.tempo+' spiritual strike'),dc:1,cost:1,seconds:Math.max(4,guard?4:tempoProfile(x.tempo).seconds),uses:1,requiresKnowledge:[p.fact],successFacts:[]},covenantUse:{law:m.law,pact:x.pact,mode:x.mode},combat:{...(guard?{kind:'guard',mode:'counter',against:'spiritual'}:{kind:'strike',opponent:x.opponent,damage:1,damageKind:'spiritual',tempo:x.tempo}),scaling:'native',...(x.investment>1?{investment:x.investment}:{})}};
  if(!validInvestment(s,target))return null;
  const draft={location:actor.location,progress:0,context:{actorId:a,description:'Prepare a specific cooperative combat request',dc:1,cost:2,seconds:4,uses:1,requiresKnowledge:[p.fact],successFacts:[]}},n=structuredClone(s);
- try{applyRegistration(n,{targets:{[applicationId]:target,[targetId]:draft,[authorizationId]:{location:actor.location,progress:0,covenant:{law:m.law,kind:'authorize-technique',subject:x.pact,target:applicationId,seconds:4,dc:8}}}});validateCovenant(n);validateRegistry(n);validateCombat(n);}catch{return null;}
+ try{applyRegistration(n,{targets:{[applicationId]:target,[targetId]:draft,[authorizationId]:{location:spirit.location,progress:0,covenant:{law:m.law,kind:x.mode==='projection'?'project-spirit':'authorize-technique',subject:x.pact,target:applicationId,seconds:4,dc:8}}}});validateCovenant(n);validateRegistry(n);validateCombat(n);}catch{return null;}
  return {state:n,targetId,applicationId,authorizationId};
 }
 function validComposition(x){
@@ -1577,7 +1577,7 @@ function validComposition(x){
  // Direct sacred or anchored divine delivery shares composition, not native law.
  if(record(x)&&(Object.hasOwn(x,'sacredCast')||Object.hasOwn(x,'divineCast'))){
   const sacred=Object.hasOwn(x,'sacredCast'),v=x[sacred?'sacredCast':'divineCast'],anchor=sacred?'site':'domain';
-  return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>[anchor,'opponent','tempo','against','damageKind','investment',...(!sacred?['mode']:[])].includes(k))&&(!Object.hasOwn(v,'mode')||['anchor','manifestation'].includes(v.mode))&&validId(v[anchor])&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&['magical','spiritual'].includes(v.damageKind)&&!Object.hasOwn(v,'against'):!Object.hasOwn(v,'damageKind')&&(sacred?['magical','spiritual']:['kinetic','magical','spiritual']).includes(v.against));
+  return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>[anchor,'opponent','tempo','against','damageKind','investment','mode'].includes(k))&&(!Object.hasOwn(v,'mode')||(sacred?['manifestation','domain','incarnation']:['domain','anchor','authority','manifestation']).includes(v.mode))&&validId(v[anchor])&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&['magical','spiritual'].includes(v.damageKind)&&!Object.hasOwn(v,'against'):!Object.hasOwn(v,'damageKind')&&(sacred?['magical','spiritual']:['kinetic','magical','spiritual']).includes(v.against));
  }
  if(record(x)&&Object.hasOwn(x,'genesisCombat')){const v=x.genesisCombat;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['opponent','tempo','investment'].includes(k))&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  if(record(x)&&Object.hasOwn(x,'spatialCast')){const v=x.spatialCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['anchor','application','opponent','tempo','against','investment','authority'].includes(k))&&(!Object.hasOwn(v,'authority')||v.authority===true)&&validId(v.anchor)&&['weave','fold'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
@@ -1682,12 +1682,16 @@ function composeCombat(s,a,x,awareness){
   if(!actor.living?.health.hp||!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
   const m=sacred?s.mysticism?.[a]:s.divineFirmaments?.[a],def=sacred?s.mysticismSites?.[v.site]:s.divineDomains?.[v.domain];
   if(!m||!def||def.law!==m.law||!actor.knowledge.includes(def.fact))return null;
+  const mode=v.mode??(sacred?'manifestation':'anchor');
+  if(def.location!==actor.location)return null;
   if(sacred){
-   if(!m.proofs.includes('Divine Manifestation')||m.manifestation?.site!==v.site||def.patron!==m.patron)return null;
-  }else if(!m.proofs.includes('Established Divinity')||m.domain!==v.domain||m.anchor?.domain!==v.domain||m.anchor.location!==actor.location||def.location!==actor.location||v.mode==='manifestation'&&m.proofs.length<7)return null;
+   // Only the practitioner's own established sacred capacity is composed.
+   // The native planner rechecks duration, patron, and finite uses.
+   if(def.patron!==m.patron||m.proofs.length<({manifestation:6,domain:10,incarnation:14}[mode])||m[mode]?.site!==v.site||m[mode].remaining<=0||m[mode].until<=s.time)return null;
+  }else if(m.domain!==v.domain||m.proofs.length<({domain:3,anchor:4,authority:6,manifestation:7}[mode])||mode!=='domain'&&(m.anchor?.domain!==v.domain||m.anchor.location!==actor.location))return null;
   // Reuse the paid manifestation/anchor transaction. No petition, DP,
   // borrowed authority, free replenishment or advancement is supplied here.
-  const target={location:actor.location,progress:0,context:{actorId:a,description:(sacred?'Sacred manifestation':v.mode==='manifestation'?'Divine manifestation':'Anchored divinity')+' · '+(guard?against+' interception':damageKind+' '+tempo+' release'),dc:1,cost:2,seconds:Math.max(5,guard?5:tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[def.fact],successFacts:[]},...(sacred?{mysticismUse:{law:m.law,site:v.site,mode:'manifestation'}}:{godhoodUse:{law:m.law,domain:v.domain,mode:v.mode??'anchor'}}),combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind,tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:(sacred?'Sacred '+mode:mode==='anchor'?'Anchored divinity':'Divine '+mode)+' · '+(guard?against+' interception':damageKind+' '+tempo+' release'),dc:1,cost:2,seconds:Math.max(5,guard?5:tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[def.fact],successFacts:[]},...(sacred?{mysticismUse:{law:m.law,site:v.site,mode}}:{godhoodUse:{law:m.law,domain:v.domain,mode}}),combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind,tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;
   const composed=composedTarget(s,a,sacred?'direct-sacred-cast':'direct-divine-cast',target);
   if(composed)try{(sacred?validateMysticism:validateGodhood)({...s,targets:{...s.targets,[composed.id]:composed.target}});}catch{return null;}
@@ -1948,12 +1952,12 @@ function nativeCombatChoices(s,a,awareness){
   if(space.authority?.anchor===anchor&&space.authority.until>s.time)offer('spatialCast',{anchor,application,authority:true},['kinetic','magical'],true);
  }
  if(s.transmutation?.[a]?.form?.remaining>0)offer('genesisCombat',{},['kinetic']);
- const sacred=s.mysticism?.[a]?.manifestation;
- if(sacred?.remaining>0)offer('sacredCast',{site:sacred.site},['magical','spiritual'],true,['magical','spiritual']);
- const divine=s.divineFirmaments?.[a]?.anchor;
+ for(const mode of ['manifestation','domain','incarnation']){const sacred=s.mysticism?.[a]?.[mode];if(sacred?.remaining>0&&sacred.until>s.time)offer('sacredCast',{site:sacred.site,...(mode==='manifestation'?{}:{mode})},['magical','spiritual'],true,['magical','spiritual']);}
+ const firmament=s.divineFirmaments?.[a],divine=firmament?.anchor;
+ if(firmament?.proofs.length>=3&&s.divineDomains[firmament.domain]?.location===actor.location)offer('divineCast',{domain:firmament.domain,mode:'domain'},['kinetic','magical','spiritual'],true,['magical','spiritual']);
  if(divine?.location===actor.location){
   offer('divineCast',{domain:divine.domain},['kinetic','magical','spiritual'],true,['magical','spiritual']);
-  const m=s.divineFirmaments[a];if(m.proofs.length>=7&&m.manifestation?.remaining>0&&m.manifestation.until>s.time)offer('divineCast',{domain:divine.domain,mode:'manifestation'},['kinetic','magical','spiritual'],true,['magical','spiritual']);
+  const m=s.divineFirmaments[a];if(m.proofs.length>=6)offer('divineCast',{domain:divine.domain,mode:'authority'},['kinetic','magical','spiritual'],true,['magical','spiritual']);if(m.proofs.length>=7&&m.manifestation?.remaining>0&&m.manifestation.until>s.time)offer('divineCast',{domain:divine.domain,mode:'manifestation'},['kinetic','magical','spiritual'],true,['magical','spiritual']);
  }
  for(const [site,artifact] of Object.entries(s.runicArtifacts??{})){
   const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||!def.portable&&def.location!==actor.location||def.host&&(!hostSound(s,a,def)||equipped?.item!==def.host.item))continue;
