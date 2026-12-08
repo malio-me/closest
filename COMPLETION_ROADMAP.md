@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A02 Soul foundational structural breakthroughs
+
+Prospective high Soul laws now store seven actual structural minima: 4/8 facets, 9 channels, 12/24 nodes and 24/48 anchors across Perception through Refinement. Each transformation still requires its original comprehension, essence, personal SU and native proof. Real prerequisite links remain compulsory; no automatic formation, extra XP or waiting gate. Existing proof validation, historical foundations and the status view share the same threshold owner. Existing law snapshots without this optional field retain the original anatomical minima, including older high candidates. Coefficients are provisional, and the new focused exercises distinguish real resolver-based structural openings from an isolated completed-study fixture and historical authoring. Prior Arcane/Runic mastery revision a051919 completed its PR workflow successfully. No campaign migration or main merge.
+
 ## 8 December — A02 native spell and inscription mastery complexity
 
 High candidate formula practice now depends on actual complexity and minimum circle (base × 1.28^minimum × max(1, complexity/2)); Runic pattern practice depends on native design minimum and actual glyph load including adaptations (base × 1.32^minimum × max(1, load/2)). Consistent benchmarks govern ordinary preparation, sustained caps, proof, validation, historical attainment, status, inscription, repair, calibration, foundry and masterwork paths. Native inherited precision retains exceptional semantics. Standard laws unchanged. Previous divine recovery test removal of agency broke social validation; keep autonomy and test the actual finite draw owner directly, with full sustained transaction tests for Soul and Genesis. Divine sustained scheduler coverage still outstanding. Coefficients provisional; no migration or merge.
