@@ -1,4 +1,4 @@
-import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {bornSupreme} from './inheritance.mjs';
 // Recovered Godhood aptitude families and Supreme anatomy; candidate operational effects.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -46,3 +46,5 @@ export function prepareIdentity(s,a,m,l,plan,pay){const p=plan.p,bad={reason:'di
  return own(d.anatomy,p.group)&&count(m,p.subject,p.group)+p.amount<=limit(m,p.subject,p.group)?pay(p.amount*10000):bad;}
 export function applyIdentity(s,a,m,plan,success){if(!success)return {};const p=plan.p;if(p.kind==='discern-jurisdiction'){s.actors[a].knowledge.push(plan.fact);return {learned:plan.fact};}if(p.kind==='awaken-divine-trait')trait(s,a,p.subject).expression='expressed';else if(p.kind==='evolve-divine-trait')(m.evolutions??={})[p.subject]=p.stage;else {const g=(m.inheritedOpen??={})[p.subject]??={};g[p.group]=(g[p.group]??0)+p.amount;}return {trait:p.subject,...(p.kind==='open-inherited-anatomy'?{group:p.group,opened:p.amount}:{})};}
 export function identityView(s,a,m,l){if(!l.identity)return {};return {inheritedArchitectures:dev(s,a).constitutions.filter(c=>c.nativeLaw===native&&c.expression==='expressed').map(c=>({id:c.id,stage:stage(m,c.id),...(defs.traits[c.id].anatomy?{anatomy:Object.fromEntries(Object.entries(defs.traits[c.id].anatomy).map(([g,total])=>[g,{opened:count(m,c.id,g),available:limit(m,c.id,g),total}]))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(godhoodAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'godhood',godhoodAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
