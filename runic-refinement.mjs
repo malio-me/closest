@@ -34,6 +34,11 @@ export function runicArtifactAscension(s,l,p,v){
 // The inherited hand can refine a proven construction earlier and more
 // deeply; calibration remains an enduring property of the artifact itself.
 const perfectHand=(s,a,l)=>s.embodiedAscension===true&&l.identity?.traits['heavens-inscription-hand']?.gift==='precision'&&bornSupreme(s,a,'runic-v1','heavens-inscription-hand');
+export function runicPracticeCost(s,a,l,k,cost){
+ if(!l.groupedAptitude||!['study-glyph','practice-pattern'].includes(k))return cost;
+ const discount=Math.max(profile(s,a,'energy-circulation')[1],k==='practice-pattern'&&perfectHand(s,a,l)?50:0);
+ return Math.max(1,Math.ceil(cost*(100-discount)/100));
+}
 const quality=(s,a,l,m)=>Math.min(3,1+Math.floor(m.order/5)+(perfectHand(s,a,l)&&m.order>=1?1:0));
 export function validateCalibration(s,l,v,m){if(!own(v,'calibration'))return true;const c=v.calibration;return !!l.refinementLaw&&v.proven&&only(c,['level','energy','wear'])&&int(c.level,1,quality(s,v.creator,l,m))&&int(c.energy,0,profile(s,v.creator,'energy-circulation')[1])&&int(c.wear,0,profile(s,v.creator,'inscription-control')[2]);}
 export function validateCalibrationTarget(s,l,t){const p=t.runic,z=s.runicSites?.[p.subject],sp=z&&s.runicPatterns[z.pattern];if(!l.refinementLaw||!only(p,['law','kind','seconds','dc','subject','pact','calibrationMaterial'])||own(p,'pact')&&!covenantCalibrationTarget(s,t)||!z||!z.portable&&z.location!==t.location||sp?.law!==p.law||own(p,'calibrationMaterial')&&!validRepairMaterial(s,l,sp,p.calibrationMaterial))throw Error('invalid Runic calibration target');}

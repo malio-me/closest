@@ -1,6 +1,6 @@
 import {refinedDivineCapacity,refinedDraw,refinedAuthorityCost,validGodhoodRefinement,validFirmamentBatch,prepareFirmamentBatch,divineRefinementView,firmamentOpeningInvestment} from './godhood-refinement.mjs';
 export {withGodhoodRefinement} from './godhood-refinement.mjs';
-import {validGodhoodIdentityLaw,validGodhoodIdentity,enrollGodhoodIdentity,godhoodCapacity,divineOpeningCost,divineDrawFactor,divineAlignmentFactor,godhoodIdentityModifier,identityKinds,validIdentityTarget,prepareIdentity,applyIdentity,identityView} from './godhood-identity.mjs';
+import {validGodhoodIdentityLaw,validGodhoodIdentity,enrollGodhoodIdentity,godhoodCapacity,divineOpeningCost,divineDrawFactor,divineAlignmentFactor,divineConstructionLimit,godhoodIdentityModifier,identityKinds,validIdentityTarget,prepareIdentity,applyIdentity,identityView} from './godhood-identity.mjs';
 export {withGodhoodIdentity,godhoodHeritage} from './godhood-identity.mjs';
 import {apexGroups,apexPositions,validApexLaw,validApexActor,apexKinds,validApexTarget,prepareApex,applyApex,apexView,incomingAccords} from './godhood-apex.mjs';
 export {withApexGodhood} from './godhood-apex.mjs';
@@ -130,7 +130,7 @@ export function prepareGodhood(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUs
  if(k==='refine-firmament'){const required=l.alignmentRequirements?.[r];if(!required)return bad;const aptitude=profiles[s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('godhood-construction'))?.profile]?.[0]??profiles[potential(s,a)][0];const primary=holds(s,a,m.domain)&&domain(s,m.domain)?.location===t.location;const satellite=l.groupedAptitude&&m.satellite&&m.jurisdiction?.domain===m.satellite&&m.jurisdiction.status==='spent'&&domain(s,m.satellite)?.location===t.location&&known(s,a,domain(s,m.satellite).fact);const environment=primary||satellite?3:1;const gain=Math.min(required-(m.alignment?.[r]??0),p.amount*Math.max(1,aptitude)*Math.max(1,Math.ceil(aptitude/2))*environment*divineAlignmentFactor(s,a,l,m));return gain>0?pay(Math.max(1,Math.floor(divineReferenceDEU[Math.max(0,r-1)]/100000))*p.amount,{gain,sustainedRemaining:required-(m.alignment?.[r]??0),...(environment>1?{trainingEnvironment:{kind:'claimed-domain',factor:environment}}:{})}):bad;}
  if(k==='draw-essence'){const z=source(s,p.subject),gain=Math.min(z?.remaining??0,cap(s,a,m)-m.deu,p.amount,refinedDraw(s,a,l,m,10000*(profiles[s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('godhood-affinity'))?.profile]?.[0]??profiles[potential(s,a)][0])*divineDrawFactor(m,s,a)*(l.middle?10**Math.min(6,Math.max(0,r-3)):1)));return z?.law===m.law&&known(s,a,z.fact)&&gain>0?{...plan,gain,...(l.alignmentRequirements?{sustainedRemaining:Math.min(z.remaining,cap(s,a,m)-m.deu),sustainedStop:z.remaining<cap(s,a,m)-m.deu?'source-exhausted':'reserve-full'}:{})}:bad;}
  if(k==='ignite-spark')return r===0?pay(100):bad;
- if(k==='open-firmament-batch')return prepareFirmamentBatch(s,a,l,m,p,early,catalogue,apexPositions,pay,(n,stage)=>divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,stage,n)));
+ if(k==='open-firmament-batch')return prepareFirmamentBatch(s,a,l,m,p,early,catalogue,apexPositions,pay,(n,stage)=>divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,stage,n)),divineConstructionLimit(s,a,l,m));
  if(k==='open-position'){const z=early[p.subject];return z&&z[0]<l.maxRank&&r>=z[0]&&(!own(apexPositions,p.subject)||[m.domain,m.satellite].some(k=>domain(s,k)?.location===t.location&&known(s,a,domain(s,k).fact)))&&!m.open.includes(p.subject)&&z[2].every(x=>m.open.includes(x))?pay(divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,z[0],z[1]))):bad;}
  if(k==='stabilize-circulation')return r===1&&required(1).every(x=>m.open.includes(x))?pay(500):bad;
  if(k==='petition-domain'){const d=domain(s,p.subject),c=m.claim;return r===2&&required(2).every(x=>m.open.includes(x))&&d?.law===m.law&&d.custodian!==a&&live(s,d.custodian)&&known(s,a,d.fact)&&!occupied(s,p.subject,a)&&(!c||c.until<=s.time||c.status==='declined')&&s.time<=MAX-action.seconds-l.claimSeconds?pay(100):bad;}
@@ -178,6 +178,14 @@ export function firmamentTrainingOptions(s,actorId){
  }
  if(r===3&&m.domain&&domain(s,m.domain)?.location===a.location&&known(s,actorId,domain(s,m.domain).fact))offer({kind:'anchor-existence',subject:m.domain});
  for(const [key,v] of Object.entries(early))if(v[0]===r&&r<l.maxRank&&!open.has(key)&&v[2].every(k=>open.has(k))&&!own(apexPositions,key))consider({kind:'open-position',subject:key});
+ if(l.groupedAptitude&&r>0&&r<l.maxRank){
+  const groups={};
+  for(const [key,v] of Object.entries(early))if(v[0]<=r&&!open.has(key)&&!own(apexPositions,key)&&v[2].every(k=>open.has(k)))(groups[catalogue[key].group]??=[]).push(key);
+  for(const positions of Object.values(groups))for(let n=Math.min(8,positions.length);n>=2;n--){
+   const before=result.length;consider({kind:'open-firmament-batch',positions:positions.slice(0,n),seconds:Math.max(30,2*n)});
+   if(result.length>before)break;
+  }
+ }
  if(l.apex&&r>=12&&r<16){
   for(const group of apexGroups){
    const pending=Object.entries(apexPositions).filter(([key,v])=>key.startsWith(group+'-')&&v[0]===r&&!open.has(key));

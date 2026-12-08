@@ -39,3 +39,56 @@ test('First Firmament origin accelerates paid alignment only after ignition',()=
  x.time+=p.action.seconds;applyGodhood(x,q,p,true);
  assert.equal(x.divineFirmaments[a].deu,1000-p.deu);assert.equal(x.divineFirmaments[a].alignment[1],p.gain);assert.equal(x.divineFirmaments[a].proofs.length,1);validate(x);
 });
+
+import {nativeProgressionOptions} from './engine.mjs';
+import {prepareCovenant} from './covenant.mjs';
+import {prepareArcane,applyArcane} from './arcane.mjs';
+import {prepareRunic,applyRunic} from './runic.mjs';
+import {arcanePracticeCost} from './arcane-identity.mjs';
+import {runicPracticeCost} from './runic-refinement.mjs';
+import {firmamentTrainingOptions} from './godhood.mjs';
+
+test('inherited parallel formation is a paid discoverable native action from the first attainment',()=>{
+ const cases=[
+  {system:'dimensional',region:'asteria',intent:'cultivate-dimensional',awakening:'spatial-awaken',trait:'infinite-lattice-body',owner:'dimensional',registry:'dimensionalLaws',kind:'open-lattice-batch',positions:['facet-1','facet-2','facet-3','facet-4'],reserve:'sru',cost:'sru',prepare:prepareDimensional,cap:v=>v.dimensional.resonance.capacity},
+  {system:'transmutation',region:'elaris',intent:'attempt',awakening:'genesis-perceive',trait:'origin-genesis-body',owner:'transmutation',registry:'transmutationLaws',kind:'open-genesis-batch',positions:['cellular-channel-1','cellular-channel-2','cellular-channel-3','cellular-channel-4'],reserve:'gcu',cost:'gcu',prepare:prepareTransmutation,cap:v=>v.transmutation.charge.capacity},
+  {system:'covenant',region:'elaris',intent:'cultivate-covenant',awakening:'root-perceive',trait:'eyes-of-the-primordial-spirit',owner:'covenant',registry:'covenantLaws',kind:'open-nexus-batch',positions:['facet-1','facet-2','facet-3','facet-4'],reserve:'cru',cost:'cru',prepare:prepareCovenant,cap:v=>v.covenant.resonance.capacity}
+ ];
+ for(const x of cases){
+  let s=step(make(x.system,x.region),x.intent,x.awakening),a='a',q={actorId:a},m=s[x.owner][a],l=s[x.registry][m.law];
+  const t={location:s.actors.a.location,progress:0,[x.system]:{law:m.law,kind:x.kind,positions:x.positions,seconds:30,dc:8}};
+  m[x.reserve]=x.cap(view(s,a,'player'));
+  assert.equal(x.prepare(s,q,t).reason,x.system==='dimensional'?'dimensional-capability':x.system==='transmutation'?'genesis-capability':'covenant-capability');
+  gift(s,a,x.trait);m[x.reserve]=x.cap(view(s,a,'player'));
+  const p=x.prepare(s,q,t);assert.equal(p.reason,undefined,JSON.stringify({system:x.system,p}));assert.equal(p[x.cost],Math.ceil((x.system==='dimensional'?l.openCost:2)*4*3/4));assert.equal(p.strain,2);
+  const invalid={...t,[x.system]:{...t[x.system],positions:[x.positions[0],x.positions[0]]}};
+  assert.ok(x.prepare(s,q,invalid).reason);
+  const option=nativeProgressionOptions(s,a,'player').find(o=>o.kind===x.kind&&o.source==='contextual');assert.ok(option,JSON.stringify({system:x.system}));
+  // The exact same contextual definition is resolved once by the engine.
+  const before=m[x.reserve],opened=m.open.length,stress=m.strain;
+  s=step(s,'cultivate-'+x.system,option.targetId);
+  assert.equal(s[x.owner].a.open.length-opened,4);assert.equal(before-s[x.owner].a[x.reserve],p[x.cost]);assert.equal(s[x.owner].a.strain-stress,p.strain);assert.equal(s[x.owner].a.proofs.length,1);validate(s);
+ }
+});
+test('Perfect Circuit reduces actual study mana without replacing knowledge or proof',()=>{
+ const s=make('arcane','asteria'),t=s.targets['asteria-arcane-essence'],a='a',q={actorId:a},m=s.arcane[a],l=s.arcaneLaws[m.law];
+ const ign=prepareArcane(s,q,s.targets['asteria-arcane-ignite']);assert.equal(ign.reason,undefined);applyArcane(s,q,ign,true);
+ const study={...t,arcane:{...t.arcane,effort:12,seconds:300}},plain=prepareArcane(s,q,study);
+ gift(s,a,'heavens-perfect-circuit');const p=prepareArcane(s,q,study),base=l.studyCost*3;
+ assert.equal(p.reason,undefined);assert.equal(p.action.cost,Math.ceil(base/2));assert.ok(p.action.cost<plain.action.cost);assert.equal(p.action.cost,arcanePracticeCost(s,a,l,m,'study-principle',base));
+ const mana=s.actors[a].mana;s.actors[a].mana-=p.action.cost;s.time+=p.action.seconds;applyArcane(s,q,p,true);assert.equal(s.actors[a].mana,mana-p.action.cost);assert.equal(m.study[t.arcane.subject],p.gain);assert.equal(m.circle,0);validate(s);
+});
+test('Runic inscription hand reduces practice investment but not proof or artifact costs',()=>{
+ const s=make('runic','asteria'),a='a',q={actorId:a},m=s.runic[a],l=s.runicLaws[m.law];
+ const t=Object.values(s.targets).find(t=>t.runic?.kind==='practice-pattern'&&t.runic.law===m.law&&t.location===s.actors[a].location&&s.runicPatterns[t.runic.subject]?.glyphs.every(k=>l.glyphs[k].minimum<=m.order));
+ assert.ok(t);const pattern=s.runicPatterns[t.runic.subject];
+ // Isolated fully learned glyph fixture: actual draft and paid practice
+ // follow the existing native owner, not a manufactured artifact.
+ for(const k of pattern.glyphs)m.study[k]=l.glyphs[k].study;
+ const draft={...t,runic:{law:m.law,kind:'draft-pattern',subject:t.runic.subject,seconds:30,dc:1}},d=prepareRunic(s,q,draft);assert.equal(d.reason,undefined);s.actors[a].mana-=d.action.cost;s.time+=d.action.seconds;applyRunic(s,q,d,true);
+ const study={...t,runic:{...t.runic,effort:8,seconds:300}},plain=prepareRunic(s,q,study);
+ assert.equal(plain.reason,undefined);
+ gift(s,a,'heavens-inscription-hand');const p=prepareRunic(s,q,study);assert.equal(p.reason,undefined);assert.ok(p.action.cost<plain.action.cost);
+ const mana=s.actors[a].mana;s.actors[a].mana-=p.action.cost;s.time+=p.action.seconds;applyRunic(s,q,p,true);
+ assert.equal(s.actors[a].mana,mana-p.action.cost);assert.equal(m.order,0);assert.ok(m.patterns[t.runic.subject]>0);assert.equal(runicPracticeCost(s,a,l,'inscribe',12),12);validate(s);
+});

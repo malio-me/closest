@@ -506,6 +506,22 @@ function contextualTraining(s,actorId){
    add('transmutation',{location:actor.location,progress:0,transmutation:{...p,kind:'convert-vital'}});
   }
  }
+ // Native independent batch discovery uses only already eligible anatomy.
+ // Offer the largest payable same-family batch, never a future prerequisite.
+ for(const [key,owner,registry,kind,group,prepare] of [
+  ['dimensional','dimensional','dimensionalLaws','open-lattice-batch','group',prepareDimensional],
+  ['transmutation','transmutation','transmutationLaws','open-genesis-batch','axis',prepareTransmutation],
+  ['covenant','covenant','covenantLaws','open-nexus-batch','group',prepareCovenant]
+ ]){
+  const m=s[owner]?.[actorId],l=s[registry]?.[m?.law];if(!l?.groupedAptitude||!m.proofs.length)continue;
+  const open=new Set(m.open),groups={};
+  for(const [id,p] of Object.entries(l.positions))if(!open.has(id)&&p.minimum<=m.proofs.length&&p.requires.every(k=>open.has(k))&&!['core','nucleus','authority','sovereignty'].includes(p[group]))(groups[p[group]]??=[]).push(id);
+  for(const positions of Object.values(groups))for(let n=Math.min(8,positions.length);n>=2;n--){
+   const target={location:actor.location,progress:0,[key]:{law:m.law,kind,positions:positions.slice(0,n),seconds:Math.max(30,2*n),dc:8}};
+   const plan=prepare(s,{actorId},target);if(plan.reason||plan.action.cost>actor.mana)continue;
+   add(key,target);break;
+  }
+ }
  for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
  for(const x of runicEvolutionCandidates(s,actorId))add('runic',x);
  for(const x of portableChargeCandidates(s,actorId))add('runic',x);

@@ -32,6 +32,12 @@ export const identityCapacity=(s,a,l)=>expressed(s,a,l).reduce((n,[k,t])=>n+t.ca
 // a second mana pool. Native anatomy and actual earned evolution shape the
 // congenital advantage; legacy non-embodied laws retain prior behaviour.
 const congenital=(s,a,l,id,g)=>s.embodiedAscension===true&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'arcane-v1',id);
+export function arcanePracticeCost(s,a,l,m,k,cost){
+ if(!l.groupedAptitude||!['study-principle','practice-spell'].includes(k))return cost;
+ const g=find(s,a,'circulation')?.profile??'F',aptitude=[0,3,5,8,12,16,20,25][grades.indexOf(g)]??0;
+ const innate=congenital(s,a,l,'heavens-perfect-circuit','circuit')?50+5*(m.architecture?.['heavens-perfect-circuit']??0):0;
+ return Math.max(1,Math.ceil(cost*(100-Math.max(aptitude,innate))/100));
+}
 const development=(s,a,l,id,m)=> (trait(s,a,id)?.expression==='expressed'?1:0)+(m.architecture?.[id]??0);
 export function supremeManaCapacity(s,a,l,m,base){
  if(m.circle<0||!congenital(s,a,l,'infinite-astral-mana-heart','heart'))return base;
