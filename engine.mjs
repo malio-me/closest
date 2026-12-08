@@ -1580,7 +1580,7 @@ function validComposition(x){
   return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>[anchor,'opponent','tempo','against','damageKind','investment',...(!sacred?['mode']:[])].includes(k))&&(!Object.hasOwn(v,'mode')||['anchor','manifestation'].includes(v.mode))&&validId(v[anchor])&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&['magical','spiritual'].includes(v.damageKind)&&!Object.hasOwn(v,'against'):!Object.hasOwn(v,'damageKind')&&(sacred?['magical','spiritual']:['kinetic','magical','spiritual']).includes(v.against));
  }
  if(record(x)&&Object.hasOwn(x,'genesisCombat')){const v=x.genesisCombat;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['opponent','tempo','investment'].includes(k))&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
- if(record(x)&&Object.hasOwn(x,'spatialCast')){const v=x.spatialCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['anchor','application','opponent','tempo','against','investment'].includes(k))&&validId(v.anchor)&&['weave','fold'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
+ if(record(x)&&Object.hasOwn(x,'spatialCast')){const v=x.spatialCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['anchor','application','opponent','tempo','against','investment','authority'].includes(k))&&(!Object.hasOwn(v,'authority')||v.authority===true)&&validId(v.anchor)&&['weave','fold'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
  if(record(x)&&Object.hasOwn(x,'soulCast')){const v=x.soulCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['form','opponent','tempo','investment'].includes(k))&&['projection','incarnation','split','domain','world','primordial'].includes(v.form)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  if(record(x)&&Object.hasOwn(x,'runicCast')){const v=x.runicCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['site','application','opponent','tempo','against','investment'].includes(k))&&validId(v.site)&&validId(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
  if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment','weapon','powered'].includes(k))&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&validId(v.opponent))&&(!Object.hasOwn(v,'powered')||v.powered===true&&v.weapon===true)&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
@@ -1632,6 +1632,7 @@ function knownBodilyNative(s,a,id){
  }
  return {source,key};
 }
+const bodilyImpact=tempo=>({quick:6,committed:12,heavy:18})[tempo];
 function composeCombat(s,a,x,awareness){
  if(!validComposition(x))return null;
  const actor=s.actors[a];
@@ -1652,7 +1653,7 @@ function composeCombat(s,a,x,awareness){
   if(!disclosedCombatOpponent(s,a,opponent,awareness))return null;
   // Candidate ordinary impact values; attained force, actual opposing
   // protection and the shared exertion/tempo law determine delivered harm.
-  const damage={quick:6,committed:12,heavy:18}[tempo];
+  const damage=bodilyImpact(tempo);
   const target={location:actor.location,progress:0,context:{actorId:a,description:(armed?'Equipped weapon ':'Unarmed ')+tempo+' strike',dc:1,cost:1,seconds:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',requires:['grip','movement'],tempo,repeatable:true,...(armed?{weapon:true,...(powered?{weaponPower:true}:{})}:{}),...(forceCap!==undefined?{forceCap}:{})}};
   if(technique){
    const use=knownMartialReinforcement(s,a,technique);if(!use)return null;
@@ -1698,14 +1699,14 @@ function composeCombat(s,a,x,awareness){
   const guard=opponent===undefined;if(!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
   // Only the practitioner's existing active body form is applied. No
   // alterations of the opponent's biology, free transformation or proof.
-  const target={location:actor.location,progress:0,context:{actorId:a,description:m.form.kind+' · '+(guard?'kinetic interception':tempo+' metamorphic strike'),dc:1,cost:1,seconds:guard?2:Math.max(2,tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:m.law,application:'metamorphic'},combat:{...(guard?{kind:'guard',mode:'counter',against:'kinetic'}:{kind:'strike',opponent,damage:1,damageKind:'kinetic',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:m.form.kind+' · '+(guard?'kinetic interception':tempo+' metamorphic strike'),dc:1,cost:1,seconds:guard?2:Math.max(2,tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:m.law,application:'metamorphic'},combat:{...(guard?{kind:'guard',mode:'counter',against:'kinetic'}:{kind:'strike',opponent,damage:bodilyImpact(tempo),damageKind:'kinetic',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;const composed=composedTarget(s,a,'direct-genesis-combat',target);if(composed)try{validateTransmutation({...s,targets:{...s.targets,[composed.id]:composed.target}});}catch{return null;}return composed;
  }
  if(x.spatialCast){
-  const {anchor,application,opponent,tempo,against,investment}=x.spatialCast,m=s.dimensional?.[a],def=s.dimensionalAnchors?.[anchor];
+  const {anchor,application,opponent,tempo,against,investment,authority}=x.spatialCast,m=s.dimensional?.[a],def=s.dimensionalAnchors?.[anchor];
   if(!actor.living?.health.hp||!m?.proofs.includes(application)||!m.anchors.includes(anchor)||def?.law!==m.law||def.location!==actor.location||!actor.knowledge.includes(def.fact))return null;
   const guard=opponent===undefined;if(!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
-  const minimum=application==='fold'?4:3,target={location:actor.location,progress:0,context:{actorId:a,description:'Spatial '+application+(guard?' · '+against+' interception':' · '+tempo+' release'),dc:1,cost:1,seconds:Math.max(minimum,guard?minimum:tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[def.fact],successFacts:[]},dimensionalUse:{law:m.law,application,anchor},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const minimum=application==='fold'?4:3,target={location:actor.location,progress:0,context:{actorId:a,description:'Spatial '+application+(authority?' · authority':'')+(guard?' · '+against+' interception':' · '+tempo+' release'),dc:1,cost:1,seconds:Math.max(minimum,guard?minimum:tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[def.fact],successFacts:[]},dimensionalUse:{law:m.law,application,anchor,...(authority?{authority:true}:{})},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;const composed=composedTarget(s,a,'direct-spatial-cast',target);if(composed)try{validateDimensional({...s,targets:{...s.targets,[composed.id]:composed.target}});}catch{return null;}return composed;
  }
  if(x.soulCast){
@@ -1940,7 +1941,12 @@ function nativeCombatChoices(s,a,awareness){
  const soul=s.souls?.[a];
  for(const [form,rank] of Object.entries({projection:9,incarnation:10,split:11,domain:12,world:16,primordial:18}))if((soul?.proofs.length??0)>=rank)offer('soulCast',{form},['spiritual']);
  const space=s.dimensional?.[a];
- for(const anchor of space?.anchors??[])if(s.dimensionalAnchors[anchor]?.location===actor.location)for(const application of ['weave','fold'])if(space.proofs.includes(application))offer('spatialCast',{anchor,application},['kinetic','magical'],true);
+ for(const anchor of space?.anchors??[])if(s.dimensionalAnchors[anchor]?.location===actor.location)for(const application of ['weave','fold'])if(space.proofs.includes(application)){
+  offer('spatialCast',{anchor,application},['kinetic','magical'],true);
+  // A locally maintained authority may enhance a paid release; the native
+  // planner rechecks duration, actual reserves and strain for every action.
+  if(space.authority?.anchor===anchor&&space.authority.until>s.time)offer('spatialCast',{anchor,application,authority:true},['kinetic','magical'],true);
+ }
  if(s.transmutation?.[a]?.form?.remaining>0)offer('genesisCombat',{},['kinetic']);
  const sacred=s.mysticism?.[a]?.manifestation;
  if(sacred?.remaining>0)offer('sacredCast',{site:sacred.site},['magical','spiritual'],true,['magical','spiritual']);

@@ -2,9 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateTransmutationLaw,genesisStages,genesisAxes,registerTransmutation,validateTransmutation,validateTransmutationTarget,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
 import {validateGoods} from './goods.mjs';
-function setup(profile='F'){
- const s={time:0,rng:1234,actors:{a:{location:'garden',mana:100000,knowledge:[],living:{health:{hp:60,maxHp:100,injuries:[{id:'wound-heart',site:'heart',description:'Damaged heart',blocks:['exertion']},{id:'wound-arm',site:'arm',description:'Cut'}]}}}},targets:{},goods:{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},recipes:{},stocks:{a:{fruit:10000,biomass:1000}}}};
- registerTransmutation(s,{transmutationLaws:{lt:withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass')))},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile}}}});validateTransmutation(s);validateGoods(s);return s;
+import {withApexTransmutation} from './transmutation-apex.mjs';
+import {withGenesisIdentity} from './transmutation-identity.mjs';
+import {withGenesisRefinement} from './transmutation-refinement.mjs';
+function setup(profile='F',current=false){
+ const s={...(current?{embodiedAscension:true}:{}),time:0,rng:1234,actors:{a:{location:'garden',mana:100000,knowledge:[],living:{health:{hp:60,maxHp:100,injuries:[{id:'wound-heart',site:'heart',description:'Damaged heart',blocks:['exertion']},{id:'wound-arm',site:'arm',description:'Cut'}]}}}},targets:{},goods:{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},recipes:{},stocks:{a:{fruit:10000,biomass:1000}}}};
+ const law=withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass')));registerTransmutation(s,{transmutationLaws:{lt:current?withGenesisRefinement(withGenesisIdentity(withApexTransmutation(law))):law},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile},...(current?{focus:'adaptation'}:{})}}});validateTransmutation(s);validateGoods(s);return s;
 }
 const t=(kind,extra={})=>({location:'garden',progress:0,transmutation:{law:'lt',kind,seconds:8,dc:1,...extra}});
 const use=application=>({location:'garden',progress:0,context:{actorId:'a',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:'lt',application}});
@@ -46,10 +49,10 @@ function prepareIX(s,mode='environment'){prepareVIII(s,mode);act(s,adapt(mode));
 import {withAdvancedTransmutation,validateGenesisSites} from './transmutation-advanced.mjs';
 import {validateDevelopment} from './living-actor.mjs';
 import {prepareGoods} from './goods.mjs';
-function extended(){
- const s=setup();s.world={entities:{grove:{kind:'structure'}},facts:{'grove-fact':{entityId:'grove',kind:'fact'}}};s.actors.a.knowledge.push('grove-fact');
+function extended(current=false){
+ const s=setup('F',current);s.world={entities:{grove:{kind:'structure'}},facts:{'grove-fact':{entityId:'grove',kind:'fact'}}};s.actors.a.knowledge.push('grove-fact');
  s.actors.b={location:'garden',mana:100,knowledge:[],living:{health:{hp:100,maxHp:100,injuries:[]}}};
- s.goods.stocks.b={};s.goods.stocks.grove={};registerTransmutation(s,{transmutationEnroll:{b:{law:'lt',talent:{group:'other',disciplines:['transmutation'],profile:'F'}}},genesisSites:{grove:{law:'lt',owner:'a',location:'garden',fact:'grove-fact',output:'fruit'}}});
+ s.goods.stocks.b={};s.goods.stocks.grove={};registerTransmutation(s,{transmutationEnroll:{b:{law:'lt',talent:{group:'other',disciplines:['transmutation'],profile:'F'},...(current?{focus:'adaptation'}:{})}},genesisSites:{grove:{law:'lt',owner:'a',location:'garden',fact:'grove-fact',output:'fruit'}}});
  const p=prepareTransmutation(s,{actorId:'b'},use('perceive'));assert.equal(p.reason,undefined);s.actors.b.mana-=p.action.cost;s.time+=p.action.seconds;applyTransmutation(s,{actorId:'b'},p,true);validateTransmutation(s);return s;
 }
 const im=t('imprint-heredity',{subject:'endurance'}),offer=t('offer-symbiosis',{subject:'b'}),accept=t('accept-symbiosis',{subject:'a'}),share=t('share-genesis',{subject:'b',amount:4}),form=t('activate-metamorphosis',{subject:'endurance'}),grow=t('grow-architecture',{subject:'grove'}),cultivate=t('cultivate-architecture',{subject:'grove'}),harvest=t('harvest-architecture',{subject:'grove',amount:5});
@@ -99,8 +102,8 @@ test('earned Genesis endurance form funds local movement, expends actual form us
 // These disposable combat openings are earned through the same native
 // preparation and application owners as the existing advanced trajectory.
 // No rank, form, proof or HP capacity is assigned by the combat test.
-function earnedCombatOpening(mode){
- const seed=extended();seed.embodiedAscension=true;
+function earnedCombatOpening(mode,current=false){
+ const seed=extended(current);seed.embodiedAscension=true;
  const s=prepareXII(seed,mode),activation=t('activate-metamorphosis',{subject:forms[mode]});
  act(s,activation);act(s,use('metamorphic'));refill(s);
  assert.equal(m(s).proofs.length,12);
@@ -347,4 +350,26 @@ test('earned Genesis peers settle simultaneous metamorphic strikes and reactive 
   if(mode==='funded')assert.ok(['a','c'].some(id=>after.transmutation[id].adaptation.uses<n.transmutation[id].adaptation.uses));
   assert.deepEqual(resolveEncounter(after,req,'player'),{state:after,result:out.result});
  }
+});
+
+test('G01 current Genesis form investment and tissue recovery use actual paid GM actions',async ctx=>{
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const {currentRulesReason,nativeProgressionOptions}=await import('./engine.mjs');
+ let s=earnedCombatOpening('kinetic',true);assert.equal(currentRulesReason(s),null);
+ s.world.entities.peer={kind:'person',name:'Matched practitioner',summary:'Known local rival',links:[{kind:'actor',id:'c'}],revision:s.revision};s.world.facts['fact-peer']={entityId:'peer',kind:'fact',text:'Known opponent',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-peer');
+ s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'garden',x:0,y:0};s.actors.c.combatCoordinates={location:'garden',x:1,y:0};
+ const host=(n,action,worldTurns=0)=>{const batch={campaignId:n.campaignId,actorId:action.actorId,expectedRevision:n.revision,steps:[{principal:n.actors[action.actorId].controller,action,options:{worldTurns}}]},out=runGmBatch(n,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);validate(out.state);return {state:out.state,result:out.state.history[action.requestId].result};};
+ // Capacity is earned, not refilled on advancement. Recover bodily stamina
+ // with the established breathing action before attempting large exertion.
+ while(s.actors.a.living.health.stamina<10000){const old=s.actors.a.living.health.stamina;s=host(s,combatReq(s,'a','breathe-a')).state;assert.ok(s.actors.a.living.health.stamina>old);}
+ s=host(s,combatReq(s,'a','activate-a','cultivate-transmutation')).state;
+ const spec={genesisCombat:{opponent:'c',tempo:'quick',investment:1}},cast=(n,f)=>{const p=inspectCombatComposition(n,'a','player',{genesisCombat:{...spec.genesisCombat,investment:f}});assert.ok(p.ready,JSON.stringify(p));const out=host(n,{...combatReq(n,'a',p.targetId),inputs:p.inputs});assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6*f);assert.equal(out.result.transmutation.metabolicDelta,-2*f);assert.equal(out.state.transmutation.a.form.remaining,n.transmutation.a.form.remaining-1);assert.equal(out.state.actors.c.living.health.hp,n.actors.c.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.stamina,n.actors.a.living.health.stamina+out.result.staminaDelta);return out;};
+ const ordinaryPlan=inspectCombatComposition(s,'a','player',{unarmed:{opponent:'c',tempo:'quick'}});assert.ok(ordinaryPlan.ready);const ordinary=host(s,{...combatReq(s,'a',ordinaryPlan.targetId),inputs:ordinaryPlan.inputs});
+ const plain=cast(s,1),doubled=cast(s,2),invested=cast(s,3);assert.ok(plain.result.combat.offense.potentialDamage>ordinary.result.combat.impact.output,JSON.stringify({ordinary:ordinary.result.combat.impact.output,metamorphic:plain.result.combat.offense.potentialDamage}));assert.ok(invested.result.combat.offense.potentialDamage>doubled.result.combat.offense.potentialDamage&&doubled.result.combat.offense.potentialDamage>plain.result.combat.offense.potentialDamage);assert.ok(doubled.result.combat.damage>0&&invested.result.combat.damage>doubled.result.combat.damage);
+ assert.ok(invested.result.combat.intrinsicProtection.absorbed>0);assert.ok(invested.result.combat.biologicalProtection.absorbed>0);
+ // Recovery is for the actually wounded peer, not a free reset of a duel.
+ const hurt=invested.state,old=structuredClone(hurt.actors.c.living.health),before=structuredClone(hurt.transmutation.c),stock=hurt.goods.stocks.c.biomass;
+ assert.ok(old.hp<s.actors.c.living.health.hp);const repair=nativeProgressionOptions(hurt,'c','defender').find(x=>x.kind==='reconstruct-tissue'&&x.amount===1);assert.ok(repair,JSON.stringify({old,before}));
+ const healed=host(hurt,combatReq(hurt,'c',repair.targetId,repair.intent));assert.equal(healed.result.success,true);assert.ok(healed.result.transmutation.hpDelta>0);assert.equal(healed.state.actors.c.living.health.hp,old.hp+healed.result.transmutation.hpDelta);assert.equal(healed.state.goods.stocks.c.biomass,stock-healed.result.transmutation.consumed.amount);assert.deepEqual(healed.state.transmutation.c.proofs,before.proofs);
+ ctx.diagnostic(JSON.stringify({unarmed:ordinary.result.combat.impact.output,ordinary:{output:plain.result.combat.offense.potentialDamage,damage:plain.result.combat.damage,gcu:-plain.result.transmutation.gcuDelta,metabolic:-plain.result.transmutation.metabolicDelta,stamina:-plain.result.staminaDelta},doubled:{output:doubled.result.combat.offense.potentialDamage,damage:doubled.result.combat.damage,gcu:-doubled.result.transmutation.gcuDelta},invested:{output:invested.result.combat.offense.potentialDamage,damage:invested.result.combat.damage,gcu:-invested.result.transmutation.gcuDelta,metabolic:-invested.result.transmutation.metabolicDelta,stamina:-invested.result.staminaDelta},repair:healed.result.transmutation}));
 });

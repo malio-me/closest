@@ -17,7 +17,8 @@ export function validCombatRoutine(s,t){
  // Remote/astral and constitutional origin access remain excluded.
  if(t.arcaneUse){const p=s.arcaneSpells[t.arcaneUse.spell];if(!p||t.arcaneUse.origin||![undefined,'release','domain'].includes(t.arcaneUse.manifestation))return false;}
  if(t.runicUse&&['network','array','construct','relay','authority'].some(k=>own(t.runicUse,k)))return false;
- if(t.dimensionalUse?.authority)return false;
+ // Spatial authority is a timed personal field, not a consumed permission.
+ // authorityApplication rechecks locality, duration, SRU and strain each use.
  return true;
 }
 export function completedCombat(t,success=false){
