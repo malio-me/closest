@@ -61,3 +61,7 @@ export function restoreNativeWound(s,a,system,id){
  if(!nativeWound(s,a,system,id))return false;
  const h=s.actors[a].living.health;h.injuries=h.injuries.filter(i=>i.id!==id);return true;
 }
+
+// Only concentrated cultivation backlash is mitigated. Ordinary costs and
+// failure effects remain with the native owners. Whole-unit losses round down.
+export function protectedCultivationLoss(loss,reduction=0){return Number(BigInt(loss)*BigInt(100-reduction)/100n);}
