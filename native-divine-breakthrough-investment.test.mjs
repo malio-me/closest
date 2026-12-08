@@ -55,3 +55,14 @@ test('high Firmament construction uses the same paid native opening in single an
   }else assert.equal(l.openingMultipliers,undefined);
  }
 });
+
+import {mysticismAscension} from './mysticism-refinement.mjs';
+test('high sacred preparation improves through earned vessel circulation without granting a rite',()=>{
+ const s=make('high'),m=s.mysticism[a],l=s.mysticismLaws[m.law],site=s.targets['hearth-benediction'].mysticism.site;
+ Object.assign(m,historicalMysticism(s,a,{consecration:6,site}));validate(s);
+ const t=s.targets['hearth-study-liturgy'],q={actorId:a},p=prepareMysticism(s,q,t),baseline=structuredClone(s);delete baseline.embodiedAscension;
+ const ordinary=prepareMysticism(baseline,q,t),factor=Math.floor(Math.sqrt(mysticismAscension(s,l,m)));
+ assert.ok(factor>1);assert.equal(p.reason,undefined);assert.equal(p.gain,ordinary.gain*factor);assert.equal(p.action.cost,ordinary.action.cost);assert.equal(p.action.seconds,ordinary.action.seconds);
+ const mana=s.actors[a].mana;s.actors[a].mana-=p.action.cost;s.time+=p.action.seconds;applyMysticism(s,q,p,true);
+ assert.equal(s.actors[a].mana,mana-p.action.cost);assert.equal(m.liturgy[6],p.gain);assert.equal(m.proofs.length,6);assert.equal(s.mysticismRequests?.[a],undefined);validate(s);
+});

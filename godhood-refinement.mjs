@@ -22,5 +22,12 @@ export function refinedAuthorityCost(s,a,l,m,k,n){if(!l?.refinementLaw||!m)retur
 export const firmamentOpeningInvestment=(l,stage,base)=>base*(l.openingMultipliers?.[stage-1]??1);
 // Ordinary independent early openings; apex sequential constellation formation is separate.
 export function validFirmamentBatch(l,p,early,catalogue,apex){const x=p.positions;return !!l.refinementLaw&&Object.keys(p).every(k=>['law','kind','seconds','dc','positions'].includes(k))&&Array.isArray(x)&&x.length>=2&&x.length<=8&&new Set(x).size===x.length&&p.seconds>=2*x.length&&x.every(k=>own(early,k)&&!own(apex,k)&&early[k][0]<l.maxRank&&catalogue[k]?.group===catalogue[x[0]]?.group);}
-export function prepareFirmamentBatch(s,a,l,m,p,early,catalogue,apex,pay,cost,inheritedLimit=0){const bad={reason:'divine-capability'};if(rank(m)<1||!validFirmamentBatch(l,p,early,catalogue,apex)||p.positions.length>Math.max(profile(s,a,'construction')[3],inheritedLimit)||!p.positions.every(k=>!m.open.includes(k)&&early[k][0]<=rank(m)&&early[k][2].every(x=>m.open.includes(x))))return bad;return pay(p.positions.reduce((n,k)=>n+cost(early[k][1],early[k][0]),0),{batch:[...p.positions]});}
-export function divineRefinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{...(s.embodiedAscension===true?{attainedAuthorityFactor:godhoodAscension(s,l,m)}:{}),...(m.assessed?{essencePotentialPercent:profile(s,a,'essence')[0],sourceAffinityPercent:profile(s,a,'affinity')[0],constructionAlignmentLimit:profile(s,a,'construction')[3],manifestationExtraUses:profile(s,a,'manifestation')[2]}:{})}}:{};}
+// Independent conventional axes are distinct from sequential apex
+// constellations. Earned structural development improves learned
+// throughput without changing the innate profile or unit investment.
+export function firmamentBatchLimit(s,a,l,m,inheritedLimit=0){
+ const learned=l.groupedAptitude?(m.network?4:m.reservoir?3:m.anchor?2:1):1;
+ return Math.min(8,Math.max(profile(s,a,'construction')[3],inheritedLimit,learned));
+}
+export function prepareFirmamentBatch(s,a,l,m,p,early,catalogue,apex,pay,cost,inheritedLimit=0){const bad={reason:'divine-capability'};if(rank(m)<1||!validFirmamentBatch(l,p,early,catalogue,apex)||p.positions.length>firmamentBatchLimit(s,a,l,m,inheritedLimit)||!p.positions.every(k=>!m.open.includes(k)&&early[k][0]<=rank(m)&&early[k][2].every(x=>m.open.includes(x))))return bad;return pay(p.positions.reduce((n,k)=>n+cost(early[k][1],early[k][0]),0),{batch:[...p.positions]});}
+export function divineRefinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{...(s.embodiedAscension===true?{attainedAuthorityFactor:godhoodAscension(s,l,m)}:{}),...(m.assessed?{essencePotentialPercent:profile(s,a,'essence')[0],sourceAffinityPercent:profile(s,a,'affinity')[0],constructionAlignmentLimit:firmamentBatchLimit(s,a,l,m),manifestationExtraUses:profile(s,a,'manifestation')[2]}:{})}}:{};}

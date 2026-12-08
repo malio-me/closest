@@ -103,3 +103,28 @@ test('recognised satellite domain provides alignment environment only at its act
  assert.equal(ordinary.reason,undefined);assert.equal(p.gain,3*ordinary.gain);assert.equal(p.deu,ordinary.deu);
  const reserve=m(s).deu;act(s,x);assert.equal(m(s).deu,reserve-p.deu);assert.equal(m(s).alignment[9],p.gain);assert.equal(r(s),9);
 });
+
+import {firmamentBatchLimit,godhoodAscension} from './godhood-refinement.mjs';
+import {firmamentTrainingOptions} from './godhood.mjs';
+test('earned anchored Firmament gives low potential independent axis construction with exact cost',()=>{
+ const s=fifth(setup('F',true)),l=s.divineFirmamentLaws.firm,x=m(s);
+ // Existing earned fifth rank; the two independent next axes share
+ // no new dependency. No inherited aptitude or rank is injected.
+ assert.equal(firmamentBatchLimit(s,a,l,x),3);
+ const option=firmamentTrainingOptions(s,a).find(o=>o.target.godhood.kind==='open-firmament-batch'&&o.target.godhood.positions.includes('axis-jurisdiction')&&o.target.godhood.positions.includes('axis-connection'));
+ assert.ok(option);const p=plan(s,option.target),before=x.deu;
+ assert.equal(p.deu,plan(s,open('axis-jurisdiction')).deu+plan(s,open('axis-connection')).deu);
+ act(s,option.target);assert.equal(x.deu,before-p.deu);assert.equal(r(s),5);assert.ok(option.target.godhood.positions.every(k=>x.open.includes(k)));validateGodhood(s);
+});
+test('high-law alignment reuses earned circulation while retaining its ordinary paid preparation and geometric benchmark',()=>{
+ const s=ninth(acknowledgedOutpost(outpost(eighth(true)))),l=withGodhoodProgressionDifficulty(s.divineFirmamentLaws.firm,'high');
+ s.divineFirmamentLaws.firm=l;
+ for(const x of Object.values(s.divineFirmaments))x.alignment=l.alignmentRequirements.slice(0,x.proofs.length);
+ s.embodiedAscension=true;
+ validateGodhood(s);
+ const x=t('refine-firmament',{amount:6,seconds:30},'hill'),p=plan(s,x);
+ const old=structuredClone(s);delete old.embodiedAscension;
+ const baseline=plan(old,x),factor=Math.floor(Math.sqrt(godhoodAscension(s,l,m(s))));
+ assert.ok(factor>1);assert.equal(p.gain,baseline.gain*factor);assert.equal(p.deu,baseline.deu);assert.equal(p.action.seconds,baseline.action.seconds);
+ const before=m(s).deu;act(s,x);assert.equal(m(s).deu,before-p.deu);assert.equal(m(s).alignment[9],p.gain);assert.equal(r(s),9);
+});

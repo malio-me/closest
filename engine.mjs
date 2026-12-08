@@ -4575,7 +4575,7 @@ function gameplaySceneDataPrepared(s,actorId,principal,{local=false,scene}={}){
   if(scene==='training')data.training=nativeProgressionOptionsPrepared(s,actorId,principal);
   if(scene==='administration')data.administration=inspectCivicOrdersPrepared(s,actorId,principal);
   if(scene==='divine'){
-   data.divineTraining=nativeProgressionOptionsPrepared(s,actorId,principal).filter(x=>x.intent==='cultivate-godhood');
+   data.divineTraining=nativeProgressionOptionsPrepared(s,actorId,principal).filter(x=>x.intent==='cultivate-godhood'||x.discipline==='godhood');
    data.patronage=inspectPatronageActionsPrepared(s,actorId,principal);
    data.continuity=continuityOptionsPrepared(s,actorId,principal);
   }
