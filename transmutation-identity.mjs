@@ -83,4 +83,4 @@ export function prepareGenesisIdentity(s,q,l,m,plan,spend,consume){
 export function applyGenesisIdentity(s,a,m,p){if(p.pair)m.open.push(...p.pair);else if(p.kind==='awaken-genesis-trait')trait(s,a,p.p.subject).expression='expressed';else if(p.evolution)( (m.evolutions??={})[p.p.subject]??=[]).push(p.evolution);}
 export function genesisIdentityView(s,a,l,m){if(!l.identity)return {};return {inheritedArchitectures:expressed(s,a,l).map(([id,t])=>({id,family:t.family,stage:m.evolutions?.[id]?.length??0,...(t.gift?{gift:t.gift}:{}),...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.evolutions?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(genesisAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
 
-export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'transmutation',genesisAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'transmutation',genesisAptitudes,(b,i,j)=>focused(b,i,j,l),key):null;}
