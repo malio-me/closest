@@ -2,7 +2,7 @@ import {protectedCultivationLoss} from './native-trauma.mjs';
 import {martialPreparationLearning} from './martial-refinement.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validateAppliedMastery,validateMemoryTarget,prepareMemoryTransfer,applyMemoryTransfer,appliedMasteryView,prepareMasteryTrial,applyMasteryTrial} from './martial-mastery.mjs';
-import {validateMartialRefinementLaw,refinedCapacity,validateLinkedOpening,prepareLinkedOpening,validateMartialFeats,prepareMartialFeat,applyMartialFeat,martialRefinementView} from './martial-refinement.mjs';
+import {validateMartialRefinementLaw,refinedCapacity,validateLinkedOpening,prepareLinkedOpening,linkedOpeningLimit,validateMartialFeats,prepareMartialFeat,applyMartialFeat,martialRefinementView} from './martial-refinement.mjs';
 import {meridians,gates,martialAscensionMultiplier} from './martial-mc01.mjs';
 import {architectureKinds,validateArchitectureLaw,validateArchitectureActor,validateArchitectureTarget,prepareArchitecture,applyArchitecture,architecturePathAllowed,architectureReserve,architectureView} from './martial-architecture.mjs';
 import {validateHeritageTrait} from './martial-heritage.mjs';
@@ -90,6 +90,25 @@ export function registerMartial(s,inputs){
   enrollAptitudes(s,a,s.martialLaws[p.law],p.focus);
   ms[a]={law:p.law,training:Object.fromEntries(tissues.map(k=>[k,0])),proofs:[],awake:false,open:[],vital:0,assessed:false,...(s.martialLaws[p.law].mc01?{mc01:newMC01()}:{})};
  }}
+}
+// Separate conventional meridian and gate unit costs. Dependencies must
+// be present or opened earlier in the same paid native commitment.
+export function martialLinkedCandidates(s,a){
+ const m=s.martial?.[a],actor=s.actors[a],l=s.martialLaws?.[m?.law];
+ if(!actor?.living?.health.hp||!m?.awake||!l?.groupedAptitude)return [];
+ const limit=linkedOpeningLimit(l,m,aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),supremeMartialFlow(s,a,l,m).batch),out=[];
+ for(const [ids,vitalCost] of [[meridians,2],[gates,1]]){
+  const seen=new Set(m.open),pathways=[];
+  for(const id of ids){
+   const p=l.pathways[id];if(!p||seen.has(id)||p.trait||p.architecture||!p.requires.every(k=>seen.has(k)))continue;
+   pathways.push(id);seen.add(id);if(pathways.length===limit)break;
+  }
+  for(let n=pathways.length;n>=2;n--){
+   const target={location:actor.location,progress:0,martial:{law:m.law,kind:'open-linked-pathways',seconds:30*n,cost:0,dc:1,vitalCost,pathways:pathways.slice(0,n)}};
+   if(!prepareMartial(s,{actorId:a},target).reason){out.push(target);break;}
+  }
+ }
+ return out;
 }
 export function prepareMartial(s,q,t){
  const p=t.martial,m=s.martial?.[q.actorId],a=q.actorId;if(!m||m.law!==p.law)return {reason:'martial-law'};

@@ -1,5 +1,10 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A02 Martial late-realm access and construction
+
+Use existing linked opening for ordinary high-law MC-01 practitioners: learned throughput grows with attained network, core, embodiment and apex stages (maximum existing 16), preserving aptitude/innate advantages, dependencies and expenditure. Discover affordable conventional meridian and gate routes separately with exact position costs and 30 seconds per opening. Contextual options report pathways and existing NPC anatomy choices can consider these actions. Public intrinsic next-realm arts can be practised at local circulation venues, including Stillstone after Worldborne, without copying private manuals or granting proof. Focused historical Sovereignty fixture exercises paid gates; separate standard-law late-realm fixture resolves Worldborne study/proof, travel, Worldborne proof and local Primordial study/proof and final realm expenditure. Pending CI, not a full fresh 24-realm trajectory or final calibration. Learned throughput coefficients provisional. Earlier Soul apex run pending. No migration or merge.
+
+
 ## 8 December — A02 route closure, reconciled development direction
 
 Exact 95ea10b focused run 48092265089 passed 187/187. The older native audit below is historical; do not reopen already verified representative Circle XX, Order XVI, Dimensional XIX and Genesis XVII routes. All nine difficulty laws and the grouped potential, cultivation resource and Supreme inheritance packages are implemented; A03 practical implementation is closed unless an actual defect or missing approved capability is identified. A02 now prioritizes genuine late ordinary-world route gaps (Martial, Soul, Covenant, Mysticism, Godhood), and existing high-law workload/resource calibration rather than more speculative inheritance mechanics. A04 actual combat/endurance calibration and current rework integration follow, then representative gameplay. Earlier B/C/D and G03 practical closures remain valid for their tested scope. No repeat of already completed work or new verification framework.
