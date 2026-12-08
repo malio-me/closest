@@ -986,6 +986,16 @@ test('earned fixed Runic maintenance is exposed to a real earlier hostile respon
  const weakExchange=weakResult.state.history[weakRequest.requestId].result.nativeExchange;
  assert.equal(weakExchange?.reaction.damage,0);assert.equal(weakExchange.interrupted,undefined);
  assert.equal(weakResult.state.time,weak.time+slow.seconds);assert.ok(weakResult.state.runicArtifacts[site].charge>weak.runicArtifacts[site].charge);
+ // A fully absorbed attack is still an observable hostile response. It
+ // must end the GM batch without silently advancing the next command.
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const batch={campaignId:weak.campaignId,actorId:'a',expectedRevision:weak.revision,steps:[{principal:'player',action:weakRequest,options:{worldTurns:1}},{principal:'player',action:{...weakRequest,requestId:'after-contested-maintenance',intent:'wait',targetId:'wait-60'},options:{worldTurns:0}}]};
+ const contested=runGmBatch(weak,batch);
+ assert.equal(contested.result.stop,'interruption');assert.equal(contested.result.steps.length,1);
+ assert.equal(contested.state.history['after-contested-maintenance'],undefined);
+ assert.equal(contested.state.time,weakResult.state.time);assert.deepEqual(contested.state,weakResult.state);
+ assert.deepEqual(reconcileGmBatch(contested.state,batch,'gm').steps,contested.result.steps);
+ assert.equal(runGmBatch(contested.state,batch).state,contested.state);validate(contested.state);
  for(const kind of ['charge-core','repair-artifact']){
   const option=scene.options.find(x=>x.kind===kind&&x.site===site&&x.ready&&x.targetId.startsWith('native-training-')&&x.seconds>2);assert.ok(option,JSON.stringify(scene.options));
   const req=q(s,option.targetId,option.intent),out=lockedGameplayOperation(s,req,'player',{worldTurns:1});

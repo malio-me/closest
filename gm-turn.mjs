@@ -61,7 +61,7 @@ export function runGmBatch(s,batch){
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
-  if(!author&&(r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||localContextualChange(before,n,batch.actorId,q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  if(!author&&(r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||localContextualChange(before,n,batch.actorId,q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
@@ -83,7 +83,11 @@ export function reconcileGmBatch(s,batch,principal){
   const author=gmAuthoring.has(q.intent),npcCombat=contextualNpcCombat(s,q,step.principal),direct=author||npcCombat;
   const r=direct?reconcileState(s,q,'gm'):reconcileGameplay(snapshot,q,step.principal,step.options??{});
   const receipt=s.history[q.requestId].result;
-  if(receipt.revision!==revision+1)throw Error('batch receipt revision mismatch');
+  // The existing encounter resolver may journal one independently paid
+  // earlier (or simultaneous) response before the player's own receipt.
+  // Exact request reconciliation above still binds the opening revision.
+  const exchange=receipt.combat?.exchange??receipt.nativeExchange;
+  if(receipt.revision!==revision+(exchange?2:1))throw Error('batch receipt revision mismatch');
   if(!direct&&!receipt.gameplayActivity&&!receipt.gameplaySpan)throw Error('legacy gameplay receipt lacks exact batch span');
   if(!direct&&receipt.gameplaySpan&&receipt.gameplaySpan.worldTurns!==(step.options?.worldTurns??1))throw Error('batch world-turn budget conflict');
   revision=direct?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.gameplaySpan.endRevision;

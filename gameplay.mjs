@@ -286,7 +286,7 @@ function localPartyChanges(before,after,a,revision){
 function activityInterruption(before,after,q,r){
  const a=before.actors[q.actorId],b=after.actors[q.actorId];
  if(r.success===false)return 'failed-action';
- if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.nativeExchange?.reaction.damage>0||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
+ if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.nativeExchange||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
  if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';

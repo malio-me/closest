@@ -483,11 +483,16 @@ for(const quiet of [false,true])test('motivated independent arcanist originates 
 
 test('a faster competing attack can interrupt preparation of a proven original Arcane formula',async()=>{
  const {inspectFormula,inspectComposition,prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
  let s=fill(firstFive(currentApexSetup()));
+ const batchFor=(state,action,worldTurns=0)=>({campaignId:state.campaignId,actorId:'a',expectedRevision:state.revision,steps:[{principal:'player',action,options:{worldTurns}}]});
+ const host=(state,action)=>{const batch=batchFor(state,action),out=runGmBatch(state,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true);assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);assert.equal(runGmBatch(out.state,batch).state,out.state);validate(out.state);return out.state;};
  const original=inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{name:'Cinder Thread',components:['flame','lance','shape']});
- assert.ok(original.ready);const weave=resolve(s,{...q(s,original.targetId,original.intent),inputs:original.inputs},'player');
- assert.equal(weave.result.success,true);s=weave.state;
- s=step(fill(s),original.spellId+'-practice');s=step(fill(s),original.spellId+'-prove');s=fill(s);
+ assert.ok(original.ready);const initialMana=s.actors.a.mana,rank=s.arcane.a.circle;
+ s=host(s,{...q(s,original.targetId,original.intent),inputs:original.inputs});
+ assert.equal(s.actors.a.mana,initialMana-original.manaCost);assert.equal(s.arcane.a.spells[original.spellId].proven,false);
+ s=fill(s);s=host(s,q(s,original.spellId+'-practice'));assert.equal(s.arcane.a.spells[original.spellId].proven,false);
+ s=fill(s);s=host(s,q(s,original.spellId+'-prove'));assert.equal(s.arcane.a.spells[original.spellId].proven,true);assert.equal(s.arcane.a.circle,rank);s=fill(s);
  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  s.actors.b={...structuredClone(s.actors.a),controller:'world',attribute:50,proficiency:60,combatCoordinates:{location:'yard',x:2,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0},combatTactics:true}};
  s.actors.b.living.name='Rival';s.arcane.b=structuredClone(s.arcane.a);
@@ -508,6 +513,10 @@ test('a faster competing attack can interrupt preparation of a proven original A
  assert.equal(n.actors.a.living.health.injuries.at(-1).blocks[0],'focus');assert.equal(n.targets[composition.targetId].progress,0);
  assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').status,'committed');
  assert.deepEqual(prepareGameplay({revision:'two',text:write.after},req,'player',{worldTurns:1}).result,receipt);
+ const battle=batchFor(s,req,1);battle.steps.push({principal:'player',action:{...q(s,'wait-60','wait'),requestId:'after-original-cast'},options:{worldTurns:0}});
+ const hosted=runGmBatch(s,battle);assert.equal(hosted.result.stop,'interruption');assert.equal(hosted.result.steps.length,1);assert.deepEqual(hosted.state,n);
+ assert.deepEqual(reconcileGmBatch(hosted.state,battle,'gm').steps,hosted.result.steps);assert.equal(runGmBatch(hosted.state,battle).state,hosted.state);
+ const wrong={...battle,expectedRevision:s.revision+1};assert.throws(()=>reconcileGmBatch(hosted.state,wrong,'gm'),/unconfirmed/);
 });
 
 test('an independently prepared native Arcane counter completes before a longer cast and absorbs its matching impact',async()=>{
