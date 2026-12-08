@@ -30,7 +30,7 @@ const recoveryKinds={
 };
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const property=(k,mode)=>mode?'native-'+mode+'-'+k:'cultivation-'+k;
-const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>/^(cultivation-|native-recovery-|native-stabilization-)/.test(k)&&v>=40);
+const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>/^(cultivation-|native-recovery-|native-stabilization-|native-protection-)/.test(k)&&v>=40);
 const aidFactor=(x,kind,v)=>1+Math.min(kind==='material'&&(x.material?.grade??0)>=5?5:3,Math.floor(v/40));
 // Concentrated absorption is an explicit risky use of two compatible rare
 // trophies. Affinity is derived from actual material properties, not rank.
@@ -53,14 +53,14 @@ function value(s,item,key,kind,mode){
 }
 export function validCultivationAid(s,t){
  const a=t.cultivationAid,k=practice(s,t);
- if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough||k.recovery)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
+ if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive','protection'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough||k.recovery)||a.protection!==undefined&&(!a.intensive||typeof a.protection!=='string'||a.protection===a.item||s.goods.items[a.protection]?.kind!=='medicine'||!s.goods.items[a.protection]?.creationRecord)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
  const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool';
 }
-function access(s,a,t,k){
+function access(s,a,t,k,modeOverride){
  const d=t.cultivationAid,x=s.goods.items[d.item],actor=s.actors[a];
  if(actor.location!==t.location||annihilatedLocation(s,t.location))return null;
  if(t.kinshipAccess&&prepareKinship(s,t,a)?.reason)return null;
- const mode=practice(s,t)?.recovery,v=value(s,d.item,k,d.kind,mode);
+ const mode=modeOverride??practice(s,t)?.recovery,v=value(s,d.item,k,d.kind,mode);
  if(v<40||Object.values(x.appraisal??{}).some(f=>!actor.knowledge.includes(f))||d.intensive&&!concentrated(x,k,v))return null;
  if(d.kind==='facility'){
   const owner=facilityOwner(x),o=s.organisations?.[owner];
@@ -122,18 +122,26 @@ export function prepareCultivationAid(s,q,t,plans){
  // Do not expose an intensive session when ordinary absorption would
  // already finish the preparation. The native action owns the roll and
  // its failure effects; both portions are spent even on failure.
+ let protection;
  if(support.intensive){
+  if(t.cultivationAid.protection){
+   const medicine=access(s,q.actorId,{...t,cultivationAid:{kind:'medicine',item:t.cultivationAid.protection}},key,'protection');
+   if(!medicine)return {reason:'cultivation-aid'};
+   protection={item:medicine.item,owner:medicine.owner,amount:1,reduction:Math.min(75,Math.floor(medicine.value/40)*25)};
+   plan.cultivationProtection=protection.reduction;
+  }
   if(BigInt(plan[field])*BigInt(support.factor/2)>=BigInt(remaining)||!Number.isSafeInteger(plan.action.dc+support.difficultyIncrease))return {reason:'cultivation-aid'};
   plan.action={...plan.action,dc:plan.action.dc+support.difficultyIncrease};
   plan.intensiveCultivation=true;
  }
  plan[field]=Number([BigInt(remaining),BigInt(plan[field])*BigInt(support.factor)].reduce((a,b)=>a<b?a:b));
  delete plan.sustainedRemaining;
- return {...support,system:key,...(support.intensive?{hazard:hazards[key]}:{})};
+ return {...support,system:key,...(support.intensive?{hazard:hazards[key]}:{}),...(protection?{protection}:{})};
 }
 export function applyCultivationAid(s,p){
  if(!p)return null;
  if(p.amount)applyRecipeBatch(s,p.owner,{success:{[p.item]:-p.amount}},true);
+ if(p.protection)applyRecipeBatch(s,p.protection.owner,{success:{[p.protection.item]:-p.protection.amount}},true);
  const condition=p.wear?spendEquipmentWear(s,p):null;
  return {...p,...(condition?{condition}:{})};
 }
@@ -160,7 +168,12 @@ export function cultivationAidCandidates(s,a,contextual=[]){
    // existing ordinary practice. Explicit authored goals still use the planner.
    if(kind==='material'&&!actor.agency&&!d.breakthrough&&!d.recovery){
     const intensive=ids.map(item=>({item,kind,intensive:true,value:value(s,item,d.key,kind)})).filter(x=>x.value>=160).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind,intensive:true}},d.key));
-    if(intensive)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:intensive.item,intensive:true}}});
+    if(intensive){
+     const base={kind,item:intensive.item,intensive:true};
+     result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:base}});
+     const guard=stock.filter(item=>s.goods.items[item].kind==='medicine').map(item=>({item,value:value(s,item,d.key,'medicine','protection')})).filter(x=>x.value>=40).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{kind:'medicine',item:x.item}},d.key,'protection'));
+     if(guard)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{...base,protection:guard.item}}});
+    }
    }
   }
  }
