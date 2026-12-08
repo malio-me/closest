@@ -604,3 +604,46 @@ test('attained Martial peers pay expressed physical control effort without spend
  const weak=structuredClone(s);delete weak.martial.b;weak.actors.b.living=ordinaryHuman('Ordinary opponent');Object.assign(weak.actors.b.living.health,{stamina:100,maxStamina:100});validate(weak);
  const restrained=act(weak,'grapple','attempt');assert.equal(restrained.result.status,'committed',JSON.stringify(restrained.result));assert.equal(restrained.result.success,true);assert.equal(restrained.result.staminaDelta,-5);assert.equal(restrained.state.actors.b.living.health.hp,weak.actors.b.living.health.hp);assert.equal(restrained.state.martial.a.vital,vital);validate(restrained.state);
 });
+
+test('ordinary bracing at attained strength pays physical exertion and cannot absorb unlimited overwhelming output',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ let s=coreReady(true,true,true);
+ s.actors.a.attribute=1000;s.actors.a.mana=0;s.martial.a.vital=0;
+ s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:10};
+ s.actors.b.living.name='Peer';s.martial.b=structuredClone(s.martial.a);
+ s.actors.c={controller:'mortal',location:'yard',attribute:10,proficiency:0,mana:0,knowledge:[],living:ordinaryHuman('Ordinary fighter')};
+ Object.assign(s.actors.c.living.health,{stamina:100,maxStamina:100});
+ const target=(actorId,combat)=>({location:'yard',progress:0,context:{actorId,description:'Local combat exchange',cost:1,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true}});
+ s.targets.bracePeer=target('b',{kind:'guard',mode:'brace'});
+ s.targets.braceMortal=target('c',{kind:'guard',mode:'brace'});
+ s.targets.hitPeer=target('a',{kind:'strike',opponent:'b',damage:20,damageKind:'kinetic'});
+ s.targets.hitMortal=target('a',{kind:'strike',opponent:'c',damage:20,damageKind:'kinetic'});
+ validate(s);
+ const force=embodiedCapability(s,'b').force,cost=Math.ceil(5*(force+9)/10);
+ assert.ok(force>1&&cost>5);
+ const request=(n,targetId,actorId)=>({...q(n,targetId,'attempt'),actorId});
+ const perform=(n,targetId,actorId)=>{
+  const req=request(n,targetId,actorId),principal=n.actors[actorId].controller;
+  const out=resolve(n,req,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  validate(out.state);assert.deepEqual(resolve(out.state,req,principal),out);return out;
+ };
+ const tired=structuredClone(s);tired.actors.b.living.health.stamina=cost-1;
+ const denied=resolve(tired,request(tired,'bracePeer','b'),'defender');assert.equal(denied.result.reason,'stamina');assert.equal(denied.state,tired);
+ const peer=perform(s,'bracePeer','b');
+ assert.equal(peer.result.staminaDelta,-cost);assert.equal(peer.result.manaDelta,0);assert.equal(peer.state.martial.b.vital,0);
+ const raw=perform(s,'hitPeer','a'),guarded=perform(peer.state,'hitPeer','a');
+ const impact=guarded.result.combat.impact;
+ assert.equal(impact.output,20*force);
+ assert.equal(impact.guardAndCover,Math.floor(Math.min(impact.output,s.actors.b.living.health.maxHp)/3));
+ assert.ok(guarded.result.combat.damage<raw.result.combat.damage);
+ assert.ok(guarded.state.actors.b.living.health.hp>0);assert.equal(guarded.state.actors.b.combatGuard,undefined);
+ assert.equal(guarded.state.actors.b.living.health.stamina,s.actors.b.living.health.stamina-cost);
+ const mortal=perform(s,'braceMortal','c');assert.equal(mortal.result.staminaDelta,-5);
+ const overwhelming=perform(mortal.state,'hitMortal','a'),weak=overwhelming.result.combat.impact;
+ assert.ok(weak.output>s.actors.c.living.health.maxHp);
+ assert.equal(weak.guardAndCover,Math.floor(s.actors.c.living.health.maxHp/3));
+ assert.equal(overwhelming.state.actors.c.living.health.hp,0);
+ assert.equal(overwhelming.state.actors.c.combatGuard,undefined);
+ assert.equal(overwhelming.state.martial.a.vital,0);
+});
