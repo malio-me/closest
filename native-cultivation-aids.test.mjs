@@ -104,3 +104,86 @@ test('a failed intensive attempt pays both rare portions and native cost without
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));assert.equal(out.result.roll,4);
  assert.equal(out.result.cultivationAid.amount,2);assert.equal(out.state.goods.stocks.a[item],undefined);assert.equal(out.state.arcane.a.study.flame??0,before);assert.equal(out.state.actors.a.mana,mana-plain.action.cost);assert.equal(out.state.arcane.a.stability,Math.max(0,stability-1));validate(out.state);
 });
+
+import {view} from './engine.mjs';
+import {prepareRunic,applyRunic} from './runic.mjs';
+import {prepareDimensional,applyDimensional} from './dimensional.mjs';
+import {prepareTransmutation,applyTransmutation} from './transmutation.mjs';
+import {prepareCovenant,applyCovenant} from './covenant.mjs';
+import {prepareMysticism,applyMysticism,historicalMysticism} from './mysticism.mjs';
+import {prepareGodhood,applyGodhood,historicalGodhood} from './godhood.mjs';
+import {applyMartial} from './martial.mjs';
+import {applyCultivationAid} from './cultivation-aids.mjs';
+
+function isolatedFailure(s,a,key,item,t,prepare,apply,check){
+ // The owned material stock is an isolated fixture; all support, native
+ // costs and failure consequences are executed by the real owners.
+ s.goods.stocks[a]??={};s.goods.stocks[a][item]=2;
+ const q={actorId:a},p=prepare(s,q,t);assert.equal(p.reason,undefined,key);
+ const plan=prepareCultivationAid(s,q,{...t,cultivationAid:{kind:'material',item,intensive:true}},{[key]:p});
+ assert.equal(plan.reason,undefined,key);assert.ok(plan.hazard,key);
+ const before=structuredClone(s);s.actors[a].mana-=p.action.cost;s.time+=p.action.seconds;
+ const receipt=apply(s,q,p,false);applyCultivationAid(s,plan);
+ assert.equal(receipt.success,false,key);assert.equal(s.goods.stocks[a][item],undefined,key);
+ check(before,s,receipt,p);validate(s);
+}
+test('failed intensive Martial, Soul and Runic practice loses real personal resources and no learning',()=>{
+ let s=make('martial','elaris'),a='a';
+ isolatedFailure(s,a,'martial','tidevault-scale',s.targets['mc-condition-flesh'],prepareMartial,applyMartial,(b,n,r)=>{
+  assert.ok(r.backlash.stamina>0);assert.equal(b.actors.a.living.health.stamina-n.actors.a.living.health.stamina,r.backlash.stamina);
+  assert.deepEqual(n.martial.a.training,b.martial.a.training);assert.deepEqual(n.martial.a.proofs,b.martial.a.proofs);
+ });
+ s=make('soul','elaris');s.actors.a.attribute=100;
+ s=step(s,'cultivate-soul','elaris-soul-awaken').state;s=step(s,'cultivate-soul','elaris-soul-meditate').state;
+ const t={location:s.actors.a.location,progress:0,soul:{law:s.souls.a.law,kind:'study-perception',effort:1,cost:0,su:1,seconds:120,dc:1}};
+ isolatedFailure(s,a,'soul','ashglass-eye',t,prepareSoul,applySoul,(b,n,r)=>{
+  assert.ok(r.backlash.coherence>0);assert.equal(b.souls.a.coherence-n.souls.a.coherence,r.backlash.coherence);assert.equal(n.souls.a.perception,b.souls.a.perception);
+  assert.equal(n.souls.a.su,b.souls.a.su-1);assert.deepEqual(n.souls.a.proofs,b.souls.a.proofs);
+ });
+ s=make('runic','asteria');
+ const target=Object.values(s.targets).find(t=>t.location===s.actors.a.location&&t.runic?.kind==='study-glyph'&&t.runic.law===s.runic.a.law&&!prepareRunic(s,{actorId:a},t).reason);
+ assert.ok(target);
+ isolatedFailure(s,a,'runic','cinderwake-core-shard',{...target,runic:{...target.runic,effort:1}},prepareRunic,applyRunic,(b,n,r,p)=>{
+  assert.ok(r.backlash.mana>0);assert.equal(b.actors.a.mana-n.actors.a.mana,p.action.cost+r.backlash.mana);
+  assert.deepEqual(n.runic.a.study,b.runic.a.study);assert.equal(n.runic.a.order,b.runic.a.order);
+ });
+});
+test('failed spatial, Genesis and Covenant absorption uses bounded native strain and recovery owners',()=>{
+ let s=make('dimensional','asteria'),a='a';s.actors.a.attribute=100;
+ s=step(s,'cultivate-dimensional','spatial-awaken').state;
+ const lattice=s.dimensional.a,law=s.dimensionalLaws[lattice.law];lattice.strain=law.strain-1;lattice.integrity=1;
+ isolatedFailure(s,a,'dimensional','ashglass-eye',{...s.targets['spatial-study-orientation'],dimensional:{...s.targets['spatial-study-orientation'].dimensional,effort:1}},prepareDimensional,applyDimensional,(b,n,r)=>{
+  assert.deepEqual(r.backlash,{strain:1,integrity:1});assert.equal(n.dimensional.a.integrity,0);assert.equal(n.dimensional.a.strain,law.strain);
+  assert.deepEqual(n.dimensional.a.study,b.dimensional.a.study);assert.deepEqual(n.dimensional.a.proofs,b.dimensional.a.proofs);
+ });
+ const recovery={location:s.actors.a.location,progress:0,dimensional:{law:lattice.law,kind:'stabilize',effort:4,seconds:30,dc:1}};
+ const repair=prepareDimensional(s,{actorId:a},recovery);assert.equal(repair.reason,undefined);applyDimensional(s,{actorId:a},repair,true);assert.ok(lattice.integrity>0);validate(s);
+ s=make('transmutation','elaris');s.actors.a.attribute=100;
+ for(const [intent,id] of [['attempt','genesis-perceive'],['buy','buy-genesis-nutrient-fruit'],['cultivate-transmutation','genesis-nourish'],['cultivate-transmutation','genesis-charge']])s=step(s,intent,id).state;
+ isolatedFailure(s,a,'transmutation','redspire-stinger',{...s.targets['genesis-study-vital'],transmutation:{...s.targets['genesis-study-vital'].transmutation,effort:1}},prepareTransmutation,applyTransmutation,(b,n,r)=>{
+  assert.ok(r.backlash.strain>0);assert.ok(r.backlash.metabolic>0);assert.equal(r.strainDelta,r.backlash.strain);assert.equal(r.metabolicDelta,-r.backlash.metabolic);
+  assert.deepEqual(n.transmutation.a.study,b.transmutation.a.study);assert.deepEqual(n.transmutation.a.proofs,b.transmutation.a.proofs);
+ });
+ s=make('covenant','elaris');s.actors.a.attribute=100;s=step(s,'cultivate-covenant','root-perceive').state;
+ const m=s.covenant.a;m.cru=view(s,a,'player').covenant.resonance.capacity;
+ const target=Object.values(s.targets).find(t=>t.location===s.actors.a.location&&t.covenant?.kind==='study'&&t.covenant.law===m.law&&!prepareCovenant(s,{actorId:a},t).reason);assert.ok(target);
+ isolatedFailure(s,a,'covenant','oathgrave-sigil-fragment',{...target,covenant:{...target.covenant,effort:1}},prepareCovenant,applyCovenant,(b,n,r)=>{
+  assert.ok(r.backlash.strain>0);assert.equal(n.covenant.a.strain-b.covenant.a.strain,r.backlash.strain);
+  assert.deepEqual(n.covenant.a.proofs,b.covenant.a.proofs);assert.deepEqual(n.covenantPacts,b.covenantPacts);assert.deepEqual(n.covenant.a.study,b.covenant.a.study);
+ });
+});
+test('sacred and Firmament intensive failure spends only personal reserves, never patron assent or finite source stock',()=>{
+ const s=make('martial','valedorn'),a='power-hearth-worker',g='deity-hearth';
+ const site=s.targets['hearth-benediction'].mysticism.site,m=s.mysticism[a];
+ Object.assign(m,historicalMysticism(s,a,{consecration:2,site,charge:4}));
+ isolatedFailure(s,a,'mysticism','oathgrave-sigil-fragment',{...s.targets['hearth-study-liturgy'],mysticism:{...s.targets['hearth-study-liturgy'].mysticism,amount:1}},prepareMysticism,applyMysticism,(b,n,r)=>{
+  assert.ok(r.backlash.charge>0);assert.equal(b.mysticism[a].charge-n.mysticism[a].charge,r.chargeSpent);
+  assert.deepEqual(n.mysticism[a].liturgy,b.mysticism[a].liturgy);assert.deepEqual(n.mysticism[a].proofs,b.mysticism[a].proofs);assert.deepEqual(n.mysticismRequests,b.mysticismRequests);
+ });
+ Object.assign(s.divineFirmaments[g],historicalGodhood(s,g,{rank:1,deu:1000}));
+ isolatedFailure(s,g,'godhood','oathgrave-sigil-fragment',{...s.targets['hearth-align'],godhood:{...s.targets['hearth-align'].godhood,amount:1}},prepareGodhood,applyGodhood,(b,n,r,p)=>{
+  assert.equal(r.backlash.deu,p.deu);assert.equal(r.deuSpent,p.deu*2);
+  assert.equal(b.divineFirmaments[g].deu-n.divineFirmaments[g].deu,r.deuSpent);assert.deepEqual(n.divineFirmaments[g].alignment,b.divineFirmaments[g].alignment);
+  assert.deepEqual(n.divineFirmaments[g].proofs,b.divineFirmaments[g].proofs);assert.deepEqual(n.divineEssenceSources,b.divineEssenceSources);
+ });
+});
