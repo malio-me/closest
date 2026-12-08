@@ -883,7 +883,7 @@ test('earned Boundless Resonance Bridge sustains multiple real passages with exa
  const fragile=structuredClone(s);fragile.runicArtifacts[src].integrity=2;reject(fragile,'longBridge');
  const poor=structuredClone(s);poor.actors.a.mana=6;reject(poor,'longBridge','resource');
  const before=structuredClone(s.runicArtifacts),mana=s.actors.a.mana,time=s.time,proofs=s.runic.a.order;
- const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.longBridge.runic.dc=100;failed.rng=0;
+ const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.longBridge.runic.dc=12;failed.rng=0;
  const miss=act(failed,'longBridge');assert.equal(miss.result.status,'committed');assert.equal(miss.result.success,false);
  assert.equal(miss.state.runicArtifacts[src].charge,before[src].charge);assert.equal(miss.state.runicArtifacts[dest].charge,before[dest].charge);
  assert.equal(miss.state.runicArtifacts[src].integrity,before[src].integrity-3);assert.equal(miss.state.runicArtifacts[dest].integrity,before[dest].integrity-3);assert.equal(miss.result.manaDelta,-7);validate(miss.state);

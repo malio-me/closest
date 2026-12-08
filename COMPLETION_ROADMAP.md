@@ -1,5 +1,10 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A02/A03 regression corrections
+
+Exact f1caca8 CI 48063629683: 267/270 passed; combined mentorship and Genesis potential ceiling passed. Soul absorption and Runic bridge failure fixtures used impossible DC, so native capability rejection occurred before any attempted expenditure. Correct fixtures to reachable but failing difficulty, retaining the existing capability guard. Lattice stage-one cost improvement rounded away for a four-position batch; adjust the provisional evolved construction curve from 75/65/50 to 75/60/50 percent of ordinary reserve investment across the three existing batch owners. No proof or cost gates removed. Focused rerun requested. Prior A04 native calibration remains active; no new framework or migration.
+
+
 ## 8 December — A03 evolved Runic resonance throughput
 
 Fully earned Boundless Resonance Bridge now supports up to four successive local core passages within one paid native commitment. Existing one-passage behavior remains (up to eight charge, actual hardware limit, three mana and one integrity each). Longer passages require eight seconds per passage, actual donor charge and receiving capacity, integrity for every passage and additional mana (two per further passage). Only the completed two-stage artifact-proven inheritance unlocks this larger operation; no installation/link proof, energy creation, borrowed ownership or new native rank. Success conserves actual charge; failure still spends mana and wear. High-law contextual candidates offer the largest affordable eligible bridge. Explicit longer targets are additive for existing evolved laws; no state changes or migration. Provisional four-passage and cost bounds. Prior focused test job still pending when inspected; carry forward outstanding cultivation, mentorship and inherited construction coverage plus existing Runic suite.

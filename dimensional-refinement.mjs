@@ -50,4 +50,4 @@ export function latticeBatchLimit(s,a,l,m){
  const capacity=Math.min(32,Math.max(talent,band(rank(m)),e?(2+2*e)*band(rank(m)):0));
  return r>=(e?1:capacity>=2?2:4)?capacity:1;
 }
-export function prepareLatticeBatch(s,a,l,m,p,spend){const bad={reason:'dimensional-capability'};const e=latticeEvolution(s,a,l,m),n=p.positions?.length??0,limit=latticeBatchLimit(s,a,l,m);if(!validateLatticeBatch(l,p)||n>limit||!p.positions.every(k=>!m.open.includes(k)&&l.positions[k].minimum<=rank(m)&&l.positions[k].requires.every(x=>m.open.includes(x))))return bad;return spend(e?Math.ceil((l.openCost*n)*[0,75,65,50][e]/100):l.openCost*n,e?Math.ceil(n/(e+1)):n,{batch:[...p.positions]});}
+export function prepareLatticeBatch(s,a,l,m,p,spend){const bad={reason:'dimensional-capability'};const e=latticeEvolution(s,a,l,m),n=p.positions?.length??0,limit=latticeBatchLimit(s,a,l,m);if(!validateLatticeBatch(l,p)||n>limit||!p.positions.every(k=>!m.open.includes(k)&&l.positions[k].minimum<=rank(m)&&l.positions[k].requires.every(x=>m.open.includes(x))))return bad;return spend(e?Math.ceil((l.openCost*n)*[0,75,60,50][e]/100):l.openCost*n,e?Math.ceil(n/(e+1)):n,{batch:[...p.positions]});}

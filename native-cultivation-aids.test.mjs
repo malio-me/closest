@@ -508,7 +508,10 @@ test('one heavenly prism permanently improves assessed Soul potential only after
  const changes=soulPotential(s,a,l);assert.ok(changes?.length>1);
  const before=structuredClone(s.actors.a.living.development),p=prepareSoul(s,{actorId:a},base);
  assert.equal(p.reason,undefined);assert.ok(nativeProgressionOptions(s,a,'player').some(o=>o.cultivationAid?.mode==='potential'&&o.cultivationAid.item===item));
- const failed=structuredClone(s);failed.targets['potential-absorption'].soul.dc=500;failed.rng=0;
+ const failed=structuredClone(s);const modifier=Math.floor((failed.actors.a.attribute-10)/2)+failed.actors.a.proficiency+p.modifier;
+ // Absorption adds 12 DC. A total DC of modifier+7 admits a possible
+ // success while the deterministic first roll (4) fails.
+ failed.targets['potential-absorption'].soul.dc=Math.max(1,modifier-5);failed.rng=0;
  const failure=resolve(failed,q(failed,'cultivate-soul','potential-absorption'),'player');
  assert.equal(failure.result.status,'committed',JSON.stringify(failure.result));assert.equal(failure.result.success,false);
  assert.equal(failure.result.cultivationAid.improved,false);assert.deepEqual(failure.state.actors.a.living.development,before);
