@@ -1,3 +1,4 @@
+import {protectedCultivationLoss} from './native-trauma.mjs';
 import {martialPreparationLearning} from './martial-refinement.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validateAppliedMastery,validateMemoryTarget,prepareMemoryTransfer,applyMemoryTransfer,appliedMasteryView,prepareMasteryTrial,applyMasteryTrial} from './martial-mastery.mjs';
@@ -115,9 +116,9 @@ export function prepareMartial(s,q,t){
  if(m.vital<p.vitalCost)return {reason:'vital-force'};
  return {p,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
 }
-export function applyMartial(s,q,{p,gain,transfer,opened,memory,intensiveCultivation},success){
+export function applyMartial(s,q,{p,gain,transfer,opened,memory,intensiveCultivation,cultivationProtection},success){
  const a=q.actorId,m=s.martial[a],before=m.vital;m.vital-=p.vitalCost;
- const h=s.actors[a].living.health,backlash=!success&&intensiveCultivation?(p.kind==='refine-pathway'?{vital:Math.min(m.vital,Math.ceil(martialCapacity(s,a,m)/20))}:Number.isSafeInteger(h.stamina)?{stamina:Math.min(h.stamina,Math.ceil(h.maxStamina/20))}:{}):null;
+ const h=s.actors[a].living.health,backlash=!success&&intensiveCultivation?(p.kind==='refine-pathway'?{vital:protectedCultivationLoss(Math.min(m.vital,Math.ceil(martialCapacity(s,a,m)/20)),cultivationProtection)}:Number.isSafeInteger(h.stamina)?{stamina:protectedCultivationLoss(Math.min(h.stamina,Math.ceil(h.maxStamina/20)),cultivationProtection)}:{}):null;
  if(backlash?.vital)m.vital-=backlash.vital;if(backlash?.stamina)h.stamina-=backlash.stamina;
  consumeTransfer(s,a,transfer);
  const inheritedMastery=success&&memory?applyMemoryTransfer(m,p,memory):null;
