@@ -1,5 +1,6 @@
 import {patternPracticeRequired} from './runic-refinement.mjs';
-import {domainKinds,domainCompatible,validDomain,domainEffect,domainCosts,domainDuration} from './runic-domain.mjs';
+import {domainKinds} from './runic-kinds.mjs';
+import {domainCompatible,validDomain,domainEffect,domainCosts,domainDuration} from './runic-domain.mjs';
 // Coordinated territorial engineering, using real institutional nodes and the shared action owner.
 import {hasCredential} from './professions.mjs';
 import {scopeContains,terrainCondition} from './world-scope.mjs';

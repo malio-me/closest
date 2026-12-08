@@ -1,6 +1,7 @@
 import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {refinedStudyGain} from './runic-refinement.mjs';
-import {innateRunicGift,validArchitecture,validateEvolution,evolutionKinds,validateEvolutionTarget,prepareEvolution,applyEvolution,architectureView,foundryView} from './runic-evolution.mjs';
+import {evolutionKinds} from './runic-kinds.mjs';
+import {innateRunicGift,validArchitecture,validateEvolution,validateEvolutionTarget,prepareEvolution,applyEvolution,architectureView,foundryView} from './runic-evolution.mjs';
 // Native identity candidates; grade, aptitude and Order remain independent.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
