@@ -569,3 +569,38 @@ test('earned External Force can test a material using a learned technique withou
  const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(inspect(empty).ready,false);
  const req={...q(s,'assay','attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.goods.stocks.a.sample,1);assert.equal(out.state.martial.a.vital,s.martial.a.vital-p.vitalCost);assert.equal(rank(out.state),rank(s));assert.ok(out.state.actors.a.knowledge.includes('fact-force-result'));validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
 });
+
+
+test('attained Martial peers pay expressed physical control effort without spending native force or harming a weaker captive',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {controlProfile,prepareCombat}=await import('./combat.mjs');
+ // Start under the refined native law before earning any realm.
+ const s=coreReady(true,true,true);
+ s.actors.a.attribute=80;
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:10};s.actors.b.living.name='Peer';s.martial.b=structuredClone(s.martial.a);
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
+ for(const actor of Object.values(s.actors))if(actor.living?.health.maxStamina)actor.living.health.stamina=actor.living.health.maxStamina;
+ const make=(mode,actorId='a',opponent='b')=>{const p=controlProfile(mode);return {location:'yard',progress:0,context:{actorId,description:'Local physical contest',dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode,opponent,requires:p.requires,repeatable:true}};};
+ for(const mode of ['grapple','pin','maintain','release','capture'])s.targets[mode]=make(mode);
+ s.targets.escape=make('escape','b','a');s.targets.surrender=make('surrender','b','a');
+ validate(s);
+ const force=embodiedCapability(s,'a').force;assert.ok(force>1);assert.equal(force,embodiedCapability(s,'b').force);
+ const cost=Math.ceil(5*(force+9)/10);assert.ok(cost>5);
+ const vital=s.martial.a.vital,hp=s.actors.b.living.health.hp,stamina=s.actors.a.living.health.stamina;
+ const low=structuredClone(s);low.actors.a.living.health.stamina=cost-1;
+ const denied=act(low,'grapple','attempt');assert.equal(denied.result.reason,'stamina');assert.equal(denied.state,low);
+ const request=q(s,'grapple','attempt'),held=resolve(s,request,'player');assert.equal(held.result.status,'committed',JSON.stringify(held.result));assert.equal(held.result.success,true);
+ assert.equal(held.result.combat.bodilyForce,force);assert.equal(held.result.staminaDelta,-cost);assert.equal(held.state.actors.a.living.health.stamina,stamina-cost);
+ assert.equal(held.state.martial.a.vital,vital);assert.equal(held.state.actors.b.living.health.hp,hp);assert.deepEqual(resolve(held.state,request,'player'),held);validate(held.state);
+ const escape=prepareCombat(held.state,{actorId:'b',intent:'attempt',targetId:'escape'},held.state.targets.escape,3);assert.equal(escape.bodilyForce,force);
+ const pinned=act(held.state,'pin','attempt');assert.equal(pinned.result.status,'committed',JSON.stringify(pinned.result));assert.equal(pinned.result.success,true);assert.equal(pinned.result.staminaDelta,-cost);assert.equal(pinned.state.martial.a.vital,vital);
+ const maintained=act(pinned.state,'maintain','attempt');assert.equal(maintained.result.status,'committed',JSON.stringify(maintained.result));assert.equal(maintained.result.success,true);assert.equal(maintained.result.staminaDelta,-cost);
+ const released=act(maintained.state,'release','attempt');assert.equal(released.result.status,'committed',JSON.stringify(released.result));assert.equal(released.result.success,true);assert.equal(released.state.actors.a.living.health.stamina,maintained.state.actors.a.living.health.stamina);assert.equal(released.state.actors.b.combatHold,undefined);validate(released.state);
+ // A willing surrender does not require full peer-strength resistance.
+ const offered=resolve(s,{...q(s,'surrender','attempt'),actorId:'b'},'defender');assert.equal(offered.result.success,true);
+ const accepted=act(offered.state,'capture','attempt');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.combat.acceptedSurrender,true);assert.equal(accepted.result.staminaDelta,-5);
+ // The same trained body can use proportionately little effort against
+ // an ordinary target without involuntarily dealing lethal strike damage.
+ const weak=structuredClone(s);delete weak.martial.b;weak.actors.b.living=ordinaryHuman('Ordinary opponent');Object.assign(weak.actors.b.living.health,{stamina:100,maxStamina:100});validate(weak);
+ const restrained=act(weak,'grapple','attempt');assert.equal(restrained.result.status,'committed',JSON.stringify(restrained.result));assert.equal(restrained.result.success,true);assert.equal(restrained.result.staminaDelta,-5);assert.equal(restrained.state.actors.b.living.health.hp,weak.actors.b.living.health.hp);assert.equal(restrained.state.martial.a.vital,vital);validate(restrained.state);
+});

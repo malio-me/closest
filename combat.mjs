@@ -240,10 +240,15 @@ function prepareControl(s,q,t,seconds){
  const escapePressure=c.mode==='escape'?(phase==='captured'?6:phase==='pinned'?3:0):0;
  const dc=accepted?0:Math.max(1,10+Math.floor((y.attribute-10)/2)+y.proficiency+adjustment+(guard?.mode==='evade'?4:guard?.mode==='brace'?2:0)+escapePressure+(c.mode==='pin'?2:0)-(c.mode==='disarm'&&owns?5:0));
  if(!Number.isSafeInteger(dc))return {reason:'overflow'};
- return {...base,dc,...(weapon?{weaponItem:weapon}:{}),...(nextPhase?{phase:nextPhase,until:s.time+seconds+phaseWindow(nextPhase)}:{}),...(accepted?{acceptedSurrender:true}:{})};
+ // Physical control works against actual opposing force, not the holder's
+ // maximum theoretical output. An overwhelming practitioner need not exert
+ // full strength to restrain a mortal; an opposed peer contest is costly.
+ // Use the existing physical exertion curve, including prepaid reinforcement.
+ const bodilyForce=s.embodiedAscension===true&&!accepted?Math.min(ownForce,opposingForce):1;
+ return {...base,dc,...(bodilyForce>1?{bodilyForce}:{}),...(weapon?{weaponItem:weapon}:{}),...(nextPhase?{phase:nextPhase,until:s.time+seconds+phaseWindow(nextPhase)}:{}),...(accepted?{acceptedSurrender:true}:{})};
 }
 export function applyControl(s,q,p,success){
- const a=q.actorId,b=p.opponent,base={kind:'control',mode:p.mode,actorId:a,opponent:b,targetId:q.targetId,established:success};
+ const a=q.actorId,b=p.opponent,base={kind:'control',mode:p.mode,actorId:a,opponent:b,targetId:q.targetId,established:success,...(p.bodilyForce?{bodilyForce:p.bodilyForce}:{})};
  if(!success)return base;
  if(p.mode==='surrender'){
   s.actors[a].combatSurrender={recipient:b,targetId:q.targetId,receipt:q.requestId,revision:s.revision,until:p.until};
