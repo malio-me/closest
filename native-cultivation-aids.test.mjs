@@ -90,3 +90,17 @@ test('concentrated absorption rejects ordinary materials, insufficient stock and
  assert.equal(prepareCultivationAid(s,{actorId},t,{arcane:p}).reason,'cultivation-aid');
  assert.equal(s.goods.stocks.a[item],2);
 });
+
+test('a failed intensive attempt pays both rare portions and native cost without learning',()=>{
+ let s=make();const item='cinderwake-core-shard',actorId='a',a=s.actors.a;
+ // These two already-owned trophy portions isolate the absorption attempt.
+ s.goods.stocks.a[item]=2;const base=practice(s);a.attribute=20;
+ const plain=prepareArcane(s,{actorId},base),modifier=Math.floor((a.attribute-10)/2)+a.proficiency+plain.modifier;
+ base.arcane.dc=Math.max(1,modifier+2);
+ s.targets['intensive-failure']={...base,cultivationAid:{kind:'material',item,intensive:true}};
+ s.rng=0; // first ordinary engine d20 is 4
+ const before=s.arcane.a.study.flame??0,mana=a.mana;
+ const out=resolve(s,q(s,'cultivate-arcane','intensive-failure'),'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));assert.equal(out.result.roll,4);
+ assert.equal(out.result.cultivationAid.amount,2);assert.equal(out.state.goods.stocks.a[item],undefined);assert.equal(out.state.arcane.a.study.flame??0,before);assert.equal(out.state.actors.a.mana,mana-plain.action.cost);validate(out.state);
+});
