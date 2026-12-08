@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {prepareSponsoredTraining} from './academy-sponsorship.mjs';
 import {validateAssessmentTarget,prepareAssessment,applyAssessment} from './academy-assessments.mjs';
 import {contextualConversations} from './dialogue.mjs';
@@ -280,10 +281,20 @@ export function nativeLesson(s,a,b,t){
  return null;
 }
 export function prepareNativeMentorship(s,q,t,plans){
- if(!Object.values(plans).some(x=>x?.gain>0||x?.studyGain>0))return null;
- const record=mentorships(s,q.actorId).find(x=>x.student===q.actorId&&x.target===q.targetId&&x.status==='active'&&x.native===true);
- if(!record)return null;
- const lesson=nativeLesson(s,q.actorId,record.mentor,t),plan=lesson&&plans[lesson.key];
+ const combined=t.cultivationAid?.lesson;
+ if(!Object.values(plans).some(x=>x?.gain>0||x?.studyGain>0))return combined?{reason:'mentorship-capability'}:null;
+ const record=mentorships(s,q.actorId).find(x=>x.student===q.actorId&&(combined?x.id===combined:x.target===q.targetId)&&x.status==='active'&&x.native===true);
+ if(!record)return combined?{reason:'mentorship-unavailable'}:null;
+ let original=t;
+ if(combined){
+  original=s.targets[record.target];
+  if(!original||original.cultivationAid)return {reason:'mentorship-unavailable'};
+  const {cultivationAid,progress,...assisted}=t,{progress:originalProgress,...agreed}=original;
+  // Consent covers the exact agreed practice, at its original location,
+  // difficulty, duration and access. Only the student's ordinary aid differs.
+  if(!isDeepStrictEqual(assisted,agreed))return {reason:'mentorship-capability'};
+ }
+ const lesson=nativeLesson(s,q.actorId,record.mentor,original),plan=lesson&&plans[lesson.key];
  if(!lesson||!plan||s.time+lesson.seconds>record.until)return {reason:'mentorship-unavailable'};
  // Do not batch teacher time or multiply already-completed evidence. The
  // native owner provides the exact remaining workload; retain its costs.
@@ -293,7 +304,9 @@ export function prepareNativeMentorship(s,q,t,plans){
  const suppressed=quality<1;
  plan[field]=Math.min(remaining,Math.floor(plan[field]*(suppressed?lesson.factor:Math.max(quality,lesson.factor)/quality)));
  if(!suppressed&&lesson.factor>=quality)plan.trainingEnvironment={kind:lesson.kind,factor:lesson.factor};
- delete plan.sustainedRemaining;
+ // Preserve the native workload for the following ordinary material planner.
+ // That planner deletes it after the single combined action; no batching.
+ if(combined)plan.sustainedRemaining=remaining;else delete plan.sustainedRemaining;
  return {id:record.id,mentor:record.mentor,student:record.student,target:record.target,system:lesson.key,factor:Math.max(quality,lesson.factor)};
 }
 

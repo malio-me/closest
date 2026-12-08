@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {prepareArcane,applyArcane} from './arcane.mjs';
 import {nativeLesson,prepareNativeMentorship,mentorships,nativeTeachingQuality,nativeTransmissionPriority} from './professions.mjs';
 test('native mentorship consumes one accepted lesson and multiplies actual paid comprehension, not proof',()=>{
@@ -24,6 +24,22 @@ test('native mentorship consumes one accepted lesson and multiplies actual paid 
  const accepted=resolve(s,req('interact',option.conversationTarget,{purpose:'request-mentorship',utterance:'Will you teach this principle?',target,npcDecision:true}),'gm');
  assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social?.mentorship?.native,true);s=accepted.state;
  const plain=prepareArcane(s,{actorId:a},t),away=structuredClone(s);away.actors[b].location='away';assert.equal(prepareNativeMentorship(away,{actorId:a,targetId:target},t,{arcane:plain}).reason,'mentorship-unavailable');
+ // A student can bring an actual owned ordinary material to the agreed
+ // lesson, or study alone. Neither consumes the same agreement twice.
+ s.goods.stocks[a]['lucent-quartz']=1;
+ const material='lucent-quartz',lessonId=accepted.result.social.mentorship.id;
+ const options=nativeProgressionOptions(s,a,'player'),combined=options.find(x=>x.trainingMentorship?.id===lessonId&&x.cultivationAid?.item===material);
+ assert.ok(combined);assert.ok(options.some(x=>x.cultivationAid?.item===material&&!x.trainingMentorship));
+ const combinedReq=req('cultivate-arcane',combined.targetId),taught=resolve(s,combinedReq,'player');
+ assert.equal(taught.result.status,'committed',JSON.stringify(taught.result));assert.equal(taught.result.success,true);
+ assert.equal(taught.result.trainingMentorship.id,lessonId);assert.equal(taught.result.cultivationAid.item,material);
+ assert.equal(taught.state.arcane[a].study[subject],Math.min(l.principles[subject].study,plain.gain*3*taught.result.cultivationAid.factor));
+ assert.equal(taught.state.actors[a].mana,s.actors[a].mana-plain.action.cost);
+ assert.equal(taught.state.goods.stocks[a][material],undefined);assert.equal(mentorships(taught.state,a)[0].status,'completed');
+ assert.deepEqual(resolve(taught.state,combinedReq,'player'),taught);validate(taught.state);
+ const changed={...t,arcane:{...t.arcane,seconds:t.arcane.seconds+1},cultivationAid:{kind:'material',item:material,lesson:lessonId}};
+ assert.equal(prepareNativeMentorship(s,{actorId:a,targetId:'changed'},changed,{arcane:prepareArcane(s,{actorId:a},changed)}).reason,'mentorship-capability');
+ assert.equal(prepareNativeMentorship(taught.state,{actorId:a,targetId:target},{...t,cultivationAid:{kind:'material',item:material,lesson:lessonId}},{arcane:plain}).reason,'mentorship-unavailable');
  const mana=s.actors[a].mana,teacherStudy=s.arcane[b].study[subject],request=req('cultivate-arcane',target),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.trainingMentorship.id,accepted.result.social.mentorship.id);assert.equal(out.result.trainingEnvironment.factor,3);
  assert.equal(out.state.arcane[a].study[subject],Math.min(l.principles[subject].study,plain.gain*3));assert.equal(out.state.actors[a].mana,mana-plain.action.cost);assert.equal(out.state.arcane[b].study[subject],teacherStudy);assert.equal(out.state.arcane[a].circle,0);assert.equal(mentorships(out.state,a)[0].status,'completed');assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
 });

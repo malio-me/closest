@@ -82,7 +82,7 @@ function value(s,item,key,kind,mode){
 }
 export function validCultivationAid(s,t){
  const a=t.cultivationAid,k=practice(s,t);
- if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive','protection','insight','potential'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough||k.recovery)||a.potential!==undefined&&(a.potential!==true||a.kind!=='material'||a.insight||a.intensive||k.recovery||k.breakthrough)||a.insight!==undefined&&(a.insight!==true||!k.insight||a.intensive||!['material','medicine'].includes(a.kind))||a.protection!==undefined&&(!a.intensive||typeof a.protection!=='string'||a.protection===a.item||s.goods.items[a.protection]?.kind!=='medicine'||!s.goods.items[a.protection]?.creationRecord)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
+ if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive','protection','insight','potential','lesson'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough||k.recovery)||a.lesson!==undefined&&(typeof a.lesson!=='string'||!a.lesson||a.intensive||a.insight||a.potential||k.breakthrough||k.recovery)||a.potential!==undefined&&(a.potential!==true||a.kind!=='material'||a.insight||a.intensive||k.recovery||k.breakthrough)||a.insight!==undefined&&(a.insight!==true||!k.insight||a.intensive||!['material','medicine'].includes(a.kind))||a.protection!==undefined&&(!a.intensive||typeof a.protection!=='string'||a.protection===a.item||s.goods.items[a.protection]?.kind!=='medicine'||!s.goods.items[a.protection]?.creationRecord)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
  const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool';
 }
 function access(s,a,t,k,modeOverride){
@@ -230,7 +230,9 @@ export function prepareCultivationAid(s,q,t,plans){
   plan.action={...plan.action,dc:plan.action.dc+support.difficultyIncrease};
   plan.intensiveCultivation=true;
  }
- plan[field]=Number([BigInt(remaining),BigInt(plan[field])*BigInt(support.factor)].reduce((a,b)=>a<b?a:b));
+ const assisted=Number([BigInt(remaining),BigInt(plan[field])*BigInt(support.factor)].reduce((a,b)=>a<b?a:b));
+ if(t.cultivationAid.lesson&&assisted<=plan[field])return {reason:'cultivation-aid'};
+ plan[field]=assisted;
  delete plan.sustainedRemaining;
  return {...support,system:key,...(support.intensive?{hazard:hazards[key]}:{}),...(protection?{protection}:{})};
 }
@@ -256,7 +258,7 @@ export function applyCultivationAid(s,p,success=false){
 // Only authored or already derived local exercises are cloned, with all their
 // institutional or household restrictions intact. A consumed or transferred
 // item makes a previously registered assisted option unusable.
-export function cultivationAidCandidates(s,a,contextual=[]){
+export function cultivationAidCandidates(s,a,contextual=[],lessons=[]){
  const actor=s.actors[a];if(!actor||!s.goods)return [];
  const stock=Object.entries(s.goods.stocks[a]??{}).filter(([id,n])=>n>0&&hasCultivationProperty(s.goods.items[id])).map(([id])=>id);
  const facilities=localFacilities(s,a).filter(([,x])=>hasCultivationProperty(x)).map(([id])=>id);
@@ -271,7 +273,14 @@ export function cultivationAidCandidates(s,a,contextual=[]){
   const family=t.kinshipAccess?.family,items=family&&household.includes(family)?Object.keys(s.goods.stocks[family]??{}):stock;
   for(const [kind,ids] of [['material',stock],['medicine',stock],['facility',facilities],['treasure',items]]){
    const best=ids.map(item=>({item,kind,value:value(s,item,d.key,kind,d.recovery)})).filter(x=>x.value>=40).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind}},d.key));
-   if(best)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:best.item}}});
+   if(best){
+    const target={...structuredClone(t),progress:0,cultivationAid:{kind,item:best.item}};
+    result.push({key:d.key,target});
+    // Only a genuine active accepted lesson on this registered exercise.
+    if(!d.breakthrough&&!d.recovery)for(const lesson of lessons.filter(x=>x.native&&x.student===a&&x.status==='active'&&s.targets[x.target]===t)){
+     result.push({key:d.key,target:{...target,cultivationAid:{...target.cultivationAid,lesson:lesson.id}}});
+    }
+   }
    if(kind==='material'&&!actor.agency&&!d.breakthrough&&!d.recovery&&d.p.seconds>=60&&s[specs[d.key][0]][a].assessed){
     for(const item of ids.filter(item=>value(s,item,d.key,kind,'potential')>=600&&access(s,a,{...t,cultivationAid:{kind,item,potential:true}},d.key)))result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item,potential:true}}});
    }
