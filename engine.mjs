@@ -2180,11 +2180,23 @@ function preparationCue(s,q,p,b){
  // action, and the first encounter never receives an equal-time strike.
  return score>=(fast?4:2)&&distance<=2+score?'native-preparation':null;
 }
-// Only personal native recovery and ordinary mana-barrier formation have
-// this interruption settlement. External rites, healing, borrowed resources
-// and progression remain outside the local reaction path.
+// Personal replenishment and attained protection are exposed intervals.
+// Do not open this failure settlement for other patients, borrowed reserves,
+// first advancement proofs or externally negotiated rites.
 function contestedNative(s,q,p){
  if(s.embodiedAscension!==true||q.inputs!=null||p.combat)return false;
+ const a=q.actorId,t=p.t,d=recoveryDefinition(s,a,t);
+ // Newly attained contextual recovery uses the same native failure owner
+ // as the existing local action. Only the actor's own resources and
+ // unhosted proved workpiece are involved; no service grant is consumed.
+ if(d&&q.intent===d.intent&&Object.keys(t).every(k=>['location','progress',d.system].includes(k))){
+  if(d.system==='runic'&&['charge-core','repair-artifact'].includes(d.kind)&&p.runic&&!p.runic.patient){
+   const site=s.runicSites?.[d.site],v=s.runicArtifacts?.[d.site];
+   if(site&&!site.host&&v?.proven&&v.owner===a&&(site.portable||site.location===s.actors[a].location))return true;
+  }
+  if(d.system==='transmutation'&&d.resource==='HP'&&p.transmutation&&!p.transmutation.proof&&!p.transmutation.treatment&&s.transmutation[a].proofs.includes('tissue'))return true;
+  if(d.system==='godhood'&&d.kind==='withdraw-domain'&&p.godhood&&s.divineFirmaments[a].proofs.length>=5)return true;
+ }
  for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize','raise-soul-ward'],runic:['charge-core'],dimensional:['recover','stabilize','raise-boundary'],transmutation:['generate-charge','regulate','nourish','convert-vital','activate-adaptation','activate-metamorphosis'],covenant:['resonate','regulate'],mysticism:['prepare-rite','manifest','sanctify'],godhood:['draw-essence','manifest-authority','fortify-manifestation']})){
   if(q.intent==='cultivate-'+key&&plainTraining(p.t,key)&&kinds.includes(p.t[key].kind)&&p[key]&&
      (key!=='martial'||p.t.martial.cost===0&&p.t.martial.vitalCost===0)&&

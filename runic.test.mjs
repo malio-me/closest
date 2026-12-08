@@ -956,3 +956,35 @@ test('earned Runic Order V sustains actual local inscription combat by paying fo
  assert.equal(rv(s).order.number,5);
  ctx.diagnostic('Runic local combat maintenance '+JSON.stringify({order:5,initial,records,elapsed:s.time-start,remainingHp:s.actors.b.living.health.hp}));
 });
+
+test('earned fixed Runic maintenance is exposed to a real earlier hostile response through the gameplay host',async ctx=>{
+ const {inspectScene}=await import('./gameplay.mjs');
+ let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true));
+ const site='site-4';s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b={controller:'world',location:'yard',attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Hostile rival'),combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.targets.contact={...context(site,'warm'),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+ s=step(s,'contact','attempt');assert.ok(s.actors.b.living.health.hp>0);
+ s.actors.a.attribute=14;s.actors.b.attribute=200;
+ s.targets.reply={location:'yard',progress:0,context:{actorId:'b',description:'Quick physical reply',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:30,damageKind:'kinetic',repeatable:true}};
+ s.actors.b.agency.goals=[{id:'reply',targetId:'reply',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+ validate(s);const initial=JSON.stringify(s),scene=inspectScene({text:initial},s.campaignId,'player','a',{scene:'combat'});
+ const records=[];
+ for(const kind of ['charge-core','repair-artifact']){
+  const option=scene.options.find(x=>x.kind===kind&&x.site===site&&x.ready);assert.ok(option,JSON.stringify(scene.options));
+  const req=q(s,option.targetId,option.intent),out=lockedGameplayOperation(s,req,'player',{worldTurns:1});
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));
+  const n=out.state,receipt=n.history[req.requestId].result,x=receipt.nativeExchange;
+  assert.equal(x.interrupted,'native-preparation-interrupted',JSON.stringify(receipt));assert.equal(x.reaction.kind,'strike');assert.ok(x.reaction.damage>0);
+  assert.equal(n.time,s.time+2);assert.equal(n.revision,s.revision+2);assert.equal(receipt.roll,null);
+  assert.equal(n.actors.a.mana,s.actors.a.mana-option.manaCost);assert.equal(n.runicArtifacts[site].charge,s.runicArtifacts[site].charge);assert.equal(n.runicArtifacts[site].integrity,s.runicArtifacts[site].integrity);
+  assert.equal(n.goods.stocks.a.plate,s.goods.stocks.a.plate-(kind==='repair-artifact'?1:0));
+  assert.equal(n.actors.a.living.health.hp,s.actors.a.living.health.hp-x.reaction.damage);
+  assert.ok(out.result.action.windows.some(w=>w.kind==='native-exchange'&&w.rows.some(r=>r.label==='Incoming damage'&&r.value===x.reaction.damage)));
+  assert.equal(rv(n).order.number,5);validate(n);assert.deepEqual(lockedGameplayOperation(n,req,'player',{worldTurns:5}).result,out.result);
+  const quiet=lockedGameplayOperation(s,req,'player',{worldTurns:0});assert.equal(quiet.result.success,true,JSON.stringify(quiet.result));assert.equal(quiet.state.time,s.time+option.seconds);
+  assert.ok(kind==='charge-core'?quiet.state.runicArtifacts[site].charge>s.runicArtifacts[site].charge:quiet.state.runicArtifacts[site].integrity>s.runicArtifacts[site].integrity);
+  records.push({kind,damage:x.reaction.damage,mana:receipt.manaDelta,material:receipt.runicCultivation.consumed,elapsed:n.time-s.time});
+ }
+ assert.equal(JSON.stringify(s),initial);
+ ctx.diagnostic('Earned Runic contested maintenance '+JSON.stringify(records));
+});
