@@ -12,6 +12,9 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const property=k=>'cultivation-'+k;
 const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>k.startsWith('cultivation-')&&v>=40);
 const aidFactor=(x,kind,v)=>1+Math.min(kind==='material'&&(x.material?.grade??0)>=5?5:3,Math.floor(v/40));
+// Concentrated absorption is an explicit risky use of two compatible rare
+// trophies. Affinity is derived from actual material properties, not rank.
+const concentrated=(x,k,v)=>x.kind==='material'&&x.material?.grade>=5&&v>=160&&x.material.properties[property(k)]===Math.max(...Object.entries(x.material.properties).filter(([p])=>p.startsWith('cultivation-')).map(([,n])=>n));
 function practice(s,t){
  const key=Object.keys(specs).find(k=>t[k]),p=key&&t[key],l=p&&s[specs[key][1]]?.[p.law];
  return l?.groupedAptitude&&specs[key][2].includes(p.kind)?{key,p,l}:null;
@@ -27,7 +30,7 @@ function value(s,item,key,kind){
 }
 export function validCultivationAid(s,t){
  const a=t.cultivationAid,k=practice(s,t);
- if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item'].includes(k))||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
+ if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material')||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
  const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool';
 }
 function access(s,a,t,k){
@@ -35,7 +38,7 @@ function access(s,a,t,k){
  if(actor.location!==t.location||annihilatedLocation(s,t.location))return null;
  if(t.kinshipAccess&&prepareKinship(s,t,a)?.reason)return null;
  const v=value(s,d.item,k,d.kind);
- if(v<40||Object.values(x.appraisal??{}).some(f=>!actor.knowledge.includes(f)))return null;
+ if(v<40||Object.values(x.appraisal??{}).some(f=>!actor.knowledge.includes(f))||d.intensive&&!concentrated(x,k,v))return null;
  if(d.kind==='facility'){
   const owner=facilityOwner(x),o=s.organisations?.[owner];
   // Private facilities require personal title or the exact known
@@ -48,11 +51,12 @@ function access(s,a,t,k){
  }
  const family=d.kind==='treasure'&&t.kinshipAccess?.family,owner=family||a;
  if(family&&(!s.organisations?.[family]?.members[a]||!actor.knowledge.includes(s.organisations[family].entryFact??'fact-'+family)))return null;
- if(!(s.goods.stocks[owner]?.[d.item]>0))return null;
+ const amount=d.intensive?2:1;
+ if(!((s.goods.stocks[owner]?.[d.item]??0)>=amount))return null;
  // Ordinary autonomous practice may not consume protected livelihood stock.
- if(['material','medicine'].includes(d.kind)&&actor.agency&&(s.goods.stocks[owner][d.item]-1)<(actor.agency.livelihood?.stock?.[d.item]??0))return null;
+ if(['material','medicine'].includes(d.kind)&&actor.agency&&(s.goods.stocks[owner][d.item]-amount)<(actor.agency.livelihood?.stock?.[d.item]??0))return null;
  if(d.kind==='medicine'&&t[k].seconds<craftedMedicine(s,d.item).seconds)return null;
- return {kind:d.kind,item:d.item,owner,value:v,factor:aidFactor(x,d.kind,v),...(['medicine','material'].includes(d.kind)?{amount:1}:{})};
+ return {kind:d.kind,item:d.item,owner,value:v,factor:aidFactor(x,d.kind,v)*(d.intensive?2:1),...(['medicine','material'].includes(d.kind)?{amount}:{}),...(d.intensive?{intensive:true,difficultyIncrease:8}:{})};
 }
 export function prepareCultivationAid(s,q,t,plans){
  if(!t.cultivationAid)return null;
@@ -64,6 +68,13 @@ export function prepareCultivationAid(s,q,t,plans){
  if(!Number.isSafeInteger(remaining)||remaining<=0||!Number.isSafeInteger(plan[field])||plan[field]<=0)return {reason:'cultivation-aid'};
  // Actual quality helps preparation, never proof, capacity or recovery.
  // Preserve environmental suppression and costs; one resource per attempt.
+ // Do not expose an intensive session when ordinary absorption would
+ // already finish the preparation. The native action owns the roll and
+ // its failure effects; both portions are spent even on failure.
+ if(support.intensive){
+  if(BigInt(plan[field])*BigInt(support.factor/2)>=BigInt(remaining)||!Number.isSafeInteger(plan.action.dc+support.difficultyIncrease))return {reason:'cultivation-aid'};
+  plan.action={...plan.action,dc:plan.action.dc+support.difficultyIncrease};
+ }
  plan[field]=Number([BigInt(remaining),BigInt(plan[field])*BigInt(support.factor)].reduce((a,b)=>a<b?a:b));
  delete plan.sustainedRemaining;
  return {...support,system:key};
@@ -93,6 +104,12 @@ export function cultivationAidCandidates(s,a){
   for(const [kind,ids] of [['material',stock],['medicine',stock],['facility',facilities],['treasure',items]]){
    const best=ids.map(item=>({item,kind,value:value(s,item,d.key,kind)})).filter(x=>x.value>=40).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind}},d.key));
    if(best)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:best.item}}});
+   // Autonomous actors do not silently choose a risky alternative to their
+   // existing ordinary practice. Explicit authored goals still use the planner.
+   if(kind==='material'&&!actor.agency){
+    const intensive=ids.map(item=>({item,kind,intensive:true,value:value(s,item,d.key,kind)})).filter(x=>x.value>=160).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind,intensive:true}},d.key));
+    if(intensive)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:intensive.item,intensive:true}}});
+   }
   }
  }
  return result;
