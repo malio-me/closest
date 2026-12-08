@@ -428,7 +428,8 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  const b=c.opponent;if(!live(s,b)||s.actors[b].location!==t.location)return {reason:'combat-opponent-unavailable'};
  const approach=contact(s,a,b,c,seconds);if(approach?.reason)return approach;
  const offense=c.scaling?nativeOffense(s,a,t,plans):null;if(offense?.reason)return offense;
- const weapon=weaponDelivery(s,a,t,offense,seconds);if(weapon?.reason)return weapon;
+ const closeWeapon=s.embodiedAscension===true&&c.weapon&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&!c.naturalForm&&!c.hunterKit&&(!offense||offense.system==='martial'&&t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||offense.system==='transmutation');
+ const weapon=weaponDelivery(s,a,t,offense,seconds,closeWeapon?embodiedCapability(s,a).force:1);if(weapon?.reason)return weapon;
  const kit=prepareHunterCounter(s,q,t);if(kit?.reason)return kit;
  const baseDamage=weapon?.damage??offense?.potentialDamage??Math.min(Number.MAX_SAFE_INTEGER-evolvedAttack(s,a,t),c.damage)+evolvedAttack(s,a,t);
  const body=embodiedCapability(s,a),unarmed=c.damageKind==='kinetic'&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!offense&&(!native.some(k=>own(t,k))||!!reinforcement);
@@ -437,13 +438,13 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(reinforcement?.until!==undefined&&reinforcement.until-s.time<seconds)return {reason:'combat-reinforcement-expiring'};
  const maximum=body.force+(reinforcement?.addedForce??0);
  const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system):1;
- const force=unarmed?Math.min(maximum,c.forceCap??maximum):nativeForce;
+ const force=unarmed?Math.min(maximum,c.forceCap??maximum):weapon?.bodilyForce??nativeForce;
  const damage=unarmed?Number([BigInt(baseDamage)*BigInt(force),BigInt(Number.MAX_SAFE_INTEGER)].reduce((x,y)=>x<y?x:y)):baseDamage;
- const p=prepareImpact(s,q,t,seconds,damage,offense,!!offense&&!!refinedNative(s,a,t,offense.system,plans),reinforcement,unarmed);if(p.reason)return p;
+ const p=prepareImpact(s,q,t,seconds,damage,offense,!!offense&&!!refinedNative(s,a,t,offense.system,plans),reinforcement,unarmed||closeWeapon);if(p.reason)return p;
  // The same actual bodily force used to deliver this ordinary impact
  // determines its physical expenditure. Native applications keep their
  // independent channel costs; a weapon or creature is not an unarmed blow.
- return {...p,...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1)&&(force>1||c.forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(c.forceCap!==undefined?{controlledForce:{expressed:force,cap:c.forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)}:{})};
+ return {...p,...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1||weapon?.bodilyForce)&&(force>1||c.forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(c.forceCap!==undefined?{controlledForce:{expressed:force,cap:c.forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)}:{})};
 }
 function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed=false){
  const c=t.combat,b=c.opponent,x=s.actors[b];

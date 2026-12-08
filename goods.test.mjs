@@ -1609,3 +1609,33 @@ test('cooperative subassemblies preserve finished workmanship and nested maker p
  assert.deepEqual(x.contributors,{'resonant-core':{item:core,maker:'b'}});assert.equal(x.properties.resonance,Math.floor(made.result.inventory.creation.properties.resonance*x.quality/100));assert.equal(built.state.goods.stocks.a[core],undefined);assert.equal(built.state.goods.stocks.a[ownCore],1);assert.equal(built.state.goods.items[core].creationRecord.maker,'b');assert.equal(x.nativeWork,undefined);
  assert.deepEqual(resolve(built.state,q,'player').result,built.result);validate(built.state);assert.deepEqual(decode(JSON.stringify(built.state),built.state.campaignId),built.state);
 });
+
+test('attained close weapon delivery pays material wear and bodily exertion without multiplying the crafted bonus',async()=>{
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs');
+ const {historicalMC01}=await import('./martial-mc01.mjs');
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ let {s,blade}=equipmentFixture(true);
+ const foundation=martialProductionFoundation(),law='foundation-martial';
+ const registration=author(s,{...foundation,martialEnroll:{a:{law,talent:{group:'martial',disciplines:['martial'],profile:'C'}}}});
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));s=registration.state;
+ s.embodiedAscension=true;
+ Object.assign(s.martial.a,historicalMC01(s,'a',{realm:6,meridians:1,vital:0}));
+ Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});
+ s.actors.a.attribute=100;s.actors.b.attribute=10;
+ s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};
+ s=step(s,'equip','readyBlade');
+ s.targets.strike.combat.damage=2;s.targets.strike.combat.repeatable=true;
+ const e=view(s,'a','player').equipment.weapon,force=Math.min(embodiedCapability(s,'a').force,e.capacity+1,e.integrity.remaining);
+ assert.ok(force>1);validate(s);
+ const q=req(s,'attempt','strike'),hit=resolve(s,q,'player');
+ assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);
+ assert.equal(hit.result.combat.weapon.bodilyForce,force);
+ assert.equal(hit.result.combat.damage,Math.min(s.actors.b.living.health.hp,2*force+e.capacity));
+ assert.equal(hit.result.combat.weapon.bonus,e.capacity);
+ assert.equal(hit.result.combat.weapon.integrity.wear,force);
+ assert.equal(hit.result.staminaDelta,-Math.ceil(5*(force+9)/10));
+ assert.equal(hit.state.martial.a.vital,0);validate(hit.state);
+ assert.deepEqual(resolve(hit.state,q,'player'),hit);
+ const broken=structuredClone(s);broken.goods.wear={[blade]:e.integrity.maximum};reject(broken,'attempt','strike','equipment-capability');
+ const exhausted=structuredClone(s);exhausted.actors.a.living.health.stamina=1;reject(exhausted,'attempt','strike','stamina');
+});

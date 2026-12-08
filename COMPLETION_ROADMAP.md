@@ -1,5 +1,12 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 attained weapon carrier and expenditure
+
+Exact 6026e06 focused CI passed 220/220 (job 147599493260), including high-law Spatial/Genesis/Covenant preparation and trusted in-scene divine custodian and patron response. A02 representative implementation and calibration accepted for continued development, not a claim of every fresh high-law journey or final balance. A03 remains closed absent defects. Resume A04 combat.
+
+Previously, equipping a weapon removed all attained bodily carrier strength. For close kinetic equipped weapon contact in embodied campaigns, the actual formed body may transmit force through the individually manufactured item, bounded by its effective material capacity plus one and actual remaining integrity divided by unit wear. A weapon without an authored durability law retains ordinary carrier force. Apply expressed force only to the base physical carrier; paid native bonus, passive property bonus and powered activation are never multiplied. Existing physical exertion and equipment wear settle once, including failed contact, and direct Martial coordination still tracks matched native evasion. No free reserve, new item statistic, rank, damage owner or migration. Provisional capacity/wear mapping, representative actual manufactured weapon test with a declared realm-VI historical Martial fixture, exact damage/effort/wear/replay and broken/exhausted rejection. Earlier existing contextual road confrontation may require numerical expectations to follow actual delivery; focused CI requested.
+
+
 ## 8 December — A02 earned comprehension workload calibration
 
 Exact 235c142 ordinary job 147589121582 passed 185/185, including prior sacred vessel, learned Firmament construction and sacred/divine attained preparation changes. Protected job passed. Sacred/Divine GM integration 2fd12ce still pending.
