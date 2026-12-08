@@ -696,3 +696,50 @@ test('ordinary bracing at attained strength pays physical exertion and cannot ab
  assert.equal(overwhelming.state.actors.c.combatGuard,undefined);
  assert.equal(overwhelming.state.martial.a.vital,0);
 });
+
+test('current original Martial projection uses earned External Force and scales through later embodiment',async ctx=>{
+ const {inspectOriginalTechnique,inspectCombatComposition}=await import('./engine.mjs');
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const {martialBodyScale,martialAscensionMultiplier}=await import('./martial-mc01.mjs');
+ let s=earnAnatomy(coreReady(2,true,true));
+ assert.equal(currentRulesReason(s),null);
+ const host=(state,action)=>{
+  const batch={campaignId:state.campaignId,actorId:'a',expectedRevision:state.revision,steps:[{principal:'player',action,options:{worldTurns:0}}]};
+  const out=runGmBatch(state,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true,JSON.stringify(out.result));
+  assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);assert.equal(runGmBatch(out.state,batch).state,out.state);validate(out.state);return out;
+ };
+ const design={name:'Returning River',pathways:[branch],application:'projection'},p=inspectOriginalTechnique(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+ s=host(s,{...q(s,p.targetId,p.intent),inputs:p.inputs}).state;
+ const id=p.techniqueId,method=s.martialTechniques[id];
+ while(s.martial.a.depth.techniques[id].practice<method.benchmark){s=step(s,'fill');s=host(s,q(s,id+'-study')).state;}
+ s=step(s,'fill');s=host(s,q(s,id+'-prove')).state;assert.equal(s.martial.a.depth.techniques[id].proven,true);
+ const lower=unified(2,null,true,true);assert.equal(rank(lower),9);
+ s.actors.b={...structuredClone(lower.actors.a),controller:'defender',attribute:10,knowledge:[]};
+ s.actors.b.living.name='Known opponent';s.martial.b=structuredClone(lower.martial.a);
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:6,y:0};
+ s.world.entities['river-peer']={kind:'person',name:'Known opponent',summary:'Local opponent',links:[{kind:'actor',id:'b'}],revision:s.revision};
+ s.world.facts['fact-river-peer']={entityId:'river-peer',kind:'fact',text:'Known local opponent',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-river-peer');
+ const inspect=(state,investment=1,technique=id)=>inspectCombatComposition(state,'a','player',{martialStrike:{technique,application:'projection',opponent:'b',tempo:'committed',investment}});
+ assert.equal(inspect(s).ready,false);s=step(step(s,'physique'),'golden');assert.equal(inspect(s).ready,false);
+ s=step(s,'fill');s=step(learn(s,'external'),'external');s=step(s,'fill');assert.equal(rank(s),16);
+ // Compare the same opening, same actual energy and same delivery mechanism.
+ // The personal technique is proven but does not acquire a new application.
+ const cast=(state,investment=1,technique=id)=>{
+  const before=JSON.stringify(state),plan=inspect(state,investment,technique);assert.ok(plan.ready,JSON.stringify(plan));assert.equal(JSON.stringify(state),before);
+  const request={...q(state,plan.targetId,plan.intent),inputs:plan.inputs},out=host(state,request),receipt=out.state.history[request.requestId].result;
+  assert.equal(receipt.techniqueUse.technique,technique);assert.equal(receipt.techniqueUse.vitalDelta,-plan.expenditure.find(x=>x.resource==='vital').amount);
+  assert.equal(out.state.martial.a.vital,state.martial.a.vital+receipt.techniqueUse.vitalDelta);
+  assert.equal(receipt.staminaDelta,-plan.expenditure.find(x=>x.resource==='stamina').amount);
+  assert.equal(out.state.actors.b.living.health.hp,Math.max(0,state.actors.b.living.health.hp-receipt.combat.damage));
+  assert.equal(receipt.combat.bodilyForce,undefined);return {output:receipt.combat.offense.potentialDamage,damage:receipt.combat.damage,vital:-receipt.techniqueUse.vitalDelta,stamina:-receipt.staminaDelta};
+ };
+ const normal=cast(s,1,'external'),original=cast(s),invested=cast(s,2);
+ assert.equal(normal.vital,original.vital);assert.ok(original.output>=Math.floor(method.vitalCost*(martialBodyScale(s,s.martial.a)-martialAscensionMultiplier(s,s.martial.a))/12),JSON.stringify({normal,original}));
+ assert.ok(original.damage>0);assert.ok(normal.output>original.output); 
+ assert.equal(invested.vital,original.vital*2);assert.ok(invested.output>original.output);assert.ok(invested.damage>original.damage);
+ const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(inspect(empty).reason,'vital-force');
+ const far=structuredClone(s);far.actors.b.combatCoordinates.x=11;assert.equal(inspect(far).reason,'combat-out-of-reach');
+ s=step(s,'fill');s=step(learn(s,'intent'),'intent');s=step(s,'fill');s=step(learn(s,'manifestation'),'manifestation');s=step(s,'fill');assert.equal(rank(s),18);
+ const later=cast(s);assert.ok(later.output>original.output,JSON.stringify({original,later}));assert.equal(later.vital,original.vital);assert.deepEqual(s.martialTechniques[id],method);
+ ctx.diagnostic(JSON.stringify({external:normal,originalAt16:original,investedAt16:invested,originalAt18:later}));
+});

@@ -1749,7 +1749,10 @@ function composeCombat(s,a,x,awareness){
   const projected=['projection','intent','manifestation'].includes(application);
   if(projected){
    const stage=application==='projection'?'external':application;
-   if(!l?.mc01?.embodiment||l.mc01.embodiment[stage]?.technique!==technique||!m.mc01?.embodiment.includes(stage))return null;
+   // Attainment grants the capability to use any personally proven compatible
+   // projection, not just the named breakthrough technique. Native use still
+   // checks the method's pathways, knowledge and actual reserve.
+   if(!l?.mc01?.embodiment||!m.mc01?.embodiment?.includes(stage))return null;
   }
   // A proven external-force release has a bounded local reach. It is
   // paid native output rather than the force of a physically landed blow.

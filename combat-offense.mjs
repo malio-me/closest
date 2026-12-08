@@ -70,10 +70,12 @@ export function nativeOffense(s,a,t,plans={}){
   // could not keep pace with the same anatomy's permanent resistance.
   // Keep projected output separate from the physical contact carrier;
   // use only Martial depth, never a hybrid's stronger foreign body.
+  // Any proven compatible release uses that attained architecture, including
+  // original techniques; the native planner has already checked eligibility.
   const stage=u?.application==='projection'?'external':u?.application;
   const divisor={external:12,intent:10,manifestation:8}[stage];
   if(s.embodiedAscension===true&&l.refinementLaw&&['strike','area'].includes(t.combat.kind)&&!t.combat.weapon&&!u?.scope&&divisor&&
-     l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)){
+     l.mc01?.embodiment?.[stage]&&m.mc01?.embodiment?.includes(stage)){
    const depth=embodiedDevelopment(s,a).find(([key])=>key==='martial')?.[1]??0;
    const scale=martialBodyScale(s,m);
    // The concentrated release follows the actual attained bodily curve,
