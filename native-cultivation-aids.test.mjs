@@ -490,3 +490,43 @@ test('exceptional Firmament catalyst reduces real construction investment withou
  assert.equal(m.deu,before-p.deu);assert.deepEqual(m.open,[...opened,...positions]);assert.deepEqual(m.proofs,proofs);
  assert.equal(s.goods.stocks[a][item],undefined);assert.deepEqual(s.divineEssenceSources,sources);validate(s);
 });
+
+import {potentialImprovement as soulPotential} from './soul-identity.mjs';
+import {potentialImprovement as genesisPotential} from './transmutation-identity.mjs';
+test('one heavenly prism permanently improves assessed Soul potential only after a paid successful absorption',()=>{
+ let s=make('soul','elaris');s.actors.a.attribute=100;s=step(s,'cultivate-soul','elaris-soul-awaken').state;s=step(s,'cultivate-soul','elaris-soul-meditate').state;
+ const a='a',m=s.souls.a,l=s.soulLaws[m.law],item='ashglass-dream-prism',deposit=item+'-deposit';
+ // The actual extraction transaction is covered separately; transfer its
+ // finite specimen into this isolated absorption fixture.
+ delete s.goods.stocks[deposit][item];s.goods.stocks.a[item]=1;
+ const base={location:s.actors.a.location,progress:0,soul:{law:m.law,kind:'study-perception',effort:1,cost:0,su:1,seconds:120,dc:1}};
+ s.targets['potential-study']=base;
+ s.targets['potential-absorption']={...base,cultivationAid:{kind:'material',item,potential:true}};
+ assert.equal(resolve(s,q(s,'cultivate-soul','potential-absorption'),'player').result.reason,'cultivation-aid');
+ s.targets['potential-assessment']={location:s.actors.a.location,progress:0,soul:{law:m.law,kind:'assess',cost:0,su:0,seconds:60,dc:1}};
+ s=step(s,'cultivate-soul','potential-assessment').state;
+ const changes=soulPotential(s,a,l);assert.ok(changes?.length>1);
+ const before=structuredClone(s.actors.a.living.development),p=prepareSoul(s,{actorId:a},base);
+ assert.equal(p.reason,undefined);assert.ok(nativeProgressionOptions(s,a,'player').some(o=>o.cultivationAid?.mode==='potential'&&o.cultivationAid.item===item));
+ const failed=structuredClone(s);failed.targets['potential-absorption'].soul.dc=500;failed.rng=0;
+ const failure=resolve(failed,q(failed,'cultivate-soul','potential-absorption'),'player');
+ assert.equal(failure.result.status,'committed',JSON.stringify(failure.result));assert.equal(failure.result.success,false);
+ assert.equal(failure.result.cultivationAid.improved,false);assert.deepEqual(failure.state.actors.a.living.development,before);
+ assert.equal(failure.state.goods.stocks.a[item],undefined);assert.ok(failure.state.souls.a.coherence<s.souls.a.coherence);validate(failure.state);
+ const req=q(s,'cultivate-soul','potential-absorption'),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.result.cultivationAid.improved,true);assert.deepEqual(out.result.cultivationAid.changes,changes);
+ const expected=structuredClone(before);for(const c of changes)expected.potential.find(g=>g.group===c.group).profile=c.after;
+ assert.deepEqual(out.state.actors.a.living.development,expected);assert.equal(out.state.souls.a.su,s.souls.a.su-1);
+ assert.equal(out.state.souls.a.perception,s.souls.a.perception+p.gain);assert.deepEqual(out.state.souls.a.proofs,s.souls.a.proofs);
+ assert.equal(out.state.goods.stocks.a[item],undefined);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ assert.equal(resolve(out.state,q(out.state,'cultivate-soul','potential-absorption'),'player').result.reason,'cultivation-aid');
+});
+test('Genesis aptitude improvement preserves native genesis-prefixed families and reaches but never exceeds SS',()=>{
+ const s=make('transmutation','elaris'),a='a',l=s.transmutationLaws[s.transmutation.a.law],ps=s.actors.a.living.development.potential;
+ let changes=genesisPotential(s,a,l);assert.ok(changes?.length>1);assert.ok(changes.some(c=>c.group.startsWith('genesis-')));
+ const grades=['F','E','D','C','B','A','S','SS'];let count=0;
+ while(changes){assert.ok(++count<=7);for(const c of changes){assert.ok(grades.indexOf(c.after)>grades.indexOf(c.before));ps.find(g=>g.group===c.group).profile=c.after;}validate(s);changes=genesisPotential(s,a,l);}
+ assert.equal(ps.find(g=>g.disciplines.includes('transmutation')).profile,'SS');
+ assert.equal(genesisPotential(s,a,l),null);
+});
