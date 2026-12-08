@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 const a='a',b='spirit';
-function setup(profile='F',refined=true,duration=240,current=false){
+function setup(profile='F',refined=true,duration=240,current=false,clustered=false){
  const actor=(knowledge)=>({location:'grove',mana:100000,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});
  const s={...(current?{embodiedAscension:true}:{}),time:0,rng:1234,actors:{a:actor(['fact-pact','fact-pact2']),spirit:actor(['fact-spirit','fact-song','fact-private','fact-pact','fact-pact2'])},targets:{},world:{entities:{spirit:{kind:'spirit',links:[{kind:'actor',id:b}]},pact:{kind:'covenant'},pact2:{kind:'covenant'}},facts:{'fact-spirit':{entityId:'spirit',kind:'fact'},'fact-song':{entityId:'spirit',kind:'fact'},'fact-private':{entityId:'spirit',kind:'fact'},'fact-pact':{entityId:'pact',kind:'fact'},'fact-pact2':{entityId:'pact2',kind:'fact'}}}};
  s.actors.spirit.agency={shareable:['fact-song','fact-spirit']};
  const pact={law:'cv',initiator:a,spirit:b,fact:'fact-pact',duration,terms:{initiator:3,spirit:4}};
- registerCovenant(s,{covenantLaws:{cv:refined?withCovenantRefinement(withCovenantIdentity(withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))))):candidateCovenantLaw()},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile},...(refined?{focus:'architecture'}:{})},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'},...(refined?{focus:'communication'}:{})}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
+ registerCovenant(s,{covenantLaws:{cv:refined?(clustered?withCovenantProgressionDifficulty: l=>l)(withCovenantRefinement(withCovenantIdentity(withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))))),'high'):candidateCovenantLaw()},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile},...(refined?{focus:'architecture'}:{})},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'},...(refined?{focus:'communication'}:{})}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
 }
 const t=(kind,extra={})=>({location:'grove',progress:0,covenant:{law:'cv',kind,seconds:8,dc:1,...extra}});
 const p=(kind,subject='pact')=>t(kind,{subject});
@@ -76,4 +76,21 @@ test('embodied early Covenant grades retain independent consent and paid resonan
  }
  assert.deepEqual(curve.map(x=>x.force),[2,4,9,20,44]);for(const key of ['hp','stamina','resonance'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
  ctx.diagnostic(JSON.stringify({covenantScaling:curve}));
+});
+
+import {withCovenantProgressionDifficulty} from './covenant.mjs';
+test('fulfilled local pact is an actual study environment, not free spirit action or permanent advantage',()=>{
+ const s=setup('F',true,240,true,true),l=s.covenantLaws.cv;
+ // Completed comprehension fixtures isolate the genuinely earned anatomy,
+ // independent offers, permissions and contributions from long practice.
+ const study=k=>{m(s).study[k]=l.studyRequirements[k];refill(s);validateCovenant(s);};
+ perception(s);for(let j=1;j<=8;j++)open(s,'facet-'+j);study('communication');commune(s);
+ for(let j=1;j<=8;j++)open(s,'axis-'+j);for(let j=1;j<=13;j++)open(s,'channel-'+j);study('resonance');act(s,p('attune-spirit',b));
+ for(let j=1;j<=13;j++)open(s,'node-'+j);open(s,'chamber-1');study('reciprocity');refill(s,b);seal(s);
+ const x=t('study',{subject:'harmony',effort:1});const plain=plan(s,x);assert.equal(plain.reason,undefined);assert.equal(plain.trainingEnvironment,undefined);
+ act(s,p('contribute-resonance'),b);act(s,p('contribute-resonance'));assert.equal(s.covenantPacts.pact.state.status,'fulfilled');
+ const enhanced=plan(s,x);assert.equal(enhanced.studyGain,2*plain.studyGain);assert.equal(enhanced.cru,plain.cru);assert.deepEqual(enhanced.trainingEnvironment,{kind:'fulfilled-pact',factor:2});assert.equal(enhanced.sustainedRemaining,undefined);
+ const peer=structuredClone(s.actors[b]),pact=structuredClone(s.covenantPacts.pact.state);act(s,x);assert.equal(m(s).study.harmony,enhanced.studyGain);assert.deepEqual(s.actors[b],peer);assert.deepEqual(s.covenantPacts.pact.state,pact);assert.equal(m(s).proofs.length,4);
+ s.actors[b].location='hill';assert.equal(plan(s,x).studyGain,plain.studyGain);s.actors[b].location='grove';
+ s.time=pact.until-1;assert.equal(plan(s,x).studyGain,plain.studyGain);
 });
