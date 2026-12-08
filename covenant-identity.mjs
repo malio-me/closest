@@ -1,4 +1,4 @@
-import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {innateCovenant} from './covenant-refinement.mjs';
 // Recovered Covenant aptitude families and Supreme names; candidate executable effects.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -69,3 +69,5 @@ export function prepareIdentity(s,q,l,m,plan,spend){const a=q.actorId,p=plan.p,r
  return spend(stage.cost,2*p.stage,{evolution:stage.proof,action:{...plan.action,cost:stage.cost}});}
 export function applyIdentity(s,a,m,p){if(p.pair)m.open.push(...p.pair);else if(p.kind==='awaken-covenant-trait')trait(s,a,p.p.subject).expression='expressed';else if(p.evolution)((m.evolutions??={})[p.p.subject]??=[]).push(p.evolution);}
 export function covenantIdentityView(s,a,l,m){return l.identity?{inheritedArchitectures:expressed(s,a,l).map(([id,t])=>({id,family:t.family,stage:m.evolutions?.[id]?.length??0,...(t.gift?{gift:t.gift}:{}),...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.evolutions?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(covenantAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})}:{};}
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'covenant',covenantAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
