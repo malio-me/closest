@@ -34,6 +34,14 @@ const soulSight=(s,a,l,m)=>proofCount(m)>0&&!(s.actors[a]?.living?.health?.injur
 const spatialSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'dimensional-v1','heavens-spatial-eye',t=>t.gift==='perception')?6+2*stage(m.architecture?.['heavens-spatial-eye']):0;
 const count=(m,p)=>(m.open??[]).filter(p).length;
 const proofCount=m=>m.proofs?.length??0;
+// High-law study counters measure preparation workload, not damage units.
+// Keep the full comprehension contribution at its original native weight;
+// attained anatomy, reserve expenditure, aptitude and heritage scale output
+// independently. Integer arithmetic retains proportional partial study.
+export function comprehensionContribution(value,required,weight){
+ const v=BigInt(value??0),r=BigInt(required),w=BigInt(weight);
+ return (v>r?r:v)*w/r;
+}
 function pair(s,system,a,t,plans){
  if(system==='martial')return [s.martial?.[a],s.martialLaws];
  if(system==='arcane')return [s.arcane?.[a],s.arcaneLaws];
@@ -210,7 +218,12 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
   if((!onlySystem||onlySystem==='soul')&&l?.refinementLaw&&m.coherence&&m.integrity&&m.consciousness){
    const control=apt(s,a,'soul','soul-spiritual-perception');
    const perception=Math.max(soulSight(s,a,l,m),max(expressed(s,a,'soul-v1').map(c=>l.traits?.[c.id]?.specialties?.['spiritual-perception']??0)));
-   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+(m.perception??0)/2+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
+   // A high workload is not thousands of additional evasion points.
+   // Preserve the ordinary four-unit perception coefficient at full
+   // comprehension while keeping the actual attained transformations,
+   // specialty, spiritual condition and independent tracking intact.
+   const learned=l.groupedAptitude?Number(comprehensionContribution(m.perception,l.perception,400))/200:(m.perception??0)/2;
+   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
   }
  }
  // Do not stack several disciplines into a synthetic universal defence rank.

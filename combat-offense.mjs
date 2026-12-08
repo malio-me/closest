@@ -1,7 +1,7 @@
 // Native offensive output is a pre-action calculation, not a second attack or resource owner.
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
-import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
+import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
 import {arcaneAscension} from './arcane-refinement.mjs';
@@ -18,14 +18,7 @@ const motor={F:100,E:108,D:118,C:132,B:150,A:175,S:210,SS:260};
 const resonance={F:100,E:105,D:112,C:125,B:145,A:170,S:205,SS:250};
 const forms=['projection','incarnation','split','domain','world','primordial'];
 const max=BigInt(Number.MAX_SAFE_INTEGER),n=BigInt,positive=x=>Number.isSafeInteger(x)&&x>0;
-// High-law study counters measure preparation workload, not damage units.
-// Keep the full comprehension contribution at its original native weight;
-// attained anatomy, reserve expenditure, aptitude and heritage scale output
-// independently. Integer arithmetic retains proportional partial study.
-export function comprehensionContribution(value,required,weight){
- const v=n(value??0),r=n(required),w=n(weight);
- return (v>r?r:v)*w/r;
-}
+export {comprehensionContribution} from './native-combat-delivery.mjs';
 // Exact integer square root: divine energy has a distinct scale from mortal MU/SU.
 function root(x){if(x<2n)return x;let a=x,b=(a+x/a)/2n;while(b<a){a=b;b=(a+x/a)/2n;}return a;}
 // A registered application explicitly authorizes its offensive use; mere perception

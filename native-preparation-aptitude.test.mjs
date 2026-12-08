@@ -62,3 +62,28 @@ test('high-law established spatial weaving uses bounded comprehension and retain
 });
 import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
+
+
+import {historicalSoul} from './soul.mjs';
+import {nativeEvasion} from './native-combat-delivery.mjs';
+test('Soul evasion follows actual comprehension and attained perception rather than high-law workload units',()=>{
+ const s=createStartingWorld({campaignId:'soul-evasion-calibration',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const a='a',m=s.souls[a],l=s.soulLaws[m.law];
+ Object.assign(m,historicalSoul(s,a,{stage:2}));validate(s);
+ assert.ok(l.groupedAptitude&&l.perception>=3600);
+ const base=structuredClone(s);
+ // Identical aptitude, anatomy, condition and earned perception; change
+ // the workload unit only in this isolated read-only calculation fixture.
+ base.soulLaws[m.law].groupedAptitude=false;base.soulLaws[m.law].perception=4;base.souls[a].perception=4;
+ const evasion=state=>nativeEvasion(state,a,'spiritual','soul','soul');
+ const expected=evasion(base);assert.ok(expected>0&&expected<30);
+ assert.equal(evasion(s),expected);
+ const studying=structuredClone(s);Object.assign(studying.souls[a],historicalSoul(studying,a,{stage:1}));
+ studying.souls[a].perception=Math.floor(l.perception/2);validate(studying);
+ const partial=structuredClone(studying);partial.soulLaws[m.law].groupedAptitude=false;partial.soulLaws[m.law].perception=4;partial.souls[a].perception=2;
+ assert.equal(evasion(studying),evasion(partial));assert.ok(evasion(studying)<=expected);
+ assert.equal(nativeEvasion(s,a,'spiritual','soul','soul',1),expected-1);
+ const injured=structuredClone(s);injured.souls[a].coherence=50;
+ assert.ok(evasion(injured)<expected);
+ assert.equal(s.souls[a].perception,l.perception);validate(s);
+});
