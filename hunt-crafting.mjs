@@ -18,11 +18,11 @@ export const huntMaterials={
 };
 // New high-law worlds expose distinct usable properties on actual trophies.
 const cultivationTrophies={
- 'ashglass-eye':{'cultivation-dimensional':220,'cultivation-soul':180},
+ 'ashglass-eye':{'cultivation-dimensional':220,'cultivation-soul':220},
  'redspire-stinger':{'cultivation-transmutation':240},
  'tidevault-scale':{'cultivation-martial':320,'cultivation-dimensional':280},
  'cinderwake-core-shard':{'cultivation-arcane':260,'cultivation-runic':260},
- 'oathgrave-sigil-fragment':{'cultivation-covenant':260,'cultivation-mysticism':220,'cultivation-godhood':180},
+ 'oathgrave-sigil-fragment':{'cultivation-covenant':260,'cultivation-mysticism':260,'cultivation-godhood':260},
  'gilded-mimic-membrane':{'cultivation-transmutation':160},
  'glasswing-scale':{'cultivation-runic':100},
  'thornstag-antler':{'cultivation-martial':110,'cultivation-transmutation':100}
