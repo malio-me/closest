@@ -1,5 +1,10 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 comprehension workload versus attained combat capability
+
+Exact 0437d5a focused CI 48077504664 passed 336/336, including prior corrected A02/A03 tests and native close-contact area delivery. Four native offensive conversions still used raw preparation counters after the high-law workload rework: Soul resonance/refinement, spatial fabric/folding, Genesis modification/metamorphosis and Covenant harmony. High-law combat now converts the completed fraction to the original bounded native comprehension contribution, separately from actual attained anatomy, reserves, heritage, condition and native ascension. Soul incarnation and Covenant embodiment reinforcement similarly grow with the learned fraction of their existing attained control ceiling rather than reaching the ceiling after negligible study. Standard-law calculations remain unchanged; no change to progression thresholds, costs, proof, agency or saved state. Pure conversion and actual prepared high-law spatial offense regression added; focus native preparation and affected combat suites. Provisional output calibration; not full nine-path balance.
+
+
 ## 8 December — A04 close-contact native area delivery
 
 A close kinetic Martial/Genesis area attack now uses the same already-attained bodily carrier as a single contact, once for the complete footprint. The same force determines one actual stamina payment. Paid native output is still added once, divided over the original footprint, and each actual target's defence and health resolve independently. Distant/projection/spiritual/magical delivery unchanged. Representative earned Martial matched-peer trajectory extended for a two-person sweep, depleted stamina, a departed recipient, exact expenditure and persistent replay. No new owner or balance multiplier. This is one connected A04 calibration correction, not full nine-path balance.

@@ -21,3 +21,44 @@ test('native specialised preparation responds nonlinearly to aptitude without ra
  assert.equal(soulPreparationLearning(soul,1,0),1);assert.equal(soulPreparationLearning(soul,32,8),200);
  assert.ok(soulPreparationLearning(soul,32,8)>soulPreparationLearning(soul,8,8));
 });
+
+import {comprehensionContribution,nativeOffense} from './combat-offense.mjs';
+import {createStartingWorld} from './starting-world.mjs';
+import {historicalDimensional,prepareDimensional} from './dimensional.mjs';
+import {validate,view} from './engine.mjs';
+test('increased preparation workloads do not multiply complete comprehension into raw combat output',()=>{
+ const l=soulFoundation({progressionDifficulty:'high'}).find(x=>x.soulLaws).soulLaws['foundation-soul'];
+ assert.equal(comprehensionContribution(l.resonance,l.resonance,30),30n);
+ assert.equal(comprehensionContribution(l.refinement,l.refinement,32),32n);
+ assert.equal(comprehensionContribution(Math.floor(l.resonance/2),l.resonance,30),15n);
+ assert.equal(comprehensionContribution(0,l.refinement,32),0n);
+ assert.equal(comprehensionContribution(Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,48),48n);
+});
+test('high-law established spatial weaving uses bounded comprehension and retains actual paid native output',()=>{
+ const s=createStartingWorld({campaignId:'study-combat-calibration',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'dimensional'},progressionDifficulty:'high'});
+ const a='a',m=s.dimensional[a],l=s.dimensionalLaws[m.law],source=s.targets['spatial-weave-asteria'],anchor=source.dimensionalUse.anchor;
+ // Native historical foundation derives actual required lattice and study
+ // for an isolated already-attained practitioner; the combat plan is read-only.
+ s.actors[a].location=source.location;
+ const fact=s.dimensionalAnchors[anchor].fact;if(!s.actors[a].knowledge.includes(fact))s.actors[a].knowledge.push(fact);
+ Object.assign(m,historicalDimensional(s,a,{attainment:4,anchors:[anchor]}));
+ m.sru=view(s,a,'player').dimensional.resonance.capacity;validate(s);
+ const t={...source,combat:{kind:'strike',damageKind:'magical',damage:10,scaling:'native'}};
+ const p=prepareDimensional(s,{actorId:a},t);assert.equal(p.reason,undefined);
+ const result=nativeOffense(s,a,t,{dimensional:p});
+ assert.equal(result.reason,undefined);assert.ok(result.bonus>0);
+ // Derive the exact expected contribution independently, retaining the
+ // actual geometry, attained native scale and delivery profile.
+ const full=8*l.study,required=l.studyRequirements.fabric;
+ assert.ok(required>1000);assert.equal(comprehensionContribution(m.study.fabric,required,full),BigInt(full));
+ const profile=refinedNative(s,a,t,'dimensional',{dimensional:p});
+ const count=g=>m.open.filter(k=>l.positions[k].group===g).length;
+ const geometry=100n+BigInt(full)+2n*BigInt(count('pathway'))+BigInt(count('junction'))/2n+BigInt(count('boundary'))/2n;
+ const energy=BigInt(Math.max(5,p.sru)),raw=energy*geometry/100n+2n*BigInt(Math.max(0,p.modifier));
+ const expected=scaleNativeBonus(raw,profile)*BigInt(dimensionalAscension(s,l,m));
+ assert.equal(result.bonus,Number(expected));
+ assert.equal(result.potentialDamage,Math.min(t.combat.damage,result.bonus+1)+result.bonus);
+ assert.equal(m.sru,view(s,a,'player').dimensional.resonance.capacity);
+});
+import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
+import {dimensionalAscension} from './dimensional-refinement.mjs';

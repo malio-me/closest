@@ -7,7 +7,7 @@ import {staminaRecovery,naturalRecovery} from './physical-health.mjs';
 import {evolvedAttack} from './biological-evolution.mjs';
 // Actor-targeted combat uses the engine's contextual action, roll and health owners.
 import {validatePhysical,preparePhysical} from './physical-health.mjs';
-import {offensiveSystem,nativeOffense,nativeBodilyForce} from './combat-offense.mjs';
+import {offensiveSystem,nativeOffense,nativeBodilyForce,comprehensionContribution} from './combat-offense.mjs';
 import {counterDefinition,prepareCounter,validCounter,counterAbsorption,martialWardForce} from './combat-defense.mjs';
 import {tempoProfile,activeRecovery,validateRecovery,prepareTempo,exposedDefence,recoveryView} from './combat-timing.mjs';
 import {groupDefinition,validateGroupState,prepareGroup,prepareGroupStrike,consumeGroup,coverAbsorption,groupView,clearGroupMovement} from './combat-team.mjs';
@@ -78,7 +78,9 @@ function prepareForeignReinforcement(s,a,t,plans){
   const m=s.souls?.[a],p=plans.soulAccess,incarnation=m?.manifestations?.incarnation;
   if(!depth('soul')||!p||!int(p.su,1)||p.consume||!incarnation||!m.consciousness||!m.integrity||!m.coherence)return bad;
   // Incarnated consciousness improves control, not muscular output.
-  const reflexes=Math.floor(Math.min(2*depth('soul'),Math.floor(m.resonance/2)+1)*Math.min(100,m.consciousness,m.integrity,m.coherence)/100);
+  const l=s.soulLaws[m.law],limit=2*depth('soul');
+  const control=l.groupedAptitude?1+Number(comprehensionContribution(m.resonance,l.resonance,limit-1)):Math.min(limit,Math.floor(m.resonance/2)+1);
+  const reflexes=Math.floor(control*Math.min(100,m.consciousness,m.integrity,m.coherence)/100);
   if(!reflexes)return bad;
   return {system:'soul',form:'incarnation',suCost:p.su,until:incarnation.until,addedReflexes:reflexes};
  }
@@ -86,7 +88,8 @@ function prepareForeignReinforcement(s,a,t,plans){
   const m=s.covenant?.[a],p=plans.covenant,pact=s.covenantPacts?.[t.covenantUse.pact],permission=pact?.state?.permission;
   if(!depth('covenant')||p?.manifestation!=='embodiment'||p.proof||!p.consumePermission||p.pactId!==t.covenantUse.pact||!int(p.cru,1)||permission?.target===undefined||!live(s,pact.spirit))return bad;
   // Only the current, independently authorised bodily union contributes.
-  const bonus=motion('covenant',Math.min(depth('covenant')+1,1+Math.floor((m.study.harmony??0)/4)));
+  const l=s.covenantLaws[m.law],limit=depth('covenant')+1;
+  const bonus=motion('covenant',l.studyRequirements?1+Number(comprehensionContribution(m.study.harmony,l.studyRequirements.harmony,limit-1)):Math.min(limit,1+Math.floor((m.study.harmony??0)/4)));
   if(!bonus)return bad;
   return {system:'covenant',pact:p.pactId,cruCost:p.cru,strainCost:p.strain,until:Math.min(permission.until,pact.state.until),addedForce:bonus,addedReflexes:bonus};
  }
