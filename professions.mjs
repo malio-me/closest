@@ -221,6 +221,25 @@ export function mentorships(s,a){
 // A native lesson is an existing registered practice action, not a new
 // profession or a second progression owner. Qualification is earned native
 // evidence for the exact subject; broad rank or social rank alone is not enough.
+export function nativeTeachingQuality(s,a,b){
+ const student=s.actors[a],teacher=s.actors[b];
+ if(!student||!teacher)return {kind:'native-mentor',factor:3};
+ const shared=Object.entries(s.organisations??{}).filter(([id,o])=>o.members[a]&&o.members[b]&&student.knowledge.includes(o.entryFact??'fact-'+id)&&teacher.knowledge.includes(o.entryFact??'fact-'+id)&&(o.roles[o.members[b].role]?.rank??0)>(o.roles[o.members[a].role]?.rank??0));
+ const family=shared.some(([id])=>s.world?.entities[id]?.kind==='noble-house'),institution=shared.some(([id,o])=>o.academy||o.circle||['sect','cultivation-sect','guild','order'].includes(s.world?.entities[id]?.kind));
+ return {factor:family?5:institution?4:3,kind:family?'family-mentor':institution?'institutional-mentor':'native-mentor'};
+}
+// Voluntary method transmission remains an ordinary NPC aid decision.
+// Membership changes the disposition threshold, not knowledge or consent.
+export function nativeTransmissionPriority(s,teacher,student,owner){
+ const a=s.actors[teacher],b=s.actors[student],person=a?.agency?.personality,relation=a?.agency?.relationships?.[student];
+ if(!person||!relation||!mentorAlive(s,teacher)||!mentorAlive(s,student)||a.location!==b.location||relation.resentment>20)return 0;
+ const m=s[owner]?.[teacher],n=s[owner]?.[student];if(!m||m.law!==n?.law)return 0;
+ if(person.compassion>=65&&relation.trust>=40)return 70;
+ const registry={martial:'martialLaws',arcane:'arcaneLaws',runic:'runicLaws',souls:'soulLaws',dimensional:'dimensionalLaws',transmutation:'transmutationLaws',covenant:'covenantLaws',mysticism:'mysticismLaws',divineFirmaments:'divineFirmamentLaws'}[owner];
+ if(!s[registry]?.[m.law]?.groupedAptitude||person.compassion<50||person.compassion+person.diligence<110||(relation.fear??0)>30)return 0;
+ const {factor}=nativeTeachingQuality(s,student,teacher);
+ return factor===5&&relation.trust>=10?78:factor===4&&relation.trust>=20?74:0;
+}
 export function nativeLesson(s,a,b,t){
  const student=s.actors[a],teacher=s.actors[b];
  if(!student||!teacher?.agency||a===b||!mentorAlive(s,a)||!mentorAlive(s,b)||student.location!==t?.location||teacher.location!==t.location||!Object.keys(t).every(k=>['location','progress','affiliation','sponsorshipAccess','martial','soul','arcane','runic','dimensional','transmutation','covenant','mysticism','godhood'].includes(k)))return null;
@@ -253,11 +272,10 @@ export function nativeLesson(s,a,b,t){
   // A higher standing or a family title never substitutes for native proof.
   // Shared known institutional membership supports a better lesson only
   // when the teacher occupies an actual senior role.
-  const shared=Object.entries(s.organisations??{}).filter(([id,o])=>o.members[a]&&o.members[b]&&student.knowledge.includes(o.entryFact??'fact-'+id)&&teacher.knowledge.includes(o.entryFact??'fact-'+id)&&(o.roles[o.members[b].role]?.rank??0)>(o.roles[o.members[a].role]?.rank??0));
-  const family=shared.some(([id])=>s.world?.entities[id]?.kind==='noble-house'),institution=shared.some(([id,o])=>o.academy||o.circle||['sect','cultivation-sect','guild','order'].includes(s.world?.entities[id]?.kind));
+  const instruction=nativeTeachingQuality(s,a,b);
   const remaining=key==='mysticism'?l.liturgyRequirements[m.proofs.length]-(m.liturgy?.[m.proofs.length]??0):key==='covenant'?l.studyRequirements[p.subject]-(m.study[p.subject]??0):undefined;
   if(remaining!==undefined&&remaining<=0)continue;
-  return {key,rank,seconds:p.seconds,remaining,factor:family?5:institution?4:3,kind:family?'family-mentor':institution?'institutional-mentor':'native-mentor'};
+  return {key,rank,seconds:p.seconds,remaining,...instruction};
  }
  return null;
 }

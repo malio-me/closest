@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view} from './engine.mjs';
 import {prepareArcane,applyArcane} from './arcane.mjs';
-import {nativeLesson,prepareNativeMentorship,mentorships} from './professions.mjs';
+import {nativeLesson,prepareNativeMentorship,mentorships,nativeTeachingQuality,nativeTransmissionPriority} from './professions.mjs';
 test('native mentorship consumes one accepted lesson and multiplies actual paid comprehension, not proof',()=>{
  let s=createStartingWorld({campaignId:'native-mentorship',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'arcane'},progressionDifficulty:'high'});
  const a='a',source=s.targets['asteria-arcane-essence'],b=Object.keys(s.arcane).find(id=>id!==a&&s.actors[id].agency&&s.actors[id].location===source.location);
@@ -26,4 +26,22 @@ test('native mentorship consumes one accepted lesson and multiplies actual paid 
  const plain=prepareArcane(s,{actorId:a},t),away=structuredClone(s);away.actors[b].location='away';assert.equal(prepareNativeMentorship(away,{actorId:a,targetId:target},t,{arcane:plain}).reason,'mentorship-unavailable');
  const mana=s.actors[a].mana,teacherStudy=s.arcane[b].study[subject],request=req('cultivate-arcane',target),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.trainingMentorship.id,accepted.result.social.mentorship.id);assert.equal(out.result.trainingEnvironment.factor,3);
  assert.equal(out.state.arcane[a].study[subject],Math.min(l.principles[subject].study,plain.gain*3));assert.equal(out.state.actors[a].mana,mana-plain.action.cost);assert.equal(out.state.arcane[b].study[subject],teacherStudy);assert.equal(out.state.arcane[a].circle,0);assert.equal(mentorships(out.state,a)[0].status,'completed');assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+});
+
+test('known senior household and institutional membership affects method-offer willingness without creating a transfer',()=>{
+ // A narrow policy fixture: no manufactured offer, native evidence or
+ // state changes. The existing formula-share planner still owns proofs,
+ // exact manual knowledge, locality, disclosure and recipient reading.
+ const teacher={location:'hall',living:{health:{hp:10}},knowledge:['fact-hall'],agency:{personality:{compassion:55,diligence:60},relationships:{student:{trust:25,resentment:0,fear:0}}}};
+ const student={location:'hall',living:{health:{hp:10}},knowledge:['fact-hall']};
+ const s={actors:{teacher,student},arcane:{teacher:{law:'law'},student:{law:'law'}},arcaneLaws:{law:{groupedAptitude:true}},organisations:{hall:{entryFact:'fact-hall',roles:{master:{rank:3},member:{rank:1}},members:{teacher:{role:'master'},student:{role:'member'}},academy:{}}},world:{entities:{hall:{kind:'academy'}}}};
+ const before=structuredClone(s);
+ assert.equal(nativeTeachingQuality(s,'student','teacher').factor,4);assert.equal(nativeTransmissionPriority(s,'teacher','student','arcane'),74);assert.deepEqual(s,before);
+ delete s.organisations.hall.academy;s.world.entities.hall.kind='noble-house';teacher.agency.relationships.student.trust=10;
+ assert.equal(nativeTeachingQuality(s,'student','teacher').factor,5);assert.equal(nativeTransmissionPriority(s,'teacher','student','arcane'),78);
+ student.knowledge=[];assert.equal(nativeTransmissionPriority(s,'teacher','student','arcane'),0);student.knowledge=['fact-hall'];
+ teacher.agency.relationships.student.resentment=21;assert.equal(nativeTransmissionPriority(s,'teacher','student','arcane'),0);teacher.agency.relationships.student.resentment=0;
+ delete s.arcaneLaws.law.groupedAptitude;assert.equal(nativeTransmissionPriority(s,'teacher','student','arcane'),0);
+ teacher.agency.personality.compassion=65;teacher.agency.relationships.student.trust=40;assert.equal(nativeTransmissionPriority(s,'teacher','student','arcane'),70);
+ student.location='elsewhere';assert.equal(nativeTransmissionPriority(s,'teacher','student','arcane'),0);
 });

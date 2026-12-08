@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A03 voluntary institutional method transmission
+
+Reuse the existing autonomous proven-manuscript offer and recipient reading workflow. Known senior institutional/household relationships can motivate a modestly less personally trusting but diligent, compassionate teacher to offer a native method under a clustered law. Ordinary trusted teaching retains its previous threshold. Actual proof, manual knowledge, locality, recipient compatibility and disclosure remain checked by the existing manuscript owner; no method learned until recipient reads it, and no mastery or permission is transmitted. Shared membership is neither assent nor obligation. The native mentorship implementation at 238fcdb passed 210/210 focused and smoke tests. Provisional disposition thresholds.
+
 ## 8 December — A03 native mentorship through existing dialogue
 
 Extend the actual bilateral mentorship records to paid native practice. A teacher must be alive, local, independently willing, have completed the exact comprehension or demonstrated the technique/pattern, and possess any private manual already known by the student. Native actions retain their own prerequisites, proof, cost and workload cap. One accepted lesson is consumed by one attempt, including failure, and teacher time uses the existing cooperative scheduler. Teaching quality 3x, shared known senior institutional role 4x, known shared noble household 5x; strongest environment wins rather than stacking. Existing ordinary self-practice, transfer of manuals, sponsorship and apprenticeships retain separate semantics. No grant of a manual or proof. Existing standard laws unchanged. Prior parallel construction regression passed 167/167. New rates provisional.

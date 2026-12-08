@@ -108,7 +108,7 @@ import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipment
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
@@ -3371,16 +3371,16 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  for(const option of researchOptions(s,actorId))if(!authored.has(option.targetId))choices.push({id:option.targetId,source:'research',targetId:option.targetId,intent:'attempt',motive:'growth',priority:30,repeat:false,done:false});
  // Teaching is a voluntary ordinary aid goal, not a forced transfer.
  // Limit to one locally known trusted compatible recipient per decision.
- if(n.personality.compassion>=65){
+ if(n.personality.compassion>=50){
   const methods=knownPersonalMethods(s,actorId);
   offer: for(const [recipient,relation] of Object.entries(n.relationships).sort(([a],[b])=>a<b?-1:a>b?1:0)){
-   if(relation.trust<40||relation.resentment>20||s.actors[recipient]?.location!==a.location)continue;
+   if(relation.resentment>20||s.actors[recipient]?.location!==a.location)continue;
    for(const method of methods){
-    const compatible=s[method.owner]?.[recipient]?.law===s[method.owner]?.[actorId]?.law;
-    if(!compatible)continue;
+    const priority=nativeTransmissionPriority(s,actorId,recipient,method.owner);
+    if(!priority)continue;
     const share=formulaSharePlan(s,actorId,{...method.share,recipient});if(!share)continue;
     targets[share.id]=share.target;shares[share.id]=share;
-    choices.push({id:share.id,source:'native-development',targetId:share.id,intent:'attempt',motive:'aid',priority:70,repeat:false,done:false});
+    choices.push({id:share.id,source:'native-development',targetId:share.id,intent:'attempt',motive:'aid',priority,repeat:false,done:false});
     break offer;
    }
   }
