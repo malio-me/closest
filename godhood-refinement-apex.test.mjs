@@ -68,3 +68,23 @@ test('refined XIII–XVI preserves continuity, finite sources, exact accord and 
  const before=m(s).deu,stock1=stock(s),stock2=s.divineEssenceSources['hill-spring'].remaining,b1=m(s).reservoir.balance,b2=m(s).network.balance,dp=s.divinities.god.dp;
  act(s,final(s));assert.equal(r(s),16);assert.equal(m(s).open.length,1179);assert.equal(m(s).deu,before-52000000);assert.equal(stock(s),stock1+1000000);assert.equal(s.divineEssenceSources['hill-spring'].remaining,stock2+1000000);assert.equal(m(s).reservoir.balance,b1-100000);assert.equal(m(s).network.balance,b2-1000000);assert.equal(s.divinities.god.dp,dp);assert.equal(godhoodView(s,a).godhood.essence.capacity,22500000000000);validateGodhood(JSON.parse(JSON.stringify(s)));
 });
+
+import {withGodhoodProgressionDifficulty} from './godhood.mjs';
+import {divineOpeningCost} from './godhood-identity.mjs';
+test('high sequential constellation construction debits the same ranked investment as a single opening',()=>{
+ // Existing earned rank-XII fixture. Install the candidate law only in this
+ // isolated test and initialize completed alignment to isolate construction.
+ const s=twelve(),standard=s.divineFirmamentLaws.firm;
+ const high=withGodhoodProgressionDifficulty(standard,'high');
+ s.divineFirmamentLaws.firm=high;
+ for(const x of Object.values(s.divineFirmaments))if(x.law==='firm')x.alignment=high.alignmentRequirements.slice(0,x.proofs.length);
+ validateGodhood(s);
+ const key=Object.keys(apexPositions).find(k=>k.startsWith('facet-')&&apexPositions[k][0]===12&&!m(s).open.includes(k));
+ assert.ok(key);
+ const x=batch('facet',1),p=plan(s,x),single=plan(s,{...open(key),location:'hill'});
+ assert.equal(p.reason,undefined);assert.equal(single.reason,undefined);
+ assert.deepEqual(p.positions,[key]);assert.equal(p.deu,single.deu);
+ assert.equal(p.deu,divineOpeningCost(s,a,m(s),5*apexPositions[key][1]));
+ const reserve=m(s).deu;act(s,x);
+ assert.equal(m(s).deu,reserve-p.deu);assert.ok(m(s).open.includes(key));assert.equal(r(s),12);
+});

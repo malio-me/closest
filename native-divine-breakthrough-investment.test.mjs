@@ -35,6 +35,14 @@ test('high Firmament construction uses the same paid native opening in single an
  for(const difficulty of ['standard','high']){
   const s=make(difficulty),m=s.divineFirmaments[g],l=s.divineFirmamentLaws[m.law],q={actorId:g};
   Object.assign(m,historicalGodhood(s,g,{rank:1,deu:1000}));
+  const batch={location:s.actors[g].location,progress:0,godhood:{law:m.law,kind:'open-firmament-batch',positions:['axis-identity','axis-essence'],seconds:30,dc:1}};
+  const separate=structuredClone(s),before=separate.divineFirmaments[g].deu,combined=prepareGodhood(separate,q,batch);
+  assert.equal(combined.reason,undefined);
+  assert.equal(combined.deu,2*divineOpeningCost(s,g,m,firmamentOpeningInvestment(l,1,100)));
+  separate.time+=combined.action.seconds;applyGodhood(separate,q,combined,true);
+  assert.equal(separate.divineFirmaments[g].deu,before-combined.deu);
+  assert.ok(batch.godhood.positions.every(k=>separate.divineFirmaments[g].open.includes(k)));
+  validate(separate);
   const t=s.targets['hearth-open-axis-identity'];
   const expected=divineOpeningCost(s,g,m,firmamentOpeningInvestment(l,1,100));
   assert.equal(expected,difficulty==='high'?200:100);
