@@ -166,9 +166,11 @@ test('G03 local exploration discovers ordinary evidence, opens a surveyed passag
  const initial=resolve(s,{requestId:'site',campaignId:'alpha',expectedRevision:0,rulesVersion:'b02b',intent:'gm-register',inputs},'gm');assert.equal(initial.result.status,'committed',JSON.stringify(initial.result));s=initial.state;
  const p=provider(s),options=async()=>inspectLocalGameplay(await p.read(),'alpha','player','a').options;
  const act=async(targetId,intent)=>{const snap=await p.read(),n=JSON.parse(snap.text),request={...q,requestId:'expedition-'+n.revision,expectedRevision:n.revision,targetId,intent};const out=await executeGameplay(p,request,'player',{worldTurns:0});return {out,request};};
- const opening=await p.read(),first=await options();assert.ok(first.some(x=>x.targetId==='survey'&&x.kind==='observation'));assert.ok(!first.some(x=>['enter','record','hidden','salvage'].includes(x.targetId)));assert.ok(!JSON.stringify(first).includes('fact-access'));assert.deepEqual(await p.read(),opening);
+ const journey=async()=>{const {inspectScene}=await import('./gameplay.mjs');return inspectScene(await p.read(),'alpha','player','a',{scene:'exploration'}).status.windows.find(w=>w.kind==='local-journey');};
+ const opening=await p.read(),first=await options();assert.ok(first.some(x=>x.targetId==='survey'&&x.kind==='observation'));
+ const known=await journey();assert.ok(known.options.some(x=>x.targetId==='survey'));assert.ok(!known.options.some(x=>['enter','hidden','salvage'].includes(x.targetId)));assert.ok(!JSON.stringify(known).includes('fact-secret'));assert.ok(!first.some(x=>['enter','record','hidden','salvage'].includes(x.targetId)));assert.ok(!JSON.stringify(first).includes('fact-access'));assert.deepEqual(await p.read(),opening);
  assert.equal((await act('enter','move')).out.reason,'route-unknown');assert.deepEqual(await p.read(),opening);
- assert.equal((await act('survey','attempt')).out.success,true);assert.ok((await options()).some(x=>x.targetId==='enter'));assert.ok(!(await options()).some(x=>x.targetId==='survey'));
+ assert.equal((await act('survey','attempt')).out.success,true);assert.ok((await options()).some(x=>x.targetId==='enter'));assert.ok((await journey()).options.some(x=>x.targetId==='enter'));assert.ok(!(await journey()).options.some(x=>x.targetId==='survey'));assert.ok(!(await options()).some(x=>x.targetId==='survey'));
  assert.equal((await act('enter','move')).out.success,true);assert.ok((await options()).some(x=>x.targetId==='record'));assert.ok(!(await options()).some(x=>x.targetId==='salvage'));
  assert.equal((await act('record','attempt')).out.success,true);assert.ok((await options()).some(x=>x.targetId==='salvage'));
  const recovered=await act('salvage','gather');assert.equal(recovered.out.success,true);const after=await p.read(),n=JSON.parse(after.text);assert.equal(n.goods.stocks.a.fragment,1);assert.equal(n.goods.stocks.cache.fragment,undefined);assert.ok(!(await options()).some(x=>x.targetId==='salvage'));
@@ -619,7 +621,9 @@ test('combat follow-ups retain the local exchange clock while distant work stays
  validate(s);assert.equal(nextNpcTurn(s,'world',{focusActor:'a'}).actorId,'c');
  const plan=inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',{stance:'brace'});assert.equal(plan.ready,true);
  const request={...q,requestId:'local-brace',intent:plan.intent,targetId:plan.targetId,inputs:plan.inputs},guard=lockedGameplayOperation(s,request,'player',{worldTurns:1});
- assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.state.time,1200+plan.seconds);assert.equal(guard.state.revision,1);assert.deepEqual(guard.state.actors.c,s.actors.c);
+ assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.result.action.windows.find(w=>w.kind==='combat-defence').rows.find(r=>r.label==='Stance').value,'brace');
+ const tactical=guard.result.current.status.windows.find(w=>w.kind==='combat-position');assert.equal(tactical.rows.find(r=>r.label==='Defence remaining').value,guard.state.actors.a.combatGuard.until-guard.state.time);
+ assert.equal(guard.state.time,1200+plan.seconds);assert.equal(guard.state.revision,1);assert.deepEqual(guard.state.actors.c,s.actors.c);
  const n=guard.state,wait={...q,requestId:'combat-wait',expectedRevision:n.revision,intent:'wait',targetId:'wait-1'},reply=lockedGameplayOperation(n,wait,'player',{worldTurns:1});
  assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.equal(reply.state.time,n.time+6);assert.ok(reply.state.history[wait.requestId].result.gameplayIncoming?.length);assert.deepEqual(reply.state.actors.c,s.actors.c);assert.equal(nextNpcTurn(reply.state,'world').actorId,'c');assert.equal(lockedGameplayOperation(reply.state,wait,'player',{worldTurns:1}).state,reply.state);validate(reply.state);
 });
@@ -645,4 +649,14 @@ test('LC-01 detailed records keep native anatomy, active capacity, and owned gea
  const noble=contextualWindows(v,{actorId:'a',noble:true,records});assert.deepEqual(noble.windows.map(p=>p.kind).sort(),['affiliations','career','equipment','runic-artifacts'].sort());
  const hidden=contextualWindows(v,{actorId:'a',records,hidden:['equipment']});assert.ok(!hidden.windows.some(p=>p.kind==='equipment'));
  const html=renderGameplay({revision:9,location:'yard',status:selected});assert.match(html,/<details class="record-detail"><summary>Meridian anatomy<\/summary>/);assert.match(html,/Known edge/);assert.doesNotMatch(html,/offered|secret-fact/);assert.equal(JSON.stringify(v),snapshot);
+});
+
+// An already disclosed rift's recurring schedule must not be rendered as its
+// first historical opening. No destination may be inferred from that schedule.
+test('LC-01 current rift windows and native funding details are contextual and read-only',()=>{
+ const v={revision:8,time:120,knownRifts:[{name:'Cycle',schedule:'open',from:{location:'yard'},to:null,opensAt:10,closesAt:40,windowOpensAt:110,windowClosesAt:140,nextOpensAt:210,stability:80}],combatOptions:[{system:'soul',kind:'strike',ready:true,targetId:'known',description:'Projection',seconds:2,delivery:{kind:'output',amount:100},funding:{uses:3},renewalRequired:['pact-permission'],expenditure:[{resource:'SU',amount:4,owner:'actor'}]}]};
+ const before=JSON.stringify(v),p=contextualWindows(v,{records:['rift-atlas','native-combat']}),rift=p.windows.find(x=>x.kind==='rift-atlas'),native=p.windows.find(x=>x.kind==='native-combat');
+ assert.ok(rift.rows.some(r=>r.label==='Window closes at'&&r.value===140));assert.ok(rift.rows.some(r=>r.label==='Next opening'&&r.value===210));assert.ok(rift.rows.some(r=>r.label==='Destination'&&r.value==='Uncharted'));assert.ok(!rift.rows.some(r=>r.value===40));
+ assert.ok(native.sections[0].rows.some(r=>r.label==='Current funding ceiling'&&r.value===3));assert.ok(native.sections[0].rows.some(r=>r.label==='Renewal required'&&r.value==='pact permission'));
+ assert.equal(JSON.stringify(v),before);assert.deepEqual(contextualWindows(v,{scene:'dialogue'}).windows,[]);
 });

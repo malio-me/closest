@@ -1,5 +1,11 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — G02 contextual records, representative implementation boundary
+
+Continue from `d29018b`: the existing presentation layer now includes contextual own combat stance/position, available ordinary actions, native output and funding/renewal details, known local exploration opportunities, current rift opening windows, authorised administration orders and settlement production/shortage information. Correct the shared receipt formatter's out-of-scope supplies call (actual successful and failed discoveries); include paid research samples and confirmed defence/reposition outcomes. All changes are read-only projection/receipt rendering; no mechanical or campaign changes. Exact tested candidate source blobs: gameplay/GM-batch/HTTP host 51/51, five targeted tests passed including three within the host suite and two external tests (do not add overlapping totals).
+
+Treat the representative local G02 record projection and fallback presentation package as implemented; continue G03 representative campaign journeys. Native chat presentation is applied by the GM from authorised records using LC-01, not a deployed automatic native-chat renderer. The unrecovered full approved stage-emblem collection and automatic live-chat rendering remain explicitly open, alongside live campaign execution on the candidate branch. Preserve these open items for the appropriate completion boundary, without introducing another panel engine or stalling G03. No merge or release approval.
+
 ## 8 December — G01 representative host completion; G02 personal records
 
 The G01 development sequence through `b38bcc2` exercised all nine native combat paths, ordinary work and academy journeys, independent NPC decisions, selective disclosure, exploration and finite recovery. Treat representative local host functionality as complete; reopen only for a demonstrated material gameplay defect. The branch is not merged and an actual authorised live campaign on the candidate runtime has not been advanced or qualified by these development fixtures. The existing durable CLI/HTTP gateway remains the execution owner; no new save provider.
