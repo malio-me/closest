@@ -142,10 +142,24 @@ test('earned Self-Aligning Lattice reduces actual construction expenditure and e
  const base=target('open-lattice-batch',{positions:eligible.slice(0,4)}),plain=prepareDimensional(s,{actorId:a},base);
  assert.equal(plain.reason,undefined);
  const beforeLimit=latticeBatchLimit(s,a,l,current);
- s.targets['lattice-evolution']=target('evolve-dimensional-trait',{subject:id,stage:1});
- s=step(s,'cultivate-dimensional','lattice-evolution');
+ // No local authored evolution target. The personal next stage must be
+ // discovered from the expressed constitution and actual proof.
+ const study=target('study',{subject:'fabric',effort:1}),beforeStudy=prepareDimensional(s,{actorId:a},study);
+ assert.equal(beforeStudy.reason,undefined);
+ const evolution=nativeProgressionOptions(s,a,'player').find(o=>o.kind==='evolve-dimensional-trait'&&o.subject===id&&o.source==='contextual');
+ assert.ok(evolution);assert.equal(evolution.stage,1);
+ const invalid=structuredClone(s);invalid.dimensional.a.sru=0;
+ assert.ok(!nativeProgressionOptions(invalid,a,'player').some(o=>o.kind==='evolve-dimensional-trait'&&o.subject===id));
+ const priorProofs=[...current.proofs],priorOpen=[...current.open],priorReserve=current.sru;
+ s=step(s,'cultivate-dimensional',evolution.targetId);
+ assert.deepEqual(s.dimensional.a.proofs,priorProofs);assert.deepEqual(s.dimensional.a.open,priorOpen);assert.ok(s.dimensional.a.sru<priorReserve);
+ assert.equal(s.dimensional.a.architecture[id].length,1);
+ assert.ok(!nativeProgressionOptions(s,a,'player').some(o=>o.kind==='evolve-dimensional-trait'&&o.subject===id));
  const evolved=s.dimensional[a];evolved.sru=view(s,a,'player').dimensional.resonance.capacity;evolved.strain=0;
  const improved=prepareDimensional(s,{actorId:a},base);assert.equal(improved.reason,undefined);
+ const afterStudy=prepareDimensional(s,{actorId:a},study);assert.equal(afterStudy.reason,undefined);
+ // Same eligible study, same expenditure, faster due to the earned stage.
+ assert.ok(afterStudy.gain>beforeStudy.gain);assert.equal(afterStudy.sru,beforeStudy.sru);
  assert.ok(improved.sru<plain.sru);assert.ok(improved.strain<=plain.strain);
  assert.ok(latticeBatchLimit(s,a,l,evolved)>=Math.max(6,beforeLimit));
  const option=nativeProgressionOptions(s,a,'player').find(o=>o.kind==='open-lattice-batch'&&o.positions.length>=6);

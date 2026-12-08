@@ -158,7 +158,7 @@ export function prepareCovenant(s,q,t){
  // A sovereign field alters actual spirit perception in its region.
  // The field may change through independent agency, so do not batch its effect.
  if(k==='study'){
-  const inherited=l.groupedAptitude&&['resonance','harmony','refinement'].includes(p.subject)&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?3:1;
+  const inherited=l.groupedAptitude&&['resonance','harmony','refinement'].includes(p.subject)&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?3+(m.evolutions?.['eternal-harmonic-heart']?.length??0):1;
   // The peer is present under an already fulfilled, mutually funded pact.
   // Study is personal; no new consent, contribution or peer action is assumed.
   const peer=l.groupedAptitude&&!field&&Object.values(s.covenantPacts??{}).some(b=>b.law===m.law&&member(b,a)&&b.state?.status==='fulfilled'&&b.state.until>=s.time+p.seconds&&known(s,a,b.fact)&&known(s,other(b,a),b.fact)&&local(s,a,other(b,a)));

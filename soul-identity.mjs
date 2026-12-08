@@ -77,8 +77,9 @@ export function soulHeritage(advanced=false){const traits={},inheritanceCatalog=
 // relevant congenital effect, not an unrestricted multiplicative stack.
 export function soulInheritedStudy(s,a,l,p){
  if(!l.groupedAptitude)return 1;
- const minds=innateSoulGift(s,a,l,'ten-thousand-minds','minds')?3:1;
- const specific=p.kind==='study-perception'&&innateSoulGift(s,a,l,'eternal-eyes','eyes')||p.kind==='study-resonance'&&innateSoulGift(s,a,l,'sovereign-resonance-heart','resonance-heart')?4:1;
+ const m=s.souls[a],stage=id=>m.architecture?.[id]??0;
+ const minds=innateSoulGift(s,a,l,'ten-thousand-minds','minds')?3+stage('ten-thousand-minds'):1;
+ const specific=p.kind==='study-perception'&&innateSoulGift(s,a,l,'eternal-eyes','eyes')?4+stage('eternal-eyes'):p.kind==='study-resonance'&&innateSoulGift(s,a,l,'sovereign-resonance-heart','resonance-heart')?4+stage('sovereign-resonance-heart'):1;
  return Math.max(minds,specific);
 }
 

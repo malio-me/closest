@@ -27,9 +27,9 @@ export function innateMartialGift(s,a,l,id){
 // rank or technique evidence. Unrelated constitutions retain their own gifts.
 export function martialInheritedPractice(s,a,l,m,p){
  if(!l.groupedAptitude)return 1;
- if(p.kind==='condition'&&innateMartialGift(s,a,l,'world-bearing-titan-body'))return 3;
+ if(p.kind==='condition'&&innateMartialGift(s,a,l,'world-bearing-titan-body'))return 3+(m.architecture?.['world-bearing-titan-body']??0);
  if(p.kind==='refine-pathway')return supremeMartialFlow(s,a,l,m).factor;
- if(p.kind==='study-technique'&&innateMartialGift(s,a,l,'myriad-weapon-sovereign'))return 3;
+ if(p.kind==='study-technique'&&innateMartialGift(s,a,l,'myriad-weapon-sovereign'))return 3+(m.architecture?.['myriad-weapon-sovereign']??0);
  return 1;
 }
 export function supremeMartialReserve(s,a,l,m,base){
