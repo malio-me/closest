@@ -62,7 +62,7 @@ const actions=['awaken','assess','open-position','open-lattice-batch','study','a
 const base=['law','kind','seconds','dc'];
 export function validateDimensionalTarget(s,t){
  validateSanctuaryAccess(s,t);validateGateAccess(s,t);
- if(own(t,'dimensional')){const p=t.dimensional,l=s.dimensionalLaws?.[p?.law];if(!l||!only(t,['location','progress','dimensional','secret','opportunity'])||!actions.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid dimensional target');
+ if(own(t,'dimensional')){const p=t.dimensional,l=s.dimensionalLaws?.[p?.law];if(!l||!only(t,['location','progress','dimensional','secret','opportunity','cultivationAid'])||!actions.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid dimensional target');
   if(infrastructureKinds.includes(p.kind)){validateGateTarget(s,l,t);return;}
   if(dimensionalIdentityKinds.includes(p.kind)){validateDimensionalIdentityTarget(s,l,t);return;}
   if(apexKinds.includes(p.kind)){validateApexTarget(s,l,t);return;}
