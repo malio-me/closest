@@ -1,4 +1,4 @@
-import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {evolved,lesserCapacity} from './soul-architecture.mjs';
 import {originKind,validOriginGift,extendOrigins} from './soul-origin.mjs';
@@ -81,3 +81,5 @@ export function soulInheritedStudy(s,a,l,p){
  const specific=p.kind==='study-perception'&&innateSoulGift(s,a,l,'eternal-eyes','eyes')||p.kind==='study-resonance'&&innateSoulGift(s,a,l,'sovereign-resonance-heart','resonance-heart')?4:1;
  return Math.max(minds,specific);
 }
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'soul',soulAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
