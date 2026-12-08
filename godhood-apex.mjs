@@ -1,4 +1,4 @@
-import {refinedStore} from './godhood-refinement.mjs';
+import {refinedStore,firmamentOpeningInvestment} from './godhood-refinement.mjs';
 import {divineOpeningCost,divineContinuityCapacity,divineRecovery,innateDivineContinuity} from './godhood-identity.mjs';
 import {godhoodAscension} from './godhood-refinement.mjs';
 // Reconstructed conventional Firmament completion and ranks XIII–XVI.
@@ -38,7 +38,7 @@ export function validApexTarget(s,l,t,p,fields){if(!l.apex)return false;
  if(p.kind==='integrate-sovereignty')return fields(['subject','primary','satellite','amount'])&&p.primary!==p.satellite&&source(s,p.primary)?.law===p.law&&source(s,p.satellite)?.law===p.law&&int(p.amount,1,1000000000);
  return fields(['subject']);}
 export function prepareApex(s,q,t,m,l,plan,pay,certain,capacity){const a=q.actorId,p=plan.p,k=plan.kind,r=rank(m),n=plan.action.seconds,bad={reason:'divine-capability'};
- if(k==='open-constellation'){if(!l?.apex||r<12||r>15||m.law!==p.law||!holds(m,m.domain)||![m.domain,m.satellite].some(key=>domain(s,key)?.location===t.location&&known(s,a,domain(s,key).fact)))return bad;const open=new Set(m.open),positions=[];let cost=0;for(const [key,v] of Object.entries(apexPositions))if(key.startsWith(p.subject+'-')&&v[0]===r&&!open.has(key)){if(!v[2].every(x=>open.has(x)))return bad;positions.push(key);open.add(key);cost+=v[1];if(positions.length===p.amount)break;}return positions.length===p.amount?pay(divineOpeningCost(s,a,m,cost),{positions}):bad;}
+ if(k==='open-constellation'){if(!l?.apex||r<12||r>15||m.law!==p.law||!holds(m,m.domain)||![m.domain,m.satellite].some(key=>domain(s,key)?.location===t.location&&known(s,a,domain(s,key).fact)))return bad;const open=new Set(m.open),positions=[];let cost=0;for(const [key,v] of Object.entries(apexPositions))if(key.startsWith(p.subject+'-')&&v[0]===r&&!open.has(key)){if(!v[2].every(x=>open.has(x)))return bad;positions.push(key);open.add(key);cost+=v[1];if(positions.length===p.amount)break;}return positions.length===p.amount?pay(divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,r,cost)),{positions}):bad;}
  const d=domain(s,p.subject);if(!d||!local(s,a,p.subject)||!known(s,a,d.fact))return bad;
  if(['accept-accord','decline-accord'].includes(k)){const x=mFor(s,p.source),c=x?.accord;if(!compatible(s,x,m,c?.from,p.subject)||c?.recipient!==a||c.to!==p.subject||!live(s,p.source)||!accordActive(s,c,n))return bad;if(k==='accept-accord'&&(c.status!=='offered'||m.deu>capacity(a,m)-c.amount))return bad;return certain({source:p.source});}
  if(!m||!l?.apex||m.law!==p.law||!holds(m,p.subject))return bad;const z=m.continuity,c=m.accord;
