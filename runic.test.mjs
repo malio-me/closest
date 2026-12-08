@@ -868,3 +868,28 @@ test('a separately built powered construct awakens as its own body and travels i
  const full=structuredClone(s);full.runicArtifacts[bodyId].charge=250;validate(full);reject(full,'assistCharge');
  const chargeRequest=q(s,'assistCharge'),paid=resolve(s,chargeRequest,'player');assert.equal(paid.result.success,true,JSON.stringify(paid.result));assert.equal(paid.result.commitment.kind,'fulfilled');assert.equal(paid.result.runicCultivation.patient,'walker');assert.equal(paid.result.manaDelta,-20);assert.equal(paid.state.runicArtifacts[bodyId].charge,20);assert.equal(paid.state.actors.walker.mana,0);assert.equal(paid.state.runicArtifacts[bodyId].integrity,s.runicArtifacts[bodyId].integrity);assert.equal(paid.state.runicArtifacts[bodyId].owner,'walker');assert.equal(paid.state.runic?.walker,undefined);assert.deepEqual(resolve(paid.state,chargeRequest,'player'),paid);reject(paid.state,'assistCharge');validate(paid.state);
 });
+
+test('earned Boundless Resonance Bridge sustains multiple real passages with exact time, charge and wear',()=>{
+ const k='infinite-resonance-network';
+ let s=midThrough(10,middleSetup(2,evo(k)));
+ s=evolutionTargets(step(s,'express'),k,'site-5','triple');s=step(s,'evolve1');
+ // Isolate charge availability on existing, earned artifacts. No new core
+ // or new proof is created; the same real transfer is resolved below.
+ const dest='site-4',src='triple';
+ s.runicArtifacts[dest].charge=0;s.runicArtifacts[src].charge=32;
+ s=addRunic(s,{longBridge:t('bridge-charge',dest,{other:src,amount:24,seconds:24}),tooFastBridge:t('bridge-charge',dest,{other:src,amount:24,seconds:8})});
+ reject(s,'longBridge');s=step(s,'evolve2');reject(s,'tooFastBridge');
+ const depleted=structuredClone(s);depleted.runicArtifacts[src].charge=23;reject(depleted,'longBridge');
+ const fragile=structuredClone(s);fragile.runicArtifacts[src].integrity=2;reject(fragile,'longBridge');
+ const poor=structuredClone(s);poor.actors.a.mana=6;reject(poor,'longBridge','resource');
+ const before=structuredClone(s.runicArtifacts),mana=s.actors.a.mana,time=s.time,proofs=s.runic.a.order;
+ const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.longBridge.runic.dc=100;failed.rng=0;
+ const miss=act(failed,'longBridge');assert.equal(miss.result.status,'committed');assert.equal(miss.result.success,false);
+ assert.equal(miss.state.runicArtifacts[src].charge,before[src].charge);assert.equal(miss.state.runicArtifacts[dest].charge,before[dest].charge);
+ assert.equal(miss.state.runicArtifacts[src].integrity,before[src].integrity-3);assert.equal(miss.state.runicArtifacts[dest].integrity,before[dest].integrity-3);assert.equal(miss.result.manaDelta,-7);validate(miss.state);
+ const request=q(s,'longBridge'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.state.time,time+24);assert.equal(out.state.actors.a.mana,mana-7);
+ assert.equal(out.state.runicArtifacts[src].charge,before[src].charge-24);assert.equal(out.state.runicArtifacts[dest].charge,before[dest].charge+24);
+ for(const id of [src,dest])assert.equal(out.state.runicArtifacts[id].integrity,before[id].integrity-3);
+ assert.equal(out.result.runicCultivation.bridgeCycles,3);assert.equal(out.state.runic.a.order,proofs);assert.equal(out.state.runicArtifacts[dest].donor,before[dest].donor);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+});
