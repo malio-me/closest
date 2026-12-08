@@ -91,6 +91,9 @@ export function prepareCultivationAid(s,q,t,plans){
   // compatible regenerative substrate. Do not remove injury gates or
   // replace ordinary Genesis substrate, time, or strain.
   if(!['medicine','material'].includes(support.kind))return {reason:'cultivation-aid'};
+  // A Genesis substrate may itself be a regenerative material. Reserve
+  // both expenditures, rather than counting the same physical unit twice.
+  if(plan.consume?.item===support.item&&(s.goods.stocks[support.owner]?.[support.item]??0)<plan.consume.amount+support.amount+(s.actors[q.actorId].agency?.livelihood?.stock?.[support.item]??0))return {reason:'cultivation-aid'};
   const discount=Math.min(50,Math.floor(support.value/40)*10);
   const field={martial:'vitalCost',soul:'su',arcane:'cost',dimensional:'sru',transmutation:'gcu'}[key];
   const container=key==='arcane'?'action':['martial','soul'].includes(key)?'p':null;
