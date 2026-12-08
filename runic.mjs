@@ -130,15 +130,16 @@ const extension=(l,p)=>{const mod=f=>p.glyphs.map(k=>l.glyphs[k]).find(g=>g.kind
 const coreCapacity=(l,p)=>p.core?l.cores[p.core].capacity+extension(l,p).capacity:0;
 // A carried core can receive the owner's mana without a fixed workshop.
 // Repair, construction, host access and transfers retain their own rules.
-// Owner-local workshop work can be declared without a bespoke target. Respect any
-// authored opportunity for this workpiece; never synthesize a pact or special workshop.
+// Owner-local workshop work can be declared without a bespoke target, including
+// a proven fixed inscription at its actual location. Respect authored opportunities;
+// never synthesize a pact or special workshop.
 export function portableMaintenanceCandidates(s,a){
  const actor=s.actors[a],m=s.runic?.[a],l=s.runicLaws?.[m?.law];if(!actor?.living?.health.hp||!l?.refinementLaw)return [];
  const out=[];
  for(const [subject,v] of Object.entries(s.runicArtifacts??{})){
   const site=s.runicSites[subject],p=s.runicPatterns[site.pattern];
-  if(!site.portable||v.owner!==a||v.creator!==a||!v.proven||p.law!==m.law||p.manual&&!actor.knowledge.includes(p.manual)||!hostPossessed(s,a,site))continue;
-  for(const kind of ['repair-artifact','calibrate-artifact','charge-core']){
+  if(!site.portable&&site.location!==actor.location||v.owner!==a||v.creator!==a||!v.proven||p.law!==m.law||p.manual&&!actor.knowledge.includes(p.manual)||!hostPossessed(s,a,site))continue;
+  for(const kind of site.portable?['repair-artifact','calibrate-artifact','charge-core']:['repair-artifact']){
    if(kind==='charge-core'&&(!site.host||!p.core))continue;
    if(Object.entries(s.targets).some(([id,t])=>t.runic?.law===m.law&&t.runic.kind===kind&&t.runic.subject===subject&&(t.location===actor.location||!id.startsWith('native-training-')&&kind!=='charge-core')))continue;
    const extra={};if(kind==='charge-core'){extra.amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);if(extra.amount<1)continue;}
@@ -154,7 +155,7 @@ export function portableChargeCandidates(s,a){
  if(s.embodiedAscension!==true||!actor?.living?.health.hp||!l)return [];
  return Object.entries(s.runicArtifacts??{}).flatMap(([subject,v])=>{
   const site=s.runicSites[subject],p=s.runicPatterns[site.pattern];
-  if(v.owner!==a||!v.proven||!v.integrity||!site.portable||site.host||p.law!==m.law||!p.core||p.manual&&!actor.knowledge.includes(p.manual))return [];
+  if(v.owner!==a||!v.proven||!v.integrity||!site.portable&&(!l.refinementLaw||site.location!==actor.location)||site.host||p.law!==m.law||!p.core||p.manual&&!actor.knowledge.includes(p.manual))return [];
   const amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);
   if(amount<1)return [];
   return [{location:actor.location,progress:0,runic:{law:m.law,kind:'charge-core',subject,amount,seconds:10,dc:8}}];

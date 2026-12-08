@@ -893,3 +893,50 @@ test('earned Boundless Resonance Bridge sustains multiple real passages with exa
  for(const id of [src,dest])assert.equal(out.state.runicArtifacts[id].integrity,before[id].integrity-3);
  assert.equal(out.result.runicCultivation.bridgeCycles,3);assert.equal(out.state.runic.a.order,proofs);assert.equal(out.state.runicArtifacts[dest].donor,before[dest].donor);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
 });
+
+test('earned Runic Order V sustains actual local inscription combat by paying for contextual recharge and repair',async ctx=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {portableChargeCandidates,portableMaintenanceCandidates}=await import('./runic.mjs');
+ let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true));
+ const site='site-4',initial=structuredClone(s.runicArtifacts[site]),body=embodiedCapability(s,'a');
+ s.actors.b={controller:'defender',location:'yard',attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Training opponent')};
+ s.targets.combatCircuit={...context(site,'warm'),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+ validate(s);
+ const start=s.time,records=[],option=(n,kind)=>nativeProgressionOptions(n,'a','player').find(x=>x.source==='contextual'&&x.kind===kind&&x.subject===site);
+ const transaction=(n,targetId,intent)=>{
+  const request=q(n,targetId,intent),out=resolve(n,request,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,request,'player'),out);
+  records.push({kind:intent,targetId,elapsed:out.result.elapsed,mana:out.result.manaDelta,charge:out.state.runicArtifacts[site].charge,integrity:out.state.runicArtifacts[site].integrity,damage:out.result.combat?.damage??0});
+  return out.state;
+ };
+ // A genuine paid discharge increases actual wear and reduces stored charge.
+ s=transaction(s,'combatCircuit','attempt');assert.ok(s.runicArtifacts[site].charge<initial.charge);assert.ok(s.runicArtifacts[site].integrity<initial.integrity);
+ const charge=option(s,'charge-core'),repair=option(s,'repair-artifact');
+ assert.ok(charge&&repair,JSON.stringify(nativeProgressionOptions(s,'a','player')));
+ const beforeCharge=structuredClone(s.runicArtifacts[site]),mana=s.actors.a.mana;
+ s=transaction(s,charge.targetId,charge.intent);
+ assert.equal(s.actors.a.mana,mana-charge.amount);assert.equal(s.runicArtifacts[site].charge,beforeCharge.charge+charge.amount);assert.equal(s.runicArtifacts[site].integrity,beforeCharge.integrity);
+ const beforeRepair=structuredClone(s.runicArtifacts[site]),stock=s.goods.stocks.a.plate;
+ // Re-inspect after the recharge, as in actual gameplay.
+ const service=option(s,'repair-artifact');assert.ok(service);
+ s=transaction(s,service.targetId,service.intent);
+ assert.equal(s.goods.stocks.a.plate,stock-1);assert.ok(s.runicArtifacts[site].integrity>beforeRepair.integrity);assert.equal(s.runicArtifacts[site].charge,beforeRepair.charge);
+ assert.deepEqual(embodiedCapability(s,'a'),body);assert.equal(rv(s).order.number,5);
+ // The local core must not appear remotely, without ownership, or with a
+ // concealed manual. No actual resource mutation on these read-only copies.
+ const accessible=(n,fn)=>fn(n,'a').some(t=>t.runic.subject===site);
+ const remote=structuredClone(s);remote.actors.a.location='annex';
+ assert.equal(accessible(remote,portableChargeCandidates),false);assert.equal(accessible(remote,portableMaintenanceCandidates),false);
+ const foreign=structuredClone(s);foreign.runicArtifacts[site].owner='b';
+ assert.equal(accessible(foreign,portableChargeCandidates),false);assert.equal(accessible(foreign,portableMaintenanceCandidates),false);
+ const unfunded=structuredClone(s);unfunded.actors.a.mana=0;delete unfunded.goods.stocks.a.plate;
+ assert.equal(accessible(unfunded,portableChargeCandidates),false);assert.equal(accessible(unfunded,portableMaintenanceCandidates),false);
+ const hidden=structuredClone(s);hidden.runicPatterns['pattern-4'].manual='undisclosed-diagram';
+ assert.equal(accessible(hidden,portableChargeCandidates),false);assert.equal(accessible(hidden,portableMaintenanceCandidates),false);
+ // Renew the same funded combat application if its actual opponent is still
+ // functional. Do not reset an incapacitated opponent to manufacture a fight.
+ if(s.actors.b.living.health.hp>0)s=transaction(s,'combatCircuit','attempt');
+ assert.equal(rv(s).order.number,5);
+ ctx.diagnostic('Runic local combat maintenance '+JSON.stringify({order:5,initial,records,elapsed:s.time-start,remainingHp:s.actors.b.living.health.hp}));
+});
