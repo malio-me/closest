@@ -1,5 +1,11 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 attained Spatial protection and Soul peer funding
+
+Exact 9679da1 ordinary CI 250/251 (job 147649427267), protected milestone passed. The new Soul scenario failed its first positive delivered-loss assertion: the minimal 3-SU projection was insufficient to penetrate the earned peer's intrinsic defence. Keep the defence and pressure law unchanged; fund 20 SU per stronger contact, stabilize through ordinary native actions, allow paid misses, and measure actual delivered damage/coherence through recovery. No seeded proof or free resource.
+
+Extend the existing contextual native planner for earned local Spatial protections: boundary release, sanctuary establishment/release, attained authority establishment/release, two known local anchors for earned dominion, and existing inheritance-gated sanctuary/authority renewal. Preserve native anchor knowledge, live boundaries, authority-use evidence, costs, strain, wear, expiry and inheritance gates. Contextual choices require corresponding attainment rather than grant advancement. Expose the second anchor for dominion. Extend the already earned XIX world journey at its attuned court lattice through boundary, sanctuary, authority and blocked unproven dominion. No new state, subsystem or migration. Focused Soul and protected native trajectory regression requested; new results pending. Continue Genesis, Covenant, Mysticism and Godhood integrated calibration.
+
 ## 8 December — A04 sustained Soul identity and spiritual contact
 
 Exact 16c8a64 ordinary CI passed 230/230 (job 147647306944); protected milestone passed. Actual earned Runic Order V fixed core dealt 57 then 43 HP over two paid attacks, restored 20 charge for 20 mana and repaired four integrity through two mana plus material, total 24 seconds. No artificial opponent reset.

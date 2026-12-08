@@ -273,6 +273,21 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  const unify=step('unify-space');assert.equal(m().proofs.length,19);assert.equal(m().inner.primordial,true);
  step('leave-genesis');step('leave-inner-world');assert.equal(h.state.actors.a.location,'asteria-capital');
  ctx.diagnostic('Native Dimensional XIX '+JSON.stringify({formation:formation.dimensional,internal:internal.health,genesis:genesis.dimensional,unification:unify.dimensional,positions:m().open.length,remainingQuartz:h.state.goods.stocks.a[ore]??0,vein:h.state.goods.stocks[vein][ore]}));
+ // Use the already earned court lattice, not a newly granted anchor.
+ const court='asteria-court-lattice';assert.ok(m().anchors.includes(court));
+ if(m().sanctuary)step('release-sanctuary-asteria');
+ if(m().authority)step('release-spatial-authority-asteria');
+ if(m().boundary)step('release-boundary-asteria');
+ rapid('asteria',150);refillUntil(()=>h.state.actors.a.mana,80,()=>h.step('rest','mana-rest-asteria-capital'),'ordinary mana recovery');
+ const beforeLocal=structuredClone(m()),prepared=(kind,subject,other)=>nativeProgressionOptions(h.state,'a','player').find(x=>x.kind===kind&&x.subject===subject&&(!other||x.other===other));
+ const activate=(kind,subject,contextual=false)=>{const p=prepared(kind,subject);assert.ok(p,JSON.stringify({kind,subject,state:m()}));if(contextual)assert.equal(p.source,'contextual');return h.step(p.intent,p.targetId);};
+ const boundary=activate('raise-boundary',court);assert.equal(m().boundary.anchor,court);
+ const sanctuary=activate('establish-sanctuary',court,true);assert.equal(m().sanctuary.anchor,court);assert.equal(m().sanctuary.remaining,4);
+ const authority=activate('assert-spatial-authority',court,true);assert.equal(m().authority.anchor,court);assert.equal(m().authority.used,false);
+ assert.equal(m().proofs.length,19);assert.equal(m().inner.primordial,true);
+ assert.equal(m().sru,beforeLocal.sru+boundary.dimensional.sruDelta+sanctuary.dimensional.sruDelta+authority.dimensional.sruDelta);
+ assert.equal(prepared('establish-dominion',court,home),undefined);
+ ctx.diagnostic('Earned XIX local Spatial protection '+JSON.stringify({boundary:boundary.dimensional,sanctuary:sanctuary.dimensional,authority:authority.dimensional,remainingSRU:m().sru,strain:m().strain}));
  validate(h.state);
 });
 

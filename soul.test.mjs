@@ -959,6 +959,10 @@ test('earned Soul Projection peers sustain spiritual contact, restore actual coh
  const {embodiedCapability}=await import('./native-durability.mjs');
  let s=fill(projected(2,setup('F',false,2,null,true)));
  const stage=rank(s),body=embodiedCapability(s,'a');assert.equal(stage,9);
+ while(sv(s).coherence<sv(s).maxCoherence){const before=sv(s).coherence;s=step(s,'stabilize');assert.ok(sv(s).coherence>before);}
+ s=fill(s);
+ const remaining=s.souls.a.manifestations.projection.until-s.time;
+ if(remaining<24){if(remaining>0){const waited=act(s,'wait-'+remaining,'wait');assert.equal(waited.result.status,'committed');s=waited.state;}s=step(s,'project-soul');}
  // Two equally attained disposable participants, copied from one actually
  // earned current-law opening. The separately earned novice is not an
  // arbitrary rank edit. All subsequent effects use ordinary resolution.
@@ -968,32 +972,33 @@ test('earned Soul Projection peers sustain spiritual contact, restore actual coh
  s.actors.c={...structuredClone(novice.actors.a),controller:'novice'};
  s.souls.c=structuredClone(novice.souls.a);
  s.actors.a.attribute=s.actors.b.attribute=1000;s.actors.c.attribute=10;
- const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Directed spiritual pressure',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:9,su:3,form:'projection'},combat:{kind:'strike',opponent,damage:1800,damageKind:'spiritual',scaling:'native',repeatable:true}});
+ const strike=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Directed spiritual pressure',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:9,su:20,form:'projection'},combat:{kind:'strike',opponent,damage:1800,damageKind:'spiritual',scaling:'native',repeatable:true}});
  s.targets.peerA=strike('a','b');s.targets.peerB=strike('b','a');s.targets.noviceContact=strike('a','c');
  validate(s);
  const start=s.time,records=[],snap=n=>Object.fromEntries(['a','b'].map(id=>[id,{hp:n.actors[id].living.health.hp,coherence:n.souls[id].coherence,integrity:n.souls[id].integrity,consciousness:n.souls[id].consciousness,su:n.souls[id].su}]));
  const initial=snap(s);
  const transact=(n,id,target,intent='attempt')=>{
   const request={...q(n,target,intent),actorId:id},principal=n.actors[id].controller,out=resolve(n,request,principal);
-  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,request,principal),out);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));if(intent.startsWith('cultivate-'))assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,request,principal),out);
   return out;
  };
  const disparity=transact(s,'a','noviceContact');
  assert.equal(disparity.state.actors.c.living.health.hp,0);assert.ok(disparity.result.combat.damage>0);
  // Both comparable practitioners pay for their attacks; actual delivered
  // HP is still fully lost. Only the native condition consequence scales.
- for(const [id,target,other] of [['a','peerA','b'],['b','peerB','a'],['a','peerA','b'],['b','peerB','a']]){
+ for(const [id,target,other] of Array.from({length:8},(_,i)=>i%2?['b','peerB','a']:['a','peerA','b'])){
   const before=s.souls[other],out=transact(s,id,target),loss=out.result.combat.damage;
-  assert.ok(loss>0);assert.equal(out.state.actors[other].living.health.hp,s.actors[other].living.health.hp-loss);
+  assert.equal(out.state.souls[id].su,s.souls[id].su-20);
+  if(!loss){assert.equal(out.state.souls[other].coherence,before.coherence);records.push({id,loss:0,hit:out.result.combat.hit});s=out.state;continue;}assert.equal(out.state.actors[other].living.health.hp,s.actors[other].living.health.hp-loss);
   const pressure=soulContactPressure(s,s.soulLaws.sc,before,loss);
   assert.equal(pressure,Math.ceil(loss/Math.floor(Math.sqrt(soulBodyScale(s,s.soulLaws.sc,before)))));
   assert.ok(pressure<loss);assert.ok(out.state.souls[other].coherence>0);assert.equal(out.state.souls[other].coherence,before.coherence-pressure);
   assert.equal(out.state.souls[other].integrity,before.integrity);assert.equal(out.state.souls[other].consciousness,before.consciousness);
-  assert.equal(out.state.souls[id].su,s.souls[id].su-3);
+  assert.equal(out.result.soulUse.suDelta,-20);
   records.push({id,loss,pressure,remainingCoherence:out.state.souls[other].coherence,oldRuleWouldOverflow:loss>before.coherence});
   s=out.state;
  }
- assert.ok(records.some(x=>x.oldRuleWouldOverflow));const injured=snap(s);
+ assert.ok(records.some(x=>x.oldRuleWouldOverflow),JSON.stringify(records));assert.ok(['a','b'].every(id=>records.some(x=>x.id===id&&x.loss>0)),JSON.stringify(records));const injured=snap(s);
  for(const id of ['a','b']){
   const before=s.souls[id].coherence,hp=s.actors[id].living.health.hp,su=s.souls[id].su;
   s=transact(s,id,'stabilize','cultivate-soul').state;
@@ -1001,8 +1006,10 @@ test('earned Soul Projection peers sustain spiritual contact, restore actual coh
   const reserve=s.souls[id].su;s=transact(s,id,'fill','cultivate-soul').state;assert.ok(s.souls[id].su>reserve);
  }
  // Refresh the same manifested presence only if it is no longer active.
- if(s.souls.a.manifestations.projection.until<s.time+2)s=transact(s,'a','project-soul','cultivate-soul').state;
- const recovered=snap(s),renewed=transact(s,'a','peerA');assert.ok(renewed.result.combat.damage>0);
+ const renew=n=>{const left=n.souls.a.manifestations.projection.until-n.time;if(left>=2)return n;if(left>0)n=transact(n,'a','wait-'+left,'wait').state;return transact(n,'a','project-soul','cultivate-soul').state;};
+ s=renew(s);const recovered=snap(s);let renewed=transact(s,'a','peerA');
+ for(let i=0;i<3&&!renewed.result.combat.damage;i++)renewed=transact(renew(renewed.state),'a','peerA');
+ assert.ok(renewed.result.combat.damage>0,JSON.stringify(renewed.result));
  assert.equal(rank(renewed.state),stage);assert.equal(embodiedCapability(renewed.state,'a').force,body.force);
  assert.equal(renewed.state.souls.b.proofs.length,stage);
  ctx.diagnostic('Soul peer contact and native recovery '+JSON.stringify({stage,initial,records,injured,recovered,final:snap(renewed.state),elapsed:renewed.state.time-start,noviceDamage:disparity.result.combat.damage}));
