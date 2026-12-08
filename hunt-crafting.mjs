@@ -27,10 +27,20 @@ const cultivationTrophies={
  'glasswing-scale':{'cultivation-runic':100},
  'thornstag-antler':{'cultivation-martial':110,'cultivation-transmutation':100}
 };
+// Recovered components have distinct restorative uses. These properties
+// do not participate in the concentrated preparation affinity comparison.
+const recoveryTrophies={
+ 'ashglass-eye':{'native-recovery-soul':180,'native-stabilization-soul':220,'native-stabilization-dimensional':160},
+ 'tidevault-scale':{'native-recovery-martial':240,'native-recovery-dimensional':180},
+ 'cinderwake-core-shard':{'native-recovery-arcane':220,'native-stabilization-arcane':160},
+ 'gilded-mimic-membrane':{'native-recovery-transmutation':140},
+ 'thornstag-antler':{'native-stabilization-transmutation':120},
+ 'oathgrave-sigil-fragment':{'native-stabilization-covenant':200,'native-recovery-mysticism':180,'native-recovery-godhood':200}
+};
 export function beastMaterial(id,progressionDifficulty='standard'){
  const m=Object.hasOwn(huntMaterials,id)?huntMaterials[id]:undefined;if(!m)return {};
  const profile=structuredClone(m);
- if(progressionDifficulty==='high'&&Object.hasOwn(cultivationTrophies,id))Object.assign(profile.properties,cultivationTrophies[id]);
+ if(progressionDifficulty==='high'){Object.assign(profile.properties,cultivationTrophies[id]??{},recoveryTrophies[id]??{});}
  return {material:profile};
 }
 const smith='smithing',alchemy='alchemy',artificers='guild-artificers',alchemists='guild-alchemists',forge='asteria-capital',lab='elaris-capital';
@@ -119,6 +129,22 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
   b.targets[tonic]=goods(lab,{kind:'craft',recipe:tonic,cost:3,seconds:600,dc:8,uses:20});
   b.targets['buy-verdan-tonic']=goods(lab,{kind:'buy',vendor:store,item:dose,quantity:1,price:12,uses:20,medicineSupply:{design:tonic,minimumPotency:1}});
   b.targets['sell-verdan-tonic']=goods(lab,{kind:'sell',vendor:store,item:dose,quantity:1,price:9,uses:20,medicineSupply:{design:tonic,minimumPotency:1}});
+  // Specialized restorative formulations retain actual ingredient quality
+  // and craftsmanship; a restorative dose is not automatically a study aid.
+  for(const [item,name,ingredient,props,challenge,qualification] of [
+   ['marrow-renewal-draught','Marrow renewal draught','verdan-root',['native-recovery-martial'],45,'field-alchemy'],
+   ['lucent-circuit-elixir','Lucent circuit elixir','lucent-quartz',['native-recovery-arcane','native-stabilization-arcane'],50,'field-alchemy'],
+   ['ashglass-soul-distillate','Ashglass soul distillate','ashglass-eye',['native-recovery-soul','native-stabilization-soul','native-stabilization-dimensional'],65,'remedy-alchemy'],
+   ['mimic-genesis-tonic','Mimic Genesis tonic','gilded-mimic-membrane',['native-recovery-transmutation'],60,'remedy-alchemy'],
+   ['oathgrave-harmonic-elixir','Oathgrave harmonic elixir','oathgrave-sigil-fragment',['native-stabilization-covenant','native-recovery-mysticism','native-recovery-godhood'],70,'remedy-alchemy']
+  ]){
+   const recipe='brew-'+item;
+   b.items[item]={name,kind:'medicine'};
+   b.recipes[recipe]={inputs:{[ingredient]:1,moonleaf:1,'medicine-solvent':1},outputs:{[item]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification},creation:{profession:alchemy,skills:['preparation'],properties:{medicine:['moonleaf'],...Object.fromEntries(props.map(p=>[p,[ingredient]]))},challenge,medicine:{property:'medicine',divisor:4,maximum:20,seconds:30}}};
+   b.targets[recipe]=goods(lab,{kind:'craft',recipe,cost:challenge>=60?5:3,seconds:900,dc:challenge>=60?12:8,uses:20});
+   b.targets['buy-'+item]=goods(lab,{kind:'buy',vendor:store,item,quantity:1,price:challenge>=60?40:14,uses:20,medicineSupply:{design:recipe,minimumPotency:1}});
+   b.targets['sell-'+item]=goods(lab,{kind:'sell',vendor:store,item,quantity:1,price:challenge>=60?30:10,uses:20,medicineSupply:{design:recipe,minimumPotency:1}});
+  }
   const chamber='build-lucent-practice-chamber';
   b.recipes[chamber]={inputs:{'lucent-quartz':4,'forge-backing':4},outputs:{'lucent-practice-chamber':1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential:{profession:smith,qualification:'beast-forging'},creation:{profession:smith,skills:['forging'],properties:{'cultivation-arcane':['lucent-quartz'],'cultivation-runic':['lucent-quartz'],'cultivation-soul':['lucent-quartz'],'cultivation-dimensional':['lucent-quartz'],hardness:['lucent-quartz']},challenge:55,facility:{access:'public',durability:{property:'hardness',divisor:10,wear:1}}}};
   b.targets[chamber]=goods(forge,{kind:'craft',recipe:chamber,cost:8,seconds:1800,dc:12,uses:8});
