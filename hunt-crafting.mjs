@@ -29,6 +29,13 @@ const cultivationTrophies={
 };
 // Recovered components have distinct restorative uses. These properties
 // do not participate in the concentrated preparation affinity comparison.
+const protectiveTrophies={
+ 'tidevault-scale':{'native-protection-martial':240,'native-reconstruction-martial':320},
+ 'ashglass-eye':{'native-protection-soul':180,'native-protection-dimensional':160,'native-reconstruction-soul':220,'native-reconstruction-dimensional':180},
+ 'cinderwake-core-shard':{'native-protection-arcane':220,'native-protection-runic':180,'native-reconstruction-arcane':240},
+ 'gilded-mimic-membrane':{'native-protection-transmutation':160,'native-reconstruction-transmutation':180},
+ 'oathgrave-sigil-fragment':{'native-protection-covenant':200,'native-protection-mysticism':180,'native-protection-godhood':180}
+};
 const recoveryTrophies={
  'ashglass-eye':{'native-recovery-soul':180,'native-stabilization-soul':220,'native-stabilization-dimensional':160},
  'tidevault-scale':{'native-recovery-martial':240,'native-recovery-dimensional':180},
@@ -40,7 +47,7 @@ const recoveryTrophies={
 export function beastMaterial(id,progressionDifficulty='standard'){
  const m=Object.hasOwn(huntMaterials,id)?huntMaterials[id]:undefined;if(!m)return {};
  const profile=structuredClone(m);
- if(progressionDifficulty==='high'){Object.assign(profile.properties,cultivationTrophies[id]??{},recoveryTrophies[id]??{});}
+ if(progressionDifficulty==='high'){Object.assign(profile.properties,cultivationTrophies[id]??{},recoveryTrophies[id]??{},protectiveTrophies[id]??{});}
  return {material:profile};
 }
 const smith='smithing',alchemy='alchemy',artificers='guild-artificers',alchemists='guild-alchemists',forge='asteria-capital',lab='elaris-capital';
@@ -158,7 +165,12 @@ export function cultivationRestorativeFoundation(){
    ['lucent-circuit-elixir','Lucent circuit elixir','lucent-quartz',['native-recovery-arcane','native-stabilization-arcane'],50,'field-alchemy'],
    ['ashglass-soul-distillate','Ashglass soul distillate','ashglass-eye',['native-recovery-soul','native-stabilization-soul','native-stabilization-dimensional'],65,'remedy-alchemy'],
    ['mimic-genesis-tonic','Mimic Genesis tonic','gilded-mimic-membrane',['native-recovery-transmutation'],60,'remedy-alchemy'],
-   ['oathgrave-harmonic-elixir','Oathgrave harmonic elixir','oathgrave-sigil-fragment',['native-stabilization-covenant','native-recovery-mysticism','native-recovery-godhood'],70,'remedy-alchemy']
+   ['oathgrave-harmonic-elixir','Oathgrave harmonic elixir','oathgrave-sigil-fragment',['native-stabilization-covenant','native-recovery-mysticism','native-recovery-godhood'],70,'remedy-alchemy'],
+   ['tidevault-marrow-ward','Tidevault marrow ward','tidevault-scale',['native-protection-martial','native-reconstruction-martial'],80,'remedy-alchemy'],
+   ['ashglass-anchor-balm','Ashglass anchor balm','ashglass-eye',['native-protection-soul','native-protection-dimensional','native-reconstruction-soul','native-reconstruction-dimensional'],70,'remedy-alchemy'],
+   ['cinderwake-circuit-ward','Cinderwake circuit ward','cinderwake-core-shard',['native-protection-arcane','native-protection-runic','native-reconstruction-arcane'],70,'remedy-alchemy'],
+   ['mimic-core-regenerant','Mimic core regenerant','gilded-mimic-membrane',['native-protection-transmutation','native-reconstruction-transmutation'],65,'remedy-alchemy'],
+   ['oathgrave-vessel-ward','Oathgrave vessel ward','oathgrave-sigil-fragment',['native-protection-covenant','native-protection-mysticism','native-protection-godhood'],75,'remedy-alchemy']
   ]){
    const recipe='brew-'+item;
    b.items[item]={name,kind:'medicine'};
