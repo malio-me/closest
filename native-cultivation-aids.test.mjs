@@ -369,6 +369,12 @@ test('a crafted circuit ward protects concentrated absorption without changing t
  s.targets['guarded-absorption']={...target,cultivationAid:{...target.cultivationAid,protection:medicine}};
  const options=nativeProgressionOptions(s,a,'player');
  assert.ok(options.some(x=>x.cultivationAid?.protection?.item===medicine&&x.expenditure.some(e=>e.owner===medicine)));
+ // Preparation-only use cannot silently consume a protective dose.
+ assert.equal(prepareCultivationAid(s,{actorId:a},{...base,cultivationAid:{kind:'material',item,protection:medicine}},{arcane:prepareArcane(s,{actorId:a},base)}).reason,'cultivation-aid');
+ // A real but transferred medicine cannot supply protection.
+ const without=structuredClone(s);delete without.goods.stocks.a[medicine];
+ assert.equal(resolve(without,q(without,'cultivate-arcane','guarded-absorption'),'player').result.reason,'cultivation-aid');
+ assert.equal(without.goods.stocks.a[item],2);
  s.rng=0;const before=s.arcane.a.stability;
  const naked=resolve(s,q(s,'cultivate-arcane','unguarded-absorption'),'player');
  const request=q(s,'cultivate-arcane','guarded-absorption'),guarded=resolve(s,request,'player');
@@ -387,6 +393,9 @@ test('meridian reconstruction substrate preserves the real exact injury gate and
  assert.equal(resolve(s,q(s,'cultivate-martial','restore-with-scale'),'player').result.reason,'martial-capability');
  h.injuries.push({id:'injured-meridian',site:'meridian',description:'Damaged meridian',blocks:['martial-circulation']});
  const p=prepareMartial(s,{actorId:a},t);assert.equal(p.reason,undefined);
+ const aid=prepareCultivationAid(s,{actorId:a},s.targets['restore-with-scale'],{martial:p});
+ assert.equal(aid.resource.cost,6);assert.equal(t.martial.vitalCost,12);assert.equal(s.targets['restore-with-scale'].martial.vitalCost,12);
+ assert.ok(nativeProgressionOptions(s,a,'player').some(x=>x.kind==='restore-meridian'&&x.cultivationAid?.mode==='reconstruction'));
  const assisted=step(s,'cultivate-martial','restore-with-scale');
  assert.equal(assisted.result.cultivationAid.mode,'reconstruction');assert.equal(assisted.result.cultivationAid.resource.cost,6);
  assert.equal(assisted.state.martial.a.vital,m.vital-6);assert.equal(assisted.state.actors.a.mana,s.actors.a.mana-4);
