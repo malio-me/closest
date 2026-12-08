@@ -2,7 +2,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,resolveWithinTime,validate,view,nativeProgressionOptions} from './engine.mjs';
-import {prepareMartial} from './martial.mjs';
 import {meridians,gates} from './martial-mc01.mjs';
 import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
 const fresh=()=>createStartingWorld({campaignId:'mc01-world',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'}});

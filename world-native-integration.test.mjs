@@ -257,7 +257,8 @@ test('normal Arcane progression reaches Sovereign Magus through the actual acade
 
 test('high difficulty Arcane, Runic and Soul use distinct native thresholds and real paid preparation',()=>{
  const make=(discipline,region)=>createStartingWorld({campaignId:'high-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
- const arc=harness(make('arcane','asteria')),al=arc.state.arcaneLaws['foundation-arcane'];
+ const entrant=make('arcane','asteria');entrant.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0}};
+ const arc=harness(entrant),al=arc.state.arcaneLaws['foundation-arcane'];
  assert.equal(al.principles.flame.study,720);assert.ok(al.principles.axiom.study>al.principles.flame.study*100);assert.equal(al.mastery,720);
  arc.step('move','road-asteria-academy');arc.step('join','join-asteria-academy');
  arc.step('cultivate-arcane','asteria-arcane-ignite');
@@ -275,10 +276,11 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
  assert.equal(aggregate.state.arcane.a.study.flame-av.principles.flame,Math.min(al.principles.flame.study-av.principles.flame,av.principles.flame*sessions));
  assert.equal(aggregate.result.elapsed,sessions*300);
  assert.equal(aggregate.result.manaDelta,-al.studyCost*sessions);
- assert.equal(aggregate.state.organisations['asteria-academy'].members.a.standing,Math.min(100,academyState.organisations['asteria-academy'].members.a.standing+sessions));
+ const affiliation=academyState.targets[request.targetId].affiliation;
+ assert.equal(aggregate.state.organisations[affiliation.id].members.a.standing,Math.min(100,academyState.organisations[affiliation.id].members.a.standing+sessions*affiliation.standing));
  validate(aggregate.state);
  const run=harness(make('runic','asteria')),rl=run.state.runicLaws['foundation-runic'];
- assert.equal(rl.glyphs['thermal-warm'].study,960);assert.ok(rl.glyphs['duration-8'].study>960*100);assert.equal(rl.mastery,960);
+ assert.equal(rl.glyphs['thermal-warm'].study,960);assert.ok(Math.max(...Object.values(rl.glyphs).map(g=>g.study))>960*100);assert.equal(rl.mastery,960);
  const rm=run.state.actors.a.mana;run.step('cultivate-runic','continental-runic-warm');
  const rv=view(run.state,'a','player').runic;
  assert.equal(rm-run.state.actors.a.mana,rl.studyCost);

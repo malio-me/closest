@@ -1,3 +1,4 @@
+import {martialPreparationLearning} from './martial-refinement.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validateAppliedMastery,validateMemoryTarget,prepareMemoryTransfer,applyMemoryTransfer,appliedMasteryView,prepareMasteryTrial,applyMasteryTrial} from './martial-mastery.mjs';
 import {validateMartialRefinementLaw,refinedCapacity,validateLinkedOpening,prepareLinkedOpening,validateMartialFeats,prepareMartialFeat,applyMartialFeat,martialRefinementView} from './martial-refinement.mjs';
@@ -97,11 +98,11 @@ export function prepareMartial(s,q,t){
  if(architectureKinds.includes(p.kind)){const r=prepareArchitecture(s,a,l,m,p,mcRealm(m));if(r?.reason)return r;}
  if(p.kind==='express-gift'){const g=prepareGift(s,a,l,m,p,mcRealm(m));if(g?.reason)return g;}
  const mc=prepareMC01(s,a,l,m,p);if(mc?.reason)return mc;
- if(deepKinds.includes(p.kind)){const d=prepareDepth(s,m,p,learning+b.learning,a);if(d.reason)return d;gain=d.gain;transfer=d.transfer;sustainedRemaining=d.sustainedRemaining??0;}
+ if(deepKinds.includes(p.kind)){const d=prepareDepth(s,m,p,martialPreparationLearning(l,learning,b.learning),a);if(d.reason)return d;gain=d.gain;transfer=d.transfer;sustainedRemaining=d.sustainedRemaining??0;}
  if(highKinds.includes(p.kind)){const h=prepareHigh(s,a,m,p);if(h.reason)return h;}
  switch(p.kind){
  case 'restore-meridian':if(!l.refinementLaw||!m.mc01||mcRealm(m)<12||!nativeWound(s,a,'martial',p.subject))return {reason:'martial-capability'};break;
- case 'condition':gain=Math.min(l.benchmarks[p.subject]-m.training[p.subject],p.effort*(learning+b.learning));if(!gain)return {reason:'benchmark-ready'};break;
+ case 'condition':gain=Math.min(l.benchmarks[p.subject]-m.training[p.subject],p.effort*martialPreparationLearning(l,learning,b.learning));if(!gain)return {reason:'benchmark-ready'};break;
  case 'prove':if(m.proofs.includes(p.subject)||m.training[p.subject]<l.benchmarks[p.subject])return {reason:'martial-capability'};if(s.actors[a].living.health.maxHp>Number.MAX_SAFE_INTEGER-l.healthGains[p.subject])return {reason:'overflow'};break;
  case 'awaken-vital':if(m.awake||m.proofs.length!==tissues.length)return {reason:'martial-capability'};break;
  case 'open-pathway':{const r=l.pathways[p.subject];if(!m.awake||m.open.includes(p.subject)||!architecturePathAllowed(m,r)||!r.requires.every(k=>m.open.includes(k))||r.trait&&trait(s,a,r.trait)?.expression!=='expressed')return {reason:'martial-capability'};break;}

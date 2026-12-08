@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {martialPreparationLearning} from './martial-refinement.mjs';
+import {arcanePreparationLearning} from './arcane.mjs';
+import {soulPreparationLearning} from './soul.mjs';
+import {runicPreparationLearning} from './runic-refinement.mjs';
+import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
+import {heritageFoundation} from './starting-world-heritage.mjs';
+import {soulFoundation} from './world-native-integration.mjs';
+test('native specialised preparation responds nonlinearly to aptitude without raising the ordinary floor or changing legacy laws',()=>{
+ const high=martialProductionFoundation({progressionDifficulty:'high'}).martialLaws[martialWorldLaw],standard=martialProductionFoundation().martialLaws[martialWorldLaw];
+ assert.equal(martialPreparationLearning(high,1),1);assert.equal(martialPreparationLearning(high,32),1024);
+ assert.equal(martialPreparationLearning(high,8,10),144);assert.equal(martialPreparationLearning(standard,8,10),18);
+ const old=heritageFoundation(),laws=heritageFoundation({progressionDifficulty:'high'});
+ const arc=laws.arcaneLaws['foundation-arcane'],run=laws.runicLaws['foundation-runic'];
+ assert.equal(arcanePreparationLearning(arc,1,1),1);assert.equal(arcanePreparationLearning(arc,32,36),576);
+ assert.equal(arcanePreparationLearning(old.arcaneLaws['foundation-arcane'],32,36),36);
+ assert.equal(runicPreparationLearning(run,1,1),1);assert.equal(runicPreparationLearning(run,16,16,4),160);
+ assert.equal(runicPreparationLearning(old.runicLaws['foundation-runic'],16,16,4),20);
+ const soul=soulFoundation({progressionDifficulty:'high'}).find(x=>x.soulLaws).soulLaws['foundation-soul'];
+ assert.equal(soulPreparationLearning(soul,1,0),1);assert.equal(soulPreparationLearning(soul,32,8),200);
+ assert.ok(soulPreparationLearning(soul,32,8)>soulPreparationLearning(soul,8,8));
+});
