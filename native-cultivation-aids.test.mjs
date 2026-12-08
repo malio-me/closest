@@ -411,3 +411,53 @@ test('meridian reconstruction substrate preserves the real exact injury gate and
  assert.equal(assisted.state.actors.a.living.health.injuries.some(i=>i.id==='injured-meridian'),false);
  assert.equal(assisted.state.actors.a.living.health.hp,h.hp);assert.deepEqual(assisted.state.martial.a.proofs,m.proofs);assert.equal(assisted.state.goods.stocks.a[item],undefined);validate(assisted.state);
 });
+
+test('rare Ember essence transmits a finite Flame insight, not generic study or an attained circle',()=>{
+ let s=make();s.actors.a.attribute=100;s.economy.balances.a=100;const a='a',source='cinderwake-core-shard';
+ s.actors.a.location=s.targets['brew-ember-origin-essence'].location;
+ s.actors.a.career={...s.actors.a.career,alchemy:{cp:12,skills:['preparation'],qualifications:['field-alchemy','remedy-alchemy'],reputation:0,mastery:{preparation:80}}};
+ s.goods.stocks.a[source]=1;
+ for(const id of ['buy-moonleaf','buy-medicine-solvent','buy-hunt-alchemy-tools'])s=step(s,'buy',id).state;
+ const crafted=step(s,'craft','brew-ember-origin-essence');s=crafted.state;
+ const item=crafted.result.inventory.creation.item,base=practice(s),p=prepareArcane(s,{actorId:a},base),remaining=p.sustainedRemaining;
+ const target={...base,cultivationAid:{kind:'medicine',item,insight:true}};
+ s.targets['ember-revelation']=target;
+ const plain=p.gain,expected=Math.min(remaining,plain+s.goods.items[item].creationRecord.properties['native-insight-flame-arcane']*10);
+ assert.equal(prepareCultivationAid(s,{actorId:a},{...target,arcane:{...base.arcane,subject:'light'}},{arcane:prepareArcane(s,{actorId:a},{...base,arcane:{...base.arcane,subject:'light'}})}).reason,'cultivation-aid');
+ const options=nativeProgressionOptions(s,a,'player');assert.ok(options.some(o=>o.cultivationAid?.mode==='insight'&&o.cultivationAid.item===item&&o.subject==='flame'));
+ const req=q(s,'cultivate-arcane','ember-revelation'),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.result.cultivationAid.insightGain,expected-plain);assert.equal(out.state.arcane.a.study.flame,expected);
+ assert.equal(out.state.arcane.a.circle,0);assert.deepEqual(out.state.arcane.a.spells,s.arcane.a.spells);
+ assert.equal(out.state.goods.stocks.a[item],undefined);assert.equal(out.state.actors.a.mana,s.actors.a.mana-p.action.cost);
+ assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});
+function inheritAidGift(s,a,id){const c=s.inheritanceCatalog[id],d=s.actors[a].living.development;d.ancestry.lineages.push(c.lineage);d.constitutions.push({id,nativeLaw:c.nativeLaw,origin:'inherited',lineage:c.lineage,expression:'dormant'});}
+test('Leviathan catalyst supports inherited spatial batch construction without granting a batch ability',()=>{
+ let s=make('dimensional','asteria');s.actors.a.attribute=100;s=step(s,'cultivate-dimensional','spatial-awaken').state;
+ const a='a',item='tidevault-scale',m=s.dimensional.a,l=s.dimensionalLaws[m.law],positions=['axis-1','axis-2','axis-3','axis-4'];
+ m.sru=view(s,a,'player').dimensional.resonance.capacity;s.goods.stocks.a[item]=1;
+ const base={location:s.actors.a.location,progress:0,dimensional:{law:m.law,kind:'open-lattice-batch',positions,seconds:60,dc:1}};
+ s.targets['catalyzed-lattice']={...base,cultivationAid:{kind:'material',item}};
+ assert.equal(resolve(s,q(s,'cultivate-dimensional','catalyzed-lattice'),'player').result.reason,'dimensional-capability');
+ inheritAidGift(s,a,'infinite-lattice-body');m.sru=view(s,a,'player').dimensional.resonance.capacity;
+ const p=prepareDimensional(s,{actorId:a},base);assert.equal(p.reason,undefined);
+ const out=step(s,'cultivate-dimensional','catalyzed-lattice'),n=out.state.dimensional.a;
+ assert.equal(out.result.cultivationAid.mode,'structure');assert.ok(n.sru>m.sru-p.sru);assert.ok(n.strain<m.strain+p.strain);
+ assert.deepEqual(n.open,[...m.open,...positions]);assert.deepEqual(n.proofs,m.proofs);assert.equal(out.state.goods.stocks.a[item],undefined);validate(out.state);
+});
+test('Ashglass inheritance catalyst cannot create a bloodline, but supports native expression of an actual dormant gift',()=>{
+ let s=make('dimensional','asteria');s.actors.a.attribute=100;s=step(s,'cultivate-dimensional','spatial-awaken').state;
+ const a='a',m=s.dimensional.a,item='ashglass-eye',subject='infinite-lattice-body';
+ const base={location:s.actors.a.location,progress:0,dimensional:{law:m.law,kind:'awaken-dimensional-trait',subject,seconds:60,dc:1}};
+ s.goods.stocks.a[item]=1;m.sru=view(s,a,'player').dimensional.resonance.capacity;
+ s.targets['catalyzed-inheritance']={...base,cultivationAid:{kind:'material',item}};
+ assert.equal(resolve(s,q(s,'cultivate-dimensional','catalyzed-inheritance'),'player').result.reason,'dimensional-capability');
+ inheritAidGift(s,a,subject);m.sru=view(s,a,'player').dimensional.resonance.capacity;
+ const p=prepareDimensional(s,{actorId:a},base);assert.equal(p.reason,undefined);
+ const out=step(s,'cultivate-dimensional','catalyzed-inheritance'),n=out.state.dimensional.a;
+ assert.equal(out.result.cultivationAid.mode,'heritage');assert.equal(out.state.actors.a.living.development.constitutions.find(c=>c.id===subject).expression,'expressed');
+ assert.equal(out.state.actors.a.living.development.constitutions.length,s.actors.a.living.development.constitutions.length);
+ assert.ok(n.strain<m.strain+p.strain);assert.deepEqual(n.open,m.open);assert.deepEqual(n.proofs,m.proofs);
+ assert.equal(out.state.goods.stocks.a[item],undefined);validate(out.state);
+});
