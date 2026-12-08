@@ -475,3 +475,18 @@ test('a discovered heavenly treasure is actual finite wilderness stock, not a re
  assert.deepEqual(resolve(out.state,req,'player'),out);
  assert.equal(resolve(out.state,q(out.state,'gather',id),'player').result.reason,'goods-unavailable');validate(out.state);
 });
+
+import {firmamentTrainingOptions} from './godhood.mjs';
+test('exceptional Firmament catalyst reduces real construction investment without opening extra positions',()=>{
+ const s=make('martial','valedorn'),a='deity-hearth',item='oathgrave-sigil-fragment',m=s.divineFirmaments[a];
+ inheritAidGift(s,a,'origin-of-first-firmament');Object.assign(m,historicalGodhood(s,a,{rank:1,deu:1000}));
+ s.goods.stocks[a]??={};s.goods.stocks[a][item]=1;
+ const option=firmamentTrainingOptions(s,a).find(o=>o.target.godhood.kind==='open-firmament-batch');assert.ok(option);
+ const p=prepareGodhood(s,{actorId:a},option.target);assert.equal(p.reason,undefined);
+ const cost=p.deu,positions=option.target.godhood.positions,opened=[...m.open],proofs=[...m.proofs];
+ const aid=prepareCultivationAid(s,{actorId:a},{...option.target,cultivationAid:{kind:'material',item}},{godhood:p});
+ assert.equal(aid.mode,'structure');assert.ok(p.deu<cost);assert.ok(p.deu>0);
+ const before=m.deu,sources=structuredClone(s.divineEssenceSources);s.time+=p.action.seconds;applyGodhood(s,{actorId:a},p,true);applyCultivationAid(s,aid);
+ assert.equal(m.deu,before-p.deu);assert.deepEqual(m.open,[...opened,...positions]);assert.deepEqual(m.proofs,proofs);
+ assert.equal(s.goods.stocks[a][item],undefined);assert.deepEqual(s.divineEssenceSources,sources);validate(s);
+});
