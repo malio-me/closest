@@ -352,3 +352,44 @@ test('Marrow materials, Covenant stabilizers and Sacred vessel aids remain disti
  s.actors[a].mana-=mp.action.cost;s.time+=mp.action.seconds;applyMysticism(s,{actorId:a},mp,true);applyCultivationAid(s,aid);
  assert.equal(sacred.charge,mp.gain);assert.deepEqual(s.mysticismRequests,requests);assert.equal(sacred.proofs.length,2);validate(s);
 });
+
+test('a crafted circuit ward protects concentrated absorption without changing the roll or native cost',()=>{
+ let s=make();s.actors.a.attribute=100;s.economy.balances.a=100;const a='a',item='cinderwake-core-shard';
+ s.actors.a.location=s.targets['brew-cinderwake-circuit-ward'].location;
+ s.actors.a.career={...s.actors.a.career,alchemy:{cp:12,skills:['preparation'],qualifications:['field-alchemy','remedy-alchemy'],reputation:0,mastery:{preparation:80}}};
+ s.goods.stocks.a[item]=3;
+ for(const id of ['buy-moonleaf','buy-medicine-solvent','buy-hunt-alchemy-tools'])s=step(s,'buy',id).state;
+ const crafted=step(s,'craft','brew-cinderwake-circuit-ward');s=crafted.state;
+ const medicine=crafted.result.inventory.creation.item;
+ const base=practice(s);s.actors.a.attribute=20;
+ const plain=prepareArcane(s,{actorId:a},base),modifier=Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+plain.modifier;
+ base.arcane.dc=Math.max(1,modifier+2);
+ const target={...base,cultivationAid:{kind:'material',item,intensive:true}};
+ s.targets['unguarded-absorption']=target;
+ s.targets['guarded-absorption']={...target,cultivationAid:{...target.cultivationAid,protection:medicine}};
+ const options=nativeProgressionOptions(s,a,'player');
+ assert.ok(options.some(x=>x.cultivationAid?.protection?.item===medicine&&x.expenditure.some(e=>e.owner===medicine)));
+ s.rng=0;const before=s.arcane.a.stability;
+ const naked=resolve(s,q(s,'cultivate-arcane','unguarded-absorption'),'player');
+ const request=q(s,'cultivate-arcane','guarded-absorption'),guarded=resolve(s,request,'player');
+ for(const out of [naked,guarded]){assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false);assert.equal(out.result.roll,4);assert.equal(out.state.goods.stocks.a[item],undefined);assert.equal(out.state.actors.a.mana,s.actors.a.mana-plain.action.cost);assert.deepEqual(out.state.arcane.a.study,s.arcane.a.study);}
+ assert.equal(naked.state.arcane.a.stability,before-1);assert.equal(guarded.state.arcane.a.stability,before);
+ assert.equal(naked.state.goods.stocks.a[medicine],1);assert.equal(guarded.state.goods.stocks.a[medicine],undefined);
+ assert.ok(guarded.result.cultivationAid.protection.reduction>=25);
+ assert.deepEqual(resolve(guarded.state,request,'player'),guarded);validate(guarded.state);
+});
+test('meridian reconstruction substrate preserves the real exact injury gate and reduces only Vital Force expenditure',()=>{
+ const s=make('martial','dravaryn'),a='a',item='tidevault-scale';
+ s.martial.a={...s.martial.a,...historicalMC01(s,a,{realm:12,vital:1000})};s.actors.a.attribute=100;s.goods.stocks.a[item]=1;
+ const m=s.martial.a,h=s.actors.a.living.health;
+ const t={location:s.actors.a.location,progress:0,martial:{law:m.law,kind:'restore-meridian',subject:'injured-meridian',cost:4,vitalCost:12,seconds:60,dc:1}};
+ s.targets['restore-with-scale']={...t,cultivationAid:{kind:'material',item}};
+ assert.equal(resolve(s,q(s,'cultivate-martial','restore-with-scale'),'player').result.reason,'martial-capability');
+ h.injuries.push({id:'injured-meridian',site:'meridian',description:'Damaged meridian',blocks:['martial-circulation']});
+ const p=prepareMartial(s,{actorId:a},t);assert.equal(p.reason,undefined);
+ const assisted=step(s,'cultivate-martial','restore-with-scale');
+ assert.equal(assisted.result.cultivationAid.mode,'reconstruction');assert.equal(assisted.result.cultivationAid.resource.cost,6);
+ assert.equal(assisted.state.martial.a.vital,m.vital-6);assert.equal(assisted.state.actors.a.mana,s.actors.a.mana-4);
+ assert.equal(assisted.state.actors.a.living.health.injuries.some(i=>i.id==='injured-meridian'),false);
+ assert.equal(assisted.state.actors.a.living.health.hp,h.hp);assert.deepEqual(assisted.state.martial.a.proofs,m.proofs);assert.equal(assisted.state.goods.stocks.a[item],undefined);validate(assisted.state);
+});
