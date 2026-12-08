@@ -53,6 +53,16 @@ export function statusWindows(v){
  const ordinaryRest=(v.combatRecoveryOptions??[]).filter(x=>x.system==='ordinary'&&x.ready);
  if(ordinaryRest.length)out.push(panel('ordinary-recovery','Ordinary recovery',ordinaryRest.map(x=>row('Rest',[x.hpGain?'+'+x.hpGain+' HP':null,x.gain?'+'+x.gain+' mana':null,x.staminaGain?'+'+x.staminaGain+' stamina':null,x.seconds+'s'].filter(Boolean).join(' · '))),[],{options:ordinaryRest.map(x=>({targetId:x.targetId,intent:x.intent}))}));
  if(v.genesisRestoration?.length)out.push(panel('genesis-restoration','Genesis restoration',v.genesisRestoration.map(x=>row(x.organ?label(x.organ)+' · '+x.injuryId:'Tissue reconstruction',x.ready?x.gcu+' GCU · '+x.metabolic+' metabolic · '+x.substrate+' substrate':'Requirements not met')),[],{options:v.genesisRestoration.filter(x=>x.ready).map(x=>({targetId:x.targetId,intent:x.intent}))}));
+ const nativeRecovery=(v.combatRecoveryOptions??[]).filter(x=>x.system!=='ordinary'&&x.ready);
+ if(nativeRecovery.length)out.push(panel('native-recovery','Available native recovery',nativeRecovery.map(x=>row(label(x.kind)+(x.site?' · '+label(x.site):''),[
+  x.hpGain?'+'+x.hpGain+' HP':x.possibleGain?'+'+x.possibleGain+' '+label(x.resource):null,
+  x.possibleIntegrityGain?'+'+x.possibleIntegrityGain+' integrity':null,
+  x.possibleStrainRelief?'-'+x.possibleStrainRelief+' strain':null,
+  x.possibleChargeGain?'+'+x.possibleChargeGain+' GCU':null,
+  x.vitalCost?x.vitalCost+' Vital Force':null,x.gcuCost?x.gcuCost+' GCU':null,x.metabolicCost?x.metabolicCost+' metabolic':null,
+  x.strain?'+'+x.strain+' strain':null,x.material?x.material.amount+' '+label(x.material.item):null,
+  x.reservoir?'from '+label(x.reservoir):null,x.manaCost?x.manaCost+' mana':null,x.seconds+'s'
+ ].filter(Boolean).join(' · '))),[],{options:nativeRecovery.map(x=>({...x}))}));
  const nativeCombat=(v.combatOptions??[]).filter(x=>x.system&&x.ready);
  if(nativeCombat.length)out.push(panel('native-combat','Ready native combat applications',nativeCombat.map(x=>row(x.description,[x.delivery?x.delivery.amount+' '+label(x.delivery.kind):null,x.seconds+'s',...(x.expenditure??[]).map(e=>e.amount+' '+label(e.resource))].filter(Boolean).join(' · '))),[],{options:nativeCombat.map(x=>({targetId:x.targetId,intent:'attempt',system:x.system,...(x.delivery?{delivery:x.delivery}:{}),...(x.funding?{funding:x.funding}:{}),...(x.renewalRequired?{renewalRequired:x.renewalRequired}:{})}))}));
  if(v.party?.length)out.push(panel('party','Travelling companions',v.party.flatMap(x=>[row(x.name,(x.beastBond?'Taming bond · ':'')+(x.together?(x.ready===false?'Recovering or unwilling':'Present'):'Separated')),...(x.rewardShare||x.expenseShare?[row('Reward share',x.rewardShare,'%'),row('Field expense share',x.expenseShare,'%')]:[])]),[],{options:v.party.flatMap(x=>[...(x.intent?[{targetId:x.targetId,intent:x.intent,inputs:x.inputs}]:[]),...(x.senseRequest?[x.senseRequest]:[])])}));
@@ -67,7 +77,7 @@ export function statusWindows(v){
 }
 // LC-01 presentation selection. The older complete projection remains
 // available to existing callers; the live host chooses only relevant records.
-const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','genesis-restoration','sustained-reinforcement','martial-techniques','arcane-principles','runic-glyphs','runic-patterns']);
+const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','native-recovery','genesis-restoration','sustained-reinforcement','martial-techniques','arcane-principles','runic-glyphs','runic-patterns']);
 // All specialised records consume the existing actor-scoped view. No raw
 // foreign account, undisclosed route, opponent state or private NPC goal.
 function specialisedRecords(v,academies){
@@ -96,7 +106,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:[],combat:['resources','native-combat','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['native-recovery','ordinary-recovery'],combat:['resources','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice']};
 const validSelection=x=>x===undefined||Array.isArray(x)&&x.length<=40&&x.every(k=>typeof k==='string');
 export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[]}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
@@ -238,6 +248,8 @@ export function actionWindows(r){
   if(r.success===true&&key==='dimensional'&&x.freight){const f=x.freight;changes.push(row('Freight origin',label(f.from)),row('Freight destination',label(f.to)),row('Goods delivered',label(f.item)),row('Amount delivered',f.amount));}
   if(r.success===true&&key==='transmutation'&&x.dispatched){const d=x.dispatched;changes.push(row('Receiving institution',label(d.organisation)),row('Receiving depot',label(d.depot)),row('Goods delivered',label(d.item)),row('Amount delivered',d.amount));}
   if(r.success===true&&key==='transmutation'&&x.fieldCare){const c=x.fieldCare;changes.push(row('Formation',label(c.unit)),row('Wounded recovered',c.recovered));}
+  if(key==='transmutation'&&x.consumed?.item&&num(x.consumed.amount))changes.push(row('Material consumed',x.consumed.amount+' '+label(x.consumed.item)));
+  if(key==='runicCultivation'&&Array.isArray(x.consumed))for(const item of x.consumed)if(typeof item==='string')changes.push(row('Material consumed',label(item)));
   if(key==='transmutation'&&x.treatment){const t=x.treatment;changes.push(row('Patient',label(t.patient)),row('Patient health restored',t.hpDelta,'HP'),row('Injury restored',label(t.restoredInjury)));}
   if(changes.length)out.push(panel(key,title,changes));
  }

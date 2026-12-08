@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — practical combat and aftermath native actions
+
+Exact b826dad ordinary focused CI passed 170/170 (job 147755104806), protected native milestone still running at inspection. The GM's existing compact combat and aftermath scene previously omitted the planner-checked contextual recovery choices available in specialised inspection, requiring a separate read/target lookup. Merge ready registered combat and native/ordinary recovery choices into the existing explicit scene response, deduplicated by exact action payload, retaining native costs and ownership. No automatic action, private enemy data, new resolver, or catalogue. Expose available native recovery only in requested combat/aftermath or explicit record selection; preserve ordinary scene compactness and noble record filtering. Include actual material consumption in committed Genesis/Runic receipt windows. Extend the already earned Order V attack/recharge/repair encounter through the real gameplay host and scene inspection, read-only choice, exact resource settlement and replay. Focused CI requested; new results pending. No migration or merge.
+
 ## 8 December — A04/A06 practical native recovery convergence
 
 Exact 98c423a CI passed 312/312 ordinary (job 147721776470), 13/13 protected milestones (job 147721775958). Actual Soul Projection peer exchange delivered four 1021-HP contacts costing 20 SU apiece and four paid misses by the opposing practitioner, then restored 74 coherence and resumed paid attack. No identity loss; HP remained separately damaged. Spatial XIX boundary, sanctuary and authority spent 58 SRU and 25 strain combined. The attained Genesis/Covenant/sacred/divine contextual package passed.

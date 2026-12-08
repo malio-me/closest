@@ -54,6 +54,21 @@ export function inspectScene(snapshot,campaignId,principal,actorId,selection){
   for(const x of extra){const k=key(x);if(seen.has(k))continue;seen.add(k);options.push(x);}
   return options;
  };
+ if(selection?.scene==='combat'||selection?.scene==='aftermath'){
+  // The scene already contains the authorised, planner-checked view.
+  // Expose its ready personal actions without a second inspection or
+  // a bespoke combat target. The ordinary transaction still rechecks
+  // the selected action against the current revision and condition.
+  const recovery=(data.view.combatRecoveryOptions??[]).filter(x=>x.ready).map(x=>({...x,name:x.kind.replaceAll('-',' ')+(x.site?' · '+x.site:'')}));
+  const combat=selection.scene==='combat'?(data.view.combatOptions??[]).filter(x=>x.ready).map(x=>({...x,intent:'attempt',name:x.description})):[];
+  const key=x=>JSON.stringify([x.intent,x.targetId,x.inputs??null]);
+  const options=new Map(local.options.map(x=>[key(x),x]));
+  for(const x of [...combat,...recovery]){
+   const k=key(x),prior=options.get(k);
+   options.set(k,prior?{...prior,...x,name:prior.name??x.name}:x);
+  }
+  return {...current,options:[...options.values()]};
+ }
  if(selection?.scene==='administration'){
   const {options:civic,institutionalOptions,militaryOptions,judicialOptions,...administration}=data.administration;
   const named=x=>({...x,name:x.description??x.name??x.kind??x.intent});

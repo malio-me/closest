@@ -896,6 +896,7 @@ test('earned Boundless Resonance Bridge sustains multiple real passages with exa
 
 test('earned Runic Order V sustains actual local inscription combat by paying for contextual recharge and repair',async ctx=>{
  const {nativeProgressionOptions}=await import('./engine.mjs');
+ const {inspectScene,lockedGameplayOperation}=await import('./gameplay.mjs');
  const {embodiedCapability}=await import('./native-durability.mjs');
  const {portableChargeCandidates,portableMaintenanceCandidates}=await import('./runic.mjs');
  let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true));
@@ -915,12 +916,27 @@ test('earned Runic Order V sustains actual local inscription combat by paying fo
  const charge=option(s,'charge-core'),repair=option(s,'repair-artifact');
  assert.ok(charge&&repair,JSON.stringify(nativeProgressionOptions(s,'a','player')));
  const beforeCharge=structuredClone(s.runicArtifacts[site]),mana=s.actors.a.mana;
- s=transaction(s,charge.targetId,charge.intent);
+ const inspect=(n,scene='combat')=>inspectScene({text:JSON.stringify(n)},n.campaignId,'player','a',{scene});
+ const hostRecovery=(n,option)=>{
+  const snapshot=JSON.stringify(n),scene=inspect(n),choice=scene.options.find(x=>x.targetId===option.targetId&&x.intent===option.intent);
+  assert.ok(choice?.ready,JSON.stringify(scene.options));assert.equal(choice.site,site);
+  assert.equal(scene.options.filter(x=>x.targetId===choice.targetId&&x.intent===choice.intent).length,1);
+  assert.ok(scene.status.windows.find(x=>x.kind==='native-recovery')?.options.some(x=>x.targetId===choice.targetId));
+  assert.ok(inspect(n,'aftermath').options.some(x=>x.targetId===choice.targetId));assert.equal(JSON.stringify(n),snapshot);
+  const request=q(n,choice.targetId,choice.intent),result=lockedGameplayOperation(n,request,'player',{worldTurns:0});
+  assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);validate(result.state);
+  assert.deepEqual(lockedGameplayOperation(result.state,request,'player',{worldTurns:5}),result);
+  assert.ok(result.result.action.windows.some(x=>x.kind==='runicCultivation'));
+  const receipt=result.state.history[request.requestId].result;
+  records.push({kind:choice.intent,targetId:choice.targetId,elapsed:receipt.elapsed,mana:receipt.manaDelta,charge:result.state.runicArtifacts[site].charge,integrity:result.state.runicArtifacts[site].integrity,damage:0});
+  return result.state;
+ };
+ s=hostRecovery(s,charge);
  assert.equal(s.actors.a.mana,mana-charge.amount);assert.equal(s.runicArtifacts[site].charge,beforeCharge.charge+charge.amount);assert.equal(s.runicArtifacts[site].integrity,beforeCharge.integrity);
  const beforeRepair=structuredClone(s.runicArtifacts[site]),stock=s.goods.stocks.a.plate;
  // Re-inspect after the recharge, as in actual gameplay.
  const service=option(s,'repair-artifact');assert.ok(service);
- s=transaction(s,service.targetId,service.intent);
+ s=hostRecovery(s,service);
  assert.equal(s.goods.stocks.a.plate,stock-1);assert.ok(s.runicArtifacts[site].integrity>beforeRepair.integrity);assert.equal(s.runicArtifacts[site].charge,beforeRepair.charge);
  assert.deepEqual(embodiedCapability(s,'a'),body);assert.equal(rv(s).order.number,5);
  // The local core must not appear remotely, without ownership, or with a
