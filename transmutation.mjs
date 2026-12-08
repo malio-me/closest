@@ -1,3 +1,4 @@
+import {protectedCultivationLoss} from './native-trauma.mjs';
 import {innateGenesis,genesisCapacity,metabolicCapacity,genesisGain,tissueYield,validateGenesisRefinement,validateGenesisBatch,prepareGenesisBatch,genesisRefinementView} from './transmutation-refinement.mjs';
 import {consentKinds,infrastructureKinds,validateGenesisInfrastructure,validateGenesisInfrastructureTarget,prepareGenesisConsent,applyGenesisConsent,prepareGenesisInfrastructure,consumeGenesisConsent,applyGenesisInfrastructure,spendSanctuaryWards,genesisInfrastructureView} from './transmutation-infrastructure.mjs';
 import {genesisGift,genesisIdentityKinds,validateGenesisIdentityLaw,enrollGenesisIdentity,validGenesisIdentity,genesisIdentityEffects,validateGenesisIdentityTarget,prepareGenesisIdentity,applyGenesisIdentity,genesisIdentityView} from './transmutation-identity.mjs';
@@ -216,7 +217,7 @@ export function applyTransmutation(s,q,p,success){
  if(consentKinds.includes(p.kind))return applyGenesisConsent(s,p,success);
  const a=q.actorId,m=s.transmutation[a],l=s.transmutationLaws[m.law],h=s.actors[a].living.health,before={gcu:m.gcu,metabolic:m.metabolic,strain:m.strain,hp:h.hp};
  m.gcu-=p.gcu;m.metabolic-=p.metabolic;m.strain+=p.strain;
- const backlash=!success&&p.intensiveCultivation?{strain:Math.min(l.strain-m.strain,Math.ceil(l.strain/20)),metabolic:Math.min(m.metabolic,Math.ceil(metabolicCapacity(s,a,l,m)/20))}:null;
+ const backlash=!success&&p.intensiveCultivation?{strain:protectedCultivationLoss(Math.min(l.strain-m.strain,Math.ceil(l.strain/20)),p.cultivationProtection),metabolic:protectedCultivationLoss(Math.min(m.metabolic,Math.ceil(metabolicCapacity(s,a,l,m)/20)),p.cultivationProtection)}:null;
  if(backlash){m.strain+=backlash.strain;m.metabolic-=backlash.metabolic;}
  if(p.consume){const stock=s.goods.stocks[a];stock[p.consume.item]-=p.consume.amount;if(!stock[p.consume.item])delete stock[p.consume.item];}
  if(p.vital)s.martial[a].vital-=p.vital;
