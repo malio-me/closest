@@ -47,27 +47,34 @@ import {prepareRunic,applyRunic} from './runic.mjs';
 import {arcanePracticeCost} from './arcane-identity.mjs';
 import {runicPracticeCost} from './runic-refinement.mjs';
 import {firmamentTrainingOptions} from './godhood.mjs';
+import {divineConstructionLimit} from './godhood-identity.mjs';
 
 test('inherited parallel formation is a paid discoverable native action from the first attainment',()=>{
  const cases=[
-  {system:'dimensional',region:'asteria',intent:'cultivate-dimensional',awakening:'spatial-awaken',trait:'infinite-lattice-body',owner:'dimensional',registry:'dimensionalLaws',kind:'open-lattice-batch',positions:['facet-1','facet-2','facet-3','facet-4'],reserve:'sru',cost:'sru',prepare:prepareDimensional,cap:v=>v.dimensional.resonance.capacity},
+  {system:'dimensional',region:'asteria',intent:'cultivate-dimensional',awakening:'spatial-awaken',trait:'infinite-lattice-body',owner:'dimensional',registry:'dimensionalLaws',kind:'open-lattice-batch',positions:['axis-1','axis-2','axis-3','axis-4'],reserve:'sru',cost:'sru',prepare:prepareDimensional,cap:v=>v.dimensional.resonance.capacity},
   {system:'transmutation',region:'elaris',intent:'attempt',awakening:'genesis-perceive',trait:'origin-genesis-body',owner:'transmutation',registry:'transmutationLaws',kind:'open-genesis-batch',positions:['cellular-channel-1','cellular-channel-2','cellular-channel-3','cellular-channel-4'],reserve:'gcu',cost:'gcu',prepare:prepareTransmutation,cap:v=>v.transmutation.charge.capacity},
   {system:'covenant',region:'elaris',intent:'cultivate-covenant',awakening:'root-perceive',trait:'eyes-of-the-primordial-spirit',owner:'covenant',registry:'covenantLaws',kind:'open-nexus-batch',positions:['facet-1','facet-2','facet-3','facet-4'],reserve:'cru',cost:'cru',prepare:prepareCovenant,cap:v=>v.covenant.resonance.capacity}
  ];
  for(const x of cases){
   let s=step(make(x.system,x.region),x.intent,x.awakening),a='a',q={actorId:a},m=s[x.owner][a],l=s[x.registry][m.law];
-  const t={location:s.actors.a.location,progress:0,[x.system]:{law:m.law,kind:x.kind,positions:x.positions,seconds:30,dc:8}};
+  // Genesis channels depend on a formed axis. Earn it before the batch.
   m[x.reserve]=x.cap(view(s,a,'player'));
+  if(x.system==='transmutation'){
+   const id=Object.keys(s.targets).find(id=>s.targets[id].location===s.actors.a.location&&s.targets[id].transmutation?.kind==='open-position'&&s.targets[id].transmutation.subject==='cellular-axis');
+   assert.ok(id);s=step(s,'cultivate-transmutation',id);m=s[x.owner][a];l=s[x.registry][m.law];m[x.reserve]=x.cap(view(s,a,'player'));
+  }
+  const t={location:s.actors.a.location,progress:0,[x.system]:{law:m.law,kind:x.kind,positions:x.positions,seconds:30,dc:8}};
   assert.equal(x.prepare(s,q,t).reason,x.system==='dimensional'?'dimensional-capability':x.system==='transmutation'?'genesis-capability':'covenant-capability');
   gift(s,a,x.trait);m[x.reserve]=x.cap(view(s,a,'player'));
   const p=x.prepare(s,q,t);assert.equal(p.reason,undefined,JSON.stringify({system:x.system,p}));assert.equal(p[x.cost],Math.ceil((x.system==='dimensional'?l.openCost:2)*4*3/4));assert.equal(p.strain,2);
   const invalid={...t,[x.system]:{...t[x.system],positions:[x.positions[0],x.positions[0]]}};
   assert.ok(x.prepare(s,q,invalid).reason);
   const option=nativeProgressionOptions(s,a,'player').find(o=>o.kind===x.kind&&o.source==='contextual');assert.ok(option,JSON.stringify({system:x.system}));
+  const offered=x.prepare(s,q,{...t,[x.system]:{...t[x.system],positions:option.positions,seconds:option.seconds}});assert.equal(offered.reason,undefined);assert.ok(option.positions.length>=4);
   // The exact same contextual definition is resolved once by the engine.
   const before=m[x.reserve],opened=m.open.length,stress=m.strain;
   s=step(s,'cultivate-'+x.system,option.targetId);
-  assert.equal(s[x.owner].a.open.length-opened,4);assert.equal(before-s[x.owner].a[x.reserve],p[x.cost]);assert.equal(s[x.owner].a.strain-stress,p.strain);assert.equal(s[x.owner].a.proofs.length,1);validate(s);
+  assert.equal(s[x.owner].a.open.length-opened,option.positions.length);assert.equal(before-s[x.owner].a[x.reserve],offered[x.cost]);assert.equal(s[x.owner].a.strain-stress,offered.strain);assert.equal(s[x.owner].a.proofs.length,1);validate(s);
  }
 });
 test('Perfect Circuit reduces actual study mana without replacing knowledge or proof',()=>{
@@ -91,4 +98,15 @@ test('Runic inscription hand reduces practice investment but not proof or artifa
  gift(s,a,'heavens-inscription-hand');const p=prepareRunic(s,q,study);assert.equal(p.reason,undefined);assert.ok(p.action.cost<plain.action.cost);
  const mana=s.actors[a].mana;s.actors[a].mana-=p.action.cost;s.time+=p.action.seconds;applyRunic(s,q,p,true);
  assert.equal(s.actors[a].mana,mana-p.action.cost);assert.equal(m.order,0);assert.ok(m.patterns[t.runic.subject]>0);assert.equal(runicPracticeCost(s,a,l,'inscribe',12),12);validate(s);
+});
+
+test('First Firmament can discover paid ordinary construction without dispensing essence or advancement',()=>{
+ const s=make('martial','valedorn'),a='deity-hearth',q={actorId:a},m=s.divineFirmaments[a],l=s.divineFirmamentLaws[m.law];
+ gift(s,a,'origin-of-first-firmament');assert.equal(divineConstructionLimit(s,a,l,m),0);
+ Object.assign(m,historicalGodhood(s,a,{rank:1,deu:1000}));assert.equal(divineConstructionLimit(s,a,l,m),4);
+ const x=firmamentTrainingOptions(s,a).find(o=>o.target.godhood.kind==='open-firmament-batch');
+ assert.ok(x);assert.deepEqual(x.target.godhood.positions,['axis-identity','axis-essence']);
+ const p=prepareGodhood(s,q,x.target);assert.equal(p.reason,undefined);assert.equal(p.deu,300);
+ const before=m.deu;s.time+=p.action.seconds;applyGodhood(s,q,p,true);
+ assert.equal(m.deu,before-300);assert.equal(m.proofs.length,1);assert.ok(x.target.godhood.positions.every(k=>m.open.includes(k)));validate(s);
 });
