@@ -1,5 +1,14 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A03 restorative, protective and reconstruction resources
+
+Restorative implementation at 784d6b8 passed 158/158 focused tests (earlier concentrated/breakthrough package 265/265). Actual ingredient qualities now distinguish native reserve recovery, stabilization and preparation. Five restorative medicine recipes, native recovery fields, bounded gain, time, cost and source limits; no new reserve. Additive crafting registrations retain the existing 100-definition maximum. Corrected native target validators to allow centrally validated aid metadata without relaxing native action rules.
+
+Protective crafted medicine can accompany two-portion intensive absorption. Separate compatible stock is consumed on every attempt; native resolution difficulty, ordinary costs and progress remain unchanged. Each of nine native failure owners applies 25–75% loss mitigation (whole units rounded down). Five specialist medicines use trophy ingredients and qualified alchemy. Rare regenerative resources also discount an already-eligible exact-wound reconstruction by up to 50% of native reserve expenditure (Martial Vital Force, Soul Units, Arcane mana, Spatial Resonance, Genesis Charge). Ordinary native readiness, injury identity, original reserve eligibility, time, strain, additional substrate and success roll remain mandatory. Actual local injury actions are discoverable; no direct grant of rank, HP or proof. Shared overlapping substrate and aid stock cannot be double spent. Focused CI at 89f5f9e passed 179/179, including real crafted protected failure and meridian reconstruction. Subsequent edge-case tests and stock guard are committed; latest focused regression pending. Coefficients provisional. No campaign migration or main merge.
+
+Next: more exceptional consumable treasure effects, including compatibility with inherited constitution development and distinct native structural bottlenecks; retain native ownership and existing goods provenance.
+
+
 ## 8 December — A03 concentrated practice and ready-breakthrough assistance
 
 Previous concentrated practice package aa7b088 passed 261/261. Explicit two-portion compatible rare absorption gives up to 12x preparation with +8 DC and actual expenditure on failure. Now all nine native failure owners apply distinct personal consequences: Martial fatigue/vital loss, Soul coherence, Arcane stability, Runic mana, Dimensional strain/integrity, Genesis strain/metabolism, Covenant strain, Sacred charge, Firmament DEU. Bounded native losses; no new health, injury, reserve or proof owner. The preview identifies risk and actual receipts expose losses. Prospective high worlds give Ashglass and Oathgrave dominant spiritual/sacred affinities so all nine paths have usable material sources. Repeated trophy purchases require genuine finite stock.
