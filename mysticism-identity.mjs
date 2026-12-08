@@ -1,4 +1,4 @@
-import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {bornSupreme} from './inheritance.mjs';
 // Candidate Mysticism inheritance: shared catalogue, correlated aptitude and native anatomy.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -49,3 +49,5 @@ export function prepareMysticIdentity(s,a,l,m,plan){const p=plan.p,bad={reason:'
  const d=l.identity.traits[p.subject],c=trait(s,a,p.subject);if(!d||!c||grade(m)<d.minimum)return bad;if(p.kind==='awaken-mysticism-trait')return c.expression==='dormant'?{...plan,action:{...plan.action,cost:4}}:bad;const e=d.stages?.[p.stage-1];return c.expression==='expressed'&&e&&p.stage===(m.evolutions?.[p.subject]??0)+1&&grade(m)>=e.minimum&&m.charge>=e.cost?{...plan,charge:e.cost,action:{...plan.action,cost:e.cost},evolution:p.stage}:bad;}
 export function applyMysticIdentity(s,a,m,plan,success){if(!success)return {};const p=plan.p;if(p.kind==='discern-sanctum'){s.actors[a].knowledge.push(plan.fact);return {learned:plan.fact};}if(p.kind==='awaken-mysticism-trait')trait(s,a,p.subject).expression='expressed';else (m.evolutions??={})[p.subject]=plan.evolution;return {trait:p.subject,...(plan.evolution?{evolution:plan.evolution}:{})};}
 export function mysticIdentityView(s,a,l,m){return l?.identity?{inheritedArchitectures:expressed(s,a,l).map(([id,t])=>({id,family:t.family,supreme:!!t.gift,stage:m.evolutions?.[id]??0,...(t.stages?{evolutions:t.stages.map((e,i)=>({...e,earned:(m.evolutions?.[id]??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(mysticismAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})}:{};}
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'mysticism',mysticismAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
