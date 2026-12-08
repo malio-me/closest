@@ -5,8 +5,8 @@ import {randomBytes} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {transact,view,validate,currentRulesReason,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
 import * as nativeGameplay from './gameplay.mjs';
-import {gmContext} from './world-registry.mjs';
-import {reconcileGmBatch} from './gm-turn.mjs';
+import {gmContext,gmAuthorized} from './world-registry.mjs';
+import {compactScene,reconcileGmBatch} from './gm-turn.mjs';
 import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
 // Both the local CLI and the authenticated transport use this same dispatch.
 export async function dispatchGateway(root,principal,q,{actorScope}={}){
@@ -99,6 +99,11 @@ if(q.intent==='gameplay-reconcile'){
 }else if(q.intent==='gm-batch-reconcile'){
  if(principal!=='gm'||actorScope!==undefined||q.batch?.actorId!==q.actorId||q.batch?.campaignId!==q.campaignId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
  result=reconcileGmBatch(s,q.batch,principal);
+}else if(q.intent==='gm-scene'){
+ // Use the same compact, actor-scoped scene as the trusted local GM CLI.
+ // The GM credential does not turn this into a private world-state dump.
+ if(actorScope!==undefined||!gmAuthorized(s,principal)||typeof q.actorId!=='string'||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+ result=compactScene(s,q.actorId,q.selection);
 }else if(q.intent==='gm-context')result=gmContext(s,principal,q.actorId,q.selection);
 else if(q.intent==='gameplay-patronage')result=nativeGameplay.inspectPatronage(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
