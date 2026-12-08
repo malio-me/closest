@@ -1,5 +1,12 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A03 exceptional insights, construction catalysts and heavenly treasures
+
+Previous complete protection/reconstruction package 3e0d581 passed 179/179. Subject-specific insight adds finite quality-derived preparation units (capped at native remaining requirement), rather than a generic learning multiplier. Structural catalysts and heritage resources reduce existing native reserve/strain investment by up to 60% after full eligibility; zero-cost uncertain awakenings can instead receive a bounded modifier. The native owner still proves each opened position and inherited evolution stage. Runic evolution retains its artifact proof. Five new rare trophy-derived qualified alchemy recipes. 016a1df passed 182/182 focused tests including crafted Flame insight, real inherited spatial batch and authentic dormant trait awakening. No creation of unowned bloodlines or extra anatomy, no rank granted by resource alone.
+
+Three genuine high-law heavenly deposits now exist at Tidevault Shore, Ashglass Cavern and Redspire Ledge, with one physical specimen per site, ordinary knowledge-gated surveys/extraction, exact time and resource costs, provenance and shared finite inventory. Added actual discovery/exhaustion/replay test and native Firmament investment test. Latest focused regression pending. All new definitions prospective; no existing world migration. Coefficients and new treasure names/placement provisional. Permanent improvement of grouped innate potential and more advanced native breakthrough bottlenecks remain next work.
+
+
 ## 8 December — A03 restorative, protective and reconstruction resources
 
 Restorative implementation at 784d6b8 passed 158/158 focused tests (earlier concentrated/breakthrough package 265/265). Actual ingredient qualities now distinguish native reserve recovery, stabilization and preparation. Five restorative medicine recipes, native recovery fields, bounded gain, time, cost and source limits; no new reserve. Additive crafting registrations retain the existing 100-definition maximum. Corrected native target validators to allow centrally validated aid metadata without relaxing native action rules.
