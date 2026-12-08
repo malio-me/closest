@@ -41,8 +41,9 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
  }
  return {items:{'continental-inscription-core':{name:'Continental inscription core',kind:'material'},'continental-inscription-plate':{name:'Continental inscription plate',kind:'material'}},inheritanceCatalog:Object.fromEntries(Object.values(houseHeritages).filter(h=>['arcane','runic'].includes(h.system)).map(h=>[h.trait,catalog[h.trait]])),arcaneLaws:{'foundation-arcane':{...arcane,name:'Continental Arcane disciplines'}},runicLaws:{'foundation-runic':{...withRunicEnterprise(withRunicIndustry(withRunicRefinement(runic))),name:'Continental Runic disciplines'}}};
 }
-export function addHouseHeritage(b,slug,house,place,leader,heir){
+export function addHouseHeritage(b,slug,house,place,leader,heir,progressionDifficulty='standard'){
  const h=houseHeritages[slug];if(!h)return;
+ if(progressionDifficulty==='high')b.stocks[house]['ancestral-'+h.system+'-focus']=1;
  const d=catalog[h.trait],fact='fact-'+slug+'-ancestral-archive',native=d.nativeLaw;
  b.facts[fact]={entityId:house,text:h.story,kind:'fact',discovery:'narrative'};
  b.actors[leader].knowledge.push(fact); // not automatically shareable, nor exposed to public rankings

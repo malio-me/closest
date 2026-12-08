@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A03 cultivation supplies and physical training aids
+
+Explicit assisted variants of real local preparation actions use native workload caps and actual goods. Three finite market material families carry different cultivation properties; Verdan tonic is an actual qualified crafted medicine, Lucent chambers are component-derived fixed facilities with wear, and selected houses own finite ancestral tools in existing household stocks. The strongest currently accessible item of each kind can be selected, never a free grant. Consume one material or dose on each attempt; a worn facility loses condition. Family focus requires real kinship, known membership and local family training; no transfer or lineage grant. Derived property quality/purity/condition determine 2–4x preparation, never proof, reserve, health or rank. Assisted actions do not use sustained batching. Existing normal practice and legacy laws unchanged. Previous regression 211/211. Coefficients provisional.
+
 ## 8 December — A03 voluntary institutional method transmission
 
 Reuse the existing autonomous proven-manuscript offer and recipient reading workflow. Known senior institutional/household relationships can motivate a modestly less personally trusting but diligent, compassionate teacher to offer a native method under a clustered law. Ordinary trusted teaching retains its previous threshold. Actual proof, manual knowledge, locality, recipient compatibility and disclosure remain checked by the existing manuscript owner; no method learned until recipient reads it, and no mastery or permission is transmitted. Shared membership is neither assent nor obligation. The native mentorship implementation at 238fcdb passed 210/210 focused and smoke tests. Provisional disposition thresholds.

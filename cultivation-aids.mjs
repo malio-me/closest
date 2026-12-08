@@ -1,0 +1,108 @@
+import {facilityOwner} from './facility-title.mjs';
+import {localFacilities,effectiveFacilityProperty} from './material-creation.mjs';
+import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
+import {craftedMedicine} from './field-items.mjs';
+import {prepareKinship} from './families.mjs';
+import {applyRecipeBatch} from './goods.mjs';
+// Native law owns progress and proof. Goods own physical stock, quality,
+// provenance and wear. An assisted session is an explicit alternative.
+const specs={martial:['martial','martialLaws',['condition','refine-pathway','study-technique']],soul:['souls','soulLaws',['study-perception','study-resonance','study-refinement']],arcane:['arcane','arcaneLaws',['study-principle','practice-spell']],runic:['runic','runicLaws',['study-glyph','practice-pattern']],dimensional:['dimensional','dimensionalLaws',['study']],transmutation:['transmutation','transmutationLaws',['study']],covenant:['covenant','covenantLaws',['study']],mysticism:['mysticism','mysticismLaws',['study-liturgy']],godhood:['divineFirmaments','divineFirmamentLaws',['refine-firmament']]};
+const own=(o,k)=>!!o&&Object.hasOwn(o,k);
+const property=k=>'cultivation-'+k;
+function practice(s,t){
+ const key=Object.keys(specs).find(k=>t[k]),p=key&&t[key],l=p&&s[specs[key][1]]?.[p.law];
+ return l?.groupedAptitude&&specs[key][2].includes(p.kind)?{key,p,l}:null;
+}
+function value(s,item,key,kind){
+ const x=s.goods?.items[item],prop=property(key);
+ if(!x)return 0;
+ if(kind==='facility')return x.creationRecord?.facility?effectiveFacilityProperty(s,item,prop):0;
+ if(kind==='medicine')return x.kind==='medicine'&&craftedMedicine(s,item)?x.creationRecord.properties[prop]??0:0;
+ if(kind==='treasure'&&x.kind==='tool'&&x.creationRecord)return x.creationRecord.properties[prop]??0;
+ if(x.kind!==(kind==='treasure'?'tool':'material')||!x.material)return 0;
+ const m=x.material;return Number(BigInt(m.properties[prop]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n);
+}
+export function validCultivationAid(s,t){
+ const a=t.cultivationAid,k=practice(s,t);
+ if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item'].includes(k))||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
+ const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool';
+}
+function access(s,a,t,k){
+ const d=t.cultivationAid,x=s.goods.items[d.item],actor=s.actors[a];
+ if(actor.location!==t.location)return null;
+ if(t.kinshipAccess&&prepareKinship(s,t,a)?.reason)return null;
+ const v=value(s,d.item,k,d.kind);
+ if(v<40||Object.values(x.appraisal??{}).some(f=>!actor.knowledge.includes(f)))return null;
+ if(d.kind==='facility'){
+  const owner=facilityOwner(x),o=s.organisations?.[owner];
+  // Private facilities require personal title or the exact known
+  // affiliated institution; merely knowing the owner is insufficient.
+  const institution=o&&o.members[a]&&actor.knowledge.includes(o.entryFact??'fact-'+owner)&&((t.affiliation?.id===owner)||(t.kinshipAccess?.family===owner))?owner:a;
+  if(!localFacilities(s,a,institution).some(([id])=>id===d.item))return null;
+  const integrity=equipmentCondition(s,d.item),wear=s.goods.recipes[x.creationRecord.design].creation.facility.durability?.wear??0;
+  if(integrity&&integrity.remaining<wear)return null;
+  return {kind:d.kind,item:d.item,owner,value:v,factor:1+Math.min(3,Math.floor(v/40)),...(wear?{wear}:{})};
+ }
+ const family=d.kind==='treasure'&&t.kinshipAccess?.family,owner=family||a;
+ if(family&&(!s.organisations?.[family]?.members[a]||!actor.knowledge.includes(s.organisations[family].entryFact??'fact-'+family)))return null;
+ if(!(s.goods.stocks[owner]?.[d.item]>0))return null;
+ if(d.kind==='medicine'&&t[k].seconds<craftedMedicine(s,d.item).seconds)return null;
+ return {kind:d.kind,item:d.item,owner,value:v,factor:1+Math.min(3,Math.floor(v/40)),...(['medicine','material'].includes(d.kind)?{amount:1}:{})};
+}
+export function prepareCultivationAid(s,q,t,plans){
+ if(!t.cultivationAid)return null;
+ if(!validCultivationAid(s,t))return {reason:'cultivation-aid'};
+ const {key,p,l}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key);
+ if(!m||!plan||!support)return {reason:'cultivation-aid'};
+ const field=plan.sustainedGainField??(['transmutation','covenant'].includes(key)?'studyGain':'gain');
+ const remaining=plan.sustainedRemaining??(key==='mysticism'?l.liturgyRequirements?.[m.proofs.length]-(m.liturgy?.[m.proofs.length]??0):key==='godhood'?l.alignmentRequirements?.[m.proofs.length]-(m.alignment?.[m.proofs.length]??0):key==='covenant'?l.studyRequirements?.[p.subject]-(m.study[p.subject]??0):undefined);
+ if(!Number.isSafeInteger(remaining)||remaining<=0||!Number.isSafeInteger(plan[field])||plan[field]<=0)return {reason:'cultivation-aid'};
+ // Actual quality helps preparation, never proof, capacity or recovery.
+ // Preserve environmental suppression and costs; one resource per attempt.
+ plan[field]=Number([BigInt(remaining),BigInt(plan[field])*BigInt(support.factor)].reduce((a,b)=>a<b?a:b));
+ delete plan.sustainedRemaining;
+ return {...support,system:key};
+}
+export function applyCultivationAid(s,p){
+ if(!p)return null;
+ if(p.amount)applyRecipeBatch(s,p.owner,{success:{[p.item]:-p.amount}},true);
+ const condition=p.wear?spendEquipmentWear(s,p):null;
+ return {...p,...(condition?{condition}:{})};
+}
+// Only already authored local exercises are cloned, with all their
+// institutional or household restrictions intact. A consumed or transferred
+// item makes a previously registered assisted option unusable.
+export function cultivationAidCandidates(s,a){
+ const actor=s.actors[a];if(!actor||!s.goods)return [];
+ const stock=Object.entries(s.goods.stocks[a]??{}).filter(([,n])=>n>0).map(([id])=>id);
+ const facilities=localFacilities(s,a).map(([id])=>id);
+ const groups=Object.keys(s.organisations??{}).filter(id=>s.organisations[id].members[a]);
+ for(const owner of groups)for(const [id] of localFacilities(s,a,owner))if(!facilities.includes(id))facilities.push(id);
+ const household=groups.filter(id=>s.families?.[id]&&!prepareKinship(s,{kinshipAccess:{family:id}},a)?.reason);
+ if(!stock.some(id=>['material','medicine','tool'].includes(s.goods.items[id]?.kind))&&!facilities.length&&!household.length)return [];
+ const result=[];
+ for(const t of Object.values(s.targets)){
+  if(t.location!==actor.location||t.cultivationAid||!Object.keys(t).every(k=>['location','progress','affiliation','kinshipAccess','sponsorshipAccess',...Object.keys(specs)].includes(k)))continue;
+  const d=practice(s,t);if(!d||s[specs[d.key][0]]?.[a]?.law!==d.p.law)continue;
+  const family=t.kinshipAccess?.family,items=family&&household.includes(family)?Object.keys(s.goods.stocks[family]??{}):stock;
+  for(const [kind,ids] of [['material',stock],['medicine',stock],['facility',facilities],['treasure',items]]){
+   const best=ids.map(item=>({item,kind,value:value(s,item,d.key,kind)})).filter(x=>x.value>=40).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind}},d.key));
+   if(best)result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item:best.item}}});
+  }
+ }
+ return result;
+}
+// Opening stock and recipes use the same finite market/creation laws as
+// every other object. These are material properties, not new resources.
+const material=(origin,form,properties,grade=3)=>({grade,rarity:grade>3?'rare':'uncommon',purity:90,condition:100,origin,form,unit:'piece',properties,traits:['cultivation-assist']});
+export function cultivationGoods(){
+ const items={
+  'verdan-root':{name:'Verdan marrow root',kind:'material',material:material('Silvergrove','herb',{'cultivation-martial':90,'cultivation-transmutation':100,medicine:120})},
+  'lucent-quartz':{name:'Lucent resonance quartz',kind:'material',material:material('Luminspire','crystal',{'cultivation-arcane':120,'cultivation-runic':100,'cultivation-soul':80,'cultivation-dimensional':70,hardness:160})},
+  'votive-amber':{name:'Votive amber',kind:'material',material:material('Highmere','resin',{'cultivation-covenant':100,'cultivation-mysticism':90,'cultivation-godhood':70})},
+  'verdan-cultivation-tonic':{name:'Prepared Verdan cultivation tonic',kind:'medicine'},
+  'lucent-practice-chamber':{name:'Lucent practice chamber',kind:'facility'}
+ };
+ for(const k of ['martial','soul','arcane','runic'])items['ancestral-'+k+'-focus']={name:'Ancestral '+k+' cultivation focus',kind:'tool',material:material('Ancestral household treasury','heirloom',{[property(k)]:180},6)};
+ return items;
+}

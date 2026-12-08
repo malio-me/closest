@@ -42,7 +42,7 @@ export function installHuntEquipmentTargets(s,q,made,location){
  }
  s.targets['repair-'+made.key]={location,progress:0,portableItem:true,goods:{kind:'repair',item:made.key,cost:1,seconds:300,dc:8,uses:1000,repair:{profession:'smithing',skill:'forging',minimumMastery:20,challenge:45,material:'forge-backing',quantity:1,restore:4,tool:'hunt-smith-tools'}}};
 }
-export function huntCraftFoundation(h){
+export function huntCraftFoundation(h,progressionDifficulty='standard'){
  const {batch,entity,link,fact}=h,b=batch(),store='hunt-craft-supplies';
  b.entities[store]=entity('shop','Artificers and alchemists supply exchange','Finite supplies of tools, backing metal and field medicine ingredients.',[link('entity',artificers),link('entity',alchemists)]);
  b.accounts.push(store);b.stocks[store]={'forge-backing':24,'hunt-smith-tools':8,'hunt-alchemy-tools':8,'medicine-solvent':24,moonleaf:6};b.items={
@@ -96,5 +96,16 @@ export function huntCraftFoundation(h){
  // A recovered trophy can be retained for craft or sold for the bounty;
  // guild-owned trophies may be purchased by other qualified artisans.
  for(const [id,price] of [['ashglass-eye',28],['redspire-stinger',38],['tidevault-scale',95],['cinderwake-core-shard',45],['oathgrave-sigil-fragment',50],['gilded-mimic-membrane',35]])b.targets['buy-recovered-'+id]=goods(forge,{kind:'buy',vendor:'guild-adventurers',item:id,quantity:1,price,uses:1});
+ if(progressionDifficulty==='high'){
+  for(const [item,location,price] of [['verdan-root',lab,4],['lucent-quartz',forge,5],['votive-amber','valedorn-capital',6]]){b.stocks[store][item]=12;b.targets['buy-'+item]=goods(location,{kind:'buy',vendor:store,item,quantity:1,price,uses:12});}
+  const tonic='brew-verdan-cultivation-tonic',dose='verdan-cultivation-tonic';
+  b.recipes[tonic]={inputs:{'verdan-root':2,'medicine-solvent':1},outputs:{[dose]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification:'field-alchemy'},creation:{profession:alchemy,skills:['preparation'],properties:{medicine:['verdan-root'],'cultivation-martial':['verdan-root'],'cultivation-transmutation':['verdan-root']},challenge:45,medicine:{property:'medicine',divisor:4,maximum:25,seconds:30}}};
+  b.targets[tonic]=goods(lab,{kind:'craft',recipe:tonic,cost:3,seconds:600,dc:8,uses:20});
+  b.targets['buy-verdan-tonic']=goods(lab,{kind:'buy',vendor:store,item:dose,quantity:1,price:12,uses:20,medicineSupply:{design:tonic,minimumPotency:1}});
+  b.targets['sell-verdan-tonic']=goods(lab,{kind:'sell',vendor:store,item:dose,quantity:1,price:9,uses:20,medicineSupply:{design:tonic,minimumPotency:1}});
+  const chamber='build-lucent-practice-chamber';
+  b.recipes[chamber]={inputs:{'lucent-quartz':4,'forge-backing':4},outputs:{'lucent-practice-chamber':1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential:{profession:smith,qualification:'beast-forging'},creation:{profession:smith,skills:['forging'],properties:{'cultivation-arcane':['lucent-quartz'],'cultivation-runic':['lucent-quartz'],'cultivation-soul':['lucent-quartz'],'cultivation-dimensional':['lucent-quartz'],hardness:['lucent-quartz']},challenge:55,facility:{access:'public',durability:{property:'hardness',divisor:10,wear:1}}}};
+  b.targets[chamber]=goods(forge,{kind:'craft',recipe:chamber,cost:8,seconds:1800,dc:12,uses:8});
+ }
  return b;
 }
