@@ -112,7 +112,7 @@ export function prepareMartial(s,q,t){
  case 'assess':if(m.assessed)return {reason:'already-assessed'};break;
  }
  if(m.vital<p.vitalCost)return {reason:'vital-force'};
- return {p,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
+ return {p,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
 }
 export function applyMartial(s,q,{p,gain,transfer,opened,memory},success){
  const a=q.actorId,m=s.martial[a],before=m.vital;m.vital-=p.vitalCost;

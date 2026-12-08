@@ -181,7 +181,7 @@ export function validSustained(q){
 }
 function sustainPrepared(s,q,p,completeBy,allowReaction){
  const key=q.intent.slice(10),native=p[key],requested=q.inputs.sustainedSessions,a=s.actors[q.actorId];
- const gainField=['transmutation','covenant'].includes(key)?'studyGain':'gain',unitGain=native?.[gainField];
+ const gainField=native?.sustainedGainField??(['transmutation','covenant'].includes(key)?'studyGain':'gain'),unitGain=native?.[gainField];
  if(completeBy===undefined||!allowReaction)return {reason:'sustained-budget'};
  // An academy study may aggregate only a nonnegative standing award, never
  // institutional objectives, finite opportunities or borrowed effects.
@@ -195,8 +195,18 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  const costs={martial:['vital-force','vital',native.p.vitalCost],soul:['soul-units','su',native.p.su],dimensional:['spatial-resonance','sru',native.sru],transmutation:['genesis-charge','gcu',native.gcu],covenant:['covenant-resonance','cru',native.cru],godhood:['divine-essence','deu',native.deu]};
  const nativeCost=costs[key],cost=nativeCost?.[2]??0;
  const reserve=nativeCost?s[trainingOwners[key]][q.actorId][nativeCost[1]]:0;
- if(!Number.isSafeInteger(cost)||cost<0||native.strain||native.metabolic||native.consume?.length||native.consume?.amount||native.charge)return {reason:'sustained-not-safe'};
- const bounds=[['requested',requested],['benchmark-ready',Math.ceil(native.sustainedRemaining/unitGain)],['resource',mana?Math.floor(a.mana/mana):Number.MAX_SAFE_INTEGER],...(cost?[[nativeCost[0],Math.floor(reserve/cost)]]:[]),...(stamina?[['stamina',Math.floor(a.living.health.stamina/stamina)]]:[]),...(sponsored?[['sponsorship-end',Math.floor((sponsorUntil-s.time)/unit)]]:[]),['time-limit',Math.floor(limit/unit)],['overflow',Number.MAX_SAFE_INTEGER-p.t.progress]];
+ // Only the explicitly prepared native replenishment actions may accumulate
+ // secondary strain or metabolic expenditure. No arbitrary action can use
+ // these exceptions: the native planner supplies the bound on this state.
+ const secondary=key==='transmutation'&&['generate-charge','regulate'].includes(native.p.kind)||key==='covenant'&&native.p.kind==='resonate';
+ const extraBounds=[];
+ if(secondary){
+  const m=s[trainingOwners[key]][q.actorId],l=s[key+'Laws'][m.law];
+  if(native.strain)extraBounds.push([key==='transmutation'?'regulatory-strain':'covenant-strain',Math.floor(((key==='transmutation'?l.strain:l.maxStrain)-m.strain)/native.strain)]);
+  if(native.metabolic)extraBounds.push(['metabolic-reserve',Math.floor(m.metabolic/native.metabolic)]);
+ }
+ if(!Number.isSafeInteger(cost)||cost<0||(!secondary&&(native.strain||native.metabolic))||native.consume?.length||native.consume?.amount||native.charge)return {reason:'sustained-not-safe'};
+ const bounds=[['requested',requested],[native.sustainedStop??'benchmark-ready',Math.ceil(native.sustainedRemaining/unitGain)],...extraBounds,['resource',mana?Math.floor(a.mana/mana):Number.MAX_SAFE_INTEGER],...(cost?[[nativeCost[0],Math.floor(reserve/cost)]]:[]),...(stamina?[['stamina',Math.floor(a.living.health.stamina/stamina)]]:[]),...(sponsored?[['sponsorship-end',Math.floor((sponsorUntil-s.time)/unit)]]:[]),['time-limit',Math.floor(limit/unit)],['overflow',Number.MAX_SAFE_INTEGER-p.t.progress]];
  let sessions=Math.min(...bounds.map(x=>x[1]));if(sessions<1)return {reason:bounds.find(x=>x[1]===sessions)[0]};
  const period=quietPeriod(s,q.actorId,sessions*unit);if(period.reason)return period;
  const beforeBoundary=Math.floor(period.seconds/unit);if(beforeBoundary<1)return {reason:'period-boundary'};
@@ -205,7 +215,7 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  const gross=BigInt(sessions)*BigInt(unitGain),remaining=BigInt(native.sustainedRemaining),gain=Number(gross>remaining?remaining:gross);
  const action={...p.action,seconds:unit*sessions,cost:mana*sessions,sustained:{requested,sessions,stop}};
  const paid=key==='martial'?{p:{...native.p,vitalCost:cost*sessions}}:key==='soul'?{p:{...native.p,su:cost*sessions}}:nativeCost?{[nativeCost[1]]:cost*sessions}:{};
- return {...p,action,exertion:{...p.exertion,cost:stamina*sessions,mana:action.cost},...(academy?{affiliation:{...affiliation,standing:Math.min(200,(affiliation.standing??0)*sessions)}}:{}),[key]:{...native,[gainField]:gain,...paid}};
+ return {...p,action,exertion:{...p.exertion,cost:stamina*sessions,mana:action.cost},...(academy?{affiliation:{...affiliation,standing:Math.min(200,(affiliation.standing??0)*sessions)}}:{}),[key]:{...native,[gainField]:gain,...paid,...(secondary?{strain:(native.strain??0)*sessions,...(key==='transmutation'?{metabolic:(native.metabolic??0)*sessions}:{})}:{})}};
 }
 export function validate(s) {
  if(!s || s.schema!==2 || s.rulesVersion!=='b02b' || !validId(s.campaignId) || !uint(s.revision) || !uint(s.time) || !uint(s.rng) || s.rng>4294967295 || !record(s.actors) || !record(s.targets) || !record(s.history)) throw Error('invalid save');

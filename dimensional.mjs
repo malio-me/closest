@@ -143,7 +143,7 @@ export function prepareDimensional(s,q,t){
  if(k==='assess')return !m.assessed?{...plan,action:{...action,cost:1}}:bad;
  if(k==='awaken')return !r?{...plan,proof:'awaken',action:{...action,cost:2}}:bad;
  if(!r)return bad;
- if(k==='recover'){const gain=Math.min(spatialCapacity(s,a,l,m)-m.sru,spatialRecovery(s,a,l,m,p.effort*(l.recovery+effects.recovery)));return gain>0&&m.integrity>0&&m.strain<l.strain?{...plan,gain,action:{...action,cost:p.effort}}:bad;}
+ if(k==='recover'){const gain=Math.min(spatialCapacity(s,a,l,m)-m.sru,spatialRecovery(s,a,l,m,p.effort*(l.recovery+effects.recovery)));return gain>0&&m.integrity>0&&m.strain<l.strain?{...plan,gain,...(l.studyRequirements?{sustainedRemaining:spatialCapacity(s,a,l,m)-m.sru,sustainedStop:'reserve-full'}:{}),action:{...action,cost:p.effort}}:bad;}
  if(k==='stabilize'){const restored=spatialStabilization(s,a,l,m,p.effort*(2+effects.recovery),p.effort*(1+effects.recovery)),relief=Math.min(m.strain,restored.relief),repair=Math.min(l.integrity-m.integrity,restored.repair);return relief||repair?{...plan,relief,repair,action:{...action,cost:2*p.effort}}:bad;}
  if(k==='restore-lattice'){if(!l.refinementLaw||r<10||m.integrity<Math.ceil(l.integrity/2)||!nativeWound(s,a,'dimensional',p.subject))return bad;return spend(12,4,{action:{...action,cost:4}});}
  if(k==='release-anchor')return localAnchor(s,a,m,p.subject,t.location)&&m.boundary?.anchor!==p.subject&&m.sanctuary?.anchor!==p.subject&&m.sanctuary?.other!==p.subject&&m.authority?.anchor!==p.subject&&apexAnchorFree(s,m,p.subject)&&gateAnchorFree(s,a,p.subject)?{...plan,action:{...action,dc:0}}:bad;
