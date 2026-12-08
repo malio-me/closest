@@ -1,5 +1,12 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A02 earned comprehension workload calibration
+
+Exact 235c142 ordinary job 147589121582 passed 185/185, including prior sacred vessel, learned Firmament construction and sacred/divine attained preparation changes. Protected job passed. Sacred/Divine GM integration 2fd12ce still pending.
+
+High-law Spatial, Genesis and Covenant study now derives an earned preparation factor from the corresponding already implemented native circulation (integer square root), retaining separate native aptitude, hereditary gifts, actual environments, escalating geometric benchmarks, per-session cost and time. Earlier stages and standard laws are unchanged. No advance, independent spirit permission, actual anchor, biological structure or pact is granted by study. Add focused historically declared rank-IV fixtures exercising each ordinary paid native study through the resolver. The historical Covenant fixture has a closed pact, not live assent. This is candidate numerical workload calibration, not full high-difficulty journey execution or a new shared progression ladder. Existing verified native apex routes remain closed. Focused CI requested; no rerun of long protected trajectory merely for high-law study change. No merge or migration.
+
+
 ## 8 December — A02 confirmed Soul/Martial closure and existing sacred/divine GM interaction
 
 Exact 98bf7ce ordinary job 147581349477 passed 174/174 (zero failures/skips): full earned Soul I–XVIII, learned Martial linked gates and earned Worldborne/Primordial from historical Sovereignty all pass. Protected native milestone also passed; earlier independent Covenant I–XV remains closed. Existing mysticism-transcendent.test.mjs already exercises native I–XVIII through actual separate consent/sealing actions, so do not reconstruct its apex. Ordinary-world higher sacred integration and high difficulty calibration remain separate. 

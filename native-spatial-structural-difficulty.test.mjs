@@ -4,7 +4,7 @@ import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view} from './engine.mjs';
 import {historicalDimensional,prepareDimensional} from './dimensional.mjs';
 import {historicalGenesis,prepareTransmutation} from './transmutation.mjs';
-import {prepareCovenant} from './covenant.mjs';
+import {prepareCovenant,historicalCovenant} from './covenant.mjs';
 const make=(discipline,region)=>createStartingWorld({campaignId:'structural-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
 function step(s,intent,targetId){const r=resolve(s,{requestId:'structural-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));return r.state;}
 test('high spatial orientation requires every facet as well as comprehension',()=>{
@@ -45,4 +45,38 @@ test('Covenant preparation exposes higher nexus needs without granting a spirit 
  m.open.push(...Array.from({length:4},(_,i)=>'facet-'+(i+5)));validate(s);
  assert.equal(prepareCovenant(s,{actorId:'a'},receive).reason,'covenant-capability');
  assert.equal(s.covenantPacts['root-player-pact'].state,undefined);
+});
+
+import {dimensionalAscension} from './dimensional-refinement.mjs';
+import {genesisAscension} from './transmutation-refinement.mjs';
+import {covenantAscension} from './covenant-refinement.mjs';
+test('attained high-law spatial, Genesis and Covenant study uses paid native circulation without granting a proof',()=>{
+ const scenarios=[
+  {discipline:'dimensional',region:'asteria',owner:'dimensional',laws:'dimensionalLaws',prepare:prepareDimensional,flow:dimensionalAscension,resource:'sru',gain:'gain',subject:'folding',historical:(s)=>historicalDimensional(s,'a',{attainment:4})},
+  {discipline:'transmutation',region:'elaris',owner:'transmutation',laws:'transmutationLaws',prepare:prepareTransmutation,flow:genesisAscension,resource:'gcu',gain:'studyGain',subject:'organ',historical:(s)=>historicalGenesis(s,'a',{stage:4})},
+  {discipline:'covenant',region:'elaris',owner:'covenant',laws:'covenantLaws',prepare:prepareCovenant,flow:covenantAscension,resource:'cru',gain:'studyGain',subject:'harmony',historical:(s)=>{
+   // Declared past acquaintance and closed agreement in a disposable
+   // fixture. No active consent, channel, resource or proof is supplied
+   // by the study action itself.
+   const spirit='root-echo',completedPact='root-player-pact',fact=s.spirits[spirit].fact,terms=s.covenantPacts[completedPact].fact;
+   for(const a of ['a',spirit])for(const k of [fact,terms])if(!s.actors[a].knowledge.includes(k))s.actors[a].knowledge.push(k);
+   return historicalCovenant(s,'a',{grade:4,spirit,communionFact:fact,completedPact},{registered:{actors:[spirit],covenantPacts:[completedPact]}});
+  }}
+ ];
+ for(const x of scenarios){
+  let s=make(x.discipline,x.region);const a='a',m=s[x.owner][a],l=s[x.laws][m.law];
+  s.actors[a].attribute=100;Object.assign(m,x.historical(s));m[x.resource]=10;
+  validate(s);
+  const id=Object.keys(s.targets).find(k=>s.targets[k].location===s.actors[a].location&&s.targets[k][x.owner]?.kind==='study'&&s.targets[k][x.owner].subject===x.subject);
+  assert.ok(id,x.discipline+' local curriculum');
+  const target=s.targets[id],q={actorId:a},p=x.prepare(s,q,target),old=structuredClone(s);delete old.embodiedAscension;
+  const ordinary=x.prepare(old,q,target),factor=Math.floor(Math.sqrt(x.flow(s,l,m)));
+  assert.ok(factor>1,x.discipline);assert.equal(p.reason,undefined,JSON.stringify(p));assert.equal(ordinary.reason,undefined);
+  assert.equal(p[x.gain],ordinary[x.gain]*factor);
+  assert.equal(p[x.resource],ordinary[x.resource]);assert.equal(p.action.seconds,ordinary.action.seconds);assert.equal(p.action.cost,ordinary.action.cost);
+  const before=m[x.resource],proofs=[...m.proofs],study=m.study[x.subject]??0;
+  s=step(s,'cultivate-'+x.discipline,id);
+  assert.equal(s[x.owner][a][x.resource],before-p[x.resource]);assert.deepEqual(s[x.owner][a].proofs,proofs);assert.equal(s[x.owner][a].study[x.subject],study+p[x.gain]);validate(s);
+  if(x.discipline==='covenant')assert.equal(s.covenantPacts['root-player-pact'].state.status,'closed');
+ }
 });
