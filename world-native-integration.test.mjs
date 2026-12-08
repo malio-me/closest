@@ -138,7 +138,8 @@ test('Soul practitioner earns all eighteen transformations from public native ac
  assert.equal(m().open.length,268);
  assert.equal(ready('elaris-soul-integrate-identity'),false);
  assert.equal(ready('elaris-soul-apex-essence'),true);
- fill(p,100);refill(100);
+ // Prefund the complete timed chain before raising the domain (171 SU).
+ fill(p,100);refill(200);
  const renewDomain=()=>{for(const form of ['project-soul','incarnate-soul','split-soul','raise-soul-domain']){
   const active=m().manifestations?.[{ 'project-soul':'projection','incarnate-soul':'incarnation','split-soul':'split','raise-soul-domain':'domain'}[form]];
   if(active?.location===h.state.actors.a.location&&active.until>h.state.time)continue;
