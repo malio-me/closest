@@ -129,6 +129,28 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
   b.targets[tonic]=goods(lab,{kind:'craft',recipe:tonic,cost:3,seconds:600,dc:8,uses:20});
   b.targets['buy-verdan-tonic']=goods(lab,{kind:'buy',vendor:store,item:dose,quantity:1,price:12,uses:20,medicineSupply:{design:tonic,minimumPotency:1}});
   b.targets['sell-verdan-tonic']=goods(lab,{kind:'sell',vendor:store,item:dose,quantity:1,price:9,uses:20,medicineSupply:{design:tonic,minimumPotency:1}});
+  const chamber='build-lucent-practice-chamber';
+  b.recipes[chamber]={inputs:{'lucent-quartz':4,'forge-backing':4},outputs:{'lucent-practice-chamber':1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential:{profession:smith,qualification:'beast-forging'},creation:{profession:smith,skills:['forging'],properties:{'cultivation-arcane':['lucent-quartz'],'cultivation-runic':['lucent-quartz'],'cultivation-soul':['lucent-quartz'],'cultivation-dimensional':['lucent-quartz'],hardness:['lucent-quartz']},challenge:55,facility:{access:'public',durability:{property:'hardness',divisor:10,wear:1}}}};
+  b.targets[chamber]=goods(forge,{kind:'craft',recipe:chamber,cost:8,seconds:1800,dc:12,uses:8});
+  // Other native disciplines can commission actual private facilities.
+  // Backing metal provides structural condition, not cultivation output.
+  for(const [item,resource,location,systems] of [
+   ['verdan-conditioning-pavilion','verdan-root',lab,['martial','transmutation']],
+   ['votive-contemplation-sanctum','votive-amber','valedorn-capital',['covenant','mysticism','godhood']]
+  ]){
+   const design='build-'+item;
+   b.recipes[design]={inputs:{[resource]:4,'forge-backing':4},outputs:{[item]:1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential:{profession:smith,qualification:'beast-forging'},creation:{profession:smith,skills:['forging'],properties:{...Object.fromEntries(systems.map(k=>['cultivation-'+k,[resource]])),toughness:['forge-backing']},challenge:55,facility:{access:'private',durability:{property:'toughness',divisor:10,wear:1}}}};
+   b.targets[design]=goods(location,{kind:'craft',recipe:design,cost:8,seconds:1800,dc:12,uses:8});
+  }
+ }
+ return b;
+}
+
+// Registered after the ordinary hunting and crafting foundation so each
+// additive registration stays within the existing 100-definition limit.
+export function cultivationRestorativeFoundation(){
+ const b={items:{},recipes:{},targets:{}},store='hunt-craft-supplies';
+ const goods=(location,p)=>({location,progress:0,goods:{cost:0,seconds:60,dc:0,uses:100,...p}});
   // Specialized restorative formulations retain actual ingredient quality
   // and craftsmanship; a restorative dose is not automatically a study aid.
   for(const [item,name,ingredient,props,challenge,qualification] of [
@@ -145,19 +167,5 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
    b.targets['buy-'+item]=goods(lab,{kind:'buy',vendor:store,item,quantity:1,price:challenge>=60?40:14,uses:20,medicineSupply:{design:recipe,minimumPotency:1}});
    b.targets['sell-'+item]=goods(lab,{kind:'sell',vendor:store,item,quantity:1,price:challenge>=60?30:10,uses:20,medicineSupply:{design:recipe,minimumPotency:1}});
   }
-  const chamber='build-lucent-practice-chamber';
-  b.recipes[chamber]={inputs:{'lucent-quartz':4,'forge-backing':4},outputs:{'lucent-practice-chamber':1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential:{profession:smith,qualification:'beast-forging'},creation:{profession:smith,skills:['forging'],properties:{'cultivation-arcane':['lucent-quartz'],'cultivation-runic':['lucent-quartz'],'cultivation-soul':['lucent-quartz'],'cultivation-dimensional':['lucent-quartz'],hardness:['lucent-quartz']},challenge:55,facility:{access:'public',durability:{property:'hardness',divisor:10,wear:1}}}};
-  b.targets[chamber]=goods(forge,{kind:'craft',recipe:chamber,cost:8,seconds:1800,dc:12,uses:8});
-  // Other native disciplines can commission actual private facilities.
-  // Backing metal provides structural condition, not cultivation output.
-  for(const [item,resource,location,systems] of [
-   ['verdan-conditioning-pavilion','verdan-root',lab,['martial','transmutation']],
-   ['votive-contemplation-sanctum','votive-amber','valedorn-capital',['covenant','mysticism','godhood']]
-  ]){
-   const design='build-'+item;
-   b.recipes[design]={inputs:{[resource]:4,'forge-backing':4},outputs:{[item]:1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential:{profession:smith,qualification:'beast-forging'},creation:{profession:smith,skills:['forging'],properties:{...Object.fromEntries(systems.map(k=>['cultivation-'+k,[resource]])),toughness:['forge-backing']},challenge:55,facility:{access:'private',durability:{property:'toughness',divisor:10,wear:1}}}};
-   b.targets[design]=goods(location,{kind:'craft',recipe:design,cost:8,seconds:1800,dc:12,uses:8});
-  }
- }
  return b;
 }
