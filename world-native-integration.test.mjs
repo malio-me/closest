@@ -254,3 +254,34 @@ test('normal Arcane progression reaches Sovereign Magus through the actual acade
  assert.ok(nativeProgressionOptions(h.state,'a','player').some(x=>x.targetId==='arcane-apex-circle-16'));
  apex('circle-16');assert.equal(m().circle,16);assert.equal(m().apex.world.location,'arcane-prism-realm');
 });
+
+test('high difficulty Arcane, Runic and Soul use distinct native thresholds and real paid preparation',()=>{
+ const make=(discipline,region)=>createStartingWorld({campaignId:'high-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
+ const arc=harness(make('arcane','asteria')),al=arc.state.arcaneLaws['foundation-arcane'];
+ assert.equal(al.principles.flame.study,720);assert.ok(al.principles.axiom.study>al.principles.flame.study*100);assert.equal(al.mastery,720);
+ arc.step('move','road-asteria-academy');arc.step('join','join-asteria-academy');
+ arc.step('cultivate-arcane','asteria-arcane-ignite');
+ assert.equal(arc.act('cultivate-arcane','asteria-arcane-weave').status,'rejected');
+ const before=arc.state.actors.a.mana;arc.step('cultivate-arcane','asteria-arcane-essence');
+ assert.equal(before-arc.state.actors.a.mana,al.studyCost);
+ const av=view(arc.state,'a','player').arcane;
+ assert.ok(av.principles.flame>0&&av.principles.flame<al.principles.flame.study);assert.equal(av.principleRequirements.flame,al.principles.flame.study);
+ assert.equal(arc.act('cultivate-arcane','asteria-arcane-weave').status,'rejected');
+ const run=harness(make('runic','asteria')),rl=run.state.runicLaws['foundation-runic'];
+ assert.equal(rl.glyphs['thermal-warm'].study,960);assert.ok(rl.glyphs['duration-8'].study>960*100);assert.equal(rl.mastery,960);
+ const rm=run.state.actors.a.mana;run.step('cultivate-runic','continental-runic-warm');
+ const rv=view(run.state,'a','player').runic;
+ assert.equal(rm-run.state.actors.a.mana,rl.studyCost);
+ assert.ok(rv.study['thermal-warm']>0&&rv.study['thermal-warm']<rl.glyphs['thermal-warm'].study);
+ assert.equal(rv.studyRequirements['thermal-warm'],rl.glyphs['thermal-warm'].study);
+ assert.equal(run.act('cultivate-runic','continental-runic-draft-1').status,'rejected');
+ const soul=harness(make('soul','elaris')),sl=soul.state.soulLaws['foundation-soul'];
+ assert.deepEqual([sl.perception,sl.resonance,sl.refinement],[3600,14400,57600]);
+ const step=k=>soul.step('cultivate-soul','elaris-soul-'+k);
+ step('awaken');step('meditate');step('facet-1');step('facet-2');
+ const su=soul.state.souls.a.su;step('study-perception');
+ const sv=view(soul.state,'a','player').soul;
+ assert.equal(su-soul.state.souls.a.su,1);
+ assert.ok(sv.perception>0&&sv.perception<sl.perception);assert.equal(sv.studyRequirements.perception,sl.perception);
+ assert.equal(soul.act('cultivate-soul','elaris-soul-perceive').status,'rejected');
+});
