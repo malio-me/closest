@@ -33,6 +33,10 @@ test('a fresh divine Firmament cannot draw beyond a shared finite source or its 
  // No attained rank, essence balance or advancement proof is seeded.
  source.remaining=250;s.targets[id].godhood.amount=100;s.actors[a].attribute=100;
  const p=prepareGodhood(s,{actorId:a},s.targets[id]);assert.equal(p.gain,100);
+ assert.equal(action(s,'cultivate-godhood',id,a,10).result.reason,'npc-autonomous');
+ // Isolate the same unawakened character as a test-only controlled actor.
+ // No change to autonomy rules or a live world.
+ delete s.actors[a].agency;s.actors[a].controller='test-divine';
  const initial=s.divineFirmaments[a].deu,r=action(s,'cultivate-godhood',id,a,10);
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));
  assert.equal(r.result.sustained.sessions,3);assert.equal(r.result.sustained.stop,'source-exhausted');
