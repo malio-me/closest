@@ -1,3 +1,4 @@
+import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
 import {innateCovenant} from './covenant-refinement.mjs';
 // Recovered Covenant aptitude families and Supreme names; candidate executable effects.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -27,16 +28,17 @@ const dev=(s,a)=>s.actors[a]?.living?.development;
 const trait=(s,a,k)=>dev(s,a)?.constitutions.find(c=>c.id===k&&c.nativeLaw===native&&c.origin==='inherited');
 const profile=(s,a,k)=>dev(s,a)?.potential.find(g=>g.disciplines.includes(k))?.profile;
 const key=f=>'covenant-'+f;
-const focused=(b,i,j)=>grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%13?-1:0)))];
+const aptitudeClusters=[[0,1,2],[2,3,4],[4,5,12],[1,6,7],[7,8,11],[8,9,11],[3,10],[9,12]];
+const focused=(b,i,j,l)=>l.groupedAptitude?groupedAptitudeGrade(grades,b,i,j,aptitudeClusters):grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%13?-1:0)))];
 export function enrollCovenantIdentity(s,a,l,p){if(!l.identity){if(own(p,'focus'))throw Error('Covenant identity required');return;}
  const d=dev(s,a),b=grades.indexOf(profile(s,a,'covenant')),families=covenantAptitudes.map(key);
  if(b<0||own(p,'focus')&&!covenantAptitudes.includes(p.focus)||d.potential.some(g=>families.includes(g.group)||g.disciplines.some(k=>families.includes(k))))throw Error('invalid Covenant aptitude enrollment');
  let j=covenantAptitudes.indexOf(p.focus);if(j<0){do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(s.rng>=4294967287);j=s.rng%13;}
- d.potential.push(...covenantAptitudes.map((f,i)=>({group:key(f),disciplines:[key(f)],profile:focused(b,i,j)})));}
+ d.potential.push(...covenantAptitudes.map((f,i)=>({group:key(f),disciplines:[key(f)],profile:focused(b,i,j,l)})));}
 export function validCovenantIdentity(s,a,l,m){const cs=(dev(s,a)?.constitutions??[]).filter(c=>c.nativeLaw===native&&c.origin==='inherited');
  if(!l.identity)return !own(m,'evolutions')&&!cs.length;
  const b=grades.indexOf(profile(s,a,'covenant')),ps=dev(s,a).potential;
- if(b<0||!covenantAptitudes.every(f=>ps.some(g=>g.group===key(f)&&g.disciplines.length===1&&g.disciplines[0]===key(f)))||!covenantAptitudes.some((_,j)=>covenantAptitudes.every((f,i)=>profile(s,a,key(f))===focused(b,i,j))))return false;
+ if(b<0||!covenantAptitudes.every(f=>ps.some(g=>g.group===key(f)&&g.disciplines.length===1&&g.disciplines[0]===key(f)))||!covenantAptitudes.some((_,j)=>covenantAptitudes.every((f,i)=>profile(s,a,key(f))===focused(b,i,j,l))))return false;
  const defs=covenantHeritage().inheritanceCatalog;
  for(const c of cs){const t=l.identity.traits[c.id],cat=s.inheritanceCatalog?.[c.id],d=defs[c.id];if(!t||!cat||cat.nativeLaw!==native||cat.grade!==d.grade||cat.lineage!==d.lineage||c.lineage!==cat.lineage||c.expression==='expressed'&&m.proofs.length<t.minimum||t.gift&&s.supremeInheritances?.[c.id]?.nativeLaw!==native)return false;}
  if(own(m,'evolutions')){if(!rec(m.evolutions)||!Object.keys(m.evolutions).length)return false;for(const [k,x] of Object.entries(m.evolutions)){const t=l.identity.traits[k];if(trait(s,a,k)?.expression!=='expressed'||!t?.stages||!Array.isArray(x)||x.length<1||x.length>2||!x.every((p,i)=>p===t.stages[i].proof&&m.proofs.includes(p)&&m.proofs.length>=t.stages[i].minimum))return false;}}

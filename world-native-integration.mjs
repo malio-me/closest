@@ -10,7 +10,7 @@ export function soulFoundation({progressionDifficulty='standard'}={}){
  // These are three distinct attained spiritual competencies, not an
  // interchangeable experience pool or a minimum age. Their native
  // transformations and architecture remain independently required.
- if(progressionDifficulty==='high')Object.assign(law,{perception:3600,resonance:14400,refinement:57600,foundationAnatomy:[4,8,9,12,24,24,48]});
+ if(progressionDifficulty==='high')Object.assign(law,{groupedAptitude:true,perception:3600,resonance:14400,refinement:57600,foundationAnatomy:[4,8,9,12,24,24,48]});
  return [{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances},{soulLaws:{'foundation-soul':law}}];
 }
 export function advancedArcaneSpells(){

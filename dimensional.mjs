@@ -22,7 +22,7 @@ const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
 export function withDimensionalProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,studyRequirements:Object.fromEntries(principles.slice(0,l.maxAttainment-1).map((k,i)=>[k,Math.round(21600*1.45**i)])),latticeRequirements:gates.slice(0,l.maxAttainment).map((gate,i)=>Object.fromEntries(Object.entries(gate).map(([group,n])=>[group,Math.min(latticeCounts[group],Math.ceil(n*(i===1&&group==='facet'?2:i<6?2:1.35)))])))};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxAttainment-1).map((k,i)=>[k,Math.round(21600*1.45**i)])),latticeRequirements:gates.slice(0,l.maxAttainment).map((gate,i)=>Object.fromEntries(Object.entries(gate).map(([group,n])=>[group,Math.min(latticeCounts[group],Math.ceil(n*(i===1&&group==='facet'?2:i<6?2:1.35)))])))};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxAttainment-1),v=l.studyRequirements;
@@ -40,7 +40,7 @@ export function withIntermediateDimensional(l){if(l.maxAttainment!==6)throw Erro
 export function withAdvancedDimensional(l){if(l.maxAttainment!==10)throw Error('invalid advanced dimensional builder');return {...structuredClone(l),maxAttainment:14};}
 export function withApexDimensional(l){if(l.maxAttainment!==14)throw Error('invalid apex dimensional builder');return {...structuredClone(l),maxAttainment:19};}
 function validLaw(l){
- if(!only(l,['name','maxAttainment','reserve','reserveGain','strain','integrity','study','openCost','recovery','positions','identity','infrastructure','refinementLaw','studyRequirements','latticeRequirements'])||typeof l.name!=='string'||!l.name.trim()||![6,10,14,19].includes(l.maxAttainment)||!['reserve','reserveGain','strain','integrity','study','openCost','recovery'].every(k=>int(l[k],1,1000))||!rec(l.positions))throw Error('invalid dimensional law');
+ if(!only(l,['name','maxAttainment','reserve','reserveGain','strain','integrity','study','openCost','recovery','positions','identity','infrastructure','refinementLaw','studyRequirements','latticeRequirements','groupedAptitude'])||l.groupedAptitude!==undefined&&(l.groupedAptitude!==true||!l.identity)||typeof l.name!=='string'||!l.name.trim()||![6,10,14,19].includes(l.maxAttainment)||!['reserve','reserveGain','strain','integrity','study','openCost','recovery'].every(k=>int(l[k],1,1000))||!rec(l.positions))throw Error('invalid dimensional law');
  if(own(l,'infrastructure')&&(l.infrastructure!==true||l.maxAttainment!==19))throw Error('invalid dimensional infrastructure law');
  if(!validStudyRequirements(l))throw Error('invalid native principle workload');
  if(own(l,'latticeRequirements')&&(!Array.isArray(l.latticeRequirements)||l.latticeRequirements.length!==l.maxAttainment||!l.latticeRequirements.every((v,i)=>only(v,Object.keys(gates[i]))&&Object.entries(gates[i]).every(([group,n])=>int(v[group],n,latticeCounts[group])))))throw Error('invalid dimensional lattice requirements');

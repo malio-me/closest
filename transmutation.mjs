@@ -22,7 +22,7 @@ const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
 export function withGenesisProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,studyRequirements:Object.fromEntries(principles.slice(0,l.maxStage-1).map((k,i)=>[k,Math.round(28800*1.48**i)])),foundationMatrix:[4,8,12,8]};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxStage-1).map((k,i)=>[k,Math.round(28800*1.48**i)])),foundationMatrix:[4,8,12,8]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxStage-1),v=l.studyRequirements;
@@ -42,7 +42,7 @@ function topology(){
  }return p;
 }
 export function candidateTransmutationLaw(nutrient,substrate){return {name:'A-CON-04 early candidate',maxStage:5,nutrient,substrate,charge:24,chargeGain:4,metabolic:24,strain:30,study:6,positions:topology()};}
-function validLaw(s,l){if(!only(l,['name','maxStage','nutrient','substrate','charge','chargeGain','metabolic','strain','study','positions','identity','infrastructure','refinementLaw','studyRequirements','foundationMatrix'])||typeof l.name!=='string'||!l.name.trim()||![5,9,13,17].includes(l.maxStage)||!['charge','chargeGain','metabolic','strain','study'].every(k=>int(l[k],1,1000))||l.nutrient===l.substrate||!['food','material'].includes(s.goods?.items[l.nutrient]?.kind)||s.goods?.items[l.substrate]?.kind!=='material'||!rec(l.positions)||Object.keys(l.positions).length!==602)throw Error('invalid Genesis law');
+function validLaw(s,l){if(!only(l,['name','maxStage','nutrient','substrate','charge','chargeGain','metabolic','strain','study','positions','identity','infrastructure','refinementLaw','studyRequirements','foundationMatrix','groupedAptitude'])||l.groupedAptitude!==undefined&&(l.groupedAptitude!==true||!l.identity)||typeof l.name!=='string'||!l.name.trim()||![5,9,13,17].includes(l.maxStage)||!['charge','chargeGain','metabolic','strain','study'].every(k=>int(l[k],1,1000))||l.nutrient===l.substrate||!['food','material'].includes(s.goods?.items[l.nutrient]?.kind)||s.goods?.items[l.substrate]?.kind!=='material'||!rec(l.positions)||Object.keys(l.positions).length!==602)throw Error('invalid Genesis law');
  if(own(l,'infrastructure')&&(l.infrastructure!==true||l.maxStage!==17))throw Error('invalid Genesis infrastructure law');
  if(!validStudyRequirements(l))throw Error('invalid native principle workload');
  if(own(l,'foundationMatrix')&&(!Array.isArray(l.foundationMatrix)||l.foundationMatrix.length!==4||!l.foundationMatrix.every((n,i)=>int(n,[2,4,4,4][i],i===0?4:12))))throw Error('invalid Genesis foundation matrix');

@@ -1,3 +1,4 @@
+import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
 import {refinedStudyGain} from './runic-refinement.mjs';
 import {innateRunicGift,validArchitecture,validateEvolution,evolutionKinds,validateEvolutionTarget,prepareEvolution,applyEvolution,architectureView,foundryView} from './runic-evolution.mjs';
 // Native identity candidates; grade, aptitude and Order remain independent.
@@ -15,7 +16,8 @@ const dev=(s,a)=>s.actors[a]?.living?.development;
 const trait=(s,a,k)=>dev(s,a)?.constitutions.find(c=>c.id===k&&c.nativeLaw==='runic-v1');
 const profile=(s,a,k)=>dev(s,a)?.potential.find(p=>p.disciplines.includes(k))?.profile;
 const familyKey=k=>'runic-'+k;
-const focused=(b,i,j)=>grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%7?-1:0)))];
+const aptitudeClusters=[[0,2,4],[1,2,3],[3,4,6],[4,5,6]];
+const focused=(b,i,j,l)=>l.groupedAptitude?groupedAptitudeGrade(grades,b,i,j,aptitudeClusters):grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%7?-1:0)))];
 // One creation distribution for ordinary residents and player characters.
 // Explicitly authored lineages may still have a specified profile.
 export function drawRunicTalent(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967000);let n=x%1000;for(const [j,w] of [400,250,150,100,60,30,9,1].entries()){if(n<w)return grades[j];n-=w;}throw Error('invalid talent draw');}
@@ -28,9 +30,9 @@ export function enrollIdentity(s,a,l,p){
  if(b<0||own(p,'focus')&&!runicAptitudes.includes(p.focus))throw Error('invalid runic talent');
  let j=runicAptitudes.indexOf(p.focus);if(j<0){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967292);j=x%7;}
  if(prior===undefined)d.potential.push({group:'runic',disciplines:['runic'],profile:talent});
- d.potential.push(...runicAptitudes.map((k,i)=>({group:familyKey(k),disciplines:[familyKey(k)],profile:focused(b,i,j)})));
+ d.potential.push(...runicAptitudes.map((k,i)=>({group:familyKey(k),disciplines:[familyKey(k)],profile:focused(b,i,j,l)})));
 }
-export function validateIdentity(s,a,l,m){validateEvolution(s,a,l,m);if(!l.identity){if(own(m,'assessed'))throw Error('invalid runic assessment');return;}const groups=runicAptitudes.map(familyKey),potential=dev(s,a)?.potential??[];if(!groups.every(k=>potential.some(p=>p.group===k&&p.disciplines.length===1&&p.disciplines[0]===k)))throw Error('invalid runic potential groups');const b=grades.indexOf(profile(s,a,'runic')),v=runicAptitudes.map(k=>profile(s,a,familyKey(k)));if(typeof m.assessed!=='boolean'||b<0||!runicAptitudes.some((_,j)=>v.every((g,i)=>g===focused(b,i,j))))throw Error('invalid correlated runic aptitude');for(const c of dev(s,a).constitutions.filter(c=>c.nativeLaw==='runic-v1')){const t=l.identity.traits[c.id];if(!t||c.expression==='expressed'&&m.order<t.minimum||t.gift&&(c.origin!=='inherited'||s.inheritanceCatalog?.[c.id]?.grade!=='supreme'))throw Error('invalid runic inheritance');}}
+export function validateIdentity(s,a,l,m){validateEvolution(s,a,l,m);if(!l.identity){if(own(m,'assessed'))throw Error('invalid runic assessment');return;}const groups=runicAptitudes.map(familyKey),potential=dev(s,a)?.potential??[];if(!groups.every(k=>potential.some(p=>p.group===k&&p.disciplines.length===1&&p.disciplines[0]===k)))throw Error('invalid runic potential groups');const b=grades.indexOf(profile(s,a,'runic')),v=runicAptitudes.map(k=>profile(s,a,familyKey(k)));if(typeof m.assessed!=='boolean'||b<0||!runicAptitudes.some((_,j)=>v.every((g,i)=>g===focused(b,i,j,l))))throw Error('invalid correlated runic aptitude');for(const c of dev(s,a).constitutions.filter(c=>c.nativeLaw==='runic-v1')){const t=l.identity.traits[c.id];if(!t||c.expression==='expressed'&&m.order<t.minimum||t.gift&&(c.origin!=='inherited'||s.inheritanceCatalog?.[c.id]?.grade!=='supreme'))throw Error('invalid runic inheritance');}}
 const expressed=(s,a,l)=>Object.entries(l.identity?.traits??{}).filter(([k])=>trait(s,a,k)?.expression==='expressed');
 export const hasGift=(s,a,l,gift)=>s.runicLaws?.[s.runic?.[a]?.law]===l&&expressed(s,a,l).some(([,t])=>t.gift===gift);
 // Native functions of canonical congenital architecture. Advanced expressed

@@ -29,6 +29,7 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
  runic.materials['continental-inscription-plate']={tolerance:40,durability:20,families:['thermal','light','structure']};
  const arcane=withArcaneRefinement(deepenArcaneLaw(withArcaneIdentity(candidateArcaneLaw(3)),true));
  if(high){
+  arcane.groupedAptitude=true;runic.groupedAptitude=true;
   // Comprehension follows each principle's own minimum circle. Formula
   // practice remains a separately earned, mana-funded requirement.
   for(const p of Object.values(arcane.principles))p.study=Math.round(720*1.38**p.minimum*Math.max(1,p.complexity/2));

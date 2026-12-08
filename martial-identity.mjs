@@ -1,3 +1,4 @@
+import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {architectureLawActive} from './martial-architecture.mjs';
 import {supremeKind,validSupremeGift,validSupremeState,prepareSupreme,applySupreme,supremeView} from './martial-supreme.mjs';
@@ -38,20 +39,21 @@ export function validateIdentityLaw(l){
  for(const [k,f] of Object.entries(l.anatomyFunctions??{}))if(!id(k)||!only(f,['pathways','refined','circulation'])||!ids(f.pathways)||!f.pathways.length||!f.pathways.every(x=>own(l.pathways,x))||!ids(f.refined)||!f.refined.every(x=>f.pathways.includes(x)&&own(l.depth?.refinement,x))||!int(f.circulation,0,100))throw Error('invalid anatomical function');
  for(const t of Object.values(l.traits))if(t.gift!==undefined){const g=t.gift;if(!l.mc01||!rec(g)||!int(g.cost)||!int(g.realm,6,24)||!(supremeKind(g)?validSupremeGift(g):g.kind==='chambers'?only(g,['kind','cost','realm','count','reserve'])&&int(g.count,1,12)&&int(g.reserve):g.kind==='renewal'?only(g,['kind','cost','realm','hp','cooldown'])&&int(g.hp)&&int(g.cooldown):g.kind==='integrity'&&only(g,['kind','cost','realm','duration','limit'])&&int(g.duration)&&int(g.limit)))throw Error('invalid constitution gift');}
 }
-function focusedGrade(b,i,j){return grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%5?-1:0)))];}
-function validateAptitudes(s,a){const b=base(s,a),values=aptitudeFamilies.map(k=>find(s,a,k));if(b<0||values.some((g,i)=>!g||g.group!==key(aptitudeFamilies[i])||g.disciplines.length!==1)||!aptitudeFamilies.some((_,j)=>values.every((g,i)=>g.profile===focusedGrade(b,i,j))))throw Error('invalid correlated martial aptitude');}
+const aptitudeClusters=[[0,3,4],[1,2],[2,3],[0,4]];
+const focusedGrade=(b,i,j,l)=>l.groupedAptitude?groupedAptitudeGrade(grades,b,i,j,aptitudeClusters):grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%5?-1:0)))];
+function validateAptitudes(s,a,l){const b=base(s,a),values=aptitudeFamilies.map(k=>find(s,a,k));if(b<0||values.some((g,i)=>!g||g.group!==key(aptitudeFamilies[i])||g.disciplines.length!==1)||!aptitudeFamilies.some((_,j)=>values.every((g,i)=>g.profile===focusedGrade(b,i,j,l))))throw Error('invalid correlated martial aptitude');}
 export function enrollAptitudes(s,a,l,focus){if(!l.aptitudes){if(focus!==undefined)throw Error('aptitude law required');return;}
- if(aptitudeFamilies.some(k=>find(s,a,k))){if(focus!==undefined)throw Error('existing martial aptitude');validateAptitudes(s,a);return;}
+ if(aptitudeFamilies.some(k=>find(s,a,k))){if(focus!==undefined)throw Error('existing martial aptitude');validateAptitudes(s,a,l);return;}
  if(focus!==undefined&&!aptitudeFamilies.includes(focus))throw Error('invalid aptitude focus');
  if(focus===undefined){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967295);focus=aptitudeFamilies[x%5];}
  const b=base(s,a),j=aptitudeFamilies.indexOf(focus);
- for(const [i,k] of aptitudeFamilies.entries())potential(s,a).push({group:key(k),disciplines:[key(k)],profile:focusedGrade(b,i,j)});
- validateAptitudes(s,a);
+ for(const [i,k] of aptitudeFamilies.entries())potential(s,a).push({group:key(k),disciplines:[key(k)],profile:focusedGrade(b,i,j,l)});
+ validateAptitudes(s,a,l);
 }
 export function aptitudeGrade(s,a,p){const l=s.martialLaws[s.martial[a].law];if(!l.aptitudes)return undefined;const k=['condition','prove'].includes(p.kind)?'physical-architecture':['open-pathway','open-gate','open-linked-pathways','prove-network','form-chamber','form-dantian','form-vital-core','awaken-vital'].includes(p.kind)?'vital-architecture':['circulate','refine-pathway','condense-vital','raise-domain'].includes(p.kind)?'vital-regulation':['study-technique','prove-technique','transfer-weapon-memory','reinforce'].includes(p.kind)?'motor-coordination':'physiological-adaptation';return find(s,a,k).profile;}
 export function activeFunctions(l,m){return Object.entries(l.anatomyFunctions??{}).filter(([,f])=>f.pathways.every(k=>m.open.includes(k))&&f.refined.every(k=>m.depth?.refined[k]===l.depth.refinement[k])).map(([k])=>k);}
 export const circulationBonus=(l,m)=>activeFunctions(l,m).reduce((n,k)=>n+l.anatomyFunctions[k].circulation,0);
-export function validateIdentityActor(s,a,l,m,rank){if(l.aptitudes)validateAptitudes(s,a);if(m.gifts!==undefined&&!rec(m.gifts))throw Error('invalid constitution gift state');
+export function validateIdentityActor(s,a,l,m,rank){if(l.aptitudes)validateAptitudes(s,a,l);if(m.gifts!==undefined&&!rec(m.gifts))throw Error('invalid constitution gift state');
  for(const [k,v] of Object.entries(m.gifts??{})){const g=l.traits[k]?.gift,natural=v?.natural===true&&k==='primordial-adaptive-war-body'&&g?.kind==='adaptive-body'&&innateMartialGift(s,a,l,k);if(!g||v?.natural===true&&!natural||!natural&&(!expressed(s,a,k)||rank<g.realm)||!(supremeKind(g)?validSupremeState(s,g,v):g.kind==='chambers'?only(v,['formed'])&&int(v.formed,1,g.count):g.kind==='renewal'?only(v,['readyAt'])&&int(v.readyAt,1,Number.MAX_SAFE_INTEGER)&&v.readyAt-s.time<=g.cooldown:only(v,['until','remaining'])&&int(v.until,1,Number.MAX_SAFE_INTEGER)&&v.until-s.time<=g.duration&&int(v.remaining,0,1)))throw Error('invalid constitution gift state');}
 }
 export function validateGiftTarget(l,p){const g=l.traits[p.subject]?.gift;if(!g||p.vitalCost!==g.cost||own(p,'effort'))throw Error('invalid constitution gift target');}

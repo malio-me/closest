@@ -27,7 +27,7 @@ const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
 export function withCovenantProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(14400*1.43**i)])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(14400*1.43**i)])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxGrade-1),v=l.studyRequirements;
@@ -43,7 +43,7 @@ function topology(){const p={core:{group:'core',minimum:1,requires:[]}};
  p.sovereignty={group:'sovereignty',minimum:14,requires:Array.from({length:12},(_,i)=>'chamber-'+(i+1))};return p;
 }
 export function candidateCovenantLaw(){return {name:'Spirit Covenant Arts early candidate',maxGrade:5,reserve:20,reserveGain:4,maxStrain:24,study:6,positions:topology()};}
-function validLaw(l){if(!only(l,['name','maxGrade','reserve','reserveGain','maxStrain','study','positions','identity','infrastructure','refinementLaw','studyRequirements','foundationNexus'])||typeof l.name!=='string'||!l.name.trim()||![5,9,12,15].includes(l.maxGrade)||!['reserve','reserveGain','maxStrain','study'].every(k=>int(l[k],1,1000))||!rec(l.positions)||Object.keys(l.positions).length!==538)throw Error('invalid Covenant law');
+function validLaw(l){if(!only(l,['name','maxGrade','reserve','reserveGain','maxStrain','study','positions','identity','infrastructure','refinementLaw','studyRequirements','foundationNexus','groupedAptitude'])||l.groupedAptitude!==undefined&&(l.groupedAptitude!==true||!l.identity)||typeof l.name!=='string'||!l.name.trim()||![5,9,12,15].includes(l.maxGrade)||!['reserve','reserveGain','maxStrain','study'].every(k=>int(l[k],1,1000))||!rec(l.positions)||Object.keys(l.positions).length!==538)throw Error('invalid Covenant law');
  if(own(l,'infrastructure')&&(l.infrastructure!==true||l.maxGrade!==15))throw Error('invalid Covenant infrastructure law');
  if(!validStudyRequirements(l))throw Error('invalid native principle workload');
  if(own(l,'foundationNexus')&&(!Array.isArray(l.foundationNexus)||l.foundationNexus.length!==4||!l.foundationNexus.every((v,i)=>only(v,Object.keys(legacyNexus[i]))&&Object.entries(legacyNexus[i]).every(([k,n])=>int(v[k],n,k==='chamber'?1:nexusCounts[k])))))throw Error('invalid Covenant foundation nexus');

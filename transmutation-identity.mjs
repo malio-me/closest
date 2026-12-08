@@ -1,3 +1,4 @@
+import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
 import {innateGenesis} from './transmutation-refinement.mjs';
 // A-CON-04 candidate native inheritance architecture. Shared potential and constitution owners.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -30,19 +31,20 @@ const dev=(s,a)=>s.actors[a]?.living?.development;
 const trait=(s,a,k)=>dev(s,a)?.constitutions.find(c=>c.id===k&&c.nativeLaw===native&&c.origin==='inherited');
 const profile=(s,a,k)=>dev(s,a)?.potential.find(p=>p.disciplines.includes(k))?.profile;
 const key=f=>'genesis-'+f;
-const focused=(b,i,j)=>grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%genesisAptitudes.length?-1:0)))];
+const aptitudeClusters=[[0,1,6],[1,2,7],[2,3,4],[3,4,5],[5,7,8],[6,7]];
+const focused=(b,i,j,l)=>l.groupedAptitude?groupedAptitudeGrade(grades,b,i,j,aptitudeClusters):grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%genesisAptitudes.length?-1:0)))];
 export function enrollGenesisIdentity(s,a,l,p){
  if(!l.identity){if(own(p,'focus'))throw Error('Genesis identity law required');return;}
  const d=dev(s,a),b=grades.indexOf(profile(s,a,'transmutation')),families=genesisAptitudes.map(key);
  if(b<0||own(p,'focus')&&!genesisAptitudes.includes(p.focus)||d.potential.some(g=>families.includes(g.group)||g.disciplines.some(k=>families.includes(k))))throw Error('invalid Genesis aptitude enrollment');
  let j=genesisAptitudes.indexOf(p.focus);if(j<0){do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(s.rng>=4294967292);j=s.rng%9;}
- d.potential.push(...genesisAptitudes.map((f,i)=>({group:key(f),disciplines:[key(f)],profile:focused(b,i,j)})));
+ d.potential.push(...genesisAptitudes.map((f,i)=>({group:key(f),disciplines:[key(f)],profile:focused(b,i,j,l)})));
 }
 export function validGenesisIdentity(s,a,l,m){
  const cs=(dev(s,a)?.constitutions??[]).filter(c=>c.nativeLaw===native&&c.origin==='inherited');
  if(!l.identity)return !own(m,'evolutions')&&!cs.length;
  const b=grades.indexOf(profile(s,a,'transmutation')),ps=dev(s,a).potential;
- if(b<0||!genesisAptitudes.every(f=>ps.some(g=>g.group===key(f)&&g.disciplines.length===1&&g.disciplines[0]===key(f)))||!genesisAptitudes.some((_,j)=>genesisAptitudes.every((f,i)=>profile(s,a,key(f))===focused(b,i,j))))return false;
+ if(b<0||!genesisAptitudes.every(f=>ps.some(g=>g.group===key(f)&&g.disciplines.length===1&&g.disciplines[0]===key(f)))||!genesisAptitudes.some((_,j)=>genesisAptitudes.every((f,i)=>profile(s,a,key(f))===focused(b,i,j,l))))return false;
  const defs=genesisHeritage().inheritanceCatalog;
  for(const c of cs){const t=l.identity.traits[c.id],cat=s.inheritanceCatalog?.[c.id],d=defs[c.id];
  if(!t||!cat||cat.nativeLaw!==native||cat.grade!==d.grade||cat.lineage!==d.lineage||c.lineage!==cat.lineage||c.expression==='expressed'&&m.proofs.length<t.minimum||t.gift&&s.supremeInheritances?.[c.id]?.nativeLaw!==native)return false;}
