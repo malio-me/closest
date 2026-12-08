@@ -61,6 +61,7 @@ export function martialProductionFoundation({progressionDifficulty='standard'}={
   'peripheral-distribution':{pathways:[m('peripheral',1),m('peripheral',2),slot('gate','peripheral',1)],refined:[m('peripheral',1)],circulation:10},
   'unified-flow':{pathways:[m('integration',1),m('integration',2),slot('gate','integration',1)],refined:[m('integration',1)],circulation:15}
  },depth:{refinement,dantian:{requires:chambers.lower.requires,cost:30,reserve:130}},mc01:{network:[{meridians:12,gates:48,refined:4,cost:12},{meridians:48,gates:120,refined:20,cost:24},{meridians:108,gates:192,refined:48,cost:40}],chambers,condensation:{cost:45,reserve:160},core:{cost:65,reserve:220},embodiment,apex}};
+ if(high)law.mc01.refinementMinima=[72,96,120,132,144,156,168,180,192,200,208,212,216];
  law=deepenMartialLaw(law,{root:first,phoenix:'eternal-phoenix-marrow',nine:'nine-heavenly-dantian',thousandfold:'thousandfold-heavenly-meridian'});
  law=deepenSupremeLaw(law,{root:first,bindings:{'endless-furnace':'primordial-heavenly-war-body','world-bearing-frame':'world-bearing-titan-body','origin-perception':'eyes-of-martial-origin','void-assimilation':'void-emperor-physique','weapon-memory':'myriad-weapon-sovereign','persistent-adaptation':'primordial-adaptive-war-body','unbroken-law':'heavens-unbroken-body'}});
  law=withMartialRefinement(law);
