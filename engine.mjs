@@ -76,6 +76,9 @@ import {cycleRenewalAllowed} from './soul-origin.mjs';
 import {engraveDiscovery} from './soul-architecture.mjs';
 import {retainSoul,disembodiedAction,remoteSoulAction} from './soul-apex.mjs';
 import {applySpiritualWard} from './soul-refinement.mjs';
+import {latticeBatchLimit} from './dimensional-refinement.mjs';
+import {genesisBatchLimit} from './transmutation-refinement.mjs';
+import {nexusBatchLimit} from './covenant-refinement.mjs';
 import {prepareAppliedSoulInsight,applySoulInsight} from './soul.mjs';
 import {soulIntent,validateSoul,prepareSoul,applySoul,prepareSoulAccess,applySoulAccess,soulAfter,soulView,contextualSoulTransformation,soulTransformationKinds} from './soul.mjs';
 import {inheritanceView} from './inheritance.mjs';
@@ -522,15 +525,15 @@ function contextualTraining(s,actorId){
  }
  // Native independent batch discovery uses only already eligible anatomy.
  // Offer the largest payable same-family batch, never a future prerequisite.
- for(const [key,owner,registry,kind,group,prepare] of [
-  ['dimensional','dimensional','dimensionalLaws','open-lattice-batch','group',prepareDimensional],
-  ['transmutation','transmutation','transmutationLaws','open-genesis-batch','axis',prepareTransmutation],
-  ['covenant','covenant','covenantLaws','open-nexus-batch','group',prepareCovenant]
+ for(const [key,owner,registry,kind,group,prepare,batchLimit] of [
+  ['dimensional','dimensional','dimensionalLaws','open-lattice-batch','group',prepareDimensional,latticeBatchLimit],
+  ['transmutation','transmutation','transmutationLaws','open-genesis-batch','axis',prepareTransmutation,genesisBatchLimit],
+  ['covenant','covenant','covenantLaws','open-nexus-batch','group',prepareCovenant,nexusBatchLimit]
  ]){
   const m=s[owner]?.[actorId],l=s[registry]?.[m?.law];if(!l?.groupedAptitude||!m.proofs.length)continue;
   const open=new Set(m.open),groups={};
   for(const [id,p] of Object.entries(l.positions))if(!open.has(id)&&p.minimum<=m.proofs.length&&p.requires.every(k=>open.has(k))&&!['core','nucleus','authority','sovereignty'].includes(p[group]))(groups[p[group]]??=[]).push(id);
-  for(const positions of Object.values(groups))for(let n=Math.min(8,positions.length);n>=2;n--){
+  for(const positions of Object.values(groups))for(let n=Math.min(batchLimit(s,actorId,l,m),positions.length);n>=2;n--){
    const target={location:actor.location,progress:0,[key]:{law:m.law,kind,positions:positions.slice(0,n),seconds:Math.max(30,2*n),dc:8}};
    const plan=prepare(s,{actorId},target);if(plan.reason||plan.action.cost>actor.mana)continue;
    add(key,target);break;

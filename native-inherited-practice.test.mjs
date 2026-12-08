@@ -110,3 +110,47 @@ test('First Firmament can discover paid ordinary construction without dispensing
  const before=m.deu;s.time+=p.action.seconds;applyGodhood(s,q,p,true);
  assert.equal(m.deu,before-300);assert.equal(m.proofs.length,1);assert.ok(x.target.godhood.positions.every(k=>m.open.includes(k)));validate(s);
 });
+
+import {historicalDimensional} from './dimensional.mjs';
+import {latticeBatchLimit} from './dimensional-refinement.mjs';
+import {genesisBatchLimit} from './transmutation-refinement.mjs';
+import {nexusBatchLimit} from './covenant-refinement.mjs';
+test('learned native construction removes the permanent low-aptitude single-position bottleneck',()=>{
+ // Pure limit arithmetic: attained rank, low talent and optional evolved
+ // inheritance only. No artificial advancement or resolution here.
+ const s={actors:{a:{living:{development:{potential:[],constitutions:[]}}}}},a='a',l={groupedAptitude:true};
+ for(const limit of [latticeBatchLimit,genesisBatchLimit,nexusBatchLimit]){
+  assert.equal(limit(s,a,l,{proofs:['awaken']}),1);
+  assert.equal(limit(s,a,l,{proofs:Array(4).fill('proof')}),2);
+  assert.ok(limit(s,a,l,{proofs:Array(13).fill('proof')})>=8);
+  assert.equal(limit(s,a,{...l,groupedAptitude:false},{proofs:Array(13).fill('proof')}),1);
+ }
+});
+test('earned Self-Aligning Lattice reduces actual construction expenditure and enlarges the eligible batch',()=>{
+ let s=make('dimensional','asteria'),a='a';s.actors.a.attribute=100;
+ const m=s.dimensional[a],l=s.dimensionalLaws[m.law],id='infinite-lattice-body';
+ // Historical founder fixture uses the actual current native structural
+ // owner. The gift awakening, evolution and subsequent batch are resolved.
+ Object.assign(m,historicalDimensional(s,a,{attainment:3}));gift(s,a,id);
+ m.sru=view(s,a,'player').dimensional.resonance.capacity;
+ const target=(kind,extra={})=>({location:s.actors.a.location,progress:0,dimensional:{law:m.law,kind,seconds:60,dc:1,...extra}});
+ s.targets['lattice-awakening']=target('awaken-dimensional-trait',{subject:id});
+ s=step(s,'cultivate-dimensional','lattice-awakening');
+ const current=s.dimensional[a];current.sru=view(s,a,'player').dimensional.resonance.capacity;current.strain=0;
+ const eligible=Object.keys(l.positions).filter(k=>l.positions[k].group==='pathway'&&!current.open.includes(k)&&l.positions[k].requires.every(x=>current.open.includes(x))).slice(0,6);
+ assert.equal(eligible.length,6);
+ const base=target('open-lattice-batch',{positions:eligible.slice(0,4)}),plain=prepareDimensional(s,{actorId:a},base);
+ assert.equal(plain.reason,undefined);
+ const beforeLimit=latticeBatchLimit(s,a,l,current);
+ s.targets['lattice-evolution']=target('evolve-dimensional-trait',{subject:id,stage:1});
+ s=step(s,'cultivate-dimensional','lattice-evolution');
+ const evolved=s.dimensional[a];evolved.sru=view(s,a,'player').dimensional.resonance.capacity;evolved.strain=0;
+ const improved=prepareDimensional(s,{actorId:a},base);assert.equal(improved.reason,undefined);
+ assert.ok(improved.sru<plain.sru);assert.ok(improved.strain<=plain.strain);
+ assert.ok(latticeBatchLimit(s,a,l,evolved)>=Math.max(6,beforeLimit));
+ const option=nativeProgressionOptions(s,a,'player').find(o=>o.kind==='open-lattice-batch'&&o.positions.length>=6);
+ assert.ok(option);const t=target('open-lattice-batch',{positions:option.positions});const p=prepareDimensional(s,{actorId:a},t);assert.equal(p.reason,undefined);
+ const reserve=evolved.sru,oldOpen=[...evolved.open],proofs=[...evolved.proofs];
+ s=step(s,'cultivate-dimensional',option.targetId);
+ assert.equal(s.dimensional[a].sru,reserve-p.sru);assert.deepEqual(s.dimensional[a].open,[...oldOpen,...option.positions]);assert.deepEqual(s.dimensional[a].proofs,proofs);validate(s);
+});

@@ -34,10 +34,20 @@ export function resolveRefinedBoundary(s,a,l,m,p,physical,success,scene={}){cons
  const funded=Math.min(strength,Math.floor((m.sru-(p.committedSru??0))/2));
  const residual=combat?applyIntrinsicDurability(s,a,scene,physical,success).plan[k].damage:e.damage;
  const absorbed=Math.min(residual,fundedInterception(e.damage,p.percent,funded,combat&&rank(m)>=7));if(absorbed<=0)return {plan:physical};const spent=Math.max(3,2*absorbed);m.sru-=spent;m.strain+=2;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,sruDelta:-spent,strainDelta:2}};}
-export function refinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{reserveBand:band(rank(m)),...(s.embodiedAscension===true?{attainedResonanceFactor:dimensionalAscension(s,l,m)}:{}),...(m.assessed?{reservePotentialPercent:profile(s,a,'resonance')[0],establishedPassageDiscount:profile(s,a,'anchoring')[2]}:{})}}:{};}
+export function refinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{reserveBand:band(rank(m)),...(s.embodiedAscension===true?{attainedResonanceFactor:dimensionalAscension(s,l,m)}:{}),...(m.assessed?{reservePotentialPercent:profile(s,a,'resonance')[0],establishedPassageDiscount:profile(s,a,'anchoring')[2],constructionLimit:latticeBatchLimit(s,a,l,m)}:{})}}:{};}
 
 // Ordinary multi-position alignment is limited to independent positions of one lattice group.
 // Infinite Lattice Body retains its distinct dependent-pair alignment and low strain.
 const batchLimits={F:1,E:1,D:1,C:1,B:2,A:3,S:5,SS:8};
-export function validateLatticeBatch(l,p){return !!l.refinementLaw&&only(p,['law','kind','seconds','dc','positions'])&&Array.isArray(p.positions)&&p.positions.length>=2&&p.positions.length<=8&&new Set(p.positions).size===p.positions.length&&p.seconds>=2*p.positions.length&&p.positions.every(k=>own(l.positions,k)&&!['nucleus','authority'].includes(l.positions[k].group)&&l.positions[k].group===l.positions[p.positions[0]].group);}
-export function prepareLatticeBatch(s,a,l,m,p,spend){const bad={reason:'dimensional-capability'};const natural=l.groupedAptitude&&rank(m)>0&&innateDimensional(s,a,l,'infinite-lattice-body','lattice'),n=p.positions?.length??0,limit=Math.max(batchLimits[grade(s,a,'lattice')]??1,natural?Math.min(8,4+2*(m.architecture?.['infinite-lattice-body']?.length??0)):0),minimum=l.groupedAptitude?(natural?1:limit>=2?2:4):4;if(!validateLatticeBatch(l,p)||rank(m)<minimum||n>limit||!p.positions.every(k=>!m.open.includes(k)&&l.positions[k].minimum<=rank(m)&&l.positions[k].requires.every(x=>m.open.includes(x))))return bad;return spend(natural?Math.ceil(l.openCost*n*3/4):l.openCost*n,natural?Math.ceil(n/2):n,{batch:[...p.positions]});}
+export function validateLatticeBatch(l,p){return !!l.refinementLaw&&only(p,['law','kind','seconds','dc','positions'])&&Array.isArray(p.positions)&&p.positions.length>=2&&p.positions.length<=(l.groupedAptitude?32:8)&&new Set(p.positions).size===p.positions.length&&p.seconds>=2*p.positions.length&&p.positions.every(k=>own(l.positions,k)&&!['nucleus','authority'].includes(l.positions[k].group)&&l.positions[k].group===l.positions[p.positions[0]].group);}
+const latticeEvolution=(s,a,l,m)=>l.groupedAptitude&&rank(m)>0&&innateDimensional(s,a,l,'infinite-lattice-body','lattice')?1+(m.architecture?.['infinite-lattice-body']?.length??0):0;
+// Learned construction throughput follows attained native architecture;
+// aptitude retains its early advantage and evolved congenital architecture
+// widens parallel formation without bypassing a single prerequisite.
+export function latticeBatchLimit(s,a,l,m){
+ const talent=batchLimits[grade(s,a,'lattice')]??1,r=rank(m),e=latticeEvolution(s,a,l,m);
+ if(!l.groupedAptitude)return r>=4?talent:1;
+ const capacity=Math.min(32,Math.max(talent,band(rank(m)),e?(2+2*e)*band(rank(m)):0));
+ return r>=(e?1:capacity>=2?2:4)?capacity:1;
+}
+export function prepareLatticeBatch(s,a,l,m,p,spend){const bad={reason:'dimensional-capability'};const e=latticeEvolution(s,a,l,m),n=p.positions?.length??0,limit=latticeBatchLimit(s,a,l,m);if(!validateLatticeBatch(l,p)||n>limit||!p.positions.every(k=>!m.open.includes(k)&&l.positions[k].minimum<=rank(m)&&l.positions[k].requires.every(x=>m.open.includes(x))))return bad;return spend(e?Math.ceil((l.openCost*n)*[0,75,65,50][e]/100):l.openCost*n,e?Math.ceil(n/(e+1)):n,{batch:[...p.positions]});}
