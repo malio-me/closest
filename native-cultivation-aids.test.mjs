@@ -533,3 +533,28 @@ test('Genesis aptitude improvement preserves native genesis-prefixed families an
  assert.equal(ps.find(g=>g.disciplines.includes('transmutation')).profile,'SS');
  assert.equal(genesisPotential(s,a,l),null);
 });
+
+
+test('advanced Genesis organ modification uses paid breakthrough aid without substituting anatomy or substrate',async()=>{
+ const {historicalGenesis}=await import('./transmutation.mjs');
+ let s=make('transmutation','elaris');const a='a',item='verdan-root';s.actors.a.attribute=20;
+ const m=s.transmutation.a,l=s.transmutationLaws[m.law];
+ Object.assign(m,historicalGenesis(s,a,{stage:5,organ:'heart'}));
+ const next=historicalGenesis(s,a,{stage:6,organ:'heart',modifications:['heart']});m.study=next.study;
+ m.open=next.open.filter(k=>l.positions[k].minimum<=5);m.gcu=view(s,a,'player').transmutation.charge.capacity;m.metabolic=view(s,a,'player').transmutation.metabolic.capacity;
+ s.goods.stocks.a[l.substrate]=10;s.goods.stocks.a[item]=(s.goods.stocks.a[item]??0)+1;
+ const base={location:s.actors.a.location,progress:0,transmutation:{law:m.law,kind:'modify-organ',subject:'heart',seconds:60,dc:10}};
+ const plain=prepareTransmutation(s,{actorId:a},base);assert.equal(plain.reason,undefined);assert.equal(plain.proof,'modification');
+ const modifier=Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+plain.modifier;base.transmutation.dc=Math.max(1,modifier+5);
+ s.targets['genesis-heart-proof']=base;s.targets['genesis-aided-heart-proof']={...structuredClone(base),cultivationAid:{kind:'material',item}};
+ const target=s.targets['genesis-aided-heart-proof'],prepared=prepareTransmutation(s,{actorId:a},target),support=prepareCultivationAid(s,{actorId:a},target,{transmutation:prepared});
+ assert.equal(support.mode,'breakthrough');assert.ok(support.proofModifier>=2);assert.equal(prepared.gcu,plain.gcu);assert.equal(prepared.metabolic,plain.metabolic);assert.equal(prepared.strain,plain.strain);assert.deepEqual(prepared.consume,plain.consume);
+ const missing=structuredClone(s);missing.goods.stocks.a[l.substrate]=0;assert.equal(prepareTransmutation(missing,{actorId:a},base).reason,'substrate');
+ const overlapping=structuredClone(s);overlapping.goods.stocks.a[item]=1;const simulated={...prepareTransmutation(s,{actorId:a},target),consume:{item,amount:1}};assert.equal(prepareCultivationAid(overlapping,{actorId:a},target,{transmutation:simulated}).reason,'cultivation-aid');
+ validate(s);s.rng=0;
+ const request=q(s,'cultivate-transmutation','genesis-aided-heart-proof'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+ assert.equal(out.result.cultivationAid.mode,'breakthrough');assert.equal(out.state.transmutation.a.proofs.length,6);assert.deepEqual(out.state.transmutation.a.modifications,['heart']);
+ assert.equal(out.state.transmutation.a.gcu,m.gcu-plain.gcu);assert.equal(out.state.transmutation.a.metabolic,m.metabolic-plain.metabolic);
+ assert.equal(out.state.goods.stocks.a[l.substrate]??0,s.goods.stocks.a[l.substrate]-plain.consume.amount-(item===l.substrate?1:0));assert.equal(out.state.goods.stocks.a[item]??0,s.goods.stocks.a[item]-1-(item===l.substrate?plain.consume.amount:0));
+ assert.deepEqual(out.state.transmutation.a.open,m.open);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+});

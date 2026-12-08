@@ -21,11 +21,12 @@ const specs={martial:['martial','martialLaws',['condition','refine-pathway','stu
  // new permissions, pacts and world claims never become aided shortcuts.
 const transitions={
  martial:['prove','awaken-vital','prove-network','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex'],
- soul:['perceive','fortify','resonate','condense','core','palace','refine'],
+ soul:['awaken','perceive','fortify','resonate','condense','core','palace','refine','projection','incarnation','multiplicity','dominion','true-soul','undying-soul','sovereign-soul','world-soul','astral-soul','primordial-soul'],
  arcane:['advance-circle'],runic:['advance-order'],
- dimensional:['attune-anchor'],transmutation:['attune','cellular'],
- covenant:['attune-spirit'],mysticism:['consecrate'],
- godhood:['ignite-spark','stabilize-circulation','anchor-existence']
+ dimensional:['awaken','attune-anchor','raise-boundary','form-pocket','establish-sanctuary','assert-spatial-authority','establish-dominion','raise-world-boundary','unify-space'],
+ transmutation:['attune','cellular','reconstruct-tissue','restore-organ','modify-organ','integrate-systems','refine-constitution','imprint-heredity','grow-architecture'],
+ covenant:['attune-spirit'],mysticism:['commune','consecrate','benediction','form-vessel','manifest'],
+ godhood:['ignite-spark','stabilize-circulation','anchor-existence','manifest-authority']
 };
 // Replenishment and repair are separate material properties, not a general
 // cultivation bonus. Only actions with a native recovery owner qualify.
@@ -115,6 +116,10 @@ export function prepareCultivationAid(s,q,t,plans){
  if(!validCultivationAid(s,t))return {reason:'cultivation-aid'};
  const {key,p,l,breakthrough,recovery}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key);
  if(!m||!plan||plan.reason||!support)return {reason:'cultivation-aid'};
+ // Native substrate and the supplemental material are distinct portions.
+ // Applies to all eligible preparation, heritage, construction and proof
+ // actions, including a Genesis organ modification or hereditary imprint.
+ if(support.amount&&plan.consume?.item===support.item&&(s.goods.stocks[support.owner]?.[support.item]??0)<plan.consume.amount+support.amount+(s.actors[q.actorId].agency?.livelihood?.stock?.[support.item]??0))return {reason:'cultivation-aid'};
  if(t.cultivationAid.potential){
   // Only an assessed practitioner can attempt this rare irreversible
   // refinement. The actual specimen is spent even if absorption fails.
@@ -158,9 +163,6 @@ export function prepareCultivationAid(s,q,t,plans){
   // compatible regenerative substrate. Do not remove injury gates or
   // replace ordinary Genesis substrate, time, or strain.
   if(!['medicine','material'].includes(support.kind))return {reason:'cultivation-aid'};
-  // A Genesis substrate may itself be a regenerative material. Reserve
-  // both expenditures, rather than counting the same physical unit twice.
-  if(plan.consume?.item===support.item&&(s.goods.stocks[support.owner]?.[support.item]??0)<plan.consume.amount+support.amount+(s.actors[q.actorId].agency?.livelihood?.stock?.[support.item]??0))return {reason:'cultivation-aid'};
   const discount=Math.min(50,Math.floor(support.value/40)*10);
   const field={martial:'vitalCost',soul:'su',arcane:'cost',dimensional:'sru',transmutation:'gcu'}[key];
   const container=key==='arcane'?'action':['martial','soul'].includes(key)?'p':null;
@@ -195,6 +197,12 @@ export function prepareCultivationAid(s,q,t,plans){
   // The caller has already obtained the normal, payable native proof plan.
   // Certain repeated spatial/Genesis applications are not first breakthroughs.
   if(['dimensional','transmutation','covenant'].includes(key)&&!plan.proof||plan.action.dc<=0||!Number.isSafeInteger(plan.modifier))return {reason:'cultivation-aid'};
+  // A recurrent sacred/divine application may have the same native kind
+  // as a first proof. The existing rank determines which one is advancing.
+  // All patron permissions, owned architecture and resource checks have
+  // already passed in the native planner; none is supplied by the aid.
+  if(key==='mysticism'&&({commune:0,consecrate:1,benediction:2,'form-vessel':4,manifest:5}[p.kind]!==m.proofs.length))return {reason:'cultivation-aid'};
+  if(key==='godhood'&&({'ignite-spark':0,'stabilize-circulation':1,'anchor-existence':3,'manifest-authority':6}[p.kind]!==m.proofs.length))return {reason:'cultivation-aid'};
   const {factor,...paid}=support,proofModifier=Math.min(5,factor-1);
   if(!Number.isSafeInteger(plan.modifier+proofModifier))return {reason:'cultivation-aid'};
   plan.modifier+=proofModifier;
