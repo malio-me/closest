@@ -40,3 +40,29 @@ test('household focus stays in family inventory and cannot be used by an outside
  s.actors.a.location=teacher.location;assert.equal(prepareCultivationAid(s,{actorId:'a'},assisted,{arcane:p}).reason,'cultivation-aid');
  assert.equal(make('arcane','asteria','standard').goods.items['lucent-quartz'],undefined);
 });
+
+import {beastMaterial} from './hunt-crafting.mjs';
+import {prepareSoul,applySoul} from './soul.mjs';
+test('rare trophies provide stronger discipline-specific study only when actually acquired',()=>{
+ let s=make();s.actors.a.attribute=100;s.economy.balances.a=100;
+ const item='cinderwake-core-shard',merchant='guild-adventurers';
+ assert.equal(s.goods.items[item].material.properties['cultivation-arcane'],260);
+ assert.equal(beastMaterial(item).material.properties['cultivation-arcane'],undefined);
+ // A stock fixture represents a recovered trophy already consigned to the
+ // guild. Acquisition and subsequent expenditure use real engine actions.
+ s.goods.stocks[merchant][item]=1;
+ s=step(s,'buy','buy-recovered-'+item).state;assert.equal(s.goods.stocks[merchant][item],undefined);
+ const base=practice(s),t={...base,cultivationAid:{kind:'material',item}};
+ s.targets['rare-aid']=t;const plain=prepareArcane(s,{actorId:'a'},base);
+ const out=step(s,'cultivate-arcane','rare-aid');assert.equal(out.result.cultivationAid.factor,6);
+ assert.equal(out.state.arcane.a.study.flame,plain.gain*6);assert.equal(out.state.goods.stocks.a[item],undefined);validate(out.state);
+});
+test('the Velmar Soul focus supports actual local perception study after awakening',()=>{
+ const s=make('soul','lythria'),a='velmar-head',house='house-velmar',item='ancestral-soul-focus',m=s.souls[a],q={actorId:a};
+ assert.equal(s.goods.stocks[house][item],1);
+ if(!m.proofs.length){const p=prepareSoul(s,q,s.targets['velmar-initiation']);assert.equal(p.reason,undefined);applySoul(s,q,p,true);}
+ const t=s.targets['velmar-study-perception'],p=prepareSoul(s,q,t),base=p.gain;
+ assert.equal(p.reason,undefined);
+ const aid=prepareCultivationAid(s,q,{...t,cultivationAid:{kind:'treasure',item}},{soul:p});
+ assert.equal(aid.factor,4);assert.equal(p.gain,4*base);assert.equal(s.goods.stocks[house][item],1);validate(s);
+});

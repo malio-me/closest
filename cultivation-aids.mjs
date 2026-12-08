@@ -4,11 +4,14 @@ import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
 import {craftedMedicine} from './field-items.mjs';
 import {prepareKinship} from './families.mjs';
 import {applyRecipeBatch} from './goods.mjs';
+import {annihilatedLocation} from './world-scope.mjs';
 // Native law owns progress and proof. Goods own physical stock, quality,
 // provenance and wear. An assisted session is an explicit alternative.
 const specs={martial:['martial','martialLaws',['condition','refine-pathway','study-technique']],soul:['souls','soulLaws',['study-perception','study-resonance','study-refinement']],arcane:['arcane','arcaneLaws',['study-principle','practice-spell']],runic:['runic','runicLaws',['study-glyph','practice-pattern']],dimensional:['dimensional','dimensionalLaws',['study']],transmutation:['transmutation','transmutationLaws',['study']],covenant:['covenant','covenantLaws',['study']],mysticism:['mysticism','mysticismLaws',['study-liturgy']],godhood:['divineFirmaments','divineFirmamentLaws',['refine-firmament']]};
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const property=k=>'cultivation-'+k;
+const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>k.startsWith('cultivation-')&&v>=40);
+const aidFactor=(x,kind,v)=>1+Math.min(kind==='material'&&(x.material?.grade??0)>=5?5:3,Math.floor(v/40));
 function practice(s,t){
  const key=Object.keys(specs).find(k=>t[k]),p=key&&t[key],l=p&&s[specs[key][1]]?.[p.law];
  return l?.groupedAptitude&&specs[key][2].includes(p.kind)?{key,p,l}:null;
@@ -29,7 +32,7 @@ export function validCultivationAid(s,t){
 }
 function access(s,a,t,k){
  const d=t.cultivationAid,x=s.goods.items[d.item],actor=s.actors[a];
- if(actor.location!==t.location)return null;
+ if(actor.location!==t.location||annihilatedLocation(s,t.location))return null;
  if(t.kinshipAccess&&prepareKinship(s,t,a)?.reason)return null;
  const v=value(s,d.item,k,d.kind);
  if(v<40||Object.values(x.appraisal??{}).some(f=>!actor.knowledge.includes(f)))return null;
@@ -41,13 +44,15 @@ function access(s,a,t,k){
   if(!localFacilities(s,a,institution).some(([id])=>id===d.item))return null;
   const integrity=equipmentCondition(s,d.item),wear=s.goods.recipes[x.creationRecord.design].creation.facility.durability?.wear??0;
   if(integrity&&integrity.remaining<wear)return null;
-  return {kind:d.kind,item:d.item,owner,value:v,factor:1+Math.min(3,Math.floor(v/40)),...(wear?{wear}:{})};
+  return {kind:d.kind,item:d.item,owner,value:v,factor:aidFactor(x,d.kind,v),...(wear?{wear}:{})};
  }
  const family=d.kind==='treasure'&&t.kinshipAccess?.family,owner=family||a;
  if(family&&(!s.organisations?.[family]?.members[a]||!actor.knowledge.includes(s.organisations[family].entryFact??'fact-'+family)))return null;
  if(!(s.goods.stocks[owner]?.[d.item]>0))return null;
+ // Ordinary autonomous practice may not consume protected livelihood stock.
+ if(['material','medicine'].includes(d.kind)&&actor.agency&&(s.goods.stocks[owner][d.item]-1)<(actor.agency.livelihood?.stock?.[d.item]??0))return null;
  if(d.kind==='medicine'&&t[k].seconds<craftedMedicine(s,d.item).seconds)return null;
- return {kind:d.kind,item:d.item,owner,value:v,factor:1+Math.min(3,Math.floor(v/40)),...(['medicine','material'].includes(d.kind)?{amount:1}:{})};
+ return {kind:d.kind,item:d.item,owner,value:v,factor:aidFactor(x,d.kind,v),...(['medicine','material'].includes(d.kind)?{amount:1}:{})};
 }
 export function prepareCultivationAid(s,q,t,plans){
  if(!t.cultivationAid)return null;
@@ -74,11 +79,11 @@ export function applyCultivationAid(s,p){
 // item makes a previously registered assisted option unusable.
 export function cultivationAidCandidates(s,a){
  const actor=s.actors[a];if(!actor||!s.goods)return [];
- const stock=Object.entries(s.goods.stocks[a]??{}).filter(([,n])=>n>0).map(([id])=>id);
- const facilities=localFacilities(s,a).map(([id])=>id);
+ const stock=Object.entries(s.goods.stocks[a]??{}).filter(([id,n])=>n>0&&hasCultivationProperty(s.goods.items[id])).map(([id])=>id);
+ const facilities=localFacilities(s,a).filter(([,x])=>hasCultivationProperty(x)).map(([id])=>id);
  const groups=Object.keys(s.organisations??{}).filter(id=>s.organisations[id].members[a]);
- for(const owner of groups)for(const [id] of localFacilities(s,a,owner))if(!facilities.includes(id))facilities.push(id);
- const household=groups.filter(id=>s.families?.[id]&&!prepareKinship(s,{kinshipAccess:{family:id}},a)?.reason);
+ for(const owner of groups)for(const [id] of localFacilities(s,a,owner))if(!facilities.includes(id)&&hasCultivationProperty(s.goods.items[id]))facilities.push(id);
+ const household=groups.filter(id=>s.families?.[id]&&!prepareKinship(s,{kinshipAccess:{family:id}},a)?.reason&&Object.keys(s.goods.stocks[id]??{}).some(k=>hasCultivationProperty(s.goods.items[k])));
  if(!stock.some(id=>['material','medicine','tool'].includes(s.goods.items[id]?.kind))&&!facilities.length&&!household.length)return [];
  const result=[];
  for(const t of Object.values(s.targets)){
@@ -101,7 +106,9 @@ export function cultivationGoods(){
   'lucent-quartz':{name:'Lucent resonance quartz',kind:'material',material:material('Luminspire','crystal',{'cultivation-arcane':120,'cultivation-runic':100,'cultivation-soul':80,'cultivation-dimensional':70,hardness:160})},
   'votive-amber':{name:'Votive amber',kind:'material',material:material('Highmere','resin',{'cultivation-covenant':100,'cultivation-mysticism':90,'cultivation-godhood':70})},
   'verdan-cultivation-tonic':{name:'Prepared Verdan cultivation tonic',kind:'medicine'},
-  'lucent-practice-chamber':{name:'Lucent practice chamber',kind:'facility'}
+  'lucent-practice-chamber':{name:'Lucent practice chamber',kind:'facility'},
+  'verdan-conditioning-pavilion':{name:'Verdan conditioning pavilion',kind:'facility'},
+  'votive-contemplation-sanctum':{name:'Votive contemplation sanctum',kind:'facility'}
  };
  for(const k of ['martial','soul','arcane','runic'])items['ancestral-'+k+'-focus']={name:'Ancestral '+k+' cultivation focus',kind:'tool',material:material('Ancestral household treasury','heirloom',{[property(k)]:180},6)};
  return items;

@@ -539,10 +539,10 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  // Normal campaigns do not simulate wildlife demographics or feeding.
  // Keep regional life scope for world-scale powers and genuine extinction.
  const habitat=h=>{if(!detailedWildlife)for(const b of Object.values(h.biospheres??{})){delete b.diet;delete b.reproduction;delete b.pressure;b.abstract=true;}return h;};
- for(const b of wildernessBatches({...helpers,route,detailedWildlife,beastHeritages:chosenHeritages}))s=register(s,habitat(b),'wilderness-'+Object.keys(b.worldScopes)[0]);
+ for(const b of wildernessBatches({...helpers,route,detailedWildlife,progressionDifficulty,beastHeritages:chosenHeritages}))s=register(s,habitat(b),'wilderness-'+Object.keys(b.worldScopes)[0]);
  s=register(s,habitat(dragonTerritory({...helpers,route})),'auroral-dragon-territory');
  s=register(s,habitat(griffinHighlands({...helpers,route,detailedWildlife,beastHeritages:chosenHeritages})),'crownwind-highlands');
- for(const b of greatBestiary({...helpers,route,detailedWildlife}))s=register(s,b,'bestiary-'+Object.keys(b.worldScopes)[0]);
+ for(const b of greatBestiary({...helpers,route,detailedWildlife,progressionDifficulty}))s=register(s,b,'bestiary-'+Object.keys(b.worldScopes)[0]);
  const craft=huntCraftFoundation(helpers,progressionDifficulty);s=register(s,craft,'hunt-craft-foundation');
  const weaponActions={targets:{}};for(const [key,x] of Object.entries(s.targets)){if(x.combat?.hunterKit&&['resonance-flare','spirit-seal'].includes(x.combat.hunterKit)){const id=key.replace('-counter-'+x.combat.hunterKit,'-weapon-counter');const t=structuredClone(x);delete t.combat.hunterKit;t.combat.weapon=true;t.combat.damage=18;weaponActions.targets[id]=t;const special=structuredClone(t);special.combat.weaponPower=true;special.context.requiresKnowledge.push(x.combat.hunterKit==='resonance-flare'?'fact-ember-resonance':'fact-oath-severance');weaponActions.targets[id.replace('-weapon-counter','-weapon-release')]=special;}}
  for(const [key,t] of Object.entries(weaponActions.targets))if(key.endsWith('-weapon-counter')&&t.combat.damageKind==='magical'){

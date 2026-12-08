@@ -16,7 +16,23 @@ export const huntMaterials={
  'moonleaf':material(2,'common',90,90,'Elderroot Wilds','herb',{medicine:80},['restorative']),
  'winter-moss':material(2,'common',85,90,'Whitefang Pass','herb',{medicine:65},['soothing'])
 };
-export function beastMaterial(id){const m=Object.hasOwn(huntMaterials,id)?huntMaterials[id]:undefined;return m?{material:structuredClone(m)}:{};}
+// New high-law worlds expose distinct usable properties on actual trophies.
+const cultivationTrophies={
+ 'ashglass-eye':{'cultivation-dimensional':220,'cultivation-soul':180},
+ 'redspire-stinger':{'cultivation-transmutation':240},
+ 'tidevault-scale':{'cultivation-martial':320,'cultivation-dimensional':280},
+ 'cinderwake-core-shard':{'cultivation-arcane':260,'cultivation-runic':260},
+ 'oathgrave-sigil-fragment':{'cultivation-covenant':260,'cultivation-mysticism':220,'cultivation-godhood':180},
+ 'gilded-mimic-membrane':{'cultivation-transmutation':160},
+ 'glasswing-scale':{'cultivation-runic':100},
+ 'thornstag-antler':{'cultivation-martial':110,'cultivation-transmutation':100}
+};
+export function beastMaterial(id,progressionDifficulty='standard'){
+ const m=Object.hasOwn(huntMaterials,id)?huntMaterials[id]:undefined;if(!m)return {};
+ const profile=structuredClone(m);
+ if(progressionDifficulty==='high'&&Object.hasOwn(cultivationTrophies,id))Object.assign(profile.properties,cultivationTrophies[id]);
+ return {material:profile};
+}
 const smith='smithing',alchemy='alchemy',artificers='guild-artificers',alchemists='guild-alchemists',forge='asteria-capital',lab='elaris-capital';
 export function huntCraftProfessions(){return {
  [smith]:{skills:['forging','enchantment'],qualifications:['beast-forging','resonant-forging'],levels:[{cp:0,title:'Apprentice smith'},{cp:4,title:'Beast-material smith',recognition:{qualifications:['beast-forging']}},{cp:12,title:'Resonant artificer',recognition:{qualifications:['resonant-forging'],mastery:{enchantment:20}}}]},
@@ -106,6 +122,16 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
   const chamber='build-lucent-practice-chamber';
   b.recipes[chamber]={inputs:{'lucent-quartz':4,'forge-backing':4},outputs:{'lucent-practice-chamber':1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential:{profession:smith,qualification:'beast-forging'},creation:{profession:smith,skills:['forging'],properties:{'cultivation-arcane':['lucent-quartz'],'cultivation-runic':['lucent-quartz'],'cultivation-soul':['lucent-quartz'],'cultivation-dimensional':['lucent-quartz'],hardness:['lucent-quartz']},challenge:55,facility:{access:'public',durability:{property:'hardness',divisor:10,wear:1}}}};
   b.targets[chamber]=goods(forge,{kind:'craft',recipe:chamber,cost:8,seconds:1800,dc:12,uses:8});
+  // Other native disciplines can commission actual private facilities.
+  // Backing metal provides structural condition, not cultivation output.
+  for(const [item,resource,location,systems] of [
+   ['verdan-conditioning-pavilion','verdan-root',lab,['martial','transmutation']],
+   ['votive-contemplation-sanctum','votive-amber','valedorn-capital',['covenant','mysticism','godhood']]
+  ]){
+   const design='build-'+item;
+   b.recipes[design]={inputs:{[resource]:4,'forge-backing':4},outputs:{[item]:1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential:{profession:smith,qualification:'beast-forging'},creation:{profession:smith,skills:['forging'],properties:{...Object.fromEntries(systems.map(k=>['cultivation-'+k,[resource]])),toughness:['forge-backing']},challenge:55,facility:{access:'private',durability:{property:'toughness',divisor:10,wear:1}}}};
+   b.targets[design]=goods(location,{kind:'craft',recipe:design,cost:8,seconds:1800,dc:12,uses:8});
+  }
  }
  return b;
 }

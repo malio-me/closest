@@ -61,7 +61,7 @@ export function addHouseHeritage(b,slug,house,place,leader,heir,progressionDiffi
    for(const [i,tissue] of tissues.entries()){training('prove-'+tissue,'prove-'+tissue,95-i*2);training('condition-'+tissue,'condition-'+tissue,94-i*2,true);}
    training('circulate','circulate',55,true);continue;
   }
-  if(h.system==='soul'){training('initiation','initiation',95);training('awaken-lineage','awaken',90);training('meditate','meditate',55,true);continue;}
+  if(h.system==='soul'){training('initiation','initiation',95);training('awaken-lineage','awaken',90);if(progressionDifficulty==='high')training('perception-study','study-perception',70,true);training('meditate','meditate',55,true);continue;}
   if(arcane)training('ignite','ignite',95);
   training('awaken-lineage','awaken',90);
   training('civil-study','study',70,true);
@@ -77,5 +77,6 @@ export function addHouseHeritage(b,slug,house,place,leader,heir,progressionDiffi
  }else if(h.system==='soul'){
   const add=(id,kind,extra={})=>b.targets[slug+'-'+id]=target(kind,{cost:0,su:0,seconds:120,...extra});
   add('initiation','awaken');add('awaken','awaken-trait',{subject:h.trait});add('meditate','meditate',{effort:10});
+  if(progressionDifficulty==='high')for(const subject of ['perception','resonance','refinement'])add('study-'+subject,'study-'+subject,{effort:4,su:1,seconds:120});
  }
 }
