@@ -1,5 +1,10 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 close native contact observation and armed interruption
+
+Exact 120079c ordinary job 147607219707 passed 241/241, including actual manufactured weapon force transmission, wear and exertion; protected native milestone passed. The existing earlier reaction path excluded all non-Arcane armed native preparation, and first observation excluded direct native Martial/Genesis bodily motion. Permit the existing interruptible native contact path for a close real prepared Martial technique or already active Genesis form, including a compatible equipped carrier. Keep projected force, scope, new proof, transformation activation, external consent and remote effects out of this new contact cue. Recognition, local visibility, actual reflexes, physical control, separately funded response, and current native settlement remain authoritative. A disarm spends the interrupted native preparation as before but does not create weapon contact wear or transfer the item. No new timing or NPC decision owner; equal-contact arbitration unchanged. Add actual manufactured blade and declared attained Martial peer scenario with observed response, independent control, exact Vital expenditure, no wear on interruption, replay and unrecognised no-reaction comparison. Focused CI requested; no merge or campaign migration.
+
+
 ## 8 December — A04 attained weapon carrier and expenditure
 
 Exact 6026e06 focused CI passed 220/220 (job 147599493260), including high-law Spatial/Genesis/Covenant preparation and trusted in-scene divine custodian and patron response. A02 representative implementation and calibration accepted for continued development, not a claim of every fresh high-law journey or final balance. A03 remains closed absent defects. Resume A04 combat.

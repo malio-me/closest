@@ -1981,6 +1981,15 @@ function localExchange(p){
  return c?.repeatable===true&&(['strike','guard','reposition','reinforce'].includes(c.kind)||c.kind==='control'&&['grapple','disarm','escape','maintain','pin','capture'].includes(c.mode))&&Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k))&&
   !p.arena&&!p.sponsorship&&!p.circlePrize&&!p.patronageEffect&&!p.utility&&!p.grand&&!p.support&&!p.travel;
 }
+// Close native bodily delivery has an observable physical carrier. A
+// projection or remote native effect does not become visible merely
+// because its damage channel is kinetic.
+function closeNativeContact(s,p){
+ const t=p.t,c=t.combat;
+ return s.embodiedAscension===true&&c?.kind==='strike'&&c.scaling==='native'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&
+  (!!p.technique&&!!t.martialUse&&!t.martialUse.scope&&!['projection','intent','manifestation'].includes(t.martialUse.application)||
+   t.transmutationUse?.application==='metamorphic'&&!!p.transmutation?.metamorph&&!p.transmutation.proof&&!p.transmutation.consume&&!p.transmutation.vital);
+}
 function preparableStrike(s,p){
  const t=p.t,c=t.combat;
  if(!localExchange(p)||c.kind!=='strike'||c.naturalForm||c.hunterKit)return false;
@@ -1990,7 +1999,7 @@ function preparableStrike(s,p){
  if(c.weapon){
   if(!p.combat.weapon||c.reinforcement)return false;
   if(!exchangeNative.some(k=>Object.hasOwn(t,k)))return !c.scaling&&c.damageKind==='kinetic';
-  if(!t.arcaneUse)return false;
+  if(!t.arcaneUse&&!closeNativeContact(s,p))return false;
  }
  if(!exchangeNative.some(k=>Object.hasOwn(t,k)))return !c.scaling&&c.damageKind==='kinetic';
  if(c.reinforcement===true&&t.martialUse)return c.damageKind==='kinetic'&&!!p.technique;
@@ -2107,7 +2116,7 @@ function preparationCue(s,q,p,b){
  const impairedReflex=y.living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)));
  // A two-second preparation requires earned intact reflexes to notice
  // ordinary motion quickly enough; normal actors keep their old window.
- if(c.damageKind==='kinetic'&&(!c.scaling&&!exchangeNative.some(k=>Object.hasOwn(t,k))||c.reinforcement===true)&&!blocked&&distance<=2+(body.perception??0)&&(!fast||s.embodiedAscension===true&&!impairedReflex&&(body.reflexes??0)>=2))return 'visible-preparation';
+ if(c.damageKind==='kinetic'&&(!c.scaling&&!exchangeNative.some(k=>Object.hasOwn(t,k))||c.reinforcement===true||closeNativeContact(s,p))&&!blocked&&distance<=2+(body.perception??0)&&(!fast||s.embodiedAscension===true&&!impairedReflex&&(body.reflexes??0)>=2))return 'visible-preparation';
  // Only direct already-preparable applications, not generic magic detection.
  // Eyes/formed circuits and spiritual perception use their own native laws.
  // The existing channel-specific evasion score bounds the candidate sensing

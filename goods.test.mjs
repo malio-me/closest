@@ -1639,3 +1639,45 @@ test('attained close weapon delivery pays material wear and bodily exertion with
  const broken=structuredClone(s);broken.goods.wear={[blade]:e.integrity.maximum};reject(broken,'attempt','strike','equipment-capability');
  const exhausted=structuredClone(s);exhausted.actors.a.living.health.stamina=1;reject(exhausted,'attempt','strike','stamina');
 });
+
+test('visible native blade contact allows an independently chosen peer disarm before impact without spending weapon wear',async()=>{
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs');
+ const {historicalMC01,meridians}=await import('./martial-mc01.mjs');
+ let {s,blade}=equipmentFixture(true);
+ const foundation=martialProductionFoundation(),law='foundation-martial',technique='peer-blade-art';
+ const talent={group:'martial',disciplines:['martial'],profile:'C'};
+ const registration=author(s,{...foundation,martialEnroll:{a:{law,talent},b:{law,talent}},martialTechniques:{...foundation.martialTechniques,[technique]:{law,name:'Peer blade art',pathways:[meridians[0]],sea:false,benchmark:12,vitalCost:3,modifier:2,applications:['cut']}}});
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));s=registration.state;
+ s.embodiedAscension=true;
+ Object.assign(s.martial.a,historicalMC01(s,'a',{realm:6,meridians:1,learnedTechniques:[technique],vital:45}));
+ Object.assign(s.martial.b,historicalMC01(s,'b',{realm:6,meridians:1,vital:0}));
+ for(const id of ['a','b'])Object.assign(s.actors[id].living.health,{stamina:100,maxStamina:100});
+ s.actors.a.attribute=30;s.actors.b.attribute=200;s.actors.b.controller='world';
+ s.goods.recipes.design.creation.equipment.system='martial';
+ s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};
+ s=step(s,'equip','readyBlade');
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
+ s.world.entities['known-native-blade']={kind:'person',name:'Known fighter',summary:'A recognised local opponent',links:[{kind:'actor',id:'a'}],revision:s.revision};
+ s.world.facts['fact-known-native-blade']={entityId:'known-native-blade',text:'Recognised fighter',kind:'fact',discovery:'narrative',revision:s.revision};
+ s.actors.b.knowledge.push('fact-known-native-blade');
+ s.targets.strike.context.seconds=8;s.targets.strike.context.cost=0;
+ Object.assign(s.targets.strike.combat,{scaling:'native',repeatable:true,tempo:'heavy',reach:2,damage:1});
+ s.targets.strike.martialUse={law,technique,application:'cut'};
+ s.targets.disarm={location:'yard',progress:0,context:{actorId:'b',description:'Disarm the attacker',cost:1,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'disarm',opponent:'a',requires:['grip','movement'],repeatable:true}};
+ s.actors.b.agency={personality:{ambition:80,diligence:60,caution:60,compassion:20,sociability:20},relationships:{},goals:[{id:'disarm',intent:'attempt',targetId:'disarm',motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ validate(s);
+ const request=req(s,'attempt','strike'),out=resolveEncounter(s,request,'player'),after=out.state;
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(after);
+ assert.equal(out.result.combat.exchange?.reaction.disarmed,blade,JSON.stringify(out.result));
+ assert.equal(out.result.combat.exchange.reaction.awareness,'visible-preparation');
+ assert.equal(out.result.combat.interrupted,'equipment-capability');assert.equal(out.result.combat.damage,0);
+ assert.equal(after.time,s.time+5);assert.equal(after.martial.a.vital,s.martial.a.vital-3);
+ assert.equal(after.martial.b.vital,0);assert.equal(after.goods.stocks.a[blade],1);assert.equal(after.goods.equipment.a,undefined);
+ assert.equal(after.goods.wear?.[blade],s.goods.wear?.[blade]);
+ assert.ok(!out.result.combat.execution.expenditure.some(x=>x.resource==='equipment-integrity'));
+ assert.deepEqual(resolveEncounter(after,request,'player'),{state:after,result:out.result});
+ // Knowledge and ordinary visibility are still independent requirements.
+ const unseen=structuredClone(s);unseen.actors.b.knowledge=[];
+ const full=resolveEncounter(unseen,request,'player');assert.equal(full.result.status,'committed',JSON.stringify(full.result));validate(full.state);
+ assert.equal(full.result.combat.exchange,undefined);assert.ok(full.state.goods.wear[blade]>0);assert.equal(full.state.martial.a.vital,s.martial.a.vital-3);
+});
