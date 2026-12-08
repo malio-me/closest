@@ -1,3 +1,4 @@
+import {protectedCultivationLoss} from './native-trauma.mjs';
 import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './runic-host.mjs';
 import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
 import {infrastructureKinds,validateCovenantInfrastructure,registerCovenantInfrastructure,validateInfrastructureTarget,prepareInfrastructure,consumeInfrastructure,applyInfrastructure,covenantInfrastructureView,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
@@ -182,7 +183,7 @@ export function prepareCovenant(s,q,t){
 }
 export function applyCovenant(s,q,p,success){
  const a=q.actorId,m=mFor(s,a),before=m.cru;m.cru-=p.cru;m.strain+=p.strain;
- const limit=lawFor(s,a).maxStrain,backlash=!success&&p.intensiveCultivation?Math.min(limit-m.strain,Math.ceil(limit/20)):0;m.strain+=backlash;consumeMiddlePermission(s,p);consumeAdvancedPermission(s,p);consumeSovereignPermission(s,p);consumeInfrastructure(s,a,p);
+ const limit=lawFor(s,a).maxStrain,backlash=!success&&p.intensiveCultivation?protectedCultivationLoss(Math.min(limit-m.strain,Math.ceil(limit/20)),p.cultivationProtection):0;m.strain+=backlash;consumeMiddlePermission(s,p);consumeAdvancedPermission(s,p);consumeSovereignPermission(s,p);consumeInfrastructure(s,a,p);
  if(success){
  if(p.kind==='assess')m.assessed=true;
  if(p.perceive){m.perceived=p.perceive;m.open.push('core');const f=spirit(s,p.perceive).fact;if(!known(s,a,f))s.actors[a].knowledge.push(f);}
