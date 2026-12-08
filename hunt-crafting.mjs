@@ -111,7 +111,7 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
  }
  // A recovered trophy can be retained for craft or sold for the bounty;
  // guild-owned trophies may be purchased by other qualified artisans.
- for(const [id,price] of [['ashglass-eye',28],['redspire-stinger',38],['tidevault-scale',95],['cinderwake-core-shard',45],['oathgrave-sigil-fragment',50],['gilded-mimic-membrane',35]])b.targets['buy-recovered-'+id]=goods(forge,{kind:'buy',vendor:'guild-adventurers',item:id,quantity:1,price,uses:1});
+ for(const [id,price] of [['ashglass-eye',28],['redspire-stinger',38],['tidevault-scale',95],['cinderwake-core-shard',45],['oathgrave-sigil-fragment',50],['gilded-mimic-membrane',35]])b.targets['buy-recovered-'+id]=goods(forge,{kind:'buy',vendor:'guild-adventurers',item:id,quantity:1,price,uses:progressionDifficulty==='high'?100:1});
  if(progressionDifficulty==='high'){
   for(const [item,location,price] of [['verdan-root',lab,4],['lucent-quartz',forge,5],['votive-amber','valedorn-capital',6]]){b.stocks[store][item]=12;b.targets['buy-'+item]=goods(location,{kind:'buy',vendor:store,item,quantity:1,price,uses:12});}
   const tonic='brew-verdan-cultivation-tonic',dose='verdan-cultivation-tonic';
