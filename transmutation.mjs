@@ -68,7 +68,7 @@ function ready(l,m,next){if(next===1)return true;if(m.study[principles[next-2]]!
 const kinds=['assess','open-position','open-genesis-batch','study','nourish','generate-charge','convert-vital','regulate','attune','reconstruct-tissue','restore-organ','restore-genesis-core',...intermediateKinds,...advancedKinds,...apexKinds,...genesisIdentityKinds,...consentKinds,...infrastructureKinds];
 const base=['law','kind','seconds','dc'];
 export function validateTransmutationTarget(s,t){
- if(own(t,'transmutation')){const p=t.transmutation,l=s.transmutationLaws?.[p?.law];if(!l||!only(t,['location','progress','transmutation','secret','opportunity'])||!kinds.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid transmutation target');
+ if(own(t,'transmutation')){const p=t.transmutation,l=s.transmutationLaws?.[p?.law];if(!l||!only(t,['location','progress','transmutation','secret','opportunity','cultivationAid'])||!kinds.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid transmutation target');
  if(consentKinds.includes(p.kind)||infrastructureKinds.includes(p.kind)){validateGenesisInfrastructureTarget(s,l,t);return;}
  if(genesisIdentityKinds.includes(p.kind)){validateGenesisIdentityTarget(l,p);return;}
  if(apexKinds.includes(p.kind)){validateApexTarget(s,l,t);return;}
