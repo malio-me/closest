@@ -2236,7 +2236,8 @@ function earlyReaction(s,q,p){
 const contextualInstitutionSources={'accept-recruitment':'recruitment','decline-recruitment':'recruitment','accept-freight':'freight','decline-freight':'freight','grant-recognition':'recognition','refuse-recognition':'recognition','propose-treaty':'recognition','ratify-treaty':'recognition','reject-treaty':'recognition','end-treaty':'recognition','accept-succession':'house-succession','reject-succession':'house-succession','enter-institutional-contract':'institutional-contract'};
 // Generic native intents are limited to explicit registered voluntary response kinds.
 const contextualPatronageKinds=new Set(['offer-patronage','recognise-patronage','end-patronage','profess-faith','renounce-faith','receive-warning','decline-warning','receive-dream','decline-dream','accept-blessing','decline-blessing','recognise-territory','reject-territory','ratify-pantheon','accept-pantheon','decline-pantheon','accept-pantheon-aid','decline-pantheon-aid','accept-world-anchor','decline-world-anchor','recognise-kingdom-domain','reject-kingdom-domain','accept-world-residence','decline-world-residence','receive-world-supply','decline-world-supply','accept-kingdom-care','cancel-kingdom-care']);
-const contextualSacredKinds=new Set(['answer','decline','accept-intercession','decline-intercession','accept-miracle','refuse-miracle','approve-ministry','accept-restoration','refuse-restoration','accept-temple-service','cancel-temple-service','fund-temple-service']);
+const contextualSacredKinds=new Set(['answer','decline','accept-intercession','decline-intercession','accept-miracle','refuse-miracle','approve-ministry','accept-restoration','refuse-restoration','accept-temple-service','cancel-temple-service','fund-temple-service','accept-concord','withdraw-concord','seal-theophany','revoke-sanctum','revoke-domain','revoke-authority']);
+const contextualFirmamentResponses=new Set(['acknowledge-domain','decline-domain','acknowledge-jurisdiction','decline-jurisdiction','accept-delegation','decline-delegation','revoke-delegation','accept-accord','decline-accord','revoke-accord','revoke-kingdom']);
 // An authenticated GM may select a feasible composed action for an
 // independently portrayed NPC in a scene. No player may choose it, and
 // the autonomous scheduler remains unchanged. Covenant design preparation
@@ -2255,10 +2256,17 @@ function contextualInstitution(s,q,principal){
   if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
   if(Object.keys(trainingOwners).some(key=>q.intent==='cultivate-'+key&&plainTraining(t,key)))return 'native-development';
+  // A GM-portrayed practitioner may choose an existing native progression
+  // opportunity in a scene. The actual planner owns all consent, cost,
+  // identity, finite context and proof checks; no new action is composed.
+  for(const key of ['mysticism','godhood']){
+   if(q.intent==='cultivate-'+key&&registeredDivineTraining(s,q.actorId,key,t)||q.intent==='attempt'&&registeredDivineProof(s,q.actorId,t,key))return 'native-development';
+  }
  }
  if(Object.hasOwn(contextualInstitutionSources,q.intent)&&(t?.organisation?.kind===q.intent||t?.political?.kind===q.intent))return contextualInstitutionSources[q.intent];
  if(q.intent===patronageIntent&&contextualPatronageKinds.has(t?.patronage?.kind))return 'patronage-strategy';
  if(q.intent===mysticismIntent&&contextualSacredKinds.has(t?.mysticism?.kind))return 'rehabilitation';
+ if(q.intent===godhoodIntent&&contextualFirmamentResponses.has(t?.godhood?.kind))return 'native-development';
  return null;
 }
 function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd,historical=false) {

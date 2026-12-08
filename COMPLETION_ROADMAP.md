@@ -1,5 +1,12 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A02 confirmed Soul/Martial closure and existing sacred/divine GM interaction
+
+Exact 98bf7ce ordinary job 147581349477 passed 174/174 (zero failures/skips): full earned Soul I–XVIII, learned Martial linked gates and earned Worldborne/Primordial from historical Sovereignty all pass. Protected native milestone also passed; earlier independent Covenant I–XV remains closed. Existing mysticism-transcendent.test.mjs already exercises native I–XVIII through actual separate consent/sealing actions, so do not reconstruct its apex. Ordinary-world higher sacred integration and high difficulty calibration remain separate. 
+
+Complete the existing trusted in-scene NPC action path for sacred concord acceptance/withdrawal, theophany sealing and patron revocations; divine domain/jurisdiction acknowledgment/decline, delegation and accord responses, and registered local sacred/divine progression and personal native proof actions. Native planning still owns authority, identities, consent, finite contexts, time and resource costs. Player cannot select NPC decisions; autonomous routines unchanged. Extend ordinary world vessel proof to actual GM patron response transaction and replay; add actual GM separate custodian acknowledgment and paid domain demonstration from a declared historical rank-II fixture. No new mechanics or scheduler; focus regression pending. Earlier exact 235c142 ordinary run still underway. No migration, backup or merge.
+
+
 ## 8 December — A02 Covenant closure and attained sacred/divine preparation
 
 Protected job 147575567476 at bbff451 passed all 13 native spatial/life tests, including the actual independently resolved Covenant I–XV journey. Close that representative route; no repeated Covenant development required absent a new defect. Ordinary Soul/Martial/divine integration results remain pending. Godhood's existing local refined XIII–XVI native trajectory also remains established in godhood-refinement-apex.test.mjs; ordinary world integration and high-law workload are separate.
