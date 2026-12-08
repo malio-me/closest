@@ -21,16 +21,16 @@ const transitions={
 // Replenishment and repair are separate material properties, not a general
 // cultivation bonus. Only actions with a native recovery owner qualify.
 const recoveryKinds={
- martial:{circulate:'recovery'},soul:{meditate:'recovery',stabilize:'stabilization'},
- arcane:{circulate:'recovery',stabilize:'stabilization'},runic:{},
- dimensional:{recover:'recovery',stabilize:'stabilization'},
- transmutation:{'generate-charge':'recovery',regulate:'stabilization'},
+ martial:{circulate:'recovery','restore-meridian':'reconstruction'},soul:{meditate:'recovery',stabilize:'stabilization','restore-soul-anchor':'reconstruction'},
+ arcane:{circulate:'recovery',stabilize:'stabilization','restore-circuit':'reconstruction'},runic:{},
+ dimensional:{recover:'recovery',stabilize:'stabilization','restore-lattice':'reconstruction'},
+ transmutation:{'generate-charge':'recovery',regulate:'stabilization','restore-genesis-core':'reconstruction'},
  covenant:{resonate:'recovery',regulate:'stabilization'},
  mysticism:{'prepare-rite':'recovery'},godhood:{'draw-essence':'recovery'}
 };
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const property=(k,mode)=>mode?'native-'+mode+'-'+k:'cultivation-'+k;
-const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>/^(cultivation-|native-recovery-|native-stabilization-|native-protection-)/.test(k)&&v>=40);
+const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>/^(cultivation-|native-recovery-|native-stabilization-|native-protection-|native-reconstruction-)/.test(k)&&v>=40);
 const aidFactor=(x,kind,v)=>1+Math.min(kind==='material'&&(x.material?.grade??0)>=5?5:3,Math.floor(v/40));
 // Concentrated absorption is an explicit risky use of two compatible rare
 // trophies. Affinity is derived from actual material properties, not rank.
@@ -86,6 +86,22 @@ export function prepareCultivationAid(s,q,t,plans){
  if(!validCultivationAid(s,t))return {reason:'cultivation-aid'};
  const {key,p,l,breakthrough,recovery}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key);
  if(!m||!plan||plan.reason||!support)return {reason:'cultivation-aid'};
+ if(recovery==='reconstruction'){
+  // A real, already eligible native reconstruction is supported by a
+  // compatible regenerative substrate. Do not remove injury gates or
+  // replace ordinary Genesis substrate, time, or strain.
+  if(!['medicine','material'].includes(support.kind))return {reason:'cultivation-aid'};
+  const discount=Math.min(50,Math.floor(support.value/40)*10);
+  const field={martial:'vitalCost',soul:'su',arcane:'cost',dimensional:'sru',transmutation:'gcu'}[key];
+  const container=key==='arcane'?'action':['martial','soul'].includes(key)?'p':null;
+  const base=container?plan[container][field]:plan[field];
+  if(!Number.isSafeInteger(base)||base<2)return {reason:'cultivation-aid'};
+  const cost=Math.max(1,Math.ceil(base*(100-discount)/100));
+  if(cost>=base)return {reason:'cultivation-aid'};
+  if(container)plan[container]={...plan[container],[field]:cost};else plan[field]=cost;
+  const {factor,...paid}=support;
+  return {...paid,system:key,mode:recovery,injury:p.subject,resource:{field,base,cost}};
+ }
  if(recovery){
   // Each field is still resolved by its native apply function, at normal
   // expenditure and time. Finite sources and existing recovery ceilings
