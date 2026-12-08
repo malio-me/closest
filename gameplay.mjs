@@ -228,7 +228,10 @@ function repeatableActivity(s,q){
  // Only direct, explicitly funded child provision is a repeatable social
  // action. The family owner rechecks parentage, age, knowledge and funds.
  if(supportInputs(q.intent,q.inputs))return t.social?.kind==='greet'&&t.social.npc===q.inputs.child&&Object.keys(t).every(k=>['location','progress','social'].includes(k));
- if(validSustained(q))return Object.keys(t).every(k=>['location','progress',q.intent.slice(10)].includes(k));
+ // The native sustained planner owns the complete safety and cost check,
+ // including qualified academy affiliation, sponsorship expiry and finite
+ // cultivation aids. Do not reject those lawful exercises at the host.
+ if(validSustained(q))return own(t,q.intent.slice(10));
  if(q.inputs!==undefined)return false;
  if(q.intent==='rest')return t.healthCare?.kind==='rest'&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k));
  // Only established, ordinary internal exercises. The native owner still
