@@ -1669,3 +1669,25 @@ test('a functional recovery injury blocks physical recuperation consistently wit
  const legacy=structuredClone(s);delete legacy.embodiedAscension;
  const historical=act(legacy,'breath');assert.equal(historical.result.staminaDelta,5);
 });
+
+test('attained Genesis repair and owned divine reservoir recovery participate in real native funding choices',()=>{
+ const actor={location:'yard',mana:10,knowledge:['known-domain'],living:{health:{hp:40,maxHp:100}}};
+ const s={embodiedAscension:true,actors:{a:actor},targets:{},transmutation:{a:{law:'g',proofs:['perception','attunement','cellular','tissue'],gcu:10,metabolic:10,strain:0}},divineFirmaments:{a:{law:'d',proofs:Array(5).fill('earned'),domain:'home',reservoir:{balance:3000},deu:0}},divineDomains:{home:{location:'yard',fact:'known-domain'},foreign:{location:'yard',fact:'known-domain'}}};
+ const heal={location:'yard',transmutation:{law:'g',kind:'reconstruct-tissue',amount:1,seconds:8}},draw={location:'yard',godhood:{law:'d',kind:'withdraw-domain',subject:'home',amount:2000,seconds:5}};
+ s.targets={heal,draw,strike:{location:'yard',context:{actorId:'a',cost:0,requiresKnowledge:[]},combat:{kind:'strike',opponent:'b',repeatable:true},godhoodUse:{domain:'home'}}};
+ const threats=new Map([['b',{kind:'kinetic'}]]),hd=recoveryDefinition(s,'a',heal),dd=recoveryDefinition(s,'a',draw);
+ const hp={action:{seconds:8,cost:1},transmutation:{heal:20,gcu:3,metabolic:1,strain:2,consume:{item:'biomass',amount:1}}},deu={action:{seconds:5,cost:0},godhood:{p:draw.godhood,gain:2000}};
+ assert.equal(hd.resource,'HP');assert.equal(dd.resource,'DEU');
+ assert.equal(relevantRecovery(s,'a',hd,threats),true);assert.equal(relevantRecovery(s,'a',dd,threats),true);
+ assert.equal(recoveryUrgency(s,'a',hd,hp),60);assert.ok(recoveryUrgency(s,'a',dd,deu)>90);
+ const opts=recoveryCatalogue(s,'a',id=>id==='heal'?hp:deu),h=opts.find(x=>x.targetId==='heal'),d=opts.find(x=>x.targetId==='draw');
+ assert.equal(h.hpGain,20);assert.equal(h.gcuCost,3);assert.equal(h.metabolicCost,1);assert.deepEqual(h.material,{item:'biomass',amount:1});assert.equal(d.possibleGain,2000);assert.equal(d.reservoir,'home');
+ assert.equal(recoveryDefinition(s,'a',{...draw,godhood:{...draw.godhood,subject:'foreign'}}),null);
+ assert.equal(recoveryDefinition(s,'a',{...draw,location:'remote'}),null);
+ s.divineFirmaments.a.proofs.length=4;assert.equal(recoveryDefinition(s,'a',draw),null);s.divineFirmaments.a.proofs.push('earned');
+ s.divineFirmaments.a.reservoir.balance=0;assert.equal(recoveryDefinition(s,'a',draw),null);
+ actor.knowledge=[];assert.equal(recoveryDefinition(s,'a',draw),null);
+ s.transmutation.a.proofs.pop();assert.equal(recoveryDefinition(s,'a',heal),null);
+ s.transmutation.a.proofs.push('tissue');actor.living.health.hp=100;assert.equal(recoveryDefinition(s,'a',heal),null);
+ actor.living.health.hp=40;actor.living.health.maxHp=100000;assert.equal(recoveryUrgency(s,'a',hd,hp),1);
+});

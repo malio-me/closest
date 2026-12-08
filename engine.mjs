@@ -3891,7 +3891,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   for(const [id,{key,target:t}] of Object.entries(candidates)){
    const p=t[key],d=recoveryDefinition(s,q.actorId,t);
    if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'||key==='soul'&&p.kind==='raise-soul-ward'||key==='dimensional'&&p.kind==='raise-boundary'||key==='transmutation'&&['activate-adaptation','activate-metamorphosis'].includes(p.kind)||key==='mysticism'&&['manifest','sanctify'].includes(p.kind)||key==='godhood'&&['manifest-authority','fortify-manifestation'].includes(p.kind)))continue;
-   if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','SRU','spatial-strain','GCU','metabolic','regulatory-strain','CRU','covenant-strain','sacred-charge','DEU'].includes(d.resource))continue;
+   if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','runic-integrity','SRU','spatial-strain','GCU','metabolic','regulatory-strain','HP','CRU','covenant-strain','sacred-charge','DEU'].includes(d.resource))continue;
    const local={...s,targets:{...s.targets,[id]:t}};
    const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);
    if(!goal)continue;

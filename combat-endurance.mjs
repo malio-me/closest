@@ -7,10 +7,10 @@ const definitions={
  soul:{meditate:['SU','su','gain'],stabilize:['soul-coherence','coherence','gain']},
  runic:{'charge-core':['runic-charge','charge','amount'],'repair-artifact':['runic-integrity','integrity',null]},
  dimensional:{recover:['SRU','sru','gain'],stabilize:['spatial-strain','strain','relief']},
- transmutation:{nourish:['metabolic','metabolic','metabolicGain'],'generate-charge':['GCU','gcu','chargeGain'],'convert-vital':['GCU','gcu','chargeGain'],regulate:['regulatory-strain','strain','relief']},
+ transmutation:{nourish:['metabolic','metabolic','metabolicGain'],'generate-charge':['GCU','gcu','chargeGain'],'convert-vital':['GCU','gcu','chargeGain'],regulate:['regulatory-strain','strain','relief'],'reconstruct-tissue':['HP','hp','heal'],'renew-tissue':['HP','hp','heal']},
  covenant:{resonate:['CRU','cru','gain'],regulate:['covenant-strain','strain','relief']},
  mysticism:{'prepare-rite':['sacred-charge','charge','gain']},
- godhood:{'draw-essence':['DEU','deu','gain']}
+ godhood:{'draw-essence':['DEU','deu','gain'],'withdraw-domain':['DEU','deu','gain']}
 };
 const states={soul:'souls',godhood:'divineFirmaments'};
 const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -27,13 +27,18 @@ export function recoveryDefinition(s,a,t){
    if(s.runicArtifacts?.[p.subject]?.owner!==a||!pattern||pattern.manual&&!s.actors[a].knowledge.includes(pattern.manual))return null;
   }
   if(system==='transmutation'&&p.kind==='convert-vital'&&!s.martial?.[a]?.awake)return null;
-  if(system==='godhood'&&!s.actors[a].knowledge.includes(s.divineEssenceSources?.[p.subject]?.fact))return null;
+  if(system==='transmutation'&&['reconstruct-tissue','renew-tissue'].includes(p.kind)&&(!m.proofs?.includes('tissue')&&p.kind==='reconstruct-tissue'||s.actors[a].living.health.hp>=s.actors[a].living.health.maxHp))return null;
+  if(system==='godhood'){
+   if(p.kind==='draw-essence'&&!s.actors[a].knowledge.includes(s.divineEssenceSources?.[p.subject]?.fact))return null;
+   if(p.kind==='withdraw-domain'&&(m.proofs?.length<5||!m.reservoir?.balance||m.domain!==p.subject||s.divineDomains?.[p.subject]?.location!==t.location||!s.actors[a].knowledge.includes(s.divineDomains?.[p.subject]?.fact)))return null;
+  }
   return {system,kind:p.kind,intent:'cultivate-'+system,resource:d[0],field:d[1],gainField:d[2],...(system==='runic'?{site:p.subject}:{})};
  }
  return null;
 }
 function balance(s,a,d){
  if(d.resource==='mana')return s.actors[a].mana;
+ if(d.resource==='HP')return s.actors[a].living.health.hp;
  if(d.system==='runic')return s.runicArtifacts[d.site][d.field];
  return s[states[d.system]??d.system][a][d.field];
 }
@@ -49,7 +54,7 @@ export function recoveryCatalogue(s,a,prepare){
   if(validLocal(s,a,t)&&t.healthCare?.manaRecovery){const p=prepare(targetId,'rest');options.push({targetId,system:'ordinary',kind:'mana-rest',intent:'rest',resource:'mana',seconds:t.healthCare.seconds,ready:!p.reason,...(!p.reason?{manaCost:0,gain:p.care.manaGain,...(p.care.hp?{hpGain:p.care.hp}:{}),...(p.care.staminaGain?{staminaGain:p.care.staminaGain}:{})}:{})});continue;}
   const d=recoveryDefinition(s,a,t);if(!d)continue;
   const p=prepare(targetId,d.intent),ready=!p.reason,amount=ready?gain(p,d):0;
-  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(positive(amount)&&d.kind!=='convert-vital'&&!(d.system==='dimensional'&&d.kind==='stabilize')?(d.field==='strain'?{possibleStrainRelief:amount}:{possibleGain:amount}):{}),...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{})}:{})});
+  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(positive(amount)&&d.kind!=='convert-vital'&&!(d.system==='dimensional'&&d.kind==='stabilize')?(d.field==='strain'?{possibleStrainRelief:amount}:{possibleGain:amount}):{}),...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{}),...(d.resource==='HP'?{hpGain:amount,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain,...(p.transmutation.consume?{material:{...p.transmutation.consume}}:{})}:{}),...(d.kind==='withdraw-domain'?{reservoir:p.godhood.p.subject}:{})}:{})});
  }
  return options.sort((x,y)=>x.targetId<y.targetId?-1:x.targetId>y.targetId?1:0);
 }
@@ -70,6 +75,7 @@ function defensiveRecovery(s,a,d,threats){
  if(d.system==='arcane'&&channels.has('magical')&&s.arcaneLaws?.[arc?.law]?.refinementLaw&&arc.circle>=2)return true;
  if(d.system==='soul'&&channels.has('spiritual')&&s.soulLaws?.[soul?.law]?.refinementLaw&&soul.proofs.length>=3)return true;
  if(d.system==='dimensional'&&['kinetic','magical'].some(k=>channels.has(k))&&s.dimensionalLaws?.[space?.law]?.refinementLaw&&space.proofs.includes('boundary')&&space.anchors.some(k=>{const x=s.dimensionalAnchors?.[k];return x?.location===actor.location&&actor.knowledge.includes(x.fact);}))return true;
+ if(d.system==='transmutation'&&d.resource==='HP')return actor.living.health.hp<actor.living.health.maxHp;
  if(d.system==='transmutation'&&genesis?.proofs.includes('adaptation')&&channels.has(genesis.adaptationProof))return true;
  return false;
 }
@@ -84,6 +90,7 @@ export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[])
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
  if(!threats.size)return false;
+ if(d.resource==='HP')return s.actors[a].living.health.hp<s.actors[a].living.health.maxHp;
  const knownApplication=t=>observedCombatApplication(s,a,t,threats);
  const matches=t=>{
   if(!knownApplication(t))return false;
@@ -99,6 +106,12 @@ export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[])
 export function recoveryUrgency(s,a,d,p){
  const current=balance(s,a,d),amount=gain(p,d);
  if(!Number.isSafeInteger(current)||current<0)return 0;
+ if(d.resource==='HP'){
+  const h=s.actors[a].living.health;
+  // Recovery must be material to the injury. A tiny heal cannot dominate
+  // a threatened apex practitioner's tactical choices just because HP is low.
+  return positive(amount)&&positive(h.maxHp)?Math.min(100,Math.floor(100*(h.maxHp-current)/h.maxHp),Math.ceil(400*amount/h.maxHp)):0;
+ }
  if(d.field==='strain'){
   const m=s[states[d.system]??d.system][a],l=s[d.system+'Laws']?.[m.law],limit=l?.maxStrain??l?.strain;
   const strain=positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit)):0;

@@ -385,9 +385,11 @@ test('Genesis practitioner earns I-XVII through actual healing, bilateral symbio
   if(care.state.transmutation.a.gcu<3)care.step('cultivate-transmutation','genesis-charge-deep');
  }
  const repair=option();assert.ok(repair,JSON.stringify({state:care.state.transmutation.a,materials:care.state.goods.stocks.a[substrate],hp:body.hp}));
+ const recovery=view(care.state,'a','player').combatRecoveryOptions.find(x=>x.targetId===repair.targetId);
+ assert.ok(recovery?.ready);assert.equal(recovery.resource,'HP');assert.ok(recovery.hpGain>0);assert.equal(recovery.material.item,substrate);
  const beforeHp=care.state.actors.a.living.health.hp,stockBefore=care.state.goods.stocks.a[substrate],oldMana=care.state.actors.a.mana;
  const repaired=care.step(repair.intent,repair.targetId);assert.ok(care.state.actors.a.living.health.hp>beforeHp);assert.equal(care.state.goods.stocks.a[substrate]??0,stockBefore-repaired.transmutation.consumed.amount);
- assert.equal(care.state.actors.a.mana,oldMana+repaired.manaDelta);assert.deepEqual(care.state.transmutation.a.proofs,opening.proofs);validate(care.state);
+ assert.equal(care.state.actors.a.mana,oldMana+repaired.manaDelta);assert.equal(repaired.transmutation.hpDelta,recovery.hpGain);assert.equal(repaired.transmutation.gcuDelta,-recovery.gcuCost);assert.equal(repaired.transmutation.metabolicDelta,-recovery.metabolicCost);assert.deepEqual(care.state.transmutation.a.proofs,opening.proofs);validate(care.state);
  ctx.diagnostic('Genesis earned contextual tissue repair '+JSON.stringify({receipt:repaired.transmutation,hpBefore:beforeHp,hpAfter:care.state.actors.a.living.health.hp,originalSubstrate:materials}));
 
 });

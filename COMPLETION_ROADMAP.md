@@ -1,5 +1,11 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04/A06 practical native recovery convergence
+
+Exact 98c423a CI passed 312/312 ordinary (job 147721776470), 13/13 protected milestones (job 147721775958). Actual Soul Projection peer exchange delivered four 1021-HP contacts costing 20 SU apiece and four paid misses by the opposing practitioner, then restored 74 coherence and resumed paid attack. No identity loss; HP remained separately damaged. Spatial XIX boundary, sanctuary and authority spent 58 SRU and 25 strain combined. The attained Genesis/Covenant/sacred/divine contextual package passed.
+
+Integrate newly available attained Genesis self-repair and owned divine domain reservoir withdrawal into the existing combat recovery catalogue, observed-threat relevance and tactical choice path. Expose actual planned healing, GCU, metabolism, strain and substrate, or local reservoir source and DEU gain. Do not classify first tissue or reservoir advancement as routine combat replenishment. Native planners retain actual permission, proof, capacity and payment; no source creation, DP conversion or automatic regeneration. Genesis repair urgency bounded by both actual injury and meaningful planned HP restoration relative to attained max HP (candidate 4x proportional healing benefit, not a new resource). Allow existing contextual Runic repair through the tactical recovery filter. Extend earned Genesis XVII reconstruction to compare the recovery preview against committed expenditure, and exercise local/ownership/condition exclusions. Focused ordinary and protected native regression requested; new results pending. No migration or merge.
+
 ## 8 December — A04 attained native capability use, recovery and negotiated renewal
 
 Exact 5d4002b protected native milestone 13/13 passed (job 147652981069). The earned XIX local Spatial receipt paid 12, 22 and 24 SRU for boundary, sanctuary and authority, adding 5, 9 and 11 strain respectively. Ordinary CI 250/251 (job 147652981611): actual Soul peer contacts delivered 1021 HP / 47 coherence per hit, four successful hits and four paid misses by the other practitioner. Do not invent a reciprocal hit or force a roll; retain paid misses and stabilize only the actually damaged coherence. Preserve the existing Soul law and native reserve recovery.
