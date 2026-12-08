@@ -245,6 +245,9 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  // separately paid technique. It cannot be used as a cheap ordinary blow.
  const native=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeBlow');
  assert.ok(native.ready,JSON.stringify(native));assert.ok(native.delivery.amount>ordinary.delivery.amount);
+ // The same earned Martial motor coordination follows a comparable peer
+ // whether the carrier is an ordinary blow or a funded contact technique.
+ assert.equal(native.dc,ordinary.dc);
  const ranged=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeRange');assert.ok(ranged.ready,JSON.stringify(ranged));assert.equal(native.delivery.amount-ranged.delivery.amount,12*(body.force-1));assert.equal(ranged.expenditure.find(x=>x.resource==='stamina').amount,5);
  assert.equal(native.expenditure.find(x=>x.resource==='stamina').amount,ordinary.expenditure.find(x=>x.resource==='stamina').amount);
  const nativeReq=q(s,'nativeBlow','attempt'),nativeOut=resolve(s,nativeReq,'player');
@@ -533,6 +536,26 @@ test('earned External Force projects a bounded kinetic release without multiplyi
  // Projection remains a release even when the recipient is adjacent.
  const close=structuredClone(s);close.actors.b.combatCoordinates.x=1;const cp=inspect(close);assert.equal(cp.ready,true);assert.equal(cp.expenditure.find(x=>x.resource==='stamina').amount,2);
  const near=resolve(close,{...q(close,cp.targetId,'attempt'),inputs:cp.inputs},'player');assert.equal(near.result.status,'committed',JSON.stringify(near.result));assert.equal(near.result.combat.damage,out.result.combat.damage);assert.equal(near.result.staminaDelta,-2);
+ // The same paid external release can cover a footprint; it is not a
+ // second release per target and does not become a bodily contact attack.
+ const spread=structuredClone(s);
+ spread.actors.c={...structuredClone(spread.actors.b),controller:'second-defender'};
+ spread.actors.c.living.name='Second opponent';spread.actors.c.combatCoordinates={location:'yard',x:5,y:1};
+ const target={location:'yard',progress:0,context:{actorId:'a',description:'Release external force',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:{law:'mc',technique:'external',application:'projection'}};
+ const delivery={damage:12,damageKind:'kinetic',scaling:'native',tempo:'committed',reach:10};
+ spread.targets.projectOne={...target,combat:{...delivery,kind:'strike',opponent:'b'}};
+ spread.targets.projectArea={...structuredClone(target),combat:{...delivery,kind:'area',opponents:['b','c']}};
+ validate(spread);
+ const one=act(spread,'projectOne','attempt'),many=act(spread,'projectArea','attempt');
+ assert.equal(one.result.status,'committed',JSON.stringify(one.result));assert.equal(many.result.status,'committed',JSON.stringify(many.result));
+ assert.equal(one.result.success,true);assert.equal(many.result.success,true);
+ assert.equal(many.result.combat.offense.potentialDamage,one.result.combat.offense.potentialDamage);
+ assert.equal(many.result.techniqueUse.vitalDelta,one.result.techniqueUse.vitalDelta);
+ assert.equal(many.result.staminaDelta,one.result.staminaDelta);assert.equal(many.result.combat.bodilyForce,undefined);
+ assert.equal(many.result.combat.impacts.length,2);
+ for(const hit of many.result.combat.impacts)assert.equal(many.state.actors[hit.opponent].living.health.hp,spread.actors[hit.opponent].living.health.hp-hit.damage);
+ assert.ok(many.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=one.result.combat.offense.potentialDamage);
+ validate(many.state);assert.deepEqual(resolve(many.state,q(spread,'projectArea','attempt'),'player'),many);
 });
 
 

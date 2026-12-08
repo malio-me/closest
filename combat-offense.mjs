@@ -72,7 +72,7 @@ export function nativeOffense(s,a,t,plans={}){
   // use only Martial depth, never a hybrid's stronger foreign body.
   const stage=u?.application==='projection'?'external':u?.application;
   const divisor={external:12,intent:10,manifestation:8}[stage];
-  if(s.embodiedAscension===true&&l.refinementLaw&&t.combat.kind==='strike'&&!t.combat.weapon&&!u?.scope&&divisor&&
+  if(s.embodiedAscension===true&&l.refinementLaw&&['strike','area'].includes(t.combat.kind)&&!t.combat.weapon&&!u?.scope&&divisor&&
      l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)){
    const depth=embodiedDevelopment(s,a).find(([key])=>key==='martial')?.[1]??0;
    const scale=martialBodyScale(s,m);

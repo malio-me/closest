@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 Martial contact and distributed external force
+
+Use the existing attained Martial release contribution for a local area as well as a single projected strike, preserving one native expenditure, the original footprint, each recipient's defence, and the distinction from bodily force. Close-contact native Martial strikes and sweeps now use the same matched native tracking as their ordinary bodily carrier rather than losing earned coordination merely by funding the technique. No changes to progression, resource owners, world scope, consent or campaign records. Extend existing earned peer and External Force trajectories with direct versus distributed output, health, cost and replay assertions; focused CI requested. No new coefficient, merge or migration. Broader measured combat/endurance calibration remains active.
+
 ## 8 December — A04 native pursuit comprehension
 
 Extend the existing 722ab74 Soul evasion calibration to actual tracking strength, which also used raw high-law perception workload. Share the same learned perception calculation; completed contribution four units, actual transformation and spiritual condition remain authoritative. No new pursuit capability, hidden information, movement, trace, consent or action owner. Full perception and native access remain required. Focused calculation coverage; previous native transactions retained. Provisional four-unit mapping. No campaign migration or merge.
