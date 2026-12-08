@@ -395,7 +395,16 @@ test('meridian reconstruction substrate preserves the real exact injury gate and
  const p=prepareMartial(s,{actorId:a},t);assert.equal(p.reason,undefined);
  const aid=prepareCultivationAid(s,{actorId:a},s.targets['restore-with-scale'],{martial:p});
  assert.equal(aid.resource.cost,6);assert.equal(t.martial.vitalCost,12);assert.equal(s.targets['restore-with-scale'].martial.vitalCost,12);
- assert.ok(nativeProgressionOptions(s,a,'player').some(x=>x.kind==='restore-meridian'&&x.cultivationAid?.mode==='reconstruction'));
+ const portable=structuredClone(s);delete portable.targets['restore-with-scale'];
+ const option=nativeProgressionOptions(portable,a,'player').find(x=>x.kind==='restore-meridian'&&x.subject==='injured-meridian'&&x.source==='contextual'&&x.cultivationAid?.mode==='reconstruction');
+ assert.ok(option);
+ const failed=structuredClone(s);failed.actors.a.attribute=20;failed.rng=0;
+ const modifier=Math.floor((failed.actors.a.attribute-10)/2)+failed.actors.a.proficiency+p.modifier;
+ failed.targets['restore-with-scale'].martial.dc=Math.max(1,modifier+7);
+ const failure=resolve(failed,q(failed,'cultivate-martial','restore-with-scale'),'player');
+ assert.equal(failure.result.status,'committed',JSON.stringify(failure.result));assert.equal(failure.result.success,false);assert.equal(failure.result.roll,4);
+ assert.ok(failure.state.actors.a.living.health.injuries.some(i=>i.id==='injured-meridian'));
+ assert.equal(failure.state.martial.a.vital,m.vital-6);assert.equal(failure.state.goods.stocks.a[item],undefined);validate(failure.state);
  const assisted=step(s,'cultivate-martial','restore-with-scale');
  assert.equal(assisted.result.cultivationAid.mode,'reconstruction');assert.equal(assisted.result.cultivationAid.resource.cost,6);
  assert.equal(assisted.state.martial.a.vital,m.vital-6);assert.equal(assisted.state.actors.a.mana,s.actors.a.mana-4);
