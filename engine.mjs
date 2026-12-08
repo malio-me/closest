@@ -2461,7 +2461,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    recovery.push(...(timing?.recovery??[]));
    const {kind,...impact}=report;impacts.push({...impact,...(timing?.staggered?{staggered:true}:{})});
   }
-  combatResult={kind:'area',targetId:q.targetId,tempo:combat.tempo.tempo,offense:combat.offense,impacts,recovery};
+  combatResult={kind:'area',targetId:q.targetId,tempo:combat.tempo.tempo,offense:combat.offense,...(combat.bodilyForce?{bodilyForce:combat.bodilyForce}:{}),impacts,recovery};
  }
  if(exchange&&combatResult)combatResult.exchange={...exchange,endedAt:n.time};
  if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned).filter(x=>!interrupted||x.resource!=='equipment-integrity')};

@@ -252,6 +252,30 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  assert.equal(nativeOut.state.martial.a.vital,vital-4);assert.equal(nativeOut.result.staminaDelta,-ordinary.expenditure.find(x=>x.resource==='stamina').amount);
  assert.equal(nativeOut.result.combat.offense.potentialDamage,native.delivery.amount);
  assert.deepEqual(embodiedCapability(nativeOut.state,'a'),body);assert.deepEqual(resolve(nativeOut.state,nativeReq,'player'),nativeOut);validate(nativeOut.state);
+ // One local sweep carries the same paid native output and bodily effort
+ // as the single contact, split among the original footprint. Reuse this
+ // earned trajectory and an independently owned disposable peer.
+ const sweep=structuredClone(s);
+ sweep.actors.c={...structuredClone(sweep.actors.b),controller:'other-defender'};
+ sweep.actors.c.living.name='Second Peer';sweep.actors.c.combatCoordinates={location:'yard',x:0,y:1};
+ sweep.martial.c=structuredClone(sweep.martial.b);
+ sweep.targets.sweep=make('a',{kind:'area',opponents:['b','c'],damage:12,damageKind:'kinetic',scaling:'native',tempo:'committed',reach:2,requires:['grip','movement']},true);
+ validate(sweep);
+ const exhausted=structuredClone(sweep);exhausted.actors.a.living.health.stamina=ordinary.expenditure.find(x=>x.resource==='stamina').amount-1;
+ assert.equal(act(exhausted,'sweep','attempt').result.reason,'stamina');
+ const sweepRequest=q(sweep,'sweep','attempt'),swept=resolve(sweep,sweepRequest,'player');
+ assert.equal(swept.result.status,'committed',JSON.stringify(swept.result));assert.equal(swept.result.success,true);
+ assert.equal(swept.result.combat.offense.potentialDamage,native.delivery.amount);
+ assert.equal(swept.result.combat.bodilyForce,body.force);assert.equal(swept.result.staminaDelta,nativeOut.result.staminaDelta);
+ assert.equal(swept.state.martial.a.vital,vital-4);assert.equal(swept.state.actors.a.living.health.stamina,sweep.actors.a.living.health.stamina+nativeOut.result.staminaDelta);
+ assert.equal(swept.result.combat.impacts.length,2);
+ for(const hit of swept.result.combat.impacts)assert.equal(swept.state.actors[hit.opponent].living.health.hp,sweep.actors[hit.opponent].living.health.hp-hit.damage);
+ assert.ok(swept.result.combat.impacts.reduce((n,x)=>n+x.damage,0)<=native.delivery.amount);
+ const absent=structuredClone(sweep);absent.actors.c.location='annex';delete absent.actors.c.combatCoordinates;
+ const partial=act(absent,'sweep','attempt');assert.equal(partial.result.status,'committed',JSON.stringify(partial.result));assert.equal(partial.result.combat.impacts.length,1);
+ assert.equal(partial.result.combat.offense.potentialDamage,native.delivery.amount);assert.equal(partial.result.combat.impacts[0].damage,swept.result.combat.impacts[0].damage);
+ assert.equal(partial.result.staminaDelta,nativeOut.result.staminaDelta);
+ validate(swept.state);assert.deepEqual(resolve(swept.state,sweepRequest,'player'),swept);
  assert.equal(act(empty,'nativeBlow','attempt').result.reason,'vital-force');
  const tired=structuredClone(s);tired.actors.a.living.health.stamina=1;assert.equal(act(tired,'nativeBlow','attempt').result.reason,'stamina');
  const req=q(s,'reinforced','attempt'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.state.martial.a.vital,vital-4);assert.equal(out.result.combat.reinforcement.addedForce,4);assert.deepEqual(embodiedCapability(out.state,'a'),body);assert.deepEqual(resolve(out.state,req,'player'),out);

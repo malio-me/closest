@@ -1,5 +1,10 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 close-contact native area delivery
+
+A close kinetic Martial/Genesis area attack now uses the same already-attained bodily carrier as a single contact, once for the complete footprint. The same force determines one actual stamina payment. Paid native output is still added once, divided over the original footprint, and each actual target's defence and health resolve independently. Distant/projection/spiritual/magical delivery unchanged. Representative earned Martial matched-peer trajectory extended for a two-person sweep, depleted stamina, a departed recipient, exact expenditure and persistent replay. No new owner or balance multiplier. This is one connected A04 calibration correction, not full nine-path balance.
+
+
 ## 8 December — A02/A03 regression corrections
 
 Exact f1caca8 CI 48063629683: 267/270 passed; combined mentorship and Genesis potential ceiling passed. Soul absorption and Runic bridge failure fixtures used impossible DC, so native capability rejection occurred before any attempted expenditure. Correct fixtures to reachable but failing difficulty, retaining the existing capability guard. Lattice stage-one cost improvement rounded away for a four-position batch; adjust the provisional evolved construction curve from 75/65/50 to 75/60/50 percent of ordinary reserve investment across the three existing batch owners. No proof or cost gates removed. Focused rerun requested. Prior A04 native calibration remains active; no new framework or migration.
