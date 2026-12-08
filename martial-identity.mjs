@@ -1,4 +1,4 @@
-import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {architectureLawActive} from './martial-architecture.mjs';
 import {supremeKind,validSupremeGift,validSupremeState,prepareSupreme,applySupreme,supremeView} from './martial-supreme.mjs';
@@ -75,3 +75,5 @@ export function identityView(s,a,l,m){return {...(l.aptitudes&&m.assessed?{aptit
 
 // A deliberately activated structural ward prevents one bounded kinetic injury, not HP loss.
 export function integrityProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!e?.injury||e.damageKind!=='kinetic')return {plan};const l=s.martialLaws?.[m?.law];const unbroken='heavens-unbroken-body';if(s.embodiedAscension===true&&bornSupreme(s,a,'martial-v1',unbroken)&&!e.fatal&&e.damage< s.actors[a].living.health.hp&&e.damage<=25)return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:unbroken};for(const [k,t] of Object.entries(l?.traits??{})){const g=t.gift;if(g?.kind==='integrity'&&architectureLawActive(l,m,k)&&e.damage<=g.limit&&m.vital>=g.cost){m.vital-=g.cost;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:k,vitalDelta:-g.cost};}}for(const [k,v] of Object.entries(m?.gifts??{}).sort(([a],[b])=>a<b?-1:a>b?1:0)){const g=l.traits[k]?.gift;if(g?.kind!=='integrity'||!v.remaining||v.until<s.time||e.damage>g.limit)continue;v.remaining=0;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:k};}return {plan};}
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'martial',aptitudeFamilies,(b,i,j)=>focusedGrade(b,i,j,l)):null;}
