@@ -461,3 +461,17 @@ test('Ashglass inheritance catalyst cannot create a bloodline, but supports nati
  assert.ok(n.strain<m.strain+p.strain);assert.deepEqual(n.open,m.open);assert.deepEqual(n.proofs,m.proofs);
  assert.equal(out.state.goods.stocks.a[item],undefined);validate(out.state);
 });
+
+test('a discovered heavenly treasure is actual finite wilderness stock, not a repeatable reward',()=>{
+ let s=make('martial','dravaryn');s.actors.a.attribute=100;
+ const item='ashglass-dream-prism',deposit=item+'-deposit',id='gather-'+item,discovery='fact-'+deposit;
+ assert.equal(s.goods.stocks[deposit][item],1);assert.equal(s.goods.items[item].material.source,deposit);
+ s=step(s,'attempt','notice-ashglass').state;s=step(s,'move','road-ashglass').state;
+ assert.equal(resolve(s,q(s,'gather',id),'player').result.reason,'goods-knowledge');
+ const surveyed=step(s,'attempt','survey-'+item);s=surveyed.state;assert.ok(s.actors.a.knowledge.includes(discovery));
+ const req=q(s,'gather',id),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.state.goods.stocks.a[item],1);assert.equal(out.state.goods.stocks[deposit][item],undefined);
+ assert.deepEqual(resolve(out.state,req,'player'),out);
+ assert.equal(resolve(out.state,q(out.state,'gather',id),'player').result.reason,'goods-unavailable');validate(out.state);
+});
