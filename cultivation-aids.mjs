@@ -15,6 +15,8 @@ const aidFactor=(x,kind,v)=>1+Math.min(kind==='material'&&(x.material?.grade??0)
 // Concentrated absorption is an explicit risky use of two compatible rare
 // trophies. Affinity is derived from actual material properties, not rank.
 const concentrated=(x,k,v)=>x.kind==='material'&&x.material?.grade>=5&&v>=160&&x.material.properties[property(k)]===Math.max(...Object.entries(x.material.properties).filter(([p])=>p.startsWith('cultivation-')).map(([,n])=>n));
+// Describe the native failure exposure to the GM and player before commitment.
+const hazards={martial:'physical-exhaustion-or-vital-loss',soul:'coherence-loss',arcane:'stability-loss',runic:'mana-loss',dimensional:'strain-and-lattice-wear',transmutation:'regulatory-strain-and-metabolic-loss',covenant:'resonance-strain',mysticism:'sacred-charge-loss',godhood:'divine-essence-loss'};
 function practice(s,t){
  const key=Object.keys(specs).find(k=>t[k]),p=key&&t[key],l=p&&s[specs[key][1]]?.[p.law];
  return l?.groupedAptitude&&specs[key][2].includes(p.kind)?{key,p,l}:null;
@@ -78,7 +80,7 @@ export function prepareCultivationAid(s,q,t,plans){
  }
  plan[field]=Number([BigInt(remaining),BigInt(plan[field])*BigInt(support.factor)].reduce((a,b)=>a<b?a:b));
  delete plan.sustainedRemaining;
- return {...support,system:key};
+ return {...support,system:key,...(support.intensive?{hazard:hazards[key]}:{})};
 }
 export function applyCultivationAid(s,p){
  if(!p)return null;
