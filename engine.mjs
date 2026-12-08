@@ -310,6 +310,25 @@ function registeredSoulTraining(s,a,t){
  const p=t.soul,m=s.souls?.[a],actor=s.actors[a];
  return !!(m&&p?.law===m.law&&t.location===actor.location&&registeredSoulKinds.has(p.kind)&&Object.keys(t).every(k=>['location','progress','soul'].includes(k))&&(p.kind!=='trace-astral'||actor.knowledge.includes(p.subject)));
 }
+// Later rites are existing local opportunities, not portable self-study.
+const sacredProgressKinds=new Set(['form-vessel','offer-miracle','perform-miracle','establish-domain','offer-restoration','restore-injury','incarnate','link-sanctum','offer-concord']);
+const firmamentProgressKinds=new Set(['form-reservoir','deposit-domain','withdraw-domain','oppose-manifestation','petition-jurisdiction','form-network','deposit-network','withdraw-network','route-essence','found-kingdom','bind-continuity','deposit-continuity','restore-continuity','restore-essence-source','offer-accord','deliver-accord','integrate-sovereignty']);
+const sacredProgressModes=new Set(['legate','sanctified','domain','mandate','incarnation','sovereign','sanctum','concord','theophany']);
+const firmamentProgressModes=new Set(['domain','authority','manifestation','jurisdiction','personal-law']);
+function registeredDivineTraining(s,a,key,t){
+ const actor=s.actors[a],p=t[key],m=s[trainingOwners[key]]?.[a];
+ if(!m||p?.law!==m.law||t.location!==actor.location||!Object.keys(t).every(k=>['location','progress',key].includes(k)))return false;
+ if(key==='mysticism'){
+  const site=s.mysticismSites?.[p.site];
+  return sacredProgressKinds.has(p.kind)&&site?.patron===m.patron&&actor.knowledge.includes(site.fact);
+ }
+ const d=s.divineDomains?.[p.subject];
+ return firmamentProgressKinds.has(p.kind)&&d?.location===actor.location&&actor.knowledge.includes(d.fact);
+}
+function registeredDivineProof(s,a,t,key){
+ const actor=s.actors[a],p=t[key+'Use'],m=s[trainingOwners[key]]?.[a],d=key==='mysticism'?s.mysticismSites?.[p?.site]:s.divineDomains?.[p?.domain];
+ return !!(m&&p?.law===m.law&&d&&actor.knowledge.includes(d.fact)&&t.location===actor.location&&t.context?.actorId===a&&t.context.uses>0&&!t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k))&&Object.keys(t).every(k=>['location','progress','context',key+'Use'].includes(k))&&(key==='mysticism'?sacredProgressModes:firmamentProgressModes).has(p.mode));
+}
 const registeredRunicKinds=new Set(['draft-pattern','practice-pattern','inscribe','charge-core','advance-order','repair-artifact','calibrate-artifact']);
 function registeredRunicTraining(s,a,t,targetId){
  const p=t.runic,m=s.runic?.[a];if(!p||!m||m.law!==p.law||!registeredRunicKinds.has(p.kind)||Object.keys(t).some(k=>!['location','progress','runic','affiliation'].includes(k)))return false;
@@ -600,7 +619,7 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  if(s.actors[actorId].agency)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
-  if(t.location!==actor.location||!t.cultivationAid&&!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t,id)||source==='registered'&&(key==='soul'&&registeredSoulTraining(s,actorId,t)||scheduledNativeTraining(s,actorId,key,t))))return;
+  if(t.location!==actor.location||!t.cultivationAid&&!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t,id)||source==='registered'&&(key==='soul'&&registeredSoulTraining(s,actorId,t)||['mysticism','godhood'].includes(key)&&registeredDivineTraining(s,actorId,key,t)||scheduledNativeTraining(s,actorId,key,t))))return;
   if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t,id))return;
   const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
   const p=t[key];
@@ -622,10 +641,16 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
    const counts={};for(const item of plan.runic.consume)counts[item]=(counts[item]??0)+1;
    for(const [item,amount] of Object.entries(counts))addCost('material',amount,item);
   }
-  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!['perceive-spirit','discern-jurisdiction'].includes(p.kind)?{subject:p.subject}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.group!==undefined?{group:p.group}:{}),...(p.kind.startsWith('evolve-')&&p.step!==undefined?{step:p.step}:{}),...(p.kind.startsWith('evolve-')&&p.stage!==undefined?{stage:p.stage}:{}),...(Array.isArray(p.positions)?{positions:[...p.positions]}:{}),...(key==='martial'&&Array.isArray(p.pathways)?{pathways:[...p.pathways]}:{}),...(p.fact!==undefined&&actor.knowledge.includes(p.fact)?{fact:p.fact}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),...(['integrate-systems','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','study-manual-glyph','imprint-pattern','bridge-charge','foundry-repair','foundry-inscribe'].includes(p.kind)?{other:p.other}:{}),...(['transmit-circuit','flow-study'].includes(p.kind)?{from:p.source}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(plan.cultivationAid?{cultivationAid:plan.cultivationAid}:{}),...(plan.trainingMentorship?{trainingMentorship:plan.trainingMentorship}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt,uses:t.opportunity.uses}:{}),...(expenditure.length?{expenditure}:{}),...(key==='godhood'?{deuCost:plan.godhood.deu,...(plan.godhood.gain?{deuGain:plan.godhood.gain}:{})}:{}),...(key==='transmutation'&&p.kind==='convert-vital'?{possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
+  options.push({targetId:id,intent,kind:p.kind,...(p.subject!==undefined&&!['perceive-spirit','discern-jurisdiction'].includes(p.kind)?{subject:p.subject}:{}),...(['mysticism','godhood'].includes(key)&&p.site?{site:p.site}:{}),...(p.purpose!==undefined?{purpose:p.purpose}:{}),...(p.mission!==undefined?{mission:p.mission}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.group!==undefined?{group:p.group}:{}),...(p.kind.startsWith('evolve-')&&p.step!==undefined?{step:p.step}:{}),...(p.kind.startsWith('evolve-')&&p.stage!==undefined?{stage:p.stage}:{}),...(Array.isArray(p.positions)?{positions:[...p.positions]}:{}),...(key==='martial'&&Array.isArray(p.pathways)?{pathways:[...p.pathways]}:{}),...(p.fact!==undefined&&actor.knowledge.includes(p.fact)?{fact:p.fact}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),...(['integrate-systems','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','study-manual-glyph','imprint-pattern','bridge-charge','foundry-repair','foundry-inscribe'].includes(p.kind)?{other:p.other}:{}),...(['transmit-circuit','flow-study'].includes(p.kind)?{from:p.source}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(plan.cultivationAid?{cultivationAid:plan.cultivationAid}:{}),...(plan.trainingMentorship?{trainingMentorship:plan.trainingMentorship}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt,uses:t.opportunity.uses}:{}),...(expenditure.length?{expenditure}:{}),...(key==='godhood'?{deuCost:plan.godhood.deu,...(plan.godhood.gain?{deuGain:plan.godhood.gain}:{})}:{}),...(key==='transmutation'&&p.kind==='convert-vital'?{possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
  };
  for(const [id,t] of Object.entries(s.targets)){
   for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
+  for(const key of ['mysticism','godhood'])if(registeredDivineProof(s,actorId,t,key)){
+   const plan=planAction(s,{actorId,targetId:id,intent:'attempt'},principal);
+   if(plan.reason)continue;
+   const p=t[key+'Use'],expenditure=combatExpenditure(plan);
+   options.push({targetId:id,intent:'attempt',discipline:key,kind:plan[key].kind,source:'registered',...(key==='mysticism'?{site:p.site}:{subject:p.domain,deuCost:plan.godhood.deu}),seconds:plan.action.seconds,manaCost:plan.action.cost,...(expenditure.length?{expenditure}:{})});
+  }
   if(!s.transmutation?.[actorId]&&t.location===actor.location&&genesisIntroduction(t,actorId)){
    const enrollment=nativeStudyEnrollment(s,actorId,t,'transmutation');
    if(!enrollment)continue;
@@ -3606,18 +3631,33 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  // essence drawing; never generate another custodian's recognition.
  const firmament=s.divineFirmaments?.[actorId];
  if(firmament&&firmament.proofs.length<s.divineFirmamentLaws[firmament.law].maxRank){
-  const structural=new Set(['ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence']);
+  const structural=new Set(['refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence']);
   const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'godhood')&&t.godhood.law===firmament.law),...Object.entries(portable).filter(([,x])=>x.key==='godhood').map(([id,x])=>[id,x.target])];
   const feasible=(id,t)=>{
    if(authored.has(id))return false;
    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
    return !planAction(planning,{actorId,targetId:id,intent:'cultivate-godhood'},principal).reason;
   };
-  const next=candidates.find(([id,t])=>structural.has(t.godhood.kind)&&feasible(id,t));
+  const next=candidates.find(([id,t])=>t.godhood.kind==='refine-firmament'&&feasible(id,t))??candidates.find(([id,t])=>structural.has(t.godhood.kind)&&feasible(id,t));
   if(next)add('godhood',next[1],next[0],'growth',10);
   else if(!firmament.claim||firmament.claim.until<=s.time||!['pending','acknowledged'].includes(firmament.claim.status)){
    const draw=candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t));
    if(draw)add('godhood',draw[1],draw[0],'growth',10);
+  }
+ }
+ // Faithful autonomous practitioners can use the existing local
+ // liturgy curriculum at a known site even without a bespoke goal.
+ // The existing scheduler chooses it against all other motives.
+ const sacredStudent=s.mysticism?.[actorId],sacredLaw=s.mysticismLaws?.[sacredStudent?.law];
+ if(sacredLaw?.liturgyRequirements&&sacredStudent.proofs.length<sacredLaw.maxConsecration){
+  const r=sacredStudent.proofs.length;
+  if((sacredStudent.liturgy?.[r]??0)<sacredLaw.liturgyRequirements[r]){
+   const lessons=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='mysticism').map(([id,x])=>[id,x.target])];
+   for(const [id,t] of lessons){
+    if(authored.has(id)||t.mysticism?.kind!=='study-liturgy'||t.mysticism.law!==sacredStudent.law||!plainTraining(t,'mysticism'))continue;
+    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+    if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-mysticism'},principal).reason){add('mysticism',t,id,'growth',10);break;}
+   }
   }
  }
  // Replenish only when a known unfinished original technique needs the

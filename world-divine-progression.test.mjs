@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {validate,view} from './engine.mjs';
-import {prepareMysticism,applyMysticism,validateMysticismTarget} from './mysticism.mjs';
+import {validate,view,resolve,nativeProgressionOptions} from './engine.mjs';
+import {prepareMysticism,applyMysticism,validateMysticismTarget,historicalMysticism} from './mysticism.mjs';
 import {prepareGodhood,applyGodhood,validateGodhoodTarget,divineReferenceDEU} from './godhood.mjs';
 test('high divine laws require distinct funded preparation before any first attainment',()=>{
  const s=createStartingWorld({campaignId:'high-sacred',playerName:'Mira',region:'valedorn',creation:{origin:'commoner'},progressionDifficulty:'high'});
@@ -28,4 +28,25 @@ test('high divine laws require distinct funded preparation before any first atta
  assert.equal(s.divineFirmaments[g].deu,reserve-q.deu);
  assert.equal(s.divineFirmaments[g].alignment[0],q.gain);assert.equal(s.divineFirmaments[g].proofs.length,0);
  assert.equal(divineReferenceDEU[0],10000);validate(s);
+});
+
+test('ordinary sacred progression discovers an eligible actual vessel proof only after independent patron assent',()=>{
+ let s=createStartingWorld({campaignId:'sacred-local-vessel',playerName:'Mira',region:'valedorn',creation:{origin:'commoner',discipline:'mysticism',nativeHistory:'experienced'}});
+ const a='a',g='deity-hearth',site='sacred-site-hearth',m=s.mysticism[a],l=s.mysticismLaws[m.law],id='hearth-pilgrim-vessel',petition='hearth-pilgrim-petition-vessel';
+ // Historical fourth Consecration is a declared fixture, not earned by
+ // the test. No currently approved petition or vessel is inherited.
+ Object.assign(m,historicalMysticism(s,a,{consecration:4,site,charge:l.capacity}));
+ delete s.mysticismRequests?.[a];delete s.mysticismBlessings?.[a];s.actors.a.attribute=100;
+ validate(s);
+ const options=()=>nativeProgressionOptions(s,a,'player');
+ assert.ok(options().some(o=>o.targetId===petition&&o.purpose==='vessel'));
+ assert.ok(!options().some(o=>o.targetId===id));
+ const step=targetId=>{const out=resolve(s,{requestId:'sacred-vessel-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-mysticism',targetId},'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;};
+ step(petition);assert.equal(s.mysticismRequests[a].status,'pending');assert.ok(!options().some(o=>o.targetId===id));
+ // Exercise the patron's distinct native response owner, without
+ // conflating it with the petitioner's action or asserting NPC selection.
+ const answer=s.targets['hearth-answer-player'],reply=prepareMysticism(s,{actorId:g},answer);assert.equal(reply.reason,undefined);s.time+=reply.action.seconds;applyMysticism(s,{actorId:g},reply,true);
+ const option=options().find(o=>o.targetId===id);assert.ok(option);assert.equal(option.site,site);
+ const cost=option.expenditure.find(x=>x.resource==='sacred-charge').amount,before=s.mysticism[a].charge;
+ step(id);assert.equal(s.mysticism[a].proofs.length,5);assert.equal(s.mysticism[a].charge,before-cost);assert.ok(!options().some(o=>o.targetId===id));validate(s);
 });
