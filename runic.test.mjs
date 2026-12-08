@@ -959,18 +959,35 @@ test('earned Runic Order V sustains actual local inscription combat by paying fo
 
 test('earned fixed Runic maintenance is exposed to a real earlier hostile response through the gameplay host',async ctx=>{
  const {inspectScene}=await import('./gameplay.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
  let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true));
  const site='site-4';s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  s.actors.b={controller:'world',location:'yard',attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Hostile rival'),combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
  s.targets.contact={...context(site,'warm'),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
  s=step(s,'contact','attempt');assert.ok(s.actors.b.living.health.hp>0);
  s.actors.a.attribute=14;s.actors.b.attribute=200;
- s.targets.reply={location:'yard',progress:0,context:{actorId:'b',description:'Quick physical reply',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:30,damageKind:'kinetic',repeatable:true}};
+ s.targets.reply={location:'yard',progress:0,context:{actorId:'b',description:'Quick physical reply',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:intrinsicDurability(s,'a').kinetic+40,damageKind:'kinetic',repeatable:true}};
  s.actors.b.agency.goals=[{id:'reply',targetId:'reply',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
  validate(s);const initial=JSON.stringify(s),scene=inspectScene({text:initial},s.campaignId,'player','a',{scene:'combat'});
  const records=[];
+ // The authored short recharge is a different lawful action. It cannot
+ // be interrupted by an equally long reply; a weak blow also cannot
+ // interrupt by damaging contact when fully absorbed.
+ const short=scene.options.find(x=>x.kind==='charge-core'&&x.site===site&&x.ready&&x.seconds===2);
+ assert.ok(short);const shortRequest=q(s,short.targetId,short.intent);
+ const shortResult=lockedGameplayOperation(s,shortRequest,'player',{worldTurns:1});
+ assert.equal(shortResult.result.status,'committed');assert.equal(shortResult.result.success,true);
+ assert.equal(shortResult.state.history[shortRequest.requestId].result.nativeExchange,undefined);
+ assert.ok(shortResult.state.runicArtifacts[site].charge>s.runicArtifacts[site].charge);
+ const weak=structuredClone(s);weak.targets.reply.combat.damage=30;
+ const slow=scene.options.find(x=>x.kind==='charge-core'&&x.site===site&&x.ready&&x.targetId.startsWith('native-training-')&&x.seconds>2);assert.ok(slow);
+ const weakRequest=q(weak,slow.targetId,slow.intent),weakResult=lockedGameplayOperation(weak,weakRequest,'player',{worldTurns:1});
+ assert.equal(weakResult.result.status,'committed',JSON.stringify(weakResult.result));assert.equal(weakResult.result.success,true,JSON.stringify(weakResult.result));
+ const weakExchange=weakResult.state.history[weakRequest.requestId].result.nativeExchange;
+ assert.equal(weakExchange?.reaction.damage,0);assert.equal(weakExchange.interrupted,undefined);
+ assert.equal(weakResult.state.time,weak.time+slow.seconds);assert.ok(weakResult.state.runicArtifacts[site].charge>weak.runicArtifacts[site].charge);
  for(const kind of ['charge-core','repair-artifact']){
-  const option=scene.options.find(x=>x.kind===kind&&x.site===site&&x.ready);assert.ok(option,JSON.stringify(scene.options));
+  const option=scene.options.find(x=>x.kind===kind&&x.site===site&&x.ready&&x.targetId.startsWith('native-training-')&&x.seconds>2);assert.ok(option,JSON.stringify(scene.options));
   const req=q(s,option.targetId,option.intent),out=lockedGameplayOperation(s,req,'player',{worldTurns:1});
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));
   const n=out.state,receipt=n.history[req.requestId].result,x=receipt.nativeExchange;
