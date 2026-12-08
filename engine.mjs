@@ -1736,7 +1736,7 @@ function composeCombat(s,a,x,awareness){
  }
  if(x.arcaneCast){
   const {spell,application,opponent,tempo,investment,weapon,powered}=x.arcaneCast,m=s.arcane?.[a],p=s.arcaneSpells?.[spell],l=s.arcaneLaws?.[m?.law];
-  if(!actor.living?.health.hp||!m?.spells?.[spell]?.proven||p?.law!==m.law||!l||p.sustained||p.manual&&!actor.knowledge.includes(p.manual)||!p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes(application)))return null;
+  if(!actor.living?.health.hp||!m?.spells?.[spell]?.proven||p?.law!==m.law||!l||p.manual&&!actor.knowledge.includes(p.manual)||!p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes(application)))return null;
   const guard=opponent===undefined;if(!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
   const seconds=Math.max(p.seconds,guard?2:tempoProfile(tempo).seconds),target={location:actor.location,progress:0,context:{actorId:a,description:p.name+(guard?' · magical interception':' · '+tempo+' cast'),dc:1,cost:0,seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},arcaneUse:{spell,application},combat:{...(guard?{kind:'guard',mode:'counter',against:'magical'}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(weapon?{weapon:true,requires:['grip'],...(powered?{weaponPower:true}:{})}:{})}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;
@@ -1926,7 +1926,10 @@ function nativeCombatChoices(s,a,awareness){
  }
  const arc=s.arcane?.[a],al=s.arcaneLaws?.[arc?.law];
  for(const [spell,proof] of Object.entries(arc?.spells??{})){
-  const def=s.arcaneSpells[spell];if(!proof.proven||!def||def.sustained||def.manual&&!actor.knowledge.includes(def.manual))continue;
+  const def=s.arcaneSpells[spell];if(!proof.proven||!def||def.manual&&!actor.knowledge.includes(def.manual))continue;
+  // Prepared sustained circuits use the same native locality, expiry and
+  // funding checks as player casts. Do not offer unprepared circuits.
+  if(def.sustained&&(arc.middle?.sustained?.spell!==spell||arc.middle.sustained.location!==actor.location||arc.middle.sustained.until<=s.time))continue;
   for(const application of ['heat','move'])if(def.components.some(k=>al.principles[k]?.kind==='essence'&&al.principles[k].applications.includes(application))){
    offer('arcaneCast',{spell,application},['magical']);
    if(retaliate&&equipped?.system==='arcane'&&equipped.channel==='magical')for(const opponent of awareness.threats.keys())choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,weapon:true}});

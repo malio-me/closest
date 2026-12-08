@@ -1065,3 +1065,48 @@ test('known ordinary spell manual supports portable weaving, practice and proof 
  while(s.arcane.a.spells['spell-1'].practice<s.arcaneLaws.ac.mastery){s=fill(s);perform('practice-spell');}
  s=fill(s);perform('prove-spell');assert.equal(s.arcane.a.spells['spell-1'].proven,true);assert.equal(s.arcane.a.circle,circle);assert.deepEqual(s.targets['weave-1'],remote);assert.equal(s.actors.a.location,'yard');assert.equal(options(s).length,0);
 });
+
+test('G01 original Arcane formula scales with earned circles and paid sustained circuits enter direct combat',async ctx=>{
+ const {inspectFormula}=await import('./gameplay.mjs');
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ let s=fill(firstFive(currentApexSetup()));
+ const host=(state,action,worldTurns=0)=>{
+  const batch={campaignId:state.campaignId,actorId:'a',expectedRevision:state.revision,steps:[{principal:'player',action,options:{worldTurns}}]};
+  const out=runGmBatch(state,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true,JSON.stringify(out.result));
+  assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);assert.equal(runGmBatch(out.state,batch).state,out.state);validate(out.state);return out.state;
+ };
+ const original=inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{name:'Ember Spiral',components:['flame','lance','shape']});assert.ok(original.ready);
+ const id=original.spellId;s=host(s,{...q(s,original.targetId,original.intent),inputs:original.inputs});
+ while(s.arcane.a.spells[id].practice<s.arcaneLaws.ac.mastery){s=fill(s);s=host(s,q(s,id+'-practice'));}
+ s=fill(s);s=host(s,q(s,id+'-prove'));assert.equal(s.arcane.a.spells[id].proven,true);const definition=structuredClone(s.arcaneSpells[id]);
+ const opponent=firstFive(currentApexSetup());s.actors.b={...structuredClone(opponent.actors.a),controller:'defender',attribute:10,proficiency:0};s.actors.b.living.name='Known rival';s.arcane.b=structuredClone(opponent.arcane.a);
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
+ s.world.entities.rival={kind:'person',name:'Known rival',summary:'Local practitioner',links:[{kind:'actor',id:'b'}],revision:s.revision};
+ s.world.facts['fact-rival']={entityId:'rival',kind:'fact',text:'Known rival',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-rival');
+ const inspect=(n,spell=id,investment=1)=>inspectCombatComposition(n,'a','player',{arcaneCast:{spell,application:'heat',opponent:'b',tempo:'committed',investment}});
+ const cast=(n,spell=id,investment=1)=>{const before=JSON.stringify(n),p=inspect(n,spell,investment);assert.ok(p.ready,JSON.stringify(p));assert.equal(JSON.stringify(n),before);const req={...q(n,p.targetId,p.intent),inputs:p.inputs},out=host(n,req),r=out.history[req.requestId].result;assert.equal(r.spellUse.spell,spell);assert.equal(r.manaDelta,-p.expenditure.find(x=>x.resource==='mana').amount);assert.equal(out.actors.a.mana,n.actors.a.mana+r.manaDelta);assert.equal(out.actors.b.living.health.hp,Math.max(0,n.actors.b.living.health.hp-r.combat.damage));return {output:r.combat.offense.potentialDamage,damage:r.combat.damage,mana:-r.manaDelta,sustained:r.spellUse.sustained??false};};
+ s=fill(s);const early=cast(s),invested=cast(s,id,2);assert.ok(invested.output>early.output);assert.equal(invested.mana,early.mana*2);
+ for(let n=6;n<=8;n++){s=fill(s);s=step(s,'study-'+['align','light','persist'][n-6]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+n);for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+n);s=midProof(s,n);s=step(s,'circle-'+n);}
+ s=fill(s);const later=cast(s);assert.equal(later.mana,early.mana);assert.ok(later.output>early.output);assert.deepEqual(s.arcaneSpells[id],definition);
+ // The lawful prepared sustained circuit was already paid for while earning
+ // Circle VIII. Renew via its existing owner if the preparation has expired.
+ if(av(s).intermediate.sustained.active)s.time=s.arcane.a.middle.sustained.until;
+ assert.equal(inspect(s,'spell-8').ready,false);const mana=s.actors.a.mana;s=host(s,q(s,'sustain'));assert.ok(s.actors.a.mana<mana);
+ const sustained=cast(s,'spell-8');assert.equal(sustained.sustained,true);assert.ok(sustained.output>0);
+ assert.equal(inspect(s,'spell-8',2).ready,false);const expired=structuredClone(s);expired.time=expired.arcane.a.middle.sustained.until;assert.equal(inspect(expired,'spell-8').ready,false);
+ // Independent rival with the same actually earned circuit, not a scripted
+ // combat target. Its own tactical planner selects and funds a response.
+ let duel=structuredClone(s);duel.actors.b={...structuredClone(duel.actors.a),controller:'world',combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:100,diligence:60,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+ duel.actors.b.living.name='Prepared rival';duel.arcane.b=structuredClone(duel.arcane.a);
+ // Disposable rested opponent opening, not an awarded recovery or rank.
+ const health=duel.actors.b.living.health;health.hp=health.maxHp;health.stamina=health.maxStamina;
+ duel.targets['sustained-probe']={location:'yard',progress:0,context:{actorId:'a',description:'Range finding contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true}};
+ const probe=act(duel,'sustained-probe','attempt');assert.equal(probe.result.status,'committed');duel=probe.state;
+ const npcDesign={arcaneCast:{spell:'spell-8',application:'heat',opponent:'a',tempo:'quick',investment:1}};
+ const npcPlan=inspectCombatComposition(duel,'b','gm',npcDesign);assert.ok(npcPlan.ready,JSON.stringify(npcPlan));
+ const stale=structuredClone(duel);stale.time=stale.arcane.b.middle.sustained.until;assert.equal(inspectCombatComposition(stale,'b','gm',npcDesign).ready,false);
+ const npcMana=duel.actors.b.mana,request=nextNpcTurn(duel,'world');assert.equal(request.actorId,'b');const reply=resolve(duel,request,'world');
+ assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.ok(reply.result.spellUse);assert.equal(reply.state.actors.b.mana,npcMana+reply.result.manaDelta);assert.deepEqual(resolve(reply.state,request,'world'),{state:reply.state,result:reply.result});validate(reply.state);
+ ctx.diagnostic(JSON.stringify({originalAt5:early,investedAt5:invested,originalAt8:later,sustained,preparation:mana-s.actors.a.mana,npcChoice:reply.result.spellUse.spell,npcMana:-reply.result.manaDelta}));
+});
