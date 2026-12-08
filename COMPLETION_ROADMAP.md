@@ -1,5 +1,10 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 8 December — A04 native pursuit comprehension
+
+Extend the existing 722ab74 Soul evasion calibration to actual tracking strength, which also used raw high-law perception workload. Share the same learned perception calculation; completed contribution four units, actual transformation and spiritual condition remain authoritative. No new pursuit capability, hidden information, movement, trace, consent or action owner. Full perception and native access remain required. Focused calculation coverage; previous native transactions retained. Provisional four-unit mapping. No campaign migration or merge.
+
+
 ## 8 December — A04 spiritual defence comprehension calibration
 
 Complete the preceding 9cbd729 workload correction at Soul evasion: full high-law perception contributes the same four conventional perception units as ordinary full perception, with proportional partial completion; attained transformations, aptitude, actual condition, innate sight, other native defences and matched tracking are unchanged. Move the already introduced exact comprehension conversion into the existing delivery owner and retain its previous export for callers, avoiding circular imports or duplicate formulas. A native historical-foundation fixture checks actual high-law evasion against equivalent ordinary-unit comprehension, partial study, impaired coherence and matched tracking. Previous 0437d5a regression 336/336 confirmed; 9cbd729 CI in progress when inspected. No new subsystem, proof, migration or merge. The four-unit mapping is provisional; broader cross-native combat calibration remains active.

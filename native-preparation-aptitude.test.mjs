@@ -87,3 +87,21 @@ test('Soul evasion follows actual comprehension and attained perception rather t
  assert.ok(evasion(injured)<expected);
  assert.equal(s.souls[a].perception,l.perception);validate(s);
 });
+
+import {prepareTracking} from './combat-pursuit.mjs';
+test('Soul pursuit uses the same bounded learned perception as evasion',()=>{
+ const s=createStartingWorld({campaignId:'soul-pursuit-calibration',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const a='a',m=s.souls[a],l=s.soulLaws[m.law];Object.assign(m,historicalSoul(s,a,{stage:2}));validate(s);
+ const b=Object.keys(s.actors).find(id=>id!==a&&s.actors[id].living);assert.ok(b);
+ const route={location:s.actors[a].location,travel:{to:'elsewhere'}},target={location:route.location,context:{actorId:a,successFacts:[]},soulAccess:{form:'projection'},combat:{kind:'track',opponent:b,route:'test-route'}};
+ s.targets['test-route']=route;
+ // Isolated calculation fixture: actual native access is a prerequisite
+ // supplied by the previous planner; no movement or trace is generated.
+ const plan=state=>prepareTracking(state,{actorId:a},target,{soulAccess:{su:3}});
+ assert.equal(plan(s).strength,6);
+ const ordinary=structuredClone(s);ordinary.soulLaws[m.law].groupedAptitude=false;ordinary.soulLaws[m.law].perception=4;ordinary.souls[a].perception=4;
+ assert.deepEqual(plan(s),plan(ordinary));
+ const damaged=structuredClone(s);damaged.souls[a].integrity=50;assert.equal(plan(damaged).strength,3);
+ const unready=structuredClone(s);unready.souls[a].perception--;assert.equal(plan(unready).reason,'tracking-capability');
+ assert.equal(prepareTracking(s,{actorId:a},target,{}).reason,'tracking-capability');
+});

@@ -34,6 +34,7 @@ const soulSight=(s,a,l,m)=>proofCount(m)>0&&!(s.actors[a]?.living?.health?.injur
 const spatialSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'dimensional-v1','heavens-spatial-eye',t=>t.gift==='perception')?6+2*stage(m.architecture?.['heavens-spatial-eye']):0;
 const count=(m,p)=>(m.open??[]).filter(p).length;
 const proofCount=m=>m.proofs?.length??0;
+export function soulPerceptionContribution(l,m){return l.groupedAptitude?Number(comprehensionContribution(m.perception,l.perception,400))/100:(m.perception??0);}
 // High-law study counters measure preparation workload, not damage units.
 // Keep the full comprehension contribution at its original native weight;
 // attained anatomy, reserve expenditure, aptitude and heritage scale output
@@ -222,7 +223,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
    // Preserve the ordinary four-unit perception coefficient at full
    // comprehension while keeping the actual attained transformations,
    // specialty, spiritual condition and independent tracking intact.
-   const learned=l.groupedAptitude?Number(comprehensionContribution(m.perception,l.perception,400))/200:(m.perception??0)/2;
+   const learned=soulPerceptionContribution(l,m)/2;
    add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
   }
  }
