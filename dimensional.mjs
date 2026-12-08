@@ -22,7 +22,7 @@ const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
 export function withDimensionalProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,studyRequirements:Object.fromEntries(principles.slice(0,l.maxAttainment-1).map((k,i)=>[k,Math.round(21600*1.45**i)]))};
+ return {...l,studyRequirements:Object.fromEntries(principles.slice(0,l.maxAttainment-1).map((k,i)=>[k,Math.round(21600*1.45**i)])),latticeRequirements:gates.slice(0,l.maxAttainment).map((gate,i)=>Object.fromEntries(Object.entries(gate).map(([group,n])=>[group,Math.min(latticeCounts[group],Math.ceil(n*(i===1&&group==='facet'?2:i<6?2:1.35)))])))};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxAttainment-1),v=l.studyRequirements;
@@ -40,9 +40,10 @@ export function withIntermediateDimensional(l){if(l.maxAttainment!==6)throw Erro
 export function withAdvancedDimensional(l){if(l.maxAttainment!==10)throw Error('invalid advanced dimensional builder');return {...structuredClone(l),maxAttainment:14};}
 export function withApexDimensional(l){if(l.maxAttainment!==14)throw Error('invalid apex dimensional builder');return {...structuredClone(l),maxAttainment:19};}
 function validLaw(l){
- if(!only(l,['name','maxAttainment','reserve','reserveGain','strain','integrity','study','openCost','recovery','positions','identity','infrastructure','refinementLaw','studyRequirements'])||typeof l.name!=='string'||!l.name.trim()||![6,10,14,19].includes(l.maxAttainment)||!['reserve','reserveGain','strain','integrity','study','openCost','recovery'].every(k=>int(l[k],1,1000))||!rec(l.positions))throw Error('invalid dimensional law');
+ if(!only(l,['name','maxAttainment','reserve','reserveGain','strain','integrity','study','openCost','recovery','positions','identity','infrastructure','refinementLaw','studyRequirements','latticeRequirements'])||typeof l.name!=='string'||!l.name.trim()||![6,10,14,19].includes(l.maxAttainment)||!['reserve','reserveGain','strain','integrity','study','openCost','recovery'].every(k=>int(l[k],1,1000))||!rec(l.positions))throw Error('invalid dimensional law');
  if(own(l,'infrastructure')&&(l.infrastructure!==true||l.maxAttainment!==19))throw Error('invalid dimensional infrastructure law');
  if(!validStudyRequirements(l))throw Error('invalid native principle workload');
+ if(own(l,'latticeRequirements')&&(!Array.isArray(l.latticeRequirements)||l.latticeRequirements.length!==l.maxAttainment||!l.latticeRequirements.every((v,i)=>only(v,Object.keys(gates[i]))&&Object.entries(gates[i]).every(([group,n])=>int(v[group],n,latticeCounts[group])))))throw Error('invalid dimensional lattice requirements');
  validateDimensionalRefinementLaw(l);validateDimensionalIdentityLaw(l);
  const expected=candidateDimensionalLaw().positions;
  if(Object.keys(l.positions).length!==473)throw Error('invalid dimensional lattice count');
@@ -51,7 +52,8 @@ function validLaw(l){
 const rank=m=>m.proofs.length;
 const count=(l,m,g)=>m.open.filter(k=>l.positions[k].group===g).length;
 const anchorCapacity=(l,m)=>Math.floor(count(l,m,'anchor')/2);
-const ready=(l,m,next)=>Object.entries(gates[next-1]??{}).every(([g,n])=>count(l,m,g)>=n)&&(next===1||m.study[principles[next-2]]===studyRequired(l,principles[next-2]));
+const latticeRequirement=(l,next)=>(l.latticeRequirements??gates)[next-1]??{};
+const ready=(l,m,next)=>Object.entries(latticeRequirement(l,next)).every(([g,n])=>count(l,m,g)>=n)&&(next===1||m.study[principles[next-2]]===studyRequired(l,principles[next-2]));
 const anchorDef=(s,k,law)=>own(s.dimensionalAnchors,k)&&s.dimensionalAnchors[k].law===law?s.dimensionalAnchors[k]:null;
 const knownAnchor=(s,a,k,m)=>{const d=anchorDef(s,k,m.law);return d&&s.actors[a].knowledge.includes(d.fact)?d:null;};
 const localAnchor=(s,a,m,k,loc)=>m.anchors.includes(k)&&knownAnchor(s,a,k,m)?.location===loc;
@@ -99,7 +101,7 @@ export function historicalDimensional(s,a,choice){
  if(!only(choice,['attainment','anchors','sru','strain','integrity','architecture','pocket','riftHistory','sanctuary','authority','inner'])||!int(n,1,l.maxAttainment)||!unique(choice.anchors??[]))throw Error('invalid historical Dimensional attainment');
  const {attainment,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical spatial position');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
  add('nucleus-1');
- for(const gate of gates.slice(0,n))for(const [g,count] of Object.entries(gate))for(let i=1;i<=count;i++)add(sid(g,i));
+ for(const gate of (l.latticeRequirements??gates).slice(0,n))for(const [g,count] of Object.entries(gate))for(let i=1;i<=count;i++)add(sid(g,i));
  const anchors=choice.anchors??[];
  for(const k of anchors){const anchor=anchorDef(s,k,m.law);if(!anchor||!s.actors[a].knowledge.includes(anchor.fact))throw Error('unknown historical spatial anchor');}
  for(let i=1;i<=2*anchors.length;i++)add(sid('anchor',i));
@@ -172,5 +174,5 @@ export function applyDimensional(s,q,p,success){
  return {kind:k,success,...(success&&k==='restore-lattice'?{restoredInjury:p.p.subject}:{}),attainment:rank(m),sruDelta:m.sru-before,strainDelta:m.strain-old,integrityDelta:m.integrity-integrity,...(success&&p.proof?{proof:p.proof}:{}),...(success&&p.travel?{destination:p.travel.to}:{}),...(success&&p.transfer?{transfer:{...p.transfer}}:{}),...(success&&p.rift?{rift:p.rift}:{}),...(success&&p.riftEffect?{riftEffect:{...p.riftEffect}}:{}),...(p.consume?{substrateConsumed:p.consume}:{}),...(success&&p.freight?{freight:{...p.freight}}:{}),...(success&&p.gateBrace?{gateBrace:{...p.gateBrace,gate:p.p.subject,until:p.gateSupply.until,remaining:p.gateSupply.remaining}}:{})};
 }
 export function dimensionalView(s,a){const m=s.dimensional?.[a];if(!m)return {};const l=s.dimensionalLaws[m.law],r=rank(m);
- return {dimensional:{attainment:{number:r,name:attainments[r-1]??null,next:attainments[r]??null,implementedThrough:l.maxAttainment},resonance:{current:m.sru,capacity:spatialCapacity(s,a,l,m)},strain:{current:m.strain,maximum:l.strain},integrity:{current:m.integrity,maximum:l.integrity},anchorCapacity:anchorCapacity(l,m),loadCapacity:loadCapacity(l,m),lattice:Object.fromEntries(Object.entries(latticeCounts).map(([k,n])=>[k,{open:count(l,m,k),total:n}])),open:[...m.open],study:{...m.study},studyRequirements:Object.fromEntries(principles.slice(0,Math.min(r,l.maxAttainment-1)).map(k=>[k,studyRequired(l,k)])),anchors:[...m.anchors],proofs:[...m.proofs],...intermediateView(s,a,l,m),...advancedView(s,a,l,m),...apexView(s,a,m),...dimensionalIdentityView(s,a,l,m),...refinementView(s,a,l,m),...(m.assessed?{potential:grade(s,a)}:{})}};
+ return {dimensional:{attainment:{number:r,name:attainments[r-1]??null,next:attainments[r]??null,implementedThrough:l.maxAttainment},resonance:{current:m.sru,capacity:spatialCapacity(s,a,l,m)},strain:{current:m.strain,maximum:l.strain},integrity:{current:m.integrity,maximum:l.integrity},anchorCapacity:anchorCapacity(l,m),loadCapacity:loadCapacity(l,m),...(l.latticeRequirements&&r<l.maxAttainment?{nextLattice:Object.fromEntries(Object.entries(latticeRequirement(l,r+1)).map(([group,required])=>[group,{required,current:count(l,m,group)}]))}:{}),lattice:Object.fromEntries(Object.entries(latticeCounts).map(([k,n])=>[k,{open:count(l,m,k),total:n}])),open:[...m.open],study:{...m.study},studyRequirements:Object.fromEntries(principles.slice(0,Math.min(r,l.maxAttainment-1)).map(k=>[k,studyRequired(l,k)])),anchors:[...m.anchors],proofs:[...m.proofs],...intermediateView(s,a,l,m),...advancedView(s,a,l,m),...apexView(s,a,m),...dimensionalIdentityView(s,a,l,m),...refinementView(s,a,l,m),...(m.assessed?{potential:grade(s,a)}:{})}};
 }

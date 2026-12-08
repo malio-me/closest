@@ -89,7 +89,7 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={}){if(!p
  if(refined&&(!refined.absorbed||m.adaptation.until<s.time||s.lifecycles?.[a]?.death||s.actors[a].living.health.hp<=0))return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb}},report:{absorbed:absorb}}:{plan:physical};
  if(refined)cost=refined;
  absorb+=refined?refined.absorbed:Math.min(e.damage-absorb,base);m.gcu-=cost.gcu;m.metabolic-=cost.metabolic;m.strain+=cost.strain;m.adaptation.uses--;adapted=true;
- if(m.proofs.length===7&&intermediateReady(l,m,8)&&m.study.adaptation===l.study){m.proofs.push('adaptation');m.adaptationProof=p.adapt;}
+ if(m.proofs.length===7&&intermediateReady(l,m,8)&&m.study.adaptation===(l.studyRequirements?.adaptation??l.study)){m.proofs.push('adaptation');m.adaptationProof=p.adapt;}
  }
  // A congenital response to actual contact spends existing native resources,
  // without recording conventional integrated adaptation proof. Kinetic and
