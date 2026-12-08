@@ -113,7 +113,7 @@ export function prepareCare(s,a,t,q,principal){
  if(c.manaRecovery){
   if(a.combatRecovery?.until>s.time)return {reason:'combat-recovery'};
   const manaGain=Math.max(0,Math.min(c.manaRecovery.amount,c.manaRecovery.ceiling-a.mana));
-  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount):0;
+  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount,s.embodiedAscension===true):0;
   // Settlement rest is a real time-consuming action. It can restore HP
   // from attained physiology, but not structural injuries or native charge.
   const hp=naturalRecovery(s,patientId,c.seconds);
@@ -221,7 +221,10 @@ export function naturalRecovery(s,a,seconds){
  const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
  return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
-export function staminaRecovery(h,base){
- if(!Object.hasOwn(h,'stamina'))return 0;
+export function staminaRecovery(h,base,embodied=false){
+ // The existing explicit functional recovery injury must impair physical
+ // recuperation as well as HP restoration. It does not erase anatomy,
+ // remove remaining stamina or block an independently valid native refill.
+ if(!Object.hasOwn(h,'stamina')||embodied&&h.injuries.some(i=>i.blocks?.includes('recovery')))return 0;
  return Math.min(h.maxStamina-h.stamina,Number(BigInt(base)*BigInt(h.maxStamina)/100n));
 }

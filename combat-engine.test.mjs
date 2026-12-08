@@ -6,6 +6,7 @@ import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {candidateArcaneLaw,registerArcane,arcaneView} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
+import {embodiedCapability as actualBody} from './native-durability.mjs';
 function setup(){const s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Attacker');s.actors.a.attribute=80;s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:14,living:ordinaryHuman('Defender')};return s;}
 function currentSetup(){const s=setup();s.embodiedAscension=true;assert.equal(currentRulesReason(s),null);return s;}
 function target(s,id,a,combat,extra={}){return s.targets[id]={location:'yard',progress:0,context:{actorId:a,description:'Registered combat action',dc:1,cost:3,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat,...extra};}
@@ -1057,7 +1058,7 @@ test('earned local Arcane perception permits paid first-contact defence without 
   const before=n.actors.b.living.health.stamina,mana=n.actors.b.mana,q=req(n,'native-cast'),out=resolveEncounter(n,q,'player'),after=commit(out);
   const exchange=out.result.combat.exchange;assert.ok(exchange,JSON.stringify(out.result));assert.equal(exchange.reaction.kind,'guard');
   assert.equal(exchange.reaction.actorId,'b');assert.equal(exchange.reaction.awareness,undefined);
-  assert.ok(exchange.reaction.at<exchange.scheduledAt);assert.equal(after.actors.b.living.health.stamina,before-5);assert.equal(after.actors.b.mana,mana);
+  assert.ok(exchange.reaction.at<exchange.scheduledAt);const braceCost=Math.ceil(5*(actualBody(n,'b').force+9)/10);assert.ok(braceCost>5);assert.equal(after.actors.b.living.health.stamina,before-braceCost);assert.equal(after.actors.b.mana,mana);
   assert.equal(after.time,n.time+seconds);
   const replay=resolveEncounter(after,q,'player');assert.deepEqual(replay,{state:after,result:out.result});
   assert.deepEqual(decode(JSON.stringify(after),after.campaignId),after);
@@ -1652,4 +1653,19 @@ test('a lawful custody appeal settles before actual apprehension and funds only 
  assert.equal(view(s,'b','defender').justiceCases[0].custodyStatus,'confined');assert.equal(s.economy.balances.court,0);
  assert.deepEqual(resolve(s,q,'player'),{state:s,result});assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
  const forged=structuredClone(s);forged.justiceCases.entry.custody.until+=120;assert.throws(()=>validate(forged),/judicial custody evidence/);
+});
+
+test('a functional recovery injury blocks physical recuperation consistently without erasing ordinary mana recovery',()=>{
+ const s=currentSetup(),h=s.actors.a.living.health;
+ Object.assign(h,{hp:60,stamina:0,maxStamina:100});s.actors.a.mana=0;
+ h.injuries.push({id:'obstructed-rest',site:'chest',description:'Recovery obstructed',blocks:['recovery']});
+ target(s,'breath','a',{kind:'recover',repeatable:true});Object.assign(s.targets.breath.context,{seconds:10,cost:0});
+ s.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ validate(s);
+ const blocked=act(s,'breath');assert.equal(blocked.result.reason,'combat-recovery-unneeded');assert.equal(blocked.state,s);
+ const request=req(s,'rest','a','rest'),out=resolve(s,request,'player'),n=commit(out);
+ assert.equal(n.actors.a.mana,25);assert.equal(n.actors.a.living.health.stamina,0);assert.equal(n.actors.a.living.health.hp,60);assert.equal(out.result.elapsed,1800);
+ assert.deepEqual(n.actors.a.living.health.injuries,h.injuries);assert.deepEqual(resolve(n,request,'player'),out);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;
+ const historical=act(legacy,'breath');assert.equal(historical.result.staminaDelta,5);
 });

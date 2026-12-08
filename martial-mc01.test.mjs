@@ -517,6 +517,55 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  for(let i=0;i<4;i++){const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',req={...q(encounter,actorId==='a'?'bodyStrike':'mageStrike','attempt'),actorId},out=resolve(encounter,req,encounter.actors[actorId].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);damage[opponent]+=out.result.combat.damage;assert.equal(out.state.actors[opponent].living.health.hp,encounter.actors[opponent].living.health.hp-out.result.combat.damage);assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);assert.deepEqual(resolve(out.state,req,encounter.actors[actorId].controller),out);encounter=out.state;validate(encounter);}
  assert.ok(damage.a>0&&damage.b>0);assert.equal(encounter.time-s.time,20);assert.equal(encounter.martial.a.vital,s.martial.a.vital-18);assert.ok(encounter.actors.a.living.health.stamina<s.actors.a.living.health.stamina);assert.ok(encounter.actors.b.mana<s.actors.b.mana);
  ctx.diagnostic('Cross-native apex contact '+JSON.stringify({damage,rawMagical:raw.result.combat.damage,intercepted:guarded.result.combat.counter.absorbed,initialHp:{martial:s.actors.a.living.health.hp,arcane:s.actors.b.living.health.hp},remaining:{martial:encounter.actors.a.living.health.hp,arcane:encounter.actors.b.living.health.hp},staminaSpent:s.actors.a.living.health.stamina-encounter.actors.a.living.health.stamina,manaSpent:s.actors.b.mana-encounter.actors.b.mana,elapsed:encounter.time-s.time}));
+ // Continue the same actually earned encounter through independent physical
+ // and native recovery, then a renewed paid attack and defence. Do not
+ // reset HP, replenish reserves by fixture mutation, or award new proofs.
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {naturalRecovery,staminaRecovery}=await import('./physical-health.mjs');
+ const snap=n=>({time:n.time,martial:{hp:n.actors.a.living.health.hp,stamina:n.actors.a.living.health.stamina,vital:n.martial.a.vital},arcane:{hp:n.actors.b.living.health.hp,stamina:n.actors.b.living.health.stamina,mana:n.actors.b.mana}});
+ const start=snap(encounter),recovery=[];
+ for(const [id,name] of [['a','breathA'],['b','breathB']]){
+  encounter.targets[name]={location:'yard',progress:0,context:{...ctxFor(id),description:'Recover physical endurance',seconds:10},combat:{kind:'recover',repeatable:true}};
+ }
+ encounter.targets.mageFill=structuredClone(mage.targets.fill);
+ validate(encounter);
+ const transact=(n,id,targetId,intent='attempt')=>{
+  const req={...q(n,targetId,intent),actorId:id},principal=n.actors[id].controller,out=resolve(n,req,principal);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  validate(out.state);assert.deepEqual(resolve(out.state,req,principal),out);
+  recovery.push({actor:id,targetId,seconds:out.result.elapsed,stamina:out.result.staminaDelta??0,mana:out.result.manaDelta,hp:out.state.actors[id].living.health.hp-n.actors[id].living.health.hp,vital:id==='a'?out.state.martial.a.vital-n.martial.a.vital:0});
+  return out;
+ };
+ for(const [id,name] of [['a','breathA'],['b','breathB']]){
+  const n=encounter,h=n.actors[id].living.health,expectedStamina=staminaRecovery(h,5,true),expectedHp=naturalRecovery(n,id,10),body=embodiedCapability(n,id);
+  const out=transact(n,id,name);encounter=out.state;
+  assert.equal(out.result.elapsed,10);assert.equal(encounter.actors[id].living.health.stamina,h.stamina+expectedStamina);
+  assert.equal(encounter.actors[id].living.health.hp,h.hp+expectedHp);assert.equal(out.result.manaDelta,0);
+  assert.equal(encounter.martial.a.vital,n.martial.a.vital);assert.deepEqual(embodiedCapability(encounter,id),body);
+ }
+ const beforeVital=encounter.martial.a.vital,bodyStamina=encounter.actors.a.living.health.stamina;
+ encounter=transact(encounter,'a','fill','cultivate-martial').state;
+ assert.ok(encounter.martial.a.vital>beforeVital);assert.equal(encounter.actors.a.living.health.stamina,bodyStamina);
+ const beforeMana=encounter.actors.b.mana,mageStamina=encounter.actors.b.living.health.stamina;
+ encounter=transact(encounter,'b','mageFill','cultivate-arcane').state;
+ assert.ok(encounter.actors.b.mana>beforeMana);assert.equal(encounter.actors.b.living.health.stamina,mageStamina);
+ const restored=snap(encounter);
+ const brace=transact(encounter,'a','intercept');assert.equal(brace.state.martial.a.vital,encounter.martial.a.vital-3);assert.ok(brace.result.staminaDelta<0);
+ const resumed=transact(brace.state,'b','mageStrike');assert.ok(resumed.result.combat.counter.absorbed>0);assert.equal(resumed.state.actors.a.combatGuard,undefined);
+ assert.equal(resumed.state.actors.a.living.health.hp,brace.state.actors.a.living.health.hp-resumed.result.combat.damage);
+ assert.equal(view(resumed.state,'a','player').martial.realm.number,24);assert.equal(view(resumed.state,'b','defender').arcane.circle.number,20);
+ ctx.diagnostic('Earned apex recovery and renewed combat '+JSON.stringify({start,restored,recovery,final:snap(resumed.state)}));
+ // A declared functional wound tests the existing recovery-block contract
+ // on an isolated copy, not a claimed naturally inflicted injury.
+ const wounded=structuredClone(encounter);
+ wounded.actors.a.living.health.hp-=Math.min(10,wounded.actors.a.living.health.hp-1);
+ wounded.actors.a.living.health.stamina=Math.max(0,wounded.actors.a.living.health.stamina-10);
+ wounded.actors.a.living.health.injuries.push({id:'recovery-wound',site:'chest',description:'Recuperation obstructed',blocks:['recovery']});
+ delete wounded.actors.a.combatRecovery;
+ validate(wounded);
+ assert.equal(naturalRecovery(wounded,'a',10),0);
+ const denied=act(wounded,'breathA','attempt');assert.equal(denied.result.reason,'combat-recovery-unneeded');assert.equal(denied.state,wounded);
+
 });
 
 
