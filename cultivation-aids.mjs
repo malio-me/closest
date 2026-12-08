@@ -39,7 +39,7 @@ const structureKinds={
 };
 const heritageKinds={
  martial:['awaken-trait','evolve-constitution'],soul:['awaken-trait','evolve-soul-constitution'],
- arcane:['awaken-arcane-trait','evolve-arcane-trait'],runic:['awaken-runic-trait'],
+ arcane:['awaken-arcane-trait','evolve-arcane-trait'],runic:['awaken-runic-trait','evolve-runic-trait'],
  dimensional:['awaken-dimensional-trait','evolve-dimensional-trait'],
  transmutation:['awaken-genesis-trait','evolve-genesis-trait'],
  covenant:['awaken-covenant-trait','evolve-covenant-trait'],
