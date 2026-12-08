@@ -26,7 +26,7 @@ test('high Soul proof demands real expanded architecture even after the study be
 });
 test('historical high Soul foundations use the identical thresholds and prerequisite links, standard snapshots retain earlier anatomy',()=>{
  for(const difficulty of ['standard','high']){
-  const s=make(difficulty),l=s.soulLaws[s.souls.a.law];
+  let s=make(difficulty);s.actors.a.attribute=100;s=step(s,'awaken');const l=s.soulLaws[s.souls.a.law];
   for(let stage=1;stage<=8;stage++){
    s.souls.a=historicalSoul(s,'a',{stage});validate(s);
    assert.equal(s.souls.a.proofs.length,stage);
@@ -34,5 +34,14 @@ test('historical high Soul foundations use the identical thresholds and prerequi
    if(stage===8)assert.equal(s.souls.a.open.filter(k=>k.startsWith('anchor-')).length,difficulty==='high'?48:6);
   }
   if(difficulty==='high'){delete l.foundationAnatomy;s.souls.a=historicalSoul(s,'a',{stage:2});validate(s);assert.equal(s.souls.a.open.filter(k=>k.startsWith('facet-')).length,2);}
+ }
+});
+test('independent starting Soul student has ordinary opportunities for the expanded first proof',()=>{
+ for(const difficulty of ['standard','high']){
+  const s=make(difficulty),goals=s.actors['elaris-student-1'].agency.goals;
+  const facets=goals.filter(g=>/^soul-facet-\d+$/.test(g.id));
+  assert.equal(facets.length,difficulty==='high'?4:2);
+  for(const g of facets){assert.equal(g.done,false);assert.equal(s.targets[g.targetId].soul.kind,'open-structure');}
+  assert.equal(s.souls['elaris-student-1'].proofs.length,0);
  }
 });

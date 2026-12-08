@@ -466,7 +466,8 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  s.actors['guild-artificers-leader'].agency.goals.push({id:'demonstrate-portable',intent:'attempt',targetId:'continental-runic-recipient-portable-use',motive:'duty',priority:99,repeat:false,done:false});
  const soulStudent='elaris-student-1';
  s=register(s,{soulEnroll:{[soulStudent]:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'A'}}}},'soul-student');
- for(const [key,priority,repeat] of [['awaken',92,false],['facet-1',89,false],['facet-2',88,false],['study-perception',85,true],['perceive',84,false],['meditate',80,true]])s.actors[soulStudent].agency.goals.push({id:'soul-'+key,intent:'cultivate-soul',targetId:'elaris-soul-'+key,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
+ const soulFacetGoals=Array.from({length:s.soulLaws['foundation-soul'].foundationAnatomy?.[0]??2},(_,i)=>['facet-'+(i+1),89-i,false]);
+ for(const [key,priority,repeat] of [['awaken',92,false],...soulFacetGoals,['study-perception',85,true],['perceive',84,false],['meditate',80,true]])s.actors[soulStudent].agency.goals.push({id:'soul-'+key,intent:'cultivate-soul',targetId:'elaris-soul-'+key,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
  s=register(s,adventurerFoundation({batch,entity,link}),'adventurer-fieldwork');
  for(const p of regionalPowers)s=register(s,buildRegionalPower(p,{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}),'power-'+p[0]);
  for(const c of mortalCommunities)s=register(s,communityBatch(c),'community-'+c.id);
