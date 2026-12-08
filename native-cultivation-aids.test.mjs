@@ -558,3 +558,36 @@ test('advanced Genesis organ modification uses paid breakthrough aid without sub
  assert.equal(out.state.goods.stocks.a[l.substrate]??0,s.goods.stocks.a[l.substrate]-plain.consume.amount-(item===l.substrate?1:0));assert.equal(out.state.goods.stocks.a[item]??0,s.goods.stocks.a[item]-1-(item===l.substrate?plain.consume.amount:0));
  assert.deepEqual(out.state.transmutation.a.open,m.open);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
 });
+
+
+test('one compatible heavenly treasure refines a shared Arcane and Runic talent with distinct native focuses',async()=>{
+ const {registerRunic}=await import('./runic.mjs');
+ const {potentialImprovement:arcanePotential}=await import('./arcane-identity.mjs');
+ const {potentialImprovement:runicPotential}=await import('./runic-identity.mjs');
+ let s=make(),a='a',item='cinderwake-stellar-seed';s.actors.a.attribute=100;
+ const base=practice(s),group=s.actors.a.living.development.potential.find(g=>g.disciplines.includes('arcane'));
+ // A shared broad group is an existing supported native enrollment form.
+ // Author the linked potential before the second native enrollment, then
+ // let the ordinary Runic identity owner generate its own separate focus.
+ assert.equal(s.runic?.a,undefined);group.disciplines.push('runic');
+ registerRunic(s,{runicEnroll:{a:{law:'foundation-runic',focus:'glyph-comprehension'}}});
+ validate(s);
+ const arc=s.arcane.a,run=s.runic.a,al=s.arcaneLaws[arc.law],rl=s.runicLaws[run.law];
+ const deposit=item+'-deposit';delete s.goods.stocks[deposit][item];s.goods.stocks.a[item]=1;
+ s.targets['hybrid-arcane-assessment']={location:s.actors.a.location,progress:0,arcane:{law:arc.law,kind:'assess',seconds:60,dc:1}};
+ s.targets['hybrid-runic-assessment']={location:s.actors.a.location,progress:0,runic:{law:run.law,kind:'assess-runic',seconds:60,dc:1}};
+ s.targets['hybrid-absorption']={...structuredClone(base),cultivationAid:{kind:'material',item,potential:true}};
+ s=step(s,'cultivate-arcane','hybrid-arcane-assessment').state;
+ const denied=resolve(s,q(s,'cultivate-arcane','hybrid-absorption'),'player');assert.equal(denied.result.reason,'cultivation-aid');assert.equal(denied.state,s);
+ s=step(s,'cultivate-runic','hybrid-runic-assessment').state;
+ const expected=new Map([...arcanePotential(s,a,al),...runicPotential(s,a,rl)].map(x=>[x.group,x]));
+ assert.ok([...expected.keys()].some(k=>k.startsWith('arcane-')));assert.ok([...expected.keys()].some(k=>k.startsWith('runic-')));
+ const before=structuredClone(s.actors.a.living.development),rune=structuredClone(s.runic.a),circle=s.arcane.a.circle;
+ const wrong=structuredClone(s);delete wrong.goods.items[item].material.properties['native-potential-runic'];
+ assert.equal(prepareCultivationAid(wrong,{actorId:a},wrong.targets['hybrid-absorption'],{arcane:prepareArcane(wrong,{actorId:a},wrong.targets['hybrid-absorption'])}).reason,'cultivation-aid');
+ const request=q(s,'cultivate-arcane','hybrid-absorption'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+ assert.equal(out.result.cultivationAid.improved,true);assert.deepEqual(out.result.cultivationAid.changes,[...expected.values()]);
+ for(const change of expected.values())before.potential.find(g=>g.group===change.group).profile=change.after;
+ assert.deepEqual(out.state.actors.a.living.development,before);assert.deepEqual(out.state.runic.a,rune);assert.equal(out.state.arcane.a.circle,circle);
+ assert.equal(out.state.goods.stocks.a[item],undefined);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+});

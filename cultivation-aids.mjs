@@ -111,6 +111,29 @@ function access(s,a,t,k,modeOverride){
  if(d.kind==='medicine'&&t[k].seconds<craftedMedicine(s,d.item).seconds)return null;
  return {kind:d.kind,item:d.item,owner,value:v,factor:aidFactor(x,d.kind,v)*(d.intensive?2:1),...(['medicine','material'].includes(d.kind)?{amount}:{}),...(d.intensive?{intensive:true,difficultyIncrease:8}:{})};
 }
+// A shared potential group is one existing innate grade. Recompute all
+// its native families atomically, preserving their separate focus and
+// requiring the same real heavenly specimen to resonate with every path.
+// No implicit improvement of professions or unassessed/legacy families.
+function potentialChanges(s,a,key,item){
+ const entries=s.actors[a].living.development?.potential??[];
+ const group=entries.find(g=>g.disciplines.includes(key));
+ if(!group)return null;
+ const changes=new Map();
+ for(const system of group.disciplines){
+  if(!own(specs,system)||value(s,item,system,'material','potential')<600)return null;
+  const [registry,laws]=specs[system],m=s[registry]?.[a],l=s[laws]?.[m?.law];
+  if(!m?.assessed||!l?.groupedAptitude)return null;
+  const native=improvePotential[system](s,a,l);
+  if(!native?.length)return null;
+  for(const change of native){
+   const prior=changes.get(change.group);
+   if(prior&&(prior.before!==change.before||prior.after!==change.after))return null;
+   if(!prior)changes.set(change.group,change);
+  }
+ }
+ return [...changes.values()];
+}
 export function prepareCultivationAid(s,q,t,plans){
  if(!t.cultivationAid)return null;
  if(!validCultivationAid(s,t))return {reason:'cultivation-aid'};
@@ -124,7 +147,7 @@ export function prepareCultivationAid(s,q,t,plans){
   // Only an assessed practitioner can attempt this rare irreversible
   // refinement. The actual specimen is spent even if absorption fails.
   if(!m.assessed||p.seconds<60||plan.action.dc<=0)return {reason:'cultivation-aid'};
-  const changes=improvePotential[key](s,q.actorId,l);
+  const changes=potentialChanges(s,q.actorId,key,support.item);
   if(!changes?.length||!Number.isSafeInteger(plan.action.dc+12))return {reason:'cultivation-aid'};
   plan.action={...plan.action,dc:plan.action.dc+12};
   plan.intensiveCultivation=true;

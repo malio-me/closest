@@ -12,7 +12,9 @@ export function groupedAptitudeGrade(grades,b,i,j,clusters){
 export function planAptitudeImprovement(s,a,system,families,focused,familyKey=k=>system+'-'+k){
  const ps=s.actors[a]?.living?.development?.potential??[],grades=['F','E','D','C','B','A','S','SS'];
  const broad=ps.find(g=>g.disciplines.includes(system));
- if(!broad||broad.disciplines.length!==1)return null;
+ // This returns the native portion of a plan. The cultivation owner
+ // must combine every affected discipline before changing a shared group.
+ if(!broad)return null;
  const b=grades.indexOf(broad.profile);if(b<0||b>=grades.length-1)return null;
  const entries=families.map(k=>ps.find(g=>g.group===familyKey(k)&&g.disciplines.length===1&&g.disciplines[0]===familyKey(k)));
  if(entries.some(g=>!g))return null;
