@@ -27,7 +27,7 @@ test('new high world stores coherent family profiles and validates, standard wor
   const potential=actor.living?.development?.potential??[];
   for(const system of systems){
    const base=potential.find(p=>p.disciplines.includes(system));if(!base)continue;
-   const families=potential.filter(p=>p.group.startsWith(system+'-')&&p.disciplines.length===1&&p.disciplines[0]===p.group);
+   const families=potential.filter(p=>p.group.startsWith((system==='transmutation'?'genesis':system)+'-')&&p.disciplines.length===1&&p.disciplines[0]===p.group);
    if(!families.length)continue;
    seen.add(system);for(const p of families)assert.ok(grades.indexOf(p.profile)>=grades.indexOf(base.profile),system+': '+p.group);
   }

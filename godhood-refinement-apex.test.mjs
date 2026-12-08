@@ -76,6 +76,9 @@ test('high sequential constellation construction debits the same ranked investme
  // isolated test and initialize completed alignment to isolate construction.
  const s=twelve(),standard=s.divineFirmamentLaws.firm;
  const high=withGodhoodProgressionDifficulty(standard,'high');
+ // This fixture predates the prospective correlated aptitude law. Preserve
+ // its already enrolled profiles; only test the construction investment.
+ delete high.groupedAptitude;
  s.divineFirmamentLaws.firm=high;
  for(const x of Object.values(s.divineFirmaments))if(x.law==='firm')x.alignment=high.alignmentRequirements.slice(0,x.proofs.length);
  validateGodhood(s);
