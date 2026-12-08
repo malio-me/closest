@@ -957,6 +957,8 @@ test('earned Soul Fortification can form a portable paid ward and stabilize, and
 test('earned Soul Projection peers sustain spiritual contact, restore actual coherence and resume paid manifestations',async ctx=>{
  const {soulBodyScale,soulContactPressure}=await import('./soul-refinement.mjs');
  const {embodiedCapability}=await import('./native-durability.mjs');
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const {inspectCombatComposition}=await import('./engine.mjs');
  let s=fill(projected(2,setup('F',false,2,null,true)));
  const stage=rank(s),body=embodiedCapability(s,'a');assert.equal(stage,9);
  while(sv(s).coherence<sv(s).maxCoherence){const before=sv(s).coherence;s=step(s,'stabilize');assert.ok(sv(s).coherence>before);}
@@ -980,8 +982,21 @@ test('earned Soul Projection peers sustain spiritual contact, restore actual coh
  const transact=(n,id,target,intent='attempt')=>{
   const request={...q(n,target,intent),actorId:id},principal=n.actors[id].controller,out=resolve(n,request,principal);
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));if(intent.startsWith('cultivate-'))assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,request,principal),out);
-  return out;
+  const batch={campaignId:n.campaignId,actorId:id,expectedRevision:n.revision,steps:[{principal,action:request,options:{worldTurns:0}}]},host=runGmBatch(n,batch);
+  assert.equal(host.result.status,'committed',JSON.stringify(host.result));const comparison=structuredClone(host.state);delete comparison.history[request.requestId].result.gameplaySpan;assert.deepEqual(comparison,out.state);assert.deepEqual(reconcileGmBatch(host.state,batch,'gm').steps,host.result.steps);
+  return {state:host.state,result:host.state.history[request.requestId].result};
  };
+ // In the same earned opening, compare the ordinary contextual projection
+ // with the stronger registered native release. The lower-power option is
+ // not a substitute for the existing concentrated application.
+ const local=structuredClone(s);
+ local.world.entities['known-soul-novice']={kind:'person',name:'Novice',summary:'Recognised practitioner',links:[{kind:'actor',id:'c'}],revision:local.revision};
+ local.world.facts['fact-known-soul-novice']={entityId:'known-soul-novice',kind:'fact',text:'Known novice',discovery:'narrative',revision:local.revision};local.actors.a.knowledge.push('fact-known-soul-novice');
+ const design={soulCast:{form:'projection',opponent:'c',tempo:'quick',investment:1}},plan=inspectCombatComposition(local,'a','player',design);assert.ok(plan.ready,JSON.stringify(plan));
+ const directRequest={...q(local,plan.targetId,plan.intent),inputs:plan.inputs},batch={campaignId:local.campaignId,actorId:'a',expectedRevision:local.revision,steps:[{principal:'player',action:directRequest,options:{worldTurns:0}}]},host=runGmBatch(local,batch);assert.equal(host.result.status,'committed',JSON.stringify(host.result));
+ const direct=host.state.history[directRequest.requestId].result;assert.equal(direct.soulUse.suDelta,-plan.expenditure.find(x=>x.resource==='SU').amount);assert.ok(direct.combat.damage>0);assert.deepEqual(reconcileGmBatch(host.state,batch,'gm').steps,host.result.steps);validate(host.state);
+ const expired=structuredClone(local);expired.time=expired.souls.a.manifestations.projection.until;assert.equal(inspectCombatComposition(expired,'a','player',design).ready,false);
+ ctx.diagnostic('G01 direct projection '+JSON.stringify({output:direct.combat.offense.potentialDamage,damage:direct.combat.damage,su:-direct.soulUse.suDelta}));
  const disparity=transact(s,'a','noviceContact');
  assert.equal(disparity.state.actors.c.living.health.hp,0);assert.ok(disparity.result.combat.damage>0);
  // Both comparable practitioners pay for their attacks; actual delivered

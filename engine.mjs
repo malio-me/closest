@@ -1722,7 +1722,9 @@ function composeCombat(s,a,x,awareness){
  }
  if(x.runicCast){
   const {site:id,application,opponent,tempo,against,investment}=x.runicCast,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],l=p&&s.runicLaws[p.law];
-  if(!actor.living?.health.hp||!site||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||(s.runic?.[a]?.law!==p.law&&mobileArtifact(s,a)?.id!==id)||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  if(!actor.living?.health.hp||!site||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  // The native use planner owns operator qualification: a portable artifact
+  // can be operated by its lawful recipient without personal Runic attainment.
   // A bound inscription is delivered only by its actual equipped host.
   // The shared weapon and Runic planners still check damage channel,
   // integrity, charge, grip, duration and all native expenditure.
