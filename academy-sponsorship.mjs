@@ -103,3 +103,18 @@ export function sponsorshipGoals(s,a){
  }
  return goals;
 }
+
+// Instruction quality belongs to an actual local academy programme. No
+// capability, membership or sponsor is granted by the calculation. Quality
+// is fixed by the selected curriculum so a sustained session cannot change
+// rate just by increasing standing during that same session.
+export function academyCultivationEnvironment(s,a,t,l,seconds){
+ if(!l.groupedAptitude)return null;
+ const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a],m=o?.members[a];
+ if(!o?.academy||!actor||actor.location!==t.location||t.location!==f.id||!m||!f.roles.includes(m.role)||m.standing<(f.minimumStanding??-100)||!actor.knowledge.includes(o.entryFact??'fact-'+f.id)||f.objective)return null;
+ if(t.sponsorshipAccess){
+  if(prepareSponsoredTraining(s,a,t,seconds)?.reason)return null;
+  return {kind:'funded-academy-instruction',factor:4};
+ }
+ return (f.minimumStanding??0)>=5?{kind:'honours-instruction',factor:3}:{kind:'academy-instruction',factor:2};
+}

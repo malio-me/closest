@@ -1,3 +1,4 @@
+import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
 import {constructServicePermission} from './dialogue.mjs';
 import {validRunicHost,validHostRecord,hostPossessed,hostSound,hostUse,validateHostArchitecture,portableSpiritUse,mobileArtifact} from './runic-host.mjs';
 import {validInscriptionMaterials,inscriptionMaterials,prepareInscriptionMaterials,validInscriptionRecord,validRepairMaterial,prepareRunicRepairMaterial} from './runic-materials.mjs';
@@ -79,8 +80,10 @@ export function originalRunicPattern(s,a,design){
  return {pattern:p,applications:d.applications,charge:p.core?d.mu:0};
 }
 export function prepareRunic(s,q,t){const result=prepareRunicBase(s,q,t);if(!result.reason){const a=q.actorId,l=s.runicLaws[t.runic.law],k=t.runic.kind;result.modifier+=identityModifier(s,a,l,k);
- if(k==='study-glyph'){const remaining=l.glyphs[t.runic.subject].study-(s.runic[a].study[t.runic.subject]??0);result.sustainedRemaining=remaining;result.gain=Math.min(remaining,(t.runic.effort??1)*refinedStudyGain(s,a,l,k,identityGain(s,a,l,k,false),inheritedStudyBonus(s,a,l,k)));}
- if(k==='practice-pattern'){const remaining=patternPracticeRequired(l,s.runicPatterns[t.runic.subject])-s.runic[a].patterns[t.runic.subject];result.sustainedRemaining=remaining;result.gain=Math.min(remaining,innateRunicGift(s,a,l,'precision')?remaining:(t.runic.effort??1)*(refinedStudyGain(s,a,l,k,identityGain(s,a,l,k,false),inheritedStudyBonus(s,a,l,k))+lesserPractice(s,a,l,s.runicPatterns[t.runic.subject])));}}
+ const environment=['study-glyph','practice-pattern'].includes(k)?academyCultivationEnvironment(s,a,t,l,t.runic.seconds):null,quality=environment?.factor??1;
+ if(environment)result.trainingEnvironment=environment;
+ if(k==='study-glyph'){const remaining=l.glyphs[t.runic.subject].study-(s.runic[a].study[t.runic.subject]??0);result.sustainedRemaining=remaining;result.gain=Math.min(remaining,(t.runic.effort??1)*quality*refinedStudyGain(s,a,l,k,identityGain(s,a,l,k,false),inheritedStudyBonus(s,a,l,k)));}
+ if(k==='practice-pattern'){const remaining=patternPracticeRequired(l,s.runicPatterns[t.runic.subject])-s.runic[a].patterns[t.runic.subject];result.sustainedRemaining=remaining;result.gain=Math.min(remaining,innateRunicGift(s,a,l,'precision')?remaining:(t.runic.effort??1)*quality*(refinedStudyGain(s,a,l,k,identityGain(s,a,l,k,false),inheritedStudyBonus(s,a,l,k))+lesserPractice(s,a,l,s.runicPatterns[t.runic.subject])));}}
  return result;}
 // Locomotion is the native powered body's own expenditure on the ordinary
 // world route. It uses the full calibrated circuit at the normal two-second
