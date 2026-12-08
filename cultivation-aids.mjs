@@ -67,13 +67,14 @@ export function prepareCultivationAid(s,q,t,plans){
  const remaining=plan.sustainedRemaining??(key==='mysticism'?l.liturgyRequirements?.[m.proofs.length]-(m.liturgy?.[m.proofs.length]??0):key==='godhood'?l.alignmentRequirements?.[m.proofs.length]-(m.alignment?.[m.proofs.length]??0):key==='covenant'?l.studyRequirements?.[p.subject]-(m.study[p.subject]??0):undefined);
  if(!Number.isSafeInteger(remaining)||remaining<=0||!Number.isSafeInteger(plan[field])||plan[field]<=0)return {reason:'cultivation-aid'};
  // Actual quality helps preparation, never proof, capacity or recovery.
- // Preserve environmental suppression and costs; one resource per attempt.
+ // Preserve environmental suppression and costs; consume the exact portions.
  // Do not expose an intensive session when ordinary absorption would
  // already finish the preparation. The native action owns the roll and
  // its failure effects; both portions are spent even on failure.
  if(support.intensive){
   if(BigInt(plan[field])*BigInt(support.factor/2)>=BigInt(remaining)||!Number.isSafeInteger(plan.action.dc+support.difficultyIncrease))return {reason:'cultivation-aid'};
   plan.action={...plan.action,dc:plan.action.dc+support.difficultyIncrease};
+  plan.intensiveCultivation=true;
  }
  plan[field]=Number([BigInt(remaining),BigInt(plan[field])*BigInt(support.factor)].reduce((a,b)=>a<b?a:b));
  delete plan.sustainedRemaining;
