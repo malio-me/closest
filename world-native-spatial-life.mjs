@@ -1,9 +1,9 @@
 // Existing native laws, not new power or resource owners.
-import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional} from './dimensional.mjs';
+import {candidateDimensionalLaw,withDimensionalProgressionDifficulty,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional} from './dimensional.mjs';
 import {withDimensionalIdentity} from './dimensional-identity.mjs';
 import {withDimensionalRefinement} from './dimensional-refinement.mjs';
 import {withDimensionalInfrastructure} from './dimensional-infrastructure.mjs';
-import {candidateTransmutationLaw} from './transmutation.mjs';
+import {candidateTransmutationLaw,withGenesisProgressionDifficulty} from './transmutation.mjs';
 import {withIntermediateTransmutation} from './transmutation-middle.mjs';
 import {withAdvancedTransmutation} from './transmutation-advanced.mjs';
 import {withApexTransmutation} from './transmutation-apex.mjs';
@@ -11,10 +11,10 @@ import {withGenesisIdentity} from './transmutation-identity.mjs';
 import {withGenesisRefinement} from './transmutation-refinement.mjs';
 import {withGenesisInfrastructure} from './transmutation-infrastructure.mjs';
 const spatial='foundation-dimensional',genesis='foundation-transmutation',food='genesis-nutrient-fruit',substrate='genesis-living-substrate';
-export function spatialLifeFoundation(){return {
+export function spatialLifeFoundation({progressionDifficulty='standard'}={}){return {
  items:{[food]:{name:'Cultivated nutrient fruit',kind:'food'},[substrate]:{name:'Prepared living substrate',kind:'material'}},
- dimensionalLaws:{[spatial]:{...withDimensionalInfrastructure(withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())))))),name:'Continental Dimensional Arts'}},
- transmutationLaws:{[genesis]:{...withGenesisInfrastructure(withGenesisRefinement(withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw(food,substrate))))))),name:'Continental Living Transmutation'}}
+ dimensionalLaws:{[spatial]:{...withDimensionalProgressionDifficulty(withDimensionalInfrastructure(withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())))))),progressionDifficulty),name:'Continental Dimensional Arts'}},
+ transmutationLaws:{[genesis]:{...withGenesisProgressionDifficulty(withGenesisInfrastructure(withGenesisRefinement(withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw(food,substrate))))))),progressionDifficulty),name:'Continental Living Transmutation'}}
 };}
 const context=(description,seconds=4)=>({actorId:'a',description,dc:8,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]});
 export function spatialTraining(h){

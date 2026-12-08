@@ -564,3 +564,36 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  ctx.diagnostic('Native Covenant XV '+JSON.stringify({projection:projected.covenant,embodiment:embodied.covenant,transformation:transformed.covenant,integration:integrated.covenant,regional:regional.covenant,world:worldly.covenant,realm:primordial.covenant,positions:m().open.length}));
  validate(h.state);
 });
+
+test('high-workload spatial, Genesis and Covenant preparation uses native escalating thresholds and paid actions',()=>{
+ const make=(discipline,region)=>createStartingWorld({campaignId:'high-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
+ const d=harness(make('dimensional','asteria')),dl=d.state.dimensionalLaws['foundation-dimensional'];
+ const check=(l,floor,growth,count)=>{
+  const vals=Object.values(l.studyRequirements);assert.equal(vals.length,count);assert.equal(vals[0],floor);
+  for(let i=0;i<vals.length;i++)assert.equal(vals[i],Math.round(floor*growth**i));
+ };
+ check(dl,21600,1.45,18);
+ d.step('cultivate-dimensional','spatial-awaken');
+ const sru=d.state.dimensional.a.sru;d.step('cultivate-dimensional','spatial-study-orientation');
+ assert.equal(sru-d.state.dimensional.a.sru,1);
+ const dv=view(d.state,'a','player').dimensional;
+ assert.ok(dv.study.orientation>0&&dv.study.orientation<dl.studyRequirements.orientation);
+ assert.equal(dv.studyRequirements.orientation,21600);assert.equal(dv.attainment.number,1);
+ assert.equal(d.act('attempt','spatial-orient').status,'rejected');
+ const g=harness(make('transmutation','elaris')),gl=g.state.transmutationLaws['foundation-transmutation'];
+ check(gl,28800,1.48,16);
+ g.step('attempt','genesis-perceive');g.step('buy','buy-genesis-nutrient-fruit');g.step('cultivate-transmutation','genesis-nourish');g.step('cultivate-transmutation','genesis-charge');
+ const gcu=g.state.transmutation.a.gcu;g.step('cultivate-transmutation','genesis-study-vital');
+ assert.equal(gcu-g.state.transmutation.a.gcu,1);
+ const gv=view(g.state,'a','player').transmutation;
+ assert.ok(gv.study.vital>0&&gv.study.vital<gl.studyRequirements.vital);assert.equal(gv.studyRequirements.vital,28800);assert.equal(gv.stage.number,1);
+ assert.equal(g.act('cultivate-transmutation','genesis-attune').status,'rejected');
+ const h=harness(make('covenant','elaris')),cl=h.state.covenantLaws['foundation-covenant'];
+ check(cl,14400,1.43,14);
+ h.step('cultivate-covenant','root-perceive');h.step('cultivate-covenant','root-resonate');
+ const cru=h.state.covenant.a.cru;h.step('cultivate-covenant','root-communication');
+ assert.equal(cru-h.state.covenant.a.cru,1);
+ const cv=view(h.state,'a','player').covenant;
+ assert.ok(cv.study.communication>0&&cv.study.communication<cl.studyRequirements.communication);assert.equal(cv.studyRequirements.communication,14400);assert.equal(cv.grade.number,1);
+ assert.equal(h.state.covenantPacts['root-player-pact'].state,undefined);
+});

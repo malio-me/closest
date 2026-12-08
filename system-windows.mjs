@@ -8,13 +8,14 @@ function meter(label,current,maximum,unit){return num(current)&&num(maximum)?{la
 const panel=(kind,title,rows=[],meters=[],extra={})=>({kind,title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null),meters:meters.filter(Boolean),...extra});
 const rank=(x)=>x?.name??(num(x?.number)?'Unawakened / not attained':undefined);
 const pair=(label,x,unit)=>meter(label,x?.current,x?.capacity,unit);
+const principleMeters=v=>Object.entries(v.studyRequirements??{}).filter(([k,n])=>(v.study?.[k]??0)<n).map(([k,n])=>meter(label(k),v.study?.[k]??0,n));
 const systems=[
  ['arcane','Arcane','circle','Circle',v=>[meter('Mana',v.mana,v.capacity,'MU'),meter('Stability',v.stability,v.maxStability)],v=>[row('Throughput',v.throughput),row('Control',v.control),row('Opened structures',v.structures?.length),...['release','domain','world'].flatMap(k=>{const x=k==='world'?v.apex?.world:v.advanced?.[k];return x?.spell?[row(label(k)+' manifestation',x.active?'Active':'Inactive'),row(label(k)+' formula',v.spells?.[x.spell]?.name??label(x.spell)),row(label(k)+' expires at',x.active?x.until:undefined)]:[];}),row('Bound realm formula',v.apex?.bond?v.spells?.[v.apex.bond]?.name??label(v.apex.bond):undefined),row('Personal law',v.apex?.personal? v.spells?.[v.apex.personal.spell]?.name??label(v.apex.personal.spell):undefined),row('Unified law',v.apex?.unified?v.spells?.[v.apex.unified]?.name??label(v.apex.unified):undefined)]],
  ['runic','Runic','order','Order',()=>[],v=>[row('Known glyph studies',Object.keys(v.study??{}).length),row('Registered patterns',Object.keys(v.patterns??{}).length)]],
  ['soul','Soul','transformation','Transformation',v=>[meter('Soul units',v.su,v.capacity,'SU'),meter('Essence',v.essence,v.essenceCapacity),meter('Coherence',v.coherence,v.maxCoherence),...['perception','resonance','refinement'].map(k=>meter(label(k),v[k],v.studyRequirements?.[k]))],()=>[]],
- ['dimensional','Dimensional','attainment','Attainment',v=>[pair('Spatial resonance',v.resonance,'SRU'),meter('Strain',v.strain?.current,v.strain?.maximum),meter('Integrity',v.integrity?.current,v.integrity?.maximum)],()=>[]],
- ['transmutation','Transmutation','stage','Stage',v=>[pair('Genesis charge',v.charge,'GCU'),pair('Metabolic reserve',v.metabolic),meter('Matrix',v.matrix?.open,v.matrix?.total)],()=>[]],
- ['covenant','Covenant','grade','Grade',v=>[pair('Resonance',v.resonance,'CRU'),meter('Nexus',v.nexus?.open,v.nexus?.total)],()=>[]],
+ ['dimensional','Dimensional','attainment','Attainment',v=>[pair('Spatial resonance',v.resonance,'SRU'),meter('Strain',v.strain?.current,v.strain?.maximum),meter('Integrity',v.integrity?.current,v.integrity?.maximum),...principleMeters(v)],()=>[]],
+ ['transmutation','Transmutation','stage','Stage',v=>[pair('Genesis charge',v.charge,'GCU'),pair('Metabolic reserve',v.metabolic),meter('Matrix',v.matrix?.open,v.matrix?.total),...principleMeters(v)],()=>[]],
+ ['covenant','Covenant','grade','Grade',v=>[pair('Resonance',v.resonance,'CRU'),meter('Nexus',v.nexus?.open,v.nexus?.total),...principleMeters(v)],()=>[]],
  ['mysticism','Mysticism','consecration','Consecration',v=>[pair('Sacred charge',v.charge)],()=>[]],
  ['godhood','Divine Firmament','rank','Divine rank',v=>[pair('Divine essence',v.essence,'DEU'),meter('Firmament',v.firmament?.opened,v.firmament?.total)],()=>[]]
 ];

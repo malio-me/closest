@@ -1,5 +1,5 @@
 import {buildRegionalPower} from './starting-world-powers.mjs';
-import {candidateCovenantLaw} from './covenant.mjs';
+import {candidateCovenantLaw,withCovenantProgressionDifficulty} from './covenant.mjs';
 import {withIntermediateCovenant} from './covenant-middle.mjs';
 import {withAdvancedCovenant} from './covenant-advanced.mjs';
 import {withApexCovenant} from './covenant-apex.mjs';
@@ -28,7 +28,7 @@ export function faithProfessions(prof){
   d[id]=prof([skill],first,next);d[id].qualifications=[id+'-competency'];d[id].levels[1].recognition.qualifications=[id+'-competency'];
  }return d;
 }
-export function faithFoundation(){return {covenantLaws:{'foundation-covenant':{...withCovenantRefinement(withCovenantIdentity(withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))))),name:'Continental Spirit Covenant Arts'}}};}
+export function faithFoundation({progressionDifficulty='standard'}={}){return {covenantLaws:{'foundation-covenant':{...withCovenantProgressionDifficulty(withCovenantRefinement(withCovenantIdentity(withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))))),progressionDifficulty),name:'Continental Spirit Covenant Arts'}}};}
 export function buildFaith(spec,h){
  const b=buildRegionalPower(spec,h),id='power-'+spec[0];
  b.facts['fact-'+id+'-doctrine']={entityId:id,text:spec[14],kind:'belief',discovery:'narrative'};

@@ -438,9 +438,9 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  base.facts[EXAM_FACT]=fact('continental-registers','The Concord 742 research examination accepts enrolled students under 21 with at least 25 research mastery. One attempt per candidate across all participating academies; successful marks record demonstrated pre-examination mastery. The examination window opens tomorrow and closes after sixty days. Results are available on participating academy boards.');
  base.calendars={common:{name:'Common calendar',era:'Concord Era',year:742,day:120,second:28800,weekday:1,weekdays:['Firstday','Secondday','Thirdday','Fourthday','Fifthday','Sixthday','Seventhday'],months:['Frostwane','Thaw','Seedrise','Bloom','Sunreach','Highsun','Goldleaf','Harvest','Mistfall','Duskwane','Longnight','Yearsend'].map((name,i)=>({name,days:i===11?35:30,season:['winter','spring','spring','spring','summer','summer','summer','autumn','autumn','autumn','winter','winter'][i]}))}};
  if(era){base.calendars.common.era=era.name;base.calendars.common.year=era.year;for(const f of Object.values(base.facts))f.text=f.text.replaceAll('Concord 742',era.name+' '+era.year);}
- Object.assign(base,heritageFoundation({progressionDifficulty}),academyNativeFoundation(),faithFoundation());
+ Object.assign(base,heritageFoundation({progressionDifficulty}),academyNativeFoundation(),faithFoundation({progressionDifficulty}));
  s=register(s,base,'base');
- s=register(s,spatialLifeFoundation(),'spatial-life-laws');
+ s=register(s,spatialLifeFoundation({progressionDifficulty}),'spatial-life-laws');
  const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'mc01-heritage');
  s=register(s,{martialLaws:martial.martialLaws,martialTechniques:martial.martialTechniques},'mc01-law');
@@ -667,9 +667,9 @@ export function createStartingWorld(options={}){return finishFoundation(buildFou
 function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progressionDifficulty}){
  if(typeof campaignId!=='string'||!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof physicalEndurance!=='boolean')throw Error('invalid authored world identity');
  let s=currentFixture(campaignId);s.rng=seed;s.targets={};s.world=emptyWorld('gm');s.actors.a.location='reserved-player';s.actors.a.living=ordinaryHuman('Reserved player slot');
- const base={accounts:['a'],stocks:{a:{}},lifecycles:{a:{ageSeconds:18*YEAR}},...heritageFoundation({progressionDifficulty}),...faithFoundation()};
+ const base={accounts:['a'],stocks:{a:{}},lifecycles:{a:{ageSeconds:18*YEAR}},...heritageFoundation({progressionDifficulty}),...faithFoundation({progressionDifficulty})};
  s=register(s,base,'authored-base');
- s=register(s,spatialLifeFoundation(),'authored-spatial-life');
+ s=register(s,spatialLifeFoundation({progressionDifficulty}),'authored-spatial-life');
  const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'authored-martial-heritage');
  s=register(s,{martialLaws:martial.martialLaws,martialTechniques:martial.martialTechniques},'authored-martial-law');
