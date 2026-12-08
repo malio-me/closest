@@ -1,4 +1,4 @@
-import {groupedAptitudeGrade} from './aptitude-profiles.mjs';
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {bornSupreme} from './inheritance.mjs';
 // Candidate native aptitude families and inherited Arcane architectures; no second mana balance.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -135,3 +135,5 @@ function applyLesser(s,a,l,m,p,gain){switch(p.kind){case 'reclaim-field':m.middl
 export function circulationRecovery(s,a,l,m,gain){if(evolved(s,a,l,lesserIds.heart)&&m.stability<l.stability&&gain>=4){m.stability++;return gain-4;}return gain;}
 export const originLaw=l=>!!l.identity?.traits[lesserIds.origin]?.architecture;
 export function originCast(s,a,l,p,t){return t.arcaneUse.origin===true&&evolved(s,a,l,lesserIds.origin)&&s.arcane[a].stability===0&&!p.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&p.components.filter(k=>l.principles[k].kind==='essence').length===1;}
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'arcane',arcaneAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
