@@ -407,7 +407,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   if(physicalEndurance===true)for(const id of Object.keys(ancestral.batch.actors)){const a=s.actors[id];if(a.living.health.hp>0){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
  return s;
 }
-function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},physicalEndurance=false,generatedWorld=false,era:eraChoice,progressionDifficulty='standard'}={},worldFirst=false){
+function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},progressionDifficulty='standard',physicalEndurance=progressionDifficulty==='high',generatedWorld=false,era:eraChoice}={},worldFirst=false){
  if(typeof generatedWorld!=='boolean')throw Error('invalid world generation option');
  const worldSeed=seed;
  const era=chooseHistoricalEra(worldSeed,eraChoice);

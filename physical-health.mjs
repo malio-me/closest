@@ -138,10 +138,18 @@ export function applyCare(s,targetId,p){
 
 // Physical endurance belongs to living health. Existing snapshots without
 // stamina retain their previous costs. No implied conversion of native units.
-export function preparePhysicalExertion(a,t,combat,action,technique){
+export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
  const h=a.living?.health,c=t.combat;
  if(technique?.geography)return h?.stamina>=technique.geography.stamina?{cost:technique.geography.stamina,mana:action.cost}:{reason:'stamina'};
  if(t.physical?.feat)return h?.stamina>=t.physical.feat.stamina?{cost:t.physical.feat.stamina,mana:t.martial?action.cost:0}:{reason:'stamina'};
+ // High-workload physical cultivation consumes the same endurance as
+ // ordinary bodily feats. Internal circulation/refinement already uses
+ // native reserves; do not charge bodily effort for silent meditation.
+ const practice=t.martial;
+ if(h&&Object.hasOwn(h,'stamina')&&martialLaw?.benchmarks?.flesh>=14400&&['condition','prove','study-technique','prove-technique'].includes(practice?.kind)){
+  const cost=practice.kind==='condition'?Math.max(1,Math.ceil(practice.effort/3)):practice.kind==='study-technique'?Math.max(1,Math.ceil(practice.effort/6)):practice.kind==='prove'?12:8;
+  return h.stamina>=cost?{cost,mana:action.cost,repeatablePractice:['condition','study-technique'].includes(practice.kind)}:{reason:'stamina'};
+ }
  if(!h||!Object.hasOwn(h,'stamina')||!combat||!c)return {cost:0,mana:action.cost};
  if(c.kind==='control'&&['release','surrender'].includes(c.mode))return {cost:0,mana:0};
  // Kinetic area delivery is one bodily action, not free exertion or a

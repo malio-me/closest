@@ -168,11 +168,34 @@ test('high-workload Martial foundation preserves native law, proof gates and mea
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));
  const n=r.state,spent=r.result.sustained.sessions;
  assert.ok(spent>0&&spent<=30);assert.equal(r.result.elapsed,spent*120);
- assert.equal(n.martial.a.training.flesh,spent*plan.gain);
- assert.ok(n.martial.a.training.flesh<l.benchmarks.flesh);
+ assert.equal(n.martial.a.training.flesh,Math.min(l.benchmarks.flesh,spent*plan.gain));
+ assert.equal(n.actors.a.living.health.stamina,s.actors.a.living.health.stamina-4*spent);
+ assert.equal(r.result.staminaDelta,-4*spent);
  assert.equal(view(n,'a','player').martial.realm.number,0);
  assert.equal(view(n,'a','player').martial.conditioning.current,n.martial.a.training.flesh);
  validate(n);
  const next={...request('mc-prove-flesh'),expectedRevision:n.revision,requestId:'high-proof-after-training'};
- assert.equal(resolve(n,next,'player').result.status,'rejected');
+ if(n.martial.a.training.flesh<l.benchmarks.flesh||n.actors.a.living.health.stamina<12)assert.equal(resolve(n,next,'player').result.status,'rejected');
+ else assert.equal(resolve(n,next,'player').result.status,'committed');
+});
+
+test('high-workload physical training stops at actual stamina, and ordinary rest restores the same reserve',()=>{
+ const s=createStartingWorld({campaignId:'mc01-fatigue',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
+ // Isolated tired actor, not an attained-rank or training fixture.
+ s.actors.a.attribute=100;s.actors.a.living.health.stamina=9;
+ const q={requestId:'fatigue-session',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-martial',targetId:'mc-condition-flesh',inputs:{sustainedSessions:20}};
+ const out=resolveWithinTime(s,q,'player',s.time+2400,true);
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+ assert.equal(out.result.sustained.sessions,2);assert.equal(out.result.sustained.stop,'stamina');
+ assert.equal(out.result.staminaDelta,-8);assert.equal(out.state.actors.a.living.health.stamina,1);
+ assert.equal(out.result.elapsed,240);assert.equal(out.state.martial.a.proofs.length,0);
+ const retry={...q,requestId:'fatigue-retry',expectedRevision:out.state.revision};delete retry.inputs;
+ assert.equal(resolve(out.state,retry,'player').result.reason,'stamina');
+ const n=out.state,rest=Object.entries(n.targets).find(([,t])=>t.location===n.actors.a.location&&t.healthCare?.kind==='rest'&&t.healthCare.manaRecovery&&t.healthCare.uses>0&&!t.healthCare.patient&&!t.healthCare.knowledge);
+ assert.ok(rest,'ordinary public recovery must exist');
+ const rested=resolve(n,{...retry,requestId:'fatigue-rest',intent:'rest',targetId:rest[0]},'player');
+ assert.equal(rested.result.status,'committed',JSON.stringify(rested.result));
+ assert.ok(rested.state.actors.a.living.health.stamina>1);
+ assert.equal(rested.state.martial.a.training.flesh,n.martial.a.training.flesh);
+ validate(rested.state);
 });
