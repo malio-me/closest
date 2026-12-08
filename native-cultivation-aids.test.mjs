@@ -99,8 +99,8 @@ test('a failed intensive attempt pays both rare portions and native cost without
  base.arcane.dc=Math.max(1,modifier+2);
  s.targets['intensive-failure']={...base,cultivationAid:{kind:'material',item,intensive:true}};
  s.rng=0; // first ordinary engine d20 is 4
- const before=s.arcane.a.study.flame??0,mana=a.mana;
+ const before=s.arcane.a.study.flame??0,mana=a.mana,stability=s.arcane.a.stability;
  const out=resolve(s,q(s,'cultivate-arcane','intensive-failure'),'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));assert.equal(out.result.roll,4);
- assert.equal(out.result.cultivationAid.amount,2);assert.equal(out.state.goods.stocks.a[item],undefined);assert.equal(out.state.arcane.a.study.flame??0,before);assert.equal(out.state.actors.a.mana,mana-plain.action.cost);validate(out.state);
+ assert.equal(out.result.cultivationAid.amount,2);assert.equal(out.state.goods.stocks.a[item],undefined);assert.equal(out.state.arcane.a.study.flame??0,before);assert.equal(out.state.actors.a.mana,mana-plain.action.cost);assert.equal(out.state.arcane.a.stability,Math.max(0,stability-1));validate(out.state);
 });
