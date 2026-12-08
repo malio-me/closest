@@ -1,3 +1,4 @@
+import {patternPracticeRequired} from './runic-refinement.mjs';
 // Deterministic, bounded mechanical operations on committed shared-clock advances.
 import {prepareRecipeBatch,applyRecipeBatch} from './goods.mjs';
 import {hasCredential} from './professions.mjs';
@@ -11,7 +12,7 @@ const definition=(s,k)=>{const site=s.runicSites?.[k],p=site&&s.runicPatterns?.[
 const facility=(s,k)=>{const z=definition(s,k),v=s.runicArtifacts?.[k],m=s.runic?.[v?.creator];return z&&v?.proven&&v.apex?.construct&&v.production&&v.enterprise?.accepted===true&&m?.law===z.p.law&&m.order>=13?{...z,v,m,org:v.enterprise.organisation}:null;};
 const role=(s,z,a)=>{const o=s.organisations?.[z.org],id=o?.members?.[a]?.role,r=o?.roles?.[id];return live(s,a)&&r&&(!r.credential||hasCredential(s.actors[a],r.credential))?{id,r}:null;};
 const manager=(s,z,a)=>role(s,z,a)?.r.permissions.includes('treasury')===true;
-const qualified=(s,z,a)=>{const m=s.runic?.[a];return m?.law===z.p.law&&m.order>=13&&m.patterns[z.site.pattern]===z.l.mastery;};
+const qualified=(s,z,a)=>{const m=s.runic?.[a];return m?.law===z.p.law&&m.order>=13&&m.patterns[z.site.pattern]===patternPracticeRequired(z.l,z.p);};
 const roots=(z)=>z.p.glyphs.filter(k=>z.l.glyphs[k].kind==='root').map(k=>z.l.glyphs[k].application);
 const capable=(s,z,mode,units)=>mode==='produce'?int(units,1,z.v.production.maxBatch)&&!!s.goods?.recipes[z.v.production.recipe]&&!s.goods.recipes[z.v.production.recipe].credential:mode==='maintain'&&units===1&&roots(z).some(x=>['restore','reinforce','align'].includes(x));
 const outcomes=['produced','maintained','idle','integrity','energy','materials-or-tools','overflow','recipe-unavailable'];

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,resolveWithinTime,validate,view} from './engine.mjs';
-import {prepareGodhood} from './godhood.mjs';
+import {prepareGodhood,applyGodhood} from './godhood.mjs';
 
 const make=(discipline,region)=>createStartingWorld({campaignId:'sustained-recovery-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
 function action(s,intent,targetId,actorId='a',sessions){
@@ -34,15 +34,15 @@ test('a fresh divine Firmament cannot draw beyond a shared finite source or its 
  source.remaining=250;s.targets[id].godhood.amount=100;s.actors[a].attribute=100;
  const p=prepareGodhood(s,{actorId:a},s.targets[id]);assert.equal(p.gain,100);
  assert.equal(action(s,'cultivate-godhood',id,a,10).result.reason,'npc-autonomous');
- // Isolate the same unawakened character as a test-only controlled actor.
- // No change to autonomy rules or a live world.
- delete s.actors[a].agency;s.actors[a].controller='test-divine';
- const initial=s.divineFirmaments[a].deu,r=action(s,'cultivate-godhood',id,a,10);
- assert.equal(r.result.status,'committed',JSON.stringify(r.result));
- assert.equal(r.result.sustained.sessions,3);assert.equal(r.result.sustained.stop,'source-exhausted');
- assert.equal(r.result.elapsed,90);assert.equal(r.state.divineEssenceSources['essence-hearth'].remaining,0);
- assert.equal(r.state.divineFirmaments[a].deu-initial,250);assert.equal(r.state.divineFirmaments[a].proofs.length,0);
- assert.equal(action(r.state,'cultivate-godhood',id,a).result.status,'rejected');validate(r.state);
+ // Exercise the native owner without changing independent agency.
+ const initial=s.divineFirmaments[a].deu;
+ for(const expected of [100,100,50]){
+  const plan=prepareGodhood(s,{actorId:a},s.targets[id]);assert.equal(plan.gain,expected);
+  applyGodhood(s,{actorId:a},plan,true);s.time+=plan.action.seconds;
+ }
+ assert.equal(s.divineEssenceSources['essence-hearth'].remaining,0);
+ assert.equal(s.divineFirmaments[a].deu-initial,250);assert.equal(s.divineFirmaments[a].proofs.length,0);
+ assert.ok(prepareGodhood(s,{actorId:a},s.targets[id]).reason);validate(s);
 });
 test('Genesis replenishment aggregates the actual metabolic and strain cost of every session',()=>{
  let s=make('transmutation','elaris');s.actors.a.attribute=100;

@@ -1,3 +1,4 @@
+import {patternPracticeRequired} from './runic-refinement.mjs';
 // Distinct, earned Supreme masterworks. All resources belong to existing actors and artifacts.
 import {evolvedGift} from './runic-evolution.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -11,7 +12,7 @@ export const masterworkKinds=Object.keys(giftFor);
 const pattern=(s,k,law)=>own(s.runicPatterns,k)&&s.runicPatterns[k].law===law?s.runicPatterns[k]:null;
 const definition=(s,k,law,loc)=>{const site=s.runicSites?.[k],p=site&&pattern(s,site.pattern,law);return site&&!site.portable&&site.location===loc&&p?.core?{site,p,key:k}:null;};
 const local=(s,a,k,law,loc)=>{const d=definition(s,k,law,loc),v=s.runicArtifacts?.[k];return d&&v?.owner===a&&v.creator===a&&v.proven?{...d,v}:null;};
-const mastered=(m,l,z)=>m.patterns[z.site.pattern]===l.mastery;
+const mastered=(m,l,z)=>m.patterns[z.site.pattern]===patternPracticeRequired(l,z.p);
 const available=(z,l,charge,wear)=>z&&z.v.integrity>=wear&&z.v.charge>=charge&&l.cores[z.p.core].throughput>=charge;
 const foundry=(s,a,m,loc,seconds)=>{const f=m.foundry,z=f&&local(s,a,f.site,m.law,loc);return z&&z.v.apex?.construct&&f.until>s.time&&seconds<=f.until-s.time?z:null;};
 const count=(s,a,k)=>s.goods?.stocks[a]?.[k]??0;
@@ -38,7 +39,7 @@ export function prepareMasterwork(s,q,t,l,metrics,eligible){
   if(m.order<9||!dst||own(m.patterns,p.subject)||!eligible(s,a,l,m,dst)||metrics(l,dst).roots<3||zs.some(z=>!z||!mastered(m,l,z)||z.site.pattern===p.subject)||zs[0].site.pattern===zs[1].site.pattern)return bad;
   const [x,y]=zs.map(z=>z.p.glyphs);if(!dst.glyphs.every(k=>x.includes(k)||y.includes(k))||!dst.glyphs.some(k=>x.includes(k)&&!y.includes(k))||!dst.glyphs.some(k=>y.includes(k)&&!x.includes(k)))return bad;
   if(zs.some(z=>!available(z,l,2,1)))return {reason:'masterwork-energy'};
-  return {...plan,cores:zs.map(z=>({site:z.key,charge:2,wear:1})),practice:l.mastery-1,action:{...plan.action,cost:metrics(l,dst).mu+6,dc:Math.max(p.dc,14)}};
+  return {...plan,cores:zs.map(z=>({site:z.key,charge:2,wear:1})),practice:patternPracticeRequired(l,dst)-1,action:{...plan.action,cost:metrics(l,dst).mu+6,dc:Math.max(p.dc,14)}};
  }
  const z=foundry(s,a,m,loc,p.seconds);if(!z||!mastered(m,l,z))return bad;
  if(k==='transmute-substrate'){

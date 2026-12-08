@@ -1,3 +1,4 @@
+import {patternPracticeRequired} from './runic-refinement.mjs';
 import {isNativeSupport,supportsNativeService,validNativeSupportTarget} from './runic-cross-support.mjs';
 // Candidate public utilities: finite prepaid service capacity and conserved linked-core distribution.
 import {hasCredential} from './professions.mjs';
@@ -39,7 +40,7 @@ export function prepareInfrastructure(s,q,t,l,metrics,capacity){const a=q.actorI
  }
  if(k==='open-utility'?!manager(s,z,a)||!!u:!operator(s,z,a)||!u||u.application!==p.application||u.price!==p.price)return bad;
  if(!v.integrity||s.time>MAX-p.seconds-60)return bad;
- if(isNativeSupport(p.application)){const m=s.runic?.[a];if(p.price!==0||m?.law!==z.p.law||m.order<5||m.patterns[z.site.pattern]!==l.mastery)return {reason:'runic-capability'};}
+ if(isNativeSupport(p.application)){const m=s.runic?.[a];if(p.price!==0||m?.law!==z.p.law||m.order<5||m.patterns[z.site.pattern]!==patternPracticeRequired(l,z.p))return {reason:'runic-capability'};}
  const remaining=u&&u.until>s.time+p.seconds?u.remaining:0,metric=metrics(l,z.p),charge=metric.mu*p.amount,wear=metric.wear*p.amount;
  if(remaining+p.amount>4||v.charge<charge||v.integrity<=wear||metric.mu>l.cores[z.p.core].throughput)return {reason:'energy-capacity'};
  return {...plan,charge,wear,remaining:remaining+p.amount,modifier:metric.bonus};}
