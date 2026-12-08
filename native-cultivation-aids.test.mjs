@@ -255,7 +255,7 @@ test('Ashglass material replenishes Soul Units or coherence through the appropri
  s.targets['aid-soul-recovery']=t;
  const plain=prepareSoul(s,{actorId:a},t);
  assert.equal(plain.reason,undefined);
- const options=nativeProgressionOptions(s,a,'player'),option=options.find(x=>x.kind==='meditate'&&x.cultivationAid?.item===item&&x.cultivationAid.mode==='recovery'&&x.seconds===60);
+ const options=nativeProgressionOptions(s,a,'player'),option=options.find(x=>x.kind==='meditate'&&x.cultivationAid?.item===item&&x.cultivationAid.mode==='recovery'&&x.seconds===60&&x.cultivationAid.effects[0].base===plain.gain);
  assert.ok(option);assert.equal(option.cultivationAid.effects[0].base,plain.gain);
  const req=q(s,'cultivate-soul',option.targetId),out=resolve(s,req,'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
@@ -328,4 +328,27 @@ test('Firmament recovery aid respects the finite essence source and requested am
  assert.equal(prepareCultivationAid(s,{actorId:a},{...t,cultivationAid:{kind:'material',item}},{godhood:p}).reason,'cultivation-aid');
  t.godhood.amount=1000;const p2=prepareGodhood(s,{actorId:a},t);assert.equal(p2.gain,250);
  assert.equal(prepareCultivationAid(s,{actorId:a},{...t,cultivationAid:{kind:'material',item}},{godhood:p2}).reason,'cultivation-aid');assert.equal(z.remaining,250);assert.equal(s.goods.stocks[a][item],1);validate(s);
+});
+
+test('Marrow materials, Covenant stabilizers and Sacred vessel aids remain distinct paid recovery paths',()=>{
+ let s=make('martial','dravaryn'),a='a',item='tidevault-scale';
+ s.martial.a={...s.martial.a,...historicalMC01(s,a,{realm:11,refined:72,vital:0})};
+ s.actors.a.attribute=100;s.goods.stocks.a[item]=1;
+ const t={location:s.actors.a.location,progress:0,martial:{law:s.martial.a.law,kind:'circulate',effort:1,cost:0,vitalCost:0,seconds:60,dc:1}};
+ const p=prepareMartial(s,{actorId:a},t);assert.equal(p.reason,undefined);
+ s.targets['aid-marrow-circulate']={...t,cultivationAid:{kind:'material',item}};
+ const out=step(s,'cultivate-martial','aid-marrow-circulate');assert.ok(out.state.martial.a.vital>p.gain);assert.equal(out.state.goods.stocks.a[item],undefined);assert.deepEqual(out.state.martial.a.proofs,s.martial.a.proofs);validate(out.state);
+ s=make('covenant','elaris');s.actors.a.attribute=100;s=step(s,'cultivate-covenant','root-perceive').state;
+ const m=s.covenant.a,l=s.covenantLaws[m.law];m.strain=l.maxStrain;s.goods.stocks.a['oathgrave-sigil-fragment']=1;
+ const ct={location:s.actors.a.location,progress:0,covenant:{law:m.law,kind:'regulate',amount:1,seconds:60,dc:1}},cp=prepareCovenant(s,{actorId:a},ct);
+ assert.equal(cp.reason,undefined);s.targets['aid-harmonic-regulation']={...ct,cultivationAid:{kind:'material',item:'oathgrave-sigil-fragment'}};
+ const cr=step(s,'cultivate-covenant','aid-harmonic-regulation');assert.ok(cr.state.covenant.a.strain<m.strain-cp.relief);assert.deepEqual(cr.state.covenantPacts,s.covenantPacts);validate(cr.state);
+ s=make('martial','valedorn');a='power-hearth-worker';const sacred=s.mysticism[a],site=s.targets['hearth-benediction'].mysticism.site;
+ Object.assign(sacred,historicalMysticism(s,a,{consecration:2,site,charge:0}));
+ s.goods.stocks[a]??={};s.goods.stocks[a]['oathgrave-sigil-fragment']=1;
+ const mt={location:s.actors[a].location,progress:0,mysticism:{law:sacred.law,kind:'prepare-rite',site,amount:1,seconds:60,dc:1}},mp=prepareMysticism(s,{actorId:a},mt);
+ assert.equal(mp.reason,undefined);const gain=mp.gain,aid=prepareCultivationAid(s,{actorId:a},{...mt,cultivationAid:{kind:'material',item:'oathgrave-sigil-fragment'}},{mysticism:mp});
+ assert.equal(aid.mode,'recovery');assert.ok(mp.gain>gain);const requests=structuredClone(s.mysticismRequests);
+ s.actors[a].mana-=mp.action.cost;s.time+=mp.action.seconds;applyMysticism(s,{actorId:a},mp,true);applyCultivationAid(s,aid);
+ assert.equal(sacred.charge,mp.gain);assert.deepEqual(s.mysticismRequests,requests);assert.equal(sacred.proofs.length,2);validate(s);
 });
