@@ -36,6 +36,15 @@ const protectiveTrophies={
  'gilded-mimic-membrane':{'native-protection-transmutation':160,'native-reconstruction-transmutation':180},
  'oathgrave-sigil-fragment':{'native-protection-covenant':200,'native-protection-mysticism':180,'native-protection-godhood':180}
 };
+// Exceptional catalysts require genuinely rare source affinities. Insight
+// is specific to the encountered law/principle, not generic experience.
+const exceptionalTrophies={
+ 'tidevault-scale':{'native-structure-martial':360,'native-heritage-martial':300,'native-structure-dimensional':260},
+ 'ashglass-eye':{'native-structure-soul':220,'native-heritage-soul':220,'native-insight-perception-soul':260,'native-insight-orientation-dimensional':240,'native-heritage-dimensional':200},
+ 'cinderwake-core-shard':{'native-structure-arcane':260,'native-heritage-arcane':260,'native-heritage-runic':200,'native-insight-flame-arcane':320},
+ 'redspire-stinger':{'native-structure-transmutation':240,'native-heritage-transmutation':240,'native-insight-vital-transmutation':240},
+ 'oathgrave-sigil-fragment':{'native-structure-covenant':260,'native-structure-godhood':260,'native-heritage-covenant':260,'native-heritage-mysticism':260,'native-heritage-godhood':260}
+};
 const recoveryTrophies={
  'ashglass-eye':{'native-recovery-soul':180,'native-stabilization-soul':220,'native-stabilization-dimensional':160},
  'tidevault-scale':{'native-recovery-martial':240,'native-recovery-dimensional':180},
@@ -47,7 +56,7 @@ const recoveryTrophies={
 export function beastMaterial(id,progressionDifficulty='standard'){
  const m=Object.hasOwn(huntMaterials,id)?huntMaterials[id]:undefined;if(!m)return {};
  const profile=structuredClone(m);
- if(progressionDifficulty==='high'){Object.assign(profile.properties,cultivationTrophies[id]??{},recoveryTrophies[id]??{},protectiveTrophies[id]??{});}
+ if(progressionDifficulty==='high'){Object.assign(profile.properties,cultivationTrophies[id]??{},recoveryTrophies[id]??{},protectiveTrophies[id]??{},exceptionalTrophies[id]??{});}
  return {material:profile};
 }
 const smith='smithing',alchemy='alchemy',artificers='guild-artificers',alchemists='guild-alchemists',forge='asteria-capital',lab='elaris-capital';
@@ -170,7 +179,12 @@ export function cultivationRestorativeFoundation(){
    ['ashglass-anchor-balm','Ashglass anchor balm','ashglass-eye',['native-protection-soul','native-protection-dimensional','native-reconstruction-soul','native-reconstruction-dimensional'],70,'remedy-alchemy'],
    ['cinderwake-circuit-ward','Cinderwake circuit ward','cinderwake-core-shard',['native-protection-arcane','native-protection-runic','native-reconstruction-arcane'],70,'remedy-alchemy'],
    ['mimic-core-regenerant','Mimic core regenerant','gilded-mimic-membrane',['native-protection-transmutation','native-reconstruction-transmutation'],65,'remedy-alchemy'],
-   ['oathgrave-vessel-ward','Oathgrave vessel ward','oathgrave-sigil-fragment',['native-protection-covenant','native-protection-mysticism','native-protection-godhood'],75,'remedy-alchemy']
+   ['oathgrave-vessel-ward','Oathgrave vessel ward','oathgrave-sigil-fragment',['native-protection-covenant','native-protection-mysticism','native-protection-godhood'],75,'remedy-alchemy'],
+   ['leviathan-channel-nectar','Leviathan channel nectar','tidevault-scale',['native-structure-martial','native-heritage-martial','native-structure-dimensional'],85,'remedy-alchemy'],
+   ['ashglass-revelation','Ashglass revelation distillate','ashglass-eye',['native-structure-soul','native-heritage-soul','native-insight-perception-soul','native-insight-orientation-dimensional','native-heritage-dimensional'],80,'remedy-alchemy'],
+   ['ember-origin-essence','Ember origin essence','cinderwake-core-shard',['native-structure-arcane','native-heritage-arcane','native-heritage-runic','native-insight-flame-arcane'],85,'remedy-alchemy'],
+   ['redspire-genesis-catalyst','Redspire genesis catalyst','redspire-stinger',['native-structure-transmutation','native-heritage-transmutation','native-insight-vital-transmutation'],80,'remedy-alchemy'],
+   ['oathgrave-origin-resin','Oathgrave origin resin','oathgrave-sigil-fragment',['native-structure-covenant','native-structure-godhood','native-heritage-covenant','native-heritage-mysticism','native-heritage-godhood'],85,'remedy-alchemy']
   ]){
    const recipe='brew-'+item;
    b.items[item]={name,kind:'medicine'};
