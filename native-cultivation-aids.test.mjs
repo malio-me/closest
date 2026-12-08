@@ -129,7 +129,7 @@ function isolatedFailure(s,a,key,item,t,prepare,apply,check){
 }
 test('failed intensive Martial, Soul and Runic practice loses real personal resources and no learning',()=>{
  let s=make('martial','elaris'),a='a';
- isolatedFailure(s,a,'martial','tidevault-scale',s.targets['mc-condition-flesh'],prepareMartial,applyMartial,(b,n,r)=>{
+ isolatedFailure(s,a,'martial','tidevault-scale',{location:s.actors.a.location,progress:0,martial:{...s.targets['mc-condition-flesh'].martial,effort:1}},prepareMartial,applyMartial,(b,n,r)=>{
   assert.ok(r.backlash.stamina>0);assert.equal(b.actors.a.living.health.stamina-n.actors.a.living.health.stamina,r.backlash.stamina);
   assert.deepEqual(n.martial.a.training,b.martial.a.training);assert.deepEqual(n.martial.a.proofs,b.martial.a.proofs);
  });
@@ -186,4 +186,34 @@ test('sacred and Firmament intensive failure spends only personal reserves, neve
   assert.equal(b.divineFirmaments[g].deu-n.divineFirmaments[g].deu,r.deuSpent);assert.deepEqual(n.divineFirmaments[g].alignment,b.divineFirmaments[g].alignment);
   assert.deepEqual(n.divineFirmaments[g].proofs,b.divineFirmaments[g].proofs);assert.deepEqual(n.divineEssenceSources,b.divineEssenceSources);
  });
+});
+
+import {historicalMC01} from './martial-mc01.mjs';
+test('breakthrough aid cannot replace meridian refinement, but affects the real ready condensation roll',()=>{
+ let s=make('martial','dravaryn'),a='a',item='tidevault-scale';
+ s.martial.a={...s.martial.a,...historicalMC01(s,a,{realm:11,refined:71,vital:1000})};
+ s.goods.stocks.a[item]=1;
+ const base=s.targets['mc-condense'],target={...base,cultivationAid:{kind:'material',item}};
+ s.targets['aided-condensation']=target;
+ assert.equal(resolve(s,q(s,'cultivate-martial','aided-condensation'),'player').result.reason,'martial-capability');assert.equal(s.goods.stocks.a[item],1);
+ s.martial.a={...s.martial.a,...historicalMC01(s,a,{realm:11,refined:72,vital:1000})};
+ s.actors.a.attribute=20;
+ const p=prepareMartial(s,{actorId:a},base);assert.equal(p.reason,undefined);
+ const modifier=Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+p.modifier;
+ base.martial.dc=modifier+7;target.martial={...base.martial};
+ const assisted=prepareMartial(s,{actorId:a},target),support=prepareCultivationAid(s,{actorId:a},target,{martial:assisted});
+ assert.equal(support.mode,'breakthrough');assert.equal(support.proofModifier,5);assert.equal(assisted.modifier,p.modifier+5);assert.equal(assisted.p.vitalCost,p.p.vitalCost);
+ assert.ok(nativeProgressionOptions(s,a,'player').some(x=>x.cultivationAid?.mode==='breakthrough'&&x.kind==='condense-vital'));
+ s.rng=0;const plain=resolve(s,q(s,'cultivate-martial','mc-condense'),'player');assert.equal(plain.result.status,'committed');assert.equal(plain.result.success,false);assert.equal(plain.result.roll,4);
+ const req=q(s,'cultivate-martial','aided-condensation'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.result.cultivationAid.proofModifier,5);assert.equal(out.state.goods.stocks.a[item],undefined);
+ assert.equal(out.state.martial.a.vital,s.martial.a.vital-p.p.vitalCost);assert.equal(view(out.state,a,'player').martial.realm.number,12);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});
+test('already certain breakthroughs do not consume aid, and proof cannot use intensive absorption',()=>{
+ const s=make('martial','dravaryn'),a='a',item='tidevault-scale';
+ s.martial.a={...s.martial.a,...historicalMC01(s,a,{realm:11,refined:72,vital:1000})};s.goods.stocks.a[item]=2;s.actors.a.attribute=100;
+ const base=s.targets['mc-condense'],target={...base,cultivationAid:{kind:'material',item}};
+ s.targets['aided-certain']=target;
+ assert.equal(resolve(s,q(s,'cultivate-martial','aided-certain'),'player').result.reason,'cultivation-aid');
+ assert.equal(prepareCultivationAid(s,{actorId:a},{...target,cultivationAid:{kind:'material',item,intensive:true}},{martial:prepareMartial(s,{actorId:a},base)}).reason,'cultivation-aid');assert.equal(s.goods.stocks.a[item],2);
 });
