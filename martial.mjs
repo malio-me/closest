@@ -1,11 +1,13 @@
+import {protectedCultivationLoss} from './native-trauma.mjs';
+import {martialPreparationLearning} from './martial-refinement.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validateAppliedMastery,validateMemoryTarget,prepareMemoryTransfer,applyMemoryTransfer,appliedMasteryView,prepareMasteryTrial,applyMasteryTrial} from './martial-mastery.mjs';
-import {validateMartialRefinementLaw,refinedCapacity,validateLinkedOpening,prepareLinkedOpening,validateMartialFeats,prepareMartialFeat,applyMartialFeat,martialRefinementView} from './martial-refinement.mjs';
+import {validateMartialRefinementLaw,refinedCapacity,validateLinkedOpening,prepareLinkedOpening,linkedOpeningLimit,validateMartialFeats,prepareMartialFeat,applyMartialFeat,martialRefinementView} from './martial-refinement.mjs';
 import {meridians,gates,martialAscensionMultiplier} from './martial-mc01.mjs';
 import {architectureKinds,validateArchitectureLaw,validateArchitectureActor,validateArchitectureTarget,prepareArchitecture,applyArchitecture,architecturePathAllowed,architectureReserve,architectureView} from './martial-architecture.mjs';
 import {validateHeritageTrait} from './martial-heritage.mjs';
 import {validateSupremeAccess,supremeAccess,consumeTransfer} from './martial-supreme.mjs';
-import {validateIdentityLaw,validateIdentityActor,enrollAptitudes,aptitudeGrade,martialTraitBonuses as bonuses,supremeMartialReserve,supremeMartialFlow,activeFunctions,circulationBonus,validateGiftTarget,prepareGift,applyGift,giftReserve,identityView} from './martial-identity.mjs';
+import {validateIdentityLaw,validateIdentityActor,enrollAptitudes,aptitudeGrade,martialTraitBonuses as bonuses,supremeMartialReserve,supremeMartialFlow,martialInheritedPractice,activeFunctions,circulationBonus,validateGiftTarget,prepareGift,applyGift,giftReserve,identityView} from './martial-identity.mjs';
 import {validateApexTechniques,validateApexWorld} from './martial-apex.mjs';
 import {validateEmbodimentTechniques} from './martial-embodiment.mjs';
 import {mcKinds,newMC01,mcRealm,validateMC01Law,validateMC01Actor,validateMC01Target,prepareMC01,applyMC01,mcReserve,mcView} from './martial-mc01.mjs';
@@ -31,7 +33,7 @@ export const martialCapacity=(s,a,m=s.martial[a])=>m.awake?supremeMartialReserve
 const kinds=['condition','prove','awaken-vital','open-pathway','circulate','reinforce','awaken-trait','assess','express-gift','open-linked-pathways','transfer-weapon-memory','restore-meridian',...architectureKinds,...deepKinds,...highKinds,...mcKinds];
 export const martialIntent='cultivate-martial';
 function validateLaw(l){
- if(!only(l,['name','benchmarks','healthGains','baseReserve','pathways','traits','depth','mc01','aptitudes','anatomyFunctions','refinementLaw'])||typeof l.name!=='string'||!l.name.trim()||!only(l.benchmarks,tissues)||!tissues.every(k=>int(l.benchmarks[k],1))||!only(l.healthGains,tissues)||!tissues.every(k=>int(l.healthGains[k]))||!int(l.baseReserve,1)||!rec(l.pathways)||!rec(l.traits)||Object.keys(l.pathways).length>1000||Object.keys(l.traits).length>4096)throw Error('invalid martial law');
+ if(!only(l,['name','benchmarks','healthGains','baseReserve','pathways','traits','depth','mc01','aptitudes','anatomyFunctions','refinementLaw','groupedAptitude'])||l.groupedAptitude!==undefined&&(l.groupedAptitude!==true||!l.aptitudes)||typeof l.name!=='string'||!l.name.trim()||!only(l.benchmarks,tissues)||!tissues.every(k=>int(l.benchmarks[k],1))||!only(l.healthGains,tissues)||!tissues.every(k=>int(l.healthGains[k]))||!int(l.baseReserve,1)||!rec(l.pathways)||!rec(l.traits)||Object.keys(l.pathways).length>1000||Object.keys(l.traits).length>4096)throw Error('invalid martial law');
  for(const [k,r] of Object.entries(l.traits))if(!id(k)||!only(r,['learning','control','reserve','requires','gift','specialties','resistance','architecture'])||!int(r.learning,0,100)||!int(r.control,0,100)||!int(r.reserve)||!ids(r.requires)||!r.requires.every(x=>tissues.includes(x)))throw Error('invalid martial trait');
  for(const r of Object.values(l.traits))validateHeritageTrait(r);
  for(const [k,p] of Object.entries(l.pathways))if(!id(k)||!only(p,['requires','capacity','trait','architecture'])||!ids(p.requires)||!p.requires.every(x=>own(l.pathways,x))||!int(p.capacity,1)||p.trait!==undefined&&!own(l.traits,p.trait))throw Error('invalid martial pathway');
@@ -89,19 +91,39 @@ export function registerMartial(s,inputs){
   ms[a]={law:p.law,training:Object.fromEntries(tissues.map(k=>[k,0])),proofs:[],awake:false,open:[],vital:0,assessed:false,...(s.martialLaws[p.law].mc01?{mc01:newMC01()}:{})};
  }}
 }
+// Separate conventional meridian and gate unit costs. Dependencies must
+// be present or opened earlier in the same paid native commitment.
+export function martialLinkedCandidates(s,a){
+ const m=s.martial?.[a],actor=s.actors[a],l=s.martialLaws?.[m?.law];
+ if(!actor?.living?.health.hp||!m?.awake||!l?.groupedAptitude)return [];
+ const limit=linkedOpeningLimit(l,m,aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),supremeMartialFlow(s,a,l,m).batch),out=[];
+ for(const [ids,vitalCost] of [[meridians,2],[gates,1]]){
+  const seen=new Set(m.open),pathways=[];
+  for(const id of ids){
+   const p=l.pathways[id];if(!p||seen.has(id)||p.trait||p.architecture||!p.requires.every(k=>seen.has(k)))continue;
+   pathways.push(id);seen.add(id);if(pathways.length===limit)break;
+  }
+  for(let n=pathways.length;n>=2;n--){
+   const target={location:actor.location,progress:0,martial:{law:m.law,kind:'open-linked-pathways',seconds:30*n,cost:0,dc:1,vitalCost,pathways:pathways.slice(0,n)}};
+   if(!prepareMartial(s,{actorId:a},target).reason){out.push(target);break;}
+  }
+ }
+ return out;
+}
 export function prepareMartial(s,q,t){
  const p=t.martial,m=s.martial?.[q.actorId],a=q.actorId;if(!m||m.law!==p.law)return {reason:'martial-law'};
- const l=lawFor(s,a),b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null;
+ const l=lawFor(s,a),b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null,sustainedRemaining=0;
+ const practice=martialPreparationLearning(l,learning,b.learning)*martialInheritedPractice(s,a,l,m,p);
  if(p.kind==='transfer-weapon-memory'){const memory=prepareMemoryTransfer(s,a,m,p);if(memory.reason)return memory;if(m.vital<p.vitalCost)return {reason:'vital-force'};return {p,gain,transfer,memory,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(p.kind==='open-linked-pathways'){const linked=prepareLinkedOpening(l,m,p,aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),supremeMartialFlow(s,a,l,m).batch);if(linked.reason)return linked;return {p:{...p,vitalCost:linked.vitalCost},gain,transfer,opened:linked.opened,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(architectureKinds.includes(p.kind)){const r=prepareArchitecture(s,a,l,m,p,mcRealm(m));if(r?.reason)return r;}
  if(p.kind==='express-gift'){const g=prepareGift(s,a,l,m,p,mcRealm(m));if(g?.reason)return g;}
  const mc=prepareMC01(s,a,l,m,p);if(mc?.reason)return mc;
- if(deepKinds.includes(p.kind)){const d=prepareDepth(s,m,p,learning+b.learning,a);if(d.reason)return d;gain=d.gain;transfer=d.transfer;}
+ if(deepKinds.includes(p.kind)){const d=prepareDepth(s,m,p,practice,a);if(d.reason)return d;gain=d.gain;transfer=d.transfer;sustainedRemaining=d.sustainedRemaining??0;}
  if(highKinds.includes(p.kind)){const h=prepareHigh(s,a,m,p);if(h.reason)return h;}
  switch(p.kind){
  case 'restore-meridian':if(!l.refinementLaw||!m.mc01||mcRealm(m)<12||!nativeWound(s,a,'martial',p.subject))return {reason:'martial-capability'};break;
- case 'condition':gain=Math.min(l.benchmarks[p.subject]-m.training[p.subject],p.effort*(learning+b.learning));if(!gain)return {reason:'benchmark-ready'};break;
+ case 'condition':gain=Math.min(l.benchmarks[p.subject]-m.training[p.subject],p.effort*practice);if(!gain)return {reason:'benchmark-ready'};break;
  case 'prove':if(m.proofs.includes(p.subject)||m.training[p.subject]<l.benchmarks[p.subject])return {reason:'martial-capability'};if(s.actors[a].living.health.maxHp>Number.MAX_SAFE_INTEGER-l.healthGains[p.subject])return {reason:'overflow'};break;
  case 'awaken-vital':if(m.awake||m.proofs.length!==tissues.length)return {reason:'martial-capability'};break;
  case 'open-pathway':{const r=l.pathways[p.subject];if(!m.awake||m.open.includes(p.subject)||!architecturePathAllowed(m,r)||!r.requires.every(k=>m.open.includes(k))||r.trait&&trait(s,a,r.trait)?.expression!=='expressed')return {reason:'martial-capability'};break;}
@@ -111,10 +133,12 @@ export function prepareMartial(s,q,t){
  case 'assess':if(m.assessed)return {reason:'already-assessed'};break;
  }
  if(m.vital<p.vitalCost)return {reason:'vital-force'};
- return {p,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
+ return {p,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
 }
-export function applyMartial(s,q,{p,gain,transfer,opened,memory},success){
+export function applyMartial(s,q,{p,gain,transfer,opened,memory,intensiveCultivation,cultivationProtection},success){
  const a=q.actorId,m=s.martial[a],before=m.vital;m.vital-=p.vitalCost;
+ const h=s.actors[a].living.health,backlash=!success&&intensiveCultivation?(p.kind==='refine-pathway'?{vital:protectedCultivationLoss(Math.min(m.vital,Math.ceil(martialCapacity(s,a,m)/20)),cultivationProtection)}:Number.isSafeInteger(h.stamina)?{stamina:protectedCultivationLoss(Math.min(h.stamina,Math.ceil(h.maxStamina/20)),cultivationProtection)}:{}):null;
+ if(backlash?.vital)m.vital-=backlash.vital;if(backlash?.stamina)h.stamina-=backlash.stamina;
  consumeTransfer(s,a,transfer);
  const inheritedMastery=success&&memory?applyMemoryTransfer(m,p,memory):null;
  if(success&&opened)m.open.push(...opened);
@@ -124,9 +148,9 @@ export function applyMartial(s,q,{p,gain,transfer,opened,memory},success){
  if(success&&highKinds.includes(p.kind))applyHigh(s,a,m,p);
  if(success&&deepKinds.includes(p.kind))applyDepth(m,p,gain);
  if(success)switch(p.kind){case 'restore-meridian':restoreNativeWound(s,a,'martial',p.subject);break;case 'condition':m.training[p.subject]+=gain;break;case 'prove':m.proofs.push(p.subject);s.actors[a].living=advanceHealth(s.actors[a].living,s.actors[a].living.health.maxHp+lawFor(s,a).healthGains[p.subject],s);break;case 'awaken-vital':m.awake=true;break;case 'open-pathway':m.open.push(p.subject);break;case 'circulate':m.vital+=gain;break;case 'awaken-trait':trait(s,a,p.subject).expression='expressed';break;case 'assess':m.assessed=true;break;}
- return {kind:p.kind,success,...(success&&p.kind==='restore-meridian'?{restoredInjury:p.subject}:{}),...(inheritedMastery?{inheritedMastery}:{}),...(success&&opened?{opened}:{}),...(gift?{gift}:{}),...(architecture?{architecture}:{}),...(transfer?{transfer}:{}),...(p.subject?{subject:p.subject}:{}),...(success&&p.kind==='condition'?{trainingDelta:gain}:{}),...(success&&p.kind==='refine-pathway'?{refinementDelta:gain}:{}),...(success&&p.kind==='study-technique'?{practiceDelta:gain}:{}),...(success&&p.kind==='prove'?{maxHpGain:lawFor(s,a).healthGains[p.subject]}:{}),vitalDelta:m.vital-before,vital:m.vital,capacity:martialCapacity(s,a),...mcView(lawFor(s,a),m),...martialRefinementView(lawFor(s,a),m,grade(s,a),aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),aptitudeGrade(s,a,{kind:'condition'})??grade(s,a)),...identityView(s,a,lawFor(s,a),m),...architectureView(s,a,lawFor(s,a),m),...(success&&p.kind==='assess'?{potential:grade(s,a)}:{})};
+ return {kind:p.kind,success,...(backlash?{backlash}:{}),...(success&&p.kind==='restore-meridian'?{restoredInjury:p.subject}:{}),...(inheritedMastery?{inheritedMastery}:{}),...(success&&opened?{opened}:{}),...(gift?{gift}:{}),...(architecture?{architecture}:{}),...(transfer?{transfer}:{}),...(p.subject?{subject:p.subject}:{}),...(success&&p.kind==='condition'?{trainingDelta:gain}:{}),...(success&&p.kind==='refine-pathway'?{refinementDelta:gain}:{}),...(success&&p.kind==='study-technique'?{practiceDelta:gain}:{}),...(success&&p.kind==='prove'?{maxHpGain:lawFor(s,a).healthGains[p.subject]}:{}),vitalDelta:m.vital-before,vital:m.vital,capacity:martialCapacity(s,a),...mcView(lawFor(s,a),m),...martialRefinementView(lawFor(s,a),m,grade(s,a),aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),aptitudeGrade(s,a,{kind:'condition'})??grade(s,a)),...identityView(s,a,lawFor(s,a),m),...architectureView(s,a,lawFor(s,a),m),...(success&&p.kind==='assess'?{potential:grade(s,a)}:{})};
 }
-export function martialView(s,a){const m=s.martial?.[a],visible=m&&structuredClone(m);if(visible?.gifts){for(const [k,v] of Object.entries(visible.gifts))if(v.natural===true&&trait(s,a,k)?.expression!=='expressed')delete visible.gifts[k];if(!Object.keys(visible.gifts).length)delete visible.gifts;}return m?{martial:{...visible,...(lMasteryEnabled(s,m)?{techniqueMastery:appliedMasteryView(m)}:{}),capacity:martialCapacity(s,a),...highView(s,m),...mcView(lawFor(s,a),m),...martialRefinementView(lawFor(s,a),m,grade(s,a),aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),aptitudeGrade(s,a,{kind:'condition'})??grade(s,a)),...identityView(s,a,lawFor(s,a),m),...architectureView(s,a,lawFor(s,a),m),...(m.assessed?{potential:grade(s,a)}:{})}}:{};}
+export function martialView(s,a){const m=s.martial?.[a],visible=m&&structuredClone(m);if(visible?.gifts){for(const [k,v] of Object.entries(visible.gifts))if(v.natural===true&&trait(s,a,k)?.expression!=='expressed')delete visible.gifts[k];if(!Object.keys(visible.gifts).length)delete visible.gifts;}const tissue=m?.mc01?tissues[m.proofs.length]:undefined;return m?{martial:{...visible,...(tissue?{conditioning:{tissue,current:m.training[tissue],required:lawFor(s,a).benchmarks[tissue]}}:{}),...(lMasteryEnabled(s,m)?{techniqueMastery:appliedMasteryView(m)}:{}),capacity:martialCapacity(s,a),...highView(s,m),...mcView(lawFor(s,a),m),...martialRefinementView(lawFor(s,a),m,grade(s,a),aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),aptitudeGrade(s,a,{kind:'condition'})??grade(s,a)),...identityView(s,a,lawFor(s,a),m),...architectureView(s,a,lawFor(s,a),m),...(m.assessed?{potential:grade(s,a)}:{})}}:{};}
 export function prepareMartialAccess(s,t,a){const r=t.martialAccess;if(!r)return null;const m=s.martial?.[a];return !m||m.law!==r.law||r.awake&&!m.awake||r.proofs.some(k=>!m.proofs.includes(k))||r.pathways.some(k=>!m.open.includes(k))||r.functions?.some(k=>!activeFunctions(s.martialLaws[m.law],m).includes(k))||r.realm!==undefined&&(!m.mc01||mcRealm(m)<r.realm)||!supremeAccess(s,t,a)?{reason:'martial-capability'}:null;}
 
 export function prepareMartialConditioning(s,q,t){if(!t.martialFeat)return null;if(!s.martial?.[q.actorId])return {reason:'martial-capability'};const a=q.actorId,p={kind:'condition'};return prepareMartialFeat(s,q,t,aptitudeGrade(s,a,p)??grade(s,a),bonuses(s,a,lawFor(s,a),p).learning);}

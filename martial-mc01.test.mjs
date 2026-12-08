@@ -245,6 +245,9 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  // separately paid technique. It cannot be used as a cheap ordinary blow.
  const native=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeBlow');
  assert.ok(native.ready,JSON.stringify(native));assert.ok(native.delivery.amount>ordinary.delivery.amount);
+ // The same earned Martial motor coordination follows a comparable peer
+ // whether the carrier is an ordinary blow or a funded contact technique.
+ assert.equal(native.dc,ordinary.dc);
  const ranged=view(s,'a','player').combatOptions.find(x=>x.targetId==='nativeRange');assert.ok(ranged.ready,JSON.stringify(ranged));assert.equal(native.delivery.amount-ranged.delivery.amount,12*(body.force-1));assert.equal(ranged.expenditure.find(x=>x.resource==='stamina').amount,5);
  assert.equal(native.expenditure.find(x=>x.resource==='stamina').amount,ordinary.expenditure.find(x=>x.resource==='stamina').amount);
  const nativeReq=q(s,'nativeBlow','attempt'),nativeOut=resolve(s,nativeReq,'player');
@@ -252,6 +255,30 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  assert.equal(nativeOut.state.martial.a.vital,vital-4);assert.equal(nativeOut.result.staminaDelta,-ordinary.expenditure.find(x=>x.resource==='stamina').amount);
  assert.equal(nativeOut.result.combat.offense.potentialDamage,native.delivery.amount);
  assert.deepEqual(embodiedCapability(nativeOut.state,'a'),body);assert.deepEqual(resolve(nativeOut.state,nativeReq,'player'),nativeOut);validate(nativeOut.state);
+ // One local sweep carries the same paid native output and bodily effort
+ // as the single contact, split among the original footprint. Reuse this
+ // earned trajectory and an independently owned disposable peer.
+ const sweep=structuredClone(s);
+ sweep.actors.c={...structuredClone(sweep.actors.b),controller:'other-defender'};
+ sweep.actors.c.living.name='Second Peer';sweep.actors.c.combatCoordinates={location:'yard',x:0,y:1};
+ sweep.martial.c=structuredClone(sweep.martial.b);
+ sweep.targets.sweep=make('a',{kind:'area',opponents:['b','c'],damage:12,damageKind:'kinetic',scaling:'native',tempo:'committed',reach:2,requires:['grip','movement']},true);
+ validate(sweep);
+ const exhausted=structuredClone(sweep);exhausted.actors.a.living.health.stamina=ordinary.expenditure.find(x=>x.resource==='stamina').amount-1;
+ assert.equal(act(exhausted,'sweep','attempt').result.reason,'stamina');
+ const sweepRequest=q(sweep,'sweep','attempt'),swept=resolve(sweep,sweepRequest,'player');
+ assert.equal(swept.result.status,'committed',JSON.stringify(swept.result));assert.equal(swept.result.success,true);
+ assert.equal(swept.result.combat.offense.potentialDamage,native.delivery.amount);
+ assert.equal(swept.result.combat.bodilyForce,body.force);assert.equal(swept.result.staminaDelta,nativeOut.result.staminaDelta);
+ assert.equal(swept.state.martial.a.vital,vital-4);assert.equal(swept.state.actors.a.living.health.stamina,sweep.actors.a.living.health.stamina+nativeOut.result.staminaDelta);
+ assert.equal(swept.result.combat.impacts.length,2);
+ for(const hit of swept.result.combat.impacts)assert.equal(swept.state.actors[hit.opponent].living.health.hp,sweep.actors[hit.opponent].living.health.hp-hit.damage);
+ assert.ok(swept.result.combat.impacts.reduce((n,x)=>n+x.damage,0)<=native.delivery.amount);
+ const absent=structuredClone(sweep);absent.actors.c.location='annex';delete absent.actors.c.combatCoordinates;
+ const partial=act(absent,'sweep','attempt');assert.equal(partial.result.status,'committed',JSON.stringify(partial.result));assert.equal(partial.result.combat.impacts.length,1);
+ assert.equal(partial.result.combat.offense.potentialDamage,native.delivery.amount);assert.equal(partial.result.combat.impacts[0].damage,swept.result.combat.impacts[0].damage);
+ assert.equal(partial.result.staminaDelta,nativeOut.result.staminaDelta);
+ validate(swept.state);assert.deepEqual(resolve(swept.state,sweepRequest,'player'),swept);
  assert.equal(act(empty,'nativeBlow','attempt').result.reason,'vital-force');
  const tired=structuredClone(s);tired.actors.a.living.health.stamina=1;assert.equal(act(tired,'nativeBlow','attempt').result.reason,'stamina');
  const req=q(s,'reinforced','attempt'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.state.martial.a.vital,vital-4);assert.equal(out.result.combat.reinforcement.addedForce,4);assert.deepEqual(embodiedCapability(out.state,'a'),body);assert.deepEqual(resolve(out.state,req,'player'),out);
@@ -490,6 +517,55 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  for(let i=0;i<4;i++){const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',req={...q(encounter,actorId==='a'?'bodyStrike':'mageStrike','attempt'),actorId},out=resolve(encounter,req,encounter.actors[actorId].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);damage[opponent]+=out.result.combat.damage;assert.equal(out.state.actors[opponent].living.health.hp,encounter.actors[opponent].living.health.hp-out.result.combat.damage);assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);assert.deepEqual(resolve(out.state,req,encounter.actors[actorId].controller),out);encounter=out.state;validate(encounter);}
  assert.ok(damage.a>0&&damage.b>0);assert.equal(encounter.time-s.time,20);assert.equal(encounter.martial.a.vital,s.martial.a.vital-18);assert.ok(encounter.actors.a.living.health.stamina<s.actors.a.living.health.stamina);assert.ok(encounter.actors.b.mana<s.actors.b.mana);
  ctx.diagnostic('Cross-native apex contact '+JSON.stringify({damage,rawMagical:raw.result.combat.damage,intercepted:guarded.result.combat.counter.absorbed,initialHp:{martial:s.actors.a.living.health.hp,arcane:s.actors.b.living.health.hp},remaining:{martial:encounter.actors.a.living.health.hp,arcane:encounter.actors.b.living.health.hp},staminaSpent:s.actors.a.living.health.stamina-encounter.actors.a.living.health.stamina,manaSpent:s.actors.b.mana-encounter.actors.b.mana,elapsed:encounter.time-s.time}));
+ // Continue the same actually earned encounter through independent physical
+ // and native recovery, then a renewed paid attack and defence. Do not
+ // reset HP, replenish reserves by fixture mutation, or award new proofs.
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {naturalRecovery,staminaRecovery}=await import('./physical-health.mjs');
+ const snap=n=>({time:n.time,martial:{hp:n.actors.a.living.health.hp,stamina:n.actors.a.living.health.stamina,vital:n.martial.a.vital},arcane:{hp:n.actors.b.living.health.hp,stamina:n.actors.b.living.health.stamina,mana:n.actors.b.mana}});
+ const start=snap(encounter),recovery=[];
+ for(const [id,name] of [['a','breathA'],['b','breathB']]){
+  encounter.targets[name]={location:'yard',progress:0,context:{...ctxFor(id),description:'Recover physical endurance',seconds:10},combat:{kind:'recover',repeatable:true}};
+ }
+ encounter.targets.mageFill=structuredClone(mage.targets.fill);
+ validate(encounter);
+ const transact=(n,id,targetId,intent='attempt')=>{
+  const req={...q(n,targetId,intent),actorId:id},principal=n.actors[id].controller,out=resolve(n,req,principal);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  validate(out.state);assert.deepEqual(resolve(out.state,req,principal),out);
+  recovery.push({actor:id,targetId,seconds:out.result.elapsed,stamina:out.result.staminaDelta??0,mana:out.result.manaDelta,hp:out.state.actors[id].living.health.hp-n.actors[id].living.health.hp,vital:id==='a'?out.state.martial.a.vital-n.martial.a.vital:0});
+  return out;
+ };
+ for(const [id,name] of [['a','breathA'],['b','breathB']]){
+  const n=encounter,h=n.actors[id].living.health,expectedStamina=staminaRecovery(h,5,true),expectedHp=naturalRecovery(n,id,10),body=embodiedCapability(n,id);
+  const out=transact(n,id,name);encounter=out.state;
+  assert.equal(out.result.elapsed,10);assert.equal(encounter.actors[id].living.health.stamina,h.stamina+expectedStamina);
+  assert.equal(encounter.actors[id].living.health.hp,h.hp+expectedHp);assert.equal(out.result.manaDelta,0);
+  assert.equal(encounter.martial.a.vital,n.martial.a.vital);assert.deepEqual(embodiedCapability(encounter,id),body);
+ }
+ const beforeVital=encounter.martial.a.vital,bodyStamina=encounter.actors.a.living.health.stamina;
+ encounter=transact(encounter,'a','fill','cultivate-martial').state;
+ assert.ok(encounter.martial.a.vital>beforeVital);assert.equal(encounter.actors.a.living.health.stamina,bodyStamina);
+ const beforeMana=encounter.actors.b.mana,mageStamina=encounter.actors.b.living.health.stamina;
+ encounter=transact(encounter,'b','mageFill','cultivate-arcane').state;
+ assert.ok(encounter.actors.b.mana>beforeMana);assert.equal(encounter.actors.b.living.health.stamina,mageStamina);
+ const restored=snap(encounter);
+ const brace=transact(encounter,'a','intercept');assert.equal(brace.state.martial.a.vital,encounter.martial.a.vital-3);assert.ok(brace.result.staminaDelta<0);
+ const resumed=transact(brace.state,'b','mageStrike');assert.ok(resumed.result.combat.counter.absorbed>0);assert.equal(resumed.state.actors.a.combatGuard,undefined);
+ assert.equal(resumed.state.actors.a.living.health.hp,brace.state.actors.a.living.health.hp-resumed.result.combat.damage);
+ assert.equal(view(resumed.state,'a','player').martial.realm.number,24);assert.equal(view(resumed.state,'b','defender').arcane.circle.number,20);
+ ctx.diagnostic('Earned apex recovery and renewed combat '+JSON.stringify({start,restored,recovery,final:snap(resumed.state)}));
+ // A declared functional wound tests the existing recovery-block contract
+ // on an isolated copy, not a claimed naturally inflicted injury.
+ const wounded=structuredClone(encounter);
+ wounded.actors.a.living.health.hp-=Math.min(10,wounded.actors.a.living.health.hp-1);
+ wounded.actors.a.living.health.stamina=Math.max(0,wounded.actors.a.living.health.stamina-10);
+ wounded.actors.a.living.health.injuries.push({id:'recovery-wound',site:'chest',description:'Recuperation obstructed',blocks:['recovery']});
+ delete wounded.actors.a.combatRecovery;
+ validate(wounded);
+ assert.equal(naturalRecovery(wounded,'a',10),0);
+ const denied=act(wounded,'breathA','attempt');assert.equal(denied.result.reason,'combat-recovery-unneeded');assert.equal(denied.state,wounded);
+
 });
 
 
@@ -509,6 +585,26 @@ test('earned External Force projects a bounded kinetic release without multiplyi
  // Projection remains a release even when the recipient is adjacent.
  const close=structuredClone(s);close.actors.b.combatCoordinates.x=1;const cp=inspect(close);assert.equal(cp.ready,true);assert.equal(cp.expenditure.find(x=>x.resource==='stamina').amount,2);
  const near=resolve(close,{...q(close,cp.targetId,'attempt'),inputs:cp.inputs},'player');assert.equal(near.result.status,'committed',JSON.stringify(near.result));assert.equal(near.result.combat.damage,out.result.combat.damage);assert.equal(near.result.staminaDelta,-2);
+ // The same paid external release can cover a footprint; it is not a
+ // second release per target and does not become a bodily contact attack.
+ const spread=structuredClone(s);
+ spread.actors.c={...structuredClone(spread.actors.b),controller:'second-defender'};
+ spread.actors.c.living.name='Second opponent';spread.actors.c.combatCoordinates={location:'yard',x:5,y:1};
+ const target={location:'yard',progress:0,context:{actorId:'a',description:'Release external force',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:{law:'mc',technique:'external',application:'projection'}};
+ const delivery={damage:12,damageKind:'kinetic',scaling:'native',tempo:'committed',reach:10};
+ spread.targets.projectOne={...target,combat:{...delivery,kind:'strike',opponent:'b'}};
+ spread.targets.projectArea={...structuredClone(target),combat:{...delivery,kind:'area',opponents:['b','c']}};
+ validate(spread);
+ const one=act(spread,'projectOne','attempt'),many=act(spread,'projectArea','attempt');
+ assert.equal(one.result.status,'committed',JSON.stringify(one.result));assert.equal(many.result.status,'committed',JSON.stringify(many.result));
+ assert.equal(one.result.success,true);assert.equal(many.result.success,true);
+ assert.equal(many.result.combat.offense.potentialDamage,one.result.combat.offense.potentialDamage);
+ assert.equal(many.result.techniqueUse.vitalDelta,one.result.techniqueUse.vitalDelta);
+ assert.equal(many.result.staminaDelta,one.result.staminaDelta);assert.equal(many.result.combat.bodilyForce,undefined);
+ assert.equal(many.result.combat.impacts.length,2);
+ for(const hit of many.result.combat.impacts)assert.equal(many.state.actors[hit.opponent].living.health.hp,spread.actors[hit.opponent].living.health.hp-hit.damage);
+ assert.ok(many.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=one.result.combat.offense.potentialDamage);
+ validate(many.state);assert.deepEqual(resolve(many.state,q(spread,'projectArea','attempt'),'player'),many);
 });
 
 
@@ -521,4 +617,82 @@ test('earned External Force can test a material using a learned technique withou
  const inspect=n=>inspectTechniqueApplication(n,'a','player','assay','external'),p=inspect(s);assert.ok(p.ready,JSON.stringify(p));assert.ok(p.vitalCost>0);
  const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(inspect(empty).ready,false);
  const req={...q(s,'assay','attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.goods.stocks.a.sample,1);assert.equal(out.state.martial.a.vital,s.martial.a.vital-p.vitalCost);assert.equal(rank(out.state),rank(s));assert.ok(out.state.actors.a.knowledge.includes('fact-force-result'));validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+});
+
+
+test('attained Martial peers pay expressed physical control effort without spending native force or harming a weaker captive',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {controlProfile,prepareCombat}=await import('./combat.mjs');
+ // Start under the refined native law before earning any realm.
+ const s=coreReady(true,true,true);
+ s.actors.a.attribute=80;
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:10};s.actors.b.living.name='Peer';s.martial.b=structuredClone(s.martial.a);
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
+ for(const actor of Object.values(s.actors))if(actor.living?.health.maxStamina)actor.living.health.stamina=actor.living.health.maxStamina;
+ const make=(mode,actorId='a',opponent='b')=>{const p=controlProfile(mode);return {location:'yard',progress:0,context:{actorId,description:'Local physical contest',dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode,opponent,requires:p.requires,repeatable:true}};};
+ for(const mode of ['grapple','pin','maintain','release','capture'])s.targets[mode]=make(mode);
+ s.targets.escape=make('escape','b','a');s.targets.surrender=make('surrender','b','a');
+ validate(s);
+ const force=embodiedCapability(s,'a').force;assert.ok(force>1);assert.equal(force,embodiedCapability(s,'b').force);
+ const cost=Math.ceil(5*(force+9)/10);assert.ok(cost>5);
+ const vital=s.martial.a.vital,hp=s.actors.b.living.health.hp,stamina=s.actors.a.living.health.stamina;
+ const low=structuredClone(s);low.actors.a.living.health.stamina=cost-1;
+ const denied=act(low,'grapple','attempt');assert.equal(denied.result.reason,'stamina');assert.equal(denied.state,low);
+ const request=q(s,'grapple','attempt'),held=resolve(s,request,'player');assert.equal(held.result.status,'committed',JSON.stringify(held.result));assert.equal(held.result.success,true);
+ assert.equal(held.result.combat.bodilyForce,force);assert.equal(held.result.staminaDelta,-cost);assert.equal(held.state.actors.a.living.health.stamina,stamina-cost);
+ assert.equal(held.state.martial.a.vital,vital);assert.equal(held.state.actors.b.living.health.hp,hp);assert.deepEqual(resolve(held.state,request,'player'),held);validate(held.state);
+ const escape=prepareCombat(held.state,{actorId:'b',intent:'attempt',targetId:'escape'},held.state.targets.escape,3);assert.equal(escape.bodilyForce,force);
+ const pinned=act(held.state,'pin','attempt');assert.equal(pinned.result.status,'committed',JSON.stringify(pinned.result));assert.equal(pinned.result.success,true);assert.equal(pinned.result.staminaDelta,-cost);assert.equal(pinned.state.martial.a.vital,vital);
+ const maintained=act(pinned.state,'maintain','attempt');assert.equal(maintained.result.status,'committed',JSON.stringify(maintained.result));assert.equal(maintained.result.success,true);assert.equal(maintained.result.staminaDelta,-cost);
+ const released=act(maintained.state,'release','attempt');assert.equal(released.result.status,'committed',JSON.stringify(released.result));assert.equal(released.result.success,true);assert.equal(released.state.actors.a.living.health.stamina,maintained.state.actors.a.living.health.stamina);assert.equal(released.state.actors.b.combatHold,undefined);validate(released.state);
+ // A willing surrender does not require full peer-strength resistance.
+ const offered=resolve(s,{...q(s,'surrender','attempt'),actorId:'b'},'defender');assert.equal(offered.result.success,true);
+ const accepted=act(offered.state,'capture','attempt');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.combat.acceptedSurrender,true);assert.equal(accepted.result.staminaDelta,-5);
+ // The same trained body can use proportionately little effort against
+ // an ordinary target without involuntarily dealing lethal strike damage.
+ const weak=structuredClone(s);delete weak.martial.b;weak.actors.b.living=ordinaryHuman('Ordinary opponent');Object.assign(weak.actors.b.living.health,{stamina:100,maxStamina:100});validate(weak);
+ const restrained=act(weak,'grapple','attempt');assert.equal(restrained.result.status,'committed',JSON.stringify(restrained.result));assert.equal(restrained.result.success,true);assert.equal(restrained.result.staminaDelta,-5);assert.equal(restrained.state.actors.b.living.health.hp,weak.actors.b.living.health.hp);assert.equal(restrained.state.martial.a.vital,vital);validate(restrained.state);
+});
+
+test('ordinary bracing at attained strength pays physical exertion and cannot absorb unlimited overwhelming output',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ let s=coreReady(true,true,true);
+ s.actors.a.attribute=1000;s.actors.a.mana=0;s.martial.a.vital=0;
+ s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:10};
+ s.actors.b.living.name='Peer';s.martial.b=structuredClone(s.martial.a);
+ s.actors.c={controller:'mortal',location:'yard',attribute:10,proficiency:0,mana:0,knowledge:[],living:ordinaryHuman('Ordinary fighter')};
+ Object.assign(s.actors.c.living.health,{stamina:100,maxStamina:100});
+ const target=(actorId,combat)=>({location:'yard',progress:0,context:{actorId,description:'Local combat exchange',cost:1,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true}});
+ s.targets.bracePeer=target('b',{kind:'guard',mode:'brace'});
+ s.targets.braceMortal=target('c',{kind:'guard',mode:'brace'});
+ s.targets.hitPeer=target('a',{kind:'strike',opponent:'b',damage:20,damageKind:'kinetic'});
+ s.targets.hitMortal=target('a',{kind:'strike',opponent:'c',damage:20,damageKind:'kinetic'});
+ validate(s);
+ const force=embodiedCapability(s,'b').force,cost=Math.ceil(5*(force+9)/10);
+ assert.ok(force>1&&cost>5);
+ const request=(n,targetId,actorId)=>({...q(n,targetId,'attempt'),actorId});
+ const perform=(n,targetId,actorId)=>{
+  const req=request(n,targetId,actorId),principal=n.actors[actorId].controller;
+  const out=resolve(n,req,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  validate(out.state);assert.deepEqual(resolve(out.state,req,principal),out);return out;
+ };
+ const tired=structuredClone(s);tired.actors.b.living.health.stamina=cost-1;
+ const denied=resolve(tired,request(tired,'bracePeer','b'),'defender');assert.equal(denied.result.reason,'stamina');assert.equal(denied.state,tired);
+ const peer=perform(s,'bracePeer','b');
+ assert.equal(peer.result.staminaDelta,-cost);assert.equal(peer.result.manaDelta,0);assert.equal(peer.state.martial.b.vital,0);
+ const raw=perform(s,'hitPeer','a'),guarded=perform(peer.state,'hitPeer','a');
+ const impact=guarded.result.combat.impact;
+ assert.equal(impact.output,20*force);
+ assert.equal(impact.guardAndCover,Math.floor(Math.min(impact.output,s.actors.b.living.health.maxHp)/3));
+ assert.ok(guarded.result.combat.damage<raw.result.combat.damage);
+ assert.ok(guarded.state.actors.b.living.health.hp>0);assert.equal(guarded.state.actors.b.combatGuard,undefined);
+ assert.equal(guarded.state.actors.b.living.health.stamina,s.actors.b.living.health.stamina-cost);
+ const mortal=perform(s,'braceMortal','c');assert.equal(mortal.result.staminaDelta,-5);
+ const overwhelming=perform(mortal.state,'hitMortal','a'),weak=overwhelming.result.combat.impact;
+ assert.ok(weak.output>s.actors.c.living.health.maxHp);
+ assert.equal(weak.guardAndCover,Math.floor(s.actors.c.living.health.maxHp/3));
+ assert.equal(overwhelming.state.actors.c.living.health.hp,0);
+ assert.equal(overwhelming.state.actors.c.combatGuard,undefined);
+ assert.equal(overwhelming.state.martial.a.vital,0);
 });

@@ -16,6 +16,13 @@ const soulBody=[2,4,8,16,32,64,96,160,512,896,1408,2048,2816,3712,4736,5888,7168
 const soulFlow=[1,2,3,4,5,6,7,8,12,16,20,26,32,40,48,60,72,84];
 export function soulBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&(m?.proofs?.length??0)>=1?soulBody[m.proofs.length-1]??null:null;}
 export function soulAscension(s,l,m){return soulBodyScale(s,l,m)!==null?soulFlow[m.proofs.length-1]??1:1;}
+// Coherence and identity measure the condition of a formed soul, not raw
+// bodily HP. Only delivered combat harm passes through this native scale.
+// Training hazards and historical laws retain their authored unit costs.
+export function soulContactPressure(s,l,m,hpLoss){
+ const scale=soulBodyScale(s,l,m);
+ return scale===null?hpLoss:Math.ceil(hpLoss/Math.max(1,Math.floor(Math.sqrt(scale))));
+}
 export function withSoulRefinement(l){if(!l.apex||own(l,'refinementLaw'))throw Error('SC-01 refinement requires a fresh complete law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateSoulRefinementLaw(l){if(own(l,'refinementLaw')&&(!l.apex||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid soul refinement law');}
 export const refinedSoulReserve=(l,m,n,g)=>l.refinementLaw?Math.floor(n*tiers(rank(m))*profile(g)[0]/100):n;

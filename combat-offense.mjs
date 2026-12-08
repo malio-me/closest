@@ -1,7 +1,7 @@
 // Native offensive output is a pre-action calculation, not a second attack or resource owner.
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
-import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
+import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
 import {arcaneAscension} from './arcane-refinement.mjs';
@@ -18,6 +18,7 @@ const motor={F:100,E:108,D:118,C:132,B:150,A:175,S:210,SS:260};
 const resonance={F:100,E:105,D:112,C:125,B:145,A:170,S:205,SS:250};
 const forms=['projection','incarnation','split','domain','world','primordial'];
 const max=BigInt(Number.MAX_SAFE_INTEGER),n=BigInt,positive=x=>Number.isSafeInteger(x)&&x>0;
+export {comprehensionContribution} from './native-combat-delivery.mjs';
 // Exact integer square root: divine energy has a distinct scale from mortal MU/SU.
 function root(x){if(x<2n)return x;let a=x,b=(a+x/a)/2n;while(b<a){a=b;b=(a+x/a)/2n;}return a;}
 // A registered application explicitly authorizes its offensive use; mere perception
@@ -48,7 +49,7 @@ export function martialStructureForce(s,a,t){
 export function nativeBodilyForce(s,a,t,system){
  if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
  const c=t.combat;
- return s.embodiedAscension===true&&c.kind==='strike'&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
+ return s.embodiedAscension===true&&['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
 }
 export function nativeOffense(s,a,t,plans={}){
  const system=offensiveSystem(t),bad={reason:'combat-native-capability'};
@@ -71,7 +72,7 @@ export function nativeOffense(s,a,t,plans={}){
   // use only Martial depth, never a hybrid's stronger foreign body.
   const stage=u?.application==='projection'?'external':u?.application;
   const divisor={external:12,intent:10,manifestation:8}[stage];
-  if(s.embodiedAscension===true&&l.refinementLaw&&t.combat.kind==='strike'&&!t.combat.weapon&&!u?.scope&&divisor&&
+  if(s.embodiedAscension===true&&l.refinementLaw&&['strike','area'].includes(t.combat.kind)&&!t.combat.weapon&&!u?.scope&&divisor&&
      l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)){
    const depth=embodiedDevelopment(s,a).find(([key])=>key==='martial')?.[1]??0;
    const scale=martialBodyScale(s,m);
@@ -94,7 +95,7 @@ export function nativeOffense(s,a,t,plans={}){
   const nodes=m.open.filter(k=>k.startsWith('node-')).length,anchors=m.open.filter(k=>k.startsWith('anchor-')).length;
   const grade=soulGrade(s,a,l,{kind:'study-resonance'})??baseGrade(s,a,'soul');
   const specialty=soulSpecialty(s,a,l,{kind:'study-resonance'});
-  const structure=100n+5n*n(m.resonance)+4n*n(m.refinement)+n(nodes)+n(anchors)/2n+5n*n(Math.max(0,p.modifier))+2n*n(specialty);
+  const structure=100n+(l.groupedAptitude?comprehensionContribution(m.resonance,l.resonance,30)+comprehensionContribution(m.refinement,l.refinement,32):5n*n(m.resonance)+4n*n(m.refinement))+n(nodes)+n(anchors)/2n+5n*n(Math.max(0,p.modifier))+2n*n(specialty);
   const condition=n(Math.min(100,m.coherence,m.integrity,m.consciousness));
   bonus=n(p.su)*structure*n(resonance[grade]??100)*condition/1000000n;
  }else if(system==='runic'){
@@ -118,7 +119,7 @@ export function nativeOffense(s,a,t,plans={}){
   if(!m||!l||!p||p.kind!==u.application||!positive(p.sru)||!m.anchors.includes(u.anchor)||!m.integrity)return bad;
   const fold=u.application==='fold',count=g=>m.open.filter(k=>l.positions[k].group===g).length;
   const nominal=fold?7:5,energy=n(p.sru)>n(nominal+(u.authority?2:0))*investment?n(p.sru):n(nominal+(u.authority?2:0))*investment;
-  const geometry=100n+8n*n(m.study[fold?'folding':'fabric']??0)+2n*n(count('pathway'))+n(count('junction'))/2n+n(count('boundary'))/2n+(fold?20n:0n);
+  const geometry=100n+(l.studyRequirements?comprehensionContribution(m.study[fold?'folding':'fabric'],l.studyRequirements[fold?'folding':'fabric'],8*l.study):8n*n(m.study[fold?'folding':'fabric']??0))+2n*n(count('pathway'))+n(count('junction'))/2n+n(count('boundary'))/2n+(fold?20n:0n);
   const integrity=50n+50n*n(m.integrity)/n(l.integrity),stability=100n-50n*n(m.strain)/n(l.strain);
   bonus=energy*geometry*integrity*stability/1000000n+2n*n(Math.max(0,p.modifier));
  }else if(system==='transmutation'){
@@ -128,7 +129,7 @@ export function nativeOffense(s,a,t,plans={}){
   if(!m||!l||!p?.metamorph||!positive(p.gcu)||!positive(p.metabolic)||!['resilience','endurance'].includes(m.form?.kind))return bad;
   const resilience=m.form.kind==='resilience',axes=resilience?['skeletal','muscular']:['circulatory','respiratory'];
   const formed=m.open.filter(k=>axes.includes(l.positions[k].axis)).length;
-  const reinforcement=100n+3n*n(formed)+8n*n(m.study.modification??0)+6n*n(m.study.metamorphosis??0)+(resilience?40n:10n);
+  const reinforcement=100n+3n*n(formed)+(l.studyRequirements?comprehensionContribution(m.study.modification,l.studyRequirements.modification,8*l.study)+comprehensionContribution(m.study.metamorphosis,l.studyRequirements.metamorphosis,6*l.study):8n*n(m.study.modification??0)+6n*n(m.study.metamorphosis??0))+(resilience?40n:10n);
   const condition=50n+50n*n(h.hp)/n(h.maxHp),regulation=100n-50n*n(m.strain)/n(l.strain);
   const energy=(6n*investment>n(p.gcu)?6n*investment:n(p.gcu))+2n*n(p.metabolic);
   bonus=energy*reinforcement*condition*regulation/1000000n+2n*n(Math.max(0,p.modifier));
@@ -143,7 +144,7 @@ export function nativeOffense(s,a,t,plans={}){
   const links=m.open.filter(k=>k.startsWith('link-')).length,nodes=m.open.filter(k=>k.startsWith('node-')).length;
   const nominal=({cooperative:10,projection:14,embodiment:18,network:28})[u.mode]??8;
   const energy=n(p.cru)>n(nominal)*investment?n(p.cru):n(nominal)*investment;
-  const harmony=100n+8n*n(m.study.harmony??0)+n(links)+n(nodes)/2n+12n*n(peers.length);
+  const harmony=100n+(l.studyRequirements?comprehensionContribution(m.study.harmony,l.studyRequirements.harmony,8*l.study):8n*n(m.study.harmony??0))+n(links)+n(nodes)/2n+12n*n(peers.length);
   // Actual formed peer nexuses contribute, not an assumed consent or second drain.
   const peerStrength=peers.reduce((v,k)=>v+n(Math.min(30,s.covenant[k].open.length)),0n);
   const regulation=100n-50n*n(m.strain)/n(l.maxStrain);

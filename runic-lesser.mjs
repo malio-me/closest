@@ -11,7 +11,7 @@ const specs={
 };
 export function lesserArchitecture(k,t){const d=specs[k];if(!d||t.family!==d[0]||t.strength!==d[1]||Object.hasOwn(t,'gift'))return undefined;return {stages:[{name:d[2],minimum:d[4],proof:d[6],cost:8},{name:d[3],minimum:d[5],proof:d[7],cost:14}]};}
 export function hasLesser(s,a,l,effect){const m=s.runic?.[a];if(!m||s.runicLaws?.[m.law]!==l)return false;return Object.entries(specs).some(([k,d])=>d[8]===effect&&!!l.identity?.traits[k]?.architecture&&m.architecture?.[k]?.length===2&&s.actors[a]?.living?.development?.constitutions?.some(c=>c.id===k&&c.nativeLaw==='runic-v1'&&c.expression==='expressed'));}
-export function lesserManualGain(s,a,l,g){if(hasLesser(s,a,l,'single-insight'))return g.study;if(g.kind==='root'&&hasLesser(s,a,l,'root-study'))return 2;if(g.kind==='modifier'&&hasLesser(s,a,l,'modifier-study'))return 3;return 0;}
+export function lesserManualGain(s,a,l,g){if(hasLesser(s,a,l,'single-insight'))return g.study;if(g.kind==='root'&&hasLesser(s,a,l,'root-study'))return l.mastery>=960?Math.max(2,Math.ceil(g.study/20)):2;if(g.kind==='modifier'&&hasLesser(s,a,l,'modifier-study'))return l.mastery>=960?Math.max(3,Math.ceil(g.study/16)):3;return 0;}
 export function lesserRepair(s,a,l){return {cost:hasLesser(s,a,l,'repair-efficiency')?1:2,restore:hasLesser(s,a,l,'repair-strength')?7:5};}
 export function lesserPractice(s,a,l,p){return hasLesser(s,a,l,'practice')&&p.glyphs.some(k=>l.glyphs[k].kind==='modifier')?1:0;}
 export function lesserDirectCost(s,a,l,p,cost){return !p.core&&p.glyphs.filter(k=>l.glyphs[k].kind==='root').length===1&&hasLesser(s,a,l,'direct-efficiency')?Math.max(1,cost-1):cost;}

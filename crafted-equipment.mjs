@@ -77,7 +77,7 @@ export function applyEquipment(s,a,p){
 export function equipmentView(s,a){
  const eq=s.goods?.equipment?.[a];return eq?{equipment:Object.fromEntries(Object.keys(eq).map(slot=>{const p=active(s,a,slot);return [slot,{item:p.item,channel:p.channel,capacity:p.capacity,accuracy:p.accuracy,...(p.system?{system:p.system}:{}),...(p.integrity?{integrity:{...p.integrity}}:{}),...(equipmentTechnique(s,a,p.item)?{technique:equipmentTechnique(s,a,p.item)}:{})}];}))}:{};
 }
-export function weaponDelivery(s,a,t,offense,seconds=0){
+export function weaponDelivery(s,a,t,offense,seconds=0,carrierForce=1){
  if(!t.combat.weapon)return null;
  const p=active(s,a,'weapon'),system=offense?.system;
  if(!p||p.integrity?.remaining===0||p.channel!==t.combat.damageKind||(p.system??null)!==(system??null))return {reason:'equipment-capability'};
@@ -92,8 +92,16 @@ export function weaponDelivery(s,a,t,offense,seconds=0){
   activation={name:x.name,mana:x.mana,bonus:extra,cooldown:x.cooldown};
  }
  const bonus=passive+(activation?.bonus??0);
- if(!Number.isSafeInteger(base+bonus))return {reason:'overflow'};
- return {item:p.item,bonus,precision:p.accuracy,damage:base+bonus,...(activation?{activation}:{}),...(p.integrity?{wear:Math.min(p.integrity.remaining,p.durability.wear)}:{})};
+ // A close kinetic weapon is a material carrier, not an independent
+ // supernatural body. Only its actually realised capacity and remaining
+ // integrity can transmit attained strength. Never multiply paid native
+ // energy, a powered edge, or the passive material bonus by bodily force.
+ const force=s.embodiedAscension===true&&p.channel==='kinetic'&&carrierForce>1?Math.max(1,Math.min(carrierForce,p.capacity+1,p.integrity?Math.floor(p.integrity.remaining/p.durability.wear):1)):1;
+ const contactBase=offense?Math.max(0,base-offense.bonus):base;
+ const output=BigInt(base)+BigInt(bonus)+BigInt(contactBase)*BigInt(force-1);
+ if(output>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
+ const wear=p.integrity?Math.min(p.integrity.remaining,p.durability.wear*force):0;
+ return {item:p.item,bonus,precision:p.accuracy,damage:Number(output),...(force>1?{bodilyForce:force}:{}),...(activation?{activation}:{}),...(p.integrity?{wear}:{})};
 }
 export function armorDelivery(s,a,channel,damage){
  const p=active(s,a,'armor');

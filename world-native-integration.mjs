@@ -4,8 +4,13 @@ import {candidateSoulLaw,soulStructures} from './soul.mjs';
 import {soulHeritage} from './soul-identity.mjs';
 import {deepenSoulLaw} from './soul-architecture.mjs';
 import {withSoulRefinement} from './soul-refinement.mjs';
-export function soulFoundation(){
+export function soulFoundation({progressionDifficulty='standard'}={}){
+ if(!['standard','high'].includes(progressionDifficulty))throw Error('invalid progression difficulty');
  const h=soulHeritage(2),law=withSoulRefinement(deepenSoulLaw({...candidateSoulLaw(2),name:'Continental Soul Cultivation',aptitudes:true,traits:h.traits},3));
+ // These are three distinct attained spiritual competencies, not an
+ // interchangeable experience pool or a minimum age. Their native
+ // transformations and architecture remain independently required.
+ if(progressionDifficulty==='high')Object.assign(law,{groupedAptitude:true,perception:3600,resonance:14400,refinement:57600,foundationAnatomy:[4,8,9,12,24,24,48]});
  return [{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances},{soulLaws:{'foundation-soul':law}}];
 }
 export function advancedArcaneSpells(){

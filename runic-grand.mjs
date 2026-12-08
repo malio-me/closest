@@ -1,4 +1,6 @@
-import {domainKinds,domainCompatible,validDomain,domainEffect,domainCosts,domainDuration} from './runic-domain.mjs';
+import {patternPracticeRequired} from './runic-refinement.mjs';
+import {domainKinds} from './runic-kinds.mjs';
+import {domainCompatible,validDomain,domainEffect,domainCosts,domainDuration} from './runic-domain.mjs';
 // Coordinated territorial engineering, using real institutional nodes and the shared action owner.
 import {hasCredential} from './professions.mjs';
 import {scopeContains,terrainCondition} from './world-scope.mjs';
@@ -23,7 +25,7 @@ function network(s,anchor,nodes,mode){if(!shape(s,anchor,nodes,mode))return null
  for(const n of zs.slice(1)){const seen=new Set();let k=n.key;while(k!==anchor){if(seen.has(k)||!keys.includes(k))return null;seen.add(k);const v=s.runicArtifacts[k];if(!v?.networked||!v.donor)return null;k=v.donor;}}
  return zs;
 }
-const qualified=(s,a,z,min)=>{const m=s.runic?.[a];return m?.law===z.p.law&&m.order>=min&&m.patterns[z.site.pattern]===z.l.mastery;};
+const qualified=(s,a,z,min)=>{const m=s.runic?.[a];return m?.law===z.p.law&&m.order>=min&&m.patterns[z.site.pattern]===patternPracticeRequired(z.l,z.p);};
 const material=(s,z)=>s.goods?.stocks[z.key]?.[z.p.material]??0;
 const consume=(s,z)=>{const m=s.goods.stocks[z.key],k=z.p.material;if(--m[k]===0)delete m[k];};
 const online=(s,zs,f,seconds=0)=>!!zs&&f.until>s.time&&seconds<=f.until-s.time&&zs.every(z=>z.v.integrity>0);

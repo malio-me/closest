@@ -113,7 +113,7 @@ export function prepareCare(s,a,t,q,principal){
  if(c.manaRecovery){
   if(a.combatRecovery?.until>s.time)return {reason:'combat-recovery'};
   const manaGain=Math.max(0,Math.min(c.manaRecovery.amount,c.manaRecovery.ceiling-a.mana));
-  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount):0;
+  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount,s.embodiedAscension===true):0;
   // Settlement rest is a real time-consuming action. It can restore HP
   // from attained physiology, but not structural injuries or native charge.
   const hp=naturalRecovery(s,patientId,c.seconds);
@@ -138,10 +138,18 @@ export function applyCare(s,targetId,p){
 
 // Physical endurance belongs to living health. Existing snapshots without
 // stamina retain their previous costs. No implied conversion of native units.
-export function preparePhysicalExertion(a,t,combat,action,technique){
+export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
  const h=a.living?.health,c=t.combat;
  if(technique?.geography)return h?.stamina>=technique.geography.stamina?{cost:technique.geography.stamina,mana:action.cost}:{reason:'stamina'};
  if(t.physical?.feat)return h?.stamina>=t.physical.feat.stamina?{cost:t.physical.feat.stamina,mana:t.martial?action.cost:0}:{reason:'stamina'};
+ // High-workload physical cultivation consumes the same endurance as
+ // ordinary bodily feats. Internal circulation/refinement already uses
+ // native reserves; do not charge bodily effort for silent meditation.
+ const practice=t.martial;
+ if(h&&Object.hasOwn(h,'stamina')&&martialLaw?.benchmarks?.flesh>=14400&&['condition','prove','study-technique','prove-technique'].includes(practice?.kind)){
+  const cost=practice.kind==='condition'?Math.max(1,Math.ceil(practice.effort/3)):practice.kind==='study-technique'?Math.max(1,Math.ceil(practice.effort/6)):practice.kind==='prove'?12:8;
+  return h.stamina>=cost?{cost,mana:action.cost,repeatablePractice:['condition','study-technique'].includes(practice.kind)}:{reason:'stamina'};
+ }
  if(!h||!Object.hasOwn(h,'stamina')||!combat||!c)return {cost:0,mana:action.cost};
  if(c.kind==='control'&&['release','surrender'].includes(c.mode))return {cost:0,mana:0};
  // Kinetic area delivery is one bodily action, not free exertion or a
@@ -213,7 +221,10 @@ export function naturalRecovery(s,a,seconds){
  const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
  return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
-export function staminaRecovery(h,base){
- if(!Object.hasOwn(h,'stamina'))return 0;
+export function staminaRecovery(h,base,embodied=false){
+ // The existing explicit functional recovery injury must impair physical
+ // recuperation as well as HP restoration. It does not erase anatomy,
+ // remove remaining stamina or block an independently valid native refill.
+ if(!Object.hasOwn(h,'stamina')||embodied&&h.injuries.some(i=>i.blocks?.includes('recovery')))return 0;
  return Math.min(h.maxStamina-h.stamina,Number(BigInt(base)*BigInt(h.maxStamina)/100n));
 }

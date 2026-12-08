@@ -1,5 +1,7 @@
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {refinedStudyGain} from './runic-refinement.mjs';
-import {innateRunicGift,validArchitecture,validateEvolution,evolutionKinds,validateEvolutionTarget,prepareEvolution,applyEvolution,architectureView,foundryView} from './runic-evolution.mjs';
+import {evolutionKinds} from './runic-kinds.mjs';
+import {innateRunicGift,validArchitecture,validateEvolution,validateEvolutionTarget,prepareEvolution,applyEvolution,architectureView,foundryView} from './runic-evolution.mjs';
 // Native identity candidates; grade, aptitude and Order remain independent.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
@@ -15,7 +17,8 @@ const dev=(s,a)=>s.actors[a]?.living?.development;
 const trait=(s,a,k)=>dev(s,a)?.constitutions.find(c=>c.id===k&&c.nativeLaw==='runic-v1');
 const profile=(s,a,k)=>dev(s,a)?.potential.find(p=>p.disciplines.includes(k))?.profile;
 const familyKey=k=>'runic-'+k;
-const focused=(b,i,j)=>grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%7?-1:0)))];
+const aptitudeClusters=[[0,2,4],[1,2,3],[3,4,6],[4,5,6]];
+const focused=(b,i,j,l)=>l.groupedAptitude?groupedAptitudeGrade(grades,b,i,j,aptitudeClusters):grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%7?-1:0)))];
 // One creation distribution for ordinary residents and player characters.
 // Explicitly authored lineages may still have a specified profile.
 export function drawRunicTalent(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967000);let n=x%1000;for(const [j,w] of [400,250,150,100,60,30,9,1].entries()){if(n<w)return grades[j];n-=w;}throw Error('invalid talent draw');}
@@ -28,9 +31,9 @@ export function enrollIdentity(s,a,l,p){
  if(b<0||own(p,'focus')&&!runicAptitudes.includes(p.focus))throw Error('invalid runic talent');
  let j=runicAptitudes.indexOf(p.focus);if(j<0){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967292);j=x%7;}
  if(prior===undefined)d.potential.push({group:'runic',disciplines:['runic'],profile:talent});
- d.potential.push(...runicAptitudes.map((k,i)=>({group:familyKey(k),disciplines:[familyKey(k)],profile:focused(b,i,j)})));
+ d.potential.push(...runicAptitudes.map((k,i)=>({group:familyKey(k),disciplines:[familyKey(k)],profile:focused(b,i,j,l)})));
 }
-export function validateIdentity(s,a,l,m){validateEvolution(s,a,l,m);if(!l.identity){if(own(m,'assessed'))throw Error('invalid runic assessment');return;}const groups=runicAptitudes.map(familyKey),potential=dev(s,a)?.potential??[];if(!groups.every(k=>potential.some(p=>p.group===k&&p.disciplines.length===1&&p.disciplines[0]===k)))throw Error('invalid runic potential groups');const b=grades.indexOf(profile(s,a,'runic')),v=runicAptitudes.map(k=>profile(s,a,familyKey(k)));if(typeof m.assessed!=='boolean'||b<0||!runicAptitudes.some((_,j)=>v.every((g,i)=>g===focused(b,i,j))))throw Error('invalid correlated runic aptitude');for(const c of dev(s,a).constitutions.filter(c=>c.nativeLaw==='runic-v1')){const t=l.identity.traits[c.id];if(!t||c.expression==='expressed'&&m.order<t.minimum||t.gift&&(c.origin!=='inherited'||s.inheritanceCatalog?.[c.id]?.grade!=='supreme'))throw Error('invalid runic inheritance');}}
+export function validateIdentity(s,a,l,m){validateEvolution(s,a,l,m);if(!l.identity){if(own(m,'assessed'))throw Error('invalid runic assessment');return;}const groups=runicAptitudes.map(familyKey),potential=dev(s,a)?.potential??[];if(!groups.every(k=>potential.some(p=>p.group===k&&p.disciplines.length===1&&p.disciplines[0]===k)))throw Error('invalid runic potential groups');const b=grades.indexOf(profile(s,a,'runic')),v=runicAptitudes.map(k=>profile(s,a,familyKey(k)));if(typeof m.assessed!=='boolean'||b<0||!runicAptitudes.some((_,j)=>v.every((g,i)=>g===focused(b,i,j,l))))throw Error('invalid correlated runic aptitude');for(const c of dev(s,a).constitutions.filter(c=>c.nativeLaw==='runic-v1')){const t=l.identity.traits[c.id];if(!t||c.expression==='expressed'&&m.order<t.minimum||t.gift&&(c.origin!=='inherited'||s.inheritanceCatalog?.[c.id]?.grade!=='supreme'))throw Error('invalid runic inheritance');}}
 const expressed=(s,a,l)=>Object.entries(l.identity?.traits??{}).filter(([k])=>trait(s,a,k)?.expression==='expressed');
 export const hasGift=(s,a,l,gift)=>s.runicLaws?.[s.runic?.[a]?.law]===l&&expressed(s,a,l).some(([,t])=>t.gift===gift);
 // Native functions of canonical congenital architecture. Advanced expressed
@@ -52,3 +55,5 @@ function codexParts(s,a,l,m,p){const sp=s.runicPatterns[p.subject];return sp?.ma
 export function prepareIdentity(s,q,t,l,m,metrics,capacity){if(evolutionKinds.includes(t.runic.kind))return prepareEvolution(s,q,t,l,m,metrics,capacity);const a=q.actorId,p=t.runic,k=p.kind,bad={reason:'runic-capability'};if(!l.identity||!m||m.law!==p.law)return bad;let cost;if(k==='assess-runic'){if(m.assessed)return bad;cost=1;}else if(k==='awaken-runic-trait'){const c=trait(s,a,p.subject),d=l.identity.traits[p.subject];if(c?.expression!=='dormant'||m.order<d.minimum)return bad;cost=4;}else {if(!hasGift(s,a,l,'codex')&&!innateRunicGift(s,a,l,'codex')||codexParts(s,a,l,m,p).length<2)return bad;cost=3;}return {p,consume:[],action:{cost,seconds:p.seconds,dc:p.dc},modifier:0};}
 export function applyIdentity(s,q,plan,success){if(evolutionKinds.includes(plan.p.kind))return applyEvolution(s,q,plan,success);const a=q.actorId,p=plan.p,m=s.runic[a],l=s.runicLaws[m.law];if(success){if(p.kind==='assess-runic')m.assessed=true;else if(p.kind==='awaken-runic-trait')trait(s,a,p.subject).expression='expressed';else for(const k of codexParts(s,a,l,m,p))m.study[k]=Math.min(l.glyphs[k].study,innateRunicGift(s,a,l,'codex')?l.glyphs[k].study:(m.study[k]??0)+refinedStudyGain(s,a,l,p.kind,identityGain(s,a,l,p.kind,false),inheritedStudyBonus(s,a,l,p.kind)));}return {kind:p.kind,success,order:m.order,consumed:[]};}
 export function identityView(s,a,l,m){return l.identity?{constitutions:expressed(s,a,l).map(([id,t])=>({id,...(t.gift?{gift:t.gift}:{}),...architectureView(m,id,t)})),...foundryView(s,a,m),...(m.assessed?{potential:profile(s,a,'runic'),aptitudes:Object.fromEntries(runicAptitudes.map(k=>[k,profile(s,a,familyKey(k))]))}:{})}:{};}
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'runic',runicAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}

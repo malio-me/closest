@@ -76,7 +76,7 @@ export function sovereignConsentRelevant(s,authorization){
  const n=network(s,p.network),t=effectTarget(s,p.target,p.network),m=s.covenant?.[n?.owner],l=m&&s.covenantLaws[m.law],scope=t?.covenant.subject,x=s.worldScopes?.[scope],g=x&&level[x.kind];
  if(!n||!m||!l||!g||m.integration!==p.network||!known(s,n.owner,x.fact))return false;
  const r=rank(s,n.owner),silent=t.covenant.kind==='unmake-resonance',leaves=scopeLeaves(s,scope);
- if(r<g-1||r===g-1&&(!apexCovenantReady(l,m,g)||m.study[apexPrinciples[g-13]]!==l.study)||silent&&r<g||!leaves.length)return false;
+ if(r<g-1||r===g-1&&(!apexCovenantReady(l,m,g)||m.study[apexPrinciples[g-13]]!==(l.studyRequirements?.[apexPrinciples[g-13]]??l.study))||silent&&r<g||!leaves.length)return false;
  if(x.kind==='world'&&(!m.sovereignScope||!inScope(s,scope,m.sovereignScope))||x.kind==='realm'&&(!m.worldManifestation||!inScope(s,scope,m.worldManifestation)||Object.keys(s.worldScopes).filter(k=>s.worldScopes[k].parent===scope&&scopeLeaves(s,k).length).length<2))return false;
  // A previously established lower scope is not an automatic request to
  // overwrite a broader field. Reconsider only a genuine upcoming proof,

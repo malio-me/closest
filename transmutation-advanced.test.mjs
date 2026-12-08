@@ -199,8 +199,9 @@ test('one earned Genesis kinetic area application pays body effort and native re
  validate(s);
  const empty=structuredClone(s);empty.actors.a.living.health.stamina=0;const blocked=combatAct(empty,'a','sweep');assert.equal(blocked.result.reason,'stamina');assert.equal(blocked.state,empty);
  const out=committed(s,'a','sweep');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.combat.impacts.length,2);
- assert.equal(out.result.staminaDelta,-5);assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
- assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina-5);assert.equal(out.state.time,s.time+5);
+ const effort=Math.ceil(5*(embodiedCapability(s,'a').force+9)/10);assert.ok(effort>5);
+ assert.equal(out.result.staminaDelta,-effort);assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina-effort);assert.equal(out.state.time,s.time+5);
  for(const hit of out.result.combat.impacts)assert.equal(out.state.actors[hit.opponent].living.health.hp,s.actors[hit.opponent].living.health.hp-hit.damage);
 });
 

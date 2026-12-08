@@ -6,6 +6,32 @@ const sites={martial:'dravaryn-capital',soul:'valedorn-capital',arcane:'asteria-
 const kinds={martial:'awaken-trait',soul:'awaken-trait',arcane:'awaken-arcane-trait',runic:'awaken-runic-trait',dimensional:'awaken-dimensional-trait',transmutation:'awaken-genesis-trait',covenant:'awaken-covenant-trait',mysticism:'awaken-mysticism-trait',godhood:'awaken-divine-trait'};
 const evolution={martial:'evolve-constitution',soul:'evolve-soul-constitution',arcane:'evolve-arcane-trait',dimensional:'evolve-dimensional-trait',transmutation:'evolve-genesis-trait',covenant:'evolve-covenant-trait',mysticism:'evolve-mysticism-trait',godhood:'evolve-divine-trait'};
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
+const owners={martial:'martial',soul:'souls',arcane:'arcane',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
+// Expressed personal architecture belongs to the practitioner, not a venue.
+// No dormant trait is disclosed; Runic retains its artifact-specific owner.
+// Generate only the next actual native evolution, not a catalogue of future
+// stages or a substitute for the existing proof and expenditure checks.
+export function personalEvolutionCandidates(s,a){
+ const actor=s.actors[a],out=[];
+ if(!actor?.living?.health.hp)return out;
+ for(const c of actor.living.development?.constitutions??[]){
+  const key=c.nativeLaw.replace(/-v1$/,'');
+  if(c.expression!=='expressed'||!own(owners,key))continue;
+  const m=s[owners[key]]?.[a],l=(key==='godhood'?s.divineFirmamentLaws:s[key+'Laws'])?.[m?.law];
+  if(!l?.groupedAptitude)continue;
+  const d=(l.identity?.traits??l.traits)?.[c.id],stages=d?.architecture?.stages??d?.stages;
+  if(!stages?.length)continue;
+  const earned=m.architecture?.[c.id]??m.evolutions?.[c.id]??0,step=(Array.isArray(earned)?earned.length:earned)+1,b=stages[step-1];
+  if(!b)continue;
+  const fields=key==='martial'?{step,cost:0,vitalCost:b.cost}:key==='soul'?{step,cost:0,su:b.su}:key==='arcane'?{step}:{stage:step};
+  const p={law:m.law,kind:evolution[key],seconds:60,dc:8,subject:c.id,...fields};
+  // Respect an existing ordinary local definition. A separate restricted
+  // curriculum is not copied, nor does it prevent personal self-practice.
+  if(Object.values(s.targets).some(t=>t.location===actor.location&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&t[key]?.law===p.law&&t[key].kind===p.kind&&t[key].subject===p.subject&&(t[key].step??t[key].stage)===step))continue;
+  out.push({key,target:{location:actor.location,progress:0,[key]:p}});
+ }
+ return out;
+}
 function opportunities(s,a){
  const entries=[];
  for(const c of s.actors[a]?.living?.development?.constitutions??[]){

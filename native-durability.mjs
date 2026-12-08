@@ -91,14 +91,46 @@ function genesisStructure(s,a,kind){
  const regulation=Math.max(0,100-Math.floor(100*m.strain/l.strain));
  return Math.floor((depth*(depth+1)+Math.floor(formed/12)+4*gift*depth)*genesisAscension(s,l,m)*potential(s,a,'genesis-adaptation','transmutation')*regulation/10000);
 }
+// An attained spatial lattice can disperse a compatible magical contact
+// through its own completed boundaries. This is not a maintained SRU ward,
+// a teleportation, or a reaction: the boundary's paid interception is separate.
+function spatialStructure(s,a){
+ const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],scale=dimensionalBodyScale(s,l,m);
+ if(scale===null||!m.integrity||!l.integrity)return 0;
+ const formed=m.open.filter(k=>l.positions[k]?.group==='boundary').length;
+ if(!formed)return 0;
+ return Math.floor(2*(scale-1)*Math.min(100,25+3*formed)*Math.min(m.integrity,l.integrity)*potential(s,a,'dimensional-boundary','dimensional')/(10000*l.integrity));
+}
+// The formed nexus resists spiritual disruption in its own right. Neither
+// a pact, its partner's reserve nor a currently granted manifestation is
+// part of this resistance. Resonance overload compromises the nexus.
+function covenantStructure(s,a){
+ const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],scale=covenantBodyScale(s,l,m);
+ if(scale===null||!l.maxStrain)return 0;
+ return Math.floor(3*(scale-1)*Math.max(0,l.maxStrain-m.strain)*potential(s,a,'covenant-resilience','covenant')/(100*l.maxStrain));
+}
+// Consecrated personal vessels retain their own established protection;
+// no new patron permission, sacred charge or active rite is implied.
+function sacredStructure(s,a,kind){
+ const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law],scale=mysticismBodyScale(s,l,m);
+ if(scale===null||!m.vessel)return 0;
+ return Math.floor((kind==='spiritual'?3:1)*(scale-1)*potential(s,a,'mysticism-vessel','mysticism')/100);
+}
+// The attained firmament itself resists hostile magical/spiritual delivery.
+// This does not extend to a follower, territory, domain or delegated grant.
+function divineStructure(s,a,kind){
+ const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law],scale=godhoodBodyScale(s,l,m);
+ if(scale===null)return 0;
+ return Math.floor((kind==='spiritual'?4:2)*(scale-1)*potential(s,a,'godhood-authority','godhood')/100);
+}
 function intrinsicProfiles(s,a){
  const best=(a,b)=>b.resistance>a.resistance?b:a;
  const profile=(system,resistance)=>({system,resistance:Math.floor(resistance*architectureCondition(s,a,system)/100)});
  const body=embodiedCapability(s,a);
  return {
   kinetic:best(best(profile('martial',martialStructure(s,a)),profile('transmutation',genesisStructure(s,a,'kinetic'))),{system:body.system,resistance:body.resistance}),
-  magical:best(profile('arcane',arcaneStructure(s,a)),profile('transmutation',genesisStructure(s,a,'magical'))),
-  spiritual:profile('soul',soulStructure(s,a))
+  magical:[profile('arcane',arcaneStructure(s,a)),profile('transmutation',genesisStructure(s,a,'magical')),profile('dimensional',spatialStructure(s,a)),profile('mysticism',sacredStructure(s,a,'magical')),profile('godhood',divineStructure(s,a,'magical'))].reduce(best),
+  spiritual:[profile('soul',soulStructure(s,a)),profile('covenant',covenantStructure(s,a)),profile('mysticism',sacredStructure(s,a,'spiritual')),profile('godhood',divineStructure(s,a,'spiritual'))].reduce(best)
  };
 }
 export function intrinsicDurability(s,a){

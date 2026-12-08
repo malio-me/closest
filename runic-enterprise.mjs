@@ -1,3 +1,4 @@
+import {patternPracticeRequired} from './runic-refinement.mjs';
 import {productionWear} from './runic-masterworks.mjs';
 import {formationOccupant} from './runic-grand.mjs';
 // Institutional operating agreements, local warehouse stock and paid logistics.
@@ -65,7 +66,7 @@ export function prepareEnterprise(s,q,t,l,metrics,capacity){const a=q.actorId,p=
  if(!r||r.recipe!==p.other||r.application!==p.application||n>r.maxBatch||p.seconds<2*n||v.charge<charge||v.integrity<wear||metric.mu>l.cores[z.p.core].throughput)return {reason:'runic-capability'};
  if(!int(wage,0,MAX)||!money(s,org,a,wage))return {reason:'funds'};const batch=prepareRecipeBatch(s,a,p.other,n,p.subject);if(batch.reason)return batch;return {...plan,batch,charge,wear,wage,org,modifier:metric.bonus,action:{...plan.action,dc:p.dc}};}
  if(k==='enterprise-charge')return v.integrity>0&&p.amount<=capacity(l,z.p)-v.charge?{...plan,action:{...plan.action,cost:p.amount,dc:p.dc}}:{reason:'runic-capability'};
- if(k==='enterprise-maintain'){const m=s.runic?.[a];if(m?.law!==z.p.law||m.order<5||m.patterns[z.site.pattern]!==l.mastery||v.integrity>=l.materials[z.p.material].durability)return {reason:'runic-capability'};if(count(stock(s,p.subject),z.p.material)<1)return {reason:'materials-or-tools'};return {...plan,material:z.p.material,restore:Math.min(5,l.materials[z.p.material].durability-v.integrity),action:{...plan.action,cost:2,dc:p.dc}};}
+ if(k==='enterprise-maintain'){const m=s.runic?.[a];if(m?.law!==z.p.law||m.order<5||m.patterns[z.site.pattern]!==patternPracticeRequired(l,z.p)||v.integrity>=l.materials[z.p.material].durability)return {reason:'runic-capability'};if(count(stock(s,p.subject),z.p.material)<1)return {reason:'materials-or-tools'};return {...plan,material:z.p.material,restore:Math.min(5,l.materials[z.p.material].durability-v.integrity),action:{...plan.action,cost:2,dc:p.dc}};}
  if(k==='enterprise-deposit')return fits(s,a,p.subject,p.item,p.amount)?{...plan,from:a,to:p.subject}:{reason:'stock'};
  if(!manager(s,org,a))return bad;
  if(k==='enterprise-withdraw')return fits(s,p.subject,a,p.item,p.amount)?{...plan,from:p.subject,to:a}:{reason:'stock'};

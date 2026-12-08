@@ -273,6 +273,21 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
  const unify=step('unify-space');assert.equal(m().proofs.length,19);assert.equal(m().inner.primordial,true);
  step('leave-genesis');step('leave-inner-world');assert.equal(h.state.actors.a.location,'asteria-capital');
  ctx.diagnostic('Native Dimensional XIX '+JSON.stringify({formation:formation.dimensional,internal:internal.health,genesis:genesis.dimensional,unification:unify.dimensional,positions:m().open.length,remainingQuartz:h.state.goods.stocks.a[ore]??0,vein:h.state.goods.stocks[vein][ore]}));
+ // Use the already earned court lattice, not a newly granted anchor.
+ const court='asteria-court-lattice';assert.ok(m().anchors.includes(court));
+ if(m().sanctuary)step('release-sanctuary-asteria');
+ if(m().authority)step('release-spatial-authority-asteria');
+ if(m().boundary)step('release-boundary-asteria');
+ rapid('asteria',150);refillUntil(()=>h.state.actors.a.mana,80,()=>h.step('rest','mana-rest-asteria-capital'),'ordinary mana recovery');
+ const beforeLocal=structuredClone(m()),prepared=(kind,subject,other)=>nativeProgressionOptions(h.state,'a','player').find(x=>x.kind===kind&&x.subject===subject&&(!other||x.other===other));
+ const activate=(kind,subject,contextual=false)=>{const p=prepared(kind,subject);assert.ok(p,JSON.stringify({kind,subject,state:m()}));if(contextual)assert.equal(p.source,'contextual');return h.step(p.intent,p.targetId);};
+ const boundary=activate('raise-boundary',court);assert.equal(m().boundary.anchor,court);
+ const sanctuary=activate('establish-sanctuary',court,true);assert.equal(m().sanctuary.anchor,court);assert.equal(m().sanctuary.remaining,4);
+ const authority=activate('assert-spatial-authority',court,true);assert.equal(m().authority.anchor,court);assert.equal(m().authority.used,false);
+ assert.equal(m().proofs.length,19);assert.equal(m().inner.primordial,true);
+ assert.equal(m().sru,beforeLocal.sru+boundary.dimensional.sruDelta+sanctuary.dimensional.sruDelta+authority.dimensional.sruDelta);
+ assert.equal(prepared('establish-dominion',court,home),undefined);
+ ctx.diagnostic('Earned XIX local Spatial protection '+JSON.stringify({boundary:boundary.dimensional,sanctuary:sanctuary.dimensional,authority:authority.dimensional,remainingSRU:m().sru,strain:m().strain}));
  validate(h.state);
 });
 
@@ -354,6 +369,29 @@ test('Genesis practitioner earns I-XVII through actual healing, bilateral symbio
  h.step('move','road-genesis-conservation-isle-return');back();validate(h.state);
  assert.deepEqual(JSON.parse(JSON.stringify(h.state)).biospheres[other].populations,{});
  ctx.diagnostic('Genesis realm ecological loss '+JSON.stringify(lost.transmutation.scopeEffect));
+ const injured=structuredClone(h.state),body=injured.actors.a.living.health;
+ body.hp=Math.max(1,body.maxHp-100);
+ const opening=structuredClone(injured.transmutation.a),materials=injured.goods.stocks.a[substrate]??0;
+ // Actual native reserves and stocks are acquired by the preceding journey.
+ // If the journey consumed every substrate, obtain a real additional purchase.
+ const care=harness(injured);refillUntil(()=>care.state.goods.stocks.a[substrate]??0,1,()=>care.step('buy','buy-genesis-substrate-bulk'),'local repair substrate');
+ const option=()=>nativeProgressionOptions(care.state,'a','player').find(x=>x.kind==='reconstruct-tissue'&&x.source==='contextual'&&x.amount===1);
+ // Replenish through existing native actions if required. The acquired
+ // substrate, actual HP deficit and proof must still be present.
+ if(!option()){
+  if(care.state.actors.a.mana<20)care.step('rest','mana-rest-elaris-capital');
+  if(care.state.transmutation.a.metabolic<4)care.step('cultivate-transmutation','genesis-nourish');
+  if(care.state.transmutation.a.strain+2>l.strain)care.step('cultivate-transmutation','genesis-regulate-deep');
+  if(care.state.transmutation.a.gcu<3)care.step('cultivate-transmutation','genesis-charge-deep');
+ }
+ const repair=option();assert.ok(repair,JSON.stringify({state:care.state.transmutation.a,materials:care.state.goods.stocks.a[substrate],hp:body.hp}));
+ const recovery=view(care.state,'a','player').combatRecoveryOptions.find(x=>x.targetId===repair.targetId);
+ assert.ok(recovery?.ready);assert.equal(recovery.resource,'HP');assert.ok(recovery.hpGain>0);assert.equal(recovery.material.item,substrate);
+ const beforeHp=care.state.actors.a.living.health.hp,stockBefore=care.state.goods.stocks.a[substrate],oldMana=care.state.actors.a.mana;
+ const repaired=care.step(repair.intent,repair.targetId);assert.ok(care.state.actors.a.living.health.hp>beforeHp);assert.equal(care.state.goods.stocks.a[substrate]??0,stockBefore-repaired.transmutation.consumed.amount);
+ assert.equal(care.state.actors.a.mana,oldMana+repaired.manaDelta);assert.equal(repaired.transmutation.hpDelta,recovery.hpGain);assert.equal(repaired.transmutation.gcuDelta,-recovery.gcuCost);assert.equal(repaired.transmutation.metabolicDelta,-recovery.metabolicCost);assert.deepEqual(care.state.transmutation.a.proofs,opening.proofs);validate(care.state);
+ ctx.diagnostic('Genesis earned contextual tissue repair '+JSON.stringify({receipt:repaired.transmutation,hpBefore:beforeHp,hpAfter:care.state.actors.a.living.health.hp,originalSubstrate:materials}));
+
 });
 test('Genesis apex world exposes all conventional positions and scoped conservation opportunities without granting claims',()=>{
  const s=fresh('transmutation','elaris'),h=harness(s),l=s.transmutationLaws['foundation-transmutation'];
@@ -563,4 +601,37 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  assert.equal(h.state.covenantFields[near].scope,'rootwater-echo-realm');
  ctx.diagnostic('Native Covenant XV '+JSON.stringify({projection:projected.covenant,embodiment:embodied.covenant,transformation:transformed.covenant,integration:integrated.covenant,regional:regional.covenant,world:worldly.covenant,realm:primordial.covenant,positions:m().open.length}));
  validate(h.state);
+});
+
+test('high-workload spatial, Genesis and Covenant preparation uses native escalating thresholds and paid actions',()=>{
+ const make=(discipline,region)=>createStartingWorld({campaignId:'high-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
+ const d=harness(make('dimensional','asteria')),dl=d.state.dimensionalLaws['foundation-dimensional'];
+ const check=(l,floor,growth,count)=>{
+  const vals=Object.values(l.studyRequirements);assert.equal(vals.length,count);assert.equal(vals[0],floor);
+  for(let i=0;i<vals.length;i++)assert.equal(vals[i],Math.round(floor*growth**i));
+ };
+ check(dl,21600,1.45,18);
+ d.step('cultivate-dimensional','spatial-awaken');
+ const sru=d.state.dimensional.a.sru;d.step('cultivate-dimensional','spatial-study-orientation');
+ assert.equal(sru-d.state.dimensional.a.sru,1);
+ const dv=view(d.state,'a','player').dimensional;
+ assert.ok(dv.study.orientation>0&&dv.study.orientation<dl.studyRequirements.orientation);
+ assert.equal(dv.studyRequirements.orientation,21600);assert.equal(dv.attainment.number,1);
+ assert.equal(d.act('attempt','spatial-orient').status,'rejected');
+ const g=harness(make('transmutation','elaris')),gl=g.state.transmutationLaws['foundation-transmutation'];
+ check(gl,28800,1.48,16);
+ g.step('attempt','genesis-perceive');g.step('buy','buy-genesis-nutrient-fruit');g.step('cultivate-transmutation','genesis-nourish');g.step('cultivate-transmutation','genesis-charge');
+ const gcu=g.state.transmutation.a.gcu;g.step('cultivate-transmutation','genesis-study-vital');
+ assert.equal(gcu-g.state.transmutation.a.gcu,1);
+ const gv=view(g.state,'a','player').transmutation;
+ assert.ok(gv.study.vital>0&&gv.study.vital<gl.studyRequirements.vital);assert.equal(gv.studyRequirements.vital,28800);assert.equal(gv.stage.number,1);
+ assert.equal(g.act('cultivate-transmutation','genesis-attune').status,'rejected');
+ const h=harness(make('covenant','elaris')),cl=h.state.covenantLaws['foundation-covenant'];
+ check(cl,14400,1.43,14);
+ h.step('cultivate-covenant','root-perceive');h.step('cultivate-covenant','root-resonate');
+ const cru=h.state.covenant.a.cru;h.step('cultivate-covenant','root-communication');
+ assert.equal(cru-h.state.covenant.a.cru,1);
+ const cv=view(h.state,'a','player').covenant;
+ assert.ok(cv.study.communication>0&&cv.study.communication<cl.studyRequirements.communication);assert.equal(cv.studyRequirements.communication,14400);assert.equal(cv.grade.number,1);
+ assert.equal(h.state.covenantPacts['root-player-pact'].state,undefined);
 });

@@ -8,7 +8,7 @@ const specs={
  resonance:{mode:null,roots:['ground','regulate-energy'],gift:'network',name:'Resonant Meridian of Runes'}
 };
 export function withSupremeDomains(l){if(l.maxOrder!==16||l.formationWarfare!==true||own(l,'supremeDomains'))throw Error('invalid supreme domain builder');return {...structuredClone(l),supremeDomains:true};}
-export const domainKinds=['specialise-domain','release-domain'];
+export {domainKinds} from './runic-kinds.mjs';
 export function domainCompatible(z,mode,kind){const d=own(specs,kind)?specs[kind]:null;return !!d&&(!d.mode||d.mode===mode)&&z.p.glyphs.some(k=>z.l.glyphs[k].kind==='root'&&d.roots.includes(z.l.glyphs[k].application));}
 export function validDomain(s,z,f){if(!own(f,'domain'))return true;const d=f.domain,m=s.runic?.[z.v.creator];return z.l.supremeDomains===true&&only(d,['kind','until'])&&domainCompatible(z,f.mode,d.kind)&&m?.law===z.p.law&&m.order===16&&z.v.apex?.authorityUsed===true&&Number.isSafeInteger(d.until)&&d.until>0&&d.until<=f.until&&d.until<=z.v.apex.authority?.until&&d.until-s.time<=90;}
 export function domainEffect(s,z,seconds=0){const f=z.v.formation,d=f?.domain;if(!d||!validDomain(s,z,f)||d.until<=s.time||seconds>d.until-s.time||f.suppressedUntil>s.time)return null;

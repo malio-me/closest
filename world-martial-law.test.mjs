@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
+import {resolve,resolveWithinTime,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {meridians,gates} from './martial-mc01.mjs';
 import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
 const fresh=()=>createStartingWorld({campaignId:'mc01-world',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'}});
@@ -144,4 +144,58 @@ test('Adaptive War Body develops a bounded natural resistance only after actual 
  assert.equal(supremeAfter(expired,'a',{},spirit,true,{hp:60,hpDelta:-20},cap)[0].adapted,'spiritual');assert.equal(supremeProtection(expired,'a',{},spirit,true).absorbed,10);
  const forged=structuredClone(s);forged.actors.a.living.development.constitutions=forged.actors.a.living.development.constitutions.filter(c=>c.id!==id);assert.throws(()=>validate(forged),/constitution gift state/);
  assert.equal(s.martial.a.vital,0);assert.equal(view(s,'a','player').martial.realm.number,6);validate(expired);
+});
+
+test('high-workload Martial foundation preserves native law, proof gates and meaningful actual conditioning time',()=>{
+ const base=martialProductionFoundation(),high=martialProductionFoundation({progressionDifficulty:'high'}),l=high.martialLaws[martialWorldLaw];
+ assert.deepEqual(Object.values(l.benchmarks),[14400,20160,28224,39514,55319]);
+ assert.deepEqual(l.healthGains,base.martialLaws[martialWorldLaw].healthGains);
+ assert.equal(Object.keys(l.pathways).length,Object.keys(base.martialLaws[martialWorldLaw].pathways).length);
+ assert.ok(l.depth.refinement['meridian-integration-1']>l.depth.refinement['meridian-primary-1']*10);
+ const techniques=Object.values(high.martialTechniques);
+ for(let i=1;i<techniques.length;i++)assert.ok(techniques[i].benchmark>techniques[i-1].benchmark*1.6);
+ assert.throws(()=>martialProductionFoundation({progressionDifficulty:'invalid'}),/difficulty/);
+ const s=createStartingWorld({campaignId:'mc01-high',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
+ assert.deepEqual(s.martialLaws[martialWorldLaw].benchmarks,l.benchmarks);
+ s.actors.a.attribute=100;
+ const request=targetId=>({requestId:'high-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-martial',targetId});
+ const initial=view(s,'a','player').martial;
+ assert.deepEqual(initial.conditioning,{tissue:'flesh',current:0,required:14400});
+ assert.equal(resolve(s,request('mc-prove-flesh'),'player').result.status,'rejected');
+ const q=request('mc-condition-flesh'),plan=prepareMartial(s,q,s.targets[q.targetId]);
+ assert.ok(plan.gain>0&&plan.gain<14400);
+ const r=resolveWithinTime(s,{...q,inputs:{sustainedSessions:30}},'player',s.time+3600,true);
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+ const n=r.state,spent=r.result.sustained.sessions;
+ assert.ok(spent>0&&spent<=30);assert.equal(r.result.elapsed,spent*120);
+ assert.equal(n.martial.a.training.flesh,Math.min(l.benchmarks.flesh,spent*plan.gain));
+ assert.equal(n.actors.a.living.health.stamina,s.actors.a.living.health.stamina-4*spent);
+ assert.equal(r.result.staminaDelta,-4*spent);
+ assert.equal(view(n,'a','player').martial.realm.number,0);
+ assert.equal(view(n,'a','player').martial.conditioning.current,n.martial.a.training.flesh);
+ validate(n);
+ const next={...request('mc-prove-flesh'),expectedRevision:n.revision,requestId:'high-proof-after-training'};
+ if(n.martial.a.training.flesh<l.benchmarks.flesh||n.actors.a.living.health.stamina<12)assert.equal(resolve(n,next,'player').result.status,'rejected');
+ else assert.equal(resolve(n,next,'player').result.status,'committed');
+});
+
+test('high-workload physical training stops at actual stamina, and ordinary rest restores the same reserve',()=>{
+ const s=createStartingWorld({campaignId:'mc01-fatigue',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
+ // Isolated tired actor, not an attained-rank or training fixture.
+ s.actors.a.attribute=100;s.actors.a.living.health.stamina=9;
+ const q={requestId:'fatigue-session',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-martial',targetId:'mc-condition-flesh',inputs:{sustainedSessions:20}};
+ const out=resolveWithinTime(s,q,'player',s.time+2400,true);
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+ assert.equal(out.result.sustained.sessions,2);assert.equal(out.result.sustained.stop,'stamina');
+ assert.equal(out.result.staminaDelta,-8);assert.equal(out.state.actors.a.living.health.stamina,1);
+ assert.equal(out.result.elapsed,240);assert.equal(out.state.martial.a.proofs.length,0);
+ const retry={...q,requestId:'fatigue-retry',expectedRevision:out.state.revision};delete retry.inputs;
+ assert.equal(resolve(out.state,retry,'player').result.reason,'stamina');
+ const n=out.state,rest=Object.entries(n.targets).find(([,t])=>t.location===n.actors.a.location&&t.healthCare?.kind==='rest'&&t.healthCare.manaRecovery&&t.healthCare.uses>0&&!t.healthCare.patient&&!t.healthCare.knowledge);
+ assert.ok(rest,'ordinary public recovery must exist');
+ const rested=resolve(n,{...retry,requestId:'fatigue-rest',intent:'rest',targetId:rest[0]},'player');
+ assert.equal(rested.result.status,'committed',JSON.stringify(rested.result));
+ assert.ok(rested.state.actors.a.living.health.stamina>1);
+ assert.equal(rested.state.martial.a.training.flesh,n.martial.a.training.flesh);
+ validate(rested.state);
 });

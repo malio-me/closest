@@ -72,10 +72,17 @@ export function applySponsorship(s,q,p,success){
 export function validateSponsoredTraining(s){
  for(const t of Object.values(s.targets)){const x=t.sponsorshipAccess;if(x===undefined)continue;if(!only(x,['academy','sponsor'])||!s.organisations?.[x.academy]?.academy||!s.organisations?.[x.sponsor]||t.location!==x.academy||t.affiliation?.id!==x.academy||!t.arcane&&!t.runic&&!t.martial&&!t.soul&&t.profession?.kind!=='apprentice')throw Error('invalid sponsored training');}
 }
+// Use the same bilateral grant owner for single lessons, discovery and
+// sustained lessons. A fulfilled grant still expires at its actual end.
+export function sponsoredTrainingUntil(s,a,t){
+ const x=t.sponsorshipAccess;if(!x)return undefined;
+ const ends=Object.values(s.academySponsorships??{}).filter(v=>v.student===a&&v.academy===x.academy&&v.sponsor===x.sponsor&&['active','fulfilled'].includes(status(s,v))&&v.endsAt>s.time&&member(s,v)).map(v=>v.endsAt);
+ return ends.length?Math.max(...ends):null;
+}
 export function prepareSponsoredTraining(s,a,t,seconds){
- const x=t.sponsorshipAccess;if(!x)return null;
- const grant=Object.values(s.academySponsorships??{}).find(v=>v.student===a&&v.academy===x.academy&&v.sponsor===x.sponsor&&['active','fulfilled'].includes(status(s,v))&&s.time+seconds<=v.endsAt&&member(s,v));
- return grant?null:{reason:'sponsorship-access'};
+ if(!t.sponsorshipAccess)return null;
+ const until=sponsoredTrainingUntil(s,a,t);
+ return until!==null&&s.time+seconds<=until?null:{reason:'sponsorship-access'};
 }
 export function sponsorshipView(s,a){
  const rows=Object.entries(s.academySponsorships??{}).filter(([,x])=>x.issuer===a||x.student===a&&x.receipts.issue).map(([id,x])=>({id,sponsor:x.sponsor,sponsorName:s.world.entities[x.sponsor].name,student:x.student,academy:x.academy,purpose:x.purpose,initial:x.initial,award:x.award,minimumStanding:x.minimumStanding,milestoneGain:x.milestoneGain,offerUntil:x.offerUntil,endsAt:x.endsAt,status:status(s,x),...(x.receipts.accept?{baseline:s.history[x.receipts.accept].result.sponsorship.baseline}:{}),actions:Object.fromEntries(kinds.filter(k=>isIssuer(k)===(x.issuer===a)).map(k=>[k,x.actions[k]]))}));
@@ -95,4 +102,19 @@ export function sponsorshipGoals(s,a){
   }else if(st==='active'&&m&&m.standing>=s.history[x.receipts.accept].result.sponsorship.baseline+x.milestoneGain)add(x,'claim',95);
  }
  return goals;
+}
+
+// Instruction quality belongs to an actual local academy programme. No
+// capability, membership or sponsor is granted by the calculation. Quality
+// is fixed by the selected curriculum so a sustained session cannot change
+// rate just by increasing standing during that same session.
+export function academyCultivationEnvironment(s,a,t,l,seconds){
+ if(!l.groupedAptitude)return null;
+ const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a],m=o?.members[a];
+ if(!o?.academy||!actor||actor.location!==t.location||t.location!==f.id||!m||!f.roles.includes(m.role)||m.standing<(f.minimumStanding??-100)||!actor.knowledge.includes(o.entryFact??'fact-'+f.id)||f.objective)return null;
+ if(t.sponsorshipAccess){
+  if(prepareSponsoredTraining(s,a,t,seconds)?.reason)return null;
+  return {kind:'funded-academy-instruction',factor:4};
+ }
+ return (f.minimumStanding??0)>=5?{kind:'honours-instruction',factor:3}:{kind:'academy-instruction',factor:2};
 }

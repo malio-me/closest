@@ -59,7 +59,7 @@ export function greatBestiary(h,encounters=bestiaryEncounters){
   a.agency.goals.push({id:'defend-player',intent:'attempt',targetId:key+'-retaliate',motive:'survival',priority:95,repeat:true,done:false,cooldown:5});
   installBeastPowers(b,{actor,species,scope:key,place,opponents:['a'],attack,potential:x.potential});
   if(!h.detailedWildlife)installBeastUtility(b,actor,key,place);
-  if(x.material){b.items[x.material]={name:x.name+' verified trophy',kind:'material',...beastMaterial(x.material)};
+  if(x.material){b.items[x.material]={name:x.name+' verified trophy',kind:'material',...beastMaterial(x.material,h.progressionDifficulty)};
    b.targets[key+'-trophy']={location:place,progress:0,goods:{kind:'gather',cost:0,seconds:60,dc:0,uses:1,item:x.material,quantity:1,carcass:{actor,species},requiresKnowledge:[spFact]}};
    b.targets[key+'-contract']={location:capital,progress:0,goods:{kind:'sell',cost:0,seconds:60,dc:0,uses:1,item:x.material,quantity:1,vendor:'guild-adventurers',price:x.reward,requiresKnowledge:[spFact]}};
   }

@@ -868,3 +868,140 @@ test('a separately built powered construct awakens as its own body and travels i
  const full=structuredClone(s);full.runicArtifacts[bodyId].charge=250;validate(full);reject(full,'assistCharge');
  const chargeRequest=q(s,'assistCharge'),paid=resolve(s,chargeRequest,'player');assert.equal(paid.result.success,true,JSON.stringify(paid.result));assert.equal(paid.result.commitment.kind,'fulfilled');assert.equal(paid.result.runicCultivation.patient,'walker');assert.equal(paid.result.manaDelta,-20);assert.equal(paid.state.runicArtifacts[bodyId].charge,20);assert.equal(paid.state.actors.walker.mana,0);assert.equal(paid.state.runicArtifacts[bodyId].integrity,s.runicArtifacts[bodyId].integrity);assert.equal(paid.state.runicArtifacts[bodyId].owner,'walker');assert.equal(paid.state.runic?.walker,undefined);assert.deepEqual(resolve(paid.state,chargeRequest,'player'),paid);reject(paid.state,'assistCharge');validate(paid.state);
 });
+
+test('earned Boundless Resonance Bridge sustains multiple real passages with exact time, charge and wear',()=>{
+ const k='infinite-resonance-network';
+ let s=midThrough(10,middleSetup(2,evo(k)));
+ s=evolutionTargets(step(s,'express'),k,'site-5','triple');s=step(s,'evolve1');
+ // Isolate charge availability on existing, earned artifacts. No new core
+ // or new proof is created; the same real transfer is resolved below.
+ const dest='site-4',src='triple';
+ s.runicArtifacts[dest].charge=0;s.runicArtifacts[src].charge=32;
+ s=addRunic(s,{longBridge:t('bridge-charge',dest,{other:src,amount:24,seconds:24}),tooFastBridge:t('bridge-charge',dest,{other:src,amount:24,seconds:8})});
+ reject(s,'longBridge');s=step(s,'evolve2');reject(s,'tooFastBridge');
+ const depleted=structuredClone(s);depleted.runicArtifacts[src].charge=23;reject(depleted,'longBridge');
+ const fragile=structuredClone(s);fragile.runicArtifacts[src].integrity=2;reject(fragile,'longBridge');
+ const poor=structuredClone(s);poor.actors.a.mana=6;reject(poor,'longBridge','resource');
+ const before=structuredClone(s.runicArtifacts),mana=s.actors.a.mana,time=s.time,proofs=s.runic.a.order;
+ const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.longBridge.runic.dc=12;failed.rng=0;
+ const miss=act(failed,'longBridge');assert.equal(miss.result.status,'committed');assert.equal(miss.result.success,false);
+ assert.equal(miss.state.runicArtifacts[src].charge,before[src].charge);assert.equal(miss.state.runicArtifacts[dest].charge,before[dest].charge);
+ assert.equal(miss.state.runicArtifacts[src].integrity,before[src].integrity-3);assert.equal(miss.state.runicArtifacts[dest].integrity,before[dest].integrity-3);assert.equal(miss.result.manaDelta,-7);validate(miss.state);
+ const request=q(s,'longBridge'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.state.time,time+24);assert.equal(out.state.actors.a.mana,mana-7);
+ assert.equal(out.state.runicArtifacts[src].charge,before[src].charge-24);assert.equal(out.state.runicArtifacts[dest].charge,before[dest].charge+24);
+ for(const id of [src,dest])assert.equal(out.state.runicArtifacts[id].integrity,before[id].integrity-3);
+ assert.equal(out.result.runicCultivation.bridgeCycles,3);assert.equal(out.state.runic.a.order,proofs);assert.equal(out.state.runicArtifacts[dest].donor,before[dest].donor);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+});
+
+test('earned Runic Order V sustains actual local inscription combat by paying for contextual recharge and repair',async ctx=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ const {inspectScene,lockedGameplayOperation}=await import('./gameplay.mjs');
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {portableChargeCandidates,portableMaintenanceCandidates}=await import('./runic.mjs');
+ let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true));
+ const site='site-4',initial=structuredClone(s.runicArtifacts[site]),body=embodiedCapability(s,'a');
+ s.actors.b={controller:'defender',location:'yard',attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Training opponent')};
+ s.targets.combatCircuit={...context(site,'warm'),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+ validate(s);
+ const start=s.time,records=[],option=(n,kind)=>nativeProgressionOptions(n,'a','player').find(x=>x.source==='contextual'&&x.kind===kind&&x.subject===site);
+ const transaction=(n,targetId,intent)=>{
+  const request=q(n,targetId,intent),out=resolve(n,request,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,request,'player'),out);
+  records.push({kind:intent,targetId,elapsed:out.result.elapsed,mana:out.result.manaDelta,charge:out.state.runicArtifacts[site].charge,integrity:out.state.runicArtifacts[site].integrity,damage:out.result.combat?.damage??0});
+  return out.state;
+ };
+ // A genuine paid discharge increases actual wear and reduces stored charge.
+ s=transaction(s,'combatCircuit','attempt');assert.ok(s.runicArtifacts[site].charge<initial.charge);assert.ok(s.runicArtifacts[site].integrity<initial.integrity);
+ const charge=option(s,'charge-core'),repair=option(s,'repair-artifact');
+ assert.ok(charge&&repair,JSON.stringify(nativeProgressionOptions(s,'a','player')));
+ const beforeCharge=structuredClone(s.runicArtifacts[site]),mana=s.actors.a.mana;
+ const inspect=(n,scene='combat')=>inspectScene({text:JSON.stringify(n)},n.campaignId,'player','a',{scene});
+ const hostRecovery=(n,option)=>{
+  const snapshot=JSON.stringify(n),scene=inspect(n),choice=scene.options.find(x=>x.targetId===option.targetId&&x.intent===option.intent);
+  assert.ok(choice?.ready,JSON.stringify(scene.options));assert.equal(choice.site,site);
+  assert.equal(scene.options.filter(x=>x.targetId===choice.targetId&&x.intent===choice.intent).length,1);
+  assert.ok(scene.status.windows.find(x=>x.kind==='native-recovery')?.options.some(x=>x.targetId===choice.targetId));
+  assert.ok(inspect(n,'aftermath').options.some(x=>x.targetId===choice.targetId));assert.equal(JSON.stringify(n),snapshot);
+  const request=q(n,choice.targetId,choice.intent),result=lockedGameplayOperation(n,request,'player',{worldTurns:0});
+  assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);validate(result.state);
+  assert.deepEqual(lockedGameplayOperation(result.state,request,'player',{worldTurns:5}),result);
+  assert.ok(result.result.action.windows.some(x=>x.kind==='runicCultivation'));
+  const receipt=result.state.history[request.requestId].result;
+  records.push({kind:choice.intent,targetId:choice.targetId,elapsed:receipt.elapsed,mana:receipt.manaDelta,charge:result.state.runicArtifacts[site].charge,integrity:result.state.runicArtifacts[site].integrity,damage:0});
+  return result.state;
+ };
+ s=hostRecovery(s,charge);
+ assert.equal(s.actors.a.mana,mana-charge.amount);assert.equal(s.runicArtifacts[site].charge,beforeCharge.charge+charge.amount);assert.equal(s.runicArtifacts[site].integrity,beforeCharge.integrity);
+ const beforeRepair=structuredClone(s.runicArtifacts[site]),stock=s.goods.stocks.a.plate;
+ // Re-inspect after the recharge, as in actual gameplay.
+ const service=option(s,'repair-artifact');assert.ok(service);
+ s=hostRecovery(s,service);
+ assert.equal(s.goods.stocks.a.plate,stock-1);assert.ok(s.runicArtifacts[site].integrity>beforeRepair.integrity);assert.equal(s.runicArtifacts[site].charge,beforeRepair.charge);
+ assert.deepEqual(embodiedCapability(s,'a'),body);assert.equal(rv(s).order.number,5);
+ // The local core must not appear remotely, without ownership, or with a
+ // concealed manual. No actual resource mutation on these read-only copies.
+ const accessible=(n,fn)=>fn(n,'a').some(t=>t.runic.subject===site);
+ const remote=structuredClone(s);remote.actors.a.location='annex';
+ assert.equal(accessible(remote,portableChargeCandidates),false);assert.equal(accessible(remote,portableMaintenanceCandidates),false);
+ const foreign=structuredClone(s);foreign.runicArtifacts[site].owner='b';
+ assert.equal(accessible(foreign,portableChargeCandidates),false);assert.equal(accessible(foreign,portableMaintenanceCandidates),false);
+ const unfunded=structuredClone(s);unfunded.actors.a.mana=0;delete unfunded.goods.stocks.a.plate;
+ assert.equal(accessible(unfunded,portableChargeCandidates),false);assert.equal(accessible(unfunded,portableMaintenanceCandidates),false);
+ const hidden=structuredClone(s);hidden.runicPatterns['pattern-4'].manual='undisclosed-diagram';
+ assert.equal(accessible(hidden,portableChargeCandidates),false);assert.equal(accessible(hidden,portableMaintenanceCandidates),false);
+ // Renew the same funded combat application if its actual opponent is still
+ // functional. Do not reset an incapacitated opponent to manufacture a fight.
+ if(s.actors.b.living.health.hp>0)s=transaction(s,'combatCircuit','attempt');
+ assert.equal(rv(s).order.number,5);
+ ctx.diagnostic('Runic local combat maintenance '+JSON.stringify({order:5,initial,records,elapsed:s.time-start,remainingHp:s.actors.b.living.health.hp}));
+});
+
+test('earned fixed Runic maintenance is exposed to a real earlier hostile response through the gameplay host',async ctx=>{
+ const {inspectScene}=await import('./gameplay.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true));
+ const site='site-4';s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b={controller:'world',location:'yard',attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Hostile rival'),combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+ s.targets.contact={...context(site,'warm'),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+ s=step(s,'contact','attempt');assert.ok(s.actors.b.living.health.hp>0);
+ s.actors.a.attribute=14;s.actors.b.attribute=200;
+ s.targets.reply={location:'yard',progress:0,context:{actorId:'b',description:'Quick physical reply',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:intrinsicDurability(s,'a').kinetic+40,damageKind:'kinetic',repeatable:true}};
+ s.actors.b.agency.goals=[{id:'reply',targetId:'reply',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+ validate(s);const initial=JSON.stringify(s),scene=inspectScene({text:initial},s.campaignId,'player','a',{scene:'combat'});
+ const records=[];
+ // The authored short recharge is a different lawful action. It cannot
+ // be interrupted by an equally long reply; a weak blow also cannot
+ // interrupt by damaging contact when fully absorbed.
+ const short=scene.options.find(x=>x.kind==='charge-core'&&x.site===site&&x.ready&&x.seconds===2);
+ assert.ok(short);const shortRequest=q(s,short.targetId,short.intent);
+ const shortResult=lockedGameplayOperation(s,shortRequest,'player',{worldTurns:1});
+ assert.equal(shortResult.result.status,'committed');assert.equal(shortResult.result.success,true);
+ assert.equal(shortResult.state.history[shortRequest.requestId].result.nativeExchange,undefined);
+ assert.ok(shortResult.state.runicArtifacts[site].charge>s.runicArtifacts[site].charge);
+ const weak=structuredClone(s);weak.targets.reply.combat.damage=30;
+ const slow=scene.options.find(x=>x.kind==='charge-core'&&x.site===site&&x.ready&&x.targetId.startsWith('native-training-')&&x.seconds>2);assert.ok(slow);
+ const weakRequest=q(weak,slow.targetId,slow.intent),weakResult=lockedGameplayOperation(weak,weakRequest,'player',{worldTurns:1});
+ assert.equal(weakResult.result.status,'committed',JSON.stringify(weakResult.result));assert.equal(weakResult.result.success,true,JSON.stringify(weakResult.result));
+ const weakExchange=weakResult.state.history[weakRequest.requestId].result.nativeExchange;
+ assert.equal(weakExchange?.reaction.damage,0);assert.equal(weakExchange.interrupted,undefined);
+ assert.equal(weakResult.state.time,weak.time+slow.seconds);assert.ok(weakResult.state.runicArtifacts[site].charge>weak.runicArtifacts[site].charge);
+ for(const kind of ['charge-core','repair-artifact']){
+  const option=scene.options.find(x=>x.kind===kind&&x.site===site&&x.ready&&x.targetId.startsWith('native-training-')&&x.seconds>2);assert.ok(option,JSON.stringify(scene.options));
+  const req=q(s,option.targetId,option.intent),out=lockedGameplayOperation(s,req,'player',{worldTurns:1});
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));
+  const n=out.state,receipt=n.history[req.requestId].result,x=receipt.nativeExchange;
+  assert.equal(x.interrupted,'native-preparation-interrupted',JSON.stringify(receipt));assert.equal(x.reaction.kind,'strike');assert.ok(x.reaction.damage>0);
+  assert.equal(n.time,s.time+2);assert.equal(n.revision,s.revision+2);assert.equal(receipt.roll,null);
+  assert.equal(n.actors.a.mana,s.actors.a.mana-option.manaCost);assert.equal(n.runicArtifacts[site].charge,s.runicArtifacts[site].charge);assert.equal(n.runicArtifacts[site].integrity,s.runicArtifacts[site].integrity);
+  assert.equal(n.goods.stocks.a.plate,s.goods.stocks.a.plate-(kind==='repair-artifact'?1:0));
+  assert.equal(n.actors.a.living.health.hp,s.actors.a.living.health.hp-x.reaction.damage);
+  assert.ok(out.result.action.windows.some(w=>w.kind==='native-exchange'&&w.rows.some(r=>r.label==='Incoming damage'&&r.value===x.reaction.damage)));
+  assert.equal(rv(n).order.number,5);validate(n);assert.deepEqual(lockedGameplayOperation(n,req,'player',{worldTurns:5}).result,out.result);
+  const quiet=lockedGameplayOperation(s,req,'player',{worldTurns:0});assert.equal(quiet.result.success,true,JSON.stringify(quiet.result));assert.equal(quiet.state.time,s.time+option.seconds);
+  assert.ok(kind==='charge-core'?quiet.state.runicArtifacts[site].charge>s.runicArtifacts[site].charge:quiet.state.runicArtifacts[site].integrity>s.runicArtifacts[site].integrity);
+  records.push({kind,damage:x.reaction.damage,mana:receipt.manaDelta,material:receipt.runicCultivation.consumed,elapsed:n.time-s.time});
+ }
+ assert.equal(JSON.stringify(s),initial);
+ ctx.diagnostic('Earned Runic contested maintenance '+JSON.stringify(records));
+});

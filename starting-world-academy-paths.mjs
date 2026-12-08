@@ -10,7 +10,7 @@ export const academyPaths={
 export function academyNativeFoundation(){
  return {arcaneSpells:{'academy-flame-lance':{law:'foundation-arcane',name:'Flame Lance',components:['flame','lance'],seconds:3},'academy-luminous-lance':{law:'foundation-arcane',name:'Luminous Lance',components:['light','lance'],seconds:3}}};
 }
-export function addAcademyPaths(b,id,academy,students){
+export function addAcademyPaths(b,id,academy,students,progressionDifficulty='standard'){
  const path=academyPaths[id],affiliation={id:academy,roles:['member','leader','assistant'],standing:1};
  const arc=(kind,extra={})=>({location:academy,progress:0,arcane:{law:'foundation-arcane',kind,seconds:300,dc:8,...extra},affiliation});
  const run=(kind,extra={})=>({location:academy,progress:0,runic:{law:'foundation-runic',kind,seconds:300,dc:8,...extra},affiliation});
@@ -21,8 +21,8 @@ export function addAcademyPaths(b,id,academy,students){
  const essence=['valedorn','dravaryn','asteria'].includes(id)?'flame':'light',spell=essence==='flame'?'academy-flame-lance':'academy-luminous-lance';
  Object.assign(b.targets,{[id+'-arcane-ignite']:arc('ignite'),[id+'-arcane-essence']:arc('study-principle',{subject:essence,effort:1}),[id+'-arcane-form']:arc('study-principle',{subject:'lance',effort:1}),[id+'-arcane-weave']:arc('weave-spell',{subject:spell}),[id+'-arcane-practice']:arc('practice-spell',{subject:spell,effort:1}),[id+'-arcane-prove']:arc('prove-spell',{subject:spell}),[id+'-arcane-circulate']:arc('circulate',{effort:3}),[id+'-runic-study']:run('study-glyph',{subject:'structure-bind'}),[id+'-runic-light']:run('study-glyph',{subject:'light-illuminate'})});
  const otherEssence=essence==='flame'?'light':'flame',otherSpell=essence==='flame'?'academy-luminous-lance':'academy-flame-lance';
- b.targets[id+'-honours-arcane']={...arc('study-principle',{subject:essence,effort:3}),affiliation:{...affiliation,minimumStanding:5}};
- b.targets[id+'-honours-runic']={...run('study-glyph',{subject:'structure-bind'}),affiliation:{...affiliation,minimumStanding:5}};
+ b.targets[id+'-honours-arcane']={...arc('study-principle',{subject:essence,effort:progressionDifficulty==='high'?6:3}),affiliation:{...affiliation,minimumStanding:5}};
+ b.targets[id+'-honours-runic']={...run('study-glyph',{subject:'structure-bind',...(progressionDifficulty==='high'?{effort:4}:{})}),affiliation:{...affiliation,minimumStanding:5}};
  Object.assign(b.targets,{[id+'-arcane-alternate-essence']:arc('study-principle',{subject:otherEssence,effort:1}),[id+'-arcane-alternate-weave']:arc('weave-spell',{subject:otherSpell}),[id+'-arcane-alternate-practice']:arc('practice-spell',{subject:otherSpell,effort:1}),[id+'-arcane-alternate-prove']:arc('prove-spell',{subject:otherSpell})});
  for(const [k,p,repeat] of [['arcane-ignite',99,false],['arcane-essence',91,true],['arcane-form',89,true],['arcane-weave',86,false],['arcane-practice',84,true],['arcane-prove',82,false],['arcane-circulate',75,true]])goal(aa,k,'arcane',p,repeat);
  goal(ra,'runic-study','runic',92,true);goal(ra,'runic-light','runic',85,true);

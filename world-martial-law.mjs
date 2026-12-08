@@ -28,11 +28,18 @@ const supremeDefs=[
  ['myriad-weapon-sovereign','Myriad Weapon Sovereign Constitution',{kind:'weapon-resonance',cost:16,realm:6,duration:120,practice:30},'Countless spectral weapons salute the newborn'],
  ['primordial-adaptive-war-body','Primordial Adaptive War Body',{kind:'adaptive-body',cost:20,realm:6,duration:120,resistance:30},'A shifting aurora changes through a multitude of forms']
 ];
-export function martialProductionFoundation(){
+// Candidate high-workload MC-01 foundation, selected before genesis.
+// Persist actual native requirements in the ordinary law and techniques,
+// not in an actor timer, rank conversion, or parallel progression record.
+const highTissueBenchmarks=Object.freeze({flesh:14400,tendon:20160,bone:28224,marrow:39514,organ:55319});
+const highMeridianBenchmarks=Object.freeze({primary:240,extraordinary:360,organ:540,skeletal:810,muscular:1215,peripheral:1823,integration:2734});
+export function martialProductionFoundation({progressionDifficulty='standard'}={}){
+ if(!['standard','high'].includes(progressionDifficulty))throw Error('invalid progression difficulty');
+ const high=progressionDifficulty==='high';
  const pathways={},refinement={};
  for(const [group,n] of Object.entries(meridianGroups))for(let i=1;i<=n;i++){
   const k=m(group,i),requires=group==='primary'?(i===1?[]:[m('primary',i-1)]):group==='extraordinary'?[at('meridian','primary',i,12)]:group==='organ'?[at('meridian','primary',i,12)]:group==='skeletal'?[at('meridian','organ',i,24),at('meridian','extraordinary',i,8)]:group==='muscular'?[at('meridian','skeletal',i,24)]:group==='peripheral'?[at('meridian','muscular',i,48)]:[at('meridian','peripheral',i,72),at('meridian','extraordinary',i,8)];
-  pathways[k]={requires,capacity:group==='primary'||group==='integration'?4:2};refinement[k]=group==='primary'?12:group==='integration'?32:20;
+  pathways[k]={requires,capacity:group==='primary'||group==='integration'?4:2};refinement[k]=high?highMeridianBenchmarks[group]:group==='primary'?12:group==='integration'?32:20;
  }
  const links={foundation:['primary',12],distribution:['primary',12],organ:['organ',24],skeletal:['skeletal',24],peripheral:['peripheral',72],integration:['integration',28],sovereign:['integration',28]};
  for(const [group,n] of Object.entries(gateGroups))for(let i=1;i<=n;i++){
@@ -47,19 +54,21 @@ export function martialProductionFoundation(){
   inheritanceCatalog[id]={name,nativeLaw:'martial-v1',grade:'supreme',lineage:id,weight:1};
   supremeInheritances[id]={nativeLaw:'martial-v1',apparition};
  }
- let law={name:'MC-01 Continental Martial Cultivation',benchmarks:{flesh:24,tendon:36,bone:48,marrow:60,organ:72},healthGains:{flesh:5,tendon:7,bone:10,marrow:14,organ:18},baseReserve:50,pathways,traits,aptitudes:true,anatomyFunctions:{
+ let law={name:'MC-01 Continental Martial Cultivation',benchmarks:high?{...highTissueBenchmarks}:{flesh:24,tendon:36,bone:48,marrow:60,organ:72},healthGains:{flesh:5,tendon:7,bone:10,marrow:14,organ:18},baseReserve:50,pathways,traits,aptitudes:true,anatomyFunctions:{
   foundation:{pathways:meridians.slice(0,12),refined:[first],circulation:6},
   'organ-circulation':{pathways:[m('organ',1),m('organ',2),m('organ',3),slot('gate','organ',1)],refined:[m('organ',1)],circulation:8},
   'skeletal-reinforcement':{pathways:[m('skeletal',1),m('skeletal',2),slot('gate','skeletal',1)],refined:[m('skeletal',1)],circulation:4},
   'peripheral-distribution':{pathways:[m('peripheral',1),m('peripheral',2),slot('gate','peripheral',1)],refined:[m('peripheral',1)],circulation:10},
   'unified-flow':{pathways:[m('integration',1),m('integration',2),slot('gate','integration',1)],refined:[m('integration',1)],circulation:15}
  },depth:{refinement,dantian:{requires:chambers.lower.requires,cost:30,reserve:130}},mc01:{network:[{meridians:12,gates:48,refined:4,cost:12},{meridians:48,gates:120,refined:20,cost:24},{meridians:108,gates:192,refined:48,cost:40}],chambers,condensation:{cost:45,reserve:160},core:{cost:65,reserve:220},embodiment,apex}};
+ if(high)law.groupedAptitude=true;
+ if(high)law.mc01.refinementMinima=[72,96,120,132,144,156,168,180,192,200,208,212,216];
  law=deepenMartialLaw(law,{root:first,phoenix:'eternal-phoenix-marrow',nine:'nine-heavenly-dantian',thousandfold:'thousandfold-heavenly-meridian'});
  law=deepenSupremeLaw(law,{root:first,bindings:{'endless-furnace':'primordial-heavenly-war-body','world-bearing-frame':'world-bearing-titan-body','origin-perception':'eyes-of-martial-origin','void-assimilation':'void-emperor-physique','weapon-memory':'myriad-weapon-sovereign','persistent-adaptation':'primordial-adaptive-war-body','unbroken-law':'heavens-unbroken-body'}});
  law=withMartialRefinement(law);
  const martialTechniques={};
  for(const [i,[stage,cfg]] of Object.entries({...embodiment,...apex}).filter(([,v])=>v.technique).entries()){
-  martialTechniques[cfg.technique]={law:martialWorldLaw,name:stage[0].toUpperCase()+stage.slice(1)+' Art',pathways:[first,m('muscular',1),m('organ',1)],sea:true,benchmark:24+8*i,vitalCost:8+4*i,modifier:4+2*i,applications:[stage,...(stage==='external'?['projection']:[])]};
+  martialTechniques[cfg.technique]={law:martialWorldLaw,name:stage[0].toUpperCase()+stage.slice(1)+' Art',pathways:[first,m('muscular',1),m('organ',1)],sea:true,benchmark:high?Math.round(720*1.65**i):24+8*i,vitalCost:8+4*i,modifier:4+2*i,applications:[stage,...(stage==='external'?['projection']:[])]};
  }
  return {martialLaws:{[martialWorldLaw]:law},martialTechniques,inheritanceCatalog,supremeInheritances};
 }

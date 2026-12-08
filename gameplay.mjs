@@ -54,6 +54,21 @@ export function inspectScene(snapshot,campaignId,principal,actorId,selection){
   for(const x of extra){const k=key(x);if(seen.has(k))continue;seen.add(k);options.push(x);}
   return options;
  };
+ if(selection?.scene==='combat'||selection?.scene==='aftermath'){
+  // The scene already contains the authorised, planner-checked view.
+  // Expose its ready personal actions without a second inspection or
+  // a bespoke combat target. The ordinary transaction still rechecks
+  // the selected action against the current revision and condition.
+  const recovery=(data.view.combatRecoveryOptions??[]).filter(x=>x.ready).map(x=>({...x,name:x.kind.replaceAll('-',' ')+(x.site?' · '+x.site:'')}));
+  const combat=selection.scene==='combat'?(data.view.combatOptions??[]).filter(x=>x.ready).map(x=>({...x,intent:'attempt',name:x.description})):[];
+  const key=x=>JSON.stringify([x.intent,x.targetId,x.inputs??null]);
+  const options=new Map(local.options.map(x=>[key(x),x]));
+  for(const x of [...combat,...recovery]){
+   const k=key(x),prior=options.get(k);
+   options.set(k,prior?{...prior,...x,name:prior.name??x.name}:x);
+  }
+  return {...current,options:[...options.values()]};
+ }
  if(selection?.scene==='administration'){
   const {options:civic,institutionalOptions,militaryOptions,judicialOptions,...administration}=data.administration;
   const named=x=>({...x,name:x.description??x.name??x.kind??x.intent});
@@ -135,7 +150,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  if(interruption)return {state:n,result:first.result,interruption};
  // A local combat exchange must not be stretched by unrelated serial
  // off-screen work. Leave that work due for ordinary world passage.
- const encounterOnly=!!(first.result.combat||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
+ const encounterOnly=!!(first.result.combat||first.result.nativeExchange||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
  const incoming=[],control=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
@@ -268,11 +283,11 @@ function localPartyChanges(before,after,a,revision){
 function activityInterruption(before,after,q,r){
  const a=before.actors[q.actorId],b=after.actors[q.actorId];
  if(r.success===false)return 'failed-action';
- if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
+ if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.nativeExchange?.reaction.damage>0||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
  if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
- if(r.occupation?.mentorship)return 'mentorship-completed';
+ if(r.occupation?.mentorship||r.trainingMentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;
 }
@@ -362,7 +377,7 @@ function reconcileGameplayState(s,q,principal,options){
   const {repeat=1,worldTurns=1,maxSeconds,sequence}=options;budget(worldTurns);activityDuration(maxSeconds);const plan=activityPlan(q,repeat,maxSeconds,sequence);
   if(!activityMatches(receipt,plan.count,worldTurns,maxSeconds,activityDigest(plan.sequence)))throw Error('activity-conflict');
  }
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length?'combat':'aftermath'},data),...(continuation?{continuation}:{})};
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length?'combat':'aftermath'},data),...(continuation?{continuation}:{})};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or

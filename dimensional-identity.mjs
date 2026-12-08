@@ -1,3 +1,4 @@
+import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {spatialCapacity,spatialRecovery,innateDimensional} from './dimensional-refinement.mjs';
 // DA-01 identity: correlated aptitude, inherited native architecture, and earned evolution.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -33,19 +34,20 @@ const dev=(s,a)=>s.actors[a]?.living?.development;
 const trait=(s,a,k)=>dev(s,a)?.constitutions.find(c=>c.id===k&&c.nativeLaw===native);
 const profile=(s,a,k)=>dev(s,a)?.potential.find(p=>p.disciplines.includes(k))?.profile;
 const key=f=>'dimensional-'+f;
-const focused=(b,i,j)=>grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%dimensionalAptitudes.length?-1:0)))];
+const aptitudeClusters=[[0,1,2],[1,2,4],[3,5],[4,6,7],[5,6]];
+const focused=(b,i,j,l)=>l.groupedAptitude?groupedAptitudeGrade(grades,b,i,j,aptitudeClusters):grades[Math.max(0,Math.min(7,b+(i===j?1:i===(j+1)%dimensionalAptitudes.length?-1:0)))];
 export function enrollDimensionalIdentity(s,a,l,p){
  if(!l.identity){if(own(p,'focus'))throw Error('dimensional identity law required');return;}
  const d=dev(s,a),b=grades.indexOf(profile(s,a,'dimensional')),families=dimensionalAptitudes.map(key);
  if(b<0||own(p,'focus')&&!dimensionalAptitudes.includes(p.focus)||d.potential.some(g=>families.includes(g.group)||g.disciplines.some(k=>families.includes(k))))throw Error('invalid dimensional aptitude enrollment');
  let j=dimensionalAptitudes.indexOf(p.focus);if(j<0){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;j=s.rng%8;}
- d.potential.push(...dimensionalAptitudes.map((f,i)=>({group:key(f),disciplines:[key(f)],profile:focused(b,i,j)})));
+ d.potential.push(...dimensionalAptitudes.map((f,i)=>({group:key(f),disciplines:[key(f)],profile:focused(b,i,j,l)})));
 }
 export function validDimensionalIdentity(s,a,l,m){
  const cs=(dev(s,a)?.constitutions??[]).filter(c=>c.nativeLaw===native);
  if(!l.identity)return !own(m,'architecture')&&!cs.length;
  const b=grades.indexOf(profile(s,a,'dimensional')),ps=dev(s,a).potential;
- if(b<0||!dimensionalAptitudes.every(f=>ps.some(g=>g.group===key(f)&&g.disciplines.length===1&&g.disciplines[0]===key(f)))||!dimensionalAptitudes.some((_,j)=>dimensionalAptitudes.every((f,i)=>profile(s,a,key(f))===focused(b,i,j))))return false;
+ if(b<0||!dimensionalAptitudes.every(f=>ps.some(g=>g.group===key(f)&&g.disciplines.length===1&&g.disciplines[0]===key(f)))||!dimensionalAptitudes.some((_,j)=>dimensionalAptitudes.every((f,i)=>profile(s,a,key(f))===focused(b,i,j,l))))return false;
  for(const c of cs){const t=l.identity.traits[c.id],cat=s.inheritanceCatalog?.[c.id],def=dimensionalHeritage().inheritanceCatalog[c.id];
  if(!t||!cat||cat.nativeLaw!==native||cat.grade!==def.grade||cat.lineage!==def.lineage||c.origin!=='inherited'||c.lineage!==cat.lineage||c.expression==='expressed'&&m.proofs.length<t.minimum||t.gift&&s.supremeInheritances?.[c.id]?.nativeLaw!==native)return false;}
  if(own(m,'architecture')){if(!rec(m.architecture)||!Object.keys(m.architecture).length)return false;
@@ -96,3 +98,5 @@ export function prepareDimensionalIdentity(s,q,l,m,plan,spend){
 }
 export function applyDimensionalIdentity(s,a,m,p){if(p.harmony){m.sru+=p.harmony.gain;m.strain-=p.harmony.relief;}else if(p.renew)m.authority.until=p.renew;else if(p.pair)m.open.push(...p.pair);else if(p.echo)m.anchors.push(p.echo);else if(p.replenish)m.sanctuary.remaining+=p.replenish;else if(p.kind==='awaken-dimensional-trait')trait(s,a,p.p.subject).expression='expressed';else {const ar=m.architecture??={};(ar[p.p.subject]??=[]).push(p.evolution);}}
 export function dimensionalIdentityView(s,a,l,m){if(!l.identity)return {};return {constitutions:expressed(s,a,l).map(([id,t])=>({id,family:t.family,...(t.gift?{gift:t.gift}:{}),stage:m.architecture?.[id]?.length??0,...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.architecture?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(dimensionalAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
+
+export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'dimensional',dimensionalAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}

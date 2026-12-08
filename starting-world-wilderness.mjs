@@ -87,7 +87,7 @@ export function wildernessBatches(h){
   const trophy='trophy-'+animal;b.items[trophy]={name:'Verified '+animalName+' trophy',kind:'material'};
   b.targets[scope+'-recover-trophy']={location:place,progress:0,goods:{kind:'gather',cost:0,seconds:60,dc:0,uses:1,item:trophy,quantity:1,carcass:{actor:creature,species:sp},requiresKnowledge:[animalFact]}};
   b.targets[scope+'-contract']={location:capital,progress:0,goods:{kind:'sell',cost:0,seconds:300,dc:0,uses:1,item:trophy,quantity:1,vendor:'guild-adventurers',price:12,requiresKnowledge:[animalFact]}};
-  b.items[drop]={name:dropName,kind:'material',...beastMaterial(drop)};b.items[plant]={name:plantName,kind:'material',...beastMaterial(plant)};
+  b.items[drop]={name:dropName,kind:'material',...beastMaterial(drop,h.progressionDifficulty)};b.items[plant]={name:plantName,kind:'material',...beastMaterial(plant)};
   const harvest=(id,species,item,dc)=>({location:place,progress:0,goods:{kind:'gather',cost:2,seconds:1800,dc,uses:100,item,quantity:1,harvest:{species:'species-'+species,individuals:1},requiresKnowledge:['fact-species-'+species]}});
   b.targets[scope+'-hunt']=harvest(scope+'-hunt',animal,drop,12);b.targets[scope+'-forage']=harvest(scope+'-forage',plant,plant,8);
   if(aggressive&&prey!==plantSp){

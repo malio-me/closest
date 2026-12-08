@@ -21,14 +21,29 @@ export const houseHeritages={
  moonveil:{system:'arcane',trait:'arcane-heritage-affinity-exceptional',chance:8000,parent:'B',child:'S',focus:'affinity',story:'The grove branch preserves a hereditary affinity for essence studies; individuals must still earn awakening and mastery.'}
 };
 const catalog={...arcaneHeritage().inheritanceCatalog,...runicHeritage().inheritanceCatalog,...martialHeritage().inheritanceCatalog,...soulHeritage(2).inheritanceCatalog};
-export function heritageFoundation(){
+export function heritageFoundation({progressionDifficulty='standard'}={}){
+ if(!['standard','high'].includes(progressionDifficulty))throw Error('invalid progression difficulty');
+ const high=progressionDifficulty==='high';
  const runic=deepenRunicLaw(withRunicIdentity(candidateRunicLaw(2)),true);
  runic.cores['continental-inscription-core']={capacity:80,throughput:40};
  runic.materials['continental-inscription-plate']={tolerance:40,durability:20,families:['thermal','light','structure']};
- return {items:{'continental-inscription-core':{name:'Continental inscription core',kind:'material'},'continental-inscription-plate':{name:'Continental inscription plate',kind:'material'}},inheritanceCatalog:Object.fromEntries(Object.values(houseHeritages).filter(h=>['arcane','runic'].includes(h.system)).map(h=>[h.trait,catalog[h.trait]])),arcaneLaws:{'foundation-arcane':{...withArcaneRefinement(deepenArcaneLaw(withArcaneIdentity(candidateArcaneLaw(3)),true)),name:'Continental Arcane disciplines'}},runicLaws:{'foundation-runic':{...withRunicEnterprise(withRunicIndustry(withRunicRefinement(runic))),name:'Continental Runic disciplines'}}};
+ const arcane=withArcaneRefinement(deepenArcaneLaw(withArcaneIdentity(candidateArcaneLaw(3)),true));
+ if(high){
+  arcane.groupedAptitude=true;runic.groupedAptitude=true;
+  // Comprehension follows each principle's own minimum circle. Formula
+  // practice remains a separately earned, mana-funded requirement.
+  for(const p of Object.values(arcane.principles))p.study=Math.round(720*1.38**p.minimum*Math.max(1,p.complexity/2));
+  arcane.mastery=720;
+  // Glyph load and native minimum Order govern inscription comprehension.
+  // Keep pattern accuracy, actual substrate and proof of function separate.
+  for(const g of Object.values(runic.glyphs))g.study=Math.round(960*1.48**g.minimum*Math.max(1,g.load/4));
+  runic.mastery=960;
+ }
+ return {items:{'continental-inscription-core':{name:'Continental inscription core',kind:'material'},'continental-inscription-plate':{name:'Continental inscription plate',kind:'material'}},inheritanceCatalog:Object.fromEntries(Object.values(houseHeritages).filter(h=>['arcane','runic'].includes(h.system)).map(h=>[h.trait,catalog[h.trait]])),arcaneLaws:{'foundation-arcane':{...arcane,name:'Continental Arcane disciplines'}},runicLaws:{'foundation-runic':{...withRunicEnterprise(withRunicIndustry(withRunicRefinement(runic))),name:'Continental Runic disciplines'}}};
 }
-export function addHouseHeritage(b,slug,house,place,leader,heir){
+export function addHouseHeritage(b,slug,house,place,leader,heir,progressionDifficulty='standard'){
  const h=houseHeritages[slug];if(!h)return;
+ if(progressionDifficulty==='high')b.stocks[house]['ancestral-'+h.system+'-focus']=1;
  const d=catalog[h.trait],fact='fact-'+slug+'-ancestral-archive',native=d.nativeLaw;
  b.facts[fact]={entityId:house,text:h.story,kind:'fact',discovery:'narrative'};
  b.actors[leader].knowledge.push(fact); // not automatically shareable, nor exposed to public rankings
@@ -46,7 +61,7 @@ export function addHouseHeritage(b,slug,house,place,leader,heir){
    for(const [i,tissue] of tissues.entries()){training('prove-'+tissue,'prove-'+tissue,95-i*2);training('condition-'+tissue,'condition-'+tissue,94-i*2,true);}
    training('circulate','circulate',55,true);continue;
   }
-  if(h.system==='soul'){training('initiation','initiation',95);training('awaken-lineage','awaken',90);training('meditate','meditate',55,true);continue;}
+  if(h.system==='soul'){training('initiation','initiation',95);training('awaken-lineage','awaken',90);if(progressionDifficulty==='high')training('perception-study','study-perception',70,true);training('meditate','meditate',55,true);continue;}
   if(arcane)training('ignite','ignite',95);
   training('awaken-lineage','awaken',90);
   training('civil-study','study',70,true);
@@ -62,5 +77,6 @@ export function addHouseHeritage(b,slug,house,place,leader,heir){
  }else if(h.system==='soul'){
   const add=(id,kind,extra={})=>b.targets[slug+'-'+id]=target(kind,{cost:0,su:0,seconds:120,...extra});
   add('initiation','awaken');add('awaken','awaken-trait',{subject:h.trait});add('meditate','meditate',{effort:10});
+  if(progressionDifficulty==='high')for(const subject of ['perception','resonance','refinement'])add('study-'+subject,'study-'+subject,{effort:4,su:1,seconds:120});
  }
 }

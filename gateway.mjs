@@ -38,7 +38,7 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
   if(q.intent==='gameplay-world-prepare'){
    if(existsSync(draftPath))throw Error('world draft already exists');
    const options=q.worldOptions??{};
-   if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>!['seed','worldRegion','detailedWildlife','beastHeritages','physicalEndurance','era','foundation'].includes(k)))throw Error('invalid world options');
+   if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>!['seed','worldRegion','detailedWildlife','beastHeritages','physicalEndurance','era','foundation','progressionDifficulty'].includes(k)))throw Error('invalid world options');
    const value=prepareStartingWorld({seed:randomBytes(4).readUInt32LE(0),...(options.foundation==='authored'?{}:{era:'random'}),...options,campaignId:q.campaignId});publish(draftPath,value);return summary(value);
   }
   const value=read();
