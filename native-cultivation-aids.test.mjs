@@ -591,3 +591,39 @@ test('one compatible heavenly treasure refines a shared Arcane and Runic talent 
  assert.deepEqual(out.state.actors.a.living.development,before);assert.deepEqual(out.state.runic.a,rune);assert.equal(out.state.arcane.a.circle,circle);
  assert.equal(out.state.goods.stocks.a[item],undefined);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
 });
+
+
+// Stable ordinary cultivation assistance uses the existing sustained owner.
+// The same specimen stock cannot pay for more sessions than it contains.
+test('sustained material-assisted Arcane study stops at real stock and matches individual sessions',async()=>{
+ const {resolveWithinTime}=await import('./engine.mjs');
+ let s=make();s.actors.a.attribute=100;const a='a',item='lucent-quartz',base=practice(s);
+ s.goods.stocks.a[item]=2;s.targets['sustained-quartz-study']={...structuredClone(base),cultivationAid:{kind:'material',item}};
+ const id='sustained-quartz-study',request={...q(s,'cultivate-arcane',id),inputs:{sustainedSessions:10}};
+ const out=resolveWithinTime(s,request,'player',s.time+3600,true);
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.result.sustained.sessions,2);assert.equal(out.result.sustained.stop,'cultivation-material');
+ assert.equal(out.result.cultivationAid.amount,2);assert.equal(out.result.cultivationAid.sessions,2);assert.equal(out.state.goods.stocks.a[item],undefined);
+ const ordinary=step(step(s,'cultivate-arcane',id).state,'cultivate-arcane',id).state;
+ assert.deepEqual(out.state.arcane.a,ordinary.arcane.a);assert.equal(out.state.actors.a.mana,ordinary.actors.a.mana);assert.equal(out.state.time,ordinary.time);
+ assert.deepEqual(resolveWithinTime(out.state,request,'player',out.state.time+3600,true),out);validate(out.state);
+});
+test('sustained treasure practice retains reusable focus and stops at comprehension',async()=>{
+ const {resolveWithinTime}=await import('./engine.mjs');
+ const s=make();s.actors.a.attribute=100;const a='a',item='ancestral-arcane-focus',base=practice(s),m=s.arcane.a,l=s.arcaneLaws[m.law];
+ s.goods.stocks.a[item]=1;
+ const t={...structuredClone(base),cultivationAid:{kind:'treasure',item}};s.targets['sustained-focus-study']=t;
+ const plain=prepareArcane(s,{actorId:a},base),aided=prepareArcane(s,{actorId:a},t),support=prepareCultivationAid(s,{actorId:a},t,{arcane:aided});assert.equal(support.factor,4);
+ m.study.flame=l.principles.flame.study-(aided.gain+plain.gain);validate(s);
+ const request={...q(s,'cultivate-arcane','sustained-focus-study'),inputs:{sustainedSessions:10}};
+ const out=resolveWithinTime(s,request,'player',s.time+3600,true);
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.sustained.sessions,2);assert.equal(out.result.sustained.stop,'benchmark-ready');
+ assert.equal(out.state.arcane.a.study.flame,l.principles.flame.study);assert.equal(out.state.arcane.a.circle,m.circle);assert.equal(out.state.goods.stocks.a[item],1);assert.equal(out.state.actors.a.mana,s.actors.a.mana-2*plain.action.cost);validate(out.state);
+});
+test('sustained practice cannot batch risky concentrated absorption',async()=>{
+ const {resolveWithinTime}=await import('./engine.mjs');
+ const s=make();s.actors.a.attribute=100;const a='a',item='cinderwake-core-shard',base=practice(s);
+ s.goods.stocks.a[item]=4;s.targets['sustained-risky-study']={...base,cultivationAid:{kind:'material',item,intensive:true}};
+ const request={...q(s,'cultivate-arcane','sustained-risky-study'),inputs:{sustainedSessions:2}};
+ const out=resolveWithinTime(s,request,'player',s.time+3600,true);assert.equal(out.result.reason,'sustained-not-safe');assert.equal(out.state.goods.stocks.a[item],4);
+});
