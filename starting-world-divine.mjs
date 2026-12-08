@@ -2,8 +2,8 @@ import {createHash} from 'node:crypto';
 import {middlePositions} from './godhood-middle.mjs';
 import {advancedPositions} from './godhood-advanced.mjs';
 import {validateGodhoodTarget,firmamentTrainingOptions} from './godhood.mjs';
-import {candidateGodhoodLaw,withMiddleGodhood,withAdvancedGodhood,withApexGodhood,withGodhoodIdentity,withGodhoodRefinement} from './godhood.mjs';
-import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,withMysticismInfrastructure,withMysticismRefinement} from './mysticism.mjs';
+import {candidateGodhoodLaw,withGodhoodProgressionDifficulty,withMiddleGodhood,withAdvancedGodhood,withApexGodhood,withGodhoodIdentity,withGodhoodRefinement} from './godhood.mjs';
+import {candidateMysticismLaw,withMysticismProgressionDifficulty,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,withMysticismInfrastructure,withMysticismRefinement} from './mysticism.mjs';
 // Newly authored traditional divine inhabitants, not invented mortal ancestors.
 export const divineTraditions={
  hearth:['Aureth','Hospitality and the hearth','hearth','Veyra of the Threshold','A'],
@@ -11,12 +11,12 @@ export const divineTraditions={
  tides:['Thalor','Voyages and safe return','tides','Miren of the Shoals','B']
 };
 const law='foundation-godhood',mystic='foundation-mysticism';
-export function divineFoundation(h){
+export function divineFoundation(h,{progressionDifficulty='standard'}={}){
  const {batch,entity,fact}=h,b=batch();
  b.entities['divine-heavens']=entity('divine-realm','Divine Heavens','A separate realm of independently embodied divine inhabitants.');
  b.facts['fact-divine-heavens']=fact('divine-heavens','The Divine Heavens are an independent divine realm.');
- b.divineFirmamentLaws={[law]:{...withGodhoodRefinement(withGodhoodIdentity(withApexGodhood(withAdvancedGodhood(withMiddleGodhood(candidateGodhoodLaw()))))),name:'Divine Firmament',claimSeconds:3600}};
- b.mysticismLaws={[mystic]:{...withMysticismRefinement(withMysticismInfrastructure(withMysticismIdentity(withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw()))))))),name:'Divine Mysticism',permissionSeconds:3600,blessingSeconds:120}};
+ b.divineFirmamentLaws={[law]:{...withGodhoodProgressionDifficulty(withGodhoodRefinement(withGodhoodIdentity(withApexGodhood(withAdvancedGodhood(withMiddleGodhood(candidateGodhoodLaw()))))),progressionDifficulty),name:'Divine Firmament',claimSeconds:3600}};
+ b.mysticismLaws={[mystic]:{...withMysticismProgressionDifficulty(withMysticismRefinement(withMysticismInfrastructure(withMysticismIdentity(withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw()))))))),progressionDifficulty),name:'Divine Mysticism',permissionSeconds:3600,blessingSeconds:120}};
  return b;
 }
 export function attachDivineTradition(b,spec,h,options={}){
@@ -54,6 +54,7 @@ export function attachDivineTradition(b,spec,h,options={}){
  const divine=(id,kind,extra={})=>b.targets[slug+'-'+id]={location:realm,progress:0,godhood:{law,kind,seconds:30,dc:1,...extra}};
  divine('draw','draw-essence',{subject:source,amount:100000});goal(god,'draw','cultivate-godhood',50,true);
  divine('assess','assess');goal(god,'assess','cultivate-godhood',49);divine('anchor','anchor-existence',{subject:domain});goal(god,'anchor','cultivate-godhood',98);
+ if(options.progressionDifficulty==='high'){divine('align','refine-firmament',{amount:6,seconds:300});goal(god,'align','cultivate-godhood',96,true);}
  divine('ignite','ignite-spark');goal(god,'ignite','cultivate-godhood',98);
  const positions=['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1','axis-domain','facet-1','channel-3','node-3','axis-anchoring','channel-4','node-4','interface-1','anchor-1'];
  for(const [j,subject] of positions.entries()){divine('open-'+subject,'open-position',{subject});goal(god,'open-'+subject,'cultivate-godhood',90-j);}
@@ -63,6 +64,7 @@ export function attachDivineTradition(b,spec,h,options={}){
  b.targets[slug+'-prove-domain']={location:realm,progress:0,context:{actorId:god,description:'Demonstrate a bounded native domain capability.',dc:1,cost:2,seconds:30,uses:1,requiresKnowledge:[domainFact],successFacts:[]},godhoodUse:{law,domain,mode:'domain'}};
  goal(god,'prove-domain','attempt',98);
  const rite=(id,kind,loc,extra={})=>b.targets[slug+'-'+id]={location:loc,progress:0,mysticism:{law:mystic,kind,seconds:30,dc:1,site,...extra}};
+ if(options.progressionDifficulty==='high'){rite('study-liturgy','study-liturgy',location,{amount:6,seconds:300});goal(worker,'study-liturgy','cultivate-mysticism',98,true);}
  rite('petition-communion','petition',location,{purpose:'communion'});rite('answer-communion','answer',realm,{subject:worker});rite('commune','commune',location);rite('consecrate','consecrate',location);
  b.targets[slug+'-assess-sacred']={location,progress:0,mysticism:{law:mystic,kind:'assess',seconds:30,dc:1}};
  rite('prepare-rite','prepare-rite',location,{amount:1});rite('petition-benediction','petition',location,{purpose:'benediction'});rite('benediction','benediction',location);

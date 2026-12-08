@@ -16,8 +16,8 @@ const systems=[
  ['dimensional','Dimensional','attainment','Attainment',v=>[pair('Spatial resonance',v.resonance,'SRU'),meter('Strain',v.strain?.current,v.strain?.maximum),meter('Integrity',v.integrity?.current,v.integrity?.maximum),...principleMeters(v)],()=>[]],
  ['transmutation','Transmutation','stage','Stage',v=>[pair('Genesis charge',v.charge,'GCU'),pair('Metabolic reserve',v.metabolic),meter('Matrix',v.matrix?.open,v.matrix?.total),...principleMeters(v)],()=>[]],
  ['covenant','Covenant','grade','Grade',v=>[pair('Resonance',v.resonance,'CRU'),meter('Nexus',v.nexus?.open,v.nexus?.total),...principleMeters(v)],()=>[]],
- ['mysticism','Mysticism','consecration','Consecration',v=>[pair('Sacred charge',v.charge)],()=>[]],
- ['godhood','Divine Firmament','rank','Divine rank',v=>[pair('Divine essence',v.essence,'DEU'),meter('Firmament',v.firmament?.opened,v.firmament?.total)],()=>[]]
+ ['mysticism','Mysticism','consecration','Consecration',v=>[pair('Sacred charge',v.charge),meter('Liturgy: '+(v.liturgy?.rite??''),v.liturgy?.current,v.liturgy?.required)],()=>[]],
+ ['godhood','Divine Firmament','rank','Divine rank',v=>[pair('Divine essence',v.essence,'DEU'),meter('Firmament',v.firmament?.opened,v.firmament?.total),meter('Alignment: '+(v.alignment?.rank??''),v.alignment?.current,v.alignment?.required)],()=>[]]
 ];
 export function statusWindows(v){
  const out=[],h=v.living?.health;

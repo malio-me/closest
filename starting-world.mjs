@@ -508,9 +508,9 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  // One deliberately rare encounter in the normal opening world. Other
  // packages are available for trusted campaign authoring, not player choice.
  const chosenHeritages={...(!detailedWildlife?{'wildlife-elaris':'moonroot-thornstag'}:{}),...beastHeritages};
- s=register(s,divineFoundation(helpers),'divine-foundation');
+ s=register(s,divineFoundation(helpers,{progressionDifficulty}),'divine-foundation');
  for(const f of faiths){
-  const faith=attachDivineTradition(buildFaith(f,helpers),f,helpers),publicActions={targets:{}};
+  const faith=attachDivineTradition(buildFaith(f,helpers),f,helpers,{progressionDifficulty}),publicActions={targets:{}};
   // Actor agency requires its goal targets to exist during registration.
   // Keep those in the first atomic batch and register optional public actions
   // after their institutions, sites, actors and facts are established.
@@ -674,7 +674,7 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progression
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'authored-martial-heritage');
  s=register(s,{martialLaws:martial.martialLaws,martialTechniques:martial.martialTechniques},'authored-martial-law');
  for(const [i,b] of soulFoundation({progressionDifficulty}).entries())s=register(s,b,'authored-soul-'+i);
- const sacred=divineFoundation(worldHelpers());s=register(s,{divineFirmamentLaws:sacred.divineFirmamentLaws,mysticismLaws:sacred.mysticismLaws},'authored-sacred-laws');
+ const sacred=divineFoundation(worldHelpers(),{progressionDifficulty});s=register(s,{divineFirmamentLaws:sacred.divineFirmamentLaws,mysticismLaws:sacred.mysticismLaws},'authored-sacred-laws');
  // The shared catalogue and rarity distribution are native mechanics, not
  // geography or family canon. Birth regions and families remain authored.
  for(const [i,b] of continentalCatalogueBatches(s).entries())s=register(s,b,'authored-inheritance-'+i);
