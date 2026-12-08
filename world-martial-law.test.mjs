@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,resolveWithinTime,validate,view,nativeProgressionOptions} from './engine.mjs';
+import {prepareMartial} from './martial.mjs';
 import {meridians,gates} from './martial-mc01.mjs';
 import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
 const fresh=()=>createStartingWorld({campaignId:'mc01-world',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'}});
@@ -157,6 +158,7 @@ test('high-workload Martial foundation preserves native law, proof gates and mea
  assert.throws(()=>martialProductionFoundation({progressionDifficulty:'invalid'}),/difficulty/);
  const s=createStartingWorld({campaignId:'mc01-high',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
  assert.deepEqual(s.martialLaws[martialWorldLaw].benchmarks,l.benchmarks);
+ s.actors.a.attribute=100;
  const request=targetId=>({requestId:'high-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-martial',targetId});
  const initial=view(s,'a','player').martial;
  assert.deepEqual(initial.conditioning,{tissue:'flesh',current:0,required:14400});

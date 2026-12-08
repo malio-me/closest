@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
+import {resolve,resolveWithinTime,validate,view,nativeProgressionOptions} from './engine.mjs';
 const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'native-world-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
 function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 test('normal fresh world activates prior Arcane and Runic refinement, without granting attained power',()=>{
@@ -267,6 +267,16 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
  const av=view(arc.state,'a','player').arcane;
  assert.ok(av.principles.flame>0&&av.principles.flame<al.principles.flame.study);assert.equal(av.principleRequirements.flame,al.principles.flame.study);
  assert.equal(arc.act('cultivate-arcane','asteria-arcane-weave').status,'rejected');
+ const academyState=arc.state,request={requestId:'high-academy-sustained',campaignId:academyState.campaignId,expectedRevision:academyState.revision,rulesVersion:academyState.rulesVersion,actorId:'a',intent:'cultivate-arcane',targetId:'asteria-arcane-essence',inputs:{sustainedSessions:6}};
+ const aggregate=resolveWithinTime(academyState,request,'player',academyState.time+1800,true);
+ assert.equal(aggregate.result.status,'committed',JSON.stringify(aggregate.result));
+ const sessions=aggregate.result.sustained.sessions;
+ assert.ok(sessions>=1&&sessions<=6);
+ assert.equal(aggregate.state.arcane.a.study.flame-av.principles.flame,Math.min(al.principles.flame.study-av.principles.flame,av.principles.flame*sessions));
+ assert.equal(aggregate.result.elapsed,sessions*300);
+ assert.equal(aggregate.result.manaDelta,-al.studyCost*sessions);
+ assert.equal(aggregate.state.organisations['asteria-academy'].members.a.standing,Math.min(100,academyState.organisations['asteria-academy'].members.a.standing+sessions));
+ validate(aggregate.state);
  const run=harness(make('runic','asteria')),rl=run.state.runicLaws['foundation-runic'];
  assert.equal(rl.glyphs['thermal-warm'].study,960);assert.ok(rl.glyphs['duration-8'].study>960*100);assert.equal(rl.mastery,960);
  const rm=run.state.actors.a.mana;run.step('cultivate-runic','continental-runic-warm');
@@ -284,4 +294,18 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
  assert.equal(su-soul.state.souls.a.su,1);
  assert.ok(sv.perception>0&&sv.perception<sl.perception);assert.equal(sv.studyRequirements.perception,sl.perception);
  assert.equal(soul.act('cultivate-soul','elaris-soul-perceive').status,'rejected');
+});
+
+test('sustained Runic pattern practice pays every session and never proves an inscription',()=>{
+ const h=harness(fresh('runic')),l=h.state.runicLaws['foundation-runic'];
+ while((h.state.runic.a.study['thermal-warm']??0)<l.glyphs['thermal-warm'].study)h.step('cultivate-runic','continental-runic-warm');
+ h.step('cultivate-runic','continental-runic-draft-1');
+ const s=h.state,p='continental-warm-pattern-1',q={requestId:'runic-sustained-pattern',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-runic',targetId:'continental-runic-practice-1',inputs:{sustainedSessions:20}};
+ const r=resolveWithinTime(s,q,'player',s.time+2400,true);
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.ok(r.result.sustained.sessions>=1);
+ assert.ok(r.state.runic.a.patterns[p]>0&&r.state.runic.a.patterns[p]<=l.mastery);
+ assert.equal(r.state.runic.a.order,0);assert.equal(r.state.runicArtifacts?.['continental-inscription-bench-1'],undefined);
+ assert.equal(r.result.elapsed,120*r.result.sustained.sessions);
+ assert.equal(r.result.manaDelta,-l.glyphs['thermal-warm'].mu*r.result.sustained.sessions);
+ validate(r.state);
 });

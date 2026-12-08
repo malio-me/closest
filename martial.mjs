@@ -91,13 +91,13 @@ export function registerMartial(s,inputs){
 }
 export function prepareMartial(s,q,t){
  const p=t.martial,m=s.martial?.[q.actorId],a=q.actorId;if(!m||m.law!==p.law)return {reason:'martial-law'};
- const l=lawFor(s,a),b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null;
+ const l=lawFor(s,a),b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null,sustainedRemaining=0;
  if(p.kind==='transfer-weapon-memory'){const memory=prepareMemoryTransfer(s,a,m,p);if(memory.reason)return memory;if(m.vital<p.vitalCost)return {reason:'vital-force'};return {p,gain,transfer,memory,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(p.kind==='open-linked-pathways'){const linked=prepareLinkedOpening(l,m,p,aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),supremeMartialFlow(s,a,l,m).batch);if(linked.reason)return linked;return {p:{...p,vitalCost:linked.vitalCost},gain,transfer,opened:linked.opened,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(architectureKinds.includes(p.kind)){const r=prepareArchitecture(s,a,l,m,p,mcRealm(m));if(r?.reason)return r;}
  if(p.kind==='express-gift'){const g=prepareGift(s,a,l,m,p,mcRealm(m));if(g?.reason)return g;}
  const mc=prepareMC01(s,a,l,m,p);if(mc?.reason)return mc;
- if(deepKinds.includes(p.kind)){const d=prepareDepth(s,m,p,learning+b.learning,a);if(d.reason)return d;gain=d.gain;transfer=d.transfer;}
+ if(deepKinds.includes(p.kind)){const d=prepareDepth(s,m,p,learning+b.learning,a);if(d.reason)return d;gain=d.gain;transfer=d.transfer;sustainedRemaining=d.sustainedRemaining??0;}
  if(highKinds.includes(p.kind)){const h=prepareHigh(s,a,m,p);if(h.reason)return h;}
  switch(p.kind){
  case 'restore-meridian':if(!l.refinementLaw||!m.mc01||mcRealm(m)<12||!nativeWound(s,a,'martial',p.subject))return {reason:'martial-capability'};break;
@@ -111,7 +111,7 @@ export function prepareMartial(s,q,t){
  case 'assess':if(m.assessed)return {reason:'already-assessed'};break;
  }
  if(m.vital<p.vitalCost)return {reason:'vital-force'};
- return {p,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
+ return {p,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
 }
 export function applyMartial(s,q,{p,gain,transfer,opened,memory},success){
  const a=q.actorId,m=s.martial[a],before=m.vital;m.vital-=p.vitalCost;

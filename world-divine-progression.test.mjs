@@ -16,7 +16,7 @@ test('high divine laws require distinct funded preparation before any first atta
  const p=prepareMysticism(s,{actorId:a},study);assert.equal(p.reason,undefined);assert.ok(p.gain>0&&p.gain<1800);
  const mana=s.actors[a].mana;s.actors[a].mana-=p.action.cost;s.time+=p.action.seconds;
  applyMysticism(s,{actorId:a},p,true);assert.equal(s.actors[a].mana,mana-12);
- assert.equal(view(s,a,'world').mysticism.liturgy.current,p.gain);assert.equal(s.mysticism[a].proofs.length,0);
+ assert.equal(view(s,a,s.actors[a].controller).mysticism.liturgy.current,p.gain);assert.equal(s.mysticism[a].proofs.length,0);
  assert.equal(s.mysticismRequests?.[a],undefined);
  const draw=s.targets['hearth-draw'],drawPlan=prepareGodhood(s,{actorId:g},draw);
  assert.equal(drawPlan.reason,undefined);const before=s.divineEssenceSources['essence-hearth'].remaining;
