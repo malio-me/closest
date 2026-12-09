@@ -1047,18 +1047,19 @@ test('G01 transferred charged Runic artifact remains usable in direct combat by 
 test('personal Runic inscriptions grow through distinct root applications and practical use, not rank or a fixed spell catalogue',async()=>{
  const {inspectOriginalRunic,inspectRunicApplication,inspectFormulaShare}=await import('./engine.mjs');
  const design={name:'Hearth of the Wandering Stars',glyphs:['thermal-warm','light-illuminate'],material:'plate',personal:true};
- let s=through(1,setup(2));s=study(s,'light-illuminate');assert.equal(inspectOriginalRunic(s,'a','player',design).ready,false);
+ let s=setup(2,{focus:'glyph-comprehension'});s.embodiedAscension=true;s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);validate(s);s=through(1,s);s=study(s,'light-illuminate');assert.equal(inspectOriginalRunic(s,'a','player',design).ready,false);
  s=throughRemainingToTwo(s);const p=inspectOriginalRunic(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
  const req={...q(s,p.targetId),inputs:p.inputs},made=resolve(s,req,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.ok(made.result.success);s=made.state;
  const id=p.patternId,site=p.siteId,record=n=>rv(n).personalManifestations.find(x=>x.id===id);
  assert.equal(record(s).stage,'Foundation');assert.equal(s.runicPatterns[id].personal,'a');assert.equal(resolve(s,req,'player').state,s);
  while(s.runic.a.patterns[id]<s.runicLaws.ra.mastery)s=step(s,id+'-practice');
  s=step(s,id+'-inscribe');assert.equal(record(s).stage,'Foundation');
- s=step(s,id+'-use-0','attempt');assert.equal(record(s).stage,'Emerging');assert.deepEqual(record(s).demonstrated,['warm']);
+ s=step(s,id+'-use-0','attempt');assert.equal(record(s).stage,'Emerging');assert.deepEqual(record(s).demonstrated,['warm']);reject(s,id+'-calibrate');
  const practical=gm(s,{targets:{'warm-refuge':context('site-1','warm',{description:'Warm the refuge for travellers'})}});assert.equal(practical.result.status,'committed',JSON.stringify(practical.result));s=practical.state;
  const reuse=inspectRunicApplication(s,'a','player','warm-refuge',site);assert.ok(reuse.ready,JSON.stringify(reuse));const before=s.actors.a.mana,applied=resolve(s,{...q(s,reuse.targetId,'attempt'),inputs:reuse.inputs},'player');assert.equal(applied.result.status,'committed',JSON.stringify(applied.result));assert.equal(applied.result.success,true);s=applied.state;assert.equal(s.actors.a.mana,before-reuse.manaCost);assert.equal(record(s).stage,'Emerging');
  s=step(s,id+'-use-1','attempt');assert.equal(record(s).stage,'Developed');assert.deepEqual(record(s).demonstrated,['warm','illuminate']);
  assert.equal(s.runic.a.order,2);validate(s);const later=structuredClone(s);later.time+=1000;assert.equal(record(later).stage,'Developed');
+ const mana=s.actors.a.mana,stock=s.goods.stocks.a.plate;s=step(s,id+'-calibrate');assert.equal(s.actors.a.mana,mana-4);assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(record(s).stage,'Mature');assert.equal(record(s).calibration,1);assert.equal(s.runic.a.order,2);
  const foreign=structuredClone(s);foreign.actors.b={controller:'other',location:'yard',mana:100,attribute:50,proficiency:0,knowledge:[],living:ordinaryHuman('Other artisan')};validate(foreign);assert.equal(inspectFormulaShare(foreign,'a','player',{pattern:id,recipient:'b'}).ready,false);
  function throughRemainingToTwo(n){n=mastered(n,2);n=step(n,'inscribe-2');n=step(n,'use-2','attempt');return step(n,'order-2');}
 });
