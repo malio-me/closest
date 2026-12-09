@@ -82,7 +82,7 @@ export function validateDimensionalTarget(s,t){
  }
  if(own(t,'dimensionalUse')){const u=t.dimensionalUse,l=s.dimensionalLaws?.[u?.law],d=own(applications,u?.application)?applications[u.application]:null;
   if(!l||!d||!only(t,['location','progress','context','dimensionalUse','secret','combat','physical'])||own(t,'physical')&&(!only(t,['location','progress','context','dimensionalUse','physical'])||own(u,'authority')||!['weave','fold'].includes(u.application))||!t.context||t.context.seconds<d.seconds||!only(u,['law','application','anchor','authority','routing','personal'])||own(u,'personal')&&(!u.routing||u.personal!==t.context?.actorId||!s.dimensional?.[u.personal])||own(u,'authority')&&(u.authority!==true||l.maxAttainment<14)||(u.application==='orient'?own(u,'anchor'):anchorDef(s,u.anchor,u.law)?.location!==t.location))throw Error('invalid dimensional use');
-  if(own(u,'routing')&&(!only(t,['location','progress','context','dimensionalUse','physical'])||own(u,'authority')||!(u.personal?['orient','weave','fold']:['weave','fold']).includes(u.application)||!unique(u.routing)||u.routing.length!==2||u.routing.some(k=>!(u.application==='orient'?/^axis-[1-6]$/:/^junction-[0-9]+$/).test(k)||!own(l.positions,k))))throw Error('invalid personal spatial routing');
+  if(own(u,'routing')&&(!only(t,['location','progress','context','dimensionalUse','physical'])||own(u,'authority')||!(u.personal?['orient','weave','fold']:['weave','fold']).includes(u.application)||!unique(u.routing)||(u.personal?u.routing.length<2||u.routing.length>personalRoutingLimit(s,u.personal,l,s.dimensional[u.personal]):u.routing.length!==2)||u.routing.some(k=>!(u.application==='orient'?/^axis-[1-6]$/:/^junction-[0-9]+$/).test(k)||!own(l.positions,k))))throw Error('invalid personal spatial routing');
  }
 }
 export function validateDimensional(s){
@@ -121,6 +121,9 @@ export function registerDimensional(s,inputs){
 const bad={reason:'dimensional-capability'};
 const operational=(m,l,load)=>m.integrity>0&&m.strain+load<=l.strain;
 const loadCapacity=(l,m)=>rank(m)+Math.floor(count(l,m,'pathway')/6);
+// Native lattice redundancy is attainable conventionally at Boundary
+// Attainment, or earlier through an actual congenital Infinite Lattice.
+const personalRoutingLimit=(s,a,l,m)=>rank(m)>=7||innateDimensional(s,a,l,'infinite-lattice-body','lattice')?3:2;
 export function prepareDimensional(s,q,t){
  const a=q.actorId,m=s.dimensional?.[a],p=t.dimensional??t.dimensionalUse,l=m&&s.dimensionalLaws[m.law];
  if(!p)return null;if(!l||m.law!==p.law||!live(s,a)||s.actors[a].location!==t.location)return bad;
@@ -131,10 +134,11 @@ export function prepareDimensional(s,q,t){
  const spend=(sru,strain,extra={})=>{const nativeCost=Math.max(sru?1:0,sru-effects.sru),cost=refinedPassage(s,a,l,m,k0,nativeCost,extra.proof),stress=Math.max(0,strain-effects.strain);return m.sru<cost?{reason:'spatial-resonance'}:!operational(m,l,stress)?{reason:'dimensional-strain'}:{...plan,...extra,sru:cost,strain:stress,...(extra.wear?{wear:Math.max(0,extra.wear-effects.wear)}:{})};};
  if(use){const d=applications[p.application];if(!d||r<d.minimum||r===d.minimum&&!ready(l,m,d.proof)||d.load>loadCapacity(l,m)||p.application!=='orient'&&!localAnchor(s,a,m,p.anchor,t.location))return bad;
   if(p.routing){
-   // A mastered application can distribute its stress through two opened
-   // junctions. Extra throughput costs SRU; it cannot grant a new proof.
-   if(p.personal&&p.personal!==a||r<=d.minimum||p.routing.some(k=>!m.open.includes(k))||loadCapacity(l,m)<d.load+1)return bad;
-   return spend(d.cost+2,d.load-1,{modifier:plan.modifier+2,wear:p.application==='fold'?1:0});
+   // A mastered application distributes stress through opened positions.
+   // A third personal route buffers fold collapse without granting proof.
+   if(p.personal&&(p.personal!==a||p.routing.length>personalRoutingLimit(s,a,l,m))||r<=d.minimum||p.routing.some(k=>!m.open.includes(k))||loadCapacity(l,m)<d.load+1)return bad;
+   const redundant=p.routing.length===3;
+   return spend(d.cost+(redundant?4:2),Math.max(0,d.load-(redundant?2:1)),{modifier:plan.modifier+2,wear:p.application==='fold'&&!redundant?1:0});
   }
   return authorityApplication(s,a,t,l,m,spend(d.cost,d.load,{proof:r===d.minimum?proofNames[d.proof-1]:null,wear:p.application==='fold'?1:0}));}
  const k=p.kind;

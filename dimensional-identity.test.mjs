@@ -197,3 +197,18 @@ test('Absolute Boundary Body raises a real early anchored ward without awarding 
  // Conventional boundary evidence still has to be earned through the ordinary route.
  const later=heritage(extended(),'absolute-boundary-body');later.embodiedAscension=true;boundaryReady(later);act(later,raise(later));assert.equal(m(later).proofs.length,7);assert.equal(m(later).proofs.at(-1),'boundary');
 });
+
+test('congenital Infinite Lattice supports a paid redundant personal fold before ordinary boundary attainment',()=>{
+ for(const inherited of [false,true]){
+  const s=inherited?heritage(setup('C'),'infinite-lattice-body'):setup('C');s.embodiedAscension=true;reach(s,5);refill(s);
+  const pair={...use('fold','west'),dimensionalUse:{law:'da',application:'fold',anchor:'west',routing:['junction-1','junction-2'],personal:'a'}};
+  const triple={...pair,dimensionalUse:{...pair.dimensionalUse,routing:[...pair.dimensionalUse.routing,'junction-3']}};
+  validateDimensionalTarget(s,pair);
+  const normal=plan(s,pair);assert.equal(normal.reason,undefined);
+  if(!inherited){assert.throws(()=>validateDimensionalTarget(s,triple),/personal spatial routing/);assert.equal(plan(s,triple).reason,'dimensional-capability');continue;}
+  validateDimensionalTarget(s,triple);const redundant=plan(s,triple);assert.equal(redundant.reason,undefined);assert.equal(redundant.sru,normal.sru+2);assert.equal(redundant.strain,Math.max(0,normal.strain-1));assert.equal(redundant.wear,0);assert.equal(normal.wear,1);
+  const before=m(s).sru,integrity=m(s).integrity,out=act(s,triple,false);assert.equal(out.sruDelta,-redundant.sru);assert.equal(m(s).sru,before-redundant.sru);assert.equal(m(s).integrity,integrity);assert.equal(m(s).proofs.length,5);assert.deepEqual(v(s).constitutions,[]);
+  assert.throws(()=>validateDimensionalTarget(s,{...triple,dimensionalUse:{...triple.dimensionalUse,routing:['junction-1','junction-1','junction-3']}}),/personal spatial routing/);
+  assert.equal(plan(s,{...triple,dimensionalUse:{...triple.dimensionalUse,routing:['junction-1','junction-2','junction-216']}}).reason,'dimensional-capability');
+ }
+});
