@@ -6,6 +6,7 @@ import {genesisMethodProven} from './transmutation-apex.mjs';
 import {historicalCovenant} from './covenant.mjs';
 import {historicalMysticism} from './mysticism.mjs';
 import {historicalGodhood} from './godhood.mjs';
+import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates} from './martial-mc01.mjs';
 import {historicalArcane} from './arcane.mjs';
 import {historicalSoul} from './soul.mjs';
@@ -1311,7 +1312,7 @@ export function inspectMysticStudy(s,actorId,principal,study){
 }
 function planMysticMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.mysticMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'mystic-method-capability'};
- if(!validId(id)||!id.startsWith('original-mystic-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinaryMysticApplication)||t.context.actorId!==a||t.location!==actor.location||!method?.mysticismUse?.focus||method.mysticismUse.law!==t.mysticismUse.law||method.mysticismUse.site!==t.mysticismUse.site||!mysticMethodProven(s,a,id))return bad;
+ if(!validId(id)||!id.startsWith('original-mystic-')||!actor?.living?.health.hp||!practicalNativeTask(t,x=>ordinaryMysticApplication(x)||x.mysticismUse?.mode==='incarnation'&&Object.keys(x).every(k=>['location','progress','context','mysticismUse'].includes(k))&&Object.keys(x.mysticismUse).every(k=>['law','site','mode'].includes(k)))||t.context.actorId!==a||t.location!==actor.location||!method?.mysticismUse?.focus||method.mysticismUse.law!==t.mysticismUse.law||method.mysticismUse.site!==t.mysticismUse.site||!mysticMethodProven(s,a,id))return bad;
  const target={...t,mysticismUse:{...t.mysticismUse,focus:method.mysticismUse.focus}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateMysticism(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
@@ -1434,10 +1435,7 @@ export function inspectDivineMethod(s,actorId,principal,design){
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{divineMethod:structuredClone(design)},seconds:p.action.seconds,deuCost:p.godhood.deu};
 }
-function divineMethodProven(s,a,id){
- const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'],shaping=method?.godhoodUse?.shaping;
- return Number.isSafeInteger(shaping)&&method.context?.actorId===a&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.uses===0&&t.context.successFacts.includes(proof)&&t.godhoodUse?.law===method.godhoodUse.law&&t.godhoodUse.domain===method.godhoodUse.domain&&t.godhoodUse.mode==='anchor'&&t.godhoodUse.shaping===shaping);
-}
+
 function planDivineMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.divineMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'divine-method-capability'};
  if(!validId(id)||!id.startsWith('original-divine-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinaryDivineApplication)||t.context.actorId!==a||t.location!==actor.location||!method?.godhoodUse?.shaping||method.godhoodUse.law!==t.godhoodUse.law||method.godhoodUse.domain!==t.godhoodUse.domain||!divineMethodProven(s,a,id))return bad;

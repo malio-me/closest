@@ -83,3 +83,12 @@ test('patron-approved World Sanctum defends its owner at the linked shrine using
  while(m(s).domain.remaining)protectSacredExposure(s,a,scene,hit,true);
  assert.equal(protectSacredExposure(s,a,scene,hit,true).report,undefined);validateMysticism(s);
 });
+
+test('focused sacred incarnation spends actual charge and both finite capacities at a remote local task',()=>{
+ const s=fourteen();fill(s);s.actors.a.location='hill';
+ const x={...mission(s,'incarnation-focus','incarnation',a,'hill'),mysticismUse:{law:'my',site,mode:'incarnation',focus:2}};
+ const before=m(s).domain.remaining,uses=m(s).incarnation.remaining,charge=m(s).charge;
+ assert.equal(plan(s,x).charge,2);act(s,x,a,false);assert.equal(m(s).domain.remaining,before-1);assert.equal(m(s).incarnation.remaining,uses-1);assert.equal(m(s).charge,charge-2);
+ const n=structuredClone(s);n.actors.god.living.health.hp=0;assert.ok(plan(n,x).reason);
+ const stale=structuredClone(s);stale.mysticism.a.incarnation.until=stale.time;assert.ok(plan(stale,x).reason);assert.equal(grade(s),14);
+});

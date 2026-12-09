@@ -844,6 +844,14 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  assert.equal(sweepPlan(s,sever).ready,false);assert.equal(wardPlan(s,sever).ready,false);
  const hp=s.actors.b.living.health.hp,cut=use(s,severPlan(s,sever));s=cut.state;
  assert.equal(cut.result.combat.severedGuard,'brace',JSON.stringify(cut.result));assert.equal(s.actors.b.living.health.hp,hp);assert.equal(s.actors.b.combatGuard,undefined);assert.equal(conceptRecord(s,sever).remaining,1);assert.equal(conceptRecord(s,sever).demonstrated,true);assert.equal(severPlan(s,sever).ready,false);
+ {const {prepareTechniqueUse,applyTechniqueUse}=await import('./martial-depth.mjs');const {nativeCreationReady,prepareCreationPrecision}=await import('./creation-convergence.mjs');
+  const n=structuredClone(s),recipe={native:[{system:'martial',subject:sever,minimum:0,application:'intent'}]};
+  const task={location:n.actors.a.location,goods:{seconds:2,dc:1}},q={actorId:'a',intent:'craft'};
+  n.goods??={};n.goods.recipes??={};n.goods.recipes['personal-blade-work']={creation:recipe};
+  assert.equal(nativeCreationReady(n,'a',recipe),true);const p=prepareCreationPrecision(n,q,task,{recipe:'personal-blade-work'},{prepareTechniqueUse});assert.ok(p.technique,JSON.stringify(p));
+  const before=n.martial.a.vital,receipt=applyTechniqueUse(n,q,p.technique);assert.equal(n.martial.a.vital,before-p.technique.cost);assert.equal(receipt.personalManifestation.remaining,0);
+  assert.equal(prepareCreationPrecision(n,q,task,{recipe:'personal-blade-work'},{prepareTechniqueUse}).reason,'personal-blades-inactive');
+ }
  s=endConcept(s,sever);made=create(s,three);s=made.state;const crown=made.id;
  s=raiseConcept(s,crown);assert.equal(conceptRecord(s,crown).remaining,6);s=guarded(s);const combined=use(s,severPlan(s,crown));s=combined.state;assert.equal(combined.result.combat.severedGuard,'brace');assert.equal(conceptRecord(s,crown).remaining,5);
  s=endConcept(s,crown);s=raiseConcept(s,fusion);s=guarded(s);assert.equal(severPlan(s,fusion).ready,false);assert.equal(conceptRecord(s,fusion).remaining,4);validate(s);

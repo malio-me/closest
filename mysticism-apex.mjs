@@ -56,7 +56,7 @@ export function prepareApex(s,q,t,m,l,plan,spend,certain,approved){const a=q.act
  if(t.mysticismUse?.mode&&t.context.actorId===a){if(p.mode==='sanctum'){const f=linkedSanctumAt(s,p.site);return n>=2&&f&&live(s,f[0])&&ownDomain(s,f[1],f[1].sanctum.site,seconds)?{...plan,kind:'use-sanctum',source:f[0],modifier:8}:bad;}
   if(n<14||!incarnation(s,m,seconds)||m.incarnation.site!==p.site)return bad;
   if(p.mode==='sovereign')return domain&&approved('sovereignty')&&req.mission===q.targetId?spend(10,{kind:'use-sovereign',modifier:10}):bad;
-  if(p.mode==='incarnation')return {...plan,kind:'use-incarnation',modifier:9};}
+  if(p.mode==='incarnation')return own(p,'focus')?spend(p.focus,{kind:'use-incarnation',modifier:9+p.focus}):{...plan,kind:'use-incarnation',modifier:9};}
  return bad;
 }
 export function applyApex(s,q,plan,success,earn){const a=q.actorId,m=mFor(s,a),l=s.mysticismLaws?.[m?.law],{p,kind}=plan;

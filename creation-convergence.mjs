@@ -15,7 +15,7 @@ export function validConvergence(s,r){
   if(x.system==='martial'){
    const p=s.martialTechniques?.[x.subject],l=s.martialLaws?.[p?.law];
    // Minimum counts the actual refined routing of this technique, not a universal rank.
-   return !!l?.depth&&int(x.minimum,1,p.pathways.length)&&(!own(x,'application')||x.application==='focus'&&p.applications.includes('focus'));
+   return !!l?.depth&&(p.personalBlade?x.minimum===0&&x.application==='intent'&&p.bladeConcept?.effect==='sever':int(x.minimum,1,p.pathways.length)&&(!own(x,'application')||x.application==='focus'&&p.applications.includes('focus')));
   }
   if(x.system==='arcane'){
    const p=s.arcaneSpells?.[x.subject],l=s.arcaneLaws?.[p?.law];
@@ -43,7 +43,7 @@ export function nativeCreationReady(s,a,d){
  return (d.native??[]).every(x=>{
   if(x.system==='martial'){
    const p=s.martialTechniques[x.subject],m=s.martial?.[a],l=s.martialLaws[p.law];
-   return !!m?.depth&&m.awake&&m.law===p.law&&m.depth.techniques[x.subject]?.proven===true&&(!p.knowledge||s.actors[a].knowledge.includes(p.knowledge))&&p.pathways.every(k=>m.open.includes(k))&&p.pathways.filter(k=>m.depth.refined[k]===l.depth.refinement[k]&&Object.hasOwn(l.depth.refinement,k)).length>=x.minimum;
+   return !!m?.depth&&m.awake&&m.law===p.law&&m.depth.techniques[x.subject]?.proven===true&&(!p.knowledge||s.actors[a].knowledge.includes(p.knowledge))&&(p.personalBlade?p.personalBlade===a&&p.bladeConcept?.effect==='sever'&&m.depth.techniques[x.subject].bladeWitness===true:p.pathways.every(k=>m.open.includes(k))&&p.pathways.filter(k=>m.depth.refined[k]===l.depth.refinement[k]&&Object.hasOwn(l.depth.refinement,k)).length>=x.minimum);
   }
   if(x.system==='arcane'){
    const m=s.arcane?.[a],p=s.arcaneSpells[x.subject];
@@ -138,7 +138,7 @@ export function prepareCreationPrecision(s,q,t,creation,{prepareSoulAccess,prepa
   let p;
   if(x.system==='martial'){
    const technique=s.martialTechniques[x.subject];
-   p=prepareTechniqueUse(s,q,{location:t.location,context,martialUse:{law:technique.law,technique:x.subject,application:x.application}});
+   p=prepareTechniqueUse(s,q,{location:t.location,context,martialUse:{law:technique.law,technique:x.subject,application:x.application}},true);
    if(p?.reason)return p;out.technique=p;
   }else if(x.system==='soul'){
    p=prepareSoulAccess(s,q,{location:t.location,context,soulAccess:{law:x.subject,minimum:x.minimum,su:4}});

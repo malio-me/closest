@@ -114,3 +114,15 @@ test('earned Supreme Divinity extends the same prepaid manifestation through its
  const before=structuredClone(m(s)),out=protectDivineManifestation(s,a,{location:'realm',combatImpact:true},{onSuccess:{damage:1000,damageKind:'magical'}},true);
  assert.equal(out.report.absorbed,312);assert.equal(out.plan.onSuccess.damage,688);assert.deepEqual(m(s).continuity,before.continuity);assert.deepEqual(m(s).network,before.network);assert.deepEqual(m(s).proofs,before.proofs);assert.equal(m(s).deu,before.deu);assert.equal(m(s).manifestation.remaining,before.manifestation.remaining-1);validateGodhood(s);
 });
+
+test('a demonstrated personal existence anchor can replenish its local finite source without earning Primordial rank',()=>{
+ const s=established();s.embodiedAscension=true;fill(s);
+ const id='original-divine-'+'a'.repeat(32),manual='fact-'+id,proof=manual+'-proven';
+ s.world.facts[manual]={entityId:id,kind:'fact'};s.world.facts[proof]={entityId:id,kind:'fact'};s.actors.god.knowledge.push(manual);
+ const method={...use(a,'anchor'),context:{...use(a,'anchor').context,requiresKnowledge:['domain-fact',manual],successFacts:[proof]},godhoodUse:{law:'firm',domain:'hearth',mode:'anchor',shaping:2}};
+ s.targets[id+'-prove']=method;act(s,method);method.progress=1;method.context.uses=0;s.actors.god.knowledge.push(proof);
+ const x=s.targets.repair=t('restore-essence-source',{subject:'hearth',source:'spring',amount:2000,method:id});
+ const before=stock(s),reserve=m(s).deu,dp=s.divinities.god.dp;const wrong=structuredClone(s);wrong.actors.god.knowledge=wrong.actors.god.knowledge.filter(k=>k!==proof);assert.ok(plan(wrong,wrong.targets.repair).reason);
+ act(s,x,a,false);assert.equal(stock(s),before);assert.equal(m(s).deu,reserve-6000);
+ const done=act(s,x);assert.equal(done.restored,2000);assert.equal(stock(s),before+2000);assert.equal(m(s).deu,reserve-12000);assert.equal(r(s),4);assert.equal(m(s).primordial,undefined);assert.equal(s.divinities.god.dp,dp);
+});
