@@ -1,5 +1,9 @@
 # Elyndra — completion roadmap and binding design direction
 
+## 9 December — independent simultaneous Martial expressions
+
+Divine integration `73a7c61` passed 259/260; source fixture used invalid non-`fact-` identifiers. Correct fixture without weakening registry. Extend existing `personalBlades` record with optional bounded `parallelBlades` only for individually witnessed evolved concepts. Ordinary Martial Manifestation realm permits two independent live expressions; innate Thousandfold Heavenly Meridian permits two at Intent and three at Manifestation. Shared Vital Force and action clock remain authoritative, each activation paid, distinct reserves and expiry, no duplicate activation or simultaneous fusion, no extra attack. Binding's exhausted reserve remains occupied while its actual hold is live. Existing singleton shape remains valid. Test independent costs, use, expiry, restrictions and preservation of fusion. Provisional capacity choices use actual native congenital architecture rather than generic potential alone. No campaign migration or main change. Further native evolution remains open. CI pending.
+
 ## 9 December — distinct divine personal expression foundations
 
 Native package `290c7e4` passed 247/247 focused tests. Follow-up adds end-to-end registered context, actual resolver expenditure/discovery, exact-once replay and system windows for sacred concentration, source measurements and personal communion. New CI pending.

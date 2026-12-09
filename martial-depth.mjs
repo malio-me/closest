@@ -1,7 +1,7 @@
 import {scopeContains,scopeLeaves,terrainCondition,worldAnnihilated} from './world-scope.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 import {appliedTechniqueBenefit} from './martial-mastery.mjs';
-import {aptitudeGrade,martialTraitBonuses} from './martial-identity.mjs';
+import {aptitudeGrade,martialTraitBonuses,innateMartialGift} from './martial-identity.mjs';
 import {architectureTechniqueCost} from './martial-architecture.mjs';
 import {weaponTransfer} from './martial-supreme.mjs';
 import {apexStudyAllowed,apexUse} from './martial-apex.mjs';
@@ -23,7 +23,12 @@ export function bladeConceptAllows(s,t,effect){const c=t?.bladeConcept;return c?
 export function bladeConceptReady(s,a,t){const m=s.martial?.[a],c=t?.bladeConcept;if(!c)return true;return m?.depth?.techniques[c.parent]?.bladeDevelopment==='mature'&&m.mc01?.embodiment?.includes(c.effect==='concord'?'manifestation':'intent')&&(c.effect!=='concord'||Array.isArray(c.components)&&c.components.every(k=>m.depth.techniques[k]?.proven&&m.depth.techniques[k]?.bladeWitness===true));}
 export function witnessBladeConcept(s,a,k,effect){const t=s.martialTechniques?.[k],v=s.martial?.[a]?.depth?.techniques[k];if(t?.personalBlade===a&&t.bladeConcept?.effect===effect&&v?.proven)v.bladeWitness=true;}
 export function bladeApplication(s,a,k,application){const m=s.martial?.[a],v=m?.depth?.techniques[k];return s.martialTechniques?.[k]?.personalBlade===a&&v?.proven&&!s.martialTechniques[k].bladeConcept&&(application==='strike'||application==='projection'&&v.bladeRefined&&m.mc01?.embodiment?.includes('external')||application==='intent'&&v.bladeDevelopment==='mature'&&m.mc01?.embodiment?.includes('intent'));}
-export function personalBladeReceipt(s,a,k,application){const m=s.martial[a],b=m.personalBlades,p=bladeProfile(m.depth.techniques[k],s.martialTechniques[k]),concept=s.martialTechniques[k].bladeConcept;return {name:s.martialTechniques[k].name,stage:p.stage,...(concept?{concept:concept.effect}:{}),remaining:b?.technique===k?b.remaining:0,...(application?{application,until:b.until}:{} )};}
+export function bladeExpressions(m){return [m?.personalBlades,...(m?.parallelBlades??[])].filter(Boolean);}
+export function bladeExpression(m,k){return bladeExpressions(m).find(b=>b.technique===k);}
+export function bladeOccupied(s,a,b){return b.location===s.actors[a].location&&b.until>s.time&&(b.remaining>0||Object.values(s.actors).some(v=>v.location===b.location&&v.combatHold?.holder===a&&v.combatHold.phase==='bound'&&v.combatHold.until>s.time&&s.targets[v.combatHold.targetId]?.martialUse?.technique===b.technique));}
+export function bladeControlLimit(s,a){const m=s.martial?.[a],l=s.martialLaws?.[m?.law];if(!m||!l||!s.embodiedAscension)return 1;const parallel=innateMartialGift(s,a,l,'thousandfold-heavenly-meridian');return m.mc01?.embodiment?.includes('manifestation')?(parallel?3:2):parallel&&m.mc01?.embodiment?.includes('intent')?2:1;}
+export function independentBlade(s,a,k){const t=s.martialTechniques?.[k],v=s.martial?.[a]?.depth?.techniques[k];return !!(t?.personalBlade===a&&t.bladeConcept&&t.bladeConcept.effect!=='concord'&&v?.bladeWitness===true&&bladeConceptReady(s,a,t));}
+export function personalBladeReceipt(s,a,k,application){const m=s.martial[a],b=bladeExpression(m,k),p=bladeProfile(m.depth.techniques[k],s.martialTechniques[k]),concept=s.martialTechniques[k].bladeConcept;return {name:s.martialTechniques[k].name,stage:p.stage,...(concept?{concept:concept.effect}:{}),remaining:b?.technique===k?b.remaining:0,...(application?{application,until:b.until}:{} )};}
 export const deepKinds=['refine-pathway','form-dantian','study-technique','prove-technique'];
 export function validateDepthLaw(l){
  if(l.depth===undefined)return;const d=l.depth;
@@ -73,7 +78,7 @@ export function prepareTechniqueUse(s,q,t){
  const u=t.martialUse;if(!u)return null;const m=s.martial?.[q.actorId],x=tech(s,u.technique,u.law);
  if(!m||m.law!==u.law||!m.depth?.techniques[u.technique]?.proven||!eligible(m,x)||!embodimentUseAllowed(s.martialLaws[m.law],m,u.technique,u.application))return {reason:'technique-capability'};
  let bladeUses=0;
- if(x.personalBlade){const b=m.personalBlades,c=t.combat,v=m.depth.techniques[u.technique],profile=bladeProfile(v,x),projected=u.application!=='strike',guard=c?.kind==='guard';bladeUses=projected?profile.volley:1;
+ if(x.personalBlade){const b=bladeExpression(m,u.technique),c=t.combat,v=m.depth.techniques[u.technique],profile=bladeProfile(v,x),projected=u.application!=='strike',guard=c?.kind==='guard';bladeUses=projected?profile.volley:1;
   if(x.bladeConcept){bladeUses=1;if(!c||!bladeConceptReady(s,q.actorId,x)||!b||b.technique!==u.technique||b.location!==s.actors[q.actorId].location||b.until-s.time<t.context.seconds+(guard?30:c.mode==='bind-intent'?18:0)||b.remaining<1||c.weapon||c.investment||u.scope||!(guard&&bladeConceptAllows(s,x,c.redirect===true?'redirection':'ward')&&u.application==='projection'&&c.mode==='counter'&&c.against==='kinetic'||c.kind==='area'&&bladeConceptAllows(s,x,'sweep')&&u.application==='intent'&&c.damageKind==='kinetic'&&c.opponents.length<=3&&(c.reach??2)<=15||c.kind==='control'&&((c.mode==='sever-guard'&&bladeConceptAllows(s,x,'sever'))||(c.mode==='devour-vital'&&bladeConceptAllows(s,x,'hunger'))||(c.mode==='bind-intent'&&bladeConceptAllows(s,x,'binding'))||(c.mode==='displace-intent'&&bladeConceptAllows(s,x,'displacement')))&&u.application==='intent'))return {reason:'personal-blades-inactive'};}
   else if(c?.redirect||!bladeApplication(s,q.actorId,u.technique,u.application)||!b||b.technique!==u.technique||b.location!==s.actors[q.actorId].location||b.until-s.time<t.context.seconds+(guard?30:0)||b.remaining<bladeUses||(!guard&&c?.kind!=='strike')||guard&&(!v.bladeDevelopment||u.application!=='projection'||c.mode!=='counter'||c.against!=='kinetic')||(!guard&&(c.reach??2)>(u.application==='intent'?15:projected?10:2))||c.weapon||c.investment||u.scope)return {reason:'personal-blades-inactive'};
  }
@@ -94,4 +99,4 @@ export function prepareTechniqueUse(s,q,t){
  return {...result,cost:paid,geography:{scope:u.scope,regions,guard,output,stamina,...(structural?{annihilation:true}:{})}};
 
 }
-export function applyTechniqueUse(s,q,p){const m=s.martial[q.actorId];m.vital-=p.cost;let personal;if(p.personalBlade){m.personalBlades.remaining-=p.bladeUses;personal=personalBladeReceipt(s,q.actorId,p.technique,p.bladeApplication);}return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier,...(personal?{personalManifestation:personal}:{})};}
+export function applyTechniqueUse(s,q,p){const m=s.martial[q.actorId];m.vital-=p.cost;let personal;if(p.personalBlade){bladeExpression(m,p.technique).remaining-=p.bladeUses;personal=personalBladeReceipt(s,q.actorId,p.technique,p.bladeApplication);}return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier,...(personal?{personalManifestation:personal}:{})};}
