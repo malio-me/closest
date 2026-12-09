@@ -225,3 +225,16 @@ test('a demonstrated personal fold mends a previously traversed severed rift thr
  const old=[...m(s).riftHistory],resident=structuredClone(s.actors.b),ward=m(s).sanctuary.remaining;
  const result=act(s,restore);assert.deepEqual(result.riftEffect.rifts,['rift']);assert.equal(r.severedAt,undefined);assert.equal(m(s).sanctuary.remaining,ward-1);assert.deepEqual(m(s).riftHistory,old);assert.deepEqual(s.actors.b,resident);assert.equal(v(s).attainment.number,14);validateDimensional(s);
 });
+
+test('a personal fold adds a paid persistent alternate Inner World corridor without replacing the original or granting advancement',()=>{
+ const s=reachApex(apex(true),17),id='original-spatial-'+'b'.repeat(32),manual='fact-'+id,proof=manual+'-proven';
+ const method={...use('fold','far'),location:'far-realm',context:{...use('fold','far').context,requiresKnowledge:[manual],successFacts:[proof]},dimensionalUse:{law:'da',application:'fold',anchor:'far',personal:'a',routing:['junction-1','junction-2','junction-3']}};
+ s.world.entities[id]={kind:'manual'};s.world.facts[manual]={entityId:id,kind:'fact'};s.world.facts[proof]={entityId:id,kind:'fact'};s.actors.a.knowledge.push(manual);s.targets[id+'-prove']=method;refill(s);act(s,method);method.progress=1;method.context.uses=0;s.actors.a.knowledge.push(proof);
+ s.world.entities['second-rift']={};s.world.facts['fact-second-rift']={entityId:'second-rift',kind:'fact'};s.actors.a.knowledge.push('fact-second-rift');registerDimensional(s,{dimensionalRifts:{'second-rift':{law:'da',from:'far',to:'east',fact:'fact-second-rift',opensAt:0,closesAt:1000000,requires:['walk'],mana:5}}});
+ refill(s);act(s,here(s,'cross-rift',{subject:'second-rift',seconds:6}));assert.equal(s.actors.a.location,'east');refill(s);act(s,here(s,'realmwalk',{subject:'second-rift',anchor:'east',seconds:6}));assert.equal(s.actors.a.location,'far-realm');refill(s);act(s,cross(s));refill(s);if(m(s).inner.boundary.until<=s.time)act(s,boundary(s));refill(s);
+ const x=ax(s,'weave-world-corridor',{rift:'second-rift',anchor:'east',method:id}),old=structuredClone(m(s).inner.corridor),stock=s.goods.stocks.a.ore,remaining=m(s).inner.boundary.remaining;
+ const noProof=structuredClone(s);noProof.actors.a.knowledge=noProof.actors.a.knowledge.filter(k=>k!==proof);assert.equal(plan(noProof,x).reason,'dimensional-capability');
+ act(s,x,false);assert.equal(m(s).inner.alternate,undefined);assert.equal(s.goods.stocks.a.ore,stock-4);assert.equal(m(s).inner.boundary.remaining,remaining-1);refill(s);if(m(s).inner.boundary.until<=s.time)act(s,boundary(s));refill(s);
+ const r=act(s,x);assert.equal(r.alternateCorridor.method,id);assert.equal(s.goods.stocks.a.ore,stock-8);assert.deepEqual(m(s).inner.corridor,old);assert.equal(m(s).inner.alternate.used,false);assert.equal(v(s).attainment.number,17);
+ const crossAlt=()=>ax(s,'cross-world-corridor',{rift:'second-rift',anchor:'east'});refill(s);act(s,crossAlt());assert.equal(s.actors.a.location,'east');assert.equal(m(s).inner.alternate.used,true);refill(s);act(s,crossAlt());assert.equal(s.actors.a.location,'inner-entry');refill(s);act(s,cross(s));assert.equal(s.actors.a.location,'far-realm');assert.equal(v(s).attainment.number,17);assert.deepEqual(m(s).inner.corridor,old);validateDimensional(s);
+});
