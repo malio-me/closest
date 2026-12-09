@@ -268,7 +268,7 @@ export function currentRulesReason(s){
 // Do not copy finite essence sources, named opponents, gifts, consent,
 // secret techniques, or world-specific advancement proofs between places.
 const conventionalTraining={
- martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','open-linked-pathways','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique','restore-meridian','evolve-constitution']),
+ martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','open-linked-pathways','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique','restore-meridian','evolve-constitution','raise-personal-blades','refine-personal-blades']),
  soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward','restore-soul-anchor','evolve-soul-constitution']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence','restore-circuit','evolve-arcane-trait']),
  runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','draft-pattern','practice-pattern','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
@@ -471,6 +471,10 @@ function contextualTraining(s,actorId){
   }
   if(martial?.awake){
    offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
+   for(const [subject,proof] of Object.entries(martial.depth?.techniques??{}))if(proof.proven&&s.martialTechniques[subject]?.personalBlade===actorId){
+    established('martial','raise-personal-blades',{subject,cost:0,vitalCost:10},3);
+    if(!proof.bladeRefined)established('martial','refine-personal-blades',{subject,cost:0,vitalCost:6},12);
+   }
    for(const p of mcCompletionCandidates(s,actorId)){
     if(Object.values(s.targets).some(t=>t.location===actor.location&&t.martial?.law===martial.law&&t.martial.kind===p.kind&&t.martial.subject===p.subject))continue;
     const target={location:actor.location,progress:0,martial:{law:martial.law,seconds:30,dc:8,cost:0,...p}};
@@ -966,17 +970,23 @@ export function inspectOriginalFormula(s,actorId,principal,formula){
 // arbitrary modifier, free mastery or reserved advancement technique.
 function validTechniqueDesign(x){
  if(!record(x)||typeof x.name!=='string'||!x.name.trim()||x.name.length>80||!validId(x.application))return false;
+ if(Object.hasOwn(x,'manifestation'))return Object.keys(x).length===4&&x.manifestation==='blade'&&x.application==='strike'&&Array.isArray(x.pathways)&&x.pathways.length===0;
  const routing=Object.hasOwn(x,'pathways'),p=routing?x.pathways:x.additionalPathways;
  return (routing?Object.keys(x).length===3&&['reinforcement','projection','focus'].includes(x.application):Object.keys(x).length===4&&validId(x.template))&&Array.isArray(p)&&p.length>=1&&p.length<=4&&p.every(validId)&&new Set(p).size===p.length;
 }
 function originalTechniquePlan(s,a,x){
  if(!validTechniqueDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
  const actor=s.actors[a],m=s.martial?.[a],l=s.martialLaws?.[m?.law],source=s.martialTechniques?.[x.template];
- if(!l?.depth||!m.awake||!m.depth)return null;
+ const personal=x.manifestation==='blade';
+ if(!l?.depth||!m.awake||(!m.depth&&!personal)||personal&&(!s.embodiedAscension||!l.refinementLaw||!m.mc01))return null;
  const independent=Object.hasOwn(x,'pathways'),routed=independent?x.pathways:x.additionalPathways;
  if(routed.some(k=>!m.open.includes(k)||!Object.hasOwn(l.depth.refinement,k)||m.depth.refined[k]!==l.depth.refinement[k]))return null;
  let technique,pathways;
- if(independent){
+ if(personal){
+  // Vital Awakening permits shaping force at the body, not independent flight.
+  // The personal expression must be separately proven, raised and funded.
+  pathways=[];technique={law:m.law,name:x.name.trim(),pathways,sea:false,benchmark:4,vitalCost:2,modifier:1,applications:['strike'],personalBlade:a};
+ }else if(independent){
   // Foundational techniques arise from integrated anatomy and intended
   // application, not obligatory possession of someone else's technique.
   // These conservative candidate costs use the same native mastery law.
@@ -984,7 +994,7 @@ function originalTechniquePlan(s,a,x){
   pathways=[...routed].sort();
   technique={law:m.law,name:x.name.trim(),pathways,sea:x.application==='projection',benchmark:2+2*pathways.length,vitalCost:2+pathways.length,modifier:1+pathways.length,applications:[x.application]};
  }else{
-  if(!m.depth.techniques[x.template]?.proven||source?.law!==m.law||!source.applications.includes(x.application)||source.knowledge&&!actor.knowledge.includes(source.knowledge))return null;
+  if(source?.personalBlade||!m.depth.techniques[x.template]?.proven||source?.law!==m.law||!source.applications.includes(x.application)||source.knowledge&&!actor.knowledge.includes(source.knowledge))return null;
   if([...Object.values(l.mc01?.embodiment??{}),...Object.values(l.mc01?.apex??{})].some(z=>z.technique===x.template)||routed.some(k=>source.pathways.includes(k)))return null;
   pathways=[...source.pathways,...routed].sort();
   const extra=routed.length;
@@ -992,11 +1002,11 @@ function originalTechniquePlan(s,a,x){
  }
  const id='original-technique-'+hash([a,technique.law,technique.name,pathways,x.application]).slice(0,32),manual='fact-'+id,targetId=id+'-study';
  if(s.martialTechniques?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]?{id,targetId,state:s}:null;
- if(Object.entries(s.martialTechniques??{}).some(([k,p])=>p.law===m.law&&(m.depth.techniques[k]||p.knowledge&&actor.knowledge.includes(p.knowledge))&&p.applications.includes(x.application)&&JSON.stringify([...p.pathways].sort())===JSON.stringify(pathways)))return null;
+ if(Object.entries(s.martialTechniques??{}).some(([k,p])=>personal?p.personalBlade===a:p.law===m.law&&(m.depth?.techniques[k]||p.knowledge&&actor.knowledge.includes(p.knowledge))&&p.applications.includes(x.application)&&JSON.stringify([...p.pathways].sort())===JSON.stringify(pathways)))return null;
  const n=structuredClone(s),targets={};technique.knowledge=manual;
  for(const kind of ['study','prove'])targets[id+'-'+kind]={location:actor.location,progress:0,martial:{law:m.law,kind:kind+'-technique',subject:id,seconds:8,cost:0,dc:8,vitalCost:technique.vitalCost,...(kind==='study'?{effort:2}:{})}};
  try{
-  applyRegistration(n,{entities:{[id]:{kind:'manual',name:technique.name,summary:'Personal Martial routing developed by '+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Personal technique '+technique.name+': '+pathways.join(', ')+'; '+x.application+'.'}},martialTechniques:{[id]:technique},targets});
+  applyRegistration(n,{entities:{[id]:{kind:'manual',name:technique.name,summary:(personal?'Personal Martial manifestation foundation developed by ':'Personal Martial routing developed by ')+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:(personal?'Personal blade manifestation foundation ':'Personal technique ')+technique.name+': '+(personal?'contact-bound Vital Force shaping':pathways.join(', '))+'; '+x.application+'.'}},martialTechniques:{[id]:technique},targets});
   applyReveal(n,{actorId:a,facts:[manual]});validateMartial(n);validateRegistry(n);
  }catch{return null;}
  return {id,targetId,state:n};
@@ -1434,6 +1444,7 @@ function formulaSharePlan(s,a,x){
  if(!subject.startsWith(divine?'original-divine-':cooperative?'original-covenant-':mystic?'original-mystic-':genesis?'original-genesis-':spatial?'original-spatial-':soul?'original-soul-':martial?'original-technique-':runic?'original-pattern-':'original-spell-'))return null;
  const teacher=s.actors[a],learner=s.actors[x.recipient],spell=soul||spatial||genesis||mystic||cooperative||divine?s.world?.entities[subject]:martial?s.martialTechniques?.[subject]:runic?s.runicPatterns?.[subject]:s.arcaneSpells?.[subject],manual=soul||spatial||genesis||mystic||cooperative||divine?'fact-'+subject:martial?spell?.knowledge:spell?.manual;
  const proven=divine?divineMethodProven(s,a,subject):cooperative?covenantMethodProven(s,a,subject):mystic?mysticMethodProven(s,a,subject):genesis?genesisMethodProven(s,a,subject):spatial?spatialMethodProven(s,a,subject):soul?!!s.targets[subject+'-prove']&&soulMethodProven(s,a,subject):martial?s.martial?.[a]?.depth?.techniques[subject]?.proven:runic?Object.entries(s.runicArtifacts??{}).some(([site,v])=>s.runicSites[site]?.pattern===subject&&(v.creator??v.owner)===a&&v.proven):s.arcane?.[a]?.spells?.[subject]?.proven;
+ if(martial&&spell?.personalBlade)return null;
  if(!teacher?.living?.health.hp||!learner?.living?.health.hp||teacher.location!==learner.location||!manual||!teacher.knowledge.includes(manual)||!proven||learner.knowledge.includes(manual))return null;
  // Require an already disclosed local actor, rather than probing hidden IDs.
  const disclosed=teacher.controller===learner.controller&&!teacher.agency&&!learner.agency||Object.values(s.targets).some(t=>t.location===teacher.location&&!t.secret&&(t.social?.npc===x.recipient||t.context?.actorId===a&&t.combat?.opponent===x.recipient&&t.context.requiresKnowledge.every(k=>teacher.knowledge.includes(k))))||teacher.knowledge.some(k=>s.world?.entities[s.world.facts[k]?.entityId]?.links.some(z=>z.kind==='actor'&&z.id===x.recipient));
@@ -1771,6 +1782,7 @@ function composeCombat(s,a,x,awareness){
   const {technique,application,opponent,tempo,investment,weapon}=x.martialStrike,m=s.martial?.[a],method=s.martialTechniques?.[technique],l=s.martialLaws?.[m?.law];
   if(!actor.living?.health.hp||!m?.depth?.techniques[technique]?.proven||method?.law!==m.law||!method.applications.includes(application)||method.knowledge&&!actor.knowledge.includes(method.knowledge)||!disclosedCombatOpponent(s,a,opponent,awareness))return null;
   if(['worldborne','primordial'].includes(application)&&(l?.mc01?.apex?.[application]?.technique!==technique||!m.mc01?.apex?.completed.includes(application)))return null;
+  if(method.personalBlade&&(method.personalBlade!==a||weapon||investment!==1))return null;
   const projected=['projection','intent','manifestation'].includes(application);
   if(projected){
    const stage=application==='projection'?'external':application;
@@ -3665,7 +3677,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
   // Only preparatory personal work competes with other independent growth
   // goals. A costly temporary manifestation is never raised just to idle.
-  else if(x.key==='arcane'&&['refine-spell','integrate-circuit'].includes(x.target.arcane.kind)&&personalArcaneFormula(s,actorId,x.target.arcane.subject)){
+  else if(x.key==='arcane'&&['refine-spell','integrate-circuit'].includes(x.target.arcane.kind)&&personalArcaneFormula(s,actorId,x.target.arcane.subject)||x.key==='martial'&&x.target.martial.kind==='refine-personal-blades'&&s.martialTechniques[x.target.martial.subject]?.personalBlade===actorId){
    const planning={...s,targets:{...s.targets,[id]:x.target}};
    if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-arcane'},principal).reason)add(x.key,x.target,id,'growth',25);
   }

@@ -29,7 +29,8 @@ function tech(s,k,l){const t=own(s.martialTechniques,k)?s.martialTechniques[k]:n
 function eligible(m,t){return m.awake&&(!t.sea||m.depth?.sea)&&t.pathways.every(k=>m.open.includes(k));}
 export function validateTechniques(s){
  if(s.martialTechniques!==undefined&&!rec(s.martialTechniques))throw Error('invalid martial techniques');
- for(const [k,t] of Object.entries(s.martialTechniques??{}))if(!id(k)||!only(t,['law','name','pathways','sea','benchmark','vitalCost','modifier','applications','knowledge'])||!own(s.martialLaws,t.law)||typeof t.name!=='string'||!t.name.trim()||!ids(t.pathways)||!t.pathways.length||!t.pathways.every(p=>own(s.martialLaws[t.law].pathways,p))||typeof t.sea!=='boolean'||t.sea&&!s.martialLaws[t.law].depth||!int(t.benchmark,1)||!int(t.vitalCost,1)||!int(t.modifier,1,100)||!ids(t.applications)||!t.applications.length||t.knowledge!==undefined&&(!id(t.knowledge)||!own(s.world?.facts,t.knowledge)))throw Error('invalid martial technique');
+ for(const [k,t] of Object.entries(s.martialTechniques??{}))if(!id(k)||!only(t,['law','name','pathways','sea','benchmark','vitalCost','modifier','applications','knowledge','personalBlade'])||!own(s.martialLaws,t.law)||typeof t.name!=='string'||!t.name.trim()||!ids(t.pathways)||(!t.pathways.length&&!t.personalBlade)||!t.pathways.every(p=>own(s.martialLaws[t.law].pathways,p))||typeof t.sea!=='boolean'||t.sea&&!s.martialLaws[t.law].depth||!int(t.benchmark,1)||!int(t.vitalCost,1)||!int(t.modifier,1,100)||!ids(t.applications)||!t.applications.length||t.knowledge!==undefined&&(!id(t.knowledge)||!own(s.world?.facts,t.knowledge)))throw Error('invalid martial technique');
+ for(const [k,t] of Object.entries(s.martialTechniques??{}))if(own(t,'personalBlade')&&(!id(t.personalBlade)||!s.actors[t.personalBlade]||!k.startsWith('original-technique-')||!s.embodiedAscension||!s.martialLaws[t.law].refinementLaw||!s.martialLaws[t.law].mc01||t.pathways.length||t.sea||t.benchmark!==4||t.vitalCost!==2||t.modifier!==1||t.applications.length!==1||t.applications[0]!=='strike'||t.knowledge!=='fact-'+k||!s.world?.entities[k]?.links.some(x=>x.kind==='actor'&&x.id===t.personalBlade)))throw Error('invalid personal blade foundation');
  for(const t of Object.values(s.targets))if(own(t,'martialUse')){const u=t.martialUse,x=tech(s,u?.technique,u?.law);if(!only(u,['law','technique','application','scope','annihilate'])||!x||!x.applications.includes(u.application)||!t.context||t.martial)throw Error('invalid martial application');if(own(u,'annihilate')&&(u.annihilate!==true||!own(u,'scope')||t.combat||s.worldScopes?.[u.scope]?.kind!=='world'||u.application!=='primordial'))throw Error('invalid martial annihilation');if(own(u,'scope')){const scope=s.worldScopes?.[u.scope],guard=t.combat; if(!scope||!['region','world'].includes(scope.kind)||!['worldborne','primordial'].includes(u.application)||s.martialLaws[u.law].mc01?.apex?.[u.application]?.technique!==u.technique||scope.kind==='world'&&u.application!=='primordial'||!scopeContains(s,u.scope,t.location)||t.context.seconds<12||t.context.successFacts.length||!t.context.requiresKnowledge.includes(scope.fact)||!only(t,['location','progress','context','martialUse','secret','combat'])||guard&&!(scope.kind==='region'&&guard.kind==='guard'&&guard.mode==='counter'&&guard.scaling==='native'&&guard.against==='kinetic'&&!guard.investment))throw Error('invalid geographical martial application');}}
 }
 export function validateDepth(s,m){
@@ -37,7 +38,7 @@ export function validateDepth(s,m){
  if(!only(d,['refined','sea','techniques'])||!rec(d.refined)||typeof d.sea!=='boolean'||!rec(d.techniques)||!m.awake)throw Error('invalid martial depth');
  for(const [k,v] of Object.entries(d.refined))if(!m.open.includes(k)||!own(l.depth?.refinement,k)||!int(v,1,l.depth.refinement[k]))throw Error('invalid pathway refinement');
  if(d.sea&&(!l.depth||!l.depth.dantian.requires.every(k=>d.refined[k]===l.depth.refinement[k])))throw Error('invalid dantian state');
- for(const [k,v] of Object.entries(d.techniques)){const t=tech(s,k,m.law);if(!t||!eligible(m,t)||!embodimentStudyAllowed(l,m,k)||!apexStudyAllowed(l,m,k)||!only(v,['practice','proven'])||!int(v.practice,1,t.benchmark)||typeof v.proven!=='boolean'||v.proven&&v.practice!==t.benchmark)throw Error('invalid technique mastery');}
+ for(const [k,v] of Object.entries(d.techniques)){const t=tech(s,k,m.law);if(!t||!eligible(m,t)||!embodimentStudyAllowed(l,m,k)||!apexStudyAllowed(l,m,k)||!only(v,['practice','proven','bladeRefined'])||own(v,'bladeRefined')&&(v.bladeRefined!==true||!t.personalBlade||!v.proven||!Object.entries(d.refined).some(([k,n])=>n===l.depth.refinement[k]))||!int(v.practice,1,t.benchmark)||typeof v.proven!=='boolean'||v.proven&&v.practice!==t.benchmark)throw Error('invalid technique mastery');}
 }
 export const seaReserve=(l,m)=>m.depth?.sea?l.depth.dantian.reserve:0;
 export function validateDepthTarget(s,p,l){
@@ -50,7 +51,7 @@ export function prepareDepth(s,m,p,learning,a){
  if(!m.awake)return {reason:'martial-capability'};
  if(p.kind==='refine-pathway'){if(!m.open.includes(p.subject))return {reason:'martial-capability'};sustainedRemaining=l.depth.refinement[p.subject]-(d.refined[p.subject]??0);gain=Math.min(sustainedRemaining,p.effort*learning);if(!gain)return {reason:'benchmark-ready'};}
  else if(p.kind==='form-dantian'){if(d.sea||!l.depth.dantian.requires.every(k=>d.refined[k]===l.depth.refinement[k]))return {reason:'martial-capability'};}
- else{const t=tech(s,p.subject,m.law),v=d.techniques[p.subject];if(!eligible(m,t)||!embodimentStudyAllowed(l,m,p.subject)||!apexStudyAllowed(l,m,p.subject)||t.knowledge&&!s.actors[a].knowledge.includes(t.knowledge))return {reason:'martial-capability'};
+ else{const t=tech(s,p.subject,m.law),v=d.techniques[p.subject];if(t.personalBlade&&t.personalBlade!==a||!eligible(m,t)||!embodimentStudyAllowed(l,m,p.subject)||!apexStudyAllowed(l,m,p.subject)||t.knowledge&&!s.actors[a].knowledge.includes(t.knowledge))return {reason:'martial-capability'};
   if(p.kind==='study-technique'){transfer=weaponTransfer(s,a,p.subject,p.seconds);sustainedRemaining=t.benchmark-(v?.practice??0);gain=Math.min(sustainedRemaining,p.effort*learning+(transfer?.practice??0));if(!gain)return {reason:'benchmark-ready'};}
   if(p.kind==='prove-technique'&&(v?.practice!==t.benchmark||v.proven))return {reason:'martial-capability'};
  }
@@ -60,11 +61,12 @@ export function applyDepth(m,p,gain){const d=m.depth??=empty();if(p.kind==='refi
 export function prepareTechniqueUse(s,q,t){
  const u=t.martialUse;if(!u)return null;const m=s.martial?.[q.actorId],x=tech(s,u.technique,u.law);
  if(!m||m.law!==u.law||!m.depth?.techniques[u.technique]?.proven||!eligible(m,x)||!embodimentUseAllowed(s.martialLaws[m.law],m,u.technique,u.application))return {reason:'technique-capability'};
+ if(x.personalBlade){const b=m.personalBlades,c=t.combat;if(x.personalBlade!==q.actorId||!b||b.technique!==u.technique||b.location!==s.actors[q.actorId].location||b.until<=s.time||b.until-s.time<t.context.seconds||!b.remaining||c?.kind!=='strike'||(c.reach??2)>2||c.weapon||c.investment||u.scope)return {reason:'personal-blades-inactive'};}
  const apex=apexUse(s,q.actorId,s.martialLaws[m.law],m,u,t.context.seconds);if(apex.reason)return apex;
  const mastery=appliedTechniqueBenefit(s,q.actorId,u);const cost=Math.max(1,Math.ceil(architectureTechniqueCost(s.martialLaws[m.law],m,u.application,x.vitalCost)*(100-mastery.discount)/100));if(m.vital<cost)return {reason:'vital-force'};// Proven application benefits from actual motor coordination, without buying proof or force.
  const aptitude=aptitudeGrade(s,q.actorId,{kind:'study-technique'});const precision={F:0,E:0,D:1,C:2,B:3,A:5,S:8,SS:12}[aptitude]??0;
  const l=s.martialLaws[m.law],inherited=l.aptitudes||l.refinementLaw?martialTraitBonuses(s,q.actorId,l,{kind:'study-technique'}).control:0;
- const result={technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited};
+ const result={technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited,...(x.personalBlade?{personalBlade:true}:{})};
  if(!own(u,'scope'))return result;
  const a=q.actorId,scope=s.worldScopes[u.scope],guard=t.combat?.kind==='guard',force=embodiedCapability(s,a).force;
  if(s.embodiedAscension!==true||!scope||!scopeContains(s,u.scope,t.location)||!s.actors[a].knowledge.includes(scope.fact)||force<=1||!m.mc01?.apex?.completed.includes(u.application))return {reason:'technique-capability'};
@@ -77,4 +79,4 @@ export function prepareTechniqueUse(s,q,t){
  return {...result,cost:paid,geography:{scope:u.scope,regions,guard,output,stamina,...(structural?{annihilation:true}:{})}};
 
 }
-export function applyTechniqueUse(s,q,p){s.martial[q.actorId].vital-=p.cost;return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier};}
+export function applyTechniqueUse(s,q,p){const m=s.martial[q.actorId];m.vital-=p.cost;let personal;if(p.personalBlade){m.personalBlades.remaining--;personal={name:s.martialTechniques[p.technique].name,stage:m.depth.techniques[p.technique].bladeRefined?'Emerging · Stabilised':'Emerging',remaining:m.personalBlades.remaining,until:m.personalBlades.until};}return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier,...(personal?{personalManifestation:personal}:{})};}
