@@ -1126,3 +1126,16 @@ test('Origin Material Vessel can evolve an adapted signature onto living wood an
   s=step(s,d.patternId+'-use-0','attempt');s=step(s,d.patternId+'-use-1','attempt');assert.equal(s.runicArtifacts[d.siteId].integrity,2);assert.equal(rv(s).personalManifestations.find(x=>x.id===d.patternId).stage,'Evolved');assert.equal(s.runic.a.order,2);assert.deepEqual(rv(s).constitutions,[]);validate(s);
  }
 });
+
+test('Heavens Inscription Hand sustains a carried personal rune directly from mana without core or transfer proof',async()=>{
+ const {inspectOriginalRunic}=await import('./engine.mjs');
+ let s=setup(2,evo('heavens-inscription-hand'));s.embodiedAscension=true;s=through(2,s);s=study(s,'light-illuminate');
+ const design={name:'Wandering Star',glyphs:['light-illuminate'],material:'plate',personal:true,portable:true};
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(inspectOriginalRunic(ordinary,'a','player',design).ready,false);
+ const p=inspectOriginalRunic(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const created=resolve(s,{...q(s,p.targetId),inputs:p.inputs},'player');assert.equal(created.result.success,true,JSON.stringify(created.result));s=created.state;
+ while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');s=step(s,p.patternId+'-inscribe');
+ assert.equal(s.runicSites[p.siteId].portable,true);assert.equal(s.runicPatterns[p.patternId].core,undefined);
+ const manual='fact-'+p.patternId,reg=gm(s,{targets:{'walk-with-star':{location:'yard',progress:0,travel:{to:'annex',seconds:5,cost:0}},'light-annex':{...context(p.siteId,'illuminate',{requiresKnowledge:[manual]}),location:'annex'}}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=step(reg.state,'walk-with-star','move');
+ const before=s.actors.a.mana,wear=s.runicArtifacts[p.siteId].integrity,req=q(s,'light-annex','attempt'),out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.ok(out.state.actors.a.mana<before);assert.ok(out.state.runicArtifacts[p.siteId].integrity<wear);assert.equal(out.state.runicArtifacts[p.siteId].charge,0);assert.equal(out.state.runic.a.order,2);assert.equal(out.state.runicArtifacts[p.siteId].transferred,undefined);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ const empty=structuredClone(s);empty.actors.a.mana=0;reject(empty,'light-annex','resource','attempt');
+});

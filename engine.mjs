@@ -66,7 +66,7 @@ import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
 import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
-import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel,mobileChargeForTravel} from './runic.mjs';
+import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,personalPortableRunic,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel,mobileChargeForTravel} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {activeSustainedCircuits} from './arcane-middle.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
@@ -1035,25 +1035,26 @@ export function inspectOriginalTechnique(s,actorId,principal,design){
 // A Soul practitioner can devise a focused perception method from an
 // observation they actually resolved. The method routes two additional
 // opened facets for finer control, paying extra SU through the Soul owner.
-function validSoulMethod(x){return record(x)&&Object.keys(x).every(k=>['name','template','facets','personal','evolves'].includes(k))&&(!Object.hasOwn(x,'evolves')||x.personal===true&&validId(x.evolves)&&x.evolves.startsWith('original-soul-'))&&(!Object.hasOwn(x,'personal')||x.personal===true)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Array.isArray(x.facets)&&(x.personal?x.facets.length>=1&&x.facets.length<=4:x.facets.length===2)&&new Set(x.facets).size===x.facets.length&&x.facets.every(k=>typeof k==='string'&&(x.personal?/^facet-(?:[1-9]|1[012])$/:/^facet-(?:[3-9]|1[012])$/).test(k));}
+const soulPresenceMinimum={projection:9,incarnation:10,split:11,domain:12};
+function validSoulMethod(x){return record(x)&&Object.keys(x).every(k=>['name','template','facets','personal','evolves','form'].includes(k))&&(!Object.hasOwn(x,'form')||x.personal===true&&Object.hasOwn(soulPresenceMinimum,x.form))&&(!Object.hasOwn(x,'evolves')||x.personal===true&&validId(x.evolves)&&x.evolves.startsWith('original-soul-'))&&(!Object.hasOwn(x,'personal')||x.personal===true)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Array.isArray(x.facets)&&(x.personal?x.facets.length>=1&&x.facets.length<=4:x.facets.length===2)&&new Set(x.facets).size===x.facets.length&&x.facets.every(k=>typeof k==='string'&&(x.personal?/^facet-(?:[1-9]|1[012])$/:/^facet-(?:[3-9]|1[012])$/).test(k));}
 function ordinarySoulObservation(t){return !!t?.context&&!!t.soulAccess&&Object.keys(t).every(k=>['location','progress','context','soulAccess'].includes(k))&&Object.keys(t.soulAccess).every(k=>['law','minimum','su'].includes(k))&&t.context.requiresKnowledge.length>0&&t.context.successFacts.length>0;}
-function soulSignatureEvolution(s,a,parent,focus){
+function soulSignatureEvolution(s,a,parent,focus,form){
  const t=s.targets[parent+'-prove'],old=t?.soulAccess?.focus;
- return t?.soulAccess?.personal===a&&!!old&&focus.length>old.length&&old.every(k=>focus.includes(k))&&soulMethodProven(s,a,parent)&&Object.values(s.history).some(({result:r})=>r.success&&r.personalExpression?.actorId===a&&r.personalExpression.method===parent&&r.personalExpression.practical);
+ return t?.soulAccess?.personal===a&&!!old&&old.every(k=>focus.includes(k))&&(focus.length>old.length&&form===t.soulAccess.form||!!form&&!t.soulAccess.form)&&soulMethodProven(s,a,parent)&&Object.values(s.history).some(({result:r})=>r.success&&r.personalExpression?.actorId===a&&r.personalExpression.method===parent&&r.personalExpression.practical);
 }
 function originalSoulMethodPlan(s,a,x){
  if(!validSoulMethod(x)||!s.world)return null;
  const actor=s.actors[a],m=s.souls?.[a],source=s.targets[x.template];
  if(!actor?.living?.health.hp||!m||m.proofs.length<(x.personal?2:3)||!ordinarySoulObservation(source)||source.context.actorId!==a||source.location!==actor.location||source.soulAccess.law!==m.law||source.progress<1||source.context.uses!==0||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k))||x.facets.some(k=>!m.open.includes(k)))return null;
  const focus=[...x.facets].sort();
- if(x.evolves&&(!soulSignatureEvolution(s,a,x.evolves,focus)||!source.context.successFacts.some(k=>!s.targets[x.evolves+'-prove'].context.requiresKnowledge.includes(k))))return null;
- const id='original-soul-'+hash([a,m.law,x.name.trim(),focus,...(x.personal?['personal']:[]),...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),manual='fact-'+id,proof='fact-'+id+'-proven',first=id+'-prove';
+ if(x.evolves&&(!soulSignatureEvolution(s,a,x.evolves,focus,x.form)||!source.context.successFacts.some(k=>!s.targets[x.evolves+'-prove'].context.requiresKnowledge.includes(k))))return null;
+ const id='original-soul-'+hash([a,m.law,x.name.trim(),focus,...(x.form?['presence',x.form]:[]),...(x.personal?['personal']:[]),...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),manual='fact-'+id,proof='fact-'+id+'-proven',first=id+'-prove';
  if(actor.knowledge.includes(proof))return null;
  const existing=s.targets[first];
- if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-soul-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.soulAccess?.law===m.law&&!!t.soulAccess.personal===!!x.personal&&JSON.stringify(t.soulAccess.focus)===JSON.stringify(focus)))return null;
+ if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-soul-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.soulAccess?.law===m.law&&!!t.soulAccess.personal===!!x.personal&&t.soulAccess.form===x.form&&JSON.stringify(t.soulAccess.focus)===JSON.stringify(focus)))return null;
  const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
  if(s.targets[targetId])return {id,targetId,state:s};
- const target=existing?{...structuredClone(existing),progress:0,context:{...existing.context,uses:1}}:{location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through a focused spiritual observation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},soulAccess:{...source.soulAccess,minimum:Math.max(x.personal?2:3,source.soulAccess.minimum),focus,...(x.personal?{personal:a}:{})}};
+ const target=existing?{...structuredClone(existing),progress:0,context:{...existing.context,uses:1}}:{location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through a focused spiritual observation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},soulAccess:{...source.soulAccess,minimum:Math.max(x.personal?2:3,source.soulAccess.minimum,soulPresenceMinimum[x.form]??0),focus,...(x.personal?{personal:a}:{}),...(x.form?{form:x.form}:{})}};
  const n=structuredClone(s);
  try{
   if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal Soul perception method devised by '+actor.living.name+'.',links:[{kind:'actor',id:a},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}},facts:{[manual]:{entityId:id,text:'Focus spiritual perception through '+focus.join(' and ')+'.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The focused perception method has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
@@ -1096,7 +1097,7 @@ export function inspectSoulStudy(s,actorId,principal,study){
 function planSoulMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.soulMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'soul-method-capability'};
  if(!validId(id)||!id.startsWith('original-soul-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinarySoulObservation)||t.context.actorId!==a||t.location!==actor.location||!method?.soulAccess?.focus||method.soulAccess.law!==t.soulAccess.law||!soulMethodProven(s,a,id))return bad;
- const target={...t,soulAccess:{...t.soulAccess,minimum:Math.max(t.soulAccess.minimum,method.soulAccess.minimum),focus:[...method.soulAccess.focus],...(method.soulAccess.personal?{personal:method.soulAccess.personal}:{})}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
+ const target={...t,soulAccess:{...t.soulAccess,minimum:Math.max(t.soulAccess.minimum,method.soulAccess.minimum),focus:[...method.soulAccess.focus],...(method.soulAccess.personal?{personal:method.soulAccess.personal}:{}),...(method.soulAccess.form?{form:method.soulAccess.form}:{})}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateSoul(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
  return p.utility||p.support||p.grand||p.patronageEffect||p.sponsorship||p.circlePrize||p.arena?bad:p;
@@ -1120,12 +1121,19 @@ function signatureParent(s,a,id,field,from){
 // anchored application. The native lattice and anchor own feasibility.
 function validSpatialMethod(x){return record(x)&&Object.keys(x).every(k=>['name','template','junctions','personal','evolves'].includes(k))&&(!Object.hasOwn(x,'evolves')||x.personal===true&&validId(x.evolves)&&x.evolves.startsWith('original-spatial-'))&&(!Object.hasOwn(x,'personal')||x.personal===true)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Array.isArray(x.junctions)&&(x.junctions.length===2||x.personal===true&&x.junctions.length===3)&&new Set(x.junctions).size===x.junctions.length&&x.junctions.every(k=>typeof k==='string'&&(/^junction-[0-9]+$/.test(k)||x.personal&&/^axis-[1-6]$/.test(k)));}
 function ordinarySpatialApplication(t,personal=false){return !!t?.context&&!!t.dimensionalUse&&Object.keys(t).every(k=>['location','progress','context','dimensionalUse'].includes(k))&&Object.keys(t.dimensionalUse).every(k=>['law','application','anchor'].includes(k))&&(personal?['orient','weave','fold']:['weave','fold']).includes(t.dimensionalUse.application);}
+// Evolving the same operation into a redundant route is a distinct control
+// capability: the native owner must fund it and actually buffer strain/wear.
+function spatialSignatureEvolution(s,a,parent,application,routing){
+ const previous=s.targets[parent+'-prove']?.dimensionalUse;
+ if(previous?.application===application)return routing.length>previous.routing?.length&&previous.routing.every(k=>routing.includes(k))&&signatureParent(s,a,parent,'dimensionalUse',application);
+ return signatureParent(s,a,parent,'dimensionalUse',application==='weave'?'orient':application==='fold'?'weave':null);
+}
 function originalSpatialMethodPlan(s,a,x){
  if(!validSpatialMethod(x)||!s.world)return null;
  const actor=s.actors[a],m=s.dimensional?.[a],source=s.targets[x.template];
  if(!actor?.living?.health.hp||!m||!ordinarySpatialApplication(source,x.personal===true)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.dimensionalUse.law!==m.law||!m.proofs.includes(source.dimensionalUse.application)||x.junctions.some(k=>!m.open.includes(k))||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
  const routing=[...x.junctions].sort(),application=source.dimensionalUse.application;if(routing.some(k=>!(application==='orient'?/^axis-[1-6]$/:/^junction-[0-9]+$/).test(k)))return null;
- if(x.evolves&&!signatureParent(s,a,x.evolves,'dimensionalUse',application==='weave'?'orient':application==='fold'?'weave':null))return null;
+ if(x.evolves&&!spatialSignatureEvolution(s,a,x.evolves,application,routing))return null;
  const id='original-spatial-'+hash([a,m.law,application,x.name.trim(),routing,...(x.personal?['personal']:[]),...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
  if(actor.knowledge.includes(proof))return null;
  const existing=s.targets[first];
@@ -1442,7 +1450,7 @@ export function inspectDivineMethodApplication(s,actorId,principal,targetId,meth
 // Draft, practice, material expenditure, charge and proof remain ordinary
 // Runic actions. No fabricated artifact or new invention resource.
 function validRunicDesign(x){
- return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core','host','components','portable','personal','adapted','evolves'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'personal')||x.personal===true&&!x.host)&&(!Object.hasOwn(x,'evolves')||x.personal===true&&validId(x.evolves))&&(!Object.hasOwn(x,'adapted')||x.adapted===true||x.adapted===2)&&(!Object.hasOwn(x,'core')||validId(x.core))&&(!Object.hasOwn(x,'portable')||x.portable===true&&!Object.hasOwn(x,'host')&&Object.hasOwn(x,'core'))&&(!Object.hasOwn(x,'host')||record(x.host)&&Object.keys(x.host).length===3&&validId(x.host.item)&&validId(x.host.property)&&Number.isSafeInteger(x.host.minimum)&&x.host.minimum>0);
+ return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core','host','components','portable','personal','adapted','evolves'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'personal')||x.personal===true&&!x.host)&&(!Object.hasOwn(x,'evolves')||x.personal===true&&validId(x.evolves))&&(!Object.hasOwn(x,'adapted')||x.adapted===true||x.adapted===2)&&(!Object.hasOwn(x,'core')||validId(x.core))&&(!Object.hasOwn(x,'portable')||x.portable===true&&!Object.hasOwn(x,'host')&&(Object.hasOwn(x,'core')||x.personal===true))&&(!Object.hasOwn(x,'host')||record(x.host)&&Object.keys(x.host).length===3&&validId(x.host.item)&&validId(x.host.property)&&Number.isSafeInteger(x.host.minimum)&&x.host.minimum>0);
 }
 function originalRunicPlan(s,a,x){
  if(!validRunicDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
@@ -1451,7 +1459,7 @@ function originalRunicPlan(s,a,x){
  if(x.evolves&&!s.world.entities[x.evolves])return null;
  if(s.goods?.items[pattern.material]?.kind!=='material'||pattern.core&&!['core','material'].includes(s.goods?.items[pattern.core]?.kind))return null;
  if(x.host&&(m.order<6||!hostSound(s,a,{host:x.host})))return null;
- if(x.portable&&(m.order<6||!pattern.core))return null;
+ if(x.portable&&!(m.order>=6&&pattern.core)&&!personalPortableRunic(s,a,s.runicLaws[m.law],m,pattern))return null;
  // The grammar is still native; the workpiece can specify compatible measured lots.
  const components=Object.hasOwn(x,'components')?x.components:undefined;
  if(Object.hasOwn(x,'components')&&(!record(components)||!validInscriptionMaterials({...s,runicPatterns:{preview:pattern}},{pattern:'preview',components})))return null;
@@ -4859,7 +4867,7 @@ function inspectCivicOrdersPrepared(s,actorId,principal){
 function nonemptyView(key,rows){return rows.length?{[key]:rows}:{};}
 function personalMethodView(s,a,system){
  const field=system==='soul'?'soulAccess':system==='dimensional'?'dimensionalUse':'transmutationUse',prefix=system==='soul'?'original-soul-':system==='dimensional'?'original-spatial-':'original-genesis-';
- return Object.entries(s.targets).filter(([id,t])=>id.startsWith(prefix)&&id.endsWith('-prove')&&t[field]?.personal===a).map(([id,t])=>{const method=id.slice(0,-6),proved=system==='soul'?soulMethodProven(s,a,method):system==='dimensional'?spatialMethodProven(s,a,method):genesisMethodProven(s,a,method),uses=new Set(Object.values(s.history).filter(x=>x.result?.success&&x.result.personalExpression?.actorId===a&&x.result.personalExpression.method===method&&x.result.personalExpression.practical).map(x=>x.result.personalExpression.targetId));const parent=s.world.entities[method].links.find(x=>x.kind==='entity'&&x.id.startsWith(prefix))?.id,evolved=!!parent&&(system==='soul'?soulSignatureEvolution(s,a,parent,t[field].focus):signatureParent(s,a,parent,field,system==='dimensional'?(t[field].application==='weave'?'orient':t[field].application==='fold'?'weave':null):t[field].application==='cellular'?'perceive':t[field].application==='metamorphic'?'cellular':null));return {id:method,name:s.world.entities[method].name,stage:proved?(evolved?'Evolved':'Emerging'):'Foundation',...(evolved?{evolvesFrom:parent}:{}),...(system==='soul'?{facets:[...t[field].focus]}:system==='dimensional'?{routing:[...t[field].routing],application:t[field].application}:{coupling:{...t[field].coupling},application:t[field].application}),practicalUses:uses.size};});
+ return Object.entries(s.targets).filter(([id,t])=>id.startsWith(prefix)&&id.endsWith('-prove')&&t[field]?.personal===a).map(([id,t])=>{const method=id.slice(0,-6),proved=system==='soul'?soulMethodProven(s,a,method):system==='dimensional'?spatialMethodProven(s,a,method):genesisMethodProven(s,a,method),uses=new Set(Object.values(s.history).filter(x=>x.result?.success&&x.result.personalExpression?.actorId===a&&x.result.personalExpression.method===method&&x.result.personalExpression.practical).map(x=>x.result.personalExpression.targetId));const parent=s.world.entities[method].links.find(x=>x.kind==='entity'&&x.id.startsWith(prefix))?.id,evolved=!!parent&&(system==='soul'?soulSignatureEvolution(s,a,parent,t[field].focus,t[field].form):system==='dimensional'?spatialSignatureEvolution(s,a,parent,t[field].application,t[field].routing):signatureParent(s,a,parent,field,t[field].application==='cellular'?'perceive':t[field].application==='metamorphic'?'cellular':null));return {id:method,name:s.world.entities[method].name,stage:proved?(evolved?'Evolved':'Emerging'):'Foundation',...(evolved?{evolvesFrom:parent}:{}),...(system==='soul'?{facets:[...t[field].focus],...(t[field].form?{presence:t[field].form}:{})}:system==='dimensional'?{routing:[...t[field].routing],application:t[field].application}:{coupling:{...t[field].coupling},application:t[field].application}),practicalUses:uses.size};});
 }
 export function view(s,actorId,principal){
  validate(s);return viewPrepared(s,actorId,principal);

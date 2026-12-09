@@ -1087,3 +1087,20 @@ test('personal Soul perception evolves from a practical discovery through additi
   const deeper=inspectSoulMethodApplication(s,'a','player','depth',next.methodId);assert.ok(deeper.ready,JSON.stringify(deeper));const out=resolve(s,{...q(s,'depth','attempt'),inputs:deeper.inputs},'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.soulUse.suDelta,-deeper.suCost);assert.ok(out.state.actors.a.knowledge.includes('fact-echo-depth'));validate(out.state);
  }
 });
+
+test('personal Soul focus can be manifested through an earned local presence, at a separately paid cost',async()=>{
+ const {inspectSoulMethod,inspectSoulMethodApplication}=await import('./engine.mjs');
+ let s=projected();s=observeEcho(s);s=step(s,'analyse','attempt');s=fill(s);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ const design={name:'Lantern of the Projected Soul',template:'analyse',facets:['facet-1','facet-2'],personal:true,form:'projection'};
+ const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.projection.until;
+ assert.equal(inspectSoulMethod(expired,'a','player',design).ready,false);
+ assert.equal(inspectSoulMethod(s,'a','player',{...design,form:'split'}).ready,false);
+ const p=inspectSoulMethod(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));assert.equal(p.suCost,7);
+ const request={...q(s,p.targetId,'attempt'),inputs:p.inputs},made=resolve(s,request,'player');assert.equal(made.result.success,true,JSON.stringify(made.result));assert.equal(made.result.soulUse.suDelta,-7);assert.deepEqual(resolve(made.state,request,'player'),made);s=made.state;
+ const v=view(s,'a','player').personalSoulExpressions.find(x=>x.id===p.methodId);assert.equal(v.presence,'projection');
+ const reg=gm(s,{facts:{'fact-projection-depth':{entityId:'echo',kind:'fact',discovery:'resolved',text:'The echo is layered.'}},targets:{'projection-depth':{...s.targets.analyse,progress:0,context:{...s.targets.analyse.context,uses:1,successFacts:['fact-projection-depth']}}}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=fill(reg.state);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ const app=inspectSoulMethodApplication(s,'a','player','projection-depth',p.methodId);assert.ok(app.ready,JSON.stringify(app));
+ const out=resolve(s,{...q(s,'projection-depth','attempt'),inputs:app.inputs},'player');assert.equal(out.result.success,true);assert.equal(out.result.soulUse.suDelta,-app.suCost);assert.ok(out.state.actors.a.knowledge.includes('fact-projection-depth'));assert.equal(rank(out.state),9);validate(out.state);
+});

@@ -75,6 +75,7 @@ test('original anchored spatial routing is earned through native lattice actions
   const child={name:'Compass of the Woven Roads',template:'weave',junctions:['junction-1','junction-2'],personal:true,evolves:parent};
   assert.equal(inspectSpatialMethod(s,'a','player',{...child,evolves:'original-spatial-unknown'}).ready,false);
   assert.equal(inspectSpatialMethod(s,'a','player',{...child,template:'orient',junctions:['axis-1','axis-2']}).ready,false);
+  assert.equal(inspectSpatialMethod(s,'a','player',{...child,template:'orient',junctions:['axis-1','axis-2','axis-3']}).ready,false); // no ordinary redundant routing at this attainment
   const p=inspectSpatialMethod(s,'a','player',child);assert.ok(p.ready,JSON.stringify(p));
   const r=action(p.targetId,'attempt',p.inputs);assert.equal(r.dimensional.sruDelta,-p.sruCost);
   const rec=view(s,'a','player').personalSpatialExpressions.find(x=>x.id===p.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,parent);
