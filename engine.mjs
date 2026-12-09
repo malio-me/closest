@@ -2,6 +2,7 @@ import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivatio
 import {historicalRunic} from './runic.mjs';
 import {historicalDimensional} from './dimensional.mjs';
 import {historicalGenesis} from './transmutation.mjs';
+import {genesisMethodProven} from './transmutation-apex.mjs';
 import {historicalCovenant} from './covenant.mjs';
 import {historicalMysticism} from './mysticism.mjs';
 import {historicalGodhood} from './godhood.mjs';
@@ -1225,10 +1226,7 @@ export function inspectGenesisMethod(s,actorId,principal,design){
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{genesisMethod:structuredClone(design)},seconds:p.action.seconds,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain};
 }
-function genesisMethodProven(s,a,id){
- const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'],coupling=method?.transmutationUse?.coupling;
- return !!coupling&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.successFacts.includes(proof)&&t.transmutationUse?.law===method.transmutationUse.law&&t.transmutationUse.application===method.transmutationUse.application&&t.transmutationUse.coupling?.node===coupling.node&&t.transmutationUse.coupling?.channel===coupling.channel);
-}
+
 function validGenesisStudy(x){return record(x)&&Object.keys(x).length===2&&validId(x.method)&&x.method.startsWith('original-genesis-')&&validId(x.template);}
 function genesisStudyPlan(s,a,x){
  if(!validGenesisStudy(x))return null;
@@ -1602,7 +1600,7 @@ export function inspectTechniqueApplication(s,actorId,principal,targetId,techniq
 // direct application, not for its mission, site access, or required facts.
 function planRunicApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.runicApplication,actor=s.actors[a],t=s.targets[q.targetId],site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],bad={reason:'runic-application-capability'};
- if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','runicUse'].includes(k)))||!Object.keys(t.runicUse).every(k=>['site','application'].includes(k))||!site||site.host||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','runicUse'].includes(k)))||!Object.keys(t.runicUse).every(k=>['site','application','network'].includes(k))||!site||site.host||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,runicUse:{...t.runicUse,site:id}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateRunic(planning);}catch{return bad;}
  const planned=planAction(planning,q,principal);

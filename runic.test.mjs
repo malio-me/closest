@@ -1139,3 +1139,18 @@ test('Heavens Inscription Hand sustains a carried personal rune directly from ma
  const before=s.actors.a.mana,wear=s.runicArtifacts[p.siteId].integrity,req=q(s,'light-annex','attempt'),out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.ok(out.state.actors.a.mana<before);assert.ok(out.state.runicArtifacts[p.siteId].integrity<wear);assert.equal(out.state.runicArtifacts[p.siteId].charge,0);assert.equal(out.state.runic.a.order,2);assert.equal(out.state.runicArtifacts[p.siteId].transferred,undefined);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
  const empty=structuredClone(s);empty.actors.a.mana=0;reject(empty,'light-annex','resource','attempt');
 });
+
+test('a personal Runic signature develops a finite independently charged network through existing owned cores',async()=>{
+ const {inspectOriginalRunic,inspectRunicApplication}=await import('./engine.mjs');
+ let s=midThrough(7,middleSetup(2,{focus:'glyph-comprehension'}));
+ const design={name:'Hearth lattice',glyphs:['thermal-warm'],material:'plate',core:'crystal',personal:true};
+ const p=inspectOriginalRunic(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const made=resolve(s,{...q(s,p.targetId),inputs:p.inputs},'player');assert.equal(made.result.success,true,JSON.stringify(made.result));s=made.state;
+ while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');
+ s=step(s,p.patternId+'-inscribe');s=step(s,p.patternId+'-charge');s=step(s,p.patternId+'-use-0','attempt');
+ const site=p.siteId,donor='site-4',network={...context(site,'warm'),runicUse:{site,application:'warm',network:true}};
+ const reg=gm(s,{targets:{'personal-link':t('link-core',site,{other:donor}),'personal-network':network,'personal-transfer':t('transfer-charge',site,{other:donor,amount:1})}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ reject(s,'personal-network','runic-capability','attempt');s=step(s,'personal-link');
+ const before=s.runicArtifacts[donor].charge+s.runicArtifacts[site].charge;s=step(s,'personal-transfer');assert.equal(s.runicArtifacts[donor].charge+s.runicArtifacts[site].charge,before);
+ const app=inspectRunicApplication(s,'a','player','personal-network',site);assert.ok(app.ready,JSON.stringify(app));
+ const req={...q(s,app.targetId,'attempt'),inputs:app.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.ok(out.result.runeUse.donorChargeDelta<0);assert.equal(out.state.runicArtifacts[donor].integrity,s.runicArtifacts[donor].integrity-1);assert.equal(out.state.runicArtifacts[site].networked,true);assert.equal(out.state.actors.a.mana,s.actors.a.mana);assert.equal(out.state.runic.a.order,7);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});

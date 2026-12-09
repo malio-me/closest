@@ -401,3 +401,23 @@ test('an actually applied cellular signature evolves into a regulated personal m
  const ordinary=plan(s,s.targets['metamorphic-work']),enhanced=inspectGenesisMethodApplication(s,'a','player','metamorphic-work',next.methodId);assert.ok(enhanced.ready,JSON.stringify(enhanced));assert.equal(enhanced.gcuCost,ordinary.gcu+3);assert.equal(enhanced.metabolicCost,ordinary.metabolic+1);assert.equal(enhanced.strain,Math.max(0,ordinary.strain-1));
  const deployed=attempt(enhanced);assert.equal(deployed.transmutation.gcuDelta,-enhanced.gcuCost);assert.equal(m(s).form.remaining,0);assert.equal(m(s).form.until,before.until);assert.equal(m(s).proofs.length,12);assert.equal(view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId).practicalUses,1);
 });
+
+test('personal Genesis metamorphosis restores habitat capacity without creating populations or rebuilding terrain',async()=>{
+ const {inspectGenesisMethod,inspectGenesisMethodApplication}=await import('./engine.mjs');
+ let s=earnedCombatOpening('environment',true);s.actors.a.attribute=100;
+ const local=application=>({...use(application),context:{...use(application).context,description:'Controlled personal Genesis study'}});
+ for(const [id,app] of [['cellular-study','cellular'],['cellular-work','cellular'],['metamorphic-study','metamorphic']])s.targets[id]=local(app);
+ const attempt=p=>{assert.ok(p.ready,JSON.stringify(p));const req={...combatReq(s,'a',p.targetId),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;validate(s);};
+ s=committed(s,'a','cellular-study').state;
+ const design={name:'Living loom',template:'cellular-study',node:'cellular-node-1',channel:'metabolic-channel-1',personal:true},root=inspectGenesisMethod(s,'a','player',design);attempt(root);attempt(inspectGenesisMethodApplication(s,'a','player','cellular-work',root.methodId));
+ s=committed(s,'a','activate-a','cultivate-transmutation').state;s=committed(s,'a','metamorphic-study').state;
+ const child=inspectGenesisMethod(s,'a','player',{...design,name:'Living loom incarnate',template:'metamorphic-study',evolves:root.methodId});attempt(child);
+ const entity=(kind,name)=>({kind,name,summary:name,links:[],revision:s.revision}),fact=id=>({entityId:id,text:'Surveyed local geography',kind:'fact',discovery:'narrative',revision:s.revision});
+ for(const [id,kind] of [['realm','realm'],['world1','world'],['region1','region']]){s.world.entities[id]=entity(kind,id);s.world.facts['fact-'+id]=fact(id);s.actors.a.knowledge.push('fact-'+id);}
+ s.worldScopes={realm:{kind:'realm',fact:'fact-realm',resistance:0},world1:{kind:'world',parent:'realm',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['garden'],terrainIntegrity:60}};
+ s.biospheres={region1:{capacity:20,habitatMaximum:100,populations:{}}};
+ s.targets['restore-habitat']=t('restore-habitat',{subject:'region1',method:child.methodId,amount:4,seconds:12});validate(s);
+ const req=combatReq(s,'a','restore-habitat','cultivate-transmutation'),before=structuredClone(s);
+ const expired=structuredClone(s);expired.time=m(expired).form.until;assert.equal(resolve(expired,combatReq(expired,'a','restore-habitat','cultivate-transmutation'),'player').result.status,'rejected');
+ const out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.biospheres.region1.capacity,40);assert.deepEqual(out.state.biospheres.region1.populations,{});assert.equal(out.state.worldScopes.region1.terrainIntegrity,60);assert.equal(out.state.transmutation.a.form.remaining,before.transmutation.a.form.remaining-1);assert.equal(out.state.transmutation.a.proofs.length,12);assert.equal(out.result.transmutation.scopeEffect.restored,20);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});
