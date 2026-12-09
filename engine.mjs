@@ -332,8 +332,8 @@ function registeredDivineTraining(s,a,key,t){
  return firmamentProgressKinds.has(p.kind)&&d?.location===actor.location&&actor.knowledge.includes(d.fact);
 }
 function registeredDivineProof(s,a,t,key){
- const actor=s.actors[a],p=t[key+'Use'],m=s[trainingOwners[key]]?.[a],d=key==='mysticism'?s.mysticismSites?.[p?.site]:s.divineDomains?.[p?.domain];
- return !!(m&&p?.law===m.law&&d&&actor.knowledge.includes(d.fact)&&t.location===actor.location&&t.context?.actorId===a&&t.context.uses>0&&!t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k))&&Object.keys(t).every(k=>['location','progress','context',key+'Use'].includes(k))&&(key==='mysticism'?sacredProgressModes:firmamentProgressModes).has(p.mode));
+ const actor=s.actors[a],p=t[key+'Use'],m=s[trainingOwners[key]]?.[a],d=key==='mysticism'?s.mysticismSites?.[p?.site]:p?.mode==='spark'?s.divineEssenceSources?.[p.source]:s.divineDomains?.[p?.domain];
+ return !!(m&&p?.law===m.law&&d&&actor.knowledge.includes(d.fact)&&t.location===actor.location&&t.context?.actorId===a&&t.context.uses>0&&!t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k))&&Object.keys(t).every(k=>['location','progress','context',key+'Use'].includes(k))&&(p.personal?.owner===a&&(key==='mysticism'?!p.mode:p.mode==='spark')||(key==='mysticism'?sacredProgressModes:firmamentProgressModes).has(p.mode)));
 }
 const registeredRunicKinds=new Set(['draft-pattern','practice-pattern','inscribe','charge-core','advance-order','repair-artifact','calibrate-artifact']);
 function registeredRunicTraining(s,a,t,targetId){
@@ -713,7 +713,7 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
    const plan=planAction(s,{actorId,targetId:id,intent:'attempt'},principal);
    if(plan.reason)continue;
    const p=t[key+'Use'],expenditure=combatExpenditure(plan);
-   options.push({targetId:id,intent:'attempt',discipline:key,kind:plan[key].kind,source:'registered',...(key==='mysticism'?{site:p.site}:{subject:p.domain,deuCost:plan.godhood.deu}),seconds:plan.action.seconds,manaCost:plan.action.cost,...(expenditure.length?{expenditure}:{})});
+   options.push({targetId:id,intent:'attempt',discipline:key,kind:plan[key].kind,source:'registered',...(key==='mysticism'?{site:p.site}:{subject:p.source??p.domain,deuCost:plan.godhood.deu}),...(p.personal?{label:p.personal.name}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,...(expenditure.length?{expenditure}:{})});
   }
   if(!s.transmutation?.[actorId]&&t.location===actor.location&&genesisIntroduction(t,actorId)){
    const enrollment=nativeStudyEnrollment(s,actorId,t,'transmutation');
@@ -3691,6 +3691,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(!method||t.context?.actorId!==actorId||t.location!==a.location||!t.context.uses||!t.context.successFacts.includes('fact-'+method+'-proven')||!known.has('fact-'+method)||authored.has(id))continue;
   if(!planAction(s,{actorId,targetId:id,intent:'attempt'},principal).reason)choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:40,repeat:false,done:false});
  }
+ for(const [id,t] of localTargets){if(authored.has(id)||t.secret||!(t.mysticismUse?.personal||t.godhoodUse?.personal))continue;if(!['mysticism','godhood'].some(k=>registeredDivineProof(s,actorId,t,k)))continue;if(!planAction(s,{actorId,targetId:id,intent:'attempt'},principal).reason)choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:30,repeat:false,done:false});}
  const methods=applicationMethods();
  if(methods.length)for(const [id,t] of localTargets){
   if(t.secret||t.location!==a.location||t.context?.actorId!==actorId||!t.context.uses||!t.context.successFacts.some(k=>!known.has(k))||t.context.requiresKnowledge.some(k=>!known.has(k)))continue;

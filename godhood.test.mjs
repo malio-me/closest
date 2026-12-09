@@ -197,3 +197,12 @@ test('contextual divine transitions require native capability, actual payment an
  act(s,accept(),b);act(s,use());assert.equal(r(s),3);fill(s);assert.equal(option('anchor-existence'),undefined);
  for(const k of three)act(s,open(k));perform('anchor-existence');assert.equal(r(s),4);assert.deepEqual(m(s).anchor,{domain:'hearth',location:'realm'});assert.equal(s.divinities[a].dp,75);
 });
+
+test('nascent personal divine resonance reads the actual local source through own essence without domain, grant, or DP transfer',()=>{
+ const s=nascent(),x={location:'realm',progress:0,context:{actorId:a,description:'Read a divine spring through the Echo of First Light',dc:12,cost:0,seconds:5,uses:1,requiresKnowledge:['spring-fact'],successFacts:[]},godhoodUse:{law:'firm',mode:'spark',source:'spring',personal:{owner:a,name:'Echo of First Light',investment:2}}};
+ validateGodhoodTarget(s,x);s.targets.echo=x;assert.equal(godhoodView(s,a).godhood.personalResonances[0].stage,'Foundation');assert.equal(plan(spark(),x).reason,'divine-capability');assert.equal(plan(s,x,c).reason,'divine-capability');
+ const remote=structuredClone(s);remote.actors[a].location='elsewhere';assert.equal(plan(remote,x).reason,'divine-capability');const unknown=structuredClone(s);unknown.actors[a].knowledge=[];assert.equal(plan(unknown,x).reason,'divine-capability');const depleted=structuredClone(s);m(depleted).deu=0;assert.equal(plan(depleted,x).reason,'divine-essence');assert.throws(()=>validateGodhoodTarget(s,{...x,combat:{kind:'strike',opponent:c,damage:10,damageKind:'magical'}}),/invalid personal divine resonance/);
+ const prior=m(s).deu,balance=stock(s),dp=s.divinities.god.dp,failed=act(s,x,a,false);assert.equal(failed.personalResonance,undefined);assert.equal(m(s).deu,prior-1000);assert.equal(stock(s),balance);
+ const done=act(s,x);assert.deepEqual(done.personalResonance,{owner:a,name:'Echo of First Light',source:'spring',investment:2,remaining:balance,capacity:s.divineEssenceSources.spring.capacity});assert.equal(m(s).deu,prior-2000);assert.equal(stock(s),balance);assert.equal(s.divinities.god.dp,dp);assert.equal(r(s),2);assert.equal(m(s).domain,undefined);assert.equal(m(s).claim,undefined);
+ s.history={proof:{result:{success:true,godhood:done}}};assert.equal(godhoodView(s,a).godhood.personalResonances[0].stage,'Emerging');assert.equal(godhoodView(s,a).godhood.personalResonances[0].sourcesExamined,1);assert.equal(godhoodView(s,c).godhood.personalResonances,undefined);
+});
