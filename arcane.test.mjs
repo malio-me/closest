@@ -1142,3 +1142,20 @@ test('a personally invented proven Arcane formula can be developed into a paid n
  const req={...q(s,cast.targetId,'attempt'),inputs:cast.inputs},out=host(s,req),receipt=out.history[req.requestId].result;
  assert.equal(receipt.spellUse.manifestation,'release');assert.equal(receipt.manaDelta,-cast.expenditure.find(x=>x.resource==='mana').amount);assert.ok(receipt.combat.damage>0);assert.ok(out.arcane.a.advanced.releaseProofs.includes(subject));assert.equal(out.arcane.a.circle,12);
 });
+
+
+test('personal Arcane formula branches preserve demonstrated grammar and earn a genuinely new essence application',async()=>{
+ const {inspectFormula,inspectApplication}=await import('./gameplay.mjs');
+ let s=midReady(6,currentApexSetup());s=step(fill(s),'study-light');s=step(midProof(s,6),'circle-6');s=fill(s);
+ const inspect=design=>inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',design);
+ const root={name:'Lanternheart Ember',components:['flame','lance','shape']};
+ function weave(design){const p=inspect(design);assert.ok(p.ready,JSON.stringify(p));const req={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);s=out.state;assert.deepEqual(resolve(s,req,'player'),out);return p.spellId;}
+ function prove(id){while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');s=step(fill(s),id+'-prove');}
+ const parent=weave(root),child={name:'Lanternheart Guiding Flame',components:[...root.components,'light'],evolves:parent};
+ assert.equal(inspect(child).ready,false);prove(parent);s=fill(s);assert.equal(inspect(child).ready,false);
+ const use=inspectApplication({text:JSON.stringify(s)},s.campaignId,'player','a','cast',parent);assert.ok(use.ready,JSON.stringify(use));const useReq={...q(s,use.targetId,use.intent),inputs:use.inputs},used=resolve(s,useReq,'player');assert.ok(used.result.success);assert.equal(used.result.spellUse.actorId,'a');s=fill(used.state);
+ assert.equal(inspect({...child,components:[...root.components,'focus']}).ready,false);assert.equal(inspect({...child,evolves:'original-spell-unknown'}).ready,false);
+ const id=weave(child);prove(id);assert.equal(av(s).spells[id].evolvesFrom,parent);assert.deepEqual([...av(s).spells[id].applications].sort(),['heat','illuminate']);
+ const target=structuredClone(s.targets['cast-7']);target.progress=0;target.context.uses=1;target.context.description='Illuminate the sheltered archive';target.arcaneUse.application='illuminate';const reg=gm(s,{targets:{'illuminate-archive':target}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=fill(reg.state);
+ const light=inspectApplication({text:JSON.stringify(s)},s.campaignId,'player','a','illuminate-archive',id);assert.ok(light.ready,JSON.stringify(light));const req={...q(s,light.targetId,light.intent),inputs:light.inputs},out=resolve(s,req,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.spellUse.spell,id);assert.equal(out.result.manaDelta,-light.manaCost);assert.equal(out.state.arcane.a.circle,6);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});
