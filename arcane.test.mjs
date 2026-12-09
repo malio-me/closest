@@ -1315,3 +1315,30 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
  validateAdvancedState(s,'a',l,m,metrics);s.actors.a.location='yard';assert.equal(cast(two,'move','domain').reason,'arcane-capability');assert.equal(prepare(lattice).reason,'arcane-capability');assert.equal(advancedView(s,'a',m).advanced.release.active,true);
  s.time=d.domain.until;assert.equal(advancedView(s,'a',m).advanced.domain.active,false);assert.deepEqual(d.personalDomains[one].witnessed,[two,one]);validateAdvancedState(s,'a',l,m,metrics);
 });
+
+
+test('an original Lattice Domain is actually raised, funded and witnessed through both personal formulas in the shared resolver',async()=>{
+ const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
+ let s=advancedReady(15,currentApexSetup());s=step(advancedProof(s,15),'circle-15');s=step(fill(s),'study-vigor');s=fill(s);
+ const base=s.arcaneSpells['spell-15'].components;
+ const create=(name,components)=>{
+  const p=inspectOriginalFormula(s,'a','player',{name,components});assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
+  const id=p.spellId;while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');s=step(fill(s),id+'-prove');s=fill(s);return id;
+ };
+ const one=create('Heart of the Ember Citadel',base.map(k=>k==='light'?'vigor':k)),two=create('Lantern of the Ember Citadel',base);
+ const task=(spell,application)=>({...structuredClone(s.targets['cast-15']),progress:0,context:{...structuredClone(s.targets['cast-15'].context),uses:1},arcaneUse:{spell,application,manifestation:'domain'}});
+ const reg=gm(s,{targets:{'refine-lattice-one':t('refine-spell',{subject:one}),'integrate-lattice-one':t('integrate-circuit',{subject:one}),'refine-lattice-two':t('refine-spell',{subject:two}),'integrate-lattice-two':t('integrate-circuit',{subject:two}),'lattice-domain':t('raise-domain',{subject:one,expression:{mode:'lattice',secondary:two}}),'lattice-heat':task(one,'heat'),'lattice-light':task(two,'illuminate'),'lattice-foreign':task('spell-15','heat')}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'lattice-domain');
+ for(const k of ['refine-lattice-one','integrate-lattice-one','refine-lattice-two','integrate-lattice-two'])s=step(fill(s),k);
+ if(av(s).advanced.domain.active)s.time=s.arcane.a.advanced.domain.until;s=fill(s);
+ const before=s.actors.a.mana,activation=q(s,'lattice-domain'),raised=resolve(s,activation,'player');assert.equal(raised.result.success,true,JSON.stringify(raised.result));
+ assert.equal(raised.state.actors.a.mana,before-s.arcaneLaws.ac.advanced.domainCost-av(s).spells[one].mu-av(s).spells[two].mu);
+ assert.deepEqual(resolve(raised.state,activation,'player'),raised);s=raised.state;assert.deepEqual(av(s).advanced.personalDomains[one].witnessed,[]);reject(s,'lattice-domain');
+ assert.equal(inspectSpellApplication(s,'a','player','lattice-foreign','spell-15').ready,false);
+ for(const [target,spell] of [['lattice-heat',one],['lattice-light',two]]){
+  const p=inspectSpellApplication(s,'a','player',target,spell);assert.ok(p.ready,JSON.stringify(p));const request={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.spellUse.personalDomain,one);assert.equal(out.state.actors.a.mana,s.actors.a.mana-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
+ }
+ assert.deepEqual(av(s).advanced.personalDomains[one].witnessed,[one,two]);assert.equal(s.arcane.a.circle,15);validate(s);
+ const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.domain.until;assert.equal(av(expired).advanced.domain.active,false);assert.deepEqual(av(expired).advanced.personalDomains[one].witnessed,[one,two]);validate(expired);
+});
