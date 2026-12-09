@@ -400,9 +400,12 @@ test('administration scene exposes real authorized treasury actions and removes 
  const appointed=turn(s,'appoint','appoint');assert.equal(appointed.result.status,'committed');s=appointed.state;
  const before=JSON.stringify(s),visible=scene(s),pay=visible.options.find(x=>x.targetId==='pay'&&x.intent==='withdraw');assert.ok(pay);
  assert.equal(visible.administration.management.find(x=>x.id==='guild').coins,4);
+ const orders=visible.status.windows.find(w=>w.kind==='administrative-orders');assert.ok(orders.options.some(x=>x.targetId==='pay'&&x.intent==='withdraw'));assert.ok(!orders.options.some(x=>x.targetId==='appoint'));
+ assert.ok(!scene(joined()).status.windows.find(w=>w.kind==='administrative-orders')?.options.some(x=>x.targetId==='pay'));
  assert.equal(JSON.stringify(s),before);
  const request=req(s,pay.intent,pay.targetId),paid=lockedGameplayOperation(s,request,'player',{worldTurns:0});assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.state.economy.balances.guild,1);assert.equal(paid.state.economy.balances.a,9);
  assert.ok(!scene(paid.state).options.some(x=>x.targetId==='pay'));
+ assert.ok(!scene(paid.state).status.windows.find(w=>w.kind==='administrative-orders')?.options.some(x=>x.targetId==='pay'));
  assert.equal(scene(paid.state).administration.management.find(x=>x.id==='guild').coins,1);
  assert.deepEqual(lockedGameplayOperation(paid.state,request,'player',{worldTurns:0}),paid);validate(paid.state);
 });

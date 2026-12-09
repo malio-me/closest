@@ -483,3 +483,23 @@ test('historical social guardianship uses known facts and existing provision, ne
  const invalid=author(r.state,{kinshipCaregivers:{ward:{b:{kind:'adoptive-parent',fact:'fact-ward-biography',sinceAge:10}}}});assert.equal(invalid.result.reason,'world-definition');
  assert.deepEqual(decode(JSON.stringify(r.state),s.campaignId),r.state);
 });
+
+test('LC-01 scoped lineage and personal records retain actual disclosed links without advancing time',async()=>{
+ const {compactScene}=await import('./gm-turn.mjs');
+ const {renderGameplay}=await import('./gameplay-renderer.mjs');
+ let s=addChild(setup()).state;
+ const selection={records:['character','family','history','inventory']};
+ const before=JSON.stringify(s);
+ assert.ok(!compactScene(s,'a',selection).status.windows.some(w=>w.kind==='family'));
+ assert.equal(JSON.stringify(s),before);
+ s=reveal(s,['fact-a','fact-b']).state;
+ const snapshot=JSON.stringify(s),scene=compactScene(s,'a',selection),record=scene.status.windows.find(w=>w.kind==='family');
+ assert.deepEqual(record.lineage,{subject:'a',nodes:[{id:'a',name:'Player',subject:true,legitimacy:'recognized'},{id:'b',name:'Ancestor',legitimacy:'recognized'}],edges:[{from:'b',to:'a',kind:'parent'}]});
+ assert.ok(!record.lineage.nodes.some(n=>n.id==='c'));
+ assert.ok(!JSON.stringify(record.lineage).includes('development'));
+ const html=renderGameplay(scene);assert.match(html,/Ancestor<\/strong><span>Parent of<\/span><strong>Player/);assert.doesNotMatch(html,/Vital Force|Personal resources<\/h2>/);
+ const hidden=compactScene(s,'a',{...selection,hidden:['family']});assert.ok(!hidden.status.windows.some(w=>w.kind==='family'));
+ assert.equal(JSON.stringify(s),snapshot);
+ s=reveal(s,['fact-c']).state;const disclosed=compactScene(s,'a',selection).status.windows.find(w=>w.kind==='family').lineage;
+ assert.ok(disclosed.nodes.some(n=>n.id==='c'));assert.deepEqual(disclosed.edges,[{from:'b',to:'a',kind:'parent'},{from:'b',to:'c',kind:'parent'}]);
+});

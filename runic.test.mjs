@@ -986,6 +986,16 @@ test('earned fixed Runic maintenance is exposed to a real earlier hostile respon
  const weakExchange=weakResult.state.history[weakRequest.requestId].result.nativeExchange;
  assert.equal(weakExchange?.reaction.damage,0);assert.equal(weakExchange.interrupted,undefined);
  assert.equal(weakResult.state.time,weak.time+slow.seconds);assert.ok(weakResult.state.runicArtifacts[site].charge>weak.runicArtifacts[site].charge);
+ // A fully absorbed attack is still an observable hostile response. It
+ // must end the GM batch without silently advancing the next command.
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const batch={campaignId:weak.campaignId,actorId:'a',expectedRevision:weak.revision,steps:[{principal:'player',action:weakRequest,options:{worldTurns:1}},{principal:'player',action:{...weakRequest,requestId:'after-contested-maintenance',intent:'wait',targetId:'wait-60'},options:{worldTurns:0}}]};
+ const contested=runGmBatch(weak,batch);
+ assert.equal(contested.result.stop,'interruption');assert.equal(contested.result.steps.length,1);
+ assert.equal(contested.state.history['after-contested-maintenance'],undefined);
+ assert.equal(contested.state.time,weakResult.state.time);assert.deepEqual(contested.state,weakResult.state);
+ assert.deepEqual(reconcileGmBatch(contested.state,batch,'gm').steps,contested.result.steps);
+ assert.equal(runGmBatch(contested.state,batch).state,contested.state);validate(contested.state);
  for(const kind of ['charge-core','repair-artifact']){
   const option=scene.options.find(x=>x.kind===kind&&x.site===site&&x.ready&&x.targetId.startsWith('native-training-')&&x.seconds>2);assert.ok(option,JSON.stringify(scene.options));
   const req=q(s,option.targetId,option.intent),out=lockedGameplayOperation(s,req,'player',{worldTurns:1});
@@ -1004,4 +1014,32 @@ test('earned fixed Runic maintenance is exposed to a real earlier hostile respon
  }
  assert.equal(JSON.stringify(s),initial);
  ctx.diagnostic('Earned Runic contested maintenance '+JSON.stringify(records));
+});
+
+test('G01 transferred charged Runic artifact remains usable in direct combat by an ordinary recipient',async ctx=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ let s=through(5,setup(2,{talent:'F',focus:'inscription-control'},true));
+ s.actors.b={controller:'buyer',location:'yard',mana:0,attribute:50,proficiency:0,knowledge:[],living:ordinaryHuman('Recipient')};
+ const site='portable-coil';
+ const reg=gm(s,{entities:{[site]:entity('Portable coil'),knownMaker:{kind:'person',name:'Artificer',summary:'Known maker',links:[{kind:'actor',id:'a'}]}},facts:{'fact-known-maker':{entityId:'knownMaker',kind:'fact',text:'Known maker',discovery:'narrative'}},runicSites:{[site]:{location:'yard',pattern:'pattern-4',portable:true}},targets:{coilRepair:t('repair-artifact','site-1'),coilOrder:t('advance-order',6),coilBuild:t('inscribe',site),coilCharge:t('charge-core',site,{amount:20}),coilUse:context(site,'warm'),coilOffer:t('offer-artifact',site,{other:'b'}),coilAccept:t('accept-artifact',site),coilBuyerUse:context(site,'warm',{actorId:'b'}),coilBuyerStrike:{...context(site,'warm',{actorId:'b'}),combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true}}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s=step(step(s,'coilRepair'),'coilOrder');s=step(step(step(s,'coilBuild'),'coilCharge'),'coilUse','attempt');s=buyer(step(s,'coilOffer'),'coilAccept');
+ s.actors.b.knowledge.push('fact-known-maker');assert.equal(s.runic.b,undefined);assert.equal(s.actors.b.mana,0);validate(s);
+ const registered=resolve(s,{...q(s,'coilBuyerStrike','attempt'),actorId:'b'},'buyer');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ const spec={runicCast:{site,application:'warm',opponent:'a',tempo:'quick',investment:1}},p=inspectCombatComposition(s,'b','buyer',spec);assert.ok(p.ready,JSON.stringify(p));
+ const req={...q(s,p.targetId,p.intent),actorId:'b',inputs:p.inputs},batch={campaignId:s.campaignId,actorId:'b',expectedRevision:s.revision,steps:[{principal:'buyer',action:req,options:{worldTurns:0}}]},out=runGmBatch(s,batch);
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));const r=out.state.history[req.requestId].result;
+ assert.equal(r.combat.offense.potentialDamage,registered.result.combat.offense.potentialDamage);assert.equal(r.manaDelta,0);assert.equal(out.state.runic.b,undefined);
+ assert.equal(out.state.runicArtifacts[site].charge,s.runicArtifacts[site].charge+r.runeUse.chargeDelta);assert.equal(out.state.runicArtifacts[site].integrity,s.runicArtifacts[site].integrity+r.runeUse.integrityDelta);assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);validate(out.state);
+ const empty=structuredClone(s);empty.runicArtifacts[site].charge=0;assert.equal(inspectCombatComposition(empty,'b','buyer',spec).ready,false);
+ assert.equal(inspectCombatComposition(s,'a','player',{runicCast:{...spec.runicCast,opponent:'b'}}).ready,false);
+ // The recipient's independent tactics can discover the very same portable
+ // application without a bespoke registered attack or granted cultivation.
+ let duel=structuredClone(s);delete duel.targets.coilBuyerStrike;
+ duel.actors.b.controller='world';duel.actors.b.agency={personality:{ambition:100,diligence:60,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ duel.targets.coilProbe={location:'yard',progress:0,context:{actorId:'a',description:'Observed hostile contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true}};
+ duel=step(duel,'coilProbe','attempt');
+ const turn=nextNpcTurn(duel,'world');assert.equal(turn?.actorId,'b');const response=resolve(duel,turn,'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));assert.ok(response.result.runeUse,JSON.stringify(response.result));assert.equal(response.result.runeUse.site,site);assert.equal(response.result.manaDelta,0);assert.equal(response.state.runic.b,undefined);assert.equal(response.state.runicArtifacts[site].charge,duel.runicArtifacts[site].charge+response.result.runeUse.chargeDelta);validate(response.state);
+ ctx.diagnostic(JSON.stringify({output:r.combat.offense.potentialDamage,damage:r.combat.damage,charge:r.runeUse.chargeDelta,wear:r.runeUse.integrityDelta,mana:r.manaDelta,npcCharge:response.result.runeUse.chargeDelta,npcDamage:response.result.combat?.damage}));
 });

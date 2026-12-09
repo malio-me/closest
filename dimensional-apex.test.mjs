@@ -166,3 +166,47 @@ test('earned spatial dominion spends finite local ward uses to preserve geograph
  assert.deepEqual(damageHabitatCapacity(s,'region-scope',100),{region:'region-scope',before:100,after:60,loss:40});
  assert.deepEqual(b.populations,{test:60});assert.equal(damageHabitatCapacity(s,'region-scope',100),null);const {validateWorldScopes}=await import('./world-scope.mjs');validateWorldScopes(s);
 });
+
+test('G01 earned Spatial authority enhances a local combat composition through the existing paid law',async ctx=>{
+ const {currentFixture,resolve,validate,inspectCombatComposition,nextNpcTurn}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const trained=reachAdv(apex(true),13);refill(trained);
+ act(trained,here(trained,'release-spatial-authority',{subject:'west'}));act(trained,sovereign(trained,'west'));
+ const s={...currentFixture('g01-spatial-authority'),...trained,revision:0,history:{},targets:{}};
+ for(const [id,a] of Object.entries(s.actors)){a.controller=id==='a'?'player':'defender';a.attribute=id==='a'?100:10;a.proficiency=0;a.living={...ordinaryHuman(id==='a'?'Spatial sovereign':'Resident'),...a.living};}
+ const peer=reachAdv(apex(true),12);s.actors.b={...peer.actors.a,controller:'defender',attribute:10,proficiency:0,location:'yard',living:{...ordinaryHuman('Realmwalker'),...peer.actors.a.living}};s.dimensional.b=peer.dimensional.a;
+ // Each earned pocket retains distinct ownership in the combined fixture.
+ s.dimensional.b.pocket='peer-vault';s.dimensionalPockets['peer-vault']={...peer.dimensionalPockets.vault,owner:'b'};s.goods.stocks['peer-vault']=peer.goods.stocks.vault;s.world.entities['peer-vault']={};
+ s.time=Math.max(s.time,peer.time);assert.ok(m(s).authority.until>s.time);
+ s.world.gm='gm';for(const [id,e] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...e};
+ s.world.entities.road={kind:'place',name:'Road',summary:'Known road',links:[],revision:0};
+ for(const [id,f] of Object.entries(s.world.facts))s.world.facts[id]={...f,text:'Known '+id,discovery:'narrative',revision:0};
+ s.world.entities.peer={kind:'person',name:'Realmwalker',summary:'Known opponent',links:[{kind:'actor',id:'b'}],revision:0};s.world.facts['fact-peer']={entityId:'peer',kind:'fact',text:'Known opponent',discovery:'narrative',revision:0};s.actors.a.knowledge.push('fact-peer');
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
+ const context={actorId:'a',description:'Known local sovereign release',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:['fact-west'],successFacts:[]};
+ s.targets.breathe={location:'yard',progress:0,context:{...context,cost:0,seconds:2},combat:{kind:'recover',repeatable:true}};
+ s.targets.registered={location:'yard',progress:0,context,dimensionalUse:{law:'da',application:'fold',anchor:'west',authority:true},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',tempo:'quick',scaling:'native'}};
+ validate(s);
+ const req=(n,id,inputs)=>({requestId:'g01-space-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent:'attempt',targetId:id,...(inputs?{inputs}:{})});
+ const registered=resolve(s,req(s,'registered'),'player');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));assert.equal(registered.result.success,true);
+ const spec={anchor:'west',application:'fold',opponent:'b',tempo:'quick',investment:1},inspect=(n,choice)=>inspectCombatComposition(n,'a','player',{spatialCast:choice});
+ const cast=(choice,n=s)=>{const p=inspect(n,choice);assert.ok(p.ready,JSON.stringify(p));const action=req(n,p.targetId,p.inputs),batch={campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'player',action,options:{worldTurns:0}}]},out=runGmBatch(n,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);validate(out.state);const r=out.state.history[action.requestId].result;assert.ok(r.success);assert.equal(out.state.dimensional.a.sru,n.dimensional.a.sru+r.dimensional.sruDelta);assert.equal(out.state.dimensional.a.strain,n.dimensional.a.strain+r.dimensional.strainDelta);return {r,state:out.state};};
+ const plain=cast(spec),boost=cast({...spec,authority:true}),invested=cast({...spec,investment:2});
+ assert.deepEqual(boost.r.combat.offense,registered.result.combat.offense);assert.equal(boost.r.combat.damage,registered.result.combat.damage);
+ assert.ok(boost.r.combat.offense.potentialDamage>plain.r.combat.offense.potentialDamage);assert.equal(boost.r.dimensional.sruDelta,plain.r.dimensional.sruDelta-2);assert.equal(boost.r.dimensional.strainDelta,plain.r.dimensional.strainDelta+1);assert.equal(boost.state.dimensional.a.authority.used,true);
+ assert.equal(invested.r.dimensional.sruDelta,2*plain.r.dimensional.sruDelta);assert.ok(invested.r.combat.offense.potentialDamage>plain.r.combat.offense.potentialDamage);
+ const expired=structuredClone(s);expired.time=m(expired).authority.until;assert.equal(inspect(expired,{...spec,authority:true}).ready,false);assert.equal(inspect(s,{...spec,authority:true,investment:2}).ready,false);
+ const absent=structuredClone(s);delete m(absent).authority;assert.equal(inspect(absent,{...spec,authority:true}).ready,false);
+ const ward={anchor:'west',application:'fold',against:'magical',investment:1,authority:true},guard=cast(ward);assert.equal(guard.state.actors.a.combatGuard.counter.system,'dimensional');assert.equal(guard.state.actors.a.combatGuard.counter.against,'magical');assert.equal(guard.r.dimensional.sruDelta,-9);
+ // Repeat the same composition after its actual recovery interval.
+ const wait=resolve(boost.state,req(boost.state,'breathe'),'player');assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));const again=cast({...spec,authority:true},wait.state);assert.equal(again.r.dimensional.sruDelta,-9);assert.equal(again.state.dimensional.a.authority.used,true);
+ // An actual independent response can select the same locally prepared authority.
+ let duel=structuredClone(s);delete duel.targets.registered;duel.actors.a.controller='world';duel.actors.a.agency={personality:{ambition:100,diligence:60,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ duel.targets.probe={location:'yard',progress:0,context:{...context,actorId:'b',seconds:1,requiresKnowledge:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',repeatable:true}};
+ const probe=resolve(duel,{...req(duel,'probe'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed');duel=probe.state;
+ const npcPlan=inspectCombatComposition(duel,'a','gm',{spatialCast:{...spec,authority:true}});assert.ok(npcPlan.ready,JSON.stringify(npcPlan));
+ const turn=nextNpcTurn(duel,'world');assert.equal(turn?.actorId,'a');const reply=resolve(duel,turn,'world');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));if(reply.result.dimensional)assert.equal(reply.state.dimensional.a.sru,duel.dimensional.a.sru+reply.result.dimensional.sruDelta);validate(reply.state);
+ ctx.diagnostic('Independent Spatial response '+JSON.stringify({action:reply.result.npcAction,native:reply.result.dimensional,combat:reply.result.combat}));
+ ctx.diagnostic(JSON.stringify({plain:{output:plain.r.combat.offense.potentialDamage,damage:plain.r.combat.damage,sru:-plain.r.dimensional.sruDelta},authority:{output:boost.r.combat.offense.potentialDamage,damage:boost.r.combat.damage,sru:-boost.r.dimensional.sruDelta},invested:{output:invested.r.combat.offense.potentialDamage,damage:invested.r.combat.damage,sru:-invested.r.dimensional.sruDelta}}));
+});

@@ -140,6 +140,15 @@ test('qualified contextual work consumes actual supplies, retains tools and comp
  const {inspectLocalActions}=await import('./engine.mjs');const option=inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='search');assert.deepEqual(option.requirements,t.context.requirements);
  const fail=structuredClone(s);fail.actors.a.attribute=10;fail.actors.a.proficiency=0;fail.targets.search.context.dc=20;
  const failed=act(fail,'attempt','search');assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);assert.deepEqual(failed.result.discovery.supplies,{chalk:-1});assert.equal(failed.state.goods.stocks.a.chalk,1);assert.equal(failed.state.targets.search.opportunity.uses,1);assert.equal(failed.state.actors.a.knowledge.includes('fact-secret'),false);
+ // The paid failed discovery must survive the host projection, not only
+ // the underlying resolver. Replay returns the same receipt without payment.
+ const {lockedGameplayOperation}=await import('./gameplay.mjs');
+ const requestFailed=q(fail,'attempt','search'),host=lockedGameplayOperation(fail,requestFailed,'player',{worldTurns:0});
+ assert.equal(host.result.status,'committed');assert.equal(host.result.success,false);assert.equal(host.state.goods.stocks.a.chalk,1);
+ assert.equal(host.result.action.windows.find(w=>w.kind==='action').rows.find(r=>r.label==='Supplies consumed').value,'chalk: -1');
+ assert.equal(lockedGameplayOperation(host.state,requestFailed,'player',{worldTurns:0}).state,host.state);
+ const success=lockedGameplayOperation(s,q(s,'attempt','search'),'player',{worldTurns:0});assert.equal(success.result.success,true);assert.equal(success.state.goods.stocks.a.chalk,1);
+ assert.equal(success.result.action.windows.find(w=>w.kind==='action').rows.find(r=>r.label==='Supplies consumed').value,'chalk: -1');
  const request=q(s,'npc-turn','b','b'),out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'search');assert.equal(out.result.success,true);assert.deepEqual(out.result.discovery.supplies,{chalk:-1});assert.deepEqual(out.state.goods.stocks.b,{chalk:1,lens:1});assert.deepEqual(out.state.goods.stocks.a,{chalk:2,lens:1});assert.equal(out.state.targets.search.opportunity.uses,0);assert.equal(act(out.state,'attempt','search').result.reason,'opportunity-unavailable');assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
 });
 

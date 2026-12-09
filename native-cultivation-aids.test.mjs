@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,nativeProgressionOptions} from './engine.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
 import {prepareArcane,applyArcane} from './arcane.mjs';
 import {prepareMartial} from './martial.mjs';
 import {prepareCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
@@ -607,6 +608,14 @@ test('sustained material-assisted Arcane study stops at real stock and matches i
  const ordinary=step(step(s,'cultivate-arcane',id).state,'cultivate-arcane',id).state;
  assert.deepEqual(out.state.arcane.a,ordinary.arcane.a);assert.equal(out.state.actors.a.mana,ordinary.actors.a.mana);assert.equal(out.state.time,ordinary.time);
  assert.deepEqual(resolveWithinTime(out.state,request,'player',out.state.time+3600,true),out);validate(out.state);
+ const opts={maxSeconds:3600,worldTurns:1},host=lockedGameplayOperation(s,request,'player',opts);
+ assert.equal(host.result.status,'committed',JSON.stringify(host.result));
+ assert.deepEqual(host.state.arcane.a,out.state.arcane.a);
+ assert.equal(host.state.goods.stocks.a[item],undefined);
+ const receipt=host.state.history[request.requestId].result;
+ assert.deepEqual(receipt.sustained,out.result.sustained);assert.equal(receipt.cultivationAid.amount,2);
+ assert.equal(receipt.manaDelta,out.result.manaDelta);
+ assert.deepEqual(lockedGameplayOperation(host.state,request,'player',opts),host);validate(host.state);
 });
 test('sustained treasure practice retains reusable focus and stops at comprehension',async()=>{
  const {resolveWithinTime}=await import('./engine.mjs');
@@ -619,6 +628,10 @@ test('sustained treasure practice retains reusable focus and stops at comprehens
  const out=resolveWithinTime(s,request,'player',s.time+3600,true);
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.sustained.sessions,2);assert.equal(out.result.sustained.stop,'benchmark-ready');
  assert.equal(out.state.arcane.a.study.flame,l.principles.flame.study);assert.equal(out.state.arcane.a.circle,m.circle);assert.equal(out.state.goods.stocks.a[item],1);assert.equal(out.state.actors.a.mana,s.actors.a.mana-2*plain.action.cost);validate(out.state);
+ const host=lockedGameplayOperation(s,request,'player',{maxSeconds:3600,worldTurns:1});
+ assert.equal(host.result.status,'committed',JSON.stringify(host.result));
+ assert.deepEqual(host.state.arcane.a,out.state.arcane.a);assert.equal(host.state.goods.stocks.a[item],1);
+ assert.deepEqual(host.state.history[request.requestId].result.sustained,out.result.sustained);validate(host.state);
 });
 test('sustained practice cannot batch risky concentrated absorption',async()=>{
  const {resolveWithinTime}=await import('./engine.mjs');
@@ -626,4 +639,6 @@ test('sustained practice cannot batch risky concentrated absorption',async()=>{
  s.goods.stocks.a[item]=4;s.targets['sustained-risky-study']={...base,cultivationAid:{kind:'material',item,intensive:true}};
  const request={...q(s,'cultivate-arcane','sustained-risky-study'),inputs:{sustainedSessions:2}};
  const out=resolveWithinTime(s,request,'player',s.time+3600,true);assert.equal(out.result.reason,'sustained-not-safe');assert.equal(out.state.goods.stocks.a[item],4);
+ const before=JSON.stringify(s),host=lockedGameplayOperation(s,request,'player',{maxSeconds:3600,worldTurns:1});
+ assert.equal(host.result.reason,'sustained-not-safe');assert.equal(host.state,s);assert.equal(JSON.stringify(s),before);
 });

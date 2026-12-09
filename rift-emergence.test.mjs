@@ -158,6 +158,7 @@ test('fatal frontier encounter and single carcass recovery conserve population a
 
 test('a naturally walkable expedition surveys, crosses, extracts, returns and crafts a real piece of equipment without native enrolment',async()=>{
  const {executeGameplay}=await import('./gameplay.mjs');
+ const {compactScene,runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
  let s=setup(undefined,true,undefined,undefined,undefined,undefined,false,true);
  const register=inputs=>{const o=resolve(s,{requestId:'define-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);};
  // Local artisan's starting experience and workshop are scenario setup;
@@ -180,8 +181,18 @@ test('a naturally walkable expedition surveys, crosses, extracts, returns and cr
  assert.equal(s.actors.a.location,base+'-landing');assert.equal(s.actors.a.mana,mana-5);assert.equal(s.dimensional?.a,undefined);
  assert.equal(resolve(s,q(s,'move',back),'player').result.reason,'route-unknown');
  assert.equal(resolve(s,q(s,'gather',base+'-gather'),'player').result.reason,'goods-knowledge');
+ const unable=structuredClone(s);unable.actors.a.living.health.injuries.push({id:'hand',site:'arm',description:'Immobilised hand',blocks:['grip']});validate(unable);
+ const scene=n=>compactScene(n,'a',{scene:'exploration'}),offers=(n,id)=>scene(n).status.windows.find(x=>x.kind==='exploration')?.options.some(x=>x.targetId===id)??false;
+ assert.equal(resolve(unable,q(unable,'attempt',base+'-survey-site'),'player').result.reason,'physical-capability');
+ assert.equal(offers(unable,base+'-survey-site'),false,'An injured surveyor must not be offered an impossible survey');
  s=act(s,'attempt',base+'-survey-site').state;s=act(s,'attempt',base+'-survey-back').state;
- s=act(s,'gather',base+'-gather').state;
+ const obstructed=structuredClone(s);obstructed.actors.a.living.health.injuries.push({id:'hand',site:'arm',description:'Immobilised hand',blocks:['grip']});validate(obstructed);
+ assert.equal(resolve(obstructed,q(obstructed,'gather',base+'-gather'),'player').result.reason,'physical-capability');
+ assert.equal(offers(obstructed,base+'-gather'),false,'An injured artisan must not be offered impossible extraction');
+ assert.ok(offers(s,base+'-gather'));assert.ok(scene(s).options.some(x=>x.targetId===base+'-gather'));
+ const gather=q(s,'gather',base+'-gather'),batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'player',action:gather,options:{worldTurns:0}}]};
+ const gathered=runGmBatch(s,batch);assert.equal(gathered.result.status,'committed',JSON.stringify(gathered.result));assert.equal(gathered.result.steps[0].success,true);assert.deepEqual(reconcileGmBatch(gathered.state,batch,'gm').steps,gathered.result.steps);assert.equal(runGmBatch(gathered.state,batch).state,gathered.state);s=gathered.state;
+
  assert.equal(s.goods.stocks[deposit][ore],stock-2);assert.equal(s.goods.stocks.a[ore],2);
  assert.equal(s.goods.items[ore].material.origin,base+'-landing');assert.equal(s.goods.items[ore].material.source,deposit);assert.equal(s.goods.items[ore].material.category,'mineral');
  s=act(s,'move',back).state;assert.equal(s.actors.a.location,'yard');assert.equal(s.dimensional?.a,undefined);

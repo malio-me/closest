@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,resolveWithinTime,validate,view,nativeProgressionOptions} from './engine.mjs';
+import {compactScene,runGmBatch,reconcileGmBatch} from './gm-turn.mjs';
 const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'native-world-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
 function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 test('normal fresh world activates prior Arcane and Runic refinement, without granting attained power',()=>{
@@ -332,6 +333,21 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
  const affiliation=academyState.targets[request.targetId].affiliation;
  assert.equal(aggregate.state.organisations[affiliation.id].members.a.standing,Math.min(100,academyState.organisations[affiliation.id].members.a.standing+sessions*affiliation.standing));
  validate(aggregate.state);
+ // Ordinary GM-led academy study must reach the same native planner as a
+ // direct transaction, with the actual paid sessions and scoped receipt.
+ const scene=compactScene(academyState,'a',{scene:'training'});
+ assert.ok(scene.options.some(x=>x.targetId===request.targetId&&x.intent===request.intent));
+ const batch={campaignId:academyState.campaignId,actorId:'a',expectedRevision:academyState.revision,steps:[{principal:'player',action:request,options:{maxSeconds:1800,worldTurns:1}}]};
+ const hosted=runGmBatch(academyState,batch);
+ assert.equal(hosted.result.status,'committed',JSON.stringify(hosted.result));
+ const paid=hosted.state.history[request.requestId].result;
+ assert.deepEqual(paid.sustained,aggregate.result.sustained);
+ assert.equal(paid.manaDelta,aggregate.result.manaDelta);
+ assert.deepEqual(hosted.state.arcane.a,aggregate.state.arcane.a);
+ assert.equal(hosted.state.organisations[affiliation.id].members.a.standing,aggregate.state.organisations[affiliation.id].members.a.standing);
+ assert.equal(hosted.state.arcane.a.circle,academyState.arcane.a.circle);
+ assert.deepEqual(reconcileGmBatch(hosted.state,batch,'gm').steps,hosted.result.steps);
+ assert.equal(runGmBatch(hosted.state,batch).state,hosted.state);validate(hosted.state);
  const run=harness(make('runic','asteria')),rl=run.state.runicLaws['foundation-runic'];
  assert.equal(rl.glyphs['thermal-warm'].study,960);assert.ok(Math.max(...Object.values(rl.glyphs).map(g=>g.study))>960*100);assert.equal(rl.mastery,960);
  const rm=run.state.actors.a.mana;run.step('cultivate-runic','continental-runic-warm');

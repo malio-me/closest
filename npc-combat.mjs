@@ -19,7 +19,7 @@ function strikeMethod(t){
  if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique;
  // Recognise different applications of an owned anchor or inscription.
  // No hidden susceptibility or target identity enters this method key.
- if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'');
+ if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'')+(t.dimensionalUse.authority?':authority':'');
  if(t.runicUse)return 'runic:'+t.runicUse.site+':'+t.runicUse.application;
  if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form;
  if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application;

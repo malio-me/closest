@@ -168,3 +168,33 @@ test('authenticated GM can choose a patron petition response without taking over
  const approved=resolve(s,request,'gm');assert.equal(approved.result.status,'committed',JSON.stringify(approved.result));assert.equal(approved.state.mysticismRequests.a.status,'approved');validate(approved.state);assert.deepEqual(resolve(approved.state,request,'gm'),approved);
  assert.equal(resolve(approved.state,q(approved.state,'cultivate-mysticism','commune'),'player').result.status,'committed');
 });
+
+test('G01 earned sacred domain can deliver paid local combat independently of manifestation',async ctx=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ let s=ready('apex',true);s.economy.balances.church=100;
+ const charge=()=>{while(s.mysticism.a.charge<18)s=step(s,'prepare');};
+ const permit=target=>{s=step(s,target);s=turn(s);};
+ const rite=(petition,target)=>{charge();permit(petition);s=step(s,target);};
+ rite('petitionBless','bless');charge();permit('petitionOther');s=step(s,'offer');s=turn(s,'b');
+ rite('petitionVessel','vessel');rite('petitionManifest','manifest');permit('petitionLegate');s=commit(player(s,'mission','attempt'));rite('petitionSanctify','sanctify');
+ charge();permit('petitionHeal');s=step(s,'offerHeal');assert.equal(player(s,'heal').result.reason,'mysticism-capability');s=turn(s,'b');s=step(s,'heal');rite('petitionDomain','domain');
+ assert.equal(s.mysticism.a.proofs.length,10);
+ s=commit(gm(s,'gm-register',{entities:{rival:{kind:'person',name:'Rival',summary:'Known local opponent',links:[{kind:'actor',id:'b'}]}},facts:{'fact-rival':{entityId:'rival',text:'Known local opponent',kind:'fact',discovery:'narrative'}}}));s=commit(gm(s,'gm-reveal',{actorId:'a',facts:['fact-rival']}));
+ s.actors.a.attribute=100;s.actors.b.attribute=10;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
+ const spec={site:'shrine',mode:'domain',opponent:'b',tempo:'quick',damageKind:'magical',investment:1};
+ const cast=(choice)=>{const p=inspectCombatComposition(s,'a','player',{sacredCast:choice});assert.ok(p.ready,JSON.stringify(p));const action={...q(s,'attempt',p.targetId),inputs:p.inputs},batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'player',action,options:{worldTurns:0}}]},out=runGmBatch(s,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));const r=out.state.history[action.requestId].result;assert.ok(r.success);assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);assert.equal(runGmBatch(out.state,batch).state,out.state);assert.deepEqual(out.state.divinities,s.divinities);assert.deepEqual(out.state.mysticism.a.proofs,s.mysticism.a.proofs);validate(out.state);return {r,state:out.state};};
+ const one=cast(spec),two=cast({...spec,investment:2});assert.equal(one.state.mysticism.a.domain.remaining,s.mysticism.a.domain.remaining-1);assert.equal(two.state.mysticism.a.domain.remaining,s.mysticism.a.domain.remaining-2);assert.ok(two.r.combat.offense.potentialDamage>one.r.combat.offense.potentialDamage);
+ const expired=structuredClone(s);expired.time=expired.mysticism.a.domain.until;assert.equal(inspectCombatComposition(expired,'a','player',{sacredCast:spec}).ready,false);
+ const empty=structuredClone(s);empty.mysticism.a.domain.remaining=0;assert.equal(inspectCombatComposition(empty,'a','player',{sacredCast:spec}).ready,false);
+ const guard=cast({site:'shrine',mode:'domain',against:'spiritual',investment:1});assert.equal(guard.state.actors.a.combatGuard.counter.system,'mysticism');
+ ctx.diagnostic(JSON.stringify({one:one.r.combat.offense,two:two.r.combat.offense,damage:one.r.combat.damage,damage2:two.r.combat.damage,uses:s.mysticism.a.domain.remaining,mana:one.r.manaDelta}));
+ // Continue the same earned sacred path, not a seeded incarnation. The
+ // domain combat branches above did not spend this advancement opening.
+ charge();permit('petitionMandate');s=commit(player(s,'mandate','attempt'));
+ charge();permit('petitionService');s=step(s,'offerService');s=turn(s,'b');s=turn(s,'manager');s=step(s,'service');
+ charge();permit('petitionRestore');s=step(s,'offerRestore');s=turn(s,'b');s=step(s,'restore');rite('petitionIncarnate','incarnate');
+ assert.equal(s.mysticism.a.proofs.length,14);const incarnation=cast({...spec,mode:'incarnation'});
+ assert.equal(incarnation.state.mysticism.a.incarnation.remaining,s.mysticism.a.incarnation.remaining-1);assert.equal(incarnation.state.mysticism.a.domain.remaining,s.mysticism.a.domain.remaining-1);assert.ok(incarnation.r.combat.offense.potentialDamage>one.r.combat.offense.potentialDamage);
+ ctx.diagnostic(JSON.stringify({incarnation:incarnation.r.combat.offense,damage:incarnation.r.combat.damage,domainUses:s.mysticism.a.domain.remaining,incarnationUses:s.mysticism.a.incarnation.remaining}));
+});
