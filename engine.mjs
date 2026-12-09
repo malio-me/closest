@@ -2460,6 +2460,7 @@ function nativeApplicationPlanner(q){
 function localNpcNativeApplication(s,a,t){
  if(!t?.context||t.location!==s.actors[a].location||Object.hasOwn(t,'secret')||t.context.actorId!==a||!t.context.uses||t.context.requiresKnowledge.some(k=>!s.actors[a].knowledge.includes(k)))return false;
  if(ordinarySoulObservation(t)||ordinarySpatialApplication(t,true)||ordinaryGenesisApplication(t,true))return true;
+ if(ordinaryCovenantApplication(t)&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===a)return true;
  if(t.arcaneUse&&Object.keys(t).every(k=>['location','progress','context','arcaneUse'].includes(k))&&Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k)))return true;
  if(t.runicUse&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k))&&s.runicArtifacts?.[t.runicUse.site]?.owner===a)return true;
  return false;
@@ -2477,6 +2478,7 @@ function contextualInstitution(s,q,principal){
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
   if(Object.keys(trainingOwners).some(key=>q.intent==='cultivate-'+key&&plainTraining(t,key)))return 'native-development';
   if(q.intent==='cultivate-runic'&&registeredRunicTraining(s,q.actorId,t,q.targetId))return 'native-development';
+  if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
   if(q.intent==='attempt'&&localNpcNativeApplication(s,q.actorId,t))return 'native-development';
   if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&t.context.uses>0&&(t.runicUse&&s.runicArtifacts?.[t.runicUse.site]?.owner===q.actorId&&s.runicPatterns[s.runicSites[t.runicUse.site].pattern]?.personal===q.actorId||t.covenantUse?.method&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===q.actorId))return 'native-development';
   // A GM-portrayed practitioner may choose an existing native progression

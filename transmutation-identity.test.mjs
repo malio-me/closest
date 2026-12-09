@@ -175,3 +175,19 @@ test('congenital Adaptive Bloodline can pay for distinct physical and magical re
  }
  const spiritual=make('primordial-adaptive-bloodline');assert.equal(hazard(spiritual,'spiritual',20).health.hpDelta,-20);
 });
+
+test('Primordial Adaptive Bloodline primes a second functional modified organ pair without replacing native integration or consuming the other response',()=>{
+ const s=heritage(cosmic(),'primordial-adaptive-bloodline');prepareVIII(s);
+ act(s,adapt('environment'));hazard(s,'environment');assert.equal(m(s).proofs.length,8);
+ for(const [axisName,organ] of [['skeletal','bone'],['muscular','muscle']]){deepen(s,axisName,8);refill(s);act(s,mod(organ));}
+ refill(s);assert.equal(plan(s,adapt('kinetic')).reason,'genesis-capability');
+ s.embodiedAscension=true;refill(s);act(s,adapt('environment'));const primary={...m(s).adaptation};
+ const before=m(s).gcu;act(s,adapt('kinetic'));assert.equal(m(s).gcu,before-12);assert.deepEqual(m(s).adaptation,primary);
+ assert.equal(m(s).parallelAdaptation.mode,'kinetic');assert.equal(v(s).parallelAdaptation.active,true);assert.equal(plan(s,adapt('kinetic')).reason,'genesis-capability');
+ const k=hazard(s,'kinetic',20);assert.equal(k.result.report.adaptation,'kinetic');assert.equal(m(s).parallelAdaptation.uses,2);assert.deepEqual(m(s).adaptation,primary);
+ const h=hazard(s,'environment',20);assert.equal(h.result.report.adaptation,'environment');assert.equal(m(s).adaptation.uses,2);assert.equal(m(s).parallelAdaptation.uses,2);
+ assert.deepEqual([...m(s).integrated].sort(),['heart','lung']);assert.equal(m(s).adaptationProof,'environment');assert.equal(m(s).proofs.length,8);
+ const injured=structuredClone(s);injured.actors.a.living.health.injuries.push({id:'blocked-bone',site:'bone',description:'Damaged bone'});assert.equal(v(injured).parallelAdaptation.active,false);
+ s.time=primary.until;assert.equal(v(s).adaptation.active,false);assert.equal(v(s).parallelAdaptation.active,true);
+ validateTransmutation(s);const forged=structuredClone(s);delete forged.embodiedAscension;assert.throws(()=>validateTransmutation(forged),/invalid Genesis actor/);
+});
