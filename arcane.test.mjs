@@ -1183,3 +1183,22 @@ test('an original Arcane signature evolves from a successful cast into a prepaid
  const long=structuredClone(s);long.targets['warm-second'].context.seconds=31;assert.equal(inspectSpellApplication(long,'a','player','warm-second',id).ready,false);
  const p=inspectSpellApplication(s,'a','player','warm-second',id);assert.ok(p.ready,JSON.stringify(p));const req={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.spellUse.sustained,true);assert.equal(out.result.manaDelta,-Math.ceil(mu/2));assert.equal(out.state.arcane.a.circle,7);assert.ok(out.state.arcane.a.middle.sustainProofs.includes(id));assert.equal(out.state.arcane.a.middle.sustained.until,s.arcane.a.middle.sustained.until);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
 });
+
+test("Heaven's Perfect Circuit can replace an active sustained original with its proved evolved circuit at full native cost",async()=>{
+ const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
+ for(const innate of [false,true]){
+  let initial=middleSetup(3,{trait:'heavens-perfect-circuit',focus:'circulation'});if(innate)initial.embodiedAscension=true;
+  let s=fill(midReady(8,initial));
+  const create=design=>{const p=inspectOriginalFormula(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const out=resolve(s,{...q(s,p.targetId,p.intent),inputs:p.inputs},'player');assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;const id=p.spellId;while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');s=step(fill(s),id+'-prove');return id;};
+  const root={name:'Perennial Ember',components:['flame','lance','shape','persist'],sustained:true};
+  const parent=create(root);s=fill(s);s=step(s,parent+'-sustain');
+  const applied=inspectSpellApplication(s,'a','player','cast',parent);assert.ok(applied.ready,JSON.stringify(applied));const out=resolve(s,{...q(s,applied.targetId,applied.intent),inputs:applied.inputs},'player');assert.equal(out.result.success,true);s=fill(out.state);
+  const child=create({...root,name:'Perennial Twin Light',components:[...root.components,'light'],evolves:parent});
+  if(av(s).intermediate.sustained.active)s.time=s.arcane.a.middle.sustained.until;
+  s=fill(s);s=step(s,parent+'-sustain');
+  reject(s,parent+'-sustain');const old=s.arcane.a.middle.sustained.until,before=av(s).mana;
+  if(!innate){reject(s,child+'-sustain');s.time=old;s=step(s,child+'-sustain');assert.equal(s.arcane.a.middle.sustained.spell,child);continue;}
+  const req=q(s,child+'-sustain'),r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));
+  assert.equal(r.state.actors.a.mana,before-av(s).spells[child].mu-s.arcaneLaws.ac.middle.sustainCost);assert.equal(r.state.arcane.a.middle.sustained.spell,child);assert.equal(r.state.arcane.a.middle.sustained.until,r.state.time+s.arcaneLaws.ac.middle.sustainDuration);assert.equal(r.state.arcane.a.circle,7);assert.deepEqual(av(r.state).constitutions,[]);assert.deepEqual(resolve(r.state,req,'player'),r);validate(r.state);
+ }
+});
