@@ -115,7 +115,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].mysticism?.kind==='sanctify'||s.targets[g.targetId].godhood?.kind==='fortify-manifestation')){
    return [...awareness.threats.values()].some(x=>['magical','spiritual'].includes(x.kind))?60+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
   }
-  if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].martial?.kind==='raise-personal-blades'){const effect=s.martialTechniques[s.targets[g.targetId].martial.subject]?.bladeConcept?.effect,kinetic=[...awareness.threats.values()].some(x=>x.kind==='kinetic'),crowd=awareness.threats.size>=2;if(effect==='ward'&&!kinetic||effect==='sweep'&&!crowd||effect==='concord'&&!kinetic&&!crowd)return -100;return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)+(effect==='ward'?Math.floor(caution/4):effect==='sweep'?10:0)-costPressure(s,a,p)-Math.min(20,p.action.seconds);}
+  if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].martial?.kind==='raise-personal-blades'){const effect=s.martialTechniques[s.targets[g.targetId].martial.subject]?.bladeConcept?.effect,kinetic=[...awareness.threats.values()].some(x=>x.kind==='kinetic'),crowd=awareness.threats.size>=2;const guarded=[...awareness.threats.keys()].some(id=>s.actors[id]?.combatGuard?.until>s.time);if(effect==='ward'&&!kinetic||effect==='sweep'&&!crowd||effect==='sever'&&!guarded||effect==='concord'&&!kinetic&&!crowd&&!guarded)return -100;return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)+(effect==='ward'?Math.floor(caution/4):effect==='sweep'?10:0)-costPressure(s,a,p)-Math.min(20,p.action.seconds);}
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].mysticism?.kind==='manifest'||s.targets[g.targetId].godhood?.kind==='manifest-authority'))return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
   if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].transmutation?.kind==='activate-metamorphosis'&&s.transmutation[a]?.proofs.includes('metamorphosis')){
    return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(caution/4)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
@@ -185,7 +185,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   const known=c.opponents.filter(id=>awareness.threats.has(id));score+=Math.min(50,known.length*15)-Math.floor(hurt*caution/150);
  }else if(c.kind==='control'){
   if(c.mode==='surrender')score+=caution+hurt+fear-traits.ambition;
-  if(['grapple','disarm'].includes(c.mode)&&awareness.threats.has(c.opponent)){
+  if(['grapple','disarm','sever-guard'].includes(c.mode)&&awareness.threats.has(c.opponent)){
    score+=Math.floor((traits.ambition+caution)/4);
    // Actual blocked contact can justify switching to restraint instead of
    // striking harder. Individual caution, compassion and diligence affect
@@ -285,7 +285,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   if(c.kind==='reinforce')return observed.threats.size>0;
   if(c.kind==='guard')return c.mode!=='counter'||[...observed.threats.values()].some(x=>x.kind===c.against);
   if(c.kind==='strike')return observed.threats.has(c.opponent);
-  if(c.kind==='control'&&['grapple','disarm'].includes(c.mode))return observed.threats.has(c.opponent);
+  if(c.kind==='control'&&['grapple','disarm','sever-guard'].includes(c.mode))return observed.threats.has(c.opponent);
   if(c.kind==='reposition')return spatialChange(s,a,c,observed)!==null;
   if(c.kind==='position'&&c.mode==='soul-veiled')return [...observed.threats.values()].some(x=>x.kind==='spiritual');
   // Never generate a reactive area attack that also includes unobserved actors.

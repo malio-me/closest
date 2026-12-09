@@ -831,4 +831,20 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  s=oppose(s);assert.equal(conceptRecord(s,ward).demonstrated,true);s=endConcept(s,ward);assert.equal(inspectOriginalTechnique(s,'a','player',fusionDesign).ready,false);s=step(s,'fill');s=advance(s,'manifestation');assert.equal(rank(s),18);
  made=create(s,fusionDesign);s=made.state;const fusion=made.id;s=raiseConcept(s,fusion);assert.equal(conceptRecord(s,fusion).stage,'Ultimate');assert.equal(conceptRecord(s,fusion).maximumBlades,1);assert.equal(conceptRecord(s,fusion).remaining,4);assert.equal(options(s).find(x=>x.kind==='raise-personal-blades'&&x.subject===sweep),undefined);
  s.actors.b.combatCoordinates.x=12;attack=use(s,sweepPlan(s,fusion));s=attack.state;assert.equal(conceptRecord(s,fusion).remaining,3);const rest=view(s,'a','player').combatOptions.find(x=>x.kind==='recover'&&x.ready);if(rest)s=step(s,rest.targetId,'attempt');defense=use(s,wardPlan(s,fusion));s=defense.state;assert.equal(conceptRecord(s,fusion).remaining,2);s=oppose(s);assert.equal(conceptRecord(s,fusion).remaining,2);assert.equal(rank(s),18);validate(s);
+ // A third blade cuts the binding of an existing kinetic guard rather than health.
+ s=endConcept(s,fusion);const severDesign={name:'Pride of the Uncrowned Sky',template:k,manifestation:'concept',application:'sever'};
+ made=create(s,severDesign);s=made.state;const sever=made.id;
+ const three={name:'Sword of the Threefold Horizon',template:k,manifestation:'fusion',application:'concord',components:[sweep,ward,sever]};
+ const severPlan=(n,id)=>inspectCombatComposition(n,'a','player',{martialSever:{technique:id,opponent:'b'}});
+ assert.equal(inspectOriginalTechnique(s,'a','player',three).ready,false);
+ assert.equal(severPlan(s,sever).ready,false);s=raiseConcept(s,sever);
+ assert.equal(severPlan(s,sever).ready,false);
+ const guarded=n=>{n.actors.b.combatCoordinates.x=12;Object.assign(n.actors.b.living.health,{stamina:100,maxStamina:100});const p=inspectCombatComposition(n,'b','defender',{stance:'brace'});assert.ok(p.ready,JSON.stringify(p));const out=resolve(n,{...q(n,p.targetId,'attempt'),actorId:'b',inputs:p.inputs},'defender');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.established,true);return out.state;};
+ s=guarded(s);const distant=structuredClone(s);distant.actors.b.combatCoordinates.x=16;assert.equal(severPlan(distant,sever).ready,false);
+ assert.equal(sweepPlan(s,sever).ready,false);assert.equal(wardPlan(s,sever).ready,false);
+ const hp=s.actors.b.living.health.hp,cut=use(s,severPlan(s,sever));s=cut.state;
+ assert.equal(cut.result.combat.severedGuard,'brace',JSON.stringify(cut.result));assert.equal(s.actors.b.living.health.hp,hp);assert.equal(s.actors.b.combatGuard,undefined);assert.equal(conceptRecord(s,sever).remaining,1);assert.equal(conceptRecord(s,sever).demonstrated,true);assert.equal(severPlan(s,sever).ready,false);
+ s=endConcept(s,sever);made=create(s,three);s=made.state;const crown=made.id;
+ s=raiseConcept(s,crown);assert.equal(conceptRecord(s,crown).remaining,6);s=guarded(s);const combined=use(s,severPlan(s,crown));s=combined.state;assert.equal(combined.result.combat.severedGuard,'brace');assert.equal(conceptRecord(s,crown).remaining,5);
+ s=endConcept(s,crown);s=raiseConcept(s,fusion);s=guarded(s);assert.equal(severPlan(s,fusion).ready,false);assert.equal(conceptRecord(s,fusion).remaining,4);validate(s);
 });

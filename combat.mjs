@@ -20,6 +20,7 @@ import {domainContest,combinedAuthorityPressure} from './combat-domains.mjs';
 import {validateHunterCounter,prepareHunterCounter,prepareCombatMount} from './adventurer-contracts.mjs';
 import {weaponDelivery,armorDelivery,spendEquipmentWear} from './crafted-equipment.mjs';
 import {validInvestment} from './combat-investment.mjs';
+import {bladeConceptAllows} from './martial-depth.mjs';
 import {trackingDefinition,prepareTracking} from './combat-pursuit.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -160,7 +161,7 @@ export function applyReposition(s,q,p,success){
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
 const CONTROL_WINDOW=12,PIN_WINDOW=20,CAPTURE_WINDOW=30,SURRENDER_WINDOW=15;
-const controlModes=['grapple','escape','release','disarm','maintain','pin','capture','surrender'];
+const controlModes=['grapple','escape','release','disarm','maintain','pin','capture','surrender','sever-guard'];
 const phaseWindow=phase=>phase==='captured'?CAPTURE_WINDOW:phase==='pinned'?PIN_WINDOW:CONTROL_WINDOW;
 const holderModes=['maintain','pin','capture'];
 export function controlProfile(mode){
@@ -212,9 +213,18 @@ function validateControl(s,a){
 }
 function prepareControl(s,q,t,seconds){
  const a=q.actorId,c=t.combat,b=c.opponent,x=s.actors[a],y=s.actors[b],hold=activeControl(s,a),other=activeControl(s,b);
- if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>2||!Object.hasOwn(x.living.health,'stamina')||x.wildlife||y.wildlife)return {reason:'combat-control-capability'};
+ if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>(c.mode==='sever-guard'?15:2)||!Object.hasOwn(x.living.health,'stamina')||x.wildlife||y.wildlife)return {reason:'combat-control-capability'};
  const owns=hold?.role==='holder'&&hold.victim===b,held=hold?.role==='held'&&hold.holder===b,phase=hold?.phase??'grappled';
  const base={kind:'control',mode:c.mode,opponent:b};
+ if(c.mode==='sever-guard'){
+  if(hold||other)return {reason:'combat-already-held'};
+  const g=activeCombatGuard(s,b,seconds);if(!g||g.until<=s.time+seconds||g.counter&&g.counter.against!=='kinetic')return {reason:'concept-guard-unavailable'};
+  const force=embodiedCapability(s,a).force,opposition=embodiedCapability(s,b).force+(activeReinforcement(s,b,seconds)?.addedForce??0);
+  if(opposition>force*4)return {reason:'combat-control-force'};
+  const dc=Math.max(1,14+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g.mode==='counter'?4:g.mode==='evade'?2:0));
+  if(!Number.isSafeInteger(dc))return {reason:'overflow'};
+  return {...base,dc,guardTarget:g.targetId,guardRevision:g.revision,bodilyForce:Math.min(force,opposition)};
+ }
  if(c.mode==='release')return owns?{...base,dc:0}:{reason:'combat-hold-unavailable'};
  if(c.mode==='surrender'){
   if(hold&&!held||other&&!owns&&!held||activeSurrender(s,a))return {reason:'combat-surrender-unavailable'};
@@ -250,6 +260,10 @@ function prepareControl(s,q,t,seconds){
 export function applyControl(s,q,p,success){
  const a=q.actorId,b=p.opponent,base={kind:'control',mode:p.mode,actorId:a,opponent:b,targetId:q.targetId,established:success,...(p.bodilyForce?{bodilyForce:p.bodilyForce}:{})};
  if(!success)return base;
+ if(p.mode==='sever-guard'){
+  const g=activeCombatGuard(s,b);if(!g||g.targetId!==p.guardTarget||g.revision!==p.guardRevision)return {...base,established:false};
+  delete s.actors[b].combatGuard;return {...base,severedGuard:g.mode};
+ }
  if(p.mode==='surrender'){
   s.actors[a].combatSurrender={recipient:b,targetId:q.targetId,receipt:q.requestId,revision:s.revision,until:p.until};
   // Voluntary lowering of one's own weapon. No obligation on the recipient.
@@ -271,7 +285,7 @@ export function validateCombat(s){
  for(const [id,t] of Object.entries(s.targets)){if(!own(t,'combat'))continue;const c=t.combat,a=t.context?.actorId;
   if(!rec(c)||!t.context||!s.actors[a]?.living||!only(t,[...basic,...native,...(c.kind==='battlefield'?['affiliation']:[])])||native.filter(k=>own(t,k)).length>1||!validCombatRoutine(s,t)||!validInvestment(s,t))throw Error('invalid combat target');
   if(c.kind==='control'){
-   if(!only(c,['kind','mode','opponent','requires','repeatable'])||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||native.some(k=>own(t,k))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');
+   if(!only(c,['kind','mode','opponent','requires','repeatable'])||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||(c.mode==='sever-guard'?!(native.filter(k=>own(t,k)).length===1&&t.martialUse?.application==='intent'&&s.martialTechniques?.[t.martialUse.technique]?.personalBlade===a&&bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],'sever')):native.some(k=>own(t,k)))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
   if(['team','position'].includes(c.kind)){
