@@ -1099,6 +1099,13 @@ test('personal Soul focus can be manifested through an earned local presence, at
  const p=inspectSoulMethod(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));assert.equal(p.suCost,7);
  const request={...q(s,p.targetId,'attempt'),inputs:p.inputs},made=resolve(s,request,'player');assert.equal(made.result.success,true,JSON.stringify(made.result));assert.equal(made.result.soulUse.suDelta,-7);assert.deepEqual(resolve(made.state,request,'player'),made);s=made.state;
  const v=view(s,'a','player').personalSoulExpressions.find(x=>x.id===p.methodId);assert.equal(v.presence,'projection');
+ {const {prepareSoul,applySoul}=await import('./soul.mjs');let n=fill(s);n.embodiedAscension=true;n.souls.a.integrity=65;n.souls.a.consciousness=50;n.souls.a.essence=Math.max(n.souls.a.essence,5);
+  if(!sv(n).manifestations.projection.active)n=step(n,'project-soul');
+  const target=t('restore-personal-identity',{subject:p.methodId,su:12,cost:0,seconds:6}),request={actorId:'a'},plan=prepareSoul(n,request,target);
+  assert.ok(plan.restoration,JSON.stringify(plan));const stale=structuredClone(n);stale.time=stale.souls.a.manifestations.projection.until;assert.ok(prepareSoul(stale,request,target).reason);
+  const before=structuredClone(n);const failed=structuredClone(n);applySoul(failed,request,plan,false);assert.equal(failed.souls.a.integrity,65);assert.equal(failed.souls.a.essence,before.souls.a.essence-5);
+  const out=applySoul(n,request,plan,true);assert.equal(n.souls.a.integrity,75);assert.equal(n.souls.a.consciousness,60);assert.equal(n.souls.a.su,before.souls.a.su-14);assert.equal(n.souls.a.essence,before.souls.a.essence-5);assert.deepEqual(n.actors.a.living.health,before.actors.a.living.health);assert.equal(rank(n),9);assert.equal(out.identityRestoration.method,p.methodId);
+ }
  {const {inspectCombatComposition}=await import('./engine.mjs');const composition={soulCast:{form:'projection',investment:1,method:p.methodId}},n=fill(s);
   const cast=inspectCombatComposition(n,'a','player',composition);assert.ok(cast.ready,JSON.stringify(cast));
   assert.equal(inspectCombatComposition(n,'a','player',{soulCast:{...composition.soulCast,method:'unknown'}}).ready,false);

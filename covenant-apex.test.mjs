@@ -134,3 +134,14 @@ test('earned Covenant sovereignty defends the owner through paid personal resona
  const silent=structuredClone(s);silent.covenantFields.r1.mode='silent';assert.equal(localAuthorities(silent,a,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);assert.equal(protectCovenantExposure(silent,a,scene,hit,true).report,undefined);
  assert.equal(protectCovenantExposure(s,a,scene,{onSuccess:{damage:100,damageKind:'magical'}},true).report,undefined);validateCovenant(s);
 });
+
+test('a jointly authorized sanctuary field shelters others through actual owner-paid resonance',async()=>{
+ const {protectCovenantExposure}=await import('./covenant-apex.mjs');const s=readyXIV(universe());s.embodiedAscension=true;refill(s);
+ const x=s.targets.shelter={...region,covenant:{...region.covenant,shelter:true}};
+ act(s,permitA('shelter'),b);assert.equal(getPlan(s,x,a,'shelter').reason,'covenant-capability');refill(s,'fire');act(s,permitA('shelter'),'fire');act(s,x);refill(s);
+ assert.equal(s.covenantFields.r1.shelter,true);assert.equal(v(s).grade.number,13);const before=m(s).cru,spirit=m(s,b).cru;
+ const physical={onSuccess:{damage:12,damageKind:'spiritual'}},t={location:'grove',combatImpact:true};
+ const r=protectCovenantExposure(s,b,t,physical,true);assert.equal(r.report.protector,a);assert.ok(r.report.absorbed>0);assert.equal(m(s).cru,before-r.report.cruSpent);assert.equal(m(s,b).cru,spirit);
+ const ordinary=structuredClone(s);delete ordinary.covenantFields.r1.shelter;assert.equal(protectCovenantExposure(ordinary,b,t,physical,true).report,undefined);
+ const departed=structuredClone(s);departed.actors.fire.location='hill';assert.equal(protectCovenantExposure(departed,b,t,physical,true).report,undefined);validateCovenant(s);
+});

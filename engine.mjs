@@ -9,7 +9,7 @@ import {historicalGodhood} from './godhood.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates} from './martial-mc01.mjs';
 import {historicalArcane} from './arcane.mjs';
-import {historicalSoul} from './soul.mjs';
+import {historicalSoul,soulMethodProven} from './soul.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven,naturalProjection} from './covenant-middle.mjs';
@@ -1076,10 +1076,7 @@ export function inspectSoulMethod(s,actorId,principal,design){
 }
 // A received manual describes the method; only a successful personal
 // demonstration establishes capability. A fact alone is not a proof.
-function soulMethodProven(s,a,id){
- const actor=s.actors[a],proof='fact-'+id+'-proven';
- return !!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.soulAccess?.focus&&t.progress>0&&t.context.successFacts.includes(proof));
-}
+
 function validSoulStudy(x){return record(x)&&Object.keys(x).length===2&&validId(x.method)&&x.method.startsWith('original-soul-')&&validId(x.template);}
 function soulStudyPlan(s,a,x){
  if(!validSoulStudy(x))return null;
