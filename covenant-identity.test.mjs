@@ -160,3 +160,18 @@ test('congenital Elemental Bloodline projects through a refined pact early with 
  s.actors.spirit.location='hill';s.targets.projection=structuredClone(projection);act(s,permit,b);act(s,s.targets.projection);
  assert.equal(v(s).grade.number,8);assert.equal(m(s).projection,'pact2');assert.equal(s.covenantPacts.pact2.state.projected,true);validateCovenant(s);
 });
+
+
+test('personal communion can evolve across independent spirits through congenital sight without borrowing consent or attunement',()=>{
+ const s=heritage(cosmic(),eye);s.embodiedAscension=true;commune(communionReady(s));refill(s);act(s,p('perceive-spirit','fire'),'fire');
+ const name='Chorus of the Living Embers',facets=['facet-1','facet-2'],base=t('receive-communion',{subject:b,personal:{owner:a,name,facets}}),branch=t('receive-communion',{subject:'fire',personal:{owner:a,name,facets}});
+ s.world.facts['fact-fire-song']={entityId:'fire',kind:'fact'};s.actors.fire.knowledge.push('fact-fire-song');s.actors.fire.agency={shareable:[]};
+ const offer=t('offer-communion',{subject:a,fact:'fact-fire-song'});assert.equal(plan(s,offer,'fire').reason,'covenant-capability');s.actors.fire.agency.shareable.push('fact-fire-song');
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(plan(ordinary,offer,'fire').reason,'covenant-capability');
+ const hidden=structuredClone(s);hidden.actors.a.knowledge=hidden.actors.a.knowledge.filter(k=>k!=='fact-fire');assert.equal(plan(hidden,offer,'fire').reason,'covenant-capability');
+ s.actors.spirit.agency.shareable.push('fact-private');act(s,t('offer-communion',{subject:a,fact:'fact-private'}),b);const parent=act(s,base);s.targets.communionBase=base;s.history={base:{result:{success:true,covenant:parent}}};
+ refill(s);act(s,offer,'fire');const unrelated=structuredClone(branch);unrelated.covenant.personal.name='Another unproved signature';assert.equal(plan(s,unrelated).reason,'covenant-capability');
+ const revoked=structuredClone(s);revoked.actors.fire.agency.shareable=[];assert.equal(plan(revoked,branch).reason,'covenant-capability');const remote=structuredClone(s);remote.actors.fire.location='hill';assert.equal(plan(remote,branch).reason,'covenant-capability');
+ const before=m(s).cru,proofs=[...m(s).proofs];act(s,branch,a,false);assert.equal(s.actors.a.knowledge.includes('fact-fire-song'),false);assert.ok(s.spiritMessages.a);assert.equal(m(s).cru,before-5);
+ const learned=act(s,branch);assert.equal(learned.personalCommunion.channel,'primordial-sight');assert.equal(learned.learned,'fact-fire-song');assert.deepEqual(m(s).proofs,proofs);assert.equal(m(s).attuned,undefined);s.targets.communionBranch=branch;s.history.branch={result:{success:true,covenant:learned}};assert.equal(v(s).personalCommunions.find(x=>x.spirit==='fire').stage,'Evolved');validateCovenant(s);
+});
