@@ -866,4 +866,26 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  s=endConcept(s,hunger);made=create(s,four);s=made.state;const eclipse=made.id;s=raiseConcept(s,eclipse);assert.equal(conceptRecord(s,eclipse).remaining,8);
  if(s.martial.b.vital===0)s=trainRival(s,'fill');const integrated=use(s,hungerPlan(s,eclipse));s=integrated.state;assert.ok(integrated.result.combat.vitalTransfer?.drained>0);assert.equal(conceptRecord(s,eclipse).remaining,7);
  assert.equal(inspectOriginalTechnique(s,'a','player',{...four,name:'Duplicate expression'}).ready,false);validate(s);
+ // A fifth concept weaves blade intent into a temporary prison rather than a wound.
+ s=endConcept(s,eclipse);const bindingDesign={name:'Edict of the Unmoving Heavens',template:k,manifestation:'concept',application:'binding'};
+ made=create(s,bindingDesign);s=made.state;const binding=made.id;
+ const bindPlan=(n,id,opponent='b')=>inspectCombatComposition(n,'a','player',{martialBind:{technique:id,opponent}});
+ const five={name:'Crown of the Falling Firmament',template:k,manifestation:'fusion',application:'concord',components:[sweep,ward,sever,hunger,binding]};
+ assert.equal(inspectOriginalTechnique(s,'a','player',five).ready,false);assert.equal(bindPlan(s,binding).ready,false);
+ s=raiseConcept(s,binding);s.actors.b.combatCoordinates.x=8;
+ const farBind=structuredClone(s);farBind.actors.b.combatCoordinates.x=11;assert.equal(bindPlan(farBind,binding).ready,false);
+ const lateBind=structuredClone(s);lateBind.time=lateBind.martial.a.personalBlades.until-20;assert.equal(bindPlan(lateBind,binding).ready,false);
+ const bindHp=s.actors.b.living.health.hp,bound=use(s,bindPlan(s,binding));s=bound.state;
+ assert.equal(bound.result.combat.phase,'bound',JSON.stringify(bound.result));assert.equal(s.actors.b.living.health.hp,bindHp);assert.equal(s.actors.b.combatHold.until-s.time,18);assert.equal(conceptRecord(s,binding).remaining,1);assert.equal(conceptRecord(s,binding).demonstrated,true);
+ assert.equal(view(s,'a','player').combatHold.phase,'bound');assert.equal(view(s,'b','defender').combatHold.role,'held');assert.equal(bindPlan(s,binding,'c').ready,false);
+ assert.equal(inspectCombatComposition(s,'a','player',{control:{mode:'pin',opponent:'b'}}).ready,false);
+ assert.equal(inspectCombatComposition(s,'a','player',{control:{mode:'maintain',opponent:'b'}}).ready,false);
+ // The victim can oppose the actual intent remotely, without a false consent.
+ const escapeCopy=structuredClone(s);escapeCopy.actors.b.attribute=1000;
+ const escapePlan=inspectCombatComposition(escapeCopy,'b','defender',{control:{mode:'escape',opponent:'a'}});assert.ok(escapePlan.ready,JSON.stringify(escapePlan));
+ const escaped=resolve(escapeCopy,{...q(escapeCopy,escapePlan.targetId,'attempt'),actorId:'b',inputs:escapePlan.inputs},'defender');assert.equal(escaped.result.combat.established,true,JSON.stringify(escaped.result));assert.equal(escaped.state.actors.b.combatHold,undefined);validate(escaped.state);
+ const releasePlan=inspectCombatComposition(s,'a','player',{control:{mode:'release',opponent:'b'}});s=use(s,releasePlan).state;assert.equal(s.actors.b.combatHold,undefined);
+ s=use(s,bindPlan(s,binding)).state;assert.equal(conceptRecord(s,binding).remaining,0);assert.equal(view(s,'b','defender').combatHold.phase,'bound');
+ const waited=resolve(s,{...q(s,'wait-60','wait'),actorId:'c'},'third');assert.equal(waited.result.status,'committed',JSON.stringify(waited.result));s=waited.state;assert.equal(view(s,'b','defender').combatHold,undefined);validate(s);
+ made=create(s,five);s=made.state;const firmament=made.id;s=raiseConcept(s,firmament);assert.equal(conceptRecord(s,firmament).remaining,10);const integratedBind=use(s,bindPlan(s,firmament));s=integratedBind.state;assert.equal(integratedBind.result.combat.phase,'bound');assert.equal(conceptRecord(s,firmament).remaining,9);validate(s);
 });

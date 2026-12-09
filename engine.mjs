@@ -1626,7 +1626,7 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment','weapon','powered','manifestation'].includes(k))&&(!Object.hasOwn(v,'manifestation')||['release','domain'].includes(v.manifestation)&&v.investment===1&&!v.weapon)&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&validId(v.opponent))&&(!Object.hasOwn(v,'powered')||v.powered===true&&v.weapon===true)&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  // Contact techniques use their own proven application, never a utility
  // technique relabelled as damage, an invented range or a free advancement.
- if(record(x)&&(Object.hasOwn(x,'martialSever')||Object.hasOwn(x,'martialDevour'))){const v=x.martialSever??x.martialDevour;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===2&&validId(v.technique)&&validId(v.opponent);}
+ if(record(x)&&(Object.hasOwn(x,'martialSever')||Object.hasOwn(x,'martialDevour')||Object.hasOwn(x,'martialBind'))){const v=x.martialSever??x.martialDevour??x.martialBind;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===2&&validId(v.technique)&&validId(v.opponent);}
  if(record(x)&&Object.hasOwn(x,'martialSweep')){const v=x.martialSweep;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===3&&validId(v.technique)&&Array.isArray(v.opponents)&&v.opponents.length>=2&&v.opponents.length<=3&&v.opponents.every(validId)&&new Set(v.opponents).size===v.opponents.length&&['committed','heavy'].includes(v.tempo);}
  if(record(x)&&Object.hasOwn(x,'martialStrike')){const v=x.martialStrike;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['technique','application','opponent','tempo','investment','weapon'].includes(k))&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&['strike','cut','thrust'].includes(v.application))&&(!['cut','thrust'].includes(v.application)||v.weapon===true)&&validId(v.technique)&&['strike','punch','kick','cut','thrust','projection','intent','manifestation','worldborne','primordial'].includes(v.application)&&validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4;}
  // A mastered native bodily counter can be prepared directly, without a
@@ -1791,10 +1791,10 @@ function composeCombat(s,a,x,awareness){
   if(!validInvestment(s,target))return null;
   return composedTarget(s,a,'direct-arcane-cast',target);
  }
- if(x.martialSever||x.martialDevour){
-  const {technique,opponent}=x.martialSever??x.martialDevour,m=s.martial?.[a],method=s.martialTechniques?.[technique],sever=!!x.martialSever,mode=sever?'sever-guard':'devour-vital';
-  if(!actor.living?.health.hp||method?.personalBlade!==a||!bladeConceptAllows(s,method,sever?'sever':'hunger')||!bladeConceptReady(s,a,method)||!m.depth?.techniques[technique]?.proven||!actor.knowledge.includes(method.knowledge)||!disclosedCombatOpponent(s,a,opponent,awareness))return null;
-  const p=controlProfile(mode),target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+(sever?'sever the prepared guard':'devour manifested Vital Force'),dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[method.knowledge],successFacts:[]},martialUse:{law:m.law,technique,application:'intent'},combat:{kind:'control',mode,opponent,requires:p.requires,repeatable:true}};return composedTarget(s,a,sever?'personal-concept-sever':'personal-concept-hunger',target);
+ if(x.martialSever||x.martialDevour||x.martialBind){
+  const {technique,opponent}=x.martialSever??x.martialDevour??x.martialBind,m=s.martial?.[a],method=s.martialTechniques?.[technique],sever=!!x.martialSever,bind=!!x.martialBind,mode=sever?'sever-guard':bind?'bind-intent':'devour-vital';
+  if(!actor.living?.health.hp||method?.personalBlade!==a||!bladeConceptAllows(s,method,sever?'sever':bind?'binding':'hunger')||!bladeConceptReady(s,a,method)||!m.depth?.techniques[technique]?.proven||!actor.knowledge.includes(method.knowledge)||!disclosedCombatOpponent(s,a,opponent,awareness))return null;
+  const p=controlProfile(mode),target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+(sever?'sever the prepared guard':bind?'bind with sovereign intent':'devour manifested Vital Force'),dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[method.knowledge],successFacts:[]},martialUse:{law:m.law,technique,application:'intent'},combat:{kind:'control',mode,opponent,requires:p.requires,repeatable:true}};return composedTarget(s,a,sever?'personal-concept-sever':bind?'personal-concept-binding':'personal-concept-hunger',target);
  }
  if(x.martialSweep){
   const {technique,opponents,tempo}=x.martialSweep,m=s.martial?.[a],method=s.martialTechniques?.[technique];
@@ -1978,7 +1978,7 @@ function nativeCombatChoices(s,a,awareness){
  }
  if(retaliate)for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{})){
   const method=s.martialTechniques[technique];if(!proof.proven||!method)continue;
-  if(method.bladeConcept){const opponents=[...awareness.threats.keys()].slice(0,3);if(opponents.length>=2&&bladeConceptAllows(s,method,'sweep'))choices.push({martialSweep:{technique,opponents,tempo:'committed'}});if(bladeConceptAllows(s,method,'sever'))for(const opponent of awareness.threats.keys())if(activeCombatGuard(s,opponent))choices.push({martialSever:{technique,opponent}});if(bladeConceptAllows(s,method,'hunger'))for(const [opponent,cue] of awareness.threats)if(cue.martial||cue.martialPreparation)choices.push({martialDevour:{technique,opponent}});continue;}
+  if(method.bladeConcept){const opponents=[...awareness.threats.keys()].slice(0,3);if(opponents.length>=2&&bladeConceptAllows(s,method,'sweep'))choices.push({martialSweep:{technique,opponents,tempo:'committed'}});if(bladeConceptAllows(s,method,'sever'))for(const opponent of awareness.threats.keys())if(activeCombatGuard(s,opponent))choices.push({martialSever:{technique,opponent}});if(bladeConceptAllows(s,method,'hunger'))for(const [opponent,cue] of awareness.threats)if(cue.martial||cue.martialPreparation)choices.push({martialDevour:{technique,opponent}});if(bladeConceptAllows(s,method,'binding'))for(const opponent of awareness.threats.keys())choices.push({martialBind:{technique,opponent}});continue;}
   for(const application of [...method.applications,...(method.personalBlade?['projection','intent'].filter(k=>bladeApplication(s,a,technique,k)):[])])if(['strike','punch','kick','projection','intent','manifestation','worldborne','primordial'].includes(application))for(const opponent of awareness.threats.keys())choices.push({martialStrike:{technique,application,opponent,tempo:'quick',investment:1}});
  }
  for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{}))if(proof.proven&&(proof.bladeDevelopment&&bladeApplication(s,a,technique,'projection')||bladeConceptAllows(s,s.martialTechniques[technique],'ward'))&&channels.has('kinetic'))choices.push({martialCounter:{technique,against:'kinetic'}});
@@ -2654,7 +2654,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   combatResult=applyControl(n,q,combat,success);
   if(combatResult.severedGuard&&t.martialUse)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'sever');
   if(combat.mode==='devour-vital'&&combatResult.established){const transfer=devourVital(n,q.actorId,combat.opponent);combatResult={...combatResult,established:transfer.drained>0,vitalTransfer:transfer};if(transfer.absorbed>0)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'hunger');}
-  if(['grapple','disarm','maintain','pin','capture','sever-guard','devour-vital'].includes(combat.mode)&&!combat.acceptedSurrender)observeCombat(n,combat.opponent,q.actorId,q.targetId,combatResult.established,null);
+  if(combat.mode==='bind-intent'&&combatResult.established&&combatResult.phase==='bound'&&t.martialUse)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'binding');
+  if(['grapple','disarm','maintain','pin','capture','sever-guard','devour-vital','bind-intent'].includes(combat.mode)&&!combat.acceptedSurrender)observeCombat(n,combat.opponent,q.actorId,q.targetId,combatResult.established,null);
  }
  else if(combat?.kind==='reinforce')combatResult=applySustainedReinforcement(n,q,combat,success);
  else if(combat?.kind==='guard')combatResult=applyCombatGuard(n,q,combat,success);
@@ -3916,7 +3917,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // reaction window decide that. Preserve existing lawful custody choices.
   const fear=held.role==='held'?(a.agency.relationships[held.holder]?.fear??0):0;
   const concede=traits.caution+Math.floor(injury/2)+Math.floor(fatigue/2)+Math.floor(fear/2)+(held.phase==='captured'?15:0)>traits.ambition+Math.floor(traits.diligence/3)+45;
-  const modes=held.role==='held'?(concede?['surrender','escape']:['escape','surrender']):apprehensions.includes(held.victim)?(held.phase==='captured'?['maintain']:held.phase==='pinned'?['capture','maintain']:['pin','maintain']):traits.compassion>=traits.ambition?['release']:['capture','pin','disarm','maintain'];
+  const modes=held.role==='held'?(concede?['surrender','escape']:['escape','surrender']):held.phase==='bound'?(traits.compassion>=traits.ambition?['release']:[]):apprehensions.includes(held.victim)?(held.phase==='captured'?['maintain']:held.phase==='pinned'?['capture','maintain']:['pin','maintain']):traits.compassion>=traits.ambition?['release']:['capture','pin','disarm','maintain'];
   const options=modes.map(mode=>({control:{mode,opponent:held.role==='held'?held.holder:held.victim}}));
   for(const option of options){
    if(held.role==='holder'&&option.control.mode==='release'&&a.agency.personality.compassion<a.agency.personality.ambition)continue;

@@ -160,9 +160,9 @@ export function applyReposition(s,q,p,success){
 }
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
-const CONTROL_WINDOW=12,PIN_WINDOW=20,CAPTURE_WINDOW=30,SURRENDER_WINDOW=15;
-const controlModes=['grapple','escape','release','disarm','maintain','pin','capture','surrender','sever-guard','devour-vital'];
-const phaseWindow=phase=>phase==='captured'?CAPTURE_WINDOW:phase==='pinned'?PIN_WINDOW:CONTROL_WINDOW;
+const CONTROL_WINDOW=12,PIN_WINDOW=20,CAPTURE_WINDOW=30,SURRENDER_WINDOW=15,BIND_WINDOW=18,BIND_REACH=10;
+const controlModes=['grapple','escape','release','disarm','maintain','pin','capture','surrender','sever-guard','devour-vital','bind-intent'];
+const phaseWindow=phase=>phase==='bound'?BIND_WINDOW:phase==='captured'?CAPTURE_WINDOW:phase==='pinned'?PIN_WINDOW:CONTROL_WINDOW;
 const holderModes=['maintain','pin','capture'];
 export function controlProfile(mode){
  return {seconds:mode==='release'||mode==='surrender'?1:mode==='escape'?3:5,cost:mode==='release'||mode==='surrender'?0:1,requires:['release','surrender'].includes(mode)?[]:mode==='escape'?['movement']:['grip','movement']};
@@ -185,7 +185,8 @@ function activeHold(s,victim){
  const x=s.actors[victim]?.combatHold,h=x&&s.actors[x.holder],v=s.actors[victim];
  if(!x||x.until<=s.time||!live(s,victim)||!live(s,x.holder)||h.location!==v.location||blockedGrip(h))return null;
  const a=position(s,victim),b=position(s,x.holder);
- if(!a||!b||distance(a,b)>2)return null;
+ if(!a||!b||distance(a,b)>(x.phase==='bound'?BIND_REACH:2))return null;
+ if(x.phase==='bound'){const t=s.targets[x.targetId],expression=s.martial?.[x.holder]?.personalBlades;if(!t?.martialUse||expression?.technique!==t.martialUse.technique||expression.location!==h.location||expression.until<x.until||combatNativeFunctionBlocked(s,x.holder,t))return null;}
  return {...x,victim};
 }
 export function activeControl(s,a){
@@ -204,7 +205,7 @@ function validateControl(s,a){
  const actor=s.actors[a],x=actor.combatHold;
  if(own(actor,'combatHold')){
   const t=s.targets[x?.targetId],r=s.history?.[x?.receipt]?.result,c=r?.combat,phase=x?.phase??'grappled';
-  if(!only(x,['holder','targetId','receipt','revision','until','phase'])||!['grappled','pinned','captured'].includes(phase)||!actor.living||!own(s.actors,x.holder)||x.holder===a||t?.combat?.kind!=='control'||!['grapple',...holderModes].includes(t.combat.mode)||t.combat.opponent!==a||t.context.actorId!==x.holder||!completedCombat(t,true)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>phaseWindow(phase)||r?.revision!==x.revision||r.status!=='committed'||!r.success||c?.kind!=='control'||c.mode!==t.combat.mode||c.established!==true||c.actorId!==x.holder||c.opponent!==a||c.until!==x.until||c.targetId!==x.targetId||(c.phase??'grappled')!==phase)throw Error('invalid combat hold evidence');
+  if(!only(x,['holder','targetId','receipt','revision','until','phase'])||!['grappled','pinned','captured','bound'].includes(phase)||!actor.living||!own(s.actors,x.holder)||x.holder===a||t?.combat?.kind!=='control'||!['grapple','bind-intent',...holderModes].includes(t.combat.mode)||(phase==='bound')!==(t.combat.mode==='bind-intent')||t.combat.opponent!==a||t.context.actorId!==x.holder||!completedCombat(t,true)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>phaseWindow(phase)||r?.revision!==x.revision||r.status!=='committed'||!r.success||c?.kind!=='control'||c.mode!==t.combat.mode||c.established!==true||c.actorId!==x.holder||c.opponent!==a||c.until!==x.until||c.targetId!==x.targetId||(c.phase??'grappled')!==phase)throw Error('invalid combat hold evidence');
  }
  if(own(actor,'combatSurrender')){
   const x=actor.combatSurrender,t=s.targets[x?.targetId],r=s.history?.[x?.receipt]?.result,c=r?.combat;
@@ -213,7 +214,9 @@ function validateControl(s,a){
 }
 function prepareControl(s,q,t,seconds){
  const a=q.actorId,c=t.combat,b=c.opponent,x=s.actors[a],y=s.actors[b],hold=activeControl(s,a),other=activeControl(s,b);
- if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>(c.mode==='sever-guard'?15:c.mode==='devour-vital'?8:2)||!Object.hasOwn(x.living.health,'stamina')||x.wildlife||y.wildlife)return {reason:'combat-control-capability'};
+ const boundPair=hold?.phase==='bound'&&(hold.role==='holder'?hold.victim===b:hold.holder===b);
+ const reach=c.mode==='sever-guard'?15:c.mode==='devour-vital'?8:c.mode==='bind-intent'||boundPair&&['escape','release','surrender'].includes(c.mode)?BIND_REACH:2;
+ if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>reach||!Object.hasOwn(x.living.health,'stamina')||x.wildlife||y.wildlife)return {reason:'combat-control-capability'};
  const owns=hold?.role==='holder'&&hold.victim===b,held=hold?.role==='held'&&hold.holder===b,phase=hold?.phase??'grappled';
  const base={kind:'control',mode:c.mode,opponent:b};
  if(c.mode==='sever-guard'){
@@ -234,6 +237,16 @@ function prepareControl(s,q,t,seconds){
   if(!Number.isSafeInteger(dc))return {reason:'overflow'};
   return {...base,dc,bodilyForce:Math.min(force,opposition)};
  }
+ if(c.mode==='bind-intent'){
+  if(hold||other)return {reason:'combat-already-held'};
+  const expression=s.martial?.[a]?.personalBlades;if(expression?.technique!==t.martialUse?.technique||expression.until-s.time<seconds+BIND_WINDOW)return {reason:'personal-blades-inactive'};
+  const force=embodiedCapability(s,a).force,opposition=embodiedCapability(s,b).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
+  if(opposition>force*4)return {reason:'combat-control-force'};
+  const dc=Math.max(1,15+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g?.mode==='counter'?6:g?.mode==='evade'?4:g?.mode==='brace'?2:0));
+  if(!Number.isSafeInteger(dc)||!Number.isSafeInteger(s.time+seconds+BIND_WINDOW))return {reason:'overflow'};
+  return {...base,dc,phase:'bound',until:s.time+seconds+BIND_WINDOW,bodilyForce:Math.min(force,opposition)};
+ }
+ if(boundPair&&!['escape','release','surrender'].includes(c.mode))return {reason:'combat-control-stage'};
  if(c.mode==='release')return owns?{...base,dc:0}:{reason:'combat-hold-unavailable'};
  if(c.mode==='surrender'){
   if(hold&&!held||other&&!owns&&!held||activeSurrender(s,a))return {reason:'combat-surrender-unavailable'};
@@ -254,9 +267,9 @@ function prepareControl(s,q,t,seconds){
  // if it remains active through this contact. No reserve is spent twice.
  const controlForce=id=>embodiedCapability(s,id).force+(activeReinforcement(s,id,seconds)?.addedForce??0);
  const ownForce=controlForce(a),opposingForce=controlForce(b);
- if(!accepted&&opposingForce>ownForce*4)return {reason:'combat-control-force'};
+ if(!accepted&&opposingForce>ownForce*4&&!(held&&phase==='bound'&&c.mode==='escape'))return {reason:'combat-control-force'};
  const adjustment=Math.round(4*Math.log2(opposingForce/ownForce)),guard=activeCombatGuard(s,b,seconds);
- const escapePressure=c.mode==='escape'?(phase==='captured'?6:phase==='pinned'?3:0):0;
+ const escapePressure=c.mode==='escape'?(phase==='captured'?6:phase==='bound'?4:phase==='pinned'?3:0):0;
  const dc=accepted?0:Math.max(1,10+Math.floor((y.attribute-10)/2)+y.proficiency+adjustment+(guard?.mode==='evade'?4:guard?.mode==='brace'?2:0)+escapePressure+(c.mode==='pin'?2:0)-(c.mode==='disarm'&&owns?5:0));
  if(!Number.isSafeInteger(dc))return {reason:'overflow'};
  // Physical control works against actual opposing force, not the holder's
@@ -295,7 +308,7 @@ export function validateCombat(s){
  for(const [id,t] of Object.entries(s.targets)){if(!own(t,'combat'))continue;const c=t.combat,a=t.context?.actorId;
   if(!rec(c)||!t.context||!s.actors[a]?.living||!only(t,[...basic,...native,...(c.kind==='battlefield'?['affiliation']:[])])||native.filter(k=>own(t,k)).length>1||!validCombatRoutine(s,t)||!validInvestment(s,t))throw Error('invalid combat target');
   if(c.kind==='control'){
-   if(!only(c,['kind','mode','opponent','requires','repeatable'])||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||(['sever-guard','devour-vital'].includes(c.mode)?!(native.filter(k=>own(t,k)).length===1&&t.martialUse?.application==='intent'&&s.martialTechniques?.[t.martialUse.technique]?.personalBlade===a&&bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],c.mode==='sever-guard'?'sever':'hunger')):native.some(k=>own(t,k)))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');
+   if(!only(c,['kind','mode','opponent','requires','repeatable'])||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||(['sever-guard','devour-vital','bind-intent'].includes(c.mode)?!(native.filter(k=>own(t,k)).length===1&&t.martialUse?.application==='intent'&&s.martialTechniques?.[t.martialUse.technique]?.personalBlade===a&&bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],c.mode==='sever-guard'?'sever':c.mode==='bind-intent'?'binding':'hunger')):native.some(k=>own(t,k)))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
   if(['team','position'].includes(c.kind)){
