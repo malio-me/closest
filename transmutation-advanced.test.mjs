@@ -373,3 +373,28 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
  const healed=host(hurt,combatReq(hurt,'c',repair.targetId,repair.intent));assert.equal(healed.result.success,true);assert.ok(healed.result.transmutation.hpDelta>0);assert.equal(healed.state.actors.c.living.health.hp,old.hp+healed.result.transmutation.hpDelta);assert.equal(healed.state.goods.stocks.c.biomass,stock-healed.result.transmutation.consumed.amount);assert.deepEqual(healed.state.transmutation.c.proofs,before.proofs);
  ctx.diagnostic(JSON.stringify({unarmed:ordinary.result.combat.impact.output,ordinary:{output:plain.result.combat.offense.potentialDamage,damage:plain.result.combat.damage,gcu:-plain.result.transmutation.gcuDelta,metabolic:-plain.result.transmutation.metabolicDelta,stamina:-plain.result.staminaDelta},doubled:{output:doubled.result.combat.offense.potentialDamage,damage:doubled.result.combat.damage,gcu:-doubled.result.transmutation.gcuDelta},invested:{output:invested.result.combat.offense.potentialDamage,damage:invested.result.combat.damage,gcu:-invested.result.transmutation.gcuDelta,metabolic:-invested.result.transmutation.metabolicDelta,stamina:-invested.result.staminaDelta},repair:healed.result.transmutation}));
 });
+
+test('an actually applied cellular signature evolves into a regulated personal metamorphic form without granting or extending the form',async()=>{
+ const {inspectGenesisMethod,inspectGenesisMethodApplication,view}=await import('./engine.mjs');
+ let s=earnedCombatOpening('environment');s.actors.a.attribute=100;
+ const local=application=>({...use(application),context:{...use(application).context,description:'Controlled personal Genesis study'}});
+ for(const [id,app] of [['cellular-study','cellular'],['cellular-work','cellular'],['metamorphic-study','metamorphic'],['metamorphic-work','metamorphic']])s.targets[id]=local(app);
+ validate(s);s=committed(s,'a','cellular-study').state;
+ const root={name:'Living loom',template:'cellular-study',node:'cellular-node-1',channel:'metabolic-channel-1',personal:true};
+ const design=inspectGenesisMethod(s,'a','player',root);assert.ok(design.ready,JSON.stringify(design));
+ const attempt=(preview)=>{const req={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;validate(s);return out.result;};
+ attempt(design);
+ const child={...root,name:'Living loom incarnate',template:'metamorphic-study',evolves:design.methodId};
+ assert.equal(inspectGenesisMethod(s,'a','player',child).ready,false);
+ const practical=inspectGenesisMethodApplication(s,'a','player','cellular-work',design.methodId);assert.ok(practical.ready,JSON.stringify(practical));attempt(practical);
+ s=committed(s,'a','activate-a','cultivate-transmutation').state;s=committed(s,'a','metamorphic-study').state;
+ const next=inspectGenesisMethod(s,'a','player',child);assert.ok(next.ready,JSON.stringify(next));
+ assert.equal(inspectGenesisMethod(s,'a','player',{...child,evolves:'original-genesis-unknown'}).ready,false);
+ const {evolves,...unrelated}=child;assert.equal(inspectGenesisMethod(s,'a','player',unrelated).ready,false);
+ assert.equal(inspectGenesisMethod(s,'a','player',{...child,node:'cellular-node-2'}).ready,false);
+ const before={...m(s).form},cost=attempt(next);assert.equal(cost.transmutation.gcuDelta,-next.gcuCost);assert.equal(cost.transmutation.metabolicDelta,-next.metabolicCost);assert.equal(m(s).form.remaining,before.remaining-1);assert.equal(m(s).form.until,before.until);
+ const rec=view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,design.methodId);assert.equal(rec.application,'metamorphic');
+ const expired=structuredClone(s);expired.time=m(expired).form.until;assert.equal(inspectGenesisMethodApplication(expired,'a','player','metamorphic-work',next.methodId).ready,false);
+ const ordinary=plan(s,s.targets['metamorphic-work']),enhanced=inspectGenesisMethodApplication(s,'a','player','metamorphic-work',next.methodId);assert.ok(enhanced.ready,JSON.stringify(enhanced));assert.equal(enhanced.gcuCost,ordinary.gcu+3);assert.equal(enhanced.metabolicCost,ordinary.metabolic+1);assert.equal(enhanced.strain,Math.max(0,ordinary.strain-1));
+ const deployed=attempt(enhanced);assert.equal(deployed.transmutation.gcuDelta,-enhanced.gcuCost);assert.equal(m(s).form.remaining,0);assert.equal(m(s).form.until,before.until);assert.equal(m(s).proofs.length,12);assert.equal(view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId).practicalUses,1);
+});
