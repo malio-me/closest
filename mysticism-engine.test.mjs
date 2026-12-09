@@ -92,14 +92,19 @@ test('inherited Mysticism anatomy awakens through the ordinary player transactio
 });
 
 test('an original concentrated manifestation is demonstrated and reused under actual independently granted sacred authority',()=>{
- let s=blessed(true);s=step(s,'petitionOther');s=turn(s);s=step(s,'offer');s=turn(s,'b');
+ let s=blessed(true);
+ while(s.mysticism.a.charge<4)s=step(s,'prepare');
+ s=commit(gm(s,'gm-register',{targets:{earlyFlame:{location:'yard',progress:0,context:{actorId:'a',description:'Concentrate a granted blessing into a still flame',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-shrine'],successFacts:[]},mysticismUse:{law:'my',site:'shrine',personal:{owner:'a',name:'Still Flame',focus:2}}}}}));
+ const earlyReq=q(s,'attempt','earlyFlame');s=commit(resolve(s,earlyReq,'player'));assert.equal(s.history[earlyReq.requestId].result.mysticism.personalBenediction.name,'Still Flame');
+ while(s.mysticism.a.charge<12)s=step(s,'prepare');s=step(s,'petitionOther');s=turn(s);s=step(s,'offer');s=turn(s,'b');
  const rite=(petition,target)=>{while(s.mysticism.a.charge<12)s=step(s,'prepare');s=step(s,petition);s=turn(s);s=step(s,target);};
  rite('petitionVessel','vessel');rite('petitionManifest','manifest');
  const ctx=()=>({location:'yard',progress:0,context:{actorId:'a',description:'A local sacred observation',dc:1,cost:2,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},mysticismUse:{law:'my',site:'shrine',mode:'manifestation'}});
  s=commit(gm(s,'gm-register',{targets:{sourceManifest:ctx(),applicationManifest:ctx(),laterManifest:ctx()}}));
- const design={name:'Still Flame',template:'sourceManifest',focus:2};
+ const design={name:'Still Flame',template:'sourceManifest',focus:2,evolves:earlyReq.requestId};
  assert.equal(inspectMysticMethod(s,'a','player',design).ready,false);
  s=commit(player(s,'sourceManifest','attempt'));
+ assert.equal(inspectMysticMethod(s,'a','player',{...design,evolves:'missing-receipt'}).ready,false);
  const preview=inspectMysticMethod(s,'a','player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(preview.chargeCost,2);
  assert.equal(inspectMysticMethod(s,'a','player',{...design,focus:4}).ready,false);
  assert.equal(inspectMysticMethodApplication(s,'a','player','applicationManifest',preview.methodId).ready,false);
