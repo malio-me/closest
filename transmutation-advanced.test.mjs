@@ -388,6 +388,9 @@ test('an actually applied cellular signature evolves into a regulated personal m
  assert.equal(inspectGenesisMethod(s,'a','player',child).ready,false);
  const practical=inspectGenesisMethodApplication(s,'a','player','cellular-work',design.methodId);assert.ok(practical.ready,JSON.stringify(practical));attempt(practical);
  s=committed(s,'a','activate-a','cultivate-transmutation').state;s=committed(s,'a','metamorphic-study').state;
+ {const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  const p=inspectGenesisMethod(npc,'a','gm',child);assert.ok(p.ready,JSON.stringify(p));const req={...combatReq(npc,'a',p.targetId),inputs:p.inputs},r=resolve(npc,req,'gm');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.result.transmutation.gcuDelta,-p.gcuCost);assert.deepEqual(resolve(r.state,req,'gm'),r);
+  const use=inspectGenesisMethodApplication(r.state,'a','gm','metamorphic-work',p.methodId);assert.ok(use.ready,JSON.stringify(use));const a=resolve(r.state,{...combatReq(r.state,'a',use.targetId),inputs:use.inputs},'gm');assert.equal(a.result.success,true,JSON.stringify(a.result));assert.equal(a.result.personalExpression.practical,true);assert.equal(m(a.state).form.remaining,0);validate(a.state);}
  const next=inspectGenesisMethod(s,'a','player',child);assert.ok(next.ready,JSON.stringify(next));
  assert.equal(inspectGenesisMethod(s,'a','player',{...child,evolves:'original-genesis-unknown'}).ready,false);
  const {evolves,...unrelated}=child;assert.equal(inspectGenesisMethod(s,'a','player',unrelated).ready,false);
