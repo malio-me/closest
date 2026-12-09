@@ -68,6 +68,7 @@ import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
 import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel,mobileChargeForTravel} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
+import {activeSustainedCircuits} from './arcane-middle.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
 import {arcaneIntent,validateArcane,prepareArcane,applyArcane,prepareArcaneUse,applyArcaneUse,arcaneView,originalFormula,contextualCircleTransition} from './arcane.mjs';
@@ -2034,7 +2035,7 @@ function nativeCombatChoices(s,a,awareness){
   const def=s.arcaneSpells[spell];if(!proof.proven||!def||def.manual&&!actor.knowledge.includes(def.manual))continue;
   // Prepared sustained circuits use the same native locality, expiry and
   // funding checks as player casts. Do not offer unprepared circuits.
-  if(def.sustained&&(arc.middle?.sustained?.spell!==spell||arc.middle.sustained.location!==actor.location||arc.middle.sustained.until<=s.time))continue;
+  if(def.sustained&&!activeSustainedCircuits(s,a,arc).some(v=>v.spell===spell))continue;
   for(const application of ['heat','move'])if(def.components.some(k=>al.principles[k]?.kind==='essence'&&al.principles[k].applications.includes(application))){
    offer('arcaneCast',{spell,application},['magical']);
    // An already raised local expression is a separate lawful response.
@@ -4286,8 +4287,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    // and planner check current reserves, injury, windows and disclosure.
    for(const technique of Object.keys(s.martial?.[id]?.depth?.techniques??{}).sort())
     if(knownMartialReinforcement(s,id,technique))enhancements.push({technique});
-   const spell=s.arcane?.[id]?.middle?.sustained?.spell;
-   if(spell&&knownArcaneReinforcement(s,id,spell))enhancements.push({spell});
+   for(const {spell} of activeSustainedCircuits(s,id,s.arcane?.[id]))if(knownArcaneReinforcement(s,id,spell))enhancements.push({spell});
    const known=new Set();
    for(const [source,t] of Object.entries(s.targets)){
     if(t.combat||!t.transmutationUse&&!t.soulAccess)continue;

@@ -1202,3 +1202,24 @@ test("Heaven's Perfect Circuit can replace an active sustained original with its
   assert.equal(r.state.actors.a.mana,before-av(s).spells[child].mu-s.arcaneLaws.ac.middle.sustainCost);assert.equal(r.state.arcane.a.middle.sustained.spell,child);assert.equal(r.state.arcane.a.middle.sustained.until,r.state.time+s.arcaneLaws.ac.middle.sustainDuration);assert.equal(r.state.arcane.a.circle,7);assert.deepEqual(av(r.state).constitutions,[]);assert.deepEqual(resolve(r.state,req,'player'),r);validate(r.state);
  }
 });
+
+test('Perfect Circuit sustains two independent paid local expressions within shared control; each expires separately',async()=>{
+ const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
+ for(const innate of [false,true]){
+  let initial=middleSetup(3,{trait:'heavens-perfect-circuit',focus:'circulation'});if(innate)initial.embodiedAscension=true;
+  let s=fill(midReady(8,initial));
+  const create=design=>{const p=inspectOriginalFormula(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const out=resolve(s,{...q(s,p.targetId,p.intent),inputs:p.inputs},'player');assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;const id=p.spellId;while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');s=step(fill(s),id+'-prove');return id;};
+  const heat=create({name:'Quiet Furnace',components:['flame','lance','shape','persist'],sustained:true}),light=create({name:'Wandering Beacon',components:['light','lance','shape','persist'],sustained:true});
+  const task=structuredClone(s.targets.cast);task.progress=0;task.context.uses=1;task.arcaneUse={spell:'spell-7',application:'illuminate'};
+  const added=gm(s,{targets:{'parallel-light':task}});assert.equal(added.result.status,'committed',JSON.stringify(added.result));s=fill(added.state);
+  s=step(s,heat+'-sustain');const end=s.arcane.a.middle.sustained.until;
+  if(!innate){reject(s,light+'-sustain');continue;}
+  const before=av(s).mana,req=q(s,light+'-sustain'),out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;
+  assert.equal(av(s).mana,before-av(s).spells[light].mu-s.arcaneLaws.ac.middle.sustainCost);assert.equal(s.arcane.a.middle.sustained.until,end);assert.equal(s.arcane.a.middle.parallelSustained.spell,light);assert.equal(av(s).intermediate.parallelSustained.active,true);
+  reject(s,heat+'-sustain');reject(s,light+'-sustain');reject(s,'sustain');
+  const p=inspectSpellApplication(s,'a','player','cast',heat);assert.ok(p.ready,JSON.stringify(p));const a=resolve(s,{...q(s,p.targetId,p.intent),inputs:p.inputs},'player');assert.equal(a.result.success,true,JSON.stringify(a.result));s=a.state;
+  const later=structuredClone(s);later.time=end;assert.equal(inspectSpellApplication(later,'a','player','cast',heat).ready,false);
+  const b=inspectSpellApplication(later,'a','player','parallel-light',light);assert.ok(b.ready,JSON.stringify(b));const used=resolve(later,{...q(later,b.targetId,b.intent),inputs:b.inputs},'player');assert.equal(used.result.success,true,JSON.stringify(used.result));assert.equal(used.result.manaDelta,-Math.ceil(av(later).spells[light].mu/2));assert.equal(used.state.arcane.a.middle.parallelSustained.until,s.arcane.a.middle.parallelSustained.until);assert.equal(used.state.arcane.a.circle,7);validate(used.state);
+  const illegal=structuredClone(s);delete illegal.embodiedAscension;assert.throws(()=>validate(illegal));
+ }
+});

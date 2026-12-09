@@ -1,4 +1,5 @@
 import {bornSupreme} from './inheritance.mjs';
+import {supremeArcaneLimits,supremeSpellComplexity} from './arcane-identity.mjs';
 // Intermediate Arcane candidates: one mana balance, local timed fields, earned spell capabilities.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -9,18 +10,35 @@ export function validateMiddleLaw(l){if(l.middle===undefined)return;const d=l.mi
 export const circleLimit=l=>l.apex?20:l.advanced?15:l.middle?10:5;
 const spell=(s,m,k)=>s.arcaneSpells?.[k]?.law===m.law&&m.spells[k]?.proven?s.arcaneSpells[k]:null;
 const active=(s,a,v,seconds=0)=>!!v&&v.location===s.actors[a].location&&v.until>s.time&&v.until-s.time>=seconds;
-// A congenital perfect circuit can reconfigure its one sustained weave
-// into a proven direct evolution before expiry. No parallel slots, free
-// renewal, unrelated spell swap or inherited waiver of ordinary mastery.
-const reconfigure=(s,a,l,d,sp)=>s.embodiedAscension===true&&l.identity?.traits['heavens-perfect-circuit']?.gift==='circuit'&&bornSupreme(s,a,'arcane-v1','heavens-perfect-circuit')&&!!sp.evolves&&sp.evolves===d.sustained?.spell;
-export function validateMiddleState(s,a,l,m,metrics){const d=m.middle;if(d===undefined){if(m.circle>=6)throw Error('missing intermediate arcane evidence');return;}if(!l.middle||!only(d,['field','sustained','sustainProofs','refined','fieldProofs']))throw Error('invalid intermediate arcane state');const validPresence=(v,duration,keys)=>only(v,keys)&&typeof v.location==='string'&&v.location.length>0&&int(v.until,1,Number.MAX_SAFE_INTEGER)&&v.until-s.time<=duration;
+// A second independently paid circuit requires the congenital architecture.
+// Keep the existing primary record for compatibility; neither presence
+// grants another action, extends its neighbour, or supplies extra mana.
+const perfect=(s,a,l)=>s.embodiedAscension===true&&l.identity?.traits['heavens-perfect-circuit']?.gift==='circuit'&&bornSupreme(s,a,'arcane-v1','heavens-perfect-circuit');
+const slots=['sustained','parallelSustained'];
+export function activeSustainedCircuits(s,a,m,seconds=0){return slots.map(k=>m?.middle?.[k]).filter(v=>active(s,a,v,seconds));}
+function sustainSlot(s,a,l,m,subject){
+ const d=m.middle??{},sp=s.arcaneSpells[subject],parallel=perfect(s,a,l);
+ const same=slots.find(k=>d[k]?.spell===subject);
+ if(same&&active(s,a,d[same]))return null;
+ const parent=parallel&&sp.evolves&&slots.find(k=>d[k]?.spell===sp.evolves&&active(s,a,d[k]));
+ if(parent)return parent;
+ if(same)return same;
+ return (parallel?slots:slots.slice(0,1)).find(k=>!active(s,a,d[k]))??null;
+}
+function fitsControl(s,a,l,m,sp,others,metrics){
+ return [sp,...others.map(v=>s.arcaneSpells[v.spell])].reduce((n,p)=>n+supremeSpellComplexity(s,a,l,m,p,metrics(l,p).complexity),0)<=supremeArcaneLimits(s,a,l,m).control;
+}
+export function validateMiddleState(s,a,l,m,metrics){const d=m.middle;if(d===undefined){if(m.circle>=6)throw Error('missing intermediate arcane evidence');return;}if(!l.middle||!only(d,['field','sustained','parallelSustained','sustainProofs','refined','fieldProofs']))throw Error('invalid intermediate arcane state');const validPresence=(v,duration,keys)=>only(v,keys)&&typeof v.location==='string'&&v.location.length>0&&int(v.until,1,Number.MAX_SAFE_INTEGER)&&v.until-s.time<=duration;
  if(d.field!==undefined&&(!validPresence(d.field,l.middle.fieldDuration,['location','until'])||m.circle<5||!m.open.includes('formation-6')))throw Error('invalid arcane field');
- if(d.sustained!==undefined&&(!validPresence(d.sustained,l.middle.sustainDuration,['location','until','spell'])||m.circle<7||!spell(s,m,d.sustained.spell)?.sustained))throw Error('invalid sustained spell');
+ for(const k of slots)if(d[k]!==undefined&&(!validPresence(d[k],l.middle.sustainDuration,['location','until','spell'])||m.circle<7||!spell(s,m,d[k].spell)?.sustained))throw Error('invalid sustained spell');
+ if(d.parallelSustained&&(!perfect(s,a,l)||!d.sustained||d.sustained.spell===d.parallelSustained.spell))throw Error('invalid parallel sustained circuit');
+ const present=activeSustainedCircuits(s,a,m);
+ if(present.length>1&&!fitsControl(s,a,l,m,s.arcaneSpells[present[0].spell],present.slice(1),metrics))throw Error('sustained circuits exceed control');
  for(const [k,min,check] of [['sustainProofs',7,p=>p.sustained],['refined',8,()=>true],['fieldProofs',9,(p,id)=>d.field&&d.refined?.includes(id)&&metrics(l,p).complexity>=11]])if(own(d,k)&&(!Array.isArray(d[k])||!d[k].length||new Set(d[k]).size!==d[k].length||m.circle<min||!d[k].every(id=>{const p=spell(s,m,id);return p&&check(p,id); })))throw Error('invalid intermediate arcane proof');}
 export function validateMiddleTarget(s,l,p){if(!l.middle||own(p,'effort')||(p.kind==='attune-field'?own(p,'subject'):s.arcaneSpells?.[p.subject]?.law!==p.law||p.kind==='sustain-spell'&&!s.arcaneSpells[p.subject].sustained))throw Error('invalid intermediate arcane target');}
-export function prepareMiddle(s,a,l,m,p,metrics){const d=m.middle??{},bad={reason:'arcane-capability'},c=l.middle;if(!c)return bad;let cost;if(p.kind==='attune-field'){if(m.circle<5||!m.open.includes('formation-6')||active(s,a,d.field)||s.time>Number.MAX_SAFE_INTEGER-p.seconds-c.fieldDuration)return bad;cost=c.fieldCost;}else{const sp=spell(s,m,p.subject);if(!sp)return bad;if(p.kind==='sustain-spell'){if(m.circle<7||!sp.sustained||p.seconds<sp.seconds||active(s,a,d.sustained)&&!reconfigure(s,a,l,d,sp)||s.time>Number.MAX_SAFE_INTEGER-p.seconds-c.sustainDuration)return bad;cost=metrics(l,sp).mu+c.sustainCost;}else{if(m.circle<8||d.refined?.includes(p.subject))return bad;cost=c.refineCost;}}return {cost};}
-export function applyMiddle(s,a,l,m,p){const d=m.middle??={};if(p.kind==='attune-field')d.field={location:s.actors[a].location,until:s.time+l.middle.fieldDuration};else if(p.kind==='sustain-spell')d.sustained={spell:p.subject,location:s.actors[a].location,until:s.time+l.middle.sustainDuration};else (d.refined??=[]).push(p.subject);}
+export function prepareMiddle(s,a,l,m,p,metrics){const d=m.middle??{},bad={reason:'arcane-capability'},c=l.middle;if(!c)return bad;let cost;if(p.kind==='attune-field'){if(m.circle<5||!m.open.includes('formation-6')||active(s,a,d.field)||s.time>Number.MAX_SAFE_INTEGER-p.seconds-c.fieldDuration)return bad;cost=c.fieldCost;}else{const sp=spell(s,m,p.subject);if(!sp)return bad;if(p.kind==='sustain-spell'){const slot=sustainSlot(s,a,l,m,p.subject);if(m.circle<7||!sp.sustained||p.seconds<sp.seconds||!slot||s.time>Number.MAX_SAFE_INTEGER-p.seconds-c.sustainDuration||!fitsControl(s,a,l,m,sp,activeSustainedCircuits(s,a,m).filter(v=>v!==d[slot]&&v.until>s.time+p.seconds),metrics))return bad;cost=metrics(l,sp).mu+c.sustainCost;}else{if(m.circle<8||d.refined?.includes(p.subject))return bad;cost=c.refineCost;}}return {cost};}
+export function applyMiddle(s,a,l,m,p){const d=m.middle??={};if(p.kind==='attune-field')d.field={location:s.actors[a].location,until:s.time+l.middle.fieldDuration};else if(p.kind==='sustain-spell'){const slot=sustainSlot({...s,time:s.time-p.seconds},a,l,m,p.subject);if(!slot)throw Error('invalid prepared sustained slot');d[slot]={spell:p.subject,location:s.actors[a].location,until:s.time+l.middle.sustainDuration};}else (d.refined??=[]).push(p.subject);}
 export function middleEvidence(s,l,m,c,metrics,eligible){const d=m.middle??{},has=(ids,predicate)=>Object.entries(m.spells).some(([k,v])=>v.proven&&(!ids||ids.includes(k))&&predicate(s.arcaneSpells[k])&&metrics(l,s.arcaneSpells[k]).complexity>=c+1&&eligible(l,{...m,circle:c-1},s.arcaneSpells[k]));switch(c){case 6:return !!d.field&&has(null,()=>true);case 7:return has(null,p=>p.components.filter(k=>l.principles[k].kind==='essence').length===2);case 8:return !!d.sustainProofs?.length&&has(d.sustainProofs,p=>p.sustained);case 9:return !!d.refined?.length&&has(d.refined,()=>true);case 10:return !!d.fieldProofs?.length&&has(d.fieldProofs,()=>true);default:return false;}}
-export function middleUse(s,a,l,m,p,r,seconds,mu){const d=m.middle??{},bad={reason:'arcane-capability'};let cost=mu,modifier=0;if(p.sustained){if(d.sustained?.spell!==r.spell||!active(s,a,d.sustained,seconds))return bad;cost=Math.ceil(cost/2);}if(r.field){if(m.circle<6||!active(s,a,d.field,seconds))return bad;modifier=l.middle.fieldBonus;}if(d.refined?.includes(r.spell))cost=Math.max(1,cost-l.middle.efficiency);return {cost,modifier,field:!!r.field,sustained:!!p.sustained};}
+export function middleUse(s,a,l,m,p,r,seconds,mu){const d=m.middle??{},bad={reason:'arcane-capability'};let cost=mu,modifier=0;if(p.sustained){if(!activeSustainedCircuits(s,a,m,seconds).some(v=>v.spell===r.spell))return bad;cost=Math.ceil(cost/2);}if(r.field){if(m.circle<6||!active(s,a,d.field,seconds))return bad;modifier=l.middle.fieldBonus;}if(d.refined?.includes(r.spell))cost=Math.max(1,cost-l.middle.efficiency);return {cost,modifier,field:!!r.field,sustained:!!p.sustained};}
 export function recordMiddleUse(s,a,l,m,p,metrics){if(!l.middle)return;const d=m.middle;if(p.sustained&&m.circle>=7&&!(d.sustainProofs??=[]).includes(p.spell))d.sustainProofs.push(p.spell);if(p.field&&m.circle>=9&&d.refined?.includes(p.spell)&&metrics(l,s.arcaneSpells[p.spell]).complexity>=11&&!(d.fieldProofs??=[]).includes(p.spell))d.fieldProofs.push(p.spell);}
-export function middleView(s,a,m){const d=m.middle;if(!d)return {};return {intermediate:{...structuredClone(d),...(d.field?{field:{...d.field,active:active(s,a,d.field)}}:{}),...(d.sustained?{sustained:{...d.sustained,active:active(s,a,d.sustained)}}:{})}};}
+export function middleView(s,a,m){const d=m.middle;if(!d)return {};return {intermediate:{...structuredClone(d),...(d.field?{field:{...d.field,active:active(s,a,d.field)}}:{}),...(d.sustained?{sustained:{...d.sustained,active:active(s,a,d.sustained)}}:{}),...(d.parallelSustained?{parallelSustained:{...d.parallelSustained,active:active(s,a,d.parallelSustained)}}:{})}};}
