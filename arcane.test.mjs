@@ -1286,3 +1286,32 @@ test('a personally forged conditional move law pays to protect actual regional t
  const dry=structuredClone(s);dry.actors.a.mana=30;const partial=impact(dry,5000);assert.equal(partial.defences[0].absorbed,3);assert.equal(dry.actors.a.mana,0);assert.equal(dry.worldScopes.region1.terrainIntegrity,53);
  const expired=structuredClone(s);expired.time=expired.arcane.a.apex.world.until;assert.equal(impact(expired,5000).defences.length,0);assert.equal(expired.worldScopes.region1.terrainIntegrity,50);validate(contested);
 });
+
+
+test('personal Arcane Confluence and Lattice Domain retain separate funded architecture and actual member proofs',async()=>{
+ const {advancedConfig,prepareAdvanced,applyAdvanced,advancedUse,recordAdvancedUse,validateAdvancedState,validateAdvancedTarget,advancedView}=await import('./arcane-advanced.mjs');
+ const one='original-spell-one',two='original-spell-two',other='original-spell-other',child='original-spell-child';
+ const l={refinementLaw:{},advanced:advancedConfig(),principles:{fire:{kind:'essence'},wind:{kind:'essence'},light:{kind:'essence'},water:{kind:'essence'}}};
+ const formula=(id,components,applications,extra={})=>({law:'ac',manual:'fact-'+id,components,applications,complexity:16,mu:7,...extra});
+ const spells={[one]:formula(one,['fire'],['heat']),[two]:formula(two,['fire','wind'],['heat','move']),[other]:formula(other,['water'],['cool']),[child]:formula(child,['fire','light'],['heat','illuminate'],{evolves:one})};
+ const ids=Object.keys(spells),metrics=(_l,p)=>p;
+ const m={law:'ac',circle:14,open:['formation-13','formation-15'],spells:Object.fromEntries(ids.map(k=>[k,{proven:true}])),middle:{refined:ids},advanced:{integrated:ids}};
+ const s={time:100,embodiedAscension:true,actors:{a:{location:'yard',knowledge:ids.map(k=>spells[k].manual)}},arcane:{a:m},arcaneSpells:spells,world:{entities:Object.fromEntries(ids.map(k=>[k,{links:[{kind:'actor',id:'a'}]}]))}};
+ const d=m.advanced,target=(kind,subject,expression)=>({law:'ac',kind,subject,expression,seconds:2,dc:1}),prepare=p=>prepareAdvanced(s,'a',l,m,p,metrics);
+ const activate=p=>{validateAdvancedTarget(s,l,p);assert.equal(prepare(p).cost,l.advanced[p.kind==='raise-domain'?'domainCost':'releaseCost']+7+(p.expression.secondary?7:0));applyAdvanced(s,'a',l,m,p);};
+ const cast=(id,application,manifestation)=>advancedUse(s,'a',l,m,spells[id],{spell:id,application,manifestation},2,{cost:7,modifier:0},metrics);
+ const mantle=target('raise-release',one,{mode:'mantle'}),evolved=target('raise-release',child,{mode:'confluence',secondary:two,evolves:one});
+ activate(mantle);assert.equal(prepare(evolved).reason,'arcane-capability');assert.deepEqual(d.personalReleases[one].witnessed,[]);
+ let u=cast(one,'heat','release');assert.equal(u.personalRelease,one);recordAdvancedUse(s,l,m,{...u,spell:one},metrics);s.time=d.release.until;
+ activate(evolved);assert.equal(d.personalReleases[child].mobile,true);assert.equal(prepare(evolved).reason,'arcane-capability');
+ s.actors.a.location='elsewhere';assert.equal(advancedView(s,'a',m).advanced.release.active,true);assert.equal(cast(other,'cool','release').reason,'arcane-capability');
+ for(const [id,application] of [[child,'illuminate'],[two,'move']]){u=cast(id,application,'release');assert.equal(u.personalRelease,child);recordAdvancedUse(s,l,m,{...u,spell:id,field:true},metrics);}
+ assert.deepEqual(d.personalReleases[child].witnessed,[child,two]);assert.equal(m.circle,14);
+ const lattice=target('raise-domain',one,{mode:'lattice',secondary:two});
+ assert.equal(prepare(target('raise-domain',one,{mode:'lattice',secondary:other})).reason,'arcane-capability');
+ activate(lattice);assert.deepEqual(d.personalDomains[one].witnessed,[]);assert.equal(cast(other,'cool','domain').reason,'arcane-capability');
+ u=cast(two,'move','domain');assert.equal(u.personalDomain,one);assert.equal(u.cost,6);recordAdvancedUse(s,l,m,{...u,spell:two},metrics);assert.deepEqual(d.personalDomains[one].witnessed,[two]);
+ u=cast(one,'heat','domain');recordAdvancedUse(s,l,m,{...u,spell:one},metrics);assert.deepEqual(d.personalDomains[one].witnessed,[two,one]);
+ validateAdvancedState(s,'a',l,m,metrics);s.actors.a.location='yard';assert.equal(cast(two,'move','domain').reason,'arcane-capability');assert.equal(prepare(lattice).reason,'arcane-capability');assert.equal(advancedView(s,'a',m).advanced.release.active,true);
+ s.time=d.domain.until;assert.equal(advancedView(s,'a',m).advanced.domain.active,false);assert.deepEqual(d.personalDomains[one].witnessed,[two,one]);validateAdvancedState(s,'a',l,m,metrics);
+});
