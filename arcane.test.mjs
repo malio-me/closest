@@ -1159,3 +1159,27 @@ test('personal Arcane formula branches preserve demonstrated grammar and earn a 
  const target=structuredClone(s.targets['cast-7']);target.progress=0;target.context.uses=1;target.context.description='Illuminate the sheltered archive';target.arcaneUse.application='illuminate';const reg=gm(s,{targets:{'illuminate-archive':target}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=fill(reg.state);
  const light=inspectApplication({text:JSON.stringify(s)},s.campaignId,'player','a','illuminate-archive',id);assert.ok(light.ready,JSON.stringify(light));const req={...q(s,light.targetId,light.intent),inputs:light.inputs},out=resolve(s,req,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.spellUse.spell,id);assert.equal(out.result.manaDelta,-light.manaCost);assert.equal(out.state.arcane.a.circle,6);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
 });
+
+test('an original Arcane signature evolves from a successful cast into a prepaid persistent circuit with real local applications',async()=>{
+ const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
+ let s=fill(midReady(8,middleSetup(3)));
+ const inspect=x=>inspectOriginalFormula(s,'a','player',x);
+ const root={name:'Everlight Ember',components:['flame','lance','shape']};
+ const create=x=>{const p=inspect(x);assert.ok(p.ready,JSON.stringify(p));const req={...q(s,p.targetId,p.intent),inputs:p.inputs},r=resolve(s,req,'player');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.deepEqual(resolve(r.state,req,'player'),r);s=r.state;return p.spellId;};
+ const prove=id=>{while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');s=step(fill(s),id+'-prove');};
+ const parent=create(root),child={name:'Everlight Hearth',components:[...root.components,'persist'],sustained:true,evolves:parent};
+ assert.equal(inspect(child).ready,false);prove(parent);s=fill(s);assert.equal(inspect(child).ready,false);
+ const use=inspectSpellApplication(s,'a','player','cast',parent);assert.ok(use.ready,JSON.stringify(use));let r=resolve(s,{...q(s,use.targetId,use.intent),inputs:use.inputs},'player');assert.equal(r.result.success,true);s=fill(r.state);
+ assert.equal(inspect({...child,components:root.components}).ready,false);
+ assert.equal(inspect({...child,sustained:false}).ready,false);
+ const id=create(child);prove(id);s=fill(s);
+ assert.equal(av(s).spells[id].sustained,true);assert.equal(av(s).spells[id].evolvesFrom,parent);
+ const task=structuredClone(s.targets.cast);task.progress=0;task.context.uses=1;task.context.description='Warm a second local mechanism';
+ const registered=gm(s,{targets:{'warm-second':task}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=fill(registered.state);
+ assert.equal(inspectSpellApplication(s,'a','player','warm-second',id).ready,false);
+ const mana=av(s).mana,mu=av(s).spells[id].mu;s=step(s,id+'-sustain');assert.equal(av(s).mana,mana-mu-s.arcaneLaws.ac.middle.sustainCost);
+ reject(s,id+'-sustain');
+ const expired=structuredClone(s);expired.time=expired.arcane.a.middle.sustained.until;assert.equal(inspectSpellApplication(expired,'a','player','warm-second',id).ready,false);
+ const long=structuredClone(s);long.targets['warm-second'].context.seconds=31;assert.equal(inspectSpellApplication(long,'a','player','warm-second',id).ready,false);
+ const p=inspectSpellApplication(s,'a','player','warm-second',id);assert.ok(p.ready,JSON.stringify(p));const req={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.spellUse.sustained,true);assert.equal(out.result.manaDelta,-Math.ceil(mu/2));assert.equal(out.state.arcane.a.circle,7);assert.ok(out.state.arcane.a.middle.sustainProofs.includes(id));assert.equal(out.state.arcane.a.middle.sustained.until,s.arcane.a.middle.sustained.until);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});

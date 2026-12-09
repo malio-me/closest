@@ -943,13 +943,13 @@ function localReproductions(s,a){
   });
  });
 }
-function validOriginalFormula(x){return record(x)&&Object.keys(x).every(k=>['name','components','evolves'].includes(k))&&(!Object.hasOwn(x,'evolves')||validId(x.evolves)&&x.evolves.startsWith('original-spell-'))&&typeof x.name==='string'&&x.name.length<=80&&Array.isArray(x.components)&&x.components.length>=2&&x.components.length<=24&&x.components.every(validId);}
+function validOriginalFormula(x){return record(x)&&Object.keys(x).every(k=>['name','components','evolves','sustained'].includes(k))&&(!Object.hasOwn(x,'sustained')||x.sustained===true)&&(!Object.hasOwn(x,'evolves')||validId(x.evolves)&&x.evolves.startsWith('original-spell-'))&&typeof x.name==='string'&&x.name.length<=80&&Array.isArray(x.components)&&x.components.length>=2&&x.components.length<=24&&x.components.every(validId);}
 function originalFormulaPlan(s,actorId,x){
  if(!validOriginalFormula(x)||!s.world||!s.actors[actorId]?.living?.health.hp)return null;
- const formula=originalFormula(s,actorId,x.name,x.components);if(!formula)return null;
- // Evolve personally proven and actually used grammar into a new native essence application.
+ const formula=originalFormula(s,actorId,x.name,x.components,x.sustained===true);if(!formula)return null;
+ // Evolve personally proven and actually used grammar into a new native application or sustained circuit.
  if(x.evolves){const parent=s.arcaneSpells?.[x.evolves],entity=s.world.entities[x.evolves];if(!parent||parent.law!==formula.law||!entity?.links.some(k=>k.kind==='actor'&&k.id===actorId)||!s.arcane[actorId].spells[x.evolves]?.proven||!Object.values(s.history).some(({result:r})=>r.success&&r.spellUse?.spell===x.evolves&&r.spellUse.actorId===actorId))return null;formula.evolves=x.evolves;}
- const id='original-spell-'+hash([actorId,formula.law,formula.name,formula.components,...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),manual='fact-'+id,targetId=id+'-weave';
+ const id='original-spell-'+hash([actorId,formula.law,formula.name,formula.components,...(formula.sustained?['sustained']:[]),...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),manual='fact-'+id,targetId=id+'-weave';
  if(s.arcaneSpells?.[id]){
   if(!s.actors[actorId].knowledge.includes(manual)||!s.targets[targetId])return null;
   return {id,targetId,state:s};
@@ -957,9 +957,10 @@ function originalFormulaPlan(s,actorId,x){
  // A new name alone is not new magic. Independent rediscovery of an
  // unknown formulation remains possible; already known grammar does not.
  const m=s.arcane[actorId],known=s.actors[actorId].knowledge;
- if(Object.entries(s.arcaneSpells??{}).some(([k,p])=>p.law===formula.law&&(m.spells[k]||p.manual&&known.includes(p.manual))&&JSON.stringify([...p.components].sort())===JSON.stringify(formula.components)))return null;
+ if(Object.entries(s.arcaneSpells??{}).some(([k,p])=>p.law===formula.law&&(m.spells[k]||p.manual&&known.includes(p.manual))&&!!p.sustained===!!formula.sustained&&JSON.stringify([...p.components].sort())===JSON.stringify(formula.components)))return null;
  const n=structuredClone(s),targets={};formula.manual=manual;
  for(const kind of ['weave','practice','prove'])targets[id+'-'+kind]={location:s.actors[actorId].location,progress:0,arcane:{law:formula.law,kind:kind+'-spell',subject:id,seconds:Math.max(formula.seconds,8),dc:8,...(kind==='practice'?{effort:6}:{})}};
+ if(formula.sustained)targets[id+'-sustain']={location:s.actors[actorId].location,progress:0,arcane:{law:formula.law,kind:'sustain-spell',subject:id,seconds:Math.max(formula.seconds,8),dc:8}};
  try{applyRegistration(n,{entities:{[id]:{kind:'manual',name:formula.name,summary:'Original Arcane formula devised by '+s.actors[actorId].living.name+'.',links:[{kind:'actor',id:actorId},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original formula '+formula.name+': '+formula.components.join(', ')+'.'}},arcaneSpells:{[id]:formula},targets});applyReveal(n,{actorId,facts:[manual]});validateArcane(n);validateRegistry(n);}catch{return null;}
  return {id,targetId,state:n};
 }
@@ -1526,7 +1527,7 @@ function practicalNativeTask(t,ordinary){
 }
 function planSpellApplication(s,q,principal){
  const a=q.actorId,spell=q.inputs?.spellApplication,actor=s.actors[a],t=s.targets[q.targetId],m=s.arcane?.[a],p=s.arcaneSpells?.[spell],bad={reason:'spell-application-capability'};
- if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||!Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))||p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||!Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))||s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,context:{...t.context,seconds:Math.max(t.context.seconds,p.seconds)},arcaneUse:{...t.arcaneUse,spell}};
  const planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateArcane(planning);}catch{return bad;}

@@ -33,7 +33,7 @@ export function spellPracticeRequired(l,p){
  return Math.round(l.mastery*1.28**d.minimum*Math.max(1,d.complexity/2));
 }
 function metrics(l,p){const cs=p.components.map(k=>l.principles[k]);return {complexity:cs.reduce((n,c)=>n+c.complexity,0),mu:cs.reduce((n,c)=>n+c.mu,0),minimum:Math.max(...cs.map(c=>c.minimum),cs.filter(c=>c.kind==='essence').length===3?11:cs.filter(c=>c.kind==='essence').length===2?6:0,p.sustained?7:0),applications:[...new Set(cs.filter(c=>c.kind==='essence').flatMap(c=>c.applications))]};}
-function validSpell(s,p){const l=s.arcaneLaws?.[p?.law];if(!l||!only(p,['law','name','components','seconds','manual','sustained','evolves'])||typeof p.name!=='string'||!p.name.trim()||!Array.isArray(p.components)||p.components.length<2||p.components.length>(l.apex?24:l.advanced?18:12)||new Set(p.components).size!==p.components.length||!p.components.every(k=>own(l.principles,k))||!int(p.seconds,1,1000)||p.manual!==undefined&&!own(s.world?.facts,p.manual))throw Error('invalid arcane spell');const cs=p.components.map(k=>l.principles[k]);const n=cs.filter(c=>c.kind==='essence').length;if((n!==1&&(!l.middle||n!==2)&&(!l.advanced||n!==3))||cs.filter(c=>c.kind==='form').length!==1||own(p,'sustained')&&(!l.middle||p.sustained!==true||p.seconds>l.middle.sustainDuration))throw Error('invalid spell grammar');if(own(p,'evolves')){const parent=s.arcaneSpells?.[p.evolves];if(!id(p.evolves)||parent?.law!==p.law||!parent.components.every(k=>p.components.includes(k)))throw Error('invalid Arcane evolution');const old=metrics(l,parent).applications,next=metrics(l,p).applications;if(next.length<=old.length||!old.every(k=>next.includes(k)))throw Error('invalid Arcane evolution');}}
+function validSpell(s,p){const l=s.arcaneLaws?.[p?.law];if(!l||!only(p,['law','name','components','seconds','manual','sustained','evolves'])||typeof p.name!=='string'||!p.name.trim()||!Array.isArray(p.components)||p.components.length<2||p.components.length>(l.apex?24:l.advanced?18:12)||new Set(p.components).size!==p.components.length||!p.components.every(k=>own(l.principles,k))||!int(p.seconds,1,1000)||p.manual!==undefined&&!own(s.world?.facts,p.manual))throw Error('invalid arcane spell');const cs=p.components.map(k=>l.principles[k]);const n=cs.filter(c=>c.kind==='essence').length;if((n!==1&&(!l.middle||n!==2)&&(!l.advanced||n!==3))||cs.filter(c=>c.kind==='form').length!==1||own(p,'sustained')&&(!l.middle||p.sustained!==true||p.seconds>l.middle.sustainDuration))throw Error('invalid spell grammar');if(own(p,'evolves')){const parent=s.arcaneSpells?.[p.evolves];if(!id(p.evolves)||parent?.law!==p.law||!parent.components.every(k=>p.components.includes(k)))throw Error('invalid Arcane evolution');const old=metrics(l,parent).applications,next=metrics(l,p).applications;if(parent.sustained&&!p.sustained||!old.every(k=>next.includes(k))||next.length===old.length&&!(p.sustained&&!parent.sustained&&p.components.includes('persist')&&p.components.length>parent.components.length))throw Error('invalid Arcane evolution');}}
 const eligible=(l,m,p)=>{const v=metrics(l,p);return m.circle>=v.minimum&&control(l,m)>=v.complexity&&throughput(l,m)*p.seconds>=v.mu;};
 // Persistence eligibility uses permanent congenital anatomy, not transient
 // buffs. Conventional Circle evidence deliberately uses the original limits.
@@ -88,14 +88,15 @@ export {applyExperiment};
 
 // Original formulae use the same grammar, study, capacity and native
 // throughput rules as learned formulae. Names cannot specify a new effect.
-export function originalFormula(s,a,name,components){
+export function originalFormula(s,a,name,components,sustained=false){
  const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
  if(!l||m.circle<0||!m.stability||typeof name!=='string'||!name.trim()||name.length>80||!Array.isArray(components)||components.length<2||components.length>24||components.some(k=>typeof k!=='string'||!own(l.principles,k)))return null;
- const p={law:m.law,name:name.trim(),components:[...components].sort(),seconds:2};
+ const p={law:m.law,name:name.trim(),components:[...components].sort(),seconds:2,...(sustained?{sustained:true}:{})};
+ if(sustained&&(m.circle<7||!components.includes('persist')))return null;
  try{validSpell(s,p);}catch{return null;}
  p.seconds=Math.max(2,Math.ceil(metrics(l,p).mu/supremeArcaneLimits(s,a,l,m).throughput));
  // Invention and subsequent weaving must use the same personal native law.
  // Conventional advancement evidence still deliberately uses eligible().
- if(!int(p.seconds,1,1000)||!eligibleFor(s,a,l,m,p)||!learned(s,a,l,m,p))return null;
+ if(!int(p.seconds,1,1000)||p.sustained&&p.seconds>l.middle.sustainDuration||!eligibleFor(s,a,l,m,p)||!learned(s,a,l,m,p))return null;
  return p;
 }
