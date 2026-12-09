@@ -1029,3 +1029,14 @@ test('earned Soul Projection peers sustain spiritual contact, restore actual coh
  assert.equal(renewed.state.souls.b.proofs.length,stage);
  ctx.diagnostic('Soul peer contact and native recovery '+JSON.stringify({stage,initial,records,injured,recovered,final:snap(renewed.state),elapsed:renewed.state.time-start,noviceDamage:disparity.result.combat.damage}));
 });
+
+test('early personal Soul expression interprets opened facets and resolves a new spiritual observation without granting realm or transferable mastery',async()=>{
+ const {inspectSoulMethod,inspectSoulMethodApplication,inspectFormulaShare}=await import('./engine.mjs');
+ let s=perception();const design={name:'Lantern of Remembered Voices',template:'analyse',facets:['facet-1','facet-2'],personal:true};
+ assert.equal(inspectSoulMethod(s,'a','player',design).ready,false);
+ let reveal=resolve(s,{requestId:'personal-echo-reveal',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-echo']}},'gm');s=reveal.state;s=step(s,'analyse','attempt');s=fill(s);
+ const p=inspectSoulMethod(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));assert.equal(inspectSoulMethod(s,'a','player',{...design,facets:['facet-12']}).ready,false);
+ const req={...q(s,p.targetId,'attempt'),inputs:p.inputs},r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;assert.equal(rank(s),2);assert.equal(resolve(s,req,'player').state,s);assert.equal(view(s,'a','player').personalSoulExpressions[0].stage,'Emerging');
+ const o=gm(s,{facts:{'fact-echo-detail':{entityId:'echo',text:'A second voice survives in the echo.',kind:'fact',discovery:'resolved'}},targets:{detail:{...s.targets.analyse,progress:0,context:{...s.targets.analyse.context,uses:1,successFacts:['fact-echo-detail']}}}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=fill(o.state);
+ const use=inspectSoulMethodApplication(s,'a','player','detail',p.methodId);assert.ok(use.ready,JSON.stringify(use));const applied=resolve(s,{...q(s,'detail','attempt'),inputs:use.inputs},'player');assert.equal(applied.result.success,true,JSON.stringify(applied.result));s=applied.state;assert.ok(s.actors.a.knowledge.includes('fact-echo-detail'));assert.equal(view(s,'a','player').personalSoulExpressions[0].practicalUses,1);assert.equal(applied.result.soulUse.suDelta,-use.suCost);assert.equal(rank(s),2);validate(s);
+});
