@@ -1069,6 +1069,12 @@ test('personal Soul perception evolves from a practical discovery through additi
   // In a parallel disposable opening the GM can portray an independent
   // practitioner's choice using exactly the same proof and application owners.
   {const n=structuredClone(s);n.actors.a.controller='world';n.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+   // Ordinary scene actions are equally available to the narrator. The
+   // source still has to be local, known and finite; no player impersonation.
+   const direct={...q(n,'depth','attempt'),requestId:'npc-direct-observation'};
+   assert.equal(resolve(n,direct,'player').result.reason,'unauthorized');
+   const ordinary=resolve(n,direct,'gm');assert.equal(ordinary.result.success,true,JSON.stringify(ordinary.result));assert.ok(ordinary.state.actors.a.knowledge.includes('fact-echo-depth'));assert.ok(ordinary.result.soulUse.suDelta<0);assert.deepEqual(resolve(ordinary.state,direct,'gm'),ordinary);
+   const deprived=structuredClone(n);deprived.souls.a.su=0;assert.equal(resolve(deprived,direct,'gm').result.reason,'soul-units');
    const p=inspectSoulMethod(n,'a','gm',child);assert.ok(p.ready,JSON.stringify(p));assert.throws(()=>inspectSoulMethod(n,'a','player',child),/unauthorized/);
    const req={...q(n,p.targetId,'attempt'),inputs:p.inputs};assert.equal(resolve(n,req,'player').result.reason,'unauthorized');
    const out=resolve(n,req,'gm');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.soulUse.suDelta,-p.suCost);assert.deepEqual(resolve(out.state,req,'gm'),out);
