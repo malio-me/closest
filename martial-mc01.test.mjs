@@ -888,4 +888,23 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  s=use(s,bindPlan(s,binding)).state;assert.equal(conceptRecord(s,binding).remaining,0);assert.equal(view(s,'b','defender').combatHold.phase,'bound');
  const waited=resolve(s,{...q(s,'wait-60','wait'),actorId:'c'},'third');assert.equal(waited.result.status,'committed',JSON.stringify(waited.result));s=waited.state;assert.equal(view(s,'b','defender').combatHold,undefined);validate(s);
  made=create(s,five);s=made.state;const firmament=made.id;s=raiseConcept(s,firmament);assert.equal(conceptRecord(s,firmament).remaining,10);const integratedBind=use(s,bindPlan(s,firmament));s=integratedBind.state;assert.equal(integratedBind.result.combat.phase,'bound');assert.equal(conceptRecord(s,firmament).remaining,9);validate(s);
+ // A blade of dominion over motion draws and repels bodies along known local space.
+ s=use(s,inspectCombatComposition(s,'a','player',{control:{mode:'release',opponent:'b'}})).state;s=endConcept(s,firmament);
+ const motionDesign={name:'Judgement of the Wandering Moon',template:k,manifestation:'concept',application:'displacement'};
+ made=create(s,motionDesign);s=made.state;const motion=made.id;
+ const six={name:'Sovereign of the Six Horizons',template:k,manifestation:'fusion',application:'concord',components:[sweep,ward,sever,hunger,binding,motion]};
+ const motionPlan=(n,id,route='moon-out',direction='push',opponent='b')=>inspectCombatComposition(n,'a','player',{martialDisplace:{technique:id,opponent,route,direction}});
+ assert.equal(inspectOriginalTechnique(s,'a','player',six).ready,false);
+ const corridor=(from,to)=>({location:'yard',progress:0,context:{actorId:'a',description:'Known open combat corridor',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement'],repeatable:true}});
+ const routes=gm(s,{targets:{'moon-out':corridor(6,10),'moon-in':corridor(10,6),'moon-long':corridor(6,14),'moon-secret':{...corridor(6,10),secret:true}}});assert.equal(routes.result.status,'committed',JSON.stringify(routes.result));s=routes.state;s.actors.b.combatCoordinates={location:'yard',x:6,y:0};
+ assert.equal(motionPlan(s,motion).ready,false);s=raiseConcept(s,motion);
+ assert.equal(motionPlan(s,motion,'moon-long').ready,false);assert.equal(motionPlan(s,motion,'moon-secret').ready,false);assert.equal(motionPlan(s,motion,'moon-out','pull').ready,false);
+ const occupiedMoon=structuredClone(s);occupiedMoon.actors.c.combatCoordinates={location:'yard',x:10,y:0};assert.equal(motionPlan(occupiedMoon,motion).ready,false);
+ const offMoon=structuredClone(s);offMoon.actors.b.combatCoordinates.y=1;assert.equal(motionPlan(offMoon,motion).ready,false);
+ const failedMoon=structuredClone(s);failedMoon.actors.b.attribute=100000;const failedPush=use(failedMoon,motionPlan(failedMoon,motion));assert.equal(failedPush.result.combat.established,false);assert.equal(failedPush.state.actors.b.combatCoordinates.x,6);assert.equal(conceptRecord(failedPush.state,motion).demonstrated,false);assert.equal(conceptRecord(failedPush.state,motion).remaining,1);
+ const moonHp=s.actors.b.living.health.hp,moonMana=s.actors.b.mana,moonPush=use(s,motionPlan(s,motion));s=moonPush.state;
+ assert.deepEqual(moonPush.result.combat.displacement,{from:{x:6,y:0},to:{x:10,y:0},distance:4,direction:'push'});assert.equal(s.actors.b.combatCoordinates.x,10);assert.equal(s.actors.b.living.health.hp,moonHp);assert.equal(s.actors.b.mana,moonMana);assert.equal(conceptRecord(s,motion).demonstrated,true);
+ const moonPull=use(s,motionPlan(s,motion,'moon-in','pull'));s=moonPull.state;assert.equal(s.actors.b.combatCoordinates.x,6);assert.equal(conceptRecord(s,motion).remaining,0);
+ assert.ok(actionWindows(moonPull.result).windows.find(x=>x.kind==='combat-control').rows.some(row=>row.label==='Displacement'&&row.value===4));
+ made=create(s,six);s=made.state;const horizons=made.id;s=raiseConcept(s,horizons);assert.equal(conceptRecord(s,horizons).remaining,12);const integratedMoon=use(s,motionPlan(s,horizons));s=integratedMoon.state;assert.equal(s.actors.b.combatCoordinates.x,10);assert.equal(conceptRecord(s,horizons).remaining,11);validate(s);
 });

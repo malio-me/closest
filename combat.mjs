@@ -161,9 +161,27 @@ export function applyReposition(s,q,p,success){
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
 const CONTROL_WINDOW=12,PIN_WINDOW=20,CAPTURE_WINDOW=30,SURRENDER_WINDOW=15,BIND_WINDOW=18,BIND_REACH=10;
-const controlModes=['grapple','escape','release','disarm','maintain','pin','capture','surrender','sever-guard','devour-vital','bind-intent'];
+const controlModes=['grapple','escape','release','disarm','maintain','pin','capture','surrender','sever-guard','devour-vital','bind-intent','displace-intent'];
 const phaseWindow=phase=>phase==='bound'?BIND_WINDOW:phase==='captured'?CAPTURE_WINDOW:phase==='pinned'?PIN_WINDOW:CONTROL_WINDOW;
 const holderModes=['maintain','pin','capture'];
+// Displacement follows a real locally known corridor; never fabricate a
+// destination, move across an unknown wall, or reuse a native-only route.
+function displacementRoute(s,a,route){
+ const t=s.targets[route],actor=s.actors[a],c=t?.combat;
+ return t&&!route.startsWith('composed-combat-')&&!t.secret&&t.location===actor.location&&t.context?.actorId===a&&c?.kind==='reposition'&&c.repeatable===true&&!c.reinforcement&&coordinate(c.from)&&coordinate(c.to)&&!samePoint(c.from,c.to)&&t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))&&!t.context.successFacts.length&&Object.keys(t).every(k=>['location','progress','context','combat'].includes(k))?c:null;
+}
+export function displacementPath(s,a,b,route,direction){
+ const c=displacementRoute(s,a,route),x=position(s,a),y=position(s,b);if(!c||!x||!y||!['push','pull'].includes(direction))return null;
+ const dx=c.to.x-c.from.x,dy=c.to.y-c.from.y,px=y.x-c.from.x,py=y.y-c.from.y,dot=px*dx+py*dy;
+ const length=distance(y,c.to),before=distance(x,y),after=distance(x,c.to);
+ if(px*dy!==py*dx||dot<0||dot>=dx*dx+dy*dy||length>6||before>12||(direction==='push'?after<=before:after>=before))return null;
+ // The segment must not carry the victim through the caster or another
+ // occupied endpoint. A new corridor or obstacle is authored by the GM.
+ const vx=c.to.x-y.x,vy=c.to.y-y.y,cx=x.x-y.x,cy=x.y-y.y,along=cx*vx+cy*vy;
+ if(cx*vy===cy*vx&&along>0&&along<=vx*vx+vy*vy)return null;
+ if(Object.entries(s.actors).some(([id,z])=>id!==b&&z.location===s.actors[a].location&&live(s,id)&&position(s,id)&&samePoint(position(s,id),c.to)))return null;
+ return {from:{x:y.x,y:y.y},to:{...c.to},distance:length,direction};
+}
 export function controlProfile(mode){
  return {seconds:mode==='release'||mode==='surrender'?1:mode==='escape'?3:5,cost:mode==='release'||mode==='surrender'?0:1,requires:['release','surrender'].includes(mode)?[]:mode==='escape'?['movement']:['grip','movement']};
 }
@@ -215,7 +233,7 @@ function validateControl(s,a){
 function prepareControl(s,q,t,seconds){
  const a=q.actorId,c=t.combat,b=c.opponent,x=s.actors[a],y=s.actors[b],hold=activeControl(s,a),other=activeControl(s,b);
  const boundPair=hold?.phase==='bound'&&(hold.role==='holder'?hold.victim===b:hold.holder===b);
- const reach=c.mode==='sever-guard'?15:c.mode==='devour-vital'?8:c.mode==='bind-intent'||boundPair&&['escape','release','surrender'].includes(c.mode)?BIND_REACH:2;
+ const reach=c.mode==='displace-intent'?12:c.mode==='sever-guard'?15:c.mode==='devour-vital'?8:c.mode==='bind-intent'||boundPair&&['escape','release','surrender'].includes(c.mode)?BIND_REACH:2;
  if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>reach||!Object.hasOwn(x.living.health,'stamina')||x.wildlife||y.wildlife)return {reason:'combat-control-capability'};
  const owns=hold?.role==='holder'&&hold.victim===b,held=hold?.role==='held'&&hold.holder===b,phase=hold?.phase??'grappled';
  const base={kind:'control',mode:c.mode,opponent:b};
@@ -236,6 +254,15 @@ function prepareControl(s,q,t,seconds){
   const dc=Math.max(1,16+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g?.mode==='counter'?6:g?.mode==='evade'?4:g?.mode==='brace'?2:0));
   if(!Number.isSafeInteger(dc))return {reason:'overflow'};
   return {...base,dc,bodilyForce:Math.min(force,opposition)};
+ }
+ if(c.mode==='displace-intent'){
+  if(hold||other)return {reason:'combat-already-held'};
+  const displacement=displacementPath(s,a,b,c.route,c.direction);if(!displacement)return {reason:'concept-displacement-route'};
+  const force=embodiedCapability(s,a).force,opposition=embodiedCapability(s,b).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
+  if(opposition>force*4)return {reason:'combat-control-force'};
+  const dc=Math.max(1,16+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g?.mode==='counter'?6:g?.mode==='evade'?3:g?.mode==='brace'?4:0)+Math.ceil(displacement.distance/2));
+  if(!Number.isSafeInteger(dc))return {reason:'overflow'};
+  return {...base,dc,displacement,route:c.route,bodilyForce:Math.min(force,opposition)};
  }
  if(c.mode==='bind-intent'){
   if(hold||other)return {reason:'combat-already-held'};
@@ -287,6 +314,10 @@ export function applyControl(s,q,p,success){
   delete s.actors[b].combatGuard;return {...base,severedGuard:g.mode};
  }
  if(p.mode==='devour-vital')return base;
+ if(p.mode==='displace-intent'){
+  const path=displacementPath(s,a,b,p.route,p.displacement.direction);if(!path||!samePoint(path.from,p.displacement.from)||!samePoint(path.to,p.displacement.to)||activeControl(s,a)||activeControl(s,b))return {...base,established:false};
+  const victim=s.actors[b];victim.combatCoordinates={location:victim.location,...path.to};delete victim.combatGuard;clearGroupMovement(s,b);return {...base,displacement:path};
+ }
  if(p.mode==='surrender'){
   s.actors[a].combatSurrender={recipient:b,targetId:q.targetId,receipt:q.requestId,revision:s.revision,until:p.until};
   // Voluntary lowering of one's own weapon. No obligation on the recipient.
@@ -308,7 +339,7 @@ export function validateCombat(s){
  for(const [id,t] of Object.entries(s.targets)){if(!own(t,'combat'))continue;const c=t.combat,a=t.context?.actorId;
   if(!rec(c)||!t.context||!s.actors[a]?.living||!only(t,[...basic,...native,...(c.kind==='battlefield'?['affiliation']:[])])||native.filter(k=>own(t,k)).length>1||!validCombatRoutine(s,t)||!validInvestment(s,t))throw Error('invalid combat target');
   if(c.kind==='control'){
-   if(!only(c,['kind','mode','opponent','requires','repeatable'])||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||(['sever-guard','devour-vital','bind-intent'].includes(c.mode)?!(native.filter(k=>own(t,k)).length===1&&t.martialUse?.application==='intent'&&s.martialTechniques?.[t.martialUse.technique]?.personalBlade===a&&bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],c.mode==='sever-guard'?'sever':c.mode==='bind-intent'?'binding':'hunger')):native.some(k=>own(t,k)))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');
+   if(!only(c,['kind','mode','opponent','requires','repeatable',...(c.mode==='displace-intent'?['route','direction']:[])])||c.mode==='displace-intent'&&(!displacementRoute(s,a,c.route)||!['push','pull'].includes(c.direction))||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||(['sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode)?!(native.filter(k=>own(t,k)).length===1&&t.martialUse?.application==='intent'&&s.martialTechniques?.[t.martialUse.technique]?.personalBlade===a&&bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],c.mode==='sever-guard'?'sever':c.mode==='bind-intent'?'binding':c.mode==='displace-intent'?'displacement':'hunger')):native.some(k=>own(t,k)))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
   if(['team','position'].includes(c.kind)){

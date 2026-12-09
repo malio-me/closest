@@ -167,7 +167,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   // A physical contest directed at the player is observable even when
   // no HP is lost. Preserve the original receipt without revealing the
   // assailant's private goals, rolls, reserves or remote actions.
-  if(combat?.kind==='control'&&combat.opponent===q.actorId)control.push({revision:out.result.revision,mode:combat.mode,established:combat.established,...(combat.phase?{phase:combat.phase}:{}),...(combat.until!==undefined?{until:combat.until}:{}),...(combat.acceptedSurrender?{acceptedSurrender:true}:{}),...(combat.disarmed?{disarmed:combat.disarmed}:{}),...(combat.severedGuard?{severedGuard:combat.severedGuard}:{}),...(combat.vitalTransfer?{vitalTransfer:{drained:combat.vitalTransfer.drained}}:{})});
+  if(combat?.kind==='control'&&combat.opponent===q.actorId)control.push({revision:out.result.revision,mode:combat.mode,established:combat.established,...(combat.phase?{phase:combat.phase}:{}),...(combat.until!==undefined?{until:combat.until}:{}),...(combat.acceptedSurrender?{acceptedSurrender:true}:{}),...(combat.disarmed?{disarmed:combat.disarmed}:{}),...(combat.severedGuard?{severedGuard:combat.severedGuard}:{}),...(combat.vitalTransfer?{vitalTransfer:{drained:combat.vitalTransfer.drained}}:{}),...(combat.displacement?{displacement:structuredClone(combat.displacement)}:{})});
   // A witnessed companion departure, arrival or withdrawal can change
   // the player's intended activity without changing their own location.
   // Report only established agreements and locally observable transitions.
