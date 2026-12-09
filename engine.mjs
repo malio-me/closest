@@ -1408,7 +1408,7 @@ export function inspectDivineMethodApplication(s,actorId,principal,targetId,meth
 // Draft, practice, material expenditure, charge and proof remain ordinary
 // Runic actions. No fabricated artifact or new invention resource.
 function validRunicDesign(x){
- return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core','host','components','portable'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'core')||validId(x.core))&&(!Object.hasOwn(x,'portable')||x.portable===true&&!Object.hasOwn(x,'host')&&Object.hasOwn(x,'core'))&&(!Object.hasOwn(x,'host')||record(x.host)&&Object.keys(x.host).length===3&&validId(x.host.item)&&validId(x.host.property)&&Number.isSafeInteger(x.host.minimum)&&x.host.minimum>0);
+ return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core','host','components','portable','personal','adapted'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'personal')||x.personal===true&&!x.portable&&!x.host)&&(!Object.hasOwn(x,'adapted')||x.adapted===true||x.adapted===2)&&(!Object.hasOwn(x,'core')||validId(x.core))&&(!Object.hasOwn(x,'portable')||x.portable===true&&!Object.hasOwn(x,'host')&&Object.hasOwn(x,'core'))&&(!Object.hasOwn(x,'host')||record(x.host)&&Object.keys(x.host).length===3&&validId(x.host.item)&&validId(x.host.property)&&Number.isSafeInteger(x.host.minimum)&&x.host.minimum>0);
 }
 function originalRunicPlan(s,a,x){
  if(!validRunicDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
@@ -1421,14 +1421,15 @@ function originalRunicPlan(s,a,x){
  const components=Object.hasOwn(x,'components')?x.components:undefined;
  if(Object.hasOwn(x,'components')&&(!record(components)||!validInscriptionMaterials({...s,runicPatterns:{preview:pattern}},{pattern:'preview',components})))return null;
  const materialIdentity=components?['components',...['substrate','core'].filter(k=>Object.hasOwn(components,k)).map(k=>{const b=components[k];return [k,b.item,b.quantity,b.unit,Object.entries(b.properties).sort(([a],[b])=>a.localeCompare(b))];})]:[];
- const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null,...(x.host?['host',x.host.item,x.host.property,x.host.minimum]:x.portable?['portable']:[]),...materialIdentity]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
+ const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null,...(x.host?['host',x.host.item,x.host.property,x.host.minimum]:x.portable?['portable']:[]),...materialIdentity,...(x.personal?['personal']:[]),...(x.adapted?['adapted',x.adapted]:[])]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
  if(s.runicPatterns?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]?{id,site,targetId,state:s}:null;
- if(Object.entries(s.runicPatterns??{}).some(([k,p])=>p.law===m.law&&(Object.hasOwn(m.patterns,k)||p.manual&&actor.knowledge.includes(p.manual))&&p.material===pattern.material&&p.core===pattern.core&&JSON.stringify([...p.glyphs].sort())===JSON.stringify([...pattern.glyphs].sort())))return null;
+ if(Object.entries(s.runicPatterns??{}).some(([k,p])=>p.law===m.law&&(Object.hasOwn(m.patterns,k)||p.manual&&actor.knowledge.includes(p.manual))&&p.material===pattern.material&&p.core===pattern.core&&p.personal===pattern.personal&&p.adapted===pattern.adapted&&JSON.stringify([...p.glyphs].sort())===JSON.stringify([...pattern.glyphs].sort())))return null;
  const n=structuredClone(s),targets={},location=actor.location;
  pattern.manual=manual;
  const native=(kind,subject,extra={})=>({location,progress:0,runic:{law:m.law,kind,subject,seconds:8,dc:8,...extra}});
  targets[targetId]=native('draft-pattern',id);targets[id+'-practice']=native('practice-pattern',id);
  targets[id+'-inscribe']=native('inscribe',site);
+ if(x.personal&&s.runicLaws[m.law].refinementLaw)targets[id+'-calibrate']=native('calibrate-artifact',site);
  if(charge)targets[id+'-charge']=native('charge-core',site,{amount:charge});
  // Each actual root application is separately demonstrated on the local
  // workpiece, not a claim of new remote targets or unlimited utility.
@@ -1455,7 +1456,7 @@ function formulaSharePlan(s,a,x){
  if(!subject.startsWith(divine?'original-divine-':cooperative?'original-covenant-':mystic?'original-mystic-':genesis?'original-genesis-':spatial?'original-spatial-':soul?'original-soul-':martial?'original-technique-':runic?'original-pattern-':'original-spell-'))return null;
  const teacher=s.actors[a],learner=s.actors[x.recipient],spell=soul||spatial||genesis||mystic||cooperative||divine?s.world?.entities[subject]:martial?s.martialTechniques?.[subject]:runic?s.runicPatterns?.[subject]:s.arcaneSpells?.[subject],manual=soul||spatial||genesis||mystic||cooperative||divine?'fact-'+subject:martial?spell?.knowledge:spell?.manual;
  const proven=divine?divineMethodProven(s,a,subject):cooperative?covenantMethodProven(s,a,subject):mystic?mysticMethodProven(s,a,subject):genesis?genesisMethodProven(s,a,subject):spatial?spatialMethodProven(s,a,subject):soul?!!s.targets[subject+'-prove']&&soulMethodProven(s,a,subject):martial?s.martial?.[a]?.depth?.techniques[subject]?.proven:runic?Object.entries(s.runicArtifacts??{}).some(([site,v])=>s.runicSites[site]?.pattern===subject&&(v.creator??v.owner)===a&&v.proven):s.arcane?.[a]?.spells?.[subject]?.proven;
- if(martial&&spell?.personalBlade)return null;
+ if(martial&&spell?.personalBlade||runic&&spell?.personal)return null;
  if(!teacher?.living?.health.hp||!learner?.living?.health.hp||teacher.location!==learner.location||!manual||!teacher.knowledge.includes(manual)||!proven||learner.knowledge.includes(manual))return null;
  // Require an already disclosed local actor, rather than probing hidden IDs.
  const disclosed=teacher.controller===learner.controller&&!teacher.agency&&!learner.agency||Object.values(s.targets).some(t=>t.location===teacher.location&&!t.secret&&(t.social?.npc===x.recipient||t.context?.actorId===a&&t.combat?.opponent===x.recipient&&t.context.requiresKnowledge.every(k=>teacher.knowledge.includes(k))))||teacher.knowledge.some(k=>s.world?.entities[s.world.facts[k]?.entityId]?.links.some(z=>z.kind==='actor'&&z.id===x.recipient));
@@ -3314,7 +3315,7 @@ function npcOriginalRunic(s,a){
   const p=s.runicPatterns[id];
   for(const k of Object.keys(l.glyphs).sort()){
    if(l.glyphs[k].kind!=='modifier'||m.study[k]!==l.glyphs[k].study||p.glyphs.includes(k))continue;
-   const design={name:('Personal '+[...p.glyphs,k].join(' ')).slice(0,80),glyphs:[...p.glyphs,k],material:p.material,...(p.core?{core:p.core}:{})};
+   const design={name:('Personal '+[...p.glyphs,k].join(' ')).slice(0,80),glyphs:[...p.glyphs,k],material:p.material,...(p.core?{core:p.core}:{}),...(s.embodiedAscension===true&&m.order>=2&&!Object.values(s.runicPatterns).some(p=>p.personal===a)?{personal:true}:{}),...(p.adapted?{adapted:p.adapted}:{})};
    const x=originalRunicPlan(s,a,design);
    if(x&&x.state!==s)return x;
   }
@@ -4787,7 +4788,7 @@ function resolveCombatImpact(n,q,t,p,success){
  // Return only actual intercepted force within the already paid exchange.
  // No recursive attacks, copied wounds, or additional resource payment.
  if(guardDefinition?.combat?.redirect===true&&p.counter?.against==='kinetic'&&absorbed>=2&&n.actors[q.actorId].living?.health.hp>0){
-  const output=Math.min(40,Math.floor(absorbed/2)),physical={id:'reflection-'+n.revision+'-'+guardTarget,onSuccess:{damage:output,damageKind:'kinetic'}},returned=incomingCombat(n,{opponent:q.actorId,physical},true);
+  const output=Math.floor(absorbed/2),physical={id:'reflection-'+n.revision+'-'+guardTarget,onSuccess:{damage:output,damageKind:'kinetic'}},returned=incomingCombat(n,{opponent:q.actorId,physical},true);
   const reflectedHarm=resolveIncomingDamage(n,q.actorId,{location:t.location,combatImpact:true},returned,true,{targetId:guardTarget}).health;
   reflection={output,damage:Math.max(0,-(reflectedHarm?.hpDelta??0)),...(reflectedHarm?.incapacitated?{incapacitated:true}:{})};
   if(reflection.damage>0)witnessBladeConcept(n,b,guardMethod,'redirection');
