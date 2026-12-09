@@ -1040,3 +1040,15 @@ test('early personal Soul expression interprets opened facets and resolves a new
  const o=gm(s,{facts:{'fact-echo-detail':{entityId:'echo',text:'A second voice survives in the echo.',kind:'fact',discovery:'resolved'}},targets:{detail:{...s.targets.analyse,progress:0,context:{...s.targets.analyse.context,uses:1,successFacts:['fact-echo-detail']}}}});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=fill(o.state);
  const use=inspectSoulMethodApplication(s,'a','player','detail',p.methodId);assert.ok(use.ready,JSON.stringify(use));const applied=resolve(s,{...q(s,'detail','attempt'),inputs:use.inputs},'player');assert.equal(applied.result.success,true,JSON.stringify(applied.result));s=applied.state;assert.ok(s.actors.a.knowledge.includes('fact-echo-detail'));assert.equal(view(s,'a','player').personalSoulExpressions[0].practicalUses,1);assert.equal(applied.result.soulUse.suDelta,-use.suCost);assert.equal(rank(s),2);validate(s);
 });
+
+test('innate Ten Thousand Minds and Eternal Soul Eyes support distinct early personal facet architecture',async()=>{
+ const {inspectSoulMethod}=await import('./engine.mjs');
+ for(const [traits,limit] of [[[],2],[['eternal-eyes'],3],[['ten-thousand-minds'],4]]){
+  let s=setup('C',false,false,{traits,focus:'essence-architecture',advanced:true});s.embodiedAscension=true;s=perception(s);s=fill(s);s=step(step(s,'facet-3'),'facet-4');s=fill(s);
+  s=observeEcho(s);s=step(s,'analyse','attempt');s=fill(s);
+  const spec=n=>({name:'Confluence of Inner Voices',template:'analyse',facets:Array.from({length:n},(_,i)=>'facet-'+(i+1)),personal:true});
+  for(let n=2;n<=4;n++)assert.equal(inspectSoulMethod(s,'a','player',spec(n)).ready,n<=limit,traits.join()+': '+n);
+  const p=inspectSoulMethod(s,'a','player',spec(limit)),req={...q(s,p.targetId,'attempt'),inputs:p.inputs},out=resolve(s,req,'player');
+  assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.soulUse.suDelta,-p.suCost);assert.equal(rank(out.state),2);assert.equal(view(out.state,'a','player').personalSoulExpressions[0].facets.length,limit);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ }
+});
