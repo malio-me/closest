@@ -1063,3 +1063,30 @@ test('personal Runic inscriptions grow through distinct root applications and pr
  const foreign=structuredClone(s);foreign.actors.b={controller:'other',location:'yard',mana:100,attribute:50,proficiency:0,knowledge:[],living:ordinaryHuman('Other artisan')};validate(foreign);assert.equal(inspectFormulaShare(foreign,'a','player',{pattern:id,recipient:'b'}).ready,false);
  function throughRemainingToTwo(n){n=mastered(n,2);n=step(n,'inscribe-2');n=step(n,'use-2','attempt');return step(n,'order-2');}
 });
+
+
+test('Runic personal branches require a fully demonstrated parent and new roots; carried cores remain personal and paid',async()=>{
+ const {inspectOriginalRunic,inspectRunicApplication}=await import('./engine.mjs');
+ let s=setup(2,{focus:'glyph-comprehension'});s.embodiedAscension=true;s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);validate(s);s=through(2,s);
+ const root={name:'Wandering Hearth',glyphs:['thermal-warm'],material:'plate',personal:true};
+ const child={name:'Wandering Hearth of Light',glyphs:['thermal-warm','light-illuminate'],material:'plate',personal:true};
+ function draft(design){const p=inspectOriginalRunic(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const req={...q(s,p.targetId),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);s=out.state;assert.deepEqual(resolve(s,req,'player').result,out.result);while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');s=step(s,p.patternId+'-inscribe');return p;}
+ const parent=draft(root),next={...child,evolves:parent.patternId};
+ assert.equal(inspectOriginalRunic(s,'a','player',next).ready,false);
+ s=step(s,parent.patternId+'-use-0','attempt');
+ assert.equal(inspectOriginalRunic(s,'a','player',{...root,name:'Only renamed',evolves:parent.patternId}).ready,false);
+ assert.equal(inspectOriginalRunic(s,'a','player',{...next,evolves:'pattern-1'}).ready,false);
+ s=study(s,'light-illuminate');const fixed=draft(next);
+ s=step(s,fixed.patternId+'-use-0','attempt');s=step(s,fixed.patternId+'-use-1','attempt');
+ assert.equal(rv(s).personalManifestations.find(x=>x.id===fixed.patternId).stage,'Evolved');
+ assert.equal(rv(s).personalManifestations.find(x=>x.id===fixed.patternId).evolvesFrom,parent.patternId);
+ const portable={...next,name:'Traveling Hearth of Light',core:'crystal',portable:true};
+ assert.equal(inspectOriginalRunic(s,'a','player',portable).ready,false);
+ s=throughRemaining(s);const reg=gm(s,{targets:{personalRepair:t('repair-artifact','site-1'),personalOrder:t('advance-order',6)}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=step(step(reg.state,'personalRepair'),'personalOrder');
+ const carried=draft(portable);assert.equal(s.runicSites[carried.siteId].portable,true);
+ s=step(s,carried.patternId+'-charge');let before=s.runicArtifacts[carried.siteId].charge;s=step(s,carried.patternId+'-use-0','attempt');assert.ok(s.runicArtifacts[carried.siteId].charge<before);
+ s=step(s,carried.patternId+'-charge');s=step(s,carried.patternId+'-use-1','attempt');
+ assert.equal(rv(s).personalManifestations.find(x=>x.id===carried.patternId).stage,'Evolved');
+ const foreign=structuredClone(s);foreign.actors.b={controller:'other',location:'yard',mana:100,attribute:50,proficiency:0,knowledge:[],living:ordinaryHuman('Other artisan')};validate(foreign);const offer=gm(foreign,{targets:{personalOffer:t('offer-artifact',carried.siteId,{other:'b'})}});assert.equal(offer.result.status,'committed',JSON.stringify(offer.result));reject(offer.state,'personalOffer');
+ validate(s);
+});

@@ -1421,12 +1421,13 @@ export function inspectDivineMethodApplication(s,actorId,principal,targetId,meth
 // Draft, practice, material expenditure, charge and proof remain ordinary
 // Runic actions. No fabricated artifact or new invention resource.
 function validRunicDesign(x){
- return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core','host','components','portable','personal','adapted'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'personal')||x.personal===true&&!x.portable&&!x.host)&&(!Object.hasOwn(x,'adapted')||x.adapted===true||x.adapted===2)&&(!Object.hasOwn(x,'core')||validId(x.core))&&(!Object.hasOwn(x,'portable')||x.portable===true&&!Object.hasOwn(x,'host')&&Object.hasOwn(x,'core'))&&(!Object.hasOwn(x,'host')||record(x.host)&&Object.keys(x.host).length===3&&validId(x.host.item)&&validId(x.host.property)&&Number.isSafeInteger(x.host.minimum)&&x.host.minimum>0);
+ return record(x)&&Object.keys(x).every(k=>['name','glyphs','material','core','host','components','portable','personal','adapted','evolves'].includes(k))&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.glyphs)&&x.glyphs.length>=1&&x.glyphs.length<=12&&x.glyphs.every(validId)&&new Set(x.glyphs).size===x.glyphs.length&&validId(x.material)&&(!Object.hasOwn(x,'personal')||x.personal===true&&!x.host)&&(!Object.hasOwn(x,'evolves')||x.personal===true&&validId(x.evolves))&&(!Object.hasOwn(x,'adapted')||x.adapted===true||x.adapted===2)&&(!Object.hasOwn(x,'core')||validId(x.core))&&(!Object.hasOwn(x,'portable')||x.portable===true&&!Object.hasOwn(x,'host')&&Object.hasOwn(x,'core'))&&(!Object.hasOwn(x,'host')||record(x.host)&&Object.keys(x.host).length===3&&validId(x.host.item)&&validId(x.host.property)&&Number.isSafeInteger(x.host.minimum)&&x.host.minimum>0);
 }
 function originalRunicPlan(s,a,x){
  if(!validRunicDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
  const actor=s.actors[a],m=s.runic?.[a],design=originalRunicPattern(s,a,x);if(!design)return null;
  const {pattern,applications,charge}=design;
+ if(x.evolves&&!s.world.entities[x.evolves])return null;
  if(s.goods?.items[pattern.material]?.kind!=='material'||pattern.core&&!['core','material'].includes(s.goods?.items[pattern.core]?.kind))return null;
  if(x.host&&(m.order<6||!hostSound(s,a,{host:x.host})))return null;
  if(x.portable&&(m.order<6||!pattern.core))return null;
@@ -1434,7 +1435,7 @@ function originalRunicPlan(s,a,x){
  const components=Object.hasOwn(x,'components')?x.components:undefined;
  if(Object.hasOwn(x,'components')&&(!record(components)||!validInscriptionMaterials({...s,runicPatterns:{preview:pattern}},{pattern:'preview',components})))return null;
  const materialIdentity=components?['components',...['substrate','core'].filter(k=>Object.hasOwn(components,k)).map(k=>{const b=components[k];return [k,b.item,b.quantity,b.unit,Object.entries(b.properties).sort(([a],[b])=>a.localeCompare(b))];})]:[];
- const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null,...(x.host?['host',x.host.item,x.host.property,x.host.minimum]:x.portable?['portable']:[]),...materialIdentity,...(x.personal?['personal']:[]),...(x.adapted?['adapted',x.adapted]:[])]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
+ const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null,...(x.host?['host',x.host.item,x.host.property,x.host.minimum]:x.portable?['portable']:[]),...materialIdentity,...(x.personal?['personal']:[]),...(x.adapted?['adapted',x.adapted]:[]),...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
  if(s.runicPatterns?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]?{id,site,targetId,state:s}:null;
  if(Object.entries(s.runicPatterns??{}).some(([k,p])=>p.law===m.law&&(Object.hasOwn(m.patterns,k)||p.manual&&actor.knowledge.includes(p.manual))&&p.material===pattern.material&&p.core===pattern.core&&p.personal===pattern.personal&&p.adapted===pattern.adapted&&JSON.stringify([...p.glyphs].sort())===JSON.stringify([...pattern.glyphs].sort())))return null;
  const n=structuredClone(s),targets={},location=actor.location;
@@ -1448,7 +1449,7 @@ function originalRunicPlan(s,a,x){
  // workpiece, not a claim of new remote targets or unlimited utility.
  for(let i=0;i<applications.length;i++)targets[id+'-use-'+i]={location,progress:0,context:{actorId:a,description:'Demonstrate '+applications[i]+' using '+pattern.name,dc:8,cost:0,seconds:2,uses:1,requiresKnowledge:[manual],successFacts:[]},runicUse:{site,application:applications[i]}};
  try{
-  applyRegistration(n,{entities:{[id]:{kind:'manual',name:pattern.name,summary:'Original Runic design by '+actor.living.name+'.',links:[{kind:'actor',id:a}]},[site]:{kind:'object',name:pattern.name+' workpiece',summary:'Local inscription workpiece; not yet constructed.',links:[]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original pattern '+pattern.name+': '+pattern.glyphs.join(', ')+'.'}},runicPatterns:{[id]:pattern},runicSites:{[site]:{location,pattern:id,...(x.host?{portable:true,host:structuredClone(x.host)}:x.portable?{portable:true}:{}),...(components?{components:structuredClone(components)}:{})}},targets});
+  applyRegistration(n,{entities:{[id]:{kind:'manual',name:pattern.name,summary:'Original Runic design by '+actor.living.name+'.',links:[{kind:'actor',id:a},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]},[site]:{kind:'object',name:pattern.name+' workpiece',summary:'Local inscription workpiece; not yet constructed.',links:[]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original pattern '+pattern.name+': '+pattern.glyphs.join(', ')+'.'}},runicPatterns:{[id]:pattern},runicSites:{[site]:{location,pattern:id,...(x.host?{portable:true,host:structuredClone(x.host)}:x.portable?{portable:true}:{}),...(components?{components:structuredClone(components)}:{})}},targets});
   applyReveal(n,{actorId:a,facts:[manual]});validateRunic(n);validateRegistry(n);
  }catch{return null;}
  return {id,site,targetId,state:n};
