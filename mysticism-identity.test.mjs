@@ -113,3 +113,14 @@ test('congenital Sanctuary Crown establishes an early finite approved field with
  const field=mission(s,'early-field','sanctified'),remaining=m(s).sanctification.remaining;act(s,field,a,false);assert.equal(m(s).sanctification.remaining,remaining-1);
  act(s,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(m(s).sanctification.remaining,0);assert.equal(plan(s,field).reason,'mysticism-capability');validateMysticism(s);
 });
+
+test('Sanctuary Crown may embody the same sacred vessel at a second shrine only with a fresh patron grant',()=>{
+ const s=grant(manifest(),crown);s.embodiedAscension=true;destination(s);act(s,t('dismiss-manifestation'));
+ s.actors.a.location='hill';const atHill=(kind,extra={},location='hill')=>t(kind,{site:'other-shrine',...extra},location);
+ act(s,atHill('prepare-rite',{amount:3}));const begin=atHill('manifest'),ask=atHill('petition',{purpose:'manifestation'}),yes=atHill('answer',{subject:a},'heaven');
+ assert.equal(plan(s,begin).reason,'mysticism-capability');act(s,ask);assert.equal(plan(s,begin).reason,'mysticism-capability');act(s,yes,g);
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(plan(ordinary,begin).reason,'mysticism-capability');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='other-shrine-fact');assert.equal(plan(unknown,begin).reason,'mysticism-capability');
+ const before=m(s).charge,proofs=[...m(s).proofs],dp=s.divinities.god.dp;act(s,begin);assert.equal(m(s).charge,before-8);assert.equal(m(s).manifestation.site,'other-shrine');assert.equal(m(s).vessel.site,site);assert.deepEqual(m(s).proofs,proofs);assert.equal(s.divinities.god.dp,dp);
+ const task={...use,location:'hill',mysticismUse:{law:'my',site:'other-shrine',mode:'manifestation'}},remaining=m(s).manifestation.remaining;act(s,task);assert.equal(m(s).manifestation.remaining,remaining-1);assert.equal(plan(s,{...task,mysticismUse:{law:'my',site,mode:'manifestation'}}).reason,'mysticism-capability');validateMysticism(s);
+});

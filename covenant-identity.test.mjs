@@ -175,3 +175,14 @@ test('personal communion can evolve across independent spirits through congenita
  const before=m(s).cru,proofs=[...m(s).proofs];act(s,branch,a,false);assert.equal(s.actors.a.knowledge.includes('fact-fire-song'),false);assert.ok(s.spiritMessages.a);assert.equal(m(s).cru,before-5);
  const learned=act(s,branch);assert.equal(learned.personalCommunion.channel,'primordial-sight');assert.equal(learned.learned,'fact-fire-song');assert.deepEqual(m(s).proofs,proofs);assert.equal(m(s).attuned,undefined);s.targets.communionBranch=branch;s.history.branch={result:{success:true,covenant:learned}};assert.equal(v(s).personalCommunions.find(x=>x.spirit==='fire').stage,'Evolved');validateCovenant(s);
 });
+
+test('congenital harmonic heart controls four opened communion facets without borrowing a spirit’s consent',()=>{
+ const s=heritage(cosmic(),'eternal-harmonic-heart');s.embodiedAscension=true;commune(communionReady(s));refill(s);
+ const x=t('receive-communion',{subject:b,personal:{owner:a,name:'Fourfold Harmonic Listening',facets:['facet-1','facet-2','facet-3','facet-4']}});
+ s.actors.spirit.agency.shareable.push('fact-private');act(s,t('offer-communion',{subject:a,fact:'fact-private'}),b);
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(plan(ordinary,x).reason,'covenant-capability');
+ const unopened=structuredClone(s);m(unopened).open=m(unopened).open.filter(k=>k!=='facet-4');assert.equal(plan(unopened,x).reason,'covenant-capability');
+ const revoked=structuredClone(s);revoked.actors.spirit.agency.shareable=[];assert.equal(plan(revoked,x).reason,'covenant-capability');
+ const prior=m(s).cru,proofs=[...m(s).proofs];assert.equal(plan(s,x).cru,7);const failed=act(s,x,a,false);assert.equal(failed.learned,undefined);assert.equal(m(s).cru,prior-7);assert.ok(s.spiritMessages.a);
+ const result=act(s,x);assert.equal(result.learned,'fact-private');assert.equal(result.personalCommunion.facets.length,4);assert.equal(m(s).cru,prior-14);assert.deepEqual(m(s).proofs,proofs);assert.equal(s.spiritMessages.a,undefined);
+});

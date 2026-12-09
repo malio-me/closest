@@ -62,7 +62,9 @@ const attuned=(s,a,b)=>mFor(s,a)?.attuned===b||mFor(s,a)?.additionalAttunement==
 // Additional communion channels are lawful only through earned attunement or
 // congenital sight of an already disclosed spirit. Neither substitutes consent.
 function communionChannel(s,a,b){const m=mFor(s,a),d=spirit(s,b),l=lawFor(s,a);if(!m||!d)return null;if(m.perceived===b)return 'perceived';if(grade(m)<2||!known(s,a,d.fact))return null;if(attuned(s,a,b))return 'attuned';return innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?'primordial-sight':null;}
-function priorPersonalCommunion(s,a,b,x){return Object.values(s.history??{}).some(({result:r})=>{const y=r.covenant?.personalCommunion;return r.success&&y?.owner===a&&y.spirit!==b&&y.name===x.name&&y.facets.length===x.facets.length&&y.facets.every(k=>x.facets.includes(k));});}
+// Expanded attention is native Nexus control, not consent or a second spirit's power.
+const communionFacetLimit=(s,a,l,m)=>grade(m)>=7||innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?4:grade(m)>=3||innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?3:2;
+function priorPersonalCommunion(s,a,b,x){return Object.values(s.history??{}).some(({result:r})=>{const y=r.covenant?.personalCommunion;return r.success&&y?.owner===a&&y.spirit!==b&&y.name===x.name&&y.facets.length<=x.facets.length&&y.facets.every(k=>x.facets.includes(k));});}
 const reserved=c=>['offered','accepted','active','fulfilled'].includes(c?.status);
 const burden=(s,a)=>Object.entries(s.covenantPacts??{}).filter(([,p])=>reserved(p.state)&&(p.initiator===a||p.spirit===a&&p.state.status!=='offered')).length;
 const member=(p,a)=>p.initiator===a||p.spirit===a;
@@ -129,7 +131,7 @@ const kinds=['assess','perceive-spirit','open-position','open-nexus-batch','stud
 export function validateCovenantTarget(s,t){
  if(own(t,'covenant')){const p=t.covenant,l=s.covenantLaws?.[p?.law],base=['law','kind','seconds','dc'],fields=x=>only(p,[...base,...x]);if(!l||!only(t,['location','progress','covenant','secret','opportunity','cultivationAid'])||!kinds.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid Covenant target');if(infrastructureKinds.includes(p.kind)){validateInfrastructureTarget(s,l,t);return;}if(identityKinds.includes(p.kind)){validateIdentityTarget(l,p);return;}if(apexKinds.includes(p.kind)){validateApexTarget(s,l,t);return;}if(advancedKinds.includes(p.kind)){validateAdvancedTarget(s,l,t);return;}if(middleKinds.includes(p.kind)){validateMiddleTarget(s,l,t);return;}let ok=false;
  if(p.kind==='assess')ok=fields([]);
- else if(p.kind==='receive-communion'&&own(p,'personal')){const x=p.personal;ok=fields(['subject','personal'])&&own(s.spirits,p.subject)&&only(x,['owner','name','facets'])&&s.covenant?.[x.owner]?.law===p.law&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&unique(x.facets)&&int(x.facets.length,1,2)&&x.facets.every(k=>/^facet-(?:[1-9]|1[012])$/.test(k)&&own(l.positions,k));}
+ else if(p.kind==='receive-communion'&&own(p,'personal')){const x=p.personal;ok=fields(['subject','personal'])&&own(s.spirits,p.subject)&&only(x,['owner','name','facets'])&&s.covenant?.[x.owner]?.law===p.law&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&unique(x.facets)&&int(x.facets.length,1,4)&&x.facets.every(k=>/^facet-(?:[1-9]|1[012])$/.test(k)&&own(l.positions,k));}
  else if(['perceive-spirit','receive-communion','attune-spirit'].includes(p.kind))ok=fields(['subject'])&&own(s.spirits,p.subject);
  else if(p.kind==='offer-communion')ok=fields(['subject','fact'])&&own(s.covenant,p.subject)&&s.world?.facts[p.fact]?.kind==='fact'&&p.seconds>=2;
  else if(p.kind==='open-nexus-batch')ok=validateNexusBatch(l,p);
@@ -172,7 +174,7 @@ export function prepareCovenant(s,q,t){
  if(!spirit(s,a)||a===p.subject||!local(s,a,p.subject)||!known(s,a,p.fact)||s.actors[a].agency&&!s.actors[a].agency.shareable.includes(p.fact)||mFor(s,p.subject)?.law!==m.law||!communionChannel(s,p.subject,a)||s.spiritMessages?.[p.subject]?.until>s.time||s.time>MAX-p.seconds-120)return bad;
  return certain({message:{recipient:p.subject,spirit:a,fact:p.fact,until:s.time+p.seconds+120}});}
  if(k==='receive-communion'){const c=s.spiritMessages?.[a],channel=communionChannel(s,a,p.subject),available=!!channel&&c?.spirit===p.subject&&local(s,a,p.subject)&&c.until>=s.time+p.seconds;
-  if(p.personal){const x=p.personal,peer=s.actors[p.subject];if(r<2||x.owner!==a||!available||channel!=='perceived'&&!priorPersonalCommunion(s,a,p.subject,x)||x.facets.some(k=>!m.open.includes(k))||known(s,a,c.fact)||!known(s,p.subject,c.fact)||peer.agency&&!peer.agency.shareable.includes(c.fact))return bad;
+  if(p.personal){const x=p.personal,peer=s.actors[p.subject];if(r<2||x.owner!==a||x.facets.length>communionFacetLimit(s,a,l,m)||!available||channel!=='perceived'&&!priorPersonalCommunion(s,a,p.subject,x)||x.facets.some(k=>!m.open.includes(k))||known(s,a,c.fact)||!known(s,p.subject,c.fact)||peer.agency&&!peer.agency.shareable.includes(c.fact))return bad;
    return spend(3+x.facets.length,1,{modifier:plan.modifier+x.facets.length,personalCommunion:{owner:a,name:x.name,facets:[...x.facets],spirit:p.subject,fact:c.fact,...(channel!=='perceived'?{channel}: {})}});
   }
   return r===1&&gate(2)&&available&&channel==='perceived'?spend(3,1,{communion:{spirit:c.spirit,fact:c.fact},proof:'communion'}):bad;
