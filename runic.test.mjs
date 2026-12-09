@@ -1090,3 +1090,34 @@ test('Runic personal branches require a fully demonstrated parent and new roots;
  const foreign=structuredClone(s);foreign.actors.b={controller:'other',location:'yard',mana:100,attribute:50,proficiency:0,knowledge:[],living:ordinaryHuman('Other artisan')};validate(foreign);const offer=gm(foreign,{targets:{personalOffer:t('offer-artifact',carried.siteId,{other:'b'})}});assert.equal(offer.result.status,'committed',JSON.stringify(offer.result));reject(offer.state,'personalOffer');
  validate(s);
 });
+
+test('a personal Runic signature can develop charged storage without inventing a new root or bypassing the native core order',async()=>{
+ const {inspectOriginalRunic}=await import('./engine.mjs');let s=through(2,setup(2,{focus:'glyph-comprehension'}));
+ const root={name:'Keeper of the Warm Stone',glyphs:['thermal-warm'],material:'plate',personal:true};
+ function build(design){const p=inspectOriginalRunic(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const req={...q(s,p.targetId),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;assert.deepEqual(resolve(s,req,'player'),out);while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');s=step(s,p.patternId+'-inscribe');return p;}
+ const base=build(root);s=step(s,base.patternId+'-use-0','attempt');
+ const charged={...root,name:'Keeper of the Stored Flame',core:'crystal',evolves:base.patternId};
+ assert.equal(inspectOriginalRunic(s,'a','player',charged).ready,false);
+ s=mastered(s,3);s=step(s,'inscribe-3');s=step(s,'use-3','attempt');s=step(s,'order-3');
+ const p=build(charged);assert.equal(s.runicArtifacts[p.siteId].charge,0);reject(s,p.patternId+'-use-0','runic-capability','attempt');
+ const mana=s.actors.a.mana;s=step(s,p.patternId+'-charge');assert.equal(s.actors.a.mana,mana-rv(s).patterns[p.patternId].mu);
+ const before=s.actors.a.mana;s=step(s,p.patternId+'-use-0','attempt');assert.equal(s.actors.a.mana,before);assert.equal(s.runicArtifacts[p.siteId].charge,0);assert.equal(rv(s).personalManifestations.find(x=>x.id===p.patternId).stage,'Evolved');assert.equal(s.runic.a.order,3);
+ assert.equal(inspectOriginalRunic(s,'a','player',{...root,name:'Unpowered again',evolves:p.patternId}).ready,false);validate(s);
+});
+test('Origin Material Vessel can evolve an adapted signature onto living wood and integrate a second incompatible family before its ordinary architecture',async()=>{
+ const {inspectOriginalRunic}=await import('./engine.mjs');
+ for(const congenital of [false,true]){
+  let s=setup(2,evo('origin-material-vessel'));s.embodiedAscension=congenital;s=through(2,s);if(!congenital)s=step(s,'express');s=study(s,'light-illuminate');
+  function build(design){const p=inspectOriginalRunic(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const out=resolve(s,{...q(s,p.targetId),inputs:p.inputs},'player');assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');s=step(s,p.patternId+'-inscribe');return p;}
+  const root={name:'Root of the Hearth',glyphs:['thermal-warm'],material:'plate',personal:true};
+  const p=build(root);s=step(s,p.patternId+'-use-0','attempt');
+  const wood={...root,name:'Living wooden hearth',material:'wood',adapted:true,evolves:p.patternId};
+  const w=build(wood);assert.equal(rv(s).patterns[w.patternId].load,4);s=step(s,w.patternId+'-use-0','attempt');assert.equal(rv(s).personalManifestations.find(x=>x.id===w.patternId).stage,'Evolved');
+  const dual={...wood,name:'Living lantern hearth',glyphs:['thermal-warm','light-illuminate'],adapted:2,evolves:w.patternId};
+  assert.equal(inspectOriginalRunic(s,'a','player',{...dual,evolves:p.patternId}).ready,false);
+  assert.equal(inspectOriginalRunic(s,'a','player',dual).ready,congenital);
+  if(!congenital)continue;
+  const stock=s.goods.stocks.a.wood,d=build(dual);assert.equal(s.goods.stocks.a.wood,stock-1);assert.equal(rv(s).patterns[d.patternId].load,8);assert.equal(rv(s).patterns[d.patternId].wear,4);
+  s=step(s,d.patternId+'-use-0','attempt');s=step(s,d.patternId+'-use-1','attempt');assert.equal(s.runicArtifacts[d.siteId].integrity,2);assert.equal(rv(s).personalManifestations.find(x=>x.id===d.patternId).stage,'Evolved');assert.equal(s.runic.a.order,2);assert.deepEqual(rv(s).constitutions,[]);validate(s);
+ }
+});
