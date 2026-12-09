@@ -840,11 +840,29 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  assert.equal(severPlan(s,sever).ready,false);s=raiseConcept(s,sever);
  assert.equal(severPlan(s,sever).ready,false);
  const guarded=n=>{n.actors.b.combatCoordinates.x=12;Object.assign(n.actors.b.living.health,{stamina:100,maxStamina:100});const p=inspectCombatComposition(n,'b','defender',{stance:'brace'});assert.ok(p.ready,JSON.stringify(p));const out=resolve(n,{...q(n,p.targetId,'attempt'),actorId:'b',inputs:p.inputs},'defender');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.established,true);return out.state;};
- s=guarded(s);const distant=structuredClone(s);distant.actors.b.combatCoordinates.x=16;assert.equal(severPlan(distant,sever).ready,false);
+ s=guarded(s);const distantSever=structuredClone(s);distantSever.actors.b.combatCoordinates.x=16;assert.equal(severPlan(distantSever,sever).ready,false);
  assert.equal(sweepPlan(s,sever).ready,false);assert.equal(wardPlan(s,sever).ready,false);
  const hp=s.actors.b.living.health.hp,cut=use(s,severPlan(s,sever));s=cut.state;
  assert.equal(cut.result.combat.severedGuard,'brace',JSON.stringify(cut.result));assert.equal(s.actors.b.living.health.hp,hp);assert.equal(s.actors.b.combatGuard,undefined);assert.equal(conceptRecord(s,sever).remaining,1);assert.equal(conceptRecord(s,sever).demonstrated,true);assert.equal(severPlan(s,sever).ready,false);
  s=endConcept(s,sever);made=create(s,three);s=made.state;const crown=made.id;
  s=raiseConcept(s,crown);assert.equal(conceptRecord(s,crown).remaining,6);s=guarded(s);const combined=use(s,severPlan(s,crown));s=combined.state;assert.equal(combined.result.combat.severedGuard,'brace');assert.equal(conceptRecord(s,crown).remaining,5);
  s=endConcept(s,crown);s=raiseConcept(s,fusion);s=guarded(s);assert.equal(severPlan(s,fusion).ready,false);assert.equal(conceptRecord(s,fusion).remaining,4);validate(s);
+ // Hunger feeds on actual native resources, not health or other disciplines.
+ s=endConcept(s,fusion);const hungerDesign={name:'Hunger of the Hollow Star',template:k,manifestation:'concept',application:'hunger'};
+ made=create(s,hungerDesign);s=made.state;const hunger=made.id;
+ const four={name:'The Star That Swallows Dawn',template:k,manifestation:'fusion',application:'concord',components:[sweep,ward,sever,hunger]};
+ const hungerPlan=(n,id,opponent='b')=>inspectCombatComposition(n,'a','player',{martialDevour:{technique:id,opponent}});
+ assert.equal(inspectOriginalTechnique(s,'a','player',four).ready,false);
+ assert.equal(inspectOriginalTechnique(s,'a','player',{...three,components:four.components}).ready,false); // Same name cannot substitute a different fusion.
+ // An independent practitioner actually awakens and circulates their own force.
+ s.actors.b.attribute=1000;const enrollment=gm(s,{martialEnroll:{b:{law:'mc',talent:{group:'body',disciplines:['martial'],profile:'F'}}}});assert.equal(enrollment.result.status,'committed',JSON.stringify(enrollment.result));s=enrollment.state;
+ const trainRival=(n,id)=>{const out=resolve(n,{...q(n,id),actorId:'b'},'defender');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);return out.state;};
+ for(const tissue of tissues){s=trainRival(s,'train-'+tissue);s=trainRival(s,'prove-'+tissue);}s=trainRival(s,'awake');s=trainRival(s,'fill');s.actors.b.attribute=10;s.actors.b.combatCoordinates.x=6;
+ s=raiseConcept(s,hunger);const farHunger=structuredClone(s);farHunger.actors.b.combatCoordinates.x=9;assert.equal(hungerPlan(farHunger,hunger).ready,false);
+ s.actors.c.combatCoordinates={location:'yard',x:6,y:1};const futile=use(s,hungerPlan(s,hunger,'c'));s=futile.state;assert.equal(conceptRecord(s,hunger).demonstrated,false);assert.equal(futile.result.combat.established,false);assert.equal(conceptRecord(s,hunger).remaining,1);
+ const priorA=s.martial.a.vital,priorB=s.martial.b.vital,priorHp=s.actors.b.living.health.hp,drain=use(s,hungerPlan(s,hunger));s=drain.state;
+ const transfer=drain.result.combat.vitalTransfer;assert.ok(transfer?.absorbed>0,JSON.stringify(drain.result));assert.equal(transfer.drained,Math.min(priorB,48));assert.equal(transfer.drained,transfer.absorbed+transfer.dissipated);assert.equal(s.martial.b.vital,priorB-transfer.drained);assert.equal(s.martial.a.vital,priorA+drain.result.techniqueUse.vitalDelta+transfer.absorbed);assert.equal(s.actors.b.living.health.hp,priorHp);assert.equal(conceptRecord(s,hunger).demonstrated,true);assert.equal(conceptRecord(s,hunger).remaining,0);
+ s=endConcept(s,hunger);made=create(s,four);s=made.state;const eclipse=made.id;s=raiseConcept(s,eclipse);assert.equal(conceptRecord(s,eclipse).remaining,8);
+ if(s.martial.b.vital===0)s=trainRival(s,'fill');const integrated=use(s,hungerPlan(s,eclipse));s=integrated.state;assert.ok(integrated.result.combat.vitalTransfer?.drained>0);assert.equal(conceptRecord(s,eclipse).remaining,7);
+ assert.equal(inspectOriginalTechnique(s,'a','player',{...four,name:'Duplicate expression'}).ready,false);validate(s);
 });
