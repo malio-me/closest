@@ -1099,6 +1099,11 @@ test('personal Soul focus can be manifested through an earned local presence, at
  const p=inspectSoulMethod(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));assert.equal(p.suCost,7);
  const request={...q(s,p.targetId,'attempt'),inputs:p.inputs},made=resolve(s,request,'player');assert.equal(made.result.success,true,JSON.stringify(made.result));assert.equal(made.result.soulUse.suDelta,-7);assert.deepEqual(resolve(made.state,request,'player'),made);s=made.state;
  const v=view(s,'a','player').personalSoulExpressions.find(x=>x.id===p.methodId);assert.equal(v.presence,'projection');
+ {const {inspectCombatComposition}=await import('./engine.mjs');const composition={soulCast:{form:'projection',investment:1,method:p.methodId}},n=fill(s);
+  const cast=inspectCombatComposition(n,'a','player',composition);assert.ok(cast.ready,JSON.stringify(cast));
+  assert.equal(inspectCombatComposition(n,'a','player',{soulCast:{...composition.soulCast,method:'unknown'}}).ready,false);
+  const req={...q(n,cast.targetId,'attempt'),inputs:cast.inputs},guard=resolve(n,req,'player');assert.equal(guard.result.status,'committed',JSON.stringify(guard.result));assert.equal(guard.result.success,true);assert.equal(guard.result.soulUse.suDelta,-7);assert.equal(guard.result.combat.kind,'guard');assert.deepEqual(resolve(guard.state,req,'player'),guard);validate(guard.state);
+ }
  const reg=gm(s,{facts:{'fact-projection-depth':{entityId:'echo',kind:'fact',discovery:'resolved',text:'The echo is layered.'}},targets:{'projection-depth':{...s.targets.analyse,progress:0,context:{...s.targets.analyse.context,uses:1,successFacts:['fact-projection-depth']}}}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=fill(reg.state);
  if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
  const app=inspectSoulMethodApplication(s,'a','player','projection-depth',p.methodId);assert.ok(app.ready,JSON.stringify(app));

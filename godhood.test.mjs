@@ -165,6 +165,11 @@ test('independent divinities transmit shaping knowledge and adapt it through the
  assert.equal(share().ready,false);
  const teacherBefore=state.divineFirmaments.god.deu;run('god',original.targetId,original.intent,original.inputs);
  assert.equal(state.divineFirmaments.god.deu,teacherBefore-4000);
+ {const n=structuredClone(state);n.divineFirmaments.god.deu=4000;
+  const composition={divineCast:{domain:n.divineFirmaments.god.domain,against:'kinetic',investment:1,method:original.methodId}},cast=inspectCombatComposition(n,'god','player',composition);assert.ok(cast.ready,JSON.stringify(cast));
+  assert.equal(inspectCombatComposition(n,'god','player',{divineCast:{...composition.divineCast,mode:'domain'}}).ready,false);
+  const req={requestId:'shaped-anchor-guard',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'god',targetId:cast.targetId,intent:cast.intent,inputs:cast.inputs},out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.godhood.deuSpent,4000);assert.equal(out.state.divineFirmaments.god.deu,0);assert.deepEqual(out.state.divinities,n.divinities);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ }
  const adapt={name:'Independent shaping',template:'other-practice',shaping:2,source:original.methodId},adaptation=()=>inspectDivineMethod(state,'other-god','learner',adapt);
  assert.equal(adaptation().ready,false);
  const offer=share();assert.ok(offer.ready);const learnerBefore=structuredClone(state.divineFirmaments['other-god']),teacherAfter=structuredClone(state.divineFirmaments.god),dp=structuredClone(state.divinities),sources=structuredClone(state.divineEssenceSources);

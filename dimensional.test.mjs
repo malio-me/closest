@@ -81,6 +81,10 @@ test('original anchored spatial routing is earned through native lattice actions
   const rec=view(s,'a','player').personalSpatialExpressions.find(x=>x.id===p.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,parent);
   refill();const app=inspectSpatialMethodApplication(s,'a','player','second',p.methodId);assert.ok(app.ready,JSON.stringify(app));const used=action(app.targetId,'attempt',app.inputs);
   assert.equal(used.dimensional.sruDelta,-app.sruCost);assert.ok(s.actors.a.knowledge.includes('fact-second'));assert.equal(s.dimensional.a.proofs.length,4);validate(s);
+  refill();const {inspectCombatComposition}=await import('./engine.mjs');const composition={spatialCast:{anchor:'west',application:'weave',against:'kinetic',investment:1,method:p.methodId}};
+  const guard=inspectCombatComposition(s,'a','player',composition);assert.ok(guard.ready,JSON.stringify(guard));assert.equal(inspectCombatComposition(s,'a','player',{spatialCast:{...composition.spatialCast,method:parent}}).ready,false);
+  const result=action(guard.targetId,'attempt',guard.inputs);assert.equal(result.combat.kind,'guard');assert.equal(result.dimensional.sruDelta,-app.sruCost);assert.equal(result.dimensional.strainDelta,app.strain);
+
   s=base;
  }
  // Direct combat of an already proven spatial weave, without an authored
