@@ -10,7 +10,7 @@ import {historicalArcane} from './arcane.mjs';
 import {historicalSoul} from './soul.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {covenantMethodProven} from './covenant-middle.mjs';
+import {covenantMethodProven,naturalProjection} from './covenant-middle.mjs';
 import {protectCovenantExposure,covenantProtectionCapacity} from './covenant-apex.mjs';
 import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign,covenantCalibrationTarget} from './creation-convergence.mjs';
 import {localNaturalRoutes} from './travel-law.mjs';
@@ -1330,35 +1330,45 @@ export function inspectMysticMethodApplication(s,actorId,principal,targetId,meth
 // Cooperative invention has a paid ordinary drafting action followed by a
 // separate spirit-owned authorization and native demonstration. No approval
 // or proof is issued by registering the draft.
-function ordinaryCovenantApplication(t){return !!t?.context&&t.covenantUse?.mode==='cooperative'&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k))&&Object.keys(t.covenantUse).every(k=>['law','pact','mode'].includes(k));}
+function ordinaryCovenantApplication(t){return !!t?.context&&['cooperative','projection','embodiment'].includes(t.covenantUse?.mode)&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k))&&Object.keys(t.covenantUse).every(k=>['law','pact','mode'].includes(k));}
 function validCovenantDesign(x){
- return validMysticMethod(x)||record(x)&&Object.keys(x).length===4&&validId(x.source)&&x.source.startsWith('original-covenant-')&&validMysticMethod({name:x.name,template:x.template,focus:x.focus});
+ return validMysticMethod(x)||record(x)&&Object.keys(x).length===4&&((validId(x.source)&&x.source.startsWith('original-covenant-'))||(validId(x.evolves)&&x.evolves.startsWith('original-covenant-')))&&!(Object.hasOwn(x,'source')&&Object.hasOwn(x,'evolves'))&&Object.keys(x).every(k=>['name','template','focus','source','evolves'].includes(k))&&validMysticMethod({name:x.name,template:x.template,focus:x.focus});
+}
+// Conventional delivery requires its actual attained proof; congenital
+// projection may be developed after a real earlier inherited application.
+function covenantMethodDelivery(s,a,m,p,b){
+ if(!m||!p||!b||!s.actors[b.spirit]?.living?.health.hp)return false;
+ const local=s.actors[a].location===s.actors[b.spirit].location;
+ const proof={cooperative:'coordination',projection:'projection',embodiment:'embodiment'}[p.mode];
+ return (p.mode==='projection'?!local:local)&&(m.proofs.includes(proof)||p.mode==='projection'&&naturalProjection(s,a,s.covenantLaws[m.law],m))&&(p.mode!=='embodiment'||b.state?.embodied);
 }
 function originalCovenantMethodPlan(s,a,x){
  if(!validCovenantDesign(x)||!s.world)return null;
  const actor=s.actors[a],m=s.covenant?.[a],source=s.targets[x.template],p=source?.covenantUse,b=s.covenantPacts?.[p?.pact];
- if(!actor?.living?.health.hp||!m?.proofs.includes('coordination')||!ordinaryCovenantApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||p.law!==m.law||b?.initiator!==a||b.state?.status!=='fulfilled'||!b.state.channeled||!b.state.extended||b.state.until<=s.time||[b.fact,...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
+ if(!actor?.living?.health.hp||!covenantMethodDelivery(s,a,m,p,b)||!ordinaryCovenantApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||p.law!==m.law||b?.initiator!==a||b.state?.status!=='fulfilled'||!b.state.channeled||!b.state.extended||b.state.until<=s.time||[b.fact,...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
  // A transmitted design is an intellectual precedent only. Adapt it
  // to the learner's own demonstrated pact, and earn a separate proof.
  const parent=x.source?s.targets[x.source+'-prove']:null;
- if(x.source&&(!parent||parent.context.actorId===a||parent.covenantUse.law!==p.law||parent.covenantUse.focus!==x.focus||!actor.knowledge.includes('fact-'+x.source)||!covenantMethodProven(s,parent.context.actorId,x.source)))return null;
- const id='original-covenant-'+hash([a,p.law,p.pact,x.name.trim(),x.focus,...(x.source?[x.source]:[])]).slice(0,32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
+ if(x.source&&(!parent||parent.context.actorId===a||parent.covenantUse.law!==p.law||parent.covenantUse.mode!==p.mode||parent.covenantUse.focus!==x.focus||!actor.knowledge.includes('fact-'+x.source)||!covenantMethodProven(s,parent.context.actorId,x.source)))return null;
+ const earlier=x.evolves?s.targets[x.evolves+'-prove']:null;
+ if(x.evolves&&(!earlier||earlier.context.actorId!==a||earlier.covenantUse.pact!==p.pact||earlier.covenantUse.focus!==x.focus||earlier.covenantUse.mode!==({projection:'cooperative',embodiment:'projection'})[p.mode]||!covenantMethodProven(s,a,x.evolves)))return null;
+ const id='original-covenant-'+hash([a,p.law,p.pact,x.name.trim(),x.focus,...(p.mode==='cooperative'?[]:[p.mode]),...(x.source?[x.source]:[]),...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),manual='fact-'+id,proof=manual+'-proven',first=id+'-prove';
  if(actor.knowledge.includes(proof))return null;
  const existing=s.targets[first],pending=Object.entries(s.targets).find(([k,t])=>k.startsWith(id+'-')&&t.covenantUse?.method===id&&t.context.uses===1);
  if(existing&&pending&&actor.knowledge.includes(manual))return null;
- if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-covenant-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.covenantUse?.pact===p.pact&&t.covenantUse.focus===x.focus))return null;
+ if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-covenant-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.covenantUse?.pact===p.pact&&t.covenantUse.mode===p.mode&&t.covenantUse.focus===x.focus))return null;
  const suffix=existing?'-'+s.revision:'',targetId=id+'-draft'+suffix,prototypeId=pending?.[0]??(existing?id+'-retry'+suffix:first),authorizationId=prototypeId+'-authorize';
- const requirements=[...new Set([b.fact,...source.context.requiresKnowledge,...source.context.successFacts,...(x.source?['fact-'+x.source]:[])])];
- const draft={location:actor.location,progress:0,context:{actorId:a,description:'Design '+x.name.trim()+' for a cooperative manifestation',dc:8,cost:2,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:requirements,successFacts:[manual]}};
+ const requirements=[...new Set([b.fact,...source.context.requiresKnowledge,...source.context.successFacts,...(x.source?['fact-'+x.source]:[]),...(x.evolves?['fact-'+x.evolves,'fact-'+x.evolves+'-proven']:[])])];
+ const draft={location:actor.location,progress:0,context:{actorId:a,description:'Design '+x.name.trim()+' for '+p.mode+' manifestation',dc:8,cost:2,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:requirements,successFacts:[manual]}};
  const targets={[targetId]:draft};
  if(!pending){
   targets[prototypeId]={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' with independent spirit permission',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...requirements,manual],successFacts:[proof]},covenantUse:{...p,method:id,focus:x.focus}};
-  targets[authorizationId]={location:actor.location,progress:0,covenant:{law:p.law,kind:'authorize-technique',subject:p.pact,target:prototypeId,seconds:4,dc:8}};
+  targets[authorizationId]={location:s.actors[b.spirit].location,progress:0,covenant:{law:p.law,kind:p.mode==='projection'?'project-spirit':'authorize-technique',subject:p.pact,target:prototypeId,seconds:4,dc:8}};
  }
  const n=structuredClone(s);
  try{
   const additions={targets};
-  if(!existing){additions.entities={[id]:{kind:'manual',name:x.name.trim(),summary:'Cooperative manifestation design by '+actor.living.name+'. Requires independent agreement from '+s.actors[b.spirit].living.name+'.',links:[{kind:'actor',id:a},{kind:'actor',id:b.spirit},...(x.source?[{kind:'entity',id:x.source}]:[])]}};additions.facts={[manual]:{entityId:id,text:'A cooperative concentration of '+x.focus+' investments; each use requires specific spirit consent.',kind:'fact',discovery:'resolved'},[proof]:{entityId:id,text:'The cooperative design has been successfully demonstrated.',kind:'fact',discovery:'resolved'}};}
+  if(!existing){additions.entities={[id]:{kind:'manual',name:x.name.trim(),summary:'Cooperative manifestation design by '+actor.living.name+'. Requires independent agreement from '+s.actors[b.spirit].living.name+'.',links:[{kind:'actor',id:a},{kind:'actor',id:b.spirit},...(x.source?[{kind:'entity',id:x.source}]:[]),...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}};additions.facts={[manual]:{entityId:id,text:'A cooperative concentration of '+x.focus+' investments; each use requires specific spirit consent.',kind:'fact',discovery:'resolved'},[proof]:{entityId:id,text:'The cooperative design has been successfully demonstrated.',kind:'fact',discovery:'resolved'}};}
   applyRegistration(n,additions);validateCovenant(n);validateRegistry(n);
  }catch{return null;}
  return {id,targetId,prototypeId,authorizationId,state:n};
@@ -1376,7 +1386,7 @@ function validCovenantReuse(x){return record(x)&&Object.keys(x).length===2&&vali
 function covenantReusePlan(s,a,x){
  if(!validCovenantReuse(x))return null;
  const actor=s.actors[a],m=s.covenant?.[a],source=s.targets[x.template],root=s.targets[x.method+'-prove'],p=root?.covenantUse,b=s.covenantPacts?.[p?.pact],manual='fact-'+x.method,proof=manual+'-proven';
- if(!actor?.living?.health.hp||!m?.proofs.includes('coordination')||!ordinaryCovenantApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.context.uses!==1||!Object.keys(source.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'].includes(k))||p?.method!==x.method||root.context.actorId!==a||source.covenantUse.law!==p.law||source.covenantUse.pact!==p.pact||b?.initiator!==a||b.state?.status!=='fulfilled'||b.state.until<=s.time||[b.fact,manual,proof,...source.context.requiresKnowledge].some(k=>!actor.knowledge.includes(k))||!Object.entries(s.targets).some(([id,t])=>id.startsWith(x.method+'-')&&t.covenantUse?.method===x.method&&t.context.actorId===a&&t.context.successFacts.includes(proof)&&t.progress>0&&t.context.uses===0))return null;
+ if(!actor?.living?.health.hp||!covenantMethodDelivery(s,a,m,p,b)||!ordinaryCovenantApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.context.uses!==1||!Object.keys(source.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'].includes(k))||p?.method!==x.method||root.context.actorId!==a||source.covenantUse.law!==p.law||source.covenantUse.pact!==p.pact||source.covenantUse.mode!==p.mode||b?.initiator!==a||b.state?.status!=='fulfilled'||b.state.until<=s.time||[b.fact,manual,proof,...source.context.requiresKnowledge].some(k=>!actor.knowledge.includes(k))||!Object.entries(s.targets).some(([id,t])=>id.startsWith(x.method+'-')&&t.covenantUse?.method===x.method&&t.context.actorId===a&&t.context.successFacts.includes(proof)&&t.progress>0&&t.context.uses===0))return null;
  const prior=Object.entries(s.targets).find(([id,t])=>t.covenantUse?.source===x.template&&t.context.uses&&s.targets[id+'-prepare']?.progress>0);
  if(prior)return null;
  const applicationId='cooperative-use-'+hash([a,x.method,x.template,s.revision]).slice(0,32),targetId=applicationId+'-prepare',authorizationId=applicationId+'-authorize';
@@ -1384,7 +1394,7 @@ function covenantReusePlan(s,a,x){
  const target={...structuredClone(source),context:{...source.context,requiresKnowledge:requirements},covenantUse:{...source.covenantUse,method:x.method,focus:p.focus,source:x.template}};
  const draft={location:actor.location,progress:0,context:{actorId:a,description:'Prepare '+s.world.entities[x.method].name+' for '+source.context.description,dc:1,cost:2,seconds:4,uses:1,requiresKnowledge:requirements,successFacts:[]}};
  const n=structuredClone(s);
- try{applyRegistration(n,{targets:{[applicationId]:target,[targetId]:draft,[authorizationId]:{location:actor.location,progress:0,covenant:{law:p.law,kind:'authorize-technique',subject:p.pact,target:applicationId,seconds:4,dc:8}}}});validateCovenant(n);validateRegistry(n);}catch{return null;}
+ try{applyRegistration(n,{targets:{[applicationId]:target,[targetId]:draft,[authorizationId]:{location:s.actors[b.spirit].location,progress:0,covenant:{law:p.law,kind:p.mode==='projection'?'project-spirit':'authorize-technique',subject:p.pact,target:applicationId,seconds:4,dc:8}}}});validateCovenant(n);validateRegistry(n);}catch{return null;}
  return {state:n,targetId,applicationId,authorizationId};
 }
 export function inspectCovenantReuse(s,actorId,principal,design){
@@ -1537,7 +1547,7 @@ function practicalNativeTask(t,ordinary){
 }
 function planSpellApplication(s,q,principal){
  const a=q.actorId,spell=q.inputs?.spellApplication,actor=s.actors[a],t=s.targets[q.targetId],m=s.arcane?.[a],p=s.arcaneSpells?.[spell],bad={reason:'spell-application-capability'};
- if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||!Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))||s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||!Object.keys(t.arcaneUse).every(k=>['spell','application','manifestation'].includes(k))||s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,context:{...t.context,seconds:Math.max(t.context.seconds,p.seconds)},arcaneUse:{...t.arcaneUse,spell}};
  const planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateArcane(planning);}catch{return bad;}
@@ -3622,7 +3632,7 @@ function npcOriginalMystic(s,a,principal){
 // ordinary independent growth choices. A draft is not spirit assent.
 function npcOriginalCovenant(s,a,principal){
  const m=s.covenant?.[a],actor=s.actors[a];
- if(!m?.proofs.includes('coordination'))return null;
+ if(!m?.proofs.includes('coordination')&&!naturalProjection(s,a,s.covenantLaws?.[m?.law],m))return null;
  const sources=Object.entries(s.targets).filter(([,t])=>ordinaryCovenantApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
  const roots=Object.entries(s.targets).filter(([id,t])=>id.startsWith('original-covenant-')&&id.endsWith('-prove')&&t.covenantUse?.method);
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
@@ -3631,13 +3641,17 @@ function npcOriginalCovenant(s,a,principal){
   const [,t]=unfinished,id=t.covenantUse.method;
   const parent=s.world.entities[id].links.find(x=>x.kind==='entity'&&x.id.startsWith('original-covenant-'))?.id;
   for(const [template,source] of sources){
-   if(source.covenantUse.pact!==t.covenantUse.pact)continue;
-   const x=originalCovenantMethodPlan(s,a,{name:s.world.entities[id].name,template,focus:t.covenantUse.focus,...(parent?{source:parent}:{})});
+   if(source.covenantUse.pact!==t.covenantUse.pact||source.covenantUse.mode!==t.covenantUse.mode)continue;
+   const x=originalCovenantMethodPlan(s,a,{name:s.world.entities[id].name,template,focus:t.covenantUse.focus,...(parent?(s.targets[parent+'-prove']?.context.actorId===a?{evolves:parent}:{source:parent}):{})});
    if(feasible(x))return x;
   }
   return null;
  }
  for(const [template,source] of sources){
+  for(const [,t] of roots){const parent=t.covenantUse.method,mode=source.covenantUse.mode;
+   if(t.context.actorId!==a||t.covenantUse.pact!==source.covenantUse.pact||t.covenantUse.mode!==({projection:'cooperative',embodiment:'projection'})[mode])continue;
+   const x=originalCovenantMethodPlan(s,a,{name:('Evolved '+s.world.entities[parent].name).slice(0,80),template,focus:t.covenantUse.focus,evolves:parent});if(feasible(x))return x;
+  }
   // Prefer adapting a known demonstrated precedent, not copying its proof.
   for(const [,t] of roots){
    const id=t.covenantUse.method,focus=t.covenantUse.focus;
@@ -3646,7 +3660,7 @@ function npcOriginalCovenant(s,a,principal){
    if(feasible(x))return x;
   }
   for(let focus=1;focus<=3;focus++){
-   if(roots.some(([,t])=>t.context.actorId===a&&t.covenantUse.pact===source.covenantUse.pact&&t.covenantUse.focus===focus))continue;
+   if(roots.some(([,t])=>t.context.actorId===a&&t.covenantUse.pact===source.covenantUse.pact&&t.covenantUse.mode===source.covenantUse.mode&&t.covenantUse.focus===focus))continue;
    const x=originalCovenantMethodPlan(s,a,{name:'Personal cooperative concentration '+focus,template,focus});
    if(feasible(x))return x;
   }

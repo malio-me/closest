@@ -12,7 +12,7 @@ const mFor=(s,a)=>s.covenant?.[a],rank=m=>m?.proofs.length??0;
 const lawFor=(s,a)=>s.covenantLaws?.[mFor(s,a)?.law];
 // A fulfilled, refined pact may project through congenital elemental
 // compatibility before conventional coordination. Permission is unchanged.
-const naturalProjection=(s,a,l,m)=>rank(m)>=6&&innateCovenant(s,a,l,'primordial-elemental-covenant-bloodline','environment');
+export const naturalProjection=(s,a,l,m)=>rank(m)>=6&&innateCovenant(s,a,l,'primordial-elemental-covenant-bloodline','environment');
 const member=(p,a)=>p.initiator===a||p.spirit===a;
 export const middleNames=['Covenant Refinement','Harmonic Coordination','Spirit Projection','Spirit Embodiment'];
 export const middleProofs=['refinement','coordination','projection','embodiment'];
@@ -63,13 +63,13 @@ export function validMiddleUse(s,l,p){return l.maxGrade>=9&&modes.includes(p.mod
 function validCooperativeSource(s,t){
  const p=t.covenantUse;if(!own(p,'source'))return true;
  const x=s.targets[p.source],r=x?.covenantUse,c=x?.context,v=t.context;
- if(!x||!only(x,['location','progress','context','covenantUse'])||!only(r,['law','pact','mode'])||r.mode!=='cooperative'||r.law!==p.law||r.pact!==p.pact||x.location!==t.location||!c||!v)return false;
+ if(!x||!only(x,['location','progress','context','covenantUse'])||!only(r,['law','pact','mode'])||r.mode!==p.mode||r.law!==p.law||r.pact!==p.pact||x.location!==t.location||!c||!v)return false;
  if(!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts']))return false;
  return c.actorId===v.actorId&&c.dc===v.dc&&c.cost===v.cost&&c.seconds===v.seconds&&c.minimumAttribute===v.minimumAttribute&&JSON.stringify(c.successFacts)===JSON.stringify(v.successFacts)&&JSON.stringify([...new Set([...c.requiresKnowledge,'fact-'+p.method,'fact-'+p.method+'-proven'])])===JSON.stringify(v.requiresKnowledge);
 }
 export function validCooperativeMethod(s,t){
  const p=t.covenantUse,id=p?.method,root=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven';
- return p?.mode==='cooperative'&&typeof id==='string'&&/^original-covenant-[a-f0-9]{32}$/.test(id)&&int(p.focus,1,3)&&s.world?.entities[id]?.kind==='manual'&&s.world.facts[manual]?.entityId===id&&s.world.facts[proof]?.entityId===id&&root?.covenantUse?.method===id&&root.covenantUse.focus===p.focus&&root.covenantUse.law===p.law&&root.covenantUse.pact===p.pact&&root.context?.actorId===t.context?.actorId&&root.context?.successFacts.includes(proof)&&root.context.requiresKnowledge.includes(manual)&&t.context.requiresKnowledge.includes(manual)&& (t.context.successFacts.includes(proof)||t.context.requiresKnowledge.includes(proof))&&validCooperativeSource(s,t);
+ return modes.includes(p?.mode)&&typeof id==='string'&&/^original-covenant-[a-f0-9]{32}$/.test(id)&&int(p.focus,1,3)&&s.world?.entities[id]?.kind==='manual'&&s.world.facts[manual]?.entityId===id&&s.world.facts[proof]?.entityId===id&&root?.covenantUse?.method===id&&root.covenantUse.focus===p.focus&&root.covenantUse.mode===p.mode&&root.covenantUse.law===p.law&&root.covenantUse.pact===p.pact&&root.context?.actorId===t.context?.actorId&&root.context?.successFacts.includes(proof)&&root.context.requiresKnowledge.includes(manual)&&t.context.requiresKnowledge.includes(manual)&& (t.context.successFacts.includes(proof)||t.context.requiresKnowledge.includes(proof))&&validCooperativeSource(s,t);
 }
 // Manuscript knowledge is distinct from the author's earned demonstration.
 // The same proof predicate gates native reuse and voluntary transmission.
@@ -80,7 +80,7 @@ export function covenantMethodProven(s,a,id){
 }
 function methodFocus(s,t,m){
  const p=t.covenantUse;if(!own(p,'method')&&!own(p,'focus'))return 0;
- if(!validCooperativeMethod(s,t)||rank(m)<7)return null;
+ if(!validCooperativeMethod(s,t)||rank(m)<({cooperative:7,projection:8,embodiment:9}[p.mode])&&!(p.mode==='projection'&&naturalProjection(s,t.context.actorId,lawFor(s,t.context.actorId),m)))return null;
  const a=t.context.actorId,manual='fact-'+p.method,proof=manual+'-proven';
  if(!known(s,a,manual))return null;
  if(own(p,'source')&&(!s.targets[p.source]?.context.uses||!Object.entries(s.targets).some(([id,x])=>x===t&&s.targets[id+'-prepare']?.progress>0)))return null;

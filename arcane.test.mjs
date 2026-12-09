@@ -1131,6 +1131,13 @@ test('a personally invented proven Arcane formula can be developed into a paid n
  s=prepare(s,'refine-spell');s=prepare(s,'integrate-circuit');assert.ok(!choices(s,'raise-domain'));assert.ok(!choices(s,'raise-world'));s=prepare(s,'raise-release');
  assert.equal(s.arcane.a.advanced.release.spell,subject);assert.ok(av(s).advanced.release.active);assert.ok(!choices(s,'raise-release'));assert.equal(s.arcane.a.circle,12);
  const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.release.until;assert.ok(choices(expired,'raise-release'));
+ {const {inspectSpellApplication}=await import('./engine.mjs');
+  const reg=gm(s,{targets:{'release-workshop':{...structuredClone(s.targets['cast-13']),progress:0,context:{...structuredClone(s.targets['cast-13'].context),uses:1,description:'Sustain the workshop kiln through an active Release'},arcaneUse:{spell:'spell-13',application:'heat',manifestation:'release'}}}});
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const n=reg.state;
+  const app=inspectSpellApplication(n,'a','player','release-workshop',subject);assert.ok(app.ready,JSON.stringify(app));
+  const req={...q(n,app.targetId,'attempt'),inputs:app.inputs},out=host(n,req);assert.equal(out.history[req.requestId].result.spellUse.manifestation,'release');assert.equal(out.actors.a.mana,n.actors.a.mana-app.manaCost);
+  const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;assert.equal(inspectSpellApplication(stale,'a','player','release-workshop',subject).ready,false);
+ }
  const {inspectCombatComposition}=await import('./engine.mjs');
  s.actors.b={controller:'defender',location:'yard',mana:10,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Known rival'),combatCoordinates:{location:'yard',x:1,y:0}};
  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
