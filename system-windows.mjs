@@ -310,7 +310,10 @@ export function actionWindows(r){
    if(x.deuSpent>0)changes.push(row('Divine essence spent',x.deuSpent,'DEU'));
    if(x.deuGained>0)changes.push(row('Divine essence gained',x.deuGained,'DEU'));
    if(num(x.rank))changes.push(row('Firmament rank',x.rank));
+   if(x.personalResonance){const p=x.personalResonance;changes.push(row('Personal expression',p.name),row('Divine source',label(p.source)),row('Observed essence',p.remaining,'DEU'),row('Source capacity',p.capacity,'DEU'));}
   }
+  if(key==='mysticism'&&x.kind==='use-blessing'&&num(x.chargeSpent)){changes.push(row('Sacred charge spent',x.chargeSpent),row('Blessing consumed','Yes'));if(x.personalBenediction)changes.push(row('Personal expression',x.personalBenediction.name),row('Concentration',x.personalBenediction.focus));}
+  if(key==='covenant'&&x.personalCommunion){changes.push(row('Personal communion',x.personalCommunion.name),row('Spirit',label(x.personalCommunion.spirit)),row('Teaching received',x.personalCommunion.fact));}
   if(key==='arcaneCultivation'&&r.success===true){
    if(['ignite','advance-circle'].includes(x.kind))changes.push(row('Attained circle',rank(x.circle)));
    const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[x.kind];
