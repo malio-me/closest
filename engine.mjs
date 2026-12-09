@@ -3326,6 +3326,18 @@ function npcOriginalFormula(s,a){
  const known=actor.knowledge;
  if(Object.entries(s.arcaneSpells??{}).some(([id,p])=>id.startsWith('original-spell-')&&p.law===m.law&&known.includes(p.manual)&&!m.spells[id]?.proven))return null;
  const modifiers=Object.keys(law.principles).filter(k=>law.principles[k].kind==='modifier'&&m.study[k]===law.principles[k].study).sort();
+ // An established personal formula can acquire a genuinely different
+ // application or persist as a paid native circuit. The same invention
+ // planner requires the actor's own successful casting receipt.
+ const essences=Object.keys(law.principles).filter(k=>law.principles[k].kind==='essence'&&m.study[k]===law.principles[k].study).sort();
+ for(const id of Object.keys(m.spells).sort()){
+  const p=s.arcaneSpells[id];if(!id.startsWith('original-spell-')||!m.spells[id].proven||!s.world?.entities[id]?.links.some(x=>x.kind==='actor'&&x.id===a))continue;
+  if(!p.sustained&&modifiers.includes('persist')&&!p.components.includes('persist')){
+   const plan=originalFormulaPlan(s,a,{name:(p.name+' · enduring').slice(0,80),components:[...p.components,'persist'],sustained:true,evolves:id});
+   if(plan&&plan.state!==s)return plan;
+  }
+  for(const k of essences){if(p.components.includes(k))continue;const plan=originalFormulaPlan(s,a,{name:(p.name+' · '+k).slice(0,80),components:[...p.components,k],...(p.sustained?{sustained:true}:{}),evolves:id});if(plan&&plan.state!==s)return plan;}
+ }
  for(const id of Object.keys(m.spells).sort()){
   const p=s.arcaneSpells[id];if(!m.spells[id].proven)continue;
   for(const k of modifiers){
@@ -3340,15 +3352,30 @@ function npcOriginalFormula(s,a){
 // Original Runic invention competes with normal autonomous development.
 // Start from a personally demonstrated pattern and studied modifier;
 // existing grammar, materials and native planning remain authoritative.
+function runicSignatureComplete(s,site){
+ const v=s.runicArtifacts?.[site],p=s.runicPatterns?.[s.runicSites?.[site]?.pattern],l=s.runicLaws?.[p?.law];
+ return !!v?.proven&&!!p&&(!p.personal||p.glyphs.filter(k=>l.glyphs[k].kind==='root').every(k=>v.personalApplications?.includes(l.glyphs[k].application)));
+}
 function npcOriginalRunic(s,a){
  const m=s.runic?.[a],l=s.runicLaws?.[m?.law];
  if(!l)return null;
  const ownPattern=id=>s.world?.entities[id]?.links.some(x=>x.kind==='actor'&&x.id===a);
- const demonstrated=id=>Object.entries(s.runicArtifacts??{}).some(([site,v])=>s.runicSites[site]?.pattern===id&&(v.creator??v.owner)===a&&v.proven);
+ const demonstrated=id=>Object.entries(s.runicArtifacts??{}).some(([site,v])=>s.runicSites[site]?.pattern===id&&(v.creator??v.owner)===a&&runicSignatureComplete(s,site));
  if(Object.keys(s.runicPatterns??{}).some(id=>id.startsWith('original-pattern-')&&ownPattern(id)&&!demonstrated(id)))return null;
  for(const id of Object.keys(m.patterns).sort()){
   if(!demonstrated(id))continue;
   const p=s.runicPatterns[id];
+  if(p.personal===a&&s.goods?.stocks[a]?.[p.material]>0){
+   const base={glyphs:[...p.glyphs],material:p.material,personal:true,evolves:id,...(p.adapted?{adapted:p.adapted}:{})};
+   if(!p.core)for(const core of Object.keys(l.cores).sort()){
+    if(!s.goods.stocks[a][core])continue;const x=originalRunicPlan(s,a,{...base,name:(p.name+' · stored').slice(0,80),core});if(x&&x.state!==s)return x;
+   }
+   for(const k of Object.keys(l.glyphs).sort()){
+    if(l.glyphs[k].kind!=='root'||m.study[k]!==l.glyphs[k].study||p.glyphs.includes(k)||p.core&&!s.goods.stocks[a][p.core])continue;
+    const glyphs=[...p.glyphs.filter(k=>l.glyphs[k].kind==='root'),k,...p.glyphs.filter(k=>l.glyphs[k].kind==='modifier')];
+    const x=originalRunicPlan(s,a,{...base,name:(p.name+' · '+k).slice(0,80),glyphs,...(p.core?{core:p.core}:{})});if(x&&x.state!==s)return x;
+   }
+  }
   for(const k of Object.keys(l.glyphs).sort()){
    if(l.glyphs[k].kind!=='modifier'||m.study[k]!==l.glyphs[k].study||p.glyphs.includes(k))continue;
    const design={name:('Personal '+[...p.glyphs,k].join(' ')).slice(0,80),glyphs:[...p.glyphs,k],material:p.material,...(p.core?{core:p.core}:{}),...(s.embodiedAscension===true&&m.order>=2&&!Object.values(s.runicPatterns).some(p=>p.personal===a)?{personal:true}:{}),...(p.adapted?{adapted:p.adapted}:{})};
@@ -3749,9 +3776,9 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(knownManualPractice(s,actorId,'runic',t))add('runic',t,id);
   else if(patternId?.startsWith('original-pattern-')&&known.has(s.runicPatterns?.[patternId]?.manual)){
    const creator=s.world?.entities[patternId]?.links.some(x=>x.kind==='actor'&&x.id===actorId);
-   if(['draft-pattern','practice-pattern'].includes(runic.kind)||creator&&['inscribe','charge-core'].includes(runic.kind)&&runic.subject===patternId+'-site'&&!s.runicArtifacts?.[runic.subject]?.proven)add('runic',t,id);
+   if(['draft-pattern','practice-pattern'].includes(runic.kind)||creator&&['inscribe','charge-core'].includes(runic.kind)&&runic.subject===patternId+'-site'&&!runicSignatureComplete(s,runic.subject))add('runic',t,id);
   }
-  if(id.startsWith('original-pattern-')&&t.runicUse?.site&&t.context?.actorId===actorId&&t.location===a.location&&t.context.uses&&s.runicArtifacts?.[t.runicUse.site]?.owner===actorId&&!s.runicArtifacts[t.runicUse.site].proven&&!authored.has(id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
+  if(id.startsWith('original-pattern-')&&t.runicUse?.site&&t.context?.actorId===actorId&&t.location===a.location&&t.context.uses&&s.runicArtifacts?.[t.runicUse.site]?.owner===actorId&&!runicSignatureComplete(s,t.runicUse.site)&&!s.runicArtifacts[t.runicUse.site].personalApplications?.includes(t.runicUse.application)&&!authored.has(id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
  }
  const portable=contextualTraining(s,actorId);
  for(const [id,x] of Object.entries(portable)){

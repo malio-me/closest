@@ -1085,7 +1085,12 @@ test('Runic personal branches require a fully demonstrated parent and new roots;
  s=throughRemaining(s);const reg=gm(s,{targets:{personalRepair:t('repair-artifact','site-1'),personalOrder:t('advance-order',6)}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=step(step(reg.state,'personalRepair'),'personalOrder');
  const carried=draft(portable);assert.equal(s.runicSites[carried.siteId].portable,true);
  s=step(s,carried.patternId+'-charge');let before=s.runicArtifacts[carried.siteId].charge;s=step(s,carried.patternId+'-use-0','attempt');assert.ok(s.runicArtifacts[carried.siteId].charge<before);
- s=step(s,carried.patternId+'-charge');s=step(s,carried.patternId+'-use-1','attempt');
+ s=step(s,carried.patternId+'-charge');
+ // The already earned opening becomes a disposable independent NPC.
+ // With only the prepaid core available, it can finish its second root.
+ {const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.mana=0;npc.actors.a.agency={personality:{ambition:90,diligence:90,caution:10,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:npc.time}};validate(npc);
+ const turn=nextNpcTurn(npc,'world');assert.ok(turn);const out=resolve(npc,turn,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,carried.patternId+'-use-1');assert.equal(out.result.success,true);assert.deepEqual(out.state.runicArtifacts[carried.siteId].personalApplications,['warm','illuminate']);assert.equal(out.state.actors.a.mana,0);assert.deepEqual(resolve(out.state,turn,'world'),out);validate(out.state);}
+ s=step(s,carried.patternId+'-use-1','attempt');
  assert.equal(rv(s).personalManifestations.find(x=>x.id===carried.patternId).stage,'Evolved');
  const foreign=structuredClone(s);foreign.actors.b={controller:'other',location:'yard',mana:100,attribute:50,proficiency:0,knowledge:[],living:ordinaryHuman('Other artisan')};validate(foreign);const offer=gm(foreign,{targets:{personalOffer:t('offer-artifact',carried.siteId,{other:'b'})}});assert.equal(offer.result.status,'committed',JSON.stringify(offer.result));reject(offer.state,'personalOffer');
  validate(s);
@@ -1107,7 +1112,7 @@ test('a personal Runic signature can develop charged storage without inventing a
 test('Origin Material Vessel can evolve an adapted signature onto living wood and integrate a second incompatible family before its ordinary architecture',async()=>{
  const {inspectOriginalRunic}=await import('./engine.mjs');
  for(const congenital of [false,true]){
-  let s=setup(2,evo('origin-material-vessel'));s.embodiedAscension=congenital;s=through(2,s);if(!congenital)s=step(s,'express');s=study(s,'light-illuminate');
+  let s=setup(2,evo('origin-material-vessel'));if(congenital)s.embodiedAscension=true;s=through(2,s);if(!congenital)s=step(s,'express');s=study(s,'light-illuminate');
   function build(design){const p=inspectOriginalRunic(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const out=resolve(s,{...q(s,p.targetId),inputs:p.inputs},'player');assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');s=step(s,p.patternId+'-inscribe');return p;}
   const root={name:'Root of the Hearth',glyphs:['thermal-warm'],material:'plate',personal:true};
   const p=build(root);s=step(s,p.patternId+'-use-0','attempt');
