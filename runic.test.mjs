@@ -1153,4 +1153,11 @@ test('a personal Runic signature develops a finite independently charged network
  const before=s.runicArtifacts[donor].charge+s.runicArtifacts[site].charge;s=step(s,'personal-transfer');assert.equal(s.runicArtifacts[donor].charge+s.runicArtifacts[site].charge,before);
  const app=inspectRunicApplication(s,'a','player','personal-network',site);assert.ok(app.ready,JSON.stringify(app));
  const req={...q(s,app.targetId,'attempt'),inputs:app.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.ok(out.result.runeUse.donorChargeDelta<0);assert.equal(out.state.runicArtifacts[donor].integrity,s.runicArtifacts[donor].integrity-1);assert.equal(out.state.runicArtifacts[site].networked,true);assert.equal(out.state.actors.a.mana,s.actors.a.mana);assert.equal(out.state.runic.a.order,7);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ const {validConvergence,nativeCreationReady,prepareCreationRunic}=await import('./creation-convergence.mjs');const {prepareRunicUse}=await import('./runic.mjs');
+ const n=structuredClone(out.state),recipe={inputs:{ore:1},outputs:{tool:1},creation:{native:[{system:'runic',subject:p.patternId,minimum:7,application:'warm',manifestation:'network'}]}};
+ n.goods.recipes['network-work']=recipe;
+ assert.equal(validConvergence(n,recipe),true);assert.equal(nativeCreationReady(n,'a',recipe.creation),true);
+ const task={location:'yard',goods:{seconds:2}},request={actorId:'a',intent:'craft'};
+ const work=prepareCreationRunic(n,request,task,{recipe:'network-work'},prepareRunicUse);assert.equal(work.donor,donor);assert.ok(work.donorCharge>0);assert.equal(work.cost,0);
+ n.runicArtifacts[donor].charge=0;assert.equal(prepareCreationRunic(n,request,task,{recipe:'network-work'},prepareRunicUse).reason,'creation-runic-workshop');
 });

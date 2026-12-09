@@ -34,7 +34,7 @@ export function prepareApex(s,a,l,m,p,metrics){const d=m.apex??{},w=d.world,c=l.
   // applications and law; the prior World must have ended.
   if(w&&w.spell!==p.subject){
    const previous=metrics(l,s.arcaneSpells[w.spell]).applications,next=metrics(l,sp).applications;
-   if(m.circle<16||!d.worldProofs?.length||!authored(s,a,p.subject)||sp.sustained||!previous.every(x=>next.includes(x))||d.personal&&!next.includes(d.personal.application)||!local(s,a,m.advanced?.domain,p.seconds)||!d.domainProofs?.includes(m.advanced.domain.spell)||!metrics(l,s.arcaneSpells[m.advanced.domain.spell]).applications.every(x=>next.includes(x)))return bad;
+   if(m.circle<16||!d.worldProofs?.length||!authored(s,a,p.subject)||sp.sustained||!previous.every(x=>next.includes(x))||d.personal&&!next.includes(d.personal.application)||!local(s,a,m.advanced?.domain,p.seconds)||!m.advanced.domainProofs?.includes(m.advanced.domain.spell)||!metrics(l,s.arcaneSpells[m.advanced.domain.spell]).applications.every(x=>next.includes(x)))return bad;
   }
   return {cost:c.worldCost};
  }

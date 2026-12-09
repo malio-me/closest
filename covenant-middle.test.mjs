@@ -339,3 +339,21 @@ test('a focused projection uses its own native delivery and exact remote spirit 
  assert.equal(s.actors.spirit.location,'hill');assert.equal(s.actors.a.location,'grove');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(v(s).grade.number,8);
  const forged={...structuredClone(s.targets[first]),covenantUse:{...s.targets[first].covenantUse,mode:'cooperative'}};assert.throws(()=>validateCovenantTarget(s,forged),/Covenant use/);validateCovenant(s);
 });
+
+test('attained projected and embodied workshop applications use the exact separate spirit grant',async()=>{
+ const {covenantCreationTarget,validConvergence,nativeCreationReady,prepareCreationPrecision}=await import('./creation-convergence.mjs');
+ for(const mode of ['projection','embodiment']){
+  const s=readyIX(ext());if(mode==='embodiment'){act(s,embody,b);refill(s,b);act(s,auth('embodiment'),b);act(s,embodiment);}
+  else {s.actors.spirit.location='grove';refill(s,b);s.actors.spirit.location='hill';}refill(s);
+  const minimum=mode==='projection'?8:9;
+  s.goods={recipes:{forge:{inputs:{ore:1},outputs:{blade:1},creation:{native:[{system:'covenant',subject:'pact2',minimum,application:mode}]}}}};
+  const t=s.targets.forge={location:'grove',progress:0,goods:{kind:'craft',recipe:'forge',seconds:5,cost:2,dc:1,uses:1}};
+  const recipe=s.goods.recipes.forge;assert.equal(validConvergence(s,recipe),true);assert.equal(nativeCreationReady(s,a,recipe.creation),true);
+  const work=covenantCreationTarget(s,t);assert.equal(work.covenantUse.mode,mode);
+  const q={actorId:a,targetId:'forge',intent:'craft'},prepare=()=>prepareCreationPrecision(s,q,t,{recipe:'forge'},{prepareCovenant});
+  assert.equal(prepare().reason,'covenant-capability');
+  act(s,auth('forge',mode==='projection'?'project-spirit':'authorize-technique',s.actors.spirit.location),b);
+  const p=prepare().covenant;assert.ok(p,JSON.stringify(prepare()));assert.equal(p.proof,null);assert.equal(p.manifestation,mode);
+  const before=m(s).cru,spirit=s.actors.spirit.location,r=applyCovenant(s,q,p,true);assert.equal(r.manifestation,mode);assert.equal(m(s).cru,before-(mode==='projection'?14:18));assert.equal(s.actors.spirit.location,spirit);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(v(s).grade.number,minimum);assert.equal(prepare().reason,'covenant-capability');validateCovenant(s);
+ }
+});

@@ -1138,6 +1138,13 @@ test('a personally invented proven Arcane formula can be developed into a paid n
   const req={...q(n,app.targetId,'attempt'),inputs:app.inputs},out=host(n,req);assert.equal(out.history[req.requestId].result.spellUse.manifestation,'release');assert.equal(out.actors.a.mana,n.actors.a.mana-app.manaCost);
   const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;assert.equal(inspectSpellApplication(stale,'a','player','release-workshop',subject).ready,false);
  }
+ {
+  const material={name:'Forge crystal',kind:'material',material:{grade:3,rarity:'uncommon',purity:100,condition:100,origin:'Local forge',form:'crystal',properties:{hardness:50},traits:[]}};
+  const reg=gm(s,{entities:{personalForge:{kind:'site',name:'Personal forge',summary:'Local finite stock',links:[]}},professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},accounts:['a'],items:{forgeCrystal:material,forgeTool:{name:'Tempered instrument',kind:'tool'}},stocks:{a:{},personalForge:{forgeCrystal:1}},recipes:{releaseForge:{inputs:{forgeCrystal:1},outputs:{forgeTool:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['forgeCrystal']},native:[{system:'arcane',subject,minimum:12,application:'heat',manifestation:'release'}]}}},targets:{gatherForge:{location:'yard',progress:0,goods:{kind:'gather',item:'forgeCrystal',vendor:'personalForge',quantity:1,price:0,cost:0,seconds:1,dc:0,uses:1}},workForge:{location:'yard',progress:0,goods:{kind:'craft',recipe:'releaseForge',cost:1,seconds:4,dc:1,uses:1}}}});
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));let n=reg.state;n.actors.a.career={smith:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:70}}};
+  n=step(n,'gatherForge','gather');const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;reject(stale,'workForge','arcane-capability','craft');
+  const request=q(n,'workForge','craft'),out=resolve(n,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));const item=out.result.inventory.creation;assert.equal(item.nativeWork.manifestation,'release');assert.equal(item.nativeWork.spell,subject);assert.equal(out.result.spellUse.manifestation,'release');assert.equal(out.state.goods.stocks.a.forgeCrystal,undefined);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ }
  const {inspectCombatComposition}=await import('./engine.mjs');
  s.actors.b={controller:'defender',location:'yard',mana:10,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Known rival'),combatCoordinates:{location:'yard',x:1,y:0}};
  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
