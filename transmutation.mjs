@@ -84,7 +84,7 @@ export function validateTransmutationTarget(s,t){
  else if(p.kind==='restore-genesis-core')ok=!!l.refinementLaw&&fields(['subject'])&&id(p.subject)&&p.seconds>=8;
  else if(p.kind==='restore-organ')ok=fields(['subject','organ'])&&(p.subject===undefined||id(p.subject))&&own(axesForOrgan,p.organ)&&p.seconds>=6;
  if(!ok)throw Error('invalid transmutation action');}
- if(own(t,'transmutationUse')){const u=t.transmutationUse;if(!only(u,['law','application','coupling'])||!own(s.transmutationLaws,u.law)||!['perceive','cellular','metamorphic'].includes(u.application)||u.application==='metamorphic'&&s.transmutationLaws[u.law].maxStage<13||!only(t,['location','progress','context','secret','transmutationUse','combat','physical'])||own(t,'physical')&&(u.application!=='cellular'||!only(t,['location','progress','context','transmutationUse','physical']))||!t.context||t.context.seconds<2)throw Error('invalid transmutation use');if(own(u,'coupling')&&(u.application!=='cellular'||!only(t,['location','progress','context','transmutationUse','physical'])||!only(u.coupling,['node','channel'])||!/^cellular-node-[0-9]+$/.test(u.coupling.node??'')||!/^metabolic-channel-[0-9]+$/.test(u.coupling.channel??'')||!own(s.transmutationLaws[u.law].positions,u.coupling.node)||!own(s.transmutationLaws[u.law].positions,u.coupling.channel)))throw Error('invalid personal Genesis coupling');}
+ if(own(t,'transmutationUse')){const u=t.transmutationUse;if(!only(u,['law','application','coupling','personal'])||own(u,'personal')&&(!u.coupling||u.personal!==t.context?.actorId||s.transmutation?.[u.personal]?.law!==u.law)||!own(s.transmutationLaws,u.law)||!['perceive','cellular','metamorphic'].includes(u.application)||u.application==='metamorphic'&&s.transmutationLaws[u.law].maxStage<13||!only(t,['location','progress','context','secret','transmutationUse','combat','physical'])||own(t,'physical')&&(u.application!=='cellular'||!only(t,['location','progress','context','transmutationUse','physical']))||!t.context||t.context.seconds<2)throw Error('invalid transmutation use');if(own(u,'coupling')&&(!['cellular',...(u.personal?['perceive']:[])].includes(u.application)||!only(t,['location','progress','context','transmutationUse','physical'])||!only(u.coupling,['node','channel'])||!/^cellular-node-[0-9]+$/.test(u.coupling.node??'')||!/^metabolic-channel-[0-9]+$/.test(u.coupling.channel??'')||!own(s.transmutationLaws[u.law].positions,u.coupling.node)||!own(s.transmutationLaws[u.law].positions,u.coupling.channel)))throw Error('invalid personal Genesis coupling');}
 }
 export function validateTransmutation(s){
  for(const k of ['transmutationLaws','transmutation'])if(own(s,k)&&!rec(s[k]))throw Error('invalid transmutation registry');
@@ -179,6 +179,8 @@ export function prepareTransmutation(s,q,t){
  const stock=s.goods?.stocks[a],consume=(item,n)=>{const units=Math.max(1,n-(item===l.substrate?identity.material:0));return stock?.[item]>=units?{item,amount:units}:null;};
  const gate=n=>r>=n-1&&(r>=n||ready(l,m,n));
  if(k==='assess')return !m.assessed?{...plan,action:{...plan.action,cost:1}}:bad;
+ if(p.personal&&p.personal!==a)return bad;
+ if(k==='perceive'&&p.coupling)return p.personal===a&&r>=2&&m.open.includes(p.coupling.node)&&m.open.includes(p.coupling.channel)?spend(3,1,1,{modifier:plan.modifier+2}):bad;
  if(k==='perceive')return {...plan,proof:r===0?'perception':null,action:{...plan.action,cost:plan.action.cost+1}};
  if(!r)return bad;
  if(infrastructureKinds.includes(k))return prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume);
