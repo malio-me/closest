@@ -1230,3 +1230,27 @@ test('Perfect Circuit sustains two independent paid local expressions within sha
   const illegal=structuredClone(s);delete illegal.embodiedAscension;assert.throws(()=>validate(illegal));
  }
 });
+
+test('a personally demonstrated Domain restores known local physical terrain without world attainment or creating living habitat',async()=>{
+ const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
+ const {terrainCondition}=await import('./world-scope.mjs');
+ let s=advancedReady(15,currentApexSetup());s=step(advancedProof(s,15),'circle-15');s=step(fill(s),'study-vigor');s=fill(s);
+ const design={name:'Living Stone Hearth',components:s.arcaneSpells['spell-15'].components.map(k=>k==='light'?'vigor':k)};
+ const draft=inspectOriginalFormula(s,'a','player',design);assert.ok(draft.ready,JSON.stringify(draft));const made=resolve(s,{...q(s,draft.targetId,draft.intent),inputs:draft.inputs},'player');assert.equal(made.result.success,true,JSON.stringify(made.result));s=made.state;const id=draft.spellId;
+ while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');
+ s=step(fill(s),id+'-prove');
+ const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Surveyed geography',kind:'fact',discovery:'narrative'});
+ const repair=t('reconstruct-terrain',{subject:id,scope:'region1',application:'move',manifestation:'domain',seconds:12});
+ const task={...structuredClone(s.targets['cast-15']),progress:0,context:{...structuredClone(s.targets['cast-15'].context),uses:1},arcaneUse:{spell:id,application:'move',manifestation:'domain'}};
+ const reg=gm(s,{entities:{world1:entity('world','First world'),region1:entity('region','First region')},facts:{'fact-yardscope':fact('yard'),'fact-world1':fact('world1'),'fact-region1':fact('region1')},worldScopes:{yard:{kind:'realm',fact:'fact-yardscope',resistance:0},world1:{kind:'world',parent:'yard',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['yard']}},biospheres:{region1:{capacity:100,populations:{}}},targets:{'refine-hearth':t('refine-spell',{subject:id}),'integrate-hearth':t('integrate-circuit',{subject:id}),'domain-hearth':t('raise-domain',{subject:id}),'domain-use':task,'domain-repair':repair,'borrowed-repair':{...repair,arcane:{...repair.arcane,subject:'spell-15'}}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=know(reg.state,['fact-yardscope','fact-world1','fact-region1']);s.worldScopes.region1.terrainIntegrity=20;s.biospheres.region1.capacity=20;s.biospheres.region1.habitatMaximum=100;
+ for(const target of ['refine-hearth','integrate-hearth','domain-hearth'])s=step(fill(s),target);
+ reject(s,'domain-repair');s=step(s,'domain-use','attempt');s=fill(s);
+ if(!av(s).advanced.domain.active)s=step(s,'domain-hearth');
+ reject(s,'borrowed-repair');const stale=structuredClone(s);stale.time=stale.arcane.a.advanced.domain.until;reject(stale,'domain-repair');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='fact-region1');reject(unknown,'domain-repair');
+ const poor=structuredClone(s);poor.actors.a.mana=0;reject(poor,'domain-repair','resource');
+ const req=q(s,'domain-repair'),out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.ok(terrainCondition(out.state,'region1')>20);
+ assert.equal(out.result.arcaneCultivation.terrainEffect.manifestation,'domain');assert.equal(out.result.manaDelta,-4*av(s).spells[id].mu);assert.equal(out.state.arcane.a.circle,15);assert.equal(out.state.arcane.a.apex,undefined);assert.deepEqual(out.state.biospheres,s.biospheres);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ const expired=structuredClone(out.state);expired.time=expired.arcane.a.advanced.domain.until;assert.equal(terrainCondition(expired,'region1'),terrainCondition(out.state,'region1'));validate(expired);
+});
