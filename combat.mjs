@@ -166,12 +166,14 @@ const phaseWindow=phase=>phase==='bound'?BIND_WINDOW:phase==='captured'?CAPTURE_
 const holderModes=['maintain','pin','capture'];
 // Displacement follows a real locally known corridor; never fabricate a
 // destination, move across an unknown wall, or reuse a native-only route.
-function displacementRoute(s,a,route){
- const t=s.targets[route],actor=s.actors[a],c=t?.combat;
- return t&&!route.startsWith('composed-combat-')&&!t.secret&&t.location===actor.location&&t.context?.actorId===a&&c?.kind==='reposition'&&c.repeatable===true&&!c.reinforcement&&coordinate(c.from)&&coordinate(c.to)&&!samePoint(c.from,c.to)&&t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))&&!t.context.successFacts.length&&Object.keys(t).every(k=>['location','progress','context','combat'].includes(k))?c:null;
+function displacementRoute(s,a,route,location){
+ if(typeof route!=='string'||route.startsWith('composed-combat-'))return null;
+ const t=s.targets[route],c=t?.combat;
+ return t&&!t.secret&&t.location===location&&t.context?.actorId===a&&c?.kind==='reposition'&&c.repeatable===true&&!c.reinforcement&&coordinate(c.from)&&coordinate(c.to)&&!samePoint(c.from,c.to)&&!t.context.successFacts.length&&Object.keys(t).every(k=>['location','progress','context','combat'].includes(k))?c:null;
 }
 export function displacementPath(s,a,b,route,direction){
- const c=displacementRoute(s,a,route),x=position(s,a),y=position(s,b);if(!c||!x||!y||!['push','pull'].includes(direction))return null;
+ const actor=s.actors[a],c=displacementRoute(s,a,route,actor.location),x=position(s,a),y=position(s,b);
+ if(!c||!x||!y||s.actors[b]?.location!==actor.location||!s.targets[route].context.requiresKnowledge.every(k=>actor.knowledge.includes(k))||!['push','pull'].includes(direction))return null;
  const dx=c.to.x-c.from.x,dy=c.to.y-c.from.y,px=y.x-c.from.x,py=y.y-c.from.y,dot=px*dx+py*dy;
  const length=distance(y,c.to),before=distance(x,y),after=distance(x,c.to);
  if(px*dy!==py*dx||dot<0||dot>=dx*dx+dy*dy||length>6||before>12||(direction==='push'?after<=before:after>=before))return null;
@@ -339,7 +341,7 @@ export function validateCombat(s){
  for(const [id,t] of Object.entries(s.targets)){if(!own(t,'combat'))continue;const c=t.combat,a=t.context?.actorId;
   if(!rec(c)||!t.context||!s.actors[a]?.living||!only(t,[...basic,...native,...(c.kind==='battlefield'?['affiliation']:[])])||native.filter(k=>own(t,k)).length>1||!validCombatRoutine(s,t)||!validInvestment(s,t))throw Error('invalid combat target');
   if(c.kind==='control'){
-   if(!only(c,['kind','mode','opponent','requires','repeatable',...(c.mode==='displace-intent'?['route','direction']:[])])||c.mode==='displace-intent'&&(!displacementRoute(s,a,c.route)||!['push','pull'].includes(c.direction))||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||(['sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode)?!(native.filter(k=>own(t,k)).length===1&&t.martialUse?.application==='intent'&&s.martialTechniques?.[t.martialUse.technique]?.personalBlade===a&&bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],c.mode==='sever-guard'?'sever':c.mode==='bind-intent'?'binding':c.mode==='displace-intent'?'displacement':'hunger')):native.some(k=>own(t,k)))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');
+   if(!only(c,['kind','mode','opponent','requires','repeatable',...(c.mode==='displace-intent'?['route','direction']:[])])||c.mode==='displace-intent'&&(!displacementRoute(s,a,c.route,t.location)||!['push','pull'].includes(c.direction)||!s.targets[c.route].context.requiresKnowledge.every(k=>t.context.requiresKnowledge.includes(k)))||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||(['sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode)?!(native.filter(k=>own(t,k)).length===1&&t.martialUse?.application==='intent'&&s.martialTechniques?.[t.martialUse.technique]?.personalBlade===a&&bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],c.mode==='sever-guard'?'sever':c.mode==='bind-intent'?'binding':c.mode==='displace-intent'?'displacement':'hunger')):native.some(k=>own(t,k)))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
   if(['team','position'].includes(c.kind)){

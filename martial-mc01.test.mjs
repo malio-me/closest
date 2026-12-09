@@ -907,4 +907,6 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  const moonPull=use(s,motionPlan(s,motion,'moon-in','pull'));s=moonPull.state;assert.equal(s.actors.b.combatCoordinates.x,6);assert.equal(conceptRecord(s,motion).remaining,0);
  assert.ok(actionWindows(moonPull.result).windows.find(x=>x.kind==='combat-control').rows.some(row=>row.label==='Displacement'&&row.value===4));
  made=create(s,six);s=made.state;const horizons=made.id;s=raiseConcept(s,horizons);assert.equal(conceptRecord(s,horizons).remaining,12);const integratedMoon=use(s,motionPlan(s,horizons));s=integratedMoon.state;assert.equal(s.actors.b.combatCoordinates.x,10);assert.equal(conceptRecord(s,horizons).remaining,11);validate(s);
+ // Historical composed targets remain valid when their caster leaves the scene.
+ const departedMoon=structuredClone(s);departedMoon.actors.a.location='elsewhere';delete departedMoon.actors.a.combatCoordinates;validate(departedMoon);assert.equal(motionPlan(departedMoon,horizons).ready,false);
 });
