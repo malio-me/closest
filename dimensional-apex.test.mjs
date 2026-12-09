@@ -210,3 +210,18 @@ test('G01 earned Spatial authority enhances a local combat composition through t
  ctx.diagnostic('Independent Spatial response '+JSON.stringify({action:reply.result.npcAction,native:reply.result.dimensional,combat:reply.result.combat}));
  ctx.diagnostic(JSON.stringify({plain:{output:plain.r.combat.offense.potentialDamage,damage:plain.r.combat.damage,sru:-plain.r.dimensional.sruDelta},authority:{output:boost.r.combat.offense.potentialDamage,damage:boost.r.combat.damage,sru:-boost.r.dimensional.sruDelta},invested:{output:invested.r.combat.offense.potentialDamage,damage:invested.r.combat.damage,sru:-invested.r.dimensional.sruDelta}}));
 });
+
+test('a demonstrated personal fold mends a previously traversed severed rift through paid local dominion before Primordial attainment',()=>{
+ const s=reachAdv(advanced(true),14);renewDominion(s);
+ const id='original-spatial-'+'a'.repeat(32),manual='fact-'+id,proof=manual+'-proven',method={...use('fold','west'),context:{...use('fold','west').context,requiresKnowledge:[manual],successFacts:[proof]},dimensionalUse:{law:'da',application:'fold',anchor:'west',personal:'a',routing:['junction-1','junction-2','junction-3']}};
+ // The native fixture earns the fold; ordinary engine context receipt
+ // records knowledge/progress in the integration path.
+ s.world.entities[id]={kind:'manual'};s.world.facts[manual]={entityId:id,kind:'fact'};s.world.facts[proof]={entityId:id,kind:'fact'};s.actors.a.knowledge.push(manual);
+ s.targets[id+'-prove']=method;act(s,method);method.progress=1;method.context.uses=0;s.actors.a.knowledge.push(proof);
+ refill(s);renewDominion(s);const r=s.dimensionalRifts.rift;r.severedAt=s.time;
+ const restore=here(s,'rejoin-rift',{subject:'rift',method:id,seconds:12});assert.equal(plan(s,here(s,'rejoin-rift',{subject:'rift',seconds:12})).reason,'dimensional-capability');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!==proof);assert.equal(plan(unknown,restore).reason,'dimensional-capability');
+ const before=m(s).sanctuary.remaining;act(s,restore,false);assert.ok(r.severedAt!==undefined);assert.equal(m(s).sanctuary.remaining,before-1);renewDominion(s);
+ const old=[...m(s).riftHistory],resident=structuredClone(s.actors.b),ward=m(s).sanctuary.remaining;
+ const result=act(s,restore);assert.deepEqual(result.riftEffect.rifts,['rift']);assert.equal(r.severedAt,undefined);assert.equal(m(s).sanctuary.remaining,ward-1);assert.deepEqual(m(s).riftHistory,old);assert.deepEqual(s.actors.b,resident);assert.equal(v(s).attainment.number,14);validateDimensional(s);
+});

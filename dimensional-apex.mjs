@@ -1,5 +1,5 @@
 import {dimensionalIdentityEffects,dimensionalWardBonus} from './dimensional-identity.mjs';
-import {dimensionalAscension} from './dimensional-refinement.mjs';
+import {dimensionalAscension,innateDimensional} from './dimensional-refinement.mjs';
 // DA-01 apex: persistent private spatial locations, real material investment and earned creation.
 import {prepareTravel} from './travel-law.mjs';
 import {scopeContains} from './world-scope.mjs';
@@ -17,6 +17,10 @@ const matches=(s,a,k,name,kind)=>{const x=s.world?.entities[k];return x?.kind===
 const seed=(s,k,a,law)=>{const d=s.dimensionalWorldSeeds?.[k];return d?.owner===a&&d.law===law?d:null;};
 const available=(s,a,d,n)=>s.goods?.stocks[a]?.[d.substrate]>=n;
 const consume=(s,a,d,n)=>{const stock=s.goods.stocks[a];stock[d.substrate]-=n;if(!stock[d.substrate])delete stock[d.substrate];};
+export function spatialMethodProven(s,a,id){
+ const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'];
+ return !!method?.dimensionalUse?.routing&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.successFacts.includes(proof)&&t.dimensionalUse?.law===method.dimensionalUse.law&&t.dimensionalUse.application===method.dimensionalUse.application&&JSON.stringify(t.dimensionalUse.routing)===JSON.stringify(method.dimensionalUse.routing));
+}
 export const apexKinds=['form-inner-world','enter-inner-world','leave-inner-world','raise-world-boundary','weave-world-corridor','cross-world-corridor','genesis-space','enter-genesis','leave-genesis','unify-space','sever-rift','rejoin-rift','sever-scope-rifts'];
 export function validateApexRegistry(s){
  if(own(s,'dimensionalWorldSeeds')&&!rec(s.dimensionalWorldSeeds))throw Error('invalid dimensional world registry');
@@ -48,7 +52,7 @@ export function validateApexTarget(s,l,t){const p=t.dimensional,k=p.kind,d=s.dim
  if(['sever-rift','rejoin-rift','sever-scope-rifts'].includes(k)){
   const r=s.dimensionalRifts?.[p.subject],scope=s.worldScopes?.[p.subject];
   const target=k==='sever-scope-rifts'?scope&&['world','realm'].includes(scope.kind)&&scopeContains(s,p.subject,t.location):r?.law===p.law&&[r.from,r.to].some(j=>anchor(s,j,p.law)?.location===t.location);
-  if(l.maxAttainment!==19||!fields([])||!target||p.seconds<12)throw Error('invalid spatial severance target');return;
+  if(l.maxAttainment!==19||!(k==='rejoin-rift'&&own(p,'method')?fields(['method'])&&typeof p.method==='string'&&/^original-spatial-[a-f0-9]{32}$/.test(p.method)&&s.targets[p.method+'-prove']?.dimensionalUse?.application==='fold':fields([]))||!target||p.seconds<12)throw Error('invalid spatial severance target');return;
  }
  if(l.maxAttainment!==19||d?.law!==p.law)throw Error('invalid apex dimensional law');
  const outside=anchor(s,d.anchor,d.law)?.location;
@@ -60,7 +64,14 @@ export function validateApexTarget(s,l,t){const p=t.dimensional,k=p.kind,d=s.dim
 }
 export function prepareApex(s,q,t,l,m,plan,spend,ready,loadCapacity){const a=q.actorId,p=t.dimensional,k=p.kind,r=m.proofs.length,loc=t.location,d=seed(s,p.subject,a,m.law),i=m.inner,bad={reason:'dimensional-capability'},gate=n=>r>=n-1&&(r>=n||ready(l,m,n)),load=n=>loadCapacity(l,m)>=n;
  if(['sever-rift','rejoin-rift','sever-scope-rifts'].includes(k)){
-  if(s.embodiedAscension!==true||l.maxAttainment!==19||!i?.corridor?.used||r<(k==='sever-rift'?17:19))return bad;
+  if(s.embodiedAscension!==true||l.maxAttainment!==19)return bad;
+  // The ordinary Primordial repair remains unchanged. A personally
+  // demonstrated fold may mend a previously traversed known connection
+  // through an active local dominion, or the innate Eternal Anchor Heart.
+  const signature=k==='rejoin-rift'&&own(p,'method');
+  if(signature){const method=s.targets[p.method+'-prove']?.dimensionalUse,b=m.sanctuary,rift=s.dimensionalRifts?.[p.subject],natural=innateDimensional(s,a,l,'eternal-anchor-heart','anchoring');
+   if(r<(natural?12:14)||!method||method.personal!==a||method.law!==m.law||method.application!=='fold'||!spatialMethodProven(s,a,p.method)||method.routing.some(j=>!m.open.includes(j))||!rift||!m.riftHistory?.includes(p.subject)||!b||!window(s,b,p.seconds)||b.remaining<1||!natural&&b.mode!=='dominion'||![rift.from,rift.to].includes(b.anchor)||!local(s,a,m,b.anchor,loc))return bad;
+  }else if(!i?.corridor?.used||r<(k==='sever-rift'?17:19))return bad;
   const scoped=k==='sever-scope-rifts',repair=k==='rejoin-rift',scope=s.worldScopes?.[p.subject];
   if(scoped&&(!i.primordial||!scope||!s.actors[a].knowledge.includes(scope.fact)||!scopeContains(s,p.subject,loc)||!m.anchors.some(j=>local(s,a,m,j,loc))))return bad;
   const candidates=(scoped?Object.entries(s.dimensionalRifts??{}):[[p.subject,s.dimensionalRifts?.[p.subject]]]).filter(([j,x])=>x?.law===m.law&&s.actors[a].knowledge.includes(x.fact)&&known(s,a,m,x.from)&&known(s,a,m,x.to)&&(repair?own(x,'severedAt'):!own(x,'severedAt'))&&(scoped?[x.from,x.to].some(v=>scopeContains(s,p.subject,anchor(s,v,m.law).location)):[x.from,x.to].some(v=>local(s,a,m,v,loc)))).sort(([a],[b])=>a.localeCompare(b));
@@ -73,7 +84,7 @@ export function prepareApex(s,q,t,l,m,plan,spend,ready,loadCapacity){const a=q.a
    if(protector){const owner=protector[0];used.set(owner,(used.get(owner)??0)+1);wards.push(owner);protectedRifts.push(j);}
   }
   const count=candidates.length;
-  return spend((repair?48:30)+10*count,10+4*count,{wear:4,riftEffect:{kind:k,rifts:candidates.map(([j])=>j).filter(j=>!protectedRifts.includes(j)),protectedRifts},severanceWards:wards,action:{...plan.action,cost:12+4*count,dc:Math.max(plan.action.dc,10+count)}});
+  return spend((repair?48:30)+10*count,10+4*count,{wear:4,...(signature?{repairWard:true}:{}),riftEffect:{kind:k,rifts:candidates.map(([j])=>j).filter(j=>!protectedRifts.includes(j)),protectedRifts,...(signature?{method:p.method}:{})},severanceWards:wards,action:{...plan.action,cost:12+4*count,dc:Math.max(plan.action.dc,10+count)}});
  }
  if(l.maxAttainment!==19||!d)return bad;
  const out=anchor(s,d.anchor,m.law).location;
@@ -110,7 +121,7 @@ export function prepareApex(s,q,t,l,m,plan,spend,ready,loadCapacity){const a=q.a
  return bad;
 }
 export function applyApex(s,a,m,p,success){
- if(p.riftEffect){for(const owner of p.severanceWards??[])s.dimensional[owner].sanctuary.remaining--;if(success){let interruptedGates=0;for(const j of p.riftEffect.rifts){const x=s.dimensionalRifts[j];if(p.kind==='rejoin-rift')delete x.severedAt;else {x.severedAt=s.time;for(const g of Object.values(s.dimensionalGates??{}))if(g.rift===j&&g.supply){delete g.supply;interruptedGates++;}}}p.riftEffect.interruptedGates=interruptedGates;}return;}
+ if(p.riftEffect){if(p.repairWard)m.sanctuary.remaining--;for(const owner of p.severanceWards??[])s.dimensional[owner].sanctuary.remaining--;if(success){let interruptedGates=0;for(const j of p.riftEffect.rifts){const x=s.dimensionalRifts[j];if(p.kind==='rejoin-rift')delete x.severedAt;else {x.severedAt=s.time;for(const g of Object.values(s.dimensionalGates??{}))if(g.rift===j&&g.supply){delete g.supply;interruptedGates++;}}}p.riftEffect.interruptedGates=interruptedGates;}return;}
  const d=seed(s,p.p.subject,a,m.law);if(p.consume)consume(s,a,d,p.consume);if(!success)return;
  const k=p.kind;
  if(k==='form-inner-world'){s.world.entities[d.entry]=entity(s,a,d.entry,d.name,'inner-world');m.inner={seed:p.seed};}

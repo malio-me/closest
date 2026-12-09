@@ -77,6 +77,7 @@ import {expressionRetainedAction} from './soul-expressions.mjs';
 import {cycleRenewalAllowed} from './soul-origin.mjs';
 import {engraveDiscovery} from './soul-architecture.mjs';
 import {retainSoul,disembodiedAction,remoteSoulAction} from './soul-apex.mjs';
+import {spatialMethodProven} from './dimensional-apex.mjs';
 import {applySpiritualWard} from './soul-refinement.mjs';
 import {latticeBatchLimit} from './dimensional-refinement.mjs';
 import {genesisBatchLimit} from './transmutation-refinement.mjs';
@@ -1036,17 +1037,17 @@ export function inspectOriginalTechnique(s,actorId,principal,design){
 // A Soul practitioner can devise a focused perception method from an
 // observation they actually resolved. The method routes two additional
 // opened facets for finer control, paying extra SU through the Soul owner.
-const soulPresenceMinimum={projection:9,incarnation:10,split:11,domain:12};
+const soulPresenceMinimum={projection:9,incarnation:10,split:11,domain:12,astral:17};
 function validSoulMethod(x){return record(x)&&Object.keys(x).every(k=>['name','template','facets','personal','evolves','form'].includes(k))&&(!Object.hasOwn(x,'form')||x.personal===true&&Object.hasOwn(soulPresenceMinimum,x.form))&&(!Object.hasOwn(x,'evolves')||x.personal===true&&validId(x.evolves)&&x.evolves.startsWith('original-soul-'))&&(!Object.hasOwn(x,'personal')||x.personal===true)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Array.isArray(x.facets)&&(x.personal?x.facets.length>=1&&x.facets.length<=4:x.facets.length===2)&&new Set(x.facets).size===x.facets.length&&x.facets.every(k=>typeof k==='string'&&(x.personal?/^facet-(?:[1-9]|1[012])$/:/^facet-(?:[3-9]|1[012])$/).test(k));}
-function ordinarySoulObservation(t){return !!t?.context&&!!t.soulAccess&&Object.keys(t).every(k=>['location','progress','context','soulAccess'].includes(k))&&Object.keys(t.soulAccess).every(k=>['law','minimum','su'].includes(k))&&t.context.requiresKnowledge.length>0&&t.context.successFacts.length>0;}
+function ordinarySoulObservation(t,astral=false){return !!t?.context&&!!t.soulAccess&&Object.keys(t).every(k=>['location','progress','context','soulAccess'].includes(k))&&Object.keys(t.soulAccess).every(k=>['law','minimum','su',...(astral?['form']:[])].includes(k))&&(astral?t.soulAccess.form==='astral'&&!t.context.cost:!t.soulAccess.form)&&t.context.requiresKnowledge.length>0&&t.context.successFacts.length>0;}
 function soulSignatureEvolution(s,a,parent,focus,form){
  const t=s.targets[parent+'-prove'],old=t?.soulAccess?.focus;
- return t?.soulAccess?.personal===a&&!!old&&old.every(k=>focus.includes(k))&&(focus.length>old.length&&form===t.soulAccess.form||!!form&&!t.soulAccess.form)&&soulMethodProven(s,a,parent)&&Object.values(s.history).some(({result:r})=>r.success&&r.personalExpression?.actorId===a&&r.personalExpression.method===parent&&r.personalExpression.practical);
+ return t?.soulAccess?.personal===a&&!!old&&old.every(k=>focus.includes(k))&&(focus.length>old.length&&form===t.soulAccess.form||!!form&&!t.soulAccess.form||form==='astral'&&t.soulAccess.form!=='astral'||({incarnation:'projection',split:'incarnation',domain:'split'})[form]===t.soulAccess.form&&!!t.soulAccess.form)&&soulMethodProven(s,a,parent)&&Object.values(s.history).some(({result:r})=>r.success&&r.personalExpression?.actorId===a&&r.personalExpression.method===parent&&r.personalExpression.practical);
 }
 function originalSoulMethodPlan(s,a,x){
  if(!validSoulMethod(x)||!s.world)return null;
  const actor=s.actors[a],m=s.souls?.[a],source=s.targets[x.template];
- if(!actor?.living?.health.hp||!m||m.proofs.length<(x.personal?2:3)||!ordinarySoulObservation(source)||source.context.actorId!==a||source.location!==actor.location||source.soulAccess.law!==m.law||source.progress<1||source.context.uses!==0||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k))||x.facets.some(k=>!m.open.includes(k)))return null;
+ if(!actor?.living?.health.hp||!m||m.proofs.length<(x.personal?2:3)||!ordinarySoulObservation(source,x.form==='astral')||source.context.actorId!==a||(x.form==='astral'?!remoteSoulAction(s,{actorId:a,intent:'attempt'},source):source.location!==actor.location)||source.soulAccess.law!==m.law||source.progress<1||source.context.uses!==0||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k))||x.facets.some(k=>!m.open.includes(k)))return null;
  const focus=[...x.facets].sort();
  if(x.evolves&&(!soulSignatureEvolution(s,a,x.evolves,focus,x.form)||!source.context.successFacts.some(k=>!s.targets[x.evolves+'-prove'].context.requiresKnowledge.includes(k))))return null;
  const id='original-soul-'+hash([a,m.law,x.name.trim(),focus,...(x.form?['presence',x.form]:[]),...(x.personal?['personal']:[]),...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),manual='fact-'+id,proof='fact-'+id+'-proven',first=id+'-prove';
@@ -1055,7 +1056,7 @@ function originalSoulMethodPlan(s,a,x){
  if(!existing&&Object.entries(s.targets).some(([k,t])=>k.startsWith('original-soul-')&&k.endsWith('-prove')&&t.context?.actorId===a&&t.soulAccess?.law===m.law&&!!t.soulAccess.personal===!!x.personal&&t.soulAccess.form===x.form&&JSON.stringify(t.soulAccess.focus)===JSON.stringify(focus)))return null;
  const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
  if(s.targets[targetId])return {id,targetId,state:s};
- const target=existing?{...structuredClone(existing),progress:0,context:{...existing.context,uses:1}}:{location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through a focused spiritual observation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},soulAccess:{...source.soulAccess,minimum:Math.max(x.personal?2:3,source.soulAccess.minimum,soulPresenceMinimum[x.form]??0),focus,...(x.personal?{personal:a}:{}),...(x.form?{form:x.form}:{})}};
+ const target=existing?{...structuredClone(existing),progress:0,context:{...existing.context,uses:1}}:{location:source.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through a focused spiritual observation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},soulAccess:{...source.soulAccess,minimum:Math.max(x.personal?2:3,source.soulAccess.minimum,soulPresenceMinimum[x.form]??0),focus,...(x.personal?{personal:a}:{}),...(x.form?{form:x.form}:{})}};
  const n=structuredClone(s);
  try{
   if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal Soul perception method devised by '+actor.living.name+'.',links:[{kind:'actor',id:a},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}},facts:{[manual]:{entityId:id,text:'Focus spiritual perception through '+focus.join(' and ')+'.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The focused perception method has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
@@ -1097,7 +1098,7 @@ export function inspectSoulStudy(s,actorId,principal,study){
 }
 function planSoulMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.soulMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'soul-method-capability'};
- if(!validId(id)||!id.startsWith('original-soul-')||!actor?.living?.health.hp||!practicalNativeTask(t,ordinarySoulObservation)||t.context.actorId!==a||t.location!==actor.location||!method?.soulAccess?.focus||method.soulAccess.law!==t.soulAccess.law||!soulMethodProven(s,a,id))return bad;
+ if(!validId(id)||!id.startsWith('original-soul-')||!actor?.living?.health.hp||!practicalNativeTask(t,x=>ordinarySoulObservation(x,method?.soulAccess?.form==='astral'))||t.context.actorId!==a||(method?.soulAccess?.form==='astral'?!remoteSoulAction(s,{actorId:a,intent:'attempt'},t):t.location!==actor.location)||!method?.soulAccess?.focus||method.soulAccess.law!==t.soulAccess.law||!soulMethodProven(s,a,id))return bad;
  const target={...t,soulAccess:{...t.soulAccess,minimum:Math.max(t.soulAccess.minimum,method.soulAccess.minimum),focus:[...method.soulAccess.focus],...(method.soulAccess.personal?{personal:method.soulAccess.personal}:{}),...(method.soulAccess.form?{form:method.soulAccess.form}:{})}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateSoul(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
@@ -1156,10 +1157,7 @@ export function inspectSpatialMethod(s,actorId,principal,design){
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{spatialMethod:structuredClone(design)},seconds:p.action.seconds,sruCost:p.dimensional.sru,strain:p.dimensional.strain};
 }
-function spatialMethodProven(s,a,id){
- const actor=s.actors[a],proof='fact-'+id+'-proven',method=s.targets[id+'-prove'];
- return !!method?.dimensionalUse?.routing&&!!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.progress>0&&t.context.successFacts.includes(proof)&&t.dimensionalUse?.law===method.dimensionalUse.law&&t.dimensionalUse.application===method.dimensionalUse.application&&JSON.stringify(t.dimensionalUse.routing)===JSON.stringify(method.dimensionalUse.routing));
-}
+
 function validSpatialStudy(x){return record(x)&&Object.keys(x).length===2&&validId(x.method)&&x.method.startsWith('original-spatial-')&&validId(x.template);}
 function spatialStudyPlan(s,a,x){
  if(!validSpatialStudy(x))return null;
@@ -3512,7 +3510,7 @@ function npcOriginalMartial(s,a){
 function npcOriginalSoul(s,a,principal){
  const m=s.souls?.[a],actor=s.actors[a];
  if(!m||m.proofs.length<2)return null;
- const sources=Object.entries(s.targets).filter(([,t])=>ordinarySoulObservation(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
+ const sources=Object.entries(s.targets).filter(([,t])=>t.context?.actorId===a&&t.progress>0&&t.context.uses===0&&(ordinarySoulObservation(t)&&t.location===actor.location||ordinarySoulObservation(t,true)&&remoteSoulAction(s,{actorId:a,intent:'attempt'},t)));
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
  const known=Object.keys(s.targets).filter(k=>k.startsWith('original-soul-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!soulMethodProven(s,a,id));
@@ -3520,16 +3518,17 @@ function npcOriginalSoul(s,a,principal){
   const x=soulStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
   const first=s.targets[id+'-prove'];
   if(first.context.actorId===a){
-   const x=originalSoulMethodPlan(s,a,{name:s.world.entities[id].name,template,facets:first.soulAccess.focus,...(first.soulAccess.personal?{personal:true}:{}),...((s.world.entities[id].links.find(k=>k.kind==='entity'&&k.id.startsWith('original-soul-')))?.id?{evolves:s.world.entities[id].links.find(k=>k.kind==='entity'&&k.id.startsWith('original-soul-')).id}:{})});if(feasible(x))return x;
+   const x=originalSoulMethodPlan(s,a,{name:s.world.entities[id].name,template,facets:first.soulAccess.focus,...(first.soulAccess.personal?{personal:true}:{}),...(first.soulAccess.form?{form:first.soulAccess.form}:{}),...((s.world.entities[id].links.find(k=>k.kind==='entity'&&k.id.startsWith('original-soul-')))?.id?{evolves:s.world.entities[id].links.find(k=>k.kind==='entity'&&k.id.startsWith('original-soul-')).id}:{})});if(feasible(x))return x;
   }
  }
  // Do not abandon an unfinished known method to mint more designs.
  if(known.length)return null;
  for(const parent of Object.keys(s.targets).filter(k=>k.startsWith('original-soul-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6))){
   const old=s.targets[parent+'-prove'].soulAccess;if(old.personal!==a)continue;
+  for(const [template,source] of sources){const forms=source.soulAccess.form==='astral'?['astral']:['projection','incarnation','split','domain'];for(const form of forms){if(form===old.form||!soulSignatureEvolution(s,a,parent,old.focus,form))continue;const x=originalSoulMethodPlan(s,a,{name:(s.world.entities[parent].name+' · '+form).slice(0,80),template,facets:old.focus,personal:true,evolves:parent,form});if(feasible(x))return x;}}
   for(const facet of m.open.filter(k=>/^facet-/.test(k)&&!old.focus.includes(k))){
-   const facets=[...old.focus,facet];if(!soulSignatureEvolution(s,a,parent,facets))continue;
-   for(const [template] of sources){const x=originalSoulMethodPlan(s,a,{name:(s.world.entities[parent].name+' · '+facet).slice(0,80),template,facets,personal:true,evolves:parent});if(feasible(x))return x;}
+   const facets=[...old.focus,facet];if(!soulSignatureEvolution(s,a,parent,facets,old.form))continue;
+   for(const [template] of sources){const x=originalSoulMethodPlan(s,a,{name:(s.world.entities[parent].name+' · '+facet).slice(0,80),template,facets,personal:true,evolves:parent,...(old.form?{form:old.form}:{})});if(feasible(x))return x;}
   }
  }
  if(m.proofs.length===2){if(Object.values(s.targets).some(t=>t.soulAccess?.personal===a))return null;for(const [template] of sources){const x=originalSoulMethodPlan(s,a,{name:'Personal echo perception',template,facets:m.open.filter(k=>/^facet-/.test(k)).slice(0,2),personal:true});if(feasible(x))return x;}return null;}
@@ -3798,7 +3797,7 @@ function npcApplicationMethods(s,actorId){
 }
 function npcApplicationAlternative(s,actorId,targetId,principal,methods){
  const a=s.actors[actorId],t=s.targets[targetId];
- if(!t?.context||t.secret||t.context.actorId!==actorId||t.location!==a.location||!t.context.uses||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k)))return null;
+ if(!t?.context||t.secret||t.context.actorId!==actorId||t.location!==a.location&&!remoteSoulAction(s,{actorId,intent:'attempt'},t)||!t.context.uses||t.context.requiresKnowledge.some(k=>!a.knowledge.includes(k)))return null;
  let ordinary;
  for(const method of methods??npcApplicationMethods(s,actorId)){
   if(!method.context(t))continue;

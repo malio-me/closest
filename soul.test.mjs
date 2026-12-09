@@ -1109,3 +1109,22 @@ test('personal Soul focus can be manifested through an earned local presence, at
  const app=inspectSoulMethodApplication(s,'a','player','projection-depth',p.methodId);assert.ok(app.ready,JSON.stringify(app));
  const out=resolve(s,{...q(s,'projection-depth','attempt'),inputs:app.inputs},'player');assert.equal(out.result.success,true);assert.equal(out.result.soulUse.suDelta,-app.suCost);assert.ok(out.state.actors.a.knowledge.includes('fact-projection-depth'));assert.equal(rank(out.state),9);validate(out.state);
 });
+
+test('an earned personal Soul expression evolves into a pure astral method without moving the body or learning undisclosed facts',async()=>{
+ const {inspectSoulMethod,inspectSoulMethodApplication}=await import('./engine.mjs');
+ let s=astralReady();s=recharge(s,'astralFill',200);
+ const task=(description,fact,remote=false)=>({location:remote?'yard':'astral',progress:0,context:{actorId:'a',description,dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:['fact-world'],successFacts:[fact]},soulAccess:{law:'sc',minimum:remote?17:2,su:3,...(remote?{form:'astral'}:{})}});
+ const facts=Object.fromEntries(['local-root','local-detail','remote-root','remote-detail'].map(k=>['fact-'+k,{entityId:k.startsWith('remote')?'yard':'astral',kind:'fact',discovery:'resolved',text:k}]));
+ const reg=gm(s,{facts,targets:{'local-root':task('Study a local echo','fact-local-root'),'local-detail':task('Interpret another echo','fact-local-detail'),'remote-root':task('Study the linked realm','fact-remote-root',true),'remote-detail':task('Interpret the linked realm','fact-remote-detail',true)}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s=step(s,'local-root','attempt');
+ const design={name:'Silver echo',template:'local-root',facets:['facet-1','facet-2'],personal:true};
+ function apply(p){assert.ok(p.ready,JSON.stringify(p));const req={...q(s,p.targetId,'attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.soulUse.suDelta,-p.suCost);assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;validate(s);}
+ const root=inspectSoulMethod(s,'a','player',design);apply(root);apply(inspectSoulMethodApplication(s,'a','player','local-detail',root.methodId));s=step(s,'remote-root','attempt');
+ const child={...design,name:'Silver astral echo',template:'remote-root',form:'astral',evolves:root.methodId};
+ assert.equal(inspectSoulMethod(s,'a','player',{...child,template:'local-root'}).ready,false);
+ const branch=inspectSoulMethod(s,'a','player',child);apply(branch);
+ assert.equal(s.actors.a.location,'astral');assert.equal(s.actors.a.knowledge.includes('fact-remote-detail'),false);
+ const preview=inspectSoulMethodApplication(s,'a','player','remote-detail',branch.methodId);assert.ok(preview.ready,JSON.stringify(preview));
+ const moved=structuredClone(s);moved.actors.a.location='yard';assert.equal(inspectSoulMethodApplication(moved,'a','player','remote-detail',branch.methodId).ready,false);
+ apply(preview);assert.ok(s.actors.a.knowledge.includes('fact-remote-detail'));assert.equal(s.actors.a.location,'astral');assert.equal(rank(s),17);assert.equal(view(s,'a','player').personalSoulExpressions.find(x=>x.id===branch.methodId).stage,'Evolved');
+});
