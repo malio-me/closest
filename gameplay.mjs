@@ -163,7 +163,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   // Only impacts on the player are observable here. Do not expose remote
   // NPC actions, attacker statistics, private goals or unseen combatants.
   const combat=out.result.combat,impacts=combat?.kind==='area'?combat.impacts:combat?.kind==='strike'?[combat]:[];
-  for(const x of impacts)if(x.opponent===q.actorId)incoming.push({revision:out.result.revision,hit:x.hit,damage:x.damage,...(x.injury?{injury:true}:{}),...(x.incapacitated?{incapacitated:true}:{}),...(x.fatal?{fatal:true}:{})});
+  for(const x of impacts)if(x.opponent===q.actorId)incoming.push({revision:out.result.revision,hit:x.hit,damage:x.damage,...(x.injury?{injury:true}:{}),...(x.incapacitated?{incapacitated:true}:{}),...(x.fatal?{fatal:true}:{}) ,...(x.reflection?{reflection:structuredClone(x.reflection)}:{})});
   // A physical contest directed at the player is observable even when
   // no HP is lost. Preserve the original receipt without revealing the
   // assailant's private goals, rolls, reserves or remote actions.
