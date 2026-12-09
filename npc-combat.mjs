@@ -15,7 +15,7 @@ import {divineProtectionCapacity} from './godhood-middle.mjs';
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
  const c=t?.combat;if(c?.kind!=='strike')return null;
- if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell;
+ if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell+(t.arcaneUse.manifestation?':'+t.arcaneUse.manifestation:'');
  if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique;
  // Recognise different applications of an owned anchor or inscription.
  // No hidden susceptibility or target identity enters this method key.

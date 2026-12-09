@@ -1110,3 +1110,35 @@ test('G01 original Arcane formula scales with earned circles and paid sustained 
  assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.ok(reply.result.spellUse);assert.equal(reply.state.actors.b.mana,npcMana+reply.result.manaDelta);assert.deepEqual(resolve(reply.state,request,'world'),{state:reply.state,result:reply.result});validate(reply.state);
  ctx.diagnostic(JSON.stringify({originalAt5:early,investedAt5:invested,originalAt8:later,sustained,preparation:mana-s.actors.a.mana,npcChoice:reply.result.spellUse.spell,npcMana:-reply.result.manaDelta}));
 });
+
+test('a personally invented proven Arcane formula can be developed into a paid native Release without a bespoke training target',async()=>{
+ const {inspectFormula}=await import('./gameplay.mjs');
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ let s=fill(advancedReady(13,currentApexSetup()));
+ assert.equal(s.arcane.a.circle,12);s=step(s,'study-vigor');s=fill(s);
+ const components=s.arcaneSpells['spell-13'].components.map(k=>k==='light'?'vigor':k);
+ const formula=inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{name:'Cinderblood Mantle',components});assert.ok(formula.ready,JSON.stringify(formula));
+ const subject=formula.spellId;
+ const choices=(n,kind)=>nativeProgressionOptions(n,'a','player').find(x=>x.subject===subject&&x.kind===kind);
+ const host=(n,request)=>{
+  const batch={campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'player',action:request,options:{worldTurns:0}}]};
+  const out=runGmBatch(n,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true,JSON.stringify(out.result));assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);validate(out.state);return out.state;
+ };
+ s=host(s,{...q(s,formula.targetId),inputs:formula.inputs});assert.ok(!choices(s,'refine-spell'));
+ while(!s.arcane.a.spells[subject].proven){s=fill(s);const r=act(s,subject+'-prove');if(r.result.status==='committed'){assert.ok(r.result.success);s=r.state;}else s=step(s,subject+'-practice');}
+ s=fill(s);assert.ok(!choices(s,'raise-release'));assert.ok(!choices(s,'integrate-circuit'));
+ const prepare=(n,kind)=>{const before=JSON.stringify(n),p=choices(n,kind);assert.ok(p,kind);assert.equal(JSON.stringify(n),before);assert.equal(p.source,'contextual');const req=q(n,p.targetId),out=host(n,req);assert.equal(out.actors.a.mana,n.actors.a.mana-p.manaCost);return out;};
+ s=prepare(s,'refine-spell');s=prepare(s,'integrate-circuit');assert.ok(!choices(s,'raise-domain'));assert.ok(!choices(s,'raise-world'));s=prepare(s,'raise-release');
+ assert.equal(s.arcane.a.advanced.release.spell,subject);assert.ok(av(s).advanced.release.active);assert.ok(!choices(s,'raise-release'));assert.equal(s.arcane.a.circle,12);
+ const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.release.until;assert.ok(choices(expired,'raise-release'));
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ s.actors.b={controller:'defender',location:'yard',mana:10,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Known rival'),combatCoordinates:{location:'yard',x:1,y:0}};
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.world.entities.rival={kind:'person',name:'Known rival',summary:'Local opponent',links:[{kind:'actor',id:'b'}],revision:s.revision};
+ s.world.facts['fact-rival']={entityId:'rival',kind:'fact',text:'Known rival',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-rival');validate(s);
+ const compose=(n,options={})=>inspectCombatComposition(n,'a','player',{arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'committed',investment:1,manifestation:'release',...options}});
+ const cast=compose(s);assert.ok(cast.ready,JSON.stringify(cast));assert.equal(compose(s,{investment:2}).ready,false);assert.equal(compose(s,{spell:'spell-13'}).ready,false);
+ const stale=structuredClone(s);stale.time=stale.arcane.a.advanced.release.until;assert.equal(compose(stale).ready,false);
+ const req={...q(s,cast.targetId,'attempt'),inputs:cast.inputs},out=host(s,req),receipt=out.history[req.requestId].result;
+ assert.equal(receipt.spellUse.manifestation,'release');assert.equal(receipt.manaDelta,-cast.expenditure.find(x=>x.resource==='mana').amount);assert.ok(receipt.combat.damage>0);assert.ok(out.arcane.a.advanced.releaseProofs.includes(subject));assert.equal(out.arcane.a.circle,12);
+});

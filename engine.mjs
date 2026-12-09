@@ -285,6 +285,12 @@ const manualPractice={
  martial:{definitions:'martialTechniques',fact:'knowledge',kinds:['study-technique','prove-technique'],prefix:'original-technique-'},
  runic:{definitions:'runicPatterns',fact:'manual',kinds:['draft-pattern','practice-pattern']}
 };
+// The original formula's existing manual entity records its actual author.
+// Personal preparation is not conferred by learning a borrowed formula.
+function personalArcaneFormula(s,a,subject){
+ const m=s.arcane?.[a],p=s.arcaneSpells?.[subject];
+ return typeof subject==='string'&&subject.startsWith('original-spell-')&&m?.spells[subject]?.proven===true&&p?.law===m.law&&s.actors[a].knowledge.includes(p.manual)&&s.world?.entities?.[subject]?.links.some(x=>x.kind==='actor'&&x.id===a);
+}
 function knownManualPractice(s,a,key,t){
  const rule=manualPractice[key],m=s[trainingOwners[key]]?.[a],p=t[key],d=s[rule?.definitions]?.[p?.subject];
  return !!(rule&&m&&p?.law===m.law&&rule.kinds.includes(p.kind)&&plainTraining(t,key)&&d?.law===m.law&&d[rule.fact]&&s.actors[a].knowledge.includes(d[rule.fact])&&(s.embodiedAscension===true||rule.prefix&&p.subject.startsWith(rule.prefix)));
@@ -450,6 +456,18 @@ function contextualTraining(s,actorId){
   if(arc?.circle>=0&&arc.open.includes('core')){
    offer('arcane','circulate',{effort:10});offer('arcane','stabilize',{effort:10});
    if(arc.circle>=2&&s.arcaneLaws[arc.law].refinementLaw)offer('arcane','form-mana-barrier',{},5);
+   // A personal proven formula should not require a separately scripted
+   // academy target to be refined, integrated and expressed. The existing
+   // Arcane law still checks complexity, anatomy, time, costs and location.
+   for(const subject of Object.keys(arc.spells))if(personalArcaneFormula(s,actorId,subject)){
+    if(arc.circle>=8&&!arc.middle?.refined?.includes(subject))established('arcane','refine-spell',{subject},30);
+    if(arc.circle>=10&&arc.middle?.refined?.includes(subject)&&!arc.advanced?.integrated?.includes(subject))established('arcane','integrate-circuit',{subject},30);
+    if(arc.advanced?.integrated?.includes(subject)){
+     if(arc.circle>=12)established('arcane','raise-release',{subject},3);
+     if(arc.circle>=14)established('arcane','raise-domain',{subject},3);
+     if(arc.circle>=15)established('arcane','raise-world',{subject},3);
+    }
+   }
   }
   if(martial?.awake){
    offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
@@ -1583,7 +1601,7 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'spatialCast')){const v=x.spatialCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['anchor','application','opponent','tempo','against','investment','authority'].includes(k))&&(!Object.hasOwn(v,'authority')||v.authority===true)&&validId(v.anchor)&&['weave','fold'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
  if(record(x)&&Object.hasOwn(x,'soulCast')){const v=x.soulCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['form','opponent','tempo','investment'].includes(k))&&['projection','incarnation','split','domain','world','primordial'].includes(v.form)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  if(record(x)&&Object.hasOwn(x,'runicCast')){const v=x.runicCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['site','application','opponent','tempo','against','investment'].includes(k))&&validId(v.site)&&validId(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
- if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment','weapon','powered'].includes(k))&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&validId(v.opponent))&&(!Object.hasOwn(v,'powered')||v.powered===true&&v.weapon===true)&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
+ if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment','weapon','powered','manifestation'].includes(k))&&(!Object.hasOwn(v,'manifestation')||['release','domain'].includes(v.manifestation)&&v.investment===1&&!v.weapon)&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&validId(v.opponent))&&(!Object.hasOwn(v,'powered')||v.powered===true&&v.weapon===true)&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  // Contact techniques use their own proven application, never a utility
  // technique relabelled as damage, an invented range or a free advancement.
  if(record(x)&&Object.hasOwn(x,'martialStrike')){const v=x.martialStrike;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['technique','application','opponent','tempo','investment','weapon'].includes(k))&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&['strike','cut','thrust'].includes(v.application))&&(!['cut','thrust'].includes(v.application)||v.weapon===true)&&validId(v.technique)&&['strike','punch','kick','cut','thrust','projection','intent','manifestation','worldborne','primordial'].includes(v.application)&&validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4;}
@@ -1742,10 +1760,10 @@ function composeCombat(s,a,x,awareness){
   if(!validInvestment(s,target))return null;return composedTarget(s,a,'direct-runic-cast',target);
  }
  if(x.arcaneCast){
-  const {spell,application,opponent,tempo,investment,weapon,powered}=x.arcaneCast,m=s.arcane?.[a],p=s.arcaneSpells?.[spell],l=s.arcaneLaws?.[m?.law];
+  const {spell,application,opponent,tempo,investment,weapon,powered,manifestation}=x.arcaneCast,m=s.arcane?.[a],p=s.arcaneSpells?.[spell],l=s.arcaneLaws?.[m?.law];
   if(!actor.living?.health.hp||!m?.spells?.[spell]?.proven||p?.law!==m.law||!l||p.manual&&!actor.knowledge.includes(p.manual)||!p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes(application)))return null;
   const guard=opponent===undefined;if(!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
-  const seconds=Math.max(p.seconds,guard?2:tempoProfile(tempo).seconds),target={location:actor.location,progress:0,context:{actorId:a,description:p.name+(guard?' · magical interception':' · '+tempo+' cast'),dc:1,cost:0,seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},arcaneUse:{spell,application},combat:{...(guard?{kind:'guard',mode:'counter',against:'magical'}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(weapon?{weapon:true,requires:['grip'],...(powered?{weaponPower:true}:{})}:{})}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const seconds=Math.max(p.seconds,guard?2:tempoProfile(tempo).seconds),target={location:actor.location,progress:0,context:{actorId:a,description:p.name+(manifestation?' · '+manifestation:'')+(guard?' · magical interception':' · '+tempo+' cast'),dc:1,cost:0,seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},arcaneUse:{spell,application,...(manifestation?{manifestation}:{})},combat:{...(guard?{kind:'guard',mode:'counter',against:'magical'}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(weapon?{weapon:true,requires:['grip'],...(powered?{weaponPower:true}:{})}:{})}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;
   return composedTarget(s,a,'direct-arcane-cast',target);
  }
@@ -1939,6 +1957,12 @@ function nativeCombatChoices(s,a,awareness){
   if(def.sustained&&(arc.middle?.sustained?.spell!==spell||arc.middle.sustained.location!==actor.location||arc.middle.sustained.until<=s.time))continue;
   for(const application of ['heat','move'])if(def.components.some(k=>al.principles[k]?.kind==='essence'&&al.principles[k].applications.includes(application))){
    offer('arcaneCast',{spell,application},['magical']);
+   // An already raised local expression is a separate lawful response.
+   // Native use rechecks the exact circuit, application, expiry and funding.
+   for(const manifestation of ['release','domain']){
+    const active=arc.advanced?.[manifestation];
+    if(active?.location===actor.location&&active.until>s.time&&arc.advanced.integrated?.includes(spell))offer('arcaneCast',{spell,application,manifestation},['magical']);
+   }
    if(retaliate&&equipped?.system==='arcane'&&equipped.channel==='magical')for(const opponent of awareness.threats.keys())choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,weapon:true}});
   }
  }
@@ -3637,7 +3661,15 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(id.startsWith('original-pattern-')&&t.runicUse?.site&&t.context?.actorId===actorId&&t.location===a.location&&t.context.uses&&s.runicArtifacts?.[t.runicUse.site]?.owner===actorId&&!s.runicArtifacts[t.runicUse.site].proven&&!authored.has(id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
  }
  const portable=contextualTraining(s,actorId);
- for(const [id,x] of Object.entries(portable))if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
+ for(const [id,x] of Object.entries(portable)){
+  if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
+  // Only preparatory personal work competes with other independent growth
+  // goals. A costly temporary manifestation is never raised just to idle.
+  else if(x.key==='arcane'&&['refine-spell','integrate-circuit'].includes(x.target.arcane.kind)&&personalArcaneFormula(s,actorId,x.target.arcane.subject)){
+   const planning={...s,targets:{...s.targets,[id]:x.target}};
+   if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-arcane'},principal).reason)add(x.key,x.target,id,'growth',25);
+  }
+ }
  // Self-practice is an optional low-priority growth activity, not a
  // mandatory routine or a substitute for advancement proofs. Reuse a
  // previously registered contextual exercise when another actor opened it.
