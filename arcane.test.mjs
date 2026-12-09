@@ -1131,6 +1131,13 @@ test('a personally invented proven Arcane formula can be developed into a paid n
  s=prepare(s,'refine-spell');s=prepare(s,'integrate-circuit');assert.ok(!choices(s,'raise-domain'));assert.ok(!choices(s,'raise-world'));s=prepare(s,'raise-release');
  assert.equal(s.arcane.a.advanced.release.spell,subject);assert.ok(av(s).advanced.release.active);assert.ok(!choices(s,'raise-release'));assert.equal(s.arcane.a.circle,12);
  const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.release.until;assert.ok(choices(expired,'raise-release'));
+ {const {inspectSpellApplication}=await import('./engine.mjs');let n=fill(expired);const target={...t('raise-release',{subject}),arcane:{...t('raise-release',{subject}).arcane,expression:{mode:'mantle'}}};
+  const reg=gm(n,{targets:{mantle:target,'mantle-work':{...structuredClone(n.targets['cast-13']),progress:0,context:{...structuredClone(n.targets['cast-13'].context),uses:1},arcaneUse:{spell:subject,application:'heat',manifestation:'release'}}}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
+  const before=n.actors.a.mana,request=q(n,'mantle');n=host(n,request);assert.equal(n.arcane.a.advanced.release.signature,subject);assert.equal(n.actors.a.mana,before-n.arcaneLaws.ac.advanced.releaseCost-av(n).spells[subject].mu);assert.deepEqual(n.arcane.a.advanced.personalReleases[subject].witnessed,[]);
+  const app=inspectSpellApplication(n,'a','player','mantle-work',subject);assert.ok(app.ready,JSON.stringify(app));const req={...q(n,'mantle-work','attempt'),inputs:app.inputs};n=host(n,req);assert.equal(n.history[req.requestId].result.spellUse.personalRelease,subject);assert.deepEqual(n.arcane.a.advanced.personalReleases[subject].witnessed,[subject]);
+  const moved=structuredClone(n);moved.actors.a.location='astral';assert.equal(av(moved).advanced.release.active,true);const conventional=structuredClone(moved);delete conventional.arcane.a.advanced.release.signature;assert.equal(av(conventional).advanced.release.active,false);
+  const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;assert.equal(av(stale).advanced.release.active,false);assert.deepEqual(stale.arcane.a.advanced.personalReleases[subject].witnessed,[subject]);validate(n);
+ }
  {const {inspectSpellApplication}=await import('./engine.mjs');
   const reg=gm(s,{targets:{'release-workshop':{...structuredClone(s.targets['cast-13']),progress:0,context:{...structuredClone(s.targets['cast-13'].context),uses:1,description:'Sustain the workshop kiln through an active Release'},arcaneUse:{spell:'spell-13',application:'heat',manifestation:'release'}}}});
   assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const n=reg.state;

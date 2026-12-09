@@ -1090,7 +1090,7 @@ test('personal Soul perception evolves from a practical discovery through additi
 
 test('personal Soul focus can be manifested through an earned local presence, at a separately paid cost',async()=>{
  const {inspectSoulMethod,inspectSoulMethodApplication}=await import('./engine.mjs');
- let s=projected();s=observeEcho(s);s=step(s,'analyse','attempt');s=fill(s);
+ let s=projected(2);s=observeEcho(s);s=step(s,'analyse','attempt');s=fill(s);
  if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
  const design={name:'Lantern of the Projected Soul',template:'analyse',facets:['facet-1','facet-2'],personal:true,form:'projection'};
  const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.projection.until;
@@ -1099,7 +1099,7 @@ test('personal Soul focus can be manifested through an earned local presence, at
  const p=inspectSoulMethod(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));assert.equal(p.suCost,7);
  const request={...q(s,p.targetId,'attempt'),inputs:p.inputs},made=resolve(s,request,'player');assert.equal(made.result.success,true,JSON.stringify(made.result));assert.equal(made.result.soulUse.suDelta,-7);assert.deepEqual(resolve(made.state,request,'player'),made);s=made.state;
  const v=view(s,'a','player').personalSoulExpressions.find(x=>x.id===p.methodId);assert.equal(v.presence,'projection');
- {const {prepareSoul,applySoul}=await import('./soul.mjs');let n=fill(s);n.embodiedAscension=true;n.souls.a.integrity=65;n.souls.a.consciousness=50;n.souls.a.essence=Math.max(n.souls.a.essence,5);
+ {const {prepareSoul,applySoul}=await import('./soul.mjs');let n=fill(s);n.soulLaws.sc=withSoulRefinement(n.soulLaws.sc);n.embodiedAscension=true;n.souls.a.integrity=65;n.souls.a.consciousness=50;n.souls.a.essence=Math.max(n.souls.a.essence,5);
   if(!sv(n).manifestations.projection.active)n=step(n,'project-soul');
   const target=t('restore-personal-identity',{subject:p.methodId,su:12,cost:0,seconds:6}),request={actorId:'a'},plan=prepareSoul(n,request,target);
   assert.ok(plan.restoration,JSON.stringify(plan));const stale=structuredClone(n);stale.time=stale.souls.a.manifestations.projection.until;assert.ok(prepareSoul(stale,request,target).reason);
