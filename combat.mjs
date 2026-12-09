@@ -36,13 +36,13 @@ const coordinate=x=>only(x,['x','y'])&&Object.keys(x).length===2&&int(x.x,-10000
 const samePoint=(a,b)=>a.x===b.x&&a.y===b.y;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function position(s,a){return s.actors[a]?.combatCoordinates??null;}
-function contact(s,a,b,c,seconds){
- const x=position(s,a),y=position(s,b);
+function contact(s,a,b,c,seconds,relay){
+ const x=relay?.origin??position(s,a),y=position(s,b);
  if(!x&&!y&&c.reach===undefined)return null;
  if(!x||!y)return {reason:'combat-position-unknown'};
  const reach=c.reach??(c.damageKind==='kinetic'?2:30),d=distance(x,y);
  if(d>reach)return {reason:'combat-out-of-reach'};
- return {distance:d,reach,at:s.time+seconds};
+ return {distance:d,reach,at:s.time+seconds,...(relay?{origin:{...relay.origin},relay:relay.index}:{})};
 }
 // One proven, paid native application modifies this action only. Discounts
 // from genuine mastery preserve the authored nominal technique intensity.
@@ -492,7 +492,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   const impacts=[];
   for(let i=0;i<c.opponents.length;i++){
    const b=c.opponents[i];if(!live(s,b)||s.actors[b].location!==t.location)continue;
-   const approach=contact(s,a,b,c,seconds);if(approach?.reason)continue;
+   const approach=contact(s,a,b,c,seconds,plans.arcaneUse?.relay);if(approach?.reason)continue;
    const p=prepareImpact(s,q,{...t,combat:{...c,opponent:b}},seconds,Number(share+(BigInt(i)<remainder?1n:0n)),offense,refined);
    if(approach)p.contact=approach;
    if(p.reason)return p;impacts.push(p);
@@ -502,7 +502,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   return {kind:'area',dc:Math.min(...impacts.map(x=>x.dc)),offense,tempo,impacts,precision:deliveryPrecision(s,a,t,offense.system,plans),...(force>1?{bodilyForce:force,bodilyOutput:offense.potentialDamage}:{})};
  }
  const b=c.opponent;if(!live(s,b)||s.actors[b].location!==t.location)return {reason:'combat-opponent-unavailable'};
- const approach=contact(s,a,b,c,seconds);if(approach?.reason)return approach;
+ const approach=contact(s,a,b,c,seconds,plans.arcaneUse?.relay);if(approach?.reason)return approach;
  const offense=c.scaling?nativeOffense(s,a,t,plans):null;if(offense?.reason)return offense;
  const closeWeapon=s.embodiedAscension===true&&c.weapon&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&!c.naturalForm&&!c.hunterKit&&(!offense||offense.system==='martial'&&t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||offense.system==='transmutation');
  const weapon=weaponDelivery(s,a,t,offense,seconds,closeWeapon?embodiedCapability(s,a).force:1);if(weapon?.reason)return weapon;

@@ -1158,6 +1158,15 @@ test('a personally invented proven Arcane formula can be developed into a paid n
  s.world.entities.rival={kind:'person',name:'Known rival',summary:'Local opponent',links:[{kind:'actor',id:'b'}],revision:s.revision};
  s.world.facts['fact-rival']={entityId:'rival',kind:'fact',text:'Known rival',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-rival');validate(s);
  const compose=(n,options={})=>inspectCombatComposition(n,'a','player',{arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'committed',investment:1,manifestation:'release',...options}});
+ {let n=structuredClone(s);n.time=n.arcane.a.advanced.release.until;n=fill(n);n.actors.b.combatCoordinates.x=50;
+  const raised=t('raise-release',{subject,expression:{mode:'relay',form:'Two floating lacquered lanterns with flame-shaped glass',anchors:[{x:24,y:0},{x:-12,y:0}]}});
+  const strike=(relay)=>({location:'yard',progress:0,context:{actorId:'a',description:'Flame emerges from a manifested lantern',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-rival'],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:3,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:subject,application:'heat',manifestation:'release',...(relay===undefined?{}:{relay})}});
+  const reg=gm(n,{targets:{'raise-lanterns':raised,'lantern-east':strike(0),'lantern-west':strike(1),'lantern-missing':strike(2),'lantern-direct':strike(undefined)}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
+  reject(n,'lantern-east','arcane-capability','attempt');const mana=n.actors.a.mana,activation=q(n,'raise-lanterns');n=host(n,activation);assert.equal(n.actors.a.mana,mana-n.arcaneLaws.ac.advanced.releaseCost-2*av(n).spells[subject].mu);
+  assert.deepEqual(av(n).advanced.release.anchors,[{x:24,y:0},{x:-12,y:0}]);reject(n,'lantern-direct','combat-out-of-reach','attempt');reject(n,'lantern-west','combat-out-of-reach','attempt');reject(n,'lantern-missing','arcane-capability','attempt');
+  const request=q(n,'lantern-east','attempt'),used=host(n,request),receipt=used.history[request.requestId].result;assert.deepEqual(receipt.spellUse.relay,{index:0,origin:{x:24,y:0}});assert.equal(receipt.combat.contact.distance,26);assert.deepEqual(used.actors.a.combatCoordinates,n.actors.a.combatCoordinates);assert.deepEqual(used.arcane.a.advanced.personalReleases[subject].relayWitnesses,[0]);assert.equal(used.actors.a.mana,n.actors.a.mana+receipt.manaDelta);validate(used);
+  const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;reject(stale,'lantern-east','arcane-capability','attempt');
+ }
  const cast=compose(s);assert.ok(cast.ready,JSON.stringify(cast));assert.equal(compose(s,{investment:2}).ready,false);assert.equal(compose(s,{spell:'spell-13'}).ready,false);
  const stale=structuredClone(s);stale.time=stale.arcane.a.advanced.release.until;assert.equal(compose(stale).ready,false);
  const req={...q(s,cast.targetId,'attempt'),inputs:cast.inputs},out=host(s,req),receipt=out.history[req.requestId].result;
@@ -1326,7 +1335,7 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   const request={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
   const id=p.spellId;while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');s=step(fill(s),id+'-prove');s=fill(s);return id;
  };
- const one=create('Heart of the Ember Citadel',base.map(k=>k==='light'?'vigor':k)),two=create('Lantern of the Ember Citadel',base);
+ const one=create('Heart of the Ember Citadel',base.map(k=>k==='light'?'vigor':k)),two=create('Lantern of the Ember Citadel',base.map(k=>k==='motion'?'vigor':k));
  const task=(spell,application)=>({...structuredClone(s.targets['cast-15']),progress:0,context:{...structuredClone(s.targets['cast-15'].context),uses:1},arcaneUse:{spell,application,manifestation:'domain'}});
  const reg=gm(s,{targets:{'refine-lattice-one':t('refine-spell',{subject:one}),'integrate-lattice-one':t('integrate-circuit',{subject:one}),'refine-lattice-two':t('refine-spell',{subject:two}),'integrate-lattice-two':t('integrate-circuit',{subject:two}),'lattice-domain':t('raise-domain',{subject:one,expression:{mode:'lattice',secondary:two}}),'lattice-heat':task(one,'heat'),'lattice-light':task(two,'illuminate'),'lattice-foreign':task('spell-15','heat')}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'lattice-domain');
