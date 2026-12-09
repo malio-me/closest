@@ -154,6 +154,9 @@ test('independent divinities transmit shaping knowledge and adapt it through the
   const evolved={name:'Anchored Echo',template:'practice',shaping:2,evolves:receipt};
   assert.equal(inspectDivineMethod(state,'god','player',{...evolved,evolves:'missing-receipt'}).ready,false);
   assert.equal(inspectDivineMethod(state,'other-god','learner',{...evolved,template:'other-practice'}).ready,false);
+  {const n=structuredClone(state);n.actors.god.controller='world';n.actors.god.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+   const p=inspectDivineMethod(n,'god','gm',evolved);assert.ok(p.ready,JSON.stringify(p));const req={requestId:'npc-anchored-echo',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'god',targetId:p.targetId,intent:p.intent,inputs:p.inputs};assert.equal(resolve(n,req,'player').result.reason,'unauthorized');
+   const r=resolve(n,req,'gm');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.state.divineFirmaments.god.deu,n.divineFirmaments.god.deu-4000);assert.deepEqual(r.state.divineEssenceSources,n.divineEssenceSources);assert.deepEqual(resolve(r.state,req,'gm'),r);validate(r.state);}
   const p=inspectDivineMethod(state,'god','player',evolved);assert.ok(p.ready,JSON.stringify(p));const before=state.divineFirmaments.god.deu;run('god',p.targetId,p.intent,p.inputs);assert.equal(state.divineFirmaments.god.deu,before-4000);assert.match(state.world.entities[p.methodId].summary,/Evolved from the demonstrated resonance/);assert.ok(state.actors.god.knowledge.includes('fact-'+p.methodId+'-proven'));state=initial;
  }
  const design={name:'Hearth shaping',template:'practice',shaping:2},original=inspectDivineMethod(state,'god','player',design);

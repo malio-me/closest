@@ -106,6 +106,11 @@ test('an original concentrated manifestation is demonstrated and reused under ac
  s=commit(player(s,'sourceManifest','attempt'));
  assert.equal(inspectMysticMethod(s,'a','player',{...design,evolves:'missing-receipt'}).ready,false);
  const preview=inspectMysticMethod(s,'a','player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(preview.chargeCost,2);
+ {const n=structuredClone(s);n.actors.a.controller='world';n.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  const p=inspectMysticMethod(n,'a','gm',design);assert.ok(p.ready,JSON.stringify(p));const req={...q(n,'attempt',p.targetId),inputs:p.inputs};assert.equal(resolve(n,req,'player').result.reason,'unauthorized');
+  const out=resolve(n,req,'gm');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.mysticism.a.charge,n.mysticism.a.charge-2);assert.deepEqual(resolve(out.state,req,'gm'),out);
+  const use=inspectMysticMethodApplication(out.state,'a','gm','applicationManifest',p.methodId);assert.ok(use.ready,JSON.stringify(use));const r=resolve(out.state,{...q(out.state,'attempt',use.targetId),inputs:use.inputs},'gm');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.state.mysticism.a.manifestation.remaining,0);assert.equal(r.state.divinities.god.dp,n.divinities.god.dp);validate(r.state);
+ }
  assert.equal(inspectMysticMethod(s,'a','player',{...design,focus:4}).ready,false);
  assert.equal(inspectMysticMethodApplication(s,'a','player','applicationManifest',preview.methodId).ready,false);
  const req={...q(s,'attempt',preview.targetId),inputs:preview.inputs},before=s.mysticism.a.charge,remaining=s.mysticism.a.manifestation.remaining;

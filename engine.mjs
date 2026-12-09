@@ -3512,7 +3512,7 @@ function npcOriginalGenesis(s,a,principal){
  for(const id of known)for(const [template] of sources){
   const x=genesisStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
   const first=s.targets[id+'-prove'];
-  if(first.context.actorId===a){
+  if(first.context.actorId===a&&s.targets[template].transmutationUse.application===first.transmutationUse.application){
    const x=originalGenesisMethodPlan(s,a,{name:s.world.entities[id].name,template,...first.transmutationUse.coupling,...(first.transmutationUse.personal?{personal:true}:{}),...((s.world.entities[id].links.find(k=>k.kind==='entity'&&k.id.startsWith('original-genesis-')))?.id?{evolves:s.world.entities[id].links.find(k=>k.kind==='entity'&&k.id.startsWith('original-genesis-')).id}:{})});if(feasible(x))return x;
   }
  }
@@ -3538,15 +3538,20 @@ function npcOriginalMystic(s,a,principal){
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
  const known=Object.keys(s.targets).filter(k=>k.startsWith('original-mystic-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!mysticMethodProven(s,a,id));
+ const benedictions=Object.entries(s.history).filter(([,h])=>h.result.success&&h.result.mysticism?.personalBenediction?.owner===a);
  for(const id of known)for(const [template,source] of sources){
   const first=s.targets[id+'-prove'];
   if(first.mysticismUse.site!==source.mysticismUse.site||first.mysticismUse.law!==source.mysticismUse.law)continue;
   const x=mysticStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
   if(first.context.actorId===a){
-   const retry=originalMysticMethodPlan(s,a,{name:s.world.entities[id].name,template,focus:first.mysticismUse.focus});if(feasible(retry))return retry;
+   for(const [receipt] of benedictions){const retry=originalMysticMethodPlan(s,a,{name:s.world.entities[id].name,template,focus:first.mysticismUse.focus,evolves:receipt});if(retry?.id===id&&feasible(retry))return retry;}
+   const retry=originalMysticMethodPlan(s,a,{name:s.world.entities[id].name,template,focus:first.mysticismUse.focus});if(retry?.id===id&&feasible(retry))return retry;
   }
  }
  if(known.length)return null;
+ for(const [template] of sources)for(const [receipt,h] of benedictions){
+  const prior=h.result.mysticism.personalBenediction,x=originalMysticMethodPlan(s,a,{name:(prior.name+' · manifestation').slice(0,80),template,focus:prior.focus,evolves:receipt});if(feasible(x))return x;
+ }
  for(const [template,source] of sources)for(let focus=1;focus<=3;focus++){
   if(Object.entries(s.targets).some(([id,t])=>id.startsWith('original-mystic-')&&id.endsWith('-prove')&&t.mysticismUse?.site===source.mysticismUse.site&&t.mysticismUse.law===m.law&&t.mysticismUse.focus===focus&&mysticMethodProven(s,a,id.slice(0,-6))))continue;
   const x=originalMysticMethodPlan(s,a,{name:'Personal sacred concentration '+focus,template,focus});if(feasible(x))return x;
@@ -3596,16 +3601,19 @@ function npcOriginalDivine(s,a,principal){
  const sources=Object.entries(s.targets).filter(([,t])=>ordinaryDivineApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0&&t.godhoodUse.domain===m.domain);
  const roots=Object.entries(s.targets).filter(([id,t])=>id.startsWith('original-divine-')&&id.endsWith('-prove')&&t.godhoodUse?.shaping);
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
+ const resonances=Object.entries(s.history).filter(([,h])=>h.result.success&&h.result.godhood?.personalResonance?.owner===a);
  const unfinished=roots.find(([id,t])=>t.context.actorId===a&&!divineMethodProven(s,a,id.slice(0,-6)));
  if(unfinished){
   const [id,t]=unfinished,manual=id.slice(0,-6),entity=s.world.entities[manual],parent=entity.links.find(x=>x.kind==='entity'&&x.id.startsWith('original-divine-'))?.id;
   for(const [template] of sources){
+   if(!parent)for(const [receipt] of resonances){const x=originalDivineMethodPlan(s,a,{name:entity.name,template,shaping:t.godhoodUse.shaping,evolves:receipt});if(x?.id===manual&&feasible(x))return x;}
    const x=originalDivineMethodPlan(s,a,{name:entity.name,template,shaping:t.godhoodUse.shaping,...(parent?{source:parent}:{})});
-   if(feasible(x))return x;
+   if(x?.id===manual&&feasible(x))return x;
   }
   return null;
  }
  for(const [template] of sources){
+  for(const [receipt,h] of resonances){const prior=h.result.godhood.personalResonance,x=originalDivineMethodPlan(s,a,{name:(prior.name+' · anchored').slice(0,80),template,shaping:prior.investment,evolves:receipt});if(feasible(x))return x;}
   for(const [id,t] of roots){
    const parent=id.slice(0,-6),shaping=t.godhoodUse.shaping;
    if(t.context.actorId===a||!actor.knowledge.includes('fact-'+parent)||t.godhoodUse.law!==m.law)continue;
@@ -3623,7 +3631,7 @@ function npcOriginalDivine(s,a,principal){
 // Discover personal manuscripts from this actor's actual knowledge. Each
 // native proof and application planner remains authoritative.
 function knownPersonalMethods(s,a){
- const types=[['original-technique-','martial','technique'],['original-spell-','arcane','spell'],['original-pattern-','runic','pattern'],['original-soul-','souls','method',planSoulMethodApplication,'soulMethodApplication',ordinarySoulObservation],['original-spatial-','dimensional','method',planSpatialMethodApplication,'spatialMethodApplication',ordinarySpatialApplication],['original-genesis-','transmutation','method',planGenesisMethodApplication,'genesisMethodApplication',ordinaryGenesisApplication],['original-mystic-','mysticism','method',planMysticMethodApplication,'mysticMethodApplication',ordinaryMysticApplication],['original-covenant-','covenant','method'],['original-divine-','divineFirmaments','method',planDivineMethodApplication,'divineMethodApplication',ordinaryDivineApplication]];
+ const types=[['original-technique-','martial','technique'],['original-spell-','arcane','spell'],['original-pattern-','runic','pattern'],['original-soul-','souls','method',planSoulMethodApplication,'soulMethodApplication',ordinarySoulObservation],['original-spatial-','dimensional','method',planSpatialMethodApplication,'spatialMethodApplication',t=>ordinarySpatialApplication(t,true)],['original-genesis-','transmutation','method',planGenesisMethodApplication,'genesisMethodApplication',t=>ordinaryGenesisApplication(t,true)],['original-mystic-','mysticism','method',planMysticMethodApplication,'mysticMethodApplication',ordinaryMysticApplication],['original-covenant-','covenant','method'],['original-divine-','divineFirmaments','method',planDivineMethodApplication,'divineMethodApplication',ordinaryDivineApplication]];
  return s.actors[a].knowledge.filter(k=>k.startsWith('fact-original-')&&s.world?.entities[k.slice(5)]?.kind==='manual').flatMap(k=>{
   const id=k.slice(5),type=types.find(([prefix])=>id.startsWith(prefix));if(!type)return [];
   const [,owner,key,plan,input,context]=type;
