@@ -88,7 +88,7 @@ import {integrityProtection} from './martial-identity.mjs';
 import {apexProtection} from './martial-apex.mjs';
 import {bodyProtection} from './martial-embodiment.mjs';
 import {prepareHighUse,shieldPhysical} from './martial-high.mjs';
-import {prepareTechniqueUse,applyTechniqueUse} from './martial-depth.mjs';
+import {prepareTechniqueUse,applyTechniqueUse,bladeApplication} from './martial-depth.mjs';
 import {prepareMartialConditioning,applyMartialFeat,prepareMartialTrial,applyMasteryTrial} from './martial.mjs';
 import {martialCapacity,martialIntent,validateMartial,prepareMartial,martialLinkedCandidates,applyMartial,martialView,prepareMartialAccess,initializeHistoricalMartialHealth} from './martial.mjs';
 import {validateImmersion,calendarAllows,reflect,immersionView} from './immersion.mjs';
@@ -268,7 +268,7 @@ export function currentRulesReason(s){
 // Do not copy finite essence sources, named opponents, gifts, consent,
 // secret techniques, or world-specific advancement proofs between places.
 const conventionalTraining={
- martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','open-linked-pathways','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique','restore-meridian','evolve-constitution','raise-personal-blades','refine-personal-blades']),
+ martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','open-linked-pathways','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique','restore-meridian','evolve-constitution','raise-personal-blades','refine-personal-blades','develop-personal-blades','mature-personal-blades']),
  soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward','restore-soul-anchor','evolve-soul-constitution']),
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','raise-world','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence','restore-circuit','evolve-arcane-trait']),
  runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','draft-pattern','practice-pattern','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe']),
@@ -474,6 +474,8 @@ function contextualTraining(s,actorId){
    for(const [subject,proof] of Object.entries(martial.depth?.techniques??{}))if(proof.proven&&s.martialTechniques[subject]?.personalBlade===actorId){
     established('martial','raise-personal-blades',{subject,cost:0,vitalCost:10},3);
     if(!proof.bladeRefined)established('martial','refine-personal-blades',{subject,cost:0,vitalCost:6},12);
+    if(!proof.bladeDevelopment)established('martial','develop-personal-blades',{subject,cost:0,vitalCost:200},60);
+    if(proof.bladeDevelopment==='developed')established('martial','mature-personal-blades',{subject,cost:0,vitalCost:160},60);
    }
    for(const p of mcCompletionCandidates(s,actorId)){
     if(Object.values(s.targets).some(t=>t.location===actor.location&&t.martial?.law===martial.law&&t.martial.kind===p.kind&&t.martial.subject===p.subject))continue;
@@ -1780,9 +1782,9 @@ function composeCombat(s,a,x,awareness){
  }
  if(x.martialStrike){
   const {technique,application,opponent,tempo,investment,weapon}=x.martialStrike,m=s.martial?.[a],method=s.martialTechniques?.[technique],l=s.martialLaws?.[m?.law];
-  if(!actor.living?.health.hp||!m?.depth?.techniques[technique]?.proven||method?.law!==m.law||!method.applications.includes(application)||method.knowledge&&!actor.knowledge.includes(method.knowledge)||!disclosedCombatOpponent(s,a,opponent,awareness))return null;
+  if(!actor.living?.health.hp||!m?.depth?.techniques[technique]?.proven||method?.law!==m.law||(!method.applications.includes(application)&&!bladeApplication(s,a,technique,application))||method.knowledge&&!actor.knowledge.includes(method.knowledge)||!disclosedCombatOpponent(s,a,opponent,awareness))return null;
   if(['worldborne','primordial'].includes(application)&&(l?.mc01?.apex?.[application]?.technique!==technique||!m.mc01?.apex?.completed.includes(application)))return null;
-  if(method.personalBlade&&(method.personalBlade!==a||weapon||investment!==1))return null;
+  if(method.personalBlade&&(!bladeApplication(s,a,technique,application)||weapon||investment!==1))return null;
   const projected=['projection','intent','manifestation'].includes(application);
   if(projected){
    const stage=application==='projection'?'external':application;
@@ -1793,14 +1795,15 @@ function composeCombat(s,a,x,awareness){
   }
   // A proven external-force release has a bounded local reach. It is
   // paid native output rather than the force of a physically landed blow.
-  const target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+tempo+(projected?' projection':' contact'),dc:1,cost:0,seconds:Math.max(tempoProfile(tempo).seconds,['manifestation','worldborne','primordial'].includes(application)?5:2),uses:1,requiresKnowledge:method.knowledge?[method.knowledge]:[],successFacts:[]},martialUse:{law:m.law,technique,application},combat:{kind:'strike',opponent,damage:1,damageKind:'kinetic',scaling:'native',reach:projected?10:2,tempo,repeatable:true,...(weapon?{weapon:true}:{}),requires:application==='kick'?['movement']:['grip','movement'],...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+tempo+(projected?' projection':' contact'),dc:1,cost:0,seconds:Math.max(tempoProfile(tempo).seconds,['manifestation','worldborne','primordial'].includes(application)?5:2),uses:1,requiresKnowledge:method.knowledge?[method.knowledge]:[],successFacts:[]},martialUse:{law:m.law,technique,application},combat:{kind:'strike',opponent,damage:1,damageKind:'kinetic',scaling:'native',reach:projected?(method.personalBlade&&application==='intent'?15:10):2,tempo,repeatable:true,...(weapon?{weapon:true}:{}),requires:application==='kick'?['movement']:['grip','movement'],...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;
   return composedTarget(s,a,'direct-martial-strike',target);
  }
  if(x.martialCounter){
   const {technique,against,investment=1}=x.martialCounter,m=s.martial?.[a],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[technique],h=actor.living?.health;
   const apex=['worldborne','primordial'].find(k=>l?.mc01?.apex?.[k]?.technique===technique&&m.mc01?.apex?.completed.includes(k)&&method?.applications.includes(k));
-  const stage=against==='kinetic'&&['external','intent','manifestation'].find(k=>l?.mc01?.embodiment?.[k]?.technique===technique&&m.mc01?.embodiment?.includes(k)&&method?.applications.includes(k==='external'?'projection':k));
+  const personal=against==='kinetic'&&investment===1&&m?.depth?.techniques[technique]?.bladeDevelopment&&bladeApplication(s,a,technique,'projection');
+  const stage=personal?'external':against==='kinetic'&&['external','intent','manifestation'].find(k=>l?.mc01?.embodiment?.[k]?.technique===technique&&m.mc01?.embodiment?.includes(k)&&method?.applications.includes(k==='external'?'projection':k));
   const application=apex||(stage==='external'?'projection':stage);
   if(s.embodiedAscension!==true||!h?.hp||!Number.isSafeInteger(h.stamina)||!application||!m.depth?.techniques[technique]?.proven||method.law!==m.law||method.knowledge&&!actor.knowledge.includes(method.knowledge))return null;
   // Interpose an already mastered local force/intent instead of preparing
@@ -1954,8 +1957,9 @@ function nativeCombatChoices(s,a,awareness){
  }
  if(retaliate)for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{})){
   const method=s.martialTechniques[technique];if(!proof.proven||!method)continue;
-  for(const application of method.applications)if(['strike','punch','kick','projection','intent','manifestation','worldborne','primordial'].includes(application))for(const opponent of awareness.threats.keys())choices.push({martialStrike:{technique,application,opponent,tempo:'quick',investment:1}});
+  for(const application of [...method.applications,...(method.personalBlade?['projection','intent'].filter(k=>bladeApplication(s,a,technique,k)):[])])if(['strike','punch','kick','projection','intent','manifestation','worldborne','primordial'].includes(application))for(const opponent of awareness.threats.keys())choices.push({martialStrike:{technique,application,opponent,tempo:'quick',investment:1}});
  }
+ for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{}))if(proof.bladeDevelopment&&bladeApplication(s,a,technique,'projection')&&channels.has('kinetic'))choices.push({martialCounter:{technique,against:'kinetic'}});
  const equipped=equipmentView(s,a).equipment?.weapon;
  if(retaliate&&equipped?.system==='martial'&&equipped.channel==='kinetic')for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{})){
   const method=s.martialTechniques[technique];if(!proof.proven||!method)continue;
@@ -3677,7 +3681,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
   // Only preparatory personal work competes with other independent growth
   // goals. A costly temporary manifestation is never raised just to idle.
-  else if(x.key==='arcane'&&['refine-spell','integrate-circuit'].includes(x.target.arcane.kind)&&personalArcaneFormula(s,actorId,x.target.arcane.subject)||x.key==='martial'&&x.target.martial.kind==='refine-personal-blades'&&s.martialTechniques[x.target.martial.subject]?.personalBlade===actorId){
+  else if(x.key==='arcane'&&['refine-spell','integrate-circuit'].includes(x.target.arcane.kind)&&personalArcaneFormula(s,actorId,x.target.arcane.subject)||x.key==='martial'&&['refine-personal-blades','develop-personal-blades','mature-personal-blades'].includes(x.target.martial.kind)&&s.martialTechniques[x.target.martial.subject]?.personalBlade===actorId){
    const planning={...s,targets:{...s.targets,[id]:x.target}};
    if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-arcane'},principal).reason)add(x.key,x.target,id,'growth',25);
   }
@@ -3968,7 +3972,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const candidates=contextualTraining(s,q.actorId);
   for(const [id,{key,target:t}] of Object.entries(candidates)){
    const p=t[key],d=recoveryDefinition(s,q.actorId,t);
-   if(!d&&!(key==='arcane'&&p.kind==='form-mana-barrier'||key==='soul'&&p.kind==='raise-soul-ward'||key==='dimensional'&&p.kind==='raise-boundary'||key==='transmutation'&&['activate-adaptation','activate-metamorphosis'].includes(p.kind)||key==='mysticism'&&['manifest','sanctify'].includes(p.kind)||key==='godhood'&&['manifest-authority','fortify-manifestation'].includes(p.kind)))continue;
+   if(!d&&!(key==='martial'&&p.kind==='raise-personal-blades'||key==='arcane'&&p.kind==='form-mana-barrier'||key==='soul'&&p.kind==='raise-soul-ward'||key==='dimensional'&&p.kind==='raise-boundary'||key==='transmutation'&&['activate-adaptation','activate-metamorphosis'].includes(p.kind)||key==='mysticism'&&['manifest','sanctify'].includes(p.kind)||key==='godhood'&&['manifest-authority','fortify-manifestation'].includes(p.kind)))continue;
    if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','runic-integrity','SRU','spatial-strain','GCU','metabolic','regulatory-strain','HP','CRU','covenant-strain','sacred-charge','DEU'].includes(d.resource))continue;
    const local={...s,targets:{...s.targets,[id]:t}};
    const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);
