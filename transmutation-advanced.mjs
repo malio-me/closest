@@ -76,10 +76,11 @@ export function validAdvancedTransmutation(s,a,l,m){
  if(own(m,'architectureProof')&&(r<13||!site(s,m.architectureProof,a,m)?.growth))return false;
  return r<13||!!m.architectureProof;
 }
-export const advancedKinds=['imprint-heredity','offer-symbiosis','accept-symbiosis','withdraw-symbiosis','share-genesis','activate-metamorphosis','replace-organ','regrow-organ','develop-personal-form','use-personal-form','grow-architecture','cultivate-architecture','harvest-architecture'];
+export const advancedKinds=['imprint-heredity','offer-symbiosis','accept-symbiosis','withdraw-symbiosis','share-genesis','activate-metamorphosis','dismiss-personal-form','replace-organ','regrow-organ','develop-personal-form','use-personal-form','grow-architecture','cultivate-architecture','harvest-architecture'];
 export function validateAdvancedTarget(s,l,t){const p=t.transmutation,k=p.kind,base=['law','kind','seconds','dc','subject'];let ok=false;
  if(l.maxStage<13)throw Error('invalid advanced Genesis law');
  if(k==='imprint-heredity'||k==='activate-metamorphosis')ok=only(p,k==='activate-metamorphosis'?[...base,'expression']:base)&&own(forms,p.subject)&&p.seconds>=6&&(!own(p,'expression')||!!l.refinementLaw&&expressionValid(p.expression)&&s.transmutation?.[p.expression.owner]?.law===p.law);
+ else if(k==='dismiss-personal-form')ok=!!l.refinementLaw&&only(p,base)&&id(p.subject)&&p.seconds>=6;
  else if(k==='develop-personal-form')ok=!!l.refinementLaw&&only(p,[...base,'expression'])&&id(p.subject)&&formApplication(p.expression)&&p.seconds>=6;
  else if(k==='use-personal-form')ok=!!l.refinementLaw&&only(p,[...base,'method'])&&id(p.subject)&&id(p.method)&&p.seconds>=6;
  else if(['replace-organ','regrow-organ'].includes(k))ok=!!l.refinementLaw&&only(p,[...base,'organ'])&&id(p.subject)&&organNames.includes(p.organ)&&p.seconds>=6;
@@ -111,6 +112,10 @@ export function prepareAdvancedTransmutation(s,q,t,l,m,plan,spend,ready,consume)
  const n=x.organs.length,item=consume(l.substrate,4*n);if(!item)return {reason:'substrate'};
  return spend(24+8*n,6+2*n,8+2*n,{consume:item,personalDesign:x,form:{kind:p.subject,until:s.time+p.seconds+120,remaining:x.evolves?0:3,signature:x.id,spares:[...x.organs]},action:{...plan.action,cost:10}});}
  return spend(24,6,8,{form:{kind:p.subject,until:s.time+p.seconds+120,remaining:3},action:{...plan.action,cost:10}});}
+ if(k==='dismiss-personal-form'){
+ if(!renewalLive(s,a,m,p.seconds)||m.form.signature!==p.subject)return bad;
+ return {...plan,dismissedForm:{id:p.subject,name:m.personalForms[p.subject].name,discarded:[...m.form.spares]},action:{...plan.action,dc:0}};
+ }
  if(k==='develop-personal-form'){
  const x=p.expression,record=m.personalForms?.[p.subject];if(!record||record.evolves||!record.witnessed.includes(x.organ)||own(record.applications,x.id)||!healthy(s,a,m))return bad;
  return spend(10,3,2,{developedForm:{foundation:p.subject,...x}});
@@ -162,6 +167,7 @@ export function applyAdvancedTransmutation(s,a,m,p){
  if(p.personalDesign){const x=p.personalDesign,records=m.personalForms??={};records[x.id]??={...structuredClone(x),witnessed:[],...(x.evolves?{grafts:0}:{})};}
  if(p.developedForm){const x=p.developedForm;(m.personalForms[x.foundation].applications??={})[x.id]={name:x.name,mode:x.mode,organ:x.organ,uses:0};}
  if(p.formApplication)m.personalForms[p.formApplication.foundation].applications[p.formApplication.id].uses++;
+ if(p.dismissedForm){m.form.until=s.time;m.form.remaining=0;m.form.spares=[];}
  if(p.form)m.form=structuredClone(p.form);
  if(p.renewal){const {organ,kind}=p.renewal;if(kind==='exchange')spendOrgan(m,organ);else m.form.spares.push(organ);}
  if(p.metamorph&&p.proof)m.metamorphicProof=m.refinement;
