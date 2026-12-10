@@ -101,7 +101,7 @@ test('a personal votive manifestation requires exact patron approval and willing
  const {applyPhysical}=await import('./physical-health.mjs');
  const s=thirteen();s.embodiedAscension=true;s.mysticismLaws.my=withMysticismRefinement(withMysticismIdentity(withTranscendentMysticism(s.mysticismLaws.my)));enrollMysticismIdentity(s,a,s.mysticismLaws.my,{});
  const expression={name:'The Porcelain Saint',appearance:'A palm-sized porcelain guardian with a halo of woven gold'};
- const gift=s.targets['porcelain-saint']=t('consecrate-votive',{subject:a,patient:b,expression});
+ const gift=s.targets['porcelain-saint']=t('consecrate-votive',{subject:a,patient:b,expression,seconds:4});
  const accept=t('accept-votive',{mission:'porcelain-saint'}),refuse=t('refuse-votive',{mission:'porcelain-saint'}),revoke=t('revoke-votive',{mission:'porcelain-saint'},'heaven');
  while(m(s).charge<20)act(s,t('prepare-rite',{amount:3}));
  assert.equal(plan(s,gift).reason,'mysticism-capability');approveMission(s,'votive','porcelain-saint');
