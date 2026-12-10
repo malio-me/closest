@@ -1141,7 +1141,7 @@ test('an individually shaped Soul chorus links actual contacts and shares finite
  const {soulAfter,prepareSoulAccess}=await import('./soul.mjs');const {soulContactPressure}=await import('./soul-refinement.mjs');
  let s=domain(2);s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;s=fill(s);
  for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']])if(!sv(s).manifestations[form].active)s=step(s,kind);
- s=fill(s);for(const id of ['b','c','d']){s.actors[id]={...structuredClone(s.actors.a),controller:id};s.souls[id]=structuredClone(s.souls.a);}
+ s=fill(s);const novice=fill(perception(setup('F',false,2,null,true)));for(const id of ['b','c','d']){s.actors[id]={...structuredClone(novice.actors.a),controller:id};s.souls[id]=structuredClone(novice.souls.a);}
  const expression={id:'hollow-bells',owner:'a',name:'Chorus of Hollow Bells',appearance:'Three bronze funeral bells trailing pale cords'};
  const strike=id=>({location:'yard',progress:0,context:{actorId:'a',description:'Ring a spiritual bell',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:12,su:3,form:'domain',chorus:expression.id},combat:{kind:'strike',opponent:id,damage:1,damageKind:'spiritual',scaling:'native',repeatable:true}});
  const registered=gm(s,{targets:{chorus:t('manifest-soul-chorus',{expression,su:18,seconds:3}),ringB:strike('b'),ringC:strike('c')}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
@@ -1156,4 +1156,24 @@ test('an individually shaped Soul chorus links actual contacts and shares finite
  assert.equal(s.actors.c.living.health.hp,healthC);assert.equal(s.actors.d.living.health.hp,healthD);assert.deepEqual(s.souls.d,baseline.souls.d);assert.ok(s.souls.c.coherence<baseline.souls.c.coherence||s.souls.c.integrity<baseline.souls.c.integrity);assert.equal(s.souls.a.manifestations.personalChoruses[expression.id].transmissions,1);validate(s);
  const distant=structuredClone(s);distant.actors.c.location='elsewhere';assert.deepEqual(contact(distant,'b').chorus.echoes,[]);
  const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.chorus.until;assert.equal(prepareSoulAccess(expired,{actorId:'a'},expired.targets.ringB).reason,'soul-presence-inactive');assert.equal(contact(expired,'b').chorus,undefined);
+});
+
+
+test('a personal Soul chorus is delivered through real paid strikes and echoes only to previously struck souls',async()=>{
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ let s=projected(2,setup('F',false,2,null,true));s=step(s,'incarnate-soul');s=step(s,'incarnation');s=step(s,'split-soul');s=step(s,'multiplicity');s=fill(s);
+ for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split']])if(!sv(s).manifestations[form].active)s=step(s,kind);
+ s=step(s,'raise-soul-domain');s=step(s,'dominion');s=fill(s);
+ for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']])if(!sv(s).manifestations[form].active)s=step(s,kind);
+ s.actors.a.attribute=1000;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ const entities={},facts={};for(const [i,id] of ['b','c','d'].entries()){s.actors[id]={...structuredClone(s.actors.a),controller:id,attribute:10,combatCoordinates:{location:'yard',x:i+1,y:0}};s.souls[id]=structuredClone(s.souls.a);entities['soul-peer-'+id]={kind:'person',name:'Peer '+id,summary:'Recognised spiritual practitioner',links:[{kind:'actor',id}]};facts['fact-peer-'+id]={entityId:'soul-peer-'+id,kind:'fact',text:'Known peer '+id,discovery:'narrative'};}
+ const expression={id:'three-bells',owner:'a',name:'Three Bells of the Funeral Procession',appearance:'Floating bronze bells and cords of white silk'};
+ const cast=id=>({location:'yard',progress:0,context:{actorId:'a',description:'A bell rings against the target soul',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:12,su:20,form:'domain',chorus:expression.id},combat:{kind:'strike',opponent:id,damage:1800,damageKind:'spiritual',scaling:'native',repeatable:true}});
+ const reg=gm(s,{entities,facts,targets:{'three-bells':t('manifest-soul-chorus',{expression,su:18,seconds:3}),'bell-b':cast('b'),'bell-c':cast('c')}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;for(const id of ['b','c','d'])s.actors.a.knowledge.push('fact-peer-'+id);validate(s);
+ s=step(s,'three-bells');const choice={soulCast:{form:'domain',opponent:'b',tempo:'quick',investment:1,chorus:expression.id}};assert.ok(inspectCombatComposition(s,'a','player',choice).ready);
+ for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
+  if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
+  assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
+ }
+ assert.deepEqual(s.souls.a.manifestations.chorus.links,['b','c']);assert.equal(s.souls.a.manifestations.personalChoruses[expression.id].transmissions,1);
 });

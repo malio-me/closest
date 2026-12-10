@@ -2133,7 +2133,7 @@ function nativeCombatChoices(s,a,awareness){
  const stronger=[];
  for(const option of choices){
   const [key,fields]=Object.entries(option)[0];
-  if(!fields.opponent||fields.investment!==1)continue;
+  if(!fields.opponent||fields.investment!==1||fields.chorus)continue;
   const stopped=awareness.history.filter(e=>e.opponent===fields.opponent).slice(0,3)
    .filter(e=>['combat-countered','combat-suppressed'].includes(e.outcome));
   const projected=s.embodiedAscension===true&&key==='martialStrike'&&['projection','intent','manifestation'].includes(fields.application);
