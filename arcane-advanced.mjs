@@ -30,6 +30,14 @@ export function arcaneManifestationPresence(s,a,m=s.arcane?.[a],seconds=0,spell=
   const outputPercent=base+(matched?(mastered?25+Math.min(20,5*breadth):10):0);
   choices.push({foundation:v.signature,form,control,outputPercent,essences,matched,magicalEvasion:x.mobile?control+(mastered?3:0):form==='domain'?2:0,until:v.until});
  }
+ // A personal World is anchored to its actual realm, not an equipped mobile
+ // release. Its authority reinforces only its own essence-compatible magic.
+ const w=m.apex?.world,world=m.apex?.personalWorlds?.[w?.signature];
+ if(world&&active(s,a,w,seconds)&&world.witnessed.includes(w.signature)){
+  const l=s.arcaneLaws[m.law],root=s.arcaneSpells[w.signature],essences=root.components.filter(k=>l.principles[k].kind==='essence'),matched=!!spell?.components.some(k=>essences.includes(k)),breadth=world.witnessed.filter(k=>k!==w.signature).length;
+  const control=l.apex.worldBonus+Math.min(4,breadth);
+  if(!spell||matched)choices.push({foundation:w.signature,form:'world',control,outputPercent:35+Math.min(20,5*breadth),essences,matched,magicalEvasion:0,until:w.until});
+ }
  return choices.sort((x,y)=>y.outputPercent-x.outputPercent||y.control-x.control)[0]??null;
 }
 const members=(id,x)=>[id,...(x.secondary?[x.secondary]:[]),...(x.applications??[])];
