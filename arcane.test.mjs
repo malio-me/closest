@@ -1148,6 +1148,9 @@ test('a personally invented proven Arcane formula can be developed into a paid n
  // manifestation through an independent combat routine, not GM registration.
  {
   let duel=fill(structuredClone(expired));
+  // Start the disposable encounter rested, so the test is about a
+  // manifestation decision rather than accumulated training exhaustion.
+  const health=duel.actors.a.living.health;health.hp=health.maxHp;health.stamina=health.maxStamina;
   duel.actors.a.controller='world';duel.actors.a.combatCoordinates={location:'yard',x:0,y:0};
   duel.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
   duel.actors.b={...structuredClone(relayPeerBody),controller:'defender',combatCoordinates:{location:'yard',x:5,y:0}};duel.arcane.b=structuredClone(relayPeerArcane);
