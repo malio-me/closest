@@ -163,8 +163,9 @@ function validTraditionalEconomy(t){
  const j=t.profession,w=t.workshop;
  if(j!==undefined&&(!record(j)||Object.keys(j).some(k=>!['id','skill','cp','reputation'].includes(k))||!identifier(j.id)||!identifier(j.skill)||!int(j.cp,0,1000000)||!int(j.reputation,0,100)))return false;
  if(w!==undefined){
-  if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies','wholesale','premises'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
+  if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies','wholesale','premises','hires'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
   if(w.premises!==undefined&&(!Array.isArray(w.premises)||!w.premises.length||w.premises.length>2||w.premises[0]?.office!=='headquarters'||new Set(w.premises.map(x=>x.at)).size!==w.premises.length||w.premises.some(x=>!record(x)||Object.keys(x).some(k=>!['at','name','office','supply'].includes(k))||!['capital','village'].includes(x.at)||!label(x.name,80)||!['headquarters','branch'].includes(x.office))||w.premises.slice(1).some(x=>x.office!=='branch')))return false;
+  if(w.hires!==undefined&&(!Array.isArray(w.hires)||!w.hires.length||w.hires.length>6||new Set(w.hires.map(x=>x?.id)).size!==w.hires.length||w.hires.some(x=>!record(x)||Object.keys(x).some(k=>!['id','name','race','age','history','role','bonus'].includes(k))||!identifier(x.id)||x.id.length>12||!label(x.name,100)||!identifier(x.race)||!int(x.age,1,1000000)||!label(x.history,1000)||!['member','steward'].includes(x.role)||!int(x.bonus,0,1000))))return false;
   for(const kind of ['sales','supplies','wholesale']){
    const a=w[kind]??[],seen=new Set();
    if(!Array.isArray(a)||a.length>6||!a.every(x=>{
@@ -185,7 +186,7 @@ function validContinuity(t){
   if(!record(x)||Object.keys(x).some(k=>!['id','name','race','age','history','native','focus','knownFacts','shareFacts','profession'].includes(k))||!identifier(x.id)||x.id.length>12||seen.has(x.id)||!label(x.name,100)||!identifier(x.race)||!int(x.age,1,1000000)||!label(x.history,1000)||x.native!==undefined&&!record(x.native)||x.focus!==undefined&&(!x.native||!label(x.focus,80))||x.knownFacts!==undefined&&!textKeys(x.knownFacts,20)||x.shareFacts!==undefined&&(!textKeys(x.shareFacts,20)||!x.shareFacts.every(k=>x.knownFacts?.includes(k)))||!validTraditionalEconomy(x))return false;
   seen.add(x.id);return true;
  }))return false;
- return t.nominee===undefined||seen.has(t.nominee);
+ return t.nominee===undefined||seen.has(t.nominee)||t.workshop?.hires?.some(x=>x.id===t.nominee);
 }
 function validTraditions(v){
  if(v===undefined)return true;
@@ -448,7 +449,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
  for(const t of p.traditions??[]){const b=batch();
   const org=prefix+'-trad-'+t.id,mentor=org+'-mentor',info='fact-'+org,loc=t.at==='village'?village:capital,law='foundation-'+t.system,rp=racialProfile(t.race,s);
   if(!rp||t.age<rp.adultYears)throw Error('invalid historical tradition mentor');
-  b.entities[org]=entity(t.workshop?.premises?'guild':'academy',t.name,t.history,[link('entity',loc),link('entity',prefix),link('actor',mentor)]);
+  b.entities[org]=entity(t.workshop?.premises||t.workshop?.hires?'guild':'academy',t.name,t.history,[link('entity',loc),link('entity',prefix),link('actor',mentor)]);
   b.facts[info]=fact(org,t.history+' This institution preserves '+t.system+' instruction independently of the local government. Admission and personal achievement do not follow from historical prestige.');
   const profession=t.profession?.id??p.profession,skill=t.profession?.skill??p.skill;
   if(!s.economy.professions[profession]?.skills.includes(skill))throw Error('unknown historical tradition profession');
@@ -491,8 +492,18 @@ export function eraTraditionBatches(s,seed,era,land,h){
     (b.historicalAttainment??={})[id]={fact:f,native:{[t.system]:structuredClone(x.native)}};
    }
   }
+  // Applicants start as independent nonmembers. Their biographies and the
+  // institution's vacancy are disclosed, not their consent or appointment.
+  const hires=new Map();
+  for(const x of t.workshop?.hires??[]){
+   const id=org+'-hire-'+x.id,r=racialProfile(x.race,s);if(!r||x.age<r.adultYears)throw Error('invalid historical applicant');
+   const bio=person(b,{id,name:x.name,location:loc,age:x.age,story:x.history,traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],10,10),share:[info,'fact-'+prefix]});
+   b.actors[id].living=mortalBody(x.name,x.race,undefined,undefined,s);b.actors[mentor].knowledge.push(bio);b.actors[mentor].agency.shareable.push(bio);
+   if(x.role==='steward')b.organisations[org].roles.steward??={title:'Financial steward',rank:1,permissions:['treasury']};
+   const job=id+'-work';work(b,job,loc,org,profession,skill,[x.role]);hires.set(x.id,{id,bio,job,role:x.role,bonus:x.bonus});
+  }
   if(t.nominee){
-   const successor=org+'-member-'+t.nominee;
+   const successor=hires.get(t.nominee)?.id??org+'-member-'+t.nominee;
    const nomination=org+'-nominate',accept=org+'-accept',reject=org+'-reject';
    b.targets[nomination]={location:loc,progress:0,political:{org,kind:'nominate-successor',incoming:successor,fallback:'member',seconds:60,cost:0,uses:1}};
    for(const [id,kind] of [[accept,'accept-succession'],[reject,'reject-succession']])b.targets[id]={location:loc,progress:0,political:{org,kind,seconds:60,cost:0,uses:1}};
@@ -568,13 +579,14 @@ export function eraTraditionBatches(s,seed,era,land,h){
    for(const [item,n] of Object.entries(w.stock))b.stocks[org][item]=(b.stocks[org][item]??0)+n;
    b.targets[craft]={location:loc,progress:0,goods:{kind:'craft',recipe:w.recipe,seconds:w.seconds,cost:1,dc:w.dc,uses:Number.MAX_SAFE_INTEGER,institution:{id:org,wage:w.wage},requiresKnowledge:[info,...(recipe.manual?[recipe.manual]:[])]},affiliation:{id:org,roles}};
    const policy={coinReserve:w.coinReserve,stock:structuredClone(w.reserve),opportunities:{[craft]:info}};
+   if(hires.size){const control=org+'-invite-worker';b.targets[control]={location:loc,progress:0,organisation:{id:org,kind:'invite-member',variable:true,seconds:60,cost:0,uses:hires.size}};policy.staffing=[...hires.values()].map(x=>({control,fact:x.bio,subject:x.id,role:x.role,bonus:x.bonus,work:x.job}));}
    if(w.premises){
     if(!recipe.creation?.facility||w.premises[0].at!==(t.at??'capital'))throw Error('invalid historical construction plan');
     const output=Object.keys(recipe.outputs)[0];if(!policy.stock[output])policy.stock[output]=1;policy.premises={};
     for(const [i,x] of w.premises.entries()){
      const build=i?org+'-build-'+(i+1):craft,control=org+'-open-premises-'+(i+1),location=x.at==='village'?village:capital;
      if(i)b.targets[build]={...structuredClone(b.targets[craft]),location};b.targets[control]={location,progress:0,organisation:{id:org,kind:'establish-office',variable:true,seconds:300,cost:0,uses:1}};
-     policy.opportunities[build]=info;policy.premises[build]={control,name:x.name,office:x.office,...(x.supply?{supply:structuredClone(x.supply)}:{})};
+     policy.opportunities[build]=info;policy.premises[build]={control,name:x.name,office:x.office,...(x.supply?{supply:x.supply.map(q=>q.courier===undefined?structuredClone(q):{...structuredClone(q),courier:hires.get(q.courier)?.id??q.courier})}:{})};
     }
    }
    for(const [i,x] of (w.supplies??[]).entries()){
