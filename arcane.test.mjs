@@ -1490,6 +1490,27 @@ test('an individually authored early Arcane projection guides a real remote cast
  const unobserved=structuredClone(counter);unobserved.actors.b.knowledge=unobserved.actors.b.knowledge.filter(k=>k!=='fact-caster');assert.equal(prepareArcane(unobserved,requestCounter,target).reason,'arcane-capability');
  const history=structuredClone(counter.arcane.a.middle.personalProjections),hp=counter.actors.a.living.health.hp;counter.actors.b.mana-=cp.action.cost;counter.time+=cp.action.seconds;
  const result=applyArcane(counter,requestCounter,cp,true);assert.equal(result.severedProjection.owner,'a');assert.equal(counter.arcane.a.middle.sustained.until,counter.time);assert.deepEqual(counter.arcane.a.middle.personalProjections,history);assert.equal(counter.actors.a.living.health.hp,hp);validate(counter);
+ // Once a distinct learned spell has actually been routed, the caster may
+ // transform a single sustained figure into a divided apparatus.
+ let divided=structuredClone(used.state);
+ const dividedDesign={name:'Court of Two Lanterns',appearance:'Two paper figures share one luminous thread',offset:{x:-14,y:0}};
+ if(divided.arcane.a.middle.sustained.until>divided.time)divided.time=divided.arcane.a.middle.sustained.until;
+ divided=step(fill(divided),'puppet');divided=step(divided,'guide');
+ const divTarget=t('divide-projection',{subject:id,expression:dividedDesign,seconds:8});
+ const reg=gm(divided,{targets:{divide:divTarget,'guide-echo':t('guide-projection',{subject:id,expression:{x:-7,y:0,outlet:1},seconds:3})}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));divided=reg.state;
+ const originalUntil=divided.arcane.a.middle.sustained.until;const beforeDivide=divided.actors.a.mana;
+ divided=step(divided,'divide');assert.equal(divided.actors.a.mana,beforeDivide-2*mu-divided.arcaneLaws.ac.middle.refineCost);assert.equal(divided.arcane.a.middle.sustained.until,originalUntil);assert.deepEqual(divided.arcane.a.middle.sustained.echo,{x:-14,y:0});
+ assert.equal(divided.arcane.a.middle.personalProjections[id].applications['spell-1'],1);reject(divided,'divide');
+ divided=step(divided,'guide-echo');assert.deepEqual(divided.arcane.a.middle.sustained.echo,{x:-7,y:0});assert.deepEqual(divided.arcane.a.middle.sustained.projection,{x:14,y:0});
+ const second={arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true,outlet:1}};
+ assert.equal(inspectCombatComposition(divided,'a','player',second).ready,false);
+ divided.actors.b.combatCoordinates.x=-30;const secondPlan=inspectCombatComposition(divided,'a','player',second);assert.ok(secondPlan.ready,JSON.stringify(secondPlan));const secondReq={...q(divided,secondPlan.targetId,secondPlan.intent),inputs:secondPlan.inputs},secondHit=resolve(divided,secondReq,'player');assert.ok(secondHit.result.success,JSON.stringify(secondHit.result));assert.deepEqual(secondHit.result.combat.contact.origin,{x:-7,y:0});assert.equal(secondHit.result.spellUse.relay.index,1);validate(secondHit.state);
+ // Secondary severance destroys just that outlet and leaves the primary
+ // circuit and the learned transformation intact.
+ const severed=structuredClone(secondHit.state);severed.actors.b={...rivalBody,controller:'defender',combatCoordinates:{location:'yard',x:-10,y:0}};severed.arcane.b=structuredClone(rivalCircuit);
+ severed.world.entities.caster=structuredClone(counter.world.entities.caster);severed.world.facts['fact-caster']=structuredClone(counter.world.facts['fact-caster']);severed.actors.b.knowledge.push('fact-caster');
+ const echoTarget=t('sever-projection',{subject:id,expression:{owner:'a',point:{x:-7,y:0}},seconds:3}),echoPlan=prepareArcane(severed,requestCounter,echoTarget);assert.ok(!echoPlan.reason,JSON.stringify(echoPlan));severed.actors.b.mana-=echoPlan.action.cost;severed.time+=echoPlan.action.seconds;applyArcane(severed,requestCounter,echoPlan,true);assert.equal(severed.arcane.a.middle.sustained.echo,null);assert.equal(severed.arcane.a.middle.sustained.until,originalUntil);assert.equal(severed.arcane.a.middle.personalProjections[id].division.name,dividedDesign.name);validate(severed);
+ severed.time=originalUntil;const rebuilt=step(fill(severed),'puppet');assert.deepEqual(rebuilt.arcane.a.middle.sustained.echo,{x:-14,y:0});assert.equal(rebuilt.arcane.a.middle.personalProjections[id].applications['spell-1'],1);validate(rebuilt);
  const broken=structuredClone(hit.state);broken.actors.a.combatCoordinates.x=-10;assert.equal(cast(broken).ready,false);
  const expired=structuredClone(hit.state);expired.time=expiry;assert.equal(cast(expired).ready,false);assert.equal(av(expired).intermediate.projections[0].active,false);assert.equal(expired.arcane.a.middle.personalProjections[id].uses,1);
 });
