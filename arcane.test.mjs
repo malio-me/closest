@@ -1829,7 +1829,7 @@ test('an individually authored early Arcane projection guides a real remote cast
   const h=duel.actors.a.living.health;h.hp=h.maxHp;h.stamina=h.maxStamina;
   duel.actors.a.controller='world';duel.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
   // A nearby known assailant supplies the ordinary independent threat.
-  duel.actors.b.combatCoordinates.x=5;
+  duel.actors.b.combatCoordinates.x=2; // Within the existing unarmed kinetic reach.
   duel.targets['projection-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
   validate(duel);const probe=resolve(duel,{...q(duel,'projection-probe','attempt'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));duel=probe.state;
   const request=nextNpcTurn(duel,'world');assert.equal(request.actorId,'a');
