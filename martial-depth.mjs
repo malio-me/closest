@@ -44,11 +44,17 @@ export function bladeManifestationPresence(s,a,seconds=0){
  const m=s.martial?.[a];
  if(s.embodiedAscension!==true||!m?.awake||!s.actors[a]?.living?.health?.hp)return null;
  const candidates=bladeExpressions(m).filter(b=>b.remaining>0&&b.location===s.actors[a].location&&b.until>s.time&&b.until-s.time>=seconds&&!s.martialTechniques[b.technique]?.bladeConcept&&['developed','mature'].includes(m.depth?.techniques[b.technique]?.bladeDevelopment));
- const b=candidates.sort((x,y)=>(m.depth.techniques[y.technique].bladeDevelopment==='mature'?1:0)-(m.depth.techniques[x.technique].bladeDevelopment==='mature'?1:0)||x.technique.localeCompare(y.technique))[0];
- if(!b)return null;
- const mature=m.depth.techniques[b.technique].bladeDevelopment==='mature';
- const fullness=Math.min(1,b.remaining/Math.max(1,bladeProfile(m.depth.techniques[b.technique],s.martialTechniques[b.technique]).count));
- return {foundation:b.technique,stage:mature?'Mature':'Developed',control:Math.ceil((mature?5:3)*fullness),outputPercent:Math.ceil((mature?18:10)*fullness),kineticEvasion:Math.ceil((mature?8:4)*fullness),motionPercent:Math.floor((mature?100:50)*fullness),until:b.until};
+ const presences=candidates.map(b=>{
+  const mature=m.depth.techniques[b.technique].bladeDevelopment==='mature';
+  const fullness=Math.min(1,b.remaining/Math.max(1,bladeProfile(m.depth.techniques[b.technique],s.martialTechniques[b.technique]).count));
+  // Demonstrated techniques refine the same condensed intent. Learning
+  // without actual contact grants nothing; separate conceptual blades
+  // never contribute to this foundation's inherent reinforcement.
+  const witnessed=new Set(Object.entries(m.depth.techniques).filter(([k,v])=>{const t=s.martialTechniques[k];return v.bladeWitness===true&&t?.personalBlade===a&&t.bladeConcept?.shared===true&&t.bladeConcept.parent===b.technique;}).map(([k])=>s.martialTechniques[k].bladeConcept.effect));
+  const count=effects=>effects.filter(k=>witnessed.has(k)).length;
+  return {foundation:b.technique,stage:mature?'Mature':'Developed',control:Math.ceil(((mature?5:3)+count(['binding','sever']))*fullness),outputPercent:Math.ceil(((mature?18:10)+4*count(['sweep','hunger']))*fullness),kineticEvasion:Math.ceil(((mature?8:4)+2*count(['ward','redirection']))*fullness),motionPercent:Math.floor(((mature?100:50)+20*count(['displacement']))*fullness),until:b.until};
+ });
+ return presences.sort((x,y)=>y.outputPercent-x.outputPercent||y.control-x.control||y.kineticEvasion-x.kineticEvasion||y.motionPercent-x.motionPercent||x.foundation.localeCompare(y.foundation))[0]??null;
 }
 export function bladeExpression(m,k){return bladeExpressions(m).find(b=>b.technique===k);}
 export function bladeOccupied(s,a,b){return b.location===s.actors[a].location&&b.until>s.time&&(b.remaining>0||Object.values(s.actors).some(v=>v.location===b.location&&v.combatHold?.holder===a&&v.combatHold.phase==='bound'&&v.combatHold.until>s.time&&bladeApplicationParent(s,s.targets[v.combatHold.targetId]?.martialUse?.technique)===b.technique));}
