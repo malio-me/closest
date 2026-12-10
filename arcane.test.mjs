@@ -1826,7 +1826,8 @@ test('an individually authored early Arcane projection guides a real remote cast
   const {arcaneTacticalForm,reactiveCombatGoals}=await import('./npc-combat.mjs');
   const {inspectArcaneManifestation}=await import('./engine.mjs');
   let duel=structuredClone(s);
-  const h=duel.actors.a.living.health;h.hp=h.maxHp;h.stamina=h.maxStamina;
+  // Both independent actors begin this encounter rested; the rival was copied from an earlier training state.
+  for(const actor of Object.values(duel.actors)){const h=actor.living?.health;if(h){h.hp=h.maxHp;h.stamina=h.maxStamina;}}
   duel.actors.a.controller='world';duel.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
   // A nearby known assailant supplies the ordinary independent threat.
   duel.actors.b.combatCoordinates.x=2; // Within the existing unarmed kinetic reach.
