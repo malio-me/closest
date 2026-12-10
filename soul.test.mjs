@@ -1171,11 +1171,29 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  const cast=id=>({location:'yard',progress:0,context:{actorId:'a',description:'A bell rings against the target soul',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:12,su:20,form:'domain',chorus:expression.id},combat:{kind:'strike',opponent:id,damage:1800,damageKind:'spiritual',scaling:'native',repeatable:true}});
  const focus={id:expression.id,owner:'a',application:{id:'single-bell',name:'The Last Toll',mode:'focus'}},dispersion={id:expression.id,owner:'a',application:{id:'scattered-bells',name:'Funeral of Ten Thousand Echoes',mode:'dispersion'}};
  const named=(id,application)=>({...cast(id),soulAccess:{...cast(id).soulAccess,chorusApplication:application}});
- const reg=gm(s,{entities,facts,targets:{'three-bells':t('manifest-soul-chorus',{expression,su:18,seconds:3}),'bell-b':cast('b'),'bell-c':cast('c'),'develop-focus':t('develop-soul-chorus',{expression:focus,su:8,seconds:3}),'develop-dispersion':t('develop-soul-chorus',{expression:dispersion,su:8,seconds:3}),'bell-focus':named('b','single-bell'),'bell-dispersion':named('b','scattered-bells')}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;for(const id of ['b','c','d'])s.actors.a.knowledge.push('fact-peer-'+id);validate(s);
+ const reg=gm(s,{entities,facts,targets:{'three-bells':t('manifest-soul-chorus',{expression,su:18,seconds:3}),'bell-b':cast('b'),'bell-c':cast('c'),'develop-focus':t('develop-soul-chorus',{expression:focus,su:8,seconds:3}),'develop-dispersion':t('develop-soul-chorus',{expression:dispersion,su:8,seconds:3}),'bell-focus':named('b','single-bell'),'bell-dispersion':named('b','scattered-bells'),'peer-raise-ward':t('raise-soul-ward',{su:10}),'peer-lower-ward':t('lower-soul-ward')}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;for(const id of ['b','c','d'])s.actors.a.knowledge.push('fact-peer-'+id);validate(s);
  reject(s,'develop-focus');s=step(s,'three-bells');reject(s,'develop-focus');const choice={soulCast:{form:'domain',opponent:'b',tempo:'quick',investment:1,chorus:expression.id}};assert.ok(inspectCombatComposition(s,'a','player',choice).ready);
  for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
   if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
+  if(i===1){
+   // Branch from the two actually landed contacts. The linked peer, not the
+   // caster, may spend its own SU and action to close the hostile resonance.
+   const {prepareSoul}=await import('./soul.mjs');
+   const request={...q(s,'peer-raise-ward'),actorId:'c'};
+   const beforeWard=structuredClone(s),plan=prepareSoul(s,request,s.targets['peer-raise-ward']);
+   assert.ok(!plan.reason,JSON.stringify(plan));assert.ok(plan.p.su>0);assert.deepEqual(s,beforeWard);
+   const warded=resolve(s,request,'c');assert.ok(warded.result.success,JSON.stringify(warded.result));
+   assert.equal(warded.result.soulCultivation.ward.severedLinks,1);assert.equal(warded.state.souls.c.su,s.souls.c.su-plan.p.su);
+   assert.deepEqual(warded.state.souls.a.manifestations.chorus.links,['b']);
+   assert.deepEqual(warded.state.souls.a.manifestations.personalChoruses,s.souls.a.manifestations.personalChoruses);
+   assert.deepEqual(resolve(warded.state,request,'c'),warded);validate(warded.state);
+   const isolated=act(warded.state,'bell-b','attempt');assert.ok(isolated.result.success,JSON.stringify(isolated.result));
+   assert.deepEqual(isolated.result.combat.soulChorus.echoes,[]);assert.deepEqual(isolated.state.souls.c,warded.state.souls.c);
+   const lowered=resolve(isolated.state,{...q(isolated.state,'peer-lower-ward'),actorId:'c'},'c');assert.ok(lowered.result.success,JSON.stringify(lowered.result));
+   const renewed=act(lowered.state,'bell-c','attempt');assert.ok(renewed.result.success,JSON.stringify(renewed.result));
+   assert.equal(renewed.result.combat.soulChorus.linked,true);assert.deepEqual(renewed.state.souls.a.manifestations.chorus.links,['b','c']);validate(renewed.state);
+  }
  }
  assert.deepEqual(s.souls.a.manifestations.chorus.links,['b','c']);assert.equal(s.souls.a.manifestations.personalChoruses[expression.id].transmissions,1);
  const {soulManifestationPresence,planChorusContact}=await import('./soul-manifestation.mjs'),{prepareSoulAccess}=await import('./soul.mjs');
