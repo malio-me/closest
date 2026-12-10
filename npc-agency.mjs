@@ -60,7 +60,7 @@ function validateAgencyRecord(s,actorId,nonNpcControllers,allowedIntents){
  // knowledge of the assailant's spellbook or private reserve.
  for(const e of n.memory)if(e.projectionContact!==undefined){
   const x=e.projectionContact,t=s.targets[e.targetId],u=t?.arcaneUse;
-  if(!rec(x)||Object.keys(x).length!==3||!rec(x.point)||Object.keys(x.point).length!==2||!bounded(x.point.x,-1000000,1000000)||!bounded(x.point.y,-1000000,1000000)||!id(x.spell)||![0,1].includes(x.index)||!['attacked-hit','attacked-miss'].includes(e.outcome)||t.context?.actorId!==e.actorId||t.combat?.opponent!==actorId||!u?.projection||x.spell!==(u.projection===true?u.spell:u.projection)||x.index!==(u.outlet??0))throw Error('invalid observed projection contact');
+  if(!rec(x)||Object.keys(x).length!==3||!rec(x.point)||Object.keys(x.point).length!==2||!bounded(x.point.x,-1000000,1000000)||!bounded(x.point.y,-1000000,1000000)||!id(x.spell)||![0,1].includes(x.index)||!['attacked-hit','attacked-miss'].includes(e.outcome)||t?.context?.actorId!==e.actorId||t?.combat?.opponent!==actorId||!u?.projection||x.spell!==(u.projection===true?u.spell:u.projection)||x.index!==(u.outlet??0))throw Error('invalid observed projection contact');
  }
  const grants=new Set();
  for(const c of n.consents){if(!rec(c)||!id(c.actorId)||c.actorId===actorId||!Object.hasOwn(s.actors,c.actorId)||!id(c.targetId)||s.targets[c.targetId]?.healthCare?.patient!==actorId||!uint(c.expiresAt)||!uint(c.revision)||c.revision===0||c.revision>s.revision||grants.has(pair(c.actorId,c.targetId)))throw Error('invalid NPC consent');grants.add(pair(c.actorId,c.targetId));}
