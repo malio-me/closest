@@ -1914,6 +1914,29 @@ test('an individually authored early Arcane projection guides a real remote cast
  const severed=structuredClone(secondHit.state);severed.actors.b={...rivalBody,controller:'defender',combatCoordinates:{location:'yard',x:-10,y:0}};severed.arcane.b=structuredClone(rivalCircuit);
  severed.world.entities.caster=structuredClone(counter.world.entities.caster);severed.world.facts['fact-caster']=structuredClone(counter.world.facts['fact-caster']);severed.actors.b.knowledge.push('fact-caster');
  const echoTarget=t('sever-projection',{subject:id,expression:{owner:'a',point:{x:-7,y:0}},seconds:3}),echoPlan=prepareArcane(severed,requestCounter,echoTarget);assert.ok(!echoPlan.reason,JSON.stringify(echoPlan));severed.actors.b.mana-=echoPlan.action.cost;severed.time+=echoPlan.action.seconds;applyArcane(severed,requestCounter,echoPlan,true);assert.equal(severed.arcane.a.middle.sustained.echo,null);assert.equal(severed.arcane.a.middle.sustained.until,originalUntil);assert.equal(severed.arcane.a.middle.personalProjections[id].division.name,dividedDesign.name);validate(severed);
+ // Restoring only the severed echo is a paid repair, not a new
+ // manifestation. The same personal geometry remains part of its design.
+ {
+  const {inspectArcaneManifestation}=await import('./engine.mjs');
+  const design={kind:'restore-projection-outlet',subject:id,expression:{outlet:1}};
+  const local=nativeProgressionOptions(severed,'a','player').find(x=>x.kind===design.kind&&x.subject===id);
+  assert.ok(local,JSON.stringify(nativeProgressionOptions(severed,'a','player')));
+  const plan=inspectArcaneManifestation(severed,'a','player',design);
+  assert.ok(plan.ready,JSON.stringify(plan));assert.equal(plan.manaCost,mu);
+  const dry=structuredClone(severed);dry.actors.a.mana=mu-1;assert.equal(inspectArcaneManifestation(dry,'a','player',design).ready,false);
+  const late=structuredClone(severed);late.time=originalUntil-5;assert.equal(inspectArcaneManifestation(late,'a','player',design).ready,false);
+  const collision=structuredClone(severed);collision.actors.a.combatCoordinates.x=28;assert.equal(inspectArcaneManifestation(collision,'a','player',design).ready,false);
+  assert.equal(inspectArcaneManifestation(secondHit.state,'a','player',design).ready,false);
+  const request={...q(severed,plan.targetId,plan.intent),inputs:plan.inputs},out=resolve(severed,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.equal(out.result.manaDelta,-mu);assert.equal(out.state.time,severed.time+6);
+  assert.deepEqual(out.result.arcaneCultivation.restoredProjectionOutlet,{spell:id,index:1,point:{x:-14,y:0}});
+  assert.equal(out.state.arcane.a.middle.sustained.until,originalUntil);
+  assert.deepEqual(out.state.arcane.a.middle.sustained.projection,severed.arcane.a.middle.sustained.projection);
+  assert.deepEqual(out.state.arcane.a.middle.personalProjections,severed.arcane.a.middle.personalProjections);
+  assert.deepEqual(out.state.actors.b.living.health,severed.actors.b.living.health);
+  assert.equal(inspectArcaneManifestation(out.state,'a','player',design).ready,false);
+  assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ }
  severed.time=originalUntil;const rebuilt=step(fill(severed),'puppet');assert.deepEqual(rebuilt.arcane.a.middle.sustained.echo,{x:-14,y:0});assert.equal(rebuilt.arcane.a.middle.personalProjections[id].applications['spell-1'],1);validate(rebuilt);
  // The same outlet can perform a known non-combat task at a real
  // authored point. The effect is the existing contextual success fact.
