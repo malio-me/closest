@@ -152,8 +152,8 @@ export function manifestationResistance(s,a,channel,seconds=0){
   const p=bladeManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
   add('martial',p,p?.motionPercent??0);add('transmutation',g,g?.motionPercent??0);
  }else if(channel==='magical'){
-  const p=arcaneManifestationPresence(s,a,s.arcane?.[a],seconds),sp=spatialManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
-  add('arcane',p,p?.magicalEvasion?Math.min(75,p.magicalEvasion*5):p?.form==='domain'?25:0);
+  const p=arcaneManifestationPresence(s,a,s.arcane?.[a],seconds,null,true),sp=spatialManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
+  add('arcane',p,p?.structuralPercent??(p?.magicalEvasion?Math.min(75,p.magicalEvasion*5):p?.form==='domain'?25:0));
   add('dimensional',sp,sp?.strainRelief?sp.strainRelief*15:0);
   add('transmutation',g,g?.strainRelief?25:0);
  }else if(channel==='spiritual'){
