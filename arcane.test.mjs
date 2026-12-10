@@ -1848,7 +1848,7 @@ test('an individually authored early Arcane projection guides a real remote cast
   const guideRequest=nextNpcTurn(chase,'world');assert.ok(guideRequest,JSON.stringify(chase.actors.a.agency));
   const guided=resolve(chase,guideRequest,'world');assert.equal(guided.result.status,'committed',JSON.stringify(guided.result));
   assert.equal(guided.result.arcaneCultivation?.kind,'guide-projection',JSON.stringify(guided.result));assert.ok(guided.result.success,JSON.stringify(guided.result));
-  assert.equal(guided.result.manaDelta,-Math.ceil(av(chase).spells[id].mu/3));assert.equal(guided.state.time,chase.time+3);
+  assert.equal(guided.result.manaDelta,-Math.ceil(av(s).spells[id].mu/3));assert.equal(guided.state.time,chase.time+3);
   assert.deepEqual(guided.state.actors.a.combatCoordinates,chase.actors.a.combatCoordinates);
   assert.equal(guided.state.actors.b.living.health.hp,chase.actors.b.living.health.hp);
   assert.equal(guided.state.arcane.a.middle.sustained.until,chase.arcane.a.middle.sustained.until);
