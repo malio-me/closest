@@ -14,13 +14,17 @@ function draw(s,n){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return Math.f
 const label=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 const localSupplier=(s,source,hub)=>!!s.world?.entities[source]&&(s.world.entities[source].links.some(l=>l.kind==='entity'&&l.id===hub)||Object.values(s.targets).some(t=>t.location===hub&&t.goods?.vendor===source));
 export function expandSettlement(s,p,register){
- if(!only(p,['region','type','item','residents','hub','source','name','culture','profession','skill'])||!id(p.region)||!id(p.type)||!id(p.item)||!int(p.residents,2,5)||!own(s.goods?.items,p.item)||!['material','food'].includes(s.goods.items[p.item].kind)||s.goods.items[p.item].creationRecord)throw Error('invalid settlement expansion');
+ if(!only(p,['region','type','item','residents','hub','source','name','culture','profession','skill','civic'])||!id(p.region)||!id(p.type)||!id(p.item)||!int(p.residents,2,5)||!own(s.goods?.items,p.item)||!['material','food'].includes(s.goods.items[p.item].kind)||s.goods.items[p.item].creationRecord)throw Error('invalid settlement expansion');
  const contextual=own(p,'hub')||own(p,'source'),hub=p.hub??p.region+'-capital',source=p.source??'market-'+p.region,scope=regionAt(s,hub),professionId=p.profession??'commerce',skill=p.skill??'accounting';
  if(contextual?(!id(p.hub)||!id(p.source)||scope!==p.region||!localSupplier(s,source,hub)):!regions.includes(p.region))throw Error('invalid settlement supply geography');
  if(scope&&(worldAnnihilated(s,scope)||terrainCondition(s,scope)===0))throw Error('settlement ground unavailable');
  if(!s.economy?.professions?.[professionId]?.skills.includes(skill)||own(p,'profession')!==own(p,'skill')||!own(types,p.type)&&(!contextual||!p.name||!p.culture)||own(p,'name')&&!label(p.name,100)||own(p,'culture')&&!label(p.culture,1000))throw Error('invalid settlement community');
  const place='settlement-'+s.revision,shop=place+'-exchange',notice='fact-'+place,kind=types[p.type],name=p.name??kind.names[draw(s,kind.names.length)]+' '+s.revision,culture=p.culture??kind.culture,seconds=3600+draw(s,5)*1800;
  if(!own(s.world?.entities,hub)||!own(s.world.entities,p.region)||!own(s.goods.stocks,source)||(s.goods.stocks[source][p.item]??0)<4||(s.economy.balances[source]??0)<20||own(s.world.entities,place))throw Error('settlement supplies unavailable');
+ const civic=p.civic,cohort=place+'-civilians';
+ // A civic founding is optional for legacy introductions. Its anonymous residents
+ // are additional to the named actors; provisions and treasury come from real assets.
+ if(own(p,'civic')&&(!only(civic,['founder','population','food','storage','productivity','provisions','coins'])||!id(civic.founder)||!id(civic.food)||!own(s.organisations,civic.founder)||s.goods.items[civic.food]?.kind!=='food'||!int(civic.population,1,1000000)||!int(civic.storage,1,1000000000)||!int(civic.productivity,1,100)||!int(civic.provisions,0,civic.storage)||!int(civic.coins,0,Number.MAX_SAFE_INTEGER-20)||(s.goods.stocks[source][civic.food]??0)<civic.provisions+(civic.food===p.item?4:0)||s.economy.balances[source]-20<civic.coins))throw Error('civilian founding supplies unavailable');
  const entity=(kind,name,summary,links)=>({kind,name,summary,links}),link=id=>({kind:'entity',id}),fact={entityId:place,text:name+' is a '+p.type+' settlement connected to '+s.world.entities[hub].name+'. '+culture+' Its exchange offers paid '+skill+' apprenticeships and finite trade.',kind:'fact',discovery:'narrative'};
  const route=(from,to,hidden=false)=>({location:from,progress:0,travel:{to,seconds,cost:0,requires:['walk'],...(hidden?{concealed:true,knowledge:notice}:{})}});
  const trade=(location,kind,vendor,price)=>({location,progress:0,goods:{kind,vendor,price,item:p.item,quantity:2,cost:0,seconds:300,dc:0,uses:12,requiresKnowledge:[notice]}});
@@ -31,7 +35,7 @@ export function expandSettlement(s,p,register){
  [place+'-apprentice']:profession('apprentice',{skill,development:{skills:[skill],challenge:40}}),
  [place+'-work']:profession('work',{requiresSkills:[skill],development:{skills:[skill],challenge:55}})
  };
- register(s,{entities:{[place]:entity('settlement',name,culture,[link(p.region),link(hub)]),[shop]:entity('market',name+' Exchange','Finite local stock and employment.',[link(place)])},facts:{[notice]:fact},accounts:[shop],stocks:{[shop]:{}},targets,...(scope?{regionalLocations:{[place]:scope}}:{})});
+ register(s,{entities:{[place]:entity('settlement',name,culture,[link(p.region),link(hub)]),[shop]:entity('market',name+' Exchange','Finite local stock and employment.',[link(place)]),...(civic?{[cohort]:entity('organisation',name+' Civil Community','Local civilian community and communal provisions.',[link(place),link(civic.founder)])}:{})},facts:{[notice]:fact},accounts:[shop,...(civic?[cohort]:[])],stocks:{[shop]:{},...(civic?{[cohort]:{}}:{})},...(civic?{civilianSettlements:{[cohort]:{name,location:place,founder:civic.founder,food:civic.food,population:civic.population,storage:civic.storage,productivity:civic.productivity,governance:true}}}:{}),targets,...(scope?{regionalLocations:{[place]:scope}}:{})});
  // Use the same generator and native registration, not a duplicate actor store.
  const pop=populationInputs(s,{location:place,count:p.residents,knownFacts:[notice],...(contextual?{race:'random'}:{})});
  for(const [i,[a,x]] of Object.entries(pop.batch.actors).entries()){
@@ -43,8 +47,9 @@ export function expandSettlement(s,p,register){
  register(s,pop.batch);Object.assign(s.populationOrigins??={},pop.records);
  s.economy.balances[source]-=20;s.economy.balances[shop]=20;
  s.goods.stocks[source][p.item]-=4;if(!s.goods.stocks[source][p.item])delete s.goods.stocks[source][p.item];s.goods.stocks[shop][p.item]=4;
+ if(civic){s.economy.balances[source]-=civic.coins;s.economy.balances[cohort]=civic.coins;if(civic.provisions){s.goods.stocks[source][civic.food]-=civic.provisions;if(!s.goods.stocks[source][civic.food])delete s.goods.stocks[source][civic.food];s.goods.stocks[cohort][civic.food]=civic.provisions;}}
  const record={region:p.region,type:p.type,hub,source,shop,item:p.item,fact:notice,residents:Object.keys(pop.records),revision:s.revision,time:s.time,seconds,...(contextual?{contextual:true}:{})};
- (s.expandedSettlements??={})[place]=record;return {settlement:place,name,residents:record.residents,openingTransfer:{from:source,to:shop,coins:20,item:p.item,quantity:4}};
+ (s.expandedSettlements??={})[place]=record;return {settlement:place,name,residents:record.residents,openingTransfer:{from:source,to:shop,coins:20,item:p.item,quantity:4},...(civic?{civilianSettlement:cohort,civicTransfer:{from:source,to:cohort,coins:civic.coins,item:civic.food,quantity:civic.provisions}}:{})};
 }
 export function validateSettlements(s){
  if(own(s,'expandedSettlements')&&!rec(s.expandedSettlements))throw Error('invalid settlements');

@@ -84,9 +84,9 @@ export function populationInputs(s,p){
  const list=(x,max)=>Array.isArray(x)&&x.length>0&&x.length<=max&&new Set(x).size===x.length&&x.every(id);
  if(p.birth&&(p.livelihood!==undefined||p.nativeTraining!==undefined||p.knownFacts!==undefined))throw Error('newborn contextual obligations');
  if(p.knownFacts!==undefined&&(!list(p.knownFacts,24)||p.knownFacts.some(k=>!own(s.world.facts,k))))throw Error('invalid resident knowledge');
- const local=k=>{const t=s.targets[k];return t&&t.location===p.location&&!t.secret&&!t.context;};
+ const localTraining=k=>{const t=s.targets[k];return t&&t.location===p.location&&!t.secret&&!t.context;};
  if(p.livelihood!==undefined&&!rec(p.livelihood))throw Error('invalid resident livelihood');
- if(p.nativeTraining!==undefined&&(!law||!list(p.nativeTraining,8)||p.nativeTraining.some(k=>!local(k)||s.targets[k][p.discipline]?.law!==law)))throw Error('invalid local native training');
+ if(p.nativeTraining!==undefined&&(!law||!list(p.nativeTraining,8)||p.nativeTraining.some(k=>!localTraining(k)||s.targets[k][p.discipline]?.law!==law)))throw Error('invalid local native training');
  const careers=new Set(Object.keys(p.livelihood?.opportunities??{}).map(k=>s.targets[k]?.profession?.profession).filter(Boolean));
  const goals=(p.nativeTraining??[]).map((targetId,i)=>({id:'native-training-'+i,intent:'cultivate-'+p.discipline,targetId,motive:'growth',priority:60,repeat:true,done:false}));
  let parents=[],houses=[],birthOrder=0,race=p.race??'human',subtype=p.subtype,mixedHeritage=p.mixedHeritage;
