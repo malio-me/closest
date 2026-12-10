@@ -1,7 +1,7 @@
 import {scopeContains,terrainImpact,annihilateWorld} from './world-scope.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectPersonalTerrain} from './arcane-apex.mjs';
-import {protectRunicTerrain} from './runic.mjs';
+import {protectRunicTerrain,interceptRunicThreshold} from './runic.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {architectureCondition,combatNativeFunctionBlocked} from './native-trauma.mjs';
 import {staminaRecovery,naturalRecovery} from './physical-health.mjs';
@@ -150,14 +150,14 @@ function prepareReposition(s,a,t,seconds,reinforcement){
 }
 export function applyReposition(s,q,p,success){
  if(!success)return {kind:'reposition',moved:false};
- const a=s.actors[q.actorId];a.combatCoordinates={location:a.location,...p.to};
+ const a=s.actors[q.actorId],threshold=!p.spatialExchange?interceptRunicThreshold(s,q.actorId,p.from,p.to):null,to=threshold?.point??p.to;a.combatCoordinates={location:a.location,...to};
  delete a.combatGuard;clearGroupMovement(s,q.actorId);
  const m=p.mount;
  if(m){
   const b=s.actors[m.beast];b.mana-=m.cost;if(m.staminaCost)b.living.health.stamina-=m.staminaCost;
-  b.combatCoordinates={location:b.location,...p.to};delete b.combatGuard;clearGroupMovement(s,m.beast);
+  b.combatCoordinates={location:b.location,...to};delete b.combatGuard;clearGroupMovement(s,m.beast);
  }
- return {kind:'reposition',moved:true,from:p.from,to:p.to,distance:p.distance,arrivedAt:s.time,...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
+ return {kind:'reposition',moved:true,from:p.from,to:{...to},distance:threshold?distance(p.from,to):p.distance,arrivedAt:s.time,...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
 }
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.

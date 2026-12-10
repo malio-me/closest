@@ -1161,3 +1161,24 @@ test('a personal Runic signature develops a finite independently charged network
  const work=prepareCreationRunic(n,request,task,{recipe:'network-work'},prepareRunicUse);assert.equal(work.donor,donor);assert.ok(work.donorCharge>0);assert.equal(work.cost,0);
  n.runicArtifacts[donor].charge=0;assert.equal(prepareCreationRunic(n,request,task,{recipe:'network-work'},prepareRunicUse).reason,'creation-runic-workshop');
 });
+
+test('a personal Runic threshold consumes real inscription charge and interrupts a traversing actor at the marked point',async()=>{
+ const {inspectOriginalRunic}=await import('./engine.mjs');
+ let s=midThrough(7,middleSetup(2,{focus:'glyph-comprehension'}));s.embodiedAscension=true;s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);s.runicLaws.ra.materials.plate.families.push('structure');validate(s);
+ const learn=gm(s,{targets:{learnBind:t('study-glyph','structure-bind')}});assert.equal(learn.result.status,'committed',JSON.stringify(learn.result));s=learn.state;while((s.runic.a.study['structure-bind']??0)<s.runicLaws.ra.glyphs['structure-bind'].study)s=step(s,'learnBind');
+ const design={name:'The Vermilion Torii',glyphs:['structure-bind'],material:'plate',core:'crystal',personal:true};
+ const p=inspectOriginalRunic(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const made=resolve(s,{...q(s,p.targetId),inputs:p.inputs},'player');assert.ok(made.result.success,JSON.stringify(made.result));s=made.state;
+ while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');s=step(s,p.patternId+'-inscribe');s=step(s,p.patternId+'-charge');s=step(s,p.patternId+'-use-0','attempt');
+ const site=p.siteId;s.actors.a.combatCoordinates={location:'yard',x:10,y:0};s.actors.b.location='yard';s.actors.b.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.mana=100;
+ const route=(actorId,from,to)=>({location:'yard',progress:0,context:{actorId,description:'Walk across the courtyard',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from,to,requires:['movement'],repeatable:true}});
+ const seal=t('inscribe-personal-threshold',site,{amount:2,appearance:'A vermilion gate of suspended calligraphy',point:{x:10,y:0},seconds:4});
+ const reg=gm(s,{targets:{seal,walkThrough:route('b',{x:0,y:0},{x:20,y:0}),walkAway:route('b',{x:10,y:0},{x:20,y:0}),walkBack:route('b',{x:20,y:0},{x:0,y:0}),finishBack:route('b',{x:10,y:0},{x:0,y:0})}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const empty=structuredClone(s);empty.runicArtifacts[site].charge=0;reject(empty,'seal');
+ const before=s.runicArtifacts[site].charge,req=q(s,'seal'),armed=resolve(s,req,'player');assert.equal(armed.result.status,'committed',JSON.stringify(armed.result));assert.ok(armed.result.success);assert.ok(armed.state.runicArtifacts[site].charge<before);assert.equal(armed.state.runicArtifacts[site].personalThreshold.remaining,2);assert.deepEqual(resolve(armed.state,req,'player'),armed);s=armed.state;reject(s,'seal');
+ const move=(n,key)=>{const request={...q(n,key,'attempt'),actorId:'b'},out=resolve(n,request,'buyer');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'buyer'),out);validate(out.state);return out;};
+ const prepaid=s.runicArtifacts[site].charge,first=move(s,'walkThrough');assert.equal(first.result.combat.threshold.site,site);assert.deepEqual(first.result.combat.to,{x:10,y:0});assert.deepEqual(first.state.actors.b.combatCoordinates,{location:'yard',x:10,y:0});assert.equal(first.state.runicArtifacts[site].personalThreshold.remaining,1);assert.equal(first.state.runicArtifacts[site].charge,prepaid);
+ const escape=move(first.state,'walkAway');assert.equal(escape.result.combat.threshold,undefined);assert.equal(escape.state.actors.b.combatCoordinates.x,20);
+ const second=move(escape.state,'walkBack');assert.equal(second.result.combat.threshold.remaining,0);assert.equal(second.state.actors.b.combatCoordinates.x,10);assert.equal(second.state.runicArtifacts[site].personalThreshold.contacts,2);
+ const final=move(second.state,'finishBack');assert.equal(final.state.actors.b.combatCoordinates.x,0);assert.equal(final.result.combat.threshold,undefined);
+ const free=move(final.state,'walkThrough');assert.equal(free.state.actors.b.combatCoordinates.x,20);assert.equal(free.result.combat.threshold,undefined);assert.equal(free.state.runicArtifacts[site].charge,prepaid);
+});

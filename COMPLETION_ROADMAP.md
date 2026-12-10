@@ -1,3 +1,7 @@
+## 10 December — personal Runic thresholds
+
+Previous exact Soul revision 50ae4c0 passed 262/262 focused tests (48498809743). Distinct Runic manifestation: a proved personal core inscription bearing binding grammar can project an individually authored stationary threshold onto a witnessed local point. Paid finite activations convert actual crossing into an interrupted traversal at that point, with no new actor, free charge, extra damage, or duplicate action. The earliest active threshold along a real movement segment triggers; owner exempt, endpoint and departure excluded (can step away), spatial exchange exempt, mounted movement preserves rider/mount cohesion. Costs are paid in advance, and destroyed/expired/depleted inscriptions cannot interrupt. Candidate Relic Artificer minimum, 180 seconds, one to three contacts; ordinary movement time and exertion charged for attempted route. Full transaction test authored, CI pending. No campaign migration or main merge. This is a native expressive operation, not a universal template or named canon manifestation.
+
 # Elyndra — completion roadmap and binding design direction
 
 ## 10 December — personal Soul resonance networks
