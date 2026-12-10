@@ -146,6 +146,28 @@ test('a personal divine edict manifests an actual local rule and disarms paid we
  const remote=structuredClone(s);remote.actors.other.location='realm';assert.equal(enforceDivineEdict(remote,attacker,victim,weapon,'kinetic',true),null);
  const expired=structuredClone(s);expired.time=m(expired).edict.until;assert.equal(enforceDivineEdict(expired,attacker,victim,weapon,'kinetic',true),null);
  const dismissed=structuredClone(s);act(dismissed,dismiss);assert.equal(enforceDivineEdict(dismissed,attacker,victim,weapon,'kinetic',true),null);
+ // Reuse the rival's earned ordinary manifestation and advance through
+ // actual opposition before contesting the personal rule in their shared realm.
+ const contested=structuredClone(dismissed);
+ contested.actors.god.location='realm';contested.actors.rival.location='realm';
+ fill(contested,c);steps(contested,7,c);fill(contested,c);
+ if(m(contested,c).manifestation.until>contested.time&&m(contested,c).manifestation.remaining)act(contested,op('dismiss-authority','rival-hearth'),c);
+ if(m(contested).manifestation.until>contested.time&&m(contested).manifestation.remaining)act(contested,op('dismiss-authority'));
+ act(contested,op('manifest-authority'));act(contested,op('manifest-authority','rival-hearth'),c);
+ act(contested,contested.targets['rival-opposition']=op('oppose-manifestation','rival-hearth',{rival:a}),c);
+ assert.equal(r(contested,c),8);
+ act(contested,op('manifest-personal-edict','hearth',{expression,seconds:4}));
+ const contest=op('contest-personal-edict','rival-hearth',{rival:a,seconds:4});
+ const preparation=plan(contested,contest,c);assert.ok(!preparation.reason,JSON.stringify(preparation));assert.equal(preparation.deu,100000);
+ const remoteRival=structuredClone(contested);remoteRival.actors.rival.location='hill';assert.equal(plan(remoteRival,contest,c).reason,'divine-capability');
+ const unknownRival=structuredClone(contested);unknownRival.actors.rival.knowledge=unknownRival.actors.rival.knowledge.filter(x=>x!=='domain-fact');assert.equal(plan(unknownRival,contest,c).reason,'divine-capability');
+ const dryRival=structuredClone(contested);m(dryRival,c).deu=0;assert.equal(plan(dryRival,contest,c).reason,'divine-essence');
+ const failed=structuredClone(contested),beforeUses=m(failed,c).manifestation.remaining,beforeEssence=m(failed,c).deu;
+ const failedContest=act(failed,contest,c,false);assert.equal(failedContest.contestedEdict.suppressed,0);assert.equal(m(failed,c).manifestation.remaining,beforeUses-1);assert.equal(m(failed,c).deu,beforeEssence-preparation.deu);assert.equal(m(failed).edict.remaining,4);
+ const learnedRule=structuredClone(m(contested).personalEdicts),rankBefore=r(contested,c),expiry=m(contested).edict.until;
+ const opposed=act(contested,contest,c);assert.equal(opposed.contestedEdict.suppressed,1);assert.equal(m(contested).edict.remaining,3);assert.equal(m(contested).edict.until,expiry);assert.equal(r(contested,c),rankBefore);assert.deepEqual(m(contested).personalEdicts,learnedRule);
+ validateGodhood(contested);
+
  const dead=structuredClone(s);dead.actors.god.living.health.hp=0;assert.equal(enforceDivineEdict(dead,attacker,victim,weapon,'kinetic',true),null);
  for(let i=0;i<4;i++){const before=structuredClone(s.actors.other.living.health);const receipt=enforceDivineEdict(s,attacker,victim,weapon,'kinetic',true);assert.equal(receipt.remaining,3-i);assert.equal(receipt.enforcements,i+1);assert.equal(s.goods.equipment.other,undefined);assert.equal(s.goods.stocks.other.sword,1);assert.deepEqual(s.actors.other.living.health,before);assert.equal(enforceDivineEdict(s,attacker,victim,weapon,'kinetic',true),null);s.goods.equipment.other={weapon:'sword'};}
  assert.equal(enforceDivineEdict(s,attacker,victim,weapon,'kinetic',true),null);assert.equal(m(s).personalEdicts[expression.id].enforcements,4);assert.equal(s.goods.equipment.other.weapon,'sword');validateGodhood(s);
