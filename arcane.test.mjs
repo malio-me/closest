@@ -1820,6 +1820,24 @@ test('an individually authored early Arcane projection guides a real remote cast
  while(!s.arcane.a.spells[id].proven){s=fill(s);const p=act(s,id+'-prove');if(p.result.status==='committed'){assert.ok(p.result.success);s=p.state;}else s=step(s,id+'-practice');}
  s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b={...structuredClone(rivalBody),controller:'defender',combatCoordinates:{location:'yard',x:40,y:0}};s.arcane.b=structuredClone(rivalCircuit);
  s.world.entities.rival={kind:'person',name:'Known rival',summary:'Local opponent',links:[{kind:'actor',id:'b'}],revision:s.revision};s.world.facts['fact-rival']={entityId:'rival',kind:'fact',text:'Known rival',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-rival');
+ // An independent owner can actually choose a first projected figure
+ // from its own proven sustained grammar, without a registered lesson.
+ {
+  const {arcaneTacticalForm,reactiveCombatGoals}=await import('./npc-combat.mjs');
+  const {inspectArcaneManifestation}=await import('./engine.mjs');
+  let duel=structuredClone(s);
+  const h=duel.actors.a.living.health;h.hp=h.maxHp;h.stamina=h.maxStamina;
+  duel.actors.a.controller='world';duel.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  // A nearby known assailant supplies the ordinary independent threat.
+  duel.actors.b.combatCoordinates.x=5;
+  duel.targets['projection-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+  validate(duel);const probe=resolve(duel,{...q(duel,'projection-probe','attempt'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));duel=probe.state;
+  const request=nextNpcTurn(duel,'world');assert.equal(request.actorId,'a');
+  const raised=resolve(duel,request,'world');assert.equal(raised.result.status,'committed',JSON.stringify(raised.result));
+  assert.equal(raised.result.arcaneCultivation?.kind,'sustain-spell',JSON.stringify(raised.result));assert.ok(raised.result.success,JSON.stringify(raised.result));assert.equal(raised.state.arcane.a.middle.sustained.spell,id);
+  assert.equal(raised.state.arcane.a.middle.personalProjections[id].uses,0);assert.equal(raised.result.manaDelta,-2*av(duel).spells[id].mu-duel.arcaneLaws.ac.middle.sustainCost);assert.deepEqual(resolve(raised.state,request,'world'),raised);validate(raised.state);
+  const follow=inspectCombatComposition(raised.state,'a','gm',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}});assert.ok(follow.ready,JSON.stringify(follow));
+ }
  const expression={mode:'projection',name:'The Lantern Marionette',appearance:'A hollow paper figure lit by a copper flame'};
  const registered=gm(s,{targets:{puppet:t('sustain-spell',{subject:id,expression,seconds:8}),guide:t('guide-projection',{subject:id,expression:{x:14,y:0},seconds:3}),beyond:t('guide-projection',{subject:id,expression:{x:22,y:0},seconds:3})}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const cast=(n,projection=true)=>inspectCombatComposition(n,'a','player',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'committed',investment:1,...(projection?{projection:true}:{})}});
@@ -1830,6 +1848,14 @@ test('an individually authored early Arcane projection guides a real remote cast
  // The rival must survive the first contact; subsequent casts are not
  // allowed against a defeated target. Use its independently attained body.
  assert.ok(hit.state.actors.b.living.health.hp>0,JSON.stringify(hit.result.combat));
+ // An already acquired expression is reconstructible in another local
+ // scene without depending on the earlier bespoke training target.
+ {
+  let branch=fill(hit.state);branch.time=Math.max(branch.time,branch.arcane.a.middle.sustained.until);
+  branch.actors.a.location='east';branch.actors.a.combatCoordinates={location:'east',x:0,y:0};
+  const opt=nativeProgressionOptions(branch,'a','player').find(x=>x.kind==='sustain-spell'&&x.subject===id&&x.expression?.mode==='projection');assert.ok(opt,JSON.stringify(nativeProgressionOptions(branch,'a','player')));
+  const old=structuredClone(branch.arcane.a.middle.personalProjections[id]),request=q(branch,opt.targetId),out=resolve(branch,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.state.arcane.a.middle.sustained.location,'east');assert.deepEqual(out.state.arcane.a.middle.personalProjections[id],old);assert.equal(out.result.manaDelta,-opt.manaCost);validate(out.state);
+ }
  // A genuinely demonstrated foundation can route additional compatible spells.
  const member={arcaneCast:{spell:'spell-1',application:'heat',opponent:'b',tempo:'quick',investment:1,projection:id}};
  assert.equal(inspectCombatComposition(hit.state,'a','player',member).ready,false);

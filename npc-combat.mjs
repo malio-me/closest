@@ -95,11 +95,11 @@ function spatialChange(s,a,c,awareness){
 export function arcaneTacticalForm(s,a,t){
  const p=t.arcane,m=s.arcane?.[a];
  if(!p||!m||p.law!==m.law||s.embodiedAscension!==true)return null;
- const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[p.kind];
+ const form={'raise-release':'release','raise-domain':'domain','raise-world':'world','sustain-spell':'projection'}[p.kind];
  if(!form)return null;
- const records=form==='world'?m.apex?.personalWorlds:form==='release'?m.advanced?.personalReleases:m.advanced?.personalDomains,x=records?.[p.subject];
+ const records=form==='world'?m.apex?.personalWorlds:form==='release'?m.advanced?.personalReleases:form==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,x=records?.[p.subject];
  if(x)return form;
- if(!p.expression||!p.subject?.startsWith('original-spell-')||!m.spells[p.subject]?.proven||!m.advanced?.integrated?.includes(p.subject)||!s.actors[a].knowledge.includes(s.arcaneSpells[p.subject]?.manual)||!s.world?.entities[p.subject]?.links.some(v=>v.kind==='actor'&&v.id===a))return null;
+ if(!p.expression||!p.subject?.startsWith('original-spell-')||!m.spells[p.subject]?.proven||(form==='projection'?p.expression.mode!=='projection'||!s.arcaneSpells[p.subject]?.sustained:!m.advanced?.integrated?.includes(p.subject))||!s.actors[a].knowledge.includes(s.arcaneSpells[p.subject]?.manual)||!s.world?.entities[p.subject]?.links.some(v=>v.kind==='actor'&&v.id===a))return null;
  return form;
 }
 export function tacticalAdjustment(s,a,g,p,awareness){
@@ -130,11 +130,11 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   if(threat&&arcaneForm){
    const magical=[...awareness.threats.values()].some(x=>x.kind==='magical');
    if(!magical&&traits.ambition<=caution)return -100;
-   const target=s.targets[g.targetId].arcane,m=s.arcane[a],records=arcaneForm==='world'?m.apex?.personalWorlds:arcaneForm==='release'?m.advanced?.personalReleases:m.advanced?.personalDomains,learned=records?.[target.subject]?.witnessed.includes(target.subject);
+   const target=s.targets[g.targetId].arcane,m=s.arcane[a],records=arcaneForm==='world'?m.apex?.personalWorlds:arcaneForm==='release'?m.advanced?.personalReleases:arcaneForm==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,learned=arcaneForm==='projection'?records?.[target.subject]?.uses>0:records?.[target.subject]?.witnessed.includes(target.subject);
    // Novel expression has an uncertainty cost. Temperament distinguishes
    // spatially distributed preparation from a mobile close-body mantle.
    const style=target.expression?.mode==='relay'?Math.floor((caution-traits.ambition)/8):0;
-   return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)+(magical&&arcaneForm!=='release'?Math.floor(caution/3):0)+(learned?5:-5)+style-costPressure(s,a,p)-Math.min(20,p.action.seconds);
+   return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)+(magical&&['domain','world'].includes(arcaneForm)?Math.floor(caution/3):0)+(learned?5:-5)+style-costPressure(s,a,p)-Math.min(20,p.action.seconds);
   }
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].mysticism?.kind==='sanctify'||s.targets[g.targetId].godhood?.kind==='fortify-manifestation')){
    return [...awareness.threats.values()].some(x=>['magical','spiritual'].includes(x.kind))?60+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
