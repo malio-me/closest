@@ -850,13 +850,29 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  {
   let n=structuredClone(s);const fanDesign={name:'Imperial Court Fan',template:k,manifestation:'application',application:'sweep',appearance:'A fan of condensed jade blades'},shellDesign={name:'Feather Mantle',template:k,manifestation:'application',application:'ward',appearance:'Interlocking feather armour'};
   const fanCreated=create(n,fanDesign);n=fanCreated.state;const fan=fanCreated.id;const shellCreated=create(n,shellDesign);n=shellCreated.state;const shell=shellCreated.id;
+  const bindingCreated=create(n,{name:'Jade Palace Prison',template:k,manifestation:'application',application:'binding',appearance:'A lattice of intertwined jade blades'});n=bindingCreated.state;const prison=bindingCreated.id;
   const root=x=>conceptRecord(x,k);
-  assert.equal(conceptRecord(n,fan),undefined);assert.equal(conceptRecord(n,shell),undefined);assert.ok(root(n).developedApplications.every(x=>x.proven));assert.equal(root(n).developedApplications.length,2);
+  assert.equal(conceptRecord(n,fan),undefined);assert.equal(conceptRecord(n,shell),undefined);assert.ok(root(n).developedApplications.every(x=>x.proven));assert.equal(root(n).developedApplications.length,3);
   assert.equal(options(n).some(x=>x.kind==='raise-personal-blades'&&[fan,shell].includes(x.subject)),false);assert.equal(sweepPlan(n,fan).ready,false);assert.equal(wardPlan(n,shell).ready,false);
   n=raiseConcept(n,k);const expiry=root(n).until;assert.equal(root(n).remaining,1000);n.actors.b.combatCoordinates.x=12;
   const sweepResult=use(n,sweepPlan(n,fan));assert.ok(sweepResult.result.combat.impacts.every(x=>x.hit&&x.damage>0));assert.equal(sweepResult.result.techniqueUse.personalManifestation.name,design.name);assert.equal(sweepResult.result.techniqueUse.personalManifestation.developedApplication.id,fan);n=sweepResult.state;assert.equal(root(n).remaining,994);assert.equal(root(n).until,expiry);assert.ok(root(n).developedApplications.find(x=>x.id===fan).demonstrated);
   const breath=view(n,'a','player').combatOptions.find(x=>x.kind==='recover'&&x.ready);if(breath)n=step(n,breath.targetId,'attempt');const guardResult=use(n,wardPlan(n,shell));assert.equal(guardResult.result.techniqueUse.personalManifestation.developedApplication.id,shell);n=guardResult.state;assert.equal(root(n).remaining,988);assert.equal(root(n).until,expiry);assert.equal(n.martial.a.personalBlades.technique,k);assert.equal(n.martial.a.parallelBlades,undefined);
   n.actors.b.combatCoordinates.x=1;n.actors.b.attribute=1000;n=gm(n,{targets:{'shared-application-opposition':{location:'yard',progress:0,context:{actorId:'b',description:'Sparring blow',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:30,damageKind:'kinetic'}}}}).state;const attack=resolve(n,{...q(n,'shared-application-opposition','attempt'),actorId:'b'},'defender');assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));assert.ok(attack.result.combat.counter?.absorbed>0);n=attack.state;assert.ok(root(n).developedApplications.find(x=>x.id===shell).demonstrated);assert.equal(root(n).remaining,988);
+  // Binding is a learned application of this same deployment, not a
+  // second independently raised blade. Its hold survives expenditure of
+  // the last six blades, but not expiration of the actual parent.
+  const bindingBranch=structuredClone(n);bindingBranch.actors.b.attribute=10;bindingBranch.actors.b.combatCoordinates.x=8;
+  Object.assign(bindingBranch.actors.a.living.health,{stamina:100,maxStamina:100});
+  Object.assign(bindingBranch.actors.b.living.health,{stamina:100,maxStamina:100});
+  bindingBranch.martial.a.personalBlades.remaining=6;
+  const bind=inspectCombatComposition(bindingBranch,'a','player',{martialBind:{technique:prison,opponent:'b'}});assert.ok(bind.ready,JSON.stringify(bind));
+  const bindingHp=bindingBranch.actors.b.living.health.hp,held=use(bindingBranch,bind);
+  assert.equal(held.result.combat.phase,'bound');assert.equal(held.result.techniqueUse.personalManifestation.developedApplication.id,prison);
+  assert.equal(root(held.state).remaining,0);assert.equal(held.state.actors.b.living.health.hp,bindingHp);
+  assert.equal(view(held.state,'b','defender').combatHold.phase,'bound');
+  assert.ok(root(held.state).developedApplications.find(x=>x.id===prison).demonstrated);
+  const released=use(held.state,inspectCombatComposition(held.state,'a','player',{control:{mode:'release',opponent:'b'}}));assert.equal(released.state.actors.b.combatHold,undefined);
+  const expiredHold=structuredClone(held.state);expiredHold.time=expiry;assert.equal(view(expiredHold,'b','defender').combatHold,undefined);
   const exhausted=structuredClone(n);exhausted.martial.a.personalBlades.remaining=5;assert.equal(wardPlan(exhausted,shell).ready,false);assert.equal(sweepPlan(exhausted,fan).ready,false);validate(n);
   const expired=structuredClone(n);expired.time=expiry;assert.equal(sweepPlan(expired,fan).ready,false);assert.equal(wardPlan(expired,shell).ready,false);
  }
