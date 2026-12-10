@@ -328,6 +328,7 @@ export function actionWindows(r){
    const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[x.kind];
    if(form){const active=form==='world'?x.apex?.world:x.advanced?.[form];if(active?.active)changes.push(row('Manifestation',label(form)),row('Expires at',active.until));}
   }
+  if(r.success===true&&key==='dimensional'&&x.dismissedMark){const d=x.dismissedMark;changes.push(row('Personal spatial mark',label(d.id)),row('Released exchanges',d.released),row('Manifestation','Dismissed'));}
   if(r.success===true&&key==='dimensional'&&x.disruptedMark){const d=x.disruptedMark;changes.push(row('Disrupted manifestation',label(d.id)),row('Remaining spatial exchanges',d.remaining),row('Manifestation owner',label(d.owner)));}
   if(r.success===true&&key==='dimensional'&&x.freight){const f=x.freight;changes.push(row('Freight origin',label(f.from)),row('Freight destination',label(f.to)),row('Goods delivered',label(f.item)),row('Amount delivered',f.amount));}
   if(r.success===true&&key==='transmutation'&&x.dispatched){const d=x.dispatched;changes.push(row('Receiving institution',label(d.organisation)),row('Receiving depot',label(d.depot)),row('Goods delivered',label(d.item)),row('Amount delivered',d.amount));}
