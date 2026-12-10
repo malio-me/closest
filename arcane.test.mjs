@@ -1415,6 +1415,12 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  const expired=structuredClone(worldOnly);expired.time=expiry;const ordinary={...task(member,'illuminate','world'),arcaneUse:{spell:member,application:'illuminate'}};
  const live=prepareArcaneUse(worldOnly,{actorId:'a'},ordinary),past=prepareArcaneUse(expired,{actorId:'a'},ordinary);
  assert.equal(live.presence.foundation,root);assert.equal(live.presence.form,'world');assert.equal(past.presence,undefined);assert.equal(live.cost,past.cost);
+ const {manifestationResistance}=await import('./combat.mjs'),{intrinsicDurability,applyIntrinsicDurability}=await import('./native-durability.mjs');
+ const resistance=manifestationResistance(worldOnly,'a','magical');assert.equal(resistance.foundation,root);assert.ok(resistance.resistance>intrinsicDurability(worldOnly,'a').magical);
+ assert.equal(manifestationResistance(worldOnly,'a','kinetic'),null);assert.equal(manifestationResistance(expired,'a','magical'),null);
+ const impact={onSuccess:{damage:resistance.resistance+1,damageKind:'magical'}},mitigated=applyIntrinsicDurability(worldOnly,'a',{combatImpact:true},impact,true,resistance);
+ assert.equal(mitigated.plan.onSuccess.damage,1);assert.equal(mitigated.report.manifestation.foundation,root);
+
  assert.deepEqual(av(expired).apex.personalWorlds[root].applications,[member]);assert.equal(av(expired).apex.world.active,false);validate(expired);
  const remote=structuredClone(s);remote.actors.a.location='astral';assert.notEqual(prepareArcaneUse(remote,{actorId:'a'},ordinary).presence?.form,'world');
  const corrupt=structuredClone(s);corrupt.arcane.a.apex.personalWorlds[root].applications.push('spell-16');assert.throws(()=>validate(corrupt),/invalid personal World identity/);
