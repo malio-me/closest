@@ -136,6 +136,7 @@ test('evolved Astral Heart renews an exact funded sustained circuit without recr
  const before=s.actors.a.mana,request=q(s,'renew-sustained'),out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));
  const v=out.state.arcane.a.middle.sustained;assert.equal(v.until,Math.min(out.state.time+s.arcaneLaws.ac.middle.sustainDuration,original.until+30));assert.ok(v.until>original.until);assert.deepEqual({...v,until:original.until},original);assert.equal(out.state.actors.a.mana,before-8);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  const expired=structuredClone(s);expired.time=original.until;reject(expired,'renew-sustained');
+ const dismissal=nativeProgressionOptions(out.state,'a','player').find(x=>x.kind==='dismiss-sustained'&&x.subject==='spell-8');assert.ok(dismissal);const dismissed=resolve(out.state,q(out.state,dismissal.targetId),'player');assert.ok(dismissed.result.success,JSON.stringify(dismissed.result));assert.equal(dismissed.state.arcane.a.middle.sustained.until,dismissed.state.time);assert.equal(dismissed.state.actors.a.mana,out.state.actors.a.mana-2);assert.deepEqual(dismissed.state.arcane.a.spells,out.state.arcane.a.spells);validate(dismissed.state);
 });
 test('Heavenly Circuit Concordance transmits compatible refinement between proven spells, not mastery',()=>{const k='heavens-perfect-circuit';let s=evolveBoth(evolutionReady(k,8));s=step(s,'refine-7');const r=gm(s,{targets:{transfer:t('transmit-circuit',{source:'spell-7',subject:'spell-1'}),unproven:t('transmit-circuit',{source:'spell-7',subject:'spell-9'})}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;reject(s,'unproven');const v=av(s).mana;s=step(s,'transfer');assert.equal(av(s).mana,v-6);assert.ok(av(s).intermediate.refined.includes('spell-1'));assert.equal(act(s,'cast','attempt').result.manaDelta,-1);reject(s,'transfer');assert.equal(av(s).circle.number,8);});
 test('Myriad Essence Constellation comprehends multiple registered essences from a known manual, but still requires weaving and proof',()=>{const k='myriad-element-origin';let s=evolveBoth(evolutionReady(k,6));const r=gm(s,{arcaneSpells:{newpattern:{law:'ac',name:'Cooling breeze',components:['water','wind','lance'],seconds:2,manual:'fact-manual'}},targets:{studynew:t('study-constellation',{subject:'newpattern'}),weavenew:t('weave-spell',{subject:'newpattern'}),provenew:t('prove-spell',{subject:'newpattern'})}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;reject(s,'weavenew');const v=av(s).mana;s=step(s,'studynew');assert.equal(av(s).mana,v-5);assert.equal(av(s).principles.water,4);assert.equal(av(s).principles.wind,4);assert.equal(av(s).spells.newpattern,undefined);reject(s,'studynew');s=step(s,'weavenew');reject(s,'provenew');});
@@ -1126,6 +1127,7 @@ test('a personally invented proven Arcane formula can be developed into a paid n
  const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
  let s=fill(advancedReady(13,currentApexSetup()));
  assert.equal(s.arcane.a.circle,12);s=step(s,'study-vigor');s=fill(s);
+ const relayPeerBody=structuredClone(s.actors.a),relayPeerArcane=structuredClone(s.arcane.a);
  const components=s.arcaneSpells['spell-13'].components.map(k=>k==='light'?'vigor':k);
  const formula=inspectFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{name:'Cinderblood Mantle',components});assert.ok(formula.ready,JSON.stringify(formula));
  const subject=formula.spellId;
@@ -1176,6 +1178,22 @@ test('a personally invented proven Arcane formula can be developed into a paid n
   assert.deepEqual(av(n).advanced.release.anchors,[{x:24,y:0},{x:-12,y:0}]);reject(n,'lantern-direct','combat-out-of-reach','attempt');reject(n,'lantern-west','combat-out-of-reach','attempt');reject(n,'lantern-missing','arcane-capability','attempt');
   const choice=(relay)=>inspectCombatComposition(n,'a','player',{arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'committed',investment:1,manifestation:'release',relay}});assert.equal(choice(1).ready,false);const preview=choice(0);assert.ok(preview.ready,JSON.stringify(preview));
   const request={...q(n,preview.targetId,'attempt'),inputs:preview.inputs},used=host(n,request),receipt=used.history[request.requestId].result;assert.deepEqual(receipt.spellUse.relay,{index:0,origin:{x:24,y:0}});assert.equal(receipt.combat.contact.distance,26);assert.deepEqual(used.actors.a.combatCoordinates,n.actors.a.combatCoordinates);assert.deepEqual(used.arcane.a.advanced.personalReleases[subject].relayWitnesses,[0]);assert.equal(used.actors.a.mana,n.actors.a.mana+receipt.manaDelta);validate(used);
+  // A rival with known grammar can collapse just one actual outlet.
+  {
+   const {inspectArcaneManifestation}=await import('./engine.mjs');
+   let duel=structuredClone(used);duel.actors.b={...relayPeerBody,controller:'defender',combatCoordinates:{location:'yard',x:24,y:0}};duel.arcane.b=relayPeerArcane;
+   duel.actors.b.knowledge.push(duel.arcaneSpells[subject].manual);
+   const design={kind:'sever-release-outlet',subject:'spell-13',expression:{owner:'a',foundation:subject,index:0,point:{x:24,y:0}}};
+   const p=inspectArcaneManifestation(duel,'b','defender',design);assert.ok(p.ready,JSON.stringify(p));
+   const unseen=structuredClone(duel);unseen.actors.b.knowledge=unseen.actors.b.knowledge.filter(k=>k!==duel.arcaneSpells[subject].manual);assert.equal(inspectArcaneManifestation(unseen,'b','defender',design).ready,false);
+   const until=duel.arcane.a.advanced.release.until,history=structuredClone(duel.arcane.a.advanced.personalReleases),request={...q(duel,p.targetId,p.intent),actorId:'b',inputs:p.inputs},cut=resolve(duel,request,'defender');
+   assert.ok(cut.result.success,JSON.stringify(cut.result));duel=cut.state;assert.equal(duel.arcane.a.advanced.release.until,until);assert.deepEqual(duel.arcane.a.advanced.release.disabledOutlets,[0]);assert.deepEqual(duel.arcane.a.advanced.personalReleases,history);
+   duel.actors.b.combatCoordinates.x=50;assert.equal(compose(duel,{relay:0}).ready,false);
+   duel.actors.b.combatCoordinates.x=-30;assert.ok(compose(duel,{relay:1}).ready);assert.deepEqual(resolve(cut.state,request,'defender'),cut);
+   const repair={kind:'restore-release-outlet',subject,expression:{index:0}},preview=inspectArcaneManifestation(duel,'a','player',repair);assert.ok(preview.ready,JSON.stringify(preview));
+   const mana=duel.actors.a.mana,restored=resolve(duel,{...q(duel,preview.targetId,preview.intent),inputs:preview.inputs},'player');assert.ok(restored.result.success,JSON.stringify(restored.result));duel=restored.state;assert.equal(duel.actors.a.mana,mana-preview.manaCost);assert.equal(duel.arcane.a.advanced.release.until,until);assert.equal(duel.arcane.a.advanced.release.disabledOutlets,undefined);
+   const dismiss=nativeProgressionOptions(duel,'a','player').find(x=>x.kind==='dismiss-release'&&x.subject===subject);assert.ok(dismiss);const released=resolve(duel,q(duel,dismiss.targetId),'player');assert.ok(released.result.success,JSON.stringify(released.result));assert.equal(released.state.arcane.a.advanced.release.until,released.state.time);assert.deepEqual(released.state.arcane.a.advanced.personalReleases,history);validate(released.state);
+  }
   const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;reject(stale,'lantern-east','arcane-capability','attempt');
   let renewed=structuredClone(used);renewed.time=renewed.arcane.a.advanced.release.until;renewed=fill(renewed);
   const generic=gm(renewed,{targets:{'raise-known-lanterns':t('raise-release',{subject})}});assert.equal(generic.result.status,'committed',JSON.stringify(generic.result));renewed=generic.state;
@@ -1392,6 +1410,15 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   const p=inspectSpellApplication(s,'a','player',target,spell);assert.ok(p.ready,JSON.stringify(p));const request={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.spellUse.personalDomain,one);assert.equal(out.state.actors.a.mana,s.actors.a.mana-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
  }
  assert.deepEqual(av(s).advanced.personalDomains[one].witnessed,[one,two]);assert.equal(s.arcane.a.circle,15);validate(s);
+ // Dismissal is an actual paid action; the witnessed personal architecture
+ // remains available for re-expression, even if its first activation was composed.
+ {
+  const choice=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='dismiss-domain'&&x.subject===one);assert.ok(choice);
+  const before=structuredClone(s.arcane.a.advanced.personalDomains),request=q(s,choice.targetId),out=resolve(s,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.state.arcane.a.advanced.domain.until,out.state.time);
+  assert.equal(out.state.actors.a.mana,s.actors.a.mana-2);assert.deepEqual(out.state.arcane.a.advanced.personalDomains,before);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+  const n=fill(out.state),preview=inspectArcaneManifestation(n,'a','player',design);assert.ok(preview.ready,JSON.stringify(preview));
+  const restored=resolve(n,{...q(n,preview.targetId,preview.intent),inputs:preview.inputs},'player');assert.ok(restored.result.success,JSON.stringify(restored.result));assert.deepEqual(restored.state.arcane.a.advanced.personalDomains,before);validate(restored.state);
+ }
  // A mature personally authored light-bearing Domain develops a real
  // refracting boundary, not another generic resistance multiplier.
  {

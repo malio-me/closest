@@ -123,7 +123,7 @@ export function personalGiftCandidates(s,a){
    const proven=Object.entries(m.spells).filter(([,v])=>v.proven).map(([id])=>id);
    const manuals=Object.entries(s.arcaneSpells??{}).filter(([,v])=>v.law===m.law&&v.manual&&actor.knowledge.includes(v.manual));
    const action=(kind,subject,fields={})=>out.push({key:'arcane',target:{location:actor.location,progress:0,arcane:{law:m.law,kind,seconds:8,dc:8,...(subject!==undefined?{subject}:{}),...fields}}});
-   if(c.id==='infinite-astral-mana-heart')for(const subject of ['field','release','domain','world'])action('renew-manifestation',subject);
+   if(c.id==='infinite-astral-mana-heart'){for(const subject of ['field','release','domain','world'])action('renew-manifestation',subject);if(s.embodiedAscension===true)for(const v of [m.middle?.sustained,m.middle?.parallelSustained])if(v?.until>s.time)action('renew-manifestation','sustained',{source:v.spell});}
    if(c.id==='heavens-perfect-circuit')for(const dest of proven.filter(id=>!m.middle?.refined?.includes(id))){
     const source=(m.middle?.refined??[]).find(id=>proven.includes(id)&&['form','essence'].every(kind=>s.arcaneSpells[id].components.some(k=>l.principles[k].kind===kind&&s.arcaneSpells[dest].components.includes(k))));
     if(source)action('transmit-circuit',dest,{source});
