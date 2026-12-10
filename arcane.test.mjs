@@ -1545,7 +1545,7 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   const request=nextNpcTurn(npc,'world');assert.ok(request,'Peaceful practitioner has no selected growth action');assert.equal(request.actorId,'a');
   const out=resolve(npc,request,'world');assert.ok(out.result.success,JSON.stringify(out.result));
   assert.equal(out.result.arcaneCultivation.kind,'mature-manifestation');assert.equal(out.result.arcaneCultivation.maturedManifestation.form,'domain');assert.equal(out.result.arcaneCultivation.maturedManifestation.foundation,one);
-  assert.equal(out.state.actors.a.mana,before-npc.arcaneLaws.ac.advanced.integrationCost-av(npc).spells[one].mu);assert.equal(out.state.arcane.a.advanced.domain.until,expiry);
+  assert.equal(out.state.actors.a.mana,before-npc.arcaneLaws.ac.advanced.integrationCost-av(s).spells[one].mu);assert.equal(out.state.arcane.a.advanced.domain.until,expiry);
   assert.deepEqual(out.state.arcane.a.advanced.personalDomains[one].witnessed,[one,two]);assert.equal(out.state.arcane.a.advanced.personalDomains[one].maturation.length,1);assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
  }
  // Dismissal is an actual paid action; the witnessed personal architecture
@@ -1835,7 +1835,7 @@ test('an individually authored early Arcane projection guides a real remote cast
   const request=nextNpcTurn(duel,'world');assert.equal(request.actorId,'a');
   const raised=resolve(duel,request,'world');assert.equal(raised.result.status,'committed',JSON.stringify(raised.result));
   assert.equal(raised.result.arcaneCultivation?.kind,'sustain-spell',JSON.stringify(raised.result));assert.ok(raised.result.success,JSON.stringify(raised.result));assert.equal(raised.state.arcane.a.middle.sustained.spell,id);
-  assert.equal(raised.state.arcane.a.middle.personalProjections[id].uses,0);assert.equal(raised.result.manaDelta,-2*av(duel).spells[id].mu-duel.arcaneLaws.ac.middle.sustainCost);assert.deepEqual(resolve(raised.state,request,'world'),raised);validate(raised.state);
+  assert.equal(raised.state.arcane.a.middle.personalProjections[id].uses,0);assert.equal(raised.result.manaDelta,-2*av(s).spells[id].mu-duel.arcaneLaws.ac.middle.sustainCost);assert.deepEqual(resolve(raised.state,request,'world'),raised);validate(raised.state);
   const follow=inspectCombatComposition(raised.state,'a','gm',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}});assert.ok(follow.ready,JSON.stringify(follow));
  }
  const expression={mode:'projection',name:'The Lantern Marionette',appearance:'A hollow paper figure lit by a copper flame'};
