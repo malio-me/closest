@@ -1324,6 +1324,11 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
  u=cast(one,'heat','domain');recordAdvancedUse(s,l,m,{...u,spell:one},metrics);assert.deepEqual(d.personalDomains[one].witnessed,[two,one]);
  validateAdvancedState(s,'a',l,m,metrics);s.actors.a.location='yard';assert.equal(cast(two,'move','domain').reason,'arcane-capability');assert.equal(prepare(lattice).reason,'arcane-capability');assert.equal(advancedView(s,'a',m).advanced.release.active,true);
  s.time=d.domain.until;assert.equal(advancedView(s,'a',m).advanced.domain.active,false);assert.deepEqual(d.personalDomains[one].witnessed,[two,one]);validateAdvancedState(s,'a',l,m,metrics);
+ const attach=(id,parent,form)=>target('develop-application',id,{mode:'application',parent,form});
+ const extend=attach(child,one,'domain');validateAdvancedTarget(s,l,extend);assert.equal(prepare(attach(other,one,'domain')).reason,'arcane-capability');assert.equal(prepare(attach(two,one,'domain')).reason,'arcane-capability');
+ assert.equal(prepare(extend).cost,l.advanced.integrationCost);const oldExpiry=d.domain.until;applyAdvanced(s,'a',l,m,extend);assert.equal(d.domain.until,oldExpiry);assert.equal(prepare(extend).reason,'arcane-capability');assert.deepEqual(d.personalDomains[one].applications,[child]);assert.equal(cast(child,'illuminate','domain').reason,'arcane-capability');
+ activate(lattice);u=cast(child,'illuminate','domain');assert.equal(u.personalDomain,one);recordAdvancedUse(s,l,m,{...u,spell:child},metrics);assert.deepEqual(d.personalDomains[one].witnessed,[two,one,child]);validateAdvancedState(s,'a',l,m,metrics);
+ const invalid=structuredClone(s);invalid.arcane.a.advanced.personalDomains[one].applications.push(other);assert.throws(()=>validateAdvancedState(invalid,'a',l,invalid.arcane.a,metrics),/invalid personal Domain/);
 });
 
 
@@ -1351,4 +1356,15 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
  }
  assert.deepEqual(av(s).advanced.personalDomains[one].witnessed,[one,two]);assert.equal(s.arcane.a.circle,15);validate(s);
  const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.domain.until;assert.equal(av(expired).advanced.domain.active,false);assert.deepEqual(av(expired).advanced.personalDomains[one].witnessed,[one,two]);validate(expired);
+ s=expired;
+ const releaseTask=(spell,application)=>({...task(spell,application),arcaneUse:{spell,application,manifestation:'release'}});
+ const more=gm(s,{targets:{'mature-release':t('raise-release',{subject:one,expression:{mode:'mantle'}}),'develop-lantern':t('develop-application',{subject:two,expression:{mode:'application',parent:one,form:'release'}}),'release-heat':releaseTask(one,'heat'),'release-light':releaseTask(two,'illuminate')}});
+ assert.equal(more.result.status,'committed',JSON.stringify(more.result));s=more.state;reject(s,'develop-lantern');
+ if(av(s).advanced.release.active)s.time=s.arcane.a.advanced.release.until;s=step(fill(s),'mature-release');reject(s,'develop-lantern');
+ const first=inspectSpellApplication(s,'a','player','release-heat',one);assert.ok(first.ready,JSON.stringify(first));s=step(s,first.targetId,first.intent,first.inputs);
+ assert.deepEqual(av(s).advanced.personalReleases[one].witnessed,[one]);
+ s=fill(s);const expiry=s.arcane.a.advanced.release.until,request=q(s,'develop-lantern'),developed=resolve(s,request,'player');assert.equal(developed.result.success,true,JSON.stringify(developed.result));assert.equal(developed.result.arcaneCultivation.developedApplication.parent,one);assert.equal(developed.state.arcane.a.advanced.release.until,expiry);assert.equal(developed.state.actors.a.mana,s.actors.a.mana-s.arcaneLaws.ac.advanced.integrationCost);assert.deepEqual(resolve(developed.state,request,'player'),developed);s=developed.state;reject(s,'develop-lantern');
+ assert.deepEqual(av(s).advanced.personalReleases[one].applications,[two]);
+ if(av(s).advanced.release.active)s.time=s.arcane.a.advanced.release.until;s=step(fill(s),'mature-release');
+ const light=inspectSpellApplication(s,'a','player','release-light',two);assert.ok(light.ready,JSON.stringify(light));const use=resolve(s,{...q(s,light.targetId,light.intent),inputs:light.inputs},'player');assert.equal(use.result.success,true,JSON.stringify(use.result));assert.equal(use.result.spellUse.personalRelease,one);assert.equal(use.state.actors.a.mana,s.actors.a.mana-light.manaCost);assert.deepEqual(av(use.state).advanced.personalReleases[one].witnessed,[one,two]);validate(use.state);
 });

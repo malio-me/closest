@@ -247,7 +247,7 @@ export function actionWindows(r){
  if(r.glyphInsight){const x=r.glyphInsight;out.push(panel('runic-patterns','Glyph comprehension',[row('Glyph',label(x.glyph)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
  if(r.nativeExchange){const x=r.nativeExchange,y=x.reaction;out.push(panel('native-exchange',x.interrupted?'Native preparation interrupted':'Contested native action',[row('Responding opponent',label(y.actorId)),row('Response',label(y.kind)),row('Incoming damage',y.damage,'HP'),row('Time elapsed',x.endedAt-x.startedAt,'s'),row('Outcome',x.interrupted?'Preparation interrupted':r.success?'Completed':'Unsuccessful')],[],{tone:x.interrupted?'warning':'neutral'}));}
  if(r.nativeEnrollment)out.push(panel('native-enrollment','Native study commenced',[row('Discipline',label(r.nativeEnrollment.discipline)),row('Academy',label(r.nativeEnrollment.academy)),row('Location',label(r.nativeEnrollment.location))]));
- if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Manifestation',label(r.spellUse.manifestation)),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
+ if(r.spellUse)out.push(panel('spell-application','Arcane application',[row('Spell',label(r.spellUse.spell)),row('Outcome',r.success===false?'Unsuccessful':'Resolved'),row('Manifestation',label(r.spellUse.manifestation)),row('Personal foundation',label(r.spellUse.personalRelease??r.spellUse.personalDomain)),row('Stability',r.spellUse.stability)],[],{tone:r.success===false?'warning':'neutral'}));
  if(r.divine)out.push(panel('divinity','Divine identity attained',[row('Origin',label(r.divine.origin)),row('Linked identity',label(r.divine.divineId))]));
  if(r.arena)out.push(panel('arena-update','Supervised contest',[row('Action',label(r.arena.kind)),row('Status',label(r.arena.status)),row('Scored damage',r.arena.damage),row('Winner',label(r.arena.winner)),row('Standing gained',r.arena.standingAwards?.[r.arena.actor])]));
  if(r.social?.party)out.push(panel('party-agreement',r.social.party.beastBond?'Taming bond':'Travelling agreement',[row('Decision',label(r.social.party.kind)),row('Companion',label(r.social.party.companion))]));
@@ -316,6 +316,7 @@ export function actionWindows(r){
   if(key==='covenant'&&x.personalCommunion){changes.push(row('Personal communion',x.personalCommunion.name),row('Spirit',label(x.personalCommunion.spirit)),row('Teaching received',x.personalCommunion.fact));}
   if(key==='arcaneCultivation'&&r.success===true){
    if(['ignite','advance-circle'].includes(x.kind))changes.push(row('Attained circle',rank(x.circle)));
+   if(x.developedApplication)changes.push(row('Developed application',x.developedApplication.name),row('Personal foundation',label(x.developedApplication.parent)));
    const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[x.kind];
    if(form){const active=form==='world'?x.apex?.world:x.advanced?.[form];if(active?.active)changes.push(row('Manifestation',label(form)),row('Expires at',active.until));}
   }
