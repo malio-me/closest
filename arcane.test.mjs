@@ -1349,6 +1349,7 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
 test('an original Lattice Domain is actually raised, funded and witnessed through both personal formulas in the shared resolver',async()=>{
  const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
  let s=advancedReady(15,currentApexSetup());s=step(advancedProof(s,15),'circle-15');s=step(fill(s),'study-vigor');s=fill(s);
+ const screenPeerBody=structuredClone(s.actors.a),screenPeerArcane=structuredClone(s.arcane.a);
  const base=s.arcaneSpells['spell-15'].components;
  const create=(name,components)=>{
   const p=inspectOriginalFormula(s,'a','player',{name,components});assert.ok(p.ready,JSON.stringify(p));
@@ -1392,6 +1393,27 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   const stale=structuredClone(screen);stale.time=remaining+1;assert.deepEqual(refractDomainContact(stale,'b','c',null,impact),{physical:impact});validate(screen);
   screen.time=remaining;screen=step(fill(screen),'lattice-domain');assert.equal(screen.arcane.a.advanced.domain.screenOrigin,undefined);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,2);
   screen=step(screen,'glass-orchard');assert.equal(refractDomainContact(screen,'b','c',null,impact).physical.onSuccess.damage,40);validate(screen);
+  // An independently attained mage can disrupt the boundary through a
+  // known, paid light-shaping formula without cancelling the whole Domain.
+  const {prepareArcane}=await import('./arcane.mjs');
+  let counter=structuredClone(screen);
+  counter.actors.b={...structuredClone(screenPeerBody),controller:'defender',combatCoordinates:{location:'yard',x:20,y:0}};counter.arcane.b=structuredClone(screenPeerArcane);
+  counter.world.entities.screenCaster={kind:'person',name:'Known screen caster',summary:'Local arcanist',links:[{kind:'actor',id:'a'}],revision:counter.revision};
+  counter.world.facts['fact-screen-caster']={entityId:'screenCaster',kind:'fact',text:'Known screen caster',discovery:'narrative',revision:counter.revision};
+  counter.actors.b.knowledge=[...new Set([...counter.actors.b.knowledge,'fact-screen-caster',counter.arcaneSpells[one].manual])];
+  const target=t('sever-domain-screen',{subject:'spell-15',seconds:6,expression:{owner:'a',foundation:one,point:{x:5,y:0}}});
+  const registered=gm(counter,{targets:{'sever-screen':target}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));counter=registered.state;
+  const req={...q(counter,'sever-screen'),actorId:'b'},plan=prepareArcane(counter,req,target);assert.ok(!plan.reason,JSON.stringify(plan));assert.equal(plan.action.dc,target.arcane.dc+18);
+  const unseen=structuredClone(counter);unseen.actors.b.knowledge=unseen.actors.b.knowledge.filter(k=>k!=='fact-screen-caster');assert.equal(prepareArcane(unseen,req,target).reason,'arcane-capability');
+  const off=structuredClone(target);off.arcane.expression.point.x++;assert.equal(prepareArcane(counter,req,off).reason,'arcane-capability');
+  const poor=structuredClone(counter);poor.actors.b.mana=plan.action.cost-1;assert.equal(resolve(poor,req,'defender').result.reason,'resource');
+  const known=structuredClone(counter.arcane.a.advanced.personalDomains),oldMana=counter.actors.a.mana,peerMana=counter.actors.b.mana,until=counter.arcane.a.advanced.domain.until;
+  const outcome=resolve(counter,req,'defender');assert.equal(outcome.result.success,true,JSON.stringify(outcome.result));counter=outcome.state;
+  assert.equal(counter.actors.b.mana,peerMana-plan.action.cost);assert.equal(counter.actors.a.mana,oldMana);
+  assert.equal(counter.arcane.a.advanced.domain.until,until);assert.equal(counter.arcane.a.advanced.domain.screenOrigin,undefined);assert.deepEqual(counter.arcane.a.advanced.personalDomains,known);
+  assert.deepEqual(outcome.result.arcaneCultivation.severedDomainScreen,{owner:'a',foundation:one,point:{x:5,y:0}});
+  assert.deepEqual(resolve(counter,req,'defender'),outcome);assert.deepEqual(refractDomainContact(counter,'b','c',null,impact),{physical:impact});assert.equal(prepareArcane(counter,req,target).reason,'arcane-capability');
+  counter=step(fill(counter),'glass-orchard');assert.equal(counter.arcane.a.advanced.domain.until,until);assert.equal(refractDomainContact(counter,'b','c',null,impact).physical.onSuccess.damage,40);validate(counter);
  }
  const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.domain.until;assert.equal(av(expired).advanced.domain.active,false);assert.deepEqual(av(expired).advanced.personalDomains[one].witnessed,[one,two]);validate(expired);
  s=expired;
