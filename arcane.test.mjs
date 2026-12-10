@@ -1378,3 +1378,43 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
  if(av(s).advanced.release.active)s.time=s.arcane.a.advanced.release.until;s=step(fill(s),'mature-release');
  const light=inspectSpellApplication(s,'a','player','release-light',two);assert.ok(light.ready,JSON.stringify(light));const use=resolve(s,{...q(s,light.targetId,light.intent),inputs:light.inputs},'player');assert.equal(use.result.success,true,JSON.stringify(use.result));assert.equal(use.result.spellUse.personalRelease,one);assert.equal(use.state.actors.a.mana,s.actors.a.mana-light.manaCost);assert.deepEqual(av(use.state).advanced.personalReleases[one].witnessed,[one,two]);validate(use.state);
 });
+
+
+test('earned personal Arcane World preserves its individual Domain lineage and expands only through paid compatible applications',async()=>{
+ const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
+ const {prepareArcaneUse}=await import('./arcane.mjs');
+ let s=apexReady(16,currentApexSetup());s=step(fill(s),'study-vigor');s=fill(s);
+ const make=(name,components)=>{
+  const p=inspectOriginalFormula(s,'a','player',{name,components});assert.ok(p.ready,JSON.stringify(p));
+  const req={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;
+  const id=p.spellId;while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');s=step(fill(s),id+'-prove');return id;
+ };
+ const base=s.arcaneSpells['spell-15'].components,apex=s.arcaneSpells['spell-16'].components;
+ const domain=make('Ember Vessel Domain',base.map(k=>k==='light'?'vigor':k)),secondary=make('Ember Lantern Domain',base.map(k=>k==='motion'?'vigor':k));
+ const root=make('World of Embodied Embers',apex.map(k=>k==='light'?'vigor':k)),member=make('World of Embodied Embers: Lantern',apex.map(k=>k==='motion'?'vigor':k));
+ const task=(spell,application,manifestation)=>({...structuredClone(s.targets['cast-16']),progress:0,context:{...structuredClone(s.targets['cast-16'].context),uses:1},arcaneUse:{spell,application,manifestation}});
+ const targets={};
+ for(const id of [domain,secondary,root,member]){targets[id+'-world-refine']=t('refine-spell',{subject:id});targets[id+'-world-integrate']=t('integrate-circuit',{subject:id});}
+ Object.assign(targets,{'personal-world-domain':t('raise-domain',{subject:domain,expression:{mode:'lattice',secondary}}),'personal-world-domain-proof':task(domain,'heat','domain'),'personal-world-raise':t('raise-world',{subject:root,expression:{mode:'world',domain}}),'personal-world-attach':t('develop-application',{subject:member,expression:{mode:'application',form:'world',parent:root}}),'personal-world-root':task(root,'heat','world'),'personal-world-member':task(member,'illuminate','world'),'personal-world-unrelated':task('spell-16','heat','world')});
+ const reg=gm(s,{targets});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ for(const id of [domain,secondary,root,member]){s=step(fill(s),id+'-world-refine');s=step(fill(s),id+'-world-integrate');}
+ s=fill(s);reject(s,'personal-world-raise');reject(s,'personal-world-attach');
+ if(av(s).advanced.domain.active)s.time=s.arcane.a.advanced.domain.until;
+ s=step(s,'personal-world-domain');reject(s,'personal-world-raise');
+ s=step(s,'personal-world-domain-proof','attempt');
+ const raise=q(s,'personal-world-raise'),raised=resolve(s,raise,'player');assert.equal(raised.result.success,true,JSON.stringify(raised.result));assert.equal(raised.state.actors.a.mana,s.actors.a.mana-s.arcaneLaws.ac.apex.worldCost-av(s).spells[root].mu);assert.deepEqual(resolve(raised.state,raise,'player'),raised);s=raised.state;
+ assert.equal(av(s).apex.world.signature,root);assert.equal(av(s).apex.personalWorlds[root].domain,domain);assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[]);
+ reject(s,'personal-world-attach');reject(s,'personal-world-member','arcane-capability','attempt');reject(s,'personal-world-unrelated','arcane-capability','attempt');
+ const proof=act(s,'personal-world-root','attempt');assert.equal(proof.result.success,true,JSON.stringify(proof.result));assert.equal(proof.result.spellUse.personalWorld,root);s=proof.state;
+ assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root]);const expiry=s.arcane.a.apex.world.until;
+ const attach=q(s,'personal-world-attach'),developed=resolve(s,attach,'player');assert.equal(developed.result.success,true,JSON.stringify(developed.result));assert.equal(developed.result.arcaneCultivation.developedApplication.form,'world');assert.equal(developed.state.actors.a.mana,s.actors.a.mana-s.arcaneLaws.ac.advanced.integrationCost);assert.equal(developed.state.arcane.a.apex.world.until,expiry);assert.deepEqual(resolve(developed.state,attach,'player'),developed);s=developed.state;reject(s,'personal-world-attach');
+ assert.ok(!av(s).spells[root].applications.includes('illuminate'));assert.ok(av(s).spells[member].applications.includes('illuminate'));
+ const prepared=inspectSpellApplication(s,'a','player','personal-world-member',member);assert.ok(prepared.ready,JSON.stringify(prepared));const use=q(s,prepared.targetId,prepared.intent),used=resolve(s,{...use,inputs:prepared.inputs},'player');assert.equal(used.result.success,true,JSON.stringify(used.result));assert.equal(used.result.spellUse.personalWorld,root);assert.equal(used.state.actors.a.mana,s.actors.a.mana-prepared.manaCost);s=used.state;
+ assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root,member]);validate(s);
+ const expired=structuredClone(s);expired.time=Math.max(expiry,expired.arcane.a.advanced.domain.until);const ordinary={...task(member,'illuminate','world'),arcaneUse:{spell:member,application:'illuminate'}};
+ const live=prepareArcaneUse(s,{actorId:'a'},ordinary),past=prepareArcaneUse(expired,{actorId:'a'},ordinary);
+ assert.equal(live.presence.foundation,root);assert.equal(live.presence.form,'world');assert.equal(past.presence,undefined);assert.equal(live.cost,past.cost);
+ assert.deepEqual(av(expired).apex.personalWorlds[root].applications,[member]);assert.equal(av(expired).apex.world.active,false);validate(expired);
+ const remote=structuredClone(s);remote.actors.a.location='astral';assert.notEqual(prepareArcaneUse(remote,{actorId:'a'},ordinary).presence?.form,'world');
+ const corrupt=structuredClone(s);corrupt.arcane.a.apex.personalWorlds[root].applications.push('spell-16');assert.throws(()=>validate(corrupt),/invalid personal World identity/);
+});
