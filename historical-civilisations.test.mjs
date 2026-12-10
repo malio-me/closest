@@ -644,7 +644,7 @@ test('generated Runic commercial industry independently authorises, buys, produc
  // Generated output, not authored market stock, feeds a real interregional
  // merchant and the ordinary receiving market's retail offer.
  const key='era-industry-meal',merchant=key+'-merchant',source=p+'-leader',receiver='era-polity-haven-leader',dst=s.targets[key+'-sell'].goods.vendor;
- assert.equal(s.goods.stocks[dst][output],undefined);assert.deepEqual(livelihoodGoals(s,merchant),[]);assert.equal(s.politics.treaties[key],undefined);
+ assert.equal(s.goods.stocks[dst][output],undefined);assert.deepEqual(livelihoodGoals(s,merchant),[]);assert.equal(s.politics?.treaties?.[key],undefined);
  s.actors[source].agency.goals=[];s.actors[receiver].agency.goals=[];Object.assign(s.actors[receiver].agency.personality,{diligence:100,sociability:100,caution:0});
  assert.equal(turn(source,'industrial-trade-offer'),key+'-propose');assert.equal(turn(receiver,'industrial-trade-accept'),key+'-ratify');assert.equal(s.politics.treaties[key].status,'active');
  const capital=s.economy.balances[merchant],srcCash=s.economy.balances[vendor],destCash=s.economy.balances[dst];assert.equal(turn(merchant,'industrial-trade-buy'),key+'-buy');assert.equal(s.goods.stocks[merchant][output],1);assert.equal(s.goods.stocks[vendor][output],undefined);
