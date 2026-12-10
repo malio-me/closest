@@ -142,3 +142,24 @@ test('earned Genesis world unmaking resolves actual registered inhabitants and p
  assert.equal(out.state.actors.c.living.health.hp,0);assert.equal(out.state.lifecycles.c.death.targetId,'unmake');assert.equal(out.state.actors.d.living.health.hp,0);assert.equal(out.state.lifecycles.d.death.targetId,'unmake');assert.equal(out.state.actors.e.living.health.hp,100);
  assert.equal(effect.inhabitants.find(x=>x.actor==='c').death.targetId,'unmake');assert.equal(effect.inhabitants.find(x=>x.region==='r2').deceased,1);assert.ok(!effect.inhabitants.some(x=>x.actor==='d'));assert.deepEqual(effect.civilianCasualties,[{settlement:'localTown',region:'r1',deceased:100},{region:'r2',deceased:200}]);assert.equal(out.state.civilianSettlements.localTown.resident,0);assert.equal(out.state.civilianSettlements.coastalTown.resident,0);assert.equal(out.state.civilianSettlements.remoteTown.resident,300);assert.deepEqual(effect.militaryCasualties,[{unit:'localGuard',region:'r1',deceased:70},{region:'r2',deceased:70}]);assert.deepEqual(out.state.militaryUnits.remoteGuard,s.militaryUnits.remoteGuard);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
 });
+
+
+test('a personal reserve-organ body sacrifices actual cultivated organs, retains HP loss and can grow replacements',async()=>{
+ const {withGenesisIdentity,enrollGenesisIdentity}=await import('./transmutation-identity.mjs');
+ const {withGenesisRefinement}=await import('./transmutation-refinement.mjs');
+ const {replaceInjuredOrgan}=await import('./transmutation-advanced.mjs');
+ const s=prepareXII(extended());act(s,form);act(s,use('metamorphic'));refill(s);
+ s.transmutationLaws.lt=withGenesisRefinement(withGenesisIdentity(l(s)));for(const a of ['a','b'])enrollGenesisIdentity(s,a,l(s),{});s.embodiedAscension=true;validateTransmutation(s);
+ s.time=m(s).form.until;const expression={id:'red-lotus',owner:'a',name:'Red Lotus Body',appearance:'Two luminous seed hearts suspended in a fleshy crimson corolla',organs:['heart','heart']};
+ const activate=t('activate-metamorphosis',{subject:'endurance',expression}),regrow=t('regrow-organ',{subject:'red-lotus',organ:'heart'}),exchange=t('replace-organ',{subject:'red-lotus',organ:'heart'});
+ validateTransmutationTarget(s,activate);assert.equal(plan(s,t('activate-metamorphosis',{subject:'endurance',expression:{...expression,organs:['brain']}})).reason,'genesis-capability');
+ const opening=structuredClone(s),p=plan(s,activate);assert.ok(!p.reason,JSON.stringify(p));const stock=s.goods.stocks.a.biomass,charge=m(s).gcu;act(s,activate);
+ assert.equal(s.goods.stocks.a.biomass,stock-p.consume.amount);assert.equal(m(s).gcu,charge-p.gcu);assert.deepEqual(m(s).form.spares,['heart','heart']);assert.equal(plan(s,activate).reason,'genesis-capability');
+ const impact={id:'heart-contact',onSuccess:{damage:4,damageKind:'kinetic',injury:{site:'heart',description:'A ruptured heart',blocks:['exertion']}}};
+ const refused=replaceInjuredOrgan(s,'a',{...impact,onSuccess:{...impact.onSuccess,fatal:true}},true);assert.equal(refused.report,undefined);assert.equal(m(s).form.spares.length,2);
+ const hp=s.actors.a.living.health.hp,renewal=replaceInjuredOrgan(s,'a',impact,true);assert.equal(renewal.report.kind,'sacrifice');assert.equal(renewal.report.organ,'heart');const harm=applyPhysical(s.actors.a,renewal.plan,true);assert.equal(harm.hpDelta,-4);assert.equal(s.actors.a.living.health.hp,hp-4);assert.ok(!s.actors.a.living.health.injuries.some(i=>i.site==='heart'));assert.deepEqual(m(s).form.spares,['heart']);validateTransmutation(s);
+ s.actors.a.living.health.injuries.push({id:'old-heart',site:'heart',description:'Damaged heart'});const p2=plan(s,exchange);assert.ok(!p2.reason,JSON.stringify(p2));act(s,exchange);assert.deepEqual(m(s).form.spares,[]);assert.ok(!s.actors.a.living.health.injuries.some(i=>i.id==='old-heart'));assert.equal(plan(s,exchange).reason,'genesis-capability');
+ const depleted=replaceInjuredOrgan(s,'a',impact,true);assert.equal(depleted.report,undefined);const restored=plan(s,regrow);assert.ok(!restored.reason,JSON.stringify(restored));act(s,regrow);assert.deepEqual(m(s).form.spares,['heart']);assert.deepEqual(m(s).personalForms['red-lotus'].witnessed,['heart']);validateTransmutation(s);
+ const expired=structuredClone(s);expired.time=m(expired).form.until+1;assert.equal(replaceInjuredOrgan(expired,'a',impact,true).report,undefined);assert.equal(plan(expired,regrow).reason,'genesis-capability');assert.equal(v(expired).personalForms[0].active,false);
+ const changed=structuredClone(opening);const first=plan(changed,activate);assert.ok(!first.reason);act(changed,activate,false);assert.equal(m(changed).personalForms,undefined);
+});
