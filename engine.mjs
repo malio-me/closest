@@ -1125,7 +1125,11 @@ export function inspectArcaneManifestation(s,actorId,principal,expression){
  const x=arcaneExpressionPlan(s,actorId,expression);if(!x)return {ready:false,reason:'manifestation-design-capability'};
  const inputs={arcaneExpression:structuredClone(expression)};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'cultivate-arcane',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.targetId,intent:'cultivate-arcane',inputs,seconds:p.action.seconds,manaCost:p.action.cost,dc:p.action.dc};
+ if(p.reason)return {ready:false,reason:p.reason};
+ // The scope list contains only actual surveyed eligible regions. This
+ // is a planned release, not guaranteed terrain change or enemy damage.
+ const g=p.arcane?.geography;
+ return {ready:true,targetId:x.targetId,intent:'cultivate-arcane',inputs,seconds:p.action.seconds,manaCost:p.action.cost,dc:p.action.dc,...(g?{geography:{scope:g.scope,regions:[...g.regions],repair:g.repair,annihilation:g.annihilation===true,preparedOutputPerRegion:g.output,...(g.manifestation?{manifestation:g.manifestation}:{}),...(g.personalWorld?{personalWorld:g.personalWorld}:{}),...(g.personalDomain?{personalDomain:g.personalDomain}:{}),...(g.presence?{presence:structuredClone(g.presence)}:{})}}:{})};
 }
 // Personal Martial adaptations use the same technique definition and
 // native study/proof owner. Extend a genuinely known routing through one's

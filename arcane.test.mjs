@@ -979,13 +979,28 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
    const id=p.spellId;while(n.arcane.a.spells[id].practice<av(n).spells[id].requiredPractice)n=step(fill(n),id+'-practice');
    n=step(fill(n),id+'-prove');return id;
   };
-  const grammar=n.arcaneSpells['spell-20'].components.filter(k=>k!=='focus'),root=make('The Stone Orchard',grammar),secondary=make('The Orchard of Living Lanterns',grammar.map(k=>k==='motion'?'vigor':k));
+  const grammar=n.arcaneSpells['spell-20'].components.filter(k=>k!=='focus'),root=make('The Stone Orchard',grammar),secondary=make('The Orchard of Living Lanterns',grammar.map(k=>k==='light'?'vigor':k));
   const work=(spell,application,manifestation)=>({...structuredClone(n.targets['cast-16']),progress:0,context:{...structuredClone(n.targets['cast-16'].context),uses:1},arcaneUse:{spell,application,manifestation}});
-  const defs={'orchard-refine':t('refine-spell',{subject:root}),'orchard-integrate':t('integrate-circuit',{subject:root}),'lantern-refine':t('refine-spell',{subject:secondary}),'lantern-integrate':t('integrate-circuit',{subject:secondary}),'orchard-domain':t('raise-domain',{subject:root,expression:{mode:'lattice',secondary}}),'orchard-domain-proof':work(root,'move','domain'),'orchard-world':t('raise-world',{subject:root,expression:{mode:'world',domain:root}}),'orchard-world-proof':work(root,'move','world')};
+  const defs={'orchard-refine':t('refine-spell',{subject:root}),'orchard-integrate':t('integrate-circuit',{subject:root}),'lantern-refine':t('refine-spell',{subject:secondary}),'lantern-integrate':t('integrate-circuit',{subject:secondary}),'orchard-domain':t('raise-domain',{subject:root,expression:{mode:'lattice',secondary}}),'orchard-domain-proof':work(root,'move','domain'),'lantern-domain-proof':work(secondary,'move','domain'),'orchard-world':t('raise-world',{subject:root,expression:{mode:'world',domain:root}}),'orchard-world-proof':work(root,'move','world')};
   const registered=gm(n,{targets:defs});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));n=registered.state;
   for(const id of ['orchard-refine','orchard-integrate','lantern-refine','lantern-integrate'])n=step(fill(n),id);
   n.time=Math.max(n.time,n.arcane.a.advanced.domain.until,n.arcane.a.apex.world.until);n=fill(n);
-  n=step(n,'orchard-domain');n=step(n,'orchard-domain-proof','attempt');n=step(n,'orchard-world');
+  n=step(n,'orchard-domain');n=step(n,'orchard-domain-proof','attempt');
+  // Branch from the same earned Lattice: a secondary member cannot
+  // perform actual geographic work before demonstrating its own use.
+  {
+   const design={kind:'reconstruct-terrain',subject:secondary,expression:{scope:'region1',application:'move',manifestation:'domain'}};
+   let branch=structuredClone(n);branch.worldScopes.region1.terrainIntegrity=10;
+   assert.equal(inspectArcaneManifestation(branch,'a','player',design).ready,false);
+   branch=step(branch,'lantern-domain-proof','attempt');branch=fill(branch);
+   if(!av(branch).advanced.domain.active)branch=step(branch,'orchard-domain');
+   const p=inspectArcaneManifestation(branch,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+   const metrics=av(branch).spells[secondary],expected=Math.floor(metrics.mu*metrics.complexity*(100+p.geography.presence.outputPercent)/100);
+   assert.equal(p.geography.personalDomain,root);assert.equal(p.geography.presence.form,'domain');assert.equal(p.geography.preparedOutputPerRegion,expected);assert.deepEqual(p.geography.regions,['region1']);
+   const request={...q(branch,p.targetId,p.intent),inputs:p.inputs},out=resolve(branch,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));const receipt=out.result.arcaneCultivation.terrainEffect;
+   assert.equal(receipt.personalDomain,root);assert.equal(receipt.preparedOutputPerRegion,expected);assert.equal(out.result.manaDelta,-p.manaCost);assert.equal(out.state.arcane.a.advanced.domain.until,branch.arcane.a.advanced.domain.until);assert.deepEqual(out.state.biospheres,branch.biospheres);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+  }
+  n=step(n,'orchard-world');
   n.worldScopes.region1.terrainIntegrity=10;
   const design={kind:'reconstruct-terrain',subject:root,expression:{scope:'region1',application:'move',manifestation:'world'}};
   assert.equal(inspectArcaneManifestation(n,'a','player',design).ready,false);
@@ -1002,7 +1017,7 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
   assert.equal(inspectArcaneManifestation(n,'a','player',{...design,subject:'spell-20'}).ready,false);
   const expiry=n.arcane.a.apex.world.until,stale=structuredClone(n);stale.time=expiry;assert.equal(inspectArcaneManifestation(stale,'a','player',design).ready,false);
   const req={...q(n,p.targetId,p.intent),inputs:p.inputs},result=resolve(n,req,'player');assert.ok(result.result.success,JSON.stringify(result.result));
-  const receipt=result.result.arcaneCultivation.terrainEffect;assert.equal(receipt.personalWorld,root);assert.equal(receipt.manifestation,'world');assert.equal(receipt.presence.foundation,root);assert.equal(receipt.presence.outputPercent,35);assert.equal(result.state.actors.a.mana,n.actors.a.mana-p.manaCost);assert.equal(result.state.arcane.a.apex.world.until,expiry);assert.ok(terrainCondition(result.state,'region1')>10);assert.deepEqual(result.state.biospheres,n.biospheres);assert.deepEqual(resolve(result.state,req,'player'),result);validate(result.state);
+  const receipt=result.result.arcaneCultivation.terrainEffect;assert.equal(receipt.personalWorld,root);assert.equal(receipt.manifestation,'world');assert.equal(receipt.presence.foundation,root);assert.equal(receipt.presence.outputPercent,35);assert.equal(receipt.preparedOutputPerRegion,p.geography.preparedOutputPerRegion);assert.equal(receipt.preparedOutputPerRegion,Math.floor(av(n).spells[root].mu*av(n).spells[root].complexity*135/100));assert.deepEqual(p.geography.regions,['region1']);assert.equal(result.state.actors.a.mana,n.actors.a.mana-p.manaCost);assert.equal(result.state.arcane.a.apex.world.until,expiry);assert.ok(terrainCondition(result.state,'region1')>10);assert.deepEqual(result.state.biospheres,n.biospheres);assert.deepEqual(resolve(result.state,req,'player'),result);validate(result.state);
  }
 });
 
