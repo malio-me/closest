@@ -1473,7 +1473,7 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
 
 test('an original Lattice Domain is actually raised, funded and witnessed through both personal formulas in the shared resolver',async()=>{
  const {inspectOriginalFormula,inspectSpellApplication,inspectArcaneManifestation}=await import('./engine.mjs');
- let s=advancedReady(15,currentApexSetup());s=step(advancedProof(s,15),'circle-15');s=step(fill(s),'study-vigor');s=fill(s);
+ const inherited='infinite-astral-mana-heart';let s=advancedReady(15,currentApexSetup(evolutionSetup(inherited)));s=step(advancedProof(s,15),'circle-15');s=step(fill(s),'study-vigor');s=fill(s);
  const screenPeerBody=structuredClone(s.actors.a),screenPeerArcane=structuredClone(s.arcane.a);
  const base=s.arcaneSpells['spell-15'].components;
  const create=(name,components)=>{
@@ -1503,10 +1503,40 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
  assert.deepEqual(resolve(raised.state,activation,'player'),raised);s=raised.state;assert.deepEqual(av(s).advanced.personalDomains[one].witnessed,[]);reject(s,'lattice-domain');
  assert.equal(resolve(s,q(s,preview.targetId),'player').result.reason,'manifestation-design-capability');
  assert.equal(inspectSpellApplication(s,'a','player','lattice-foreign','spell-15').ready,false);
+ const refinement=(form,focus)=>({kind:'mature-manifestation',subject:one,expression:{form,focus}});
+ assert.equal(inspectArcaneManifestation(s,'a','player',refinement('domain','endurance')).ready,false);
  for(const [target,spell] of [['lattice-heat',one],['lattice-light',two]]){
   const p=inspectSpellApplication(s,'a','player',target,spell);assert.ok(p.ready,JSON.stringify(p));const request={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.spellUse.personalDomain,one);assert.equal(out.state.actors.a.mana,s.actors.a.mana-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
  }
  assert.deepEqual(av(s).advanced.personalDomains[one].witnessed,[one,two]);assert.equal(s.arcane.a.circle,15);validate(s);
+ // Refine one acquired architecture without changing its identity, active
+ // duration, existing witnesses or either inherited or ordinary proof.
+ const refine=(state,form,focus)=>{
+  const design=refinement(form,focus),n=fill(state),before=n.arcane.a.advanced[form].until;
+  const preview=inspectArcaneManifestation(n,'a','player',design);assert.ok(preview.ready,JSON.stringify(preview));
+  assert.ok(nativeProgressionOptions(n,'a','player').some(x=>x.kind==='mature-manifestation'&&x.subject===one&&x.expression?.form===form&&x.expression.focus===focus));
+  const req={...q(n,preview.targetId,preview.intent),inputs:preview.inputs},out=resolve(n,req,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.deepEqual(out.result.arcaneCultivation.maturedManifestation,{foundation:one,name:n.arcaneSpells[one].name,form,focus});
+  assert.equal(out.result.manaDelta,-preview.manaCost);assert.equal(out.state.arcane.a.advanced[form].until,before);assert.deepEqual(resolve(out.state,req,'player'),out);assert.equal(inspectArcaneManifestation(out.state,'a','player',design).ready,false);validate(out.state);return out.state;
+ };
+ {
+  let n=refine(s,'domain','endurance');n=refine(n,'domain','efficiency');
+  assert.deepEqual(n.arcane.a.advanced.personalDomains[one].witnessed,[one,two]);assert.deepEqual(n.arcane.a.advanced.personalDomains[one].maturation,['endurance','efficiency']);
+  // The inheritance is genuinely present before ignition; awakening and
+  // both stages still consume their own existing native resources.
+  n=fill(evolveBoth(evolutionTargets(n,inherited)));
+  n.time=Math.max(n.time,n.arcane.a.advanced.domain.until);n=fill(n);
+  const p=inspectArcaneManifestation(n,'a','player',design);assert.ok(p.ready,JSON.stringify(p));const law=n.arcaneLaws.ac.advanced;
+  assert.equal(p.manaCost,Math.ceil((law.domainCost+av(n).spells[one].mu+av(n).spells[two].mu)*3/4));
+  const req={...q(n,p.targetId,p.intent),inputs:p.inputs},raised=resolve(n,req,'player');assert.ok(raised.result.success,JSON.stringify(raised.result));n=raised.state;
+  const duration=Math.floor(law.domainDuration*3/2),expiry=n.arcane.a.advanced.domain.until;assert.equal(expiry-n.time,duration);validate(n);
+  // Renewal during the first few seconds must use the matured ceiling
+  // instead of treating a remaining interval beyond the old cap as illegal.
+  n.time+=5;const renewal=nativeProgressionOptions(n,'a','player').find(x=>x.kind==='renew-manifestation'&&x.subject==='domain');assert.ok(renewal,JSON.stringify(nativeProgressionOptions(n,'a','player')));
+  const renew=q(n,renewal.targetId),out=resolve(n,renew,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.equal(out.result.manaDelta,-8);assert.equal(out.state.arcane.a.advanced.domain.until,Math.min(out.state.time+duration,expiry+30));assert.ok(out.state.arcane.a.advanced.domain.until>expiry);
+  assert.deepEqual(out.state.arcane.a.advanced.personalDomains[one],n.arcane.a.advanced.personalDomains[one]);assert.deepEqual(resolve(out.state,renew,'player'),out);validate(out.state);
+ }
  // Dismissal is an actual paid action; the witnessed personal architecture
  // remains available for re-expression, even if its first activation was composed.
  {
@@ -1586,6 +1616,15 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
  const deadPresence=structuredClone(activePresenceState);deadPresence.actors.a.living.health.hp=0;assert.equal(prepareArcaneUse(deadPresence,{actorId:'a'},ordinaryCast).presence,undefined);
  if(av(s).advanced.release.active)s.time=s.arcane.a.advanced.release.until;s=step(fill(s),'mature-release');
  const light=inspectSpellApplication(s,'a','player','release-light',two);assert.ok(light.ready,JSON.stringify(light));const use=resolve(s,{...q(s,light.targetId,light.intent),inputs:light.inputs},'player');assert.equal(use.result.success,true,JSON.stringify(use.result));assert.equal(use.result.spellUse.personalRelease,one);assert.equal(use.state.actors.a.mana,s.actors.a.mana-light.manaCost);assert.deepEqual(av(use.state).advanced.personalReleases[one].witnessed,[one,two]);validate(use.state);
+ {
+  let n=refine(use.state,'release','efficiency');n=refine(n,'release','endurance');n.time=Math.max(n.time,n.arcane.a.advanced.release.until);n=fill(n);
+  const spec={kind:'raise-release',subject:one,expression:{mode:'mantle'}},p=inspectArcaneManifestation(n,'a','player',spec);assert.ok(p.ready,JSON.stringify(p));const law=n.arcaneLaws.ac.advanced;
+  assert.equal(p.manaCost,Math.ceil((law.releaseCost+av(n).spells[one].mu)*3/4));
+  const req={...q(n,p.targetId,p.intent),inputs:p.inputs},raised=resolve(n,req,'player');assert.ok(raised.result.success,JSON.stringify(raised.result));assert.equal(raised.result.manaDelta,-p.manaCost);
+  assert.equal(raised.state.arcane.a.advanced.release.until-raised.state.time,Math.floor(law.releaseDuration*3/2));assert.deepEqual(raised.state.arcane.a.advanced.personalReleases[one].witnessed,[one,two]);assert.deepEqual(raised.state.arcane.a.advanced.personalReleases[one].applications,[two]);
+  const moved=structuredClone(raised.state);moved.actors.a.location='astral';assert.equal(av(moved).advanced.release.active,true);validate(moved);
+  assert.deepEqual(resolve(raised.state,req,'player'),raised);validate(raised.state);
+ }
 });
 
 
