@@ -967,6 +967,34 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
  const protectedWorld=fill(step(whole,'barrier'));protectedWorld.actors.b={...structuredClone(protectedWorld.actors.a),controller:'defender'};protectedWorld.actors.b.living.name='Territorial defender';protectedWorld.arcane.b=structuredClone(protectedWorld.arcane.a);delete protectedWorld.arcane.a.barrier;validate(protectedWorld);
  const stopped=act(protectedWorld,'annihilate');assert.equal(stopped.result.status,'committed',JSON.stringify(stopped.result));assert.equal(stopped.result.success,true);assert.equal(stopped.result.arcaneCultivation.terrainEffect.annihilated,false);assert.equal(stopped.state.worldScopes.world1.annihilated,undefined);assert.ok(stopped.result.arcaneCultivation.terrainEffect.defences[0].manaSpent>0);validate(stopped.state);
  const design={kind:'annihilate-world',subject:'spell-20',expression:{scope:'world1',application:'heat'}},preview=inspectArcaneManifestation(whole,'a','player',design);assert.ok(preview.ready,JSON.stringify(preview));assert.equal(inspectArcaneManifestation(s,'a','player',design).ready,false);assert.equal(inspectArcaneManifestation(unfunded,'a','player',design).ready,false);const attempt={...q(whole,preview.targetId,preview.intent),inputs:preview.inputs},gone=resolve(whole,attempt,'player');assert.equal(gone.result.status,'committed',JSON.stringify(gone.result));assert.equal(gone.result.success,true);const end=gone.result.arcaneCultivation.terrainEffect;assert.equal(end.annihilated,true);assert.equal(gone.state.worldScopes.world1.annihilated,true);assert.deepEqual(end.regions,['region1','region2']);assert.equal(end.habitatCapacityAfter,0);assert.equal(gone.result.manaDelta,-16*spell.mu);assert.equal(gone.state.lifecycles.c.death.targetId,preview.targetId);assert.equal(gone.state.lifecycles.d.death.targetId,preview.targetId);assert.equal(prepareTravel(gone.state.actors.a,route,gone.state).reason,'world-annihilated');reject(fill(gone.state),'restore');reject(fill(gone.state),'annihilate');validate(gone.state);assert.deepEqual(decode(JSON.stringify(gone.state),gone.state.campaignId),gone.state);assert.deepEqual(resolve(gone.state,attempt,'player'),gone);
+ // A personally realised World at genuinely earned Circle XX performs
+ // real geographical work through its own witnessed original formula.
+ // Keep this disposable branch separate from the annihilation fixture.
+ {
+  const {inspectOriginalFormula}=await import('./engine.mjs');
+  let n=fill(step(fill(s),'study-vigor'));
+  const make=(name,components)=>{
+   n=fill(n);const p=inspectOriginalFormula(n,'a','player',{name,components});assert.ok(p.ready,JSON.stringify(p));
+   const made=resolve(n,{...q(n,p.targetId,p.intent),inputs:p.inputs},'player');assert.ok(made.result.success,JSON.stringify(made.result));n=made.state;
+   const id=p.spellId;while(n.arcane.a.spells[id].practice<av(n).spells[id].requiredPractice)n=step(fill(n),id+'-practice');
+   n=step(fill(n),id+'-prove');return id;
+  };
+  const grammar=n.arcaneSpells['spell-20'].components.filter(k=>k!=='focus'),root=make('The Stone Orchard',grammar),secondary=make('The Orchard of Living Lanterns',grammar.map(k=>k==='motion'?'vigor':k));
+  const work=(spell,application,manifestation)=>({...structuredClone(n.targets['cast-16']),progress:0,context:{...structuredClone(n.targets['cast-16'].context),uses:1},arcaneUse:{spell,application,manifestation}});
+  const defs={'orchard-refine':t('refine-spell',{subject:root}),'orchard-integrate':t('integrate-circuit',{subject:root}),'lantern-refine':t('refine-spell',{subject:secondary}),'lantern-integrate':t('integrate-circuit',{subject:secondary}),'orchard-domain':t('raise-domain',{subject:root,expression:{mode:'lattice',secondary}}),'orchard-domain-proof':work(root,'move','domain'),'orchard-world':t('raise-world',{subject:root,expression:{mode:'world',domain:root}}),'orchard-world-proof':work(root,'move','world')};
+  const registered=gm(n,{targets:defs});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));n=registered.state;
+  for(const id of ['orchard-refine','orchard-integrate','lantern-refine','lantern-integrate'])n=step(fill(n),id);
+  n.time=Math.max(n.time,n.arcane.a.advanced.domain.until,n.arcane.a.apex.world.until);n=fill(n);
+  n=step(n,'orchard-domain');n=step(n,'orchard-domain-proof','attempt');n=step(n,'orchard-world');
+  n.worldScopes.region1.terrainIntegrity=10;
+  const design={kind:'reconstruct-terrain',subject:root,expression:{scope:'region1',application:'move',manifestation:'world'}};
+  assert.equal(inspectArcaneManifestation(n,'a','player',design).ready,false);
+  n=step(n,'orchard-world-proof','attempt');n=fill(n);const p=inspectArcaneManifestation(n,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+  assert.equal(inspectArcaneManifestation(n,'a','player',{...design,subject:'spell-20'}).ready,false);
+  const expiry=n.arcane.a.apex.world.until,stale=structuredClone(n);stale.time=expiry;assert.equal(inspectArcaneManifestation(stale,'a','player',design).ready,false);
+  const req={...q(n,p.targetId,p.intent),inputs:p.inputs},result=resolve(n,req,'player');assert.ok(result.result.success,JSON.stringify(result.result));
+  const receipt=result.result.arcaneCultivation.terrainEffect;assert.equal(receipt.personalWorld,root);assert.equal(receipt.manifestation,'world');assert.equal(receipt.presence.foundation,root);assert.equal(receipt.presence.outputPercent,35);assert.equal(result.state.actors.a.mana,n.actors.a.mana-p.manaCost);assert.equal(result.state.arcane.a.apex.world.until,expiry);assert.ok(terrainCondition(result.state,'region1')>10);assert.deepEqual(result.state.biospheres,n.biospheres);assert.deepEqual(resolve(result.state,req,'player'),result);validate(result.state);
+ }
 });
 
 

@@ -3,6 +3,7 @@ import {applyManaBarrier} from './arcane-refinement.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectRunicTerrain} from './runic.mjs';
 import {arcaneLayers,arcaneLayer,arcaneLayerSuppressed} from './arcane-world-layer.mjs';
+import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 // Arcane apex candidates: realm-bound authority and scoped Personal Law, not unrestricted world creation.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,ks)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -93,11 +94,16 @@ export function prepareApex(s,a,l,m,p,metrics){const d=m.apex??{},w=d.world,c=l.
   if(p.manifestation==='world'&&(!personal?.witnessed.includes(w.signature)||!personal.witnessed.includes(p.subject)||!worldMembers(w.signature,personal).includes(p.subject)))return bad;
   const leaves=scopeLeaves(s,p.scope),regions=leaves.filter(j=>!worldAnnihilated(s,j)&&knows(s,a,s.worldScopes[j].fact)&&(annihilation||(repair?terrainCondition(s,j)<100:terrainCondition(s,j)>0)));
   if(!regions.length||annihilation&&(scope.kind!=='world'||regions.length!==leaves.length||d.unified!==p.subject))return bad;
-  const energy=metrics(l,sp).mu,output=energy*complexity*(annihilation?2:1),cost=(annihilation?8:4)*energy*regions.length;
+  const energy=metrics(l,sp).mu,base=energy*complexity*(annihilation?2:1),cost=(annihilation?8:4)*energy*regions.length;
+  // Explicit personal World operations carry the same actually active,
+  // matched manifestation reinforcement as ordinary Arcane delivery.
+  // The regional defence owners still oppose the resulting real output.
+  const presence=p.manifestation==='world'?arcaneManifestationPresence(s,a,m,p.seconds,sp):null;
+  const output=presence?.form==='world'&&presence.foundation===w.signature?Math.floor(base*(100+presence.outputPercent)/100):base;
   // Material annihilation must overcome the complete actual world structure.
   if(annihilation&&regions.some(j=>Math.floor(output/(8+s.worldScopes[j].resistance))<200+20*scope.resistance))return bad;
   if(!Number.isSafeInteger(cost)||!Number.isSafeInteger(output))return bad;
-  return {cost,geography:{scope:p.scope,repair,output,regions,...(p.manifestation==='world'?{manifestation:'world',personalWorld:w.signature}:{}),...(annihilation?{annihilation:true}:{})}};
+  return {cost,geography:{scope:p.scope,repair,output,regions,...(p.manifestation==='world'?{manifestation:'world',personalWorld:w.signature,...(presence?.form==='world'?{presence}: {})}:{}),...(annihilation?{annihilation:true}:{})}};
  }
  if(k==='trace-astral'){const destination=s.world.facts[p.subject]?.entityId;if(m.circle<16||d.link||!m.open.includes('formation-17')||!knows(s,a,p.subject)||!realm(s,destination)||destination===w.location)return bad;return {cost:c.astralCost};}
  if(k==='bind-realm'){if(m.circle<17||d.bond||!d.astralProofs?.length||!m.open.includes('formation-18')||complexity<19)return bad;return {cost:c.realmCost};}
@@ -125,7 +131,7 @@ export function applyApex(s,a,l,m,p,geography){
   const amount=Math.floor(output/(8+s.worldScopes[region].resistance));
   if(geography.repair){const change=changeTerrain(s,region,amount);if(change?.change)changes.push(change);}
   else {const conditional=protectPersonalTerrain(s,a,region,amount,'magical'),defended=protectTerrainDominion(s,a,region,conditional.amount,structural),formed=protectRunicTerrain(s,a,region,defended.amount,structural);defences.push(...conditional.defences,...defended.defences,...formed.defences);if(structural&&formed.amount>=200+20*s.worldScopes[geography.scope].resistance)breached++;const impact=terrainImpact(s,region,formed.amount,output,'magical',structural);if(impact){changes.push(impact.change);contacts.push(impact.contact);}}
- }const annihilated=structural&&breached===geography.regions.length&&annihilateWorld(s,geography.scope);return {scope:geography.scope,kind:p.kind,changes,defences,contacts,...(geography.manifestation?{manifestation:geography.manifestation,spell:p.subject}:{}),...(geography.personalWorld?{personalWorld:geography.personalWorld}:{}),...(structural?{annihilated:!!annihilated,regions:geography.regions}: {})};}
+ }const annihilated=structural&&breached===geography.regions.length&&annihilateWorld(s,geography.scope);return {scope:geography.scope,kind:p.kind,changes,defences,contacts,...(geography.manifestation?{manifestation:geography.manifestation,spell:p.subject}:{}),...(geography.personalWorld?{personalWorld:geography.personalWorld}:{}),...(geography.presence?{presence:geography.presence}:{}),...(structural?{annihilated:!!annihilated,regions:geography.regions}: {})};}
  const d=m.apex??={};if(p.kind==='inscribe-world-layer'){d.personalWorlds[p.subject].layerLaw={...structuredClone(p.expression),uses:0};return;}if(p.kind==='overwrite-world-layer'){const rule=d.personalWorlds[p.subject].layerLaw,x=p.expression,v=arcaneLayer(s,x.owner,rule.form,x.spell);d.world.overwritten={owner:x.owner,spell:x.spell,form:rule.form,until:v.until};rule.uses++;return;}if(worldApplicationTarget(p)){(d.personalWorlds[p.expression.parent].applications??=[]).push(p.subject);return;}switch(p.kind){case 'dismiss-world':d.world.until=s.time;break;case 'raise-world':if(p.expression)(d.personalWorlds??={})[p.subject]??={domain:p.expression.domain,witnessed:[]};d.world={spell:p.subject,location:s.actors[a].location,until:s.time+l.apex.worldDuration,...(d.personalWorlds?.[p.subject]?{signature:p.subject}:{})};break;case 'trace-astral':d.link={fact:p.subject,location:s.world.facts[p.subject].entityId};break;case 'bind-realm':d.bond=p.subject;break;case 'forge-personal-law':d.personal={spell:p.subject,application:p.application,...(p.condition?{condition:structuredClone(p.condition)}:{})};break;case 'unify-law':d.unified=p.subject;}}
 export function apexEvidence(s,l,m,c,metrics,eligible){const d=m.apex??{},has=ids=>!!ids?.length&&ids.some(k=>{const p=integrated(s,m,k);return p&&metrics(l,p).complexity>=c+1&&eligible(l,{...m,circle:c-1},p);});switch(c){case 16:return has(d.worldProofs);case 17:return has(d.astralProofs);case 18:return has(d.bond?[d.bond]:[]);case 19:return has(d.personalProofs);case 20:return has(d.unified?[d.unified]:[]);default:return false;}}
 export function validateApexAccess(p,t){if(t.arcaneUse.manifestation==='astral'&&(!pure(t)||p.sustained))throw Error('invalid astral arcane use');}
