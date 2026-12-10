@@ -2,6 +2,7 @@
 // owner, generic cultivation rank or unearned inheritance is introduced here.
 import {mcRealm} from './martial-mc01.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
+import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {bladeManifestationPresence} from './martial-depth.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {bornSupreme} from './inheritance.mjs';
@@ -226,7 +227,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
    // comprehension while keeping the actual attained transformations,
    // specialty, spiritual condition and independent tracking intact.
    const learned=soulPerceptionContribution(l,m)/2;
-   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
+   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception+(soulManifestationPresence(s,a)?.spiritualEvasion??0))*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
   }
  }
  // Do not stack several disciplines into a synthetic universal defence rank.
