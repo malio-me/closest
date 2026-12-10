@@ -150,7 +150,8 @@ test('a jointly authorised personal spirit procession opens a finite temporary c
  const {withCovenantRefinement}=await import('./covenant-refinement.mjs');
  const {prepareCovenantPassage,consumeCovenantPassage}=await import('./covenant-apex.mjs');
  const {prepareTravel}=await import('./travel-law.mjs');
- const s=readyXIV(universe());s.embodiedAscension=true;s.covenantLaws.cv=withCovenantRefinement(s.covenantLaws.cv);
+ const {withCovenantIdentity,enrollCovenantIdentity}=await import('./covenant-identity.mjs');
+ const s=readyXIV(universe());s.embodiedAscension=true;s.covenantLaws.cv=withCovenantRefinement(withCovenantIdentity(s.covenantLaws.cv));for(const who of Object.keys(s.covenant))enrollCovenantIdentity(s,who,s.covenantLaws.cv,{});
  // The existing route and obstruction remain real shared world state.
  s.worldScopes.r1.locations.push('ford');s.targets.rubble={location:'grove',progress:0,context:{actorId:a,description:'Clear the ruined crossing',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]}};
  s.targets.ford={location:'grove',progress:0,travel:{to:'ford',seconds:8,cost:2,knowledge:'fact-r1',requires:['walk'],requiresCompletion:'rubble'}};
