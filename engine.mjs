@@ -4433,7 +4433,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
     // the target's health, private reserves, or the outcome of a roll.
     const preview={...s,time:s.time+p.action.seconds,actors:{...s.actors,[actorId]:{...a,mana:a.mana-p.action.cost}},arcane:{...s.arcane,[actorId]:{...m,middle:{...m.middle,[slot]:{...v,[field]:{x:expression.x,y:expression.y}}}}}};
     if(castPlan(preview).reason)continue;
-    seen.add(id);growth.targets[id]=t;growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-guidance',motive:'survival',priority:20,repeat:true,done:false});break;
+    seen.add(id);if(!s.targets[id])growth.targets[id]=t;growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-guidance',motive:'survival',priority:20,repeat:true,done:false});break;
    }
   }
  }
