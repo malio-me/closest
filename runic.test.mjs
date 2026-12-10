@@ -1203,7 +1203,20 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  const app=inspectRunicApplication(s,'a','player','lattice-light',member);assert.ok(app.ready,JSON.stringify(app));const use={...q(s,app.targetId,'attempt'),inputs:app.inputs},out=resolve(s,use,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.runeUse.manifestationPresence.foundation,root);assert.equal(out.state.runicArtifacts[member].charge,s.runicArtifacts[member].charge-app.chargeCost);assert.equal(out.state.runicArtifacts[root].charge,s.runicArtifacts[root].charge);assert.equal(out.state.runicArtifacts[root].personalLattice.until,expiry);assert.deepEqual(resolve(out.state,use,'player'),out);s=out.state;validate(s);
  assert.equal(rv(s).personalManifestations.find(x=>x.id===p.patternId).lattice.active,true);assert.deepEqual(s.runicArtifacts[root].personalLattice.demonstrated,[member]);
  const evolved=resolve(s,q(s,'lattice-evolve'),'player');assert.ok(evolved.result.success,JSON.stringify(evolved.result));s=evolved.state;assert.equal(s.runicArtifacts[root].personalLattice.conduit,true);assert.equal(s.runicArtifacts[root].personalLattice.until,expiry);reject(s,'lattice-evolve');
- const dry=structuredClone(step(s,'lattice-charge'));dry.runicArtifacts[member].charge=0;const supply=prepareRunicUse(dry,{actorId:'a'},task);assert.equal(supply.reason,undefined,JSON.stringify({supply,root:dry.runicArtifacts[root],member:dry.runicArtifacts[member],presence:runicManifestationPresence(dry,'a',member),normal,clock:dry.time}));assert.equal(supply.latticeSupply.site,root);assert.equal(supply.latticeSupply.charge,normal.charge);assert.equal(supply.charge,0);const {applyRunicUse}=await import('./runic.mjs');const prior=dry.runicArtifacts[root].charge,wear=dry.runicArtifacts[root].integrity;const routed=applyRunicUse(dry,supply,true);assert.equal(routed.latticeSupply.chargeDelta,-normal.charge);assert.equal(dry.runicArtifacts[root].charge,prior-normal.charge);assert.equal(dry.runicArtifacts[root].integrity,wear-1);validate(dry);
+ const dry=structuredClone(step(s,'lattice-charge'));dry.runicArtifacts[member].charge=0;const supply=prepareRunicUse(dry,{actorId:'a'},task);assert.equal(supply.reason,undefined,JSON.stringify({supply,root:dry.runicArtifacts[root],member:dry.runicArtifacts[member],presence:runicManifestationPresence(dry,'a',member),normal,clock:dry.time}));assert.equal(supply.latticeSupply.site,root);assert.equal(supply.latticeSupply.charge,normal.charge);assert.equal(supply.charge,0);
+ // Isolate the selection policy with a competing equivalent local field:
+ // this fixture duplicates the existing physical shape, not gameplay proof.
+ const competing=structuredClone(dry),alternate='aaa-competing-core';
+ competing.runicSites[alternate]=structuredClone(competing.runicSites[root]);
+ competing.runicArtifacts[alternate]=structuredClone(competing.runicArtifacts[root]);
+ delete competing.runicArtifacts[alternate].personalLattice.conduit;
+ assert.equal(runicManifestationPresence(competing,'a',member,2).foundation,alternate);
+ assert.equal(runicManifestationPresence(competing,'a',member,2,normal.charge).foundation,root);
+ const funded=prepareRunicUse(competing,{actorId:'a'},task);
+ assert.equal(funded.latticeSupply.site,root);assert.equal(funded.presence.foundation,root);
+ competing.runicArtifacts[root].charge=0;
+ assert.equal(prepareRunicUse(competing,{actorId:'a'},task).reason,'runic-capability');
+ const {applyRunicUse}=await import('./runic.mjs');const prior=dry.runicArtifacts[root].charge,wear=dry.runicArtifacts[root].integrity;const routed=applyRunicUse(dry,supply,true);assert.equal(routed.latticeSupply.chargeDelta,-normal.charge);assert.equal(dry.runicArtifacts[root].charge,prior-normal.charge);assert.equal(dry.runicArtifacts[root].integrity,wear-1);validate(dry);
  const noField=structuredClone(dry);noField.time=expiry;assert.ok(prepareRunicUse(noField,{actorId:'a'},task).reason);
  const depleted=structuredClone(s);depleted.runicArtifacts[root].charge=0;assert.equal(runicManifestationPresence(depleted,'a',member),null);
  const expired=structuredClone(s);expired.time=expiry;assert.equal(runicManifestationPresence(expired,'a',member),null);assert.deepEqual(expired.runicArtifacts[root].personalLattice.members,[member]);validate(expired);
