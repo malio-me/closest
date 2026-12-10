@@ -11,7 +11,7 @@ import {regionAt,habitatMaximum,terrainCondition,annihilatedLocation,changeTerra
 import {damageFixedRunes} from './runic.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {validateCredential,hasCredential} from './professions.mjs';
-import {prepareTrade,applyTrade} from './goods.mjs';
+import {prepareTrade,applyTrade,marketPrice} from './goods.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {ownerAt} from './military-territory.mjs';
 import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
@@ -351,7 +351,15 @@ export function civilianGoals(s,a){
   if(p.kind==='civic-service'&&c.governance.serviceDays[p.service]!==Math.floor(s.time/DAY)&&(confidence(s,c)<80||c.governance.grievances>0)){priority=45+Math.floor(c.governance.grievances/4);motive='aid';}
   else if(p.kind==='purchase-service-supplies'&&c.governance&&(confidence(s,c)<80||c.governance.grievances>0)){const order=s.targets[p.serviceOrder];if(order.context.uses&&(stockAmount(s,p.settlement,order.warfare.item)<order.warfare.amount))priority=40;}
   else if(p.kind==='collect-levy'&&c.fiscal&&count>=need*3&&c.stability>=50&&c.lastLevyDay!==Math.floor(s.time/DAY))priority=20;
-  else if(p.kind==='fund-settlement'&&c.fiscal&&s.economy.balances[p.settlement]<c.fiscal.reserveCoins)priority=50;
+  else if(p.kind==='fund-settlement'&&c.fiscal){
+   const coins=s.economy.balances[p.settlement];
+   // An adequate nominal reserve can still be too small for a real local
+   // staple purchase. A steward may fund that purchase if it is known,
+   // stocked, fits the granary and is blocked by the district's own cash.
+   // No inspection of distant/private suppliers or automatic capital grant.
+   const blocked=count<need*3&&Object.values(s.targets).some(x=>{const q=x.warfare,b=s.targets[q?.purchase]?.goods;return q?.kind==='purchase-provisions'&&q.settlement===p.settlement&&q.org===p.org&&x.location===actor.location&&x.context?.uses&&(sharedCivicOrder(x)||x.context.actorId===a)&&x.context.requiresKnowledge.every(f=>actor.knowledge.includes(f))&&b?.uses&&b.quantity<=c.storage-count&&coins<marketPrice(s,b,'local',p.settlement)&&prepareTrade(s,p.settlement,b).reason==='funds';});
+   if(blocked){priority=70;motive='aid';}else if(coins<c.fiscal.reserveCoins)priority=50;
+  }
   else if(p.kind==='sell-provisions'&&count>need*6){
    const quote=s.targets[p.purchase]?.goods;
    // Solvent producing settlements may replenish a depleted local exchange,
