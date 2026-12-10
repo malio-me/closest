@@ -17,6 +17,9 @@ import {ownerAt} from './military-territory.mjs';
 import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
 import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
 const owner=(s,c)=>ownerAt(s,c.location)??c.founder;
+// Cross-border civic shipments are explicitly authored one-use agreements.
+// An ordinary treaty-gated road alone never gives a steward foreign stock access.
+function civicTreaty(s,route,from,to){const access=route?.treatyAccess,t=s.politics?.treaties?.[access?.treaty];return access?.org===from&&t?.status==='active'&&['trade','alliance'].includes(t.kind)&&[t.from,t.to].includes(from)&&[t.from,t.to].includes(to);}
 const serviceKinds=['sanitation','education','public-health','public-safety'];
 // Resolve after module initialization; living actor and civic owners share dependencies.
 // Ordinary anonymous cohorts share the existing ordinary-human health baseline.
@@ -190,7 +193,7 @@ export function validCivilianOrder(s,t){
  }
  if(p.kind==='civilian-convoy'){
   const d=s.civilianSettlements[p.destination],route=s.targets[p.route];
-  return !own(p,'campaign')&&only(p,[...keys,'destination','route','amount'])&&d&&p.destination!==p.settlement&&d.food===c.food&&route?.travel&&!route.dimensionalGateAccess&&route.location===c.location&&route.travel.to===d.location&&t.context.seconds>=route.travel.seconds&&t.context.cost>=route.travel.cost&&int(p.amount,1,STOCK);
+  return !own(p,'campaign')&&only(p,[...keys,'destination','destinationOrg','route','amount'])&&d&&p.destination!==p.settlement&&d.food===c.food&&route?.travel&&!route.dimensionalGateAccess&&route.location===c.location&&route.travel.to===d.location&&t.context.seconds>=route.travel.seconds&&t.context.cost>=route.travel.cost&&int(p.amount,1,STOCK)&&(!own(p,'destinationOrg')||p.destinationOrg!==p.org&&own(s.organisations,p.destinationOrg)&&route.treatyAccess?.org===p.org&&!t.militaryRoutine&&t.context.uses<=1&&t.context.requiresKnowledge.length>0&&!route.secret&&!route.opportunity&&!route.affiliation);
  }
  if(p.kind==='repatriate'){
   const u=s.militaryUnits?.[p.unit];return only(p,[...keys,'unit','count'])&&u?.sourceSettlement===p.settlement&&u.org===p.org&&u.commander===a&&int(p.count,1,MAX);
@@ -248,8 +251,11 @@ export function prepareCivilian(s,q,t,departure=s){
  }
  if(p.kind==='civilian-convoy'){
   const d=s.civilianSettlements[p.destination],to=s.goods.stocks[p.destination];
-  if(owner(s,d)!==org||count-dailyCivilian(c).need*3<p.amount||(to[d.food]??0)>d.storage-p.amount)return bad;
-  const route=s.targets[p.route],access=prepareTreatyAccess(s,route,a);if(access?.reason)return access;
+  const route=s.targets[p.route],receiver=p.destinationOrg??org;
+  if(owner(s,d)!==receiver||owner(departure,c)!==org||owner(departure,d)!==receiver||count-dailyCivilian(c).need*3<p.amount||(to[d.food]??0)>d.storage-p.amount)return bad;
+  // Recheck the agreement at departure and arrival, as with displaced cohorts.
+  if(receiver!==org&&(!civicTreaty(s,route,org,receiver)||!civicTreaty(departure,route,org,receiver)))return {reason:'treaty-access'};
+  const access=prepareTreatyAccess(s,route,a);if(access?.reason)return access;
   const travel=prepareTravel(s.actors[a],route,departure);if(travel.reason)return travel;
   return {p,certain:true,travel};
  }
@@ -295,7 +301,7 @@ export function applyCivilian(s,z){
  }else if(p.kind==='civilian-convoy'){
   const d=s.civilianSettlements[p.destination],to=s.goods.stocks[p.destination];
   debit(stock,c.food,p.amount);to[d.food]=(to[d.food]??0)+p.amount;d.revision=s.revision;
-  r.destination=p.destination;r.transferred=p.amount;if((to[d.food]??0)-p.amount<dailyCivilian(d).need*3)civicChange(s,d,2,-2);
+  r.destination=p.destination;if(p.destinationOrg)r.destinationOrg=p.destinationOrg;r.transferred=p.amount;if((to[d.food]??0)-p.amount<dailyCivilian(d).need*3)civicChange(s,d,2,-2);
  }else if(p.kind==='relief'){debit(org,c.food,p.amount);stock[c.food]=(stock[c.food]??0)+p.amount;r.transferred=p.amount;c.stability=Math.min(100,c.stability+5);if((stock[c.food]??0)-p.amount<dailyCivilian(c).need*3)civicChange(s,c,2,-2);}
  else if(p.kind==='release-surplus'){debit(stock,c.food,p.amount);org[c.food]=(org[c.food]??0)+p.amount;r.transferred=p.amount;}
  else if(p.kind==='reclaim-terrain'){
@@ -327,7 +333,7 @@ export function civilianGoals(s,a){
  const out=[];
  for(const [targetId,t] of Object.entries(s.targets)){
   const p=t.warfare,c=s.civilianSettlements?.[p?.settlement],ctx=t.context;
-  if(!c||!civilianKinds.includes(p.kind)||p.campaign!==undefined||!policy.includes(p.settlement)||t.location!==actor.location||(!sharedCivicOrder(t)&&ctx?.actorId!==a)||!ctx.uses||!ctx.requiresKnowledge.every(k=>actor.knowledge.includes(k))||owner(s,c)!==p.org||(p.kind==='civic-service'?!canServe(s,a,p):!permission(s,p.org,a,'treasury'))||actor.agency.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='attempt'))continue;
+  if(!c||!civilianKinds.includes(p.kind)||p.campaign!==undefined||!policy.includes(p.settlement)||t.location!==actor.location&&!['relocate-displaced','civilian-convoy'].includes(p.kind)||(!sharedCivicOrder(t)&&ctx?.actorId!==a)||!ctx.uses||!ctx.requiresKnowledge.every(k=>actor.knowledge.includes(k))||owner(s,c)!==p.org||(p.kind==='civic-service'?!canServe(s,a,p):!permission(s,p.org,a,'treasury'))||actor.agency.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='attempt'))continue;
   const count=s.goods.stocks[p.settlement][c.food]??0,need=dailyCivilian(c).need;
   let priority=0,motive='duty';
   if(p.kind==='civic-service'&&c.governance.serviceDays[p.service]!==Math.floor(s.time/DAY)&&(confidence(s,c)<80||c.governance.grievances>0)){priority=45+Math.floor(c.governance.grievances/4);motive='aid';}
@@ -345,14 +351,25 @@ export function civilianGoals(s,a){
   else if(p.kind==='reclaim-terrain'&&terrainCondition(s,regionAt(s,c.location))<100&&prepareCivilian(s,{actorId:a},t).reason===undefined)priority=45+Math.floor((100-terrainCondition(s,regionAt(s,c.location)))/2);
   else if(p.kind==='rebuild'&&c.infrastructure<terrainCondition(s,regionAt(s,c.location)))priority=30+Math.floor((100-c.infrastructure)/2);
   else if(p.kind==='resettle'&&c.displaced)priority=40+Math.floor(30*c.displaced/c.population);
-  else if(p.kind==='civilian-convoy'){
-   const d=s.civilianSettlements[p.destination];
-   if(!policy.includes(p.destination)||owner(s,d)!==p.org||count-need*3<p.amount)continue;
-   const missing=dailyCivilian(d).need*3-(s.goods.stocks[p.destination][d.food]??0);
-   if(missing<=0)continue;
+  else if(p.kind==='relocate-displaced'){
+   // An authored one-time willing cohort is not a general migration policy.
+   // The existing planner checks transport, food, shelter and authority.
+   if(!policy.includes(p.destination)||c.displaced<p.count||owner(s,s.civilianSettlements[p.destination])!==p.destinationOrg)continue;
+   priority=70+Math.floor(15*c.displaced/c.population);motive='aid';
+  }else if(p.kind==='civilian-convoy'){
+   const d=s.civilianSettlements[p.destination],receiver=p.destinationOrg??p.org;
+   if(!policy.includes(p.destination)||owner(s,d)!==receiver||count-need*3<p.amount)continue;
+   if(receiver!==p.org){
+    // A known explicit foreign delivery is sufficient motivation; do not
+    // derive a candidate from the foreign district's private reserve.
+    if(!civicTreaty(s,s.targets[p.route],p.org,receiver))continue;
+   }else{
+    const missing=dailyCivilian(d).need*3-(s.goods.stocks[p.destination][d.food]??0);
+    if(missing<=0)continue;
+   }
    priority=55;motive='aid';
   }else if(p.kind==='release-surplus'&&count>need*6)priority=15;
-  if(priority)out.push({id:targetId,source:'civilian',targetId,intent:'attempt',motive,priority,repeat:true,done:false});
+  if(priority)out.push({id:targetId,source:'civilian',targetId,intent:'attempt',motive,priority,repeat:p.kind!=='relocate-displaced'&&!p.destinationOrg,done:false});
  }
  return out;
 }
