@@ -1422,6 +1422,7 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
  const {prepareArcaneUse}=await import('./arcane.mjs');
  let s=apexReady(16,currentApexSetup());s=step(fill(s),'study-vigor');s=fill(s);
+ const peerBody=structuredClone(s.actors.a),peerArcane=structuredClone(s.arcane.a);
  const make=(name,components)=>{
   const p=inspectOriginalFormula(s,'a','player',{name,components});assert.ok(p.ready,JSON.stringify(p));
   const req={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));s=out.state;
@@ -1453,6 +1454,35 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  assert.ok(!av(s).spells[root].applications.includes('illuminate'));assert.ok(av(s).spells[member].applications.includes('illuminate'));
  const prepared=inspectSpellApplication(s,'a','player','personal-world-member',member);assert.ok(prepared.ready,JSON.stringify(prepared));const use=q(s,prepared.targetId,prepared.intent),used=resolve(s,{...use,inputs:prepared.inputs},'player');assert.equal(used.result.success,true,JSON.stringify(used.result));assert.equal(used.result.spellUse.personalWorld,root);assert.equal(used.state.actors.a.mana,s.actors.a.mana-prepared.manaCost);s=used.state;
  assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root,member]);validate(s);
+ // A personally mastered World can overlay one specific existing circuit.
+ // It does not erase the rival's learning, replenish either side or alter
+ // the original duration. All consequential actions run through resolve.
+ {
+  const {activeSustainedCircuits}=await import('./arcane-middle.mjs');
+  const {arcaneLayerSuppressed}=await import('./arcane-world-layer.mjs');
+  let n=fill(s);n.actors.b={...structuredClone(peerBody),controller:'defender'};n.arcane.b=structuredClone(peerArcane);
+  n.world.entities.palimpsestPeer={kind:'person',name:'Known rival mage',summary:'A known practitioner',links:[{kind:'actor',id:'b'}],revision:n.revision};
+  n.world.facts['fact-palimpsest-peer']={entityId:'palimpsestPeer',kind:'fact',text:'Known rival mage',discovery:'narrative',revision:n.revision};n.actors.a.knowledge.push('fact-palimpsest-peer');
+  const expression={name:'The Overwritten Firmament',appearance:'Layers of luminous script conceal the old magical pattern',essence:'flame',form:'sustained'};
+  const registered=gm(n,{targets:{'inscribe-layer':t('inscribe-world-layer',{subject:root,expression,seconds:6}),'overwrite-layer':t('overwrite-world-layer',{subject:root,expression:{owner:'b',spell:'spell-8'},seconds:6}),'wrong-layer':t('overwrite-world-layer',{subject:root,expression:{owner:'b',spell:'spell-7'},seconds:6})}});
+  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));n=registered.state;
+  reject(n,'overwrite-layer');const oldWorld=n.arcane.a.apex.world.until;
+  const inscribeMana=n.actors.a.mana;n=step(n,'inscribe-layer');assert.equal(n.actors.a.mana,inscribeMana-n.arcaneLaws.ac.apex.lawCost-av(n).spells[root].mu);assert.equal(n.arcane.a.apex.world.until,oldWorld);reject(n,'inscribe-layer');
+  reject(n,'overwrite-layer');const funded=resolve(n,{...q(n,'sustain'),actorId:'b'},'defender');assert.ok(funded.result.success,JSON.stringify(funded.result));n=funded.state;validate(n);
+  const original=structuredClone(n.arcane.b.middle.sustained),originalPeer=structuredClone(n.arcane.b),peerMana=n.actors.b.mana;
+  const spellTask={...structuredClone(n.targets['cast-8']),context:{...n.targets['cast-8'].context,actorId:'b'}};
+  assert.ok(!prepareArcaneUse(n,{actorId:'b'},spellTask).reason);reject(n,'wrong-layer');
+  const unaware=structuredClone(n);unaware.actors.a.knowledge=unaware.actors.a.knowledge.filter(k=>k!=='fact-palimpsest-peer');reject(unaware,'overwrite-layer');
+  const mana=n.actors.a.mana,req=q(n,'overwrite-layer'),out=resolve(n,req,'player');assert.ok(out.result.success,JSON.stringify(out.result));n=out.state;
+  assert.equal(n.actors.a.mana,mana-n.arcaneLaws.ac.apex.lawCost-av(n).spells['spell-8'].mu);assert.equal(n.actors.b.mana,peerMana);assert.deepEqual(n.arcane.b,originalPeer);assert.equal(n.arcane.a.apex.world.until,oldWorld);
+  assert.deepEqual(out.result.arcaneCultivation.overwrittenLayer,{owner:'b',form:'sustained',spell:'spell-8',until:original.until});
+  assert.ok(arcaneLayerSuppressed(n,'b','sustained',n.arcane.b.middle.sustained));assert.deepEqual(activeSustainedCircuits(n,'b',n.arcane.b),[]);assert.equal(prepareArcaneUse(n,{actorId:'b'},spellTask).reason,'arcane-capability');
+  assert.equal(n.arcane.a.apex.personalWorlds[root].layerLaw.uses,1);assert.deepEqual(resolve(n,req,'player'),out);reject(n,'overwrite-layer');validate(n);
+  const absent=structuredClone(n);absent.actors.a.location='astral';assert.ok(!prepareArcaneUse(absent,{actorId:'b'},spellTask).reason);
+  const dismissed=nativeProgressionOptions(n,'a','player').find(x=>x.kind==='dismiss-world'&&x.subject===root);assert.ok(dismissed);n=step(n,dismissed.targetId);
+  assert.ok(!prepareArcaneUse(n,{actorId:'b'},spellTask).reason);assert.deepEqual(n.arcane.b.middle.sustained,original);assert.equal(n.arcane.a.apex.personalWorlds[root].layerLaw.uses,1);validate(n);
+  n.time=original.until;assert.equal(prepareArcaneUse(n,{actorId:'b'},spellTask).reason,'arcane-capability');
+ }
  const worldOnly=structuredClone(s);worldOnly.time=Math.max(s.time,s.arcane.a.advanced.domain.until);assert.ok(worldOnly.time<expiry);
  const expired=structuredClone(worldOnly);expired.time=expiry;const ordinary={...task(member,'illuminate','world'),arcaneUse:{spell:member,application:'illuminate'}};
  const live=prepareArcaneUse(worldOnly,{actorId:'a'},ordinary),past=prepareArcaneUse(expired,{actorId:'a'},ordinary);
