@@ -241,7 +241,7 @@ test('a personal fold adds a paid persistent alternate Inner World corridor with
 
 
 test('a personal spatial marker actually exchanges places with its owner through the shared reposition resolver',async()=>{
- const {currentFixture,resolve,validate,inspectCombatComposition}=await import('./engine.mjs');
+ const {currentFixture,resolve,validate,inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const trained=reachMid(extended(true),7);refill(trained);
  let s={...currentFixture('personal-spatial-mark'),...trained,revision:0,history:{},targets:{}};
@@ -271,6 +271,20 @@ test('a personal spatial marker actually exchanges places with its owner through
  const longer=structuredClone(s);longer.actors.a.combatCoordinates.x=-60;assert.equal(spatialMarkDestination(longer,'a',expression.id),null);assert.ok(spatialMarkDestination(longer,'a',expression.id,4,'long-thread'));
  const stableChoice={spatialExchange:{mark:expression.id,application:'still-thread'}};
  const next=inspectCombatComposition(s,'a','player',stableChoice);assert.ok(next.ready,JSON.stringify(next));const back=resolve(s,req(s,next.targetId,'attempt',next.inputs),'player');assert.equal(back.result.status,'committed',JSON.stringify(back.result));assert.equal(back.state.actors.a.combatCoordinates.x,40);assert.deepEqual(m(back.state).spatialMark.point,{x:0,y:0});assert.equal(m(back.state).personalMarks['silken-knot'].exchanges,2);assert.equal(m(back.state).personalMarks['silken-knot'].applications['still-thread'].uses,1);assert.equal(back.result.dimensional.spatialExchange.application,'still-thread');assert.equal(m(back.state).spatialMark.until,until);assert.equal(spatialManifestationPresence(expired,'a'),null);validate(back.state);
+ // Voluntary dissolution keeps the actual history and allows a newly
+ // funded deployment, not an extension or a free reset.
+ {
+  const branch=structuredClone(back.state);refill(branch);
+  const remembered=structuredClone(m(branch).personalMarks);
+  const dismiss=nativeProgressionOptions(branch,'a','player').find(x=>x.kind==='dismiss-spatial-mark'&&x.mark===expression.id);assert.ok(dismiss,JSON.stringify(nativeProgressionOptions(branch,'a','player')));
+  const q=req(branch,dismiss.targetId,'cultivate-dimensional'),ended=resolve(branch,q,'player');assert.equal(ended.result.status,'committed',JSON.stringify(ended.result));assert.ok(ended.result.success);
+  assert.equal(ended.result.dimensional.dismissedMark.released,1);assert.equal(ended.result.dimensional.dismissedMark.remaining,0);assert.equal(ended.state.time,branch.time+4);
+  assert.equal(m(ended.state).sru,m(branch).sru+ended.result.dimensional.sruDelta);assert.ok(ended.result.dimensional.sruDelta<0);assert.deepEqual(m(ended.state).personalMarks,remembered);
+  assert.equal(spatialManifestationPresence(ended.state,'a'),null);assert.equal(inspectCombatComposition(ended.state,'a','player',choice).ready,false);assert.deepEqual(resolve(ended.state,q,'player'),ended);validate(ended.state);
+  const fresh=nativeProgressionOptions(ended.state,'a','player').find(x=>x.kind==='manifest-spatial-mark'&&x.expression?.id===expression.id);assert.ok(fresh,JSON.stringify(nativeProgressionOptions(ended.state,'a','player')));
+  const renewed=resolve(ended.state,req(ended.state,fresh.targetId,'cultivate-dimensional'),'player');assert.ok(renewed.result.success,JSON.stringify(renewed.result));assert.equal(m(renewed.state).spatialMark.remaining,3);
+  assert.deepEqual(m(renewed.state).spatialMark.point,{x:40,y:0});assert.deepEqual(m(renewed.state).personalMarks,remembered);assert.ok(renewed.result.dimensional.sruDelta<0);validate(renewed.state);
+ }
  // A second independent practitioner can interfere only with a witnessed
  // marker at its actual location. The learned expression survives depletion.
  const contested=structuredClone(back.state),peer=contested.actors.b={...structuredClone(contested.actors.a),controller:'rival',combatCoordinates:{location:'east',x:0,y:0}};
@@ -284,6 +298,8 @@ test('a personal spatial marker actually exchanges places with its owner through
  const counter={...req(contested,'disrupt','cultivate-dimensional'),actorId:'b'};
  const previewCounter=prepareDimensional(contested,counter,contested.targets.disrupt);assert.equal(previewCounter.reason,undefined,JSON.stringify(previewCounter));
  const distantPeer=structuredClone(contested);distantPeer.actors.b.combatCoordinates.x=1;assert.equal(prepareDimensional(distantPeer,counter,distantPeer.targets.disrupt).reason,'dimensional-capability');
+ const absentOwner=structuredClone(contested);absentOwner.actors.a.location='elsewhere';delete absentOwner.actors.a.combatCoordinates;
+ assert.equal(spatialManifestationPresence(absentOwner,'a'),null);assert.equal(prepareDimensional(absentOwner,counter,absentOwner.targets.disrupt).reason,undefined);
  const unknown=structuredClone(contested);unknown.actors.b.knowledge=unknown.actors.b.knowledge.filter(k=>k!=='fact-marker-owner');assert.equal(prepareDimensional(unknown,counter,unknown.targets.disrupt).reason,'dimensional-capability');
  const dryPeer=structuredClone(contested);dryPeer.dimensional.b.sru=0;assert.equal(prepareDimensional(dryPeer,counter,dryPeer.targets.disrupt).reason,'spatial-resonance');
  const severed=resolve(contested,counter,'rival');assert.equal(severed.result.status,'committed',JSON.stringify(severed.result));assert.ok(severed.result.success);
