@@ -27,6 +27,18 @@ function validateChoruses(s,a,l,m,d){if(!own(d,'personalChoruses'))return !own(d
  for(const [k,x] of Object.entries(d.personalChoruses))if(!id(k)||!only(x,['name','appearance','contacts','transmissions','applications'])||!label(x.name,80)||!label(x.appearance,240)||!Number.isSafeInteger(x.contacts)||x.contacts<0||!Number.isSafeInteger(x.transmissions)||x.transmissions<0||own(x,'applications')&&(!rec(x.applications)||!Object.keys(x.applications).length||x.contacts<1||!Object.entries(x.applications).every(([key,v])=>id(key)&&only(v,['name','mode','contacts'])&&label(v.name,80)&&['focus','dispersion'].includes(v.mode)&&Number.isSafeInteger(v.contacts)&&v.contacts>=0&&v.contacts<=x.contacts)))return false;
  const c=d.chorus;return !own(d,'chorus')||only(c,['id','location','until','links'])&&own(d.personalChoruses,c.id)&&id(c.location)&&Number.isSafeInteger(c.until)&&c.until>0&&c.until-s.time<=l.manifestation.duration&&Array.isArray(c.links)&&c.links.length<=3&&new Set(c.links).size===c.links.length&&c.links.every(b=>b!==a&&own(s.souls,b)&&own(s.actors,b));}
 export function activeSoulChorus(s,a,key,seconds=0){const m=s.souls?.[a],d=m?.manifestations,c=d?.chorus;if(!m||!living(s,a)||!functional(m)||c?.id!==key||!active(s,a,c,seconds)||!active(s,a,d.domain,seconds)||c.until!==d.domain.until)return null;return c;}
+// A successfully formed native Soul Ward closes currently established hostile
+// resonance links. It does not erase the attacker's learned manifestation,
+// refund prior pressure or prevent a later real damaging contact from linking.
+export function severChorusLinks(s,a){
+ let count=0;
+ for(const [owner,m] of Object.entries(s.souls??{})){
+  const c=m.manifestations?.chorus;
+  if(!c?.links.includes(a)||c.location!==s.actors[a]?.location||!activeSoulChorus(s,owner,c.id))continue;
+  c.links=c.links.filter(id=>id!==a);count++;
+ }
+ return count;
+}
 export function prepareChorus(s,a,l,m,p){const x=p.expression,d=m.manifestations,prior=d?.personalChoruses?.[x.id],bad={reason:'soul-capability'};if(p.kind===chorusDevelopmentKind)return s.embodiedAscension===true&&l.refinementLaw&&m.proofs.length>=12&&living(s,a)&&functional(m)&&x.owner===a&&prior?.contacts>0&&!own(prior.applications,x.application.id)?null:bad;
  if(s.embodiedAscension!==true||!l.refinementLaw||m.proofs.length<12||!living(s,a)||!functional(m)||x.owner!==a||!active(s,a,d?.domain,p.seconds+1)||d.chorus?.until>s.time||prior&&(prior.name!==x.name||prior.appearance!==x.appearance))return bad;return null;}
 export function applyChorus(s,a,m,p){const d=m.manifestations,x=p.expression,records=d.personalChoruses??={};if(p.kind===chorusDevelopmentKind){const v=x.application;(records[x.id].applications??={})[v.id]={name:v.name,mode:v.mode,contacts:0};return;}
