@@ -44,7 +44,7 @@ import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidat
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
 import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
-import {validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,displacementPath} from './combat.mjs';
+import {manifestationResistance,validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,displacementPath} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
@@ -1607,7 +1607,7 @@ export function inspectRunicApplication(s,actorId,principal,targetId,siteId){
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validId(siteId))return {ready:false,reason:'runic-application-capability'};
  const inputs={runicApplication:siteId},p=planRunicApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear,...(p.runicUse.latticeSupply?{latticeSupply:{...p.runicUse.latticeSupply,wear:1}}:{})};
 }
 // A practitioner can discover personally mastered local alternatives without
 // knowing a hidden target or guessing an internal method identifier. Every
@@ -1619,7 +1619,7 @@ export function inspectNativeApplications(s,actorId,principal){
  const definitions=[
   ['arcane','arcaneUse','spellApplication',Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>id),planSpellApplication,id=>s.arcaneSpells[id].name,p=>({manaCost:p.action.cost})],
   ['martial','martialUse','techniqueApplication',Object.entries(s.martial?.[actorId]?.depth?.techniques??{}).filter(([,v])=>v.proven).map(([id])=>id),planTechniqueApplication,id=>s.martialTechniques[id].name,p=>({manaCost:p.action.cost,vitalCost:p.technique.cost})],
-  ['runic','runicUse','runicApplication',Object.entries(s.runicArtifacts??{}).filter(([,v])=>v.proven&&v.owner===actorId).map(([id])=>id),planRunicApplication,id=>s.runicPatterns[s.runicSites[id].pattern].name,p=>({manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear})],
+  ['runic','runicUse','runicApplication',Object.entries(s.runicArtifacts??{}).filter(([,v])=>v.proven&&v.owner===actorId).map(([id])=>id),planRunicApplication,id=>s.runicPatterns[s.runicSites[id].pattern].name,p=>({manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear,...(p.runicUse.latticeSupply?{latticeSupply:{...p.runicUse.latticeSupply,wear:1}}:{})})],
   ['soul','soulAccess','soulMethodApplication',manuals('soul'),planSoulMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({suCost:p.soulAccess.su})],
   ['dimensional','dimensionalUse','spatialMethodApplication',manuals('spatial'),planSpatialMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({sruCost:p.dimensional.sru,strain:p.dimensional.strain})],
   ['transmutation','transmutationUse','genesisMethodApplication',manuals('genesis'),planGenesisMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain})],
@@ -5032,7 +5032,7 @@ function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWa
  const firmament=protectDivineManifestation(n,actorId,t,sacred.plan,success);
  const spiritualWard=applySpiritualWard(n,actorId,t,firmament.plan,success);
  const manaBarrier=applyManaBarrier(n,actorId,t,spiritualWard.plan,success);
- const intrinsic=applyIntrinsicDurability(n,actorId,t,manaBarrier.plan,success);
+ const intrinsic=applyIntrinsicDurability(n,actorId,t,manaBarrier.plan,success,manifestationResistance(n,actorId,manaBarrier.plan?.[success?'onSuccess':'onFailure']?.damageKind));
  let effectivePhysical=intrinsic.plan;
  // A fully stopped combat impact cannot carry an authored wound through a
  // native protection that historically preserved injury tags on hazards.

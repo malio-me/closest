@@ -2,7 +2,7 @@ import {scopeContains,terrainImpact,annihilateWorld} from './world-scope.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectPersonalTerrain} from './arcane-apex.mjs';
 import {protectRunicTerrain,interceptRunicThreshold} from './runic.mjs';
-import {embodiedCapability,embodiedDevelopment,embodiedScale} from './native-durability.mjs';
+import {embodiedCapability,embodiedDevelopment,embodiedScale,nativeStructuralResistance} from './native-durability.mjs';
 import {architectureCondition,combatNativeFunctionBlocked} from './native-trauma.mjs';
 import {staminaRecovery,naturalRecovery} from './physical-health.mjs';
 import {evolvedAttack} from './biological-evolution.mjs';
@@ -25,6 +25,9 @@ import {bladeConceptAllows,bladeExpression,bladeManifestationPresence} from './m
 import {trackingDefinition,prepareTracking} from './combat-pursuit.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
 import {genesisManifestationPresence} from './transmutation-advanced.mjs';
+import {arcaneManifestationPresence} from './arcane-advanced.mjs';
+import {soulManifestationPresence} from './soul-manifestation.mjs';
+import {divineEdictPresence} from './godhood-advanced.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
@@ -137,6 +140,29 @@ function prepareReinforcement(s,a,t,plans){
 // Active locomotion is a temporary native expression, never permanent anatomy
 // or a second movement action. Scale only the contributing native body, not
 // a stronger foreign path; keep actual route, terrain, injuries and stamina.
+// A prepaid manifestation can reinforce its actual native structure without
+// producing a second health bar, independent ward or extra action. Only the
+// strongest channel-matched structure is considered at the existing contact.
+export function manifestationResistance(s,a,channel,seconds=0){
+ if(s.embodiedAscension!==true||!live(s,a))return null;
+ const choices=[],add=(system,p,percent)=>{if(!p||!percent)return;const base=nativeStructuralResistance(s,a,system,channel);if(!base)return;
+  const resistance=Number([BigInt(Number.MAX_SAFE_INTEGER),BigInt(base)*BigInt(100+percent)/100n].reduce((x,y)=>x<y?x:y));
+  if(resistance>base)choices.push({system,channel,foundation:p.foundation,resistance,percent});};
+ if(channel==='kinetic'){
+  const p=bladeManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
+  add('martial',p,p?.motionPercent??0);add('transmutation',g,g?.motionPercent??0);
+ }else if(channel==='magical'){
+  const p=arcaneManifestationPresence(s,a,s.arcane?.[a],seconds),sp=spatialManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
+  add('arcane',p,p?.magicalEvasion?Math.min(75,p.magicalEvasion*5):p?.form==='domain'?25:0);
+  add('dimensional',sp,sp?.strainRelief?sp.strainRelief*15:0);
+  add('transmutation',g,g?.strainRelief?25:0);
+ }else if(channel==='spiritual'){
+  const p=soulManifestationPresence(s,a,seconds),div=divineEdictPresence(s,a,seconds);
+  add('soul',p,p?.spiritualEvasion?Math.min(100,p.spiritualEvasion*10):0);
+  if(s.divineFirmaments?.[a]?.personalEdicts?.[div?.foundation]?.channels.includes('spiritual'))add('godhood',div,div?.outputPercent??0);
+ }
+ return choices.sort((x,y)=>y.resistance-x.resistance||x.system.localeCompare(y.system))[0]??null;
+}
 export function manifestationLocomotion(s,a,seconds=0){
  const h=s.actors[a]?.living?.health;if(!h?.hp||s.embodiedAscension!==true||h.injuries.some(i=>i.blocks?.some(k=>['movement','exertion'].includes(k))))return [];
  const candidates=[['martial',bladeManifestationPresence(s,a,seconds)],['dimensional',spatialManifestationPresence(s,a,seconds)],['transmutation',genesisManifestationPresence(s,a,seconds)]],depths=new Map(embodiedDevelopment(s,a)),out=[];
@@ -578,4 +604,4 @@ export function incomingCombat(s,p,success){const b=s.actors[p.opponent];if(p.gu
  const braceLoad=s.embodiedAscension===true?Math.min(raw.damage,b.living.health.maxHp):raw.damage;
  const absorbed=p.guard==='brace'?Math.floor(braceLoad/3):counterAbsorption(p.counter,raw.damage,raw.damageKind);const cover=coverAbsorption(p.group,raw.damage-absorbed);const armor=armorDelivery(s,p.opponent,raw.damageKind,raw.damage-absorbed-cover),damage=raw.damage-absorbed-cover-(armor?.absorbed??0);return {...p.physical,onSuccess:{...raw,damage,...(!damage?{injury:undefined,fatal:false}:{})},...(cover?{groupAbsorbed:cover}:{}),...(armor?{armor:{item:armor.item,absorbed:armor.absorbed,...(armor.wear?{integrity:spendEquipmentWear(s,armor)}:{})}}:{})};
 }
-export function combatView(s,a){const g=activeAnyGuard(s,a);const hold=activeControl(s,a),surrender=activeSurrender(s,a),offers=surrenderOffers(s,a),reinforcement=activeReinforcement(s,a);return {...(offers.length?{combatSurrenderOffers:offers}:{}),...(reinforcement?{combatReinforcement:reinforcement}:{}),...(surrender?{combatSurrender:{recipient:surrender.recipient,until:surrender.until}}:{}),...(hold?{combatHold:{role:hold.role,opponent:hold.role==='held'?hold.holder:hold.victim,until:hold.until,...(hold.phase?{phase:hold.phase}:{})}}:{}),...recoveryView(s,a),...groupView(s,a),...(position(s,a)?{combatCoordinates:{...position(s,a)}}:{}),...(g?{combatGuard:{mode:g.mode,until:g.until,...(s.targets[g.targetId].martialUse?.scope?{scope:s.targets[g.targetId].martialUse.scope}:{}),...(g.counter?{counter:{...g.counter}}:{})}}:{})};}
+export function combatView(s,a){const manifested=['kinetic','magical','spiritual'].map(channel=>manifestationResistance(s,a,channel)).filter(Boolean);const g=activeAnyGuard(s,a);const hold=activeControl(s,a),surrender=activeSurrender(s,a),offers=surrenderOffers(s,a),reinforcement=activeReinforcement(s,a);return {...(manifested.length?{manifestedResistance:manifested}:{}),...(offers.length?{combatSurrenderOffers:offers}:{}),...(reinforcement?{combatReinforcement:reinforcement}:{}),...(surrender?{combatSurrender:{recipient:surrender.recipient,until:surrender.until}}:{}),...(hold?{combatHold:{role:hold.role,opponent:hold.role==='held'?hold.holder:hold.victim,until:hold.until,...(hold.phase?{phase:hold.phase}:{})}}:{}),...recoveryView(s,a),...groupView(s,a),...(position(s,a)?{combatCoordinates:{...position(s,a)}}:{}),...(g?{combatGuard:{mode:g.mode,until:g.until,...(s.targets[g.targetId].martialUse?.scope?{scope:s.targets[g.targetId].martialUse.scope}:{}),...(g.counter?{counter:{...g.counter}}:{})}}:{})};}

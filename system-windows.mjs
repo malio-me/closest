@@ -32,6 +32,7 @@ export function statusWindows(v){
   ...offers.flatMap(x=>[row('Surrender offered by',label(x.opponent)),row('Response remaining',Math.max(0,x.until-v.time),'s')]),
   ...(recovery?[row('Recovery',recovery.cause==='stagger'?'Staggered':'Recovering from exertion'),row('Recovery remaining',recovery.remaining,'s')]:[])
  ],[],{tone:hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
+ if(v.manifestedResistance?.length)out.push(panel('manifested-resistance','Manifested structural reinforcement',v.manifestedResistance.flatMap(x=>[row('Foundation',label(x.foundation)),row(label(x.channel)+' resistance',x.resistance),row('Native reinforcement','+'+x.percent+'%')])));
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Circulating reinforcement',[row('Technique',label(x.technique)),row('Force bonus',x.addedForce),row('Movement bonus',x.addedSpeed),row('Until',x.until)]));}
  for(const [key,title,field,rankLabel,meters,rows] of systems){
   const x=v[key];if(!rec(x))continue;
@@ -211,6 +212,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.combat?.intrinsicProtection?.manifestation){const x=r.combat.intrinsicProtection;rows.push(row('Manifested protection',label(x.manifestation.foundation)),row('Absorbed',x.absorbed));}
  if(r.combat?.manifestationMotion){const x=r.combat.manifestationMotion;rows.push(row('Manifested movement',label(x.foundation)),row('Movement time',x.seconds,'seconds'));}
  if(r.sustained)rows.push(row('Sustained sessions',r.sustained.sessions+' / '+r.sustained.requested));
  if(num(r.manaDelta)&&r.manaDelta)rows.push(row('Mana',signed(r.manaDelta)));

@@ -121,8 +121,8 @@ export function covenantProtectionCapacity(s,a,channel){return covenantProtectio
 // its actual pact network remains operational for the whole application.
 // Pressure is bounded like other native fields, not an additional ward or
 // independent spirit attack. A depleted personal conduit cannot exert it.
-export function covenantFieldPressure(s,a,seconds){
- const p=covenantProtection(s,a,'spiritual',{},seconds);if(!p?.capacity)return 0;
+export function covenantFieldPressure(s,a,seconds,channel='spiritual'){
+ const p=covenantProtection(s,a,channel,{},seconds);if(!p?.capacity)return 0;
  const l=s.covenantLaws[p.m.law];
  return Math.floor((rank(s,a)-10)*(l.maxStrain-p.m.strain)/l.maxStrain);
 }
