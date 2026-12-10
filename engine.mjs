@@ -477,6 +477,7 @@ function contextualTraining(s,actorId){
   if(martial?.awake){
    offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
    for(const [subject,proof] of Object.entries(martial.depth?.techniques??{}))if(proof.proven&&s.martialTechniques[subject]?.personalBlade===actorId){
+    if(s.martialTechniques[subject].bladeConcept?.shared)continue;
     established('martial','raise-personal-blades',{subject,cost:0,vitalCost:10},3);
     if(s.martialTechniques[subject].bladeConcept)continue;
     if(!proof.bladeRefined)established('martial','refine-personal-blades',{subject,cost:0,vitalCost:6},12);
@@ -981,6 +982,7 @@ export function inspectOriginalFormula(s,actorId,principal,formula){
 // arbitrary modifier, free mastery or reserved advancement technique.
 function validTechniqueDesign(x){
  if(!record(x)||typeof x.name!=='string'||!x.name.trim()||x.name.length>80||!validId(x.application))return false;
+ if(x.manifestation==='application')return (Object.keys(x).length===4&&!Object.hasOwn(x,'appearance')||Object.keys(x).length===5&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240)&&validId(x.template)&&bladeConceptEffects.includes(x.application);
  if(x.manifestation==='concept')return Object.keys(x).length===4&&validId(x.template)&&bladeConceptEffects.includes(x.application);
  if(x.manifestation==='fusion')return (Object.keys(x).length===5&&!Object.hasOwn(x,'form')||Object.keys(x).length===6&&record(x.form)&&Object.keys(x.form).length===2&&x.form.kind==='reliquary'&&typeof x.form.appearance==='string'&&x.form.appearance.trim().length>0&&x.form.appearance.length<=240)&&validId(x.template)&&x.application==='concord'&&Array.isArray(x.components)&&x.components.length>=2&&x.components.length<=bladeConceptEffects.length&&x.components.every(validId)&&new Set(x.components).size===x.components.length;
  if(Object.hasOwn(x,'manifestation'))return Object.keys(x).length===4&&x.manifestation==='blade'&&x.application==='strike'&&Array.isArray(x.pathways)&&x.pathways.length===0;
@@ -990,14 +992,14 @@ function validTechniqueDesign(x){
 function originalTechniquePlan(s,a,x){
  if(!validTechniqueDesign(x)||!s.world||!s.actors[a]?.living?.health.hp)return null;
  const actor=s.actors[a],m=s.martial?.[a],l=s.martialLaws?.[m?.law],source=s.martialTechniques?.[x.template];
- const conceptual=['concept','fusion'].includes(x.manifestation),personal=x.manifestation==='blade'||conceptual;
+ const conceptual=['concept','fusion','application'].includes(x.manifestation),personal=x.manifestation==='blade'||conceptual;
  if(!l?.depth||!m.awake||(!m.depth&&!personal)||personal&&(!s.embodiedAscension||!l.refinementLaw||!m.mc01))return null;
  const independent=Object.hasOwn(x,'pathways'),routed=conceptual?[]:independent?x.pathways:x.additionalPathways;
  if(routed.some(k=>!m.open.includes(k)||!Object.hasOwn(l.depth.refinement,k)||m.depth.refined[k]!==l.depth.refinement[k]))return null;
  let technique,pathways;
  if(conceptual){
   if(source?.personalBlade!==a||source.bladeConcept||m.depth?.techniques[x.template]?.bladeDevelopment!=='mature'||!Object.values(s.history).some(({result:r})=>r.techniqueUse?.technique===x.template&&r.techniqueUse.personalManifestation?.stage==='Mature'&&r.techniqueUse.personalManifestation.application==='intent'&&r.combat?.hit===true))return null;
-  const bladeConcept={parent:x.template,effect:x.application,...(x.components?{components:[...x.components].sort()}: {}),...(x.form?{form:structuredClone(x.form)}:{})};
+  const bladeConcept={parent:x.template,effect:x.application,...(x.manifestation==='application'?{shared:true,...(x.appearance?{appearance:x.appearance.trim()}:{})}:{}),...(x.components?{components:[...x.components].sort()}: {}),...(x.form?{form:structuredClone(x.form)}:{})};
   pathways=[];technique={law:m.law,name:x.name.trim(),pathways,sea:false,benchmark:8,vitalCost:12,modifier:1,applications:['projection','intent'],personalBlade:a,bladeConcept};technique.vitalCost=bladeConceptCost(s,technique);
   if(!bladeConceptReady(s,a,technique)||x.form&&!validBladeForm(s,bladeConcept)||x.components&&(!x.components.every(k=>s.martialTechniques[k]?.personalBlade===a&&s.martialTechniques[k].bladeConcept?.parent===x.template&&bladeConceptEffects.includes(s.martialTechniques[k].bladeConcept.effect))||new Set(x.components.map(k=>s.martialTechniques[k].bladeConcept.effect)).size!==x.components.length))return null;
  }else if(personal){
@@ -1018,18 +1020,18 @@ function originalTechniquePlan(s,a,x){
   const extra=routed.length;
   technique={law:m.law,name:x.name.trim(),pathways,sea:source.sea,benchmark:source.benchmark+2*extra,vitalCost:source.vitalCost+extra,modifier:Math.min(100,source.modifier+extra),applications:[x.application]};
  }
- const id='original-technique-'+hash([a,technique.law,technique.name,pathways,x.application,...(x.form?[x.form]:[])]).slice(0,32),manual='fact-'+id,targetId=id+'-study';
+ const id='original-technique-'+hash([a,technique.law,technique.name,pathways,x.application,...(x.form?[x.form]:[]),...(x.manifestation==='application'?['shared',x.template]:[])]).slice(0,32),manual='fact-'+id,targetId=id+'-study';
  if(s.martialTechniques?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]&&(!conceptual||JSON.stringify(s.martialTechniques[id].bladeConcept)===JSON.stringify(technique.bladeConcept))?{id,targetId,state:s}:null;
- if(Object.entries(s.martialTechniques??{}).some(([k,p])=>conceptual?p.personalBlade===a&&p.bladeConcept?.parent===x.template&&p.bladeConcept.effect===x.application&&(x.application!=='concord'||JSON.stringify(p.bladeConcept.components)===JSON.stringify([...x.components].sort())&&p.bladeConcept.form?.kind===x.form?.kind):personal?p.personalBlade===a&&!p.bladeConcept:p.law===m.law&&(m.depth?.techniques[k]||p.knowledge&&actor.knowledge.includes(p.knowledge))&&p.applications.includes(x.application)&&JSON.stringify([...p.pathways].sort())===JSON.stringify(pathways)))return null;
+ if(Object.entries(s.martialTechniques??{}).some(([k,p])=>conceptual?p.personalBlade===a&&p.bladeConcept?.parent===x.template&&p.bladeConcept.effect===x.application&&!!p.bladeConcept.shared===(x.manifestation==='application')&&(x.application!=='concord'||JSON.stringify(p.bladeConcept.components)===JSON.stringify([...x.components].sort())&&p.bladeConcept.form?.kind===x.form?.kind):personal?p.personalBlade===a&&!p.bladeConcept:p.law===m.law&&(m.depth?.techniques[k]||p.knowledge&&actor.knowledge.includes(p.knowledge))&&p.applications.includes(x.application)&&JSON.stringify([...p.pathways].sort())===JSON.stringify(pathways)))return null;
  const n=structuredClone(s),targets={};technique.knowledge=manual;
  for(const kind of ['study','prove'])targets[id+'-'+kind]={location:actor.location,progress:0,martial:{law:m.law,kind:kind+'-technique',subject:id,seconds:8,cost:0,dc:8,vitalCost:technique.vitalCost,...(kind==='study'?{effort:2}:{})}};
  try{
-  applyRegistration(n,{entities:{[id]:{kind:'manual',name:technique.name,summary:(personal?'Personal Martial manifestation foundation developed by ':'Personal Martial routing developed by ')+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:(personal?'Personal blade manifestation foundation ':'Personal technique ')+technique.name+': '+(conceptual?'conceptual '+x.application+' of '+source.name:personal?'contact-bound Vital Force shaping':pathways.join(', '))+'; '+x.application+'.'}},martialTechniques:{[id]:technique},targets});
+  applyRegistration(n,{entities:{[id]:{kind:'manual',name:technique.name,summary:(personal?'Personal Martial manifestation foundation developed by ':'Personal Martial routing developed by ')+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:(personal?'Personal blade manifestation foundation ':'Personal technique ')+technique.name+': '+(conceptual?(x.manifestation==='application'?'developed application ':'conceptual ')+x.application+' of '+source.name:personal?'contact-bound Vital Force shaping':pathways.join(', '))+'; '+x.application+'.'}},martialTechniques:{[id]:technique},targets});
   applyReveal(n,{actorId:a,facts:[manual]});validateMartial(n);validateRegistry(n);
  }catch{return null;}
  return {id,targetId,state:n};
 }
-function gmPersonalBladeDesign(s,a,principal,design){return gmAuthorized(s,principal)&&s.actors[a]?.controller==='world'&&!!s.actors[a].agency&&validTechniqueDesign(design)&&['blade','concept','fusion'].includes(design.manifestation);}
+function gmPersonalBladeDesign(s,a,principal,design){return gmAuthorized(s,principal)&&s.actors[a]?.controller==='world'&&!!s.actors[a].agency&&validTechniqueDesign(design)&&['blade','concept','fusion','application'].includes(design.manifestation);}
 export function inspectOriginalTechnique(s,actorId,principal,design){
  validate(s);if(!gmPersonalBladeDesign(s,actorId,principal,design)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=originalTechniquePlan(s,actorId,design);if(!x)return {ready:false,reason:'technique-design-capability'};
