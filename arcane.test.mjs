@@ -1018,6 +1018,20 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
   const expiry=n.arcane.a.apex.world.until,stale=structuredClone(n);stale.time=expiry;assert.equal(inspectArcaneManifestation(stale,'a','player',design).ready,false);
   const req={...q(n,p.targetId,p.intent),inputs:p.inputs},result=resolve(n,req,'player');assert.ok(result.result.success,JSON.stringify(result.result));
   const receipt=result.result.arcaneCultivation.terrainEffect;assert.equal(receipt.personalWorld,root);assert.equal(receipt.manifestation,'world');assert.equal(receipt.presence.foundation,root);assert.equal(receipt.presence.outputPercent,35);assert.equal(receipt.preparedOutputPerRegion,p.geography.preparedOutputPerRegion);assert.equal(receipt.preparedOutputPerRegion,Math.floor(av(n).spells[root].mu*av(n).spells[root].complexity*135/100));assert.deepEqual(p.geography.regions,['region1']);assert.equal(result.state.actors.a.mana,n.actors.a.mana-p.manaCost);assert.equal(result.state.arcane.a.apex.world.until,expiry);assert.ok(terrainCondition(result.state,'region1')>10);assert.deepEqual(result.state.biospheres,n.biospheres);assert.deepEqual(resolve(result.state,req,'player'),result);validate(result.state);
+  // Deliberate maturation is optional, identity-preserving and not a
+  // requirement to develop an application or reach another Circle.
+  let mature=fill(result.state);
+  const maturation=focus=>({kind:'mature-manifestation',subject:root,expression:{form:'world',focus}});
+  for(const focus of ['endurance','efficiency']){
+   const preview=inspectArcaneManifestation(mature,'a','player',maturation(focus));assert.ok(preview.ready,JSON.stringify(preview));
+   const prior=mature.arcane.a.apex.world.until,request={...q(mature,preview.targetId,preview.intent),inputs:preview.inputs},trained=resolve(mature,request,'player');
+   assert.ok(trained.result.success,JSON.stringify(trained.result));assert.equal(trained.result.manaDelta,-preview.manaCost);assert.equal(trained.state.arcane.a.apex.world.until,prior);assert.deepEqual(resolve(trained.state,request,'player'),trained);mature=fill(trained.state);
+   assert.equal(inspectArcaneManifestation(mature,'a','player',maturation(focus)).ready,false);
+  }
+  assert.deepEqual(mature.arcane.a.apex.personalWorlds[root].maturation,['endurance','efficiency']);
+  mature.time=Math.max(mature.time,mature.arcane.a.apex.world.until);mature=fill(mature);
+  const raise={kind:'raise-world',subject:root,expression:{mode:'world',domain:root}},preview=inspectArcaneManifestation(mature,'a','player',raise);assert.ok(preview.ready,JSON.stringify(preview));assert.equal(preview.manaCost,Math.ceil(mature.arcaneLaws.ac.apex.worldCost*3/4));
+  const request={...q(mature,preview.targetId,preview.intent),inputs:preview.inputs},renewed=resolve(mature,request,'player');assert.ok(renewed.result.success,JSON.stringify(renewed.result));assert.equal(renewed.state.arcane.a.apex.world.until-renewed.state.time,Math.floor(mature.arcaneLaws.ac.apex.worldDuration*3/2));assert.deepEqual(renewed.state.arcane.a.apex.personalWorlds[root].witnessed,mature.arcane.a.apex.personalWorlds[root].witnessed);validate(renewed.state);
  }
 });
 
