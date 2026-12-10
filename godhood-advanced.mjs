@@ -14,7 +14,7 @@ export const advancedPositions={
 const ready=(m,r)=>Object.entries(advancedPositions).filter(([,z])=>z[0]<=r).every(([k])=>m.open.includes(k));
 export function withAdvancedGodhood(l){if(l.maxRank!==8||own(l,'advanced'))throw Error('invalid Godhood advanced builder');return {...structuredClone(l),name:'Divine Firmament advanced candidate',maxRank:12,sourceDrawMax:100000000,advanced:{networkCapacity:2000000,grantSeconds:180}};}
 export function validAdvancedLaw(l){return ![12,16].includes(l.maxRank)?!own(l,'advanced'):only(l.advanced,['networkCapacity','grantSeconds'])&&int(l.advanced.networkCapacity,200000,100000000)&&int(l.advanced.grantSeconds,10,3600);}
-export const advancedKinds=['manifest-personal-edict','dismiss-personal-edict','develop-personal-edict','invoke-personal-edict','contest-personal-edict','petition-jurisdiction','acknowledge-jurisdiction','decline-jurisdiction','form-network','deposit-network','withdraw-network','route-essence','found-kingdom','grant-kingdom','revoke-kingdom'];
+export const advancedKinds=['manifest-personal-edict','dismiss-personal-edict','develop-personal-edict','invoke-personal-edict','restore-edict-rule','contest-personal-edict','petition-jurisdiction','acknowledge-jurisdiction','decline-jurisdiction','form-network','deposit-network','withdraw-network','route-essence','found-kingdom','grant-kingdom','revoke-kingdom'];
 export const advancedModes=['jurisdiction','kingdom','personal-law'];
 const compatible=(s,m,k)=>{const a=domain(s,m?.domain),b=domain(s,k);return !!a&&!!b&&a.law===b.law&&a.concept===b.concept&&a.location!==b.location;};
 export const domainOccupied=(s,k,a)=>Object.entries(s.divineFirmaments??{}).some(([x,m])=>x!==a&&(m.domain===k||m.satellite===k));
@@ -36,7 +36,13 @@ function liveEdict(s,a,m,loc){const x=m?.edict,d=domain(s,x?.domain);return !!x&
 export function divineEdictPresence(s,a,seconds=0){const m=mFor(s,a),x=m?.edict;if(!liveEdict(s,a,m,s.actors[a]?.location)||x.until-s.time<seconds)return null;const record=m.personalEdicts[x.id],mature=record.enforcements>0,mastery=Object.values(record.applications??{}).filter(v=>v.uses>0).length;return {foundation:x.id,control:(mature?5:3)+Math.min(4,mastery*2),outputPercent:(mature?15:8)+Math.min(30,mastery*15),until:x.until};}
 export function enforceDivineEdict(s,a,b,weapon,channel,success){
  if(!success||a===b||!weapon?.item||!channels.includes(channel)||!live(s,a)||s.actors[a].location!==s.actors[b]?.location||s.goods?.equipment?.[a]?.weapon!==weapon.item||!s.goods.stocks?.[a]?.[weapon.item])return null;
- const loc=s.actors[a].location,choices=Object.entries(s.divineFirmaments??{}).filter(([owner,m])=>owner!==a&&liveEdict(s,owner,m,loc)&&m.personalEdicts[m.edict.id].channels.includes(channel)&&m.personalEdicts[m.edict.id].enforcements<MAX).sort(([a,m],[b,n])=>rank(n)-rank(m)||a.localeCompare(b));
+ const loc=s.actors[a].location,choices=Object.entries(s.divineFirmaments??{}).filter(([owner,m])=>owner!==a&&liveEdict(s,owner,m,loc)&&m.personalEdicts[m.edict.id].channels.includes(channel)&&m.personalEdicts[m.edict.id].enforcements<MAX).filter(([,m])=>{
+ const method=m.personalEdicts[m.edict.id].applications?.[m.edict.application],h=s.actors[a].living.health;
+ if(method?.channel!==channel)return true;
+ if(method.mode==='levy')return s.actors[a].mana>0;
+ if(method.mode==='fatigue')return Number.isSafeInteger(h.stamina)&&h.stamina>0;
+ return true;
+ }).sort(([a,m],[b,n])=>rank(n)-rank(m)||a.localeCompare(b));
  const entry=choices[0];if(!entry)return null;const [owner,m]=entry,x=m.edict,record=m.personalEdicts[x.id];
  const method=record.applications?.[x.application];let levy,fatigue;if(method?.channel===channel&&method.mode==='levy'){levy=Math.min(s.actors[a].mana,10*rank(m));s.actors[a].mana-=levy;method.uses++;}else if(method?.channel===channel&&method.mode==='fatigue'&&Number.isSafeInteger(s.actors[a].living.health.stamina)){const h=s.actors[a].living.health;fatigue=Math.min(h.stamina,Math.max(1,Math.ceil(h.maxStamina/5)),10*rank(m));h.stamina-=fatigue;method.uses++;}else applyEquipment(s,a,{kind:'unequip',slot:'weapon',item:weapon.item});x.remaining--;record.enforcements++;
  return {owner,id:x.id,name:record.name,domain:x.domain,attacker:a,weapon:weapon.item,channel,...(levy!==undefined?{application:x.application,mode:'levy',manaLost:levy}:{}),...(fatigue!==undefined?{application:x.application,mode:'fatigue',staminaLost:fatigue}:{}),remaining:x.remaining,enforcements:record.enforcements};
@@ -56,6 +62,7 @@ export function validAdvancedTarget(s,l,t,p,fields){const d=domain(s,p.subject);
  if(p.kind==='develop-personal-edict')return !!l.refinementLaw&&fields(['subject','expression'])&&edictApplication(p.expression)&&p.seconds>=4;
  if(p.kind==='invoke-personal-edict')return !!l.refinementLaw&&fields(['subject','expression'])&&id(p.expression)&&p.seconds>=4;
  if(p.kind==='contest-personal-edict')return !!l.refinementLaw&&fields(['subject','rival'])&&mFor(s,p.rival)?.law===p.law&&p.seconds>=4;
+ if(p.kind==='restore-edict-rule')return !!l.refinementLaw&&fields(['subject'])&&p.seconds>=4;
  if(p.kind==='dismiss-personal-edict')return !!l.refinementLaw&&fields(['subject']);
  if(['acknowledge-jurisdiction','decline-jurisdiction'].includes(p.kind))return fields(['subject','claimant'])&&mFor(s,p.claimant)?.law===p.law&&p.claimant!==d.custodian;
  if(['deposit-network','withdraw-network','route-essence'].includes(p.kind))return fields(['subject','amount'])&&int(p.amount,1,100000000);
@@ -73,6 +80,7 @@ export function prepareAdvanced(s,q,t,m,l,plan,pay,certain,cap){const a=q.actorI
  return pay(30000000,{edictDesign:x,edict:{id:x.id,domain:key,until:s.time+seconds+300,remaining:4},reserveSpent:100000});}
  if(k==='develop-personal-edict'){const record=m.personalEdicts?.[m.edict?.id],x=p.expression;return edictReady(s,m,l)&&m.edict?.domain===key&&record?.enforcements>0&&record.channels.includes(x.channel)&&!own(record.applications,x.id)?pay(1000000,{developedEdict:x}):bad;}
  if(k==='invoke-personal-edict')return liveEdict(s,a,m,t.location)&&m.edict.domain===key&&m.edict.until-s.time>=seconds&&own(m.personalEdicts[m.edict.id].applications,p.expression)&&m.edict.application!==p.expression?pay(500000,{selectedEdict:p.expression}):bad;
+ if(k==='restore-edict-rule')return liveEdict(s,a,m,t.location)&&m.edict.domain===key&&m.edict.until-s.time>=seconds&&own(m.edict,'application')?pay(500000,{restoredEdictRule:true}):bad;
  // Established divine opposition extends to a local rival's personal law.
  // Spend an ordinary manifestation use; only a successful contest erodes
  // the rival's active rule. Neither action grants a new rank or jurisdiction.
@@ -105,6 +113,7 @@ export function applyAdvanced(s,q,m,l,plan,success,earn){const {kind:k,p}=plan;i
  if(!success)return {};
  if(k==='develop-personal-edict'){const x=plan.developedEdict;(m.personalEdicts[m.edict.id].applications??={})[x.id]={name:x.name,channel:x.channel,mode:x.mode,uses:0};return {developedApplication:x};}
  if(k==='invoke-personal-edict'){m.edict.application=plan.selectedEdict;return {edict:structuredClone(m.edict)};}
+ if(k==='restore-edict-rule'){delete m.edict.application;return {edict:structuredClone(m.edict),restoredRule:true};}
  if(k==='manifest-personal-edict'){const x=plan.edictDesign,records=m.personalEdicts??={};records[x.id]??={name:x.name,appearance:x.appearance,channels:[...x.channels],enforcements:0};m.edict=structuredClone(plan.edict);return {edict:{...structuredClone(m.edict),...structuredClone(records[x.id])},reserveSpent:plan.reserveSpent};}
  if(k==='dismiss-personal-edict'){m.edict.remaining=0;return {edict:{id:m.edict.id,remaining:0}};}
  if(k==='petition-jurisdiction')m.jurisdiction={domain:p.subject,status:'pending',until:s.time+l.claimSeconds};
