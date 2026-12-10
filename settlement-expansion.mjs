@@ -24,10 +24,10 @@ export function expandSettlement(s,p,register){
  const civic=p.civic,cohort=place+'-civilians';
  // A civic founding is optional for legacy introductions. Its anonymous residents
  // are additional to the named actors; provisions and treasury come from real assets.
- if(own(p,'civic')&&(!only(civic,['founder','population','food','storage','productivity','provisions','coins'])||!id(civic.founder)||!id(civic.food)||!own(s.organisations,civic.founder)||s.goods.items[civic.food]?.kind!=='food'||!int(civic.population,1,1000000)||!int(civic.storage,1,1000000000)||!int(civic.productivity,1,100)||!int(civic.provisions,0,civic.storage)||!int(civic.coins,0,Number.MAX_SAFE_INTEGER-20)||(s.goods.stocks[source][civic.food]??0)<civic.provisions+(civic.food===p.item?4:0)||s.economy.balances[source]-20<civic.coins))throw Error('civilian founding supplies unavailable');
+ if(own(p,'civic')&&(!only(civic,['founder','population','food','storage','productivity','provisions','coins','fiscal'])||!id(civic.founder)||!id(civic.food)||!own(s.organisations,civic.founder)||s.goods.items[civic.food]?.kind!=='food'||!int(civic.population,1,1000000)||!int(civic.storage,1,1000000000)||!int(civic.productivity,1,100)||!int(civic.provisions,0,civic.storage)||!int(civic.coins,0,Number.MAX_SAFE_INTEGER-20)||(s.goods.stocks[source][civic.food]??0)<civic.provisions+(civic.food===p.item?4:0)||s.economy.balances[source]-20<civic.coins||own(civic,'fiscal')&&(!only(civic.fiscal,['reserveCoins','levyPercent','dailyCap'])||!int(civic.fiscal.reserveCoins,0,Number.MAX_SAFE_INTEGER)||!int(civic.fiscal.levyPercent,1,25)||!int(civic.fiscal.dailyCap,1,1000000000)||!own(s.economy.balances,civic.founder))))throw Error('civilian founding supplies unavailable');
  const entity=(kind,name,summary,links)=>({kind,name,summary,links}),link=id=>({kind:'entity',id}),fact={entityId:place,text:name+' is a '+p.type+' settlement connected to '+s.world.entities[hub].name+'. '+culture+' Its exchange offers paid '+skill+' apprenticeships and finite trade.',kind:'fact',discovery:'narrative'};
  const route=(from,to,hidden=false)=>({location:from,progress:0,travel:{to,seconds,cost:0,requires:['walk'],...(hidden?{concealed:true,knowledge:notice}:{})}});
- const trade=(location,kind,vendor,price)=>({location,progress:0,goods:{kind,vendor,price,item:p.item,quantity:2,cost:0,seconds:300,dc:0,uses:12,requiresKnowledge:[notice]}});
+ const trade=(location,kind,vendor,price,item=p.item)=>({location,progress:0,goods:{kind,vendor,price,item,quantity:2,cost:0,seconds:300,dc:0,uses:12,requiresKnowledge:[notice]}});
  const profession=(kind,extra)=>({location:place,progress:0,profession:{kind,profession:professionId,minimumCP:0,cost:0,seconds:3600,dc:1,cp:1,uses:30,requiresSkills:[],requiresQualifications:[],wage:1,fee:0,employer:shop,reputation:1,...extra}});
  const targets={
  [place+'-enter']:route(hub,place,true),[place+'-return']:route(place,hub),
@@ -35,13 +35,26 @@ export function expandSettlement(s,p,register){
  [place+'-apprentice']:profession('apprentice',{skill,development:{skills:[skill],challenge:40}}),
  [place+'-work']:profession('work',{requiresSkills:[skill],development:{skills:[skill],challenge:55}})
  };
- register(s,{entities:{[place]:entity('settlement',name,culture,[link(p.region),link(hub)]),[shop]:entity('market',name+' Exchange','Finite local stock and employment.',[link(place)]),...(civic?{[cohort]:entity('organisation',name+' Civil Community','Local civilian community and communal provisions.',[link(place),link(civic.founder)])}:{})},facts:{[notice]:fact},accounts:[shop,...(civic?[cohort]:[])],stocks:{[shop]:{},...(civic?{[cohort]:{}}:{})},...(civic?{civilianSettlements:{[cohort]:{name,location:place,founder:civic.founder,food:civic.food,population:civic.population,storage:civic.storage,productivity:civic.productivity,governance:true}}}:{}),targets,...(scope?{regionalLocations:{[place]:scope}}:{})});
+ // Fiscal civic districts use the existing protected-reserve trade orders.
+ // A distinct staple has its own real supply route rather than consuming the
+ // settlement's trade speciality as if it were food.
+ let foodRoute=null,eventLaws;
+ if(civic?.fiscal){
+  const separate=civic.food!==p.item,feed=separate?place+'-food-buy':place+'-buy',deliver=separate?place+'-food-deliver':place+'-deliver',supply=separate?place+'-food-supply':place+'-supply';
+  if(separate){targets[feed]=trade(place,'buy',shop,6,civic.food);targets[deliver]=trade(place,'sell',shop,5,civic.food);targets[supply]=trade(hub,'buy',source,3,civic.food);foodRoute={buy:supply,sell:deliver,margin:2};}
+  const order=(kind,purchase,description)=>({location:place,progress:0,militaryRoutine:true,context:{description,seconds:300,cost:0,dc:1,uses:1,requiresKnowledge:[notice],successFacts:[]},warfare:{kind,settlement:cohort,org:civic.founder,purchase}});
+  targets[place+'-civic-buy']=order('purchase-provisions',feed,'Purchase provisions for the public granary.');
+  targets[place+'-civic-sell']=order('sell-provisions',deliver,'Release surplus above the protected reserve.');
+  eventLaws={[place+'-provision-call']:{name:name+' Provisioning Call',location:place,fact:notice,settlement:cohort,condition:'provisions',threshold:Math.min(civic.storage-1,Math.ceil(civic.population/10)*2),duration:3*86400,response:place+'-civic-buy'}};
+ }
+ register(s,{entities:{[place]:entity('settlement',name,culture,[link(p.region),link(hub)]),[shop]:entity('market',name+' Exchange','Finite local stock and employment.',[link(place)]),...(civic?{[cohort]:entity('organisation',name+' Civil Community','Local civilian community and communal provisions.',[link(place),link(civic.founder)])}:{})},facts:{[notice]:fact},accounts:[shop,...(civic?[cohort]:[])],stocks:{[shop]:{},...(civic?{[cohort]:{}}:{})},...(civic?{civilianSettlements:{[cohort]:{name,location:place,founder:civic.founder,food:civic.food,population:civic.population,storage:civic.storage,productivity:civic.productivity,governance:true,...(civic.fiscal?{fiscal:civic.fiscal}:{})}}}:{}),targets,...(eventLaws?{worldEventLaws:eventLaws}:{}),...(scope?{regionalLocations:{[place]:scope}}:{})});
  // Use the same generator and native registration, not a duplicate actor store.
  const pop=populationInputs(s,{location:place,count:p.residents,knownFacts:[notice],...(contextual?{race:'random'}:{})});
  for(const [i,[a,x]] of Object.entries(pop.batch.actors).entries()){
   x.agency.shareable.push(notice);
   x.agency.goals.push({id:'local-apprenticeship',intent:'apprentice',targetId:place+'-apprentice',motive:'growth',priority:95,repeat:false,done:false});
   if(i===0)x.agency.livelihood={coinReserve:0,stock:{},opportunities:{[place+'-work']:notice,[place+'-supply']:notice,[place+'-deliver']:notice},commerce:[{buy:place+'-supply',sell:place+'-deliver',margin:2}]};
+  else if(i===1&&foodRoute)x.agency.livelihood={coinReserve:0,stock:{},opportunities:{[place+'-work']:notice,[foodRoute.buy]:notice,[foodRoute.sell]:notice},commerce:[foodRoute]};
   else x.agency.goals.push({id:'local-duty',intent:'work',targetId:place+'-work',motive:'duty',priority:75,repeat:true,done:false,cooldown:86400});
  }
  register(s,pop.batch);Object.assign(s.populationOrigins??={},pop.records);
