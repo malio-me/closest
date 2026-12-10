@@ -173,6 +173,17 @@ test('a personal reserve-organ body sacrifices actual cultivated organs, retains
  const healthBefore=expressed.actors.a.living.health.hp;act(expressed,tissue);assert.equal(expressed.actors.a.living.health.hp,healthBefore+boostHeal.heal);
  const spent=structuredClone(s);m(spent).form.spares=[];assert.equal(genesisManifestationPresence(spent,'a'),null);assert.equal(plan(spent,application('lotus-pulse')).reason,'genesis-capability');
  const expired=structuredClone(s);expired.time=m(expired).form.until+1;assert.equal(replaceInjuredOrgan(expired,'a',impact,true).report,undefined);assert.equal(plan(expired,regrow).reason,'genesis-capability');assert.equal(v(expired).personalForms[0].active,false);
+ // Withdrawing the form discards its actual prepaid anatomy, not its
+ // history. The same form can then be grown again at normal cost.
+ const withdrawn=structuredClone(s),dismiss=t('dismiss-personal-form',{subject:'red-lotus',seconds:6});
+ const history=structuredClone(m(withdrawn).personalForms),reserves=[m(withdrawn).gcu,m(withdrawn).metabolic,m(withdrawn).strain,withdrawn.goods.stocks.a.biomass];
+ assert.equal(plan(withdrawn,t('dismiss-personal-form',{subject:'other'})).reason,'genesis-capability');
+ const release=act(withdrawn,dismiss);assert.deepEqual(release.dismissedForm,{id:'red-lotus',name:'Red Lotus Body',discarded:['heart','heart']});
+ assert.deepEqual([m(withdrawn).gcu,m(withdrawn).metabolic,m(withdrawn).strain,withdrawn.goods.stocks.a.biomass],reserves);
+ assert.equal(m(withdrawn).form.until,withdrawn.time);assert.deepEqual(m(withdrawn).form.spares,[]);assert.equal(m(withdrawn).form.remaining,0);
+ assert.deepEqual(m(withdrawn).personalForms,history);assert.equal(genesisManifestationPresence(withdrawn,'a'),null);assert.equal(v(withdrawn).personalForms[0].active,false);assert.equal(plan(withdrawn,regrow).reason,'genesis-capability');assert.equal(plan(withdrawn,dismiss).reason,'genesis-capability');
+ refill(withdrawn);const regrowth=plan(withdrawn,activate),beforeGrowth=withdrawn.goods.stocks.a.biomass;act(withdrawn,activate);
+ assert.equal(withdrawn.goods.stocks.a.biomass,beforeGrowth-regrowth.consume.amount);assert.deepEqual(m(withdrawn).form.spares,['heart','heart']);assert.deepEqual(m(withdrawn).personalForms,history);assert.equal(genesisManifestationPresence(withdrawn,'a').metabolicRelief,3);
  const changed=structuredClone(opening);const first=plan(changed,activate);assert.ok(!first.reason);act(changed,activate,false);assert.equal(m(changed).personalForms,undefined);
 });
 
