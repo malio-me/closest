@@ -11,7 +11,7 @@ export function combatExpenditure(p){
  add('vital',p.technique?.cost);add('SU',p.soulAccess?.su);add('soul-coherence',p.soulAccess?.coherence);
  const rune=p.runicUse;
  if(rune?.apex){for(const x of rune.costs){add('runic-charge',x.charge,x.site);add('runic-integrity',x.wear,x.site);}}
- else if(rune){add('runic-charge',rune.charge,rune.site);add('runic-integrity',rune.wear,rune.site);add('runic-charge',rune.donorCharge,rune.donor);if(rune.donor)add('runic-integrity',1,rune.donor);}
+ else if(rune){add('runic-charge',rune.charge,rune.site);add('runic-integrity',rune.wear,rune.site);add('runic-charge',rune.donorCharge,rune.donor);if(rune.donor)add('runic-integrity',1,rune.donor);if(rune.latticeSupply){add('runic-charge',rune.latticeSupply.charge,rune.latticeSupply.site);add('runic-integrity',1,rune.latticeSupply.site);}}
  add('SRU',p.dimensional?.sru);add('spatial-strain',p.dimensional?.strain);
  add('GCU',p.transmutation?.gcu);add('metabolic',p.transmutation?.metabolic);add('regulatory-strain',p.transmutation?.strain);add('vital',p.transmutation?.vital);
  if(p.transmutation?.metamorph)add('metamorphic-uses',1);

@@ -658,6 +658,7 @@ import {combatExpenditure} from './combat-options.mjs';
 test('combat expenditure accounts for donor wear and one-use sacred and divine authority without charging them again',()=>{
  const rune= combatExpenditure({action:{cost:0},runicUse:{site:'main',charge:4,wear:2,donor:'donor',donorCharge:3}});
  assert.deepEqual(rune,[{resource:'runic-charge',amount:4,owner:'main'},{resource:'runic-integrity',amount:2,owner:'main'},{resource:'runic-charge',amount:3,owner:'donor'},{resource:'runic-integrity',amount:1,owner:'donor'}]);
+ const lattice=combatExpenditure({action:{cost:0},runicUse:{site:'member',charge:0,wear:2,latticeSupply:{site:'root',charge:7}}});assert.deepEqual(lattice,[{resource:'runic-integrity',amount:2,owner:'member'},{resource:'runic-charge',amount:7,owner:'root'},{resource:'runic-integrity',amount:1,owner:'root'}]);
  const sacred=combatExpenditure({action:{cost:2},mysticism:{kind:'use-theophany',charge:18,domainUses:2}});
  assert.deepEqual(sacred.map(x=>[x.resource,x.amount]),[['mana',2],['sacred-charge',18],['sacred-domain-uses',2],['sacred-request',1],['concord-consent',1]]);
  const delegated=combatExpenditure({action:{cost:2},godhood:{kind:'use-delegated',source:'patron',sourceDeu:5000}});

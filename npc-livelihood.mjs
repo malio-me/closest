@@ -147,7 +147,7 @@ function policyGoals(s,a,owner,p){
    const x=t.goods;if(!x.uses||!have(x.item)||actor.knowledge.includes(x.appraisal.fact))continue;
    priority=55;motive='growth';
   }else if(['apprentice','qualify'].includes(k)){
-   if(!development(t)||coins-t.profession.fee<p.coinReserve)continue;
+   if(!development(t)||t.profession.fee>0&&coins-t.profession.fee<p.coinReserve)continue;
    priority=k==='qualify'?55:45;motive='growth';
   }else{
    const x=t.goods;
