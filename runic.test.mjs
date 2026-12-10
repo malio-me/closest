@@ -1184,7 +1184,7 @@ test('a personal Runic threshold consumes real inscription charge and interrupts
 });
 
 test('a mature personal lattice coordinates separate real inscriptions and reinforces ordinary local work only while funded',async()=>{
- const {inspectOriginalRunic,inspectRunicApplication}=await import('./engine.mjs');
+ const {inspectOriginalRunic,inspectRunicApplication,nativeProgressionOptions}=await import('./engine.mjs');
  const {prepareRunicUse,runicManifestationPresence}=await import('./runic.mjs');
  let s=midThrough(7,middleSetup(2,{focus:'glyph-comprehension'},true));
  const p=inspectOriginalRunic(s,'a','player',{name:'The Scriptorium of Nine Lamps',glyphs:['thermal-warm'],material:'plate',core:'crystal',personal:true});assert.ok(p.ready,JSON.stringify(p));
@@ -1194,6 +1194,9 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  const root=p.siteId,member='site-5',other='site-4';
  const reg=gm(s,{targets:{'lattice-charge':t('charge-core',root,{amount:20}),'lattice-member-charge':t('charge-core',member,{amount:20}),'lattice-other-charge':t('charge-core',other,{amount:20}),'lattice-attach':t('develop-personal-lattice',root,{other:member,seconds:4}),'lattice-raise':t('raise-personal-lattice',root,{seconds:4}),'lattice-evolve':t('evolve-personal-lattice',root,{seconds:4}),'lattice-calibrate':t('calibrate-artifact',root),'lattice-light':context(member,'illuminate'),'lattice-heat':context(other,'warm')}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
  s=step(s,'lattice-charge');s=step(s,'lattice-member-charge');s=step(s,'lattice-other-charge');s=step(s,'lattice-calibrate');
+ const opportunities=nativeProgressionOptions(s,'a','player'),attachOther=opportunities.find(x=>x.kind==='develop-personal-lattice'&&x.subject===root&&x.other===other);
+ assert.ok(attachOther,JSON.stringify(opportunities));assert.equal(attachOther.source,'contextual');assert.equal(attachOther.expenditure.find(x=>x.resource==='charge').amount,2);
+ const extra=step(s,attachOther.targetId);assert.deepEqual(extra.runicArtifacts[root].personalLattice.members,[other]);assert.equal(extra.runicArtifacts[root].charge,s.runicArtifacts[root].charge-2);validate(extra);
  const original=structuredClone(s),attach=q(s,'lattice-attach'),attached=resolve(s,attach,'player');assert.ok(attached.result.success,JSON.stringify(attached.result));assert.equal(attached.state.runicArtifacts[root].charge,original.runicArtifacts[root].charge-2);assert.equal(attached.state.runicArtifacts[root].integrity,original.runicArtifacts[root].integrity-1);assert.deepEqual(resolve(attached.state,attach,'player'),attached);s=attached.state;reject(s,'lattice-attach');
  assert.deepEqual(s.runicArtifacts[root].personalLattice.members,[member]);assert.equal(runicManifestationPresence(s,'a',member),null);
  const task=s.targets['lattice-light'],normal=prepareRunicUse(s,{actorId:'a'},task);assert.equal(normal.reason,undefined);
@@ -1202,6 +1205,9 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  assert.equal(boost.presence.foundation,root);assert.equal(boost.presence.member,true);assert.equal(ordinary.presence.member,false);assert.ok(boost.presence.control>ordinary.presence.control);assert.ok(boost.modifier>normal.modifier);assert.equal(boost.charge,normal.charge);assert.equal(boost.wear,normal.wear);
  const app=inspectRunicApplication(s,'a','player','lattice-light',member);assert.ok(app.ready,JSON.stringify(app));const use={...q(s,app.targetId,'attempt'),inputs:app.inputs},out=resolve(s,use,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.runeUse.manifestationPresence.foundation,root);assert.equal(out.state.runicArtifacts[member].charge,s.runicArtifacts[member].charge-app.chargeCost);assert.equal(out.state.runicArtifacts[root].charge,s.runicArtifacts[root].charge);assert.equal(out.state.runicArtifacts[root].personalLattice.until,expiry);assert.deepEqual(resolve(out.state,use,'player'),out);s=out.state;validate(s);
  assert.equal(rv(s).personalManifestations.find(x=>x.id===p.patternId).lattice.active,true);assert.deepEqual(s.runicArtifacts[root].personalLattice.demonstrated,[member]);
+ assert.deepEqual(s.runicArtifacts[root].personalLattice.witnessedApplications,{[member]:['illuminate']});
+ const learnedLight=runicManifestationPresence(s,'a',member,2,0,'illuminate'),unlearnedWarm=runicManifestationPresence(s,'a',member,2,0,'warm');assert.equal(learnedLight.control,unlearnedWarm.control+1);assert.equal(learnedLight.outputPercent,unlearnedWarm.outputPercent+5);assert.equal(learnedLight.masteredApplication,'illuminate');assert.equal(unlearnedWarm.masteredApplication,undefined);
+ const corrupt=structuredClone(s);corrupt.runicArtifacts[root].personalLattice.witnessedApplications[member].push('impossible');assert.throws(()=>validate(corrupt),/invalid runic artifact/);
  const evolved=resolve(s,q(s,'lattice-evolve'),'player');assert.ok(evolved.result.success,JSON.stringify(evolved.result));s=evolved.state;assert.equal(s.runicArtifacts[root].personalLattice.conduit,true);assert.equal(s.runicArtifacts[root].personalLattice.until,expiry);reject(s,'lattice-evolve');
  const dry=structuredClone(step(s,'lattice-charge'));dry.runicArtifacts[member].charge=0;const supply=prepareRunicUse(dry,{actorId:'a'},task);assert.equal(supply.reason,undefined,JSON.stringify({supply,root:dry.runicArtifacts[root],member:dry.runicArtifacts[member],presence:runicManifestationPresence(dry,'a',member),normal,clock:dry.time}));assert.equal(supply.latticeSupply.site,root);assert.equal(supply.latticeSupply.charge,normal.charge);assert.equal(supply.charge,0);
  // Isolate the selection policy with a competing equivalent local field:
@@ -1219,5 +1225,5 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  const {applyRunicUse}=await import('./runic.mjs');const prior=dry.runicArtifacts[root].charge,wear=dry.runicArtifacts[root].integrity;const routed=applyRunicUse(dry,supply,true);assert.equal(routed.latticeSupply.chargeDelta,-normal.charge);assert.equal(dry.runicArtifacts[root].charge,prior-normal.charge);assert.equal(dry.runicArtifacts[root].integrity,wear-1);validate(dry);
  const noField=structuredClone(dry);noField.time=expiry;assert.ok(prepareRunicUse(noField,{actorId:'a'},task).reason);
  const depleted=structuredClone(s);depleted.runicArtifacts[root].charge=0;assert.equal(runicManifestationPresence(depleted,'a',member),null);
- const expired=structuredClone(s);expired.time=expiry;assert.equal(runicManifestationPresence(expired,'a',member),null);assert.deepEqual(expired.runicArtifacts[root].personalLattice.members,[member]);validate(expired);
+ const expired=structuredClone(s);expired.time=expiry;assert.equal(runicManifestationPresence(expired,'a',member),null);assert.deepEqual(expired.runicArtifacts[root].personalLattice.members,[member]);assert.deepEqual(expired.runicArtifacts[root].personalLattice.witnessedApplications,{[member]:['illuminate']});validate(expired);
 });
