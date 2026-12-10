@@ -74,8 +74,8 @@ const markApplication=x=>only(x,['id','name','mode'])&&id(x.id)&&markLabel(x.nam
 export function spatialManifestationPresence(s,a,seconds=0){
  const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],v=m?.spatialMark;
  if(!l||!markReady(s,a,l,m)||!live(s,a)||!v?.remaining||v.until<=s.time||v.until-s.time<seconds||v.location!==s.actors[a].location||!localAnchor(s,a,m,v.anchor,v.location)||!operational(m,l,0))return null;
- const mature=m.personalMarks[v.id].exchanges>0;
- return {foundation:v.id,control:mature?3:1,strainRelief:mature?2:1,outputPercent:mature?12:6,until:v.until};
+ const record=m.personalMarks[v.id],mature=record.exchanges>0,methods=Object.values(record.applications??{}),distance=methods.some(x=>x.mode==='distance'&&x.uses>0),stability=methods.some(x=>x.mode==='stability'&&x.uses>0);
+ return {foundation:v.id,control:stability?5:mature?3:1,strainRelief:stability?3:mature?2:1,outputPercent:mature?12:6,motionPercent:distance?100:mature?40:20,until:v.until};
 }
 function validPersonalMarks(s,a,l,m){
  if(!own(m,'personalMarks'))return !own(m,'spatialMark');

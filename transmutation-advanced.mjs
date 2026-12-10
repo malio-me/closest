@@ -28,7 +28,7 @@ export function genesisManifestationPresence(s,a,seconds=0){
  const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law],f=m?.form,x=m?.personalForms?.[f?.signature];
  if(!l?.refinementLaw||!x||x.evolves||!renewalLive(s,a,m,seconds)||!f.spares.length||!healthy(s,a,m)||m.strain>=l.strain)return null;
  const spares=f.spares,mature=x.witnessed.length>0,has=ks=>spares.some(k=>ks.includes(k));
- return {foundation:f.signature,control:mature?3:1,metabolicRelief:has(['heart','lung'])?(mature?2:1):0,strainRelief:has(['brain','immune'])?1:0,outputPercent:has(['bone','muscle'])?(mature?18:10):0,until:f.until};
+ return {foundation:f.signature,control:mature?3:1,metabolicRelief:has(['heart','lung'])?(mature?2:1):0,strainRelief:has(['brain','immune'])?1:0,outputPercent:has(['bone','muscle'])?(mature?25:12):0,motionPercent:has(['bone','muscle'])?(mature?60:30):0,locomotionEfficiency:has(['heart','lung'])?(mature?50:25):0,until:f.until};
 }
 function spendOrgan(m,organ){const f=m.form,record=m.personalForms[f.signature];f.spares.splice(f.spares.indexOf(organ),1);if(!record.witnessed.includes(organ))record.witnessed.push(organ);return {id:f.signature,name:record.name,organ,remaining:count(f.spares,organ),spares:[...f.spares]};}
 export function replaceInjuredOrgan(s,a,physical,success){

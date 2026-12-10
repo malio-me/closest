@@ -2,7 +2,7 @@ import {scopeContains,terrainImpact,annihilateWorld} from './world-scope.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectPersonalTerrain} from './arcane-apex.mjs';
 import {protectRunicTerrain,interceptRunicThreshold} from './runic.mjs';
-import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
+import {embodiedCapability,embodiedDevelopment,embodiedScale} from './native-durability.mjs';
 import {architectureCondition,combatNativeFunctionBlocked} from './native-trauma.mjs';
 import {staminaRecovery,naturalRecovery} from './physical-health.mjs';
 import {evolvedAttack} from './biological-evolution.mjs';
@@ -21,8 +21,10 @@ import {domainContest,combinedAuthorityPressure} from './combat-domains.mjs';
 import {validateHunterCounter,prepareHunterCounter,prepareCombatMount} from './adventurer-contracts.mjs';
 import {weaponDelivery,armorDelivery,spendEquipmentWear} from './crafted-equipment.mjs';
 import {validInvestment} from './combat-investment.mjs';
-import {bladeConceptAllows,bladeExpression} from './martial-depth.mjs';
+import {bladeConceptAllows,bladeExpression,bladeManifestationPresence} from './martial-depth.mjs';
 import {trackingDefinition,prepareTracking} from './combat-pursuit.mjs';
+import {spatialManifestationPresence} from './dimensional.mjs';
+import {genesisManifestationPresence} from './transmutation-advanced.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
@@ -132,12 +134,25 @@ function prepareReinforcement(s,a,t,plans){
  if(!extraForce)return {reason:'combat-reinforcement-capability'};
  return {system:'martial',technique:p.technique,vitalCost:p.cost,addedForce:extraForce,addedSpeed:extraMotion,addedAcceleration:extraMotion,addedReflexes:extraMotion};
 }
-function prepareReposition(s,a,t,seconds,reinforcement){
+// Active locomotion is a temporary native expression, never permanent anatomy
+// or a second movement action. Scale only the contributing native body, not
+// a stronger foreign path; keep actual route, terrain, injuries and stamina.
+export function manifestationLocomotion(s,a,seconds=0){
+ const h=s.actors[a]?.living?.health;if(!h?.hp||s.embodiedAscension!==true||h.injuries.some(i=>i.blocks?.some(k=>['movement','exertion'].includes(k))))return [];
+ const candidates=[['martial',bladeManifestationPresence(s,a,seconds)],['dimensional',spatialManifestationPresence(s,a,seconds)],['transmutation',genesisManifestationPresence(s,a,seconds)]],depths=new Map(embodiedDevelopment(s,a)),out=[];
+ for(const [system,p] of candidates){const depth=depths.get(system);if(!p||!depth)continue;
+  const motor=Math.max(depth,Math.floor(Math.sqrt(embodiedScale(s,a,system,depth)))),condition=architectureCondition(s,a,system)/100,coefficient=system==='transmutation'?2:3;
+  const speed=1+Math.floor(motor*coefficient*condition*(100+(p.motionPercent??0))/100),acceleration=1+Math.floor(motor*2*condition*(100+(p.motionPercent??0))/100);
+  out.push({system,foundation:p.foundation,until:p.until,speed,acceleration,efficiency:Math.floor((p.locomotionEfficiency??0)*condition)});
+ }
+ return out;
+}
+function prepareReposition(s,a,t,seconds,reinforcement,allowPresence=true){
  const c=t.combat,actor=s.actors[a],old=position(s,a);
  if(old&&!samePoint(old,c.from)||!actor.living?.health.hp)return {reason:'combat-position-unavailable'};
  const d=distance(c.from,c.to),body=embodiedCapability(s,a);
- const travelTime=effect=>{
-  const speed=(body.speed??1+body.agility)+(effect?.addedSpeed??0),accel=(body.acceleration??0)+(effect?.addedAcceleration??0);
+ const travelTime=(effect,presence)=>{
+  const speed=Math.max(body.speed??1+body.agility,presence?.speed??0)+(effect?.addedSpeed??0),accel=Math.max(body.acceleration??0,presence?.acceleration??0)+(effect?.addedAcceleration??0);
   const traversed=d/(effect?.compression??1),travel=body.system&&accel?traversed<=speed*speed/accel?2*Math.sqrt(traversed/accel):traversed/speed+speed/accel:traversed/speed;
   return Math.max(seconds,Math.ceil(travel));
  };
@@ -146,7 +161,9 @@ function prepareReposition(s,a,t,seconds,reinforcement){
  const candidate=reinforcement??activeReinforcement(s,a),duration=travelTime(candidate);
  const usable=candidate?.prepaid&&!activeReinforcement(s,a,duration)?null:candidate;
  if(usable&&!usable.prepaid&&usable.until!==undefined&&usable.until-s.time<duration)return {reason:'combat-reinforcement-expiring'};
- return {kind:'reposition',from:{...c.from},to:{...c.to},distance:d,seconds:travelTime(usable),staminaCost:Math.max(1,Math.ceil(d/(4*(usable?.compression??1)))),...(usable?{reinforcement:usable}: {})};
+ const base=travelTime(usable),candidates=!usable&&allowPresence?manifestationLocomotion(s,a).map(x=>({...x,seconds:travelTime(null,x)})).filter(x=>x.until-s.time>=x.seconds&&(x.seconds<base||x.efficiency>0)):[];
+ const presence=candidates.sort((x,y)=>x.seconds-y.seconds||y.efficiency-x.efficiency||x.system.localeCompare(y.system))[0];
+ return {kind:'reposition',from:{...c.from},to:{...c.to},distance:d,seconds:presence?.seconds??base,staminaCost:Math.max(1,Math.ceil(d*(100-(presence?.efficiency??0))/(400*(usable?.compression??1)))),...(presence?{manifestationMotion:presence}:{}),...(usable?{reinforcement:usable}: {})};
 }
 export function applyReposition(s,q,p,success){
  if(!success)return {kind:'reposition',moved:false};
@@ -157,7 +174,7 @@ export function applyReposition(s,q,p,success){
   const b=s.actors[m.beast];b.mana-=m.cost;if(m.staminaCost)b.living.health.stamina-=m.staminaCost;
   b.combatCoordinates={location:b.location,...to};delete b.combatGuard;clearGroupMovement(s,m.beast);
  }
- return {kind:'reposition',moved:true,from:p.from,to:{...to},distance:threshold?distance(p.from,to):p.distance,arrivedAt:s.time,...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
+ return {kind:'reposition',moved:true,from:p.from,to:{...to},distance:threshold?distance(p.from,to):p.distance,arrivedAt:s.time,...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.manifestationMotion?{manifestationMotion:p.manifestationMotion}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
 }
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
@@ -461,7 +478,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   if(!q.inputs?.mount)return prepareReposition(s,a,t,seconds,reinforcement);
   const m=prepareCombatMount(s,q);if(m.reason)return m;
   if(!live(s,m.beast)||activeControl(s,m.beast)||activeRecovery(s,m.beast)||activeSurrender(s,m.beast)||activeSurrender(s,a))return {reason:'mount-combat-capability'};
-  const carried=prepareReposition(s,m.beast,t,m.seconds,null);if(carried.reason)return carried;
+  const carried=prepareReposition(s,m.beast,t,m.seconds,null,false);if(carried.reason)return carried;
   // Do not borrow a mount's native reinforcement or claim more speed than
   // its own existing physical movement planner can actually deliver.
   if(carried.reinforcement)return {reason:'mount-combat-reinforcement'};
@@ -546,8 +563,8 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  const matched=bodilyTracking||trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
  // A native release can track its own channel, not borrow a stronger
  // foreign discipline's evasion or erase a different type of defence.
- const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem)):0;
- const evasion=nativeEvasion(s,b,c.damageKind,bodilyTracking?'martial':offense?.system,undefined,tracking);
+ const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem,0,seconds),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem,0,seconds)):0;
+ const evasion=nativeEvasion(s,b,c.damageKind,bodilyTracking?'martial':offense?.system,undefined,tracking,seconds);
  const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0) +evasion+pressure+(c.damageKind==='kinetic'?(embodiedCapability(s,b).reflexes??embodiedCapability(s,b).agility)-(embodiedCapability(s,q.actorId).reflexes??embodiedCapability(s,q.actorId).agility)-(reinforcement?.addedReflexes??0)+(reactive?.addedReflexes??0):0));if(!int(dc,1))return {reason:'overflow'};
  const physical=preparePhysical(x,{physical:{onSuccess:effect({...c,damage})}},s.revision,q.targetId);if(physical.reason)return physical;
  return {kind:'strike',opponent:b,dc,physical,guard:guard?.mode??null,...(group?{group}:{}),...(opening?{opening}:{}),...(guard?.counter?{counter:guard.counter}:{}),...(contest?{authorityContest:contest.report}:{}),...(domain?{domainContest:domain.report}:{}),...(breach?{breach}:{}),...(support.support?{authoritySupport:support.support}:{}),...((contest&&domain||support.support)?{authorityPressure:pressure>0?'suppressed':pressure<0?'dominant':'contested'}:{})};

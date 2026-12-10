@@ -211,6 +211,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.combat?.manifestationMotion){const x=r.combat.manifestationMotion;rows.push(row('Manifested movement',label(x.foundation)),row('Movement time',x.seconds,'seconds'));}
  if(r.sustained)rows.push(row('Sustained sessions',r.sustained.sessions+' / '+r.sustained.requested));
  if(num(r.manaDelta)&&r.manaDelta)rows.push(row('Mana',signed(r.manaDelta)));
  if(num(r.staminaDelta)&&r.staminaDelta)rows.push(row('Stamina',signed(r.staminaDelta)));
