@@ -27,8 +27,11 @@ const formApplication=x=>only(x,['id','name','mode','organ'])&&id(x.id)&&label(x
 export function genesisManifestationPresence(s,a,seconds=0){
  const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law],f=m?.form,x=m?.personalForms?.[f?.signature];
  if(!l?.refinementLaw||!x||x.evolves||!renewalLive(s,a,m,seconds)||!f.spares.length||!healthy(s,a,m)||m.strain>=l.strain)return null;
- const spares=f.spares,mature=x.witnessed.length>0,has=ks=>spares.some(k=>ks.includes(k));
- return {foundation:f.signature,control:mature?3:1,metabolicRelief:has(['heart','lung'])?(mature?2:1):0,strainRelief:has(['brain','immune'])?1:0,outputPercent:has(['bone','muscle'])?(mature?25:12):0,motionPercent:has(['bone','muscle'])?(mature?60:30):0,locomotionEfficiency:has(['heart','lung'])?(mature?50:25):0,until:f.until};
+ // Mastery belongs to the organ and application actually demonstrated.
+ // An unexpressed or sacrificed organ cannot supply its passive benefits.
+ const spares=f.spares,has=ks=>spares.some(k=>ks.includes(k)),witnessed=ks=>spares.some(k=>ks.includes(k)&&x.witnessed.includes(k)),methods=Object.values(x.applications??{}).filter(v=>v.uses>0&&spares.includes(v.organ)),mastered=(mode,ks)=>methods.some(v=>v.mode===mode&&ks.includes(v.organ));
+ const circulation=['heart','lung'],regulation=['brain','immune'],structure=['bone','muscle'],mature=witnessed(organNames),flow=mastered('circulation',circulation),regulated=mastered('circulation',regulation),motion=mastered('circulation',structure),renewal=methods.some(v=>v.mode==='renewal');
+ return {foundation:f.signature,control:methods.length?4:mature?3:1,metabolicRelief:has(circulation)?flow?3:witnessed(circulation)?2:1:0,strainRelief:has(regulation)?regulated?2:1:0,outputPercent:has(structure)?motion?35:witnessed(structure)?25:12:0,motionPercent:has(structure)?motion?80:witnessed(structure)?60:30:0,locomotionEfficiency:has(circulation)?flow?65:witnessed(circulation)?50:25:0,tissuePercent:renewal?20:0,until:f.until};
 }
 function spendOrgan(m,organ){const f=m.form,record=m.personalForms[f.signature];f.spares.splice(f.spares.indexOf(organ),1);if(!record.witnessed.includes(organ))record.witnessed.push(organ);return {id:f.signature,name:record.name,organ,remaining:count(f.spares,organ),spares:[...f.spares]};}
 export function replaceInjuredOrgan(s,a,physical,success){
