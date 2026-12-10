@@ -165,7 +165,7 @@ function validTraditionalEconomy(t){
  if(w!==undefined){
   if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies','wholesale','premises','hires'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
   if(w.premises!==undefined&&(!Array.isArray(w.premises)||!w.premises.length||w.premises.length>2||w.premises[0]?.office!=='headquarters'||new Set(w.premises.map(x=>x.at)).size!==w.premises.length||w.premises.some(x=>!record(x)||Object.keys(x).some(k=>!['at','name','office','supply'].includes(k))||!['capital','village'].includes(x.at)||!label(x.name,80)||!['headquarters','branch'].includes(x.office))||w.premises.slice(1).some(x=>x.office!=='branch')))return false;
-  if(w.hires!==undefined&&(!Array.isArray(w.hires)||!w.hires.length||w.hires.length>6||new Set(w.hires.map(x=>x?.id)).size!==w.hires.length||w.hires.some(x=>!record(x)||Object.keys(x).some(k=>!['id','name','race','age','history','role','bonus'].includes(k))||!identifier(x.id)||x.id.length>12||!label(x.name,100)||!identifier(x.race)||!int(x.age,1,1000000)||!label(x.history,1000)||!['member','steward'].includes(x.role)||!int(x.bonus,0,1000))))return false;
+  if(w.hires!==undefined&&(!Array.isArray(w.hires)||!w.hires.length||w.hires.length>6||new Set(w.hires.map(x=>x?.id)).size!==w.hires.length||w.hires.some(x=>!record(x)||Object.keys(x).some(k=>!['id','name','race','age','history','role','bonus','knownFacts'].includes(k))||!identifier(x.id)||x.id.length>12||!label(x.name,100)||!identifier(x.race)||!int(x.age,1,1000000)||!label(x.history,1000)||!['member','steward'].includes(x.role)||!int(x.bonus,0,1000)||x.knownFacts!==undefined&&!textKeys(x.knownFacts,20))))return false;
   for(const kind of ['sales','supplies','wholesale']){
    const a=w[kind]??[],seen=new Set();
    if(!Array.isArray(a)||a.length>6||!a.every(x=>{
@@ -498,7 +498,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
   for(const x of t.workshop?.hires??[]){
    const id=org+'-hire-'+x.id,r=racialProfile(x.race,s);if(!r||x.age<r.adultYears)throw Error('invalid historical applicant');
    const bio=person(b,{id,name:x.name,location:loc,age:x.age,story:x.history,traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],10,10),share:[info,'fact-'+prefix]});
-   b.actors[id].living=mortalBody(x.name,x.race,undefined,undefined,s);b.actors[mentor].knowledge.push(bio);b.actors[mentor].agency.shareable.push(bio);
+   b.actors[id].living=mortalBody(x.name,x.race,undefined,undefined,s);for(const key of x.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown historical applicant fact');if(!b.actors[id].knowledge.includes(key))b.actors[id].knowledge.push(key);}b.actors[mentor].knowledge.push(bio);b.actors[mentor].agency.shareable.push(bio);
    if(x.role==='steward')b.organisations[org].roles.steward??={title:'Financial steward',rank:1,permissions:['treasury']};
    const job=id+'-work';work(b,job,loc,org,profession,skill,[x.role]);hires.set(x.id,{id,bio,job,role:x.role,bonus:x.bonus});
   }
