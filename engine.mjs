@@ -2174,6 +2174,13 @@ function nativeCombatChoices(s,a,awareness){
     if(active?.location===actor.location&&active.until>s.time&&arc.advanced.integrated?.includes(spell))offer('arcaneCast',{spell,application,manifestation},['magical']);
    }
    const release=arc.advanced?.release,array=arc.advanced?.personalReleases?.[release?.signature];if(retaliate&&array?.mode==='relay'&&(release.signature===spell||array.applications?.includes(spell))&&release.location===actor.location&&release.until>s.time)for(let relay=0;relay<array.anchors.length;relay++)for(const opponent of awareness.threats.keys())choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,manifestation:'release',relay}});
+   // The tactical owner may use a real active projected figure rather
+   // than assuming every native cast starts at the caster's body.
+   if(retaliate)for(const v of activeSustainedCircuits(s,a,arc)){
+    const x=arc.middle?.personalProjections?.[v.spell];
+    if(!v.projection||!x||v.spell!==spell&&!Object.hasOwn(x.applications??{},spell))continue;
+    for(const opponent of awareness.threats.keys())choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,projection:v.spell===spell?true:v.spell}});
+   }
    if(retaliate&&equipped?.system==='arcane'&&equipped.channel==='magical')for(const opponent of awareness.threats.keys())choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,weapon:true}});
   }
  }
