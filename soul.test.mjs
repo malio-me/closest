@@ -1155,7 +1155,7 @@ test('an individually shaped Soul chorus links actual contacts and shares finite
  assert.equal(p.echoes.length,1);assert.equal(p.echoes[0].actorId,'c');assert.equal(p.primary+p.echoes[0].pressure,p.pressure);assert.equal(p.pressure,soulContactPressure(baseline,baseline.soulLaws.sc,baseline.souls.b,8));
  assert.equal(s.actors.c.living.health.hp,healthC);assert.equal(s.actors.d.living.health.hp,healthD);assert.deepEqual(s.souls.d,baseline.souls.d);assert.ok(s.souls.c.coherence<baseline.souls.c.coherence||s.souls.c.integrity<baseline.souls.c.integrity);assert.equal(s.souls.a.manifestations.personalChoruses[expression.id].transmissions,1);validate(s);
  const distant=structuredClone(s);distant.actors.c.location='elsewhere';assert.deepEqual(contact(distant,'b').chorus.echoes,[]);
- const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.chorus.until;assert.equal(prepareSoulAccess(expired,{actorId:'a'},expired.targets.ringB).reason,'soul-presence-inactive');assert.equal(contact(expired,'b').chorus,undefined);
+ const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.chorus.until;assert.equal(prepareSoulAccess(expired,{actorId:'a'},expired.targets.ringB).reason,'soul-presence-inactive');const boundary=structuredClone(expired);assert.ok(contact(boundary,'b').chorus);expired.time++;assert.equal(contact(expired,'b').chorus,undefined);
 });
 
 
