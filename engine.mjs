@@ -470,6 +470,13 @@ function contextualTraining(s,actorId){
     if(arc.advanced?.integrated?.includes(subject)){
      if(arc.circle>=12)established('arcane','raise-release',{subject},3);
      if(arc.circle>=14)established('arcane','raise-domain',{subject},3);
+     for(const [form,records] of [['release',arc.advanced.personalReleases],['domain',arc.advanced.personalDomains]]){
+      for(const [parent,x] of Object.entries(records??{})){
+       if(parent===subject||x.secondary===subject||!x.witnessed.includes(parent)||x.applications?.includes(subject))continue;
+       const expression={mode:'application',form,parent},target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'develop-application',subject,expression,seconds:3,dc:8}};
+       if(!prepareArcane(s,{actorId},target).reason)established('arcane','develop-application',{subject,expression},3);
+      }
+     }
      if(arc.circle>=15){
       const prior=arc.apex?.personalWorlds?.[subject],domain=arc.advanced?.domain?.signature;
       if(!prior)established('arcane','raise-world',{subject},3);
