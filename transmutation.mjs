@@ -206,7 +206,7 @@ export function prepareTransmutation(s,q,t){
   if(p.coupling)return r>=3&&m.open.includes(p.coupling.node)&&m.open.includes(p.coupling.channel)?spend(7,2,1,{modifier:plan.modifier+2}):bad;
   return gate(3)?spend(5,1,2,{proof:r===2?'cellular':null}):bad;
  }
- if(k==='reconstruct-tissue'){if(!gate(4)||h.hp>=h.maxHp)return bad;const item=consume(l.substrate,p.amount);return !item?{reason:'substrate'}:spend(3*p.amount,p.amount,2*p.amount,{consume:item,heal:Math.min(h.maxHp-h.hp,tissueYield(s,a,l,m,(5+effects.heal+identity.heal)*p.amount)),proof:r===3?'tissue':null});}
+ if(k==='reconstruct-tissue'){if(!gate(4)||h.hp>=h.maxHp)return bad;const item=consume(l.substrate,p.amount);return !item?{reason:'substrate'}:spend(3*p.amount,p.amount,2*p.amount,{consume:item,heal:Math.min(h.maxHp-h.hp,Math.floor(tissueYield(s,a,l,m,(5+effects.heal+identity.heal)*p.amount)*(100+(presence?.tissuePercent??0))/100)),proof:r===3?'tissue':null});}
  if(k==='restore-genesis-core'){
   const heart=genesisGift(s,a,l,m,'regeneration'),minimum=heart>=2?8:13;
   if(!l.refinementLaw||r<minimum||!h.hp||!h.injuries.some(i=>i.id===p.subject&&i.site==='genesis-core'))return bad;
