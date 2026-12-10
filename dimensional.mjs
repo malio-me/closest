@@ -71,9 +71,15 @@ const markCapacity=(s,a,l,m)=>markGift(s,a,l,m)?6:3;
 const markRange=(s,a,l,m)=>rank(m)*(markGift(s,a,l,m)?20:10);
 const markReady=(s,a,l,m)=>s.embodiedAscension===true&&!!l.refinementLaw&&rank(m)>=(markGift(s,a,l,m)?6:7);
 const markApplication=x=>only(x,['id','name','mode'])&&id(x.id)&&markLabel(x.name,80)&&['distance','stability'].includes(x.mode);
-export function spatialManifestationPresence(s,a,seconds=0){
+// The marker is fixed in space. A temporarily absent owner loses active
+// reinforcement, but the remaining spatial reference can still be contested.
+function liveSpatialMark(s,a,seconds=0){
  const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],v=m?.spatialMark;
- if(!l||!markReady(s,a,l,m)||!live(s,a)||!v?.remaining||v.until<=s.time||v.until-s.time<seconds||v.location!==s.actors[a].location||!localAnchor(s,a,m,v.anchor,v.location)||!operational(m,l,0))return null;
+ return l&&markReady(s,a,l,m)&&live(s,a)&&v?.remaining&&v.until>s.time&&v.until-s.time>=seconds&&localAnchor(s,a,m,v.anchor,v.location)&&operational(m,l,0)?v:null;
+}
+export function spatialManifestationPresence(s,a,seconds=0){
+ const m=s.dimensional?.[a],v=liveSpatialMark(s,a,seconds);
+ if(!v||v.location!==s.actors[a].location)return null;
  const record=m.personalMarks[v.id],mature=record.exchanges>0,methods=Object.values(record.applications??{}),distance=methods.some(x=>x.mode==='distance'&&x.uses>0),stability=methods.some(x=>x.mode==='stability'&&x.uses>0);
  return {foundation:v.id,control:stability?5:mature?3:1,strainRelief:stability?3:mature?2:1,outputPercent:mature?12:6,motionPercent:distance?100:mature?40:20,until:v.until};
 }
@@ -91,7 +97,7 @@ export function spatialMarkDestination(s,a,key,seconds=4,application){
  return {id:key,anchor:v.anchor,from:{x:pos.x,y:pos.y},to:{...v.point},...(method?{application,mode:method.mode,name:method.name}:{})};
 }
 const applications={orient:{minimum:1,proof:2,load:1,cost:3,seconds:2},weave:{minimum:3,proof:4,load:2,cost:5,seconds:3},fold:{minimum:4,proof:5,load:3,cost:7,seconds:4}};
-const actions=()=>['awaken','assess','open-position','open-lattice-batch','study','attune-anchor','release-anchor','recover','stabilize','restore-lattice','traverse','manifest-spatial-mark','develop-spatial-mark','disrupt-spatial-mark',...intermediateKinds,...advancedKinds,...apexKinds,...dimensionalIdentityKinds,...infrastructureKinds];
+const actions=()=>['awaken','assess','open-position','open-lattice-batch','study','attune-anchor','release-anchor','recover','stabilize','restore-lattice','traverse','manifest-spatial-mark','develop-spatial-mark','disrupt-spatial-mark','dismiss-spatial-mark',...intermediateKinds,...advancedKinds,...apexKinds,...dimensionalIdentityKinds,...infrastructureKinds];
 const base=['law','kind','seconds','dc'];
 export function validateDimensionalTarget(s,t){
  validateSanctuaryAccess(s,t);validateGateAccess(s,t);
@@ -106,6 +112,7 @@ export function validateDimensionalTarget(s,t){
   else if(p.kind==='open-lattice-batch')ok=validateLatticeBatch(l,p);
   else if(p.kind==='open-position')ok=fields(['subject'])&&own(l.positions,p.subject)&&p.subject!=='nucleus-1';
   else if(p.kind==='study')ok=fields(['subject','effort'])&&principles.indexOf(p.subject)>=0&&principles.indexOf(p.subject)<l.maxAttainment-1&&int(p.effort,1,10)&&p.seconds>=p.effort;
+  else if(p.kind==='dismiss-spatial-mark')ok=!!l.refinementLaw&&fields(['subject','mark'])&&p.seconds>=4&&id(p.mark)&&anchorDef(s,p.subject,p.law)?.location===t.location;
   else if(p.kind==='develop-spatial-mark')ok=!!l.refinementLaw&&fields(['subject','expression'])&&id(p.subject)&&markApplication(p.expression)&&p.seconds>=4;
   else if(p.kind==='disrupt-spatial-mark')ok=!!l.refinementLaw&&fields(['subject','other','mark','point','fact'])&&p.seconds>=4&&id(p.mark)&&spatialPoint(p.point)&&anchorDef(s,p.subject,p.law)?.location===t.location&&s.dimensional?.[p.other]?.law===p.law&&s.world?.entities?.[s.world.facts?.[p.fact]?.entityId]?.links?.some(x=>x.kind==='actor'&&x.id===p.other);
   else if(p.kind==='manifest-spatial-mark')ok=!!l.refinementLaw&&fields(['subject','expression'])&&p.seconds>=4&&markDesign(p.expression)&&s.dimensional?.[p.expression.owner]?.law===p.law&&anchorDef(s,p.subject,p.law)?.location===t.location;
@@ -179,13 +186,18 @@ export function prepareDimensional(s,q,t){
   }
   return authorityApplication(s,a,t,l,m,spend(d.cost,d.load,{proof:r===d.minimum?proofNames[d.proof-1]:null,wear:p.application==='fold'?1:0}));}
  const k=p.kind;
+ if(k==='dismiss-spatial-mark'){
+  const v=liveSpatialMark(s,a,p.seconds);
+  if(!v||v.id!==p.mark||v.anchor!==p.subject||v.location!==t.location)return bad;
+  return spend(2,0,{dismissedMark:{id:v.id,anchor:v.anchor,point:{...v.point},released:v.remaining},action:{...action,dc:0}});
+ }
  if(k==='develop-spatial-mark'){const x=p.expression,prior=m.personalMarks?.[p.subject];if(!markReady(s,a,l,m)||!prior?.exchanges||own(prior.applications,x.id))return bad;return spend(10,2,{developedMark:{foundation:p.subject,...x}});}
  // Interference requires an actually observed hostile marker, its current
  // position and the practitioner's own attuned spatial reference. Each
  // successful funded contact unravels one finite remaining exchange.
  if(k==='disrupt-spatial-mark'){
   const other=s.dimensional?.[p.other],v=other?.spatialMark,pos=s.actors[a].combatCoordinates;
-  if(s.embodiedAscension!==true||!l.refinementLaw||r<7||p.other===a||!s.actors[a].knowledge.includes(p.fact)||!localAnchor(s,a,m,p.subject,t.location)||!spatialManifestationPresence(s,p.other,p.seconds)||v.id!==p.mark||v.anchor!==p.subject||v.location!==t.location||!sameSpatialPoint(v.point,p.point)||pos?.location!==t.location||!sameSpatialPoint(pos,p.point))return bad;
+  if(s.embodiedAscension!==true||!l.refinementLaw||r<7||p.other===a||!s.actors[a].knowledge.includes(p.fact)||!localAnchor(s,a,m,p.subject,t.location)||!liveSpatialMark(s,p.other,p.seconds)||v.id!==p.mark||v.anchor!==p.subject||v.location!==t.location||!sameSpatialPoint(v.point,p.point)||pos?.location!==t.location||!sameSpatialPoint(pos,p.point))return bad;
   return spend(12,4,{modifier:plan.modifier+Math.max(-20,Math.min(20,r-rank(other))),markDisruption:{owner:p.other,id:p.mark,point:{...p.point}},wear:1});
  }
  if(k==='manifest-spatial-mark'){const x=p.expression,prior=m.personalMarks?.[x?.id],pos=s.actors[a].combatCoordinates,duration=markDuration(s,a,l,m);if(!markReady(s,a,l,m)||!markDesign(x)||x.owner!==a||prior&&(prior.name!==x.name||prior.appearance!==x.appearance)||m.spatialMark?.until>s.time&&m.spatialMark.remaining>0||!localAnchor(s,a,m,p.subject,t.location)||pos?.location!==t.location||!spatialPoint({x:pos.x,y:pos.y})||s.time>Number.MAX_SAFE_INTEGER-p.seconds-duration)return bad;return spend(18,5,{markDesign:x,spatialMark:{id:x.id,anchor:p.subject,location:t.location,point:{x:pos.x,y:pos.y},until:s.time+p.seconds+duration,remaining:markCapacity(s,a,l,m)},wear:2});}
@@ -216,10 +228,11 @@ export function prepareDimensional(s,q,t){
  return bad;
 }
 export function applyDimensional(s,q,p,success){
- const a=q.actorId,m=s.dimensional[a],l=s.dimensionalLaws[m.law],k=p.kind,before=m.sru,old=m.strain,integrity=m.integrity;let disruptedMark;
+ const a=q.actorId,m=s.dimensional[a],l=s.dimensionalLaws[m.law],k=p.kind,before=m.sru,old=m.strain,integrity=m.integrity;let disruptedMark,dismissedMark;
  m.sru-=p.sru;m.strain+=p.strain;
  if(apexKinds.includes(k))applyApex(s,a,m,p,success);
  if(success){
+  if(p.dismissedMark){const v=m.spatialMark;if(v?.id===p.dismissedMark.id&&v.remaining>0){v.remaining=0;dismissedMark={...p.dismissedMark,remaining:0};}}
   if(p.markDisruption){const x=p.markDisruption,v=s.dimensional[x.owner].spatialMark;if(v?.id===x.id&&v.remaining>0&&v.until>=s.time&&sameSpatialPoint(v.point,x.point)){v.remaining--;disruptedMark={...x,remaining:v.remaining};}}
   if(p.spatialMark){const x=p.markDesign,records=m.personalMarks??={};records[x.id]??={name:x.name,appearance:x.appearance,exchanges:0};m.spatialMark=structuredClone(p.spatialMark);}
   if(p.developedMark){const x=p.developedMark;(m.personalMarks[x.foundation].applications??={})[x.id]={name:x.name,mode:x.mode,uses:0};}
@@ -229,7 +242,7 @@ export function applyDimensional(s,q,p,success){
  }else if(p.wear)m.integrity=Math.max(0,m.integrity-p.wear);
  const backlash=!success&&p.intensiveCultivation?{strain:protectedCultivationLoss(Math.min(l.strain-m.strain,Math.ceil(l.strain/20)),p.cultivationProtection),integrity:protectedCultivationLoss(Math.min(m.integrity,Math.ceil(l.integrity/20)),p.cultivationProtection)}:null;
  if(backlash){m.strain+=backlash.strain;m.integrity-=backlash.integrity;}
- return {kind:k,success,...(backlash?{backlash}:{}),...(success&&k==='restore-lattice'?{restoredInjury:p.p.subject}:{}),attainment:rank(m),...(disruptedMark?{disruptedMark}:{}),...(p.presence?{manifestationPresence:p.presence}:{}),...(success&&p.developedMark?{developedApplication:p.developedMark}:{}),sruDelta:m.sru-before,strainDelta:m.strain-old,integrityDelta:m.integrity-integrity,...(success&&p.spatialMark?{spatialMark:structuredClone(m.spatialMark)}:{}),...(success&&p.spatialExchange?{spatialExchange:{...structuredClone(p.spatialExchange),remaining:m.spatialMark.remaining}}:{}),...(success&&p.proof?{proof:p.proof}:{}),...(success&&p.travel?{destination:p.travel.to}:{}),...(success&&p.transfer?{transfer:{...p.transfer}}:{}),...(success&&p.rift?{rift:p.rift}:{}),...(success&&p.riftEffect?{riftEffect:{...p.riftEffect}}:{}),...(success&&p.alternate?{alternateCorridor:{...p.alternate}}:{}),...(success&&p.alternateCrossing?{alternateCorridor:{...m.inner.alternate}}:{}),...(p.consume?{substrateConsumed:p.consume}:{}),...(success&&p.freight?{freight:{...p.freight}}:{}),...(success&&p.gateBrace?{gateBrace:{...p.gateBrace,gate:p.p.subject,until:p.gateSupply.until,remaining:p.gateSupply.remaining}}:{})};
+ return {kind:k,success,...(backlash?{backlash}:{}),...(success&&k==='restore-lattice'?{restoredInjury:p.p.subject}:{}),attainment:rank(m),...(disruptedMark?{disruptedMark}:{}),...(dismissedMark?{dismissedMark}:{}),...(p.presence?{manifestationPresence:p.presence}:{}),...(success&&p.developedMark?{developedApplication:p.developedMark}:{}),sruDelta:m.sru-before,strainDelta:m.strain-old,integrityDelta:m.integrity-integrity,...(success&&p.spatialMark?{spatialMark:structuredClone(m.spatialMark)}:{}),...(success&&p.spatialExchange?{spatialExchange:{...structuredClone(p.spatialExchange),remaining:m.spatialMark.remaining}}:{}),...(success&&p.proof?{proof:p.proof}:{}),...(success&&p.travel?{destination:p.travel.to}:{}),...(success&&p.transfer?{transfer:{...p.transfer}}:{}),...(success&&p.rift?{rift:p.rift}:{}),...(success&&p.riftEffect?{riftEffect:{...p.riftEffect}}:{}),...(success&&p.alternate?{alternateCorridor:{...p.alternate}}:{}),...(success&&p.alternateCrossing?{alternateCorridor:{...m.inner.alternate}}:{}),...(p.consume?{substrateConsumed:p.consume}:{}),...(success&&p.freight?{freight:{...p.freight}}:{}),...(success&&p.gateBrace?{gateBrace:{...p.gateBrace,gate:p.p.subject,until:p.gateSupply.until,remaining:p.gateSupply.remaining}}:{})};
 }
 export function dimensionalView(s,a){const m=s.dimensional?.[a];if(!m)return {};const l=s.dimensionalLaws[m.law],r=rank(m);
  return {dimensional:{attainment:{number:r,name:attainments[r-1]??null,next:attainments[r]??null,implementedThrough:l.maxAttainment},resonance:{current:m.sru,capacity:spatialCapacity(s,a,l,m)},strain:{current:m.strain,maximum:l.strain},integrity:{current:m.integrity,maximum:l.integrity},anchorCapacity:anchorCapacity(l,m),loadCapacity:loadCapacity(l,m),...(l.latticeRequirements&&r<l.maxAttainment?{nextLattice:Object.fromEntries(Object.entries(latticeRequirement(l,r+1)).map(([group,required])=>[group,{required,current:count(l,m,group)}]))}:{}),lattice:Object.fromEntries(Object.entries(latticeCounts).map(([k,n])=>[k,{open:count(l,m,k),total:n}])),open:[...m.open],study:{...m.study},studyRequirements:Object.fromEntries(principles.slice(0,Math.min(r,l.maxAttainment-1)).map(k=>[k,studyRequired(l,k)])),anchors:[...m.anchors],proofs:[...m.proofs],...(spatialManifestationPresence(s,a)?{activeManifestationPresence:spatialManifestationPresence(s,a)}:{}),...(m.personalMarks?{personalMarks:Object.entries(m.personalMarks).map(([id,x])=>({id,...structuredClone(x),...(m.spatialMark?.id===id?{manifested:{...structuredClone(m.spatialMark),active:!!spatialManifestationPresence(s,a),reachable:!!spatialMarkDestination(s,a,id)}}:{})}))}:{}),...intermediateView(s,a,l,m),...advancedView(s,a,l,m),...apexView(s,a,m),...dimensionalIdentityView(s,a,l,m),...refinementView(s,a,l,m),...(m.assessed?{potential:grade(s,a)}:{})}};
