@@ -276,7 +276,7 @@ export function currentRulesReason(s){
 const conventionalTraining={
  martial:new Set(['condition','prove','assess','awaken-vital','circulate','reinforce','open-pathway','open-gate','open-linked-pathways','refine-pathway','prove-network','form-chamber','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex','express-gift','study-technique','prove-technique','restore-meridian','evolve-constitution','raise-personal-blades','refine-personal-blades','develop-personal-blades','mature-personal-blades']),
  soul:new Set([...soulTransformationKinds,'assess','meditate','stabilize','open-structure','study-perception','study-resonance','study-refinement','perceive','fortify','resonate','condense','core','palace','refine','lotus-renewal','devour-essence','parallel-contemplation','engrave-memory','prepare-supreme-origin','attune-resonance-ward','discharge-resonance','raise-soul-ward','lower-soul-ward','release-soul-chorus','restore-soul-anchor','evolve-soul-constitution']),
- arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','develop-application','raise-world','dismiss-world','dismiss-release','dismiss-domain','dismiss-sustained','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','develop-projection','guide-projection','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence','restore-circuit','evolve-arcane-trait']),
+ arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','develop-application','mature-manifestation','raise-world','dismiss-world','dismiss-release','dismiss-domain','dismiss-sustained','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','develop-projection','guide-projection','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence','restore-circuit','evolve-arcane-trait']),
  runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','draft-pattern','practice-pattern','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe','raise-personal-lattice','develop-personal-lattice','evolve-personal-lattice']),
  dimensional:new Set(['awaken','assess','open-position','open-lattice-batch','study','recover','stabilize','attune-anchor','harmonize-resonance','raise-boundary','release-boundary','establish-sanctuary','release-sanctuary','assert-spatial-authority','release-spatial-authority','establish-dominion','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune','restore-lattice','evolve-dimensional-trait','manifest-spatial-mark','dismiss-spatial-mark']),
  transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','reconstruct-tissue','renew-tissue','activate-adaptation','activate-metamorphosis','dismiss-personal-form','replace-organ','regrow-organ','use-personal-form','align-genesis-pair','restore-genesis-core','evolve-genesis-trait']),
@@ -4351,6 +4351,22 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  let methods;
  const applicationMethods=()=>methods??=npcApplicationMethods(s,q.actorId);
  const growth=tactical||strategic?{choices:[],targets:{}}:npcDevelopmentChoices(s,q.actorId,principal,applicationMethods);
+ // A combat-trained Arcanist remains a practitioner between encounters.
+ // Permit only peaceful Arcane preparation, not costly idle activation
+ // or a general change to tactical/strategic scheduling for other paths.
+ if(tactical&&!strategic&&!a.wildlife&&!awareness.threats.size&&s.embodiedAscension===true&&s.arcane?.[q.actorId]){
+  const authored=new Set(a.agency.goals.filter(g=>!g.done).map(g=>g.targetId));
+  const allowed=t=>t?.arcane?.law===s.arcane[q.actorId].law&&t.location===a.location&&(['refine-spell','integrate-circuit','develop-application','mature-manifestation'].includes(t.arcane.kind)&&personalArcaneFormula(s,q.actorId,t.arcane.subject)||t.arcane.kind==='develop-projection');
+  const offer=(id,t)=>{
+   if(authored.has(id)||!allowed(t))return;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+   if(planAction(planning,{actorId:q.actorId,targetId:id,intent:'cultivate-arcane'},principal).reason)return;
+   if(!s.targets[id])growth.targets[id]=t;
+   growth.choices.push({id,source:'native-development',targetId:id,intent:'cultivate-arcane',motive:'growth',priority:25,repeat:false,done:false});
+  };
+  for(const [id,t] of Object.entries(s.targets))if(allowed(t)&&plainTraining(t,'arcane'))offer(id,t);
+  for(const [id,x] of Object.entries(contextualTraining(s,q.actorId)))if(x.key==='arcane')offer(id,x.target);
+ }
  // Local observed assailants without an authored natural attack can be
  // answered using the very same species laws and action planner. Existing
  // authored encounter goals retain priority and no new target is stored until commit.

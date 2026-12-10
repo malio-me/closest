@@ -1537,6 +1537,17 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   assert.equal(out.result.manaDelta,-8);assert.equal(out.state.arcane.a.advanced.domain.until,Math.min(out.state.time+duration,expiry+30));assert.ok(out.state.arcane.a.advanced.domain.until>expiry);
   assert.deepEqual(out.state.arcane.a.advanced.personalDomains[one],n.arcane.a.advanced.personalDomains[one]);assert.deepEqual(resolve(out.state,renew,'player'),out);validate(out.state);
  }
+ // A combat-trained practitioner can spend a peaceful turn refining
+ // their own witnessed manifestation rather than waiting for a scripted goal.
+ {
+  const npc=fill(structuredClone(s));npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:20,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  const expiry=npc.arcane.a.advanced.domain.until,before=npc.actors.a.mana;
+  const request=nextNpcTurn(npc,'world');assert.ok(request,'Peaceful practitioner has no selected growth action');assert.equal(request.actorId,'a');
+  const out=resolve(npc,request,'world');assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.equal(out.result.arcaneCultivation.kind,'mature-manifestation');assert.equal(out.result.arcaneCultivation.maturedManifestation.form,'domain');assert.equal(out.result.arcaneCultivation.maturedManifestation.foundation,one);
+  assert.equal(out.state.actors.a.mana,before-npc.arcaneLaws.ac.advanced.integrationCost-av(npc).spells[one].mu);assert.equal(out.state.arcane.a.advanced.domain.until,expiry);
+  assert.deepEqual(out.state.arcane.a.advanced.personalDomains[one].witnessed,[one,two]);assert.equal(out.state.arcane.a.advanced.personalDomains[one].maturation.length,1);assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);
+ }
  // Dismissal is an actual paid action; the witnessed personal architecture
  // remains available for re-expression, even if its first activation was composed.
  {
