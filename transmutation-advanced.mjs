@@ -16,14 +16,15 @@ const organNames=['heart','lung','brain','immune','bone','muscle'];
 const organList=x=>Array.isArray(x)&&int(x.length,1,3)&&x.every(k=>organNames.includes(k));
 const count=(xs,k)=>xs.filter(x=>x===k).length;
 const label=(s,max)=>typeof s==='string'&&s.trim().length>0&&s.length<=max;
-const expressionValid=x=>only(x,['id','owner','name','appearance','organs'])&&id(x.id)&&id(x.owner)&&label(x.name,80)&&label(x.appearance,240)&&organList(x.organs);
-const sameDesign=(x,y)=>x.owner===y.owner&&x.name===y.name&&x.appearance===y.appearance&&x.organs.join(',')===y.organs.join(',');
+const expressionValid=x=>only(x,['id','owner','name','appearance','organs','evolves'])&&(!own(x,'evolves')||id(x.evolves)&&x.evolves!==x.id)&&id(x.id)&&id(x.owner)&&label(x.name,80)&&label(x.appearance,240)&&organList(x.organs);
+const sameDesign=(x,y)=>x.owner===y.owner&&x.name===y.name&&x.appearance===y.appearance&&x.organs.join(',')===y.organs.join(',')&&x.evolves===y.evolves;
 const reserveAllowed=(m,x)=>m.proofs.length>=12&&x.organs.every(k=>m.integrated?.includes(k)&&m.modifications?.includes(k))&&x.organs.length<=Math.min(3,m.proofs.length-10);
+const graftDesign=(m,x)=>!own(x,'evolves')||m.proofs.length>=13&&!!m.personalForms?.[x.evolves]&&!m.personalForms[x.evolves].evolves&&m.personalForms[x.evolves].witnessed.length>0&&x.organs.some(k=>m.personalForms[x.evolves].witnessed.includes(k));
 const renewalLive=(s,a,m,seconds=0)=>!!m.form?.signature&&!!m.personalForms?.[m.form.signature]&&live(s,a)&&m.form.until>s.time&&m.form.until-s.time>=seconds;
 function spendOrgan(m,organ){const f=m.form,record=m.personalForms[f.signature];f.spares.splice(f.spares.indexOf(organ),1);if(!record.witnessed.includes(organ))record.witnessed.push(organ);return {id:f.signature,name:record.name,organ,remaining:count(f.spares,organ),spares:[...f.spares]};}
 export function replaceInjuredOrgan(s,a,physical,success){
  const m=s.transmutation?.[a],f=m?.form,k=success?'onSuccess':'onFailure',e=physical?.[k],h=s.actors[a]?.living?.health;
- if(!m||!f?.signature||!m.personalForms?.[f.signature]||!live(s,a)||f.until<s.time||!e?.injury||!e.damage||e.damage>=h.hp||e.fatal||['spiritual','backlash'].includes(e.damageKind)||!f.spares.includes(e.injury.site)||h.injuries.some(i=>i.site===e.injury.site))return {plan:physical};
+ if(!m||!f?.signature||!m.personalForms?.[f.signature]||m.personalForms[f.signature].evolves||!live(s,a)||f.until<s.time||!e?.injury||!e.damage||e.damage>=h.hp||e.fatal||['spiritual','backlash'].includes(e.damageKind)||!f.spares.includes(e.injury.site)||h.injuries.some(i=>i.site===e.injury.site))return {plan:physical};
  const report=spendOrgan(m,e.injury.site);
  return {plan:{...physical,[k]:{...e,injury:undefined}},report:{...report,kind:'sacrifice',prevented:e.injury.site}};
 }
@@ -56,8 +57,8 @@ export function validAdvancedTransmutation(s,a,l,m){
  if(own(m,'bond')){const b=m.bond,o=s.transmutation?.[b?.other];if(!only(b,['other','status'])||b.other===a||!o||o.law!==m.law||!['offered','active'].includes(b.status)||b.status==='offered'&&r<10||b.status==='active'&&(o.bond?.other!==a||o.bond.status!=='active'||r<1))return false;}
  if(own(m,'symbioticProof')&&(r<11||!own(s.transmutation,m.symbioticProof)||m.symbioticProof===a||s.transmutation[m.symbioticProof].law!==m.law))return false;
  if(r>=11&&!m.symbioticProof)return false;
- if(own(m,'personalForms')){if(!s.embodiedAscension||!l.refinementLaw||!rec(m.personalForms)||!Object.keys(m.personalForms).length)return false;for(const [key,x] of Object.entries(m.personalForms)){if(!only(x,['id','owner','name','appearance','organs','witnessed'])||!expressionValid({id:x.id,owner:x.owner,name:x.name,appearance:x.appearance,organs:x.organs})||key!==x.id||x.owner!==a||!reserveAllowed(m,x)||!Array.isArray(x.witnessed)||new Set(x.witnessed).size!==x.witnessed.length||!x.witnessed.every(k=>x.organs.includes(k)))return false;}}
- if(own(m,'form')){const f=m.form,x=m.personalForms?.[f.signature];if(r<11||!only(f,['kind','until','remaining','signature','spares'])||f.kind!==m.refinement||!int(f.until,1,MAX)||f.until-s.time>120||!int(f.remaining,0,3)||own(f,'signature')&&(!x||!Array.isArray(f.spares)||!f.spares.every(k=>x.organs.includes(k))||x.organs.some(k=>count(f.spares,k)>count(x.organs,k)))||!own(f,'signature')&&own(f,'spares'))return false;}
+ if(own(m,'personalForms')){if(!s.embodiedAscension||!l.refinementLaw||!rec(m.personalForms)||!Object.keys(m.personalForms).length)return false;for(const [key,x] of Object.entries(m.personalForms)){if(!only(x,['id','owner','name','appearance','organs','witnessed','evolves','grafts'])||!expressionValid({id:x.id,owner:x.owner,name:x.name,appearance:x.appearance,organs:x.organs,...(own(x,'evolves')?{evolves:x.evolves}:{})})||key!==x.id||x.owner!==a||!reserveAllowed(m,x)||!graftDesign(m,x)||own(x,'evolves')&&(!l.infrastructure||!int(x.grafts,0,MAX)||x.witnessed.length!==0)||!own(x,'evolves')&&own(x,'grafts')||!Array.isArray(x.witnessed)||new Set(x.witnessed).size!==x.witnessed.length||!x.witnessed.every(k=>x.organs.includes(k)))return false;}}
+ if(own(m,'form')){const f=m.form,x=m.personalForms?.[f.signature];if(r<11||!only(f,['kind','until','remaining','signature','spares'])||f.kind!==m.refinement||!int(f.until,1,MAX)||f.until-s.time>120||!int(f.remaining,0,3)||own(f,'signature')&&(!x||x.evolves&&f.remaining!==0||!Array.isArray(f.spares)||!f.spares.every(k=>x.organs.includes(k))||x.organs.some(k=>count(f.spares,k)>count(x.organs,k)))||!own(f,'signature')&&own(f,'spares'))return false;}
  if(own(m,'metamorphicProof')&&(r<12||m.metamorphicProof!==m.refinement))return false;
  if(r>=12&&!m.metamorphicProof)return false;
  if(own(m,'architectureProof')&&(r<13||!site(s,m.architectureProof,a,m)?.growth))return false;
@@ -92,14 +93,14 @@ export function prepareAdvancedTransmutation(s,q,t,l,m,plan,spend,ready,consume)
  return spend(p.amount+2,1,2,{share:{other:p.subject,amount:p.amount},proof:r===10?'symbiosis':null});}
  if(k==='activate-metamorphosis'){
  if(!gate(12)||p.subject!==m.refinement||!healthy(s,a,m)||m.form?.until>s.time&&(m.form.remaining||m.form.signature)||s.time>MAX-p.seconds-120)return bad;
- if(p.expression){const x=p.expression,prior=m.personalForms?.[x.id];if(s.embodiedAscension!==true||!l.refinementLaw||x.owner!==a||!reserveAllowed(m,x)||prior&&!sameDesign(prior,x))return bad;
+ if(p.expression){const x=p.expression,prior=m.personalForms?.[x.id];if(s.embodiedAscension!==true||!l.refinementLaw||x.owner!==a||!reserveAllowed(m,x)||!graftDesign(m,x)||x.evolves&&!l.infrastructure||prior&&!sameDesign(prior,x))return bad;
  const n=x.organs.length,item=consume(l.substrate,4*n);if(!item)return {reason:'substrate'};
- return spend(24+8*n,6+2*n,8+2*n,{consume:item,personalDesign:x,form:{kind:p.subject,until:s.time+p.seconds+120,remaining:3,signature:x.id,spares:[...x.organs]},action:{...plan.action,cost:10}});}
+ return spend(24+8*n,6+2*n,8+2*n,{consume:item,personalDesign:x,form:{kind:p.subject,until:s.time+p.seconds+120,remaining:x.evolves?0:3,signature:x.id,spares:[...x.organs]},action:{...plan.action,cost:10}});}
  return spend(24,6,8,{form:{kind:p.subject,until:s.time+p.seconds+120,remaining:3},action:{...plan.action,cost:10}});}
  if(['replace-organ','regrow-organ'].includes(k)){
  if(!renewalLive(s,a,m,p.seconds)||m.form.signature!==p.subject)return bad;
  const organ=p.organ,spares=m.form.spares,design=m.personalForms[p.subject];
- if(k==='replace-organ'){const injury=s.actors[a].living.health.injuries.find(i=>i.site===organ);if(!injury||!spares.includes(organ))return bad;return spend(4,2,2,{injury:injury.id,renewal:{organ,kind:'exchange'}});}
+ if(k==='replace-organ'){if(design.evolves)return bad;const injury=s.actors[a].living.health.injuries.find(i=>i.site===organ);if(!injury||!spares.includes(organ))return bad;return spend(4,2,2,{injury:injury.id,renewal:{organ,kind:'exchange'}});}
  if(!design.organs.includes(organ)||count(spares,organ)>=count(design.organs,organ))return bad;
  const item=consume(l.substrate,4);return !item?{reason:'substrate'}:spend(8,2,3,{consume:item,renewal:{organ,kind:'regrow'}});}
 
@@ -133,7 +134,7 @@ export function applyAdvancedTransmutation(s,a,m,p){
  if(p.accept){m.bond={other:p.accept,status:'active'};s.transmutation[p.accept].bond.status='active';}
  if(p.withdraw){const other=s.transmutation[p.withdraw];if(other.bond?.other===a)delete other.bond;delete m.bond;}
  if(p.share){s.transmutation[p.share.other].gcu+=p.share.amount;if(p.proof)m.symbioticProof=p.share.other;}
- if(p.personalDesign){const x=p.personalDesign,records=m.personalForms??={};records[x.id]??={...structuredClone(x),witnessed:[]};}
+ if(p.personalDesign){const x=p.personalDesign,records=m.personalForms??={};records[x.id]??={...structuredClone(x),witnessed:[],...(x.evolves?{grafts:0}:{})};}
  if(p.form)m.form=structuredClone(p.form);
  if(p.renewal){const {organ,kind}=p.renewal;if(kind==='exchange')spendOrgan(m,organ);else m.form.spares.push(organ);}
  if(p.metamorph&&p.proof)m.metamorphicProof=m.refinement;

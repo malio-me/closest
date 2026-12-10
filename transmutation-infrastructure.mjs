@@ -17,8 +17,8 @@ const organAxes={heart:'circulatory',lung:'respiratory',brain:'neural',bone:'ske
 const developed=(m,axis)=>m.open.includes(axis+'-axis')&&Array.from({length:4},(_,j)=>j+1).every(j=>['channel','node','locus'].every(k=>m.open.includes(axis+'-'+k+'-'+j)));
 export function withGenesisInfrastructure(l){if(l.maxStage!==17||own(l,'infrastructure'))throw Error('invalid Genesis infrastructure builder');return {...structuredClone(l),infrastructure:true};}
 export const consentKinds=['authorize-genesis-care','revoke-genesis-care'];
-export const infrastructureKinds=['treat-genesis-tissue','treat-genesis-organ','form-genesis-sanctuary','renew-sanctuary-ward','restore-sanctuary-life','commission-genesis-site','dispatch-genesis-stock','treat-genesis-formation'];
-const careKinds=['treat-genesis-tissue','treat-genesis-organ'];
+export const infrastructureKinds=['treat-genesis-tissue','treat-genesis-organ','implant-genesis-grafts','form-genesis-sanctuary','renew-sanctuary-ward','restore-sanctuary-life','commission-genesis-site','dispatch-genesis-stock','treat-genesis-formation'];
+const careKinds=['treat-genesis-tissue','treat-genesis-organ','implant-genesis-grafts'];
 function treatmentTarget(s,k){const t=s.targets[k],p=t?.transmutation;return p&&careKinds.includes(p.kind)?p:null;}
 export function validateGenesisInfrastructure(s){
  for(const k of ['genesisCare','genesisSanctuaries','genesisEnterprises'])if(own(s,k)&&!rec(s[k]))throw Error('invalid Genesis infrastructure registry');
@@ -30,6 +30,7 @@ export function validateGenesisInfrastructure(s){
 }
 export function validateGenesisInfrastructureTarget(s,l,t){const p=t.transmutation,k=p.kind,base=['law','kind','seconds','dc','subject'];let ok=l.infrastructure===true;
  if(consentKinds.includes(k)){const x=treatmentTarget(s,p.subject);ok=ok&&only(p,[...base,'healer'])&&x?.law===p.law&&own(s.actors,p.healer)&&p.healer!==x.patient&&p.seconds>=2;}
+ else if(k==='implant-genesis-grafts'){ok=ok&&!!l.refinementLaw&&only(p,[...base,'patient','injuries'])&&own(s.actors,p.patient)&&typeof p.subject==='string'&&Array.isArray(p.injuries)&&int(p.injuries.length,1,3)&&p.seconds>=6*p.injuries.length&&p.injuries.every(x=>only(x,['id','organ'])&&typeof x.id==='string'&&own(organAxes,x.organ))&&new Set(p.injuries.map(x=>x.id)).size===p.injuries.length;}
  else if(careKinds.includes(k)){ok=ok&&own(s.actors,p.patient)&&p.seconds>=6&&(k==='treat-genesis-tissue'?only(p,['law','kind','seconds','dc','patient','amount'])&&int(p.amount,1,4):only(p,[...base,'patient','organ'])&&own(organAxes,p.organ)&&typeof p.subject==='string');}
  else if(k==='treat-genesis-formation'){
   // A GM-authored, one-use opportunity records a specific willing anonymous
@@ -55,6 +56,8 @@ export function prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume){const
  if(careKinds.includes(k)){
  const c=s.genesisCare?.[p.patient],h=s.actors[p.patient]?.living?.health;
  if(!local(s,a,p.patient)||c?.healer!==a||c.target!==q.targetId||c.until<s.time+p.seconds)return {reason:'patient-consent-required'};
+ if(k==='implant-genesis-grafts'){const f=m.form,x=m.personalForms?.[p.subject],organs=p.injuries.map(i=>i.organ),available=[...(f?.spares??[])];if(r<13||!x?.evolves||x.grafts>MAX-organs.length||f?.signature!==p.subject||f.until<=s.time||f.until-s.time<p.seconds||!p.injuries.every(i=>h.injuries.some(w=>w.id===i.id&&w.site===i.organ))||!organs.every(k=>{const i=available.indexOf(k);if(i<0)return false;available.splice(i,1);return true;}))return bad;
+ const n=organs.length;return spend(6*n,2*n,3*n,{graft:{id:p.subject,organs},treatment:{patient:p.patient,hp:0,injuries:p.injuries.map(i=>i.id)},action:{...plan.action,cost:4*n}});}
  if(k==='treat-genesis-tissue'){
  if(r<4||h.hp>=h.maxHp)return bad;const item=consume(l.substrate,p.amount);if(!item)return {reason:'substrate'};
  return spend(4*p.amount,p.amount,2*p.amount,{consume:item,treatment:{patient:p.patient,hp:Math.min(h.maxHp-h.hp,(5+3*genesisGift(s,a,l,m,'regeneration'))*p.amount)},action:{...plan.action,cost:2*p.amount}});}
@@ -97,7 +100,7 @@ export function prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume){const
 }
 export function consumeGenesisConsent(s,p){if(p.treatment)delete s.genesisCare[p.treatment.patient];}
 export function applyGenesisInfrastructure(s,a,p){const k=p.p.subject;
- if(p.treatment){const h=s.actors[p.treatment.patient].living.health;h.hp+=p.treatment.hp;if(p.treatment.injury)h.injuries=h.injuries.filter(i=>i.id!==p.treatment.injury);}
+ if(p.treatment){const h=s.actors[p.treatment.patient].living.health;h.hp+=p.treatment.hp;if(p.treatment.injury)h.injuries=h.injuries.filter(i=>i.id!==p.treatment.injury);if(p.treatment.injuries)h.injuries=h.injuries.filter(i=>!p.treatment.injuries.includes(i.id));if(p.graft)s.transmutation[a].personalForms[p.graft.id].grafts+=p.graft.organs.length;}
  if(p.commission)(s.genesisEnterprises??={})[k]={...p.commission};
  if(p.dispatch){const x=stock(s,k),y=stock(s,p.dispatch.depot??p.dispatch.organisation),i=p.dispatch.item,n=p.dispatch.amount;x[i]-=n;if(!x[i])delete x[i];y[i]=(y[i]??0)+n;if(p.dispatch.depot)s.militaryDepots[p.dispatch.depot].revision=s.revision;}
  if(p.sanctuary)(s.genesisSanctuaries??={})[k]={...p.sanctuary};

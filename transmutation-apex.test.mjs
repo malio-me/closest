@@ -163,3 +163,29 @@ test('a personal reserve-organ body sacrifices actual cultivated organs, retains
  const expired=structuredClone(s);expired.time=m(expired).form.until+1;assert.equal(replaceInjuredOrgan(expired,'a',impact,true).report,undefined);assert.equal(plan(expired,regrow).reason,'genesis-capability');assert.equal(v(expired).personalForms[0].active,false);
  const changed=structuredClone(opening);const first=plan(changed,activate);assert.ok(!first.reason);act(changed,activate,false);assert.equal(m(changed).personalForms,undefined);
 });
+
+test('a witnessed reserve-organ form can evolve into a living nursery that gives up self-repair and transplants real organs by patient consent',async()=>{
+ const {withGenesisIdentity,enrollGenesisIdentity}=await import('./transmutation-identity.mjs');
+ const {withGenesisRefinement}=await import('./transmutation-refinement.mjs');
+ const {withGenesisInfrastructure}=await import('./transmutation-infrastructure.mjs');
+ const {replaceInjuredOrgan}=await import('./transmutation-advanced.mjs');
+ const s=prepareXIII(extended());act(s,grow);refill(s);
+ s.transmutationLaws.lt=withGenesisInfrastructure(withGenesisRefinement(withGenesisIdentity(l(s))));for(const a of ['a','b'])enrollGenesisIdentity(s,a,l(s),{});s.embodiedAscension=true;
+ s.time=Math.max(s.time,m(s).form.until);validateTransmutation(s);
+ const parent={id:'lotus',owner:'a',name:'Lotus Body',appearance:'A crimson heart within a living flower',organs:['heart']};
+ const child={id:'nursery',owner:'a',name:'Orchard of Beating Fruit',appearance:'A crown of living branches bearing translucent hearts and lungs',organs:['heart','lung'],evolves:'lotus'};
+ const activate=expression=>t('activate-metamorphosis',{subject:'endurance',expression});
+ assert.equal(plan(s,activate(child)).reason,'genesis-capability');act(s,activate(parent));
+ const impact={id:'heart-injury',onSuccess:{damage:2,damageKind:'kinetic',injury:{site:'heart',description:'Damaged heart'}}};
+ assert.ok(replaceInjuredOrgan(s,'a',impact,true).report);assert.deepEqual(m(s).personalForms.lotus.witnessed,['heart']);
+ s.time=m(s).form.until;refill(s);act(s,activate(child));assert.equal(m(s).form.remaining,0);assert.deepEqual(m(s).form.spares,['heart','lung']);assert.equal(replaceInjuredOrgan(s,'a',impact,true).report,undefined);assert.equal(plan(s,use('metamorphic')).reason,'genesis-capability');assert.equal(plan(s,t('replace-organ',{subject:'nursery',organ:'heart'})).reason,'genesis-capability');
+ s.actors.b.living.health.injuries=[{id:'heart-b',site:'heart',description:'Damaged heart'},{id:'lung-b',site:'lung',description:'Damaged lung'},{id:'arm-b',site:'arm',description:'Cut'}];s.actors.b.living.health.hp=50;
+ const target=s.targets.graft=t('implant-genesis-grafts',{subject:'nursery',patient:'b',seconds:12,injuries:[{id:'heart-b',organ:'heart'},{id:'lung-b',organ:'lung'}]});
+ const authorize=t('authorize-genesis-care',{subject:'graft',healer:'a',seconds:2}),revoke=t('revoke-genesis-care',{subject:'graft',healer:'a',seconds:2});
+ const request={actorId:'a',targetId:'graft'},prepare=n=>prepareTransmutation(n,request,n.targets.graft);
+ validateTransmutationTarget(s,target);assert.equal(prepare(s).reason,'patient-consent-required');other(s,authorize);
+ const withdrawn=structuredClone(s);other(withdrawn,revoke);assert.equal(prepare(withdrawn).reason,'patient-consent-required');
+ const p=prepare(s);assert.ok(!p.reason,JSON.stringify(p));assert.equal(p.consume,undefined);
+ const failed=structuredClone(s);failed.time+=p.action.seconds;const failure=applyTransmutation(failed,request,p,false);assert.equal(failure.success,false);assert.deepEqual(m(failed).form.spares,[]);assert.equal(failed.genesisCare.b,undefined);assert.equal(m(failed).personalForms.nursery.grafts,0);assert.equal(failed.actors.b.living.health.injuries.length,3);validateTransmutation(failed);
+ const charge=m(s).gcu,stock=s.goods.stocks.a.biomass;s.time+=p.action.seconds;const out=applyTransmutation(s,request,p,true);assert.deepEqual(out.treatment.restoredInjuries,['heart-b','lung-b']);assert.equal(s.actors.b.living.health.hp,50);assert.deepEqual(s.actors.b.living.health.injuries.map(i=>i.id),['arm-b']);assert.equal(m(s).personalForms.nursery.grafts,2);assert.deepEqual(m(s).form.spares,[]);assert.equal(s.genesisCare.b,undefined);assert.equal(m(s).gcu,charge-p.gcu);assert.equal(s.goods.stocks.a.biomass,stock);validateTransmutation(s);
+});
