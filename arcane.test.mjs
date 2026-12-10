@@ -989,7 +989,16 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
   n.worldScopes.region1.terrainIntegrity=10;
   const design={kind:'reconstruct-terrain',subject:root,expression:{scope:'region1',application:'move',manifestation:'world'}};
   assert.equal(inspectArcaneManifestation(n,'a','player',design).ready,false);
-  n=step(n,'orchard-world-proof','attempt');n=fill(n);const p=inspectArcaneManifestation(n,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+  n=step(n,'orchard-world-proof','attempt');
+  const {arcaneManifestationPresence}=await import('./arcane-advanced.mjs');
+  const selected=arcaneManifestationPresence(n,'a',n.arcane.a,0,n.arcaneSpells[root],false,'world');
+  assert.equal(selected.form,'world');assert.equal(selected.outputPercent,35);
+  if(av(n).advanced.domain.active){
+   const ordinary=arcaneManifestationPresence(n,'a',n.arcane.a,0,n.arcaneSpells[root]);
+   const selectedDomain=arcaneManifestationPresence(n,'a',n.arcane.a,0,n.arcaneSpells[root],false,'domain');
+   assert.equal(ordinary.form,'domain');assert.equal(selectedDomain.form,'domain');assert.ok(selectedDomain.outputPercent>selected.outputPercent);
+  }
+  n=fill(n);const p=inspectArcaneManifestation(n,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
   assert.equal(inspectArcaneManifestation(n,'a','player',{...design,subject:'spell-20'}).ready,false);
   const expiry=n.arcane.a.apex.world.until,stale=structuredClone(n);stale.time=expiry;assert.equal(inspectArcaneManifestation(stale,'a','player',design).ready,false);
   const req={...q(n,p.targetId,p.intent),inputs:p.inputs},result=resolve(n,req,'player');assert.ok(result.result.success,JSON.stringify(result.result));

@@ -83,7 +83,7 @@ const fundedRelease=(s,a,v,seconds=0)=>!!v&&v.until>s.time&&v.until-s.time>=seco
 const releaseActive=(s,a,v,seconds=0)=>fundedRelease(s,a,v,seconds)&&!arcaneLayerSuppressed(s,a,'release',v);
 // A prepaid personal expression reinforces the casting apparatus while active,
 // even when the caster uses an ordinary spell rather than a signature technique.
-export function arcaneManifestationPresence(s,a,m=s.arcane?.[a],seconds=0,spell=null,defence=false){
+export function arcaneManifestationPresence(s,a,m=s.arcane?.[a],seconds=0,spell=null,defence=false,requiredForm=null){
  if(s.embodiedAscension!==true||!m?.stability||!s.actors[a]?.living?.health?.hp)return null;
  const d=m.advanced??{},choices=[];
  for(const form of ['release','domain']){
@@ -104,7 +104,9 @@ export function arcaneManifestationPresence(s,a,m=s.arcane?.[a],seconds=0,spell=
   if(!spell||matched)choices.push({foundation:w.signature,form:'world',control,outputPercent:35+Math.min(20,5*breadth),essences,matched,magicalEvasion:0,structuralPercent:40+Math.min(20,5*breadth),until:w.until});
  }
  const resistance=x=>x.structuralPercent??(x.magicalEvasion?Math.min(75,x.magicalEvasion*5):x.form==='domain'?25:0);
- return choices.sort((x,y)=>(defence?resistance(y)-resistance(x):0)||y.outputPercent-x.outputPercent||y.control-x.control)[0]??null;
+ // Explicit environmental operations use their selected architecture;
+ // ordinary casting and defence still choose one strongest presence.
+ return choices.filter(x=>!requiredForm||x.form===requiredForm).sort((x,y)=>(defence?resistance(y)-resistance(x):0)||y.outputPercent-x.outputPercent||y.control-x.control)[0]??null;
 }
 const members=(id,x)=>[id,...(x.secondary?[x.secondary]:[]),...(x.applications??[])];
 const applicationExpression=(s,id,x)=>only(x,['mode','parent','form'])&&x.mode==='application'&&['release','domain'].includes(x.form)&&typeof x.parent==='string'&&x.parent!==id&&s.arcaneSpells[x.parent]?.law===s.arcaneSpells[id]?.law;
