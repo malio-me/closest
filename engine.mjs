@@ -13,7 +13,7 @@ import {historicalSoul,soulMethodProven} from './soul.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven,naturalProjection} from './covenant-middle.mjs';
-import {protectCovenantExposure,covenantProtectionCapacity} from './covenant-apex.mjs';
+import {protectCovenantExposure,prepareCovenantPassage,consumeCovenantPassage,covenantProtectionCapacity} from './covenant-apex.mjs';
 import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign,covenantCalibrationTarget} from './creation-convergence.mjs';
 import {localNaturalRoutes} from './travel-law.mjs';
 import {canCrossRift} from './rift-window.mjs';
@@ -2830,7 +2830,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const movement=travel&&(!(dimensional?.travel||covenant?.travel)||success)?{from:a.location,to:travel.to}:null;
  const withdrawal=movement&&moveIntent?screen:null;
  const departure=movement&&moveIntent?{actorId:q.actorId,targetId:q.targetId,time:n.time,screened:!!withdrawal}:null;
- if(movement){if(moveIntent){observeDeparture(s,n,q.actorId,q.targetId,withdrawal);observePartyDeparture(s,n,q.actorId,q.targetId);}n.actors[q.actorId].location=movement.to;if(travel.relocation){applyWildlifeRelocation(n,q.actorId,travel.relocation);movement.relocation=travel.relocation;}delete n.actors[q.actorId].combatCoordinates;delete n.actors[q.actorId].combatGuard;clearGroupMovement(n,q.actorId);if(moveIntent)observePursuitArrival(s,n,q.actorId,q.targetId);if(travel.mount){const m=travel.mount,b=n.actors[m.beast];b.mana-=m.cost;b.location=movement.to;if(m.relocation){applyWildlifeRelocation(n,m.beast,m.relocation);movement.relocation=m.relocation;}delete b.combatCoordinates;delete b.combatGuard;clearGroupMovement(n,m.beast);movement.mount={beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost};}}
+ if(movement){if(moveIntent){observeDeparture(s,n,q.actorId,q.targetId,withdrawal);observePartyDeparture(s,n,q.actorId,q.targetId);}n.actors[q.actorId].location=movement.to;if(travel.covenantPassage)movement.covenantPassage=consumeCovenantPassage(n,travel.covenantPassage);if(travel.relocation){applyWildlifeRelocation(n,q.actorId,travel.relocation);movement.relocation=travel.relocation;}delete n.actors[q.actorId].combatCoordinates;delete n.actors[q.actorId].combatGuard;clearGroupMovement(n,q.actorId);if(moveIntent)observePursuitArrival(s,n,q.actorId,q.targetId);if(travel.mount){const m=travel.mount,b=n.actors[m.beast];b.mana-=m.cost;b.location=movement.to;if(m.relocation){applyWildlifeRelocation(n,m.beast,m.relocation);movement.relocation=m.relocation;}delete b.combatCoordinates;delete b.combatGuard;clearGroupMovement(n,m.beast);movement.mount={beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost};}}
 
  const transit=movement&&gateTravel?applyGateTravel(n,q.actorId,gateTravel):null;
  const occupation=profession?applyProfession(n,q,profession,success,{total,dc:action.dc,interrupted}):null;
@@ -3338,9 +3338,11 @@ function planAction(s,q,principal,remaining){
  if(t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,q.intent)))return fail('opportunity-unavailable');
  const gateTravel=moveIntent?prepareGateTravel(s,q.actorId,t):null;if(gateTravel?.reason)return fail(gateTravel.reason);
  let travel=moveIntent?prepareTravel(a,t,s):warfare?.travel??covenant?.travel??dimensional?.travel??runic?.travel??null;
+ if(moveIntent&&travel?.reason==='route-obstructed')travel=prepareCovenantPassage(s,q.actorId,q.targetId,t)??travel;
  if(travel?.reason)return fail(travel.reason);
  if(moveIntent&&!custodyRouteAllowed(s,q.actorId,q.targetId))return fail('judicial-custody');
  const mount=moveIntent?prepareMountedTravel(s,q):null;if(mount?.reason)return fail(mount.reason);
+ if(mount&&travel.covenantPassage)return fail('mount-route');
  if(mount){if(!spatialTravelAllowed(s,mount.beast,a.location,travel.to))return fail('mount-route');travel={...travel,action:{...travel.action,seconds:mount.seconds},mount};}
  if(travel&&annihilatedLocation(s,travel.to))return fail('world-annihilated');
  if(travel&&a.wildlife&&!scopeContains(s,a.wildlife.region,travel.to)){
@@ -3352,6 +3354,7 @@ function planAction(s,q,principal,remaining){
  const interception=moveIntent&&!screen?interceptionSupport(s,q.actorId,q.targetId,travel.action.seconds):null;
  if(travel?.mount&&(screen||interception))return fail('mount-contested');
  if(interception){if(travel.action.seconds>Number.MAX_SAFE_INTEGER-interception.delay)return fail('overflow');travel={...travel,action:{...travel.action,seconds:travel.action.seconds+interception.delay}};}
+ if(travel?.covenantPassage&&(screen||interception||travel.relocation||mobileArtifact(s,q.actorId)))return fail('covenant-passage-contested');
  if(moveIntent&&mobileArtifact(s,q.actorId)){if(travel.mount)return fail('artifact-spirit-bound');runicUse=prepareMobileRunicTravel(s,q.actorId,travel.action.seconds);if(runicUse.reason)return fail(runicUse.reason);}
  if(moveIntent&&t.travel.rift&&!canCrossRift(s.dimensionalRifts[t.travel.rift],s.time,travel.action.seconds))return fail('rift-closed');
  if(gateTravel&&prepareGateTravel(s,q.actorId,t,travel.action.seconds)?.reason)return fail('dimensional-gate-access');
@@ -4554,7 +4557,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  const job=p.profession&&['work','qualify','apprentice'].includes(q.intent)&&keys('profession','affiliation')&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
  const trade=p.goods&&['buy','sell','gather','craft'].includes(q.intent)&&keys('goods','affiliation')&&!t.goods.theft&&!t.goods.rift&&!t.goods.carcass&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation&&!p.goods.hunt&&!p.goods.commissionSale;
  const freight=q.intent==='deliver-freight'&&p.organisation?.freight?.kind==='deliver-freight'&&keys('organisation');
- const move=q.intent==='move'&&p.travel&&keys('travel')&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&!p.screen&&!p.interception&&!p.combat&&![before.actors[focusActor]?.location,s.actors[focusActor]?.location].includes(p.travel.to);
+ const move=q.intent==='move'&&p.travel&&keys('travel')&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&!p.travel.covenantPassage&&!p.screen&&!p.interception&&!p.combat&&![before.actors[focusActor]?.location,s.actors[focusActor]?.location].includes(p.travel.to);
  const affiliatedPractice=q.intent==='practice'&&!!p.affiliation&&keys('affiliation');
  // A named lesson or treatment uses the existing agreement/consent owner.
  // A simple conversation has an actual independently prepared response.

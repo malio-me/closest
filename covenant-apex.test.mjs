@@ -145,3 +145,24 @@ test('a jointly authorized sanctuary field shelters others through actual owner-
  const ordinary=structuredClone(s);delete ordinary.covenantFields.r1.shelter;assert.equal(protectCovenantExposure(ordinary,b,t,physical,true).report,undefined);
  const departed=structuredClone(s);departed.actors.fire.location='hill';assert.equal(protectCovenantExposure(departed,b,t,physical,true).report,undefined);validateCovenant(s);
 });
+
+test('a jointly authorised personal spirit procession opens a finite temporary crossing without completing the physical obstruction',async()=>{
+ const {withCovenantRefinement}=await import('./covenant-refinement.mjs');
+ const {prepareCovenantPassage,consumeCovenantPassage}=await import('./covenant-apex.mjs');
+ const {prepareTravel}=await import('./travel-law.mjs');
+ const s=readyXIV(universe());s.embodiedAscension=true;s.covenantLaws.cv=withCovenantRefinement(s.covenantLaws.cv);
+ // The existing route and obstruction remain real shared world state.
+ s.worldScopes.r1.locations.push('ford');s.targets.rubble={location:'grove',progress:0,context:{actorId:a,description:'Clear the ruined crossing',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]}};
+ s.targets.ford={location:'grove',progress:0,travel:{to:'ford',seconds:8,cost:2,knowledge:'fact-r1',requires:['walk'],requiresCompletion:'rubble'}};
+ const expression={name:'Procession of the Firebird',appearance:'Fire-feathered palanquins borne by a wind spirit',route:'ford'};
+ s.targets.procession={...region,covenant:{...region.covenant,expression}};validateCovenant(s);
+ assert.equal(prepareTravel(s.actors.a,s.targets.ford,s).reason,'route-obstructed');assert.equal(prepareCovenantPassage(s,a,'ford',s.targets.ford),null);
+ refill(s);refill(s,b);refill(s,'fire');act(s,permitA('procession'),b);assert.equal(getPlan(s,s.targets.procession,a,'procession').reason,'covenant-capability');act(s,permitA('procession'),'fire');act(s,t('revoke-sovereignty',{network:'chorus'}),'fire');assert.equal(getPlan(s,s.targets.procession,a,'procession').reason,'covenant-capability');refill(s,'fire');act(s,permitA('procession'),'fire');
+ const before=m(s).cru,result=act(s,s.targets.procession);assert.ok(result.fieldEffect.passage);assert.ok(m(s).cru<before);assert.equal(covenantField(s,'grove').passage.remaining,2);assert.equal(s.covenantSovereignPermissions.chorus,undefined);
+ const ready=prepareCovenantPassage(s,a,'ford',s.targets.ford);assert.equal(ready.to,'ford');assert.equal(ready.action.seconds,8);assert.equal(ready.action.cost,2);
+ const withdrawn=structuredClone(s);act(withdrawn,network('leave-network'),b);assert.equal(prepareCovenantPassage(withdrawn,a,'ford',withdrawn.targets.ford),null);
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-r1');assert.equal(prepareCovenantPassage(unknown,a,'ford',unknown.targets.ford),null);
+ const wounded=structuredClone(s);wounded.actors.a.living.health.injuries=[{blocks:['walk']}];assert.equal(prepareCovenantPassage(wounded,a,'ford',wounded.targets.ford),null);
+ const expiry=structuredClone(s);expiry.time=expiry.covenantFields.r1.passage.until;assert.equal(prepareCovenantPassage(expiry,a,'ford',expiry.targets.ford),null);
+ assert.equal(consumeCovenantPassage(s,ready.covenantPassage).remaining,1);const next=prepareCovenantPassage(s,a,'ford',s.targets.ford);assert.equal(consumeCovenantPassage(s,next.covenantPassage).remaining,0);assert.equal(prepareCovenantPassage(s,a,'ford',s.targets.ford),null);assert.equal(s.targets.rubble.progress,0);validateCovenant(s);
+});
