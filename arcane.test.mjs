@@ -936,6 +936,7 @@ test('Perfect Circuit funds otherwise unavailable early amplified strikes and co
 
 test('Absolute Magus fractures real known geography, spends finite mana and restores terrain without inventing settlement recovery',async()=>{
  const {terrainCondition}=await import('./world-scope.mjs');
+ const {inspectArcaneManifestation}=await import('./engine.mjs');
  const {prepareTravel}=await import('./travel-law.mjs');
  let s=renewWorld(apexReady(20,currentApexSetup()));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
  const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=(entityId)=>({entityId,text:'Known geography',kind:'fact',discovery:'narrative'});
@@ -965,7 +966,7 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
  const unfunded=structuredClone(whole);unfunded.actors.a.mana=0;reject(unfunded,'annihilate','resource');
  const protectedWorld=fill(step(whole,'barrier'));protectedWorld.actors.b={...structuredClone(protectedWorld.actors.a),controller:'defender'};protectedWorld.actors.b.living.name='Territorial defender';protectedWorld.arcane.b=structuredClone(protectedWorld.arcane.a);delete protectedWorld.arcane.a.barrier;validate(protectedWorld);
  const stopped=act(protectedWorld,'annihilate');assert.equal(stopped.result.status,'committed',JSON.stringify(stopped.result));assert.equal(stopped.result.success,true);assert.equal(stopped.result.arcaneCultivation.terrainEffect.annihilated,false);assert.equal(stopped.state.worldScopes.world1.annihilated,undefined);assert.ok(stopped.result.arcaneCultivation.terrainEffect.defences[0].manaSpent>0);validate(stopped.state);
- const attempt=q(whole,'annihilate'),gone=resolve(whole,attempt,'player');assert.equal(gone.result.status,'committed',JSON.stringify(gone.result));assert.equal(gone.result.success,true);const end=gone.result.arcaneCultivation.terrainEffect;assert.equal(end.annihilated,true);assert.equal(gone.state.worldScopes.world1.annihilated,true);assert.deepEqual(end.regions,['region1','region2']);assert.equal(end.habitatCapacityAfter,0);assert.equal(gone.result.manaDelta,-16*spell.mu);assert.equal(gone.state.lifecycles.c.death.targetId,'annihilate');assert.equal(gone.state.lifecycles.d.death.targetId,'annihilate');assert.equal(prepareTravel(gone.state.actors.a,route,gone.state).reason,'world-annihilated');reject(fill(gone.state),'restore');reject(fill(gone.state),'annihilate');validate(gone.state);assert.deepEqual(decode(JSON.stringify(gone.state),gone.state.campaignId),gone.state);assert.deepEqual(resolve(gone.state,attempt,'player'),gone);
+ const design={kind:'annihilate-world',subject:'spell-20',expression:{scope:'world1',application:'heat'}},preview=inspectArcaneManifestation(whole,'a','player',design);assert.ok(preview.ready,JSON.stringify(preview));assert.equal(inspectArcaneManifestation(s,'a','player',design).ready,false);assert.equal(inspectArcaneManifestation(unfunded,'a','player',design).ready,false);const attempt={...q(whole,preview.targetId,preview.intent),inputs:preview.inputs},gone=resolve(whole,attempt,'player');assert.equal(gone.result.status,'committed',JSON.stringify(gone.result));assert.equal(gone.result.success,true);const end=gone.result.arcaneCultivation.terrainEffect;assert.equal(end.annihilated,true);assert.equal(gone.state.worldScopes.world1.annihilated,true);assert.deepEqual(end.regions,['region1','region2']);assert.equal(end.habitatCapacityAfter,0);assert.equal(gone.result.manaDelta,-16*spell.mu);assert.equal(gone.state.lifecycles.c.death.targetId,preview.targetId);assert.equal(gone.state.lifecycles.d.death.targetId,preview.targetId);assert.equal(prepareTravel(gone.state.actors.a,route,gone.state).reason,'world-annihilated');reject(fill(gone.state),'restore');reject(fill(gone.state),'annihilate');validate(gone.state);assert.deepEqual(decode(JSON.stringify(gone.state),gone.state.campaignId),gone.state);assert.deepEqual(resolve(gone.state,attempt,'player'),gone);
 });
 
 
@@ -1312,7 +1313,7 @@ test('Perfect Circuit sustains two independent paid local expressions within sha
 });
 
 test('a personally demonstrated Domain restores known local physical terrain without world attainment or creating living habitat',async()=>{
- const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
+ const {inspectOriginalFormula,inspectSpellApplication,inspectArcaneManifestation}=await import('./engine.mjs');
  const {terrainCondition}=await import('./world-scope.mjs');
  let s=advancedReady(15,currentApexSetup());s=step(advancedProof(s,15),'circle-15');s=step(fill(s),'study-vigor');s=fill(s);
  const design={name:'Living Stone Hearth',components:s.arcaneSpells['spell-15'].components.map(k=>k==='light'?'vigor':k)};
@@ -1330,20 +1331,27 @@ test('a personally demonstrated Domain restores known local physical terrain wit
  reject(s,'borrowed-repair');const stale=structuredClone(s);stale.time=stale.arcane.a.advanced.domain.until;reject(stale,'domain-repair');
  const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='fact-region1');reject(unknown,'domain-repair');
  const poor=structuredClone(s);poor.actors.a.mana=0;reject(poor,'domain-repair','resource');
- const req=q(s,'domain-repair'),out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.ok(terrainCondition(out.state,'region1')>20);
+ const designRepair={kind:'reconstruct-terrain',subject:id,expression:{scope:'region1',application:'move',manifestation:'domain'}},preview=inspectArcaneManifestation(s,'a','player',designRepair);assert.ok(preview.ready,JSON.stringify(preview));
+ assert.equal(inspectArcaneManifestation(unknown,'a','player',designRepair).ready,false);assert.equal(inspectArcaneManifestation(poor,'a','player',designRepair).ready,false);assert.equal(inspectArcaneManifestation(s,'a','player',{...designRepair,expression:{...designRepair.expression,manifestation:'world'}}).ready,false);
+ const req={...q(s,preview.targetId,preview.intent),inputs:preview.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.ok(terrainCondition(out.state,'region1')>20);
  assert.equal(out.result.arcaneCultivation.terrainEffect.manifestation,'domain');assert.equal(out.result.manaDelta,-4*av(s).spells[id].mu);assert.equal(out.state.arcane.a.circle,15);assert.equal(out.state.arcane.a.apex,undefined);assert.deepEqual(out.state.biospheres,s.biospheres);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
  const expired=structuredClone(out.state);expired.time=expired.arcane.a.advanced.domain.until;assert.equal(terrainCondition(expired,'region1'),terrainCondition(out.state,'region1'));validate(expired);
 });
 
 test('a personally forged conditional move law pays to protect actual regional terrain only on matching hostile pressure',async()=>{
- const {inspectOriginalFormula}=await import('./engine.mjs');const {applyMartialTerrain}=await import('./combat.mjs');const {protectPersonalTerrain}=await import('./arcane-apex.mjs');
+ const {inspectOriginalFormula,inspectArcaneManifestation}=await import('./engine.mjs');const {applyMartialTerrain}=await import('./combat.mjs');const {protectPersonalTerrain}=await import('./arcane-apex.mjs');
  let s=apexReady(19,currentApexSetup());s=step(fill(s),'study-vigor');s=fill(s);
  const draft=inspectOriginalFormula(s,'a','player',{name:'Stone Remembers',components:s.arcaneSpells['spell-19'].components.map(k=>k==='light'?'vigor':k)});assert.ok(draft.ready,JSON.stringify(draft));const made=resolve(s,{...q(s,draft.targetId,draft.intent),inputs:draft.inputs},'player');assert.equal(made.result.success,true,JSON.stringify(made.result));s=made.state;const id=draft.spellId;
  while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');s=step(fill(s),id+'-prove');
  const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Surveyed geography',kind:'fact',discovery:'narrative'});
  const use={...structuredClone(s.targets['cast-19']),progress:0,context:{...structuredClone(s.targets['cast-19'].context),uses:1},arcaneUse:{spell:id,application:'move',manifestation:'personal'}};
  const reg=gm(s,{entities:{world1:entity('world','First world'),region1:entity('region','First region')},facts:{'fact-yardscope':fact('yard'),'fact-world1':fact('world1'),'fact-region1':fact('region1')},worldScopes:{yard:{kind:'realm',fact:'fact-yardscope',resistance:0},world1:{kind:'world',parent:'yard',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['yard']}},biospheres:{region1:{capacity:100,populations:{}}},targets:{'refine-law':t('refine-spell',{subject:id}),'integrate-law':t('integrate-circuit',{subject:id}),'conditional-law':t('forge-personal-law',{subject:id,application:'move',condition:{region:'region1',minimumPressure:20}}),'demonstrate-law':use}});
- assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=know(reg.state,['fact-yardscope','fact-world1','fact-region1']);for(const k of ['refine-law','integrate-law'])s=step(fill(s),k);s=renewWorld(fill(s));s=step(s,'conditional-law');s=fill(s);
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=know(reg.state,['fact-yardscope','fact-world1','fact-region1']);for(const k of ['refine-law','integrate-law'])s=step(fill(s),k);s=renewWorld(fill(s));
+ const design={kind:'forge-personal-law',subject:id,expression:{application:'move',condition:{region:'region1',minimumPressure:20}}};
+ const before=JSON.stringify(s),preview=inspectArcaneManifestation(s,'a','player',design);assert.ok(preview.ready,JSON.stringify(preview));assert.equal(JSON.stringify(s),before);
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='fact-region1');assert.equal(inspectArcaneManifestation(unknown,'a','player',design).ready,false);
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...design,expression:{...design.expression,cost:0}}).ready,false);
+ const request={...q(s,preview.targetId,preview.intent),inputs:preview.inputs},forged=resolve(s,request,'player');assert.ok(forged.result.success,JSON.stringify(forged.result));assert.equal(forged.state.actors.a.mana,s.actors.a.mana-preview.manaCost);assert.deepEqual(resolve(forged.state,request,'player'),forged);s=fill(forged.state);
  assert.equal(protectPersonalTerrain(s,'other','region1',50,'kinetic').amount,50);s=step(s,'demonstrate-law','attempt');s=fill(s);
  const impact=(n,output,attacker='other')=>applyMartialTerrain(n,attacker,{scope:'region1',regions:['region1'],output});
  const quiet=structuredClone(s),mana=quiet.actors.a.mana;assert.equal(impact(quiet,1000).defences.length,0);assert.equal(quiet.actors.a.mana,mana);assert.equal(quiet.worldScopes.region1.terrainIntegrity,90);

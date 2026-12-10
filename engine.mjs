@@ -1090,14 +1090,29 @@ export function inspectOriginalFormula(s,actorId,principal,formula){
 // A manifestation design is a proposed native action, not a registered
 // power grant. The player/GM chooses only the identity and geometry;
 // the existing native validators and transaction derive all mechanics.
-const arcaneExpressionSeconds={'sustain-spell':8,'guide-projection':3,'divide-projection':8,'develop-projection':6,'sever-projection':3,'raise-release':3,'raise-domain':3,'raise-world':3,'develop-application':3,'develop-domain-screen':6,'sever-domain-screen':6,'sever-release-outlet':6,'restore-release-outlet':6,'inscribe-world-layer':6,'overwrite-world-layer':6,'resist-world-layer':6};
+const arcaneExpressionSeconds={'sustain-spell':8,'guide-projection':3,'divide-projection':8,'develop-projection':6,'sever-projection':3,'raise-release':3,'raise-domain':3,'raise-world':3,'develop-application':3,'develop-domain-screen':6,'sever-domain-screen':6,'sever-release-outlet':6,'restore-release-outlet':6,'inscribe-world-layer':6,'overwrite-world-layer':6,'resist-world-layer':6,'forge-personal-law':8,'fracture-terrain':12,'reconstruct-terrain':12,'annihilate-world':12};
 function validArcaneExpression(x){
  return record(x)&&Object.keys(x).length===3&&Object.keys(x).every(k=>['kind','subject','expression'].includes(k))&&Object.hasOwn(arcaneExpressionSeconds,x.kind)&&validId(x.subject)&&record(x.expression)&&JSON.stringify(x.expression).length<=1500;
+}
+// Apex expressions reuse the exact existing native target fields. Do
+// not accept proposed costs, output, resistance, geography or duration.
+function arcaneExpressionFields(x){
+ const v=x.expression;
+ if(x.kind==='forge-personal-law'){
+  if(!Object.keys(v).every(k=>['application','condition'].includes(k))||!validId(v.application)||Object.hasOwn(v,'condition')&&!record(v.condition))return null;
+  return {application:v.application,...(v.condition?{condition:structuredClone(v.condition)}:{})};
+ }
+ if(['fracture-terrain','reconstruct-terrain','annihilate-world'].includes(x.kind)){
+  if(!Object.keys(v).every(k=>['scope','application','manifestation'].includes(k))||!validId(v.scope)||!validId(v.application)||Object.hasOwn(v,'manifestation')&&!['domain','world'].includes(v.manifestation))return null;
+  return {scope:v.scope,application:v.application,...(v.manifestation?{manifestation:v.manifestation}:{})};
+ }
+ return {expression:structuredClone(v)};
 }
 function arcaneExpressionPlan(s,actorId,x){
  const a=s.actors[actorId],m=s.arcane?.[actorId],spell=s.arcaneSpells?.[x?.subject];
  if(!validArcaneExpression(x)||s.embodiedAscension!==true||!a?.living?.health.hp||!m||!s.arcaneLaws[m.law]?.refinementLaw||spell?.law!==m.law)return null;
- const target={location:a.location,progress:0,arcane:{law:m.law,kind:x.kind,subject:x.subject,expression:structuredClone(x.expression),seconds:x.kind==='sustain-spell'?Math.max(arcaneExpressionSeconds[x.kind],spell.seconds):arcaneExpressionSeconds[x.kind],dc:8}};
+ const fields=arcaneExpressionFields(x);if(!fields)return null;
+ const target={location:a.location,progress:0,arcane:{law:m.law,kind:x.kind,subject:x.subject,...fields,seconds:x.kind==='sustain-spell'?Math.max(arcaneExpressionSeconds[x.kind],spell.seconds):arcaneExpressionSeconds[x.kind],dc:8}};
  const targetId='arcane-expression-'+hash([actorId,target]).slice(0,32);
  const existing=s.targets[targetId];
  if(existing&&hash({...existing,progress:0})!==hash(target))return null;
@@ -3388,7 +3403,7 @@ function planAction(s,q,principal,remaining){
  const a=s.actors[q.actorId],t=waiting?{location:a.location,progress:0}:s.targets[q.targetId];
  // Composed manifestation receipts cannot be adopted by other actors,
  // repeated without their design, or reused from another location.
- if(q.targetId.startsWith('arcane-expression-')&&(!arcaneAction||!validArcaneExpression(q.inputs?.arcaneExpression)||q.targetId!=='arcane-expression-'+hash([q.actorId,{...t,progress:0}]).slice(0,32)||q.inputs.arcaneExpression.kind!==t.arcane.kind||q.inputs.arcaneExpression.subject!==t.arcane.subject||hash(q.inputs.arcaneExpression.expression)!==hash(t.arcane.expression)))return fail('manifestation-design-capability');
+ if(q.targetId.startsWith('arcane-expression-')&&(!arcaneAction||!validArcaneExpression(q.inputs?.arcaneExpression)||q.targetId!=='arcane-expression-'+hash([q.actorId,{...t,progress:0}]).slice(0,32)||q.inputs.arcaneExpression.kind!==t.arcane.kind||q.inputs.arcaneExpression.subject!==t.arcane.subject||!arcaneExpressionFields(q.inputs.arcaneExpression)||hash(arcaneExpressionFields(q.inputs.arcaneExpression))!==hash(Object.fromEntries(Object.entries(t.arcane).filter(([k])=>!['law','kind','subject','seconds','dc'].includes(k))))))return fail('manifestation-design-capability');
  // A tethered spirit may converse and make its own spiritual decisions,
  // but cannot walk off with the host or perform ordinary bodily work.
  const artifactBinding=s.spirits?.[q.actorId]?.artifact;
