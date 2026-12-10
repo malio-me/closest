@@ -1454,3 +1454,22 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  const remote=structuredClone(s);remote.actors.a.location='astral';assert.notEqual(prepareArcaneUse(remote,{actorId:'a'},ordinary).presence?.form,'world');
  const corrupt=structuredClone(s);corrupt.arcane.a.apex.personalWorlds[root].applications.push('spell-16');assert.throws(()=>validate(corrupt),/invalid personal World identity/);
 });
+
+test('an individually authored early Arcane projection guides a real remote casting position through paid sustained magic',async()=>{
+ const {inspectOriginalFormula,inspectCombatComposition}=await import('./engine.mjs');
+ let s=fill(midReady(8,currentApexSetup()));assert.equal(s.arcane.a.circle,7);
+ const formula=inspectOriginalFormula(s,'a','player',{name:'The Lantern Marionette',components:s.arcaneSpells['spell-8'].components.filter(k=>k!=='light'),sustained:true});assert.ok(formula.ready,JSON.stringify(formula));
+ const id=formula.spellId,created=resolve(s,{...q(s,formula.targetId),inputs:formula.inputs},'player');assert.ok(created.result.success,JSON.stringify(created.result));s=created.state;
+ while(!s.arcane.a.spells[id].proven){s=fill(s);const p=act(s,id+'-prove');if(p.result.status==='committed'){assert.ok(p.result.success);s=p.state;}else s=step(s,id+'-practice');}
+ s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b={controller:'defender',location:'yard',mana:10,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Known rival'),combatCoordinates:{location:'yard',x:40,y:0}};
+ s.world.entities.rival={kind:'person',name:'Known rival',summary:'Local opponent',links:[{kind:'actor',id:'b'}],revision:s.revision};s.world.facts['fact-rival']={entityId:'rival',kind:'fact',text:'Known rival',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-rival');
+ const expression={mode:'projection',name:'The Lantern Marionette',appearance:'A hollow paper figure lit by a copper flame'};
+ const registered=gm(s,{targets:{puppet:t('sustain-spell',{subject:id,expression,seconds:8}),guide:t('guide-projection',{subject:id,expression:{x:14,y:0},seconds:3}),beyond:t('guide-projection',{subject:id,expression:{x:22,y:0},seconds:3})}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const cast=(n,projection=true)=>inspectCombatComposition(n,'a','player',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'committed',investment:1,...(projection?{projection:true}:{})}});
+ assert.equal(cast(s).ready,false);const mana=s.actors.a.mana,mu=av(s).spells[id].mu;s=step(s,'puppet');assert.equal(s.actors.a.mana,mana-2*mu-s.arcaneLaws.ac.middle.sustainCost);
+ assert.equal(cast(s).ready,false);reject(s,'beyond');const expiry=s.arcane.a.middle.sustained.until,before=s.actors.a.mana;s=step(s,'guide');assert.equal(s.actors.a.mana,before-Math.ceil(mu/3));assert.equal(s.arcane.a.middle.sustained.until,expiry);
+ assert.equal(cast(s,false).ready,false);const p=cast(s);assert.ok(p.ready,JSON.stringify(p));const request={...q(s,p.targetId,p.intent),inputs:p.inputs},hit=resolve(s,request,'player');assert.ok(hit.result.success,JSON.stringify(hit.result));assert.equal(hit.result.spellUse.personalProjection,id);assert.deepEqual(hit.result.combat.contact.origin,{x:14,y:0});assert.equal(hit.result.combat.contact.distance,26);
+ assert.deepEqual(hit.state.actors.a.combatCoordinates,s.actors.a.combatCoordinates);assert.equal(hit.state.arcane.a.middle.personalProjections[id].uses,1);assert.deepEqual(resolve(hit.state,request,'player'),hit);validate(hit.state);
+ const broken=structuredClone(hit.state);broken.actors.a.combatCoordinates.x=-10;assert.equal(cast(broken).ready,false);
+ const expired=structuredClone(hit.state);expired.time=expiry;assert.equal(cast(expired).ready,false);assert.equal(av(expired).intermediate.projections[0].active,false);assert.equal(expired.arcane.a.middle.personalProjections[id].uses,1);
+});
