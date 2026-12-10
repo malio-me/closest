@@ -18,7 +18,7 @@ function eligibleDomain(s,a,l,m,id,x,metrics){const d=m.advanced??{},p=proven(s,
 const releaseActive=(s,a,v,seconds=0)=>!!v&&v.until>s.time&&v.until-s.time>=seconds&&(v.signature&&s.arcane[a].advanced.personalReleases?.[v.signature]?.mobile===true||v.location===s.actors[a].location);
 // A prepaid personal expression reinforces the casting apparatus while active,
 // even when the caster uses an ordinary spell rather than a signature technique.
-export function arcaneManifestationPresence(s,a,m=s.arcane?.[a],seconds=0,spell=null){
+export function arcaneManifestationPresence(s,a,m=s.arcane?.[a],seconds=0,spell=null,defence=false){
  if(s.embodiedAscension!==true||!m?.stability||!s.actors[a]?.living?.health?.hp)return null;
  const d=m.advanced??{},choices=[];
  for(const form of ['release','domain']){
@@ -36,9 +36,10 @@ export function arcaneManifestationPresence(s,a,m=s.arcane?.[a],seconds=0,spell=
  if(world&&active(s,a,w,seconds)&&world.witnessed.includes(w.signature)){
   const l=s.arcaneLaws[m.law],root=s.arcaneSpells[w.signature],essences=root.components.filter(k=>l.principles[k].kind==='essence'),matched=!!spell?.components.some(k=>essences.includes(k)),breadth=world.witnessed.filter(k=>k!==w.signature).length;
   const control=l.apex.worldBonus+Math.min(4,breadth);
-  if(!spell||matched)choices.push({foundation:w.signature,form:'world',control,outputPercent:35+Math.min(20,5*breadth),essences,matched,magicalEvasion:0,until:w.until});
+  if(!spell||matched)choices.push({foundation:w.signature,form:'world',control,outputPercent:35+Math.min(20,5*breadth),essences,matched,magicalEvasion:0,structuralPercent:40+Math.min(20,5*breadth),until:w.until});
  }
- return choices.sort((x,y)=>y.outputPercent-x.outputPercent||y.control-x.control)[0]??null;
+ const resistance=x=>x.structuralPercent??(x.magicalEvasion?Math.min(75,x.magicalEvasion*5):x.form==='domain'?25:0);
+ return choices.sort((x,y)=>(defence?resistance(y)-resistance(x):0)||y.outputPercent-x.outputPercent||y.control-x.control)[0]??null;
 }
 const members=(id,x)=>[id,...(x.secondary?[x.secondary]:[]),...(x.applications??[])];
 const applicationExpression=(s,id,x)=>only(x,['mode','parent','form'])&&x.mode==='application'&&['release','domain'].includes(x.form)&&typeof x.parent==='string'&&x.parent!==id&&s.arcaneSpells[x.parent]?.law===s.arcaneSpells[id]?.law;
