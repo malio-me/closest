@@ -318,6 +318,8 @@ export function actionWindows(r){
    if(x.personalResonance){const p=x.personalResonance;changes.push(row('Personal expression',p.name),row('Divine source',label(p.source)),row('Observed essence',p.remaining,'DEU'),row('Source capacity',p.capacity,'DEU'));if(p.comparison)changes.push(row('Earlier observed source',label(p.comparison.source)),row('Earlier measured essence',p.comparison.observed,'DEU'),row('Difference between readings',p.comparison.delta,'DEU'));}
   }
   if(key==='mysticism'&&x.kind==='use-blessing'&&num(x.chargeSpent)){changes.push(row('Sacred charge spent',x.chargeSpent),row('Blessing consumed','Yes'));if(x.personalBenediction)changes.push(row('Personal expression',x.personalBenediction.name),row('Concentration',x.personalBenediction.focus));}
+  if(key==='soulCultivation'&&x.chorusRelease){const z=x.chorusRelease;changes.push(row('Personal Chorus',label(z.id)),row('Manifestation',z.dismissed?'Dismissed':'Retuned'),row('Released links',z.released.length),row('Remaining links',z.remaining));}
+  if(key==='soulCultivation'&&x.ward?.severedLinks)changes.push(row('Hostile Chorus links severed',x.ward.severedLinks));
   if(key==='covenant'&&x.personalCommunion){changes.push(row('Personal communion',x.personalCommunion.name),row('Spirit',label(x.personalCommunion.spirit)),row('Teaching received',x.personalCommunion.fact));}
   if(key==='arcaneCultivation'&&r.success===true){
    if(['ignite','advance-circle'].includes(x.kind))changes.push(row('Attained circle',rank(x.circle)));
