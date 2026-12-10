@@ -4417,7 +4417,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const length=Math.hypot(to.x-from.x,to.y-from.y);if(length===0)continue;
    const cast=composeCombat(s,actorId,option,awareness);if(!cast)continue;
    const castRequest={...q,targetId:cast.id,intent:'attempt'},castPlan=state=>planAction({...state,targets:{...state.targets,[cast.id]:cast.target}},castRequest,principal);
-   if(!castPlan(s).reason)continue;
+   if(castPlan(s).reason!=='combat-out-of-reach')continue;
    // Try positions along the observed line of approach. The native
    // preparation owns tether, control, expiry and all costs, including
    // any inherited extension; a preview never rolls or commits anything.
