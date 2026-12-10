@@ -12,13 +12,14 @@ const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const intent=t=>t.profession?.kind??t.goods?.kind;
 function validPolicy(s,owner,policy,institutional){
- if(!record(policy)||Object.keys(policy).some(k=>!['coinReserve','stock','opportunities','commerce','sales'].includes(k))||
+ if(!record(policy)||Object.keys(policy).some(k=>!['coinReserve','stock','opportunities','commerce','sales','premises'].includes(k))||
  !uint(policy.coinReserve)||!record(policy.stock)||!record(policy.opportunities)||!own(s.economy?.balances,owner)||
  Object.entries(policy.stock).some(([k,v])=>!own(s.goods?.items,k)||!uint(v)||!v)||
  Object.entries(policy.opportunities).some(([k,v])=>!own(s.targets,k)||!['work','gather','buy','sell','craft','repair',...(!institutional?['apprentice','qualify','appraise']:[])].includes(intent(s.targets[k]))||typeof v!=='string'||!v.trim()||
  (institutional?s.targets[k].goods?.institution?.id!==owner:!!s.targets[k].goods?.institution)))return false;
  // Explicit commercial commitments are finite existing sale offers, not
  // permission to sell communal reserves or a new source of demand.
+ if(policy.premises!==undefined&&(!institutional||!record(policy.premises)||Object.keys(policy.premises).length>8||Object.values(policy.premises).filter(x=>x.office==='headquarters').length!==1||new Set(Object.keys(policy.premises).map(k=>s.targets[k]?.location)).size!==Object.keys(policy.premises).length||Object.entries(policy.premises).some(([k,x])=>{const t=s.targets[k],c=s.targets[x?.control],recipe=s.goods.recipes[t?.goods?.recipe];return !record(x)||Object.keys(x).some(k=>!['control','name','office','supply'].includes(k))||!own(policy.opportunities,k)||t?.goods?.kind!=='craft'||!recipe?.creation?.facility||!['building','facility','structure'].includes(s.goods.items[Object.keys(recipe.outputs)[0]]?.kind)||!['headquarters','branch'].includes(x.office)||typeof x.name!=='string'||!x.name.trim()||x.name.length>80||c?.location!==t.location||c.organisation?.id!==owner||c.organisation.kind!=='establish-office'||!c.organisation.variable||c.secret||x.supply!==undefined&&(x.office!=='branch'||!Array.isArray(x.supply)||x.supply.length>8||new Set(x.supply.map(q=>q.item)).size!==x.supply.length||x.supply.some(q=>!record(q)||Object.keys(q).some(k=>!['item','desired','reserve','batch'].includes(k))||!own(s.goods.items,q.item)||s.goods.items[q.item].creationRecord?.facility||!uint(q.desired)||!q.desired||!uint(q.reserve)||!uint(q.batch)||!q.batch));})))return false;
  if(policy.sales!==undefined&&(!institutional||!Array.isArray(policy.sales)||policy.sales.length>32||new Set(policy.sales).size!==policy.sales.length||policy.sales.some(k=>{const x=s.targets[k]?.goods;return !own(policy.opportunities,k)||x?.kind!=='sell'||x.creationSupply||x.medicineSupply||!x.price;})))return false;
  if(policy.commerce!==undefined){
   if(institutional||!Array.isArray(policy.commerce)||policy.commerce.length>32||!own(s.goods?.stocks,owner))return false;
@@ -52,7 +53,15 @@ function policyGoals(s,a,owner,p){
  const actor=s.actors[a],n=actor.agency,institutional=owner!==a;
  const o=institutional?s.organisations[owner]:null,role=o?.roles[o.members[a]?.role];
  const stockOwner=institutional?institutionalStockAt(s,owner,actor.location):owner;
- if(institutional&&(!s.goods?.stocks?.[stockOwner]||!localInstitutionalStorage(s,owner,actor.location)))return [];
+ const expansion=[];
+ for(const [targetId,x] of Object.entries(p.premises??{})){
+  const t=s.targets[targetId],control=s.targets[x.control],known=actor.knowledge.includes(p.opportunities[targetId])&&!t.goods.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
+  if(!known||t.secret||t.opportunity||Object.values(o.offices??{}).some(y=>y.location===t.location)||x.office==='branch'&&!Object.values(o.offices??{}).some(y=>y.office==='headquarters'))continue;
+  const built=Object.entries(s.goods.items).find(([,item])=>facilityOwner(item)===owner&&item.creationRecord?.facility?.target===targetId);
+  if(built){if(role.permissions.includes('appoint')&&control.organisation.uses&&!built[1].facilitySale&&(equipmentCondition(s,built[0])?.remaining??1)>0)expansion.push({id:x.control,targetId:x.control,intent:'establish-office',inputs:{facility:built[0],name:x.name,office:x.office},source:'livelihood',motive:'duty',priority:85,repeat:false,done:false});continue;}
+  const recipe=s.goods.recipes[t.goods.recipe];if(t.goods.uses&&t.affiliation?.roles.includes(o.members[a].role)&&stockOwner===owner&&institutionalStockAt(s,owner,t.location)===owner&&s.economy.balances[owner]-t.goods.institution.wage>=p.coinReserve&&Object.entries(recipe.inputs).every(([k,v])=>(s.goods.stocks[owner][k]??0)-v>=(p.stock[k]??0)))expansion.push({id:targetId,targetId,intent:'craft',source:'livelihood',motive:'duty',priority:75,repeat:false,done:false});
+ }
+ if(institutional&&(!s.goods?.stocks?.[stockOwner]||!localInstitutionalStorage(s,owner,actor.location)))return expansion;
  const coins=s.economy.balances[owner],stock=s.goods?.stocks?.[stockOwner]??{},wanted=k=>p.stock[k]??0,have=k=>stock[k]??0;
  const produced={};
  // Unique crafted items satisfy demand for their design's output type,
@@ -103,7 +112,7 @@ function policyGoals(s,a,owner,p){
  for(const [id] of eligible){
   const t=s.targets[id],x=t.goods;
   if(maintenance(t)){const r=x.repair;required[r.material]=Math.max(required[r.material]??0,Math.min(Number.MAX_SAFE_INTEGER,wanted(r.material)+r.quantity));if(r.tool)required[r.tool]=Math.max(required[r.tool]??0,1);continue;}
-  if(x?.kind!=='craft'||!x.uses)continue;
+  if(x?.kind!=='craft'||!x.uses||p.premises?.[id]&&(Object.values(o.offices??{}).some(y=>y.location===t.location)||p.premises[id].office==='branch'&&!Object.values(o.offices??{}).some(y=>y.office==='headquarters')))continue;
   const design=s.goods.recipes[x.recipe];
   if(!Object.keys(design.outputs).some(k=>deficit(k,t)>0))continue;
   const choice=chooseNpcCreationMaterials(s,design,stockOwner,a,{reserve:p.stock,supplies}),r=choice===null?design:resolveCreationMaterials(s,design,choice)?.recipe??design;
@@ -148,7 +157,7 @@ function policyGoals(s,a,owner,p){
  const out=[];
  for(const [targetId,knowledge] of Object.entries(p.opportunities)){
   const t=s.targets[targetId],k=intent(t);
-  if(commerce.has(targetId)||t.secret||t.opportunity||!actor.knowledge.includes(knowledge)||!knowsGoods(t)||institutional&&(t.location!==actor.location||!t.affiliation?.roles.includes(o.members[a].role)||k!=='craft'&&!role.permissions.includes('treasury'))||n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent===k))continue;
+  if(p.premises?.[targetId]||commerce.has(targetId)||t.secret||t.opportunity||!actor.knowledge.includes(knowledge)||!knowsGoods(t)||institutional&&(t.location!==actor.location||!t.affiliation?.roles.includes(o.members[a].role)||k!=='craft'&&!role.permissions.includes('treasury'))||n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent===k))continue;
   let priority=0,motive='duty';
   if(k==='work'){
    const x=t.profession;
@@ -204,5 +213,5 @@ function policyGoals(s,a,owner,p){
   if(n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent===intent))continue;
   out.push({id:targetId,source:'commerce',targetId,intent,motive:'duty',priority,repeat:true,done:false});
  }
- return out;
+ return [...expansion,...out];
 }
