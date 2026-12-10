@@ -1894,6 +1894,37 @@ test('an individually authored early Arcane projection guides a real remote cast
  const unobserved=structuredClone(counter);unobserved.actors.b.knowledge=unobserved.actors.b.knowledge.filter(k=>k!=='fact-caster');assert.equal(prepareArcane(unobserved,requestCounter,target).reason,'arcane-capability');
  const history=structuredClone(counter.arcane.a.middle.personalProjections),hp=counter.actors.a.living.health.hp;counter.actors.b.mana-=cp.action.cost;counter.time+=cp.action.seconds;
  const result=applyArcane(counter,requestCounter,cp,true);assert.equal(result.severedProjection.owner,'a');assert.equal(counter.arcane.a.middle.sustained.until,counter.time);assert.deepEqual(counter.arcane.a.middle.personalProjections,history);assert.equal(counter.actors.a.living.health.hp,hp);validate(counter);
+ // The independent opponent learns an actual contact point from a
+ // paid projected cast, not from the caster's private manifestation record.
+ {
+  const {combatAwareness}=await import('./npc-combat.mjs');
+  let duel=structuredClone(s);
+  duel.actors.b.combatCoordinates.x=25;duel.actors.b.controller='world';
+  const health=duel.actors.b.living.health;health.hp=health.maxHp;health.stamina=health.maxStamina;
+  duel.actors.b.agency={personality:{ambition:10,diligence:100,caution:80,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  duel.world.entities.caster=structuredClone(counter.world.entities.caster);duel.world.facts['fact-caster']=structuredClone(counter.world.facts['fact-caster']);duel.actors.b.knowledge.push('fact-caster');
+  validate(duel);assert.equal(combatAwareness(duel,'b').threats.size,0);
+  const strike=cast(duel);assert.ok(strike.ready,JSON.stringify(strike));
+  const attacked=resolve(duel,{...q(duel,strike.targetId,strike.intent),inputs:strike.inputs},'player');
+  assert.equal(attacked.result.status,'committed',JSON.stringify(attacked.result));duel=attacked.state;
+  const contact=combatAwareness(duel,'b').threats.get('a')?.projectionContact;
+  assert.deepEqual(contact,{spell:id,index:0,point:{x:14,y:0}});assert.ok(duel.actors.b.living.health.hp);
+  const stale=structuredClone(duel);stale.arcane.a.middle.sustained.projection.x=15;
+  assert.equal(prepareArcane(stale,requestCounter,target).reason,'arcane-capability');
+  const hidden=structuredClone(duel);delete hidden.actors.b.agency.memory.at(-1).projectionContact;
+  assert.equal(combatAwareness(hidden,'b').threats.get('a')?.projectionContact,undefined);
+  const forged=structuredClone(duel);forged.actors.b.agency.memory.find(e=>e.projectionContact).projectionContact.index=1;
+  assert.throws(()=>validate(forged),/invalid observed projection contact/);
+  const plan=prepareArcane(duel,requestCounter,target);assert.ok(!plan.reason,JSON.stringify(plan));
+  const request=nextNpcTurn(duel,'world');assert.ok(request);
+  const cut=resolve(duel,request,'world');assert.equal(cut.result.status,'committed',JSON.stringify(cut.result));
+  assert.equal(cut.result.arcaneCultivation?.kind,'sever-projection',JSON.stringify(cut.result));assert.ok(cut.result.success,JSON.stringify(cut.result));
+  assert.equal(cut.result.manaDelta,-plan.action.cost);
+  assert.equal(cut.state.arcane.a.middle.sustained.until,cut.state.time);
+  assert.equal(cut.state.actors.a.living.health.hp,duel.actors.a.living.health.hp);
+  assert.deepEqual(cut.state.arcane.a.middle.personalProjections,duel.arcane.a.middle.personalProjections);
+  assert.deepEqual(resolve(cut.state,request,'world'),cut);validate(cut.state);
+ }
  // Once a distinct learned spell has actually been routed, the caster may
  // transform a single sustained figure into a divided apparatus.
  let divided=structuredClone(used.state);
