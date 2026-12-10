@@ -312,6 +312,7 @@ export function actionWindows(r){
   }
   if(key==='godhood'){
    if(x.deuSpent>0)changes.push(row('Divine essence spent',x.deuSpent,'DEU'));
+   if(x.contestedEdict){const d=x.contestedEdict;changes.push(row('Contested Edict',label(d.id)),row('Enforcements suppressed',d.suppressed),row('Remaining enforcements',d.remaining),row('Manifestation uses spent',x.manifestationUsesSpent));}
    if(x.deuGained>0)changes.push(row('Divine essence gained',x.deuGained,'DEU'));
    if(num(x.rank))changes.push(row('Firmament rank',x.rank));
    if(x.personalResonance){const p=x.personalResonance;changes.push(row('Personal expression',p.name),row('Divine source',label(p.source)),row('Observed essence',p.remaining,'DEU'),row('Source capacity',p.capacity,'DEU'));if(p.comparison)changes.push(row('Earlier observed source',label(p.comparison.source)),row('Earlier measured essence',p.comparison.observed,'DEU'),row('Difference between readings',p.comparison.delta,'DEU'));}
