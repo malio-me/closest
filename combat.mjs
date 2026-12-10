@@ -21,7 +21,7 @@ import {domainContest,combinedAuthorityPressure} from './combat-domains.mjs';
 import {validateHunterCounter,prepareHunterCounter,prepareCombatMount} from './adventurer-contracts.mjs';
 import {weaponDelivery,armorDelivery,spendEquipmentWear} from './crafted-equipment.mjs';
 import {validInvestment} from './combat-investment.mjs';
-import {bladeConceptAllows,bladeExpression,bladeManifestationPresence} from './martial-depth.mjs';
+import {bladeConceptAllows,bladeDeployment,bladeManifestationPresence} from './martial-depth.mjs';
 import {trackingDefinition,prepareTracking} from './combat-pursuit.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
 import {genesisManifestationPresence} from './transmutation-advanced.mjs';
@@ -250,7 +250,7 @@ function activeHold(s,victim){
  if(!x||x.until<=s.time||!live(s,victim)||!live(s,x.holder)||h.location!==v.location||blockedGrip(h))return null;
  const a=position(s,victim),b=position(s,x.holder);
  if(!a||!b||distance(a,b)>(x.phase==='bound'?BIND_REACH:2))return null;
- if(x.phase==='bound'){const t=s.targets[x.targetId],expression=bladeExpression(s.martial?.[x.holder],t?.martialUse?.technique);if(!t?.martialUse||expression?.technique!==t.martialUse.technique||expression.location!==h.location||expression.until<x.until||combatNativeFunctionBlocked(s,x.holder,t))return null;}
+ if(x.phase==='bound'){const t=s.targets[x.targetId],expression=bladeDeployment(s,s.martial?.[x.holder],t?.martialUse?.technique);if(!t?.martialUse||!expression||expression.location!==h.location||expression.until<x.until||combatNativeFunctionBlocked(s,x.holder,t))return null;}
  return {...x,victim};
 }
 export function activeControl(s,a){
@@ -312,7 +312,7 @@ function prepareControl(s,q,t,seconds){
  }
  if(c.mode==='bind-intent'){
   if(hold||other)return {reason:'combat-already-held'};
-  const expression=bladeExpression(s.martial?.[a],t.martialUse?.technique);if(!expression||expression.technique!==t.martialUse?.technique||expression.until-s.time<seconds+BIND_WINDOW)return {reason:'personal-blades-inactive'};
+  const expression=bladeDeployment(s,s.martial?.[a],t.martialUse?.technique);if(!expression||expression.location!==s.actors[a].location||expression.until-s.time<seconds+BIND_WINDOW)return {reason:'personal-blades-inactive'};
   const force=embodiedCapability(s,a).force,opposition=embodiedCapability(s,b).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
   if(opposition>force*4)return {reason:'combat-control-force'};
   const dc=Math.max(1,15+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g?.mode==='counter'?6:g?.mode==='evade'?4:g?.mode==='brace'?2:0));
